@@ -3,12 +3,14 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {AccountProxy} from "./AccountProxy.sol";
 import {IAaveV4Spoke} from "./dependencies/aave/IAaveV4Spoke.sol";
 import {ILPOracle} from "./interfaces/ILPOracle.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
 import {ILiquidationModule} from "./interfaces/ILiquidationModule.sol";
 import {IRiskModule} from "./interfaces/IRiskModule.sol";
 import {IVaultToken} from "./interfaces/IVaultToken.sol";
+import {AaveConfigLogic} from "./libraries/AaveConfigLogic.sol";
 import {ClTickMath} from "./libraries/ClTickMath.sol";
 import {LPPriceMath} from "./libraries/LPPriceMath.sol";
 import {LiquidationMath} from "./libraries/LiquidationMath.sol";
@@ -28,6 +30,13 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
     address public immutable override RISK_MODULE;
     /// @inheritdoc ILiquidationModule
     address public immutable override LP_VAULT;
+
+    /// @inheritdoc ILiquidationModule
+    mapping(address account => mapping(uint256 marketId => uint256 units)) public override remintEntitlement;
+    mapping(uint256 marketId => uint256 units) private _reservedRemints;
+
+    /// @dev An emptied account's position left with at most `cap / DUST_DIVISOR + 2` units of worth is unwound whole.
+    uint256 internal constant DUST_DIVISOR = 1e9;
 
     /// @dev One position of the plan, before ordering.
     struct Candidate {
@@ -79,10 +88,12 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         if (recipient != address(0)) {
             r.feeUnits = LiquidationMath.feeUnits(r.seized, bonusBps, IRiskModule(RISK_MODULE).feeShareBps());
         }
-        // An account Aave emptied gives up all its credit, so no rounding dust stays pledged.
+        // An account Aave emptied gives up its rounding dust too, never the worth above its credit.
         bool emptied = IAaveV4Spoke(m.spoke).getUserSuppliedAssets(m.reserveId, p.account) == 0;
-        (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, emptied ? type(uint256).max : r.seized);
+        (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, r.seized, emptied);
         _unwind(steps, r);
+        AaveConfigLogic.checkBacking(LP_VAULT, p.marketId, m.vaultToken);
+        _settleRemintEntitlement(p.account, p.marketId, m.vaultToken, r.creditUnwound, r.seized, true);
         _payout(p, r, recipient);
 
         // forge-lint: disable-start(reentrancy-events)
@@ -97,8 +108,31 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             r.amount0,
             r.amount1
         );
-        if (r.feeUnits != 0) emit FeePaid(p.account, p.marketId, recipient, r.feeUnits, r.fee0, r.fee1);
+        if (r.fee0 != 0 || r.fee1 != 0) emit FeePaid(p.account, p.marketId, recipient, r.feeUnits, r.fee0, r.fee1);
         // forge-lint: disable-end(reentrancy-events)
+    }
+
+    /// @inheritdoc ILiquidationModule
+    function consumeRemintEntitlement(
+        address account,
+        uint256 marketId,
+        uint256 amount
+    ) external override nonReentrant {
+        _checkAccountAdapter(account, marketId);
+        remintEntitlement[account][marketId] -= amount;
+        _reservedRemints[marketId] -= amount;
+    }
+
+    /// @inheritdoc ILiquidationModule
+    function settleWithdrawal(
+        address account,
+        uint256 marketId,
+        uint256 creditRemoved,
+        uint256 burned
+    ) external override nonReentrant {
+        _checkAccountAdapter(account, marketId);
+        address vaultToken = IRiskModule(RISK_MODULE).getMarket(marketId).vaultToken;
+        _settleRemintEntitlement(account, marketId, vaultToken, creditRemoved, burned, false);
     }
 
     /// @inheritdoc ILiquidationModule
@@ -107,10 +141,55 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         uint256 marketId,
         uint256 units
     ) external view override returns (UnwindStep[] memory steps, uint256 shortfall) {
-        return _plan(account, marketId, IRiskModule(RISK_MODULE).getMarket(marketId), units);
+        return _plan(account, marketId, IRiskModule(RISK_MODULE).getMarket(marketId), units, false);
     }
 
     // ─── Internals ───
+
+    function _checkAccountAdapter(
+        address account,
+        uint256 marketId
+    ) internal view {
+        AccountProxy proxy = AccountProxy(account);
+        if (proxy.ADAPTER() != msg.sender || proxy.MARKET_ID() != marketId) {
+            revert NotAccountAdapter(account, marketId, msg.sender);
+        }
+    }
+
+    /// @dev Only a liquidation burn can create an entitlement. Credit removed without a matching burn spends the
+    /// account's own entitlement first. Remaining claims must still fit in the market's actual backing headroom.
+    function _settleRemintEntitlement(
+        address account,
+        uint256 marketId,
+        address vaultToken,
+        uint256 removed,
+        uint256 burned,
+        bool liquidation
+    ) internal {
+        uint256 previous = remintEntitlement[account][marketId];
+        uint256 entitlement = previous;
+        if (removed > burned) {
+            uint256 shortfall = removed - burned;
+            entitlement = shortfall < entitlement ? entitlement - shortfall : 0;
+        } else if (liquidation) {
+            entitlement += burned - removed;
+        }
+
+        if (entitlement != 0) {
+            uint256 remainingCredit = ILPVault(LP_VAULT).accountCredit(account, marketId);
+            if (entitlement > remainingCredit) entitlement = remainingCredit;
+        }
+        uint256 reserved = _reservedRemints[marketId] - previous + entitlement;
+        if (removed > burned && reserved != 0) {
+            uint256 headroom =
+                ILPVault(LP_VAULT).getMarket(marketId).totalCredit - IVaultToken(vaultToken).totalSupply();
+            if (reserved > headroom) revert UnbackedRemintEntitlements(marketId, reserved, headroom);
+        }
+        if (entitlement != previous) {
+            remintEntitlement[account][marketId] = entitlement;
+            _reservedRemints[marketId] = reserved;
+        }
+    }
 
     /// @dev Pulls `debtToCover`, runs Aave's liquidation for this module, refunds what Aave did not take, and returns
     /// the debt repaid, the units seized and Aave's bonus at the account's health factor before the call.
@@ -165,24 +244,28 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
     ) internal {
         r.fee0 = LiquidationMath.feePart(r.amount0, r.feeUnits, r.seized);
         r.fee1 = LiquidationMath.feePart(r.amount1, r.feeUnits, r.seized);
+        ILPVault.Market memory pool = ILPVault(LP_VAULT).getMarket(p.marketId);
+        // Resolve the actual fee split before enforcing the receiver's minimums and reporting its payout.
+        if (!_trySend(pool.token0, recipient, r.fee0)) r.fee0 = 0;
+        if (!_trySend(pool.token1, recipient, r.fee1)) r.fee1 = 0;
+        if (r.fee0 == 0 && r.fee1 == 0) r.feeUnits = 0;
         r.amount0 -= r.fee0;
         r.amount1 -= r.fee1;
         if (r.amount0 < p.minAmount0) revert BelowMinimum(0, r.amount0, p.minAmount0);
         if (r.amount1 < p.minAmount1) revert BelowMinimum(1, r.amount1, p.minAmount1);
-        ILPVault.Market memory pool = ILPVault(LP_VAULT).getMarket(p.marketId);
         _send(pool.token0, p.receiver, r.amount0);
         _send(pool.token1, p.receiver, r.amount1);
-        _send(pool.token0, recipient, r.fee0);
-        _send(pool.token1, recipient, r.fee1);
     }
 
     /// @dev The unwind plan: the account's positions in the market ordered by excess per credit unit, least first, each
-    /// covering at most its worth at the oracle price.
+    /// covering at most its worth at the oracle price. With `sweepDust`, a position left with only rounding dust of its
+    /// worth is unwound whole.
     function _plan(
         address account,
         uint256 marketId,
         IRiskModule.Market memory m,
-        uint256 units
+        uint256 units,
+        bool sweepDust
     ) internal view returns (UnwindStep[] memory steps, uint256 shortfall) {
         Candidate[] memory c = _candidates(account, marketId, m);
         _sort(c);
@@ -191,6 +274,8 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         for (uint256 i = 0; i < c.length && units != 0; ++i) {
             uint256 take = units < c[i].cap ? units : c[i].cap;
             units -= take;
+            // Rounding dust: at most one part in 10^9 of the position's worth, plus two units.
+            if (sweepDust && c[i].cap - take <= c[i].cap / DUST_DIVISOR + 2) take = c[i].cap;
             // A position whose whole worth is taken is unwound whole, with no rounding dust left behind.
             uint256 credit = take == c[i].cap ? c[i].credit : LiquidationMath.creditFor(take, c[i].credit, c[i].cap);
             // Below one credit unit of this position: dust the liquidator forgoes.
@@ -277,5 +362,18 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         uint256 amount
     ) internal {
         if (amount != 0) IERC20(token).safeTransfer(to, amount);
+    }
+
+    /// @dev `transfer` that reports failure instead of reverting. A token with no code, or one that returns false, fails.
+    function _trySend(
+        address token,
+        address to,
+        uint256 amount
+    ) internal returns (bool) {
+        if (amount == 0) return true;
+        if (to == address(0)) return false;
+        (bool ok, bytes memory ret) = token.call(abi.encodeCall(IERC20.transfer, (to, amount)));
+        if (!ok || (ret.length == 0 && token.code.length == 0) || (ret.length != 0 && ret.length < 32)) return false;
+        return ret.length == 0 || abi.decode(ret, (bool));
     }
 }

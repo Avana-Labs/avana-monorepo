@@ -66,6 +66,15 @@ contract AdapterTestRiskModule {
         spoke;
         reserveId;
     }
+
+    function checkCollateralConfig(
+        uint256 marketId
+    ) external view {
+        IRiskModule.Market storage m = _markets[marketId];
+        if (IAaveV4Spoke(m.spoke).getReserveConfig(m.reserveId).receiveSharesEnabled) {
+            revert IRiskModule.ActivationCheckFailed(marketId, "receiveShares");
+        }
+    }
 }
 
 /// @notice Holds a Spoke's assets and pays out on its order.
@@ -107,6 +116,7 @@ contract AdapterTestSpoke {
     mapping(address user => uint256[] reserveIds) internal _collaterals;
     uint256[] internal _debtReserves;
     uint256 public supplyCap = type(uint256).max;
+    mapping(uint256 reserveId => bool on) public receiveSharesEnabled;
     /// @dev Units lost on each supply, like share rounding.
     uint256 public supplyHaircut;
     /// @dev Units of each repay the Spoke does not take, like Aave rounding the repaid debt shares down.
@@ -153,6 +163,33 @@ contract AdapterTestSpoke {
         uint256 shortfall
     ) external {
         repayShortfall = shortfall;
+    }
+
+    function setReceiveShares(
+        uint256 reserveId,
+        bool on
+    ) external {
+        receiveSharesEnabled[reserveId] = on;
+    }
+
+    /// @notice The collateral leg of a liquidation: `amount` of `user`'s supply goes to `to` as tokens from the Hub, or
+    /// stays on this Spoke as `to`'s supply when `asShares`.
+    function seize(
+        address user,
+        uint256 reserveId,
+        uint256 amount,
+        address to,
+        bool asShares
+    ) external {
+        supplied[user][reserveId] -= amount;
+        if (asShares) supplied[to][reserveId] += amount;
+        else HUB.pay(underlyingOf[reserveId], to, amount);
+    }
+
+    function getReserveConfig(
+        uint256 reserveId
+    ) external view returns (IAaveV4Spoke.ReserveConfig memory c) {
+        c.receiveSharesEnabled = receiveSharesEnabled[reserveId];
     }
 
     function setPrice(

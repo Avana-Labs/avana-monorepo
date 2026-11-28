@@ -44,6 +44,8 @@ contract LiquidationModuleHandler is Test {
     uint256 public overTaken;
     /// @notice Liquidations whose fee exceeded Avana's share of the bonus.
     uint256 public feeOverShare;
+    /// @notice Liquidations whose reported proceeds or fees disagree with the recipient balances.
+    uint256 public payoutMismatches;
 
     constructor(
         Env memory e
@@ -96,7 +98,10 @@ contract LiquidationModuleHandler is Test {
         uint256 liquidity;
         uint256 credit;
         uint256 deficit;
-        uint256 received;
+        uint256 received0;
+        uint256 received1;
+        uint256 fee0;
+        uint256 fee1;
     }
 
     function liquidate(
@@ -118,7 +123,7 @@ contract LiquidationModuleHandler is Test {
             ) returns (
             ILiquidationModule.LiquidationResult memory r
         ) {
-            _record(account, marketId, b, r);
+            _record(account, b, r);
         } catch {}
     }
 
@@ -128,28 +133,31 @@ contract LiquidationModuleHandler is Test {
         b.hf = env.spoke.healthFactor(account);
         (b.liquidity, b.credit) = _totals(account);
         b.deficit = env.spoke.deficit(env.debtReserve);
-        b.received = _received();
+        b.received0 = env.token0.balanceOf(env.liquidator);
+        b.received1 = env.token1.balanceOf(env.liquidator);
+        b.fee0 = env.token0.balanceOf(env.feeRecipient);
+        b.fee1 = env.token1.balanceOf(env.feeRecipient);
     }
 
     function _record(
         address account,
-        uint256 marketId,
         Before memory b,
         ILiquidationModule.LiquidationResult memory r
     ) internal {
         ++liquidations;
         (uint256 liquidity, uint256 credit) = _totals(account);
-        uint256 received = _received() - b.received;
-        if (b.liquidity - liquidity != received) leaked += _diff(b.liquidity - liquidity, received);
+        uint256 received0 = env.token0.balanceOf(env.liquidator) - b.received0;
+        uint256 received1 = env.token1.balanceOf(env.liquidator) - b.received1;
+        uint256 fee0 = env.token0.balanceOf(env.feeRecipient) - b.fee0;
+        uint256 fee1 = env.token1.balanceOf(env.feeRecipient) - b.fee1;
+        if (received0 != r.amount0 || received1 != r.amount1 || fee0 != r.fee0 || fee1 != r.fee1) ++payoutMismatches;
+        // The mock AMM pays one unit of each token for every unit of removed liquidity.
+        uint256 removed = b.liquidity - liquidity;
+        leaked += _diff(removed, received0 + fee0) + _diff(removed, received1 + fee1);
         bool closedOut = env.spoke.deficit(env.debtReserve) != b.deficit;
         if (!closedOut && env.spoke.healthFactor(account) < b.hf) ++healthDrops;
-        if (env.spoke.supplied(account, marketId) != 0 && b.credit - credit > r.seized + 2 * 6) ++overTaken;
+        if (b.credit > credit && b.credit - credit > r.seized + b.credit / 1e9 + 2 * 6) ++overTaken;
         if (r.feeUnits * 10_000 > r.seized * 2000) ++feeOverShare;
-    }
-
-    /// @dev Token0 the liquidator and the fee recipient hold; the mock AMM pays one token0 per unit of liquidity.
-    function _received() internal view returns (uint256) {
-        return env.token0.balanceOf(env.liquidator) + env.token0.balanceOf(env.feeRecipient);
     }
 
     function _accountOrZero(

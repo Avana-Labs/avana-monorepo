@@ -44,6 +44,10 @@ contract LiquidationModuleInvariantTest is LiquidationModuleTestBase {
         assertEq(handler.leaked(), 0);
     }
 
+    function invariant_payoutMatchesRecipientBalances() public view {
+        assertEq(handler.payoutMismatches(), 0);
+    }
+
     function invariant_creditLossWithinSeized() public view {
         assertEq(handler.overTaken(), 0);
     }
@@ -59,11 +63,9 @@ contract LiquidationModuleInvariantTest is LiquidationModuleTestBase {
         assertEq(vtFull.balanceOf(address(module)) + vtCustom.balanceOf(address(module)), 0);
     }
 
-    /// @notice Each vault token stays backed: supply at most the market's credit, give or take two units of rounding
-    /// per position a liquidation touched.
+    /// @notice Each issued vault token stays backed, including after a rounded unwind.
     function invariant_supplyBackedByCredit() public view {
-        uint256 dust = handler.liquidations() * 2 * 16;
-        assertLe(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit + dust);
-        assertLe(vtCustom.totalSupply(), vault.getMarket(CUSTOM).totalCredit + dust);
+        assertLe(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit);
+        assertLe(vtCustom.totalSupply(), vault.getMarket(CUSTOM).totalCredit);
     }
 }

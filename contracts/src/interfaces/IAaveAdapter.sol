@@ -32,6 +32,8 @@ interface IAaveAdapter {
     error WithdrawNotAllowed(bytes32 positionKey, uint128 liquidity);
     /// @notice The account's health factor after an allowed withdrawal is below what it was before.
     error HealthFactorDecreased(uint256 before, uint256 afterCall);
+    /// @notice Aave lets liquidators keep seized units as supply on the market's reserve, which Avana's markets rule out.
+    error ReceiveSharesEnabled(uint256 marketId);
 
     /// @notice A wallet's account in a market was deployed.
     event AccountCreated(address indexed wallet, uint256 indexed marketId, address account);
@@ -59,6 +61,8 @@ interface IAaveAdapter {
     event Repaid(
         address indexed wallet, uint256 indexed marketId, uint256 indexed reserveId, uint256 amount, address payer
     );
+    /// @notice Vault tokens were minted for credit Aave was not showing, and supplied for the wallet's account.
+    event SupplySynced(address indexed wallet, uint256 indexed marketId, uint256 minted);
 
     /// @notice Pledges a position to the market it fits and supplies its floor credit to Aave as collateral.
     /// @dev Routing: a full-range position goes to the pool's Full range market; any other position to its Custom range
@@ -140,6 +144,16 @@ interface IAaveAdapter {
         uint256 amount,
         address wallet
     ) external returns (uint256 repaid);
+
+    /// @notice Supplies vault tokens against retained LP credit from liquidations of `wallet`'s account.
+    /// @dev Permissionless. Capped by the account's unspent remint entitlement, its credit above Aave supply, and
+    /// the market's backing headroom. Reverts `ReceiveSharesEnabled` while Aave lets liquidators keep seized units
+    /// as supply. A frozen reserve or a full supply cap reverts in Aave. Returns 0 when nothing is left to mint.
+    /// @return minted Vault tokens minted and supplied.
+    function syncSupply(
+        address wallet,
+        uint256 marketId
+    ) external returns (uint256 minted);
 
     /// @notice Collects the fees of the caller's named positions in a market and sends them to the caller.
     /// @return amounts0 Token0 fees per position.

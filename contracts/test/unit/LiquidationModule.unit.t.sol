@@ -10,6 +10,7 @@ import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {LiquidationMath} from "../../src/libraries/LiquidationMath.sol";
 import {LiquidationModuleTestBase} from "../utils/LiquidationModuleTestBase.sol";
 import {LiquidationTestSpoke} from "../utils/mocks/LiquidationTestMocks.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @notice LiquidationModule: partial liquidation in kind on the Full range and the Custom range market, the 20% fee
 /// share in pool tokens, the least-excess-first unwind order, and every revert.
@@ -68,6 +69,26 @@ contract LiquidationModuleUnitTest is LiquidationModuleTestBase {
         vm.expectEmit(true, true, true, false, address(module));
         emit ILiquidationModule.FeePaid(account, FULL, feeRecipient, 0, 0, 0);
         _liquidate(FULL, account, 100e18);
+    }
+
+    function test_feeFallbackUsesActualReceiverPayoutForMinimumAndResult() public {
+        bytes32 key = _mint(alice, FULL_LOWER, FULL_UPPER, 1000e18);
+        (, address account) = _openUnhealthy(alice, key, 9000, 7000);
+        (ILiquidationModule.UnwindStep[] memory steps,) = module.previewUnwind(account, FULL, 105e18);
+        uint256 gross0 = steps[0].credit; // The fixture pays one unit of each token per unit of full-range credit.
+        vm.mockCallRevert(address(token0), abi.encodeWithSelector(IERC20.transfer.selector, feeRecipient), "blocked");
+
+        vm.prank(liquidator);
+        ILiquidationModule.LiquidationResult memory r = module.liquidate(_p(FULL, account, 100e18, gross0, liquidator));
+
+        assertEq(r.amount0, gross0);
+        assertEq(r.amount0, token0.balanceOf(liquidator));
+        assertEq(r.amount1, token1.balanceOf(liquidator));
+        assertEq(r.fee0, 0);
+        assertEq(token0.balanceOf(feeRecipient), 0);
+        assertGt(r.fee1, 0);
+        assertEq(r.fee1, token1.balanceOf(feeRecipient));
+        _assertModuleEmpty();
     }
 
     function test_refundsWhatAaveDidNotTake() public {
