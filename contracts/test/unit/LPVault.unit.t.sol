@@ -181,6 +181,15 @@ contract LPVaultUnitTest is LPVaultTestBase {
         assertEq(p.credit, p.liquidity);
     }
 
+    /// @notice Bug hunted: a pool whose two legs are one token (Uniswap v4 native ETH against WETH, read as WETH). Each
+    /// balance difference would count once per leg, so every payout and fee would be doubled.
+    function test_listMarket_refusesAPoolWithOneTokenOnBothSides() public {
+        bytes32 pool = bytes32(uint256(0xC004));
+        vault.setPoolTokens(pool, address(token0), address(token0), 10);
+        vm.expectRevert(abi.encodeWithSelector(ILPVault.InvalidPool.selector, pool));
+        vault.listMarket(3, pool, -100, 100);
+    }
+
     function test_listMarket_restricted() public {
         vm.prank(stranger);
         vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, stranger));

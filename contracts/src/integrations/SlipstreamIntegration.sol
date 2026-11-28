@@ -103,18 +103,17 @@ contract SlipstreamIntegration is NfpmLPVault, ISlipstreamIntegration {
     ) internal view override returns (address token0, address token1, int24 tickSpacing) {
         address p = address(uint160(uint256(pool)));
         if (uint256(pool) >> 160 != 0 || p.code.length == 0) revert InvalidPool(pool);
-        // At most four generations, each read from Aerodrome's own factory and pool; a pool that claims a generation but
-        // fails its checks reverts the listing.
+        // Generations can share a clone implementation. The pool's factory identifies the generation to validate.
         // forge-lint: disable-start(calls-loop,require-revert-in-loop)
         for (uint256 g = 0; g < GENERATION_COUNT; ++g) {
             (address npm, address factory) = _generation(g);
             if (p.codehash != _cloneCodeHash(ICLFactory(factory).poolImplementation())) continue;
             ICLPool cl = ICLPool(p);
+            if (cl.factory() != factory) continue;
             (token0, token1, tickSpacing) = (cl.token0(), cl.token1(), cl.tickSpacing());
-            if (
-                cl.factory() != factory || cl.nft() != npm
-                    || ICLFactory(factory).getPool(token0, token1, tickSpacing) != p
-            ) revert InvalidPool(pool);
+            if (cl.nft() != npm || ICLFactory(factory).getPool(token0, token1, tickSpacing) != p) {
+                revert InvalidPool(pool);
+            }
             return (token0, token1, tickSpacing);
         }
         // forge-lint: disable-end(calls-loop,require-revert-in-loop)

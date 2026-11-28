@@ -69,7 +69,11 @@ contract UniswapV4Integration is LPVault, IUniswapV4Integration {
     ) external override returns (bytes32 poolId) {
         poolId = keccak256(abi.encode(key));
         (uint160 sqrtPriceX96,) = UniswapV4State.slot0(_PM, poolId);
-        if (key.hooks != address(0) || sqrtPriceX96 == 0 || key.tickSpacing <= 0) revert UnsupportedPool(poolId);
+        // Native ETH is read as WETH, so native ETH against WETH would be one token on both legs.
+        if (
+            key.hooks != address(0) || sqrtPriceX96 == 0 || key.tickSpacing <= 0
+                || (key.currency0 == address(0) && key.currency1 == _WETH)
+        ) revert UnsupportedPool(poolId);
         _poolKeys[poolId] = key;
         emit PoolRegistered(poolId, key.currency0, key.currency1, key.fee, key.tickSpacing);
     }
