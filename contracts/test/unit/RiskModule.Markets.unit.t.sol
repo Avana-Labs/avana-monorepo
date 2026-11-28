@@ -304,13 +304,33 @@ contract RiskModuleMarketsUnitTest is Test {
         }
     }
 
-    function test_listPool_againGivesNewPair() public {
-        _list();
+    function test_listPool_againKeepsFullRangeAndTheRouteUntilActivation() public {
+        (uint256 firstFull, uint256 firstCustom) = _list();
         (uint256 full, uint256 custom) = _list();
-        assertEq(full, 3);
-        assertEq(custom, 4);
-        assertEq(rm.marketsOf(POOL).customRange, 4);
-        assertEq(rm.getMarket(2).pool, POOL);
+        assertEq(full, firstFull, "full range is not cloned");
+        assertEq(custom, 3);
+        assertEq(rm.marketsOf(POOL).fullRange, firstFull);
+        assertEq(rm.marketsOf(POOL).customRange, firstCustom, "the route stays on the active market");
+        assertEq(rm.getMarket(firstCustom).pool, POOL);
+        assertFalse(rm.getMarket(custom).active);
+        (address token, address oracle,) = _prepare(custom);
+        rm.activateMarket(custom, token, oracle);
+        assertEq(rm.marketsOf(POOL).customRange, custom);
+        assertEq(rm.marketsOf(POOL).fullRange, firstFull);
+    }
+
+    /// @notice Bug hunted: activations out of listing order. Activating an older Custom range market after a newer one
+    /// must not route new pledges back to the older band.
+    function test_activateMarket_olderCustomRangeDoesNotTakeTheRouteBack() public {
+        _list();
+        (, uint256 older) = _list();
+        (, uint256 newer) = _list();
+        (address token, address oracle,) = _prepare(newer);
+        rm.activateMarket(newer, token, oracle);
+        (token, oracle,) = _prepare(older);
+        rm.activateMarket(older, token, oracle);
+        assertTrue(rm.getMarket(older).active);
+        assertEq(rm.marketsOf(POOL).customRange, newer);
     }
 
     function test_listPool_widthOverride() public {
@@ -416,10 +436,20 @@ contract RiskModuleMarketsUnitTest is Test {
 
     function test_listPool_revertsOnNarrowBand() public {
         rm.registerSpoke(address(spoke), address(hub), IRiskModule.SpokeKind.Stable, address(priceSpoke));
+        vault.setSpacing(200);
         IRiskModule.ListPoolParams memory p = _params();
         p.tickSpacing = 200;
         p.listingTick = 0;
         vm.expectPartialRevert(IRiskModule.BandTooNarrow.selector);
+        rm.listPool(p);
+    }
+
+    /// @notice A proposal that names a tick spacing the pool does not have is refused, instead of building a band that
+    /// real full-range NFTs miss.
+    function test_listPool_revertsWhenSpacingIsNotThePools() public {
+        IRiskModule.ListPoolParams memory p = _params();
+        p.tickSpacing = 60;
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidTickSpacing.selector, int24(60)));
         rm.listPool(p);
     }
 
@@ -537,6 +567,33 @@ contract RiskModuleMarketsUnitTest is Test {
     function test_activateMarket_revertsUnlisted() public {
         vm.expectRevert(abi.encodeWithSelector(IRiskModule.MarketNotListed.selector, 9));
         rm.activateMarket(9, address(1), address(2));
+    }
+
+    function test_checkCollateralConfig_rejectsDriftAfterActivation() public {
+        (uint256 full,) = _list();
+        (address token, address oracle, uint256 reserveId) = _prepare(full);
+        rm.activateMarket(full, token, oracle);
+        rm.checkCollateralConfig(full);
+
+        spoke.setReceiveShares(reserveId, true);
+        vm.expectRevert(
+            abi.encodeWithSelector(IRiskModule.ActivationCheckFailed.selector, full, bytes32("receiveShares"))
+        );
+        rm.checkCollateralConfig(full);
+        spoke.setReceiveShares(reserveId, false);
+
+        spoke.setDynamic(reserveId, LTV, 1);
+        vm.expectRevert(
+            abi.encodeWithSelector(IRiskModule.ActivationCheckFailed.selector, full, bytes32("liquidationFee"))
+        );
+        rm.checkCollateralConfig(full);
+        spoke.setDynamic(reserveId, LTV, 0);
+
+        hub.setDrawCap(20 + full, address(spoke), 1);
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.ActivationCheckFailed.selector, full, bytes32("drawCap")));
+        rm.checkCollateralConfig(full);
+        hub.setDrawCap(20 + full, address(spoke), 0);
+        rm.checkCollateralConfig(full);
     }
 
     function test_activateMarket_vaultTokenChecks() public {
@@ -683,6 +740,7 @@ contract RiskModuleMarketsUnitTest is Test {
         rm.registerSpoke(makeAddr("spoke2"), address(emptyHub), IRiskModule.SpokeKind.Volatile, address(priceSpoke));
         IRiskModule.ListPoolParams memory p = _params();
         p.spoke = makeAddr("spoke2");
+        p.pool = bytes32(uint256(0xB002));
         (uint256 full2,) = rm.listPool(p);
         VaultToken t2 = new VaultToken(
             IVaultToken.Params("x", "x", rm.getMarket(full2).unitDecimals, full2, address(emptyHub), lm, address(am))
@@ -753,6 +811,7 @@ contract RiskModuleMarketsUnitTest is Test {
         hub.setAsset(address(usdc), 5);
         spoke.setReserve(reserveId, address(usdc), address(hub), 5);
         flr = new RiskTestFirstLossReserve(address(usdc), address(hub));
+        flr.setAllowed(address(spoke), true);
         rm.setDebtReserve(address(spoke), reserveId, address(flr));
     }
 
@@ -802,6 +861,36 @@ contract RiskModuleMarketsUnitTest is Test {
         rm.setDebtReserve(address(spoke2), 1, address(other));
     }
 
+    /// @notice The DAO offset is not Avana's layer, and a reserve that has not allowed the Spoke does not count.
+    function test_setDebtReserve_refusesAnOffsetAndAnUnallowedSpoke() public {
+        hub.setAsset(address(usdc), 5);
+        spoke.setReserve(3, address(usdc), address(hub), 5);
+        RiskTestFirstLossReserve flr = new RiskTestFirstLossReserve(address(usdc), address(hub));
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidFirstLossReserve.selector, address(flr)));
+        rm.setDebtReserve(address(spoke), 3, address(flr));
+        flr.setAllowed(address(spoke), true);
+        flr.setFirstLossLayer(makeAddr("offset"));
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidFirstLossReserve.selector, address(flr)));
+        rm.setDebtReserve(address(spoke), 3, address(flr));
+    }
+
+    /// @notice Two RiskModules on one Hub share one reserve, so each one's coverage is the whole allowlist.
+    function test_coverage_countsEverySpokeTheReserveAllows() public {
+        (RiskTestFirstLossReserve flr,) = _debtSetup();
+        hub.setDrawCap(5, address(spoke), 1_000_000);
+        RiskModule other = new RiskModule(address(am), address(vault), lm);
+        RiskTestSpoke spoke2 = new RiskTestSpoke();
+        other.registerSpoke(address(spoke2), address(hub), IRiskModule.SpokeKind.Stable, address(priceSpoke));
+        spoke2.setReserve(1, address(usdc), address(hub), 5);
+        flr.setAllowed(address(spoke2), true);
+        other.setDebtReserve(address(spoke2), 1, address(flr));
+        hub.setDrawCap(5, address(spoke2), 400_000);
+        (uint256 sum,,) = rm.coverage(address(hub), address(usdc));
+        (uint256 sum2,,) = other.coverage(address(hub), address(usdc));
+        assertEq(sum, 1_400_000);
+        assertEq(sum2, sum);
+    }
+
     function test_coverage_andCheckBorrow() public {
         (RiskTestFirstLossReserve flr, uint256 reserveId) = _debtSetup();
         rm.setCoverageRatio(1000);
@@ -827,6 +916,7 @@ contract RiskModuleMarketsUnitTest is Test {
         RiskTestSpoke spoke2 = new RiskTestSpoke();
         rm.registerSpoke(address(spoke2), address(hub), IRiskModule.SpokeKind.Stable, address(priceSpoke));
         spoke2.setReserve(1, address(usdc), address(hub), 5);
+        flr.setAllowed(address(spoke2), true);
         rm.setDebtReserve(address(spoke2), 1, address(flr));
         hub.setDrawCap(5, address(spoke2), 500_000);
         (sum, required,) = rm.coverage(address(hub), address(usdc));
@@ -836,11 +926,57 @@ contract RiskModuleMarketsUnitTest is Test {
         rm.checkBorrow(address(spoke), reserveId);
 
         rm.removeDebtReserve(address(spoke2), 1);
+        // Coverage follows the reserve's allowlist, so the Spoke stops counting only once it is disallowed.
+        flr.setAllowed(address(spoke2), false);
         rm.checkBorrow(address(spoke), reserveId);
+        rm.removeDebtReserve(address(spoke), reserveId);
+        flr.setAllowed(address(spoke), true);
+        RiskTestFirstLossReserve rotated = new RiskTestFirstLossReserve(address(usdc), address(hub));
+        rotated.setAllowed(address(spoke), true);
+        rm.setDebtReserve(address(spoke), reserveId, address(rotated));
+        assertEq(rm.getDebtReserve(address(spoke), reserveId).firstLossReserve, address(rotated));
         vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveNotListed.selector, address(spoke2), 1));
         rm.checkBorrow(address(spoke2), 1);
         vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveNotListed.selector, address(spoke2), 1));
         rm.removeDebtReserve(address(spoke2), 1);
+    }
+
+    function test_checkBorrow_rechecksTheFirstLossReserveAllowlist() public {
+        (RiskTestFirstLossReserve flr, uint256 reserveId) = _debtSetup();
+        rm.setCoverageRatio(1000);
+        rm.addKeeper(makeAddr("keeper"));
+        hub.setDrawCap(5, address(spoke), 1_000_000);
+        flr.setFunded(100_000e6);
+        rm.checkBorrow(address(spoke), reserveId);
+
+        flr.setAllowed(address(spoke), false);
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.SpokeNotCovered.selector, address(spoke), address(flr)));
+        rm.checkBorrow(address(spoke), reserveId);
+
+        flr.setAllowed(address(spoke), true);
+        rm.checkBorrow(address(spoke), reserveId);
+    }
+
+    function test_checkBorrow_discountsFundsAnInactiveReserveCannotUse() public {
+        (RiskTestFirstLossReserve flr, uint256 reserveId) = _debtSetup();
+        rm.addKeeper(makeAddr("keeper"));
+        rm.setCoverageRatio(1000);
+        hub.setDrawCap(5, address(spoke), 1_000_000);
+        flr.setFunded(100_000e6);
+        rm.checkBorrow(address(spoke), reserveId);
+
+        hub.setSpokeActive(5, address(flr), false);
+        (, uint256 required, uint256 funded) = rm.coverage(address(hub), address(usdc));
+        assertEq(required, 100_000e6);
+        assertEq(funded, 0);
+        assertEq(flr.fundedBalance(), 100_000e6, "the reserve still holds nominal funds");
+        vm.expectRevert(
+            abi.encodeWithSelector(IRiskModule.CoverageBelowRatio.selector, address(hub), address(usdc), required, 0)
+        );
+        rm.checkBorrow(address(spoke), reserveId);
+
+        hub.setSpokeActive(5, address(flr), true);
+        rm.checkBorrow(address(spoke), reserveId);
     }
 
     function test_coverage_uncappedNeverCovered() public {
@@ -864,6 +1000,7 @@ contract RiskModuleMarketsUnitTest is Test {
         hub.setAsset(address(wide), 6);
         spoke.setReserve(4, address(wide), address(hub), 6);
         RiskTestFirstLossReserve flr = new RiskTestFirstLossReserve(address(wide), address(hub));
+        flr.setAllowed(address(spoke), true);
         rm.setDebtReserve(address(spoke), 4, address(flr));
         rm.setCoverageRatio(10_000);
         rm.addKeeper(makeAddr("keeper"));
@@ -908,6 +1045,9 @@ contract RiskModuleMarketsUnitTest is Test {
         rm.setFee(5001, r);
         vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidFee.selector, 100, address(0)));
         rm.setFee(100, address(0));
+        rm.setFee(0, address(0));
+        assertEq(rm.feeShareBps(), 0);
+        assertEq(rm.feeRecipient(), address(0));
     }
 
     function test_keepers() public {

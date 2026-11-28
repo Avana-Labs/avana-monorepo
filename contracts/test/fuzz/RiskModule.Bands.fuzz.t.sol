@@ -251,6 +251,8 @@ contract RiskModuleBandsFuzzTest is Test {
         spoke.setReserve(1, usdc, address(hub), 5);
         spoke2.setReserve(2, usdc, address(hub), 5);
         RiskTestFirstLossReserve flr = new RiskTestFirstLossReserve(usdc, address(hub));
+        flr.setAllowed(address(spoke), true);
+        flr.setAllowed(address(spoke2), true);
         rm.setDebtReserve(address(spoke), 1, address(flr));
         rm.setDebtReserve(address(spoke2), 2, address(flr));
         hub.setDrawCap(5, address(spoke), cap1);

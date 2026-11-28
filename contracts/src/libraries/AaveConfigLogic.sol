@@ -6,8 +6,11 @@ pragma solidity 0.8.28;
 import {IAaveV4Hub} from "../dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Oracle} from "../dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "../dependencies/aave/IAaveV4Spoke.sol";
+import {IFirstLossReserve} from "../interfaces/IFirstLossReserve.sol";
 import {ILPOracle} from "../interfaces/ILPOracle.sol";
+import {ILPVault} from "../interfaces/ILPVault.sol";
 import {IRiskModule} from "../interfaces/IRiskModule.sol";
+import {IVaultToken} from "../interfaces/IVaultToken.sol";
 import {AaveReservePrice} from "./AaveReservePrice.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
@@ -70,15 +73,39 @@ library AaveConfigLogic {
         } catch {
             _fail(marketId, "reserve");
         }
-        IAaveV4Spoke.Reserve memory r = spoke.getReserve(reserveId);
+        m.reserveId = reserveId;
+        m.lpOracle = lpOracle;
+        checkCollateralConfig(marketId, m, hub, priceSpoke);
+    }
+
+    /// @notice Rechecks the listed collateral configuration before a market can take on more debt.
+    function checkCollateralConfig(
+        uint256 marketId,
+        IRiskModule.Market memory m,
+        address hub,
+        address priceSpoke
+    ) internal view {
+        IAaveV4Spoke spoke = IAaveV4Spoke(m.spoke);
+        IAaveV4Spoke.Reserve memory r = spoke.getReserve(m.reserveId);
         _checkReserve(marketId, m, r, hub);
-        if (IAaveV4Hub(hub).getSpokeConfig(assetId, m.spoke).drawCap != 0) _fail(marketId, "drawCap");
-        if (spoke.getReserveConfig(reserveId).receiveSharesEnabled) _fail(marketId, "receiveShares");
-        IAaveV4Spoke.DynamicReserveConfig memory dc = spoke.getDynamicReserveConfig(reserveId, r.dynamicConfigKey);
+        if (IAaveV4Hub(hub).getSpokeConfig(r.assetId, m.spoke).drawCap != 0) _fail(marketId, "drawCap");
+        if (spoke.getReserveConfig(m.reserveId).receiveSharesEnabled) _fail(marketId, "receiveShares");
+        IAaveV4Spoke.DynamicReserveConfig memory dc = spoke.getDynamicReserveConfig(m.reserveId, r.dynamicConfigKey);
         if (dc.liquidationFee != 0) _fail(marketId, "liquidationFee");
         if (dc.collateralFactor != m.ltvBps) _fail(marketId, "ltv");
         _checkLiquidationSettings(marketId, m, spoke, priceSpoke, dc.maxLiquidationBonus);
-        if (IAaveV4Oracle(spoke.ORACLE()).getReserveSource(reserveId) != lpOracle) _fail(marketId, "priceSource");
+        if (IAaveV4Oracle(spoke.ORACLE()).getReserveSource(m.reserveId) != m.lpOracle) _fail(marketId, "priceSource");
+    }
+
+    /// @notice Refuses collateral removal that would leave issued vault tokens without LP credit.
+    function checkBacking(
+        address vault,
+        uint256 marketId,
+        address vaultToken
+    ) internal view {
+        uint256 issued = IVaultToken(vaultToken).totalSupply();
+        uint256 credit = ILPVault(vault).getMarket(marketId).totalCredit;
+        if (issued > credit) revert IVaultToken.UnbackedSupply(marketId, issued, credit);
     }
 
     /// @notice The higher of the two tokens' `maxLiquidationBonus` on the price Spoke, at each reserve's current
@@ -94,21 +121,26 @@ library AaveConfigLogic {
         return b0 > b1 ? b0 : b1;
     }
 
-    /// @notice Coverage of the summed draw caps of `spokes` on `(hub, assetId)`.
-    /// @dev `required` rounds up; on overflow it is `type(uint256).max`, so the check fails closed.
+    /// @notice Coverage of the summed draw caps of every Spoke the First-Loss Reserve allows on `(hub, assetId)`.
+    /// @dev One reserve is shared by every integration, so the sum is the Hub's Spoke list filtered by the reserve's
+    /// allowlist, not one integration's own Spokes. `required` rounds up; on overflow it is `type(uint256).max`.
     /// @return drawCapSum Summed draw caps, whole tokens; an uncapped Spoke counts `UNBOUNDED_DRAW_CAP`.
     /// @return required `drawCapSum · 10^decimals · ratioBps / 10^4`, base units.
     function coverage(
         address hub,
         uint256 assetId,
         address asset,
-        address[] storage spokes,
+        address firstLossReserve,
         uint256 ratioBps
     ) internal view returns (uint256 drawCapSum, uint256 required) {
         IAaveV4Hub h = IAaveV4Hub(hub);
+        IFirstLossReserve reserve = IFirstLossReserve(firstLossReserve);
         uint40 uncapped = h.MAX_ALLOWED_SPOKE_CAP();
-        for (uint256 i = 0; i < spokes.length; ++i) {
-            uint40 cap = h.getSpokeConfig(assetId, spokes[i]).drawCap;
+        uint256 n = h.getSpokeCount(assetId);
+        for (uint256 i = 0; i < n; ++i) {
+            address spoke = h.getSpokeAddress(assetId, i);
+            if (!reserve.isAllowedSpoke(spoke)) continue;
+            uint40 cap = h.getSpokeConfig(assetId, spoke).drawCap;
             drawCapSum += cap == uncapped ? UNBOUNDED_DRAW_CAP : cap;
         }
         if (drawCapSum == 0 || ratioBps == 0) return (drawCapSum, 0);

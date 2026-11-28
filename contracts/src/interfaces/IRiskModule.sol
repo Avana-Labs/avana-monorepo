@@ -137,7 +137,7 @@ interface IRiskModule {
     error MarketNotListed(uint256 marketId);
     /// @notice The market is already active.
     error MarketAlreadyActive(uint256 marketId);
-    /// @notice The activation check failed on `reason`.
+    /// @notice A check of the listed Aave configuration failed on `reason`.
     error ActivationCheckFailed(uint256 marketId, bytes32 reason);
     /// @notice The debt reserve is not registered.
     error DebtReserveNotListed(address spoke, uint256 reserveId);
@@ -145,6 +145,8 @@ interface IRiskModule {
     error DebtReserveExists(address spoke, uint256 reserveId);
     /// @notice The First-Loss Reserve does not belong to the reserve's Hub and asset, or another one already does.
     error InvalidFirstLossReserve(address firstLossReserve);
+    /// @notice The registered First-Loss Reserve no longer covers this Spoke.
+    error SpokeNotCovered(address spoke, address firstLossReserve);
     /// @notice The First-Loss Reserve holds less than the coverage ratio of the summed draw caps.
     error CoverageBelowRatio(address hub, address asset, uint256 required, uint256 funded);
     /// @notice No keeper is registered, so no borrowing.
@@ -219,7 +221,8 @@ interface IRiskModule {
     /// kind's) around `listingTick`, rounded outward to the tick spacing. Reverts `InvalidPriceReserve` unless each
     /// reserve ID is the pool's token on the Spoke's price Spoke, and reverts unless the Custom range band contains
     /// Aave's price now, is at least `MIN_BAND_SPACINGS` spacings wide and lies strictly inside the usable range.
-    /// A pool listed again gets a new pair; the old markets keep working for their positions.
+    /// A pool listed again gets a new Custom range market only; its route switches to that market at activation.
+    /// The old markets keep working for their positions. `tickSpacing` must be the pool's, read from the LPVault.
     /// @return fullRange The Full range market ID.
     /// @return customRange The Custom range market ID.
     function listPool(
@@ -284,6 +287,11 @@ interface IRiskModule {
     function checkBorrow(
         address spoke,
         uint256 reserveId
+    ) external view;
+
+    /// @notice Refuses new debt if the active market's Aave collateral configuration has drifted.
+    function checkCollateralConfig(
+        uint256 marketId
     ) external view;
 
     /// @notice The market of `pool` a position on `[tickLower, tickUpper]` goes to: Full range for exactly the usable

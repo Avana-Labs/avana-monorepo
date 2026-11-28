@@ -15,6 +15,18 @@ contract RiskTestVault {
     int24 public spacing;
     mapping(uint256 => ILPVault.Market) internal _markets;
 
+    function setSpacing(
+        int24 spacing_
+    ) external {
+        spacing = spacing_;
+    }
+
+    function tickSpacing(
+        bytes32
+    ) external view returns (int24) {
+        return spacing;
+    }
+
     constructor(
         address t0,
         address t1,
@@ -49,6 +61,9 @@ contract RiskTestHub {
     mapping(address => uint256) internal _assetId;
     mapping(address => bool) internal _listed;
     mapping(uint256 => mapping(address => uint40)) internal _drawCap;
+    mapping(uint256 => mapping(address => bool)) internal _inactive;
+    mapping(uint256 => address[]) internal _spokes;
+    mapping(uint256 => mapping(address => bool)) internal _spokeSeen;
 
     function setAsset(
         address underlying,
@@ -63,6 +78,22 @@ contract RiskTestHub {
         uint40 cap
     ) external {
         _drawCap[assetId][spoke] = cap;
+        if (_spokeSeen[assetId][spoke]) return;
+        _spokeSeen[assetId][spoke] = true;
+        _spokes[assetId].push(spoke);
+    }
+
+    function getSpokeCount(
+        uint256 assetId
+    ) external view returns (uint256) {
+        return _spokes[assetId].length;
+    }
+
+    function getSpokeAddress(
+        uint256 assetId,
+        uint256 index
+    ) external view returns (address) {
+        return _spokes[assetId][index];
     }
 
     function getAssetId(
@@ -77,6 +108,15 @@ contract RiskTestHub {
         address spoke
     ) external view returns (IAaveV4Hub.SpokeConfig memory c) {
         c.drawCap = _drawCap[assetId][spoke];
+        c.active = !_inactive[assetId][spoke];
+    }
+
+    function setSpokeActive(
+        uint256 assetId,
+        address spoke,
+        bool active
+    ) external {
+        _inactive[assetId][spoke] = !active;
     }
 }
 
@@ -209,13 +249,28 @@ contract RiskTestAaveOracle {
 contract RiskTestFirstLossReserve {
     address public immutable ASSET;
     address public immutable HUB;
+    address public FIRST_LOSS_LAYER;
     uint256 public fundedBalance;
+    mapping(address => bool) public isAllowedSpoke;
 
     constructor(
         address asset,
         address hub
     ) {
         (ASSET, HUB) = (asset, hub);
+    }
+
+    function setAllowed(
+        address spoke,
+        bool allowed
+    ) external {
+        isAllowedSpoke[spoke] = allowed;
+    }
+
+    function setFirstLossLayer(
+        address layer
+    ) external {
+        FIRST_LOSS_LAYER = layer;
     }
 
     function setFunded(
