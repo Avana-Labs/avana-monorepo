@@ -1,4 +1,4 @@
-import { mintConvexJwt, resolveIssuer } from "@/app/lib/siwe/jwt"
+import { mintDevConvexJwt, resolveIssuer } from "@/app/lib/siwe/jwt"
 import { shouldUseOpenGateSession, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
@@ -55,6 +55,6 @@ export async function POST(req: Request) {
   }
 
   const wallet = TEST_MODE_WALLET_ADDRESS.toLowerCase()
-  const token = mintConvexJwt(wallet, issuer)
+  const token = mintDevConvexJwt(wallet, issuer)
   return Response.json({ token, wallet, issuer })
 }

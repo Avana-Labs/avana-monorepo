@@ -1,5 +1,6 @@
 import crypto from "node:crypto"
 import { cookies } from "next/headers"
+import { issueSiweNonce } from "@/app/lib/siwe/session-store"
 import { assertSameOriginRead, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
 export const dynamic = "force-dynamic"
@@ -17,6 +18,10 @@ export async function GET(request: Request) {
   }
 
   const nonce = crypto.randomBytes(16).toString("hex")
+  const stored = await issueSiweNonce(nonce, Date.now() + 600_000)
+  if (!stored && process.env.NODE_ENV === "production") {
+    return Response.json({ error: "session store unavailable" }, { status: 503 })
+  }
   const jar = await cookies()
   jar.set("siwe-nonce", nonce, {
     httpOnly: true,

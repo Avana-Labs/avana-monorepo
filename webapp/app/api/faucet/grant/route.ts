@@ -1,5 +1,5 @@
 import { cookies } from "next/headers"
-import { verifySiweSessionJwt } from "@/app/lib/siwe/jwt"
+import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
 import { assertSameOrigin, assertSameOriginRead } from "../../_lib/request-guards"
 
 export const dynamic = "force-dynamic"
@@ -22,7 +22,7 @@ function faucetUrl(): string | null {
 
 async function sessionWallet(): Promise<string | null> {
   const session = (await cookies()).get("avana_siwe")?.value
-  return (session ? verifySiweSessionJwt(session) : null)?.wallet ?? null
+  return (await readActiveSiweSession(session))?.wallet ?? null
 }
 
 async function relay(response: Response): Promise<Response> {

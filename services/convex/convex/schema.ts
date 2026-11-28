@@ -790,6 +790,14 @@ export default defineSchema({
     .index("by_wallet", ["wallet", "issuedAt"])
     .index("by_expiry", ["expiresAt"]),
 
+  /** Single-use SIWE nonces. The cookie is not the record: `consumeNonce` deletes the row. */
+  siweNonces: defineTable({
+    nonce: v.string(),
+    expiresAt: v.number(),
+  })
+    .index("by_nonce", ["nonce"])
+    .index("by_expiry", ["expiresAt"]),
+
   rateLimitBuckets: defineTable({
     key: v.string(),
     count: v.number(),

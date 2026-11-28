@@ -4,7 +4,7 @@ import { v } from "convex/values"
 import { ASK_AI_CONFIG, ASK_AI_WALLET_REQUIRED } from "./lib/askAI/config"
 import type { AskAIMarketSource } from "./lib/askAI/providers/contracts"
 import { internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server"
-import { getAuthedWallet } from "./walletAuth"
+import { getSessionWallet } from "./walletAuth"
 import { loadWorld, snapshotRows } from "./model.ts"
 import type { Id } from "./_generated/dataModel"
 
@@ -64,8 +64,8 @@ export const aaveWalletForTurn = internalQuery({
  */
 const WALLET_DATA_UNAVAILABLE = "Wallet positions are not available yet in Ask AI. Avana reads them from the chain, which is coming soon."
 
-async function walletDataUnavailable(ctx: Pick<QueryCtx | MutationCtx, "auth">) {
-  const wallet = await getAuthedWallet(ctx)
+async function walletDataUnavailable(ctx: PortfolioReadCtx) {
+  const wallet = await getSessionWallet(ctx)
   if (!wallet) return { walletRequired: true as const, message: ASK_AI_WALLET_REQUIRED }
   return { unavailable: true as const, message: WALLET_DATA_UNAVAILABLE }
 }

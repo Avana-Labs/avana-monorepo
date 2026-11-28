@@ -1,7 +1,8 @@
 import { cookies } from "next/headers"
 import type { Hex } from "viem"
 import { checkSiweMessage } from "@/app/lib/siwe/verify-message"
-import { mintSiweSessionJwt, resolveIssuer } from "@/app/lib/siwe/jwt"
+import { mintSiweSession, resolveIssuer } from "@/app/lib/siwe/jwt"
+import { allowsStorelessSession, consumeSiweNonce, openSiweSession, sessionIdOf } from "@/app/lib/siwe/session-store"
 import { verifySiweSignature } from "@/app/lib/siwe/signature"
 import { APP_CHAIN_IDS } from "@/app/lib/web3/target-chain"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
@@ -50,12 +51,18 @@ export async function POST(req: Request) {
   if (!signatureIsValid) {
     return Response.json({ error: "signature does not match address" }, { status: 401 })
   }
+  if (!(await consumeSiweNonce(expectedNonce))) {
+    return Response.json({ error: "invalid or expired nonce" }, { status: 401 })
+  }
 
   // Single-use: burn the nonce so the signed message can't be replayed.
   jar.delete("siwe-nonce")
 
   const issuer = resolveIssuer(new URL(req.url).origin)
-  const session = mintSiweSessionJwt(address, issuer)
+  const { token: session, jti } = mintSiweSession(address, issuer)
+  if (!allowsStorelessSession() && !(await openSiweSession(sessionIdOf(jti), address.toLowerCase(), Date.now() + 7 * 24 * 60 * 60 * 1000))) {
+    return Response.json({ error: "session store unavailable" }, { status: 503 })
+  }
   jar.set("avana_siwe", session, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

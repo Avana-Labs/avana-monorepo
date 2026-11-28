@@ -9,7 +9,7 @@ import { v } from "convex/values";
 import { codedError } from "./codedError";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
-import { getAuthedWallet } from "./walletAuth";
+import { getSessionWallet } from "./walletAuth";
 
 /** The starting equity the reference grant gives each wallet (USD). */
 export const STARTER_EQUITY_USD = 1_000_000;
@@ -60,7 +60,7 @@ export function deriveTier(wallet: string, min: number, max: number): { tier: nu
 
 /** The signed-in wallet, which must be the one the call names. */
 async function requireWallet(ctx: QueryCtx | MutationCtx, wallet: string): Promise<string> {
-  const authed = await getAuthedWallet(ctx);
+  const authed = await getSessionWallet(ctx);
   if (!authed || authed !== wallet.toLowerCase()) throw codedError("UNAUTHENTICATED: connect this wallet and sign in to continue.");
   return authed;
 }

@@ -4,7 +4,7 @@ const WALLET = "0x00000000000000000000000000000000000A11cE"
 let session: string | undefined = "session-jwt"
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (session ? { value: session } : undefined) }) }))
-vi.mock("@/app/lib/siwe/jwt", () => ({ verifySiweSessionJwt: (t: string) => (t === "session-jwt" ? { wallet: WALLET, exp: 0 } : null) }))
+vi.mock("@/app/lib/siwe/session-store", () => ({ readActiveSiweSession: async (t?: string) => (t === "session-jwt" ? { wallet: WALLET } : null) }))
 vi.mock("../../_lib/request-guards", () => ({ assertSameOrigin: () => true, assertSameOriginRead: () => true }))
 
 const { GET, POST } = await import("../grant/route")

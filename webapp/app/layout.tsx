@@ -12,7 +12,7 @@ import { ThemeProvider } from "./components/theme-provider"
 import { DisplayPreferencesProvider } from "./components/display-preferences"
 import { WalletGateProvider } from "./lib/web3/wallet-gate"
 import { SiweServerSessionProvider } from "./lib/siwe/use-siwe-auth"
-import { verifySiweSessionJwt } from "./lib/siwe/jwt"
+import { readActiveSiweSession } from "./lib/siwe/session-store"
 import { Web3ProviderBoundary } from "./lib/web3/web3-provider-boundary"
 import { PageLoadingBar } from "./components/page-loading-bar"
 import { ScrollResetOnNavigate } from "./components/scroll-reset-on-navigate"
@@ -162,11 +162,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const initialTokenPrices = await loadServerTokenPrices()
   // Per-request CSP nonce (set by middleware) for the inline theme-bootstrap script below.
   const nonce = (await headers()).get("x-nonce") ?? undefined
-  // Server-owned HttpOnly SIWE session. Re-verifying it here (signature + expiry, no network)
-  // tells us whether this visitor is signed in; only the wallet metadata is handed to the client.
+  // Hydrate signed-in state only from a live browser session; only wallet metadata goes to the client.
   const jar = await cookies()
   const sessionJwt = jar.get("avana_siwe")?.value
-  const verified = sessionJwt ? verifySiweSessionJwt(sessionJwt) : null
+  const verified = await readActiveSiweSession(sessionJwt)
   const serverSession = verified ? { wallet: verified.wallet } : null
   // The onboarding gate's "done" hint for this browser, trusted only when it names the verified
   // session wallet, so the product is server-rendered for returning users while a different/new

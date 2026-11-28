@@ -18,7 +18,7 @@ import { components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { ASK_AI_CONFIG } from "./lib/askAI/config"
-import { getAuthedWallet } from "./walletAuth"
+import { getAuthedWallet, getSessionIdentity } from "./walletAuth"
 import { recordTurnOutcome } from "./askAITelemetry"
 
 type AskAICtx = QueryCtx | MutationCtx
@@ -302,7 +302,7 @@ function titleFromPrompt(prompt: string) {
 }
 
 async function requireOwnerSubject(ctx: AskAICtx): Promise<string> {
-  const identity = await ctx.auth.getUserIdentity()
+  const identity = await getSessionIdentity(ctx)
   if (!identity?.subject) throw new Error("Ask AI session required")
   return identity.subject
 }
