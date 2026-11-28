@@ -46,7 +46,10 @@ ponder.on("RiskModule:PoolListed", async ({ event, context }) => {
   const a = event.args;
   const { integrationId, kind } = integrationOf(p.chainId, event.log.address);
   const row = { spoke: a.spoke, listingTick: Number(a.listingTick), ltvBps: Number(a.ltvBps), lastBlock: p.blockNumber };
-  for (const marketId of [a.fullRange, a.customRange]) await context.db.update(schema.market, { chainId: p.chainId, integrationId, marketId }).set(row);
+  // A re-listing names the existing Full range market, whose Spoke, listing tick and LTV stay those of its own listing.
+  const full = await context.db.find(schema.market, { chainId: p.chainId, integrationId, marketId: a.fullRange });
+  const ids = full?.spoke ? [a.customRange] : [a.fullRange, a.customRange];
+  for (const marketId of ids) await context.db.update(schema.market, { chainId: p.chainId, integrationId, marketId }).set(row);
   // The pool's series start here. A Uniswap v4 pool is a PoolId the PoolManager handlers follow; a concentrated-
   // liquidity pool is the address in the key, whose fee is read once (a dynamic-fee pool is re-read by the sampler).
   if (kind === "uniswap-v4") {

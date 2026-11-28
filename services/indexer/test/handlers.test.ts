@@ -107,6 +107,21 @@ describe("markets", () => {
     ]);
   });
 
+  it("leaves the Full range market as it was listed when the pool is listed again", async () => {
+    // A re-listing adds only a Custom range market (9); PoolListed names the existing Full range market (7).
+    const run = await listedRun();
+    await run.deliverAll([
+      { source: "RiskModule", event: "MarketListed", args: { marketId: 9n, pool: POOL, kind: 1, bandLower: 400, bandUpper: 600, unitDecimals: 18 }, address: V3.riskModule, block: 6n, logIndex: 0 },
+      { source: "RiskModule", event: "PoolListed", args: { pool: POOL, spoke: addr(0xb1), fullRange: 7n, customRange: 9n, listingTick: 500, ltvBps: 8_000 }, address: V3.riskModule, block: 6n, logIndex: 1 },
+    ]);
+    const rows = run.store.rows(schema.market).map((m) => [m.marketId, m.spoke, m.listingTick, m.ltvBps]);
+    expect(rows.sort((a, b) => Number(a[0]) - Number(b[0]))).toEqual([
+      [7n, lower(SPOKE), 0, 9_000],
+      [8n, lower(SPOKE), 0, 9_000],
+      [9n, lower(addr(0xb1)), 500, 8_000],
+    ]);
+  });
+
   it("refuses a RiskModule the manifest does not list", async () => {
     const run = new Run();
     await expect(run.deliver({ ...listed(5n)[0]!, address: addr(0x999) })).rejects.toThrow(/not in the manifest/);
