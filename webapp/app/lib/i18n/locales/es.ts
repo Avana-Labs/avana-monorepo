@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Sign out everywhere": "Cerrar sesión en todos los dispositivos",
+  "Could not sign out. Try again.": "No se pudo cerrar la sesión. Inténtalo de nuevo.",
   "No data available yet.": "Aún no hay datos disponibles.",
   Local: "Red local",
   "Supply collateral, borrow against it, resupply the borrowed capital, and repeat until your risk limit.":
