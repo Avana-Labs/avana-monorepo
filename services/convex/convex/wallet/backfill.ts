@@ -4,7 +4,7 @@
 // of logs, so a wallet that began earlier has no "Member since" and no first-action quests until this reads the indexer's
 // history (the same endpoint as `wallet.history.older`), once per wallet and chain, and records what it shows (lib/
 // backfill.ts, backfillStore.ts). It awards only what the wallet's own on-chain activity earned, under the same keys as
-// the live logs, and is public like the history it reads: its cost is bounded by the history rate limits.
+// the live logs. Only the signed-in wallet may start it, with a separate budget from interactive history reads.
 
 import { v } from "convex/values";
 import type { HistoryPage } from "@avana/services-common/export";
@@ -26,6 +26,7 @@ export const run = action({
   handler: async (ctx, { wallet }): Promise<{ status: BackfillStatus }> => {
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     const w = wallet.toLowerCase();
+    if (!(await ctx.runMutation(internal.wallet.history.hit, { scope: "backfill", wallet: w }))) return { status: "rateLimited" };
     const chains = await ctx.runQuery(internal.wallet.backfillStore.plan, { wallet: w });
     for (const c of chains) {
       if (c.done) continue;
@@ -36,8 +37,6 @@ export const run = action({
       let truncated = false;
       try {
         for (;;) {
-          if (!(await ctx.runMutation(internal.wallet.history.hit, { key: "history:*", limit: 600 }))) return { status: "rateLimited" };
-          if (!(await ctx.runMutation(internal.wallet.history.hit, { key: `history:${w}`, limit: 20 }))) return { status: "rateLimited" };
           const page: HistoryPage = await exportClient().history(c.chainId, w, before, PAGE_SIZE);
           facts = addRecords(facts, page.records, w, (spoke, reserveId) => prices.get(`${spoke}:${reserveId}`) ?? null);
           pages += 1;

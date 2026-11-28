@@ -22,16 +22,18 @@ import { exportClient } from "../lib/exportClient.ts";
 import { rpcClient } from "../lib/rpc.ts";
 import { loadWorld } from "../model.ts";
 import { type WalletActivityRow, olderActivityRow } from "./activity.ts";
+import { requireWalletSession } from "../walletAuth";
 
 const PAGE_SIZE = 100;
-const PER_WALLET_PER_MINUTE = 20;
-const ALL_PER_MINUTE = 600;
 const MINUTE_MS = 60_000;
+const READS_PER_MINUTE = { live: 30, history: 20, backfill: 1 } as const;
 
-/** One hit on a fixed one-minute bucket; false once the bucket is full. */
+/** Charge a wallet's own budget, with authentication and the increment in one transaction. */
 export const hit = internalMutation({
-  args: { key: v.string(), limit: v.number() },
-  handler: async (ctx, { key, limit }) => {
+  args: { scope: v.union(v.literal("live"), v.literal("history"), v.literal("backfill")), wallet: v.string() },
+  handler: async (ctx, { scope, wallet }) => {
+    const owner = await requireWalletSession(ctx, wallet);
+    const key = `wallet-read:${scope}:${owner}`;
     const now = Date.now();
     const row = await ctx.db.query("rateLimitBuckets").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (!row || row.resetAt <= now) {
@@ -39,7 +41,7 @@ export const hit = internalMutation({
       else await ctx.db.insert("rateLimitBuckets", { key, count: 1, resetAt: now + MINUTE_MS });
       return true;
     }
-    if (row.count >= limit) return false;
+    if (row.count >= READS_PER_MINUTE[scope]) return false;
     await ctx.db.patch(row._id, { count: row.count + 1 });
     return true;
   },
@@ -142,10 +144,9 @@ export const older = action({
   handler: async (ctx, { chainId, wallet, before, rows }): Promise<OlderHistory> => {
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     if (before !== undefined && !/^\d+$/.test(before)) throw new Error("before is a decimal block number");
-    if (!(await ctx.runQuery(internal.ingest.apply.state, { chainId })).deployment) throw new Error(`chain ${chainId} is not served`);
     const w = wallet.toLowerCase();
-    if (!(await ctx.runMutation(internal.wallet.history.hit, { key: "history:*", limit: ALL_PER_MINUTE }))) return { status: "rateLimited" };
-    if (!(await ctx.runMutation(internal.wallet.history.hit, { key: `history:${w}`, limit: PER_WALLET_PER_MINUTE }))) return { status: "rateLimited" };
+    if (!(await ctx.runMutation(internal.wallet.history.hit, { scope: "history", wallet: w }))) return { status: "rateLimited" };
+    if (!(await ctx.runQuery(internal.ingest.apply.state, { chainId })).deployment) throw new Error(`chain ${chainId} is not served`);
 
     let page: HistoryPage;
     try {

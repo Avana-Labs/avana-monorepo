@@ -1,8 +1,8 @@
 import { renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const { run } = vi.hoisted(() => ({ run: vi.fn(async (..._args: unknown[]) => ({ status: "done" })) }))
-vi.mock("convex/react", () => ({ useAction: () => run }))
+const { run, auth } = vi.hoisted(() => ({ run: vi.fn(async (..._args: unknown[]) => ({ status: "done" })), auth: { isAuthenticated: true } }))
+vi.mock("convex/react", () => ({ useAction: () => run, useConvexAuth: () => auth }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
 
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
@@ -18,9 +18,20 @@ const rewards = (historyChecked: boolean): WalletRewards => ({
   activeRedemptions: [],
 })
 
-beforeEach(() => run.mockClear())
+beforeEach(() => {
+  run.mockClear()
+  auth.isAuthenticated = true
+})
 
 describe("history backfill trigger", () => {
+  it("waits for Convex authentication and starts when it is ready", () => {
+    auth.isAuthenticated = false
+    const { rerender } = renderHook(() => useHistoryBackfill(WALLET, rewards(false)))
+    expect(run).not.toHaveBeenCalled()
+    auth.isAuthenticated = true
+    rerender()
+    expect(run).toHaveBeenCalledTimes(1)
+  })
   it("reads the history once when it has not been read, for the lower-case wallet", () => {
     const { rerender } = renderHook(({ r }) => useHistoryBackfill(WALLET, r), { initialProps: { r: rewards(false) } })
     rerender({ r: rewards(false) })

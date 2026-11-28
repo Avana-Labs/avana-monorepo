@@ -14,8 +14,6 @@ import { action, internalQuery } from "../_generated/server";
 import { type AccountSummary, type AccountViewLike, accountSummary } from "../lib/accounts.ts";
 import { rpcClient } from "../lib/rpc.ts";
 
-const PER_WALLET_PER_MINUTE = 30;
-const ALL_PER_MINUTE = 1_200;
 /** Markets one request reads at most; a wallet with more accounts is read in the order they were opened. */
 const MAX_MARKETS = 32;
 
@@ -58,8 +56,7 @@ export const accounts = action({
       throw new Error(`marketIds are up to ${MAX_MARKETS} markets, each integrationId:marketId or a decimal id`);
     }
     const w = wallet.toLowerCase() as Hex;
-    if (!(await ctx.runMutation(internal.wallet.history.hit, { key: "live:*", limit: ALL_PER_MINUTE }))) return { status: "rateLimited" };
-    if (!(await ctx.runMutation(internal.wallet.history.hit, { key: `live:${w}`, limit: PER_WALLET_PER_MINUTE }))) return { status: "rateLimited" };
+    if (!(await ctx.runMutation(internal.wallet.history.hit, { scope: "live", wallet: w }))) return { status: "rateLimited" };
     const known = await ctx.runQuery(internal.wallet.live.marketsOf, { chainId, wallet: w });
     if (!known.served) throw new Error(`chain ${chainId} is not served`);
     const named = marketIds ?? known.marketIds;

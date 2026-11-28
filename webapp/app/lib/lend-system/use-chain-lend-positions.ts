@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef } from "react"
-import { useAction, useQuery } from "convex/react"
+import { useAction, useConvexAuth, useQuery } from "convex/react"
 import type { Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
@@ -40,6 +40,7 @@ export function requestLendPositionsRefresh() {
  * current supply.
  */
 export function useChainLendPositions(walletId: string) {
+  const { isAuthenticated } = useConvexAuth()
   const session = useLendSessionContext()
   const { hydratePositions } = session
   const wallet = isAddress(walletId) ? walletId : undefined
@@ -67,7 +68,7 @@ export function useChainLendPositions(walletId: string) {
   )
 
   useEffect(() => {
-    if (!wallet || !hubAssets) return
+    if (!isAuthenticated || !wallet || !hubAssets) return
     let cancelled = false
     const chains = [...new Set(hubAssets.map((a) => a.chainId))]
     void Promise.all(chains.map((chainId) => readFullHistory(older, chainId, wallet))).then((histories) => {
@@ -84,7 +85,7 @@ export function useChainLendPositions(walletId: string) {
       cancelled = true
     }
     // hubAssets is read through marketsKey: its markets, not its live numbers, decide the principal.
-  }, [wallet, marketsKey, latestLendKeys, older])
+  }, [wallet, marketsKey, latestLendKeys, older, isAuthenticated])
 
   // The latest Hub assets, read at each tick: a Convex update of their live numbers does not restart the timer or
   // trigger an extra chain read; a change of markets (marketsKey) does.

@@ -66,6 +66,49 @@ describe("intents", () => {
   });
 });
 
+describe("wallet read limits", () => {
+  test("anonymous and other wallets cannot spend the owner's budget for any of the three actions", async () => {
+    const t = convexTest(schema, modules);
+    const requests = [
+      (client: Pick<typeof t, "action">) => client.action(api.wallet.live.accounts, { chainId: 1, wallet: WALLET }),
+      (client: Pick<typeof t, "action">) => client.action(api.wallet.history.older, { chainId: 1, wallet: WALLET }),
+      (client: Pick<typeof t, "action">) => client.action(api.wallet.backfill.run, { wallet: WALLET }),
+    ];
+    const stranger = t.withIdentity({ subject: OTHER });
+    for (const request of requests) {
+      await expect(request(t)).rejects.toThrow(/UNAUTHENTICATED/);
+      await expect(request(stranger)).rejects.toThrow(/WALLET_MISMATCH/);
+    }
+    expect(await t.run((ctx) => ctx.db.query("rateLimitBuckets").collect())).toEqual([]);
+  });
+
+  test("old global and public wallet buckets cannot limit an owner; wallets and backfill have independent budgets", async () => {
+    const t = convexTest(schema, modules);
+    await t.run(async (ctx) => {
+      const keys = ["live:*", "history:*", `live:${WALLET}`, `history:${WALLET}`, `wallet-read:history:${OTHER}`];
+      for (const key of keys) await ctx.db.insert("rateLimitBuckets", { key, count: 1_000, resetAt: Date.now() + 60_000 });
+    });
+    const me = t.withIdentity({ subject: WALLET });
+    await expect(me.action(api.wallet.live.accounts, { chainId: 1, wallet: WALLET })).rejects.toThrow(/not served/);
+    await expect(me.action(api.wallet.history.older, { chainId: 1, wallet: WALLET })).rejects.toThrow(/not served/);
+    expect(await me.action(api.wallet.backfill.run, { wallet: WALLET })).toEqual({ status: "done" });
+    expect(await me.action(api.wallet.backfill.run, { wallet: WALLET })).toEqual({ status: "rateLimited" });
+    await expect(me.action(api.wallet.history.older, { chainId: 1, wallet: WALLET })).rejects.toThrow(/not served/);
+  });
+});
+
+describe("SIWE nonces", () => {
+  test("a nonce is consumed once and a replay is refused", async () => {
+    const t = convexTest(schema, modules);
+    const nonce = "ab".repeat(16);
+    const expiresAt = Date.now() + 60_000;
+    expect(await t.mutation(api.siweSessions.issueNonce, { secret, nonce, expiresAt })).toEqual({ issued: true });
+    expect(await t.mutation(api.siweSessions.consumeNonce, { secret, nonce })).toEqual({ consumed: true });
+    expect(await t.mutation(api.siweSessions.consumeNonce, { secret, nonce })).toEqual({ consumed: false });
+    await expect(t.mutation(api.siweSessions.issueNonce, { secret: "nope", nonce, expiresAt })).rejects.toThrow(/UNAUTHORIZED/);
+  });
+});
+
 describe("SIWE sessions", () => {
   const future = () => Date.now() + 60 * 60 * 1000;
 
@@ -87,13 +130,56 @@ describe("SIWE sessions", () => {
     expect(await t.query(api.siweSessions.status, { secret, sessionId: SID })).toMatchObject({ active: false, wallet: WALLET });
   });
 
+  test("profiles, onboarding and support stop with the session too", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: future() });
+    const me = t.withIdentity({ subject: WALLET, sid: SID } as never);
+    expect(await me.query(api.wallet.profiles.getMine, {})).toBeNull();
+    await t.mutation(api.siweSessions.revoke, { secret, sessionId: SID });
+    await expect(me.query(api.wallet.profiles.getMine, {})).rejects.toThrow(/SESSION_ENDED/);
+    await expect(me.query(api.onboarding.getOnboardingGateState, { wallet: WALLET })).rejects.toThrow(/SESSION_ENDED/);
+    await expect(me.mutation(api.support.submitSupportRequest, { category: "other", topic: "t", message: "m" })).rejects.toThrow(/SESSION_ENDED/);
+  });
+
+  test("Ask AI and wallet actions stop with the session; legacy browser tokens cannot bypass the check", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: future() });
+    const me = t.withIdentity({ subject: WALLET, scope: "wallet", sid: SID });
+    expect(await me.query(api.askAI.list, {})).toEqual([]);
+    await t.mutation(api.siweSessions.revoke, { secret, sessionId: SID });
+    await expect(me.query(api.askAI.list, {})).rejects.toThrow(/SESSION_ENDED/);
+    await expect(me.query(api.askAITools.portfolio, {})).rejects.toThrow(/SESSION_ENDED/);
+    await expect(me.action(api.wallet.backfill.run, { wallet: WALLET })).rejects.toThrow(/SESSION_ENDED/);
+    await expect(t.withIdentity({ subject: WALLET, scope: "wallet" }).query(api.askAI.list, {})).rejects.toThrow(/SESSION_ENDED/);
+    expect(await t.withIdentity({ subject: "ask-guest:example" }).query(api.askAI.list, {})).toEqual([]);
+  });
+
+  test("prune clears a backlog larger than one batch", async () => {
+    vi.useFakeTimers();
+    try {
+      const t = convexTest(schema, modules);
+      const old = Date.now() - 2 * 24 * 60 * 60 * 1000;
+      await t.run(async (ctx) => {
+        for (let i = 0; i < 501; i++) await ctx.db.insert("siweNonces", { nonce: i.toString(16).padStart(32, "0"), expiresAt: old });
+      });
+      await t.mutation(internal.siweSessions.prune, {});
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(await t.run((ctx) => ctx.db.query("siweNonces").collect())).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("sign out everywhere revokes every open session, and bounds are enforced", async () => {
     const t = convexTest(schema, modules);
     for (const sid of ["d".repeat(64), "e".repeat(64)]) await t.mutation(api.siweSessions.open, { secret, sessionId: sid, wallet: WALLET, expiresAt: future() });
-    expect(await t.mutation(api.siweSessions.revokeWallet, { secret, wallet: WALLET })).toEqual({ revoked: 2 });
+    const old = "d".repeat(64);
+    expect(await t.mutation(api.siweSessions.revokeWallet, { secret, sessionId: old })).toEqual({ active: true, revoked: 2 });
     await expect(t.mutation(api.siweSessions.open, { secret, sessionId: "F".repeat(64), wallet: WALLET, expiresAt: future() })).rejects.toThrow(/SHA-256/);
     await expect(t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: Date.now() + 8 * 24 * 60 * 60 * 1000 })).rejects.toThrow(/7 days/);
     await t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: future() });
+    expect(await t.mutation(api.siweSessions.revokeWallet, { secret, sessionId: old })).toEqual({ active: false, revoked: 0 });
+    expect(await t.query(api.siweSessions.status, { secret, sessionId: SID })).toMatchObject({ active: true });
     await expect(t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: OTHER, expiresAt: future() })).rejects.toThrow(/another wallet/);
   });
 });

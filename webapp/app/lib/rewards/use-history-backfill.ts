@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useRef } from "react"
-import { useAction } from "convex/react"
+import { useAction, useConvexAuth } from "convex/react"
 import { isAddress } from "viem"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
@@ -21,12 +21,13 @@ export function useHistoryBackfill(walletId: string | null | undefined, rewards:
 
 function useLiveHistoryBackfill(walletId: string | null | undefined, rewards: WalletRewards | undefined): void {
   const run = useAction(api.wallet.backfill.run)
+  const { isAuthenticated } = useConvexAuth()
   const started = useRef<string | null>(null)
   const checked = rewards?.historyChecked
   useEffect(() => {
     const wallet = walletId && isAddress(walletId, { strict: false }) ? walletId.toLowerCase() : null
-    if (!wallet || checked !== false || started.current === wallet) return
+    if (!isAuthenticated || !wallet || checked !== false || started.current === wallet) return
     started.current = wallet
     void run({ wallet }).catch(() => {})
-  }, [walletId, checked, run])
+  }, [walletId, checked, isAuthenticated, run])
 }

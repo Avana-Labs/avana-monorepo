@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useAction, usePaginatedQuery, useQuery } from "convex/react"
+import { useAction, useConvexAuth, usePaginatedQuery, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -53,6 +53,7 @@ export function useWalletActivity(walletId: string | null | undefined): WalletAc
 
 function useLiveWalletActivity(walletId: string | null | undefined): WalletActivity {
   const wallet = walletId && isAddress(walletId) ? walletId.toLowerCase() : null
+  const { isAuthenticated } = useConvexAuth()
   const { results, status, loadMore } = usePaginatedQuery(
     api.wallet.activity.listForWallet,
     wallet ? { wallet } : "skip",
@@ -78,7 +79,7 @@ function useLiveWalletActivity(walletId: string | null | undefined): WalletActiv
   )
 
   const loadOlder = useCallback(async () => {
-    if (!wallet || olderPending.length === 0 || inFlight.current) return
+    if (!isAuthenticated || !wallet || olderPending.length === 0 || inFlight.current) return
     inFlight.current = true
     setOlderLoading(true)
     const pages = await Promise.all(
@@ -104,7 +105,7 @@ function useLiveWalletActivity(walletId: string | null | undefined): WalletActiv
       })
       return { wallet, cursors, rows }
     })
-  }, [wallet, olderPending, olderOfWallet.cursors, older])
+  }, [isAuthenticated, wallet, olderPending, olderOfWallet.cursors, older])
 
   const rows = useMemo(() => {
     const recent = results as readonly WalletActivityRowLike[]
@@ -126,13 +127,13 @@ function useLiveWalletActivity(walletId: string | null | undefined): WalletActiv
             rows,
             isLoading: status === "LoadingFirstPage",
             isLoadingMore: olderLoading,
-            hasMore: status === "CanLoadMore" || (exhausted && chains !== undefined && olderPending.length > 0),
+            hasMore: status === "CanLoadMore" || (isAuthenticated && exhausted && chains !== undefined && olderPending.length > 0),
             loadMore: () => {
               if (status === "CanLoadMore") loadMore(WALLET_ACTIVITY_PAGE_SIZE)
               else if (exhausted) void loadOlder()
             },
           }
         : NONE,
-    [wallet, rows, status, exhausted, chains, olderPending.length, olderLoading, loadMore, loadOlder],
+    [wallet, rows, status, exhausted, chains, olderPending.length, olderLoading, isAuthenticated, loadMore, loadOlder],
   )
 }
