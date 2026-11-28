@@ -26,7 +26,7 @@ struct Swap {
 library SwapCalls {
     using SafeERC20 for IERC20;
 
-    /// @notice A swap targets this contract, an address with no code, or an address on the forbidden list.
+    /// @notice A swap targets this contract, an address with no code, an ERC-20, or an address on the forbidden list.
     error ForbiddenTarget(address target);
     /// @notice `amountInOffset` does not leave room for 32 bytes inside `data`.
     error InvalidOffset(uint256 index, uint256 offset);
@@ -77,6 +77,10 @@ library SwapCalls {
         for (uint256 j; j < forbidden.length; ++j) {
             if (target == forbidden[j]) revert ForbiddenTarget(target);
         }
+        // A token target can be told to `approve`, and that allowance outlives the call. Anything answering
+        // `balanceOf` is refused, so a route reaches pools through routers, not LP-token contracts such as v2 pairs.
+        (bool isToken, bytes memory ret) = target.staticcall(abi.encodeCall(IERC20.balanceOf, (address(this))));
+        if (isToken && ret.length >= 32) revert ForbiddenTarget(target);
         // forge-lint: disable-end(require-revert-in-loop)
     }
 }
