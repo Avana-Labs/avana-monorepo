@@ -40,6 +40,29 @@ async function served(t: ReturnType<typeof convexTest>) {
 }
 
 describe("intents", () => {
+  test("records status transitions and exposes the trail only to the wallet that submitted it", async () => {
+    const t = convexTest(schema, modules);
+    await served(t);
+    const me = t.withIdentity({ subject: WALLET });
+    const request = { wallet: WALLET, chainId: 1, txHash: TX };
+    const { id } = await me.mutation(api.intents.submit, { ...request, kind: "repay" });
+    await t.mutation(internal.intents.apply, {
+      id, expected: "pending", next: { status: "failed", blockNumber: "123", blockHash: TX },
+    });
+    await t.mutation(internal.intents.apply, { id, expected: "failed", next: null });
+    await t.mutation(internal.intents.apply, { id, expected: "failed", next: { status: "pending" } });
+    const trail = await me.query(api.intents.auditTrail, request);
+    expect(trail).toMatchObject([
+      { status: "pending", at: expect.any(Number) },
+      { status: "failed", at: expect.any(Number), blockNumber: "123" },
+      { status: "pending", at: expect.any(Number) },
+    ]);
+    await expect(t.query(api.intents.auditTrail, request)).rejects.toThrow(/UNAUTHENTICATED/);
+    const stranger = t.withIdentity({ subject: OTHER });
+    await expect(stranger.query(api.intents.auditTrail, request)).rejects.toThrow(/WALLET_MISMATCH/);
+    expect(await stranger.query(api.intents.auditTrail, { ...request, wallet: OTHER })).toBeNull();
+  });
+
   test("the signed-in wallet records a hash once and reads it with its explorer link", async () => {
     const t = convexTest(schema, modules);
     await served(t);

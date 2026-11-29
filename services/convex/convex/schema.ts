@@ -758,6 +758,13 @@ export default defineSchema({
     blockNumber: v.optional(dec),
     blockHash: v.optional(hex),
     finalizedAt: v.optional(v.number()),
+    /** Recent status observations, visible only to the wallet that recorded the intent. */
+    observations: v.optional(v.array(v.object({
+      status: v.string(),
+      at: v.number(),
+      blockNumber: v.optional(dec),
+      finalizedAt: v.optional(v.number()),
+    }))),
     /** False once the state is final; the tracker reads open intents, least recently checked first. */
     open: v.boolean(),
     checkedAt: v.number(),

@@ -27,6 +27,16 @@ import { requireWalletSession } from "./walletAuth";
 const TX_HASH = /^0x[0-9a-f]{64}$/;
 /** Open intents read per tracker run and chain; the rest wait for the next run. */
 const TRACK_BATCH = 50;
+const MAX_OBSERVATIONS = 32;
+
+/** Records only the fields needed to explain a change in transaction status. */
+function observation(state: Pick<IntentState, "status" | "blockNumber" | "finalizedAt">, at: number) {
+  return {
+    status: state.status, at,
+    ...(state.blockNumber ? { blockNumber: state.blockNumber } : {}),
+    ...(state.finalizedAt !== undefined ? { finalizedAt: state.finalizedAt } : {}),
+  };
+}
 
 /** A scheduled tracker run that has not scheduled the next after this long is taken as lost and scheduled again. */
 export const TRACKER_LOST_MS = 5 * 60_000;
@@ -109,6 +119,19 @@ export const open = internalQuery({
   handler: async (ctx, { chainId }) => ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).order("asc").take(TRACK_BATCH),
 });
 
+/** Returns a wallet's recorded transitions for one submitted transaction. */
+export const auditTrail = query({
+  args: { wallet: v.string(), chainId: v.number(), txHash: v.string() },
+  handler: async (ctx, { wallet, chainId, txHash }) => {
+    const owner = await requireWalletSession(ctx, wallet);
+    const hash = txHash.toLowerCase();
+    if (!TX_HASH.test(hash)) return null;
+    const row = await ctx.db.query("intents").withIndex("by_tx", (q) => q.eq("chainId", chainId).eq("txHash", hash)).unique();
+    if (!row || row.wallet !== owner) return null;
+    return row.observations ?? [observation(row, row.updatedAt)];
+  },
+});
+
 export const isIndexed = internalQuery({
   args: { chainId: v.number(), txHash: v.string() },
   handler: async (ctx, { chainId, txHash }) => (await ctx.db.query("ingestedLogs").withIndex("by_tx", (q) => q.eq("txHash", txHash)).collect()).some((l) => l.chainId === chainId),
@@ -132,7 +155,9 @@ export const apply = internalMutation({
     }
     const status = next.status as IntentStatus;
     const { _id, _creationTime, blockNumber: _b, blockHash: _h, finalizedAt: _f, ...rest } = row;
-    await ctx.db.replace(id, { ...rest, ...next, status, open: !isFinal(status, next.finalizedAt), checkedAt: now, updatedAt: now });
+    const history = row.observations ?? [observation(row, row.updatedAt)];
+    const observations = [...history, observation({ ...next, status }, now)].slice(-MAX_OBSERVATIONS);
+    await ctx.db.replace(id, { ...rest, ...next, status, observations, open: !isFinal(status, next.finalizedAt), checkedAt: now, updatedAt: now });
     // The transaction is on chain: it completes the quest of its kind (a failed or dropped one does not).
     if (status === "included" || status === "indexed" || status === "confirmed") {
       await awardQuestForIntent(ctx, row.wallet, row.kind, now);
