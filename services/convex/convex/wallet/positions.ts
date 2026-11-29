@@ -5,8 +5,9 @@
 // and what they held at the last sample.
 
 import { v } from "convex/values";
-import { query } from "../_generated/server";
-import { type World, loadWorld, priceAsset } from "../model.ts";
+import { query, type QueryCtx } from "../_generated/server";
+import { type World, loadWorld, priceAsset, symbolOf } from "../model.ts";
+import { getSessionWallet } from "../walletAuth";
 
 export const listForWallet = query({
   args: { wallet: v.string() },
@@ -33,14 +34,75 @@ export const borrowAccounts = query({
   handler: async (ctx, { wallet }) => {
     const owner = wallet.toLowerCase();
     const rows = await ctx.db.query("accounts").withIndex("by_wallet", (q) => q.eq("wallet", owner)).collect();
-    const w = await loadWorld(ctx);
-    const deployments = await ctx.db.query("deployments").collect();
-    // The replaced core's Lens is gone: `lenses` stays empty for the web app until it reads `adapters`, each chain's
-    // AaveAdapters (one per integration; `accountOf(wallet, marketId)` gives the account).
-    const adapters = deployments.flatMap((d) => (d.integrations ?? []).map((x) => ({ chainId: d.chainId, integrationId: x.integrationId, aaveAdapter: x.aaveAdapter })));
-    return { lenses: [] as { chainId: number; lens: string }[], adapters, ...borrowAccountRefs(w, rows) };
+    return borrowContext(ctx, rows);
   },
 });
+
+export const borrowCatalog = query({
+  args: {},
+  handler: async (ctx) => {
+    const { accounts: _accounts, ...catalog } = await borrowContext(ctx, []);
+    return catalog;
+  },
+});
+
+export const borrowAccountPointers = query({
+  args: { wallet: v.string() },
+  handler: async (ctx, { wallet }): Promise<AccountRow[]> => {
+    const rows = await ctx.db.query("accounts").withIndex("by_wallet", (q) => q.eq("wallet", wallet.toLowerCase())).collect();
+    return rows.map(({ chainId, integrationId, marketId, spoke, proxy }) => ({ chainId, integrationId, marketId, spoke, proxy }));
+  },
+});
+
+export const borrowPrincipal = query({
+  args: { wallet: v.string() },
+  handler: async (ctx, { wallet }) => {
+    const owner = wallet.toLowerCase();
+    if (await getSessionWallet(ctx) !== owner) return [];
+    const logs = await ctx.db.query("ingestedLogs").withIndex("by_wallet", (q) => q.eq("wallet", owner)).order("desc").take(501);
+    if (logs.length > 500) return [];
+    const basis = new Map<string, { key: string; principal: bigint; shares: bigint; openedAt: number }>();
+    const unknown = new Set<string>();
+    logs.sort((a, b) => a.chainId - b.chainId || (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : BigInt(a.blockNumber) < BigInt(b.blockNumber) ? -1 : 1));
+    for (const log of logs) {
+      if (!["AaveSpoke.Borrow", "AaveSpoke.Repay", "AaveSpoke.LiquidationCall", "AaveSpoke.ReportDeficit"].includes(log.kind)) continue;
+      const args = log.args;
+      const reserve = log.kind === "AaveSpoke.LiquidationCall" ? args.debtReserveId : args.reserveId;
+      const key = `${log.chainId}:${log.address.toLowerCase()}:${String(args.user).toLowerCase()}:${String(reserve)}`;
+      if (unknown.has(key)) continue;
+      const current = basis.get(key);
+      const shareValue = String(log.kind === "AaveSpoke.LiquidationCall" ? args.drawnSharesLiquidated : args.drawnShares);
+      const amountValue = String(args.drawnAmount);
+      if (!/^\d+$/.test(shareValue) || (log.kind === "AaveSpoke.Borrow" && !/^\d+$/.test(amountValue))) {
+        basis.delete(key);
+        unknown.add(key);
+        continue;
+      }
+      const shares = BigInt(shareValue);
+      if (log.kind === "AaveSpoke.Borrow") {
+        const principal = BigInt(amountValue);
+        basis.set(key, { key, shares: (current?.shares ?? 0n) + shares, principal: (current?.principal ?? 0n) + principal, openedAt: current?.openedAt ?? log.at });
+      } else if (current?.shares) {
+        if (shares >= current.shares) basis.delete(key);
+        else {
+          current.principal = current.principal * (current.shares - shares) / current.shares;
+          current.shares -= shares;
+        }
+      }
+    }
+    return [...basis.values()].map(({ key, shares, principal, openedAt }) => ({ key, shares: shares.toString(), principal: principal.toString(), openedAt }));
+  },
+});
+
+async function borrowContext(ctx: QueryCtx, rows: readonly AccountRow[]) {
+  const [w, deployments] = await Promise.all([loadWorld(ctx), ctx.db.query("deployments").collect()]);
+  const adapters = deployments.flatMap((d) => (d.integrations ?? []).map((x) => ({
+    chainId: d.chainId, integrationId: x.integrationId, aaveAdapter: x.aaveAdapter,
+    lpVault: x.lpVault, riskModule: x.riskModule,
+  })));
+  const feeRecipients = deployments.flatMap((d) => d.feeRecipient ? [{ chainId: d.chainId, recipient: d.feeRecipient }] : []);
+  return { lenses: [] as { chainId: number; lens: string }[], adapters, feeRecipients, ...borrowAccountRefs(w, rows) };
+}
 
 type AccountRow = { readonly chainId: number; readonly integrationId: number; readonly marketId: string; readonly spoke: string; readonly proxy: string };
 
@@ -62,8 +124,11 @@ export function borrowAccountRefs(w: World, rows: readonly AccountRow[]) {
     integrationId: m.integrationId,
     marketId: m.marketId,
     spoke: m.spoke,
+    collateralReserveId: m.reserveId,
+    vaultDecimals: m.vaultDecimals,
     poolSlug: m.slug,
     tokens: m.tokens,
+    tokenSymbols: m.tokens.map((token) => symbolOf(w, m.chainId, token)),
     tokenDecimals: m.tokenDecimals,
   }));
   // USD prices of the markets' pool tokens, to value the accounts' uncollected LP fees.
