@@ -62,7 +62,7 @@ describe("recording the history", () => {
     const t = convexTest(schema, modules)
     expect(await t.mutation(internal.wallet.backfillStore.finish, finishArgs())).toBe(true)
     expect(await t.mutation(internal.wallet.backfillStore.finish, finishArgs({ quests: [{ questId: "first-repay", atMs: 1 }] }))).toBe(false)
-    expect(await t.query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ sinceMs: 1_000_000, source: "onchain" })
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ sinceMs: 1_000_000, source: "onchain" })
     expect(await t.query(api.wallet.rewards.summary, { wallet: WALLET })).toMatchObject({ questPoints: 50, completedQuests: ["first-borrow"] })
   })
 

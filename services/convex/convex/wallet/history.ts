@@ -26,11 +26,11 @@ import { requireWalletSession } from "../walletAuth";
 
 const PAGE_SIZE = 100;
 const MINUTE_MS = 60_000;
-const READS_PER_MINUTE = { live: 30, history: 20, backfill: 1 } as const;
+const READS_PER_MINUTE = { live: 30, history: 20, basis: 8, backfill: 1 } as const;
 
 /** Charge a wallet's own budget, with authentication and the increment in one transaction. */
 export const hit = internalMutation({
-  args: { scope: v.union(v.literal("live"), v.literal("history"), v.literal("backfill")), wallet: v.string() },
+  args: { scope: v.union(v.literal("live"), v.literal("history"), v.literal("basis"), v.literal("backfill")), wallet: v.string() },
   handler: async (ctx, { scope, wallet }) => {
     const owner = await requireWalletSession(ctx, wallet);
     const key = `wallet-read:${scope}:${owner}`;
@@ -140,12 +140,12 @@ export type OlderHistory =
   | { readonly status: "unavailable" | "rateLimited" };
 
 export const older = action({
-  args: { chainId: v.number(), wallet: v.string(), before: v.optional(v.string()), rows: v.optional(v.boolean()) },
-  handler: async (ctx, { chainId, wallet, before, rows }): Promise<OlderHistory> => {
+  args: { chainId: v.number(), wallet: v.string(), before: v.optional(v.string()), rows: v.optional(v.boolean()), basis: v.optional(v.boolean()) },
+  handler: async (ctx, { chainId, wallet, before, rows, basis }): Promise<OlderHistory> => {
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     if (before !== undefined && !/^\d+$/.test(before)) throw new Error("before is a decimal block number");
     const w = wallet.toLowerCase();
-    if (!(await ctx.runMutation(internal.wallet.history.hit, { scope: "history", wallet: w }))) return { status: "rateLimited" };
+    if (!(await ctx.runMutation(internal.wallet.history.hit, { scope: basis && !rows ? "basis" : "history", wallet: w }))) return { status: "rateLimited" };
     if (!(await ctx.runQuery(internal.ingest.apply.state, { chainId })).deployment) throw new Error(`chain ${chainId} is not served`);
 
     let page: HistoryPage;
