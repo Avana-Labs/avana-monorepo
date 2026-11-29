@@ -2,13 +2,13 @@
 // Copyright (c) 2026 Avana Labs
 // A wallet's "Member since" for the dashboard (`wallet.membership.get`): the earliest of the stored membership row
 // (lib/membership.ts), the wallet's first recorded on-chain log, its first submitted app transaction and its profile's
-// creation. Null when none exists, and the tile then shows a dash. The query needs no sign-in: every source is a
-// timestamp of public chain activity or of the wallet's own first visit.
+// creation. Only the wallet's own signed-in session can read this data.
 
 import { v } from "convex/values";
 import { query, type QueryCtx } from "../_generated/server";
 import { discountBpsOf } from "../lib/redemption.ts";
 import type { MembershipSource } from "../lib/membership.ts";
+import { getSessionWallet } from "../walletAuth";
 
 /** The earliest first sign of a wallet, or null when none is recorded. */
 export async function firstSeenOf(ctx: Pick<QueryCtx, "db">, wallet: string): Promise<{ sinceMs: number; source: MembershipSource } | null> {
@@ -36,6 +36,7 @@ export const get = query({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }): Promise<{ sinceMs: number; source: MembershipSource; discountBps: number } | null> => {
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
+    if (await getSessionWallet(ctx) !== wallet.toLowerCase()) return null;
     const m = await firstSeenOf(ctx, wallet);
     return m ? { ...m, discountBps: await discountBpsOf(ctx, wallet, Date.now()) } : null;
   },

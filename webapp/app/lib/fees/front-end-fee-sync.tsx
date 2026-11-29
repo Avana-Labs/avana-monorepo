@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useSyncExternalStore } from "react"
-import { useQuery } from "convex/react"
+import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { isAddress } from "viem"
@@ -27,8 +27,9 @@ function FrontendFeeRulesQuery() {
 /** Loads the wallet's membership discount (Convex `wallet.membership.get`) into the module; 0 until it loads or with none. */
 function FrontendMemberDiscountQuery() {
   const { walletId } = useAvanaSessions()
+  const { isAuthenticated } = useConvexAuth()
   const wallet = walletId && isAddress(walletId, { strict: false }) ? walletId : null
-  const membership = useQuery(api.wallet.membership.get, wallet ? { wallet } : "skip")
+  const membership = useQuery(api.wallet.membership.get, wallet && isAuthenticated ? { wallet } : "skip")
   const discountBps = membership?.discountBps ?? 0
   useEffect(() => {
     setFrontendMemberDiscount(discountBps)
