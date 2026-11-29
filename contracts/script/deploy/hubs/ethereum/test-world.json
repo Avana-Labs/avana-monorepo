@@ -10,6 +10,12 @@
   },
   "spokes": [
     {
+      "label": "uniV2Volatile",
+      "integration": "uniswap-v2",
+      "category": "Volatile",
+      "name": "Uniswap v2 Volatile"
+    },
+    {
       "label": "uniV3Stable",
       "integration": "uniswap-v3",
       "category": "Stable",
@@ -147,6 +153,10 @@
     }
   ],
   "borrowable": {
+    "uniV2Volatile": [
+      "GHO",
+      "USDC"
+    ],
     "uniV3Stable": [
       "GHO",
       "USDC"
@@ -194,6 +204,65 @@
     }
   ],
   "markets": [
+    {
+      "name": "uni-v2-WBTC-USDC",
+      "pool": "WBTC-USDC-v2",
+      "spoke": "uniV2Volatile",
+      "slug": "uniswap-v2-wbtc-usdc",
+      "category": "crypto",
+      "faqs": [
+        {
+          "question": "How do I pledge this collateral?",
+          "answer": "Wrap your WBTC/USDC LP tokens into a position NFT, then pledge that NFT to Avana."
+        },
+        {
+          "question": "What can I borrow?",
+          "answer": "This Spoke offers GHO and USDC from the Ethereum Hub. Your collateral value, health factor and the Spoke's available credit set your limit."
+        },
+        {
+          "question": "Which price range does this position use?",
+          "answer": "Uniswap v2 liquidity is full range. One LP token represents a proportional share of the entire pool."
+        },
+        {
+          "question": "How are trading fees earned?",
+          "answer": "Swap fees increase the value of the pool reserves that back the LP tokens."
+        },
+        {
+          "question": "How do I get my LP tokens back?",
+          "answer": "Repay the debt, withdraw your pledged position, then unwrap the NFT to receive your LP tokens."
+        }
+      ],
+      "risk": {
+        "summary": "Full-range testnet WBTC/USDC liquidity can lose collateral value when WBTC falls.",
+        "reviewedAt": "2026-11-28",
+        "factors": [
+          {
+            "id": "pairVolatility",
+            "label": "Pair volatility",
+            "level": "high",
+            "text": "WBTC price changes relative to USDC directly move the value of the pledged position."
+          },
+          {
+            "id": "oracle",
+            "label": "Oracle",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          },
+          {
+            "id": "smartContract",
+            "label": "Smart contract",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          },
+          {
+            "id": "expectedIl",
+            "label": "Impermanent loss",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          }
+        ]
+      }
+    },
     {
       "name": "uni-USDC-USDT-100",
       "pool": "USDC-USDT-100",

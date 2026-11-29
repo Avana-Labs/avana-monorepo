@@ -1,5 +1,14 @@
 {
-  "_comment": "Ethereum test world additions (local only): the Uniswap v4 pool the Uniswap v4 Correlated BTC Spoke lists. Step 02 finds or creates its Uniswap v3 reference pool (same pair, fee 500).",
+  "_comment": "Ethereum Anvil and Sepolia test world additions. Step 02 finds or creates a v3 reference pool for the v4 pair.",
+  "uniswapV2FactoryArtifact": "../node_modules/@uniswap/v2-core/build/UniswapV2Factory.json",
+  "uniswapV2Pools": [
+    {
+      "name": "WBTC-USDC-v2",
+      "a": "WBTC",
+      "b": "USDC",
+      "usd": 1000000
+    }
+  ],
   "uniswapV4Pools": [
     {
       "name": "cbBTC-WBTC-v4-100",

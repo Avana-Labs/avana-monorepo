@@ -46,6 +46,7 @@ export function contractTable(m: ReleaseManifest, explorer: string | undefined =
     "aave-v4": "Aave V4",
     "aave-v3": "Aave V3",
     "uniswap-v3": "Uniswap v3",
+    "uniswap-v2": "Uniswap v2",
     "uniswap-v4": "Uniswap v4",
     slipstream: "Aerodrome Slipstream",
     token: "Tokens",
