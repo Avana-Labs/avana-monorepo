@@ -55,7 +55,11 @@ class FakeChain implements Chain {
       case "getUserTotalDebt":
         return r(c.args![0] === 2n ? 6500n * 10n ** 6n : 10n);
       case "getReserve":
-        return r({ underlying: USDC });
+        return r({ underlying: USDC, decimals: 6 });
+      case "ORACLE":
+        return r(addr(0xf0));
+      case "getReservePrice":
+        return r(100_000_000n);
       case "balanceOf":
         return r(this.balance);
       case "allowance":
@@ -135,6 +139,52 @@ describe("liquidation pass", () => {
     expect(outcomes[0]!.decision.kind).toBe("unfunded");
     expect(chain.sent).toHaveLength(0);
     expect(lines.some((l) => l.startsWith("ALERT"))).toBe(true);
+  });
+
+  it("ranks different decimals by oracle value and falls back to a funded reserve", async () => {
+    const chain = new FakeChain();
+    chain.allowance = 10n ** 30n;
+    const originalRead = chain.read.bind(chain);
+    chain.read = async <T>(call: ReadCall): Promise<T> => {
+      const weth = call.args?.[0] === 1n;
+      if (call.functionName === "getUserTotalDebt" && weth) return 1n * 10n ** 18n as T;
+      if (call.functionName === "getReserve" && weth) return { underlying: WETH, decimals: 18 } as T;
+      if (call.functionName === "getReservePrice" && weth) return 3_000n * 10n ** 8n as T;
+      if (call.functionName === "balanceOf") return (call.address === WETH ? 1n * 10n ** 18n : chain.balance) as T;
+      return originalRead<T>(call);
+    };
+    const bot = new LiquidationBot(chain, config(false), BOT);
+    chain.balance = 10_000n * 10n ** 6n;
+    await bot.pass(accounts);
+    chain.balance = 0n;
+    await bot.pass(accounts);
+    expect(chain.sent.map((call) => (call.args![0] as { debtReserveId: bigint }).debtReserveId)).toEqual([2n, 1n]);
+  });
+
+  it("checks other accounts while a prior transaction is pending and avoids duplicate submission", async () => {
+    const chain = new FakeChain();
+    chain.balance = 10_000n * 10n ** 6n;
+    chain.allowance = 10n ** 30n;
+    let pending = true;
+    const originalRead = chain.read.bind(chain);
+    let secondAtRisk = false;
+    chain.read = async <T>(call: ReadCall): Promise<T> => {
+      if (secondAtRisk && call.functionName === "getUserAccountData" && call.args![0] === WELL) {
+        return { healthFactor: ONE / 2n } as T;
+      }
+      return originalRead<T>(call);
+    };
+    const bot = new LiquidationBot(Object.assign(chain, {
+      submit: chain.send.bind(chain),
+      receipt: async () => pending ? "pending" as const : "success" as const,
+    }), config(false), BOT);
+    await bot.pass(accounts);
+    secondAtRisk = true;
+    await bot.pass(accounts);
+    expect(chain.sent.map((call) => (call.args![0] as { account: Address }).account)).toEqual([SICK, WELL]);
+    pending = false;
+    expect((await bot.pass(accounts)).every((outcome) => outcome.decision.kind === "direct" && outcome.hash)).toBe(true);
+    expect(chain.sent).toHaveLength(2);
   });
 
   it("records a failed account and goes on", async () => {
