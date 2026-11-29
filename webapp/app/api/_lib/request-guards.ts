@@ -90,14 +90,13 @@ function sharedStoreClient(): ConvexHttpClient | null {
 
 /**
  * Shared-store rate limit backed by Convex `rateLimitBuckets`. Convex mutations are
- * serializable, so one counter spans every Next instance. Falls back to the in-memory
- * bucket when no Convex URL is configured, so a limiter never hard-depends on Convex.
+ * serializable, so one counter spans every Next instance. Local development and
+ * tests can use in-memory counters. A production limiter requires the shared store.
  */
 export async function rateLimitShared(key: string, limit: number, windowMs: number): Promise<boolean> {
   const client = sharedStoreClient()
-  if (!client) return rateLimit(key, limit, windowMs)
   const secret = process.env.CONVEX_RATE_LIMIT_SECRET
-  if (!secret) return process.env.NODE_ENV === "production" ? false : rateLimit(key, limit, windowMs)
+  if (!client || !secret) return process.env.NODE_ENV === "production" ? false : rateLimit(key, limit, windowMs)
   try {
     const result = await client.mutation(api.rateLimits.consume, { key, limit, windowMs, secret })
     return result.allowed

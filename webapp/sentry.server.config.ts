@@ -4,6 +4,7 @@
 
 import * as Sentry from "@sentry/nextjs"
 import { isSentryEnabled } from "@/app/lib/monitoring/sentry-enabled"
+import { redactSentryEvent } from "@/app/lib/monitoring/sentry-redaction"
 
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -12,6 +13,8 @@ Sentry.init({
 
   // Sampled at 10% in production to bound trace volume; raise locally if needed.
   tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 0,
+  beforeSend: redactSentryEvent,
+  beforeSendTransaction: redactSentryEvent,
 
   // Any `dataCollection` object, even an empty one, switches the SDK to collect EVERYTHING by
   // default (cookies, request bodies, user IPs). The empty placeholder did exactly that, attaching
