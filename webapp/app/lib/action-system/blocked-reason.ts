@@ -40,6 +40,7 @@ const REASON_RULES: ReasonRule[] = [
     message: "This removal is more than this market can safely support. Try a smaller amount.",
   },
   { match: /has insufficient balance to repay/i, message: "You don't have enough balance to repay this amount." },
+  { match: /exceeds your wallet balance/i, message: "Your balance is too low for this amount." },
   { match: /insufficient lp balance/i, message: "You don't have enough LP in your wallet for this deposit." },
   {
     match: /does not have enough liquidity/i,

@@ -1,8 +1,9 @@
-import { encodeFunctionData, maxUint256, parseAbi, parseUnits, type Address, type Hex } from "viem"
+import { encodeFunctionData, formatUnits, isAddress, maxUint256, parseAbi, parseUnits, zeroAddress, type Address, type Hex } from "viem"
 import { buildActionBatch, sendActionBatch, type Call } from "@/app/lib/fees/fee-batch"
 import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/swap-system/swap-execution"
-import { LENS_ADDRESSES_ABI, type BorrowChain, type BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
+import { recordSentHashes, recordSubmittedIntent } from "@/app/lib/intents/record-intent"
+import type { BorrowChain, BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
 import type { LendActionResult, LendTransactionIntent, LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { LendSystemState } from "@/app/lib/lend-system/model"
@@ -12,12 +13,14 @@ export const LEND_SPOKE_ABI = parseAbi([
   "function withdraw(uint256 reserveId, uint256 amount, address onBehalfOf) returns (uint256, uint256)",
   "function getUserSuppliedAssets(uint256 reserveId, address user) view returns (uint256)",
 ])
-const ERC20_APPROVE_ABI = parseAbi(["function approve(address spender, uint256 amount) returns (bool)"])
+const ERC20_ABI = parseAbi([
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function balanceOf(address owner) view returns (uint256)",
+])
 
 export type LendExecutionDeps = {
   hubAssets(): readonly LendHubAssetRef[] | null
-  /** The Lens of a chain (for the ParameterStore's fee recipient). */
-  lens(walletId: string, chainId: number): string | undefined
+  feeRecipient(walletId: string, chainId: number): string | undefined
   chain(chainId: number): BorrowChain | null
   wallet(chainId: number): Promise<BorrowWallet | null>
   state(): LendSystemState
@@ -51,7 +54,7 @@ function planSupply(asset: LendHubAssetRef, account: Address, amount: bigint): P
     feeAction: "supply",
     amount,
     calls: [
-      { to: asset.underlying as Address, data: encodeFunctionData({ abi: ERC20_APPROVE_ABI, functionName: "approve", args: [spoke, amount] }) },
+      { to: asset.underlying as Address, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [spoke, amount] }) },
       {
         to: spoke,
         data: encodeFunctionData({ abi: LEND_SPOKE_ABI, functionName: "supply", args: [BigInt(reserve.reserveId), amount, account] }),
@@ -90,7 +93,8 @@ async function planWithdraw(chain: BorrowChain, asset: LendHubAssetRef, account:
     })
     left -= take
   }
-  return { feeAction: "withdraw", calls, amount: requested - (left > 0n ? left : 0n) }
+  if (left > 0n) throw new ActionError("The amount exceeds your supplied balance.")
+  return { feeAction: "withdraw", calls, amount: requested }
 }
 
 const NO_METRICS = {
@@ -103,12 +107,70 @@ const NO_METRICS = {
   currentApy: 0,
 }
 
+function resolveIntent(deps: LendExecutionDeps, intent: LendTransactionIntent) {
+  const market = deps.state().markets[intent.marketId]
+  const assets = deps.hubAssets()
+  if (!assets) throw new ActionError("Markets are still loading.")
+  const matches = assets.filter((a) => a.slug === intent.marketId && (market?.chainId === undefined || a.chainId === market.chainId))
+  if (matches.length !== 1) throw new ActionError("This market is not available here.")
+  const asset = matches[0]!
+  const chain = deps.chain(asset.chainId)
+  if (!chain) throw new ActionError("This market is not available here.")
+  const payload = intent.payload
+  const requested = toUnits(payload?.type === "deposit" ? payload.depositAmount : payload?.type === "withdraw" ? payload.withdrawAmount : 0, asset.decimals)
+  if (requested <= 0n) throw new ActionError("Enter an amount.")
+  return { asset, chain, market, requested }
+}
+
+export async function previewLendOnChain(deps: LendExecutionDeps, intent: LendTransactionIntent): Promise<LendTransactionPreview> {
+  try {
+    if (intent.actionType === "claim") throw new ActionError("This action is not available yet.")
+    if (!isAddress(intent.walletId)) throw new ActionError("Connect a wallet to continue.")
+    const account = intent.walletId
+    const { asset, chain, market, requested } = resolveIntent(deps, intent)
+    const balances = await Promise.all(asset.lendReserves.map((r) => chain.readContract({
+      address: r.spoke as Address, abi: LEND_SPOKE_ABI, functionName: "getUserSuppliedAssets", args: [BigInt(r.reserveId), account],
+    }) as Promise<bigint>))
+    const supplied = balances.reduce((sum, balance) => sum + balance, 0n)
+    const price = Number(asset.priceUsd8) / 1e8
+    const tokens = (units: bigint) => Number(formatUnits(units, asset.decimals))
+    const position = Object.values(deps.state().positions).find((p) => p.walletId.toLowerCase() === account.toLowerCase() && p.marketId === intent.marketId)
+    const metrics = (units: bigint, principal: number) => ({
+      ...NO_METRICS, suppliedAmount: tokens(units), suppliedValueUsd: tokens(units) * price,
+      currentApy: market?.totalApy ?? 0, principalAmount: principal,
+      interestEarned: Math.max(0, tokens(units) - principal),
+    })
+    const principal = position?.principalAmount ?? tokens(supplied)
+    const before = metrics(supplied, principal)
+    let after = before
+    const validationErrors: string[] = []
+    const maxWithdrawable = Math.min(tokens(supplied), market?.availableLiquidity ?? 0)
+    if (intent.actionType === "deposit") {
+      supplyReserve(asset)
+      const balance = await chain.readContract({
+        address: asset.underlying as Address, abi: ERC20_ABI, functionName: "balanceOf", args: [account],
+      }) as bigint
+      if (requested > balance) validationErrors.push("The amount exceeds your wallet balance.")
+      else after = metrics(supplied + requested, principal + tokens(requested))
+    } else if (requested > supplied || tokens(requested) > maxWithdrawable) {
+      validationErrors.push("The amount exceeds your available withdrawal.")
+    } else {
+      const remaining = supplied - requested
+      after = metrics(remaining, principal * tokens(remaining) / tokens(supplied))
+    }
+    return { intent, allowed: validationErrors.length === 0, warnings: [], validationErrors, before, after, maxWithdrawable }
+  } catch (error) {
+    return { intent, allowed: false, warnings: [], validationErrors: [error instanceof ActionError ? error.message : "Could not read this market. Try again."], before: NO_METRICS, after: NO_METRICS }
+  }
+}
+
 function result(
   deps: LendExecutionDeps,
   intent: LendTransactionIntent,
   status: "success" | "failed",
   hash: string,
   error?: string,
+  feeIncluded?: boolean,
 ): LendActionResult {
   const timestamp = deps.now?.() ?? Date.now()
   const actionType = intent.actionType
@@ -125,7 +187,7 @@ function result(
   const state = deps.state()
   return {
     preview,
-    receipt: { id: intent.id, hash, status, actionType, simulated: false, timestamp, ...(error ? { error } : {}) },
+    receipt: { id: intent.id, hash, status, actionType, simulated: false, timestamp, feeIncluded, ...(error ? { error } : {}) },
     historyItem: {
       id: intent.id,
       intentId: intent.id,
@@ -154,30 +216,16 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
   if (intent.actionType !== "deposit" && intent.actionType !== "withdraw") {
     return result(deps, intent, "failed", "", "This action is not available yet.")
   }
-  const assets = deps.hubAssets()
-  if (!assets) return result(deps, intent, "failed", "", "Markets are still loading.")
   try {
-    const chainId = deps.state().markets[intent.marketId]?.chainId
-    const matches = assets.filter((a) => a.slug === intent.marketId && (chainId === undefined || a.chainId === chainId))
-    if (matches.length > 1) throw new ActionError("This market is ambiguous here.")
-    const asset = matches[0]
-    const chain = asset ? deps.chain(asset.chainId) : null
-    const lens = asset ? (deps.lens(intent.walletId, asset.chainId) as Address | undefined) : undefined
-    if (!asset || !chain || !lens) throw new ActionError("This market is not available here.")
-    const payload = intent.payload
-    const requested = toUnits(
-      payload?.type === "deposit" ? payload.depositAmount : payload?.type === "withdraw" ? payload.withdrawAmount : 0,
-      asset.decimals,
-    )
-    if (requested <= 0n) throw new ActionError("Enter an amount.")
+    const { asset, chain, requested } = resolveIntent(deps, intent)
     const wallet = await deps.wallet(asset.chainId)
     if (!wallet) throw new ActionError("Connect a wallet on this network.")
+    if (wallet.account.toLowerCase() !== intent.walletId.toLowerCase()) throw new ActionError("The connected account changed. Review the action again.")
 
     const plan =
       intent.actionType === "deposit"
         ? planSupply(asset, wallet.account, requested)
         : await planWithdraw(chain, asset, wallet.account, requested)
-    const parameterStore = (await chain.readContract({ address: lens, abi: LENS_ADDRESSES_ABI, functionName: "PARAMETER_STORE" })) as Address
     const fee = frontendFeeAmount(plan.feeAction, plan.amount, asset.decimals, deps.rules ?? frontendFeeRules(), BigInt(asset.priceUsd8))
     const batch = await buildActionBatch({
       action: plan.feeAction,
@@ -185,9 +233,18 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
       calls: plan.calls,
       quote: { feeAmount: fee },
       feeToken: asset.underlying as Address,
-      chain: chain.batchChain(parameterStore),
+      chain: {
+        ...chain.batchChain(zeroAddress),
+        async readFeeRecipient() {
+          const address = deps.feeRecipient(intent.walletId, asset.chainId)
+          if (!address || !isAddress(address) || address === zeroAddress) throw new ActionError("This market's fee configuration is unavailable.")
+          return address
+        },
+      },
     })
-    const sent = await sendActionBatch(plan.feeAction, batch, wallet)
+    const sent = await sendActionBatch(plan.feeAction, batch, wallet, undefined, (hash, kind) =>
+      recordSentHashes(recordSubmittedIntent, { chainId: asset.chainId, wallet: wallet.account, kind, hashes: [hash] }),
+    )
 
     let hash: Hex | null = null
     let ok = true
@@ -195,6 +252,7 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
       const r = await wallet.waitForCalls(sent.id)
       ok = r.status === "success"
       hash = r.hash
+      recordSentHashes(recordSubmittedIntent, { chainId: asset.chainId, wallet: wallet.account, kind: plan.feeAction, hashes: [hash] })
     } else {
       for (const h of sent.hashes) {
         hash = h
@@ -206,7 +264,7 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
     }
     if (!ok) return result(deps, intent, "failed", hash ?? "", "The transaction reverted.")
     deps.onConfirmed?.()
-    return result(deps, intent, "success", hash ?? "")
+    return result(deps, intent, "success", hash ?? "", undefined, sent.feeIncluded)
   } catch (error) {
     if (isUserRejection(error)) return result(deps, intent, "failed", "", "You rejected the transaction.")
     return result(deps, intent, "failed", "", error instanceof ActionError ? error.message : "The transaction failed.")

@@ -12,7 +12,7 @@ import type {
 } from "./contracts"
 import { ProductionLendReadAdapter } from "./production-read-adapter"
 import { ProductionLendTransactionAdapter } from "./production-transaction-adapter"
-import { executeLendOnChain } from "./chain-execution"
+import { executeLendOnChain, previewLendOnChain } from "./chain-execution"
 import { lendHubAssets } from "./chain-lend-refs"
 import { chainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
@@ -41,29 +41,27 @@ export function useLendSession({
   const [transactionHistory] = useState<LendTransactionHistoryItem[]>([])
   const [transactionReceipts] = useState<LendTransactionResult[]>([])
   const [isPending, setIsPending] = useState(false)
+  const [loadedPositionsWallet, setLoadedPositionsWallet] = useState<string | null>(null)
   // The latest state, for the adapters' builders without re-creating them on every change.
   const stateRef = useRef(state)
   stateRef.current = state
 
-  const transactionAdapter = useMemo(
-    () =>
-      injectedTransactionAdapter ??
-      new ProductionLendTransactionAdapter({
-        executeTransaction: (intent) =>
-          executeLendOnChain(
-            {
-              hubAssets: lendHubAssets,
-              lens: (wallet, chainId) => chainBorrowRefs(wallet)?.lenses.find((l) => l.chainId === chainId)?.lens,
-              chain: viemBorrowChain,
-              wallet: connectedBorrowWallet,
-              state: () => stateRef.current,
-              onConfirmed: requestLendPositionsRefresh,
-            },
-            intent,
-          ),
-      }),
-    [injectedTransactionAdapter],
-  )
+  const transactionAdapter = useMemo(() => {
+    if (injectedTransactionAdapter) return injectedTransactionAdapter
+    const deps = {
+      hubAssets: lendHubAssets,
+      feeRecipient: (wallet: string, chainId: number) =>
+        chainBorrowRefs(wallet)?.feeRecipients?.find((row) => row.chainId === chainId)?.recipient,
+      chain: viemBorrowChain,
+      wallet: connectedBorrowWallet,
+      state: () => stateRef.current,
+      onConfirmed: requestLendPositionsRefresh,
+    }
+    return new ProductionLendTransactionAdapter({
+      previewTransaction: (intent) => previewLendOnChain(deps, intent),
+      executeTransaction: (intent) => executeLendOnChain(deps, intent),
+    })
+  }, [injectedTransactionAdapter])
   const readAdapter = useMemo(
     () =>
       injectedReadAdapter ??
@@ -81,8 +79,9 @@ export function useLendSession({
   }, [])
   /** The wallet's supplies and token balances, read from the chain (`chain-lend-positions.ts`). */
   const hydratePositions = useCallback(
-    (read: ChainLendRead) => {
+    (read: ChainLendRead, complete = true) => {
       setState((prev) => mergeChainLendPositions(prev, walletId, read))
+      if (complete) setLoadedPositionsWallet(walletId)
     },
     [walletId],
   )
@@ -112,6 +111,7 @@ export function useLendSession({
   }, [executeTransaction, transactionAdapter, walletId])
 
   const reset = useCallback(() => {
+    setLoadedPositionsWallet(null)
     setState((current) => ({ ...emptyLendSystemState(walletId), markets: current.markets }))
   }, [walletId])
 
@@ -126,6 +126,7 @@ export function useLendSession({
       transactionReceipts,
       hydrateMarketData,
       hydratePositions,
+      positionsLoaded: Boolean(injectedReadAdapter) || loadedPositionsWallet === walletId,
       createIntent,
       previewTransaction,
       executeTransaction,
@@ -142,6 +143,8 @@ export function useLendSession({
       transactionReceipts,
       hydrateMarketData,
       hydratePositions,
+      injectedReadAdapter,
+      loadedPositionsWallet,
       createIntent,
       previewTransaction,
       executeTransaction,

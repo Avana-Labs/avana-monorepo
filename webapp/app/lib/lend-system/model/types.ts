@@ -52,6 +52,7 @@ export type LendPosition = {
   marketId: string
   asset: string
   principalAmount: number
+  interestKnown?: boolean
   scaledBalance: number
   liquidityIndexAtLastAction: number
   currentSuppliedAmount: number

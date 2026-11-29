@@ -411,6 +411,7 @@ export function LendActionPageClient({
         simulated,
         needsAllowance: kind === "deposit",
         onStage: setStage,
+        timeoutMs: 0,
         execute: async () => session.executeTransaction(preview.intent),
       })
 
@@ -420,12 +421,14 @@ export function LendActionPageClient({
           title: `${descriptor.primaryVerb} successful`,
           description: `${parsed.toFixed(4)} ${market.asset.symbol} processed.`,
           receiptHash: result.receipt.hash ?? null,
+          receiptChainId: market.chainId,
           metrics: lendSuccessMetrics(executionPreviewUi.metrics, kind, parsed, market.asset.symbol),
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
           preview: executionPreviewUi,
           verb: descriptor.primaryVerb,
           feeAction: feeActionForKind(kind),
+          feeIncluded: result.receipt.feeIncluded,
         }),
       )
       setStage("success")

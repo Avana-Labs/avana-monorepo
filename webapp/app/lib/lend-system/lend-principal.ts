@@ -4,8 +4,7 @@ import type { LendHubAsset } from "@/app/lib/lend-system/chain-lend-positions"
 /**
  * A wallet's Lend principal per market: Σ supplied − Σ withdrawn over the wallet's whole history of Lend Spoke
  * `Supply` and `Withdraw` events (services/convex `wallet.history.older`, every page on every chain), counting only
- * events whose `user` is the wallet. Null when the history cannot be read in full, so the caller keeps principal =
- * current supply (Earned shows $0) instead of a wrong number.
+ * events whose `user` is the wallet. The live reader can reconcile the history's shares before showing earnings.
  */
 
 /** One export record of `wallet.history.older` (services/common `ExportRecord`), the fields read here. */
@@ -14,6 +13,47 @@ export type HistoryRecordLike = { key: string; kind: string; address: string; ar
 export type OlderHistoryLike =
   | { status: "ok"; records: readonly HistoryRecordLike[]; next: string | null }
   | { status: "unavailable" | "rateLimited" }
+
+export type LendBasisCursor = { before?: string; done: boolean; records: Map<string, HistoryRecordLike>; anchor?: string; head?: string }
+
+/** Supply shares summed from finalized logs per chain, Spoke, and reserve. */
+export function lendHistoryShares(wallet: string, history: ReadonlyMap<number, readonly HistoryRecordLike[]>) {
+  const shares = new Map<string, bigint>()
+  const user = wallet.toLowerCase()
+  for (const [chainId, records] of history) {
+    for (const { kind, address, args } of records) {
+      if (String(args.user).toLowerCase() !== user) continue
+      const supply = kind === "AaveSpoke.Supply"
+      if (!supply && kind !== "AaveSpoke.Withdraw") continue
+      const raw = String(supply ? args.suppliedShares : args.withdrawnShares)
+      if (!/^\d+$/.test(raw)) continue
+      const key = `${chainId}:${address.toLowerCase()}:${String(args.reserveId)}`
+      shares.set(key, (shares.get(key) ?? 0n) + BigInt(raw) * (supply ? 1n : -1n))
+    }
+  }
+  return shares
+}
+
+export async function advanceLendBasis(
+  read: (args: { chainId: number; wallet: string; before?: string; basis: true }) => Promise<OlderHistoryLike>,
+  chainId: number,
+  wallet: string,
+  cursor: LendBasisCursor,
+): Promise<void> {
+  if (cursor.done) return
+  const page = await read({ chainId, wallet, basis: true, ...(cursor.before ? { before: cursor.before } : {}) })
+  if (page.status !== "ok") return
+  if (!cursor.before) cursor.head = page.records[0]?.key
+  for (const record of page.records) {
+    if (cursor.anchor && record.key === cursor.anchor) {
+      cursor.done = true
+      return
+    }
+    if (record.kind === "AaveSpoke.Supply" || record.kind === "AaveSpoke.Withdraw") cursor.records.set(record.key, record)
+  }
+  cursor.done = page.next === null
+  cursor.before = page.next ?? undefined
+}
 
 /** Pages read per chain at most (100 records each). */
 const MAX_PAGES = 50
