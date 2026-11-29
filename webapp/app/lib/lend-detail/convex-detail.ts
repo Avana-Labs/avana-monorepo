@@ -23,6 +23,7 @@ import { lendMarketFromSnapshot } from "@/app/lib/lend-system/market-hydration"
 import type { LendMarketDetail } from "./types"
 import type { QuickStat } from "@/app/lib/borrow-detail"
 import { formatPercent } from "@/app/lib/format"
+import { tokenDisplayName } from "@/app/lib/markets/token-names"
 
 /**
  * Server-only lend detail builder. The lend detail page calls this so its numbers come from
@@ -166,12 +167,17 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
     { clearWhenMissing: true },
   )
 
+  const hero = overlayHeroIdentity(hydrated.hero, siloedMarket)
+  const displayName = hero.name.toUpperCase() === hero.symbol.toUpperCase()
+    ? tokenDisplayName(hero.symbol) ?? hero.name
+    : hero.name
   return applyRiskParametersToAbout(
     injectLendContractAddressStats(
       {
         ...hydrated,
         hero: {
-          ...overlayHeroIdentity(hydrated.hero, siloedMarket),
+          ...hero,
+          name: displayName,
           contract: heroContractFromRows(contractAddresses, "Token"),
         },
       },

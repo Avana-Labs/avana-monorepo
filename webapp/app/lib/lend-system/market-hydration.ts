@@ -1,5 +1,6 @@
 import type { LendMarket, LendMarketCategory, LendSystemState } from "@/app/lib/lend-system/model"
 import { INITIAL_LIQUIDITY_INDEX } from "@/app/lib/lend-system/model/constants"
+import { categorizeMarket } from "@/app/lib/markets/category"
 
 /** Lend state of a wallet before any market snapshot or chain read. Server-safe (no "use client"). */
 export function emptyLendSystemState(walletId: string, now = Date.now()): LendSystemState {
@@ -36,8 +37,8 @@ function finite(value: number | undefined): number | undefined {
   return value !== undefined && Number.isFinite(value) ? value : undefined
 }
 
-function categoryOf(value: string | undefined): LendMarketCategory {
-  return value === "stable" ? "stable" : "crypto"
+function categoryOf(value: string | undefined, symbol: string): LendMarketCategory {
+  return value === "stable" || (!value && categorizeMarket(symbol) === "forex") ? "stable" : "crypto"
 }
 
 /**
@@ -71,7 +72,7 @@ export function lendMarketFromSnapshot(snap: LendConvexSnapshot, rank: number, n
     reserveFactor: (finite(snap.reserveFactorPct) ?? 0) / 100,
     status: "active",
     riskTier: "low",
-    category: categoryOf(snap.category),
+    category: categoryOf(snap.category, symbol),
     liquidityIndex: INITIAL_LIQUIDITY_INDEX,
     lastAccrualTimestamp: now,
     priceUpdatedAt: finite(snap.priceUpdatedAt) ?? now,

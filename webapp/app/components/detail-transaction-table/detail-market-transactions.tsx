@@ -67,7 +67,7 @@ export function DetailMarketTransactions({
   return (
     <DetailTransactionTable
       transactions={enrichedTransactions}
-      preset={preset}
+      preset={preset === "pool" && enrichedTransactions.some((row) => row.txHash && !row.tokenAmountLabel?.includes("/")) ? "standard" : preset}
       kindConfig={kindConfig}
       context={context}
       title={title}

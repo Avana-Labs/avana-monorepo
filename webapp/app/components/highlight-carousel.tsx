@@ -81,7 +81,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
   const stepStartTimeRef = useRef<number | null>(null)
   const dragRef = useRef<{ pointerId: number; startX: number; startTrackX: number; moved: boolean } | null>(null)
   const suppressClickRef = useRef(false)
-  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)")
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)", false, true)
   const paused = hovered || dragging || reduceMotion || !isVisible
 
   /** Moves the track to `nextX`, wrapped into one sequence width so manual scrolling loops too. */
@@ -314,7 +314,7 @@ export const HighlightCarousel = forwardRef<HighlightCarouselHandle, HighlightCa
       <div
         ref={trackRef}
         className={cn("flex w-max items-start", leadPadClassName)}
-        style={{ transform: "translate3d(0px, 0, 0)", willChange: paused ? "auto" : "transform" }}
+        style={{ transform: "translate3d(0px, 0px, 0px)", willChange: paused ? "auto" : "transform" }}
       >
         <div ref={sequenceRef} className={cn("flex shrink-0 items-start pr-3", gapClassName)}>
           {renderSequence(true)}

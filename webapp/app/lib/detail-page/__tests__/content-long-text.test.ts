@@ -12,4 +12,13 @@ describe("About text from listing content", () => {
     expect(applyDetailContentOverlay(detail, { ...content, longText: "The full story." }).about.description).toBe("The full story.")
     expect(applyDetailContentOverlay(detail, content).about.description).toBe("Short.")
   })
+
+  it("retains general FAQs until a listing supplies its own questions", () => {
+    const base = { ...detail, faqs: [{ question: "How do I repay?", answer: "Open Repay." }] }
+    const content = { description: "Short.", stats: [], history: [], faqs: [] }
+    expect(applyDetailContentOverlay(base, content).faqs).toEqual(base.faqs)
+    expect(applyDetailContentOverlay(base, null, { clearWhenMissing: true }).faqs).toEqual(base.faqs)
+    const custom = [{ question: "How is this pool quoted?", answer: "The LP oracle prices its tokens." }]
+    expect(applyDetailContentOverlay(base, { ...content, faqs: custom }).faqs).toEqual(custom)
+  })
 })

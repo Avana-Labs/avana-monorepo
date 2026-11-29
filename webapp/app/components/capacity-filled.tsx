@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils"
 
 type CapacityFilledProps = {
   value?: number | null
+  metricLabel?: string
   className?: string
   /** `sm` fits a 20px mobile stat row, so the Capacity Filled row is as tall as its neighbours. */
   size?: "md" | "sm"
@@ -15,7 +16,7 @@ export function formatCapacityFilled(percentage: number): string {
 }
 
 /** Compact utilization gauge shared by the market tables. `value` is a percentage (0–100). */
-export function CapacityFilled({ value, className, size = "md" }: CapacityFilledProps) {
+export function CapacityFilled({ value, metricLabel = "Capacity filled", className, size = "md" }: CapacityFilledProps) {
   const hasValue = typeof value === "number" && Number.isFinite(value)
   const percentage = hasValue ? Math.min(100, Math.max(0, value)) : null
   const label = percentage === null ? null : formatCapacityFilled(percentage)
@@ -24,7 +25,7 @@ export function CapacityFilled({ value, className, size = "md" }: CapacityFilled
   return (
     <div
       role="img"
-      aria-label={label === null ? "Capacity filled unavailable" : `Capacity filled ${label}`}
+      aria-label={label === null ? `${metricLabel} unavailable` : `${metricLabel} ${label}`}
       className={cn(
         "inline-flex items-center whitespace-nowrap",
         size === "sm" ? "gap-2 align-top leading-5" : "gap-2.5",

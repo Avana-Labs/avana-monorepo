@@ -1,6 +1,7 @@
 "use client"
 
 import Image from "next/image"
+import Link from "next/link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -148,9 +149,9 @@ function AssetRowView({
         <div className="flex min-w-0 items-center gap-3">
           <AssetIcon row={row} eager={index < 2} />
           <div className="min-w-0">
-            <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{row.name}</div>
+            <Link href={detailHref} onClick={(event) => event.stopPropagation()} className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}>{row.name}</Link>
             <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
-              <TokenTickerPriceLabel symbol={row.symbol} />
+              <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />
             </div>
           </div>
         </div>
@@ -168,7 +169,10 @@ function AssetRowView({
       </td>
 
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CapacityFilled value={row.utilizationValue === undefined ? undefined : row.utilizationValue * 100} />
+        <CapacityFilled
+          value={row.utilizationValue === undefined ? undefined : row.utilizationValue * 100}
+          metricLabel={t("Utilization")}
+        />
       </td>
 
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
@@ -209,7 +213,7 @@ const LEND_TABLE_LAYOUT = tableColumnLayout([
   "identity",
   "compact", // APY
   "metric", // Total deposits
-  "gauge", // Capacity filled
+  "gauge", // Utilization
   "metric", // Available
   "action",
 ])
@@ -338,7 +342,7 @@ function AssetSection({
                 <th className={cn(TABLE_HEADER_CELL, "px-4")}>
                   {sortHeader(
                     "utilization",
-                    t("Capacity Filled"),
+                    t("Utilization"),
                     t(
                       "Share of supplied funds currently borrowed. Higher usage raises rates and can delay withdrawals.",
                     ),

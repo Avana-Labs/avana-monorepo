@@ -55,7 +55,9 @@ describe("market filter model", () => {
     expect(borrowMarketForSpoke("Uniswap V3")).toBe("uniswap-v3")
     expect(borrowMarketForSpoke("aerodrome-slipstream")).toBe("aerodrome-slipstream")
     expect(borrowMarketForSpoke("unknown")).toBeNull()
-    expect(BORROW_MARKET_OPTIONS.map((option) => option.label)).toEqual(["Uniswap V3", "Aerodrome Slipstream"])
+    expect(borrowMarketForSpoke("Uniswap v4")).toBe("uniswap-v4")
+    expect(borrowMarketForSpoke("Uniswap v2")).toBe("uniswap-v2")
+    expect(BORROW_MARKET_OPTIONS.map((option) => option.label)).toEqual(["Uniswap V2", "Uniswap V3", "Uniswap V4", "Aerodrome Slipstream"])
   })
 
   it("lists each CDP Spoke on its own, even two on one venue", () => {

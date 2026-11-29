@@ -89,8 +89,8 @@ export async function fetchLendMarketSnapshots(): Promise<LendConvexSnapshot[]> 
         ...(row.chainId !== undefined ? { chainId: row.chainId } : {}),
         reserveFactorPct: row.reserveFactorPct,
         rewardsApyPct: row.rewardsApyPct,
-        assetPriceUsd: price?.priceUsd,
-        priceUpdatedAt: price?.updatedAt,
+        assetPriceUsd: row.assetPriceUsd ?? price?.priceUsd,
+        priceUpdatedAt: row.priceUpdatedAt ?? price?.updatedAt,
         suppliedUsd: row.suppliedUsd,
         borrowedUsd: row.borrowedUsd,
         availableUsd: row.availableUsd,
@@ -105,12 +105,12 @@ export async function fetchLendMarketSnapshots(): Promise<LendConvexSnapshot[]> 
 }
 
 /** Each Lend market's supply APY (percent) for the last 24 hours, hourly, by slug. Empty when unreachable. */
-export async function fetchLendSparklines(slugs: readonly string[]): Promise<Record<string, number[]>> {
+export async function fetchLendSparklines(slugs: readonly string[]): Promise<Record<string, { points: number[]; timestamps?: number[] }>> {
   const client = convexClient()
   if (!client || slugs.length === 0) return {}
   try {
     const rows = await client.query(api.markets.getLendSparklines, { slugs: [...slugs] })
-    return Object.fromEntries(rows.map((row) => [row.slug, row.points]))
+    return Object.fromEntries(rows.map(({ slug, points, timestamps }) => [slug, { points, timestamps }]))
   } catch (error) {
     reportServerFetchFailure("fetchLendSparklines", error)
     return {}

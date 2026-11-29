@@ -31,7 +31,7 @@ export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntime
     const rows = snapshots
       .filter((row) => row.scope === "pool" || row.scope === "asset")
       .map((row) => {
-        if (row.scope !== "asset") return row
+        if (row.scope !== "asset" || row.assetPriceUsd !== undefined) return row
         const assetPriceUsd = priceFor(row.symbol)
         return assetPriceUsd != null ? { ...row, assetPriceUsd } : row
       })
@@ -43,6 +43,7 @@ export function ConvexMarketSnapshotHydrators({ scope }: { scope: ProductRuntime
     const rows = snapshots
       .filter((row) => row.scope === "lend")
       .map((row) => {
+        if (row.assetPriceUsd !== undefined) return row
         const assetPriceUsd = priceFor(row.symbol)
         return assetPriceUsd != null
           ? { ...row, assetPriceUsd, priceUpdatedAt: priceStatus?.updatedAt ?? undefined }

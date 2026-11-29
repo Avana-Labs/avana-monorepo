@@ -8,7 +8,7 @@ describe("lendSparklinePath", () => {
   })
 
   it("draws a flat line for a constant series and nothing for fewer than two points", () => {
-    expect(lendSparklinePath([0, 0])).toBe("M0,0L396,0")
+    expect(lendSparklinePath([0, 0])).toBe("M0,30L396,30")
     expect(lendSparklinePath([4])).toBe("")
     expect(lendSparklinePath([])).toBe("")
   })
@@ -21,8 +21,8 @@ describe("withFeaturedSparklines", () => {
   } as unknown as LendPageData
 
   it("adds each card's path and values, and leaves a card without a series as it was", () => {
-    const next = withFeaturedSparklines(page, { "ethereum-gho": [2, 3] })
-    expect(next.featuredAssets["ethereum-gho"]).toMatchObject({ path: "M0,60L396,0", values: [2, 3] })
+    const next = withFeaturedSparklines(page, { "ethereum-gho": { points: [2, 3], timestamps: [3600, 7200] } })
+    expect(next.featuredAssets["ethereum-gho"]).toMatchObject({ path: "M0,60L396,0", values: [2, 3], timestamps: [3600, 7200] })
     expect(next.featuredAssets["base-usdc"]).toEqual({ ...asset, id: "base-usdc" })
   })
 })

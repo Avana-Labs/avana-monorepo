@@ -6,11 +6,11 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 
 const FACE =
-  "block truncate [grid-area:1/1] transition-[transform,opacity] duration-300 ease-out [backface-visibility:hidden] motion-reduce:transition-none"
+  "block min-w-0 truncate [grid-area:1/1] transition-opacity duration-150 motion-reduce:transition-none"
 
 /**
  * Secondary line in a table row. Touch / phone: `touch` (defaults to `back`). Desktop
- * (hover-capable, md+): `front`, which flips over to `back` while the row is hovered — the row
+ * (hover-capable, md+): `front` fades to `back` while the row is hovered — the row
  * must carry Tailwind's `group` class. Both faces share one grid cell, so the line is as wide as
  * the longer face.
  */
@@ -18,11 +18,11 @@ export function HoverFlip({ front, back, touch = back }: { front: string; back: 
   return (
     <>
       <span className="block truncate [@media(hover:hover)_and_(min-width:768px)]:hidden">{touch}</span>
-      <span className="hidden [perspective:240px] [@media(hover:hover)_and_(min-width:768px)]:grid">
+      <span className="hidden min-w-0 [@media(hover:hover)_and_(min-width:768px)]:grid">
         <span
           className={cn(
             FACE,
-            "origin-top group-hover:opacity-0 group-hover:[transform:translateY(-50%)_rotateX(90deg)]",
+            "group-hover:opacity-0 group-focus-within:opacity-0",
           )}
         >
           {front}
@@ -30,7 +30,7 @@ export function HoverFlip({ front, back, touch = back }: { front: string; back: 
         <span
           className={cn(
             FACE,
-            "origin-bottom opacity-0 [transform:translateY(50%)_rotateX(-90deg)] group-hover:opacity-100 group-hover:[transform:none]",
+            "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
           )}
         >
           {back}
@@ -48,9 +48,9 @@ export function TickerPriceFlip({ symbol, detail }: { symbol: string; detail: st
 }
 
 /** `TickerPriceFlip` with the live canonical (DefiLlama) unit price. */
-export function TokenTickerPriceLabel({ symbol }: { symbol: string }) {
+export function TokenTickerPriceLabel({ symbol, unitPriceUsd }: { symbol: string; unitPriceUsd?: number }) {
   const priceFor = useCanonicalPriceFor()
   const { price: formatPrice } = useCurrency()
-  const price = priceFor(symbol)
+  const price = priceFor(symbol) ?? unitPriceUsd
   return <TickerPriceFlip symbol={symbol} detail={price === undefined ? undefined : formatPrice(price)} />
 }

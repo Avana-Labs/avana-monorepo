@@ -216,7 +216,7 @@ export function enrichDetailTransactionRow(
   context: Record<string, string> = {},
   preset: "standard" | "pool" = "standard",
 ): DetailTransactionRow {
-  if (preset === "pool" && context.token0Symbol && context.token1Symbol) {
+  if (preset === "pool" && row.token0AmountLabel && row.token1AmountLabel && context.token0Symbol && context.token1Symbol) {
     const w0 = context.token0Weight ? Number(context.token0Weight) : 0.5
     const w1 = context.token1Weight ? Number(context.token1Weight) : 0.5
     return enrichPoolRowWithPair(
@@ -229,6 +229,7 @@ export function enrichDetailTransactionRow(
       w1,
     )
   }
+  if (preset === "pool") return row
 
   const symbol = row.tokenSymbol ?? context.assetSymbol ?? context.collateralSymbol
   if (!symbol) return row

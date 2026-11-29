@@ -143,10 +143,17 @@ export function buildBorrowPageData(state: BorrowSystemState, walletId: string):
   const markets = Object.values(state.markets)
   const assets = Object.values(state.assets)
 
-  // Same contract as aggregateBorrowEconomyFromSnapshots — the borrow landing hero.
   const totalTvlUsd = markets.reduce((sum, market) => sum + fixedToNumber(market.snapshot.totalLiquidityUsd6, 6), 0)
   const totalCollateralUsd = totalTvlUsd
-  const availableCreditUsd = markets.reduce((sum, market) => sum + fixedToNumber(market.snapshot.availableUsd6, 6), 0)
+  const shares = new Map<string, { room: bigint; liquidity: bigint }>()
+  for (const { id, snapshot } of assets) {
+    const key = snapshot.hubAssetKey ?? id
+    const room = (shares.get(key)?.room ?? 0n) + snapshot.availableLiquidityUsd6
+    shares.set(key, { room, liquidity: snapshot.hubLiquidityUsd6 ?? snapshot.availableLiquidityUsd6 })
+  }
+  const availableCreditUsd = fixedToNumber([...shares.values()].reduce(
+    (sum, { room, liquidity }) => sum + (room < liquidity ? room : liquidity), 0n,
+  ), 6)
   const outstandingLoansUsd = assets.reduce((sum, asset) => sum + fixedToNumber(asset.snapshot.totalBorrowedUsd6, 6), 0)
   const totalTvlChangePct =
     totalTvlUsd > 0

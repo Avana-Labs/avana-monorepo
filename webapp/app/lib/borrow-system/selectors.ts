@@ -116,8 +116,8 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
   const account = state.accounts[walletId]
 
   return Object.values(state.markets).map((market) => {
-    const position = account?.collateralPositions.find((row) => row.marketId === market.id)
-    const positionUsd = position ? fixedToNumber(currentCollateralValueUsd6(position, market), 6) : 0
+    const positionUsd = fixedToNumber(account?.collateralPositions.reduce((sum, position) =>
+      position.marketId === market.id ? sum + currentCollateralValueUsd6(position, market) : sum, 0n) ?? 0n, 6)
     const feeApyPct = fixedToNumber(market.snapshot.feeApyWad, 18) * 100
     // The market's collateral risk (borrow-rate premium) as services/convex reports it.
     const riskPremiumBps = market.listPremiumBps ?? Number.NaN
@@ -166,9 +166,9 @@ export function selectBorrowMarketSummaries(state: BorrowSystemState, walletId: 
       trendUp: true,
       trendValues: undefined,
       events:
-        position && marketDebtUsd6(state, walletId, market.id) > 0n
+        positionUsd > 0 && marketDebtUsd6(state, walletId, market.id) > 0n
           ? [{ label: "Borrow active", tone: "warning" }]
-          : position
+          : positionUsd > 0
             ? [{ label: "Collateral supplied", tone: "positive" }]
             : undefined,
     }

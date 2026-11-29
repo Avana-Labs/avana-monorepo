@@ -143,9 +143,13 @@ export function normalizeBorrowTokenSymbol(symbol: string): string {
  * (which keeps multi-token compositions like "USDC / WBTC / ETH" distinct from a
  * plain "WBTC / ETH" pool) and applies token-symbol normalization (ETH -> WETH).
  */
-export function formatBorrowPairLabel(pool: Pick<BorrowPoolRow, "name">): string {
-  return pool.name
-    .split(" / ")
+export function formatBorrowPairLabel(pool: Pick<BorrowPoolRow, "name"> & { visuals?: readonly { symbol: string }[] }): string {
+  if (/^\d+\/\d+\s/.test(pool.name)) return pool.name
+  const name = pool.name.includes("/") || !pool.visuals?.length
+    ? pool.name
+    : pool.visuals.map(({ symbol }) => symbol).join(" / ")
+  return name
+    .split(/\s*\/\s*/)
     .map((part) => normalizeBorrowTokenSymbol(part.trim()))
     .join(" / ")
 }

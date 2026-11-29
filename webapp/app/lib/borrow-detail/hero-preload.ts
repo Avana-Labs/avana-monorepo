@@ -41,10 +41,10 @@ function hasConvexUrl() {
 }
 
 function feedFrom(
-  preloaded: { points?: ReadonlyArray<{ t: string; v: number }> } | null,
+  preloaded: { points?: ReadonlyArray<{ t: string; v: number }>; intradayPoints?: ReadonlyArray<{ t: string; v: number }> } | null,
   format: "usdCompact" | "percent",
 ) {
-  return buildHeroFeedFromConvexSeries(preloaded?.points ?? [], format) ?? undefined
+  return buildHeroFeedFromConvexSeries(preloaded?.points ?? [], format, preloaded?.intradayPoints) ?? undefined
 }
 
 /** Preload the three pool hero series (tvl/borrowed/utilization) and build initial feeds. */

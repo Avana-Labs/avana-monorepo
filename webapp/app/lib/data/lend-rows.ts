@@ -6,6 +6,7 @@ export type LendAssetRow = {
   name: string
   apy: string
   apyValue: number
+  unitPriceUsd?: number
   totalDepositsPrimary: string
   totalDepositsSecondary: string
   totalDepositsValue: number
@@ -15,6 +16,7 @@ export type LendAssetRow = {
   /** The row's Hub (address) and its label, for the Hubs filter. */
   hub: string
   hubLabel?: string
+  chainId?: number
   market: string
   logoSrc?: string
   logoAlt?: string
@@ -41,6 +43,8 @@ export type LendFeaturedAsset = {
   path?: string
   /** The supply APY (percent) at each point of `path`, oldest first. */
   values?: number[]
+  /** Unix seconds at each recorded APY point. */
+  timestamps?: number[]
 }
 
 /** Group titles of the Lend list, in display order. */

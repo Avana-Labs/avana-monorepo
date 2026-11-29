@@ -16,7 +16,7 @@ import { canonicalPriceMap } from "@/app/lib/prices/canonical"
 import { priceKey } from "@/app/lib/prices/format"
 import { formatOraclePrice, formatPairRate } from "@/app/lib/borrow-detail/formatters"
 import { allocationVenueLabel } from "@/app/lib/borrow-detail/allocation"
-import { formatRiskPremium } from "@/app/lib/borrow-market-rows"
+import { formatBorrowPairLabel, formatRiskPremium } from "@/app/lib/borrow-market-rows"
 import { selectBorrowMarketSummaries } from "@/app/lib/borrow-system/selectors"
 import { buildAssetDetail, buildPoolDetail, spokeBorrowableFromRecord } from "@/app/lib/borrow-detail/detail-base"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -329,7 +329,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
   const state = mergeConvexMarketSnapshots(emptyBorrowSystemState(detailWalletId), [snap])
   const row = selectBorrowMarketSummaries(state, detailWalletId).find((candidate) => candidate.id === snap.slug)
   if (!row) return null
-  const detail = buildPoolDetail(row)
+  const detail = buildPoolDetail({ ...row, name: formatBorrowPairLabel(row) })
   const convexRisk = (risk as typeof detail.risk | null) ?? null
   const baseQuickStats = syncQuickStatsRiskPremium(
     injectSiloedMarketQuickStats(
@@ -359,11 +359,13 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
     { clearWhenMissing: true },
   )
 
+  const hero = overlayHeroIdentity(hydrated.hero, siloedMarket)
   const withIdentity = injectContractAddressStats(
     {
       ...hydrated,
       hero: {
-        ...overlayHeroIdentity(hydrated.hero, siloedMarket),
+        ...hero,
+        name: formatBorrowPairLabel(hero),
         contract: heroContractFromRows(contractAddresses, "Pool"),
       },
     },

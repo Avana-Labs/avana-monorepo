@@ -22,7 +22,10 @@ describe("page data without market snapshots", () => {
     expect(page.featuredSnapshots).toEqual([])
   })
 
-  it("accepts featured Lend assets that have no sparkline yet", async () => {
+  it.each([
+    ["with no history", {}],
+    ["with indexed history", { path: "M0,30L396,30", values: [2, 2], timestamps: [3600, 7200] }],
+  ])("preserves featured Lend assets %s", async (_label, history) => {
     const featured = {
       id: "ethereum-stable-a0b869",
       symbol: "USDC",
@@ -31,6 +34,7 @@ describe("page data without market snapshots", () => {
       apy: 1.62,
       tone: "green" as const,
       iconUrl: "",
+      ...history,
     }
     const page = await fetchLendPage({
       adapter: liveLendPageSource.adapter,

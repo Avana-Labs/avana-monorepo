@@ -12,7 +12,6 @@ import {
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
 import {
-  formatRiskPremium,
   type BorrowPoolRow,
   type BorrowSpoke,
   type BorrowableAsset,
@@ -103,7 +102,9 @@ function CollateralAssetCell({ pool }: { pool: BorrowPoolRow }) {
   // Sub-label: TVL, flipping to the risk premium on desktop row hover (the premium has no column
   // of its own). Phones show both on one line.
   const tvl = `${compact(pool.tvlUsd)} ${t("TVL")}`
-  const premium = `${t("Premium")}: ${formatRiskPremium(pool.riskPremiumBps)}`
+  const premium = Number.isFinite(pool.riskPremiumBps)
+    ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
+    : `${t("Premium")}: —`
   return (
     <div className="flex min-w-0 items-center gap-4 max-md:gap-2">
       <div className="flex shrink-0 items-center">

@@ -116,7 +116,7 @@ export function resolveTransactionTokenDisplay(
   // (a $2,471 WETH borrow bootstrapped at the $1,934 fixture reads "1.2776 WETH", which then
   // re-values to ~$3.1K). Re-derive the quantity from the recorded USD at the SAME live price the
   // USD cell uses, so token qty × price === recorded USD — matching the dashboard debt row.
-  if (reconcileToLiveUsd && !isPairedPoolRow(row)) {
+  if (reconcileToLiveUsd && !row.txHash && !isPairedPoolRow(row)) {
     const usd = row.amountUsd ?? parseCompactUsdLabel(row.amountLabel)
     if (usd != null) {
       return { amount: formatDetailTokenAmount(Math.abs(usd) / livePriceUsdForSymbol(symbol, opts)), symbol }
@@ -204,6 +204,7 @@ export function resolveTransactionUsdValue(
 ): number | null {
   const trimmed = row.amountLabel.trim()
   if (trimmed.includes("→") || trimmed.endsWith("x") || trimmed.endsWith("×")) return null
+  if (row.txHash && row.amountUsd !== undefined) return signedUsdValue(row.amountUsd, row)
 
   // Debt/asset feed: show the recorded USD of the action (frozen at execution) instead of a
   // re-valuation of a seed-bootstrapped token quantity, which overshoots the record. Paired with
