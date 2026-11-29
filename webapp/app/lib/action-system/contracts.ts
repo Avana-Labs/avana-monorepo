@@ -89,6 +89,7 @@ export type ActionSuccessUi = {
   title: string
   description: string
   receiptHash: string | null
+  receiptChainId?: number
   metrics: ActionMetricRow[]
   primaryCtaLabel: string
   primaryCtaHref: string

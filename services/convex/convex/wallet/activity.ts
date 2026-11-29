@@ -48,7 +48,8 @@ export function walletActivityRow(w: World, log: IngestedLog, explorerOf: (chain
   if (!row) return null;
   const page = pageOf(w, log);
   const href = explorerLinks(explorerOf(log.chainId))?.tx(log.txHash);
-  return { ...row, chainId: log.chainId, txHash: log.txHash, ...(href ? { href } : {}), ...(page ? { page } : {}) };
+  const tokenAmountLabel = row.tokenAmountLabel && row.tokenSymbol ? `${row.tokenAmountLabel} ${row.tokenSymbol}` : row.tokenAmountLabel;
+  return { ...row, ...(tokenAmountLabel ? { tokenAmountLabel } : {}), chainId: log.chainId, txHash: log.txHash, ...(href ? { href } : {}), ...(page ? { page } : {}) };
 }
 
 /**

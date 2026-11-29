@@ -13,6 +13,7 @@ import {
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
 import { SignOutEverywhereButton } from "./sign-out-everywhere-button"
+import { PendingTransactions } from "./pending-transactions"
 import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
 import {
   RewardsEducationDialog,
@@ -190,6 +191,7 @@ export function DashboardPageClient() {
               showQuickActions
             />
             <SignOutEverywhereButton />
+            <PendingTransactions walletId={walletId} />
             {/* Desktop sidebar — Activity stays beside rewards. */}
             <section
               id="dashboard-activity"
