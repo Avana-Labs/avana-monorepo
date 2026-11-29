@@ -3,6 +3,17 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Increase": "늘리기",
+  "Increase liquidity": "유동성 늘리기",
+  "Market data unavailable": "시장 데이터를 사용할 수 없습니다",
+  "pool fee": "풀 수수료",
+  "Connect your wallet to use Avana. You will sign a message to sign in and approve each transaction in your wallet.": "Avana를 사용하려면 지갑을 연결하세요. 로그인하려면 메시지에 서명하고, 각 거래는 지갑에서 승인합니다.",
+  "Continue with my wallet": "내 지갑으로 계속",
+  "You can now view and manage your positions.": "이제 포지션을 확인하고 관리할 수 있습니다.",
+  "Your wallet is connected.": "지갑이 연결되었습니다.",
+  "Your wallet is ready.": "지갑이 준비되었습니다.",
+  "Use your own wallet": "내 지갑 사용",
+  "Review transactions before signing": "서명하기 전에 거래 검토",
   "Sign out everywhere": "모든 기기에서 로그아웃",
   "Could not sign out. Try again.": "로그아웃할 수 없습니다. 다시 시도하세요.",
   "No data available yet.": "아직 데이터가 없습니다.",

@@ -3,6 +3,17 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Increase": "زيادة",
+  "Increase liquidity": "زيادة السيولة",
+  "Market data unavailable": "بيانات السوق غير متاحة",
+  "pool fee": "رسوم المجمع",
+  "Connect your wallet to use Avana. You will sign a message to sign in and approve each transaction in your wallet.": "اربط محفظتك لاستخدام Avana. ستوقّع رسالة لتسجيل الدخول وتوافق على كل معاملة في محفظتك.",
+  "Continue with my wallet": "المتابعة باستخدام محفظتي",
+  "You can now view and manage your positions.": "يمكنك الآن عرض مراكزك وإدارتها.",
+  "Your wallet is connected.": "محفظتك متصلة.",
+  "Your wallet is ready.": "محفظتك جاهزة.",
+  "Use your own wallet": "استخدم محفظتك الخاصة",
+  "Review transactions before signing": "راجع المعاملات قبل التوقيع",
   "Sign out everywhere": "تسجيل الخروج من كل الأجهزة",
   "Could not sign out. Try again.": "تعذّر تسجيل الخروج. حاول مرة أخرى.",
   "No data available yet.": "لا توجد بيانات متاحة بعد.",

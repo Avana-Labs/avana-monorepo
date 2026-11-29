@@ -3,6 +3,17 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Increase": "増やす",
+  "Increase liquidity": "流動性を増やす",
+  "Market data unavailable": "市場データを取得できません",
+  "pool fee": "プール手数料",
+  "Connect your wallet to use Avana. You will sign a message to sign in and approve each transaction in your wallet.": "Avana を利用するにはウォレットを接続してください。ログイン時にメッセージに署名し、取引ごとにウォレットで承認します。",
+  "Continue with my wallet": "自分のウォレットで続行",
+  "You can now view and manage your positions.": "ポジションを表示、管理できるようになりました。",
+  "Your wallet is connected.": "ウォレットが接続されました。",
+  "Your wallet is ready.": "ウォレットの準備ができました。",
+  "Use your own wallet": "自分のウォレットを使う",
+  "Review transactions before signing": "署名前に取引内容を確認する",
   "Sign out everywhere": "すべてのデバイスからサインアウト",
   "Could not sign out. Try again.": "サインアウトできませんでした。もう一度お試しください。",
   "No data available yet.": "まだデータがありません。",
