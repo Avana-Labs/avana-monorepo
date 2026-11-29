@@ -60,24 +60,46 @@ export function rewardsMarkets(refs: BorrowAccountsResult): RewardsMarket[] {
   )
 }
 
-export async function withConfirmedPledgeAccounts(
+/** Resolve each listed market once per wallet while the index catches up. */
+export function createBorrowAccountDiscovery(
   wallet: Address,
-  refs: BorrowAccountsResult,
   clientFor: (chainId: number) => Pick<PublicClient, "readContract"> | null = chainPublicClient,
-): Promise<BorrowAccountsResult> {
-  const markets = unindexedPledgeMarkets(wallet, refs)
-  if (!markets.length) return refs
-  const pending = await Promise.allSettled(markets.map(async (market): Promise<ChainBorrowAccountRef | null> => {
-    const adapter = adapterFor(refs, market)
-    const client = clientFor(market.chainId)
-    if (!adapter || !client) return null
-    const proxy = await client.readContract({
-      address: adapter.aaveAdapter as Address, abi: aaveAdapterAbi, functionName: "accountOf",
-      args: [wallet, BigInt(market.marketId)], blockTag: "latest",
-    })
-    return proxy === zeroAddress ? null : { ...market, proxy }
-  }))
-  return { ...refs, accounts: [...refs.accounts, ...pending.flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : [])] }
+) {
+  const lookups = new Map<string, Promise<Address>>()
+  const keyOf = (row: ChainMarketRef | ChainBorrowAccountRef) => `${row.chainId}:${row.integrationId}:${row.marketId}`
+
+  async function read(refs: BorrowAccountsResult): Promise<BorrowAccountsResult> {
+    const indexed = new Set(refs.accounts.map(keyOf))
+    const hinted = new Set(unindexedPledgeMarkets(wallet, refs).map(keyOf))
+    const results = await Promise.allSettled((refs.markets ?? []).flatMap((market) => {
+      const key = keyOf(market)
+      if (indexed.has(key)) return []
+      const adapter = adapterFor(refs, market)
+      const client = adapter && clientFor(market.chainId)
+      if (!adapter || !client) return []
+
+      const lookupKey = `${key}:${adapter.aaveAdapter.toLowerCase()}`
+      let lookup = lookups.get(lookupKey)
+      if (!lookup || hinted.has(key)) {
+        const request = client.readContract({
+          address: adapter.aaveAdapter as Address, abi: aaveAdapterAbi, functionName: "accountOf",
+          args: [wallet, BigInt(market.marketId)], blockTag: "latest",
+        }).catch((error: unknown) => {
+          if (lookups.get(lookupKey) === request) lookups.delete(lookupKey)
+          throw error
+        })
+        lookups.set(lookupKey, request)
+        lookup = request
+      }
+      return [lookup.then((proxy) => proxy === zeroAddress ? null : { ...market, proxy })]
+    }))
+    const discovered = results.flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : [])
+    const unavailable = results.find((result) => result.status === "rejected")
+    if (unavailable && refs.accounts.length === 0 && discovered.length === 0) throw unavailable.reason
+    return discovered.length ? { ...refs, accounts: [...refs.accounts, ...discovered] } : refs
+  }
+
+  return { read, invalidate: () => lookups.clear() }
 }
 
 /** The wallet's accounts on every chain it has one, read at the chain head. */
@@ -158,12 +180,13 @@ async function readPositionFees(refs: BorrowAccountsResult, views: Awaited<Retur
 }
 
 /**
- * Uses finalized account references from Convex and discovers pending app pledges directly from
- * their adapters. Balances and collateral are read at the chain head after confirmations and while visible.
+ * Merges finalized Convex pointers with accounts discovered at the chain head.
+ * Balances and collateral are refreshed after confirmations and while visible.
  */
 export function useChainBorrowPositions(walletId: string): { refresh: () => void } {
   const session = useBorrowSessionContext()
   const wallet = isAddress(walletId) ? walletId : undefined
+  const discovery = useMemo(() => wallet && createBorrowAccountDiscovery(wallet), [wallet])
   const { isAuthenticated } = useConvexAuth()
   const principal = useQuery(api.wallet.positions.borrowPrincipal, wallet && isAuthenticated ? { wallet } : "skip")
   const catalog = useQuery(api.wallet.positions.borrowCatalog, wallet ? {} : "skip")
@@ -184,9 +207,9 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
   const generation = useRef(0)
 
   const refresh = useCallback(() => {
-    if (!wallet || !refs) return
+    if (!wallet || !refs || !discovery) return
     const run = ++generation.current
-    void withConfirmedPledgeAccounts(wallet, refs)
+    void discovery.read(refs)
       .then(async (currentRefs) => {
         const views = await readChainAccountViews(wallet, currentRefs)
         const rewardPositions = currentRefs.adapters
@@ -202,7 +225,7 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
       .catch(() => {
         // A failed read keeps the last positions; the next tick retries.
       })
-  }, [wallet, refs, principal, hydrateAccountPositions])
+  }, [wallet, refs, principal, hydrateAccountPositions, discovery])
 
   useEffect(() => {
     setChainBorrowRefs(wallet && refs ? { wallet, ...refs } : null)
@@ -212,7 +235,13 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
     refresh()
     // A hidden tab reads nothing; it catches up as soon as it is visible again.
     const stop = everyWhileVisible(refresh, BORROW_POSITIONS_REFRESH_MS)
-    const off = onBorrowPositionsRefresh(refresh)
+    const off = onBorrowPositionsRefresh((fundedWallet) => {
+      if (fundedWallet) {
+        if (fundedWallet.toLowerCase() !== wallet?.toLowerCase()) return
+        discovery?.invalidate()
+      }
+      refresh()
+    })
     const onStorage = (event: StorageEvent) => {
       if (wallet && event.key === pledgeHintStorageKey(wallet)) refresh()
     }
@@ -223,7 +252,7 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
       off()
       window.removeEventListener("storage", onStorage)
     }
-  }, [refresh, wallet, marketIds])
+  }, [refresh, wallet, marketIds, discovery])
 
   return { refresh }
 }

@@ -19,6 +19,7 @@ import { useThemeOptional } from "@/app/components/theme-provider"
 import styles from "./onboarding-flow.module.css"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { refreshBorrowAccountsAfterFunding } from "@/app/lib/borrow-system/chain-refs"
 
 /** Display-name cap — kept in sync with the server clamp in `savePreferences`. */
 const MAX_NAME_LENGTH = 10
@@ -607,6 +608,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
         const { error } = (await response.json().catch(() => ({}))) as { error?: string }
         throw new Error(error ?? `The faucet could not fund ${chain}.`)
       }
+      if (wallet) refreshBorrowAccountsAfterFunding(wallet)
     }
   }
 

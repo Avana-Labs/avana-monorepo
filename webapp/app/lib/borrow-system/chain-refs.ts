@@ -58,7 +58,7 @@ export type PledgeableLp = {
 
 let latest: ChainBorrowRefs | null = null
 let latestLps: { wallet: string; lps: readonly PledgeableLp[] } | null = null
-const refreshListeners = new Set<() => void>()
+const refreshListeners = new Set<(fundedWallet?: string) => void>()
 const confirmedPledges = new Map<string, Map<string, number>>()
 const PLEDGE_HINT_LIFETIME_MS = 60 * 60 * 1_000
 const MAX_PLEDGE_HINTS = 32
@@ -137,7 +137,12 @@ export function requestBorrowPositionsRefresh() {
   for (const listener of refreshListeners) listener()
 }
 
-export function onBorrowPositionsRefresh(listener: () => void) {
+/** A faucet grant can open accounts after this wallet's first lookup. */
+export function refreshBorrowAccountsAfterFunding(wallet: string) {
+  for (const listener of refreshListeners) listener(wallet)
+}
+
+export function onBorrowPositionsRefresh(listener: (fundedWallet?: string) => void) {
   refreshListeners.add(listener)
   return () => {
     refreshListeners.delete(listener)
