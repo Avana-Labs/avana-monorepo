@@ -330,8 +330,7 @@ contract AaveDeploymentPayload is AavePayloads {
                 isNew = false;
                 continue;
             }
-            uint40 drawCap = cdp ? uint40(vm.parseJsonUint(cfg, string.concat(_ak(i), ".drawCap"))) : 0;
-            add.assets[added++] = ASpokeAssetConfig(token, ASpokeConfig(addCap, drawCap, maxRp, true, false));
+            add.assets[added++] = ASpokeAssetConfig(token, _assetSpokeConfig(i, cdp, addCap, maxRp));
             AReserveListing memory r;
             r.spokeConfigurator = _addr(cfg, ".aave.spokeConfigurator");
             r.spoke = spoke;
@@ -348,6 +347,20 @@ contract AaveDeploymentPayload is AavePayloads {
             mstore(assets, added)
         }
         _spokeToAssets(b, add);
+    }
+
+    function _assetSpokeConfig(
+        uint256 i,
+        bool cdp,
+        uint40 addCap,
+        uint24 maxRp
+    ) private view returns (ASpokeConfig memory) {
+        uint40 drawCap = cdp ? uint40(vm.parseJsonUint(cfg, string.concat(_ak(i), ".drawCap"))) : 0;
+        string memory supplyCapKey = string.concat(_ak(i), ".supplyCap");
+        if (!cdp && vm.keyExistsJson(cfg, supplyCapKey)) {
+            addCap = uint40(vm.parseJsonUint(cfg, supplyCapKey));
+        }
+        return ASpokeConfig(addCap, drawCap, maxRp, true, false);
     }
 
     /// @notice The treasury's bootstrap supply of each Lend Spoke: the test-network faucet mints to the executor, which
