@@ -125,12 +125,16 @@ contract ChainlinkFeedsForkTest is AvanaTest {
         uint80 roundId,
         int256 answer,
         uint256 updatedAt
-    ) internal view {
+    ) internal {
         uint16 phase = proxy.phaseId();
         address agg = proxy.aggregator();
         assertEq(uint256(roundId) >> 64, phase, string.concat(name, ": phase in the round ID"));
         assertEq(proxy.phaseAggregators(phase), agg, string.concat(name, ": current phase aggregator"));
         IForkOcrAggregator ocr = IForkOcrAggregator(agg);
+        // The diagnostic OCR2 read needs an allowlisted contract or an off-chain caller.
+        // Avana reads through the proxy above, which has access to the aggregator.
+        address reader = makeAddr("offChainReader");
+        vm.prank(reader, reader);
         (uint80 aggRound, int256 aggAnswer,, uint256 aggUpdatedAt,) = ocr.latestRoundData();
         assertEq(aggRound, uint64(roundId), string.concat(name, ": aggregator round"));
         assertEq(aggAnswer, answer);

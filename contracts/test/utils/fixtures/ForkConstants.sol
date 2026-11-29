@@ -16,11 +16,11 @@ import {Vm} from "forge-std/Vm.sol";
 library ForkConstants {
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
-    /// @notice Pinned Ethereum mainnet fork block. PIN: replace 0 with the chosen block number.
-    uint256 internal constant MAINNET_FORK_BLOCK = 0;
+    /// @notice Ethereum mainnet fork block finalized on 2026-11-23.
+    uint256 internal constant MAINNET_FORK_BLOCK = 26_475_175;
 
-    /// @notice Pinned Base fork block. PIN: replace 0 with the chosen block number.
-    uint256 internal constant BASE_FORK_BLOCK = 0;
+    /// @notice Base fork block finalized on 2026-11-23.
+    uint256 internal constant BASE_FORK_BLOCK = 61_072_390;
 
     /// @notice The Ethereum fork block a suite selects: the `MAINNET_FORK_BLOCK` override if set, else the pin.
     function mainnetForkBlock() internal view returns (uint256) {
