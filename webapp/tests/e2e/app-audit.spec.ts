@@ -306,6 +306,7 @@ test.beforeEach(() => {
   auditIssues.length = 0
 })
 
+// eslint-disable-next-line no-empty-pattern -- Playwright reads fixtures from the destructured first argument
 test.afterEach(async ({}, testInfo) => {
   if (auditIssues.length === 0) return
   await testInfo.attach("audit-issues", { body: JSON.stringify(auditIssues, null, 2), contentType: "application/json" })
