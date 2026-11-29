@@ -16,6 +16,7 @@ import {
   type BorrowChain,
 } from "@/app/lib/borrow-system/chain-execution"
 import { lensAccountAbi } from "@/app/lib/borrow-system/lens-account-abi"
+import { CurrentActionError, planCurrentBorrowAction } from "./current-actions"
 
 /**
  * Previews of a borrow, a repay, a pledge or a collateral withdrawal from the Lens at the latest block
@@ -455,12 +456,20 @@ export async function previewBorrowOnChain(
   const refs = deps.refs(intent.walletId)
   if (!refs) return blocked(intent, "Your positions are still loading.")
   try {
+    if (refs.adapters) {
+      const { before, after } = await planCurrentBorrowAction(deps, intent, refs)
+      const warnings = intent.actionType === "deposit" ? ["This action pledges the entire selected LP position."] : []
+      return { intent, allowed: true, warnings, validationErrors: [], riskLabel: riskLabel(after.healthFactorWad), before, after }
+    }
     if (intent.actionType === "borrow") return await previewBorrow(deps, intent, refs)
     if (intent.actionType === "repay") return await previewRepay(deps, intent, refs)
     if (intent.actionType === "deposit") return await previewPledge(deps, intent, refs)
     if (intent.actionType === "withdraw") return await previewWithdraw(deps, intent, refs)
     return blocked(intent, PREVIEWS_UNAVAILABLE)
   } catch (error) {
-    return blocked(intent, revertReason(error))
+    if (error instanceof CurrentActionError && error.before) {
+      return { ...blocked(intent, error.message), before: error.before, after: error.before }
+    }
+    return blocked(intent, error instanceof CurrentActionError ? error.message : refs.adapters ? "Could not read this market. Try again." : revertReason(error))
   }
 }

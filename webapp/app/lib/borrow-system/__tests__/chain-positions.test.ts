@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { chainBorrowPositions, type AccountViewLike } from "@/app/lib/borrow-system/chain-positions"
-import { borrowMarketFromSnapshot } from "@/app/lib/borrow-system/market-hydration"
+import { borrowMarketFromSnapshot, emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
+import { selectBorrowSnapshot, selectPortfolioDebtRows } from "@/app/lib/borrow-system/dashboard-selectors"
 import { currentCollateralValueUsd6, currentDebtValueUsd6 } from "@/app/lib/borrow-system/model"
 
 const SPOKE = "0x00000000000000000000000000000000000000aa"
@@ -100,8 +101,66 @@ describe("chainBorrowPositions", () => {
     expect(debtPositions.map((d) => currentDebtValueUsd6(d))).toEqual([1_200_000_000n, 792_000_000n])
   })
 
+  it("shows the weakest isolated account on a shared Spoke", () => {
+    const wallet = "wallet"
+    const second = { ...pool, id: "second-market" }
+    const otherProxy = "0x00000000000000000000000000000000000000cc"
+    const allMarkets = { ...markets, [second.id]: second }
+    const debt = { reserveId: 1n, asset: "0xusdc", total: 1_200_000_000n }
+    const { collateralPositions, debtPositions } = chainBorrowPositions([
+      { chainId: 31337, view: view({ healthFactor: 4n * 10n ** 18n, totalDebtValueRay: 1_200n * USD * RAY, debts: [debt] }) },
+      { chainId: 31337, view: view({ marketId: 8n, proxy: otherProxy, healthFactor: 9n * 10n ** 17n, totalDebtValueRay: 1_200n * USD * RAY, debts: [debt] }) },
+    ], [...accounts, { ...accounts[0]!, marketId: "8", proxy: otherProxy, poolSlug: second.id }], reserves, allMarkets)
+    const empty = emptyBorrowSystemState(wallet)
+    const state = {
+      ...empty, markets: allMarkets,
+      accounts: { [wallet]: { ...empty.accounts[wallet]!, collateralPositions, debtPositions } },
+    }
+    expect(selectPortfolioDebtRows(state, wallet).map((row) => row.healthFactor)).toEqual([4, 0.9])
+    expect(selectBorrowSnapshot(state, wallet).averageHealthFactor).toBe(0.9)
+  })
+
+  it("reports interest only when indexed principal matches the live debt shares", () => {
+    const debt = { reserveId: 1n, asset: "0xusdc", total: 1_200_000_000n, drawnShares: 100n }
+    const data = [{ chainId: 31337, view: view({ totalDebtValueRay: 1_200n * USD * RAY, debts: [debt] }) }]
+    const basis = { key: `31337:${SPOKE}:${PROXY}:1`, principal: "1100000000", openedAt: 1_000, shares: "100" }
+    const read = (shares: string) => chainBorrowPositions(data, accounts, reserves, markets, [{ ...basis, shares }]).debtPositions[0]
+    expect(read("100")).toMatchObject({ outstandingInterestUsd6: 100_000_000n, openedAt: 1_000 })
+    expect(read("99")).toMatchObject({ outstandingInterestUsd6: null })
+  })
+
   it("leaves out accounts of markets the Borrow list does not show", () => {
     const out = chainBorrowPositions([{ chainId: 31337, view: view({ marketId: 8n }) }], accounts, reserves, markets)
     expect(out).toEqual({ collateralPositions: [], debtPositions: [] })
+  })
+
+  it("keeps same-numbered markets and position keys separate across integrations", () => {
+    const secondProxy = "0x00000000000000000000000000000000000000cc"
+    const secondPool = { ...pool, id: "second-pool" }
+    const positionKey = `0x${"0".repeat(63)}1` as const
+    const debt = [{ reserveId: 1n, asset: "0xusdc", total: 1_000_000n }]
+    const out = chainBorrowPositions([
+      {
+        chainId: 31337,
+        view: view({
+          totalDebtValueRay: USD * RAY, debts: debt,
+          positions: [{ key: positionKey, record: { account: PROXY, marketId: 7n, liquidity: 1n, credit: 1n } }],
+        }),
+      },
+      {
+        chainId: 31337,
+        view: view({
+          proxy: secondProxy, totalDebtValueRay: USD * RAY, debts: debt,
+          positions: [{ key: positionKey, record: { account: secondProxy, marketId: 7n, liquidity: 1n, credit: 1n } }],
+        }),
+      },
+    ], [
+      { ...accounts[0]!, integrationId: 1 },
+      { ...accounts[0]!, integrationId: 2, proxy: secondProxy, poolSlug: secondPool.id },
+    ], reserves, { ...markets, [secondPool.id]: secondPool })
+    expect(out.collateralPositions.map((p) => p.id)).toEqual([
+      `collateral:31337:1:7:${positionKey}`, `collateral:31337:2:7:${positionKey}`,
+    ])
+    expect(out.debtPositions.map((p) => p.id)).toEqual(["debt:31337:1:7:1", "debt:31337:2:7:1"])
   })
 })

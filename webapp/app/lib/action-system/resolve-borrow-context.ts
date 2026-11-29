@@ -208,11 +208,14 @@ export function removeSelectItemsForWallet(session: BorrowContextSession, wallet
       const visuals = market.display.visuals ?? []
       const collateralUsd = Number.parseFloat(formatFixed(currentCollateralValueUsd6(position, market), 6))
       return {
-        id: market.id,
+        id: position.positionKey ? position.id : market.id,
         name: market.display.name,
         symbol: visuals[0]?.symbol ?? market.display.name.split("/")[0]?.trim() ?? "LP",
         pairSymbols: visuals.length >= 2 ? ([visuals[0]!.symbol, visuals[1]!.symbol] as [string, string]) : undefined,
-        sublabel: formatBorrowMarketContext({ venue: market.display.venue, feeTier: market.display.feeTier }),
+        sublabel: [
+          formatBorrowMarketContext({ venue: market.display.venue, feeTier: market.display.feeTier }),
+          position.positionKey ? `Position …${position.positionKey.slice(-6)}` : "",
+        ].filter(Boolean).join(" · "),
         trailingLabel: formatActionUsd(collateralUsd),
         collateralUsd,
       }

@@ -305,6 +305,8 @@ export function mapBorrowSupplyPreviewToActionUi(
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   const healthAfter = hfToNumber(preview.after.healthFactorWad)
   const maxPledgeUsd = options.walletBalanceUsd ?? 0
+  const creditedUsd = fixedToNumber(preview.after.collateralValueUsd6 - preview.before.collateralValueUsd6, 6)
+  const pledgeUsd = preview.allowed && creditedUsd > 0 ? creditedUsd : options.amountUsd
   const exceedsBalance = maxPledgeUsd > 0 && options.amountUsd > maxPledgeUsd
   const blockedReason = preview.allowed
     ? exceedsBalance
@@ -317,13 +319,13 @@ export function mapBorrowSupplyPreviewToActionUi(
   return {
     quoteId: preview.intent.id,
     allowed: preview.allowed && !exceedsBalance,
-    amountLabel: formatActionUsd(options.amountUsd),
+    amountLabel: formatActionUsd(pledgeUsd),
     amountValue: formatActionInputAmount(options.amountUsd, 2),
     assetLabel: options.poolLabel,
     assetSymbol: options.collateralSymbol,
     borrowSymbol: options.borrowSymbol,
-    amountUsd: options.amountUsd,
-    amountUsdLabel: formatActionApproxUsd(options.amountUsd),
+    amountUsd: pledgeUsd,
+    amountUsdLabel: formatActionApproxUsd(pledgeUsd),
     rateLabel: "Collateral factor",
     rateValue: formatActionPercent(options.collateralFactorPct),
     marketLabel: "Market",
@@ -466,6 +468,7 @@ export function mapBorrowSuccessToActionUi(options: {
   title: string
   description: string
   receiptHash: string | null
+  receiptChainId?: number
   metrics: ActionPreviewUi["metrics"]
   href: string
   primaryCtaLabel?: string
@@ -476,12 +479,14 @@ export function mapBorrowSuccessToActionUi(options: {
   verb?: string
   /** Q-409 action of the receipt's fee row; none (no fee) for claim. */
   feeAction?: string | null
+  feeIncluded?: boolean
 }): ActionSuccessUi {
   return {
     quoteId: options.preview?.quoteId,
     title: options.title,
     description: options.description,
     receiptHash: options.receiptHash,
+    receiptChainId: options.receiptChainId,
     metrics: options.metrics,
     primaryCtaLabel: options.primaryCtaLabel ?? "View dashboard",
     primaryCtaHref: options.href,
@@ -494,7 +499,7 @@ export function mapBorrowSuccessToActionUi(options: {
           rateLabel: options.preview.rateLabel,
           rateValue: options.preview.rateValue,
           marketValue: options.preview.marketValue,
-          platformFeeUsd: frontendFeeUsd(options.feeAction ?? "", options.preview.amountUsd ?? 0),
+          platformFeeUsd: options.feeIncluded === false ? 0 : frontendFeeUsd(options.feeAction ?? "", options.preview.amountUsd ?? 0),
         }
       : undefined,
   }

@@ -24,6 +24,10 @@ function fixedToNumber(value: bigint, decimals: number) {
 }
 
 function spokeHealthFactor(state: BorrowSystemState, walletId: string, marketId: string) {
+  const liveDebts = state.accounts[walletId]?.debtPositions.filter((debt) => debt.marketId === marketId) ?? []
+  const live = liveDebts.find((debt) => debt.accountHealthFactorWad !== undefined)?.accountHealthFactorWad
+  if (live !== undefined) return fixedToNumber(live, 18)
+  if (liveDebts.length === 0 && state.accounts[walletId]?.debtPositions.some((debt) => debt.accountHealthFactorWad !== undefined)) return Number.POSITIVE_INFINITY
   const spokeId = state.markets[marketId]?.spokeId
   if (!spokeId) return Number.POSITIVE_INFINITY
   const healthFactorWad = calculateHealthFactorWad(state, walletId, spokeId)
@@ -72,6 +76,7 @@ function debtHealthFactor(
   position: BorrowSystemState["accounts"][string]["debtPositions"][number],
   walletHealthFactor: number | null,
 ): number | null {
+  if (position.accountHealthFactorWad !== undefined) return fixedToNumber(position.accountHealthFactorWad, 18)
   const spokeId = position.spokeId ?? (position.marketId ? state.markets[position.marketId]?.spokeId : undefined)
   if (spokeId) {
     const healthFactorWad = calculateHealthFactorWad(state, walletId, spokeId)
@@ -120,7 +125,10 @@ export function selectPortfolioDebtRows(state: BorrowSystemState, walletId: stri
       // Accrue from this debt's own open time at the rate shown in the row, instead of the engine
       // index (which only advances on read and shares one account clock any action resets). Matches
       // the Interest Owed tile's per-position basis and the Lend counters.
-      accruedInterestUsd:
+      interestKnown: position.outstandingInterestUsd6 !== null,
+      accruedInterestUsd: position.outstandingInterestUsd6 !== undefined
+        ? fixedToNumber(position.outstandingInterestUsd6 ?? 0n, 6)
+        :
         (borrowedUsd * (borrowApr / 100) * Math.max(0, Date.now() - (position.openedAt ?? Date.now()))) /
         (365 * 24 * 60 * 60 * 1000),
       dailyInterestUsd: (borrowedUsd * (borrowApr / 100)) / 365,
@@ -147,6 +155,9 @@ export function selectBorrowSnapshot(state: BorrowSystemState, walletId: string)
   const walletSnapshot = selectWalletBorrowSnapshot(state, walletId)
   const totalCollateralUsd = walletSnapshot.totalCollateralUsd
   const totalBorrowedUsd = fixedToNumber(totalDebtValueUsd6(account), 6)
+  const liveHealth = account.debtPositions.flatMap((position) =>
+    position.accountHealthFactorWad === undefined ? [] : [fixedToNumber(position.accountHealthFactorWad, 18)],
+  )
   const ownedSpokes = Array.from(
     new Set(account.collateralPositions.map((position) => state.markets[position.marketId]?.spokeId).filter(Boolean)),
   ) as BorrowSpokeId[]
@@ -171,7 +182,7 @@ export function selectBorrowSnapshot(state: BorrowSystemState, walletId: string)
     liquidationThresholdUsd: walletSnapshot.liquidationValueUsd,
     totalBorrowedUsd,
     totalCollateralUsd,
-    averageHealthFactor: walletSnapshot.healthFactor,
+    averageHealthFactor: liveHealth.length ? Math.min(...liveHealth) : walletSnapshot.healthFactor,
     currentLtvPct: totalCollateralUsd > 0 ? (totalBorrowedUsd / totalCollateralUsd) * 100 : 0,
     spokeBreakdown,
   }

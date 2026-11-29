@@ -50,6 +50,7 @@ export type TransactionResult = {
   simulated: boolean
   timestamp: number
   explorerUrl?: string
+  feeIncluded?: boolean
   blockNumber?: number
   chainId?: number
   error?: string

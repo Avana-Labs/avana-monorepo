@@ -73,7 +73,7 @@ export type UserAssetBalance = {
   unsupportedLp?: UnsupportedLp
 }
 
-export type UnsupportedLp = { chainId: number; venue: "uniswap-v3" | "slipstream"; pool: string | null }
+export type UnsupportedLp = { chainId: number; venue: "uniswap-v2" | "uniswap-v3" | "uniswap-v4" | "slipstream"; pool: string | null }
 
 export type SwapContext = {
   originProduct: SwapOriginProduct
