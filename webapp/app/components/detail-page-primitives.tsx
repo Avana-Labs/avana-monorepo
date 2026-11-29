@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { type ReactNode } from "react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
+import { DeferredRender } from "./deferred-render"
 
 const DETAIL_PAGE_MAX_W = "max-w-[1152px]"
 
@@ -23,13 +24,6 @@ export const detailAnalyticsSectionClass = "mt-10 border-t border-border pt-10 m
 export function DetailPageWidth({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("mx-auto", DETAIL_PAGE_MAX_W, className)}>{children}</div>
 }
-
-/**
- * How far below the viewport the deferred analytics stack mounts. Its sections are lazy chunks that
- * each pop in at full height; mounting ~a screen early keeps that growth off screen, so content the
- * reader is looking at never jumps. The stack starts 2.5k–3k px down, so this never mounts on load.
- */
-export const DEFERRED_DETAIL_ROOT_MARGIN = "1000px 0px"
 
 /** Skeleton for the deferred analytics stack, before it mounts and while its lazy module loads. */
 export function DeferredDetailPlaceholder({ className = "min-h-[120px]" }: { className?: string }) {
@@ -51,32 +45,14 @@ export function DeferredDetailContent({
   className?: string
   placeholderClassName?: string
 }) {
-  const markerRef = useRef<HTMLDivElement | null>(null)
-  const [shouldMount, setShouldMount] = useState(() => process.env.NODE_ENV === "test")
-
-  useEffect(() => {
-    if (shouldMount) return
-    const marker = markerRef.current
-    if (!marker || typeof IntersectionObserver === "undefined") {
-      setShouldMount(true)
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return
-        setShouldMount(true)
-        observer.disconnect()
-      },
-      { rootMargin: DEFERRED_DETAIL_ROOT_MARGIN, threshold: 0 },
-    )
-    observer.observe(marker)
-    return () => observer.disconnect()
-  }, [shouldMount])
-
   return (
-    <div ref={markerRef} className={className}>
-      {shouldMount ? children : <DeferredDetailPlaceholder className={placeholderClassName} />}
-    </div>
+    <DeferredRender
+      className={className}
+      initiallyVisible={process.env.NODE_ENV === "test"}
+      fallback={<DeferredDetailPlaceholder className={placeholderClassName} />}
+    >
+      {children}
+    </DeferredRender>
   )
 }
 
