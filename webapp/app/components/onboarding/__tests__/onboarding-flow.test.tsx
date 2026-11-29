@@ -65,6 +65,7 @@ function stateWithStep(
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.unstubAllGlobals()
   walletProfile = null
 })
 
@@ -93,6 +94,18 @@ describe("OnboardingFlow — stranded loading recovery (issue #83)", () => {
     render(<OnboardingFlow wallet={WALLET} state={stateWithStep("eligible")} />)
     expect(screen.queryByText(/Taking longer than expected/i)).not.toBeInTheDocument()
     expect(startAnalysis).not.toHaveBeenCalled()
+  })
+
+  it("can continue from the allocation screen without a faucet request", async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal("fetch", fetch)
+    render(<OnboardingFlow wallet={WALLET} state={stateWithStep("xConfirmed")} />)
+
+    expect(screen.queryByText("Leverage loops")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Continue with my wallet" }))
+
+    await waitFor(() => expect(claim).toHaveBeenCalledWith({ wallet: WALLET, useExistingFunds: true }))
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 

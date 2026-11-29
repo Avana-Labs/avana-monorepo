@@ -23,12 +23,6 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 /** Display-name cap — kept in sync with the server clamp in `savePreferences`. */
 const MAX_NAME_LENGTH = 10
 
-/**
- * Cosmetic head-start for the "seats claimed" counter so onboarding never reads as
- * empty (0/cap) to early users/investors. This is a DISPLAY-ONLY baseline added on top
- * of the real Convex `userCount`; it does not affect allocation, caps, or waitlisting.
- */
-const SEATS_CLAIMED_BASELINE = 3760
 
 /**
  * Decentralized exchanges a user might bring LP liquidity from. Captured purely as a
@@ -84,7 +78,6 @@ const PRIMARY =
 const SECONDARY =
   "inline-flex min-h-12 items-center justify-center rounded-full bg-muted px-7 text-[15px] font-semibold text-foreground transition-colors hover:bg-muted/75 disabled:opacity-50"
 
-const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 const shortWallet = (wallet: string) => `${wallet.slice(0, 6)}…${wallet.slice(-4)}`
 
 const SHARE_URL = "https://app.avana.cc"
@@ -96,7 +89,7 @@ const SHARE_URL = "https://app.avana.cc"
 const DEFAULT_SHARE_TEXT = [
   "Just claimed my spot at Avana.",
   "A new Aave v4 lending market built for AMM markets.",
-  "Borrow against AMM LP positions, lend, and loop, all risk-free before mainnet.",
+  "Practice lending and borrowing against AMM LP positions with test tokens.",
   `Try it 👉 ${SHARE_URL}`,
 ].join("\n")
 
@@ -238,78 +231,20 @@ export function OnboardingUnavailable({
   )
 }
 
-const ANALYSIS_STEPS = [
-  "Reading your wallet history",
-  "Checking eligibility",
-  "Selecting markets to fund",
-  "Sizing your practice portfolio",
-]
-const CLAIM_STEPS = [
-  "Minting your practice funds",
-  "Opening LP & lending positions",
-  "Building your multiply loops",
-  "Finalizing your wallet",
-]
-const STEP_STAGGER_MS = 950
-
-/** Fake-but-believable staged "thinking" sequence: each check completes in turn so the
- *  moment feels earned. Timed to land just before the flow advances to the next step. */
-function ThinkingSteps({ muted, active, steps }: { muted?: string; active: string; steps: string[] }) {
+function PendingStep({ label, pending }: { label: string; pending: boolean }) {
   const { t } = useTranslation()
-  const [done, setDone] = useState(0)
-  useEffect(() => {
-    const timers = steps.map((_, i) => window.setTimeout(() => setDone(i + 1), STEP_STAGGER_MS * (i + 1)))
-    return () => timers.forEach((t) => window.clearTimeout(t))
-  }, [steps])
   return (
-    <>
-      <Headline muted={muted ? t(muted) : undefined} active={t(active)} />
-      <ul className="mt-8 max-w-[420px] space-y-3.5">
-        {steps.map((label, i) => {
-          const state = i < done ? "done" : i === done ? "active" : "pending"
-          return (
-            <li
-              key={label}
-              className={`flex items-center gap-3 text-[15px] transition-opacity duration-300 ${
-                state === "pending" ? "opacity-[0.45]" : "opacity-100"
-              }`}
-            >
-              {state === "done" ? (
-                <span className={styles.reveal}>
-                  <Check className="size-[18px] text-emerald-500" strokeWidth={2.75} />
-                </span>
-              ) : (
-                <LoaderCircle
-                  className={`size-[18px] ${state === "active" ? "animate-spin text-brand" : "text-muted-foreground/40"}`}
-                />
-              )}
-              <span className={state === "pending" ? "text-muted-foreground" : "text-foreground"}>{t(label)}</span>
-            </li>
-          )
-        })}
-      </ul>
-    </>
+    <div aria-busy={pending} role="status">
+      <Headline active={t(label)} />
+      {pending ? <LoaderCircle aria-hidden="true" className="mt-5 size-5 animate-spin text-brand" /> : null}
+    </div>
   )
 }
 
-function BasketPanel({ busy, onClaim }: { busy: boolean; onClaim: () => void }) {
+function AllocationButton({ busy, onClaim }: { busy: boolean; onClaim: () => void }) {
   const { t } = useTranslation()
-  const buckets = [
-    { label: t("Liquid assets"), detail: t("Hold & swap tokens") },
-    { label: t("LP collateral"), detail: t("Borrow against LP") },
-    { label: t("Lending"), detail: t("Supply to earn") },
-    { label: t("Multiply"), detail: t("Leverage loops") },
-  ]
   return (
     <div className="mt-8 w-full max-w-[460px]">
-      <ul className="divide-y divide-border border-y border-border">
-        {buckets.map((bucket) => (
-          <li className="flex items-center justify-between py-3" key={bucket.label}>
-            <span className="text-[15px] font-medium">{bucket.label}</span>
-            <span className="text-sm text-muted-foreground">{bucket.detail}</span>
-          </li>
-        ))}
-      </ul>
       <button className={`${PRIMARY} mt-7 w-full`} disabled={busy} onClick={onClaim} type="button">
         {busy ? <LoaderCircle className="me-2 size-4 animate-spin" /> : null}
         {busy ? t("Claiming allocation…") : t("Claim your allocation")}
@@ -634,11 +569,11 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const shareText = buildShareText(state?.config)
   const intentHref = xIntentHref(shareText)
 
-  const run = async (label: NonNullable<typeof busy>, task: () => Promise<unknown>, minimumMs = 0) => {
+  const run = async (label: NonNullable<typeof busy>, task: () => Promise<unknown>) => {
     setBusy(label)
     setError(null)
     try {
-      await Promise.all([task(), sleep(minimumMs)])
+      await task()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Something went wrong.")
     } finally {
@@ -652,18 +587,17 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
           "analyzing",
           async () => {
             await beginAnalysis({ wallet })
-            await sleep(900)
             await completeAnalysis({ wallet })
           },
-          // Hold the analysis screen long enough for the step-by-step "thinking"
-          // sequence to play out, so eligibility feels earned — not an instant jump.
-          4200,
         )
       : undefined
 
-  /** Asks the local faucet for this wallet's funds on Ethereum and Base; a repeat returns the recorded grant. */
+  /** Requests funds only on networks served by this deployment's faucet. */
   const fundFromFaucet = async () => {
-    for (const chain of ["ethereum", "base"] as const) {
+    const config = await fetch("/api/faucet/grant?chains")
+    const { chains } = config.ok ? await config.json() as { chains: string[] } : { chains: [] }
+    if (chains.length === 0) throw new Error("This deployment has no faucet. Continue with your wallet to use funds you already have.")
+    for (const chain of chains) {
       const response = await fetch("/api/faucet/grant", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -682,17 +616,16 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
           "claiming",
           async () => {
             await beginClaim({ wallet })
-            // The funds are real: the local faucet funds the signed-in wallet on each chain
-            // (/api/faucet/grant) while the staged build sequence plays out, BEFORE claim()
-            // flips the profile to "done" — that flip unmounts onboarding (the gate opens the
-            // app), so the delay must live here, not in run()'s minimumMs.
-            await Promise.all([fundFromFaucet(), sleep(CLAIM_STEPS.length * STEP_STAGGER_MS + 250)])
+            await fundFromFaucet()
             await claim({ wallet })
             trackEvent("onboarding_completed")
           },
-          0,
         )
       : undefined
+
+  const continueWithWallet = () => wallet
+    ? run("claiming", () => claim({ wallet, useExistingFunds: true }))
+    : undefined
 
   // Resume a loading step that persisted server-side but has no client task driving it —
   // i.e. the user reloaded (or dropped the network) mid-analysis/claim. Without this the
@@ -701,7 +634,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const resume = () => {
     if (!wallet) return
     const persisted = state?.onboardingStep
-    if (persisted === "analyzing") void run("analyzing", () => completeAnalysis({ wallet }), 4200)
+    if (persisted === "analyzing") void run("analyzing", () => completeAnalysis({ wallet }))
     else if (persisted === "claimPending") void claimAllocation()
   }
 
@@ -744,8 +677,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
     userCap: 0,
     perUserTargetUsd: 0,
   }
-  // Real Convex count plus the cosmetic baseline (display only), clamped to the cap.
-  const claimedSeats = Math.min(economy.userCap, SEATS_CLAIMED_BASELINE + economy.userCount)
+  const claimedSeats = economy.userCount
 
   const phase =
     !wallet && !hasStarted
@@ -779,11 +711,11 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
             <Headline active={t("Welcome to Avana")} size="hero" />
             <p className="mt-6 max-w-[520px] text-[15px] leading-6 text-muted-foreground">
               {t(
-                "This risk-free Avana test setup lets you borrow against practice LP positions, lend, and loop strategies using test funds. No real assets. No wallet signatures. Just a fast way to understand how Avana works before switching to the live app.",
+                "Connect your wallet to use Avana. You will sign a message to sign in and approve each transaction in your wallet.",
               )}
             </p>
             <ul className="mt-7 space-y-2.5">
-              {["Unlimited practice funds", "No transactions to sign", "No real assets involved"].map((perk) => (
+              {["Use your own wallet", "Review transactions before signing"].map((perk) => (
                 <li className="flex items-center gap-2.5 text-[15px] font-medium" key={perk}>
                   <Check className="size-4 shrink-0 text-emerald-500" strokeWidth={2.75} />
                   {t(perk)}
@@ -847,9 +779,6 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
         ) : step === "wallet" ? (
           <>
             <Headline muted={t("Last step.")} active={t("Let's fund your wallet.")} />
-            <p className="mt-6 max-w-lg text-[15px] leading-6 text-muted-foreground">
-              {t("We'll spread practice funds across markets so you can lend, borrow, and loop with zero risk.")}
-            </p>
             <button className={`${PRIMARY} mt-7`} onClick={analyze} type="button">
               {t("Fund my wallet")}
             </button>
@@ -857,12 +786,12 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
           </>
         ) : step === "analyzing" ? (
           <>
-            <ThinkingSteps muted="One moment." active="Analyzing your wallet…" steps={ANALYSIS_STEPS} />
+            <PendingStep label="Checking eligibility" pending={busy === "analyzing"} />
             <LoadingRecovery error={error} onResume={resume} />
           </>
         ) : step === "eligible" ? (
           <>
-            <Headline muted={t("Good news, you're in.")} active={t("Your practice portfolio is ready.")} />
+            <Headline muted={t("Good news, you're in.")} active={t("Your wallet is connected.")} />
             <p className="mt-6 text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">{claimedSeats.toLocaleString()}</span> {t("of")}{" "}
               {economy.userCap.toLocaleString()} {t("seats already claimed.")}
@@ -875,6 +804,14 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
                 type="button"
               >
                 {t("Continue to allocation")}
+              </button>
+              <button
+                className={SECONDARY}
+                disabled={busy != null}
+                onClick={continueWithWallet}
+                type="button"
+              >
+                {t("Continue with my wallet")}
               </button>
               <button
                 className={SECONDARY}
@@ -918,14 +855,18 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
           </>
         ) : step === "xConfirmed" ? (
           <>
-            <Headline active={t("Here's what you'll get.")} />
-            <BasketPanel busy={busy === "claiming"} onClaim={claimAllocation} />
+            <Headline active={t("Let's fund your wallet.")} />
+            <AllocationButton busy={busy === "claiming"} onClaim={claimAllocation} />
+            <button className={`${SECONDARY} mt-3`} type="button" onClick={continueWithWallet}>
+              {t("Continue with my wallet")}
+            </button>
             <ErrorMessage error={error} />
           </>
         ) : step === "claimPending" ? (
           <>
-            <ThinkingSteps muted="Hang tight." active="Funding your wallet…" steps={CLAIM_STEPS} />
+            <PendingStep label="Funding your wallet…" pending={busy === "claiming"} />
             <LoadingRecovery error={error} onResume={resume} />
+            {error ? <button className={SECONDARY} type="button" onClick={continueWithWallet}>{t("Continue with my wallet")}</button> : null}
           </>
         ) : step === "waitlisted" ? (
           <>
@@ -941,9 +882,9 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
             >
               <Check className="size-6" strokeWidth={3} />
             </div>
-            <Headline muted={t("You're all set.")} active={t("Your wallet is funded.")} />
+            <Headline muted={t("You're all set.")} active={t("Your wallet is ready.")} />
             <p className="mt-4 max-w-md text-pretty text-[15px] leading-6 text-muted-foreground">
-              {t("Everything's funded and waiting. Dive in whenever you're ready.")}
+              {t("You can now view and manage your positions.")}
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <Link className={PRIMARY} href="/dashboard">

@@ -35,11 +35,11 @@ export function GuestOnboardingFlow() {
             </h1>
             <p className="mt-6 max-w-[520px] text-[15px] leading-6 text-muted-foreground">
               {t(
-                "This risk-free Avana test setup lets you borrow against practice LP positions, lend, and loop strategies using test funds. No real assets. No wallet signatures. Just a fast way to understand how Avana works before switching to the live app.",
+                "Connect your wallet to use Avana. You will sign a message to sign in and approve each transaction in your wallet.",
               )}
             </p>
             <ul className="mt-7 space-y-2.5">
-              {["Unlimited practice funds", "No transactions to sign", "No real assets involved"].map((perk) => (
+              {["Use your own wallet", "Review transactions before signing"].map((perk) => (
                 <li className="flex items-center gap-2.5 text-[15px] font-medium" key={perk}>
                   <Check className="size-4 shrink-0 text-emerald-500" strokeWidth={2.75} />
                   {t(perk)}
