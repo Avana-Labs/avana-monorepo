@@ -72,6 +72,7 @@ function DebtsMetricHeader({ label, help, align = "left" }: { label: string; hel
  * live tick never double-counts what the ledger has already booked.
  */
 function OwedCell({ row, show, className }: { row: DebtRowContext; show: boolean; className?: string }) {
+  if (row.interestKnown === false) return <span className={className}>{show ? "—" : MASK}</span>
   const baseUsd = row.accruedInterestUsd
   const anchorMs = useMemo(() => Date.now(), [baseUsd])
   if (!show) return <span className={className}>{MASK}</span>

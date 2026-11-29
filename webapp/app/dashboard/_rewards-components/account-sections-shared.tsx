@@ -35,6 +35,19 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import { DashboardLoading } from "@/app/components/loading-states"
+
+export function AccountPositionsLoading({ onRetry }: { onRetry: () => void }) {
+  return (
+    <DashboardLoading onRetry={onRetry}>
+      <div className="space-y-4">
+        <Skeleton className="h-9 w-40" />
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+      </div>
+    </DashboardLoading>
+  )
+}
 
 /** Adaptive token-amount precision so `amount × unit price` reconciles with the USD value. */
 function formatAvailableAmount(value: number, symbol: string) {

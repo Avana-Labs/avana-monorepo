@@ -34,6 +34,7 @@ export type BorrowBalanceMetrics = {
   liquidationBufferUsd: number | null
   netApyPct: number
   interestOwedUsd: number
+  interestKnown?: boolean
   /**
    * Debt interest accruing per year (Σ debt × borrow APY) plus the snapshot moment
    * `interestOwedUsd` is accrued to — together they drive the live Interest Owed counter, which
@@ -131,7 +132,12 @@ export function buildBorrowBalanceMetrics(
   const debtPositions = accrued.accounts[walletId]?.debtPositions ?? []
   let interestOwedUsd = 0
   let interestOwedPerYearUsd = 0
+  const liveHealth = debtPositions.flatMap((debt) => debt.accountHealthFactorWad === undefined ? [] : [wadToNumber(debt.accountHealthFactorWad)])
   for (const debt of debtPositions) {
+    if (debt.outstandingInterestUsd6 !== undefined) {
+      interestOwedUsd += usd6ToNumber(debt.outstandingInterestUsd6 ?? 0n)
+      continue
+    }
     const principalUsd = usd6ToNumber(debt.principalBorrowedUsd6)
     const ratePerYear = Number(debt.borrowRateWad) / Number(WAD)
     const perYearUsd = principalUsd * ratePerYear
@@ -146,13 +152,14 @@ export function buildBorrowBalanceMetrics(
     collateralValueUsd: usd6ToNumber(metrics.poolCollateralValueUsd6),
     totalBorrowedUsd: usd6ToNumber(metrics.totalBorrowedUsd6),
     availableToBorrowUsd: usd6ToNumber(metrics.availableCreditUsd6),
-    healthFactor: metrics.totalBorrowedUsd6 > 0n ? wadToNumber(metrics.healthFactorWad) : null,
+    healthFactor: liveHealth.length ? Math.min(...liveHealth) : metrics.totalBorrowedUsd6 > 0n ? wadToNumber(metrics.healthFactorWad) : null,
     liquidationBufferUsd:
       metrics.totalBorrowedUsd6 > 0n
         ? usd6ToNumber(metrics.liquidationBufferUsd6 > 0n ? metrics.liquidationBufferUsd6 : 0n)
         : null,
     netApyPct: wadToPct(clampNetApyWad(rawNetApyWad)),
     interestOwedUsd,
+    interestKnown: debtPositions.every((debt) => debt.outstandingInterestUsd6 !== null),
     // Live Interest Owed ticks up from `interestOwedUsd` (accrued to `now`) at this per-year rate.
     interestOwedPerYearUsd,
     accrualSinceMs: now,
@@ -179,6 +186,7 @@ export type LendBalanceMetrics = {
   totalSuppliedUsd: number
   netApyPct: number
   interestEarnedUsd: number
+  interestKnown?: boolean
   /** Interest earned ÷ principal supplied, as a percent. */
   yieldGeneratedPct: number
   projectedEarnings1dUsd: number
@@ -266,6 +274,7 @@ export function buildLendBalanceMetrics(data: PortfolioLendTabData): LendBalance
     totalSuppliedUsd,
     netApyPct,
     interestEarnedUsd,
+    ...(investments.some((item) => item.interestKnown === false) ? { interestKnown: false } : {}),
     yieldGeneratedPct,
     projectedEarnings1dUsd: projectLendPortfolioEarningsUsd(investments, LEND_PROJECTION_HORIZONS_DAYS.d1),
     projectedEarnings30dUsd: projectLendPortfolioEarningsUsd(investments, LEND_PROJECTION_HORIZONS_DAYS.d30),

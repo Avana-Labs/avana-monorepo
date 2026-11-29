@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import { DashboardWalletTab, resolvePoolRiskPremiumBps } from "@/app/dashboard/dashboard-wallet-tab"
+import type { UserAssetBalance } from "@/app/lib/swap-system"
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value }),
@@ -15,20 +16,21 @@ vi.mock("@/app/lib/currency/use-currency", () => ({
   }),
 }))
 
-// The wallet tab now consults Convex for balances when no explicit prop is passed.
-// The isolated test render doesn't mount a ConvexProvider, so stub the hook to
-// return undefined — the tab falls through to the DEMO_SWAP_BALANCES default.
+// Model both an in-flight balance read and a completed empty result.
+const balanceRead = vi.hoisted(() => ({ rows: [] as UserAssetBalance[] | undefined }))
 const onboarding = vi.hoisted(() => ({
   value: undefined as { sinceMs: number | null; discountBps: number | null } | undefined,
 }))
 vi.mock("@/app/lib/swap-system/use-convex-wallet-balances", () => ({
-  useConvexProductWalletBalances: () => undefined,
+  useConvexProductWalletBalances: () => balanceRead.rows,
+  refreshWalletBalances: vi.fn(),
   useConvexClaimBasis: () => undefined,
   useConvexWalletOnboardingSummary: () => onboarding.value,
 }))
 
 afterEach(() => {
   onboarding.value = undefined
+  balanceRead.rows = []
 })
 
 function renderWalletTab(node: ReactNode) {
@@ -36,6 +38,18 @@ function renderWalletTab(node: ReactNode) {
 }
 
 describe("DashboardWalletTab", () => {
+  it("waits for a balance read before showing the empty wallet state", () => {
+    balanceRead.rows = undefined
+    const { rerender, unmount } = renderWalletTab(<DashboardWalletTab walletId="wallet-live" />)
+    expect(screen.getByRole("status", { name: "Loading" })).toBeTruthy()
+    expect(screen.queryByText("No wallet balances found.")).toBeNull()
+
+    balanceRead.rows = []
+    rerender(<DisplayPreferencesProvider><DashboardWalletTab walletId="wallet-live" /></DisplayPreferencesProvider>)
+    expect(screen.getAllByText("No wallet balances found.").length).toBeGreaterThan(0)
+    unmount()
+  })
+
   it("shows the member's fee discount, and a dash when there is no membership", () => {
     onboarding.value = { sinceMs: 1_700_000_000_000, discountBps: 2 }
     const { unmount } = renderWalletTab(<DashboardWalletTab walletId="demo-wallet" />)

@@ -109,9 +109,7 @@ export function DashboardCreditOverviewSection({
     {
       label: t("Health Factor"),
       value: showDollarAmounts ? hfLabel : MASK,
-      description: t(
-        "Wallet-wide liquidation value divided by total borrowed. Higher is safer; below 1 risks liquidation.",
-      ),
+      description: t("If the health factor falls below 1, the position can be liquidated."),
     },
     {
       label: t("Liquidation Buffer"),
@@ -132,6 +130,8 @@ export function DashboardCreditOverviewSection({
       tone: "down",
       value: !showDollarAmounts ? (
         MASK
+      ) : metrics.interestKnown === false ? (
+        "—"
       ) : metrics.accrualSinceMs != null && metrics.interestOwedPerYearUsd != null ? (
         <LiveInterestOwedUsd
           anchorMs={metrics.accrualSinceMs}
@@ -190,7 +190,7 @@ export function DashboardLendPerformanceSection({
     {
       label: t("Interest Earned"),
       tone: "up",
-      value: showDollarAmounts ? (
+      value: showDollarAmounts && metrics.interestKnown === false ? "—" : showDollarAmounts ? (
         <LiveInterestEarnedUsd
           anchorMs={metrics.accrualSinceMs}
           ratePerYearUsd={accrualRatePerYearUsd}
@@ -204,7 +204,7 @@ export function DashboardLendPerformanceSection({
     },
     {
       label: t("Yield Generated"),
-      value: showDollarAmounts ? (
+      value: showDollarAmounts && metrics.interestKnown === false ? "—" : showDollarAmounts ? (
         <LiveYieldGeneratedPct
           anchorMs={metrics.accrualSinceMs}
           ratePerYearUsd={accrualRatePerYearUsd}
