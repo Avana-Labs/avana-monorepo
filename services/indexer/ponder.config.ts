@@ -6,6 +6,7 @@
 import { createConfig } from "ponder";
 import { abis } from "./src/config/abis.ts";
 import { clPoolAbi, uniswapV4PoolManagerAbi } from "@avana/services-common/views";
+import { v2PoolAbi } from "./src/lib/poolSeries.ts";
 import {
   activeChains,
   ammPoolSource,
@@ -22,6 +23,7 @@ import {
   spokeSource,
   vaultTokenListedSource,
   vaultTokenSource,
+  v2PoolSource,
 } from "./src/config/sources.ts";
 
 const a = (x: { address: `0x${string}`; startBlock: number }) => ({ address: x.address, startBlock: x.startBlock });
@@ -57,6 +59,7 @@ export default createConfig({
     AaveHub: { abi: abis.AaveHub, chain: hubSource() },
     // The AMM pool of every listed market, for its volume, fee and price series.
     AmmPool: { abi: clPoolAbi, chain: ammPoolSource() },
+    AmmV2Pool: { abi: v2PoolAbi, chain: v2PoolSource() },
     // The Uniswap v4 PoolManager of a chain whose manifest names one; only pools a market lists by PoolId are kept.
     UniswapV4PoolManager: { abi: uniswapV4PoolManagerAbi, chain: poolManagerSource() },
   },

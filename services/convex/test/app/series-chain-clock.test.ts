@@ -79,6 +79,7 @@ describe("Lend featured sparklines", () => {
     const [row, ...rest] = await t.query(api.markets.getLendSparklines, { slugs: ["ethereum-usdc", "nope"] })
     expect(rest).toEqual([])
     expect(row!.slug).toBe("ethereum-usdc")
+    expect(row!.timestamps.slice(-3)).toEqual([head - 2 * HOUR, head - HOUR, head])
     // The hour at the head has no point of its own yet and carries the last one forward.
     expect(row!.points.at(-3)).toBe(0)
     for (const value of row!.points.slice(-2)) {

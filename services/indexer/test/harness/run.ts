@@ -9,6 +9,7 @@ import { type Abi, type Address, type Hex, decodeEventLog, encodeAbiParameters, 
 import { clPoolAbi, uniswapV4PoolManagerAbi } from "@avana/services-common/views";
 import { abis } from "../../src/config/abis.ts";
 import { useManifests } from "../../src/config/integrations.ts";
+import { v2PoolAbi } from "../../src/lib/poolSeries.ts";
 import { MemoryStore } from "./store.ts";
 import { HARNESS_MANIFESTS } from "./manifest.ts";
 import { registered } from "./registry.ts";
@@ -34,6 +35,7 @@ export function abiOfSource(source: string): Abi {
   if (source.startsWith("AaveSpoke")) return abis.AaveSpoke as Abi;
   if (source.startsWith("AaveHub")) return abis.AaveHub as Abi;
   if (source === "AmmPool") return clPoolAbi as Abi;
+  if (source === "AmmV2Pool") return v2PoolAbi;
   if (source === "UniswapV4PoolManager") return uniswapV4PoolManagerAbi as Abi;
   if (source === "DaoDeficitOffset" || source === "FirstLossReserveListed") return abis.FirstLossReserve as Abi;
   if (source === "VaultTokenListed") return abis.VaultToken as Abi;

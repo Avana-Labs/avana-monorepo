@@ -236,7 +236,7 @@ export function feedRow(log: IngestedLog, page: "lend" | "asset" | "pool", prici
     kind,
     amountLabel: amountUsd === undefined ? "—" : compactUsd(amountUsd),
     ...(amountUsd === undefined ? {} : { amountUsd }),
-    ...(tokens === undefined || !pricing ? {} : { tokenAmountLabel: `${tokens.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${pricing.symbol}`, tokenSymbol: pricing.symbol }),
+    ...(tokens === undefined || !pricing ? {} : { tokenAmountLabel: tokens.toLocaleString("en-US", { maximumFractionDigits: 6 }), tokenSymbol: pricing.symbol }),
     walletLabel: log.wallet ? shortWallet(log.wallet) : "—",
     txHashShort: shortHash(log.txHash),
     source: "seed",

@@ -36,6 +36,17 @@ describe("mergePriceRows", () => {
 })
 
 describe("prices.getPriceSnapshot", () => {
+  test("uses the sampled native oracle when no Hub lists ETH", async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.ingest.sampler.storeGas, {
+      chainId: 31337, baseFeeWei: "1", priorityFeeWei: "1", nativeUsd8: "300000000000", blockNumber: "1",
+    })
+    const snapshot = await t.query(api.prices.getPriceSnapshot, {})
+    expect(snapshot.prices.map(({ symbol, priceUsd, source }) => [symbol, priceUsd, source])).toEqual([
+      ["eth", 3000, "nativeOracle"], ["weth", 3000, "nativeOracle"],
+    ])
+  })
+
   test("serves DefiLlama prices when the protocol prices nothing, without moving the protocol's freshness", async () => {
     const t = convexTest(schema, modules)
     const updatedAt = Date.now()

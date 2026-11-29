@@ -48,7 +48,7 @@ ponder.on("RiskModule:PoolListed", async ({ event, context }) => {
   const row = { spoke: a.spoke, listingTick: Number(a.listingTick), ltvBps: Number(a.ltvBps), lastBlock: p.blockNumber };
   // A re-listing names the existing Full range market, whose Spoke, listing tick and LTV stay those of its own listing.
   const full = await context.db.find(schema.market, { chainId: p.chainId, integrationId, marketId: a.fullRange });
-  const ids = full?.spoke ? [a.customRange] : [a.fullRange, a.customRange];
+  const ids = (full?.spoke ? [a.customRange] : [a.fullRange, a.customRange]).filter((id) => id !== 0n);
   for (const marketId of ids) await context.db.update(schema.market, { chainId: p.chainId, integrationId, marketId }).set(row);
   // The pool's series start here. A Uniswap v4 pool is a PoolId the PoolManager handlers follow; a concentrated-
   // liquidity pool is the address in the key, whose fee is read once (a dynamic-fee pool is re-read by the sampler).
@@ -61,7 +61,7 @@ ponder.on("RiskModule:PoolListed", async ({ event, context }) => {
   }
   const pool = poolAddressOf(a.pool);
   // At the log's block, or at the state floor of a restored development node (lib/stateFloor.ts).
-  const fee = await context.client.readContract({ address: pool, abi: clPoolAbi, functionName: "fee", blockNumber: stateReadBlock(p.chainId, p.blockNumber) });
+  const fee = kind === "uniswap-v2" ? 3000 : await context.client.readContract({ address: pool, abi: clPoolAbi, functionName: "fee", blockNumber: stateReadBlock(p.chainId, p.blockNumber) });
   await context.db
     .insert(schema.ammPool)
     .values({ chainId: p.chainId, pool, integrationId, feePips: Number(fee), listedBlock: p.blockNumber, lastBlock: p.blockNumber })

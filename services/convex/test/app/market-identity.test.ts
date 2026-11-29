@@ -6,7 +6,7 @@
 
 import { convexTest } from "convex-test"
 import { describe, expect, test } from "vitest"
-import { fixtureMarkets } from "@avana/services-common/fixtures"
+import { fixtureHubAsset, fixtureMarkets } from "@avana/services-common/fixtures"
 import schema from "../../convex/schema"
 import { api, internal } from "../../convex/_generated/api"
 
@@ -40,5 +40,43 @@ describe("market identity", () => {
     expect(got?.market.spoke).toBe(OTHER_SPOKE)
     // Without the integration, an ID two integrations list is refused rather than answered with either.
     await expect(t.query(api.collateralMarkets.get, { chainId: base.chainId, marketId: base.marketId })).rejects.toThrow(/pass integrationId/)
+  })
+
+  test("replays address-keyed v2 volume without changing the chain checkpoint or other markets", async () => {
+    const t = convexTest(schema, modules)
+    const { chainId } = base
+    const pair = `0x${"a1".repeat(20)}` as const
+    const pool = `0x${"0".repeat(24)}${pair.slice(2)}` as const
+    const bucketStart = Math.floor(Date.now() / 3_600_000) * 3_600 - 3_600
+    await t.run(async (ctx) => {
+      await ctx.db.insert("deployments", {
+        chainId, chainSlug: "ethereum", hubs: [], lendSpokes: [], cdpSpokes: [], firstLossReserves: [],
+        explorerUrl: "", nativeUsdFeed: pair, release: "test",
+        integrations: [{ integrationId: 4, kind: "uniswap-v2", lpVault: pair, riskModule: pair, liquidationModule: pair, aaveAdapter: pair, flashloanRepay: pair }],
+      })
+      await ctx.db.insert("ingestCheckpoints", { chainId, throughBlock: "42", throughBlockHash: "0x", schemaVersion: 1, lastPageHash: "0x", seriesThroughTime: bucketStart + 3_600, updatedAt: 0 })
+    })
+    await t.mutation(internal.ingest.apply.applySnapshot, {
+      snapshot: {
+        ...snapshot, hubAssets: [{ ...fixtureHubAsset, chainId, hub: base.hub, underlying: base.tokens[0]! }],
+        markets: [{ ...base, integrationId: 4, pool, tokenPricesUsd8: ["100000000", "100000000"] }],
+      },
+    })
+    const record = {
+      chainId, scopeKind: "pool", scopeKey: `${chainId}:${pair}`, resolution: "hour", bucketStart,
+      blockNumber: "40", values: { swaps: "1", volume0: "10000000", fees0: "30000" },
+    }
+    const records = [record, { ...record, scopeKey: `${chainId}:${OTHER_SPOKE}` }]
+    for (let retry = 0; retry < 2; retry++) {
+      expect(await t.mutation(internal.ingest.apply.applyV2Replay, { chainId, records })).toBe(1)
+    }
+    const [market] = await t.query(api.markets.listBorrowMarketSnapshots, {})
+    expect(market).toMatchObject({ venueLabel: "Uniswap v2", volumeUsd: 10, feesUsd: 0.03 })
+    const series = await t.query(api.markets.getPoolHeroSeries, { slug: market!.slug, metric: "volume", range: "1D" })
+    expect(series?.points.some((point) => point.v === 10)).toBe(true)
+    await t.run(async (ctx) => {
+      expect(await ctx.db.query("series").collect()).toHaveLength(1)
+      expect(await ctx.db.query("ingestCheckpoints").first()).toMatchObject({ throughBlock: "42", seriesThroughTime: bucketStart + 3_600 })
+    })
   })
 })

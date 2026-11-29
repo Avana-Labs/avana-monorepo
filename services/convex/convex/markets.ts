@@ -11,7 +11,7 @@ import { query, type QueryCtx } from "./_generated/server";
 import { type RangeId, type Values, combineSources, daySeries, filledBuckets, quickStats, valueAt } from "./lib/charts.ts";
 import { feedRow, type IngestedLog, type Pricing } from "./lib/activity.ts";
 import { explorerLinks } from "./lib/explorer.ts";
-import { chainMarketKey } from "./lib/format.ts";
+import { chainMarketKey, poolSeriesKey } from "./lib/format.ts";
 import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { DaySeries, DetailTxRow, MarketSnapshotRow, PageScope } from "./lib/uiTypes.ts";
 import { lendTotals } from "./lib/hubViews.ts";
@@ -45,7 +45,7 @@ export const getLendTotals = query({
 });
 
 export async function readMarketSnapshot(ctx: QueryCtx, w: World, scope: PageScope, slug: string): Promise<MarketSnapshotRow | null> {
-  return (await snapshotRows(ctx, w, nowSeconds(), scope)).find((r) => r.slug === slug) ?? null;
+  return (await snapshotRows(ctx, w, nowSeconds(), scope, slug))[0] ?? null;
 }
 
 export const getMarketSnapshot = query({
@@ -60,6 +60,25 @@ async function days(ctx: QueryCtx, kind: "hubAsset" | "hubAssetSpoke" | "market"
 }
 
 const list = (m: Map<number, Values>) => [...m.entries()].map(([t, values]) => ({ t, values }));
+
+async function intradaySeries(
+  ctx: QueryCtx,
+  kind: "hubAsset" | "hubAssetSpoke" | "market" | "pool",
+  key: string,
+  id: string,
+  label: string,
+  now: number,
+  metric: (values: Values) => number,
+  live: number | null,
+): Promise<DaySeries> {
+  const from = Math.floor(now / 3600) * 3600 - 23 * 3600;
+  const stored = await scopePoints(ctx, kind, key, "hour", from - 48 * 3600);
+  const points = filledBuckets(kind, combineSources(kind, stored), from, now, "hour")
+    .filter(({ t }) => live === null || t < now)
+    .map(({ t, values }) => ({ t: new Date(t * 1000).toISOString(), v: metric(values) }));
+  if (live !== null) points.push({ t: new Date(now * 1000).toISOString(), v: live });
+  return { id, label, points };
+}
 
 /** The previous day's snapshot row of a page, from the hourly bucket 24 hours ago, for the quick-stat deltas. */
 async function snapshot24hAgo(ctx: QueryCtx, w: World, scope: PageScope, slug: string): Promise<MarketSnapshotRow | null> {
@@ -120,8 +139,15 @@ function hubMetric(metric: string, decimals: number): (v: Values) => number {
 }
 
 export async function lendSeries(ctx: QueryCtx, a: HubAssetDoc, metric: "supply" | "borrow" | "utilization" | "apy", range: RangeId, live: number): Promise<DaySeries> {
+  const now = await seriesNow(ctx, a.chainId);
+  const id = `${a.slug}:hero:${metric}:${range}`;
+  const value = hubMetric(metric === "apy" ? "supplyApy" : metric, a.decimals);
+  if (range === "1D") return intradaySeries(ctx, "hubAsset", hubAssetKey(a), id, metric, now, value, live);
   const d = await days(ctx, "hubAsset", hubAssetKey(a));
-  return daySeries(`${a.slug}:hero:${metric}:${range}`, metric, list(d), hubMetric(metric === "apy" ? "supplyApy" : metric, a.decimals), range, await seriesNow(ctx, a.chainId), live);
+  const daily = daySeries(id, metric, list(d), value, range, now, live);
+  if (range !== "ALL") return daily;
+  const intraday = await intradaySeries(ctx, "hubAsset", hubAssetKey(a), id, metric, now, value, live);
+  return { ...daily, intradayPoints: intraday.points };
 }
 
 export const getLendHeroSeries = query({
@@ -143,7 +169,7 @@ export const getLendSparklines = query({
   args: { slugs: v.array(v.string()) },
   handler: async (ctx, { slugs }) => {
     const w = await loadWorld(ctx);
-    const out: { slug: string; points: number[] }[] = [];
+    const out: { slug: string; points: number[]; timestamps: number[] }[] = [];
     for (const slug of slugs.slice(0, 12)) {
       const a = w.hubAssets.find((x) => x.slug === slug);
       if (!a) continue;
@@ -151,7 +177,8 @@ export const getLendSparklines = query({
       const from = Math.floor(now / 3_600) * 3_600 - 23 * 3_600;
       const stored = await scopePoints(ctx, "hubAsset", hubAssetKey(a), "hour", from - 48 * 3_600);
       const apy = hubMetric("supplyApy", a.decimals);
-      out.push({ slug, points: filledBuckets("hubAsset", combineSources("hubAsset", stored), from, now, "hour").map((p) => apy(p.values)) });
+      const series = filledBuckets("hubAsset", combineSources("hubAsset", stored), from, now, "hour");
+      out.push({ slug, points: series.map((p) => apy(p.values)), timestamps: series.map((p) => p.t) });
     }
     return out;
   },
@@ -195,13 +222,13 @@ export const getPoolHeroSeries = query({
     const id = `${slug}:hero:${metric}:${range}`;
     const now = await seriesNow(ctx, m.chainId);
     if (metric === "volume" || metric === "fees") {
-      const pool = await days(ctx, "pool", `${m.chainId}:${m.pool}`);
+      const key = poolSeriesKey(m);
       const idx = m.tokens.findIndex((t) => priceAsset(w, m.chainId, t, m.hub) !== undefined);
       const asset = idx >= 0 ? priceAsset(w, m.chainId, m.tokens[idx]!, m.hub) : undefined;
       const fn = (x: Values) => (asset ? usdOf(x[`${metric === "volume" ? "volume" : "fees"}${idx}`], asset.decimals, asset.priceUsd8) : 0);
-      return daySeries(id, metric, list(pool), fn, range, now, null);
+      if (range === "1D") return intradaySeries(ctx, "pool", key, id, metric, now, fn, null);
+      return daySeries(id, metric, list(await days(ctx, "pool", key)), fn, range, now, null);
     }
-    const market = await days(ctx, "market", chainMarketKey(m));
     const usd8 = (x: string | undefined) => Number(BigInt(x ?? "0")) / 1e8;
     const fn =
       metric === "tvl"
@@ -212,7 +239,12 @@ export const getPoolHeroSeries = query({
             ? (x: Values) => (usd8(x.suppliedUsd8) > 0 ? Math.min(100, (usd8(x.debtUsd8) / usd8(x.suppliedUsd8)) * 100) : 0)
             : () => 0;
     const tip = metric === "tvl" ? live.suppliedUsd : metric === "borrowed" ? live.borrowedUsd : metric === "utilization" ? live.utilizationPct : 0;
-    return daySeries(id, metric, list(market), fn, range, now, tip);
+    const key = chainMarketKey(m);
+    if (range === "1D") return intradaySeries(ctx, "market", key, id, metric, now, fn, tip);
+    const daily = daySeries(id, metric, list(await days(ctx, "market", key)), fn, range, now, tip);
+    if (range !== "ALL") return daily;
+    const intraday = await intradaySeries(ctx, "market", key, id, metric, now, fn, tip);
+    return { ...daily, intradayPoints: intraday.points };
   },
 });
 

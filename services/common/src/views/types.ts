@@ -211,6 +211,8 @@ export interface MarketRow {
   readonly acceptedPrice: DecimalString;
   /** False when `latestAnswer` reverted (a stale or invalid feed leg): the Spoke cannot price the collateral. */
   readonly priceAvailable: boolean;
+  /** The respective LP oracle's USD prices for the pool tokens, in 8-decimal units. */
+  readonly tokenPricesUsd8?: readonly [DecimalString, DecimalString];
   readonly suppliedUnits: DecimalString;
   readonly suppliedUsd8: DecimalString;
   /** The RiskModule's LTV, the same for both markets of a pool. */

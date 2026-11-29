@@ -3,6 +3,13 @@
 // Labels built on the server, where the viewer's currency is unknown: compact USD with a literal "$", percentages,
 // short wallets and hashes, chain slugs and default page slugs.
 
+/** Address-based pools are indexed by 20-byte address. A PoolId keeps its full 32 bytes. */
+export function poolSeriesKey({ chainId, pool }: { chainId: number; pool: string }): string {
+  const normalized = pool.toLowerCase();
+  const poolId = /^0x0{24}[\da-f]{40}$/.test(normalized) ? `0x${normalized.slice(-40)}` : normalized;
+  return `${chainId}:${poolId}`;
+}
+
 export function compactUsd(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`;

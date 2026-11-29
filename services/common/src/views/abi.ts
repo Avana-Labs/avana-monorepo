@@ -20,7 +20,11 @@ export const riskModuleViewsAbi = parseAbi([
 ]);
 
 /** The market's LPOracle: the Spoke's price of one whole vault token. */
-export const lpOracleViewsAbi = parseAbi(["function latestAnswer() view returns (int256)", "function decimals() view returns (uint8)"]);
+export const lpOracleViewsAbi = parseAbi([
+  "function latestAnswer() view returns (int256)",
+  "function decimals() view returns (uint8)",
+  "function getPrices() view returns (uint256 price0, uint256 price1, uint160 sqrtPriceX96)",
+]);
 
 /** A First-Loss Reserve's funded balance. */
 export const firstLossReserveViewsAbi = parseAbi(["function fundedBalance() view returns (uint256 balance)"]);

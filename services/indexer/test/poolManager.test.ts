@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import schema from "ponder:schema";
 import { type LogSpec, Run, addr } from "./harness/run.ts";
-import { V3, V4 } from "./harness/manifest.ts";
+import { V2, V3, V4 } from "./harness/manifest.ts";
 
 const MANAGER = addr(0x4444);
 const SPOKE = addr(0xb0);
@@ -53,6 +53,21 @@ const poolPoints = (run: Run, resolution = "hour") =>
   run.store.rows(schema.seriesPoint).filter((r) => r.scopeKind === "pool" && r.resolution === resolution);
 
 describe("pools keyed by identifier", () => {
+  it("records a traded v2 Full range market without a Custom range or a fee() method", async () => {
+    const run = new Run();
+    const pair = addr(0xf5);
+    const key = `0x${"00".repeat(12)}${pair.slice(2)}` as const;
+    const [fullRange, , listed] = listedLogs(key, 1n, 10n, V2.riskModule);
+    await run.deliverAll([
+      fullRange!,
+      { ...listed!, args: { ...listed!.args, customRange: 0n } },
+      { source: "AmmV2Pool", event: "Sync", args: { reserve0: 1_000_000n, reserve1: 4_000_000n }, address: pair, block: 11n, logIndex: 0 },
+      { source: "AmmV2Pool", event: "Swap", args: { sender: MANAGER, to: MANAGER, amount0In: 25_000n, amount1In: 0n, amount0Out: 0n, amount1Out: 97_000n }, address: pair, block: 11n, logIndex: 1 },
+    ]);
+    expect(run.store.rows(schema.market)).toHaveLength(1);
+    expect(poolPoints(run)).toMatchObject([{ scopeKey: `1:${pair}`, values: { volume0: "25000", volume1: "97000", fees0: "75", swaps: "1", sqrtPriceX96: (2n << 96n).toString() } }]);
+  });
+
   it("follows a pool a Uniswap v4 integration lists by its PoolId, without reading a pool contract", async () => {
     const run = new Run(); // any contract read throws
     await run.deliverAll(listedLogs(POOL_ID));

@@ -28,6 +28,17 @@ describe("swap values", () => {
 });
 
 describe("bucket aggregation", () => {
+  it("records v2 trade volume and keeps the reserve-implied price from Sync", () => {
+    const series = aggregatePoolLogs(1, POOL, [
+      { kind: "V2Sync", blockNumber: 100n, logIndex: 1, timestamp: H, args: { reserve0: 1_000_000n, reserve1: 4_000_000n } },
+      { kind: "V2Swap", blockNumber: 100n, logIndex: 2, timestamp: H, args: { amount0In: 25_000n, amount1In: 0n, amount0Out: 0n, amount1Out: 97_000n } },
+    ], 3_000);
+    expect(series).toHaveLength(2);
+    for (const { values } of series) {
+      expect(values).toMatchObject({ volume0: "25000", volume1: "97000", fees0: "75", fees1: "0", swaps: "1", liquidity: "2000000", sqrtPriceX96: (2n << 96n).toString() });
+    }
+  });
+
   const logs: PoolLog[] = [
     swap(100n, 0, H + 10, 1_000n, -999n, 1),
     swap(101n, 3, H + 3_000, -2_000n, 2_002n, -2),

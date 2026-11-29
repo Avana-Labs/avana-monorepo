@@ -202,6 +202,7 @@ export default defineSchema({
     acceptedPrice: dec,
     /** False while the LPOracle refuses to price (a stale or invalid feed leg). */
     priceAvailable: v.boolean(),
+    tokenPricesUsd8: v.optional(v.array(dec)),
     suppliedUnits: dec,
     suppliedUsd8: dec,
     /** The RiskModule's LTV, the same for both markets of a pool. */
@@ -417,6 +418,7 @@ export default defineSchema({
     .index("by_spoke_reserve", ["spokeReserveKey", "at"])
     .index("by_market", ["marketKey", "at"])
     .index("by_wallet", ["wallet", "at"])
+    .index("by_contract_event", ["chainId", "address", "kind"])
     .index("by_tx", ["txHash"])
     .index("by_at", ["at"]),
 

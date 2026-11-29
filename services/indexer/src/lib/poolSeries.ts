@@ -5,6 +5,37 @@
 // Amounts stay in each token's base units; Convex values them with the market's token prices.
 
 import { type DecimalString, type Resolution, type SeriesRecord, bucketStart, mergeValues, scopeKey } from "@avana/services-common";
+import { parseAbi } from "viem";
+
+export const v2PoolAbi = parseAbi([
+  "event Swap(address indexed sender,uint256 amount0In,uint256 amount1In,uint256 amount0Out,uint256 amount1Out,address indexed to)",
+  "event Sync(uint112 reserve0,uint112 reserve1)",
+]);
+
+type V2Swap = { amount0In: bigint; amount1In: bigint; amount0Out: bigint; amount1Out: bigint };
+type V2Sync = { reserve0: bigint; reserve1: bigint };
+
+export function v2SwapValues(a: V2Swap): Record<string, DecimalString> {
+  return {
+    volume0: (a.amount0In + a.amount0Out).toString(), volume1: (a.amount1In + a.amount1Out).toString(),
+    fees0: (a.amount0In * 3n / 1000n).toString(), fees1: (a.amount1In * 3n / 1000n).toString(), swaps: "1",
+  };
+}
+
+function sqrt(value: bigint): bigint {
+  if (value < 2n) return value;
+  let root = 1n << BigInt(Math.ceil(value.toString(2).length / 2));
+  for (;;) {
+    const next = (root + value / root) >> 1n;
+    if (next >= root) return root;
+    root = next;
+  }
+}
+
+export function v2SyncValues({ reserve0, reserve1 }: V2Sync): Record<string, DecimalString> {
+  if (reserve0 === 0n || reserve1 === 0n) return { liquidity: "0", sqrtPriceX96: "0" };
+  return { sqrtPriceX96: sqrt((reserve1 << 192n) / reserve0).toString(), liquidity: sqrt(reserve0 * reserve1).toString() };
+}
 
 export interface SwapArgs {
   readonly amount0: bigint;
@@ -69,11 +100,15 @@ export function donateValues(amount0: bigint, amount1: bigint): Record<string, D
 }
 
 export type PoolLog =
+  | { readonly kind: "V2Swap"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: V2Swap }
+  | { readonly kind: "V2Sync"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: V2Sync }
   | { readonly kind: "Swap"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: SwapArgs }
   | { readonly kind: "Mint" | "Burn"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: LiquidityArgs };
 
 /** Values one log adds to its pool's bucket. */
 export function poolLogValues(log: PoolLog, feePips: number): Record<string, DecimalString> {
+  if (log.kind === "V2Swap") return v2SwapValues(log.args);
+  if (log.kind === "V2Sync") return v2SyncValues(log.args);
   if (log.kind === "Swap") return swapValues(log.args, feePips);
   return log.kind === "Mint" ? mintValues(log.args) : burnValues(log.args);
 }

@@ -7,8 +7,17 @@ import { query } from "./_generated/server";
 
 export const list = query({
   args: { chainId: v.optional(v.number()), spoke: v.optional(v.string()) },
-  handler: async (ctx, { chainId, spoke }) =>
-    (await ctx.db.query("markets").collect()).filter((m) => (chainId === undefined || m.chainId === chainId) && (spoke === undefined || m.spoke === spoke.toLowerCase())),
+  handler: async (ctx, { chainId, spoke }) => {
+    const markets = chainId === undefined
+      ? await ctx.db.query("markets").collect()
+      : await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", chainId)).collect();
+    const deployments = await ctx.db.query("deployments").collect();
+    const integrations = new Map(deployments.flatMap((d) => (d.integrations ?? []).map((i) => [`${d.chainId}:${i.integrationId}`, i] as const)));
+    return markets.filter((m) => spoke === undefined || m.spoke === spoke.toLowerCase()).map((market) => {
+      const ref = integrations.get(`${market.chainId}:${market.integrationId}`);
+      return ref ? { ...market, lpVault: ref.lpVault, riskModule: ref.riskModule, integrationKind: ref.kind } : market;
+    });
+  },
 });
 
 /**

@@ -49,6 +49,8 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
     chainId: asset.chainId,
     ...identity(content, { name: symbol, symbol }),
     hubId: asset.hub,
+    assetPriceUsd: Number(BigInt(price)) / 1e8,
+    priceUpdatedAt: asset.timestamp * 1000,
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
     suppliedUsd,
@@ -86,6 +88,10 @@ export function assetSnapshot(
     // The Spoke's address, the key pool rows carry too, so the app can join a market to its debt reserves.
     spokeId: reserve.spoke,
     hubId: asset.hub,
+    hubAssetKey: hubAssetKey(asset),
+    hubLiquidityUsd: usd(asset.liquidity, asset.decimals, price),
+    assetPriceUsd: Number(BigInt(price)) / 1e8,
+    priceUpdatedAt: asset.timestamp * 1000,
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
     suppliedUsd,
@@ -130,6 +136,7 @@ export function poolSnapshot(
   content: PageContent | null,
   hubLabel?: string,
   tokenVisuals?: readonly Visual[],
+  slices: readonly HubAssetSpokeRow[] = [],
 ): MarketSnapshotRow {
   const collateralUsd = Number(BigInt(market.suppliedUsd8)) / 1e8;
   const debtUsd = marketDebtUsd(debts, reserves, assets);
@@ -146,12 +153,13 @@ export function poolSnapshot(
     hubId: market.hub,
     ...(hubLabel ? { hubLabel } : {}),
     feeTier: market.kind === "full-range" ? "Full range" : "Custom range",
-    maxLtvPct: bpsToPct(market.collateralFactorBps),
+    maxLtvPct: bpsToPct(market.ltvBps),
+    liquidationThresholdPct: bpsToPct(market.collateralFactorBps),
     premiumBps: market.collateralRiskBps,
     suppliedUsd: collateralUsd,
     borrowedUsd: debtUsd,
     // What the market can borrow now: Σ over its Spoke's debt reserves of Lens.getBorrowSpeed's availableNow (not the cap headroom).
-    availableUsd: poolBorrowables(market, reserves, assets, () => "").reduce((acc, b) => acc + (b.availableNowUsd ?? 0), 0),
+    availableUsd: poolBorrowables(market, reserves, assets, () => "", slices).reduce((acc, b) => acc + (b.availableNowUsd ?? 0), 0),
     utilizationPct: collateralUsd > 0 ? Math.min(100, (debtUsd / collateralUsd) * 100) : 0,
     // The LP fee APR of the market's range over the last 24 h (lib/windows.ts); 0 before the pool's first swap.
     supplyApyPct: pool24h.lpFeeAprPct ?? 0,
@@ -188,12 +196,15 @@ export function poolBorrowables(
   reserves: readonly WithSlug<SpokeReserveRow>[],
   assets: ReadonlyMap<string, HubAssetRow>,
   symbolOf: (asset: string) => string,
+  slices: readonly HubAssetSpokeRow[],
 ): PoolBorrowable[] {
   return reserves
-    .filter((r) => r.spoke === market.spoke && r.borrowable)
+    .filter((r) => r.chainId === market.chainId && r.spoke === market.spoke && r.borrowable)
     .flatMap((r) => {
       const a = assets.get(hubAssetKey(r));
       if (!a) return [];
+      const slice = slices.find((s) => s.spoke === r.spoke && hubAssetKey(s) === hubAssetKey(r));
+      const available = slice ? spokeHeadroom(slice, a) : null;
       const symbol = symbolOf(r.asset);
       return [
         {
@@ -201,10 +212,8 @@ export function poolBorrowables(
           name: symbol,
           symbol,
           borrowAprPct: rayToAprPct(marketBorrowRateRay(a.drawnRateRay, market.collateralRiskBps)),
-          // The new core has no speed limits: what can be borrowed now is bounded by the Hub asset's liquidity (the
-          // Spoke's own draw-cap room is on the asset page).
-          availableNow: tokens(a.liquidity, a.decimals),
-          availableNowUsd: usd(a.liquidity, a.decimals, a.priceUsd8),
+          availableNow: available === null ? null : tokens(available, a.decimals),
+          availableNowUsd: available === null ? null : usd(available, a.decimals, a.priceUsd8),
           moreFrom: null,
         },
       ];
@@ -224,13 +233,15 @@ export function marketAllocation(
   debts: readonly MarketReserveDebtRow[],
   contentOf: (marketSlug: string) => PageContent | null,
 ): AllocationRow[] {
-  const mine = debts.filter((d) => d.spoke === reserve.spoke && d.reserveId === reserve.reserveId && BigInt(d.debt) > 0n);
+  const mine = debts.filter((d) => d.chainId === reserve.chainId && d.spoke === reserve.spoke && d.reserveId === reserve.reserveId && BigInt(d.debt) > 0n);
   const total = mine.reduce((acc, d) => acc + BigInt(d.debt), 0n);
-  return mine
-    .flatMap((d) => {
-      const m = markets.find((x) => x.chainId === d.chainId && x.integrationId === d.integrationId && x.marketId === d.marketId);
-      if (!m) return [];
-      const valueUsd = usd(d.debt, asset.decimals, asset.priceUsd8);
+  return markets
+    .flatMap((m) => {
+      if (m.chainId !== reserve.chainId || m.spoke !== reserve.spoke) return [];
+      const d = mine.find((x) => x.integrationId === m.integrationId && x.marketId === m.marketId);
+      if (!d && (!reserve.borrowable || !m.active)) return [];
+      const debt = BigInt(d?.debt ?? "0");
+      const valueUsd = usd(debt, asset.decimals, asset.priceUsd8);
       const collateralUsd = Number(BigInt(m.suppliedUsd8)) / 1e8;
       const content = contentOf(m.slug);
       return [
@@ -239,7 +250,7 @@ export function marketAllocation(
           poolSlug: m.slug,
           poolName: content?.name ?? m.name,
           venueLabel: content?.venueLabel ?? "",
-          sharePct: total > 0n ? Number((BigInt(d.debt) * 1_000_000n) / total) / 10_000 : 0,
+          sharePct: total > 0n ? Number((debt * 1_000_000n) / total) / 10_000 : 0,
           valueUsd,
           utilizationPct: collateralUsd > 0 ? Math.min(100, (valueUsd / collateralUsd) * 100) : 0,
           borrowAprPct: rayToAprPct(marketBorrowRateRay(asset.drawnRateRay, m.collateralRiskBps)),

@@ -10,6 +10,7 @@ import { clPoolAbi, uniswapV4PoolManagerAbi } from "@avana/services-common/views
 import { abis } from "../src/config/abis.ts";
 import { AAVE_HUB_SOURCES, AAVE_SPOKE_SOURCES } from "../src/config/aaveSources.ts";
 import { registered } from "./harness/run.ts";
+import { v2PoolAbi } from "../src/lib/poolSeries.ts";
 
 /** Events deliberately not handled, by `<Source>.<Event>`. */
 const NOT_INDEXED: Readonly<Record<string, string>> = {
@@ -24,6 +25,7 @@ const SOURCES: Readonly<Record<string, Abi>> = {
   DaoDeficitOffset: abis.FirstLossReserve,
   VaultTokenListed: abis.VaultToken,
   AmmPool: clPoolAbi,
+  AmmV2Pool: v2PoolAbi,
   UniswapV4PoolManager: uniswapV4PoolManagerAbi,
 } as Record<string, Abi>;
 

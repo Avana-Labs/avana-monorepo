@@ -48,7 +48,7 @@ describe("redeeming points", () => {
     const summary = await t.query(api.wallet.rewards.summary, { wallet: WALLET })
     expect(summary).toMatchObject({ earnedPoints: 1300, redeemedPoints: 1000, availablePoints: 300, activeRedemptions: [{ bps: 2, endsAt: r.endsAt }] })
     expect(summary.redemption).toEqual(DEFAULT_REDEMPTION)
-    expect(await t.query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ discountBps: 3 + 2 })
+    expect(await asUser.query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ discountBps: 3 + 2 })
   })
 
   test("refuses more than the balance, more than the cap, a bad step count, a wallet without membership", async () => {

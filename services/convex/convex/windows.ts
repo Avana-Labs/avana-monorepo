@@ -8,6 +8,7 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { type Values, combineSources } from "./lib/charts.ts";
+import { poolSeriesKey } from "./lib/format.ts";
 import { hubAssetKey, headlineReserve } from "./lib/pages.ts";
 import { WINDOWS, type WindowId, lpFeeAprPct, rateAverages } from "./lib/windows.ts";
 import { type HubAssetDoc, type MarketDoc, type SpokeReserveDoc, bySlug, lastPoolState, loadWorld, poolPricing, scopePoints } from "./model.ts";
@@ -53,10 +54,11 @@ export const getRateWindows = query({
     const pricing = poolPricing(w, m);
     const head = headlineReserve(w.reserves.filter((r) => r.chainId === m.chainId), m.spoke);
     const asset = head ? w.assetsByKey.get(hubAssetKey(head)) : undefined;
-    const latest = await buckets(ctx, "pool", `${m.chainId}:${m.pool}`, 1, now);
+    const key = poolSeriesKey(m);
+    const latest = await buckets(ctx, "pool", key, 1, now);
     const state = lastPoolState(new Map(latest.map((v, i) => [i, v])));
     for (const [id, days] of Object.entries(WINDOWS) as [WindowId, number][]) {
-      const pool = await buckets(ctx, "pool", `${m.chainId}:${m.pool}`, days, now);
+      const pool = await buckets(ctx, "pool", key, days, now);
       const hub = asset ? rateAverages(await buckets(ctx, "hubAsset", hubAssetKey(asset), days, now)) : null;
       const lp = pricing && state && pool.length > 0 ? lpFeeAprPct(pool, days, { sqrtPriceX96: state.sqrtPriceX96, tickLower: m.bandLower, tickUpper: m.bandUpper }, pricing) : null;
       // The market's borrowers pay the base rate × (1 + collateral risk) (REQ-LENS-057).

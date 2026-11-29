@@ -89,6 +89,8 @@ export interface MarketSnapshotRow {
   /** The Hub of a Lend or Borrow asset row (its address) and the Hub's label: the same token on two Hubs is two rows. */
   readonly hubId?: string;
   readonly hubLabel?: string;
+  readonly hubAssetKey?: string;
+  readonly hubLiquidityUsd?: number;
   readonly feeTier?: string;
   readonly maxLtvPct?: number;
   readonly reserveFactorPct?: number;
@@ -106,6 +108,9 @@ export interface MarketSnapshotRow {
   readonly volumeUsd: number;
   readonly feesUsd: number;
   readonly lpPriceUsd?: number;
+  readonly assetPriceUsd?: number;
+  readonly priceUpdatedAt?: number;
+  readonly liquidationThresholdPct?: number;
 }
 
 export interface QuickStat {
@@ -120,6 +125,7 @@ export interface DaySeries {
   readonly id: string;
   readonly label: string;
   readonly points: readonly { readonly t: string; readonly v: number }[];
+  readonly intradayPoints?: DaySeries["points"];
 }
 
 export type DetailTxKind = "supply" | "withdraw" | "borrow" | "repay" | "liquidation" | "rewards" | "open" | "add" | "reduce" | "close" | "interest" | "rebalance";

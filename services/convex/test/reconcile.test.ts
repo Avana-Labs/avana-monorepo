@@ -84,13 +84,13 @@ describe("a CDP Spoke's split by market reconciles to the Spoke's owed amount", 
 
   it("values each pool page's debt backed so the Spoke's markets add up to its Borrow asset page", () => {
     const pools = markets.map((m) =>
-      poolSnapshot(m, fixtureMarketDebt.filter((d) => d.marketId === m.marketId), reserves, assets, { volumeUsd: 0, feesUsd: 0 }, null),
+      poolSnapshot(m, fixtureMarketDebt.filter((d) => d.marketId === m.marketId), reserves, assets, { volumeUsd: 0, feesUsd: 0 }, null, undefined, undefined, fixtureSlices),
     );
     expect(pools.reduce((acc, p) => acc + p.borrowedUsd, 0)).toBeCloseTo(borrowU.borrowedUsd, 4);
     expect(pools[0]).toMatchObject({ scope: "pool", suppliedUsd: 2_000_000, maxLtvPct: 90, premiumBps: 500, feeTier: "Full range", lpPriceUsd: 2 });
     expect(pools[0]!.utilizationPct).toBeCloseTo(30, 4);
-    // Available is what the market can borrow now: the Hub's USDC liquidity (7,000,000 at $1).
-    expect(pools[0]!.availableUsd).toBeCloseTo(7_000_000, 6);
+    // The Hub has 7M USDC idle. This Spoke can draw only its remaining 3M credit.
+    expect(pools[0]!.availableUsd).toBeCloseTo(3_000_000, 5);
     // Each pool row names its Hub, which the Hubs filter lists.
     expect(pools.map((p) => p.hubId)).toEqual(markets.map((m) => m.hub));
   });
