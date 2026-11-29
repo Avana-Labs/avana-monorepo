@@ -23,6 +23,18 @@ export function chainIds(): Readonly<Record<ChainKey, number>> {
   }
 }
 
+/** The chain views served by this deployment. Defaults to both on public deployments. */
+export function enabledChainKeys(): readonly ChainKey[] {
+  const requested = process.env.NEXT_PUBLIC_AVANA_ENABLED_CHAINS?.split(",").map((key) => key.trim())
+  const enabled = CHAIN_KEYS.filter((key) => requested?.includes(key))
+  return enabled.length ? enabled : CHAIN_KEYS
+}
+
+export function walletChainName(key: ChainKey): string {
+  const id = chainIds()[key]
+  return (id === 31337 || id === 31338) && enabledChainKeys().length === 1 ? "Anvil" : CHAIN_NAMES[key]
+}
+
 /** The chain an EVM chain id belongs to on this network, or null for any other chain. */
 export function chainKey(chainId: number | undefined): ChainKey | null {
   if (chainId === undefined) return null
@@ -38,5 +50,7 @@ export function chainName(chainId: number | undefined): string | null {
 
 /** The chain the app opens on (NEXT_PUBLIC_AVANA_CHAIN_ID); Ethereum when unset or unknown. */
 export function defaultChainKey(): ChainKey {
-  return chainKey(envChainId(process.env.NEXT_PUBLIC_AVANA_CHAIN_ID, 0)) ?? "ethereum"
+  const desired = chainKey(envChainId(process.env.NEXT_PUBLIC_AVANA_CHAIN_ID, 0))
+  const enabled = enabledChainKeys()
+  return desired && enabled.includes(desired) ? desired : enabled[0]!
 }

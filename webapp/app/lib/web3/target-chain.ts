@@ -1,6 +1,6 @@
 import { defineChain, type Chain } from "viem"
 import { base, mainnet } from "wagmi/chains"
-import { CHAIN_KEYS, CHAIN_NAMES, chainIds, defaultChainKey, type ChainKey } from "@/app/lib/chains"
+import { chainIds, defaultChainKey, enabledChainKeys, walletChainName, type ChainKey } from "@/app/lib/chains"
 
 /**
  * The app's two chains, Ethereum and Base, as the wallet sees them. The environment picks the network: each chain's id
@@ -24,17 +24,17 @@ export function appChain(key: ChainKey): Chain {
   if (id === known.id) return rpc ? { ...known, rpcUrls: { ...known.rpcUrls, default: { http: [rpc] } } } : known
   return defineChain({
     id,
-    name: CHAIN_NAMES[key],
+    name: walletChainName(key),
     nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
     rpcUrls: { default: { http: rpc ? [rpc] : [] } },
   })
 }
 
 /** Ethereum then Base on this network. */
-export const APP_CHAINS = CHAIN_KEYS.map(appChain) as [Chain, ...Chain[]]
+export const APP_CHAINS = enabledChainKeys().map(appChain) as [Chain, ...Chain[]]
 export const APP_CHAIN_IDS: readonly number[] = APP_CHAINS.map((chain) => chain.id)
 
 /** The chain the app opens on (Ethereum unless NEXT_PUBLIC_AVANA_CHAIN_ID says Base). */
 export const TARGET_CHAIN = appChain(defaultChainKey())
 export const TARGET_CHAIN_ID = TARGET_CHAIN.id
-export const TARGET_CHAIN_NAME = CHAIN_NAMES[defaultChainKey()]
+export const TARGET_CHAIN_NAME = TARGET_CHAIN.name

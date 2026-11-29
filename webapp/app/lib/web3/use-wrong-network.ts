@@ -3,7 +3,6 @@
 import { useCallback, useState } from "react"
 import { useAccount, useSwitchChain } from "wagmi"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
-import { CHAIN_NAMES } from "@/app/lib/chains"
 import { useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { appChain } from "@/app/lib/web3/target-chain"
 import type { WrongNetworkState } from "@/app/lib/web3/wrong-network-context"
@@ -22,8 +21,7 @@ export function useWrongNetwork(): WrongNetworkState {
   const [switchError, setSwitchError] = useState<string | null>(null)
   // The chain picked in the Network preference; the wallet adds it from env when it does not know it.
   const activeKey = useActiveChainKey()
-  const targetChainId = appChain(activeKey).id
-  const targetChainName = CHAIN_NAMES[activeKey]
+  const { id: targetChainId, name: targetChainName } = appChain(activeKey)
 
   const isWrongNetwork = !IS_DEV_SHORTCUT_MODE && isConnected && chainId != null && chainId !== targetChainId
 

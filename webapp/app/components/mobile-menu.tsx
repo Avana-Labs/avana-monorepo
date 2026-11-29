@@ -25,7 +25,7 @@ import { useTheme } from "./theme-provider"
 import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
 import { useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
-import { CHAIN_KEYS, CHAIN_NAMES } from "@/app/lib/chains"
+import { enabledChainKeys, walletChainName } from "@/app/lib/chains"
 import { setActiveChainKey, useActiveChainKey } from "@/app/lib/web3/active-chain"
 
 const siteRoutes = {
@@ -186,7 +186,9 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]
-  const currentNetwork = CHAIN_NAMES[useActiveChainKey()]
+  const currentNetwork = walletChainName(useActiveChainKey())
+  const liveNetworks = enabledChainKeys().map(walletChainName)
+  const networkOptions = liveNetworks.length === 1 ? liveNetworks : ["Ethereum", "Avalanche", "Base", "Arbitrum", "Robinhood"]
   const lightModeEnabled = mounted ? resolvedTheme === "light" : false
   const isVisible = open && isShown
   const isSelectorSheetOpen = view !== "root"
@@ -523,16 +525,16 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             <Check className="h-6 w-6 text-brand" />
           </button>
         </li>
-        {["Ethereum", "Avalanche", "Base", "Arbitrum", "Robinhood"]
+        {networkOptions
           .filter((network) => network !== currentNetwork)
           .map((network) =>
-            Object.values(CHAIN_NAMES).includes(network) ? (
+            liveNetworks.includes(network) ? (
               <li key={network}>
                 <button
                   type="button"
                   className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start"
                   onClick={() => {
-                    const key = CHAIN_KEYS.find((k) => CHAIN_NAMES[k] === network)
+                    const key = enabledChainKeys().find((k) => walletChainName(k) === network)
                     if (key) setActiveChainKey(key)
                     closeSelectorSheet()
                   }}

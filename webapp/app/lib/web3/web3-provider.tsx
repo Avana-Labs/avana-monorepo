@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useTheme } from "@/app/components/theme-provider"
 import { ConnectedWalletControl } from "@/app/components/wallet-control-connected"
@@ -8,12 +8,11 @@ import { WrongNetworkBannerInner } from "@/app/components/wrong-network-banner-i
 import { useWalletSlots } from "@/app/lib/web3/wallet-slots"
 import { WagmiProvider, createConfig, http } from "wagmi"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { ConnectKitProvider, SIWEProvider, getDefaultConfig, useModal } from "connectkit"
+import { ConnectKitProvider, SIWEProvider, getDefaultConfig, useModal, useSIWE } from "connectkit"
 import { siweConfig } from "@/app/lib/siwe/connectkit-siwe"
 import { AVANA_EXTERNAL_LINKS } from "@/app/components/external-links"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
-import { APP_CHAINS, chainRpcUrl } from "@/app/lib/web3/target-chain"
-import { CHAIN_KEYS } from "@/app/lib/chains"
+import { APP_CHAINS } from "@/app/lib/web3/target-chain"
 import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useWrongNetwork } from "@/app/lib/web3/use-wrong-network"
 import { publishWrongNetworkState, WrongNetworkStateProvider } from "@/app/lib/web3/wrong-network-context"
@@ -52,7 +51,7 @@ export const wagmiConfig = createConfig(
     coinbaseWalletPreference: "smartWalletOnly",
     // Ethereum and Base of this network (ids and RPCs from env), each over its own transport.
     chains: APP_CHAINS,
-    transports: Object.fromEntries(APP_CHAINS.map((chain, index) => [chain.id, http(chainRpcUrl(CHAIN_KEYS[index]!))])),
+    transports: Object.fromEntries(APP_CHAINS.map((chain) => [chain.id, http(chain.rpcUrls.default.http[0])])),
     // Hydrate wallet state on the client so static generation is preserved.
     ssr: true,
     // The @aave/account connector eagerly calls AaveAccountSdk.connect(), which throws
@@ -83,12 +82,20 @@ const connectKitTheme = {
  * to the connect screen — `useModal().setOpen(true)` does not.)
  */
 function WalletGateBridge() {
-  const { open } = useModal()
+  const { open, setOpen } = useModal()
   const { setModalOpen } = useWalletGate()
+  const isSignedIn = Boolean(useSIWE()?.isSignedIn)
+  const wasSignedIn = useRef(isSignedIn)
 
   useEffect(() => {
     setModalOpen(open)
   }, [open, setModalOpen])
+
+  useEffect(() => {
+    const justSignedIn = isSignedIn && !wasSignedIn.current
+    wasSignedIn.current = isSignedIn
+    if (justSignedIn && open) setOpen(false)
+  }, [isSignedIn, open, setOpen])
 
   return null
 }
