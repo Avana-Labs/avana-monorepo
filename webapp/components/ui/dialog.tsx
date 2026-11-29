@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { OVERLAY_SCRIM_CLASS } from "@/app/components/card-surface-tokens"
 
 const Dialog = DialogPrimitive.Root
+const DialogTrigger = DialogPrimitive.Trigger
 
 const DialogPortal = DialogPrimitive.Portal
 
@@ -198,4 +199,4 @@ const DialogDescription = React.forwardRef<
 ))
 DialogDescription.displayName = DialogPrimitive.Description.displayName
 
-export { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription }
+export { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription }
