@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // One query per detail page, batching the cards the page renders from the same scope rows. Hero series, quick
-// stats and cashflow are separate queries because the app preloads them for other components.
+// stats are separate queries because the app preloads them for other components.
 
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { readAddresses, readAllocationForAsset, readContent, readInterestRateModel, readLiquidationRisk, readPoolBorrowables, readRisk, readRiskParameters, readRiskScored, readSiloedMarket } from "./details.ts";
 import { readMarketSnapshot, readRecentTransactions, readSupplyBorrow } from "./markets.ts";
-import { loadWorld } from "./model.ts";
+import { loadDetailWorld } from "./detailWorld.ts";
 
 const args = { slug: v.string() };
 
@@ -15,7 +15,7 @@ const args = { slug: v.string() };
 export const getLendDetail = query({
   args,
   handler: async (ctx, { slug }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadDetailWorld(ctx, "lend", slug);
     return {
       snapshot: await readMarketSnapshot(ctx, w, "lend", slug),
       transactions: await readRecentTransactions(ctx, w, "lend", slug),
@@ -34,7 +34,7 @@ export const getLendDetail = query({
 export const getBorrowPoolDetail = query({
   args,
   handler: async (ctx, { slug }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadDetailWorld(ctx, "pool", slug);
     return {
       snapshot: await readMarketSnapshot(ctx, w, "pool", slug),
       transactions: await readRecentTransactions(ctx, w, "pool", slug),
@@ -53,7 +53,7 @@ export const getBorrowPoolDetail = query({
 export const getBorrowAssetDetail = query({
   args,
   handler: async (ctx, { slug }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadDetailWorld(ctx, "asset", slug);
     const allocation = readAllocationForAsset(w, slug);
     return {
       snapshot: await readMarketSnapshot(ctx, w, "asset", slug),
