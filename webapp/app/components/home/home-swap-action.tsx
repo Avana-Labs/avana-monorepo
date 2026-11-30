@@ -2,14 +2,14 @@
 
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useContext, useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
-import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -51,7 +51,7 @@ export { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 export function HomeSwapAction() {
   const { t } = useTranslation()
   const { exact } = useCurrency()
-  const swap = useSwapSessionContext()
+  const swap = useContext(SwapSessionContext)
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
   // Sell starts on ETH as a neutral base (guests see a 0 amount; connected wallets see their
   // ETH balance). Buy still starts empty so the user picks the destination.
@@ -77,7 +77,7 @@ export function HomeSwapAction() {
   const priceFor = useCanonicalPriceFor()
   const inputPriceUsd = inputAsset ? (priceFor(inputAsset.symbol) ?? Number.NaN) : Number.NaN
   const outputPriceUsd = outputAsset ? (priceFor(outputAsset.symbol) ?? Number.NaN) : Number.NaN
-  const inputBalance = swap.walletBalances.find(
+  const inputBalance = swap?.walletBalances.find(
     (balance) => balance.assetId === inputAsset?.id && balance.sourceType === "wallet",
   )
   const inputBalanceLabel = inputAsset && inputBalance ? formatAmount(inputBalance.amount) : null
@@ -92,13 +92,13 @@ export function HomeSwapAction() {
         : ({ valid: false, reason: "unsupported_asset", amount: null, maxAmount: 0 } as const),
     [amount, inputAsset, inputBalance, outputAsset, outputAssetId],
   )
-  const getQuote = swap.getQuote
-  const getIndicativeQuote = swap.getIndicativeQuote
+  const getQuote = swap?.getQuote
+  const getIndicativeQuote = swap?.getIndicativeQuote
 
   useEffect(() => {
     // A fresh quote invalidates any prior high-impact acknowledgement.
     setAcceptedPriceImpact(false)
-    if (!validation.valid || !inputAsset || !outputAsset) {
+    if (!getQuote || !getIndicativeQuote || !validation.valid || !inputAsset || !outputAsset) {
       setQuote(null)
       setQuoteState("idle")
       return
@@ -155,7 +155,7 @@ export function HomeSwapAction() {
   }, [amount, inputAssetId, outputAssetId, slippageBps])
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
-    if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
+    if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
     const receiveLabel = `${formatAmount(quote.estimatedOutputAmount)} ${outputAsset.symbol}`
     const approvalRequired = swap.requiresApproval(inputAsset.id, validation.amount)
 
@@ -211,7 +211,7 @@ export function HomeSwapAction() {
   }, [amount, exact, inputAsset, inputPriceUsd, networkGuard.blockedReason, outputAsset, quote, swap, t, validation])
 
   const submitSwap = useCallback(async () => {
-    if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
+    if (!swap || !quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
     // Safety parity with /swap: never submit on the wrong network, and require an
     // explicit acknowledgement for a high price-impact swap. (#24)
     if (networkGuard.isWrongNetwork) return
@@ -419,6 +419,7 @@ export function HomeSwapAction() {
           {accessLabel ? (
             <Link
               href={TRANSACT_ACCESS_HREF}
+              prefetch={false}
               onClick={accessCta.onClick}
               className={primaryCtaClass({ className: "mt-1" })}
               data-testid="action-footer-primary"
@@ -462,7 +463,7 @@ export function HomeSwapAction() {
           }}
           title={pickerSide === "input" ? "Sell" : "Buy"}
           assets={swappableAssets}
-          balances={swap.walletBalances}
+          balances={swap?.walletBalances ?? []}
           selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}
           onSelect={(assetId) => {

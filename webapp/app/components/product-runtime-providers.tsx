@@ -3,23 +3,19 @@
 import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
-import { PreferencesProfileSync } from "@/app/components/preferences-profile-sync"
-import { FrontendFeeRulesSync } from "@/app/lib/fees/front-end-fee-sync"
-import { ReferralAttributionSync } from "@/app/lib/rewards/referral-attribution-sync"
-import { SwapContractsSync } from "@/app/lib/swap-system/swap-contracts-sync"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 
-const AvanaSessionProviders = dynamic(() =>
-  import("@/app/components/avana-session-providers").then((mod) => mod.AvanaSessionProviders),
+const ProductSessionRuntime = dynamic(() =>
+  import("@/app/components/avana-session-providers").then((mod) => mod.ProductSessionRuntime),
 )
 
 const PRODUCT_RUNTIME_ROUTES = ["/actions", "/borrow", "/lend", "/swap", "/dashboard", "/ask"]
 
 function needsProductRuntime(pathname: string) {
-  // The guest home workspace owns a swap-only session and activates the full
-  // runtime on demand. Signed-in visitors still take the full runtime below.
+  // The guest home workspace starts with an oracle preview. Signed-in visitors
+  // and product routes still need the session runtime below.
   return PRODUCT_RUNTIME_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
 }
 
@@ -57,13 +53,5 @@ export function ProductRuntimeProviders({
     )
   }
 
-  return (
-    <AvanaSessionProviders>
-      <PreferencesProfileSync />
-      <FrontendFeeRulesSync />
-      <ReferralAttributionSync />
-      <SwapContractsSync />
-      <TokenPricesProvider initialPrices={initialTokenPrices}>{children}</TokenPricesProvider>
-    </AvanaSessionProviders>
-  )
+  return <ProductSessionRuntime initialTokenPrices={initialTokenPrices}>{children}</ProductSessionRuntime>
 }

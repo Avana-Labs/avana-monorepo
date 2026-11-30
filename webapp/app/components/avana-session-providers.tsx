@@ -14,6 +14,11 @@ import { useConvexSiweAuth, useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useOpenGateAuthBootstrap } from "@/app/lib/siwe/use-open-gate-auth-bootstrap"
 import { GUEST_WALLET_ID } from "@/app/lib/data/wallet/profiles"
 import { isPlaywrightTestMode, shouldUseOpenGateSession, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
+import { PreferencesProfileSync } from "@/app/components/preferences-profile-sync"
+import { FrontendFeeRulesSync } from "@/app/lib/fees/front-end-fee-sync"
+import { ReferralAttributionSync } from "@/app/lib/rewards/referral-attribution-sync"
+import { SwapContractsSync } from "@/app/lib/swap-system/swap-contracts-sync"
+import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 
 // Dev open-gate / Playwright: a Convex client is always mounted so queries resolve to "loading"
 // instead of throwing when no deployment URL is configured (CI, Lighthouse).
@@ -64,5 +69,24 @@ export function AvanaSessionProviders({ walletId, children }: { walletId?: strin
         {children}
       </SessionTree>
     </SiweConvexProvider>
+  )
+}
+
+/** Keeps signed-in product synchronizers out of the guest layout bundle. */
+export function ProductSessionRuntime({
+  children,
+  initialTokenPrices,
+}: {
+  children: ReactNode
+  initialTokenPrices?: Record<string, number>
+}) {
+  return (
+    <AvanaSessionProviders>
+      <PreferencesProfileSync />
+      <FrontendFeeRulesSync />
+      <ReferralAttributionSync />
+      <SwapContractsSync />
+      <TokenPricesProvider initialPrices={initialTokenPrices}>{children}</TokenPricesProvider>
+    </AvanaSessionProviders>
   )
 }
