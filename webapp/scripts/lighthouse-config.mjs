@@ -39,3 +39,13 @@ export const LIGHTHOUSE_ROUTE_MARKERS = Object.fromEntries([
 ])
 
 export const CHROME_FLAGS = "--headless --no-sandbox --disable-dev-shm-usage --disable-gpu"
+
+/** Read required numeric data from the pinned Lighthouse report format. */
+export function readLighthouseMetric(report, id) {
+  const audit = report.audits[id]
+  if (!audit) throw new Error(`Lighthouse report is missing ${id}`)
+  if (audit.scoreDisplayMode === "notApplicable") return 0
+  const value = id === "unused-javascript" ? audit.details?.overallSavingsBytes : audit.numericValue
+  if (!Number.isFinite(value)) throw new Error(`Lighthouse report has no numeric value for ${id}`)
+  return value
+}
