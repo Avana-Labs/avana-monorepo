@@ -149,7 +149,14 @@ function AssetRowView({
         <div className="flex min-w-0 items-center gap-3">
           <AssetIcon row={row} eager={index < 2} />
           <div className="min-w-0">
-            <Link href={detailHref} onClick={(event) => event.stopPropagation()} className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}>{row.name}</Link>
+            <Link
+              href={detailHref}
+              prefetch={false}
+              onClick={(event) => event.stopPropagation()}
+              className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}
+            >
+              {row.name}
+            </Link>
             <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
               <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />
             </div>

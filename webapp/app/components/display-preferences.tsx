@@ -73,6 +73,7 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
   const [showDollarAmounts, setShowDollarAmountsState] = useState(true)
   const [language, setLanguageState] = useState<LanguageCode>("EN")
   const [currency, setCurrencyState] = useState<CurrencyCode>("USD")
+  const needsLiveFx = currency !== "USD"
   const [ratesVersion, setRatesVersion] = useState(0)
   // State, not a ref: the persist effects run in the same commit as the restore effect, so a
   // ref set there let them write the defaults over the stored preferences.
@@ -112,9 +113,11 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
     }
 
     setHydrated(true)
+  }, [])
 
-    // Refresh live rates in the browser; the server always renders USD. Convex (signed-in)
-    // can still overlay via FX_RATES_UPDATED_EVENT.
+  useEffect(() => {
+    if (!needsLiveFx) return
+    // USD is the base unit and needs no exchange-rate request.
     let cancelled = false
     fetchLiveRates().then((updated) => {
       if (cancelled || !updated) return
@@ -124,7 +127,7 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [needsLiveFx])
 
   // Re-render currency consumers when live FX rates are applied from ANY source — the client poll
   // above or the validated Convex FX subscription (which dispatches FX_RATES_UPDATED_EVENT).

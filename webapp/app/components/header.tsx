@@ -136,6 +136,7 @@ export function Header() {
           <div className="flex shrink-0 items-center gap-4 2xl:gap-5">
             <Link
               href="/"
+              prefetch={prefetchNavigation("/")}
               aria-label={t("Home")}
               title={t("Home")}
               className="inline-flex min-w-0 shrink-0 items-center"
@@ -169,6 +170,7 @@ export function Header() {
           <div className="flex min-w-0 items-center gap-3">
             <Link
               href="/"
+              prefetch={prefetchNavigation("/")}
               aria-label={t("Home")}
               title={t("Home")}
               className="inline-flex min-w-0 shrink-0 items-center"
@@ -207,7 +209,13 @@ export function Header() {
             would cover the shared inset divider that desktop uses after scroll. */}
         <div className="relative flex h-full w-full items-center justify-between px-4 text-foreground sm:px-6">
           <div className="flex items-center gap-3">
-            <Link href="/" aria-label={t("Home")} title={t("Home")} className="inline-flex items-center">
+            <Link
+              href="/"
+              prefetch={prefetchNavigation("/")}
+              aria-label={t("Home")}
+              title={t("Home")}
+              className="inline-flex items-center"
+            >
               {renderMobileBrand()}
             </Link>
 

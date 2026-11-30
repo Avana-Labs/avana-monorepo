@@ -163,6 +163,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
             navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
         <Link
           href={borrowMarketDetailPath(pool.id)}
+          prefetch={false}
           onClick={(event) => event.stopPropagation()}
           className="block rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >

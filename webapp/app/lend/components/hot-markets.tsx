@@ -206,6 +206,7 @@ function FeaturedCard({
     <Link
       data-featured-card={cardKey}
       href={href}
+      prefetch={false}
       onMouseLeave={onLeave}
       onMouseMove={(event) => {
         if (points.length < 2) return

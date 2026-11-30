@@ -59,6 +59,7 @@ export function HeroMarketCard({
           <Link
             key={row.id}
             href={row.href}
+            prefetch={false}
             className="flex items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
           >
             <div className="flex shrink-0 items-center">

@@ -88,6 +88,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
             navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
         <Link
           href={borrowAssetDetailPath(asset.id)}
+          prefetch={false}
           onClick={(event) => event.stopPropagation()}
           className="flex min-w-0 items-center gap-4 rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
