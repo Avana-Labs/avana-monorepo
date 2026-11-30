@@ -51,7 +51,7 @@ describe("SearchCommand keyboard navigation", () => {
     const html = renderToString(<SearchTrigger iconOnly />)
     expect(html).toContain('disabled=""')
     render(<SearchTrigger iconOnly />)
-    expect(screen.getByRole("button", { name: "Search Avana" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Explore Avana" })).toBeEnabled()
   })
 
   it("opens immediately after an intent-loaded trigger requests the module", () => {
@@ -60,22 +60,23 @@ describe("SearchCommand keyboard navigation", () => {
   })
 
   it("lists the server index's markets when the header has no session", async () => {
-    const fetchMock = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          pools: [],
-          assets: [],
-          lendMarkets: [
-            {
-              marketId: "ethereum-gho",
-              asset: { symbol: "GHO", name: "Gho Token" },
-              utilization: 0.1,
-              supplyApy: 0.03,
-            },
-          ],
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      ),
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            pools: [],
+            assets: [],
+            lendMarkets: [
+              {
+                marketId: "ethereum-gho",
+                asset: { symbol: "GHO", name: "Gho Token" },
+                utilization: 0.1,
+                supplyApy: 0.03,
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
     )
     vi.stubGlobal("fetch", fetchMock)
     render(<SearchCommand initialOpen />)

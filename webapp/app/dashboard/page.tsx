@@ -7,14 +7,14 @@ import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { DashboardContent } from "./dashboard-content"
 
 export const metadata: Metadata = buildSeoMetadata({
-  title: "Dashboard",
+  title: "Home",
   description: "Track your accounts, positions, quest progress, and activity across Avana.",
   path: "/dashboard",
   keywords: ["Avana dashboard", "positions", "quests", "activity", "rewards"],
 })
 
 const DASHBOARD_SCHEMA = buildWebPageSchema({
-  name: "Dashboard",
+  name: "Home",
   description: "Track your accounts, positions, quest progress, and activity across Avana.",
   url: `${SITE_URL}/dashboard`,
 })
@@ -34,7 +34,7 @@ export default async function DashboardPage() {
       <SchemaMarkup data={DASHBOARD_SCHEMA} />
       <div className="bg-background">
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
-          <h1 className="sr-only">Dashboard</h1>
+          <h1 className="sr-only">Home</h1>
           <div className="mx-auto max-w-[1152px]">
             <DashboardContent />
           </div>

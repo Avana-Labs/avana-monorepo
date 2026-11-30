@@ -24,7 +24,6 @@ import { refreshBorrowAccountsAfterFunding } from "@/app/lib/borrow-system/chain
 /** Display-name cap — kept in sync with the server clamp in `savePreferences`. */
 const MAX_NAME_LENGTH = 10
 
-
 /**
  * Decentralized exchanges a user might bring LP liquidity from. Captured purely as a
  * research signal (where our users' real positions originate). Extend freely —
@@ -584,20 +583,18 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
 
   const analyze = () =>
     wallet
-      ? run(
-          "analyzing",
-          async () => {
-            await beginAnalysis({ wallet })
-            await completeAnalysis({ wallet })
-          },
-        )
+      ? run("analyzing", async () => {
+          await beginAnalysis({ wallet })
+          await completeAnalysis({ wallet })
+        })
       : undefined
 
   /** Requests funds only on networks served by this deployment's faucet. */
   const fundFromFaucet = async () => {
     const config = await fetch("/api/faucet/grant?chains")
-    const { chains } = config.ok ? await config.json() as { chains: string[] } : { chains: [] }
-    if (chains.length === 0) throw new Error("This deployment has no faucet. Continue with your wallet to use funds you already have.")
+    const { chains } = config.ok ? ((await config.json()) as { chains: string[] }) : { chains: [] }
+    if (chains.length === 0)
+      throw new Error("This deployment has no faucet. Continue with your wallet to use funds you already have.")
     for (const chain of chains) {
       const response = await fetch("/api/faucet/grant", {
         method: "POST",
@@ -614,20 +611,16 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
 
   const claimAllocation = () =>
     wallet
-      ? run(
-          "claiming",
-          async () => {
-            await beginClaim({ wallet })
-            await fundFromFaucet()
-            await claim({ wallet })
-            trackEvent("onboarding_completed")
-          },
-        )
+      ? run("claiming", async () => {
+          await beginClaim({ wallet })
+          await fundFromFaucet()
+          await claim({ wallet })
+          trackEvent("onboarding_completed")
+        })
       : undefined
 
-  const continueWithWallet = () => wallet
-    ? run("claiming", () => claim({ wallet, useExistingFunds: true }))
-    : undefined
+  const continueWithWallet = () =>
+    wallet ? run("claiming", () => claim({ wallet, useExistingFunds: true })) : undefined
 
   // Resume a loading step that persisted server-side but has no client task driving it —
   // i.e. the user reloaded (or dropped the network) mid-analysis/claim. Without this the
@@ -807,12 +800,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
               >
                 {t("Continue to allocation")}
               </button>
-              <button
-                className={SECONDARY}
-                disabled={busy != null}
-                onClick={continueWithWallet}
-                type="button"
-              >
+              <button className={SECONDARY} disabled={busy != null} onClick={continueWithWallet} type="button">
                 {t("Continue with my wallet")}
               </button>
               <button
@@ -868,7 +856,11 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
           <>
             <PendingStep label="Funding your wallet…" pending={busy === "claiming"} />
             <LoadingRecovery error={error} onResume={resume} />
-            {error ? <button className={SECONDARY} type="button" onClick={continueWithWallet}>{t("Continue with my wallet")}</button> : null}
+            {error ? (
+              <button className={SECONDARY} type="button" onClick={continueWithWallet}>
+                {t("Continue with my wallet")}
+              </button>
+            ) : null}
           </>
         ) : step === "waitlisted" ? (
           <>
@@ -890,7 +882,7 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <Link className={PRIMARY} href="/dashboard">
-                {t("Open dashboard")}
+                {t("Home")}
               </Link>
               <a className={SECONDARY} href={intentHref} rel="noreferrer" target="_blank">
                 {t("Share on X")} <MoveUpRight className="ms-2 size-4" />

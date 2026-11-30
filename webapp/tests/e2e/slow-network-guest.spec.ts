@@ -43,7 +43,7 @@ test.describe("cold visits on slow connections", () => {
     await page.route("**/asset-icons/**", (route) => route.abort())
     await page.goto("/", { waitUntil: "domcontentloaded" })
     // Click as soon as the control is enabled, without a hydration sleep or second tap.
-    await page.getByRole("button", { name: "Search Avana", exact: true }).click()
+    await page.getByRole("button", { name: "Explore Avana", exact: true }).click()
     await expect(page.getByRole("option").first()).toBeVisible({ timeout: 20_000 })
     await page.getByRole("combobox").fill("usdc")
     await expect(page.getByRole("option").first()).toContainText("USDC")

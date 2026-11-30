@@ -35,7 +35,7 @@ export function SearchTrigger({
     return (
       <button
         type="button"
-        aria-label={t("Search Avana")}
+        aria-label={t("Explore Avana")}
         disabled={!hydrated}
         onClick={onClick}
         onPointerEnter={onIntent}
@@ -54,13 +54,11 @@ export function SearchTrigger({
 
   // No press bounce: nothing in the header moves when it is clicked or focused.
   return (
-    <div
-      className="flex h-9 w-full origin-center items-center rounded-full border border-[#e6e6e6] bg-[#fafafa] pe-1 ps-3.5 shadow-none lg:h-10 lg:pe-1 lg:ps-4 dark:border-border/60 dark:bg-surface-2"
-    >
+    <div className="flex h-9 w-full origin-center items-center rounded-full border border-[#e6e6e6] bg-[#fafafa] pe-1 ps-3.5 shadow-none lg:h-10 lg:pe-1 lg:ps-4 dark:border-border/60 dark:bg-surface-2">
       <button
         type="button"
         data-search-area=""
-        aria-label={t("Search Avana")}
+        aria-label={t("Explore Avana")}
         disabled={!hydrated}
         onClick={onClick}
         onPointerEnter={onIntent}
@@ -69,7 +67,7 @@ export function SearchTrigger({
         className="flex h-full min-w-0 flex-1 items-center gap-2.5 bg-transparent text-left text-[14px] font-normal tracking-[-0.01em] text-[#767676] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:gap-3 lg:text-[15px] dark:text-muted-foreground"
       >
         <Search className="h-4 w-4 shrink-0 text-[#8a8a8a] dark:text-muted-foreground/80 lg:h-[17px] lg:w-[17px]" />
-        <span className="min-w-0 flex-1 truncate">{t("Search Avana")}</span>
+        <span className="min-w-0 flex-1 truncate">{t("Explore Avana")}</span>
       </button>
       <AskAssistantTrigger onClick={onAskClick} />
     </div>

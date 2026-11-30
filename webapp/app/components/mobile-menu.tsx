@@ -1,5 +1,7 @@
 "use client"
 
+import { personalDesktopHeaderLinks } from "./site-nav"
+
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -27,10 +29,6 @@ import { useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
 import { enabledChainKeys, walletChainName } from "@/app/lib/chains"
 import { setActiveChainKey, useActiveChainKey } from "@/app/lib/web3/active-chain"
-
-const siteRoutes = {
-  home: "/",
-}
 
 type MobileMenuView = "root" | "language" | "currency" | "network"
 
@@ -165,30 +163,14 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     })
   }
 
-  const mainLinks = [
-    {
-      href: siteRoutes.home,
-      label: "Swap",
-    },
-    {
-      href: "/lend",
-      label: "Lend",
-    },
-    {
-      href: "/borrow",
-      label: "Borrow",
-    },
-    {
-      href: "/dashboard",
-      label: "Dashboard",
-    },
-  ] as const
+  const mainLinks = personalDesktopHeaderLinks
 
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]
   const currentNetwork = walletChainName(useActiveChainKey())
   const liveNetworks = enabledChainKeys().map(walletChainName)
-  const networkOptions = liveNetworks.length === 1 ? liveNetworks : ["Ethereum", "Avalanche", "Base", "Arbitrum", "Robinhood"]
+  const networkOptions =
+    liveNetworks.length === 1 ? liveNetworks : ["Ethereum", "Avalanche", "Base", "Arbitrum", "Robinhood"]
   const lightModeEnabled = mounted ? resolvedTheme === "light" : false
   const isVisible = open && isShown
   const isSelectorSheetOpen = view !== "root"
