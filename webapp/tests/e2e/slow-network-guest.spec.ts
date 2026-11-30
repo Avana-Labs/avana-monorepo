@@ -25,6 +25,7 @@ test.describe("cold visits on slow connections", () => {
     await expect(page.getByRole("main")).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole("button", { name: "Select Asset" })).toBeVisible({ timeout: 20_000 })
 
+    await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0)
     const firstContentfulPaintMs = await page.evaluate(
       () => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null,
     )
