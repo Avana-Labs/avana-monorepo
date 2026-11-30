@@ -94,7 +94,9 @@ export function AssetDetailClient({ detail }: Props) {
                         </h2>
                         <QuickStatsGrid detail={detail} product="borrow" hideRisk />
                       </section>
-                      <RiskSection detail={detail} />
+                      <DeferredDetailContent>
+                        <RiskSection detail={detail} />
+                      </DeferredDetailContent>
                     </>
                   }
                   className="pt-0"

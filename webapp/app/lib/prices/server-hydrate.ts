@@ -13,6 +13,8 @@ import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fe
  * `fetchTokenPrices` reads no request-specific data (a plain Convex query), so it is cache-safe.
  */
 const getCachedTokenPrices = unstable_cache(fetchTokenPrices, ["server-token-prices"], { revalidate: 60 })
+const PRICE_SEED_MEMORY_TTL_MS = 2_000
+let recentPriceSeed: { prices: Record<string, number>; expiresAt: number } | undefined
 let pendingPriceSeed: Promise<Record<string, number>> | undefined
 
 /**
@@ -26,7 +28,8 @@ let pendingPriceSeed: Promise<Record<string, number>> | undefined
  * empty map when no deployment is configured / it is unreachable (client falls back to fixture).
  */
 export function loadServerTokenPrices(): Promise<Record<string, number>> {
-  // Even a warm Next cache read has a cost. Share the public lookup during a render burst.
+  // Avoid reopening Next's cache for each wave of requests in the same burst.
+  if (recentPriceSeed && recentPriceSeed.expiresAt > Date.now()) return Promise.resolve(recentPriceSeed.prices)
   pendingPriceSeed ??= readServerTokenPrices().finally(() => {
     pendingPriceSeed = undefined
   })
@@ -38,6 +41,7 @@ async function readServerTokenPrices(): Promise<Record<string, number>> {
     const prices = await waitForServerSeed(getCachedTokenPrices(), null)
     if (prices) {
       setCanonicalPrices(prices)
+      recentPriceSeed = { prices, expiresAt: Date.now() + PRICE_SEED_MEMORY_TTL_MS }
       return prices
     }
   } catch (error) {

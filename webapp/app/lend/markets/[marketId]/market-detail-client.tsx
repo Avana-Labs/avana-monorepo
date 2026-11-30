@@ -107,7 +107,9 @@ export function LendMarketDetailClient({ detail }: Props) {
                         </h2>
                         <QuickStatsGrid detail={detail} product="lend" />
                       </section>
-                      <RiskSection detail={detail} />
+                      <DeferredDetailContent>
+                        <RiskSection detail={detail} />
+                      </DeferredDetailContent>
                     </>
                   }
                   className="pt-0"

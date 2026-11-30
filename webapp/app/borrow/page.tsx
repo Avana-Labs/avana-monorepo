@@ -6,6 +6,7 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { BorrowPageClient } from "./borrow-page-client"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Borrow",
@@ -31,11 +32,7 @@ export default async function BorrowPage() {
     )
   }
 
-  const [pageData, requestHeaders, { BorrowPageClient }] = await Promise.all([
-    fetchBorrowPage(),
-    headers(),
-    import("./borrow-page-client"),
-  ])
+  const [pageData, requestHeaders] = await Promise.all([fetchBorrowPage(), headers()])
   const userAgent = requestHeaders.get("user-agent") ?? ""
   const initialIsDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
   const { walletId, poolCatalog, borrowableAssets, pendingRows, heroMetrics } = pageData

@@ -15,13 +15,6 @@ vi.mock("@/app/components/display-preferences", () => ({
 // conversion under test; stub them so the test isolates the resting headline.
 vi.mock("../hero-area-chart", () => ({ HeroAreaChart: () => null }))
 vi.mock("../chart-range-selector", () => ({ ChartRangeSelector: () => null }))
-// Springs would leave intermediate formatted values in the DOM; snap for assertions.
-vi.mock("../hero-animated-number", () => ({
-  HeroAnimatedNumber: ({ value, format }: { value: number; format: (value: number) => string }) => (
-    <span>{format(value)}</span>
-  ),
-}))
-
 afterEach(cleanup)
 
 const tip = 312_400_000

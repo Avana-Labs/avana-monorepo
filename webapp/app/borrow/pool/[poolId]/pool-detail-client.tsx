@@ -115,7 +115,9 @@ export function PoolDetailClient({ detail }: Props) {
                           pricePair={[detail.row.visuals[0].symbol, detail.row.visuals[1].symbol]}
                         />
                       </section>
-                      <RiskSection detail={detail} />
+                      <DeferredDetailContent>
+                        <RiskSection detail={detail} />
+                      </DeferredDetailContent>
                     </>
                   }
                   className="pt-0"
