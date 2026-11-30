@@ -167,7 +167,7 @@ export function BorrowActionPageClient({
   // Same rationale as deferredAmount: the remove-collateral slider feeds the engine
   // preview, so defer it too and drag stays smooth without an engine call per pointer move.
   const deferredPercent = useDeferredValue(percent)
-  const [previewUi, setPreviewUi] = useState<ActionPreviewUi | null>(null)
+  const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [claimPositionId, setClaimPositionId] = useState(initialPositionId ?? "")
@@ -228,6 +228,9 @@ export function BorrowActionPageClient({
     () => (kind === "borrow" && assetId ? resolveBorrowAssetId(session.state, assetId, activeMarketId) : ""),
     [activeMarketId, assetId, kind, session.state],
   )
+  const previewKey = JSON.stringify([amount, percent, kind, walletId, activeMarketId, resolvedBorrowAssetId, debtPosition?.id, claimPositionId, removePositionId])
+  const previewUi = previewResult?.key === previewKey ? previewResult.value : null
+
   const debts = useMemo(() => selectHomeDebtMap(session.state, walletId), [session.state, walletId])
   const activePool = useMemo(() => {
     const matched = collateralPoolOptions.find((pool) => pool.id === activeMarketId)
@@ -581,6 +584,8 @@ export function BorrowActionPageClient({
     // health-factor bar visibly jump.
     if (stage !== "configure" && stage !== "review" && stage !== "error") return undefined
     let cancelled = false
+    const key = JSON.stringify([deferredAmount, deferredPercent, kind, walletId, activeMarketId, resolvedBorrowAssetId, debtPosition?.id, claimPositionId, removePositionId])
+    const setPreviewUi = (value: ActionPreviewUi | null) => setPreviewResult({ key, value })
     const safeAmount = parsePositiveActionAmount(deferredAmount) ?? 0
 
     if (kind === "borrow") {
@@ -713,7 +718,7 @@ export function BorrowActionPageClient({
               amountUsd: repayAmountUsd,
               priceUsd: repayPriceUsd,
               marketLabel,
-              remainingDebtUsd: repayPreview.remainingDebtUsd,
+              selectedDebtUsd: repayPreview.remainingDebtUsd,
               yearlyInterestSavedUsd: repayPreview.yearlyInterestSavedUsd,
               creditScopeLabel: creditScopeLabel ?? undefined,
               exceedsDebt: repayPreview.exceedsDebt,
@@ -792,6 +797,7 @@ export function BorrowActionPageClient({
   }, [
     activeMarketId,
     deferredAmount,
+    removePositionId,
     assetId,
     claimPositionId,
     removePosition,
@@ -1058,7 +1064,7 @@ export function BorrowActionPageClient({
           amountUsd: repayAmountUsd,
           priceUsd: repayPriceUsd,
           marketLabel,
-          remainingDebtUsd: repayModel.remainingDebtUsd,
+          selectedDebtUsd: repayModel.remainingDebtUsd,
           yearlyInterestSavedUsd: repayModel.yearlyInterestSavedUsd,
           creditScopeLabel: creditScopeLabel ?? undefined,
           exceedsDebt: repayModel.exceedsDebt,
