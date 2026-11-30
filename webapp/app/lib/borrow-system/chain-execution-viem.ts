@@ -18,7 +18,27 @@ export function viemBorrowChain(chainId: number): BorrowChain | null {
 /** The connected wallet on `chainId`, or null when none is connected there. */
 export async function connectedBorrowWallet(chainId: number): Promise<BorrowWallet | null> {
   try {
-    const [{ getWalletClient }, { wagmiConfig }] = await Promise.all([import("wagmi/actions"), import("@/app/lib/web3/web3-provider")])
+    const [{ getAccount, getWalletClient, reconnect, watchAccount }, { wagmiConfig }] = await Promise.all([import("wagmi/actions"), import("@/app/lib/web3/web3-provider")])
+    // A full-page action can be ready before the lazy wallet runtime restores its connector.
+    // Reconnection checks existing authorization and leaves signing to the explicit submit.
+    if (getAccount(wagmiConfig).status === "disconnected") await reconnect(wagmiConfig)
+    const status = getAccount(wagmiConfig).status
+    if (status === "connecting" || status === "reconnecting") {
+      await new Promise<void>((resolve) => {
+        const unsubscribe = watchAccount(wagmiConfig, {
+          onChange(account) {
+            if (account.status === "connecting" || account.status === "reconnecting") return
+            clearTimeout(timeout)
+            unsubscribe()
+            resolve()
+          },
+        })
+        const timeout = setTimeout(() => {
+          unsubscribe()
+          resolve()
+        }, 10_000)
+      })
+    }
     const client = await getWalletClient(wagmiConfig, { chainId: chainId as never })
     const account = client.account.address
     return {

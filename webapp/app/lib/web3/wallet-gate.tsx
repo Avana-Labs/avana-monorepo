@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { getSiweSession, subscribeSiwe } from "@/app/lib/siwe/auth-store"
+import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 import { scheduleIdle } from "./schedule-idle"
 
@@ -115,6 +116,15 @@ export function WalletGateProvider({ children }: { children: ReactNode }) {
 /** The gate, or null outside a provider (isolated component tests). */
 export function useOptionalWalletGate(): WalletGate | null {
   return useContext(WalletGateContext)
+}
+
+/** Restore a signed-in wallet when the user opens a dedicated transaction screen. */
+export function useWarmActionWallet(onActionScreen: boolean) {
+  const activate = useOptionalWalletGate()?.activate
+  const wallet = useSiweToken()?.wallet
+  useEffect(() => {
+    if (onActionScreen && wallet) activate?.()
+  }, [activate, onActionScreen, wallet])
 }
 
 export function useWalletGate(): WalletGate {

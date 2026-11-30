@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const wallet = vi.hoisted(() => ({
+  status: "connected",
+  onChange: undefined as undefined | ((account: { status: string }) => void),
+  reconnect: vi.fn(),
+  getWalletClient: vi.fn(),
+  unsubscribe: vi.fn(),
+}))
+
+vi.mock("wagmi/actions", () => ({
+  getAccount: () => ({ status: wallet.status }),
+  reconnect: wallet.reconnect,
+  getWalletClient: wallet.getWalletClient,
+  watchAccount: (_config: unknown, options: { onChange: (account: { status: string }) => void }) => {
+    wallet.onChange = options.onChange
+    return wallet.unsubscribe
+  },
+}))
+vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
+vi.mock("@/app/lib/fees/fee-batch-viem", () => ({ viemBatchWallet: () => ({}) }))
+
+import { connectedBorrowWallet } from "../chain-execution-viem"
+
+const address = "0x0000000000000000000000000000000000000001"
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  wallet.status = "connected"
+  wallet.onChange = undefined
+  wallet.reconnect.mockResolvedValue([])
+  wallet.getWalletClient.mockImplementation(async () => {
+    if (wallet.status !== "connected") throw new Error("Connector not connected")
+    return { account: { address } }
+  })
+})
+
+afterEach(() => vi.useRealTimers())
+
+describe("the wallet handoff after a page reload", () => {
+  it("waits for an existing reconnection before looking up the transaction wallet", async () => {
+    wallet.status = "reconnecting"
+    const pending = connectedBorrowWallet(31337)
+    await vi.waitFor(() => expect(wallet.onChange).toBeDefined())
+    expect(wallet.getWalletClient).not.toHaveBeenCalled()
+    wallet.status = "connected"
+    wallet.onChange!({ status: "connected" })
+    expect((await pending)?.account).toBe(address)
+    expect(wallet.unsubscribe).toHaveBeenCalledOnce()
+    expect(wallet.reconnect).not.toHaveBeenCalled()
+  })
+
+  it("restores an already authorized connector when the runtime has just mounted", async () => {
+    wallet.status = "disconnected"
+    wallet.reconnect.mockImplementationOnce(async () => { wallet.status = "connected"; return [] })
+    expect((await connectedBorrowWallet(31337))?.account).toBe(address)
+    expect(wallet.reconnect).toHaveBeenCalledOnce()
+  })
+
+  it("returns an absent wallet when authorization has been removed", async () => {
+    wallet.status = "disconnected"
+    expect(await connectedBorrowWallet(31337)).toBeNull()
+    expect(wallet.reconnect).toHaveBeenCalledOnce()
+  })
+
+  it("releases the connection watcher if restoration stalls", async () => {
+    vi.useFakeTimers()
+    wallet.status = "reconnecting"
+    const pending = connectedBorrowWallet(31337)
+    await vi.waitFor(() => expect(wallet.onChange).toBeDefined())
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(await pending).toBeNull()
+    expect(wallet.unsubscribe).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it("keeps the chain check when an account is already connected", async () => {
+    wallet.getWalletClient.mockRejectedValueOnce(new Error("Connector chain mismatch"))
+    expect(await connectedBorrowWallet(31337)).toBeNull()
+    expect(wallet.getWalletClient).toHaveBeenCalledWith({}, { chainId: 31337 })
+    expect(wallet.reconnect).not.toHaveBeenCalled()
+  })
+})

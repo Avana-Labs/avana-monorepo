@@ -4,6 +4,7 @@ import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/front-end-fee-sync"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
 import { isAddress } from "viem"
 import { parseFixed, currentDebtValueUsd6, usd6ToNumber, wadToPercent } from "@/app/lib/borrow-system/model"
 import {
@@ -93,6 +94,7 @@ export function BorrowActionPageClient({
   useFrontendFeeRules()
   const router = useRouter()
   const { walletId } = useAvanaIdentity()
+  useWarmActionWallet(!embedded)
   const session = useBorrowSessionContext()
   // The home Swap card starts every action from an unselected ("0") state so the user
   // picks the collateral/position first, rather than auto-picking the first pool.
