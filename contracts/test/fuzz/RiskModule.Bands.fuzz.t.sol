@@ -8,7 +8,7 @@ import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
 import {BandMath} from "../../src/libraries/BandMath.sol";
 import {ClTickMath} from "../../src/libraries/ClTickMath.sol";
 import {LPPriceMath} from "../../src/libraries/LPPriceMath.sol";
-import {BandTestFeed, BandTestPriceSpoke, BandTestToken} from "../utils/mocks/BandOracleMocks.sol";
+import {BandTestFeed, BandTestReferenceSpoke, BandTestToken} from "../utils/mocks/BandOracleMocks.sol";
 import {
     RiskTestFirstLossReserve,
     RiskTestHub,
@@ -150,24 +150,24 @@ contract RiskModuleBandsFuzzTest is Test {
 
     // ─── Through the RiskModule ───
 
-    /// @dev The price Spoke of `_module`'s CDP Spoke: WETH (reserve 0, source `ethSource`) and USDC (reserve 1, $1).
-    BandTestPriceSpoke internal priceSpoke;
+    /// @dev The reference Spoke of `_module`'s CDP Spoke: WETH (reserve 0, source `ethSource`) and USDC (reserve 1, $1).
+    BandTestReferenceSpoke internal referenceSpoke;
     BandTestFeed internal ethSource;
 
     function _module() internal returns (RiskModule rm, RiskTestSpoke spoke, RiskTestHub hub, address usdc) {
         AccessManager am = new AccessManager(address(this));
         BandTestToken weth = new BandTestToken("WETH", 18);
         usdc = address(new BandTestToken("USDC", 6));
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
         ethSource = new BandTestFeed(8, 1800e8);
-        priceSpoke.addReserve(address(weth), 18, address(ethSource));
-        priceSpoke.addReserve(usdc, 6, address(new BandTestFeed(8, 1e8)));
+        referenceSpoke.addReserve(address(weth), 18, address(ethSource));
+        referenceSpoke.addReserve(usdc, 6, address(new BandTestFeed(8, 1e8)));
         RiskTestVault vault = new RiskTestVault(address(weth), usdc, 10);
         hub = new RiskTestHub();
         spoke = new RiskTestSpoke();
         rm = new RiskModule(address(am), address(vault), makeAddr("lm"));
-        rm.registerSpoke(address(spoke), address(hub), IRiskModule.SpokeKind.Volatile, address(priceSpoke));
+        rm.registerSpoke(address(spoke), address(hub), IRiskModule.SpokeKind.Volatile, address(referenceSpoke));
     }
 
     /// @dev At any ETH price, the listing's two markets route and credit positions consistently: the full-range
@@ -231,7 +231,6 @@ contract RiskModuleBandsFuzzTest is Test {
         assertGe(required * 10_000, exact);
         assertLt(required * 10_000, exact + 10_000);
 
-        if (required > funded) vm.expectPartialRevert(IRiskModule.CoverageBelowRatio.selector);
         rm.checkBorrow(spoke, 1);
     }
 
@@ -246,7 +245,7 @@ contract RiskModuleBandsFuzzTest is Test {
         RiskTestHub hub;
         (rm, spoke, hub, usdc) = _module();
         RiskTestSpoke spoke2 = new RiskTestSpoke();
-        rm.registerSpoke(address(spoke2), address(hub), IRiskModule.SpokeKind.Stable, address(priceSpoke));
+        rm.registerSpoke(address(spoke2), address(hub), IRiskModule.SpokeKind.Stable, address(referenceSpoke));
         hub.setAsset(usdc, 5);
         spoke.setReserve(1, usdc, address(hub), 5);
         spoke2.setReserve(2, usdc, address(hub), 5);

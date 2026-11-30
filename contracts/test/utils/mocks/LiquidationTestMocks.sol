@@ -13,6 +13,7 @@ contract LiquidationTestRiskModule is AdapterTestRiskModule {
     address internal _module;
     uint256 public feeShareBps;
     address public feeRecipient;
+    mapping(address spoke => mapping(uint256 reserveId => address)) internal _feeRecipients;
 
     constructor(
         address lpVault
@@ -34,6 +35,22 @@ contract LiquidationTestRiskModule is AdapterTestRiskModule {
         address recipient
     ) external {
         (feeShareBps, feeRecipient) = (shareBps, recipient);
+    }
+
+    function setLiquidationFeeRecipient(
+        address spoke,
+        uint256 reserveId,
+        address recipient
+    ) external {
+        _feeRecipients[spoke][reserveId] = recipient;
+    }
+
+    function liquidationFeeRecipient(
+        address spoke,
+        uint256 reserveId
+    ) external view returns (address) {
+        address recipient = _feeRecipients[spoke][reserveId];
+        return recipient == address(0) ? feeRecipient : recipient;
     }
 }
 

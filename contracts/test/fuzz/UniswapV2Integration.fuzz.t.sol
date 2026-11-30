@@ -10,7 +10,7 @@ import {ClTickMath} from "../../src/libraries/ClTickMath.sol";
 import {LPPriceMath} from "../../src/libraries/LPPriceMath.sol";
 import {BigUint} from "../utils/BigUint.sol";
 import {UniswapV2TestBase} from "../utils/UniswapV2TestBase.sol";
-import {BandTestFeed, BandTestPriceSpoke, BandTestToken, BandTestVault} from "../utils/mocks/BandOracleMocks.sol";
+import {BandTestFeed, BandTestReferenceSpoke, BandTestToken, BandTestVault} from "../utils/mocks/BandOracleMocks.sol";
 import {FakeUniswapV2Pair} from "../utils/mocks/UniswapV2Mocks.sol";
 import {MintableToken} from "../utils/mocks/UniswapV3Mocks.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
@@ -89,7 +89,7 @@ contract UniswapV2AavePriceFuzzTest is UniswapV2TestBase {
     uint256 internal constant MARKET = 7;
 
     BandTestVault internal bands;
-    BandTestPriceSpoke internal priceSpoke;
+    BandTestReferenceSpoke internal referenceSpoke;
 
     struct State {
         uint256 r0;
@@ -107,8 +107,8 @@ contract UniswapV2AavePriceFuzzTest is UniswapV2TestBase {
     function setUp() public {
         _deploy(address(new MintableToken("A", 18)), address(new MintableToken("B", 18)), 1000e18, 1000e18);
         bands = new BandTestVault();
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
     }
 
     /// @notice Bug hunted: Avana valuing v2 LP above Aave's geometric price in some fee state: a supply adjustment
@@ -206,9 +206,9 @@ contract UniswapV2AavePriceFuzzTest is UniswapV2TestBase {
         bands.setMarket(MARKET, address(a), address(b), ClTickMath.MIN_TICK, ClTickMath.MAX_TICK);
         // Prices are at most 1e18 < 2^255.
         // forge-lint: disable-next-line(unsafe-typecast)
-        uint256 id0 = priceSpoke.addReserve(address(a), c.d0, address(new BandTestFeed(8, int256(c.p0))));
+        uint256 id0 = referenceSpoke.addReserve(address(a), c.d0, address(new BandTestFeed(8, int256(c.p0))));
         // forge-lint: disable-next-line(unsafe-typecast)
-        uint256 id1 = priceSpoke.addReserve(address(b), c.d1, address(new BandTestFeed(8, int256(c.p1))));
+        uint256 id1 = referenceSpoke.addReserve(address(b), c.d1, address(new BandTestFeed(8, int256(c.p1))));
         ud = BandMath.unitDecimals(
             LPPriceMath.sqrtPriceX96(c.p0, c.p1, c.d0, c.d1),
             ClTickMath.MIN_TICK,
@@ -224,7 +224,7 @@ contract UniswapV2AavePriceFuzzTest is UniswapV2TestBase {
                 lpVault: address(bands),
                 marketId: MARKET,
                 unitDecimals: ud,
-                priceSpoke: address(priceSpoke),
+                referenceSpoke: address(referenceSpoke),
                 reserveId0: id0,
                 reserveId1: id1,
                 description: "v2 fuzz"

@@ -95,7 +95,7 @@ interface IAaveV4Errors {
 /// configurators. Avana runs its real AaveAdapter, VaultToken, LPOracle, LiquidationModule and Uniswap v3 LPVault on the
 /// real v3 factory, pool and NonfungiblePositionManager. The RiskModule is the market-lookup stand-in the adapter and
 /// LiquidationModule suites use: it answers `getMarket`, `routeOf` and `checkBorrow` and holds no Aave state.
-/// @dev The pool's tokens are listed on the Lend Spoke, which is the LPOracle's price Spoke, as on a real deployment.
+/// @dev The pool's tokens are listed on the Lend Spoke, which is the LPOracle's reference Spoke, as on a real deployment.
 /// One full-range market at $1 per token: a full-range position of 1,000 of each token is 1,000e18 credit units worth
 
 /// @title AaveV4MarketTestBase
@@ -104,7 +104,7 @@ interface IAaveV4Errors {
 /// Uniswap v3 LPVault on the real v3 factory, pool and NonfungiblePositionManager. The RiskModule is the market-lookup
 /// stand-in the adapter and LiquidationModule suites use: it answers `getMarket`, `routeOf` and `checkBorrow` and holds
 /// no Aave state.
-/// @dev The pool's tokens are listed on the Lend Spoke, which is the LPOracle's price Spoke, as on a real deployment.
+/// @dev The pool's tokens are listed on the Lend Spoke, which is the LPOracle's reference Spoke, as on a real deployment.
 /// One full-range market at $1 per token: a full-range position of 1,000 of each token is 1,000e18 credit units worth
 /// $2,000, so the collateral factor of 80 % gives $1,600 of borrowing power. A suite changes the vault token's maximum
 /// bonus and the Spoke's liquidation config through `_vtMaxBonus` and `_liquidationConfig`.
@@ -355,7 +355,7 @@ abstract contract AaveV4MarketTestBase is AaveV4Fixture, ClPoolFixture {
         am.grantRole(LIQUIDATION_ROLE, address(module), 0);
     }
 
-    /// @dev Lists the pool's tokens on the Lend Spoke (the LPOracle's price Spoke), the debt asset on both Spokes and
+    /// @dev Lists the pool's tokens on the Lend Spoke (the LPOracle's reference Spoke), the debt asset on both Spokes and
     /// the vault token as a collateral reserve of the CDP Spoke with the LPOracle as its price source, makes the
     /// adapter a position manager of the CDP Spoke, and supplies the credit line, all through Aave's configurators.
     function _listOnAave() internal {
@@ -379,7 +379,7 @@ abstract contract AaveV4MarketTestBase is AaveV4Fixture, ClPoolFixture {
                 lpVault: address(vault),
                 marketId: MARKET,
                 unitDecimals: 18,
-                priceSpoke: aave.lendSpoke,
+                referenceSpoke: aave.lendSpoke,
                 reserveId0: priceReserve0,
                 reserveId1: priceReserve1,
                 description: "Avana TKA/TKB v3 full-range unit"

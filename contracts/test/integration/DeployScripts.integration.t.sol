@@ -23,7 +23,7 @@ import {
     CoverageInterestRateData,
     ICoverageHubConfigurator
 } from "../utils/fixtures/CoverageHubFixture.sol";
-import {BandTestPriceSpoke} from "../utils/mocks/BandOracleMocks.sol";
+import {BandTestReferenceSpoke} from "../utils/mocks/BandOracleMocks.sol";
 import {MockDebtAsset} from "../utils/mocks/MockDebtAsset.sol";
 import {Test} from "forge-std/Test.sol";
 import {VmSafe} from "forge-std/Vm.sol";
@@ -136,8 +136,8 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     IClPool internal stablePool;
     IClPool internal daiPool;
     DeployTestFeed internal usdFeed;
-    /// @dev Aave's main V4 Spoke (on the pinned AaveOracle): the CDP Spoke's price Spoke, listing the pool tokens.
-    BandTestPriceSpoke internal priceSpoke;
+    /// @dev Aave's main V4 Spoke (on the pinned AaveOracle): the CDP Spoke's reference Spoke, listing the pool tokens.
+    BandTestReferenceSpoke internal referenceSpoke;
 
     struct StepGas {
         string step;
@@ -181,10 +181,10 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         _checkCoverage(rm);
         address[2] memory pools = [address(stablePool), address(daiPool)];
         uint16[2] memory ltvs = [uint16(9000), uint16(8500)];
-        // The higher of the two tokens' max bonus on the price Spoke: USDC/USDT 4.5%, DAI/USDC DAI's 5%.
+        // The higher of the two tokens' max bonus on the reference Spoke: USDC/USDT 4.5%, DAI/USDC DAI's 5%.
         uint32[2] memory bonuses = [uint32(10_450), uint32(10_500)];
         IAaveV4Spoke.LiquidationConfig memory lc = IAaveV4Spoke(aave.cdpSpoke).getLiquidationConfig();
-        assertEq(lc.targetHealthFactor, 1.05e18, "CDP Spoke target health factor copied from the price Spoke");
+        assertEq(lc.targetHealthFactor, 1.05e18, "CDP Spoke target health factor copied from the reference Spoke");
         assertEq(lc.healthFactorForMaxBonus, 0.95e18, "health factor for the max bonus copied");
         assertEq(lc.liquidationBonusFactor, 10_000, "bonus factor copied");
         for (uint256 i = 0; i < 2; ++i) {
@@ -346,7 +346,11 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         assertTrue(eliminator, "the layer eliminates deficits");
 
         uint256 debtReserve = IAaveV4Spoke(aave.cdpSpoke).getReserveId(aave.hub, ghoAssetId);
-        assertEq(rm.getDebtReserve(aave.cdpSpoke, debtReserve).firstLossReserve, flr, "debt reserve names its layer");
+        assertEq(
+            rm.getDebtReserve(aave.cdpSpoke, debtReserve).firstLossReserve,
+            address(0),
+            "launch does not require a loss layer"
+        );
         assertTrue(IAaveV4Spoke(aave.cdpSpoke).getReserveConfig(debtReserve).borrowable, "GHO borrowable");
         rm.checkBorrow(aave.cdpSpoke, debtReserve);
     }
@@ -438,16 +442,16 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         nfpm = at;
         usdFeed = new DeployTestFeed(1e8);
         gho = new MockDebtAsset("Gho Token", "GHO", 18);
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
-        uint256 usdcId = priceSpoke.addReserve(address(usdc), 6, address(usdFeed));
-        uint256 usdtId = priceSpoke.addReserve(address(usdt), 6, address(usdFeed));
-        uint256 daiId = priceSpoke.addReserve(address(dai), 18, address(usdFeed));
-        priceSpoke.setDynamicReserveConfig(usdcId, IAaveV4Spoke.DynamicReserveConfig(9000, 10_450, 0));
-        priceSpoke.setDynamicReserveConfig(usdtId, IAaveV4Spoke.DynamicReserveConfig(9000, 10_450, 0));
-        priceSpoke.setDynamicReserveConfig(daiId, IAaveV4Spoke.DynamicReserveConfig(8500, 10_500, 0));
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
+        uint256 usdcId = referenceSpoke.addReserve(address(usdc), 6, address(usdFeed));
+        uint256 usdtId = referenceSpoke.addReserve(address(usdt), 6, address(usdFeed));
+        uint256 daiId = referenceSpoke.addReserve(address(dai), 18, address(usdFeed));
+        referenceSpoke.setDynamicReserveConfig(usdcId, IAaveV4Spoke.DynamicReserveConfig(9000, 10_450, 0));
+        referenceSpoke.setDynamicReserveConfig(usdtId, IAaveV4Spoke.DynamicReserveConfig(9000, 10_450, 0));
+        referenceSpoke.setDynamicReserveConfig(daiId, IAaveV4Spoke.DynamicReserveConfig(8500, 10_500, 0));
         // Aave V4's config-engine default.
-        priceSpoke.setLiquidationConfig(IAaveV4Spoke.LiquidationConfig(1.05e18, 0.95e18, 10_000));
+        referenceSpoke.setLiquidationConfig(IAaveV4Spoke.LiquidationConfig(1.05e18, 0.95e18, 10_000));
     }
 
     function _pool(
@@ -494,8 +498,8 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
             IDeployTestSpokeConfigurator.ReserveConfig(0, false, false, false, false),
             IDeployTestSpokeConfigurator.DynamicReserveConfig(0, 10_000, 0)
         );
-        // 06 copies the price Spoke's liquidation config to the CDP Spoke.
-        IAaveV4Spoke.LiquidationConfig memory lc = priceSpoke.getLiquidationConfig();
+        // 06 copies the reference Spoke's liquidation config to the CDP Spoke.
+        IAaveV4Spoke.LiquidationConfig memory lc = referenceSpoke.getLiquidationConfig();
         sc.updateLiquidationConfig(
             aave.cdpSpoke,
             IDeployTestSpokeConfigurator.LiquidationConfig(
@@ -649,8 +653,8 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         string memory spokes = string.concat(
             '{"spokes":[{"label":"cdpStable","hub":"stable","integrationId":1,"tier":1,"spoke":',
             _q(aave.cdpSpoke),
-            ',"priceSpoke":',
-            _q(address(priceSpoke)),
+            ',"referenceSpoke":',
+            _q(address(referenceSpoke)),
             "}]"
         );
         return string.concat(

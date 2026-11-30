@@ -10,7 +10,7 @@ import {BandTestFeed, BandTestToken} from "../utils/mocks/BandOracleMocks.sol";
 
 /// @notice The worked examples of `design/oracle.md`: Base ETH/USDC at $1,803.33 (WETH token0, 18 decimals; USDC
 /// token1, 6 decimals; tick spacing 10) with a Full range market and the Volatile Custom range market 0.345x–2.898x,
-/// and a USDC/USDT ±1% Stable market. Every vault token has 18 decimals. Prices come from an Aave V4 price Spoke on
+/// and a USDC/USDT ±1% Stable market. Every vault token has 18 decimals. Prices come from an Aave V4 reference Spoke on
 /// the real pinned `AaveOracle`. Expected answers come from the closed form at 80-digit precision; the contract's
 /// Q64.96 math matches them to better than one part in 10^9.
 contract LPOracleUnitTest is LPOracleTestBase {
@@ -40,7 +40,7 @@ contract LPOracleUnitTest is LPOracleTestBase {
     LPOracle internal stable;
 
     function setUp() public {
-        _setUpPriceSpoke();
+        _setUpReferenceSpoke();
         (weth, ethUsd, wethId) = _listed("WETH", 18, ETH);
         (usdc, usdcUsd, usdcId) = _listed("USDC", 6, 1e8);
         (usdt, usdtUsd, usdtId) = _listed("USDT", 6, 1e8);
@@ -170,8 +170,8 @@ contract LPOracleUnitTest is LPOracleTestBase {
         assertEq(t0, address(weth));
         assertEq(t1, address(usdc));
         assertEq(vol.unitDecimals(), 18);
-        assertEq(vol.priceSpoke(), address(priceSpoke));
-        assertEq(vol.aaveOracle(), priceSpoke.ORACLE());
+        assertEq(vol.referenceSpoke(), address(referenceSpoke));
+        assertEq(vol.aaveOracle(), referenceSpoke.ORACLE());
         (uint256 r0, uint256 r1) = vol.reserveIds();
         assertEq(r0, wethId);
         assertEq(r1, usdcId);
@@ -188,7 +188,7 @@ contract LPOracleUnitTest is LPOracleTestBase {
         p.unitDecimals = 19;
         _expectInvalid(p);
         p = _params(FULL, wethId, usdcId);
-        p.priceSpoke = address(0);
+        p.referenceSpoke = address(0);
         _expectInvalid(p);
         BandTestToken big = new BandTestToken("BIG", 19);
         vault.setMarket(7, address(big), address(usdc), -10, 10);
@@ -196,7 +196,7 @@ contract LPOracleUnitTest is LPOracleTestBase {
     }
 
     /// @notice Bug hunted: an LPVault market with a zero token address priced as a token. `decimals()` on address 0
-    /// returns nothing and the price Spoke has no reserve for it, so the oracle must refuse the market at
+    /// returns nothing and the reference Spoke has no reserve for it, so the oracle must refuse the market at
     /// construction, on either side, instead of reverting with an unrelated error or reading 0 decimals.
     function test_revert_constructor_zeroTokenInTheMarket() public {
         vault.setMarket(8, address(0), address(usdc), -10, 10);

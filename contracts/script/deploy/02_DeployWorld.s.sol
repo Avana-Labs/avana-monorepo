@@ -11,7 +11,7 @@ import {WorldAaveV3} from "./lib/WorldAaveV3.sol";
 import {WorldAerodrome} from "./lib/WorldAerodrome.sol";
 import {WorldFeeds} from "./lib/WorldFeeds.sol";
 import {WorldUniswapV4} from "./lib/WorldUniswapV4.sol";
-import {AaveV4PriceSpokeStandIn} from "./local/AaveV4PriceSpokeStandIn.sol";
+import {AaveV4ReferenceSpokeStandIn} from "./local/AaveV4ReferenceSpokeStandIn.sol";
 import {
     BlocklistToken,
     FeeOnTransferToken,
@@ -124,8 +124,8 @@ interface IAaveOracleBinding {
 /// factory, NonfungiblePositionManager, SwapRouter),
 /// Aerodrome Slipstream (four position-manager generations: v1.0.0 for generations 0–2, main f8717fa for 3, each with its
 /// factory and pool implementation), an Aave V3 market (origin v3.7.0, `WorldAaveV3`) listing every token with its
-/// primary feed, flash loans enabled and `world.aaveV3SupplyUsd` dollars supplied, an Aave V4 price Spoke
-/// (`AaveV4PriceSpokeStandIn` on the pinned AaveOracle, a3ef63e) listing the same tokens with the same feeds, and every pool of the network's
+/// primary feed, flash loans enabled and `world.aaveV3SupplyUsd` dollars supplied, an Aave V4 reference Spoke
+/// (`AaveV4ReferenceSpokeStandIn` on the pinned AaveOracle, a3ef63e) listing the same tokens with the same feeds, and every pool of the network's
 /// `world.uniswapPools` and `world.slipstreamPools`, created at the feeds' price with full-range liquidity of `usd`
 /// dollars from the deployer. With `world.uniswapV4Pools`, also Uniswap v4 (`WorldUniswapV4`: Permit2, PoolManager,
 /// PositionManager, StateView, and the rehearsal's swap helper `UniswapV4PoolActor`) and each of those hookless pools (`ETH` for native ETH) at the feeds' price with
@@ -133,7 +133,7 @@ interface IAaveOracleBinding {
 /// ETH), created with `usd` dollars of full-range liquidity when `world.uniswapPools` has none, its observation
 /// cardinality grown to `world.observationCardinality`.
 /// @dev Stand-ins (marked `standIn` in the output, listed in contracts/deployments/README.md): `TestToken` (and LINK, the OCR2
-/// payment token), `AaveV4PriceSpokeStandIn` (Aave's main V4 Spoke), `TestWETH9` for a token with `weth9: true` (the v4 PositionManager's WETH9). Output:
+/// payment token), `AaveV4ReferenceSpokeStandIn` (Aave's main V4 Spoke), `TestWETH9` for a token with `weth9: true` (the v4 PositionManager's WETH9). Output:
 /// `deployments-local/<network>/world.json`.
 contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 {
     uint160 internal constant Q96 = 2 ** 96;
@@ -155,8 +155,8 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
     address internal uniV2Factory;
     /// @notice The token created as `TestWETH9` (`weth9: true`), or 0.
     address internal weth9Token;
-    /// @notice The Aave V4 price Spoke stand-in and its AaveOracle.
-    address internal aaveV4PriceSpoke;
+    /// @notice The Aave V4 reference Spoke stand-in and its AaveOracle.
+    address internal aaveV4ReferenceSpoke;
     address internal aaveV4PriceOracle;
 
     function run() external {
@@ -172,7 +172,7 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
         _deployUniswap(weth);
         _deploySlipstream(weth);
         address flashPool = _deployAaveV3();
-        _deployAaveV4PriceSpoke();
+        _deployAaveV4ReferenceSpoke();
         _uniswapPools();
         _slipstreamPools();
         if (_count(cfg, ".world.uniswapV2Pools") != 0) _uniswapV2Pools();
@@ -193,7 +193,7 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
         vm.serializeAddress("world", "aaveV3PoolAddressesProvider", aaveV3.poolAddressesProvider);
         vm.serializeAddress("world", "aaveV3PoolConfigurator", aaveV3.poolConfiguratorProxy);
         vm.serializeAddress("world", "aaveV3Oracle", aaveV3.aaveOracle);
-        vm.serializeAddress("world", "aaveV4PriceSpoke", aaveV4PriceSpoke);
+        vm.serializeAddress("world", "aaveV4ReferenceSpoke", aaveV4ReferenceSpoke);
         vm.serializeAddress("world", "aaveV4PriceOracle", aaveV4PriceOracle);
         if (v4) {
             vm.serializeAddress("world", "permit2", permit2);
@@ -347,20 +347,20 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
     }
 
     /// @notice Aave's main V4 Spoke on a test network: the pinned AaveOracle (8 decimals, from `out-aave/`) bound to an
-    /// `AaveV4PriceSpokeStandIn`, with every standard world token listed in `world.tokens` order on its primary feed,
+    /// `AaveV4ReferenceSpokeStandIn`, with every standard world token listed in `world.tokens` order on its primary feed,
     /// as the Aave V3 market lists them, each with the collateral factor and max liquidation bonus of
-    /// `world.aaveV4PriceSpoke.reserves.<symbol>` (else `reserveDefault`), and the Spoke's liquidation config of
-    /// `world.aaveV4PriceSpoke.liquidationConfig`. CDP Spokes name it as their price Spoke
-    /// (`listing.spokes[].priceSpoke`) and copy these settings.
-    function _deployAaveV4PriceSpoke() private {
+    /// `world.aaveV4ReferenceSpoke.reserves.<symbol>` (else `reserveDefault`), and the Spoke's liquidation config of
+    /// `world.aaveV4ReferenceSpoke.liquidationConfig`. CDP Spokes name it as their reference Spoke
+    /// (`listing.spokes[].referenceSpoke`) and copy these settings.
+    function _deployAaveV4ReferenceSpoke() private {
         aaveV4PriceOracle = _deploy(
             "AaveV4PriceOracle",
             abi.encodePacked(_artifactIn("out-aave", "AaveOracle.sol", "AaveOracle"), abi.encode(uint8(8)))
         );
-        AaveV4PriceSpokeStandIn spoke = new AaveV4PriceSpokeStandIn(aaveV4PriceOracle, me);
-        aaveV4PriceSpoke = address(spoke);
-        IAaveOracleBinding(aaveV4PriceOracle).setSpoke(aaveV4PriceSpoke);
-        string memory lk = ".world.aaveV4PriceSpoke.liquidationConfig";
+        AaveV4ReferenceSpokeStandIn spoke = new AaveV4ReferenceSpokeStandIn(aaveV4PriceOracle, me);
+        aaveV4ReferenceSpoke = address(spoke);
+        IAaveOracleBinding(aaveV4PriceOracle).setSpoke(aaveV4ReferenceSpoke);
+        string memory lk = ".world.aaveV4ReferenceSpoke.liquidationConfig";
         spoke.setLiquidationConfig(
             IAaveV4Spoke.LiquidationConfig({
                 targetHealthFactor: uint128(vm.parseJsonUint(cfg, string.concat(lk, ".targetHealthFactor"))),
@@ -379,16 +379,16 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
             string memory symbol = vm.parseJsonString(cfg, string.concat(k, ".symbol"));
             bytes32 sym = keccak256(bytes(symbol));
             TokenInfo memory t = tokens[sym];
-            spoke.addReserve(t.token, t.decimals, primaryFeed[sym], _priceSpokeReserveConfig(symbol));
+            spoke.addReserve(t.token, t.decimals, primaryFeed[sym], _referenceSpokeReserveConfig(symbol));
         }
     }
 
-    /// @notice A world token's dynamic config on the price Spoke stand-in: its `reserves` entry, else `reserveDefault`.
-    function _priceSpokeReserveConfig(
+    /// @notice A world token's dynamic config on the reference Spoke stand-in: its `reserves` entry, else `reserveDefault`.
+    function _referenceSpokeReserveConfig(
         string memory symbol
     ) private view returns (IAaveV4Spoke.DynamicReserveConfig memory c) {
-        string memory k = string.concat(".world.aaveV4PriceSpoke.reserves.", symbol);
-        if (!vm.keyExistsJson(cfg, k)) k = ".world.aaveV4PriceSpoke.reserveDefault";
+        string memory k = string.concat(".world.aaveV4ReferenceSpoke.reserves.", symbol);
+        if (!vm.keyExistsJson(cfg, k)) k = ".world.aaveV4ReferenceSpoke.reserveDefault";
         c.collateralFactor = uint16(vm.parseJsonUint(cfg, string.concat(k, ".collateralFactorBps")));
         c.maxLiquidationBonus = uint32(vm.parseJsonUint(cfg, string.concat(k, ".maxLiquidationBonus")));
     }

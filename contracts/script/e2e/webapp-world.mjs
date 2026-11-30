@@ -41,7 +41,7 @@ config.listing.spokes.push({
   integrationId: 4,
   tier: 3,
   spoke: config.aave.spokes[v2Spoke],
-  priceSpoke: "$world:.aaveV4PriceSpoke",
+  referenceSpoke: "$world:.aaveV4ReferenceSpoke",
 });
 config.aavePayload.hubs = [{ label: hub, lendSpoke, cdpSpokes: config.listing.spokes.map(({ label }) => label) }];
 

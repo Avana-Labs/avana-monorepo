@@ -3,7 +3,7 @@
 // Copyright (c) 2026 Avana Labs
 // Release manifest tool. From packages/protocol (or `npm run manifest -w @avana/protocol -- <command>`):
 //
-//   produce --network <n> --rpc-env <VAR> [--release vX.Y.Z] [--commit <sha>] [--out <file>]
+//   produce --network <n> --rpc-env <VAR> [--deployment-dir <dir>] [--release vX.Y.Z] [--commit <sha>] [--out <file>]
 //       Writes the manifest of the deployment the scripts made on <n>. Default output: contracts/deployments/<n>/<release>.json
 //       for ethereum, base and sepolia; contracts/deployments-local/<n>/manifest.json for a local chain (31337, 31338).
 //   verify --manifest <file> --rpc-env <VAR>
@@ -83,6 +83,7 @@ async function main() {
         client: client(),
         contractsDir: CONTRACTS,
         network,
+        ...(opt("deployment-dir") ? { deploymentDir: opt("deployment-dir")! } : {}),
         commit: opt("commit") ?? readGitCommit(REPO),
         ...(opt("release") ? { release: opt("release")! } : {}),
       });

@@ -84,7 +84,7 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         (r.debtRepaid, r.seized, bonusBps) = _liquidationCall(m, p);
         IVaultToken(m.vaultToken).burn(address(this), r.seized);
 
-        address recipient = IRiskModule(RISK_MODULE).feeRecipient();
+        address recipient = IRiskModule(RISK_MODULE).liquidationFeeRecipient(m.spoke, p.debtReserveId);
         if (recipient != address(0)) {
             r.feeUnits = LiquidationMath.feeUnits(r.seized, bonusBps, IRiskModule(RISK_MODULE).feeShareBps());
         }

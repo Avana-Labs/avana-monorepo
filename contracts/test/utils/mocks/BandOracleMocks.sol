@@ -48,7 +48,7 @@ contract BandTestFeed {
     }
 }
 
-/// @notice The two `AaveOracle` calls a price Spoke stand-in makes.
+/// @notice The two `AaveOracle` calls a reference Spoke stand-in makes.
 interface IAaveOracleAdmin {
     function setSpoke(
         address spoke
@@ -59,11 +59,11 @@ interface IAaveOracleAdmin {
     ) external;
 }
 
-/// @notice An Aave V4 price Spoke stand-in on the real pinned `AaveOracle` (its bytecode from `out-aave/`): reserves
+/// @notice An Aave V4 reference Spoke stand-in on the real pinned `AaveOracle` (its bytecode from `out-aave/`): reserves
 /// with an underlying, decimals, a price source, a dynamic config and a Spoke-wide liquidation config. Only the reads
 /// Avana makes are served; the prices are Aave's own code path (`getReservePrice`, `> 0`, source decimals 8).
 /// @dev Call `init` once after deployment: the oracle binds to a Spoke only once the Spoke's `ORACLE()` is readable.
-contract BandTestPriceSpoke {
+contract BandTestReferenceSpoke {
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     address public immutable ORACLE;

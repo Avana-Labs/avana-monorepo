@@ -185,8 +185,8 @@
   "world": {
     "observationCardinality": 151,
     "aaveV3SupplyUsd": 50000000,
-    "aaveV4PriceSpoke": {
-      "_comment": "Test-network stand-in for Aave's main V4 Spoke, the price Spoke of every CDP Spoke. Collateral factors match the LTVs used before; bonuses follow Aave V3 Core (USDC and USDT 4.5%, WETH 5%, wstETH 6%); the liquidation config is Aave V4's config-engine default. On Ethereum and Base these come from Aave's own Spoke.",
+    "aaveV4ReferenceSpoke": {
+      "_comment": "Test-network stand-in for Aave's main V4 Spoke, the reference Spoke of every CDP Spoke. Collateral factors match the LTVs used before; bonuses follow Aave V3 Core (USDC and USDT 4.5%, WETH 5%, wstETH 6%); the liquidation config is Aave V4's config-engine default. On Ethereum and Base these come from Aave's own Spoke.",
       "liquidationConfig": {
         "targetHealthFactor": "1050000000000000000",
         "healthFactorForMaxBonus": "950000000000000000",
@@ -1002,7 +1002,7 @@
         "tier": 1,
         "spoke": "$aave:.spokes.uniV3Stable.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       },
       {
         "label": "uniV3Correlated",
@@ -1011,7 +1011,7 @@
         "tier": 2,
         "spoke": "$aave:.spokes.uniV3Correlated.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       },
       {
         "label": "uniV3Volatile",
@@ -1020,7 +1020,7 @@
         "tier": 3,
         "spoke": "$aave:.spokes.uniV3Volatile.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       },
       {
         "label": "slipStable",
@@ -1029,7 +1029,7 @@
         "tier": 1,
         "spoke": "$aave:.spokes.slipStable.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       },
       {
         "label": "slipCorrelated",
@@ -1038,7 +1038,7 @@
         "tier": 2,
         "spoke": "$aave:.spokes.slipCorrelated.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       },
       {
         "label": "slipVolatile",
@@ -1047,7 +1047,7 @@
         "tier": 3,
         "spoke": "$aave:.spokes.slipVolatile.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       },
       {
         "label": "uniV4Stable",
@@ -1056,7 +1056,7 @@
         "tier": 1,
         "spoke": "$aave:.spokes.uniV4Stable.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       },
       {
         "label": "uniV4Correlated",
@@ -1065,7 +1065,7 @@
         "tier": 2,
         "spoke": "$aave:.spokes.uniV4Correlated.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       },
       {
         "label": "uniV4Volatile",
@@ -1074,7 +1074,7 @@
         "tier": 3,
         "spoke": "$aave:.spokes.uniV4Volatile.proxy",
 
-        "priceSpoke": "$world:.aaveV4PriceSpoke"
+        "referenceSpoke": "$world:.aaveV4ReferenceSpoke"
       }
     ],
     "debtReserves": [

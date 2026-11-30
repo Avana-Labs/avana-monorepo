@@ -77,7 +77,7 @@ export interface Market {
   /** Equal for both markets of a pool. */
   readonly ltvBps: number;
   readonly unitDecimals: number;
-  /** The price sources Aave V4's oracle reads for both tokens' reserves on the market's price Spoke (`LPOracle.reserveIds`, `AaveOracle.getReserveSource`) when the manifest was produced; the monitor reads their ages. */
+  /** The price sources Aave V4's oracle reads for both tokens' reserves on the market's reference Spoke (`LPOracle.reserveIds`, `AaveOracle.getReserveSource`) when the manifest was produced; the monitor reads their ages. */
   readonly feeds: readonly { readonly feed: Address; readonly heartbeatSeconds: number }[];
 }
 

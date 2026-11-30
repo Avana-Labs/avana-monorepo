@@ -59,6 +59,8 @@ additional_compiler_profiles = [
 compilation_restrictions = [
   # Use the smaller via-IR profile for the RiskModule's inlined listing and live Aave configuration checks.
   { paths = "src/RiskModule.sol", via_ir = true, optimizer_runs = 200 },
+  # Match the Umbrella draft's 200-run default so its RewardsController fits EIP-170.
+  { paths = "dependencies/aave-umbrella-v4-b973d4f/src/contracts/rewards/RewardsController.sol", via_ir = false, optimizer_runs = 200 },
 ]
 
 [profile.default.fuzz]
@@ -612,3 +614,4 @@ uniswap-v4-core = { version = "e50237c", git = "https://github.com/Uniswap/v4-co
 uniswap-v4-periphery = { version = "ea2bf2e", git = "https://github.com/Uniswap/v4-periphery.git", rev = "ea2bf2e1ba6863bb809fc2ff791744f308c4a26d" }
 permit2 = { version = "cc56ad0", git = "https://github.com/Uniswap/permit2.git", rev = "cc56ad0f3439c502c246fc5cfcc3db92bb8b7219" }
 solmate = { version = "4b47a19", git = "https://github.com/transmissions11/solmate.git", rev = "4b47a19038b798b4a33d9749d25e570443520647" }
+aave-umbrella-v4 = { version = "b973d4f", git = "https://github.com/aave-dao/aave-umbrella.git", rev = "b973d4fa8aafb048ee9023ffc6ecfcf7c4773c75" }

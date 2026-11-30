@@ -408,8 +408,8 @@ hostile() { # case refusal-regex
 }
 if [[ " $STEPS " == *" hostile "* ]]; then
   if [ -f "$OUT/config-day2.json" ] && [ -f "$OUT/avana.json" ]; then
-    # The price Spoke has no reserve of a hostile token (Aave lists none), so 09-listing-markets refuses its pool.
-    for k in fot rebase nodec; do hostile "$k" 'not exactly one reserve on the price Spoke|PriceReserve'; done
+    # The reference Spoke has no reserve of a hostile token (Aave lists none), so 09-listing-markets refuses its pool.
+    for k in fot rebase nodec; do hostile "$k" 'not exactly one reserve on the reference Spoke|PriceReserve'; done
   else
     record hostile not-run "needs the day-2 config (run day2 first)"
   fi

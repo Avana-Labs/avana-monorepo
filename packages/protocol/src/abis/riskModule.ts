@@ -414,7 +414,7 @@ export const riskModuleAbi = [
             "internalType": "enum IRiskModule.SpokeKind"
           },
           {
-            "name": "priceSpoke",
+            "name": "referenceSpoke",
             "type": "address",
             "internalType": "address"
           }
@@ -467,6 +467,30 @@ export const riskModuleAbi = [
         "name": "",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "liquidationFeeRecipient",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "recipient",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -600,7 +624,7 @@ export const riskModuleAbi = [
         "internalType": "enum IRiskModule.SpokeKind"
       },
       {
-        "name": "priceSpoke",
+        "name": "referenceSpoke",
         "type": "address",
         "internalType": "address"
       }
@@ -710,6 +734,29 @@ export const riskModuleAbi = [
     "inputs": [
       {
         "name": "shareBps",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "recipient",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setLiquidationFeeRecipient",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -899,6 +946,31 @@ export const riskModuleAbi = [
   },
   {
     "type": "event",
+    "name": "LiquidationFeeRecipientSet",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "recipient",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "MarketActivated",
     "inputs": [
       {
@@ -1037,7 +1109,7 @@ export const riskModuleAbi = [
         "internalType": "enum IRiskModule.SpokeKind"
       },
       {
-        "name": "priceSpoke",
+        "name": "referenceSpoke",
         "type": "address",
         "indexed": false,
         "internalType": "address"
@@ -1115,32 +1187,6 @@ export const riskModuleAbi = [
         "name": "bandUpper",
         "type": "int24",
         "internalType": "int24"
-      }
-    ]
-  },
-  {
-    "type": "error",
-    "name": "CoverageBelowRatio",
-    "inputs": [
-      {
-        "name": "hub",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "asset",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "required",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "funded",
-        "type": "uint256",
-        "internalType": "uint256"
       }
     ]
   },
@@ -1341,22 +1387,6 @@ export const riskModuleAbi = [
         "name": "bandUpper",
         "type": "int24",
         "internalType": "int24"
-      }
-    ]
-  },
-  {
-    "type": "error",
-    "name": "SpokeNotCovered",
-    "inputs": [
-      {
-        "name": "spoke",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "firstLossReserve",
-        "type": "address",
-        "internalType": "address"
       }
     ]
   },

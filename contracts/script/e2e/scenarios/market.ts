@@ -434,7 +434,7 @@ export class Env {
 
   /**
    * Moves each token of `symbols` (all of `prices` by default) to `prices[symbol]`, else keeps its configured price,
-   * with one OCR2 round on its primary feed: the price source of its reserve on the price Spoke, which Aave V4's
+   * with one OCR2 round on its primary feed: the price source of its reserve on the reference Spoke, which Aave V4's
    * AaveOracle reads with no age limit and every LPOracle reads through it (02_DeployWorld lists every world token there
    * on its primary feed).
    */

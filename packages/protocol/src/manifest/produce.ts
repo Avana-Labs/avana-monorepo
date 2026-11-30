@@ -19,6 +19,8 @@ export interface ProduceOptions {
   /** contracts/ of the checkout that ran the deployment. */
   readonly contractsDir: string;
   readonly network: string;
+  /** Reads from an isolated local rehearsal instead of the default network directory. */
+  readonly deploymentDir?: string;
   readonly commit: string;
   /** Overrides the release of the deploy output. */
   readonly release?: string;
@@ -75,7 +77,7 @@ const aaveOracleSourceAbi = parseAbi(["function getReserveSource(uint256 reserve
 
 export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifest> {
   const { client, contractsDir, network } = o;
-  const outDir = join(contractsDir, "deployments-local", network);
+  const outDir = o.deploymentDir ?? join(contractsDir, "deployments-local", network);
   const cache = new Map<string, Json>();
   const outputs = (file: string) => {
     if (!cache.has(file)) cache.set(file, readJson(join(outDir, `${file}.json`)));
@@ -276,7 +278,7 @@ export async function listedMarkets(
     const v = await read<{ token0: Address; token1: Address }>(integration.lpVault.address, lpVaultAbi, "getMarket", [marketId]);
     const rm = await read<{ reserveId: bigint }>(integration.riskModule.address, riskModuleAbi, "getMarket", [marketId]);
     const lpOracle = getAddress(lpOracles[i]!);
-    // The sources Aave's oracle reads for both tokens' reserves on the market's price Spoke, as set now (Aave
+    // The sources Aave's oracle reads for both tokens' reserves on the market's reference Spoke, as set now (Aave
     // governance may swap a source; the next manifest records the new one).
     const feeds: Address[] = [];
     if (lpOracle !== zeroAddress) {

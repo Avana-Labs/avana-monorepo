@@ -19,13 +19,13 @@ import {
 
 /// @title LiquidationProfitabilityAaveV4Base
 /// @notice Whether a liquidation stays profitable at the bonus Avana copies from Aave (#359: the market's maximum bonus
-/// is the higher of its two tokens' on the price Spoke; the Spoke's bonus factor, health factor for the maximum bonus
-/// and target come from the price Spoke), after gas and after selling the unwound volatile leg into the pool at a real
+/// is the higher of its two tokens' on the reference Spoke; the Spoke's bonus factor, health factor for the maximum bonus
+/// and target come from the reference Spoke), after gas and after selling the unwound volatile leg into the pool at a real
 /// pool's depth, and the break-even position size.
 /// @dev Runs end to end on the pinned real Aave V4 Hub and CDP Spoke with the real LiquidationModule, LPOracle and
 /// Uniswap v3 LPVault, the real v3 pool and NonfungiblePositionManager. The debt asset is the pool's token1 (USDC in the
 /// WETH/USDC case), so the liquidator repays in token1, receives both tokens, and sells the token0 leg back into the
-/// same pool. Liquidation settings are the test-network price Spoke's (`AaveV4PriceSpokeStandIn`): bonuses USDC and USDT
+/// same pool. Liquidation settings are the test-network reference Spoke's (`AaveV4ReferenceSpokeStandIn`): bonuses USDC and USDT
 /// 104.5 %, WETH 105 %; target 1.05, maximum bonus from 0.95, factor 100 %. Depth: the repo has no fork test of a
 /// listed pool (the fork pins are 0), so the pool carries the in-range liquidity of the Base WETH/USDC 0.05 % pool read
 /// for the periphery design record (1.07e19 at ETH $1,776, Base block 59,598,223), restated for two 18-decimal $1 tokens

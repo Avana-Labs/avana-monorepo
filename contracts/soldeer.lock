@@ -21,6 +21,12 @@ git = "https://github.com/aave-dao/solidity-utils.git"
 rev = "fdc69f984036585d508889147734902dc0c64bf3"
 
 [[dependencies]]
+name = "aave-umbrella-v4"
+version = "b973d4f"
+git = "https://github.com/aave-dao/aave-umbrella.git"
+rev = "b973d4fa8aafb048ee9023ffc6ecfcf7c4773c75"
+
+[[dependencies]]
 name = "aave-v3-origin"
 version = "3.7.0"
 git = "https://github.com/aave-dao/aave-v3-origin.git"

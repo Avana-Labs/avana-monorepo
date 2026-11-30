@@ -4,7 +4,7 @@
  * the internal LPPriceMath steps.
  *
  * The oracle's answer is the USD value of one whole vault token (U units of band liquidity) at the fair price of the
- * prices Aave V4 serves for token0 and token1 (`AaveOracle.getReservePrice` of their reserves on the price Spoke),
+ * prices Aave V4 serves for token0 and token1 (`AaveOracle.getReservePrice` of their reserves on the reference Spoke),
  * clamped to the band:
  *
  *   p_i = getReservePrice(reserve_i)       s = sqrtPriceX96(p0, p1, d0, d1)       s' = clamp(s, sqrtLower, sqrtUpper)

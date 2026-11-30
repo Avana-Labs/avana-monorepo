@@ -8,7 +8,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Address, type Hex, type PublicClient, getAddress, parseAbi, parseAbiItem } from "viem";
+import { type Address, type Hex, type PublicClient, getAddress, parseAbi, parseAbiItem, zeroAddress } from "viem";
 import { riskModuleAbi } from "../abis/index.ts";
 import { codeHash, getLogsChunked, implementationOf } from "./chain.ts";
 import type { Immutable, ReleaseManifest } from "./types.ts";
@@ -140,7 +140,9 @@ export async function verifyManifest(m: ReleaseManifest, client: PublicClient, c
   }
   for (const x of [...m.coverage.firstLossReserves, ...m.coverage.daoDeficitOffsets]) await compare(`loss layer ${x.hubLabel} ${x.symbol}`, x);
   for (const r of m.debtReserves) {
-    add(`debt reserve ${r.spoke}/${r.debtReserveId} First-Loss Reserve listed`, m.coverage.firstLossReserves.some((f) => same(f.address, r.firstLossReserve)), r.firstLossReserve);
+    if (r.firstLossReserve !== zeroAddress) {
+      add(`debt reserve ${r.spoke}/${r.debtReserveId} legacy reserve listed`, m.coverage.firstLossReserves.some((f) => same(f.address, r.firstLossReserve)), r.firstLossReserve);
+    }
   }
   for (const u of [...m.aave.hubs, ...m.aave.borrowSpokes, ...m.aave.lendSpokes, m.aave.v3Pool]) {
     add(`ERC-1967 implementation ${u.address}`, (await implementationOf(client, u.address)) === u.implementation || u.implementation === u.address, u.implementation);

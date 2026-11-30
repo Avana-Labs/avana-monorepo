@@ -13,7 +13,7 @@ import {ILiquidationModule} from "../../src/interfaces/ILiquidationModule.sol";
 import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
 import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {AdapterTestHub} from "./mocks/AaveAdapterTestMocks.sol";
-import {BandTestFeed, BandTestPriceSpoke} from "./mocks/BandOracleMocks.sol";
+import {BandTestFeed, BandTestReferenceSpoke} from "./mocks/BandOracleMocks.sol";
 import {LPVaultTestToken, MockLPVault, MockPositionManager} from "./mocks/LPVaultMocks.sol";
 import {LiquidationTestRiskModule, LiquidationTestSpoke} from "./mocks/LiquidationTestMocks.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";
@@ -51,7 +51,7 @@ abstract contract LiquidationModuleTestBase is Test {
     VaultToken internal vtCustom;
     BandTestFeed internal feed0;
     BandTestFeed internal feed1;
-    BandTestPriceSpoke internal priceSpoke;
+    BandTestReferenceSpoke internal referenceSpoke;
     uint256 internal priceReserve0;
     uint256 internal priceReserve1;
     AaveAdapter internal adapter;
@@ -97,10 +97,10 @@ abstract contract LiquidationModuleTestBase is Test {
 
         feed0 = new BandTestFeed(8, 1e8);
         feed1 = new BandTestFeed(8, 1e8);
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
-        priceReserve0 = priceSpoke.addReserve(address(token0), token0.decimals(), address(feed0));
-        priceReserve1 = priceSpoke.addReserve(address(token1), token1.decimals(), address(feed1));
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
+        priceReserve0 = referenceSpoke.addReserve(address(token0), token0.decimals(), address(feed0));
+        priceReserve1 = referenceSpoke.addReserve(address(token1), token1.decimals(), address(feed1));
         rm.setMarket(FULL, _market(FULL, FULL_LOWER, FULL_UPPER, IRiskModule.MarketKind.FullRange, vtFull));
         rm.setMarket(CUSTOM, _market(CUSTOM, BAND_LOWER, BAND_UPPER, IRiskModule.MarketKind.CustomRange, vtCustom));
 
@@ -187,7 +187,7 @@ abstract contract LiquidationModuleTestBase is Test {
         p.lpVault = address(vault);
         p.marketId = marketId;
         p.unitDecimals = 18;
-        p.priceSpoke = address(priceSpoke);
+        p.referenceSpoke = address(referenceSpoke);
         p.reserveId0 = priceReserve0;
         p.reserveId1 = priceReserve1;
         p.description = "Avana T0/T1 band unit";

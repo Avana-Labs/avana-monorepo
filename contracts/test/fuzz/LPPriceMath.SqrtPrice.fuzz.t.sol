@@ -8,7 +8,7 @@ import {ILPOracle} from "../../src/interfaces/ILPOracle.sol";
 import {ClTickMath} from "../../src/libraries/ClTickMath.sol";
 import {LPPriceMath} from "../../src/libraries/LPPriceMath.sol";
 import {BigUint} from "../utils/BigUint.sol";
-import {BandTestFeed, BandTestPriceSpoke, BandTestToken, BandTestVault} from "../utils/mocks/BandOracleMocks.sol";
+import {BandTestFeed, BandTestReferenceSpoke, BandTestToken, BandTestVault} from "../utils/mocks/BandOracleMocks.sol";
 import {Test} from "forge-std/Test.sol";
 
 /// @notice The LPOracle's fair square-root price `√(p0 · 10^d1 / (p1 · 10^d0)) · 2^96` over every price × decimals pair
@@ -20,12 +20,12 @@ contract LPPriceMathSqrtPriceFuzzTest is Test {
     uint256 internal constant Q192 = 1 << 192;
 
     BandTestVault internal vault;
-    BandTestPriceSpoke internal priceSpoke;
+    BandTestReferenceSpoke internal referenceSpoke;
 
     function setUp() public {
         vault = new BandTestVault();
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
     }
 
     function _bounded(
@@ -214,15 +214,15 @@ contract LPPriceMathSqrtPriceFuzzTest is Test {
         vault.setMarket(MARKET, address(a), address(b), lower, upper);
         // Prices are at most 1e18 < 2^255.
         // forge-lint: disable-next-line(unsafe-typecast)
-        uint256 id0 = priceSpoke.addReserve(address(a), d[0], address(new BandTestFeed(8, int256(p[0]))));
+        uint256 id0 = referenceSpoke.addReserve(address(a), d[0], address(new BandTestFeed(8, int256(p[0]))));
         // forge-lint: disable-next-line(unsafe-typecast)
-        uint256 id1 = priceSpoke.addReserve(address(b), d[1], address(new BandTestFeed(8, int256(p[1]))));
+        uint256 id1 = referenceSpoke.addReserve(address(b), d[1], address(new BandTestFeed(8, int256(p[1]))));
         return new LPOracle(
             ILPOracle.Params({
                 lpVault: address(vault),
                 marketId: MARKET,
                 unitDecimals: d[2],
-                priceSpoke: address(priceSpoke),
+                referenceSpoke: address(referenceSpoke),
                 reserveId0: id0,
                 reserveId1: id1,
                 description: "sqrt fuzz"

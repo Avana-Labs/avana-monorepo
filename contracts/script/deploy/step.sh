@@ -20,7 +20,7 @@
 #   07-deploy-first-loss-reserves     Avana's First-Loss Reserve and the DAO Deficit Offset of each (Hub, debt asset)
 #   08-aave-loss-layers-aip       AAVE  both layers on their Hub, deficit eliminator, roles (withdraw 14 days), minimums
 #   07-fund-first-loss-reserves       Avana Labs funds its reserves to their minimums
-#   09-listing-setup              CDP Spokes, debt reserves, fee, coverage ratio, keepers (timelock, governance delay)
+#   09-listing-setup              CDP Spokes, approved debt reserves, default fee recipient and keepers (timelock)
 #   09-execute-listing-setup
 #   09-listing-markets            listPool: each pool as a Full range and a Custom range market (timelock)
 #   09-execute-listing-markets
@@ -30,6 +30,8 @@
 #   09-execute-listing-activate
 #   11-fund-keepers                     the keeper top-up wallet refills each keeper signer below its minimum to its
 #                                       target (rerun whenever a signer runs low; script/README.md, Keeper gas)
+#   12-umbrella-local             Optional local rehearsal, one Hub asset and Spoke, with a scheduled fee override
+#   12-execute-umbrella-fees       Apply the scheduled override after the governance delay
 #
 # Keeper top-up wallet: on every chain but a local node, KEEPER_TOPUP_WALLET (an address) or the config's
 # keeperTopUp.wallet is required, and every step stops at once without it. 11-fund-keepers signs as that wallet: its
@@ -82,6 +84,8 @@ case "$step" in
   09-listing-activate) script=09_ListMarkets.s.sol; envs+=(AVANA_LISTING_STEP=activate); schedule=1 ;;
   09-execute-listing-activate) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=listing-activate) ;;
   11-fund-keepers) script=11_FundKeepers.s.sol ;;
+  12-umbrella-local) script=12_DeployUmbrella.s.sol; schedule=1 ;;
+  12-execute-umbrella-fees) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=umbrella-fees) ;;
   *) echo "unknown step $step; the steps are listed at the top of script/deploy/step.sh" >&2; exit 2 ;;
 esac
 

@@ -32,5 +32,6 @@ abstract contract RiskModuleStorage {
     uint16 internal _coverageRatioBps;
     uint16 internal _feeShareBps;
     address internal _feeRecipient;
+    mapping(address spoke => mapping(uint256 debtReserveId => address)) internal _liquidationFeeRecipients;
     // forge-lint: disable-end(unused-state-variables)
 }

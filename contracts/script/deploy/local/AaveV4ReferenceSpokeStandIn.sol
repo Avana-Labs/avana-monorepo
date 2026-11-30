@@ -13,14 +13,14 @@ interface IAaveOracleSpokeAdmin {
     ) external;
 }
 
-/// @title AaveV4PriceSpokeStandIn
-/// @notice Test-network stand-in for Aave's main V4 Spoke, the price Spoke of every CDP Spoke: the real pinned
+/// @title AaveV4ReferenceSpokeStandIn
+/// @notice Test-network stand-in for Aave's main V4 Spoke, the reference Spoke of every CDP Spoke: the real pinned
 /// `AaveOracle` (deployed from `out-aave/` and bound to this contract) prices each world token's reserve from the
 /// token's primary feed, each reserve carries the dynamic config (collateral factor, max liquidation bonus) and the
 /// Spoke carries the liquidation config Avana's listing copies. Only the reads Avana makes are served. Listed as a
-/// stand-in in `contracts/deployments/README.md`; on Ethereum and Base the price Spokes are Aave's own.
+/// stand-in in `contracts/deployments/README.md`; on Ethereum and Base the reference Spokes are Aave's own.
 /// @dev Reserve IDs are assigned in order as `Spoke.addReserve` does. Only the owner (the world's deployer) lists.
-contract AaveV4PriceSpokeStandIn {
+contract AaveV4ReferenceSpokeStandIn {
     address public immutable ORACLE;
     address public immutable OWNER;
     uint256 public getReserveCount;

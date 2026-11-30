@@ -15,7 +15,7 @@ import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 /// @title LPOracle
 /// @notice Stateless price of one band market's vault token, read by Aave V4 as the reserve's price source.
 /// @dev Each read takes token0's and token1's prices from Aave V4 (`AaveOracle.getReservePrice` of their reserves
-/// on the price Spoke, with whatever source Aave governance has set, CAPO included), takes the fair square-root price
+/// on the reference Spoke, with whatever source Aave governance has set, CAPO included), takes the fair square-root price
 /// of the two, clamps it to the band, and values the amounts one whole vault token holds there, rounded down. The
 /// band, tokens and decimals are fixed at construction from the LPVault's market, so the oracle and the credit always
 /// describe the same liquidity. Works unchanged for a full-range market (the band is the pool's
@@ -37,16 +37,16 @@ contract LPOracle is ILPOracle {
     uint8 internal immutable _DECIMALS1;
     uint8 internal immutable _UNIT_DECIMALS;
     uint128 internal immutable _UNIT;
-    address internal immutable _PRICE_SPOKE;
+    address internal immutable _REFERENCE_SPOKE;
     address internal immutable _AAVE_ORACLE;
     uint256 internal immutable _RESERVE_ID0;
     uint256 internal immutable _RESERVE_ID1;
 
     string internal _description;
 
-    /// @dev Reads the market from the LPVault, each token's decimals and the price Spoke's oracle once, then both
+    /// @dev Reads the market from the LPVault, each token's decimals and the reference Spoke's oracle once, then both
     /// prices, as `AaveOracle.setReserveSource` reads a new source once. Reverts `InvalidParams` for an unlisted market,
-    /// vault-token decimals outside [6, 18], a token with more than 18 decimals, or a price Spoke reserve that is not
+    /// vault-token decimals outside [6, 18], a token with more than 18 decimals, or a reference Spoke reserve that is not
     /// the market's token in pool order with the token's decimals, or whose oracle is not the Spoke's 8-decimal one.
     constructor(
         Params memory p
@@ -66,14 +66,15 @@ contract LPOracle is ILPOracle {
         // At most 10^18 < 2^128.
         // forge-lint: disable-next-line(unsafe-typecast)
         _UNIT = uint128(10 ** p.unitDecimals);
-        address oracle = AaveReservePrice.oracleOf(p.priceSpoke, p.reserveId0, m.token0, _DECIMALS0);
+        address oracle = AaveReservePrice.oracleOf(p.referenceSpoke, p.reserveId0, m.token0, _DECIMALS0);
         if (
             oracle == address(0)
-                || AaveReservePrice.oracleOf(p.priceSpoke, p.reserveId1, m.token1, _DECIMALS1) != oracle
+                || AaveReservePrice.oracleOf(p.referenceSpoke, p.reserveId1, m.token1, _DECIMALS1) != oracle
         ) {
             revert InvalidParams();
         }
-        (_PRICE_SPOKE, _AAVE_ORACLE, _RESERVE_ID0, _RESERVE_ID1) = (p.priceSpoke, oracle, p.reserveId0, p.reserveId1);
+        (_REFERENCE_SPOKE, _AAVE_ORACLE, _RESERVE_ID0, _RESERVE_ID1) =
+        (p.referenceSpoke, oracle, p.reserveId0, p.reserveId1);
         _description = p.description;
         // Both reserves are priced now, so a source Aave cannot read fails the deployment, not the first health check.
         _prices();
@@ -135,8 +136,8 @@ contract LPOracle is ILPOracle {
     }
 
     /// @inheritdoc ILPOracle
-    function priceSpoke() external view override returns (address) {
-        return _PRICE_SPOKE;
+    function referenceSpoke() external view override returns (address) {
+        return _REFERENCE_SPOKE;
     }
 
     /// @inheritdoc ILPOracle

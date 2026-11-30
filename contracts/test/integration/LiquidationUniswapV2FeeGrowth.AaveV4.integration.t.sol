@@ -305,7 +305,7 @@ contract LiquidationUniswapV2FeeGrowthTest is LiquidationWorthMeasure {
                 lpVault: address(v2vault),
                 marketId: MARKET,
                 unitDecimals: 18,
-                priceSpoke: aave.lendSpoke,
+                referenceSpoke: aave.lendSpoke,
                 reserveId0: priceReserve0,
                 reserveId1: priceReserve1,
                 description: "Avana TKA/TKB v2 full-range unit"

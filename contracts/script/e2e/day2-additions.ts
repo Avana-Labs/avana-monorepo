@@ -11,7 +11,7 @@
 //   4. a new collateral token, LINK, and a pool on an existing Spoke: Uniswap v3 LINK/USDC 0.3 % on `uniV3Volatile`;
 //   5. a pool on the new Hub: Uniswap v3 USDC/USDT 0.05 % on `uniV3Growth`, borrowing GHO.
 // Each pool lists as a Full range and a Custom range market. A token or debt asset entry is its symbol and address:
-// 09_ListMarkets takes its price, collateral factor and bonus from the CDP Spoke's price Spoke, the world's stand-in.
+// 09_ListMarkets takes its price, collateral factor and bonus from the CDP Spoke's reference Spoke, the world's stand-in.
 //
 // Usage, from contracts/:  node script/e2e/day2-additions.ts --network anvil
 
@@ -26,7 +26,7 @@ const network = i === -1 ? "anvil" : process.argv[i + 1]!;
 // The run's base config when e2e-local.sh wrote one (the anvil config with the run's generated drill signer).
 const base = join(CONTRACTS, "deployments-local", network, "config-base.json");
 const c = JSON.parse(readFileSync(existsSync(base) ? base : join(CONTRACTS, "script/deploy/config", `${network}.json`), "utf8")) as Json;
-const PRICE_SPOKE = "$world:.aaveV4PriceSpoke";
+const REFERENCE_SPOKE = "$world:.aaveV4ReferenceSpoke";
 /** The world's supply cap of a market, as the anvil config's markets set it. */
 const MARKET_USD_CAP = "5000000";
 
@@ -38,7 +38,7 @@ c.aave.irStrategies.growth = "$aave:.hubs.growth.irStrategy";
 c.aave.spokes.uniV3Growth = "$aave:.spokes.uniV3Growth.proxy";
 c.aave.spokes.lendGrowth = "$aave:.spokes.lendGrowth.proxy";
 c.aavePayload.hubs.push({ label: "growth", lendSpoke: "lendGrowth", cdpSpokes: ["uniV3Growth"] });
-c.listing.spokes.push({ label: "uniV3Growth", hub: "growth", integrationId: 1, tier: 3, spoke: "$aave:.spokes.uniV3Growth.proxy", priceSpoke: PRICE_SPOKE });
+c.listing.spokes.push({ label: "uniV3Growth", hub: "growth", integrationId: 1, tier: 3, spoke: "$aave:.spokes.uniV3Growth.proxy", referenceSpoke: REFERENCE_SPOKE });
 c.listing.debtReserves.push({
   spoke: "uniV3Growth",
   symbol: "GHO",
@@ -78,7 +78,7 @@ c.listing.debtReserves.push({
     faqs: [{ question: "Where does the USDT come from?", answer: "From the volatile Hub of Aave V4, through the Slipstream CDP Spoke." }],
   },
 });
-// 4. LINK as a collateral token (the price Spoke's LINK reserve prices it and sets its collateral factor), and the
+// 4. LINK as a collateral token (the reference Spoke's LINK reserve prices it and sets its collateral factor), and the
 // LINK/USDC 0.3 % pool on uniV3Volatile borrowing GHO.
 c.listing.tokens.push({ symbol: "LINK", address: "$world:.tokens.LINK" });
 c.listing.pools["LINK-USDC-3000"] = "$world:.uniswapPools['LINK-USDC-3000']";

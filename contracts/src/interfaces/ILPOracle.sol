@@ -9,10 +9,10 @@ import {IAaveV4PriceFeed} from "../dependencies/aave/IAaveV4PriceFeed.sol";
 /// @notice Aave price source of one band market's vault token. One vault token is one unit of liquidity spread over
 /// the market's band `[A, B]`; its price is what `10^unitDecimals` units of that liquidity hold at the fair price `P`,
 /// valued in USD with 8 decimals. `P` comes from Aave V4's own prices of token0 and token1: the `AaveOracle` of the
-/// market's price Spoke, read live by reserve ID, never from the pool. The holdings at `P` are the AMM's own: all
+/// market's reference Spoke, read live by reserve ID, never from the pool. The holdings at `P` are the AMM's own: all
 /// token0 below the band, all token1 above it.
 /// @dev Immutable and stateless: no proxy, no roles, no stored price. A source Aave governance sets for either
-/// token's reserve on the price Spoke is followed on the next read. The design record is
+/// token's reserve on the reference Spoke is followed on the next read. The design record is
 /// `contracts/design/oracle.md`.
 interface ILPOracle is IAaveV4PriceFeed {
     /// @notice A constructor argument is zero, out of range, or does not match the LPVault's market or the price
@@ -20,22 +20,22 @@ interface ILPOracle is IAaveV4PriceFeed {
     error InvalidParams();
 
     /// @notice Aave's price of the reserve is above `LPPriceMath.MAX_PRICE` ($10^10), past what the math is sized for.
-    /// @param reserveId The price Spoke's reserve whose price is out of range.
+    /// @param reserveId The reference Spoke's reserve whose price is out of range.
     error PriceAboveBound(uint256 reserveId);
 
     /// @notice Constructor arguments.
     /// @param lpVault The LPVault that lists the market; the band ticks and tokens are read from it once.
     /// @param marketId The LPVault market the vault token belongs to.
     /// @param unitDecimals Decimals of the market's vault token: the answer prices `10^unitDecimals` liquidity units.
-    /// @param priceSpoke The Aave V4 Spoke whose `AaveOracle` prices both tokens.
-    /// @param reserveId0 The price Spoke's reserve of the market's token0.
-    /// @param reserveId1 The price Spoke's reserve of the market's token1.
+    /// @param referenceSpoke The Aave V4 Spoke whose `AaveOracle` prices both tokens.
+    /// @param reserveId0 The reference Spoke's reserve of the market's token0.
+    /// @param reserveId1 The reference Spoke's reserve of the market's token1.
     /// @param description Human-readable name of the feed.
     struct Params {
         address lpVault;
         uint256 marketId;
         uint8 unitDecimals;
-        address priceSpoke;
+        address referenceSpoke;
         uint256 reserveId0;
         uint256 reserveId1;
         string description;
@@ -76,11 +76,11 @@ interface ILPOracle is IAaveV4PriceFeed {
     function unitDecimals() external view returns (uint8 d);
 
     /// @notice The Aave V4 Spoke whose oracle prices the tokens.
-    function priceSpoke() external view returns (address spoke);
+    function referenceSpoke() external view returns (address spoke);
 
-    /// @notice The price Spoke's `ORACLE()`, read once (immutable on the Spoke).
+    /// @notice The reference Spoke's `ORACLE()`, read once (immutable on the Spoke).
     function aaveOracle() external view returns (address oracle);
 
-    /// @notice The price Spoke's reserves of token0 and token1.
+    /// @notice The reference Spoke's reserves of token0 and token1.
     function reserveIds() external view returns (uint256 reserveId0, uint256 reserveId1);
 }

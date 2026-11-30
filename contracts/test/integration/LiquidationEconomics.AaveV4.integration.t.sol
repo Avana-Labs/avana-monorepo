@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {UmbrellaDeployment} from "../../script/deploy/lib/UmbrellaDeployment.sol";
 import {FirstLossReserve} from "../../src/FirstLossReserve.sol";
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Oracle} from "../../src/dependencies/aave/IAaveV4Oracle.sol";
@@ -17,6 +18,9 @@ import {AaveV4MarketTestBase} from "../utils/AaveV4MarketTestBase.sol";
 import {HubSpokeConfig, IHubConfiguratorCalls} from "./VaultToken.AaveV4.integration.t.sol";
 import {IAccessManager} from "@openzeppelin/contracts/access/manager/IAccessManager.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {IRewardsStructs} from "aave-umbrella-v4/rewards/interfaces/IRewardsStructs.sol";
+import {UmbrellaStakeToken} from "aave-umbrella-v4/stakeToken/UmbrellaStakeToken.sol";
+import {IUmbrellaConfigurationV4} from "aave-umbrella-v4/umbrella/interfaces/IUmbrellaConfigurationV4.sol";
 
 /// @dev Errors of aave-v4 a3ef63e `ISpoke` this suite expects.
 interface IAaveV4LiquidationErrors {
@@ -289,6 +293,92 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
     }
 
     // ─── Case 6: deficit and the loss waterfall ───
+
+    function test_umbrellaOffsetPaysBeforeStakersSettleTheRest() public {
+        address collector = makeAddr("slash collector");
+        uint256 assetId = _debtAssetId();
+        uint256 offset = 100e18;
+        uint256 stake = 10_000e18;
+        (UmbrellaDeployment.Stack memory stack, UmbrellaStakeToken token) = _deployUmbrella(collector, offset, stake);
+        uint256 deficit = _liquidateIntoOffset();
+        assertGt(deficit, offset);
+        assertEq(stack.umbrella.coverDeficitOffset(aave.hub, assetId, aave.cdpSpoke, offset), offset);
+        assertEq(token.totalAssets(), stake, "stake is untouched by the offset payment");
+        uint256 remaining = deficit - offset;
+        assertEq(_deficit(), remaining);
+        assertEq(stack.umbrella.getDeficitOffset(aave.hub, assetId, aave.cdpSpoke), 0);
+
+        assertEq(stack.umbrella.slash(aave.hub, assetId, aave.cdpSpoke), remaining);
+        assertEq(token.totalAssets(), stake - remaining);
+        assertEq(debt.balanceOf(collector), remaining);
+        vm.startPrank(collector);
+        debt.approve(address(stack.umbrella), remaining);
+        assertEq(stack.umbrella.coverPendingDeficit(aave.hub, assetId, aave.cdpSpoke, remaining), remaining);
+        vm.stopPrank();
+        assertEq(_deficit(), 0);
+        assertEq(stack.umbrella.getPendingDeficit(aave.hub, assetId, aave.cdpSpoke), 0);
+
+        vm.prank(dave);
+        token.cooldown();
+        vm.warp(block.timestamp + token.getCooldown() + 1);
+        vm.startPrank(dave);
+        uint256 withdrawable = token.maxWithdraw(dave);
+        assertEq(withdrawable, stake - remaining);
+        token.withdraw(withdrawable, dave, dave);
+        (, uint256[] memory payout) = stack.rewards.claimAllRewards(address(token), dave);
+        vm.stopPrank();
+        assertGt(payout[0], 0);
+        assertEq(token.balanceOf(dave), 0);
+    }
+
+    function _deployUmbrella(
+        address collector,
+        uint256 offset,
+        uint256 stake
+    ) private returns (UmbrellaDeployment.Stack memory stack, UmbrellaStakeToken token) {
+        uint256 assetId = _debtAssetId();
+        stack = UmbrellaDeployment.deploy(address(this), collector, address(0));
+        address umbrella = address(stack.umbrella);
+        IAaveV4Hub hub = IAaveV4Hub(aave.hub);
+        HubSpokeConfig memory config =
+            HubSpokeConfig(hub.MAX_ALLOWED_SPOKE_CAP(), 0, hub.MAX_RISK_PREMIUM_THRESHOLD(), true, false);
+        vm.prank(aaveDao);
+        IHubConfiguratorCalls(aave.hubConfigurator).addSpoke(aave.hub, umbrella, assetId, config);
+        _grantDeficitEliminator(umbrella);
+        token = UmbrellaStakeToken(
+            UmbrellaDeployment.enable(
+                stack.umbrella,
+                IUmbrellaConfigurationV4.SpokeCoverage(aave.hub, assetId, aave.cdpSpoke),
+                address(debt),
+                address(debtPrice),
+                20 days,
+                2 days
+            )
+        );
+        IRewardsStructs.RewardSetupConfig[] memory rewards = new IRewardsStructs.RewardSetupConfig[](1);
+        rewards[0] = IRewardsStructs.RewardSetupConfig(address(debt), address(this), 1e12, block.timestamp + 365 days);
+        stack.rewards.configureAssetWithRewards(address(token), stake, rewards);
+        debt.mint(address(this), 1000e18 + offset);
+        debt.approve(address(stack.rewards), 1000e18);
+        debt.approve(umbrella, offset);
+        stack.umbrella.setDeficitOffset(aave.hub, assetId, aave.cdpSpoke, offset);
+        stack.umbrella.grantRole(stack.umbrella.COVERAGE_MANAGER_ROLE(), collector);
+        debt.mint(dave, stake);
+        vm.startPrank(dave);
+        debt.approve(address(token), stake);
+        token.deposit(stake, dave);
+        assertEq(token.maxWithdraw(dave), 0, "cooldown required");
+        vm.stopPrank();
+    }
+
+    function _liquidateIntoOffset() private returns (uint256) {
+        (, address account) = _unhealthy(SIZE, 1500e18, 0.5e8);
+        rm.setLiquidationFeeRecipient(aave.cdpSpoke, debtReserveId, avanaLabs);
+        uint256 feeBalance = t0.balanceOf(avanaLabs) + t1.balanceOf(avanaLabs);
+        _checkedLiquidation(liquidator, account, 1e23);
+        assertGt(t0.balanceOf(avanaLabs) + t1.balanceOf(avanaLabs), feeBalance, "offset receives liquidation fee");
+        return _deficit();
+    }
 
     /// @notice Bug hunted: when a liquidation empties an account whose collateral is worth less than its debt, the loss
     /// is covered out of order (the DAO offset before Avana's reserve), in the wrong amounts, or twice. Aave records

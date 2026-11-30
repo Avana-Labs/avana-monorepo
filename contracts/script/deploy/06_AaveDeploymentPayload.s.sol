@@ -84,7 +84,7 @@ interface ILendSpoke {
 ///   the debt reserves on those Spokes, the CDP ones not borrowable (Avana's `deployCdpSpoke` requires every borrowable
 ///   reserve to be an approved debt reserve, and `enableDebtReserve` comes later); each CDP Spoke's liquidation
 ///   configuration (target health factor, health factor for the max bonus, bonus factor), copied from the CDP Spoke's
-///   price Spoke (`listing.spokes[].priceSpoke`, read on chain).
+///   reference Spoke (`listing.spokes[].referenceSpoke`, read on chain).
 /// - `AvanaBootstrapSupply` (test networks): the DAO treasury's bootstrap supply of each Lend Spoke, from the executor.
 /// - `AvanaFlashBorrowers` (Aave V3): `FLASH_BORROWER` for Avana's operator FlashLiquidators (`avana.json`).
 /// @dev On Ethereum and Base the script writes the payloads' actions only (`aip-<name>.json`) for the AIP author; on
@@ -282,22 +282,22 @@ contract AaveDeploymentPayload is AavePayloads {
             lc.spokeConfigurator = _addr(cfg, ".aave.spokeConfigurator");
             lc.spoke = _spoke(cdps[s]);
             // Aave's own settings: those of the Spoke whose collateral factors and prices the CDP Spoke's markets copy.
-            IAaveV4Spoke.LiquidationConfig memory aave = IAaveV4Spoke(_priceSpokeOf(cdps[s])).getLiquidationConfig();
+            IAaveV4Spoke.LiquidationConfig memory aave = IAaveV4Spoke(_referenceSpokeOf(cdps[s])).getLiquidationConfig();
             (lc.targetHealthFactor, lc.healthFactorForMaxBonus, lc.liquidationBonusFactor) =
             (aave.targetHealthFactor, aave.healthFactorForMaxBonus, aave.liquidationBonusFactor);
             _liquidationConfigUpdate(b, lc);
         }
     }
 
-    /// @notice The `listing.spokes` price Spoke of CDP Spoke `label`.
-    function _priceSpokeOf(
+    /// @notice The `listing.spokes` reference Spoke of CDP Spoke `label`.
+    function _referenceSpokeOf(
         string memory label
     ) private view returns (address) {
         uint256 n = _count(cfg, ".listing.spokes");
         for (uint256 i = 0; i < n; ++i) {
             string memory k = string.concat(".listing.spokes[", vm.toString(i), "]");
             if (keccak256(bytes(vm.parseJsonString(cfg, string.concat(k, ".label")))) == keccak256(bytes(label))) {
-                return _addr(cfg, string.concat(k, ".priceSpoke"));
+                return _addr(cfg, string.concat(k, ".referenceSpoke"));
             }
         }
         revert(string.concat("no listing.spokes entry ", label));
