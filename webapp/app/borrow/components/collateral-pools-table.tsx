@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useEffect, useMemo, useRef, useState } from "react"
-import Link from "next/link"
+import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -161,14 +161,13 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
       <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
         {/* Real anchor on the primary cell: crawlable, copyable, and keyboard-focusable (Enter
             navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
-        <Link
+        <MarketDetailLink
           href={borrowMarketDetailPath(pool.id)}
-          prefetch={false}
           onClick={(event) => event.stopPropagation()}
           className="block rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <CollateralAssetCell pool={pool} />
-        </Link>
+        </MarketDetailLink>
       </td>
       <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
         {formatApy((pool.aprMin + pool.aprMax) / 2)}

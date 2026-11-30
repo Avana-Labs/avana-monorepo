@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useMemo, useState } from "react"
-import Link from "next/link"
+import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter } from "next/navigation"
@@ -86,9 +86,8 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
         {/* Real anchor on the primary cell: crawlable, copyable, and keyboard-focusable (Enter
             navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
-        <Link
+        <MarketDetailLink
           href={borrowAssetDetailPath(asset.id)}
-          prefetch={false}
           onClick={(event) => event.stopPropagation()}
           className="flex min-w-0 items-center gap-4 rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -102,7 +101,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
               />
             </div>
           </div>
-        </Link>
+        </MarketDetailLink>
       </td>
       <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>{asset.borrowApr.toFixed(2)}%</td>
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>

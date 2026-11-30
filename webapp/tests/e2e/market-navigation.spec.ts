@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test"
+
+for (const width of [390, 1280]) {
+  test(`a market click shows feedback before the real detail loads at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto("/borrow", { waitUntil: "domcontentloaded" })
+    const link = page.locator('main a[href^="/borrow/markets/"]').first()
+    const href = await link.getAttribute("href")
+    expect(href).toBeTruthy()
+    let release: () => void = () => {}
+    const waitForFeedback = new Promise<void>((resolve) => { release = resolve })
+    await page.route((url) => url.pathname === href, async (route) => {
+      await waitForFeedback
+      await route.continue()
+    })
+    try {
+      await link.click()
+      await expect(link.getByTestId("market-detail-opening")).toBeVisible()
+    } finally {
+      release()
+    }
+    await expect(page.getByRole("heading", { name: /^About / }).first()).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe(href)
+  })
+
+  test(`Lend Featured opens different cards after scrolling at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto("/lend", { waitUntil: "domcontentloaded" })
+    const rail = page.getByTestId("lend-featured-rail")
+    const links = rail.getByRole("link")
+    const hrefs = await links.evaluateAll((items) => items.map((item) => item.getAttribute("href")))
+    expect(hrefs.length).toBeGreaterThan(1)
+    expect(new Set(hrefs).size).toBe(hrefs.length)
+    await expect(page.getByRole("button", { name: "How it works", exact: true }).first()).toBeEnabled()
+    const next = page.getByRole("button", { name: "Next featured" })
+    if (await next.isEnabled()) {
+      await next.click()
+      await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0)
+    }
+    await links.nth(1).click()
+    await expect(page.getByRole("heading", { name: /^About / }).first()).toBeVisible()
+    expect(new URL(page.url()).pathname).toBe(hrefs[1])
+  })
+}
