@@ -47,21 +47,21 @@ describe("ProductRuntimeProviders for guests", () => {
     expect(screen.getByText("page")).toBeInTheDocument()
   })
 
-  it.each(["/borrow", "/lend"])("mounts only live public prices on %s", async (pathname) => {
+  it.each(["/borrow", "/lend", "/borrow/markets/usdc-usdt", "/borrow/assets/usdc", "/lend/markets/usdc"])("mounts only live public prices on %s", async (pathname) => {
     state.pathname = pathname
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
     expect(await screen.findByTestId("public-prices")).toHaveTextContent("page")
     expect(screen.queryByTestId("session-providers")).toBeNull()
   })
 
-  it.each(["/lend/markets/usdc", "/swap"])("keeps the product session on %s", async (pathname) => {
+  it.each(["/actions/lend/deposit", "/swap"])("keeps the product session on %s", async (pathname) => {
     state.pathname = pathname
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
     expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")
   })
 
-  it("keeps the wallet session for a signed-in borrower", async () => {
-    state.pathname = "/borrow"
+  it.each(["/borrow", "/borrow/markets/usdc-usdt", "/lend/markets/usdc"])("keeps the signed-in session on %s", async (pathname) => {
+    state.pathname = pathname
     state.isSignedIn = true
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
     expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")

@@ -5,6 +5,7 @@
 // a Hub asset (Lend page), "asset" = one CDP Spoke's debt reserve
 // (Borrow asset page), "pool" = one collateral market (Borrow pool page).
 
+import { loadDetailWorld } from "./detailWorld.ts";
 import { v } from "convex/values";
 import { bpsToPct, rayToAprPct, rayToApyPct, usd } from "@avana/services-common/views";
 import { query, type QueryCtx } from "./_generated/server";
@@ -50,7 +51,7 @@ export async function readMarketSnapshot(ctx: QueryCtx, w: World, scope: PageSco
 
 export const getMarketSnapshot = query({
   args: { scope: scopeArg, slug: v.string() },
-  handler: async (ctx, { scope, slug }) => readMarketSnapshot(ctx, await loadWorld(ctx), scope, slug),
+  handler: async (ctx, { scope, slug }) => readMarketSnapshot(ctx, await loadDetailWorld(ctx, scope, slug), scope, slug),
 });
 
 /** Day buckets of a scope, with gaps filled, keyed by bucket start. */
@@ -111,7 +112,7 @@ async function snapshot24hAgo(ctx: QueryCtx, w: World, scope: PageScope, slug: s
 export const getQuickStats = query({
   args: { scope: scopeArg, slug: v.string() },
   handler: async (ctx, { scope, slug }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadDetailWorld(ctx, scope, slug);
     const current = await readMarketSnapshot(ctx, w, scope, slug);
     if (!current) return null;
     return quickStats(current, await snapshot24hAgo(ctx, w, scope, slug));
@@ -153,7 +154,7 @@ export async function lendSeries(ctx: QueryCtx, a: HubAssetDoc, metric: "supply"
 export const getLendHeroSeries = query({
   args: { slug: v.string(), metric: v.union(v.literal("supply"), v.literal("utilization"), v.literal("apy")), range: rangeArg },
   handler: async (ctx, { slug, metric, range }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadDetailWorld(ctx, "lend", slug);
     const a = w.hubAssets.find((x) => x.slug === slug);
     if (!a) return null;
     const live = lendSnapshot(a, null, "");
@@ -188,7 +189,7 @@ export const getLendSparklines = query({
 export const getAssetHeroSeries = query({
   args: { slug: v.string(), metric: v.union(v.literal("price"), v.literal("supply"), v.literal("borrow"), v.literal("utilization"), v.literal("apy")), range: rangeArg },
   handler: async (ctx, { slug, metric, range }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadDetailWorld(ctx, "asset", slug);
     const r = w.reserves.find((x) => x.slug === slug);
     const a = r ? w.assetsByKey.get(hubAssetKey(r)) : undefined;
     const s = r ? sliceOf(w, r) : undefined;
@@ -215,7 +216,7 @@ export const getPoolHeroSeries = query({
     range: rangeArg,
   },
   handler: async (ctx, { slug, metric, range }) => {
-    const w = await loadWorld(ctx);
+    const w = await loadDetailWorld(ctx, "pool", slug);
     const m = w.markets.find((x) => x.slug === slug);
     if (!m) return null;
     const live = (await readMarketSnapshot(ctx, w, "pool", slug))!;
@@ -276,8 +277,8 @@ async function supplyBorrow(ctx: QueryCtx, w: World, scope: "lend" | "asset", sl
   };
 }
 
-export const getSupplyBorrow = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => supplyBorrow(ctx, await loadWorld(ctx), "asset", slug) });
-export const getLendSupplyBorrow = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => supplyBorrow(ctx, await loadWorld(ctx), "lend", slug) });
+export const getSupplyBorrow = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => supplyBorrow(ctx, await loadDetailWorld(ctx, "asset", slug), "asset", slug) });
+export const getLendSupplyBorrow = query({ args: { slug: v.string() }, handler: async (ctx, { slug }) => supplyBorrow(ctx, await loadDetailWorld(ctx, "lend", slug), "lend", slug) });
 export { supplyBorrow as readSupplyBorrow };
 
 /** Price and symbol of the token a feed row is in: the debt asset at its Lend Spoke price, or the vault token. */
@@ -328,6 +329,6 @@ export async function readRecentTransactions(ctx: QueryCtx, w: World, scope: Pag
 
 export const getRecentTransactions = query({
   args: { scope: scopeArg, slug: v.string(), limit: v.optional(v.number()) },
-  handler: async (ctx, { scope, slug, limit }) => readRecentTransactions(ctx, await loadWorld(ctx), scope, slug, limit),
+  handler: async (ctx, { scope, slug, limit }) => readRecentTransactions(ctx, await loadDetailWorld(ctx, scope, slug), scope, slug, limit),
 });
 
