@@ -1,5 +1,5 @@
 import { test, expect, type Page, type ConsoleMessage } from "@playwright/test"
-import { installSiweSession } from "./helpers/siwe-auth"
+import { installSiweSession, onboardLocalWallet } from "./helpers/siwe-auth"
 
 type AuditIssue = {
   viewport: string
@@ -34,7 +34,7 @@ function trackConsole(page: Page, viewport: string, route: string) {
         viewport,
         route: page.url() || route,
         category: "console",
-        message: text.slice(0, 500),
+        message: text.slice(0, 16_000),
       })
     }
   })
@@ -211,7 +211,9 @@ test.describe("Borrow pages", () => {
     // Open each filter pill (All Chains / Hubs / Markets / Assets), pick the first live option,
     // then clear everything again.
     const filters = page.getByTestId("market-filters")
+    await expect(filters.locator("[data-pill=static]")).toHaveCount(0, { timeout: 15_000 })
     for (const facet of ["chains", "hubs", "markets", "assets"]) {
+      await filters.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }))
       await filters.locator(`[data-facet='${facet}'] > button`).first().click()
       const panel = page.getByRole("dialog")
       await expect(panel).toBeVisible()
@@ -273,11 +275,12 @@ test.describe("Dashboard", () => {
 
 test.describe("Rewards", () => {
   test("browse rewards tabs and quests", async ({ page }, testInfo) => {
-    const token = process.env.PLAYWRIGHT_AUTH_TOKEN
-    test.skip(!token, "PLAYWRIGHT_AUTH_TOKEN is required for signed-in Rewards coverage")
-    await installSiweSession(page, token!)
     const viewport = testInfo.project.name
     const route = "/dashboard?tab=rewards"
+    trackConsole(page, viewport, route)
+    const token = process.env.PLAYWRIGHT_AUTH_TOKEN
+    if (token) await installSiweSession(page, token)
+    else await onboardLocalWallet(page)
     await browseRoute(page, viewport, route)
     await expect(page).toHaveURL(/\/dashboard\?tab=rewards/)
     await expect(page.getByRole("tab", { name: "Rewards", exact: true })).toHaveAttribute("aria-selected", "true")
