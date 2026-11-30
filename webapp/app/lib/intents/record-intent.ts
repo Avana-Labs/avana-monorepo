@@ -2,6 +2,7 @@ import type { Hex } from "viem"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { getSiweSession } from "@/app/lib/siwe/auth-store"
+import { retryIntentRecording } from "./retry-recording"
 
 /**
  * Tells Convex about a transaction the wallet just sent (`intents.submit`): the hash, the chain and the kind of action,
@@ -22,7 +23,10 @@ export const recordSubmittedIntent: IntentRecorder = async ({ chainId, wallet, t
     const { getSiweConvexClient } = await import("@/app/lib/convex/siwe-convex-provider")
     const client = getSiweConvexClient()
     if (!client) return
-    await client.mutation(api.intents.submit, { wallet: session.wallet, chainId, txHash: txHash.toLowerCase(), kind })
+    await retryIntentRecording(async () => {
+      if (getSiweSession()?.wallet !== session.wallet) return
+      await client.mutation(api.intents.submit, { wallet: session.wallet, chainId, txHash: txHash.toLowerCase(), kind })
+    })
   } catch {
     // Progress tracking is optional.
   }
