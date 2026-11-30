@@ -2,6 +2,9 @@ import type { CurrencyCode } from "@/app/components/display-preferences"
 import { getActiveLocale } from "@/app/lib/currency/active-rate"
 import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@/app/lib/currency/rates"
 
+const numberFormatters = new Map<string, Intl.NumberFormat>()
+const MAX_NUMBER_FORMATTERS = 64
+
 /**
  * Format the NUMBER part with the viewer's active locale (grouping + decimal separators) via
  * Intl.NumberFormat, instead of a hardcoded "en-US". The custom currency symbol is applied
@@ -9,7 +12,18 @@ import { currencySymbolFor, exchangeRateFor, ZERO_DECIMAL_CURRENCIES } from "@/a
  * without changing the app's deliberate symbols. Defaults to en-US, so SSR/tests are unchanged.
  */
 function formatNumber(value: number, options: Intl.NumberFormatOptions): string {
-  return new Intl.NumberFormat(getActiveLocale(), options).format(value)
+  const locale = getActiveLocale()
+  const key = `${locale}:${JSON.stringify(options)}`
+  let formatter = numberFormatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, options)
+    if (numberFormatters.size >= MAX_NUMBER_FORMATTERS) {
+      const oldest = numberFormatters.keys().next().value
+      if (oldest !== undefined) numberFormatters.delete(oldest)
+    }
+    numberFormatters.set(key, formatter)
+  }
+  return formatter.format(value)
 }
 
 export type CurrencyContext = {

@@ -13,6 +13,7 @@ import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fe
  * `fetchTokenPrices` reads no request-specific data (a plain Convex query), so it is cache-safe.
  */
 const getCachedTokenPrices = unstable_cache(fetchTokenPrices, ["server-token-prices"], { revalidate: 60 })
+let pendingPriceSeed: Promise<Record<string, number>> | undefined
 
 /**
  * Fetch the live oracle prices ONCE on the server: hydrate the server-side canonical store
@@ -24,7 +25,15 @@ const getCachedTokenPrices = unstable_cache(fetchTokenPrices, ["server-token-pri
  * routes — the client no longer depends on that subscription to escape the fixture. Returns an
  * empty map when no deployment is configured / it is unreachable (client falls back to fixture).
  */
-export async function loadServerTokenPrices(): Promise<Record<string, number>> {
+export function loadServerTokenPrices(): Promise<Record<string, number>> {
+  // Even a warm Next cache read has a cost. Share the public lookup during a render burst.
+  pendingPriceSeed ??= readServerTokenPrices().finally(() => {
+    pendingPriceSeed = undefined
+  })
+  return pendingPriceSeed
+}
+
+async function readServerTokenPrices(): Promise<Record<string, number>> {
   try {
     const prices = await waitForServerSeed(getCachedTokenPrices(), null)
     if (prices) {
