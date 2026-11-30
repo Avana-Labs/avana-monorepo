@@ -12,6 +12,16 @@ async function resolveConnectSrc() {
 }
 
 describe("CSP connect-src (#137)", () => {
+  it("allows configured browser RPC origins in production", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RPC_ETHEREUM", "http://127.0.0.1:8545/")
+    vi.stubEnv("NEXT_PUBLIC_RPC_BASE", "https://sepolia.base.org/rpc")
+    const origins = await resolveConnectSrc()
+    expect(origins).toContain("http://127.0.0.1:8545")
+    expect(origins).toContain("https://sepolia.base.org")
+    expect(origins).not.toContain("https:")
+    expect(origins).not.toContain("http:")
+  })
+
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example-app.convex.cloud")
     vi.stubEnv("NEXT_PUBLIC_CONVEX_SITE_URL", "https://example-app.convex.site")

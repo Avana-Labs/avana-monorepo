@@ -52,6 +52,14 @@ export function buildContentSecurityPolicy({ nonce, isDev = false } = {}) {
   const connectSrc = [
     "'self'",
     ...convexConnectOrigins(),
+    ...[process.env.NEXT_PUBLIC_RPC_ETHEREUM, process.env.NEXT_PUBLIC_RPC_BASE].filter(Boolean).flatMap((raw) => {
+      try {
+        const url = new URL(raw)
+        return ["http:", "https:"].includes(url.protocol) ? [url.origin] : []
+      } catch {
+        return []
+      }
+    }),
     ...thirdPartyConnectOrigins,
     // Dev only: local Convex (http/ws on 127.0.0.1), the Next dev/HMR websocket, and blob: workers.
     ...(isDev ? ["ws:", "http:", "blob:"] : []),
