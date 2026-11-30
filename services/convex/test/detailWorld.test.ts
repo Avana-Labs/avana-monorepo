@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fixtureHubAsset,
   fixtureMarkets,
@@ -76,6 +76,9 @@ function database() {
 }
 
 describe("market-scoped detail reads", () => {
+  beforeEach(() => vi.spyOn(Date, "now").mockReturnValue(1_767_225_600_000));
+  afterEach(() => vi.restoreAllMocks());
+
   it("preserves shared Hub credit, risk and allocations while using indexed reads", async () => {
     const { ctx, reads, markets, reserves } = database();
     const full = await loadWorld(ctx);
