@@ -61,6 +61,7 @@ describe("SwapPageClient", () => {
   })
 
   it("searches supported assets in the receive picker", async () => {
+    await import("../swap-asset-picker-dialog")
     renderSwap()
 
     fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))

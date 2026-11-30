@@ -80,7 +80,7 @@ for (const width of [390, 1280]) {
     selected.push(markets.find((entry) => entry.scope === "lend" && entry.symbol === "USDC")!)
     for (const market of selected) {
       const response = await page.goto(marketPath(market), { waitUntil: "domcontentloaded" })
-      expect(response?.ok()).toBe(true)
+      expect(response?.ok(), `${marketPath(market)} returned ${response?.status()}`).toBe(true)
       await expect(page.getByRole("main")).toBeVisible()
       await page.getByRole("tab", { name: "1W", exact: true }).click()
       await page.getByRole("tab", { name: "1M", exact: true }).click()

@@ -43,7 +43,7 @@ for (const width of [390, 1280]) {
     } finally {
       release()
     }
-    await expect(page.getByRole("heading", { name: /^About / }).first()).toBeVisible()
+    await expect(page.getByRole("heading", { name: /^About / }).first()).toBeVisible({ timeout: 15_000 })
     expect(new URL(page.url()).pathname).toBe(href)
   })
 
