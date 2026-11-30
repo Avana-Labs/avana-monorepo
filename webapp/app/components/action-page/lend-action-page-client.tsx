@@ -129,7 +129,10 @@ export function LendActionPageClient({
   // Input stays bound to `amount`; the engine preview below keys off the deferred value so
   // it runs on the settled input, not once per keystroke (the INP lever). See borrow client.
   const deferredAmount = useDeferredValue(amount)
-  const [previewUi, setPreviewUi] = useState<ActionPreviewUi | null>(null)
+  const previewKey = JSON.stringify([amount, marketId, walletId, kind])
+  const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
+  // Invalidate during the input render, before the deferred calculation or an effect runs.
+  const previewUi = previewResult?.key === previewKey ? previewResult.value : null
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
   // Wrong-network submit gate (read via ref inside handlePrimary; see borrow client).
@@ -205,6 +208,8 @@ export function LendActionPageClient({
   useEffect(() => {
     if (!market) return
     let cancelled = false
+    const key = JSON.stringify([deferredAmount, marketId, walletId, kind])
+    const setPreviewUi = (value: ActionPreviewUi | null) => setPreviewResult({ key, value })
     const parsed = parsePositiveActionAmount(deferredAmount)
     if (parsed == null) {
       setPreviewUi(null)
@@ -286,7 +291,7 @@ export function LendActionPageClient({
     return () => {
       cancelled = true
     }
-  }, [accrualSinceMs, deferredAmount, assetPriceUsd, kind, market, position, session, walletId])
+  }, [accrualSinceMs, deferredAmount, assetPriceUsd, kind, market, marketId, position, session, walletId])
 
   useEffect(() => {
     // Editing inputs after a failed submit clears the stale error banner and returns to

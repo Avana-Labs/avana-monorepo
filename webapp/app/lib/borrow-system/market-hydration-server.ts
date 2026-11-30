@@ -11,7 +11,7 @@ export { fetchTokenPrices } from "@/app/lib/prices/server-snapshot"
 
 export async function fetchBorrowPoolDetailHydration(slug: string, route?: string) {
   const client = convexClient()
-  if (!client) return null
+  if (!client) throw new Error("Market data is unavailable. Please try again.")
   const startedAt = Date.now()
   try {
     const result = await shareMarketRead(["live-pool", process.env.NEXT_PUBLIC_CONVEX_URL ?? "", slug], () =>
@@ -30,13 +30,13 @@ export async function fetchBorrowPoolDetailHydration(slug: string, route?: strin
       slug,
       query: "detailHydration.getBorrowPoolDetail",
     })
-    return null
+    throw new Error("Market data is unavailable. Please try again.", { cause: error })
   }
 }
 
 export async function fetchBorrowAssetDetailHydration(slug: string, route?: string) {
   const client = convexClient()
-  if (!client) return null
+  if (!client) throw new Error("Market data is unavailable. Please try again.")
   const startedAt = Date.now()
   try {
     const result = await shareMarketRead(["live-asset", process.env.NEXT_PUBLIC_CONVEX_URL ?? "", slug], () =>
@@ -55,7 +55,7 @@ export async function fetchBorrowAssetDetailHydration(slug: string, route?: stri
       slug,
       query: "detailHydration.getBorrowAssetDetail",
     })
-    return null
+    throw new Error("Market data is unavailable. Please try again.", { cause: error })
   }
 }
 

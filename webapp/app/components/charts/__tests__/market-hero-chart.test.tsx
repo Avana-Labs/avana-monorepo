@@ -59,3 +59,15 @@ describe("MarketHeroChart headline currency conversion", () => {
     setActiveCurrency("USD")
   })
 })
+
+
+describe("zero-baseline market history", () => {
+  it("shows the absolute gain without inventing a percentage", () => {
+    const points = [{ time: 0, value: 0, label: "Start" }, { time: 1, value: 1_400_000, label: "Now" }]
+    const rangeData = Object.fromEntries(Object.keys(feed.rangeData).map((key) => [key, points])) as ChartFeed["rangeData"]
+    setActiveCurrency("USD")
+    const { getByText, queryByText } = render(<MarketHeroChart feed={{ ...feed, rangeData }} />)
+    expect(getByText(formatChartValue("usdCompact", 1_400_000), { selector: "span.tabular-nums" })).toBeInTheDocument()
+    expect(queryByText(/\(0\.00%\)/)).toBeNull()
+  })
+})

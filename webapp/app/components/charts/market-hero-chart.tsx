@@ -123,8 +123,8 @@ export function MarketHeroChart({
 
   const displayValue = scrub?.value ?? tipValue
   const firstValue = points[0]?.value ?? displayValue
-  const scrubPct = firstValue ? ((displayValue - firstValue) / firstValue) * 100 : 0
-  const tone = scrub ? (scrubPct >= 0 ? ("positive" as const) : ("negative" as const)) : rangeTone
+  const scrubPct = firstValue ? ((displayValue - firstValue) / firstValue) * 100 : null
+  const tone = scrub ? (displayValue >= firstValue ? ("positive" as const) : ("negative" as const)) : rangeTone
 
   const formatValue = useCallback((v: number) => formatChartValue(feed.valueFormat, v), [feed.valueFormat])
   const formatDeltaAbs = useCallback((v: number) => formatChartValue(feed.valueFormat, Math.abs(v)), [feed.valueFormat])
@@ -134,7 +134,9 @@ export function MarketHeroChart({
 
   const deltaAbs = scrub ? displayValue - firstValue : rangeChange.changeAbs
   const deltaPct = scrub ? scrubPct : rangeChange.pct
-  const deltaText = `${formatDeltaAbs(deltaAbs)} (${formatDeltaPct(deltaPct)})`
+  const deltaText = deltaPct == null
+    ? formatDeltaAbs(deltaAbs)
+    : `${formatDeltaAbs(deltaAbs)} (${formatDeltaPct(deltaPct)})`
 
   // While scrubbing, always surface the sample timestamp (Uniswap header-as-tooltip).
   // At rest, respect `showMeta` for the feed's headline meta.
