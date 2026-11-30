@@ -14,21 +14,9 @@ Foundry workspace for the Avana core on Aave V4. Design records and flows: [desi
 | LiquidationModule | `src/LiquidationModule.sol` | In-kind partial liquidation (`LiquidationMath`) |
 | FirstLossReserve | `src/FirstLossReserve.sol` | Avana reserve and DAO Deficit Offset |
 
-Outside the core count: `src/integrations/` (Uniswap v2, Uniswap v3, Uniswap v4, Aerodrome Slipstream, with their interfaces and `ClTickMath`), `src/FlashloanRepay.sol` (periphery, with `SwapCalls`), `src/AvanaRoles.sol` (role ids), `src/dependencies/`.
+The workspace also contains `src/integrations/` (Uniswap v2, Uniswap v3, Uniswap v4, Aerodrome Slipstream, with their interfaces and `ClTickMath`), `src/FlashloanRepay.sol` (periphery, with `SwapCalls`), `src/AvanaRoles.sol` (role ids), and `src/dependencies/`.
 
 Each core contract sits at the top of `src/`; its interface is in `src/interfaces/`, its storage layout and libraries in `src/libraries/`, and its design record in `design/`.
-
-## Size limits
-
-`script/check-core-size.sh` counts code lines (no blanks, no comment-only lines) per core contract and its files and fails CI above the limits.
-
-| Limit | Value | Today |
-|---|---|---|
-| Each core contract | ≤ 800 | max 726 (RiskModule) |
-| Core total | ≤ 4,000 | 2,537 |
-| Policy (AaveAdapter + RiskModule) | ≤ 1,500 | 1,082 |
-
-A `.sol` file under `src/` that belongs to no core contract and is not listed outside the count fails the report.
 
 ## Setup
 
@@ -75,7 +63,6 @@ FOUNDRY_PROFILE=ci forge test                     # CI depth
 FOUNDRY_PROFILE=invariant forge test              # deep invariants
 FOUNDRY_PROFILE=fork forge test                   # needs RPC_MAINNET, RPC_BASE
 FOUNDRY_PROFILE=differential forge test           # FFI against the Python reference
-script/check-core-size.sh                         # size report
 script/check-sizes.sh                             # EIP-170 margins
 script/check-coverage.sh                          # per-file branch coverage, 80% floor
 script/security-fast.sh                           # fmt, lint, Slither, Aderyn, Semgrep, solhint, 4naly3er
