@@ -25,6 +25,11 @@ const dataDir = process.env.FAUCET_DATA_DIR;
 if (!dataDir) throw new Error("Set FAUCET_DATA_DIR to the local operator grant store.");
 
 const external = ctx.manifest.external;
+for (const symbol of ["GHO", "USDC", "USDT"]) {
+  if (!external.some((entry: { group: string; name: string }) => entry.group === "token" && entry.name === symbol)) {
+    throw new Error(`The local Umbrella faucet requires ${symbol} in the deployment manifest.`);
+  }
+}
 const base = forkStrategy(ctx.client, [chainId], external);
 const env = new Env(ctx);
 // The operator strategy already funds each wallet's gas. Preserve that allocation.
