@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { deployedMarkets, marketPath } from "./helpers/market-routes"
 
 const routes = [
   "/borrow/markets/uni-v2-wbtc-usdc",
@@ -12,7 +13,23 @@ test("every Borrow detail route family compiles and renders without a route erro
   const pageErrors: string[] = []
   page.on("pageerror", (error) => pageErrors.push(error.message))
 
-  for (const route of routes) {
+  let detailRoutes = routes
+  if (process.env.PLAYWRIGHT_CONVEX_URL) {
+    const markets = await deployedMarkets()
+    const venues = ["Uniswap v2", "Uniswap v3", "Uniswap v4", "Aerodrome Slipstream"]
+    const pools = venues.map((venue) => {
+      const market = markets.find((m) => m.scope === "pool" && m.venueLabel === venue)
+      expect(market, `Missing deployed ${venue} collateral market`).toBeTruthy()
+      return marketPath(market!)
+    })
+    const assets = ["USDC", "GHO"].map((symbol) => {
+      const market = markets.find((m) => m.scope === "asset" && m.symbol === symbol)
+      expect(market, `Missing deployed ${symbol} borrow reserve`).toBeTruthy()
+      return marketPath(market!)
+    })
+    detailRoutes = [...pools, ...assets]
+  }
+  for (const route of detailRoutes) {
     const response = await page.goto(route, { waitUntil: "commit", timeout: 60_000 })
     expect(response?.status(), `${route} returned an unsuccessful response`).toBeLessThan(400)
     await expect(page.locator("main")).toBeVisible({ timeout: 15_000 })
