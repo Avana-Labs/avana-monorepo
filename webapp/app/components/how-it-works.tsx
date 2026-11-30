@@ -5,6 +5,7 @@ import { CircleHelp } from "@/app/components/icons"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
+import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 
 type HowItWorksTopic = "lend" | "borrow"
 
@@ -69,6 +70,7 @@ const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
 export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; className?: string }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const hydrated = useHydrated()
   const content = HOW_IT_WORKS[topic]
 
   return (
@@ -76,6 +78,7 @@ export function HowItWorks({ topic, className }: { topic: HowItWorksTopic; class
       <button
         type="button"
         onClick={() => setOpen(true)}
+        disabled={!hydrated}
         className={cn(
           "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-hover",
           className,
