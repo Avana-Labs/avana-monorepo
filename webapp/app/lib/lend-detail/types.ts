@@ -3,14 +3,13 @@ import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
  * Public view-model for the lend (single-asset supply) detail page.
  *
  * A lean per-market shape that reuses the shared borrow-detail primitives (`Series`,
- * `QuickStat`, `RiskAssessment`, `EngagementTrend`, `AboutCard`, `CashflowCard`,
+ * `QuickStat`, `RiskAssessment`, `EngagementTrend`, `AboutCard`,
  * `FaqContent`) and the shared section components. The mock layer (`./mock.ts`) is the deterministic fallback;
  * the Convex layer (`./convex-detail.ts`) overlays seeded/live data per section,
  * falling back to the mock when Convex is unreachable.
  *
  * Convex fan-out (see `convex/*.ts`):
  *   hero / heroFeed / quickStats / supplyBorrow ← markets + marketDailyStats
- *   cashflow                                    ← lendRevenueDaily (lend.cashflow.getBreakdownForLend)
  *   engagement                                  ← walletEvents (getForLend)
  *   risk                                        ← lendRiskAssessments (lend.riskAssessment.getRisk)
  *   about / faqs                                ← lendMarketContent (lend.content.getContent)
@@ -19,7 +18,7 @@ import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
 
 import type { ChartFeed } from "@/app/components/charts"
 import type { LendMarket } from "@/app/lib/lend-system/model/types"
-import type { AboutCard, CashflowCard, QuickStat, RiskAssessment, Series, TxHistoryRow } from "@/app/lib/borrow-detail"
+import type { AboutCard, QuickStat, RiskAssessment, Series, TxHistoryRow } from "@/app/lib/borrow-detail"
 import type { FaqContent } from "@/app/lib/borrow-detail/content-model"
 import type { ProtocolParameterRow } from "@/app/lib/borrow-detail/protocol-parameters"
 
@@ -65,7 +64,6 @@ export type LendMarketDetail = {
     borrowed: Series
     utilization: Series
   }
-  cashflow: CashflowCard
   risk: RiskAssessment
   about: AboutCard
   /** General FAQs (plain-text answers). */

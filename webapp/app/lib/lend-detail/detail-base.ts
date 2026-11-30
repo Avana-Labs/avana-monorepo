@@ -75,7 +75,6 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
       borrowed: { id: `${market.marketId}:sb:borrowed`, label: "Borrowed", points: [] },
       utilization: { id: `${market.marketId}:sb:utilization`, label: "Utilization", points: [] },
     },
-    cashflow: { bars: [], rows: [], periodLabel: "" },
     risk: EMPTY_RISK_ASSESSMENT,
     about: { description: "", stats: [], history: [] },
     faqs: buildLendFaqs(market.asset.symbol, market.asset.name),

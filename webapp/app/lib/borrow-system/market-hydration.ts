@@ -163,7 +163,6 @@ export function borrowMarketFromSnapshot(
     detail: { about: snap.description ?? "", faqs: [], parameterChanges: [], governanceNotes: [] },
     analytics: {
       keyMetrics: {},
-      cashflow: emptySeries("Cashflow", "usd"),
       engagement: emptySeries("Engagement", "count"),
     },
   }

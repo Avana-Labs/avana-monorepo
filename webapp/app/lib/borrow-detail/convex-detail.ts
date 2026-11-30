@@ -138,12 +138,6 @@ export function deriveHistoricalUtilization<T extends { id: string }>(utilizatio
  * hold) but none of its VALUES leak into the hydrated detail. Each shape is the minimal
  * that makes the corresponding UI section render empty (no rows, no bars).
  */
-const EMPTY_CASHFLOW_CARD: import("./types").CashflowCard = { bars: [], rows: [], periodLabel: "" }
-const EMPTY_CASHFLOW_TREND: import("./types").CashflowTrend = {
-  totalLabel: "",
-  periodLabel: "",
-  series: { id: "cashflow-trend", label: "", points: [] },
-}
 const EMPTY_SERIES = { id: "empty", label: "", points: [] }
 const EMPTY_SUPPLY_BORROW = {
   supplied: { id: "supplied", label: "Supplied", points: [] },
@@ -309,7 +303,7 @@ function applyRiskParametersToAbout<T extends { about: AssetDetail["about"] | Po
 
 async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail | null> {
   const routeId = normalizeBorrowMarketRouteId(id)
-  // Hero / quick-stats / cashflow are preloaded on the page (preloadQuery) and merged
+  // Hero and quick stats are loaded on the page and merged
   // via applyPoolPreloadedOverlays — not fetched here.
   const hydration = await fetchBorrowPoolDetailHydration(routeId, `/borrow/markets/${id}`)
   const {
@@ -348,7 +342,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
       ...detail,
       quickStats: baseQuickStats,
       // heroFeed / heroBorrowedFeed / heroUtilizationFeed are set by the page from the
-      // preloaded hero series (preloadPoolHero); cashflow by applyPoolPreloadedOverlays.
+      // cached hero series loaded by the page.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       risk: convexRisk ?? EMPTY_RISK_ASSESSMENT,
       borrowableAssets: mapConvexBorrowables(poolBorrowables),
@@ -378,7 +372,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
 
 async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail | null> {
   const slug = normalizeBorrowAssetRouteId(id)
-  // Hero / quick-stats / cashflow preloaded on the page — not fetched here.
+  // Hero and quick stats are loaded on the page.
   const hydration = await fetchBorrowAssetDetailHydration(slug, `/borrow/assets/${id}`)
   const {
     snapshot,
@@ -415,11 +409,9 @@ async function getAssetDetailFromConvexUncached(id: string): Promise<AssetDetail
     {
       ...detail,
       quickStats: injectSiloedMarketQuickStats(injectBaselinePrice(detail.quickStats, record.symbol), siloedMarket),
-      // heroFeed / heroBorrowedFeed / heroUtilizationFeed set by the page from preloadAssetHero.
+      // Hero feeds are assigned by the page from the public history cache.
       supplyBorrow: (supplyBorrow as typeof detail.supplyBorrow | null) ?? EMPTY_SUPPLY_BORROW,
       historicalUtilization: (historicalUtilization as typeof detail.historicalUtilization | null) ?? EMPTY_SERIES,
-      cashflow: EMPTY_CASHFLOW_CARD,
-      cashflowTrend: EMPTY_CASHFLOW_TREND,
       transactions: (transactions as typeof detail.transactions | null) ?? [],
       allocation: (allocationWithCf as typeof detail.allocation | null) ?? [],
       risk: (risk as typeof detail.risk | null) ?? EMPTY_RISK_ASSESSMENT,
@@ -459,14 +451,13 @@ export const getPoolDetailFromConvex = cache(getPoolDetailFromConvexUncached)
 export const getAssetDetailFromConvex = cache(getAssetDetailFromConvexUncached)
 
 /**
- * Merge page `preloadQuery` results for quick stats + cashflow onto a builder detail.
+ * Merge page `preloadQuery` results for quick stats onto a builder detail.
  * Re-applies pool oracle price + risk-premium sync after the Convex merge (C03).
  */
 export function applyPoolPreloadedOverlays(
   detail: PoolDetail,
   overlays: {
     quickStats?: ReadonlyArray<PreloadedQuickStatRow> | null
-    cashflow?: PoolDetail["cashflow"] | null
   },
 ): PoolDetail {
   const quickStats =
@@ -484,7 +475,6 @@ export function applyPoolPreloadedOverlays(
   return {
     ...detail,
     quickStats,
-    cashflow: overlays.cashflow ?? detail.cashflow,
   }
 }
 
@@ -493,7 +483,6 @@ export function applyAssetPreloadedOverlays(
   detail: AssetDetail,
   overlays: {
     quickStats?: ReadonlyArray<PreloadedQuickStatRow> | null
-    cashflow?: AssetDetail["cashflow"] | null
     /** Token symbol for injectBaselinePrice. */
     baselinePriceSymbol: string
   },
@@ -505,6 +494,5 @@ export function applyAssetPreloadedOverlays(
   return {
     ...detail,
     quickStats,
-    cashflow: overlays.cashflow ?? detail.cashflow,
   }
 }

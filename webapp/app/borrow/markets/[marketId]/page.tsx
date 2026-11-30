@@ -2,10 +2,9 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
-import { preloadPoolHero } from "@/app/lib/borrow-detail/hero-preload"
+import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
-import { preloadDetailCashflow } from "@/app/lib/detail-page/cashflow-preload"
-import { readPreloadedCashflow, readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
+import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { BorrowMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
@@ -47,16 +46,14 @@ export default async function MarketDetailPage({ params }: PageProps) {
   if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Total supplied" eyebrow={marketId} />
 
   const detailPromise = getPoolDetailFromConvex(marketId)
-  const [{ feeds }, quickStatsPreload, cashflowPreload, detailRaw] = await Promise.all([
-    preloadPoolHero(marketId),
+  const [feeds, quickStatsPreload, detailRaw] = await Promise.all([
+    loadMarketHeroHistory("pool", marketId),
     preloadDetailQuickStats("pool", marketId),
-    preloadDetailCashflow("pool", marketId),
     detailPromise,
   ])
   if (!detailRaw) notFound()
   const detail = applyPoolPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
-    cashflow: readPreloadedCashflow(cashflowPreload),
   })
   const detailWithFeeds = { ...detail, ...feeds }
   const canonicalUrl = `${SITE_URL}/borrow/markets/${marketId}`

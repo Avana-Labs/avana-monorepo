@@ -2,10 +2,9 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyLendPreloadedOverlays, getLendMarketDetailFromConvex } from "@/app/lib/lend-detail/convex-detail"
-import { preloadLendHero } from "@/app/lib/lend-detail/hero-preload"
+import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
-import { preloadDetailCashflow } from "@/app/lib/detail-page/cashflow-preload"
-import { readPreloadedCashflow, readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
+import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { LendMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
@@ -46,19 +45,16 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
   const { marketId } = await params
   if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Supply APY" eyebrow={marketId} />
 
-  const [detailRaw, heroBundle, quickStatsPreload, cashflowPreload] = await Promise.all([
+  const [detailRaw, feeds, quickStatsPreload] = await Promise.all([
     getLendMarketDetailFromConvex(marketId),
-    preloadLendHero(marketId),
+    loadMarketHeroHistory("lend", marketId),
     preloadDetailQuickStats("lend", marketId),
-    preloadDetailCashflow("lend", marketId),
   ])
   if (!detailRaw) notFound()
   const detail = applyLendPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
-    cashflow: readPreloadedCashflow(cashflowPreload),
     baselinePriceSymbol: detailRaw.hero.symbol,
   })
-  const { feeds } = heroBundle
   const detailWithFeeds = { ...detail, ...feeds }
   const canonicalUrl = `${SITE_URL}/lend/markets/${marketId}`
   return (

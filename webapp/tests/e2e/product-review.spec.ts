@@ -87,6 +87,7 @@ for (const width of [390, 1280]) {
       await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }))
       const faq = page.getByRole("heading", { name: "General FAQs", exact: true }).locator("..")
       await expect(faq).toBeVisible()
+      await expect(page.getByRole("heading", { name: /cashflow breakdown/i })).toHaveCount(0)
       const question = faq.getByRole("button").first()
       await question.click()
       await expect(question).toHaveAttribute("aria-expanded", "true")
