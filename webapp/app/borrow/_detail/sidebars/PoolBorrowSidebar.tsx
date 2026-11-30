@@ -59,7 +59,7 @@ function PoolActionRail({ detail, className, embedActions = false }: Props & { e
   const [tab, setTab] = React.useState<SidebarTab>("pledge")
   const session = useBorrowSessionContextOptional()
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
-  const tabs: readonly { id: SidebarTab; label: string }[] = pledgedPositions.length
+  const tabs: readonly { id: SidebarTab; label: string }[] = pledgedPositions.length || tab === "increase"
     ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }]
     : POOL_TAB_ITEMS
   const closeHref = `/borrow/markets/${detail.id}`
@@ -101,7 +101,7 @@ function PoolActionRail({ detail, className, embedActions = false }: Props & { e
             <ActionPageLaunchCta product="borrow" kind="claim" market={pool.id} returnTo={closeHref} />
           )
         ) : null}
-        {tab === "increase" && authedWallet && pledgedPositions.length ? (
+        {tab === "increase" && authedWallet ? (
           <PledgedLiquidityIncrease key={`${authedWallet}:${pool.id}`} wallet={authedWallet} marketId={pool.id} positions={pledgedPositions} />
         ) : null}
       </div>

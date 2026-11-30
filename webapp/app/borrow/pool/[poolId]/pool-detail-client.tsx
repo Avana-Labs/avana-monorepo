@@ -56,7 +56,8 @@ export function PoolDetailClient({ detail }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
-  const canIncrease = Boolean(authedWallet && pledgedPositions.length)
+  const [increaseOpen, setIncreaseOpen] = React.useState(false)
+  const canIncrease = Boolean(authedWallet && (pledgedPositions.length || increaseOpen))
   const session = useBorrowSessionContextOptional()
   const about = withEngineLiquidationThreshold(withGovernanceParameterView(detail.about, detail.protocolParameters))
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
@@ -151,7 +152,7 @@ export function PoolDetailClient({ detail }: Props) {
           {t("Claim")}
         </Link>
         {authedWallet && canIncrease ? (
-          <Dialog key={`${authedWallet}:${detail.id}`}>
+          <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
             <DialogTrigger asChild>
               <button
                 type="button"
@@ -165,7 +166,7 @@ export function PoolDetailClient({ detail }: Props) {
                 <DialogTitle>{t("Increase liquidity")}</DialogTitle>
                 <DialogDescription>{detail.hero.name}</DialogDescription>
               </DialogHeader>
-              <PledgedLiquidityIncrease wallet={authedWallet} marketId={detail.id} positions={pledgedPositions} />
+              <PledgedLiquidityIncrease key={`${authedWallet}:${detail.id}`} wallet={authedWallet} marketId={detail.id} positions={pledgedPositions} />
             </DialogContent>
           </Dialog>
         ) : null}
