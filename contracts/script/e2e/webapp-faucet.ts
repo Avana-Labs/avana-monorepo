@@ -18,7 +18,7 @@ if (rpcUrl.protocol !== "http:" || rpcUrl.hostname !== "127.0.0.1" || await ctx.
 
 const ops = resolve(process.env.AVANA_OPS_ROOT ?? resolve(CONTRACTS, "../../avana-ops"), "services/faucet/src");
 const load = (name: string) => import(pathToFileURL(resolve(ops, name + ".ts")).href);
-const [{ Faucet }, { GrantStore }, { faucetServer }, { forkStrategy }, { openStartingPositions }] = await Promise.all(
+const [{ Faucet }, { GrantStore }, { faucetServer }, { forkStrategy }, { openStartingPositions, STARTING_POSITIONS }] = await Promise.all(
   ["faucet", "store", "server", "setup", "positions"].map(load),
 );
 const dataDir = process.env.FAUCET_DATA_DIR;
@@ -29,6 +29,56 @@ const base = forkStrategy(ctx.client, [chainId], external);
 const env = new Env(ctx);
 // The operator strategy already funds each wallet's gas. Preserve that allocation.
 env.gasFor = async () => {};
+
+const hubCapacityAbi = parseAbi([
+  "function getAssetId(address underlying) view returns (uint256)",
+  "function getSpokeAddedAssets(uint256 assetId,address spoke) view returns (uint256)",
+  "function getSpokeConfig(uint256 assetId,address spoke) view returns ((uint40 addCap,uint40 drawCap,uint24 riskPremiumThreshold,bool active,bool halted))",
+]);
+const hubConfiguratorAbi = parseAbi([
+  "function updateSpokeAddCap(address hub,uint256 assetId,address spoke,uint256 addCap)",
+]);
+
+/** Replenishes local headroom for 1,000 starter grants with an accrual margin. */
+async function ensureLendFixtureCapacity() {
+  for (const symbol of STARTING_POSITIONS.lendSymbols as readonly string[]) {
+    const token = external.find(
+      (entry: { group: string; name: string }) => entry.group === "token" && entry.name === symbol,
+    )?.address as Address | undefined;
+    if (!token) continue;
+    for (const hub of ctx.manifest.aave.hubs) {
+      const assetId = await env.read(hub.address, hubCapacityAbi, "getAssetId", [token])
+        .catch(() => null) as bigint | null;
+      if (assetId === null) continue;
+      for (const spoke of ctx.manifest.aave.lendSpokes) {
+        const config = await env.read(hub.address, hubCapacityAbi, "getSpokeConfig", [assetId, spoke.address]) as {
+          addCap: number;
+          active: boolean;
+          halted: boolean;
+        };
+        if (!config.active || config.halted) continue;
+        const units = 10n ** BigInt(env.dec(token));
+        const grant = env.amountForUsd(token, BigInt(STARTING_POSITIONS.lendUsdEach));
+        const supplied = await env.read(
+          hub.address, hubCapacityAbi, "getSpokeAddedAssets", [assetId, spoke.address],
+        ) as bigint;
+        // Keep a one-percent accrual margin even when the last grant fits exactly.
+        const cap = BigInt(config.addCap);
+        if (cap === (1n << 40n) - 1n || cap * units >= supplied + grant * 101n / 100n) continue;
+        const required = (supplied + grant * 1_010n + units - 1n) / units;
+        if (required >= (1n << 40n) - 1n) throw new Error(`Local ${symbol} fixture capacity exceeds the finite Hub cap.`);
+        await env.must(
+          `Replenish local ${symbol} fixture capacity`,
+          ctx.aave.aaveDao,
+          ctx.aave.hubConfigurator,
+          hubConfiguratorAbi,
+          "updateSpokeAddCap",
+          [hub.address, assetId, spoke.address, required],
+        );
+      }
+    }
+  }
+}
 
 const pairAbi = parseAbi([
   "function getReserves() view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast)",
@@ -125,7 +175,13 @@ async function openLpFixtures(wallet: Address) {
 const strategy = {
   kind: "fork",
   async run(wallet: Address, grant: Parameters<typeof base.run>[1]) {
-    const tokens = await base.run(wallet, grant);
+    await ensureLendFixtureCapacity();
+    const tokens = await base.run(wallet, {
+      ...grant,
+      tokens: grant.tokens.filter((line: { symbol: string }) => external.some(
+        (entry: { group: string; name: string }) => entry.group === "token" && entry.name === line.symbol,
+      )),
+    });
     const lp = await openLpFixtures(wallet);
     // Reuse the operator's Lend fixtures. LP and borrow setup are handled above.
     const lend = await openStartingPositions(ctx.client, wallet, { ...ctx.manifest, markets: [] }, external) as Step[];
