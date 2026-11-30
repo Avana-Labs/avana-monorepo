@@ -3,7 +3,7 @@
 import { useMemo } from "react"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import { HowItWorks } from "@/app/components/how-it-works"
-import type { BorrowPageData } from "@/app/lib/data/providers/borrow"
+import type { BorrowCatalogData } from "@/app/lib/data/providers/borrow"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
@@ -12,11 +12,11 @@ import { cn } from "@/lib/utils"
 import { HeroMarketCard } from "./borrow-hero-market-card"
 import { BorrowHeroLiveMetrics } from "./borrow-hero-live-metrics"
 
-type ExplorePool = BorrowPageData["poolCatalog"][number]
+type ExplorePool = BorrowCatalogData["poolCatalog"][number]
 
 const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 
-function buildHeroCards(pageData: BorrowPageData) {
+function buildHeroCards(pageData: BorrowCatalogData) {
   // Draw each card's two markets from the FULL pool catalog (re-sorted per ranking)
   // rather than the pre-sliced 3-item explore lists. Extra cards are filled from
   // leftover pools so the desktop carousel has enough unique markets to scroll.
@@ -91,7 +91,7 @@ function buildHeroCards(pageData: BorrowPageData) {
   return cards
 }
 
-export function BorrowPageHero({ pageData }: { pageData: BorrowPageData }) {
+export function BorrowPageHero({ pageData }: { pageData: BorrowCatalogData }) {
   // Memoize so the hero cards keep a stable identity across re-renders; rebuilding
   // them every render churned the scroller's children and reflowed it (a flicker)
   // whenever live data swapped in or any parent re-rendered.

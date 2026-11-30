@@ -11,10 +11,6 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/borrow",
 }))
 
-vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
-  useBorrowSessionContext: () => ({ state: {} }),
-}))
-
 vi.mock("@/app/lib/borrow-system/dashboard-selectors", () => ({
   selectPortfolioSupplyRows: () => [],
 }))

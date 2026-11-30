@@ -38,6 +38,7 @@ export default async function BorrowPage() {
   ])
   const userAgent = requestHeaders.get("user-agent") ?? ""
   const initialIsDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
+  const { walletId, poolCatalog, borrowableAssets, pendingRows, heroMetrics } = pageData
 
   return (
     <>
@@ -52,7 +53,10 @@ export default async function BorrowPage() {
         <main className="container mx-auto px-4 py-8">
           <h1 className="sr-only">Borrow markets</h1>
           <div className="mx-auto max-w-[1152px]">
-            <BorrowPageClient pageData={pageData} initialIsDesktop={initialIsDesktop} />
+            <BorrowPageClient
+              pageData={{ walletId, poolCatalog, borrowableAssets, pendingRows, heroMetrics }}
+              initialIsDesktop={initialIsDesktop}
+            />
           </div>
         </main>
       </div>

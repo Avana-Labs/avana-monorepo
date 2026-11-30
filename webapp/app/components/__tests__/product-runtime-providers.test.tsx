@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react"
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({ pathname: "/", isSignedIn: false }))
@@ -10,35 +11,60 @@ vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({
 }))
 vi.mock("@/app/lib/test-mode", () => ({ shouldUseOpenGateSession: () => false }))
 vi.mock("next/dynamic", () => ({
-  default: () =>
-    function SessionProviders({ children }: { children: React.ReactNode }) {
-      return <div data-testid="session-providers">{children}</div>
-    },
+  default: (load: () => Promise<ComponentType<{ children: ReactNode }>>) => {
+    const Component = lazy(async () => ({ default: await load() }))
+    return ({ children }: { children: ReactNode }) => (
+      <Suspense fallback={null}>
+        <Component>{children}</Component>
+      </Suspense>
+    )
+  },
 }))
-vi.mock("@/app/components/preferences-profile-sync", () => ({ PreferencesProfileSync: () => null }))
+vi.mock("@/app/components/avana-session-providers", () => ({
+  ProductSessionRuntime: ({ children }: { children: ReactNode }) => (
+    <div data-testid="session-providers">{children}</div>
+  ),
+}))
+vi.mock("@/app/components/public-market-prices", () => ({
+  PublicMarketPrices: ({ children }: { children: ReactNode }) => <div data-testid="public-prices">{children}</div>,
+}))
 vi.mock("@/app/lib/prices/token-prices-context", () => ({
   TokenPricesProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 
 import { ProductRuntimeProviders } from "../product-runtime-providers"
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  state.isSignedIn = false
+})
 
 describe("ProductRuntimeProviders for guests", () => {
-  it.each(["/", "/borrow", "/lend/markets/usdc", "/swap"])("selects the required session runtime on %s", (pathname) => {
+  it.each(["/", "/ask"])("starts without a product session on %s", (pathname) => {
     state.pathname = pathname
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
-    if (pathname === "/") {
-      expect(screen.queryByTestId("session-providers")).toBeNull()
-      expect(screen.getByText("page")).toBeInTheDocument()
-    } else {
-      expect(screen.getByTestId("session-providers")).toHaveTextContent("page")
-    }
+    expect(screen.queryByTestId("session-providers")).toBeNull()
+    expect(screen.getByText("page")).toBeInTheDocument()
   })
 
-  it("leaves guest /ask on its own Convex boundary", () => {
-    state.pathname = "/ask"
+  it.each(["/borrow", "/lend"])("mounts only live public prices on %s", async (pathname) => {
+    state.pathname = pathname
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
+    expect(await screen.findByTestId("public-prices")).toHaveTextContent("page")
     expect(screen.queryByTestId("session-providers")).toBeNull()
+  })
+
+  it.each(["/lend/markets/usdc", "/swap"])("keeps the product session on %s", async (pathname) => {
+    state.pathname = pathname
+    render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
+    expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")
+  })
+
+  it("keeps the wallet session for a signed-in borrower", async () => {
+    state.pathname = "/borrow"
+    state.isSignedIn = true
+    render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
+    expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")
+    expect(screen.queryByTestId("public-prices")).toBeNull()
   })
 })

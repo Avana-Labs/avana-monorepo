@@ -10,6 +10,9 @@ import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 const ProductSessionRuntime = dynamic(() =>
   import("@/app/components/avana-session-providers").then((mod) => mod.ProductSessionRuntime),
 )
+const PublicMarketPrices = dynamic(() =>
+  import("@/app/components/public-market-prices").then((mod) => mod.PublicMarketPrices),
+)
 
 const PRODUCT_RUNTIME_ROUTES = ["/actions", "/borrow", "/lend", "/swap", "/dashboard", "/ask"]
 
@@ -28,6 +31,9 @@ export function ProductRuntimeProviders({
 }) {
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
+  if (!isSignedIn && !shouldUseOpenGateSession() && (pathname === "/borrow" || pathname === "/lend")) {
+    return <PublicMarketPrices initialTokenPrices={initialTokenPrices}>{children}</PublicMarketPrices>
+  }
 
   // Guest `/ask` owns a dedicated Convex auth boundary (SIWE or limited guest JWT).
   // Signed-in users keep the normal product runtime mounted under Ask so closing it

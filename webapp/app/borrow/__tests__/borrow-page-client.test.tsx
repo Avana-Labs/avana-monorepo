@@ -10,15 +10,6 @@ function renderWithPrefs(ui: ReactElement) {
   return render(<DisplayPreferencesProvider>{ui}</DisplayPreferencesProvider>)
 }
 
-vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
-  useAvanaIdentity: () => ({ walletId: "wallet-1" }),
-  useBorrowSessionContext: () => ({
-    state: {},
-    readAdapter: { readBorrowPage: vi.fn() },
-    transactionHistory: [],
-  }),
-}))
-
 vi.mock("@/app/borrow/borrow-workspace-shell", () => ({
   BorrowWorkspaceShell: () => <div data-testid="borrow-workspace-shell" />,
 }))

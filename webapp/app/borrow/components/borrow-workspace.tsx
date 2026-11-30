@@ -15,7 +15,7 @@ import { selectPortfolioSupplyRows } from "@/app/lib/borrow-system/dashboard-sel
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { borrowAssetDetailPath, borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { triggerPageLoading } from "@/app/lib/page-loading"
-import { useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { TabsBar } from "./tabs-bar"
 import { CollateralPoolsTable } from "./collateral-pools-table"
 import { useMediaQuery } from "@/app/lib/use-media-query"
@@ -55,7 +55,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
   const router = useRouter()
   const isDesktop = useMediaQuery("(min-width: 768px)", initialIsDesktop, true)
   const { pendingRows } = pageData
-  const session = useBorrowSessionContext()
+  const sessionState = useBorrowSessionContextOptional()?.state
   const searchParams = useSearchParams()
   const [filters, setFilters] = useState<MarketFilterState>(EMPTY_MARKET_FILTERS)
   const [search, setSearch] = useState(() => searchParams?.get("q") ?? "")
@@ -74,8 +74,8 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
 
   // Data for each tab
   const supplies = useMemo<SupplyRowContext[]>(() => {
-    return selectPortfolioSupplyRows(session.state, pageData.walletId)
-  }, [pageData.walletId, session.state])
+    return sessionState ? selectPortfolioSupplyRows(sessionState, pageData.walletId) : []
+  }, [pageData.walletId, sessionState])
 
   const filteredPools = useMemo(() => {
     return filterPools([...pageData.poolCatalog], { text: search })

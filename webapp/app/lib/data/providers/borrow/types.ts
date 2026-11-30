@@ -25,14 +25,5 @@ export type BorrowPageData = {
   }
 }
 
-export type BorrowWorkspaceData = Pick<
-  BorrowPageData,
-  | "walletId"
-  | "poolCatalog"
-  | "borrowableAssets"
-  | "pendingRows"
-  | "dexes"
-  | "collateralPools"
-  | "initialDebts"
-  | "borrowSnapshot"
->
+export type BorrowWorkspaceData = Pick<BorrowPageData, "walletId" | "poolCatalog" | "borrowableAssets" | "pendingRows">
+export type BorrowCatalogData = BorrowWorkspaceData & Pick<BorrowPageData, "heroMetrics">

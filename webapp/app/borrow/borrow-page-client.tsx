@@ -1,18 +1,19 @@
 "use client"
 
+import { useContext } from "react"
 import { BorrowPageHero } from "./borrow-page-hero"
 import { BorrowWorkspaceShell } from "./borrow-workspace-shell"
-import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
-import type { BorrowPageData, BorrowWorkspaceData } from "@/app/lib/data/providers/borrow"
+import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
+import type { BorrowCatalogData, BorrowWorkspaceData } from "@/app/lib/data/providers/borrow"
 
 export function BorrowPageClient({
   pageData,
   initialIsDesktop,
 }: {
-  pageData: BorrowPageData
+  pageData: BorrowCatalogData
   initialIsDesktop: boolean
 }) {
-  const { walletId } = useAvanaIdentity()
+  const walletId = useContext(AvanaIdentityContext)?.walletId ?? pageData.walletId
 
   // Render the server-provided (live Convex) page data directly — no client-side
   // re-derivation that swaps it after mount (that was the flicker). The workspace
@@ -22,10 +23,6 @@ export function BorrowPageClient({
     poolCatalog: pageData.poolCatalog,
     borrowableAssets: pageData.borrowableAssets,
     pendingRows: pageData.pendingRows,
-    dexes: pageData.dexes,
-    collateralPools: pageData.collateralPools,
-    initialDebts: pageData.initialDebts,
-    borrowSnapshot: pageData.borrowSnapshot,
   }
 
   return (
