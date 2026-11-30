@@ -4,6 +4,7 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { DashboardContent } from "./dashboard-content"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Dashboard",
@@ -28,8 +29,6 @@ export default async function DashboardPage() {
     )
   }
 
-  const { DashboardPageClient } = await import("@/app/dashboard/dashboard-page-client")
-
   return (
     <>
       <SchemaMarkup data={DASHBOARD_SCHEMA} />
@@ -37,7 +36,7 @@ export default async function DashboardPage() {
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
           <h1 className="sr-only">Dashboard</h1>
           <div className="mx-auto max-w-[1152px]">
-            <DashboardPageClient />
+            <DashboardContent />
           </div>
         </main>
       </div>
