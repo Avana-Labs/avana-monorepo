@@ -226,6 +226,7 @@ export const applyPage = internalMutation({
     if ((cp?.throughBlock ?? null) !== (page.after?.throughBlock ?? null)) return { applied: false };
     const times = blockTimes(page);
     const res = resolver(ctx, dep, await lendSpokesOf(ctx, dep));
+    let listingChanged = false;
     for (const r of page.records) {
       const existing = await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.eq("key", r.key)).unique();
       if (existing) {
@@ -234,6 +235,13 @@ export const applyPage = internalMutation({
       }
       const d = await decodeRecord(r, times.get(r.blockNumber) ?? 0, res);
       await ctx.db.insert("ingestedLogs", { ...d.log, args: d.log.args });
+      if ([
+        "RiskModule.MarketListed",
+        "RiskModule.PoolListed",
+        "RiskModule.MarketActivated",
+        "RiskModule.DebtReserveSet",
+        "RiskModule.DebtReserveRemoved",
+      ].includes(r.kind)) listingChanged = true;
       if (d.log.wallet) {
         await noteFirstSeen(ctx, d.log.wallet, d.log.at, "onchain");
         await awardQuestForLog(ctx, d.log.wallet, d.log.kind, d.log.at);
@@ -250,6 +258,7 @@ export const applyPage = internalMutation({
         await ctx.scheduler.runAfter(0, internal.ingest.poolHistory.backfill, { chainId, pool: String(r.args.pool).toLowerCase(), listedBlock: r.blockNumber });
       }
     }
+    if (listingChanged) await ctx.scheduler.runAfter(0, internal.listing.load.revalidate, {});
     const row = {
       chainId,
       throughBlock: page.toBlock,

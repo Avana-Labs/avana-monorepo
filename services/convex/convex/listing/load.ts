@@ -27,6 +27,12 @@ async function revalidateMarketHistory() {
   }
 }
 
+/** Invalidates public market caches after finalized listing events are imported. */
+export const revalidate = internalAction({
+  args: {},
+  handler: async () => revalidateMarketHistory(),
+});
+
 export const operation = internalQuery({
   args: { chainId: v.number(), operationId: v.string() },
   handler: async (ctx, a) => ctx.db.query("listingOperations").withIndex("by_op", (q) => q.eq("chainId", a.chainId).eq("operationId", a.operationId)).unique(),
