@@ -94,7 +94,7 @@ export function BorrowActionPageClient({
   useFrontendFeeRules()
   const router = useRouter()
   const { walletId } = useAvanaIdentity()
-  useWarmActionWallet(!embedded)
+  useWarmActionWallet(true)
   const session = useBorrowSessionContext()
   // The home Swap card starts every action from an unselected ("0") state so the user
   // picks the collateral/position first, rather than auto-picking the first pool.
@@ -230,7 +230,17 @@ export function BorrowActionPageClient({
     () => (kind === "borrow" && assetId ? resolveBorrowAssetId(session.state, assetId, activeMarketId) : ""),
     [activeMarketId, assetId, kind, session.state],
   )
-  const previewKey = JSON.stringify([amount, percent, kind, walletId, activeMarketId, resolvedBorrowAssetId, debtPosition?.id, claimPositionId, removePositionId])
+  const previewKey = JSON.stringify([
+    amount,
+    percent,
+    kind,
+    walletId,
+    activeMarketId,
+    resolvedBorrowAssetId,
+    debtPosition?.id,
+    claimPositionId,
+    removePositionId,
+  ])
   const previewUi = previewResult?.key === previewKey ? previewResult.value : null
 
   const debts = useMemo(() => selectHomeDebtMap(session.state, walletId), [session.state, walletId])
@@ -445,20 +455,22 @@ export function BorrowActionPageClient({
     if (initialPositionId && kind === "remove") setRemovePositionId(initialPositionId)
   }, [initialPositionId, kind])
 
-  const linkedRewardMarket = initialPositionId && kind === "claim"
-    ? session.state.accounts[walletId]?.rewardPositions.find((position) => position.id === initialPositionId)?.marketId
-    : undefined
+  const linkedRewardMarket =
+    initialPositionId && kind === "claim"
+      ? session.state.accounts[walletId]?.rewardPositions.find((position) => position.id === initialPositionId)
+          ?.marketId
+      : undefined
   useEffect(() => {
     if (!linkedRewardMarket) return
     setMarketId(linkedRewardMarket)
-    setStage((current) => current === "select" ? "configure" : current)
+    setStage((current) => (current === "select" ? "configure" : current))
   }, [linkedRewardMarket])
 
   useEffect(() => {
     if (kind !== "remove" || !removePosition?.positionKey) return
     setMarketId(removePosition.marketId)
     if (!initialAmount) setPercent("100")
-    setStage((current) => current === "select" ? "configure" : current)
+    setStage((current) => (current === "select" ? "configure" : current))
   }, [initialAmount, kind, removePosition?.id, removePosition?.marketId, removePosition?.positionKey])
 
   useEffect(() => {
@@ -543,7 +555,7 @@ export function BorrowActionPageClient({
   useEffect(() => {
     if (embedded || kind !== "supply" || !initialMarketId || hasInvalidInitialMarket) return
     setMarketId(initialMarketId)
-    setStage((current) => current === "select" ? "configure" : current)
+    setStage((current) => (current === "select" ? "configure" : current))
   }, [embedded, kind, initialMarketId, hasInvalidInitialMarket])
 
   useEffect(() => {
@@ -555,7 +567,7 @@ export function BorrowActionPageClient({
   useEffect(() => {
     if (embedded || kind !== "borrow" || !resolvedInitialAsset || !resolvedInitialMarket) return
     setAssetId(resolvedInitialAsset)
-    setStage((current) => current === "select" ? "configure" : current)
+    setStage((current) => (current === "select" ? "configure" : current))
   }, [embedded, kind, resolvedInitialAsset, resolvedInitialMarket])
 
   useEffect(() => {
@@ -586,7 +598,17 @@ export function BorrowActionPageClient({
     // health-factor bar visibly jump.
     if (stage !== "configure" && stage !== "review" && stage !== "error") return undefined
     let cancelled = false
-    const key = JSON.stringify([deferredAmount, deferredPercent, kind, walletId, activeMarketId, resolvedBorrowAssetId, debtPosition?.id, claimPositionId, removePositionId])
+    const key = JSON.stringify([
+      deferredAmount,
+      deferredPercent,
+      kind,
+      walletId,
+      activeMarketId,
+      resolvedBorrowAssetId,
+      debtPosition?.id,
+      claimPositionId,
+      removePositionId,
+    ])
     const setPreviewUi = (value: ActionPreviewUi | null) => setPreviewResult({ key, value })
     const safeAmount = parsePositiveActionAmount(deferredAmount) ?? 0
 
@@ -1389,7 +1411,12 @@ export function BorrowActionPageClient({
               setMarketId(selectedMarket)
               setPercent(position?.positionKey ? "100" : "25")
               setStage("configure")
-              router.replace(actionPagePath("borrow", "remove", { market: selectedMarket, ...(position ? { position: position.id } : {}) }))
+              router.replace(
+                actionPagePath("borrow", "remove", {
+                  market: selectedMarket,
+                  ...(position ? { position: position.id } : {}),
+                }),
+              )
               return
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)

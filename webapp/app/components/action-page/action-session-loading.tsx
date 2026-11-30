@@ -6,6 +6,18 @@ export function shouldShowActionSessionLoading(isHydrated: boolean | undefined) 
   return isHydrated === false
 }
 
+export function ActionSessionUnavailable() {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" className="space-y-3 rounded-radius-md bg-card p-4 text-sm">
+      <p>{t("Market data is unavailable. Retrying automatically.")}</p>
+      <button type="button" className="text-brand" onClick={() => window.location.reload()}>
+        {t("Try again")}
+      </button>
+    </div>
+  )
+}
+
 export function ActionSessionLoading() {
   const { t } = useTranslation()
   return (

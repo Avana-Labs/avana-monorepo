@@ -5,6 +5,8 @@ import { useFrontendFeeRules } from "@/app/lib/fees/front-end-fee-sync"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
+import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { getWalletBalanceForLendMarket } from "@/app/lib/lend-system/wallet-balances"
@@ -23,6 +25,7 @@ import { ActionSelectStage } from "@/app/components/action-page/action-select-st
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import {
   ActionSessionLoading,
+  ActionSessionUnavailable,
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
@@ -98,6 +101,7 @@ export function LendActionPageClient({
   const { exact } = useCurrency()
   const { t } = useTranslation()
   const { walletId } = useAvanaIdentity()
+  useWarmActionWallet(true)
   const session = useLendSessionContext()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(
@@ -145,6 +149,7 @@ export function LendActionPageClient({
     () => (marketId ? (session.state.markets[marketId] ?? null) : null),
     [marketId, session.state.markets],
   )
+  const marketLoad = useMarketsLoadState(!embedded || !!market, 0)
   const assetPriceUsd = market ? (priceFor(market.asset.symbol) ?? market.assetPriceUsd) : 0
 
   const depositAssetOptions = useMemo(() => {
@@ -170,10 +175,9 @@ export function LendActionPageClient({
   }, [embedded, initialMarketId, kind, marketId, router, withdrawItems])
 
   useEffect(() => {
-    if (embedded) return
     if (!validInitialMarketId) return
     setMarketId(validInitialMarketId)
-    setStage("configure")
+    if (!embedded) setStage("configure")
   }, [embedded, validInitialMarketId])
 
   const position = useMemo(
@@ -485,10 +489,10 @@ export function LendActionPageClient({
     )
   }
 
-  // Never dead-end on "Market unavailable": an unknown id routes to the picker
-  // (stage "select") above. This only guards the impossible no-market/non-select
-  // case and renders nothing rather than an error card.
-  if (!market && stage !== "select") return null
+  // A direct detail visit mounts before its asynchronous catalog has hydrated.
+  // Keep the inline rail visible while the requested market arrives.
+  if (!market && stage !== "select")
+    return marketLoad === "failed" ? <ActionSessionUnavailable /> : <ActionSessionLoading />
 
   const hideTitle = embedded || stage === "success" || isSubmittingStage(stage) || stage === "review"
   const isHomeLayout = embedded && layout === "home"

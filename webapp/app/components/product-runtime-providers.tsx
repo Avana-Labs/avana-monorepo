@@ -32,12 +32,15 @@ export function ProductRuntimeProviders({
 }) {
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
-  const isDesktop = useMediaQuery("(min-width: 768px)", false, true)
+  const isDesktop = useMediaQuery("(min-width: 1024px)", false, true)
   const isMarketRoute = ["/borrow", "/lend"].some((route) => pathname === route || pathname.startsWith(`${route}/`))
   const hasDesktopAction = isDesktop && isMarketRoute && pathname !== "/borrow" && pathname !== "/lend"
   if (!isSignedIn && !shouldUseOpenGateSession() && isMarketRoute && !hasDesktopAction) {
     return (
-      <PublicMarketPrices initialTokenPrices={initialTokenPrices} deferRealtime={pathname !== "/borrow" && pathname !== "/lend"}>
+      <PublicMarketPrices
+        initialTokenPrices={initialTokenPrices}
+        deferRealtime={pathname !== "/borrow" && pathname !== "/lend"}
+      >
         {children}
       </PublicMarketPrices>
     )

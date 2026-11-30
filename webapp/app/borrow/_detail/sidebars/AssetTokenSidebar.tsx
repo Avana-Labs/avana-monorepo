@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
+import { ActionSessionLoading, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
+import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
@@ -45,6 +47,7 @@ function TokenRail({
   const [tab, setTab] = React.useState<SidebarTab>("borrow")
   const closeHref = `/borrow/assets/${detail.row.id}`
   const session = useBorrowSessionContextOptional()
+  const sessionLoad = useMarketsLoadState(!embedActions || !!session, 0)
   const fallbackMarket = React.useMemo(
     () => session?.marketSummaries.find((market) => detail.row.marketIds.includes(market.id)) ?? null,
     [detail.row.marketIds, session?.marketSummaries],
@@ -59,11 +62,11 @@ function TokenRail({
     setTab("borrow")
   }, [detail.id])
 
-  if (!borrowContext) {
+  if (!session && embedActions) {
     return (
       <div className={cn("flex w-full flex-col", className)}>
         <DetailActionTabs items={ASSET_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Asset actions" />
-        <ActionPageLaunchCta product="borrow" kind={tab} asset={detail.row.id} returnTo={closeHref} />
+        <div className="mt-3">{sessionLoad === "failed" ? <ActionSessionUnavailable /> : <ActionSessionLoading />}</div>
       </div>
     )
   }
@@ -77,7 +80,7 @@ function TokenRail({
           embedActions ? (
             <ResponsiveBorrowAction
               kind="borrow"
-              market={borrowContext.id}
+              market={borrowContext?.id}
               asset={detail.row.id}
               closeHref={closeHref}
               sidebar
@@ -86,7 +89,7 @@ function TokenRail({
             <ActionPageLaunchCta
               product="borrow"
               kind="borrow"
-              market={borrowContext.id}
+              market={borrowContext?.id}
               asset={detail.row.id}
               returnTo={closeHref}
             />
@@ -97,7 +100,7 @@ function TokenRail({
           embedActions ? (
             <ResponsiveBorrowAction
               kind="repay"
-              market={borrowContext.id}
+              market={borrowContext?.id}
               asset={detail.row.id}
               closeHref={closeHref}
               sidebar
@@ -106,7 +109,7 @@ function TokenRail({
             <ActionPageLaunchCta
               product="borrow"
               kind="repay"
-              market={borrowContext.id}
+              market={borrowContext?.id}
               asset={detail.row.id}
               returnTo={closeHref}
             />
