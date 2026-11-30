@@ -58,7 +58,11 @@ for (const width of [390, 1280]) {
       await page.addInitScript((value) => localStorage.setItem("avana-theme", value), theme)
       for (const route of accessibleRoutes) {
         await page.goto(route, { waitUntil: "domcontentloaded" })
-        await expect(page.getByRole("button", { name: "Get Started", exact: true }).first()).toBeVisible()
+        const getStarted = page.getByRole("button", { name: "Get Started", exact: true })
+          .or(page.getByRole("link", { name: "Get Started", exact: true }))
+          .filter({ visible: true })
+          .first()
+        await expect(getStarted).toBeVisible()
         await expect
           .poll(() => page.locator("html").evaluate((element) => element.classList.contains("dark")))
           .toBe(theme === "dark")
