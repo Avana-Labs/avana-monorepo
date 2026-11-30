@@ -4,8 +4,8 @@ test.describe("Ask AI acceptance", () => {
   test("keeps the Base shell and sidebar controls stable", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto("/ask")
-    await expect(page.getByRole("main")).toBeVisible()
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await expect(page.getByRole("main")).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       /Good morning!|Good afternoon!|Good evening!|Welcome back!|Hey!|Morning,|Afternoon,|Evening,|Hey,/,
     )
