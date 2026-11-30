@@ -10,6 +10,7 @@ What Avana Labs decided for each part of the contracts in `contracts/src`, and w
 | [token.md](token.md) | VaultToken | Lifecycle of a band market's collateral token and the only paths it may move along. |
 | [oracle.md](oracle.md) | LPOracle | Stateless vault-token price from Aave's own token prices, clamped to the band; lifecycle of a read. |
 | [liquidation.md](liquidation.md) | LiquidationModule | Partial in-kind liquidation, the fee size and the liquidation settings copied from Aave. |
+| [umbrella.md](umbrella.md) | AvanaUmbrella | Deficit coverage: escrowed Avana offset, then slashed supply-share stakers, settled in the liquidation. |
 | [reserve.md](reserve.md) | FirstLossReserve | Avana's first-loss layer and the DAO Deficit Offset of one Hub asset in one contract. |
 | [periphery.md](periphery.md) | FlashloanRepay | Repay with collateral through an Aave V3 flash loan and a one-call withdraw allowance. |
 | [integrations.md](integrations.md) | AMM parts | What each AMM part (Uniswap v2, v3, v4, Slipstream) adds to the shared LPVault base. |

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Configures the pinned Umbrella deployment with real GHO, USDC and USDT fixtures on local Anvil only.
+// Configures the AvanaUmbrella deployment with real GHO, USDC and USDT fixtures on local Anvil only: one Aave V4
+// TokenizationSpoke per asset whose supply shares stakers stake, a funded offset escrow, and fee and settlement routes.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -32,13 +33,45 @@ if (ctx.manifest.aave.hubs.length !== 1)
   throw new Error("These fixtures require the single-Hub local world");
 const raw = JSON.parse(readFileSync(join(out, "umbrella.json"), "utf8"));
 const base = Array.isArray(raw) ? raw[0] : raw;
-if (base.version !== "b973d4fa8aafb048ee9023ffc6ecfcf7c4773c75")
-  throw new Error("Unexpected Umbrella revision");
+if (base.version !== "avana-umbrella-1") throw new Error("Unexpected Umbrella revision");
 const artifact = (name: string) =>
   JSON.parse(
     readFileSync(join(CONTRACTS, "out", `${name}.sol`, `${name}.json`), "utf8"),
   ).abi;
-const umbrellaAbi = artifact("UmbrellaSpoke");
+const umbrellaAbi = artifact("AvanaUmbrella");
+const aaveArtifact = (name: string) =>
+  JSON.parse(readFileSync(join(CONTRACTS, "out-aave", `${name}.sol`, `${name}.json`), "utf8"));
+const sharesAbi = parseAbi([
+  "function deposit(uint256 assets, address receiver) returns (uint256)",
+  "function balanceOf(address) view returns (uint256)",
+  "function convertToAssets(uint256) view returns (uint256)",
+]);
+const deployed = async (abi: unknown, bytecode: Hex, args: readonly unknown[], from: Address) => {
+  const hash = await ctx.wallet.deployContract({ abi: abi as never, bytecode, args: args as never, account: from, chain: null });
+  const receipt = await ctx.client.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "success" || !receipt.contractAddress) throw new Error(`deployment failed: ${hash}`);
+  return receipt.contractAddress;
+};
+/** Aave V4's TokenizationSpokeInstance for `asset` behind a transparent proxy, listed on the Hub with no draw. */
+async function tokenizationSpoke(hub: Address, asset: Address, assetId: bigint, symbol: string): Promise<Address> {
+  const instance = aaveArtifact("TokenizationSpokeInstance");
+  const proxy = aaveArtifact("TransparentUpgradeableProxy");
+  const implementation = await deployed(instance.abi, instance.bytecode.object, [hub, asset], admin);
+  const init = encodeFunctionData({ abi: instance.abi, functionName: "initialize", args: [`Avana Umbrella ${symbol} supply`, `avUmb${symbol}`] });
+  const shares = await deployed(proxy.abi, proxy.bytecode.object, [implementation, admin, init], admin);
+  await listOnHub(hub, shares, assetId, `list ${symbol} TokenizationSpoke`);
+  return shares;
+}
+async function listOnHub(hub: Address, spoke: Address, assetId: bigint, step: string) {
+  const registered = await env.read(hub, hubAbi, "getSpokeConfig", [assetId, spoke]).catch(() => null);
+  if (registered?.active) return;
+  await env.must(step, ctx.aave.aaveDao, ctx.aave.hubConfigurator, configureHubAbi, "addSpoke", [
+    hub,
+    spoke,
+    assetId,
+    { addCap: (1n << 40n) - 1n, drawCap: 0n, riskPremiumThreshold: (1 << 24) - 1, active: true, halted: false },
+  ]);
+}
 const rewardsAbi = artifact("RewardsController");
 const stakeAbi = artifact("UmbrellaStakeToken");
 const hubAbi = parseAbi([
@@ -94,30 +127,7 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
   );
   const hub = debt.hub as Address;
   const assetId = debt.assetId as bigint;
-  const registered = await env
-    .read(hub, hubAbi, "getSpokeConfig", [assetId, base.umbrella])
-    .catch(() => null);
-  if (!registered?.active) {
-    await env.must(
-      "register Umbrella asset",
-      ctx.aave.aaveDao,
-      ctx.aave.hubConfigurator,
-      configureHubAbi,
-      "addSpoke",
-      [
-        hub,
-        base.umbrella,
-        assetId,
-        {
-          addCap: (1n << 40n) - 1n,
-          drawCap: 0n,
-          riskPremiumThreshold: (1 << 24) - 1,
-          active: true,
-          halted: false,
-        },
-      ],
-    );
-  }
+  await listOnHub(hub, base.umbrella, assetId, `register Umbrella for ${symbol}`);
   const oracle = await env.read(first.spoke, oracleAbi, "ORACLE", []);
   const source = await env.read(oracle, oracleAbi, "getReserveSource", [
     BigInt(first.debtReserveId),
@@ -129,6 +139,11 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
     [hub, assetId],
   );
   let stakeToken: Address = configs[0]?.umbrellaStake;
+  const shares: Address = stakeToken
+    ? ((await env.read(stakeToken, stakeAbi, "asset", [])) as Address)
+    : isAddressEqual(base.asset, asset)
+      ? base.tokenizationSpoke
+      : await tokenizationSpoke(hub, asset, assetId, symbol);
   if (!stakeToken) {
     const created = await env.must(
       `create ${symbol} stake token`,
@@ -139,7 +154,7 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
       [
         [
           {
-            underlying: asset,
+            underlying: shares,
             cooldown: 20n * 86400n,
             unstakeWindow: 2n * 86400n,
             suffix: "Avana",
@@ -167,6 +182,12 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
       ],
     );
   }
+  // Cover every Spoke before any stake exists, so none waits for the 22-day notice that protects existing stakers.
+  for (const { spoke } of reserves) {
+    if (!(await env.read(base.umbrella, umbrellaAbi, "isSpokeCovered", [hub, assetId, spoke]))) {
+      await env.must(`cover ${symbol} Spoke`, admin, base.umbrella, umbrellaAbi, "addCoveredSpokes", [[{ hub, assetId, spoke }]]);
+    }
+  }
   const unit = 10n ** BigInt(env.dec(asset));
   const rewardBudget = 100_000n * unit;
   const payerBalance = await env.balance(asset, payer);
@@ -190,54 +211,40 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
   );
   // StakeToken calls the controller during deposit, so its reward asset must be initialized first.
   const seededStake = 250_000n * unit;
-  const currentStake = (await env.read(
-    stakeToken,
-    stakeAbi,
-    "convertToAssets",
-    [await env.read(stakeToken, erc20Abi, "balanceOf", [staker])],
-  )) as bigint;
+  const stakedShares = (await env.read(stakeToken, stakeAbi, "convertToAssets", [
+    await env.read(stakeToken, erc20Abi, "balanceOf", [staker]),
+  ])) as bigint;
+  const currentStake = (await env.read(shares, sharesAbi, "convertToAssets", [stakedShares])) as bigint;
   if (currentStake < seededStake) {
     const amount = seededStake - currentStake;
     const available = await env.balance(asset, staker);
     if (available < amount) await env.mint(asset, staker, amount - available);
-    await env.approve(staker, asset, stakeToken, amount);
-    await env.must(
-      `seed ${symbol} stake`,
-      staker,
-      stakeToken,
-      stakeAbi,
-      "deposit",
-      [amount, staker],
-    );
+    // Supplied to Aave V4 through the TokenizationSpoke, then the shares are staked.
+    await env.approve(staker, asset, shares, amount);
+    await env.must(`supply ${symbol} for stake`, staker, shares, sharesAbi, "deposit", [amount, staker]);
+    const minted = (await env.read(shares, sharesAbi, "balanceOf", [staker])) as bigint;
+    await env.approve(staker, shares, stakeToken, minted);
+    await env.must(`seed ${symbol} stake`, staker, stakeToken, stakeAbi, "deposit", [minted, staker]);
   }
+  // Avana's first loss is held by the Umbrella itself as Hub supply; offsets can never exceed it.
   const offset = 25_000n * unit;
-  const funded = await env.balance(asset, base.offsetWallet);
-  if (funded < offset)
-    await env.mint(asset, base.offsetWallet, offset - funded);
+  const escrow = (await env.read(base.umbrella, umbrellaAbi, "getEscrowAssets", [hub, assetId])) as bigint;
+  if (escrow < offset) {
+    const amount = offset - escrow;
+    const held = await env.balance(asset, admin);
+    if (held < amount) await env.mint(asset, admin, amount - held);
+    await env.approve(admin, asset, base.umbrella, amount);
+    await env.must(`fund ${symbol} offset escrow`, admin, base.umbrella, umbrellaAbi, "fundDeficitOffset", [hub, assetId, amount]);
+  }
   for (const [index, reserve] of reserves.entries()) {
     const spoke = reserve.spoke;
     const riskModule = riskFor(spoke);
-    if (
-      !(await env.read(base.umbrella, umbrellaAbi, "isSpokeCovered", [
-        hub,
-        assetId,
-        spoke,
-      ]))
-    ) {
-      await env.must(
-        `cover ${symbol} Spoke`,
-        admin,
-        base.umbrella,
-        umbrellaAbi,
-        "addCoveredSpokes",
-        [[{ hub, assetId, spoke }]],
-      );
-    }
     // Allocate one funded budget across the covered Spokes, instead of counting it in full for each.
     const allocated =
       offset / BigInt(reserves.length) +
       (index === 0 ? offset % BigInt(reserves.length) : 0n);
-    await env.must(
+    const current = (await env.read(base.umbrella, umbrellaAbi, "getDeficitOffset", [hub, assetId, spoke])) as bigint;
+    if (current < allocated) await env.must(
       `allocate ${symbol} offset`,
       admin,
       base.umbrella,
@@ -272,6 +279,11 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
         operation: scheduled.result[0],
       });
     }
+    if (!isAddressEqual(await env.read(riskModule, riskModuleAbi, "deficitSettler", [spoke, reserveId]), base.umbrella)) {
+      const data = encodeFunctionData({ abi: riskModuleAbi, functionName: "setDeficitSettler", args: [spoke, reserveId, base.umbrella] });
+      const scheduled = await env.must("schedule deficit settler", safe, manager, accessManagerAbi, "schedule", [riskModule, data, 0]);
+      feeChanges.push({ target: riskModule, data, operation: scheduled.result[0] });
+    }
     records.push({
       ...base,
       hub,
@@ -281,10 +293,11 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
       riskModule,
       debtReserveId: Number(reserveId),
       stakeToken,
+      tokenizationSpoke: shares,
     });
   }
   console.log(
-    `${symbol}: 250,000 staked; 500,000 reward target; 25,000 funded offset across ${reserves.length} Spokes`,
+    `${symbol}: 250,000 supplied and staked; 500,000 reward target; 25,000 escrowed offset across ${reserves.length} Spokes`,
   );
 }
 if (feeChanges.length) {

@@ -52,8 +52,7 @@ A listing is three Avana operations at the governance delay, one admin operation
 | Step (`step.sh`) | Who | What |
 |---|---|---|
 | `06-aave-deployment-aip` | Aave DAO | Debt assets on each Hub with their rate curves; the Lend Spoke and each CDP Spoke; debt reserves on the CDP Spokes, listed not borrowable; each CDP Spoke's liquidation config copied from its reference Spoke; `FLASH_BORROWER` for the operator FlashLiquidators; the reserve-guardian role |
-| `07-deploy-first-loss-reserves`, `08-aave-loss-layers-aip`, `07-fund-first-loss-reserves` | Avana Labs, then the Aave DAO, then Avana Labs | Both loss layers deployed; the AIP lists each on its Hub asset with no draw, grants `HUB_DEFICIT_ELIMINATOR_ROLE`, maps its roles, allows the Hub's CDP Spokes and sets its minimum; Avana Labs funds its layer to the minimum |
-| `09-listing-setup`, then `09-execute-listing-setup` | Governance Safe, governance delay | `registerSpoke` (kind and reference Spoke), `setDebtReserve` with its First-Loss Reserve, `setFee`, `setCoverageRatio`, `addKeeper` |
+| `09-listing-setup`, then `09-execute-listing-setup` | Governance Safe, governance delay | `registerSpoke` (kind and reference Spoke), `setDebtReserve` without a backstop address, `setFee`, `addKeeper` |
 | `09-listing-markets`, then `09-execute-listing-markets` | Governance Safe, governance delay | `listPool` for each pool: Full range and Custom range markets at the listing tick of Aave's prices and the lower of the two tokens' collateral factors on the reference Spoke (or the market's `eModeLtvBps` on a Correlated Spoke). Execution refuses if Aave's price has left the Custom band |
 | `09-vault-tokens` | Deployer, then the Aave governance executor at once as admin | Each market's VaultToken and LPOracle deployed; the operation `vault-token-roles` maps each token's `mint` and `addValidProxy` to the adapter role and `burn` to the burn role |
 | `10-aave-markets-aip` | Aave DAO | `AvanaMarkets`: each AaveAdapter a position manager on its CDP Spokes; the debt reserves made borrowable; each vault token listed on its Hub and CDP Spoke (`addCap` from the market's `marketUsdCap`, draw cap 0) with a collateral reserve priced by its LPOracle: collateral factor equal to the market's LTV, liquidation fee 0, not borrowable, receive-shares off |
@@ -61,6 +60,8 @@ A listing is three Avana operations at the governance delay, one admin operation
 | `11-fund-keepers` | Keeper top-up wallet | Refills each keeper signer below its minimum ([keeper gas](../keeper-gas.md)) |
 
 A later listing on a registered Spoke reuses the same steps from `09-listing-markets`: `listPool`, the vault tokens, the markets AIP and `activateMarket`.
+
+Neither listing nor borrowing requires first-loss funding or Umbrella. Steps 07 and 08 remain available for explicit legacy reserve rehearsals and are not part of the launch recipe. Optional V4 Umbrella configuration comes later through step 12 and a separate governance decision. Funding the escrow, setting offsets and retrying a failed settlement use the [Umbrella operator tool](../../packages/protocol/src/umbrella/README.md).
 
 ## Changing a parameter
 
@@ -204,7 +205,7 @@ Receives Avana's share of each liquidation bonus by default. Governance can use 
 
 ### Risk service providers
 
-Size each listing's caps, the draw caps, the coverage ratio and the loss layers' minimums in the listing and funding ARFCs. They hold no on-chain role; their proposals go through the governance Safe or Aave governance.
+Assess the collateral and propose Aave's lending risk parameters and draw caps in the listing and funding ARFCs. Optional Umbrella eligibility, staking targets and funded offsets belong to a separate activation proposal; they do not gate the lending launch. The service providers hold no on-chain role; their proposals go through the governance Safe or Aave governance.
 
 ### Contracts that act on each other
 

@@ -5,8 +5,7 @@
 // range): an LP's whole life on a Uniswap v3, a Slipstream and a Uniswap v4 market through the integration's
 // AaveAdapter (pledge, borrow, fees, repay with collateral through FlashloanRepay, repay, withdraw), LPOracle price
 // paths on Aave's own prices, keeper liquidations through the LiquidationModule (on a Uniswap v4 market, of a borrower
-// the USDC issuer has blocked), a self-liquidation attempt, a deficit covered by the First-Loss Reserve, and a debt
-// reserve refused with another Hub's First-Loss Reserve. Each scenario uses its own wallet, starts from the world's
+// the USDC issuer has blocked), a self-liquidation attempt, a deficit recorded without a mandatory backstop. Each scenario uses its own wallet, starts from the world's
 // configured feed prices and leaves them restored. Prices move only by signed OCR2 rounds on the primary feeds that
 // Aave's oracle reads; pools move only by swaps through the world's routers (the UniswapV4PoolActor for Uniswap v4).
 
@@ -28,7 +27,6 @@ import {
   aaveV4HubAbi,
   aaveV4SpokeAbi,
   accessManagerAbi,
-  firstLossReserveAbi,
   flashloanRepayAbi,
   liquidationModuleAbi,
   lpOracleAbi,
@@ -1253,14 +1251,14 @@ async function selfLiquidation(e: Env) {
   };
 }
 
-// ─── 8. Deficit after a 90 % crash, covered by the First-Loss Reserve ───
+// ─── 8. Deficit recording without a mandatory backstop ───
 
-async function deficitCoverage(e: Env) {
+async function uncoveredDeficit(e: Env) {
+  const snapshot = await e.rpc("evm_snapshot", []);
+  try {
   const m = e.market("uni-WETH-USDC-500");
   const b = WALLETS.deficitBorrower;
   const keeper = keeperOf(e);
-  // The coverage caller of 08_AaveLossLayersPayload: its config's, else the Aave governance executor.
-  const caller = (e.ctx.config.aavePayload?.lossLayerRoles?.coverageCaller ?? e.ctx.config.aave?.governanceExecutor ?? e.ctx.actors.aaveExecutor) as Address;
   const n = e.numbers;
   n.settle = await e.settle();
   const p = await e.mintPosition(m, b, 50_000n);
@@ -1295,82 +1293,12 @@ async function deficitCoverage(e: Env) {
     return { ok: false, detail: liq.ok ? "no deficit recorded on the CDP Spoke" : `liquidation reverted: ${liq.error}` };
   }
 
-  // The First-Loss Reserve of (Hub, asset) covers the deficit: the manifest's, the one the RiskModule registered.
-  const layer = (e.ctx.manifest.coverage.firstLossReserves as { address: Address; hub: Address; asset: Address; hubLabel: string; symbol: string }[]).find(
-    (l) => eq(l.hub, m.hub) && eq(l.asset, m.debtAsset),
-  );
-  if (!layer) throw new StepError(`no First-Loss Reserve of ${e.sym(m.debtAsset)} on Hub ${m.hub} in the manifest`);
-  const cs = layer.address;
-  const registered = (await e.read(m.riskModule, riskModuleAbi, "getDebtReserve", [m.spoke, a.debtReserveId])).firstLossReserve as Address;
-  const allowed = (await e.read(cs, firstLossReserveAbi, "isAllowedSpoke", [m.spoke])) as boolean;
-  let funded0 = (await e.read(cs, firstLossReserveAbi, "fundedBalance")) as bigint;
-  const need = defAfter / RAY + 1n;
-  let topUp = 0n;
-  if (funded0 < need) {
-    topUp = need - funded0 + 10n ** BigInt(d);
-    const funder = (e.ctx.config.coverage?.funder ?? e.ctx.actors.deployer) as Address;
-    await e.mint(m.debtAsset, funder, topUp);
-    await e.approve(funder, m.debtAsset, cs, topUp);
-    await e.must("fund", funder, cs, firstLossReserveAbi, "fund", [topUp]);
-    funded0 = (await e.read(cs, firstLossReserveAbi, "fundedBalance")) as bigint;
+  const registered = await e.read(m.riskModule, riskModuleAbi, "getDebtReserve", [m.spoke, a.debtReserveId]);
+  const ok = eq(registered.firstLossReserve, ZERO_ADDRESS) && liq.debtAfter === 0n && left === 0n;
+  return { ok, detail: ok ? "borrowed without a backstop; liquidation records the uncovered Hub/Spoke deficit" : "uncovered deficit accounting or reserve registration differs" };
+  } finally {
+    await e.rpc("evm_revert", [snapshot]);
   }
-  await e.gasFor(caller);
-  // The funded balance earns the Hub's supply interest from block to block, so the check is on the First-Loss Reserve's
-  // Hub shares, which do not accrue: they fall by exactly the shares `coverDeficit` reports, and the deficit is gone.
-  const shares0 = (await e.read(cs, firstLossReserveAbi, "fundedShares")) as bigint;
-  const c = await e.ctx.send(caller, cs, withErrors(firstLossReserveAbi), "coverDeficit", [m.spoke, maxUint256]);
-  const defFinal = (await e.read(m.hub, hubAbi, "getSpokeDeficitRay", [assetId, m.spoke])) as bigint;
-  const funded1 = (await e.read(cs, firstLossReserveAbi, "fundedBalance")) as bigint;
-  const shares1 = (await e.read(cs, firstLossReserveAbi, "fundedShares")) as bigint;
-  // From the mined DeficitCovered event: the simulated return is priced at the previous block's timestamp.
-  const ev = c.ok
-    ? (parseEventLogs({ abi: firstLossReserveAbi as any, logs: c.receipt!.logs, eventName: "DeficitCovered" }).find((l: any) => eq(l.address, cs)) as any)
-    : undefined;
-  const [burned, covered]: readonly [bigint, bigint] = ev ? [ev.args.shares as bigint, ev.args.covered as bigint] : [0n, 0n];
-  const name = `${layer.hubLabel}/${layer.symbol}`;
-  n.coverage = `First-Loss Reserve ${name} ${cs} (RiskModule ${eq(registered, cs) ? "agrees" : registered}); Spoke allowed ${allowed}; top-up ${fmt(topUp, d)}; coverDeficit by ${caller} ${c.ok ? `covered ${fmt(covered, d)} for ${burned} shares` : c.error}; deficit ${fmt(defAfter, 27 + d)} -> ${fmt(defFinal, 27 + d)}; funded ${fmt(funded0, d)} -> ${fmt(funded1, d)}; shares ${shares0} -> ${shares1}`;
-  n.restored = await e.settle();
-  const ok = c.ok && ev !== undefined && defFinal === 0n && covered === (defAfter + RAY - 1n) / RAY && burned > 0n && shares0 - shares1 === burned && eq(registered, cs);
-  return {
-    ok,
-    detail: ok ? `deficit of ${fmt(covered, d)} ${e.sym(m.debtAsset)} covered by the ${name} First-Loss Reserve, ${burned} Hub shares burned` : "deficit not fully covered, or the First-Loss Reserve's shares did not fall by the shares burned",
-  };
-}
-
-// ─── 9. Debt reserve covered by another Hub's First-Loss Reserve (refused) ───
-
-/**
- * `RiskModule.setDebtReserve` takes a First-Loss Reserve only of the reserve's own Hub and asset. Simulated through
- * the AccessManager as the governance Safe after the delay (snapshot reverted): an unregistered reserve of a listed
- * Spoke, with another Hub's First-Loss Reserve of the same asset when one exists, else of another asset.
- */
-async function foreignFirstLossReserve(e: Env) {
-  const m = e.market("uni-USDC-USDT-100");
-  const n = e.numbers;
-  const layers = e.ctx.manifest.coverage.firstLossReserves as { address: Address; hub: Address; asset: Address; hubLabel: string; symbol: string }[];
-  let pick: { spoke: Address; reserveId: bigint; layer: (typeof layers)[number]; riskModule: Address; how: string } | undefined;
-  for (const x of e.markets) {
-    if (pick?.how === "same asset") break;
-    const count = (await e.read(x.spoke, aaveV4SpokeAbi, "getReserveCount")) as bigint;
-    for (let id = 0n; id < count && pick?.how !== "same asset"; id++) {
-      if (!/^0x0+$/.test((await e.read(x.riskModule, riskModuleAbi, "getDebtReserve", [x.spoke, id])).hub)) continue;
-      const r = await e.read(x.spoke, aaveV4SpokeAbi, "getReserve", [id]);
-      const same = layers.find((l) => eq(l.asset, r.underlying) && !eq(l.hub, r.hub));
-      if (same) pick = { spoke: x.spoke, reserveId: id, layer: same, riskModule: x.riskModule, how: "same asset" };
-      else if (!pick) {
-        const other = layers.find((l) => !eq(l.hub, r.hub));
-        if (other) pick = { spoke: x.spoke, reserveId: id, layer: other, riskModule: x.riskModule, how: "another asset" };
-      }
-    }
-  }
-  if (!pick) throw new StepError("no unregistered reserve on a listed Spoke, or no First-Loss Reserve of another Hub");
-  const [isMember, delay] = (await e.read(e.accessManager, accessManagerAbi, "hasRole", [GOVERNANCE_ROLE, e.ctx.actors.governanceSafe])) as readonly [boolean, number];
-  n.role = `governance Safe holds AVANA_GOVERNANCE_ROLE ${isMember} (delay ${delay} s)`;
-  const data = encodeFunctionData({ abi: riskModuleAbi, functionName: "setDebtReserve", args: [pick.spoke, pick.reserveId, pick.layer.address] });
-  const r = await e.governanceSimulate(pick.riskModule, data);
-  n.setDebtReserve = `reserve ${pick.reserveId} on ${pick.spoke} with the ${pick.layer.hubLabel}/${pick.layer.symbol} First-Loss Reserve (${pick.how}) on ${m.name}'s RiskModule ${pick.riskModule === m.riskModule ? "" : `(${pick.riskModule}) `}: ${r.reverted ? `reverted ${r.name}` : "SUCCEEDED"}`;
-  const ok = isMember && r.reverted && r.name.startsWith("InvalidFirstLossReserve");
-  return { ok, detail: ok ? "a First-Loss Reserve of another Hub refused with InvalidFirstLossReserve" : "a First-Loss Reserve of another Hub was not refused with InvalidFirstLossReserve" };
 }
 
 // ─── Export ───
@@ -1389,7 +1317,6 @@ export function marketScenarios(ctx: ScenarioContext): Scenario[] {
     s("keeper liquidates through the LiquidationModule on a Uniswap pool and on a Slipstream pool", keeperLiquidations),
     s("keeper liquidates a borrower the USDC issuer has blocked on a Uniswap v4 market", uniswapV4BlockedBorrowerLiquidation),
     s("self-liquidation attempt by the borrower", selfLiquidation),
-    s("deficit after a 90 % crash and First-Loss Reserve coverage", deficitCoverage),
-    s("debt reserve with another Hub's First-Loss Reserve (must revert)", foreignFirstLossReserve),
+    s("deficit after a 90 % crash without a mandatory backstop", uncoveredDeficit),
   ];
 }

@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {IAaveV4Spoke} from "../../../src/dependencies/aave/IAaveV4Spoke.sol";
+import {IRiskModule} from "../../../src/interfaces/IRiskModule.sol";
 import {AdapterTestHub, AdapterTestRiskModule, AdapterTestSpoke} from "./AaveAdapterTestMocks.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
@@ -14,6 +15,9 @@ contract LiquidationTestRiskModule is AdapterTestRiskModule {
     uint256 public feeShareBps;
     address public feeRecipient;
     mapping(address spoke => mapping(uint256 reserveId => address)) internal _feeRecipients;
+    mapping(address spoke => mapping(uint256 reserveId => address)) internal _settlers;
+    address internal _deficitHub;
+    uint256 internal _deficitAssetId;
 
     constructor(
         address lpVault
@@ -43,6 +47,32 @@ contract LiquidationTestRiskModule is AdapterTestRiskModule {
         address recipient
     ) external {
         _feeRecipients[spoke][reserveId] = recipient;
+    }
+
+    function setDeficitSettler(
+        address spoke,
+        uint256 reserveId,
+        address settler,
+        address deficitHub,
+        uint256 assetId
+    ) external {
+        _settlers[spoke][reserveId] = settler;
+        (_deficitHub, _deficitAssetId) = (deficitHub, assetId);
+    }
+
+    function deficitSettler(
+        address spoke,
+        uint256 reserveId
+    ) external view returns (address) {
+        return _settlers[spoke][reserveId];
+    }
+
+    /// @dev The debt reserve as the LiquidationModule's settlement reads it: the Hub and asset ID the test set.
+    function getDebtReserve(
+        address,
+        uint256
+    ) external view returns (IRiskModule.DebtReserve memory d) {
+        (d.hub, d.assetId) = (_deficitHub, _deficitAssetId);
     }
 
     function liquidationFeeRecipient(
@@ -128,5 +158,51 @@ contract LiquidationTestSpoke is AdapterTestSpoke {
             deficit[debtReserveId] += owed - repaid;
             debt[user][debtReserveId] = 0;
         }
+    }
+}
+
+/// @notice The Hub's deficit read the settlement makes, answered from the test Spoke's deficit of the debt reserve.
+contract DeficitTestHub {
+    function getSpokeDeficitRay(
+        uint256 assetId,
+        address spoke
+    ) external view returns (uint256) {
+        return LiquidationTestSpoke(spoke).deficit(assetId) * 1e27;
+    }
+}
+
+/// @notice An Umbrella stand-in that records `settle`, or reverts, or burns all the gas it is given.
+contract DeficitTestSettler {
+    enum Mode {
+        Record,
+        Revert,
+        BurnGas
+    }
+
+    Mode public mode;
+    uint256 public calls;
+    address public lastHub;
+    uint256 public lastAssetId;
+    address public lastSpoke;
+    uint256 public gasReceived;
+
+    function setMode(
+        Mode m
+    ) external {
+        mode = m;
+    }
+
+    function settle(
+        address hub,
+        uint256 assetId,
+        address spoke
+    ) external {
+        gasReceived = gasleft();
+        if (mode == Mode.Revert) revert("settle failed");
+        if (mode == Mode.BurnGas) {
+            while (true) {}
+        }
+        ++calls;
+        (lastHub, lastAssetId, lastSpoke) = (hub, assetId, spoke);
     }
 }

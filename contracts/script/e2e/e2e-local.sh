@@ -37,8 +37,8 @@ export AVANA_NETWORK=anvil
 PORT="${E2E_PORT:-8545}"
 export RPC_ANVIL="http://127.0.0.1:${PORT}"
 OUT="$CONTRACTS/deployments-local/anvil"
-LOG="$OUT/logs"
-STATUS="$OUT/e2e-status.json"
+LOG="${E2E_LOG_DIR:-$(node -e 'const fs=require("node:fs"),p=require("node:path"),os=require("node:os");process.stdout.write(fs.mkdtempSync(p.join(os.tmpdir(),"avana-rehearsal-")).replaceAll("\\","/"))')}"
+STATUS="${E2E_STATUS_PATH:-$LOG/e2e-status.json}"
 STEPS="${E2E_STEPS:-deploy day2 exotic hostile manifest services scenarios}"
 # E2E_RESUME=<step name> reloads the anvil state the last run saved (anvil-state.json) and runs the deploy steps from
 # that one on, keeping the earlier outputs: a failed step is fixed and rerun without redeploying the whole world.
@@ -278,9 +278,6 @@ if [[ " $STEPS " == *" deploy "* ]]; then
     run_script 02-test-world &&
     run_script 03-avana &&
     run_script 06-aave-deployment-aip &&
-    run_script 07-deploy-first-loss-reserves &&
-    run_script 08-aave-loss-layers-aip &&
-    run_script 07-fund-first-loss-reserves &&
     run_script 09-listing-setup &&
     advance 432001 wait-listing-setup &&
     run_script 09-execute-listing-setup &&
@@ -308,9 +305,6 @@ grow() { # phase "generator [args]" config
   PHASE="$1:"
   run_script 01-aave-v4 &&
     run_script 06-aave-deployment-aip &&
-    run_script 07-deploy-first-loss-reserves &&
-    run_script 08-aave-loss-layers-aip &&
-    run_script 07-fund-first-loss-reserves &&
     run_script 09-listing-setup &&
     advance 432001 "${PHASE}wait-listing-setup" &&
     run_script 09-execute-listing-setup &&
@@ -351,8 +345,7 @@ fi
 if [ -n "$GROW_FAILED" ]; then
   record rerun not-run "the $GROW_FAILED phase failed: fix it and resume (E2E_RESUME) before every step runs again"
 elif [ -n "$GREW" ]; then
-  for s in 01-aave-v4 06-aave-deployment-aip 07-deploy-first-loss-reserves 08-aave-loss-layers-aip \
-    07-fund-first-loss-reserves 09-listing-setup 09-listing-markets 09-vault-tokens 10-aave-markets-aip \
+  for s in 01-aave-v4 06-aave-deployment-aip 09-listing-setup 09-listing-markets 09-vault-tokens 10-aave-markets-aip \
     09-listing-activate 11-fund-keepers; do run_idle "$s" || break; done
 fi
 
@@ -360,7 +353,7 @@ fi
 # snapshot, which is reverted afterwards, and must be refused at some step with the expected error. A case that lists
 # is a finding. Steps that pass before the refusal are reverted too.
 HOSTILE_FLOW=(01-aave-v4 06-aave-deployment-aip
-  07-deploy-first-loss-reserves 08-aave-loss-layers-aip 07-fund-first-loss-reserves 09-listing-setup @432001
+  09-listing-setup @432001
   09-execute-listing-setup 09-listing-markets @432001
   09-execute-listing-markets 09-vault-tokens 10-aave-markets-aip 09-listing-activate @432001 09-execute-listing-activate)
 # The outputs a hostile case may rewrite, kept and put back with tar (Git Bash on Windows has no rsync): every entry of

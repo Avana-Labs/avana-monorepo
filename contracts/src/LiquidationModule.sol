@@ -4,7 +4,9 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {AccountProxy} from "./AccountProxy.sol";
+import {IAaveV4Hub} from "./dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Spoke} from "./dependencies/aave/IAaveV4Spoke.sol";
+import {IDeficitSettler} from "./interfaces/IDeficitSettler.sol";
 import {ILPOracle} from "./interfaces/ILPOracle.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
 import {ILiquidationModule} from "./interfaces/ILiquidationModule.sol";
@@ -37,6 +39,9 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
 
     /// @dev An emptied account's position left with at most `cap / DUST_DIVISOR + 2` units of worth is unwound whole.
     uint256 internal constant DUST_DIVISOR = 1e9;
+
+    /// @inheritdoc ILiquidationModule
+    uint256 public constant override SETTLEMENT_GAS = 1_500_000;
 
     /// @dev One position of the plan, before ordering.
     struct Candidate {
@@ -95,6 +100,9 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         AaveConfigLogic.checkBacking(LP_VAULT, p.marketId, m.vaultToken);
         _settleRemintEntitlement(p.account, p.marketId, m.vaultToken, r.creditUnwound, r.seized, true);
         _payout(p, r, recipient);
+        // A liquidation that empties the account records its remaining debt as a Hub deficit in Aave's call. Settling
+        // it here leaves no block in which stakers can leave between the deficit and the slash.
+        if (emptied) _settleDeficit(m.spoke, p.debtReserveId);
 
         // forge-lint: disable-start(reentrancy-events)
         emit Liquidated(
@@ -145,6 +153,24 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
     }
 
     // ─── Internals ───
+
+    /// @dev Asks the debt reserve's Umbrella, if any, to settle a recorded deficit. The liquidator must leave it
+    /// `SETTLEMENT_GAS`, so the call cannot be starved; a settlement that still fails never blocks the liquidation.
+    function _settleDeficit(
+        address spoke,
+        uint256 debtReserveId
+    ) internal {
+        address settler = IRiskModule(RISK_MODULE).deficitSettler(spoke, debtReserveId);
+        if (settler == address(0)) return;
+        IRiskModule.DebtReserve memory d = IRiskModule(RISK_MODULE).getDebtReserve(spoke, debtReserveId);
+        if (IAaveV4Hub(d.hub).getSpokeDeficitRay(d.assetId, spoke) == 0) return;
+        // A call gets at most 63/64 of the gas left.
+        if (gasleft() < (SETTLEMENT_GAS * 64) / 63 + 10_000) revert InsufficientSettlementGas(SETTLEMENT_GAS);
+        try IDeficitSettler(settler).settle{gas: SETTLEMENT_GAS}(d.hub, d.assetId, spoke) {}
+        catch {
+            emit DeficitSettlementFailed(spoke, debtReserveId, settler);
+        }
+    }
 
     function _checkAccountAdapter(
         address account,

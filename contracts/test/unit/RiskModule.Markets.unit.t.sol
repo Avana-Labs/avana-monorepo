@@ -1038,6 +1038,37 @@ contract RiskModuleMarketsUnitTest is Test {
         assertEq(rm.liquidationFeeRecipient(address(spoke), reserveId), initial);
     }
 
+    // ─── Deficit settler ───
+
+    function test_setDeficitSettler() public {
+        (, uint256 reserveId) = _debtSetup();
+        RiskTestSettler umbrella = new RiskTestSettler();
+
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidDeficitSettler.selector, address(umbrella)));
+        rm.setDeficitSettler(address(spoke), reserveId, address(umbrella));
+
+        umbrella.setCovered(address(hub), 5, address(spoke));
+        vm.expectEmit(address(rm));
+        emit IRiskModule.DeficitSettlerSet(address(spoke), reserveId, address(umbrella));
+        rm.setDeficitSettler(address(spoke), reserveId, address(umbrella));
+        assertEq(rm.deficitSettler(address(spoke), reserveId), address(umbrella));
+
+        rm.setDeficitSettler(address(spoke), reserveId, address(0));
+        assertEq(rm.deficitSettler(address(spoke), reserveId), address(0), "zero turns it off");
+    }
+
+    function test_setDeficitSettler_refusesAnUnlistedReserve() public {
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveNotListed.selector, address(spoke), 9));
+        rm.setDeficitSettler(address(spoke), 9, address(0));
+    }
+
+    function test_setDeficitSettler_restricted() public {
+        (, uint256 reserveId) = _debtSetup();
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, stranger));
+        rm.setDeficitSettler(address(spoke), reserveId, address(0));
+    }
+
     // ─── Fee and keepers ───
 
     function test_setFee() public {
@@ -1109,5 +1140,26 @@ contract RiskModuleMarketsUnitTest is Test {
         assertEq(rm.MAX_KEEPERS(), 16);
         assertEq(rm.MAX_FEE_SHARE_BPS(), 5000);
         assertEq(rm.MIN_BAND_SPACINGS(), 4);
+    }
+}
+
+/// @notice An Umbrella stand-in for `setDeficitSettler`: covers what the test says.
+contract RiskTestSettler {
+    mapping(bytes32 => bool) internal _covered;
+
+    function setCovered(
+        address hub,
+        uint256 assetId,
+        address spoke
+    ) external {
+        _covered[keccak256(abi.encode(hub, assetId, spoke))] = true;
+    }
+
+    function isSpokeCovered(
+        address hub,
+        uint256 assetId,
+        address spoke
+    ) external view returns (bool) {
+        return _covered[keccak256(abi.encode(hub, assetId, spoke))];
     }
 }

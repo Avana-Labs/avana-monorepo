@@ -12,7 +12,6 @@ import {AvanaRoles} from "../../src/AvanaRoles.sol";
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Oracle} from "../../src/dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
-import {IFirstLossReserve} from "../../src/interfaces/IFirstLossReserve.sol";
 import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
 import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {BandMath} from "../../src/libraries/BandMath.sol";
@@ -178,7 +177,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         assertTrue(vm.parseJsonAddressArray(avana, ".flashloanRepays")[0].code.length != 0, "FlashloanRepay deployed");
 
         _checkAccess(manager, rm);
-        _checkCoverage(rm);
+        _checkLaunchWithoutCoverage(rm);
         address[2] memory pools = [address(stablePool), address(daiPool)];
         uint16[2] memory ltvs = [uint16(9000), uint16(8500)];
         // The higher of the two tokens' max bonus on the reference Spoke: USDC/USDT 4.5%, DAI/USDC DAI's 5%.
@@ -209,11 +208,6 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     function _runSteps() private {
         _run("00-factories", "00_Factories.s.sol:Factories");
         _run("03-avana", "03_DeployAvana.s.sol:DeployAvana");
-        vm.setEnv("AVANA_COVERAGE_STEP", "deploy");
-        _run("07-deploy-first-loss-reserves", "07_DeployFirstLossReserves.s.sol:DeployFirstLossReserves");
-        _run("08-aave-loss-layers-aip", "08_AaveLossLayersPayload.s.sol:AaveLossLayersPayload");
-        vm.setEnv("AVANA_COVERAGE_STEP", "fund");
-        _run("07-fund-first-loss-reserves", "07_DeployFirstLossReserves.s.sol:DeployFirstLossReserves");
         _governed("setup", "listing-setup");
         _governed("markets", "listing-markets");
         vm.setEnv("AVANA_LISTING_STEP", "vault-tokens");
@@ -328,23 +322,10 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         assertFalse(steward, "the risk steward cannot list");
     }
 
-    function _checkCoverage(
+    function _checkLaunchWithoutCoverage(
         IRiskModule rm
     ) private view {
-        string memory coverage = vm.readFile(_out("coverage"));
-        address flr = vm.parseJsonAddressArray(coverage, ".avanaLayers")[0];
-        address offset = vm.parseJsonAddressArray(coverage, ".daoOffsets")[0];
-        assertEq(IFirstLossReserve(offset).FIRST_LOSS_LAYER(), flr, "the DAO offset stands behind Avana's layer");
-        assertTrue(IFirstLossReserve(flr).isAllowedSpoke(aave.cdpSpoke), "the CDP Spoke is allowed");
-        assertGe(IFirstLossReserve(flr).fundedBalance(), IFirstLossReserve(flr).minimum(), "funded to its minimum");
-        IAccessManagerOps aaveManager = IAccessManagerOps(aave.accessManager);
-        (bool member, uint32 delay) = aaveManager.hasRole(503, address(executor));
-        assertTrue(member, "the executor holds the withdraw role");
-        assertEq(delay, WITHDRAW_DELAY, "withdraw executes 14 days after scheduling");
-        assertEq(aaveManager.getTargetFunctionRole(flr, IFirstLossReserve.withdraw.selector), 503, "withdraw role");
-        (bool eliminator,) = aaveManager.hasRole(HUB_DEFICIT_ELIMINATOR_ROLE, flr);
-        assertTrue(eliminator, "the layer eliminates deficits");
-
+        assertFalse(vm.exists(_out("coverage")), "the launch recipe creates no legacy reserve output");
         uint256 debtReserve = IAaveV4Spoke(aave.cdpSpoke).getReserveId(aave.hub, ghoAssetId);
         assertEq(
             rm.getDebtReserve(aave.cdpSpoke, debtReserve).firstLossReserve,

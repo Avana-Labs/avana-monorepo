@@ -95,7 +95,7 @@ export function UmbrellaRiskMetrics({ entry }: { entry: UmbrellaEntry }) {
         [
           "Avana Deficits Offset",
           formatCompactUsd(usd(entry, market.offset)),
-          "The configured first-loss amount for the eligible Spokes. Settlement also requires funded debt assets.",
+          "First-loss amount for the eligible Spokes, backed by the funded escrow and paid in the liquidation that records a loss.",
         ],
         [
           "Recorded deficit",
@@ -133,19 +133,19 @@ export function UmbrellaSurfaceDetails({
     [
       "Avana Deficits Offset",
       formatCompactUsd(usd(entry, market.offset)),
-      "Configured offset for the eligible Spokes. Operators settle losses in the debt asset.",
+      "First-loss amount for the eligible Spokes, backed by the funded escrow and paid in the liquidation that records a loss.",
       "text-brand",
     ],
     [
-      "Offset wallet balance",
+      "Funded offset escrow",
       formatCompactUsd(usd(entry, market.offsetBalance)),
-      "Debt assets currently held by the configured offset wallets.",
+      "Aave supply the Umbrella holds for the offset. Offsets can never exceed it, and withdrawals wait 22 days.",
       "",
     ],
     [
       "Slashable stake",
       formatCompactUsd(usd(entry, market.staked)),
-      "Current staking assets, including capital in cooldown.",
+      "Staked Aave supply, valued in the hub asset and still earning supply interest, including capital in cooldown.",
       "",
     ],
     [
@@ -163,7 +163,7 @@ export function UmbrellaSurfaceDetails({
     [
       "Pending settlement",
       formatCompactUsd(usd(entry, market.pending)),
-      "Loss already assigned to slashed capital and awaiting settlement.",
+      "Loss assigned to slashed stake that could not be settled in the same transaction, awaiting manual settlement.",
       "",
     ],
     [
@@ -175,7 +175,7 @@ export function UmbrellaSurfaceDetails({
     [
       "Coverage",
       t(market.active ? "Active" : "Inactive"),
-      "Coverage and fee routing must be configured for every Spoke in this market.",
+      "Coverage, fee routing and settlement in the liquidation must be configured for every Spoke in this market.",
       market.active ? "text-success" : "text-warning",
     ],
   ]

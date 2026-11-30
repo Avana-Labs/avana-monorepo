@@ -31,6 +31,19 @@ export const liquidationModuleAbi = [
   },
   {
     "type": "function",
+    "name": "SETTLEMENT_GAS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "consumeRemintEntitlement",
     "inputs": [
       {
@@ -255,6 +268,31 @@ export const liquidationModuleAbi = [
   },
   {
     "type": "event",
+    "name": "DeficitSettlementFailed",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "debtReserveId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "settler",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "FeePaid",
     "inputs": [
       {
@@ -373,6 +411,17 @@ export const liquidationModuleAbi = [
       },
       {
         "name": "minimum",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "InsufficientSettlementGas",
+    "inputs": [
+      {
+        "name": "required",
         "type": "uint256",
         "internalType": "uint256"
       }

@@ -76,6 +76,8 @@ interface ILiquidationModule {
     error InvalidDeployment();
     /// @notice Only the account's adapter can settle or spend its remint entitlement.
     error NotAccountAdapter(address account, uint256 marketId, address caller);
+    /// @notice A liquidation that records a deficit with an Umbrella to settle it must leave it this much gas.
+    error InsufficientSettlementGas(uint256 required);
     /// @notice Removing credit would use headroom reserved for remints.
     error UnbackedRemintEntitlements(uint256 marketId, uint256 reserved, uint256 headroom);
 
@@ -91,6 +93,9 @@ interface ILiquidationModule {
         uint256 amount0,
         uint256 amount1
     );
+    /// @notice The debt reserve's Umbrella could not settle the deficit this liquidation recorded. Anyone can retry with
+    /// its permissionless `settle`.
+    event DeficitSettlementFailed(address indexed spoke, uint256 indexed debtReserveId, address indexed settler);
     /// @notice Avana's share of a liquidation's bonus was paid in the pool's tokens.
     event FeePaid(
         address indexed account,
@@ -109,6 +114,9 @@ interface ILiquidationModule {
     function liquidate(
         LiquidationParams calldata p
     ) external returns (LiquidationResult memory r);
+
+    /// @notice Gas the LiquidationModule gives the Umbrella's `settle` after a liquidation that records a deficit.
+    function SETTLEMENT_GAS() external view returns (uint256);
 
     /// @notice Vault-token units this account may remint against retained liquidation credit in the market.
     function remintEntitlement(

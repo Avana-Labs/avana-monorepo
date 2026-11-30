@@ -145,6 +145,8 @@ interface IRiskModule {
     error DebtReserveExists(address spoke, uint256 reserveId);
     /// @notice The First-Loss Reserve does not belong to the reserve's Hub and asset, or another one already does.
     error InvalidFirstLossReserve(address firstLossReserve);
+    /// @notice The Umbrella does not cover the Spoke for the debt reserve's Hub asset.
+    error InvalidDeficitSettler(address settler);
     /// @notice No keeper is registered, so no borrowing.
     error NoActiveKeeper();
     /// @notice `addKeeper` of zero or a keeper, or `removeKeeper` of a non-keeper.
@@ -192,6 +194,8 @@ interface IRiskModule {
     event FeeSet(uint256 shareBps, address indexed recipient);
     /// @notice The receiver for one Spoke's debt reserve changed. Zero restores the default.
     event LiquidationFeeRecipientSet(address indexed spoke, uint256 indexed reserveId, address indexed recipient);
+    /// @notice The Umbrella that settles a Spoke debt reserve's deficits after liquidation changed. Zero turns it off.
+    event DeficitSettlerSet(address indexed spoke, uint256 indexed reserveId, address indexed settler);
     /// @notice A keeper was added.
     event KeeperAdded(address indexed keeper);
     /// @notice A keeper was removed.
@@ -273,6 +277,16 @@ interface IRiskModule {
         address spoke,
         uint256 reserveId,
         address recipient
+    ) external;
+
+    /// @notice Names the Umbrella the LiquidationModule asks to settle a Spoke debt reserve's deficit right after a
+    /// liquidation that records one. Zero turns it off.
+    /// @dev Restricted. Reverts `DebtReserveNotListed` for an unregistered reserve and `InvalidDeficitSettler` unless
+    /// the Umbrella covers the Spoke for the reserve's Hub asset.
+    function setDeficitSettler(
+        address spoke,
+        uint256 reserveId,
+        address settler
     ) external;
 
     /// @notice Adds a keeper.
@@ -371,6 +385,12 @@ interface IRiskModule {
         address spoke,
         uint256 reserveId
     ) external view returns (address recipient);
+
+    /// @notice The Umbrella that settles a Spoke debt reserve's deficits, or zero.
+    function deficitSettler(
+        address spoke,
+        uint256 reserveId
+    ) external view returns (address settler);
 
     /// @notice Whether `account` is a keeper.
     function isKeeper(

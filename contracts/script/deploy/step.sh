@@ -17,9 +17,7 @@
 #                                 LiquidationModule, AaveAdapter, FlashloanRepay, operator FlashLiquidators), every
 #                                 role, the admin handed to the DAO (Aave governance executor)
 #   06-aave-deployment-aip        AAVE  debt assets, Lend and CDP Spokes, bootstrap supply, FLASH_BORROWER
-#   07-deploy-first-loss-reserves     Avana's First-Loss Reserve and the DAO Deficit Offset of each (Hub, debt asset)
-#   08-aave-loss-layers-aip       AAVE  both layers on their Hub, deficit eliminator, roles (withdraw 14 days), minimums
-#   07-fund-first-loss-reserves       Avana Labs funds its reserves to their minimums
+#   Steps 07 and 08 are explicit legacy reserve rehearsals, not launch prerequisites.
 #   09-listing-setup              CDP Spokes, approved debt reserves, default fee recipient and keepers (timelock)
 #   09-execute-listing-setup
 #   09-listing-markets            listPool: each pool as a Full range and a Custom range market (timelock)

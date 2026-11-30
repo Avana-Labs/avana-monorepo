@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: BUSL-1.1
+pragma solidity 0.8.28;
+
+// Copyright (c) 2026 Avana Labs
+
+import {IAaveV4Hub} from "../../dependencies/aave/IAaveV4Hub.sol";
+import {IAaveV4Oracle} from "../../dependencies/aave/IAaveV4Oracle.sol";
+import {IAaveV4PriceFeed} from "../../dependencies/aave/IAaveV4PriceFeed.sol";
+import {IAaveV4Spoke} from "../../dependencies/aave/IAaveV4Spoke.sol";
+import {IUmbrellaConfigurationBase} from "../interfaces/IUmbrellaConfigurationBase.sol";
+import {IUmbrellaConfigurationV4} from "../interfaces/IUmbrellaConfigurationV4.sol";
+import {UmbrellaMath} from "./UmbrellaMath.sol";
+import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+
+/// @title AvanaUmbrellaLogic
+/// @notice AvanaUmbrella's slashing amounts and the movement of funds into the `Hub`, run by delegatecall so the
+/// Umbrella stays within EIP-170. It writes no storage: the Umbrella keeps all deficit accounting.
+library AvanaUmbrellaLogic {
+    using SafeERC20 for IERC20;
+    using UmbrellaMath for uint256;
+
+    /// @notice The stake to slash for `newDeficit` and the slashing fee on top. A stake of the hub asset or of its
+    /// `TokenizationSpoke` shares is settled in the slashing call, so it also pays the few wei of `Hub` share rounding
+    /// and is valued without an oracle (shares rounded up); any other asset is priced by its oracle as Aave's
+    /// `UmbrellaSpoke` does.
+    function amountToSlash(
+        address hub,
+        uint256 assetId,
+        address spoke,
+        IUmbrellaConfigurationBase.SlashingConfig memory config,
+        IUmbrellaConfigurationV4.StakeKind kind,
+        uint256 newDeficit
+    ) external view returns (uint256 amount, uint256 fee) {
+        if (config.liquidationFee != 0) {
+            fee = newDeficit.percentMulDown(config.liquidationFee + UmbrellaMath.PERCENTAGE_FACTOR) - newDeficit;
+        }
+        if (kind == IUmbrellaConfigurationV4.StakeKind.Underlying) {
+            return (paymentFor(hub, assetId, newDeficit) + fee, fee);
+        }
+        if (kind == IUmbrellaConfigurationV4.StakeKind.HubShares) {
+            uint256 assets = paymentFor(hub, assetId, newDeficit) + fee;
+            return (IERC4626(IERC4626(config.umbrellaStake).asset()).previewWithdraw(assets), fee);
+        }
+        int256 answer = IAaveV4PriceFeed(config.umbrellaStakeUnderlyingOracle).latestAnswer();
+        require(answer > 0, IUmbrellaConfigurationBase.InvalidOraclePrice());
+        uint256 reserveId = IAaveV4Spoke(spoke).getReserveId(hub, assetId);
+        // forge-lint: disable-next-line(unsafe-typecast)
+        amount = (IAaveV4Oracle(IAaveV4Spoke(spoke).ORACLE()).getReservePrice(reserveId) * (newDeficit + fee))
+            / uint256(answer);
+    }
+
+    /// @notice The underlying the `Hub` must receive so `add()` mints at least the shares eliminating `amount` burns:
+    /// `eliminateDeficit` rounds the shares it burns up, `add` rounds the shares it mints down.
+    function paymentFor(
+        address hub,
+        uint256 assetId,
+        uint256 amount
+    ) public view returns (uint256) {
+        return IAaveV4Hub(hub).previewAddByShares(assetId, IAaveV4Hub(hub).previewRemoveByAssets(assetId, amount));
+    }
+
+    /// @notice Adds slashed funds held by the Umbrella to the `Hub` as its own supply: what eliminating `covered` needs,
+    /// or all of it if less. `TokenizationSpoke` shares are redeemed first; if the `Hub` cannot pay them out now they go
+    /// to `recipient` and nothing is added. Anything above (the slashing fee and rounding) goes to `recipient`.
+    /// @return minted Hub shares added for the Umbrella, which it may burn to eliminate deficit.
+    /// @return forwarded Whether the shares were forwarded unredeemed.
+    function addSlashedFunds(
+        address hub,
+        uint256 assetId,
+        IUmbrellaConfigurationV4.StakeKind kind,
+        address umbrellaStake,
+        uint256 received,
+        uint256 covered,
+        address recipient
+    ) external returns (uint256 minted, bool forwarded) {
+        (address underlying,) = IAaveV4Hub(hub).getAssetUnderlyingAndDecimals(assetId);
+        uint256 assets = received;
+        if (kind == IUmbrellaConfigurationV4.StakeKind.HubShares) {
+            address shares = IERC4626(umbrellaStake).asset();
+            try IERC4626(shares).redeem(received, address(this), address(this)) returns (uint256 redeemed) {
+                assets = redeemed;
+            } catch {
+                IERC20(shares).safeTransfer(recipient, received);
+                return (0, true);
+            }
+        }
+        uint256 needed = covered == 0 ? 0 : paymentFor(hub, assetId, covered);
+        uint256 toAdd = assets < needed ? assets : needed;
+        if (assets > toAdd) IERC20(underlying).safeTransfer(recipient, assets - toAdd);
+        if (toAdd == 0) return (0, false);
+        // `Hub` expects the underlying to be transferred before the `add()` call
+        IERC20(underlying).safeTransfer(hub, toAdd);
+        minted = IAaveV4Hub(hub).add(assetId, toAdd);
+    }
+
+    /// @notice Pulls `amount` of underlying from `payer` into the `Hub` as the Umbrella's supply.
+    function addFunding(
+        address hub,
+        uint256 assetId,
+        uint256 amount,
+        address payer
+    ) external returns (uint256 shares) {
+        (address underlying,) = IAaveV4Hub(hub).getAssetUnderlyingAndDecimals(assetId);
+        // `Hub` expects the underlying to be transferred before the `add()` call
+        IERC20(underlying).safeTransferFrom(payer, hub, amount);
+        shares = IAaveV4Hub(hub).add(assetId, amount);
+    }
+
+    /// @notice Pulls from `payer` the underlying worth the shares eliminating `amount` burns (rounded up) and adds it to
+    /// the `Hub`, so `add()` mints at least the shares the elimination burns. The payer can pay a few wei above `amount`.
+    function addPayment(
+        address hub,
+        uint256 assetId,
+        uint256 amount,
+        address payer
+    ) external {
+        (address underlying,) = IAaveV4Hub(hub).getAssetUnderlyingAndDecimals(assetId);
+        uint256 assetsToAdd = paymentFor(hub, assetId, amount);
+        IERC20(underlying).safeTransferFrom(payer, hub, assetsToAdd);
+        IAaveV4Hub(hub).add(assetId, assetsToAdd);
+    }
+}

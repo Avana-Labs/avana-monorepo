@@ -5,6 +5,7 @@ pragma solidity 0.8.28;
 
 import {IAaveV4Hub} from "./dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Spoke} from "./dependencies/aave/IAaveV4Spoke.sol";
+import {IDeficitSettler} from "./interfaces/IDeficitSettler.sol";
 import {IFirstLossReserve} from "./interfaces/IFirstLossReserve.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
 import {IRiskModule} from "./interfaces/IRiskModule.sol";
@@ -251,6 +252,23 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     }
 
     /// @inheritdoc IRiskModule
+    function setDeficitSettler(
+        address spoke,
+        uint256 reserveId,
+        address settler
+    ) external override restricted {
+        DebtReserve memory d = _debtReserves[spoke][reserveId];
+        if (d.hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
+        if (settler != address(0) && !IDeficitSettler(settler).isSpokeCovered(d.hub, d.assetId, spoke)) {
+            revert InvalidDeficitSettler(settler);
+        }
+        _deficitSettlers[spoke][reserveId] = settler;
+        // Restricted to a governance role: the call before this event is a read of the named Umbrella.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit DeficitSettlerSet(spoke, reserveId, settler);
+    }
+
+    /// @inheritdoc IRiskModule
     function addKeeper(
         address keeper
     ) external override restricted {
@@ -396,6 +414,14 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     ) external view override returns (address) {
         address recipient = _liquidationFeeRecipients[spoke][reserveId];
         return recipient == address(0) ? _feeRecipient : recipient;
+    }
+
+    /// @inheritdoc IRiskModule
+    function deficitSettler(
+        address spoke,
+        uint256 reserveId
+    ) external view override returns (address) {
+        return _deficitSettlers[spoke][reserveId];
     }
 
     /// @inheritdoc IRiskModule

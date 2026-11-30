@@ -10,6 +10,8 @@ const deployment = z.object({
   umbrella: address,
   rewardsController: address,
   stakeToken: address,
+  /** Aave V4 TokenizationSpoke of the hub asset: stakers stake its supply shares. */
+  tokenizationSpoke: address,
   hub: address,
   asset: address,
   assetId: id,
