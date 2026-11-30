@@ -2,7 +2,8 @@ import { cleanup, render, screen } from "@testing-library/react"
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const state = vi.hoisted(() => ({ pathname: "/", isSignedIn: false }))
+const state = vi.hoisted(() => ({ pathname: "/", isSignedIn: false, isDesktop: false }))
+vi.mock("@/app/lib/use-media-query", () => ({ useMediaQuery: () => state.isDesktop }))
 
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({
@@ -37,9 +38,17 @@ import { ProductRuntimeProviders } from "../product-runtime-providers"
 afterEach(() => {
   cleanup()
   state.isSignedIn = false
+  state.isDesktop = false
 })
 
 describe("ProductRuntimeProviders for guests", () => {
+  it.each(["/borrow/markets/usdc-usdt", "/borrow/assets/usdc", "/lend/markets/usdc"])("provides the actual desktop action session on %s", async (pathname) => {
+    state.pathname = pathname
+    state.isDesktop = true
+    render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
+    expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")
+  })
+
   it.each(["/", "/ask"])("starts without a product session on %s", (pathname) => {
     state.pathname = pathname
     render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)

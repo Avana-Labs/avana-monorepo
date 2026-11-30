@@ -3,6 +3,7 @@
 import * as React from "react"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { priceKey } from "./format"
 
 /**
@@ -98,10 +99,14 @@ export function TokenPricesProvider({
   children,
   initialPrices,
   realtime = true,
+  publicMarket = false,
+  deferRealtime = false,
 }: {
   children: React.ReactNode
   initialPrices?: Record<string, number>
   realtime?: boolean
+  publicMarket?: boolean
+  deferRealtime?: boolean
 }) {
   // Base context = the server-seeded live oracle prices (fetched once during SSR, keys in
   // `priceKey` form). This is what makes CLIENT-rendered prices live even though the realtime
@@ -118,7 +123,7 @@ export function TokenPricesProvider({
   if (!realtime || !hasConvexClient || isLighthouseAuditMode()) {
     return <TokenPricesContext.Provider value={seed}>{children}</TokenPricesContext.Provider>
   }
-  return <RealtimeTokenPrices seed={seed}>{children}</RealtimeTokenPrices>
+  return <RealtimeTokenPrices seed={seed} publicMarket={publicMarket} deferRealtime={deferRealtime}>{children}</RealtimeTokenPrices>
 }
 
 /**
@@ -128,17 +133,36 @@ export function TokenPricesProvider({
  * (fallback copy + hidden resolved copy — two <main> elements, ~2x HTML) and remounted the page
  * subtree when the chunk loaded.
  */
-function RealtimeTokenPrices({ seed, children }: { seed: Record<string, number>; children: React.ReactNode }) {
+function RealtimeTokenPrices({ seed, children, publicMarket, deferRealtime }: {
+  seed: Record<string, number>
+  children: React.ReactNode
+  publicMarket: boolean
+  deferRealtime: boolean
+}) {
   const [live, setLive] = React.useState<LivePrices | null>(null)
+  const [activated, setActivated] = React.useState(false)
+  React.useEffect(() => {
+    if (!deferRealtime || activated) return
+    let cancelIdle: (() => void) | undefined
+    const start = () => { cancelIdle = scheduleIdle(() => setActivated(true)) }
+    if (document.readyState === "complete") start()
+    else window.addEventListener("load", start, { once: true })
+    return () => {
+      window.removeEventListener("load", start)
+      cancelIdle?.()
+    }
+  }, [deferRealtime, activated])
   const publish = React.useCallback((next: LivePrices) => {
     setLive((current) => (current && current.map === next.map && current.status === next.status ? current : next))
   }, [])
   return (
     <TokenPricesContext.Provider value={live?.map ?? seed}>
       <PriceStatusContext.Provider value={live?.status}>{children}</PriceStatusContext.Provider>
-      <React.Suspense fallback={null}>
-        <ConvexTokenPricesSubscriber seed={seed} onChange={publish} />
-      </React.Suspense>
+      {!deferRealtime || activated ? (
+        <React.Suspense fallback={null}>
+          <ConvexTokenPricesSubscriber seed={seed} onChange={publish} publicMarket={publicMarket} />
+        </React.Suspense>
+      ) : null}
     </TokenPricesContext.Provider>
   )
 }

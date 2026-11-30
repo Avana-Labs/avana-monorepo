@@ -12,6 +12,7 @@ import {
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { enrichDetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { useDetailMarketTransactions } from "@/app/lib/detail-page/use-detail-market-transactions"
+import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 
 type Scope = "asset" | "pool" | "lend"
 
@@ -26,7 +27,16 @@ type Props = {
   title?: string
 }
 
-export function DetailMarketTransactions({
+/** Provides live public activity when the surrounding page has no wallet runtime. */
+export function DetailMarketTransactions(props: Props) {
+  return (
+    <SiweConvexProvider>
+      <MarketTransactions {...props} />
+    </SiweConvexProvider>
+  )
+}
+
+function MarketTransactions({
   scope,
   slug,
   seedRows,

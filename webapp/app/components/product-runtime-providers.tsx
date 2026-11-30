@@ -6,6 +6,7 @@ import type { ReactNode } from "react"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
+import { useMediaQuery } from "@/app/lib/use-media-query"
 
 const ProductSessionRuntime = dynamic(() =>
   import("@/app/components/avana-session-providers").then((mod) => mod.ProductSessionRuntime),
@@ -31,8 +32,15 @@ export function ProductRuntimeProviders({
 }) {
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
-  if (!isSignedIn && !shouldUseOpenGateSession() && (["/borrow", "/lend"].some((route) => pathname === route || pathname.startsWith(`${route}/`)))) {
-    return <PublicMarketPrices initialTokenPrices={initialTokenPrices}>{children}</PublicMarketPrices>
+  const isDesktop = useMediaQuery("(min-width: 768px)", false, true)
+  const isMarketRoute = ["/borrow", "/lend"].some((route) => pathname === route || pathname.startsWith(`${route}/`))
+  const hasDesktopAction = isDesktop && isMarketRoute && pathname !== "/borrow" && pathname !== "/lend"
+  if (!isSignedIn && !shouldUseOpenGateSession() && isMarketRoute && !hasDesktopAction) {
+    return (
+      <PublicMarketPrices initialTokenPrices={initialTokenPrices} deferRealtime={pathname !== "/borrow" && pathname !== "/lend"}>
+        {children}
+      </PublicMarketPrices>
+    )
   }
 
   // Guest `/ask` owns a dedicated Convex auth boundary (SIWE or limited guest JWT).

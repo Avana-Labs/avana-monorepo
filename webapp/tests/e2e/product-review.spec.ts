@@ -84,6 +84,10 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole("main")).toBeVisible()
       await page.getByRole("tab", { name: "1W", exact: true }).click()
       await page.getByRole("tab", { name: "1M", exact: true }).click()
+      if (market.scope === "pool") {
+        await page.getByRole("button", { name: "Your position", exact: true }).click()
+        await page.getByRole("button", { name: "Supplied", exact: true }).click()
+      }
       await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }))
       const faq = page.getByRole("heading", { name: "General FAQs", exact: true }).locator("..")
       await expect(faq).toBeVisible()

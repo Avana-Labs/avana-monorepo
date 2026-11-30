@@ -126,7 +126,7 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
   // via the same read adapter the dashboard uses, so "Your position" reflects the
   // real onboarded + live debt in this asset instead of a flat $0. (D4)
   const portfolioBorrow = useDashboardBorrowLive(walletId, session)
-  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), ...(session ? [t("Your position")] : [])], [t, session != null])
+  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), t("Your position")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
@@ -136,7 +136,7 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
   // unseeded, so all three tabs agree with the live market size.
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? getAssetHeroFeed(detail.id)
-    if (session && activeMetricTab === metricTabs[3]) {
+    if (activeMetricTab === metricTabs[3]) {
       // Current value from the Convex-backed portfolio (has the onboarded debt);
       // fall back to the in-memory session only if the adapter hasn't resolved yet.
       const symbol = detail.hero.symbol.toLowerCase()
@@ -149,7 +149,7 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
       const currentValueUsd = convexValueUsd > 0 ? convexValueUsd : sessionValueUsd
       return buildWalletPositionFeed(
         currentValueUsd,
-        session?.transactionHistory
+        (session?.transactionHistory ?? [])
           .filter(
             (item) =>
               item.status === "success" &&
