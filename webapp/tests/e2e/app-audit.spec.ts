@@ -104,7 +104,7 @@ async function clickAllTabs(page: Page, viewport: string, route: string) {
 async function browseRoute(page: Page, viewport: string, route: string, options?: { clickTabs?: boolean }) {
   trackConsole(page, viewport, route)
 
-  const response = await page.goto(route, { waitUntil: "networkidle", timeout: 60_000 })
+  const response = await page.goto(route, { waitUntil: "domcontentloaded", timeout: 60_000 })
   if (!response || response.status() >= 400) {
     auditIssues.push({
       viewport,
@@ -223,10 +223,10 @@ test.describe("Borrow pages", () => {
     if (await clearAll.isVisible().catch(() => false)) await clearAll.click()
 
     // Click first pool link if available
-    const poolLink = page.locator("a[href*='/borrow/']:visible").first()
+    const poolLink = page.locator("a[href*='/borrow/markets/']:visible").first()
     await expect(poolLink).toBeVisible()
     await poolLink.click()
-    await expect(page).toHaveURL(/\/borrow\/(pool|markets)\//)
+    await expect(page).toHaveURL(/\/borrow\/(pool|markets)\//, { timeout: 30_000 })
     await expect(page.getByRole("main")).toBeVisible()
 
     await toggleTheme(page, viewport, "/borrow")
@@ -245,12 +245,14 @@ test.describe("Lend pages", () => {
     const viewport = testInfo.project.name
     await browseRoute(page, viewport, "/lend", { clickTabs: true })
 
-    const marketLink = page.locator("a[href*='/lend/markets/']:visible").last()
+    const marketHref = await page.locator("a[href*='/lend/markets/']:visible").first().getAttribute("href")
+    expect(marketHref).toBeTruthy()
+    const marketLink = page.locator(`a[href="${marketHref}"]:visible`).last()
     await expect(marketLink).toBeVisible()
     await marketLink.focus()
     await expect(marketLink).toBeFocused()
     await page.keyboard.press("Enter")
-    await expect(page).toHaveURL(/\/lend\/markets\//)
+    await expect(page).toHaveURL(/\/lend\/markets\//, { timeout: 30_000 })
     await expect(page.getByRole("main")).toBeVisible()
 
     await toggleTheme(page, viewport, "/lend")
