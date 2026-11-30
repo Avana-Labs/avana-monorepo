@@ -14,13 +14,9 @@ import { chainSchedule } from "./lib/cronChains.ts";
 import { codedError } from "./codedError";
 import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentState } from "./lib/intents.ts";
 import { explorerLinks } from "./lib/explorer.ts";
-import { noteFirstSeen } from "./lib/membership.ts";
-import { activateReferral } from "./lib/referrals.ts";
-import { awardQuestForIntent } from "./lib/rewards.ts";
 import { awardFeePoints, feeTransfers, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
 import { rpcClient } from "./lib/rpc.ts";
-import { parseAbi } from "viem";
 import { consumeWriteBudget } from "./writeRateLimit";
 import { requireWalletSession } from "./walletAuth";
 
@@ -72,14 +68,12 @@ export const submit = mutation({
     if (!(INTENT_KINDS as readonly string[]).includes(kind)) throw codedError("INVALID_INTENT: unknown kind");
     if (page && (page.slug.length === 0 || page.slug.length > 96)) throw codedError("INVALID_INTENT: page slug");
     if (!(await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique())) throw codedError("INVALID_INTENT: chain not served");
-    const existing = await ctx.db.query("intents").withIndex("by_tx", (q) => q.eq("chainId", chainId).eq("txHash", hash)).unique();
+    const existing = await ctx.db.query("intents").withIndex("by_wallet_tx", (q) => q.eq("wallet", w).eq("chainId", chainId).eq("txHash", hash)).unique();
     if (existing) {
-      if (existing.wallet !== w) throw codedError("INVALID_INTENT: transaction recorded by another wallet");
       return { id: existing._id, status: existing.status };
     }
     const now = Date.now();
     const id = await ctx.db.insert("intents", { wallet: w, chainId, txHash: hash, kind, ...(page ? { page } : {}), status: "pending", submittedAt: now, open: true, checkedAt: 0, updatedAt: now });
-    await noteFirstSeen(ctx, w, now, "intent");
     await wakeTracker(ctx, chainId);
     return { id, status: "pending" as const };
   },
@@ -126,15 +120,15 @@ export const auditTrail = query({
     const owner = await requireWalletSession(ctx, wallet);
     const hash = txHash.toLowerCase();
     if (!TX_HASH.test(hash)) return null;
-    const row = await ctx.db.query("intents").withIndex("by_tx", (q) => q.eq("chainId", chainId).eq("txHash", hash)).unique();
+    const row = await ctx.db.query("intents").withIndex("by_wallet_tx", (q) => q.eq("wallet", owner).eq("chainId", chainId).eq("txHash", hash)).unique();
     if (!row || row.wallet !== owner) return null;
     return row.observations ?? [observation(row, row.updatedAt)];
   },
 });
 
 export const isIndexed = internalQuery({
-  args: { chainId: v.number(), txHash: v.string() },
-  handler: async (ctx, { chainId, txHash }) => (await ctx.db.query("ingestedLogs").withIndex("by_tx", (q) => q.eq("txHash", txHash)).collect()).some((l) => l.chainId === chainId),
+  args: { chainId: v.number(), txHash: v.string(), wallet: v.string() },
+  handler: async (ctx, { chainId, txHash, wallet }) => (await ctx.db.query("ingestedLogs").withIndex("by_tx", (q) => q.eq("txHash", txHash)).collect()).some((l) => l.chainId === chainId && l.wallet === wallet.toLowerCase()),
 });
 
 export const apply = internalMutation({
@@ -158,11 +152,8 @@ export const apply = internalMutation({
     const history = row.observations ?? [observation(row, row.updatedAt)];
     const observations = [...history, observation({ ...next, status }, now)].slice(-MAX_OBSERVATIONS);
     await ctx.db.replace(id, { ...rest, ...next, status, observations, open: !isFinal(status, next.finalizedAt), checkedAt: now, updatedAt: now });
-    // The transaction is on chain: it completes the quest of its kind (a failed or dropped one does not).
-    if (status === "included" || status === "indexed" || status === "confirmed") {
-      await awardQuestForIntent(ctx, row.wallet, row.kind, now);
-      await activateReferral(ctx, row.wallet, { intent: row.kind }, now);
-    }
+    // Finalized protocol logs award quests and activate referrals in ingest/apply.
+    // A client-supplied action label is never evidence of a protocol action.
   },
 });
 
@@ -223,21 +214,26 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
   let feeRecipient: string | null | undefined;
   for (const i of intents) {
     let logs: readonly ReceiptLog[] = [];
+    let sender: string | undefined;
     const receipt = await client.getTransactionReceipt({ hash: i.txHash as `0x${string}` }).then(
       (r) => {
         logs = r.logs;
+        sender = r.from.toLowerCase();
         return { success: r.status === "success", blockNumber: r.blockNumber.toString(), blockHash: r.blockHash.toLowerCase() };
       },
       () => null,
     );
     const canonicalHash = i.blockNumber ? await client.getBlock({ blockNumber: BigInt(i.blockNumber) }).then((b) => b.hash?.toLowerCase() ?? null, () => null) : null;
-    const indexed = await ctx.runQuery(internal.intents.isIndexed, { chainId, txHash: i.txHash });
+    const indexed = await ctx.runQuery(internal.intents.isIndexed, { chainId, txHash: i.txHash, wallet: i.wallet });
     const state: IntentState = { status: i.status, submittedAt: i.submittedAt, ...(i.blockNumber ? { blockNumber: i.blockNumber } : {}), ...(i.blockHash ? { blockHash: i.blockHash } : {}), ...(i.finalizedAt !== undefined ? { finalizedAt: i.finalizedAt } : {}) };
-    const next = nextIntentState(state, { receipt, canonicalHash, indexed, finalizedBlock: finalized, now: Date.now() });
+    // Direct wallets prove ownership through the sender. Smart wallets are
+    // attributed through their own finalized protocol events.
+    const attributed = sender === i.wallet || indexed;
+    const next = nextIntentState(state, { receipt: attributed ? receipt : null, canonicalHash, indexed, finalizedBlock: finalized, now: Date.now() });
     const { submittedAt: _s, ...fields } = next;
     await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, next: next === state ? null : fields });
     // The first time the transaction is seen on chain, its fee transfer earns points. A failure here never stops tracking.
-    if (receipt?.success && i.status === "pending" && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
+    if (receipt?.success && attributed && (next.status === "confirmed" || next.status === "indexed") && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
       try {
         if (feeRecipient === undefined) {
           // The manifest's fee recipient, recorded on the deployment row.

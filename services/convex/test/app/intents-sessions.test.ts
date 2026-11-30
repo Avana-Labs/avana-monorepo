@@ -63,6 +63,26 @@ describe("intents", () => {
     expect(await stranger.query(api.intents.auditTrail, { ...request, wallet: OTHER })).toBeNull();
   });
 
+  test("a successful intent label alone cannot award points or establish membership", async () => {
+    const t = convexTest(schema, modules);
+    await served(t);
+    const me = t.withIdentity({ subject: WALLET });
+    const { id } = await me.mutation(api.intents.submit, { wallet: WALLET, chainId: 1, txHash: TX, kind: "borrow" });
+    await t.mutation(internal.intents.apply, { id, expected: "pending", next: { status: "included", blockNumber: "123", blockHash: TX } });
+    expect(await t.run((ctx) => ctx.db.query("rewardEvents").collect())).toEqual([]);
+  });
+
+  test("indexed attribution requires the same wallet and chain", async () => {
+    const t = convexTest(schema, modules);
+    await t.run((ctx) => ctx.db.insert("ingestedLogs", {
+      key: "own-log", chainId: 1, kind: "AaveAdapter.Borrowed", blockNumber: "123",
+      blockHash: TX, txHash: TX, logIndex: 0, address: OTHER, at: Date.now(), args: {}, wallet: WALLET,
+    }));
+    expect(await t.query(internal.intents.isIndexed, { chainId: 1, txHash: TX, wallet: WALLET })).toBe(true);
+    expect(await t.query(internal.intents.isIndexed, { chainId: 1, txHash: TX, wallet: OTHER })).toBe(false);
+    expect(await t.query(internal.intents.isIndexed, { chainId: 8453, txHash: TX, wallet: WALLET })).toBe(false);
+  });
+
   test("the signed-in wallet records a hash once and reads it with its explorer link", async () => {
     const t = convexTest(schema, modules);
     await served(t);
@@ -85,7 +105,9 @@ describe("intents", () => {
     await expect(me.mutation(api.intents.submit, { wallet: WALLET, chainId: 1, txHash: "0x12", kind: "borrow" })).rejects.toThrow(/32-byte/);
     await expect(me.mutation(api.intents.submit, { wallet: WALLET, chainId: 8453, txHash: TX, kind: "borrow" })).rejects.toThrow(/not served/);
     await me.mutation(api.intents.submit, { wallet: WALLET, chainId: 1, txHash: TX, kind: "borrow" });
-    await expect(t.withIdentity({ subject: OTHER }).mutation(api.intents.submit, { wallet: OTHER, chainId: 1, txHash: TX, kind: "borrow" })).rejects.toThrow(/another wallet/);
+    const other = await t.withIdentity({ subject: OTHER }).mutation(api.intents.submit, { wallet: OTHER, chainId: 1, txHash: TX, kind: "borrow" });
+    expect(other.status).toBe("pending");
+    expect(await me.query(api.intents.listForWallet, { wallet: WALLET })).toHaveLength(1);
   });
 });
 
