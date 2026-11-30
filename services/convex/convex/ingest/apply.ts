@@ -190,7 +190,7 @@ export function resolver(ctx: QueryCtx, dep: Doc<"deployments">, lendSpokes: Rea
       return m ? chainMarketKey(m) : null;
     },
     async account(proxy) {
-      const a = (await ctx.db.query("accounts").collect()).find((x) => x.chainId === chainId && x.proxy === proxy);
+      const a = await ctx.db.query("accounts").withIndex("by_proxy", (q) => q.eq("chainId", chainId).eq("proxy", proxy)).first();
       return a ? { wallet: a.wallet, marketKey: chainMarketKey(a) } : null;
     },
     integrationOf(address) {

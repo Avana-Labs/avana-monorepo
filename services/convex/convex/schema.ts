@@ -374,6 +374,7 @@ export default defineSchema({
     blockNumber: dec,
   })
     .index("by_key", ["chainId", "spoke", "proxy"])
+    .index("by_proxy", ["chainId", "proxy"])
     .index("by_wallet", ["wallet"]),
 
   /** Export import state, one row per chain (README, "Scheduled pull"). */
