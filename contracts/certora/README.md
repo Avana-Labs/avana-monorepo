@@ -17,7 +17,7 @@ CVL rules for the Avana core. Run locally in WSL; not run in CI. CI runs the met
 | `AaveAdapterAccounts` | AaveAdapter | Account proxies, pledge into the routed market | 5 |
 | `AaveAdapterRouting` | RiskModuleHarness | `routeOf` picks the one market the ticks fit | 3 |
 | `RiskModuleBands` | RiskModuleHarness | Band edges and spacing | 8 |
-| `RiskModuleActivation` | RiskModuleHarness | Listing and activation checks, liquidation settings copied from the price Spoke, setter authority | 12 |
+| `RiskModuleActivation` | RiskModuleHarness | Listing and activation checks, liquidation settings copied from the reference Spoke, setter authority | 12 |
 | `LPVaultV2` | UniswapV2Integration | Record identity, the per-pledge LP record, credit = liquidity, NFT and LP moves | 15 |
 | `LPVaultV3` | UniswapV3Integration | Record identity, credit within the floor credit, NFT and liquidity moves | 8 |
 | `FloorCreditMath` | FloorCreditMathHarness | Floor credit bounds ([proof](../design/vault.md#appendix-floor-credit-proof)), superadditivity | 17 |

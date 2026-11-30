@@ -49,7 +49,7 @@ credit by about $25.
   range band is exactly those ticks, so the credit is the liquidity, and the existing full-range `LPOracle` prices it.
 - Full range only. `RiskModule.listPool` (with `tickSpacing = 1`) still lists the pair's Custom range market, but no v2
   position fits inside it (`NotInsideBand`), so governance never activates it. Listing needs both tokens listed on the CDP
-  Spoke's Aave V4 price Spoke, as for every pool.
+  Spoke's Aave V4 reference Spoke, as for every pool.
 - v2 fees compound into `k`, so there is nothing to collect. The record's liquidity is fixed at the pledge. A removal or
   unwind burns only the LP that holds the removed liquidity at the pair's √k now, `⌈liquidity · supply / √k⌉` with the
   pending protocol fee in the supply, and never more than the same fraction of the record's LP (what the NFT held at the

@@ -14,7 +14,7 @@ Each AMM integration has a CDP Spoke on an Aave V4 Hub. Lenders supply on a Lend
 
 ## Loss
 
-Each Hub asset Avana lists has two loss layers, both First-Loss Reserves on Aave's AccessManager: Avana's layer, then the DAO deficit offset. A draw does not reach the next layer until the one in front of it is empty.
+Aave controls borrowing caps. Markets can launch before Avana funds coverage. Governance can later enable the fee-funded Avana Deficits Offset and Avana Umbrella for an approved Hub asset and Spoke. The offset pays first, then Umbrella stakers absorb eligible remaining deficits. Any residual stays on the Hub asset.
 
 ## Liquidation Flow
 

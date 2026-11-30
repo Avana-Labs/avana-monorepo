@@ -10,7 +10,7 @@ The sources are the code: the role ids in [`contracts/src/AvanaRoles.sol`](../..
 - Each Hub, Lend Spoke and CDP Spoke is a standard, unmodified Aave V4 contract owned and configured by the Aave DAO. Avana holds no role on any of them.
 - Avana's core contracts (LPVault, RiskModule, LiquidationModule, AaveAdapter, VaultToken, LPOracle, FlashloanRepay, FirstLossReserve) are immutable. There is no upgrade path and no Avana pause.
 - Every restricted Avana function is `restricted` through the AccessManager, which maps it to one role (`AvanaAccess`). Contract-to-contract calls use core roles, one set per integration (`100 · integrationId + kind`), each held by one contract with no delay, so one integration's AaveAdapter cannot call another integration's LPVault.
-- Each (Hub, debt asset) has two loss layers, both `FirstLossReserve` contracts governed by the **Aave** AccessManager: Avana's First-Loss Reserve, funded by Avana Labs, and behind it the DAO Deficit Offset, funded by the Aave DAO treasury ([reserve design record](../../contracts/design/reserve.md)).
+- Markets launch with Aave-approved draw caps and no funding gate. Governance can later enable the fee-funded Avana Deficits Offset and Avana Umbrella for an approved Hub asset and CDP Spoke. The offset pays before stakers take eligible losses. [ARFC coverage proposal](arfc-avana-lp-collateral.md#deficits-and-avana-umbrella)
 
 ## Roles and delays
 
@@ -51,10 +51,10 @@ A listing is three Avana operations at the governance delay, one admin operation
 
 | Step (`step.sh`) | Who | What |
 |---|---|---|
-| `06-aave-deployment-aip` | Aave DAO | Debt assets on each Hub with their rate curves; the Lend Spoke and each CDP Spoke; debt reserves on the CDP Spokes, listed not borrowable; each CDP Spoke's liquidation config copied from its price Spoke; `FLASH_BORROWER` for the operator FlashLiquidators; the reserve-guardian role |
+| `06-aave-deployment-aip` | Aave DAO | Debt assets on each Hub with their rate curves; the Lend Spoke and each CDP Spoke; debt reserves on the CDP Spokes, listed not borrowable; each CDP Spoke's liquidation config copied from its reference Spoke; `FLASH_BORROWER` for the operator FlashLiquidators; the reserve-guardian role |
 | `07-deploy-first-loss-reserves`, `08-aave-loss-layers-aip`, `07-fund-first-loss-reserves` | Avana Labs, then the Aave DAO, then Avana Labs | Both loss layers deployed; the AIP lists each on its Hub asset with no draw, grants `HUB_DEFICIT_ELIMINATOR_ROLE`, maps its roles, allows the Hub's CDP Spokes and sets its minimum; Avana Labs funds its layer to the minimum |
-| `09-listing-setup`, then `09-execute-listing-setup` | Governance Safe, governance delay | `registerSpoke` (kind and price Spoke), `setDebtReserve` with its First-Loss Reserve, `setFee`, `setCoverageRatio`, `addKeeper` |
-| `09-listing-markets`, then `09-execute-listing-markets` | Governance Safe, governance delay | `listPool` for each pool: Full range and Custom range markets at the listing tick of Aave's prices and the lower of the two tokens' collateral factors on the price Spoke (or the market's `eModeLtvBps` on a Correlated Spoke). Execution refuses if Aave's price has left the Custom band |
+| `09-listing-setup`, then `09-execute-listing-setup` | Governance Safe, governance delay | `registerSpoke` (kind and reference Spoke), `setDebtReserve` with its First-Loss Reserve, `setFee`, `setCoverageRatio`, `addKeeper` |
+| `09-listing-markets`, then `09-execute-listing-markets` | Governance Safe, governance delay | `listPool` for each pool: Full range and Custom range markets at the listing tick of Aave's prices and the lower of the two tokens' collateral factors on the reference Spoke (or the market's `eModeLtvBps` on a Correlated Spoke). Execution refuses if Aave's price has left the Custom band |
 | `09-vault-tokens` | Deployer, then the Aave governance executor at once as admin | Each market's VaultToken and LPOracle deployed; the operation `vault-token-roles` maps each token's `mint` and `addValidProxy` to the adapter role and `burn` to the burn role |
 | `10-aave-markets-aip` | Aave DAO | `AvanaMarkets`: each AaveAdapter a position manager on its CDP Spokes; the debt reserves made borrowable; each vault token listed on its Hub and CDP Spoke (`addCap` from the market's `marketUsdCap`, draw cap 0) with a collateral reserve priced by its LPOracle: collateral factor equal to the market's LTV, liquidation fee 0, not borrowable, receive-shares off |
 | `09-listing-activate`, then `09-execute-listing-activate` | Governance Safe, governance delay | `activateMarket` for each market. It reverts `ActivationCheckFailed` with a named reason unless the Aave side matches the listing (`AaveConfigLogic.checkActivation`) |
@@ -93,7 +93,7 @@ The Emergency Guardian has no on-chain power: none of these actions is granted t
 
 `06_AaveDeploymentPayload` writes the Aave-side actions Avana's deployment depends on. On Ethereum and Base it writes the AIP actions for the AIP author; on test networks it executes them as the PayloadsController stand-in.
 
-- `AvanaDeployment`: for every Hub and debt asset of `aavePayload.debtAssets`, the Hub asset with its kinked rate curve; the Lend Spoke on it (open to lenders, no draw) and each CDP Spoke of that Hub (its draw cap, no supply); the debt reserves on those Spokes, the CDP ones not borrowable until the markets AIP; each CDP Spoke's liquidation configuration (target health factor, health factor for the max bonus, bonus factor) copied from its price Spoke.
+- `AvanaDeployment`: for every Hub and debt asset of `aavePayload.debtAssets`, the Hub asset with its kinked rate curve; the Lend Spoke on it (open to lenders, no draw) and each CDP Spoke of that Hub (its draw cap, no supply); the debt reserves on those Spokes, the CDP ones not borrowable until the markets AIP; each CDP Spoke's liquidation configuration (target health factor, health factor for the max bonus, bonus factor) copied from its reference Spoke.
 - `AvanaBootstrapSupply` (test networks): the DAO treasury's bootstrap supply of each Lend Spoke.
 - `AvanaFlashBorrowers` (Aave V3): `FLASH_BORROWER` for Avana's operator FlashLiquidators.
 - The Aave Protocol Guardian's `AVANA_RESERVE_GUARDIAN_ROLE` on the SpokeConfigurator's `freezeReserve` and `pauseReserve`.
@@ -146,7 +146,7 @@ Every authority that can act on Avana, what it can do, with what delay, and who 
 | Aave Protocol Guardian | Aave's guardian multisig | At once | One-way `freezeReserve` and `pauseReserve` on the chain's SpokeConfigurator; no role on Avana's AccessManager |
 | Emergency Guardian | 3-of-5 Safe | — | None: recorded in the config and the release manifest, granted no role |
 | Keepers | Registered keeper signers; anyone can liquidate | At once | Liquidation, open to every address; the registry only gates borrowing (at least one keeper must be registered) |
-| Avana treasury | The RiskModules' `feeRecipient` | Own funds only | Receives Avana's fee share; funds Avana's First-Loss Reserves and the keeper top-up wallet |
+| Avana treasury | The RiskModules' default `feeRecipient` | Own funds only | Receives the liquidation bonus share until governance sets an offset recipient for the affected debt reserve |
 | Keeper top-up wallet | An account | Own funds only | Refills keeper signers (`11_FundKeepers`); holds no role |
 | Risk service providers | The Aave DAO's risk service providers | Through proposals | Size listings, caps and coverage; no on-chain role |
 
@@ -200,7 +200,7 @@ The network config and the release manifest name an Emergency Guardian Safe, but
 
 ### Avana treasury
 
-Receives Avana's share of each liquidation bonus as the RiskModules' `feeRecipient` (changed only by `setFee` at the governance delay), funds Avana's First-Loss Reserve of each (Hub, debt asset) to its minimum (`07-fund-first-loss-reserves`; `fund` is open to anyone) and the keeper top-up wallet. It holds no role and cannot withdraw from a First-Loss Reserve: only the withdraw role, held by the Aave DAO with a 14-day delay, can.
+Receives Avana's share of each liquidation bonus by default. Governance can use `setLiquidationFeeRecipient` to route that share to the Avana Deficits Offset for a particular CDP Spoke and debt reserve, or clear the override to restore the default. The keeper top-up wallet is funded separately.
 
 ### Risk service providers
 

@@ -6,7 +6,7 @@ A Borrow Spoke is an Aave V4 CDP Spoke. Avana's AaveAdapter is its position mana
 
 ## Oracle
 
-One immutable LPOracle per market. It reads Aave's price of each pool token from the price Spoke fixed when the Spoke was registered. It does not call the pool, a Chainlink aggregator, or a TWAP.
+One immutable LPOracle per market. It reads Aave's price of each pool token from the reference Spoke fixed when the Spoke was registered. It does not call the pool, a Chainlink aggregator, or a TWAP.
 
 ## Liquidation Flow
 

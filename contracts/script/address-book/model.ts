@@ -116,7 +116,7 @@ export interface Market {
   readonly bandUpper: number;
   readonly ltvBps: number;
   readonly unitDecimals: number;
-  /** The higher of the two tokens' max liquidation bonus on the price Spoke (markets.json). */
+  /** The higher of the two tokens' max liquidation bonus on the reference Spoke (markets.json). */
   readonly maxLiquidationBonus: number;
   /** The vault-token reserve's add cap in whole vault tokens (markets.json `addCaps`, the listing's `marketUsdCap`). */
   readonly addCap: string;

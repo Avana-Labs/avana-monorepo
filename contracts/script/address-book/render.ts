@@ -379,7 +379,7 @@ export function renderParameters(m: Model): string {
   out.push(
     "### Price sources",
     "",
-    "The sources Aave V4's AaveOracles read for the pool tokens of each market (on its CDP Spoke's price Spoke) and for each debt reserve when the release manifest was produced. Aave governance may change a source; the next manifest records it.",
+    "The sources Aave V4's AaveOracles read for the pool tokens of each market (on its CDP Spoke's reference Spoke) and for each debt reserve when the release manifest was produced. Aave governance may change a source; the next manifest records it.",
     "",
     table(
       ["Source", "Address", "Heartbeat", "Read for"],
