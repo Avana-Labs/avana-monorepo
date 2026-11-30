@@ -47,6 +47,13 @@ describe("Ask AI shared guest mint configuration", () => {
     await expect(guestMintDecision("203.0.113.7")).resolves.toBe("unavailable")
   })
 
+  it("keeps the shared limiter mandatory on Vercel when the backend URL is missing", async () => {
+    process.env.VERCEL = "1"
+    delete process.env.NEXT_PUBLIC_CONVEX_URL
+    process.env.CONVEX_RATE_LIMIT_SECRET = "test-secret"
+    await expect(guestMintDecision("203.0.113.7")).resolves.toBe("unavailable")
+  })
+
   it("falls back to the in-memory limiter for a local production build", async () => {
     delete process.env.VERCEL
     await expect(guestMintDecision("203.0.113.7")).resolves.toBe("allowed")

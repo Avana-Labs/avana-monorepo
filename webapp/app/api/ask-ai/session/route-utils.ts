@@ -94,6 +94,6 @@ export async function guestMintDecision(ip: string): Promise<GuestMintDecision> 
       console.error("[ask-ai] guest mint limiter unreachable", error)
     }
   }
-  if (process.env.NODE_ENV === "production" && process.env.VERCEL && url) return "unavailable"
+  if (process.env.NODE_ENV === "production" && process.env.VERCEL === "1") return "unavailable"
   return allowGuestMint(ip) ? "allowed" : "limited"
 }
