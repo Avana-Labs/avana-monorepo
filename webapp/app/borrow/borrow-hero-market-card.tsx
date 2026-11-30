@@ -57,6 +57,7 @@ export function HeroMarketCard({
       <div className="space-y-3.5">
         {rows.map((row, index) => (
           <MarketDetailLink
+            showPendingUnderline
             key={row.id}
             href={row.href}
             className="flex items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"

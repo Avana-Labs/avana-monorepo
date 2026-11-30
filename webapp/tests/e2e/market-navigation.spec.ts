@@ -25,10 +25,10 @@ test("desktop guests configure market actions inside the sidebar", async ({ page
 })
 
 for (const width of [390, 1280]) {
-  test(`a market click shows feedback before the real detail loads at ${width}px`, async ({ page }) => {
+  test(`a market row opens without a visible loading underline at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto("/borrow", { waitUntil: "domcontentloaded" })
-    const link = page.locator('main a[href^="/borrow/markets/"]').first()
+    const link = page.locator('main tbody a[href^="/borrow/markets/"]').filter({ visible: true }).first()
     const href = await link.getAttribute("href")
     expect(href).toBeTruthy()
     let release: () => void = () => {}
@@ -39,7 +39,10 @@ for (const width of [390, 1280]) {
     })
     try {
       await link.click()
-      await expect(link.getByTestId("market-detail-opening")).toBeVisible()
+      const loading = link.getByRole("status")
+      await expect(loading).toHaveText("Loading…")
+      await expect(loading).toHaveCSS("width", "1px")
+      await expect(loading).toHaveCSS("overflow", "hidden")
     } finally {
       release()
     }

@@ -189,6 +189,7 @@ function FeaturedCard({
 
   return (
     <MarketDetailLink
+      showPendingUnderline
       data-featured-card={cardKey}
       data-carousel-card
       href={href}
