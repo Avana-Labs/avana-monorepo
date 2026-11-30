@@ -63,10 +63,13 @@ describe("recording a sent transaction", () => {
     expect(state.mutation).toHaveBeenCalledTimes(1)
   })
 
-  it("retries a timed-out recording with the same signed transaction hash", async () => {
+  it.each([
+    "Your request timed out performing too many system operations.",
+    '{"code":"AuthProviderDiscoveryFailed","message":"Auth provider discovery failed"}',
+  ])("retries transient recording failures with the same signed hash (%s)", async (message) => {
     vi.useFakeTimers()
     try {
-      state.mutation.mockRejectedValueOnce(new Error("Your request timed out performing too many system operations."))
+      state.mutation.mockRejectedValueOnce(new Error(message))
       const done = recordSubmittedIntent(args)
       await vi.runAllTimersAsync()
       await done
