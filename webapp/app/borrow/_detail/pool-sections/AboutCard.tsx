@@ -71,7 +71,7 @@ export function AboutCard({ about, title = "About", compact = false, plain = fal
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            className="font-medium text-sky-500 transition-colors hover:text-sky-400 focus-visible:outline-none focus-visible:underline"
+            className="font-medium text-sky-700 transition-colors hover:text-sky-800 dark:text-sky-300 dark:hover:text-sky-200 focus-visible:outline-none focus-visible:underline"
           >
             {expanded ? t("show less") : t("read more")}
           </button>

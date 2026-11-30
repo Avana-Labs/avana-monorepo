@@ -67,13 +67,13 @@ export function DeltaPill({
 
   const tone =
     direction === "flat"
-      ? "bg-muted text-muted-foreground"
+      ? "bg-muted text-foreground"
       : isGood
         ? isStrong
-          ? "bg-emerald-600 text-white"
+          ? "bg-emerald-700 text-white"
           : "bg-emerald-500/10 text-success"
         : isStrong
-          ? "bg-rose-600 text-white"
+          ? "bg-rose-700 text-white"
           : "bg-rose-500/10 text-rose-700 dark:text-rose-400"
 
   const sign = direction === "up" ? "+" : direction === "down" ? "−" : ""
@@ -90,7 +90,7 @@ export function DeltaPill({
         {sign}
         {formatDelta(rounded, format, digits)}
       </span>
-      {label ? <span className="opacity-80">{label}</span> : null}
+      {label ? <span>{label}</span> : null}
     </span>
   )
 }

@@ -92,6 +92,7 @@ for (const width of [390, 1280]) {
       await expect(question).toHaveAttribute("aria-expanded", "true")
       await question.press("Enter")
       await expect(question).toHaveAttribute("aria-expanded", "false")
+      expect.soft(await accessibilityFailures(page), market.slug).toEqual([])
       await assertPageFits(page)
     }
   })
