@@ -9,7 +9,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { type ActionCtx, type MutationCtx, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { type ActionCtx, type MutationCtx, type QueryCtx, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { chainSchedule } from "./lib/cronChains.ts";
 import { codedError } from "./codedError";
 import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentState } from "./lib/intents.ts";
@@ -41,10 +41,11 @@ const trackerOf = (ctx: MutationCtx, chainId: number) => ctx.db.query("intentTra
 const hasOpen = async (ctx: MutationCtx, chainId: number) =>
   (await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).first()) !== null;
 
-/** Schedules the chain's next tracker run about one block from now; its scheduling time is the run's token. */
-async function scheduleRun(ctx: MutationCtx, chainId: number, row: { _id: Id<"intentTrackers"> } | null) {
+/** Unchecked work gets a short delay. Already checked intents stay on the chain's polling interval. */
+async function scheduleRun(ctx: MutationCtx, chainId: number, row: { _id: Id<"intentTrackers"> } | null, backlog = false) {
+  const delay = backlog ? 1 : chainSchedule(chainId).intentSeconds;
   const run = Date.now();
-  await ctx.scheduler.runAfter(chainSchedule(chainId).intentSeconds * 1_000, internal.intents.track, { chainId, run });
+  await ctx.scheduler.runAfter(delay * 1_000, internal.intents.track, { chainId, run });
   if (row) await ctx.db.patch(row._id, { run });
   else await ctx.db.insert("intentTrackers", { chainId, run });
 }
@@ -53,7 +54,7 @@ async function scheduleRun(ctx: MutationCtx, chainId: number, row: { _id: Id<"in
 export async function wakeTracker(ctx: MutationCtx, chainId: number): Promise<void> {
   const row = await trackerOf(ctx, chainId);
   if (row && Date.now() - row.run < TRACKER_LOST_MS) return;
-  await scheduleRun(ctx, chainId, row);
+  await scheduleRun(ctx, chainId, row, true);
 }
 
 const pageArg = v.optional(v.object({ scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool")), slug: v.string() }));
@@ -62,7 +63,6 @@ export const submit = mutation({
   args: { wallet: v.string(), chainId: v.number(), txHash: v.string(), kind: v.string(), page: pageArg },
   handler: async (ctx, { wallet, chainId, txHash, kind, page }) => {
     const w = await requireWalletSession(ctx, wallet);
-    await consumeWriteBudget(ctx, `wallet:${w}`);
     const hash = txHash.toLowerCase();
     if (!TX_HASH.test(hash)) throw codedError("INVALID_INTENT: txHash is a 32-byte hash");
     if (!(INTENT_KINDS as readonly string[]).includes(kind)) throw codedError("INVALID_INTENT: unknown kind");
@@ -72,6 +72,7 @@ export const submit = mutation({
     if (existing) {
       return { id: existing._id, status: existing.status };
     }
+    await consumeWriteBudget(ctx, `wallet:${w}`);
     const now = Date.now();
     const id = await ctx.db.insert("intents", { wallet: w, chainId, txHash: hash, kind, ...(page ? { page } : {}), status: "pending", submittedAt: now, open: true, checkedAt: 0, updatedAt: now });
     await wakeTracker(ctx, chainId);
@@ -90,21 +91,26 @@ export const listForWallet = query({
       .order("desc")
       .take(Math.min(Math.max(Math.floor(limit ?? 20), 1), 100));
     const explorers = new Map((await ctx.db.query("deployments").collect()).map((d) => [d.chainId, explorerLinks(d.explorerUrl)]));
-    return rows.map((r) => {
+    return Promise.all(rows.map(async (r) => {
       const href = explorers.get(r.chainId)?.tx(r.txHash);
+      // The finalized event is already in the activity feed. Reflect it immediately,
+      // while the receipt tracker independently handles fee attribution and its audit trail.
+      const event = r.status === "indexed" ? null : await indexedEvent(ctx, r.chainId, r.txHash, w);
+      const status = event ? "indexed" : r.status;
+      const blockNumber = event?.blockNumber ?? r.blockNumber;
       return {
         chainId: r.chainId,
         txHash: r.txHash,
         kind: r.kind,
         ...(r.page ? { page: r.page } : {}),
-        status: r.status,
-        final: isFinal(r.status, r.finalizedAt),
+        status,
+        final: isFinal(status, r.finalizedAt),
         submittedAt: r.submittedAt,
-        ...(r.blockNumber ? { blockNumber: r.blockNumber } : {}),
+        ...(blockNumber ? { blockNumber } : {}),
         ...(href ? { href } : {}),
-        updatedAt: r.updatedAt,
+        updatedAt: Math.max(r.updatedAt, event?._creationTime ?? 0),
       };
-    });
+    }));
   },
 });
 
@@ -126,9 +132,15 @@ export const auditTrail = query({
   },
 });
 
+function indexedEvent(ctx: QueryCtx, chainId: number, txHash: string, wallet: string) {
+  return ctx.db.query("ingestedLogs").withIndex("by_wallet_tx", (q) =>
+    q.eq("wallet", wallet.toLowerCase()).eq("chainId", chainId).eq("txHash", txHash),
+  ).first();
+}
+
 export const isIndexed = internalQuery({
   args: { chainId: v.number(), txHash: v.string(), wallet: v.string() },
-  handler: async (ctx, { chainId, txHash, wallet }) => (await ctx.db.query("ingestedLogs").withIndex("by_tx", (q) => q.eq("txHash", txHash)).collect()).some((l) => l.chainId === chainId && l.wallet === wallet.toLowerCase()),
+  handler: async (ctx, { chainId, txHash, wallet }) => (await indexedEvent(ctx, chainId, txHash, wallet)) !== null,
 });
 
 export const apply = internalMutation({
@@ -176,22 +188,25 @@ export const awardFee = internalMutation({
 export const track = internalAction({
   args: { chainId: v.number(), run: v.optional(v.number()) },
   handler: async (ctx, { chainId, run }) => {
+    let completed = false;
     try {
       await trackOnce(ctx, chainId);
+      completed = true;
     } finally {
-      await ctx.runMutation(internal.intents.afterTrack, { chainId, ...(run !== undefined ? { run } : {}) });
+      await ctx.runMutation(internal.intents.afterTrack, { chainId, completed, ...(run !== undefined ? { run } : {}) });
     }
   },
 });
 
 /** After a run: the next run about one block later while the chain has open intents, else the chain's tracker stops. */
 export const afterTrack = internalMutation({
-  args: { chainId: v.number(), run: v.optional(v.number()) },
-  handler: async (ctx, { chainId, run }) => {
+  args: { chainId: v.number(), run: v.optional(v.number()), completed: v.optional(v.boolean()) },
+  handler: async (ctx, { chainId, run, completed }) => {
     const row = await trackerOf(ctx, chainId);
     // A newer run holds the chain (this one was taken as lost), or none was scheduled: nothing to schedule from here.
     if (!row || row.run !== run) return;
-    if (await hasOpen(ctx, chainId)) await scheduleRun(ctx, chainId, row);
+    const next = await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).first();
+    if (next) await scheduleRun(ctx, chainId, row, completed === true && next.checkedAt === 0);
     else await ctx.db.delete(row._id);
   },
 });

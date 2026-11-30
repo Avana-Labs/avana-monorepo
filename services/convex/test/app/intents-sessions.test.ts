@@ -83,6 +83,26 @@ describe("intents", () => {
     expect(await t.query(internal.intents.isIndexed, { chainId: 8453, txHash: TX, wallet: WALLET })).toBe(false);
   });
 
+  test("a finalized activity event settles the Dashboard status before the receipt tracker runs", async () => {
+    const t = convexTest(schema, modules);
+    await served(t);
+    const me = t.withIdentity({ subject: WALLET });
+    const hash = { chainId: 1, txHash: TX };
+    await me.mutation(api.intents.submit, { ...hash, wallet: WALLET, kind: "repay" });
+    const other = t.withIdentity({ subject: OTHER });
+    await other.mutation(api.intents.submit, { ...hash, wallet: OTHER, kind: "repay" });
+    await t.run((ctx) => ctx.db.insert("ingestedLogs", {
+      ...hash, key: "final-repay", kind: "AaveAdapter.Repaid", blockNumber: "123",
+      blockHash: TX, logIndex: 0, address: OTHER, at: Date.now(), args: {}, wallet: WALLET,
+    }));
+    expect(await me.query(api.intents.listForWallet, { wallet: WALLET })).toMatchObject([
+      { status: "indexed", final: true, blockNumber: "123" },
+    ]);
+    expect(await other.query(api.intents.listForWallet, { wallet: OTHER })).toMatchObject([
+      { status: "pending", final: false },
+    ]);
+  });
+
   test("the signed-in wallet records a hash once and reads it with its explorer link", async () => {
     const t = convexTest(schema, modules);
     await served(t);

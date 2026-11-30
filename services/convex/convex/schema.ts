@@ -420,7 +420,7 @@ export default defineSchema({
     .index("by_market", ["marketKey", "at"])
     .index("by_wallet", ["wallet", "at"])
     .index("by_contract_event", ["chainId", "address", "kind"])
-    .index("by_tx", ["txHash"])
+    .index("by_wallet_tx", ["wallet", "chainId", "txHash"])
     .index("by_at", ["at"]),
 
   /** Progress of each pool's pre-listing history import; ranges apply in order, each once. */
