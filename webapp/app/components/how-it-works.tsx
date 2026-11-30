@@ -7,7 +7,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 
-type HowItWorksTopic = "lend" | "borrow"
+type HowItWorksTopic = "lend" | "borrow" | "umbrella"
 
 type HowItWorksSection = { heading: string; body: string }
 type HowItWorksContent = {
@@ -23,6 +23,24 @@ type HowItWorksContent = {
  * is a separate translation pass — the trigger label itself IS localized.
  */
 const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
+  umbrella: {
+    title: "How Umbrella works",
+    intro: "Stake assets to provide optional protection for eligible Aave V4 deficits.",
+    sections: [
+      {
+        heading: "What your stake protects",
+        body: "Each staking market identifies its Hub asset and eligible borrowing Spokes. The Avana Deficits Offset pays first. Umbrella stake can be slashed for eligible remaining losses.",
+      },
+      {
+        heading: "Rewards",
+        body: "Reward emissions and the current staking target determine the estimated reward APR. Rewards vary with stake and configuration, and can be claimed separately.",
+      },
+      {
+        heading: "Cooldown and withdrawal",
+        body: "Start cooldown before withdrawing. Your stake remains slashable during cooldown. Withdraw during the configured withdrawal window, or restart cooldown after it expires.",
+      },
+    ],
+  },
   lend: {
     title: "How Lending works",
     intro:

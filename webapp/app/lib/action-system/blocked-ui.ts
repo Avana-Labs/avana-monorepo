@@ -13,6 +13,12 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   const r = reason.toLowerCase()
   const symbol = options?.symbol?.trim()
 
+  if (r.includes("withdrawal window expired")) return { label: "Restart cooldown" }
+  if (r.includes("start a new cooldown") || r.includes("complete cooldown before"))
+    return { label: "Wait for cooldown" }
+  if (r.includes("coverage scope is inactive")) return { label: "Coverage inactive" }
+  if (r.includes("no rewards to claim")) return { label: "Nothing to claim" }
+
   if (r.includes("no collateral") || (r.includes("deposit") && (r.includes("before") || r.includes("collateral")))) {
     return { label: "No collateral" }
   }

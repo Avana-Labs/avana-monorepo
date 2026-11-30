@@ -34,7 +34,7 @@ function trackConsole(page: Page, viewport: string, route: string) {
         viewport,
         route: page.url() || route,
         category: "console",
-        message: text.slice(0, 16_000),
+        message: `${text.slice(0, 15_000)} ${msg.location().url.split("?")[0]}`.trim(),
       })
     }
   })
@@ -313,7 +313,9 @@ test.beforeEach(() => {
 
 test.afterEach(async () => {
   if (auditIssues.length === 0) return
-  await test.info().attach("audit-issues", { body: JSON.stringify(auditIssues, null, 2), contentType: "application/json" })
+  await test
+    .info()
+    .attach("audit-issues", { body: JSON.stringify(auditIssues, null, 2), contentType: "application/json" })
   const failures = auditIssues.filter(({ category }) => category !== "visibility")
   expect(failures).toEqual([])
 })
