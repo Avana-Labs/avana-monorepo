@@ -211,8 +211,9 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
   if (intents.length === 0) return;
   const client = rpcClient(chainId);
   const finalized = await client.getBlock({ blockTag: "finalized" }).then((b) => b.number.toString(), () => null);
-  let feeRecipient: string | null | undefined;
-  for (const i of intents) {
+  const feeRecipient = (await ctx.runQuery(internal.ingest.apply.state, { chainId })).deployment?.feeRecipient ?? null;
+  // `open` bounds this batch to TRACK_BATCH; slow receipts must not block other wallets.
+  const results = await Promise.allSettled(intents.map(async (i) => {
     let logs: readonly ReceiptLog[] = [];
     let sender: string | undefined;
     const receipt = await client.getTransactionReceipt({ hash: i.txHash as `0x${string}` }).then(
@@ -235,15 +236,13 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
     // The first time the transaction is seen on chain, its fee transfer earns points. A failure here never stops tracking.
     if (receipt?.success && attributed && (next.status === "confirmed" || next.status === "indexed") && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
       try {
-        if (feeRecipient === undefined) {
-          // The manifest's fee recipient, recorded on the deployment row.
-          feeRecipient = (await ctx.runQuery(internal.ingest.apply.state, { chainId })).deployment?.feeRecipient ?? null;
-        }
         const transfers = feeRecipient ? feeTransfers(logs, i.wallet, feeRecipient) : [];
         if (transfers.length > 0) await ctx.runMutation(internal.intents.awardFee, { wallet: i.wallet, chainId, txHash: i.txHash, transfers });
       } catch (e) {
         console.error(`fee points ${chainId} ${i.txHash}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-  }
+  }));
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure?.status === "rejected") throw failure.reason;
 }
