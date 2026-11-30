@@ -310,7 +310,8 @@ function PortfolioStatCardsView({
       <div className="overflow-hidden">
         <div
           ref={scrollerRef}
-          className="overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
+          tabIndex={canPrev || canNext ? 0 : undefined}
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
         >
           <ul className="flex w-full gap-3">
             {cards.map((card) => (

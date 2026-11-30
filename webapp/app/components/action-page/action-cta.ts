@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
  * string on a plain <button>/<Link> (e.g. the sticky action bars and ActionFooter).
  * Prefer `<Button variant="brand" size="cta">` in new code.
  *
- * Primary  enabled : solid brand (cyan) fill + white text.
+ * Primary  enabled : solid brand (cyan) fill + contrasting text.
  * Primary  disabled: soft brand tint + legible brand text (a <Link> can't be
  *                    `:disabled`, so the tint is painted explicitly here).
  * Secondary        : outlined surface button, matched height/radius.
