@@ -6,10 +6,10 @@ import { walletButtonClasses } from "@/app/components/wallet-control-shared"
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
 
 describe("header wallet CTA", () => {
-  it.each(["desktop", "mobile"] as const)("is a white-text brand button on %s", (size) => {
+  it.each(["desktop", "mobile"] as const)("uses the theme brand foreground on %s", (size) => {
     const { brand, pill } = walletButtonClasses(size)
-    expect(brand).toMatch(/\btext-white\b/)
-    expect(brand).not.toMatch(/text-brand-foreground/)
+    expect(brand).toMatch(/\bbg-brand\b/)
+    expect(brand).toMatch(/\btext-brand-foreground\b/)
     // The connected address pill keeps its fixed width.
     expect(pill).toMatch(/w-\[/)
   })
