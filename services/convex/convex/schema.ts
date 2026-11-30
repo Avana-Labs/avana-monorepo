@@ -784,6 +784,7 @@ export default defineSchema({
   intentTrackers: defineTable({
     chainId: v.number(),
     run: v.number(),
+    recovery: v.optional(v.id("_scheduled_functions")),
   }).index("by_chain", ["chainId"]),
 
   /**

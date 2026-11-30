@@ -23,7 +23,7 @@ function setup() {
       if (open) await ctx.db.insert("intents", { wallet: WALLET, chainId: 1, txHash: `0x${"11".repeat(32)}`, kind: "borrow", status: "pending", submittedAt: Date.now(), open: true, checkedAt: 0, updatedAt: Date.now() })
     })
   const tracker = () => t.run((ctx) => ctx.db.query("intentTrackers").withIndex("by_chain", (q) => q.eq("chainId", 1)).unique())
-  const scheduled = () => t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.startsWith("intents") && f.state.kind === "pending").length)
+  const scheduled = (name = "track") => t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).filter((f) => f.name.endsWith(`:${name}`) && f.state.kind === "pending").length)
   return { t, seed, tracker, scheduled }
 }
 
@@ -77,5 +77,32 @@ describe("intent tracker", () => {
     await t.mutation(internal.intents.wake, {})
     expect(await scheduled()).toBe(1)
     expect(Date.now() - (await tracker())!.run).toBeLessThan(TRACKER_LOST_MS)
+  })
+
+  test("a terminated action cannot strand the queue until the next submission", async () => {
+    const { t, seed, tracker, scheduled } = setup()
+    await seed(true)
+    await t.mutation(internal.intents.wake, {})
+    const lost = (await tracker())!.run
+    expect(await scheduled("recover")).toBe(1)
+    await t.mutation(internal.intents.recover, { chainId: 1, run: lost })
+    const restarted = (await tracker())!.run
+    expect(restarted).toBeGreaterThan(lost)
+    await t.mutation(internal.intents.afterTrack, { chainId: 1, run: lost })
+    expect((await tracker())!.run).toBe(restarted)
+  })
+
+  test("a late receipt cannot replace a newer check with the same status", async () => {
+    const { t, seed } = setup()
+    await seed(true)
+    const row = await t.run(async (ctx) => {
+      const intent = (await ctx.db.query("intents").first())!
+      await ctx.db.patch(intent._id, { checkedAt: 1 })
+      return intent
+    })
+    await t.mutation(internal.intents.apply, {
+      id: row._id, expected: "pending", expectedCheckedAt: row.checkedAt, next: { status: "failed" },
+    })
+    expect(await t.run((ctx) => ctx.db.get(row._id))).toMatchObject({ status: "pending", checkedAt: 1 })
   })
 })

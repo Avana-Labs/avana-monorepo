@@ -8,7 +8,7 @@
 
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import { type ActionCtx, type MutationCtx, type QueryCtx, internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { chainSchedule } from "./lib/cronChains.ts";
 import { codedError } from "./codedError";
@@ -24,6 +24,7 @@ const TX_HASH = /^0x[0-9a-f]{64}$/;
 /** Open intents read per tracker run and chain; the rest wait for the next run. */
 const TRACK_BATCH = 50;
 const MAX_OBSERVATIONS = 32;
+const RUN_RECOVERY_MS = 60_000;
 
 /** Records only the fields needed to explain a change in transaction status. */
 function observation(state: Pick<IntentState, "status" | "blockNumber" | "finalizedAt">, at: number) {
@@ -42,12 +43,14 @@ const hasOpen = async (ctx: MutationCtx, chainId: number) =>
   (await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).first()) !== null;
 
 /** Unchecked work gets a short delay. Already checked intents stay on the chain's polling interval. */
-async function scheduleRun(ctx: MutationCtx, chainId: number, row: { _id: Id<"intentTrackers"> } | null, backlog = false) {
-  const delay = backlog ? 1 : chainSchedule(chainId).intentSeconds;
-  const run = Date.now();
+async function scheduleRun(ctx: MutationCtx, chainId: number, row: Doc<"intentTrackers"> | null, backlog = false) {
+  const interval = chainSchedule(chainId).intentSeconds;
+  const delay = backlog ? 1 : interval;
+  const run = Math.max(Date.now(), (row?.run ?? 0) + 1);
   await ctx.scheduler.runAfter(delay * 1_000, internal.intents.track, { chainId, run });
-  if (row) await ctx.db.patch(row._id, { run });
-  else await ctx.db.insert("intentTrackers", { chainId, run });
+  const recovery = await ctx.scheduler.runAfter(delay * 1_000 + RUN_RECOVERY_MS, internal.intents.recover, { chainId, run });
+  if (row) await ctx.db.patch(row._id, { run, recovery });
+  else await ctx.db.insert("intentTrackers", { chainId, run, recovery });
 }
 
 /** Starts the chain's tracker unless a run is already scheduled and not lost. */
@@ -116,7 +119,10 @@ export const listForWallet = query({
 
 export const open = internalQuery({
   args: { chainId: v.number() },
-  handler: async (ctx, { chainId }) => ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).order("asc").take(TRACK_BATCH),
+  handler: async (ctx, { chainId }) => {
+    const rows = await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).order("asc").take(TRACK_BATCH);
+    return Promise.all(rows.map(async (row) => ({ ...row, indexed: (await indexedEvent(ctx, chainId, row.txHash, row.wallet)) !== null })));
+  },
 });
 
 /** Returns a wallet's recorded transitions for one submitted transaction. */
@@ -147,13 +153,14 @@ export const apply = internalMutation({
   args: {
     id: v.id("intents"),
     expected: v.string(),
+    expectedCheckedAt: v.optional(v.number()),
     /** Null when the observation changed nothing: only the check time moves. */
     next: v.union(v.null(), v.object({ status: v.string(), blockNumber: v.optional(v.string()), blockHash: v.optional(v.string()), finalizedAt: v.optional(v.number()) })),
   },
-  handler: async (ctx, { id, expected, next }) => {
+  handler: async (ctx, { id, expected, expectedCheckedAt, next }) => {
     const row = await ctx.db.get(id);
     // Another run moved it first: its observation is as new as this one.
-    if (!row || row.status !== expected) return;
+    if (!row || row.status !== expected || (expectedCheckedAt !== undefined && row.checkedAt !== expectedCheckedAt)) return;
     const now = Date.now();
     if (next === null) {
       await ctx.db.patch(id, { checkedAt: now });
@@ -205,8 +212,20 @@ export const afterTrack = internalMutation({
     const row = await trackerOf(ctx, chainId);
     // A newer run holds the chain (this one was taken as lost), or none was scheduled: nothing to schedule from here.
     if (!row || row.run !== run) return;
+    if (row.recovery) await ctx.scheduler.cancel(row.recovery);
     const next = await ctx.db.query("intents").withIndex("by_open", (q) => q.eq("chainId", chainId).eq("open", true)).first();
     if (next) await scheduleRun(ctx, chainId, row, completed === true && next.checkedAt === 0);
+    else await ctx.db.delete(row._id);
+  },
+});
+
+/** Recovers from an action that terminated before it could schedule the next run. */
+export const recover = internalMutation({
+  args: { chainId: v.number(), run: v.number() },
+  handler: async (ctx, { chainId, run }) => {
+    const row = await trackerOf(ctx, chainId);
+    if (!row || row.run !== run) return;
+    if (await hasOpen(ctx, chainId)) await scheduleRun(ctx, chainId, row, true);
     else await ctx.db.delete(row._id);
   },
 });
@@ -240,14 +259,14 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
       () => null,
     );
     const canonicalHash = i.blockNumber ? await client.getBlock({ blockNumber: BigInt(i.blockNumber) }).then((b) => b.hash?.toLowerCase() ?? null, () => null) : null;
-    const indexed = await ctx.runQuery(internal.intents.isIndexed, { chainId, txHash: i.txHash, wallet: i.wallet });
+    const indexed = i.indexed;
     const state: IntentState = { status: i.status, submittedAt: i.submittedAt, ...(i.blockNumber ? { blockNumber: i.blockNumber } : {}), ...(i.blockHash ? { blockHash: i.blockHash } : {}), ...(i.finalizedAt !== undefined ? { finalizedAt: i.finalizedAt } : {}) };
     // Direct wallets prove ownership through the sender. Smart wallets are
     // attributed through their own finalized protocol events.
     const attributed = sender === i.wallet || indexed;
     const next = nextIntentState(state, { receipt: attributed ? receipt : null, canonicalHash, indexed, finalizedBlock: finalized, now: Date.now() });
     const { submittedAt: _s, ...fields } = next;
-    await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, next: next === state ? null : fields });
+    await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, expectedCheckedAt: i.checkedAt, next: next === state ? null : fields });
     // The first time the transaction is seen on chain, its fee transfer earns points. A failure here never stops tracking.
     if (receipt?.success && attributed && (next.status === "confirmed" || next.status === "indexed") && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
       try {

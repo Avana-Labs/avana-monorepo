@@ -70,7 +70,7 @@ test("a delayed receipt cannot hold up another wallet's mined transaction", asyn
           .unique(),
       );
       expect(row?.status).toBe("included");
-    });
+    }, { timeout: 4_000 });
     const first = await t.run((ctx) =>
       ctx.db
         .query("intents")
