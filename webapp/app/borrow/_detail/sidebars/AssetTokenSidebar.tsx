@@ -6,7 +6,7 @@ import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
-import { useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import type { BorrowPoolRow } from "@/app/lib/data/borrow-domain"
 
@@ -44,16 +44,16 @@ function TokenRail({
   // Missing collateral is handled inline on the card via ActionOutcomeBanner.
   const [tab, setTab] = React.useState<SidebarTab>("borrow")
   const closeHref = `/borrow/assets/${detail.row.id}`
-  const session = useBorrowSessionContext()
+  const session = useBorrowSessionContextOptional()
   const fallbackMarket = React.useMemo(
-    () => session.marketSummaries.find((market) => detail.row.marketIds.includes(market.id)) ?? null,
-    [detail.row.marketIds, session.marketSummaries],
+    () => session?.marketSummaries.find((market) => detail.row.marketIds.includes(market.id)) ?? null,
+    [detail.row.marketIds, session?.marketSummaries],
   )
   const borrowContext = React.useMemo<HomeCollateralPool | null>(() => {
-    const suppliedPool = session.collateralPools.find((pool) => detail.row.marketIds.includes(pool.id))
+    const suppliedPool = session?.collateralPools.find((pool) => detail.row.marketIds.includes(pool.id))
     if (suppliedPool) return suppliedPool
     return fallbackMarket ? toHomeCollateralPool(fallbackMarket) : null
-  }, [detail.row.marketIds, fallbackMarket, session.collateralPools])
+  }, [detail.row.marketIds, fallbackMarket, session?.collateralPools])
 
   React.useEffect(() => {
     setTab("borrow")
@@ -63,6 +63,7 @@ function TokenRail({
     return (
       <div className={cn("flex w-full flex-col", className)}>
         <DetailActionTabs items={ASSET_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Asset actions" />
+        <ActionPageLaunchCta product="borrow" kind={tab} asset={detail.row.id} returnTo={closeHref} />
       </div>
     )
   }

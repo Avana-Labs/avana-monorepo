@@ -2,10 +2,6 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { PoolBorrowActions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
 
-vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
-  useBorrowSessionContext: () => ({ collateralPools: [] }),
-}))
-
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value }),
 }))

@@ -31,7 +31,7 @@ export function ProductRuntimeProviders({
 }) {
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
-  if (!isSignedIn && !shouldUseOpenGateSession() && (pathname === "/borrow" || pathname === "/lend")) {
+  if (!isSignedIn && !shouldUseOpenGateSession() && (["/borrow", "/lend"].some((route) => pathname === route || pathname.startsWith(`${route}/`)))) {
     return <PublicMarketPrices initialTokenPrices={initialTokenPrices}>{children}</PublicMarketPrices>
   }
 

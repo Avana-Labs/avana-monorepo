@@ -1,6 +1,8 @@
 "use client"
 
 import type { ReactNode } from "react"
+import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
+import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
@@ -42,9 +44,11 @@ export function ResponsiveDetailAction({
   // render, then reconcile the real media query in an effect — otherwise the
   // first client render reads the live viewport and diverges from SSR, which
   // hydration-mismatches the action rail (embedded card vs launch CTA).
-  const isDesktop = useMediaQuery("(min-width: 768px)", true, true)
+  const isDesktop = useMediaQuery("(min-width: 768px)", false, true)
 
-  if (!isDesktop) {
+  const { isSignedIn } = useSiweAuth()
+
+  if (!isDesktop || (!isSignedIn && !shouldUseOpenGateSession())) {
     return (
       <ActionPageLaunchCta
         product={product}

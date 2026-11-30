@@ -10,7 +10,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
-import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useDashboardBorrowLive } from "@/app/dashboard/use-dashboard-borrow-live"
 import { currentCollateralValueUsd6 } from "@/app/lib/borrow-system/model"
 import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
@@ -90,13 +90,13 @@ export function PoolHero(props: PoolHeroProps) {
 
 function PoolHeroView({ detail, leading, actions, className, hideIdentity = false }: PoolHeroProps) {
   const { t } = useTranslation()
-  const session = useBorrowSessionContext()
-  const { walletId } = useAvanaIdentity()
+  const session = useBorrowSessionContextOptional()
+  const { walletId = "" } = React.useContext(AvanaIdentityContext) ?? {}
   // Convex-backed portfolio (same adapter the dashboard uses) so "Your position"
   // reflects the onboarded + live collateral in this pool even when the in-memory
   // session hasn't hydrated those positions on this route. (D4)
   const portfolioBorrow = useDashboardBorrowLive(walletId, session)
-  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), t("Your position")], [t])
+  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), ...(session ? [t("Your position")] : [])], [t, session != null])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
@@ -105,12 +105,12 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
   // read mock series seeded from spoke.liquidityUsd (~$1.25B), which disagreed
   // with Convex Supplied (~$63M) on the same page.
   const feed = React.useMemo(() => {
-    if (activeMetricTab === metricTabs[3]) {
-      const account = session.state.accounts[walletId]
+    if (session && activeMetricTab === metricTabs[3]) {
+      const account = session?.state.accounts[walletId]
       const sessionValueUsd = (account?.collateralPositions ?? [])
         .filter((position) => position.marketId === detail.id)
         .reduce((sum, position) => {
-          const market = session.state.markets[position.marketId]
+          const market = session?.state.markets[position.marketId]
           return sum + (market ? Number(currentCollateralValueUsd6(position, market)) / 1_000_000 : 0)
         }, 0)
       const convexValueUsd = (portfolioBorrow?.collateralPositions ?? [])
@@ -119,7 +119,7 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
       const currentValueUsd = convexValueUsd > 0 ? convexValueUsd : sessionValueUsd
       return buildWalletPositionFeed(
         currentValueUsd,
-        session.transactionHistory
+        session?.transactionHistory
           .filter((item) => item.marketId === detail.id && item.status === "success")
           .filter((item) => item.kind === "deposit" || item.kind === "withdraw")
           .map((item) => ({
@@ -161,8 +161,8 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
     detail.id,
     metricTabs,
     portfolioBorrow,
-    session.state,
-    session.transactionHistory,
+    session?.state,
+    session?.transactionHistory,
     walletId,
   ])
 

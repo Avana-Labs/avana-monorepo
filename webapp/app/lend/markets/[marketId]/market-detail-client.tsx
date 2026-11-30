@@ -9,8 +9,8 @@ import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import { QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { LendHero, LendHeroIdentity, LendSidebar } from "@/app/lend/_detail"
-import { useLendSessionContext } from "@/app/lib/lend-system/lend-session-context"
-import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
+import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { mapBorrowTxRow, mapLendSessionRows } from "@/app/lib/detail-page/transaction-history"
@@ -38,7 +38,7 @@ type Props = {
 
 /** Map a wallet's own lend actions into detail transaction rows. */
 function mapSessionRows(
-  history: ReturnType<typeof useLendSessionContext>["transactionHistory"],
+  history: NonNullable<ReturnType<typeof useLendSessionContextOptional>>["transactionHistory"],
   marketId: string,
   assetSymbol: string,
   priceUsd?: number,
@@ -48,8 +48,8 @@ function mapSessionRows(
 }
 
 export function LendMarketDetailClient({ detail }: Props) {
-  const session = useLendSessionContext()
-  const { walletAddress } = useAvanaIdentity()
+  const session = useLendSessionContextOptional()
+  const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { t } = useTranslation()
   const marketId = detail.row.marketId
 
@@ -61,8 +61,8 @@ export function LendMarketDetailClient({ detail }: Props) {
   }, [detail.quickStats])
 
   const sessionRows = React.useMemo(
-    () => mapSessionRows(session.transactionHistory, marketId, detail.hero.symbol, priceUsd, walletAddress),
-    [detail.hero.symbol, marketId, priceUsd, session.transactionHistory, walletAddress],
+    () => mapSessionRows(session?.transactionHistory ?? [], marketId, detail.hero.symbol, priceUsd, walletAddress),
+    [detail.hero.symbol, marketId, priceUsd, session?.transactionHistory, walletAddress],
   )
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
 

@@ -1,7 +1,9 @@
 "use client"
 
-import { LendActionPageClient } from "@/app/components/action-page/lend-action-page-client"
+import dynamic from "next/dynamic"
 import { ResponsiveDetailAction } from "@/app/components/action-page/responsive-detail-action"
+
+const LendActionPageClient = dynamic(() => import("./lend-action-page-client").then((mod) => mod.LendActionPageClient), { ssr: false })
 
 export function ResponsiveLendAction({
   kind,

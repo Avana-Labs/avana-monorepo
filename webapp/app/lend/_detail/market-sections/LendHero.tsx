@@ -17,7 +17,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
-import { useLendSessionContext } from "@/app/lib/lend-system/lend-session-context"
+import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
@@ -96,22 +96,22 @@ export function LendHero(props: LendHeroProps) {
 
 function LendHeroView({ detail, leading, actions, className, hideIdentity = false }: LendHeroProps) {
   const { t } = useTranslation()
-  const session = useLendSessionContext()
-  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), t("Your position")], [t])
+  const session = useLendSessionContextOptional()
+  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), ...(session ? [t("Your position")] : [])], [t, session != null])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const feed = React.useMemo(() => {
     const suppliedFeed = detail.heroFeed ?? getLendMarketHeroFeed(detail.id)
-    if (activeMetricTab === metricTabs[3]) {
-      const assetPriceUsd = session.state.markets[detail.id]?.assetPriceUsd ?? Number.NaN
-      const currentValueUsd = Object.values(session.state.positions)
+    if (session && activeMetricTab === metricTabs[3]) {
+      const assetPriceUsd = session?.state.markets[detail.id]?.assetPriceUsd ?? Number.NaN
+      const currentValueUsd = Object.values(session?.state.positions)
         .filter((position) => position.marketId === detail.id && position.status === "active")
         .reduce((sum, position) => sum + position.suppliedValueUsd, 0)
       return buildWalletPositionFeed(
         currentValueUsd,
-        session.transactionHistory
+        session?.transactionHistory
           .filter((item) => item.marketId === detail.id && item.status === "success" && item.kind !== "claim")
           .map((item) => ({
             timestamp: item.timestamp,
@@ -137,9 +137,9 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
     detail.supplyBorrow.borrowed,
     detail.supplyBorrow.utilization,
     metricTabs,
-    session.state.markets,
-    session.state.positions,
-    session.transactionHistory,
+    session?.state.markets,
+    session?.state.positions,
+    session?.transactionHistory,
   ])
 
   return (

@@ -15,10 +15,10 @@ import {
 import { PoolHero, PoolHeroIdentity, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
-import { PledgedLiquidityIncrease } from "@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease"
+const PledgedLiquidityIncrease = dynamic(() => import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease))
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/transaction-history"
 import {
   DeferredDetailContent,
@@ -54,15 +54,15 @@ type Props = {
  */
 export function PoolDetailClient({ detail }: Props) {
   const { t } = useTranslation()
-  const { walletAddress } = useAvanaIdentity()
+  const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
   const canIncrease = Boolean(authedWallet && pledgedPositions.length)
-  const session = useBorrowSessionContext()
+  const session = useBorrowSessionContextOptional()
   const about = withEngineLiquidationThreshold(withGovernanceParameterView(detail.about, detail.protocolParameters))
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
   const sessionRows = React.useMemo(
-    () => mapBorrowSessionRows(session.transactionHistory, detail.row.id, undefined, "pool", walletAddress),
-    [detail.row.id, session.transactionHistory, walletAddress],
+    () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, undefined, "pool", walletAddress),
+    [detail.row.id, session?.transactionHistory, walletAddress],
   )
 
   return (

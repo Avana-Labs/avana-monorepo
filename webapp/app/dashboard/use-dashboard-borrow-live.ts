@@ -6,11 +6,11 @@ import type { useBorrowSession } from "@/app/lib/borrow-system/use-borrow-sessio
 
 type BorrowSession = ReturnType<typeof useBorrowSession>
 
-export function useDashboardBorrowLive(walletId: string, borrowSession: BorrowSession) {
+export function useDashboardBorrowLive(walletId: string, borrowSession: BorrowSession | null) {
   const [portfolioBorrow, setPortfolioBorrow] = useState<PortfolioBorrowTabData | null>(null)
 
   useEffect(() => {
-    if (!walletId) {
+    if (!walletId || !borrowSession) {
       setPortfolioBorrow(null)
       return
     }
@@ -33,7 +33,7 @@ export function useDashboardBorrowLive(walletId: string, borrowSession: BorrowSe
     return () => {
       cancelled = true
     }
-  }, [borrowSession.readAdapter, borrowSession.state, borrowSession.transactionHistory, walletId])
+  }, [borrowSession?.readAdapter, borrowSession?.state, borrowSession?.transactionHistory, walletId])
 
   return portfolioBorrow
 }
