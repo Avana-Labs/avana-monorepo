@@ -1734,6 +1734,8 @@ const dict: TranslationDictionary = {
   "Your wallet is funded.": "Sua carteira foi financiada.",
   "seats already claimed.": "vagas já reivindicadas.",
   "We can't reach Avana right now.": "Não conseguimos acessar a Avana agora.",
+  "Previous featured": "Destaque anterior",
+  "Next featured": "Próximo destaque",
 }
 
 export default dict

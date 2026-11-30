@@ -1680,6 +1680,8 @@ const dict: TranslationDictionary = {
   "Your wallet is funded.": "Dompet Anda sudah didanai.",
   "seats already claimed.": "kursi sudah diklaim.",
   "We can't reach Avana right now.": "Kami tidak dapat menjangkau Avana saat ini.",
+  "Previous featured": "Unggulan sebelumnya",
+  "Next featured": "Unggulan berikutnya",
 }
 
 export default dict

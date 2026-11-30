@@ -1685,6 +1685,8 @@ const dict: TranslationDictionary = {
   "Your wallet is funded.": "Ваш кошелёк пополнен.",
   "seats already claimed.": "мест уже занято.",
   "We can't reach Avana right now.": "Сейчас не удаётся подключиться к Avana.",
+  "Previous featured": "Предыдущая подборка",
+  "Next featured": "Следующая подборка",
 }
 
 export default dict

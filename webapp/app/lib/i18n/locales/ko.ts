@@ -1641,6 +1641,8 @@ const dict: TranslationDictionary = {
   "Your wallet is funded.": "지갑이 충전되었습니다.",
   "seats already claimed.": "자리가 이미 확보되었습니다.",
   "We can't reach Avana right now.": "지금은 Avana에 연결할 수 없습니다.",
+  "Previous featured": "이전 추천",
+  "Next featured": "다음 추천",
 }
 
 export default dict
