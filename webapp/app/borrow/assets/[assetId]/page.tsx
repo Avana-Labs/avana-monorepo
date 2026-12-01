@@ -1,3 +1,4 @@
+import { connection } from "next/server"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -11,12 +12,15 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
   params: Promise<{ assetId: string }>
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  // Render per request (see `instant` in app/layout.tsx).
+  await connection()
   const { assetId } = await params
   // Audit build has no live backend: resolve metadata statically (no async data fetch) so the
   // description lands in the initial <head> for Lighthouse instead of streaming in late.
@@ -40,6 +44,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function BorrowAssetPage({ params }: PageProps) {
+  // Render per request (see `instant` in app/layout.tsx).
+  await connection()
   const { assetId } = await params
   if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Asset data" eyebrow={assetId} />
 
@@ -60,23 +66,25 @@ export default async function BorrowAssetPage({ params }: PageProps) {
   const detailWithFeeds = { ...detail, ...feeds }
   const canonicalUrl = `${SITE_URL}/borrow/assets/${assetId}`
   return (
-    <>
-      <SchemaMarkup
-        data={[
-          buildWebPageSchema({
-            name: `${detail.hero.symbol} · Avana Borrow`,
-            description: detail.about.description,
-            url: canonicalUrl,
-          }),
-          buildBreadcrumbSchema([
-            { name: "Home", url: SITE_URL },
-            { name: "Borrow", url: `${SITE_URL}/borrow` },
-            { name: detail.hero.symbol, url: canonicalUrl },
-          ]),
-          buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),
-        ]}
-      />
-      <AssetDetailClient detail={detailWithFeeds} />
-    </>
+    <PageTransition>
+      <>
+        <SchemaMarkup
+          data={[
+            buildWebPageSchema({
+              name: `${detail.hero.symbol} · Avana Borrow`,
+              description: detail.about.description,
+              url: canonicalUrl,
+            }),
+            buildBreadcrumbSchema([
+              { name: "Home", url: SITE_URL },
+              { name: "Borrow", url: `${SITE_URL}/borrow` },
+              { name: detail.hero.symbol, url: canonicalUrl },
+            ]),
+            buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),
+          ]}
+        />
+        <AssetDetailClient detail={detailWithFeeds} />
+      </>
+    </PageTransition>
   )
 }

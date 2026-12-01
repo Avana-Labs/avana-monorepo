@@ -51,6 +51,7 @@ import { useLoopPositionCashflow } from "@/app/lib/loop-system/use-loop-cashflow
 import type { LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 /** Below the current leverage by more than this, the leverage screen reduces leverage. */
 const LEVERAGE_EPSILON = 0.005
@@ -377,7 +378,7 @@ export function LoopActionPageClient({
       setQuoteExpired(false)
       return
     }
-    router.push(closeHref)
+    router.push(closeHref, { transitionTypes: [NAV_BACK] })
   }, [closeHref, router, stage])
 
   const handlePrimary = useCallback(async () => {

@@ -66,6 +66,7 @@ import {
 } from "@/app/lib/action-system/stage-machine"
 import { parseActionPercentBps, parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 export function BorrowActionPageClient({
   kind,
@@ -947,7 +948,7 @@ export function BorrowActionPageClient({
       router.replace(actionPagePath("borrow", kind))
       return
     }
-    router.push(closeHref)
+    router.push(closeHref, { transitionTypes: [NAV_BACK] })
   }, [canGoBackToSelect, closeHref, kind, router, stage])
 
   const handlePrimary = useCallback(async () => {

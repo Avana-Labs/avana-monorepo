@@ -2,8 +2,6 @@ import { mintDevConvexJwt, resolveIssuer } from "@/app/lib/siwe/jwt"
 import { shouldUseOpenGateSession, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
-export const dynamic = "force-dynamic"
-
 // A full product sweep remounts the Convex provider across many routes. Keep the
 // development-only open-gate refresh budget high enough for that workflow while
 // retaining a bounded per-client limit.

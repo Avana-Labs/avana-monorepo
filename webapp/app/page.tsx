@@ -4,6 +4,7 @@ import { HomePageClient } from "@/app/components/home-page-client"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { PageTransition } from "@/app/components/page-transition"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Borrow Against LP Positions on Aave v4",
@@ -26,5 +27,9 @@ export default function HomePage() {
     )
   }
 
-  return <HomePageClient />
+  return (
+    <PageTransition>
+      <HomePageClient />
+    </PageTransition>
+  )
 }

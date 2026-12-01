@@ -1,3 +1,4 @@
+import { connection } from "next/server"
 import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -13,12 +14,15 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
   params: Promise<{ marketId: string }>
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  // Render per request (see `instant` in app/layout.tsx).
+  await connection()
   const { marketId } = await params
   // Audit build has no live backend: resolve metadata statically so the description lands in the
   // initial <head> for Lighthouse instead of streaming in late.
@@ -45,6 +49,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function MarketDetailPage({ params }: PageProps) {
+  // Render per request (see `instant` in app/layout.tsx).
+  await connection()
   const { marketId } = await params
   if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Total supplied" eyebrow={marketId} />
 
@@ -77,23 +83,25 @@ export default async function MarketDetailPage({ params }: PageProps) {
   const detailWithFeeds = { ...detail, ...feeds, ...(poolRow ? { row: { ...detail.row, ...poolRow } } : {}) }
   const canonicalUrl = `${SITE_URL}/borrow/markets/${marketId}`
   return (
-    <>
-      <SchemaMarkup
-        data={[
-          buildWebPageSchema({
-            name: `${detail.hero.name} · Avana Borrow`,
-            description: detail.about.description,
-            url: canonicalUrl,
-          }),
-          buildBreadcrumbSchema([
-            { name: "Home", url: SITE_URL },
-            { name: "Borrow", url: `${SITE_URL}/borrow` },
-            { name: detail.hero.name, url: canonicalUrl },
-          ]),
-          buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),
-        ]}
-      />
-      <BorrowMarketDetailClientShell detail={detailWithFeeds} bands={bands} bandSlugs={bandSlugs} />
-    </>
+    <PageTransition>
+      <>
+        <SchemaMarkup
+          data={[
+            buildWebPageSchema({
+              name: `${detail.hero.name} · Avana Borrow`,
+              description: detail.about.description,
+              url: canonicalUrl,
+            }),
+            buildBreadcrumbSchema([
+              { name: "Home", url: SITE_URL },
+              { name: "Borrow", url: `${SITE_URL}/borrow` },
+              { name: detail.hero.name, url: canonicalUrl },
+            ]),
+            buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),
+          ]}
+        />
+        <BorrowMarketDetailClientShell detail={detailWithFeeds} bands={bands} bandSlugs={bandSlugs} />
+      </>
+    </PageTransition>
   )
 }

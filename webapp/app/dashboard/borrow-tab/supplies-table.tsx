@@ -42,6 +42,7 @@ import {
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 const SUPPLIES_LAYOUT = tableColumnLayout(
   [
@@ -168,7 +169,7 @@ export function SuppliesPanel({
                     <tr
                       key={row.pool.id}
                       className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                      onClick={() => router.push(detailHref)}
+                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
                     >
                       <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
                         {/* Collateral column: the LP pair over its spoke/venue, so two positions on

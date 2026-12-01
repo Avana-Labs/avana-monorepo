@@ -40,6 +40,7 @@ import {
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 type BorrowableAssetsTableProps = {
   rows: BorrowableAsset[]
@@ -78,7 +79,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   return (
     <tr
       className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-      onClick={() => router.push(borrowAssetDetailPath(asset.id))}
+      onClick={() => router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })}
     >
       <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
         {index + 1}

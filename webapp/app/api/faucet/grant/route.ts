@@ -2,8 +2,6 @@ import { cookies } from "next/headers"
 import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
 import { assertSameOrigin, assertSameOriginRead } from "../../_lib/request-guards"
 
-export const dynamic = "force-dynamic"
-
 /**
  * Test funds for the signed-in wallet, from the operator faucet. The faucet listens on 127.0.0.1 only,
  * so the app asks it from the server, for the wallet of the session cookie, never for an address the browser names.

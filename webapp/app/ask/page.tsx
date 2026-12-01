@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { AskPageClient } from "./ask-page-client"
+import { PageTransition } from "@/app/components/page-transition"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Ask AI",
@@ -11,5 +12,9 @@ export const metadata: Metadata = buildSeoMetadata({
 })
 
 export default function AskAIPage() {
-  return <AskPageClient />
+  return (
+    <PageTransition>
+      <AskPageClient />
+    </PageTransition>
+  )
 }

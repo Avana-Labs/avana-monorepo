@@ -1,3 +1,4 @@
+import { connection } from "next/server"
 import type { Metadata } from "next"
 import { headers } from "next/headers"
 import { SchemaMarkup, buildWebPageSchema } from "@/app/components/seo/schema"
@@ -8,6 +9,7 @@ import { SITE_URL } from "@/app/lib/site-url"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import { BorrowPageClient } from "./borrow-page-client"
+import { PageTransition } from "@/app/components/page-transition"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Borrow",
@@ -18,6 +20,8 @@ export const metadata: Metadata = buildSeoMetadata({
 })
 
 export default async function BorrowPage() {
+  // Render per request (see `instant` in app/layout.tsx).
+  await connection()
   if (isLighthouseAuditMode()) {
     return (
       <>
@@ -41,25 +45,27 @@ export default async function BorrowPage() {
   const poolCatalog = await groupBorrowRowsByPool(pageData.poolCatalog)
 
   return (
-    <>
-      <SchemaMarkup
-        data={buildWebPageSchema({
-          name: "Borrow",
-          description: "Unlock liquidity from LP positions and borrow against your collateral.",
-          url: `${SITE_URL}/borrow`,
-        })}
-      />
-      <div className="bg-background">
-        <main className="container mx-auto px-4 py-8">
-          <h1 className="sr-only">Borrow markets</h1>
-          <div className="mx-auto max-w-[1152px]">
-            <BorrowPageClient
-              pageData={{ walletId, poolCatalog, borrowableAssets, pendingRows, heroMetrics }}
-              initialIsDesktop={initialIsDesktop}
-            />
-          </div>
-        </main>
-      </div>
-    </>
+    <PageTransition>
+      <>
+        <SchemaMarkup
+          data={buildWebPageSchema({
+            name: "Borrow",
+            description: "Unlock liquidity from LP positions and borrow against your collateral.",
+            url: `${SITE_URL}/borrow`,
+          })}
+        />
+        <div className="bg-background">
+          <main className="container mx-auto px-4 py-8">
+            <h1 className="sr-only">Borrow markets</h1>
+            <div className="mx-auto max-w-[1152px]">
+              <BorrowPageClient
+                pageData={{ walletId, poolCatalog, borrowableAssets, pendingRows, heroMetrics }}
+                initialIsDesktop={initialIsDesktop}
+              />
+            </div>
+          </main>
+        </div>
+      </>
+    </PageTransition>
   )
 }

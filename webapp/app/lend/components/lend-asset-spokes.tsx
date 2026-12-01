@@ -51,6 +51,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   marketId?: string
@@ -140,7 +141,7 @@ function AssetRowView({
     <tr
       className={`${TABLE_BODY_ROW} asset-swap group cursor-pointer transition-colors`}
       style={{ animationDelay: `${delay}ms` }}
-      onClick={() => router.push(detailHref)}
+      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
     >
       <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
         {index + 1}

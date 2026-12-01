@@ -38,6 +38,7 @@ import {
   tableStickyCell,
   formatTableHeaderLabel,
 } from "@/app/lib/ui/table-row-hover"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 type DebtsTableProps = {
   rows: DebtRowContext[]
@@ -184,7 +185,7 @@ export function DebtsPanel({
                     <tr
                       key={row.id ?? row.pool.id}
                       className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                      onClick={() => router.push(detailHref)}
+                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
                     >
                       <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
                         {/* Debt is a single borrowed token, not the collateral LP pool — show the

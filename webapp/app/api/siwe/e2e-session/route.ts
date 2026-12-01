@@ -4,8 +4,6 @@ import { allowsLocalE2E, isIsolatedE2EStaging } from "@/app/lib/siwe/e2e-policy"
 import { cookies } from "next/headers"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
-export const dynamic = "force-dynamic"
-
 /**
  * E2E-only: mint the HttpOnly `avana_siwe` session cookie without a real SIWE signature.
  *

@@ -14,6 +14,7 @@ import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/catego
 import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { cn } from "@/lib/utils"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopTab = "all" | LoopCategory
@@ -280,6 +281,7 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
     <Link
       href={row.href}
       prefetch={false}
+      transitionTypes={[NAV_FORWARD]}
       tabIndex={label ? 0 : -1}
       aria-label={label}
       className={cn("flex h-[66px] items-center px-3", className)}

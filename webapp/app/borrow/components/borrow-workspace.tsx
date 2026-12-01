@@ -31,6 +31,7 @@ import {
 } from "@/app/lib/markets/filters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 // Curated (protocol-strategy) spokes that belong in "smart" regardless of their tokens.
 export const SMART_SPOKES = new Set<string>([
@@ -142,7 +143,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
   const handlePoolsSupply = useCallback(
     (pool: BorrowPoolRow) => {
       triggerPageLoading()
-      router.push(actionPagePath("borrow", "supply", { market: pool.id }))
+      router.push(actionPagePath("borrow", "supply", { market: pool.id }), { transitionTypes: [NAV_FORWARD] })
     },
     [router],
   )
@@ -150,7 +151,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
   const handleMarketDetail = useCallback(
     (pool: BorrowPoolRow) => {
       triggerPageLoading()
-      router.push(borrowMarketDetailPath(pool.id))
+      router.push(borrowMarketDetailPath(pool.id), { transitionTypes: [NAV_FORWARD] })
     },
     [router],
   )
@@ -158,7 +159,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
   const handleAssetBorrowDesktop = useCallback(
     (asset: BorrowableAsset) => {
       triggerPageLoading()
-      router.push(borrowAssetDetailPath(asset.id))
+      router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })
     },
     [router],
   )
@@ -178,7 +179,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
       }, null)
       if (!best) {
         triggerPageLoading()
-        router.push(borrowAssetDetailPath(asset.id))
+        router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })
         return
       }
       triggerPageLoading()

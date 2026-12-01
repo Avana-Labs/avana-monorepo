@@ -870,3 +870,84 @@ button,
     letter-spacing: -0.01em;
   }
 }
+
+/*
+ * Page transitions (app/components/page-transition.tsx). The root stays live: header, menus and
+ * skeletons swap at once and stay interactive, while each page's own boundary fades or slides.
+ */
+:root {
+  --page-exit-duration: 120ms;
+  --page-enter-duration: 200ms;
+  --page-move-duration: 280ms;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes page-slide {
+  from {
+    translate: var(--page-slide-offset);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+::view-transition-old(.page-fade-out) {
+  animation: var(--page-exit-duration) ease-in both page-fade reverse;
+}
+
+::view-transition-new(.page-fade-in) {
+  animation: var(--page-enter-duration) ease-out var(--page-exit-duration) both page-fade;
+}
+
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back) {
+  animation:
+    var(--page-exit-duration) ease-in both page-fade reverse,
+    var(--page-move-duration) ease-in-out both page-slide reverse;
+}
+
+::view-transition-new(.nav-forward),
+::view-transition-new(.nav-back) {
+  animation:
+    var(--page-enter-duration) ease-out var(--page-exit-duration) both page-fade,
+    var(--page-move-duration) ease-in-out both page-slide;
+}
+
+::view-transition-old(.nav-forward),
+::view-transition-new(.nav-back) {
+  --page-slide-offset: -40px;
+}
+
+::view-transition-new(.nav-forward),
+::view-transition-old(.nav-back) {
+  --page-slide-offset: 40px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

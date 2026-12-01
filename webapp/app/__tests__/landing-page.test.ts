@@ -7,6 +7,6 @@ vi.mock("@/app/components/home-page-client", () => ({ HomePageClient: () => null
 
 describe("landing destination", () => {
   it("renders the homepage Swap workspace", () => {
-    expect(HomePage().type).toBe(HomePageClient)
+    expect(HomePage().props.children.type).toBe(HomePageClient)
   })
 })

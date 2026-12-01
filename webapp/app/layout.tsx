@@ -145,6 +145,10 @@ export const metadata: Metadata = {
   },
 }
 
+// Every page renders per request: the strict CSP carries a per-request nonce (proxy.ts), which a
+// prerendered static shell cannot hold. This opts the whole app out of static-shell validation.
+export const instant = false
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const isAuditMode = isLighthouseAuditMode()
 

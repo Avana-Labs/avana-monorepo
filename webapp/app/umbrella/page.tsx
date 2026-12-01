@@ -1,9 +1,11 @@
+import { connection } from "next/server"
 import type { Metadata } from "next"
 import { umbrellaDeployments, type UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { UmbrellaProvider } from "@/app/lib/umbrella/session"
 import { UmbrellaWorkspace } from "./umbrella-workspace"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import { SandboxUmbrellaProvider } from "@/app/lib/sandbox-mode/umbrella-provider"
+import { PageTransition } from "@/app/components/page-transition"
 
 export const metadata: Metadata = {
   title: "Umbrella",
@@ -12,12 +14,16 @@ export const metadata: Metadata = {
 }
 
 export default async function UmbrellaPage() {
+  // Render per request (see `instant` in app/layout.tsx).
+  await connection()
   // Sandbox: the Sandbox's Umbrella markets and the simulated wallet's stakes.
   if (await isSandboxRequest()) {
     return (
-      <SandboxUmbrellaProvider>
-        <UmbrellaWorkspace />
-      </SandboxUmbrellaProvider>
+      <PageTransition>
+        <SandboxUmbrellaProvider>
+          <UmbrellaWorkspace />
+        </SandboxUmbrellaProvider>
+      </PageTransition>
     )
   }
   let deployments: UmbrellaDeployment[] = []
@@ -28,18 +34,22 @@ export default async function UmbrellaPage() {
     message = "Umbrella deployment data is unavailable."
   }
 
-  return deployments.length ? (
-    <UmbrellaProvider deployments={deployments}>
-      <UmbrellaWorkspace />
-    </UmbrellaProvider>
-  ) : (
-    <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
-      <div className="mx-auto max-w-[1152px]">
-        <h1 className="text-2xl">Umbrella</h1>
-        <p className="mt-8 text-muted-foreground" role="status">
-          {message}
-        </p>
-      </div>
-    </main>
+  return (
+    <PageTransition>
+      {deployments.length ? (
+        <UmbrellaProvider deployments={deployments}>
+          <UmbrellaWorkspace />
+        </UmbrellaProvider>
+      ) : (
+        <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
+          <div className="mx-auto max-w-[1152px]">
+            <h1 className="text-2xl">Umbrella</h1>
+            <p className="mt-8 text-muted-foreground" role="status">
+              {message}
+            </p>
+          </div>
+        </main>
+      )}
+    </PageTransition>
   )
 }

@@ -1,3 +1,4 @@
+import { connection } from "next/server"
 import { ActionPageClient } from "@/app/components/action-page/action-page-client"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
@@ -6,6 +7,7 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { PageTransition } from "@/app/components/page-transition"
 
 type PageProps = {
   params: Promise<{ product: ActionProduct; kind: ActionKind }>
@@ -39,6 +41,8 @@ const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> 
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  // Render per request (see `instant` in app/layout.tsx).
+  await connection()
   const { product, kind } = await params
   if (!isValidAction(product, kind)) {
     // Invalid routes 404 in the page; keep the tab title static instead of echoing
@@ -58,6 +62,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function ActionPage({ params, searchParams }: PageProps) {
+  // Render per request (see `instant` in app/layout.tsx).
+  await connection()
   const { product, kind } = await params
   // Unknown product/kind is a real 404, not a soft 200 with an <ActionNotFound> body.
   if (!isValidAction(product, kind)) {
@@ -70,16 +76,18 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
   }
 
   return (
-    <ActionPageClient
-      product={product}
-      kind={kind}
-      closeHref={resolveActionCloseHref(product, readParam(query.return))}
-      initialAssetId={readParam(query.asset)}
-      initialMarketId={readParam(query.market)}
-      initialAmount={readParam(query.amount)}
-      initialPositionId={readParam(query.position)}
-      initialDebtId={readParam(query.debt)}
-      initialLeverage={readParam(query.leverage)}
-    />
+    <PageTransition>
+      <ActionPageClient
+        product={product}
+        kind={kind}
+        closeHref={resolveActionCloseHref(product, readParam(query.return))}
+        initialAssetId={readParam(query.asset)}
+        initialMarketId={readParam(query.market)}
+        initialAmount={readParam(query.amount)}
+        initialPositionId={readParam(query.position)}
+        initialDebtId={readParam(query.debt)}
+        initialLeverage={readParam(query.leverage)}
+      />
+    </PageTransition>
   )
 }

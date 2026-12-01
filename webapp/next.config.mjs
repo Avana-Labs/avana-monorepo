@@ -54,6 +54,10 @@ const isVercelPreview = process.env.VERCEL_ENV === "preview"
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // Cache Components: data is uncached unless a scope opts in with "use cache". Pages still render
+  // per request (the nonce CSP rules out static shells; see `instant` in app/layout.tsx), so
+  // partial prefetching stays off: it would prefetch an empty shell.
+  cacheComponents: true,
   // Inlined for server, edge and client: Sentry reports only from a Vercel deployment.
   env: {
     NEXT_PUBLIC_AVANA_SENTRY_DEPLOYED: sentryDeploymentFlag(process.env),

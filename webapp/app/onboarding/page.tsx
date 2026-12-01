@@ -3,6 +3,7 @@ import { SchemaMarkup, buildWebPageSchema } from "@/app/components/seo/schema"
 import { OnboardingPageClient } from "./onboarding-page-client"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
+import { PageTransition } from "@/app/components/page-transition"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Onboarding",
@@ -23,15 +24,17 @@ export const metadata: Metadata = buildSeoMetadata({
  */
 export default function OnboardingPage() {
   return (
-    <>
-      <SchemaMarkup
-        data={buildWebPageSchema({
-          name: "Onboarding",
-          description: "Connect a wallet and claim your simulated Avana sandbox allocation.",
-          url: `${SITE_URL}/onboarding`,
-        })}
-      />
-      <OnboardingPageClient />
-    </>
+    <PageTransition>
+      <>
+        <SchemaMarkup
+          data={buildWebPageSchema({
+            name: "Onboarding",
+            description: "Connect a wallet and claim your simulated Avana sandbox allocation.",
+            url: `${SITE_URL}/onboarding`,
+          })}
+        />
+        <OnboardingPageClient />
+      </>
+    </PageTransition>
   )
 }

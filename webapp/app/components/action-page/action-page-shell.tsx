@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 type ActionPageShellProps = {
   mode?: ActionPageMode
@@ -64,7 +65,7 @@ export function ActionPageShell({
       return
     }
     if (closeHref) {
-      router.push(closeHref)
+      router.push(closeHref, { transitionTypes: [NAV_BACK] })
     }
   }
 

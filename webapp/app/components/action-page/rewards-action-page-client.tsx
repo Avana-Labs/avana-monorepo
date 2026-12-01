@@ -20,6 +20,7 @@ import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 const DAY_MS = 86_400_000
 
@@ -93,7 +94,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
       setOutcome(null)
       return
     }
-    router.push(closeHref)
+    router.push(closeHref, { transitionTypes: [NAV_BACK] })
   }, [closeHref, router, stage])
 
   const handlePrimary = useCallback(async () => {

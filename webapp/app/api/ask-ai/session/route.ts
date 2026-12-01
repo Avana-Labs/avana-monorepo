@@ -2,8 +2,6 @@ import crypto from "node:crypto"
 import { mintAskGuestJwt, resolveIssuer } from "@/app/lib/siwe/jwt"
 import { ASK_AI_GUEST_COOKIE, guestMintDecision, readAskGuestId, readClientIp, signGuestId } from "./route-utils"
 
-export const runtime = "nodejs"
-
 export async function POST(request: Request) {
   const existingGuestId = readAskGuestId(request.headers.get("cookie"))
   const decision = existingGuestId ? "allowed" : await guestMintDecision(readClientIp(request))

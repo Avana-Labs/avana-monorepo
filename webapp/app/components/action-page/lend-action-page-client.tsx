@@ -44,6 +44,7 @@ import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 export function lendSuccessMetrics(
   metrics: ActionPreviewUi["metrics"],
@@ -344,7 +345,7 @@ export function LendActionPageClient({
       router.replace(actionPagePath("lend", kind))
       return
     }
-    router.push(closeHref)
+    router.push(closeHref, { transitionTypes: [NAV_BACK] })
   }, [canGoBackToSelect, closeHref, kind, router, stage])
 
   const handlePrimary = useCallback(async () => {

@@ -34,6 +34,7 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 const MASK = "••••"
 
@@ -216,7 +217,7 @@ export function DashboardInvestments({
                     <tr
                       key={token.id}
                       className={cn(TABLE_BODY_ROW, "group cursor-pointer transition-colors")}
-                      onClick={() => router.push(detailHref)}
+                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
                     >
                       <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
                         <div className="flex min-w-0 items-center gap-3">
