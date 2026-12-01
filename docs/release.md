@@ -16,7 +16,7 @@ The version rules (major, minor, patch, pre-release) are at the top of [`CHANGEL
 
 ## The tag is the salt
 
-`AVANA_RELEASE` goes into the salt of every contract the deploy scripts place with CREATE3, `keccak256("avana.<tag>.<name>")` (`contracts/script/deploy/lib/DeployBase.sol`). The CREATE3 factory sits at one CREATE2 address on every chain and namespaces each salt by its caller, so a tag and a deployer fix the address of every named contract (the AccessManager; per integration `I<n>.LPVault`, `I<n>.RiskModule`, `I<n>.LiquidationModule`, `I<n>.AaveAdapter`, `I<n>.FlashloanRepay` and `I<n>.FlashLiquidator.<h>`; per market `I<n>.VaultToken.<id>` and `I<n>.LPOracle.<id>`; per (Hub, debt asset) `FirstLossReserve.<hub>.<symbol>` and `DaoDeficitOffset.<hub>.<symbol>`) on Ethereum and Base alike. For that reason a tag is never moved, deleted or reused, and a fix is a new tag.
+`AVANA_RELEASE` goes into the salt of every contract the deploy scripts place with CREATE3, `keccak256("avana.<tag>.<name>")` (`contracts/script/deploy/lib/DeployBase.sol`). The CREATE3 factory sits at one CREATE2 address on every chain and namespaces each salt by its caller, so a tag and a deployer fix the address of every named contract (the AccessManager; per integration `I<n>.LPVault`, `I<n>.RiskModule`, `I<n>.LiquidationModule`, `I<n>.AaveAdapter`, `I<n>.FlashloanRepay` and `I<n>.FlashLiquidator.<h>`; per market `I<n>.VaultToken.<id>` and `I<n>.LPOracle.<id>`) on Ethereum and Base alike. For that reason a tag is never moved, deleted or reused, and a fix is a new tag.
 
 ## Steps
 

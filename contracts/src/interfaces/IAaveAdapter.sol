@@ -126,7 +126,7 @@ interface IAaveAdapter {
     ) external;
 
     /// @notice Borrows a debt reserve of the market's Spoke against the caller's account and sends it to `recipient`.
-    /// @dev The RiskModule's `checkBorrow` gates it (registered reserve, a keeper, First-Loss coverage); Aave checks
+    /// @dev The RiskModule's `checkBorrow` gates it (registered reserve, a keeper); Aave checks
     /// the health factor.
     function borrow(
         uint256 marketId,

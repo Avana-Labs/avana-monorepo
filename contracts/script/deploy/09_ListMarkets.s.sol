@@ -151,7 +151,7 @@ contract ListMarkets is AccessOperations, CoreRecord {
             _add(
                 op,
                 address(rm),
-                abi.encodeCall(IRiskModule.setDebtReserve, (spoke, reserveId, address(0))),
+                abi.encodeCall(IRiskModule.setDebtReserve, (spoke, reserveId)),
                 string.concat("setDebtReserve ", spokeLabel, " ", symbol)
             );
         }

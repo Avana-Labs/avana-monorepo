@@ -3,10 +3,8 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
-import {IAaveV4Hub} from "./dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Spoke} from "./dependencies/aave/IAaveV4Spoke.sol";
 import {IDeficitSettler} from "./interfaces/IDeficitSettler.sol";
-import {IFirstLossReserve} from "./interfaces/IFirstLossReserve.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
 import {IRiskModule} from "./interfaces/IRiskModule.sol";
 import {IVaultToken} from "./interfaces/IVaultToken.sol";
@@ -163,31 +161,16 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     /// @inheritdoc IRiskModule
     function setDebtReserve(
         address spoke,
-        uint256 reserveId,
-        address firstLossReserve
+        uint256 reserveId
     ) external override restricted {
         if (_spokes[spoke].kind == SpokeKind.None) revert SpokeNotRegistered(spoke);
         if (_debtReserves[spoke][reserveId].hub != address(0)) revert DebtReserveExists(spoke, reserveId);
         IAaveV4Spoke.Reserve memory r = IAaveV4Spoke(spoke).getReserve(reserveId);
         if (r.hub == address(0) || r.underlying == address(0)) revert DebtReserveNotListed(spoke, reserveId);
-        address recorded = _firstLossReserveOf[r.hub][r.underlying];
-        if (
-            firstLossReserve != address(0)
-                && ((recorded != address(0) && recorded != firstLossReserve)
-                    || IFirstLossReserve(firstLossReserve).ASSET() != r.underlying
-                    || IFirstLossReserve(firstLossReserve).HUB() != r.hub
-                    || IFirstLossReserve(firstLossReserve).FIRST_LOSS_LAYER() != address(0)
-                    || !IFirstLossReserve(firstLossReserve).isAllowedSpoke(spoke))
-        ) revert InvalidFirstLossReserve(firstLossReserve);
-        address[] storage spokes = _coverageSpokes[r.hub][r.underlying];
-        if (_indexOf(spokes, spoke) != type(uint256).max) revert DebtReserveExists(spoke, reserveId);
-        spokes.push(spoke);
-        if (firstLossReserve != address(0)) _firstLossReserveOf[r.hub][r.underlying] = firstLossReserve;
-        _debtReserves[spoke][reserveId] =
-            DebtReserve({hub: r.hub, asset: r.underlying, assetId: r.assetId, firstLossReserve: firstLossReserve});
+        _debtReserves[spoke][reserveId] = DebtReserve({hub: r.hub, asset: r.underlying, assetId: r.assetId});
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
-        emit DebtReserveSet(spoke, reserveId, r.hub, r.underlying, firstLossReserve);
+        emit DebtReserveSet(spoke, reserveId, r.hub, r.underlying);
     }
 
     /// @inheritdoc IRiskModule
@@ -195,31 +178,11 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         address spoke,
         uint256 reserveId
     ) external override restricted {
-        DebtReserve memory d = _debtReserves[spoke][reserveId];
-        if (d.hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
-        address[] storage spokes = _coverageSpokes[d.hub][d.asset];
-        uint256 i = _indexOf(spokes, spoke);
-        spokes[i] = spokes[spokes.length - 1];
-        spokes.pop();
+        if (_debtReserves[spoke][reserveId].hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
         delete _debtReserves[spoke][reserveId];
-        // The pair can take a new reserve once nothing here still draws on the old one.
-        if (spokes.length == 0) delete _firstLossReserveOf[d.hub][d.asset];
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
         emit DebtReserveRemoved(spoke, reserveId);
-    }
-
-    /// @inheritdoc IRiskModule
-    function setCoverageRatio(
-        uint256 ratioBps
-    ) external override restricted {
-        if (ratioBps > _BPS) revert InvalidCoverageRatio(ratioBps);
-        // At most 10,000.
-        // forge-lint: disable-next-line(unsafe-typecast)
-        _coverageRatioBps = uint16(ratioBps);
-        // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
-        // forge-lint: disable-next-line(reentrancy-events)
-        emit CoverageRatioSet(ratioBps);
     }
 
     /// @inheritdoc IRiskModule
@@ -349,14 +312,6 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     }
 
     /// @inheritdoc IRiskModule
-    function coverage(
-        address hub,
-        address asset
-    ) external view override returns (uint256 drawCapSum, uint256 required, uint256 funded) {
-        return _coverage(hub, asset);
-    }
-
-    /// @inheritdoc IRiskModule
     function getMarket(
         uint256 marketId
     ) external view override returns (Market memory) {
@@ -390,11 +345,6 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         uint256 reserveId
     ) external view override returns (DebtReserve memory) {
         return _debtReserves[spoke][reserveId];
-    }
-
-    /// @inheritdoc IRiskModule
-    function coverageRatioBps() external view override returns (uint256) {
-        return _coverageRatioBps;
     }
 
     /// @inheritdoc IRiskModule
@@ -484,18 +434,6 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         px.p0 = AaveConfigLogic.tokenPrice(referenceSpoke, p.reserveId0, vm.token0, px.d0);
         px.p1 = AaveConfigLogic.tokenPrice(referenceSpoke, p.reserveId1, vm.token1, px.d1);
         px.sqrtPriceX96 = LPPriceMath.sqrtPriceX96(px.p0, px.p1, px.d0, px.d1);
-    }
-
-    function _coverage(
-        address hub,
-        address asset
-    ) internal view returns (uint256 drawCapSum, uint256 required, uint256 funded) {
-        address flr = _firstLossReserveOf[hub][asset];
-        if (flr == address(0) || _coverageSpokes[hub][asset].length == 0) return (0, 0, 0);
-        uint256 assetId = IAaveV4Hub(hub).getAssetId(asset);
-        (drawCapSum, required) = AaveConfigLogic.coverage(hub, assetId, asset, flr, _coverageRatioBps);
-        // An inactive layer still owns Hub shares, but the Hub refuses to use them to eliminate deficits.
-        if (IAaveV4Hub(hub).getSpokeConfig(assetId, flr).active) funded = IFirstLossReserve(flr).fundedBalance();
     }
 
     function _setWidth(

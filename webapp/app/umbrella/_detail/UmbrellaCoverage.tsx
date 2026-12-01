@@ -95,7 +95,7 @@ export function UmbrellaRiskMetrics({ entry }: { entry: UmbrellaEntry }) {
         [
           "Avana Deficits Offset",
           formatCompactUsd(usd(entry, market.offset)),
-          "First-loss amount for the eligible Spokes, backed by the funded escrow and paid in the liquidation that records a loss.",
+          "Amount paid first for the eligible Spokes from the funded escrow, in the liquidation that records a loss.",
         ],
         [
           "Recorded deficit",
@@ -133,7 +133,7 @@ export function UmbrellaSurfaceDetails({
     [
       "Avana Deficits Offset",
       formatCompactUsd(usd(entry, market.offset)),
-      "First-loss amount for the eligible Spokes, backed by the funded escrow and paid in the liquidation that records a loss.",
+      "Amount paid first for the eligible Spokes from the funded escrow, in the liquidation that records a loss.",
       "text-brand",
     ],
     [

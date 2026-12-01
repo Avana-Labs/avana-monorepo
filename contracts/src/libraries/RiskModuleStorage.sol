@@ -6,7 +6,7 @@ pragma solidity 0.8.28;
 import {IRiskModule} from "../interfaces/IRiskModule.sol";
 
 /// @title RiskModuleStorage
-/// @notice The RiskModule's state: markets, Spokes, widths, debt reserves, coverage, fee and keepers.
+/// @notice The RiskModule's state: markets, Spokes, widths, debt reserves, fee, keepers and deficit settlers.
 abstract contract RiskModuleStorage {
     // The variables are read and written by the contract that inherits this storage layout, not here.
     // forge-lint: disable-start(unused-state-variables)
@@ -20,16 +20,11 @@ abstract contract RiskModuleStorage {
     mapping(IRiskModule.SpokeKind kind => IRiskModule.Width) internal _widths;
     /// @dev Registered debt reserves.
     mapping(address spoke => mapping(uint256 reserveId => IRiskModule.DebtReserve)) internal _debtReserves;
-    /// @dev Spokes whose draw caps of `(hub, asset)` the First-Loss Reserve covers; a Spoke has one reserve per pair.
-    mapping(address hub => mapping(address asset => address[])) internal _coverageSpokes;
-    /// @dev The First-Loss Reserve of `(hub, asset)`.
-    mapping(address hub => mapping(address asset => address)) internal _firstLossReserveOf;
     /// @dev Keeper membership and list.
     mapping(address account => bool) internal _isKeeper;
     address[] internal _keepers;
     /// @dev The next market ID `listPool` assigns; starts at 1.
     uint256 internal _nextMarketId = 1;
-    uint16 internal _coverageRatioBps;
     uint16 internal _feeShareBps;
     address internal _feeRecipient;
     mapping(address spoke => mapping(uint256 debtReserveId => address)) internal _liquidationFeeRecipients;

@@ -264,7 +264,7 @@ place_executor() {
 
 if [[ " $STEPS " == *" deploy "* ]]; then
   # A fresh deployment: no output of an earlier run may stand in for this one's.
-  [ -z "$RESUME" ] && rm -f "$OUT"/{aave,world,avana,coverage,markets,manifest,scenarios,config-day2,config-exotic,config-hostile-fot,config-hostile-rebase,config-hostile-nodec}.json \
+  [ -z "$RESUME" ] && rm -f "$OUT"/{aave,world,avana,markets,manifest,scenarios,config-day2,config-exotic,config-hostile-fot,config-hostile-rebase,config-hostile-nodec}.json \
     "$OUT"/operation-*.json "$OUT"/aip-*.json
   [ -z "$RESUME" ] && rm -rf broadcast/*/31337 cache/*.s.sol/31337 &&
     find "$LOG" -name '*.log' ! -name anvil.log -delete

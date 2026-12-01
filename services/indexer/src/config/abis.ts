@@ -11,7 +11,6 @@ import {
   aaveV4HubAbi,
   aaveV4SpokeAbi,
   accessManagerAbi,
-  firstLossReserveAbi,
   flashLiquidatorAbi,
   flashloanRepayAbi,
   liquidationModuleAbi,
@@ -31,7 +30,6 @@ export const abis = {
   FlashLiquidator: flashLiquidatorAbi,
   LPVault: lpVaultAbi,
   VaultToken: vaultTokenAbi,
-  FirstLossReserve: firstLossReserveAbi,
   AccessManager: accessManagerAbi,
   AaveSpoke: mergeAbis([aaveV4SpokeAbi, upgradeEvents]),
   AaveHub: mergeAbis([aaveV4HubAbi, upgradeEvents]),
@@ -45,8 +43,6 @@ export const abis = {
 export const factoryEvents = {
   /** RiskModule: an activated market; child address in `vaultToken`. */
   marketActivated: getAbiItem({ abi: riskModuleAbi, name: "MarketActivated" }),
-  /** RiskModule: a debt reserve with its First-Loss Reserve; child address in `firstLossReserve`. */
-  debtReserveSet: getAbiItem({ abi: riskModuleAbi, name: "DebtReserveSet" }),
   /** Aave V4 Hub: a Spoke added to one of its assets; child address in `spoke`. */
   addSpoke: getAbiItem({ abi: aaveV4HubAbi, name: "AddSpoke" }),
 } as const;

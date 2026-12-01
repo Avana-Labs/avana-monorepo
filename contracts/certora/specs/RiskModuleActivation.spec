@@ -33,9 +33,8 @@
  *                                          authorizes for it (setAuthority: only the AccessManager itself)
  *   registeredSpokeKeepsHubAndReferenceSpoke   a Spoke changes only by registerSpoke, and once registered keeps its Hub
  *                                          and reference Spoke
- *   settingsChangeOnlyByTheirSetter        the coverage ratio (at most 100%) only by setCoverageRatio, the fee (share
- *                                          at most 50%, recipient not zero) only by setFee, keepers only by
- *                                          addKeeper/removeKeeper, debt reserves only by setDebtReserve/
+ *   settingsChangeOnlyByTheirSetter        the fee (share at most 50%, recipient not zero) only by setFee, keepers
+ *                                          only by addKeeper/removeKeeper, debt reserves only by setDebtReserve/
  *                                          removeDebtReserve, markets only by listPool/activateMarket
  *
  * Not checked on chain, left to the DAO's listing (trust-model notes, not rules): the market's LTV is the lower of its
@@ -55,8 +54,7 @@
  *  - The listing-price and tick arithmetic is summarised as in RiskModuleBands.spec: `ClTickMath.getTickAtSqrtPrice`
  *    and `LPPriceMath.sqrtPriceX96` are ghost functions of their inputs, `BandMath.unitDecimals` is NONDET
  *    (over-approximations: any real result is among the summarised ones).
- *  - Coverage and First-Loss reads (`fundedBalance`, `MAX_ALLOWED_SPOKE_CAP`, the reserve's `ASSET`/`HUB`,
- *    `isSpokeListed`) are NONDET views. The AccessManager's decision is the ghost AuthorityModel, bound at
+ *  - The AccessManager's decision is the ghost AuthorityModel, bound at
  *    `AuthorityUtils.canCallWithDelay` (the helper through which `restricted` asks it) and recorded with the caller,
  *    target and selector asked; `consumeScheduledOp` is NONDET.
  */
@@ -68,7 +66,6 @@ methods {
     function getSpoke(address) external returns (IRiskModule.SpokeConfig) envfree;
     function marketsOf(bytes32) external returns (IRiskModule.PoolMarkets) envfree;
     function getDebtReserve(address, uint256) external returns (IRiskModule.DebtReserve) envfree;
-    function coverageRatioBps() external returns (uint256) envfree;
     function feeShareBps() external returns (uint256) envfree;
     function feeRecipient() external returns (address) envfree;
     function isKeeper(address) external returns (bool) envfree;
@@ -98,8 +95,6 @@ methods {
     // Aave V4 Hub
     function _.getAssetId(address asset) external => hubAssetId[calledContract][asset] expect (uint256);
     function _.getSpokeConfig(uint256 assetId, address spoke) external => hubSpokeConfig(calledContract, assetId, spoke) expect (IAaveV4Hub.SpokeConfig);
-    function _.MAX_ALLOWED_SPOKE_CAP() external => NONDET;
-    function _.isSpokeListed(uint256, address) external => NONDET;
     // AaveOracle
     function _.getReserveSource(uint256 id) external => reserveSource[calledContract][id] expect (address);
     function _.getReservePrice(uint256 id) external => reservePrice[calledContract][id] expect (uint256);
@@ -114,10 +109,6 @@ methods {
     function _.unitDecimals() external => unitDecimalsOf[calledContract] expect (uint8);
     function _.referenceSpoke() external => referenceSpokeOf[calledContract] expect (address);
     function _.reserveIds() external => oracleReserveIds(calledContract) expect (uint256, uint256);
-    // First-Loss Reserve
-    function _.fundedBalance() external => NONDET;
-    function _.ASSET() external => NONDET;
-    function _.HUB() external => NONDET;
 
     // Listing-price and tick arithmetic, as in RiskModuleBands.spec (over-approximations).
     function ClTickMath.getTickAtSqrtPrice(uint160 sqrtPriceX96) internal returns (int24) => tickAtSqrtPrice(sqrtPriceX96);
@@ -419,12 +410,10 @@ function callDirectly(env e, method f) {
         listPool(e, p);
     } else if (isActivate(f)) {
         activateMarket(e, u1, a1, a2);
-    } else if (f.selector == sig:setDebtReserve(address, uint256, address).selector) {
-        setDebtReserve(e, a1, u1, a2);
+    } else if (f.selector == sig:setDebtReserve(address, uint256).selector) {
+        setDebtReserve(e, a1, u1);
     } else if (f.selector == sig:removeDebtReserve(address, uint256).selector) {
         removeDebtReserve(e, a1, u1);
-    } else if (f.selector == sig:setCoverageRatio(uint256).selector) {
-        setCoverageRatio(e, u1);
     } else if (f.selector == sig:setFee(uint256, address).selector) {
         setFee(e, u1, a1);
     } else if (f.selector == sig:addKeeper(address).selector) {
@@ -446,12 +435,10 @@ function selectorOf(method f) returns bytes4 {
         return to_bytes4(sig:listPool(IRiskModule.ListPoolParams).selector);
     } else if (isActivate(f)) {
         return to_bytes4(sig:activateMarket(uint256, address, address).selector);
-    } else if (f.selector == sig:setDebtReserve(address, uint256, address).selector) {
-        return to_bytes4(sig:setDebtReserve(address, uint256, address).selector);
+    } else if (f.selector == sig:setDebtReserve(address, uint256).selector) {
+        return to_bytes4(sig:setDebtReserve(address, uint256).selector);
     } else if (f.selector == sig:removeDebtReserve(address, uint256).selector) {
         return to_bytes4(sig:removeDebtReserve(address, uint256).selector);
-    } else if (f.selector == sig:setCoverageRatio(uint256).selector) {
-        return to_bytes4(sig:setCoverageRatio(uint256).selector);
     } else if (f.selector == sig:setFee(uint256, address).selector) {
         return to_bytes4(sig:setFee(uint256, address).selector);
     } else if (f.selector == sig:addKeeper(address).selector) {
@@ -485,7 +472,6 @@ rule settingsChangeOnlyByTheirSetter(method f, address keeper, address spoke, ui
     filtered { f -> f.contract == currentContract && !f.isView } {
     env e;
     calldataarg args;
-    uint256 ratio0 = coverageRatioBps();
     uint256 share0 = feeShareBps();
     address recipient0 = feeRecipient();
     bool keeper0 = isKeeper(keeper);
@@ -496,17 +482,14 @@ rule settingsChangeOnlyByTheirSetter(method f, address keeper, address spoke, ui
 
     IRiskModule.DebtReserve d1 = getDebtReserve(spoke, reserveId);
     IRiskModule.Market m1 = getMarket(id);
-    assert coverageRatioBps() != ratio0
-        => (f.selector == sig:setCoverageRatio(uint256).selector && coverageRatioBps() <= BPS()),
-        "the coverage ratio changed other than by setCoverageRatio, or above 100%";
     assert (feeShareBps() != share0 || feeRecipient() != recipient0)
         => (f.selector == sig:setFee(uint256, address).selector && feeShareBps() <= 5000 && feeRecipient() != 0),
         "the fee changed other than by setFee, or above 50% or to no recipient";
     assert isKeeper(keeper) != keeper0
         => (f.selector == sig:addKeeper(address).selector || f.selector == sig:removeKeeper(address).selector),
         "a keeper changed other than by addKeeper or removeKeeper";
-    assert (d1.hub != d0.hub || d1.asset != d0.asset || d1.assetId != d0.assetId || d1.firstLossReserve != d0.firstLossReserve)
-        => (f.selector == sig:setDebtReserve(address, uint256, address).selector
+    assert (d1.hub != d0.hub || d1.asset != d0.asset || d1.assetId != d0.assetId)
+        => (f.selector == sig:setDebtReserve(address, uint256).selector
             || f.selector == sig:removeDebtReserve(address, uint256).selector),
         "a debt reserve changed other than by setDebtReserve or removeDebtReserve";
     assert (m1.pool != m0.pool || m1.active != m0.active || m1.vaultToken != m0.vaultToken || m1.ltvBps != m0.ltvBps)

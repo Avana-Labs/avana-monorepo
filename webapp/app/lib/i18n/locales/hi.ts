@@ -1058,7 +1058,6 @@ const dict: TranslationDictionary = {
   "Covered reserve": "कवर्ड रिज़र्व",
   "Current realized shortfall in {symbol}. Staker exposure is the active deficit remaining after the deficit offset.":
     "{symbol} में वर्तमान वास्तविक घाटा। स्टेकर एक्सपोज़र, घाटा ऑफसेट के बाद बचा सक्रिय घाटा है।",
-  "DAO first-loss offset": "DAO फर्स्ट-लॉस ऑफसेट",
   "Desired coverage amount for this asset, followed by the current active-capital coverage ratio.":
     "इस एसेट की वांछित कवरेज राशि और उसके बाद सक्रिय पूंजी का वर्तमान कवरेज अनुपात।",
   "Hub tail target": "Hub टेल लक्ष्य",
@@ -1081,7 +1080,7 @@ const dict: TranslationDictionary = {
   "Hub + reserve coverage": "Hub + रिज़र्व कवरेज",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "कवरेज एक खास Hub रिज़र्व के लिए तय होती है और उस रिज़र्व से उधार लेने वाले हर योग्य Spoke के घाटे, जिसमें क्रेडिट-लाइन ड्रॉ भी शामिल हैं, को कवर करती है।",
-  "First-loss protection": "फर्स्ट-लॉस सुरक्षा",
+  "Offset pays first": "ऑफसेट पहले भुगतान करता है",
   "Independent underwriting": "स्वतंत्र अंडरराइटिंग",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "लक्षित लिक्विडिटी और रिवॉर्ड एमिशन रिज़र्व जोखिम, अर्थव्यवस्था, अवसर लागत और कवरेज प्रदाताओं द्वारा स्वीकार किए गए स्लैशिंग व लॉकअप जोखिम को दर्शाते हैं।",

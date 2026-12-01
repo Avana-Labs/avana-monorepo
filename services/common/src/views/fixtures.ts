@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Test data only. The rows below: one Ethereum Hub asset (USDC, 6 decimals) with a Lend Spoke, a First-Loss Reserve, a fee
-// receiver and two CDP Spokes, U and X, at one block; two markets on U; and the debt each market backs. The numbers
+// Test data only. The rows below: one Ethereum Hub asset (USDC, 6 decimals) with a Lend Spoke, a fee receiver and two
+// CDP Spokes, U and X, at one block; two markets on U; and the debt each market backs. The numbers
 // are the worked example of services/README.md ("Scopes"): 10,000,000 added, 3,000,000 owed (U 1,000,000 and X
 // 2,000,000), 7,000,000 liquidity. U's slice rounds its owed amount up by one base unit, as the Hub does per Spoke.
 // The chain with several Hubs that the reader runs on is in fixtureHubs.ts.
@@ -16,7 +16,6 @@ const BLOCK = "21400000";
 
 export const FIXTURE_HUB = "0x1111111111111111111111111111111111111111" as const;
 export const FIXTURE_LEND = "0x2222222222222222222222222222222222222222" as const;
-export const FIXTURE_COVERAGE = "0x3333333333333333333333333333333333333333" as const;
 export const FIXTURE_FEES = "0x4444444444444444444444444444444444444444" as const;
 export const FIXTURE_U = "0x5555555555555555555555555555555555555555" as const;
 export const FIXTURE_X = "0x6666666666666666666666666666666666666666" as const;
@@ -46,17 +45,6 @@ export const fixtureHubAsset: HubAssetRow = {
   rateCurve: { optimalUsageBps: 8_000, baseDrawnRateBps: 0, rateGrowthBeforeOptimalBps: 400, rateGrowthAfterOptimalBps: 6_000 },
   lend: { spoke: FIXTURE_LEND, reserveId: "0", paused: false, frozen: false },
   lendReserves: [{ spoke: FIXTURE_LEND, reserveId: "0", paused: false, frozen: false }],
-  exposure: {
-    firstLossReserve: FIXTURE_COVERAGE,
-    fundedBalance: USDC(200_000),
-    // CDP Spokes' draw caps, whole tokens: 4,000,000 + 3,000,000; 2.5 % of them must be funded.
-    drawCapSum: "7000000",
-    required: USDC(175_000),
-    coverageBoundHolds: true,
-    uncovered: "0",
-    deficitOffset: "0x0000000000000000000000000000000000000000",
-    offsetFunded: "0",
-  },
   blockNumber: BLOCK,
   timestamp: 1_767_225_600,
 };
@@ -82,8 +70,7 @@ const slice = (spoke: `0x${string}`, kind: HubAssetSpokeRow["kind"], added: stri
 });
 
 export const fixtureSlices: HubAssetSpokeRow[] = [
-  slice(FIXTURE_LEND, "lend", USDC(9_800_000), "0", "0"),
-  slice(FIXTURE_COVERAGE, "coverage", USDC(200_000), "0", "0"),
+  slice(FIXTURE_LEND, "lend", USDC(10_000_000), "0", "0"),
   slice(FIXTURE_FEES, "feeReceiver", "0", "0", "0"),
   slice(FIXTURE_U, "cdp", "0", USDC(1_000_000, 1n), "4000000"),
   slice(FIXTURE_X, "cdp", "0", USDC(2_000_000), "3000000"),

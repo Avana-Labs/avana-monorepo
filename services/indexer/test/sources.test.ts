@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 // The indexer's sources from a manifest with two integrations, three Hubs, three Lend Spokes and two CDP Spokes: each
 // core contract kind is one source over every integration, every Hub and Spoke of the manifest is followed from its
-// deployment block, vault tokens and First-Loss Reserves a RiskModule announces later and Spokes a manifest Hub adds
+// deployment block, vault tokens a RiskModule announces later and Spokes a manifest Hub adds
 // later are followed through those events, the concentrated-liquidity pools of the manifest's markets are followed,
 // and the series sampler starts from all of them.
 
@@ -45,7 +45,6 @@ const manifest = {
     flashLiquidators: [],
   },
   markets: sample.markets.map((m) => ({ ...m, pool: POOL, vaultToken: im(Number(m.vaultToken.address), 120) })),
-  coverage: { firstLossReserves: [{ ...sample.coverage.firstLossReserves[0]!, ...im(0x41, 130) }], daoDeficitOffsets: [{ ...sample.coverage.daoDeficitOffsets[0]!, ...im(0x42, 135) }] },
   aave: {
     ...sample.aave,
     hubs: [{ ...up(0x21, 90), label: "Stable LP", tier: 1 }, { ...up(0x22, 95), label: "Core", tier: 2 }, { ...up(0x23, 97), label: "Growth", tier: 3 }],
@@ -81,17 +80,14 @@ describe("indexer sources", () => {
     expect(sources.spokeSource().sepolia).toEqual({ address: [addr(0x31), addr(0x32), addr(0x33), addr(0x34), addr(0x35)], startBlock: 110 });
   });
 
-  it("follows vault tokens and First-Loss Reserves every RiskModule announces later, from Avana's deployment", () => {
+  it("follows vault tokens every RiskModule announces later, from Avana's deployment", () => {
     const tokens = sources.vaultTokenSource().sepolia!;
-    const reserves = sources.firstLossReserveSource().sepolia!;
-    expect([tokens.startBlock, reserves.startBlock]).toEqual([100, 100]);
+    expect(tokens.startBlock).toBe(100);
     expect(tokens.address).toMatchObject({ address: [addr(0x101), addr(0x301)], parameter: "vaultToken", event: { name: "MarketActivated" } });
-    expect(reserves.address).toMatchObject({ address: [addr(0x101), addr(0x301)], parameter: "firstLossReserve", event: { name: "DebtReserveSet" } });
   });
 
-  it("follows the manifest's vault tokens and loss layers from their deployment blocks", () => {
+  it("follows the manifest's vault tokens from their deployment blocks", () => {
     expect(sources.vaultTokenListedSource().sepolia).toMatchObject({ startBlock: 120 });
-    expect(sources.firstLossReserveListedSource()).toEqual({ sepolia: { address: [addr(0x41), addr(0x42)], startBlock: 130 } });
   });
 
   it("follows no flash liquidator on a chain whose manifest lists none", () => {
@@ -108,7 +104,7 @@ describe("indexer sources", () => {
     expect(sources.ammPoolSource()).toEqual({ sepolia: { address: [addr(0x70)], startBlock: 100 } });
   });
 
-  it("gives the sampler every Hub, Spoke, RiskModule and market, and starts it at the first Lend Spoke", () => {
+  it("gives the sampler every Hub, Spoke and market, and starts it at the first Lend Spoke", () => {
     const d = sources.deploymentOf(SEPOLIA);
     expect(d.hubs.map((h) => [h.address, h.label, h.tier])).toEqual([
       [addr(0x21), "Stable LP", 1],
@@ -116,7 +112,6 @@ describe("indexer sources", () => {
       [addr(0x23), "Growth", 3],
     ]);
     expect(d.lendSpokes).toEqual([addr(0x33), addr(0x34), addr(0x35)]);
-    expect(d.riskModules).toEqual([addr(0x101), addr(0x301)]);
     expect(d.markets.map((m) => [m.marketId, m.kind, m.riskModule])).toEqual([
       [1n, "full-range", addr(0x101)],
       [2n, "custom-range", addr(0x101)],

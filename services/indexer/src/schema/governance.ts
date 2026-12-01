@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Aave Hub and Spoke implementations, and the funded balance of each loss layer.
+// Aave Hub and Spoke implementations.
 
 import { onchainTable, primaryKey } from "ponder";
 
@@ -14,16 +14,4 @@ export const implementation = onchainTable(
     changedBlock: t.bigint().notNull(),
   }),
   (table) => ({ pk: primaryKey({ columns: [table.chainId, table.proxy] }) }),
-);
-
-/** Funded balance of each First-Loss Reserve and DAO deficit offset after its last event (`balanceAfter`). */
-export const coverageBalance = onchainTable(
-  "coverage_balance",
-  (t) => ({
-    chainId: t.integer().notNull(),
-    firstLossReserve: t.hex().notNull(),
-    balance: t.bigint().notNull(),
-    lastBlock: t.bigint().notNull(),
-  }),
-  (table) => ({ pk: primaryKey({ columns: [table.chainId, table.firstLossReserve] }) }),
 );

@@ -5,8 +5,8 @@
 // and written to deployments-local/<network>/config-day2.json. The
 // deploy steps then run again with AVANA_CONFIG pointing at that file and act only on what it adds:
 //   1. a new Hub, `growth` (tier 3), with its Lend Spoke `lendGrowth` and a Uniswap v3 CDP Spoke `uniV3Growth`
-//      (Aave side: Hub, Spokes, assets; Avana side: recordHub, CDP Spoke, First-Loss Reserves);
-//   2. a new lend asset: WETH on the volatile Hub's Lend Spoke only (`lendOnly`, no CDP Spoke, no loss layers);
+//      (Aave side: Hub, Spokes, assets; Avana side: recordHub, CDP Spoke);
+//   2. a new lend asset: WETH on the volatile Hub's Lend Spoke only (`lendOnly`, no CDP Spoke);
 //   3. a new borrowable asset on an existing CDP Spoke: USDT on `slipVolatile`;
 //   4. a new collateral token, LINK, and a pool on an existing Spoke: Uniswap v3 LINK/USDC 0.3 % on `uniV3Volatile`;
 //   5. a pool on the new Hub: Uniswap v3 USDC/USDT 0.05 % on `uniV3Growth`, borrowing GHO.

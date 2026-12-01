@@ -25,8 +25,7 @@
       {"src": "src", "files": ["RiskModule"], "tests": "test/{unit,fuzz}/RiskModule*"},
       {"src": "src/libraries", "files": ["RiskModuleStorage", "AaveConfigLogic", "BandMath"], "tests": "test/{unit,fuzz}/RiskModule*"},
       {"src": "src", "files": ["LiquidationModule"], "tests": "test/{unit,fuzz,invariant}/LiquidationModule*"},
-      {"src": "src/libraries", "files": ["LiquidationMath"], "tests": "test/{unit,fuzz,invariant}/LiquidationModule*"},
-      {"src": "src", "files": ["FirstLossReserve"], "tests": "test/{unit,fuzz,invariant}/FirstLossReserve*"}
+      {"src": "src/libraries", "files": ["LiquidationMath"], "tests": "test/{unit,fuzz,invariant}/LiquidationModule*"}
     ],
     "2.6": []
   },

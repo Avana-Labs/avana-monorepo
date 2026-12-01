@@ -12,8 +12,6 @@ import {
   ammPoolSource,
   chainSources,
   coreSource,
-  firstLossReserveListedSource,
-  firstLossReserveSource,
   flashLiquidatorSource,
   hubSource,
   perChain,
@@ -46,12 +44,6 @@ export default createConfig({
     // Vault tokens: the manifest's from their deployment, and every one a RiskModule activates, from that event.
     VaultTokenListed: { abi: abis.VaultToken, chain: vaultTokenListedSource() },
     VaultToken: { abi: abis.VaultToken, chain: vaultTokenSource() },
-    // Loss layers: the manifest's First-Loss Reserves and DAO deficit offsets, every First-Loss Reserve a RiskModule
-    // registers, and every Spoke a manifest Hub adds (a deficit offset the DAO registers later), decoded with the
-    // First-Loss Reserve ABI (src/config/aaveSources.ts, FIRST_LOSS_SOURCES).
-    FirstLossReserveListed: { abi: abis.FirstLossReserve, chain: firstLossReserveListedSource() },
-    FirstLossReserve: { abi: abis.FirstLossReserve, chain: firstLossReserveSource() },
-    DaoDeficitOffset: { abi: abis.FirstLossReserve, chain: spokeAddedSource() },
     // Aave V4: every Hub and every Lend and CDP Spoke, the manifest's and those a Hub adds later (src/config/aaveSources.ts).
     // Spoke events are attributed only to accounts the AaveAdapter announced.
     AaveSpoke: { abi: abis.AaveSpoke, chain: spokeSource() },

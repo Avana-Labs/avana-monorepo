@@ -37,7 +37,6 @@ export function abiOfSource(source: string): Abi {
   if (source === "AmmPool") return clPoolAbi as Abi;
   if (source === "AmmV2Pool") return v2PoolAbi;
   if (source === "UniswapV4PoolManager") return uniswapV4PoolManagerAbi as Abi;
-  if (source === "DaoDeficitOffset" || source === "FirstLossReserveListed") return abis.FirstLossReserve as Abi;
   if (source === "VaultTokenListed") return abis.VaultToken as Abi;
   const abi = (abis as unknown as Record<string, Abi>)[source];
   if (!abi) throw new Error(`no ABI for source ${source}`);

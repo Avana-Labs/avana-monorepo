@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 // A complete release manifest that passes the schema, for tests here and in the services (whose loadManifest
 // validates every manifest against the schema): placeholder addresses and hashes, one integration with one pool's two
-// markets (Full range and Custom range), one debt reserve and its First-Loss Reserve.
+// markets (Full range and Custom range) and one debt reserve.
 
 import type { ReleaseManifest } from "./types.ts";
 
@@ -59,11 +59,7 @@ export function sampleManifest(): ReleaseManifest {
       flashLiquidators: [{ ...imm(15, "liquidator:FlashLiquidator.sol:FlashLiquidator"), integrationId: 1, operator: A(55) }],
     },
     markets: [market("1", "full-range", 30, -887270, 887270), market("2", "custom-range", 32, -100, 100)],
-    debtReserves: [{ spoke: A(41), debtReserveId: "1", asset: A(60), decimals: 6, isGho: false, firstLossReserve: A(35), feeds: [{ feed: A(62), heartbeatSeconds: 86400 }] }],
-    coverage: {
-      firstLossReserves: [{ ...imm(35, "FirstLossReserve.sol:FirstLossReserve"), hub: A(40), hubLabel: "stable", asset: A(60), symbol: "USDC", minimum: "1000000000" }],
-      daoDeficitOffsets: [{ ...imm(36), hub: A(40), hubLabel: "stable", asset: A(60), symbol: "USDC", minimum: "1000000000" }],
-    },
+    debtReserves: [{ spoke: A(41), debtReserveId: "1", asset: A(60), decimals: 6, isGho: false, feeds: [{ feed: A(62), heartbeatSeconds: 86400 }] }],
     aave: {
       hubs: [{ ...upg(40), label: "stable", tier: 1 }],
       borrowSpokes: [{ ...upg(41), label: "uniV3Stable" }],

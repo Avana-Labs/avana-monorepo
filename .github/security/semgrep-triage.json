@@ -48,13 +48,6 @@
       "check": "basic-arithmetic-underflow",
       "file": "src/LPVault.sol",
       "reason": "Solidity 0.8 checked arithmetic outside any unchecked block; a guard on the same line or the record's own invariant keeps it from underflowing, and a violation reverts."
-    },
-    {
-      "fingerprint": "0124651cb7ee1a24",
-      "check": "basic-arithmetic-underflow",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "`owed - front` in coverDeficit runs only after the line above reverts FirstLossLayerNotExhausted when front != 0 && front >= owed, so front < owed or front == 0; the subtraction is checked (Solidity 0.8) regardless. Covered by test_lossOrder_offsetRefusesWhileAvanaCoversTheWholeDeficit and test_lossOrder_oneWeiInAvanaCannotBlockTheOffset.",
-      "approval": "approved 2026-11-23"
     }
   ]
 }

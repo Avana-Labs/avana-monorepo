@@ -6,7 +6,7 @@ pragma solidity 0.8.28;
 /// @title IRiskModule
 /// @notice Avana's rules on one chain. It lists each pool as two band markets in one call (Full range and Custom
 /// range, one LTV), checks each market's vault token, oracle and Aave reserve at activation, says which positions a market
-/// accepts and what floor credit they earn, and keeps the debt side's First-Loss coverage, the Avana fee and the
+/// accepts and what floor credit they earn, and keeps the debt reserves, the Avana fee, the deficit settlers and the
 /// keeper registry.
 /// @dev Not upgradeable. Every setter is restricted through the AccessManager, which maps each to its role. A
 /// market's band, LTV and vault token never change after listing. The design record is `contracts/design/risk.md`.
@@ -102,12 +102,10 @@ interface IRiskModule {
     /// @param hub The Hub the asset is drawn from; zero means not registered.
     /// @param asset The underlying.
     /// @param assetId The asset's ID on the Hub.
-    /// @param firstLossReserve The First-Loss Reserve of `(hub, asset)`.
     struct DebtReserve {
         address hub;
         address asset;
         uint256 assetId;
-        address firstLossReserve;
     }
 
     /// @notice A zero address, or an address the call cannot take.
@@ -141,10 +139,8 @@ interface IRiskModule {
     error ActivationCheckFailed(uint256 marketId, bytes32 reason);
     /// @notice The debt reserve is not registered.
     error DebtReserveNotListed(address spoke, uint256 reserveId);
-    /// @notice The debt reserve is already registered, or the Spoke already has a reserve of the same Hub asset.
+    /// @notice The debt reserve is already registered.
     error DebtReserveExists(address spoke, uint256 reserveId);
-    /// @notice The First-Loss Reserve does not belong to the reserve's Hub and asset, or another one already does.
-    error InvalidFirstLossReserve(address firstLossReserve);
     /// @notice The Umbrella does not cover the Spoke for the debt reserve's Hub asset.
     error InvalidDeficitSettler(address settler);
     /// @notice No keeper is registered, so no borrowing.
@@ -155,8 +151,6 @@ interface IRiskModule {
     error TooManyKeepers();
     /// @notice A fee share above `MAX_FEE_SHARE_BPS`, or a zero recipient.
     error InvalidFee(uint256 shareBps, address recipient);
-    /// @notice A coverage ratio above 100%.
-    error InvalidCoverageRatio(uint256 ratioBps);
 
     /// @notice A CDP Spoke was registered or its kind changed.
     event SpokeRegistered(address indexed spoke, address indexed hub, SpokeKind kind, address referenceSpoke);
@@ -183,13 +177,9 @@ interface IRiskModule {
     /// @notice A market's vault token, oracle and Aave reserve passed the activation check.
     event MarketActivated(uint256 indexed marketId, address vaultToken, uint256 reserveId, address lpOracle);
     /// @notice A debt reserve was registered.
-    event DebtReserveSet(
-        address indexed spoke, uint256 indexed reserveId, address hub, address asset, address firstLossReserve
-    );
+    event DebtReserveSet(address indexed spoke, uint256 indexed reserveId, address hub, address asset);
     /// @notice A debt reserve was removed.
     event DebtReserveRemoved(address indexed spoke, uint256 indexed reserveId);
-    /// @notice The coverage ratio was set.
-    event CoverageRatioSet(uint256 ratioBps);
     /// @notice The Avana fee share and recipient were set.
     event FeeSet(uint256 shareBps, address indexed recipient);
     /// @notice The receiver for one Spoke's debt reserve changed. Zero restores the default.
@@ -245,24 +235,17 @@ interface IRiskModule {
     ) external;
 
     /// @notice Registers a borrowable debt reserve of a CDP Spoke.
-    /// @dev Restricted. Pass zero for `firstLossReserve` for new deployments. A legacy reserve is reporting only.
-    function setDebtReserve(
-        address spoke,
-        uint256 reserveId,
-        address firstLossReserve
-    ) external;
-
-    /// @notice Removes a debt reserve; its Spoke's draw cap leaves the coverage sum.
     /// @dev Restricted.
-    function removeDebtReserve(
+    function setDebtReserve(
         address spoke,
         uint256 reserveId
     ) external;
 
-    /// @notice Sets the legacy reserve reporting target as a share of draw caps. It does not gate borrowing.
-    /// @dev Restricted. At most 10,000 basis points.
-    function setCoverageRatio(
-        uint256 ratioBps
+    /// @notice Removes a debt reserve.
+    /// @dev Restricted.
+    function removeDebtReserve(
+        address spoke,
+        uint256 reserveId
     ) external;
 
     /// @notice Sets Avana's share of the liquidation bonus and its recipient.
@@ -336,15 +319,6 @@ interface IRiskModule {
         uint128 liquidity
     ) external view returns (uint128 credit);
 
-    /// @notice First-Loss coverage of `(hub, asset)`.
-    /// @return drawCapSum Summed draw caps of the registered debt reserves' Spokes, whole tokens.
-    /// @return required The balance they require, base units, rounded up.
-    /// @return funded The First-Loss Reserve's funded balance.
-    function coverage(
-        address hub,
-        address asset
-    ) external view returns (uint256 drawCapSum, uint256 required, uint256 funded);
-
     /// @notice A market; `pool == 0` when not listed.
     function getMarket(
         uint256 marketId
@@ -370,9 +344,6 @@ interface IRiskModule {
         address spoke,
         uint256 reserveId
     ) external view returns (DebtReserve memory reserve);
-
-    /// @notice The coverage ratio, basis points.
-    function coverageRatioBps() external view returns (uint256 ratioBps);
 
     /// @notice Avana's share of the liquidation bonus, basis points.
     function feeShareBps() external view returns (uint256 shareBps);

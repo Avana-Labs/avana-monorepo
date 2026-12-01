@@ -1047,7 +1047,6 @@ const dict: TranslationDictionary = {
   "Covered reserve": "الاحتياطي المغطى",
   "Current realized shortfall in {symbol}. Staker exposure is the active deficit remaining after the deficit offset.":
     "العجز المحقّق الحالي بـ {symbol}. تعرّض المودع هو العجز النشط المتبقي بعد إزاحة العجز.",
-  "DAO first-loss offset": "إزاحة الخسارة الأولى لـ DAO",
   "Desired coverage amount for this asset, followed by the current active-capital coverage ratio.":
     "مقدار التغطية المطلوب لهذا الأصل، يليه معدل تغطية رأس المال النشط الحالي.",
   "Hub tail target": "هدف الذيل في Hub",
@@ -1070,7 +1069,7 @@ const dict: TranslationDictionary = {
   "Hub + reserve coverage": "تغطية Hub والاحتياطي",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "تُحدَّد التغطية لاحتياطي Hub معيّن وتغطي العجوزات المؤهلة من كل Spoke يقترض من ذلك الاحتياطي، بما في ذلك سحوبات خط الائتمان.",
-  "First-loss protection": "حماية الخسارة الأولى",
+  "Offset pays first": "الإزاحة تدفع أولاً",
   "Independent underwriting": "تقييم مستقل للمخاطر",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "تعكس السيولة المستهدفة وانبعاثات المكافآت مخاطر الاحتياطي واقتصادياته وتكلفة الفرصة ومخاطر الاقتطاع والقفل التي يقبلها مقدمو التغطية.",

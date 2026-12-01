@@ -4,7 +4,7 @@ description: Addresses of the Aave V4 Hubs and Spokes Avana lists on, the contra
 updated: {{updated}}
 ---
 
-Avana lists AMM liquidity positions as collateral on Aave V4: each chain has its Hubs, the Lend Spokes where lenders supply, and the CDP Spokes where pledged positions back borrowing. Avana deploys one core stack per AMM integration (LPVault, RiskModule, LiquidationModule, AaveAdapter and FlashloanRepay) under one AccessManager, and both loss layers of each (Hub, debt asset). Each release also records its addresses in its release manifest.
+Avana lists AMM liquidity positions as collateral on Aave V4: each chain has its Hubs, the Lend Spokes where lenders supply, and the CDP Spokes where pledged positions back borrowing. Avana deploys one core stack per AMM integration (LPVault, RiskModule, LiquidationModule, AaveAdapter and FlashloanRepay) under one AccessManager. Each release also records its addresses in its release manifest.
 
 Market bands and listing values are on [Market Parameters](/developers/reference/parameters); roles and who can change what are on [Access Control](/developers/reference/access-controls).
 

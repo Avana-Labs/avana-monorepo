@@ -4,11 +4,9 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {UmbrellaDeployment} from "../../script/deploy/lib/UmbrellaDeployment.sol";
-import {FirstLossReserve} from "../../src/FirstLossReserve.sol";
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Oracle} from "../../src/dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
-import {IFirstLossReserve} from "../../src/interfaces/IFirstLossReserve.sol";
 import {ILPVault} from "../../src/interfaces/ILPVault.sol";
 import {ILiquidationModule} from "../../src/interfaces/ILiquidationModule.sol";
 import {INfpmPositions} from "../../src/interfaces/INfpmPositions.sol";
@@ -17,7 +15,6 @@ import {LiquidationMath} from "../../src/libraries/LiquidationMath.sol";
 import {IUmbrellaConfigurationV4} from "../../src/umbrella/interfaces/IUmbrellaConfigurationV4.sol";
 import {AaveV4MarketTestBase} from "../utils/AaveV4MarketTestBase.sol";
 import {HubSpokeConfig, IHubConfiguratorCalls} from "./VaultToken.AaveV4.integration.t.sol";
-import {IAccessManager} from "@openzeppelin/contracts/access/manager/IAccessManager.sol";
 import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {IRewardsStructs} from "aave-umbrella-v4/rewards/interfaces/IRewardsStructs.sol";
@@ -32,14 +29,12 @@ interface IAaveV4LiquidationErrors {
 /// @title LiquidationEconomicsAaveV4IntegrationTest
 /// @notice Attacks on the economics of a liquidation in kind, on the pinned real Aave V4 Hub and CDP Spoke with the
 /// real LiquidationModule, LPOracle, VaultToken and Uniswap v3 LPVault (`AaveV4MarketTestBase`): competing and
-/// front-running liquidators, a pool moved between quote and execution, dust debts and positions, and the loss
-/// waterfall of an account Aave empties with debt left.
+/// front-running liquidators, a pool moved between quote and execution, dust debts and positions, and the deficit of
+/// an account Aave empties with debt left.
 /// @dev The RiskModule is the market-lookup stand-in: the cases here read only `getMarket`, the fee and the
-/// LiquidationModule from it, which the stand-in answers as the real one does. The two loss layers are real
-/// FirstLossReserves listed on the real Hub. Aave's dust rule (`DUST_LIQUIDATION_THRESHOLD`, $1,000) decides whether a
+/// LiquidationModule from it, which the stand-in answers as the real one does. Aave's dust rule (`DUST_LIQUIDATION_THRESHOLD`, $1,000) decides whether a
 /// liquidation may be partial, so the partial cases use a $20,000 position.
 contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
-    uint64 internal constant COVERAGE_ROLE = 500;
     /// @dev A $20,000 position: 10,000 of each token at $1.
     uint256 internal constant BIG = 10_000e18;
 
@@ -392,13 +387,9 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         vm.stopPrank();
     }
 
-    /// @notice Bug hunted: when a liquidation empties an account whose collateral is worth less than its debt, the loss
-    /// is covered out of order (the DAO offset before Avana's reserve), in the wrong amounts, or twice. Aave records
-    /// exactly the debt the seizure could not repay; Avana's First-Loss Reserve pays first and exactly its balance; the
-    /// DAO Deficit Offset pays only beyond Avana's balance, exactly the rest it can; the residual stays recorded on the
-    /// Hub; and no layer can pay again for what is covered.
-    function test_underwaterAccount_lossWaterfallInOrderAndExact() public {
-        (FirstLossReserve avana, FirstLossReserve offset) = _deployLayers(100e18, 150e18);
+    /// @notice Bug hunted: when a liquidation empties an account whose collateral is worth less than its debt, the
+    /// recorded deficit differs from the debt the seizure could not repay. Aave records exactly that debt.
+    function test_underwaterAccount_recordsTheExactDeficit() public {
         (bytes32 key, address account) = _unhealthy(SIZE, 1500e18, 0.5e8);
         uint256 owed = spoke.getUserTotalDebt(debtReserveId, account);
 
@@ -406,47 +397,8 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         assertEq(spoke.getUserSuppliedAssets(vtReserveId, account), 0, "all collateral seized");
         assertEq(spoke.getUserTotalDebt(debtReserveId, account), 0, "Aave moves the rest to the deficit");
         assertEq(vault.getPosition(key).credit, 0);
-        uint256 deficit = _deficit();
-        assertApproxEqAbs(deficit, owed - r.debtRepaid, 1, "the deficit is exactly the unpaid debt");
-        assertGt(deficit, 250e18, "larger than both layers together");
-
-        assertEq(_cover(avana), 100e18, "Avana pays its whole balance first");
-        assertEq(avana.fundedBalance(), 0);
-        assertEq(_deficit(), deficit - 100e18);
-        vm.prank(coverageCaller);
-        vm.expectRevert(abi.encodeWithSelector(IFirstLossReserve.NothingToCover.selector, aave.cdpSpoke));
-        avana.coverDeficit(aave.cdpSpoke, type(uint256).max);
-
-        assertEq(_cover(offset), 150e18, "then the DAO offset");
-        assertEq(offset.fundedBalance(), 0);
-        assertEq(_deficit(), deficit - 250e18, "the residual stays on the Hub");
-        vm.prank(coverageCaller);
-        vm.expectRevert(abi.encodeWithSelector(IFirstLossReserve.NothingToCover.selector, aave.cdpSpoke));
-        offset.coverDeficit(aave.cdpSpoke, type(uint256).max);
+        assertApproxEqAbs(_deficit(), owed - r.debtRepaid, 1, "the deficit is exactly the unpaid debt");
         _assertModuleEmpty();
-    }
-
-    /// @notice Bug hunted: a First-Loss Reserve large enough for the whole deficit pays more than it, or the offset
-    /// behind it pays as well. Avana's layer pays exactly the deficit and keeps the rest; the offset then has nothing
-    /// to cover and its balance does not move.
-    function test_reserveCoversTheWholeDeficit_offsetPaysNothing() public {
-        (FirstLossReserve avana, FirstLossReserve offset) = _deployLayers(10_000e18, 150e18);
-        (, address account) = _unhealthy(SIZE, 1500e18, 0.5e8);
-        _checkedLiquidation(liquidator, account, 1e23);
-        uint256 deficit = _deficit();
-        assertGt(deficit, 0);
-
-        assertEq(_cover(avana), deficit, "exactly the deficit");
-        assertEq(avana.fundedBalance(), 10_000e18 - deficit);
-        assertEq(IAaveV4Hub(aave.hub).getSpokeDeficitRay(_debtAssetId(), aave.cdpSpoke), 0);
-        vm.prank(coverageCaller);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IFirstLossReserve.FirstLossLayerNotExhausted.selector, address(avana), 10_000e18 - deficit
-            )
-        );
-        offset.coverDeficit(aave.cdpSpoke, type(uint256).max);
-        assertEq(offset.fundedBalance(), 150e18);
     }
 
     // ─── Helpers ───
@@ -608,54 +560,5 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
     /// @dev `ceil(deficitRay / RAY)` of the CDP Spoke in the debt asset.
     function _deficit() internal view returns (uint256) {
         return Math.ceilDiv(IAaveV4Hub(aave.hub).getSpokeDeficitRay(_debtAssetId(), aave.cdpSpoke), RAY);
-    }
-
-    function _cover(
-        FirstLossReserve layer
-    ) internal returns (uint256 covered) {
-        vm.prank(coverageCaller);
-        (, covered) = layer.coverDeficit(aave.cdpSpoke, type(uint256).max);
-    }
-
-    /// @dev Avana's First-Loss Reserve and the DAO Deficit Offset behind it for the debt asset, listed on the Hub with
-    /// no draw cap, holding the deficit-eliminator role, allowing the CDP Spoke, and funded with the given amounts.
-    function _deployLayers(
-        uint256 avanaFunds,
-        uint256 offsetFunds
-    ) internal returns (FirstLossReserve avana, FirstLossReserve offset) {
-        avana = _deployLayer(address(0), avanaFunds);
-        offset = _deployLayer(address(avana), offsetFunds);
-    }
-
-    function _deployLayer(
-        address inFront,
-        uint256 funds
-    ) internal returns (FirstLossReserve layer) {
-        uint256 assetId = _debtAssetId();
-        layer = new FirstLossReserve(aave.hub, address(debt), assetId, aave.accessManager, inFront);
-        IAaveV4Hub hubView = IAaveV4Hub(aave.hub);
-        HubSpokeConfig memory config =
-            HubSpokeConfig(hubView.MAX_ALLOWED_SPOKE_CAP(), 0, hubView.MAX_RISK_PREMIUM_THRESHOLD(), true, false);
-        vm.prank(aaveDao);
-        IHubConfiguratorCalls(aave.hubConfigurator).addSpoke(aave.hub, address(layer), assetId, config);
-        _grantDeficitEliminator(address(layer));
-        bytes4[] memory coverage = new bytes4[](1);
-        coverage[0] = IFirstLossReserve.coverDeficit.selector;
-        bytes4[] memory admin = new bytes4[](1);
-        admin[0] = IFirstLossReserve.setAllowedSpoke.selector;
-        IAccessManager manager = IAccessManager(aave.accessManager);
-        vm.startPrank(aaveDao);
-        manager.setTargetFunctionRole(address(layer), coverage, COVERAGE_ROLE);
-        manager.setTargetFunctionRole(address(layer), admin, COVERAGE_ROLE + 1);
-        manager.grantRole(COVERAGE_ROLE, coverageCaller, 0);
-        manager.grantRole(COVERAGE_ROLE + 1, aaveGovernanceExecutor, 0);
-        vm.stopPrank();
-        vm.prank(aaveGovernanceExecutor);
-        layer.setAllowedSpoke(aave.cdpSpoke, true);
-        debt.mint(avanaLabs, funds);
-        vm.startPrank(avanaLabs);
-        debt.approve(address(layer), funds);
-        layer.fund(funds);
-        vm.stopPrank();
     }
 }

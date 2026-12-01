@@ -3,7 +3,7 @@
 // The handlers on scripted logs (test/harness): a pool's two markets, account attribution from AccountCreated, Spoke
 // debt moving only for attributed accounts and only once when two sources deliver the same log, every log writing its
 // event_log row and the parties it names, positions and per-market pledge and withdrawal totals, vault-token mints and
-// burns, liquidations, repayments with collateral, First-Loss cover, the keeper registry, and the risk premium and
+// burns, liquidations, repayments with collateral, the keeper registry, and the risk premium and
 // collateral-risk rows behind the refresh list.
 
 import { describe, expect, it } from "vitest";
@@ -131,11 +131,11 @@ describe("markets", () => {
     const run = new Run();
     await run.deliverAll([
       { source: "RiskModule", event: "KeeperAdded", args: { keeper: addr(0xb07) }, address: V3.riskModule, block: 3n, logIndex: 0 },
-      { source: "RiskModule", event: "DebtReserveSet", args: { spoke: SPOKE, reserveId: 2n, hub: addr(0xab), asset: addr(0xac), firstLossReserve: addr(0xf1) }, address: V3.riskModule, block: 3n, logIndex: 1 },
+      { source: "RiskModule", event: "DebtReserveSet", args: { spoke: SPOKE, reserveId: 2n, hub: addr(0xab), asset: addr(0xac) }, address: V3.riskModule, block: 3n, logIndex: 1 },
       { source: "RiskModule", event: "KeeperRemoved", args: { keeper: addr(0xb07) }, address: V3.riskModule, block: 4n, logIndex: 0 },
     ]);
     expect(run.store.rows(schema.keeper)).toMatchObject([{ keeper: lower(addr(0xb07)), active: false, lastBlock: 4n }]);
-    expect(run.store.rows(schema.debtReserve)).toMatchObject([{ debtReserveId: 2n, firstLossReserve: lower(addr(0xf1)), listed: true }]);
+    expect(run.store.rows(schema.debtReserve)).toMatchObject([{ debtReserveId: 2n, listed: true }]);
   });
 });
 
@@ -303,32 +303,6 @@ describe("liquidations and repayments with collateral", () => {
     const run = new Run();
     await run.deliver({ source: "FlashloanRepay", event: "RepaidWithCollateral", args: { wallet: WALLET, positionKey: KEY, asset: addr(0xac), repaid: 500n, premium: 0n, liquidity: 250n }, address: V3.flashloanRepay, block: 45n, logIndex: 0 });
     expect(run.store.rows(schema.collateralRepay)).toMatchObject([{ wallet: lower(WALLET), positionKey: KEY, repaid: 500n, liquidity: 250n }]);
-  });
-});
-
-describe("First-Loss Reserves and deficit offsets", () => {
-  it("records a reserve's log once when both reserve sources deliver it, and keeps its balance", async () => {
-    const run = new Run();
-    const reserve = addr(0xf1);
-    const funded = (source: string): LogSpec => ({ source, event: "Funded", args: { funder: WALLET, amount: 50n, shares: 50n, balanceAfter: 150n }, address: reserve, block: 40n, logIndex: 0 });
-    await run.deliverAll([funded("FirstLossReserveListed"), funded("FirstLossReserve"), funded("DaoDeficitOffset")]);
-    expect(run.store.rows(schema.eventLog).map((r) => r.kind)).toEqual(["FirstLossReserve.Funded"]);
-    expect(run.store.rows(schema.coverageBalance)).toMatchObject([{ firstLossReserve: lower(reserve), balance: 150n }]);
-  });
-
-  it("records each deficit a reserve covers with the balance after it", async () => {
-    const run = new Run();
-    const reserve = addr(0xf3);
-    await run.deliver({ source: "FirstLossReserveListed", event: "DeficitCovered", args: { spoke: SPOKE, caller: addr(0xca), covered: 6n, shares: 6n, balanceAfter: 94n }, address: reserve, block: 12n, logIndex: 0 });
-    expect(run.store.rows(schema.firstLossCover)).toMatchObject([{ firstLossReserve: lower(reserve), spoke: lower(SPOKE), covered: 6n, balanceAfter: 94n }]);
-    expect(run.store.rows(schema.coverageBalance)).toMatchObject([{ firstLossReserve: lower(reserve), balance: 94n }]);
-  });
-
-  it("follows a deficit offset that only the Hub's AddSpoke announced", async () => {
-    const run = new Run();
-    const offset = addr(0xf2);
-    await run.deliver({ source: "DaoDeficitOffset", event: "Funded", args: { funder: addr(0xda0), amount: 9n, shares: 9n, balanceAfter: 9n }, address: offset, block: 41n, logIndex: 0 });
-    expect(run.store.rows(schema.coverageBalance)).toMatchObject([{ firstLossReserve: lower(offset), balance: 9n }]);
   });
 });
 

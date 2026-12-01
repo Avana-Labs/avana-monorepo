@@ -6,13 +6,13 @@ pragma solidity 0.8.28;
 import {AvanaRoles} from "../../../src/AvanaRoles.sol";
 
 /// @title AvanaRolesProperties
-/// @notice Echidna and Medusa properties of the role ids in `AvanaRoles`. The three Avana roles are three distinct,
+/// @notice Echidna and Medusa properties of the role ids in `AvanaRoles`. The two Avana roles are two distinct,
 /// non-zero ids and none is the AccessManager's `ADMIN_ROLE` (0) or `PUBLIC_ROLE` (`type(uint64).max`), so a grant of one
 /// role can never authorize a holder of another.
 /// @dev `property_` functions run in property mode; `checkRolePair` runs in assertion mode, where the fuzzer and the
 /// symbolic engines (hevm, Mythril) search every index pair for a failing `assert`.
 contract AvanaRolesProperties {
-    uint256 internal constant ROLE_COUNT = 3;
+    uint256 internal constant ROLE_COUNT = 2;
 
     /// @notice Number of role pairs checked in assertion mode; written so the call is a transaction.
     uint256 public pairsChecked;
@@ -54,7 +54,6 @@ contract AvanaRolesProperties {
         uint256 k
     ) internal pure returns (uint64) {
         if (k == 0) return AvanaRoles.TIGHTEN_ROLE;
-        if (k == 1) return AvanaRoles.GOVERNANCE_ROLE;
-        return AvanaRoles.RESERVE_WITHDRAW_ROLE;
+        return AvanaRoles.GOVERNANCE_ROLE;
     }
 }

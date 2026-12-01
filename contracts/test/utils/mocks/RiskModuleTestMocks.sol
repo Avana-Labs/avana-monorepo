@@ -244,38 +244,3 @@ contract RiskTestAaveOracle {
         getReserveSource[reserveId] = source;
     }
 }
-
-/// @notice A First-Loss Reserve with a settable funded balance.
-contract RiskTestFirstLossReserve {
-    address public immutable ASSET;
-    address public immutable HUB;
-    address public FIRST_LOSS_LAYER;
-    uint256 public fundedBalance;
-    mapping(address => bool) public isAllowedSpoke;
-
-    constructor(
-        address asset,
-        address hub
-    ) {
-        (ASSET, HUB) = (asset, hub);
-    }
-
-    function setAllowed(
-        address spoke,
-        bool allowed
-    ) external {
-        isAllowedSpoke[spoke] = allowed;
-    }
-
-    function setFirstLossLayer(
-        address layer
-    ) external {
-        FIRST_LOSS_LAYER = layer;
-    }
-
-    function setFunded(
-        uint256 amount
-    ) external {
-        fundedBalance = amount;
-    }
-}

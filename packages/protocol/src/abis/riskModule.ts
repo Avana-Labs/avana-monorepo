@@ -137,53 +137,6 @@ export const riskModuleAbi = [
   },
   {
     "type": "function",
-    "name": "coverage",
-    "inputs": [
-      {
-        "name": "hub",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "asset",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "drawCapSum",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "required",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "funded",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "coverageRatioBps",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "ratioBps",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "creditOf",
     "inputs": [
       {
@@ -301,11 +254,6 @@ export const riskModuleAbi = [
             "name": "assetId",
             "type": "uint256",
             "internalType": "uint256"
-          },
-          {
-            "name": "firstLossReserve",
-            "type": "address",
-            "internalType": "address"
           }
         ]
       }
@@ -718,19 +666,6 @@ export const riskModuleAbi = [
   },
   {
     "type": "function",
-    "name": "setCoverageRatio",
-    "inputs": [
-      {
-        "name": "ratioBps",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
     "name": "setDebtReserve",
     "inputs": [
       {
@@ -742,11 +677,6 @@ export const riskModuleAbi = [
         "name": "reserveId",
         "type": "uint256",
         "internalType": "uint256"
-      },
-      {
-        "name": "firstLossReserve",
-        "type": "address",
-        "internalType": "address"
       }
     ],
     "outputs": [],
@@ -879,19 +809,6 @@ export const riskModuleAbi = [
   },
   {
     "type": "event",
-    "name": "CoverageRatioSet",
-    "inputs": [
-      {
-        "name": "ratioBps",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
     "name": "DebtReserveRemoved",
     "inputs": [
       {
@@ -933,12 +850,6 @@ export const riskModuleAbi = [
       },
       {
         "name": "asset",
-        "type": "address",
-        "indexed": false,
-        "internalType": "address"
-      },
-      {
-        "name": "firstLossReserve",
         "type": "address",
         "indexed": false,
         "internalType": "address"
@@ -1307,17 +1218,6 @@ export const riskModuleAbi = [
   },
   {
     "type": "error",
-    "name": "InvalidCoverageRatio",
-    "inputs": [
-      {
-        "name": "ratioBps",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ]
-  },
-  {
-    "type": "error",
     "name": "InvalidDeficitSettler",
     "inputs": [
       {
@@ -1338,17 +1238,6 @@ export const riskModuleAbi = [
       },
       {
         "name": "recipient",
-        "type": "address",
-        "internalType": "address"
-      }
-    ]
-  },
-  {
-    "type": "error",
-    "name": "InvalidFirstLossReserve",
-    "inputs": [
-      {
-        "name": "firstLossReserve",
         "type": "address",
         "internalType": "address"
       }

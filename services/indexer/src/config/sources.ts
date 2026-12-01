@@ -3,7 +3,7 @@
 // Chains and contract sources built from the verified manifests. Every address and start block comes from a
 // manifest; none is written in code. Each integration's core stack (AaveAdapter, RiskModule, LiquidationModule,
 // FlashloanRepay, LPVault) is one source per contract kind over every integration. Contracts created after deployment
-// (vault tokens of markets activated later, First-Loss Reserves set later, Spokes a Hub adds) are followed through the
+// (vault tokens of markets activated later, Spokes a Hub adds) are followed through the
 // event that announces them. The LPOracles and the Chainlink feeds emit no events and are not indexed. The AMM pools
 // are the manifest's markets' pools: a pool listed after the manifest is followed from the next release manifest.
 
@@ -90,16 +90,6 @@ export const vaultTokenListedSource = () => whereListed((m) => m.markets.map((mk
 export const vaultTokenSource = () =>
   perChain((m) => ({
     address: factory({ address: m.avana.integrations.map((x) => x.riskModule.address), event: factoryEvents.marketActivated, parameter: "vaultToken" }),
-    startBlock: avanaStart(m),
-  }));
-
-/** The First-Loss Reserves and DAO deficit offsets each manifest lists, from their deployment blocks. */
-export const firstLossReserveListedSource = () => whereListed((m) => [...m.coverage.firstLossReserves, ...m.coverage.daoDeficitOffsets]);
-
-/** First-Loss Reserves a RiskModule registers for a debt reserve (`DebtReserveSet`), one set after the manifest included. */
-export const firstLossReserveSource = () =>
-  perChain((m) => ({
-    address: factory({ address: m.avana.integrations.map((x) => x.riskModule.address), event: factoryEvents.debtReserveSet, parameter: "firstLossReserve" }),
     startBlock: avanaStart(m),
   }));
 

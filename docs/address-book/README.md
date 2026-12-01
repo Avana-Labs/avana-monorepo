@@ -8,7 +8,7 @@
 
 - `manifest.json`: every Avana, Aave, AMM, token and feed address, the market IDs, vault tokens and LPOracles, and the role holders and delays;
 - `world.json`: pool addresses, Uniswap v4 PoolIds and their v3 reference pools;
-- the last release's `config-*.json` (named by `stack-status.json`, or the folder's only `config-hub-*.json`): Spoke and market names and the listing values (caps, collateral factors, bonuses, slippage, route depth thresholds, rate curves, First-Loss Reserve minimums, chain settings);
+- the last release's `config-*.json` (named by `stack-status.json`, or the folder's only `config-hub-*.json`): Spoke and market names and the listing values (caps, collateral factors, bonuses, slippage, route depth thresholds, rate curves, chain settings);
 - `operation-listing-activate.json`: the governance role's short delay;
 - `listing-oracles.json`: a fixed price source the listing deployed, if any.
 
@@ -35,4 +35,4 @@ The script writes nothing and lists every problem when the fThe script writes no
 
 The pages keep the website's format: front matter, one `## ` group per network that opens with `- network: <id>`, `- chainId:` and, for a public network, `- explorer:`, then `### ` sections with GFM tables and `> ` notes, and a closing `## All networks` group. Addresses are written into the cells; there are no `@{key}` references. Each network's section sits between `<!-- network-section:start <id> -->` and `<!-- network-section:end <id> -->` comments, which the script uses to replace it.
 
-Each network section lists the Hubs, the CDP and Lend Spokes, the AccessManager, one core stack per integration, both loss layers of each (Hub, debt asset), the FlashLiquidators and the external contracts by group on Contract Addresses; the markets (Full and Custom range of each pool), debt reserves, loss-layer minimums and price sources on Market Parameters; and the AccessManager roles and their holders on Access Control. The local chains have no explorer line.
+Each network section lists the Hubs, the CDP and Lend Spokes, the AccessManager, one core stack per integration, the FlashLiquidators and the external contracts by group on Contract Addresses; the markets (Full and Custom range of each pool), debt reserves and price sources on Market Parameters; and the AccessManager roles and their holders on Access Control. The local chains have no explorer line.

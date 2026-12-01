@@ -52,27 +52,23 @@ c.listing.spokes.push(
   { label: SLIP, hub: HUB, integrationId: 2, tier: 3, spoke: `$aave:.spokes.${SLIP}.proxy`, referenceSpoke: REFERENCE_SPOKE },
 );
 
-// 2. The new debt assets. Draw caps and loss-layer minimums are in whole tokens, so each is sized to the token's
-// price: PEPE's are in the billions.
+// 2. The new debt assets. Draw caps are in whole tokens, so each is sized to the token's price: PEPE's is in the
+// billions.
 type DebtAsset = {
   symbol: string;
   decimals: number;
   hubs: string[];
   drawCap: number;
   bootstrapSupply: string;
-  coverageMinimum: number;
-  offsetMinimum: number;
 };
 const DEBT_ASSETS: DebtAsset[] = [
   {
-    // $1M of PEPE per CDP Spoke, $10M supplied, $100k / $75k loss layers.
+    // $1M of PEPE per CDP Spoke, $10M supplied.
     symbol: "PEPE",
     decimals: 18,
     hubs: [HUB],
     drawCap: 100_000_000_000,
     bootstrapSupply: "1000000000000000000000000000000",
-    coverageMinimum: 10_000_000_000,
-    offsetMinimum: 7_500_000_000,
   },
   {
     symbol: "AAVE",
@@ -80,8 +76,6 @@ const DEBT_ASSETS: DebtAsset[] = [
     hubs: [HUB],
     drawCap: 20_000,
     bootstrapSupply: "40000000000000000000000",
-    coverageMinimum: 400,
-    offsetMinimum: 300,
   },
   {
     symbol: "WBTC",
@@ -89,8 +83,6 @@ const DEBT_ASSETS: DebtAsset[] = [
     hubs: [HUB, "volatile"],
     drawCap: 50,
     bootstrapSupply: "10000000000",
-    coverageMinimum: 2,
-    offsetMinimum: 1,
   },
 ];
 for (const d of DEBT_ASSETS) {
@@ -101,8 +93,6 @@ for (const d of DEBT_ASSETS) {
     priceSource: `$world:.feeds.${d.symbol}.primary`,
     drawCap: d.drawCap,
     bootstrapSupply: d.bootstrapSupply,
-    coverageMinimum: d.coverageMinimum,
-    offsetMinimum: d.offsetMinimum,
     hubs: d.hubs,
   });
   c.listing.debtAssets.push({ symbol: d.symbol, address: `$world:.tokens.${d.symbol}` });

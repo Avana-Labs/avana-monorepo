@@ -21,7 +21,7 @@ const read = { blockNumber: dec, updatedAt: v.number() };
 export default defineSchema({
   /**
    * Per chain: the addresses the sampler reads and the RPC/explorer settings, from the verified release manifest
-   * (`deployments:setFromManifest`): Hubs, Spokes, loss layers, each integration's core stack, the markets (two per
+   * (`deployments:setFromManifest`): Hubs, Spokes, each integration's core stack, the markets (two per
    * pool) and the debt reserves.
    */
   deployments: defineTable({
@@ -31,8 +31,6 @@ export default defineSchema({
     lendSpokes: v.array(address),
     /** Each CDP Spoke with its home Hub (absent for a Spoke with no market yet). */
     cdpSpokes: v.array(v.object({ address, hub: v.optional(address) })),
-    firstLossReserves: v.array(v.object({ address, asset: address, hub: v.optional(address) })),
-    deficitOffsets: v.optional(v.array(v.object({ address, asset: address, hub: address }))),
     accessManager: v.optional(address),
     /** One core stack per AMM integration. */
     integrations: v.optional(
@@ -113,10 +111,6 @@ export default defineSchema({
     ),
     lend: v.object({ spoke: address, reserveId: dec, paused: v.boolean(), frozen: v.boolean() }),
     lendReserves: v.array(v.object({ spoke: address, reserveId: dec, paused: v.boolean(), frozen: v.boolean() })),
-    exposure: v.union(
-      v.null(),
-      v.object({ firstLossReserve: address, fundedBalance: dec, drawCapSum: dec, required: dec, coverageBoundHolds: v.boolean(), uncovered: dec, deficitOffset: address, offsetFunded: dec }),
-    ),
     timestamp: v.number(),
     ...read,
   })
@@ -130,7 +124,7 @@ export default defineSchema({
     hub: address,
     assetId: dec,
     spoke: address,
-    kind: v.union(v.literal("lend"), v.literal("cdp"), v.literal("coverage"), v.literal("feeReceiver"), v.literal("other"), v.literal("deficitOffset")),
+    kind: v.union(v.literal("lend"), v.literal("cdp"), v.literal("feeReceiver"), v.literal("other")),
     homeHub: address,
     added: dec,
     addedShares: dec,

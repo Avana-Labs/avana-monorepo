@@ -40,6 +40,5 @@ describe("generated ABIs", () => {
     expect(events(abis.riskModuleAbi)).toEqual(expect.arrayContaining(["PoolListed", "MarketListed", "MarketActivated", "KeeperAdded"]));
     expect(events(abis.liquidationModuleAbi)).toEqual(expect.arrayContaining(["Liquidated", "FeePaid"]));
     expect(events(abis.flashloanRepayAbi)).toEqual(["RepaidWithCollateral"]);
-    expect(events(abis.firstLossReserveAbi)).toEqual(expect.arrayContaining(["Funded", "DeficitCovered", "Withdrawn"]));
   });
 });

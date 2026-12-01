@@ -58,7 +58,6 @@ const common: LogSpec[] = [
   premium(1, 13n, 4, 200n),
   borrow(2, 14n, 3, 2_000n),
   premium(2, 14n, 4, 210n),
-  { source: "FirstLossReserveListed", event: "Funded", args: { funder: wallet(2), amount: 40n, shares: 40n, balanceAfter: 40n }, address: addr(0xa4), block: 14n, logIndex: 9 },
 ];
 
 /** Branch a, blocks 15–18: repayments, a collateral-risk change, a partial withdrawal and a liquidation. */
@@ -67,7 +66,6 @@ const branchA: LogSpec[] = [
   config(16n, 1_500),
   premium(1, 17n, 0, 260n),
   { source: "LPVault", event: "LiquidityRemoved", args: { positionKey: key(1), recipient: wallet(1), liquidity: 30n, credit: 30n, amount0: 1n, amount1: 1n }, address: LP_VAULT, block: 17n, logIndex: 1 },
-  { source: "FirstLossReserveListed", event: "DeficitCovered", args: { spoke: SPOKE, caller: wallet(2), covered: 15n, shares: 15n, balanceAfter: 25n }, address: addr(0xa4), block: 17n, logIndex: 2 },
   { source: "LiquidationModule", event: "Liquidated", args: { account: proxy(2), marketId: 1n, liquidator: addr(0xf7), debtReserveId: 2n, debtRepaid: 50n, seized: 9n, creditUnwound: 9n, amount0: 1n, amount1: 2n }, address: V3.liquidationModule, block: 18n, logIndex: 0 },
   { source: "LPVault", event: "PositionUnwound", args: { positionKey: key(2), recipient: addr(0xf7), liquidity: 9n, credit: 9n, amount0: 1n, amount1: 2n }, address: LP_VAULT, block: 18n, logIndex: 1 },
 ];
@@ -93,11 +91,10 @@ async function fresh(specs: { logs: readonly LogSpec[]; branch: string }[]) {
   return run.store.dump();
 }
 
-/** Each Spoke, loss-layer and vault-token log through every source that follows its contract, as Ponder delivers them. */
+/** Each Spoke and vault-token log through every source that follows its contract, as Ponder delivers them. */
 const throughEverySource = (logs: readonly LogSpec[]) =>
   logs.flatMap((l) =>
     l.source === "AaveSpoke" ? ["AaveSpoke", "AaveSpokeAdded"].map((source) => ({ ...l, source }))
-    : l.source === "FirstLossReserveListed" ? ["FirstLossReserveListed", "FirstLossReserve", "DaoDeficitOffset"].map((source) => ({ ...l, source }))
     : l.source === "VaultTokenListed" ? ["VaultTokenListed", "VaultToken"].map((source) => ({ ...l, source }))
     : [l],
   );

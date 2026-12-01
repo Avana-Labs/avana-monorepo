@@ -24,16 +24,15 @@ const ABI_DIR = join(PKG, "src/abis");
 
 /**
  * [export name, build ("avana" | "aave" | "liquidator"), artifact name], sorted by export name. Each ABI is the
- * contract's interface, which carries its functions, events and errors. The seven core contracts (AaveAdapter,
- * RiskModule, LPVault, VaultToken, LPOracle, LiquidationModule, FirstLossReserve), the FlashloanRepay periphery and the
- * FlashLiquidator are the only Avana contracts the services read, index or call.
+ * contract's interface, which carries its functions, events and errors. The six core contracts (AaveAdapter,
+ * RiskModule, LPVault, VaultToken, LPOracle, LiquidationModule), the FlashloanRepay periphery and the FlashLiquidator
+ * are the only Avana contracts the services read, index or call.
  */
 const CONTRACTS = [
   ["aaveAdapterAbi", "avana", "IAaveAdapter"],
   ["aaveV4HubAbi", "aave", "IHub"],
   ["aaveV4SpokeAbi", "aave", "ISpoke"],
   ["accessManagerAbi", "avana", "IAccessManager"],
-  ["firstLossReserveAbi", "avana", "IFirstLossReserve"],
   ["flashLiquidatorAbi", "liquidator", "IFlashLiquidator"],
   ["flashloanRepayAbi", "avana", "IFlashloanRepay"],
   ["liquidationModuleAbi", "avana", "ILiquidationModule"],

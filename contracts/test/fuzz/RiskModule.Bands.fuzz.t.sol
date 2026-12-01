@@ -9,12 +9,7 @@ import {BandMath} from "../../src/libraries/BandMath.sol";
 import {ClTickMath} from "../../src/libraries/ClTickMath.sol";
 import {LPPriceMath} from "../../src/libraries/LPPriceMath.sol";
 import {BandTestFeed, BandTestReferenceSpoke, BandTestToken} from "../utils/mocks/BandOracleMocks.sol";
-import {
-    RiskTestFirstLossReserve,
-    RiskTestHub,
-    RiskTestSpoke,
-    RiskTestVault
-} from "../utils/mocks/RiskModuleTestMocks.sol";
+import {RiskTestHub, RiskTestSpoke, RiskTestVault} from "../utils/mocks/RiskModuleTestMocks.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";
 import {Test} from "forge-std/Test.sol";
 
@@ -207,58 +202,5 @@ contract RiskModuleBandsFuzzTest is Test {
         else assertEq(route, 0);
         assertEq(rm.isEligible(custom, a, b), inside);
         if (inside) assertLe(rm.creditOf(custom, a, b, liquidity), liquidity);
-    }
-
-    // ─── Coverage ───
-
-    /// @dev `required` is the summed draw caps at the ratio, in base units, rounded up.
-    function testFuzz_coverage(
-        uint40 cap1,
-        uint40 cap2,
-        uint256 ratio,
-        uint256 funded
-    ) public {
-        cap1 = uint40(bound(cap1, 0, type(uint40).max - 1));
-        cap2 = uint40(bound(cap2, 0, type(uint40).max - 1));
-        ratio = bound(ratio, 0, 10_000);
-        funded = bound(funded, 0, type(uint128).max);
-        (RiskModule rm, address spoke, address hub, address usdc) = _coverageSetup(cap1, cap2, ratio, funded);
-
-        (uint256 sum, uint256 required, uint256 got) = rm.coverage(hub, usdc);
-        uint256 exact = (uint256(cap1) + cap2) * 1e6 * ratio;
-        assertEq(sum, uint256(cap1) + cap2);
-        assertEq(got, funded);
-        assertGe(required * 10_000, exact);
-        assertLt(required * 10_000, exact + 10_000);
-
-        rm.checkBorrow(spoke, 1);
-    }
-
-    /// @dev Two Spokes borrowing USDC from one Hub with draw caps `cap1` and `cap2`, one First-Loss Reserve, a keeper.
-    function _coverageSetup(
-        uint40 cap1,
-        uint40 cap2,
-        uint256 ratio,
-        uint256 funded
-    ) internal returns (RiskModule rm, address spokeAddr, address hubAddr, address usdc) {
-        RiskTestSpoke spoke;
-        RiskTestHub hub;
-        (rm, spoke, hub, usdc) = _module();
-        RiskTestSpoke spoke2 = new RiskTestSpoke();
-        rm.registerSpoke(address(spoke2), address(hub), IRiskModule.SpokeKind.Stable, address(referenceSpoke));
-        hub.setAsset(usdc, 5);
-        spoke.setReserve(1, usdc, address(hub), 5);
-        spoke2.setReserve(2, usdc, address(hub), 5);
-        RiskTestFirstLossReserve flr = new RiskTestFirstLossReserve(usdc, address(hub));
-        flr.setAllowed(address(spoke), true);
-        flr.setAllowed(address(spoke2), true);
-        rm.setDebtReserve(address(spoke), 1, address(flr));
-        rm.setDebtReserve(address(spoke2), 2, address(flr));
-        hub.setDrawCap(5, address(spoke), cap1);
-        hub.setDrawCap(5, address(spoke2), cap2);
-        rm.setCoverageRatio(ratio);
-        rm.addKeeper(address(7));
-        flr.setFunded(funded);
-        (spokeAddr, hubAddr) = (address(spoke), address(hub));
     }
 }

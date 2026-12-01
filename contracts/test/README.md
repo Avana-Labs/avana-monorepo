@@ -9,7 +9,7 @@ Foundry tests for the Avana core. Run from `contracts/` with `forge test -j 2`.
 | `unit/` | One file per contract (`<Contract>[.<Area>].unit.t.sol`) | `default`, `ci` |
 | `fuzz/` | Property fuzzing per contract (`<Contract>[.<Area>].fuzz.t.sol`) | `default`, `ci` |
 | `integration/` | Real Aave V4, Uniswap v3/v4 and deploy-script runs; golden vectors | `default`, `ci` |
-| `invariant/` | Stateful invariants: balances, LPVault credit, the Uniswap v2 LP record, LiquidationModule, FirstLossReserve | `invariant` |
+| `invariant/` | Stateful invariants: balances, LPVault credit, the Uniswap v2 LP record, LiquidationModule | `invariant` |
 | `invariant/handlers/` | Invariant handlers and reach counters | — |
 | `invariant/echidna/`, `invariant/medusa/` | Echidna and Medusa property harnesses ([README](invariant/echidna/README.md)) | slow tier |
 | `halmos/` | Halmos `check_` proofs (`FloorCreditMath`) | slow tier |
@@ -25,7 +25,7 @@ Foundry tests for the Avana core. Run from `contracts/` with `forge test -j 2`.
 | `utils/fixtures/AaveV4Fixture.sol` | Local Aave V4 Hub, Spokes and oracle at the pinned release |
 | `utils/fixtures/ClPoolFixture.sol` | Local Uniswap v3 pools and position manager |
 | `utils/fixtures/UniswapV4WorldFixture.sol` | Local Uniswap v4 PoolManager and position manager |
-| `utils/fixtures/CoverageHubFixture.sol`, `FirstLossReserveFixture.sol` | Hub with First-Loss layers |
+| `utils/fixtures/CoverageHubFixture.sol` | HubConfigurator structs and calls to list a debt asset |
 | `utils/fixtures/ForkConstants.sol` | Pinned fork blocks and addresses |
 | `utils/AaveAdapterTestBase.sol`, `LiquidationModuleTestBase.sol`, `FlashloanRepayTestBase.sol` | Wired core per flow |
 

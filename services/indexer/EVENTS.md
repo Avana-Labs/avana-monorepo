@@ -21,10 +21,10 @@ Indexed parameters are marked `idx`. `MarketKind`: FullRange 0, CustomRange 1.
 | `MarketListed(uint256 marketId idx, bytes32 pool idx, MarketKind kind, int24 bandLower, int24 bandUpper, uint8 unitDecimals)` | `market` (one row per market) | B C M |
 | `PoolListed(bytes32 pool idx, address spoke idx, uint256 fullRange, uint256 customRange, int24 listingTick, uint16 ltvBps)` | both markets' `spoke`, `listingTick`, `ltvBps`; `amm_pool` (fee read once) or `amm_pool_id` (Uniswap v4) | B C M |
 | `MarketActivated(uint256 marketId idx, address vaultToken, uint256 reserveId, address lpOracle)` | `market` (`active`, vault token, reserve, LPOracle); starts the `VaultToken` source | B C M |
-| `DebtReserveSet(address spoke idx, uint256 reserveId idx, address hub, address asset, address firstLossReserve)` | `debt_reserve`; starts the `FirstLossReserve` source | C M |
+| `DebtReserveSet(address spoke idx, uint256 reserveId idx, address hub, address asset)` | `debt_reserve` | C M |
 | `DebtReserveRemoved(address spoke idx, uint256 reserveId idx)` | `debt_reserve.listed = false` | C M |
 | `KeeperAdded(address keeper idx)`, `KeeperRemoved(address keeper idx)` | `keeper` | B M |
-| `SpokeRegistered`, `SpokeWidthSet`, `CoverageRatioSet`, `FeeSet` | log | M |
+| `SpokeRegistered`, `SpokeWidthSet`, `FeeSet` | log | M |
 
 Each pool listed gets two markets: **Full range** (exact full-range ticks) and **Custom range** (positions inside the band: Stable ±1 %, Correlated ±5 %, Volatile 0.345x–2.898x). Both have the same LTV, and a band is fixed for life. `MarketListed` is emitted for both markets before their `PoolListed`.
 
@@ -82,17 +82,6 @@ Vault tokens are followed from the manifest (`VaultTokenListed`) and from every 
 
 Liquidation is in kind: the liquidator receives both pool tokens. A `FeePaid` or `FlashLiquidated` without the `Liquidated` before it in the same transaction stops the indexer. Repay with collateral (partial or full) is one `allowWithdraw` to the FlashloanRepay: its log sits beside the Adapter's `WithdrawAllowed`, `Repaid` and `Withdrawn` in one transaction.
 
-## First-Loss cover
-
-| Event | Updates | Used by |
-|---|---|---|
-| `Funded(address funder idx, uint256 amount, uint256 shares, uint256 balanceAfter)` | `coverage_balance` | C M |
-| `DeficitCovered(address spoke idx, address caller idx, uint256 covered, uint256 shares, uint256 balanceAfter)` | `first_loss_cover`; `coverage_balance` | C M |
-| `Withdrawn(address to idx, uint256 amount, uint256 shares, uint256 balanceAfter)` | `coverage_balance` | C M |
-| `SpokeAllowed`, `MinimumSet`, `BelowMinimum` | log | M |
-
-Loss layers are followed under three sources ([`src/config/aaveSources.ts`](src/config/aaveSources.ts)): `FirstLossReserveListed` (the manifest's First-Loss Reserves and DAO deficit offsets, from their deployment), `FirstLossReserve` (every reserve a RiskModule registers with `DebtReserveSet`) and `DaoDeficitOffset` (every Spoke a manifest Hub adds). A log several deliver is recorded once under `FirstLossReserve.<Event>`.
-
 ## Governance
 
 | Contract | Event | Updates | Used by |
@@ -115,7 +104,7 @@ Avana's `IAaveV4Spoke` declares none of the Spoke's events, so the indexer decod
 | Spoke | `UpdateUserRiskPremium(address user idx, uint256 riskPremium)` | `account_premium` (attributed accounts) | C (the refresh list) |
 | Spoke | `UpdateReserveConfig(uint256 reserveId idx, ReserveConfig config)` | `reserve_config` | C M (a frozen vault-token reserve is a depeg freeze) |
 | Spoke | `RefreshPremiumDebt`, `RefreshAllUserDynamicConfig`, `RefreshSingleUserDynamicConfig`, `AddReserve`, `AddDynamicReserveConfig`, `UpdateDynamicReserveConfig`, `UpdateLiquidationConfig`, `UpdateReservePriceSource`, `UpdatePositionManager`, `SetUserPositionManager`, `SetSpokeImmutables`, `AuthorityUpdated` | log | C M |
-| Hub | `AddSpoke(uint256 assetId idx, address spoke idx)` | `hub_spoke`; starts the `AaveSpokeAdded` and `DaoDeficitOffset` sources | C M |
+| Hub | `AddSpoke(uint256 assetId idx, address spoke idx)` | `hub_spoke`; starts the `AaveSpokeAdded` source | C M |
 | Hub | `Add`, `Remove`, `Draw`, `Restore`, `ReportDeficit`, `EliminateDeficit`, `RefreshPremium`, `TransferShares`, `MintFeeShares`, `UpdateAsset`, `UpdateAssetConfig`, `UpdateSpokeConfig`, `AddAsset`, `Reclaim`, `Sweep`, `AuthorityUpdated` | log | M |
 
 Hubs and Spokes are followed under `AaveHub` and `AaveSpoke` (the manifest's, from their deployment) and `AaveSpokeAdded` (every Spoke a manifest Hub adds). A log two sources match is recorded once, and `account_debt` moves on its first delivery only. Spoke events of a user that is not an attributed account are logged and attributed to nobody; attribution uses `user`, never `liquidator`.
@@ -141,7 +130,7 @@ The `SeriesSampler` block source runs once an hour of block time from the later 
 
 | Scope (`series_point.scopeKind`) | Key | Reads | Metrics |
 |---|---|---|---|
-| `hubAsset` | `chainId:hub:assetId` | Hub `getAssetCount`, `getAssetUnderlyingAndDecimals`, `getAssetConfig`, `getSpokeCount`, `getSpokeAddress`, `getSpoke`, `getAddedAssets`, `getAddedShares`, `getAssetOwed`, `getAssetLiquidity`, `getAssetDeficitRay`, `getAssetAccruedFees`, `getAssetDrawnRate`, `getAssetDrawnIndex`; each Lend Spoke's reserves and `ORACLE().getReservePrice`; the rate strategy; `FirstLossReserve.fundedBalance()` and every RiskModule's `coverage(hub, asset)` | `priceUsd8`, `added`, `addedShares`, `drawn`, `premium`, `owed`, `liquidity`, `deficit`, `accruedFees`, `drawnIndexRay`, `drawnRateRay`, `supplyRateRay`, `utilizationBps` |
+| `hubAsset` | `chainId:hub:assetId` | Hub `getAssetCount`, `getAssetUnderlyingAndDecimals`, `getAssetConfig`, `getSpokeCount`, `getSpokeAddress`, `getSpoke`, `getAddedAssets`, `getAddedShares`, `getAssetOwed`, `getAssetLiquidity`, `getAssetDeficitRay`, `getAssetAccruedFees`, `getAssetDrawnRate`, `getAssetDrawnIndex`; each Lend Spoke's reserves and `ORACLE().getReservePrice`; the rate strategy | `priceUsd8`, `added`, `addedShares`, `drawn`, `premium`, `owed`, `liquidity`, `deficit`, `accruedFees`, `drawnIndexRay`, `drawnRateRay`, `supplyRateRay`, `utilizationBps` |
 | `hubAssetSpoke` | `chainId:hub:assetId:spoke` | Hub `getSpokeAddedAssets`, `getSpokeTotalOwed` | `added`, `addedShares`, `owed`, `drawnShares`, `premiumShares`, `deficit`, `addCap`, `drawCap` |
 | `market` | `chainId:integrationId:marketId` | `RiskModule.getMarket`, `LPOracle.latestAnswer`, the Spoke's vault-token reserve and dynamic config, Hub `getSpokeAddedAssets` | `suppliedUnits`, `acceptedPrice`, `suppliedUsd8`, `debtUsd8`, `borrowers` |
 | `marketReserve` | `chainId:integrationId:marketId:spoke:reserveId` | `Spoke.getUserDebt(reserveId, account)` of every account of the market | `debt`, `borrowers` |
@@ -160,7 +149,6 @@ Values that change with time, interest or prices and emit no event. Convex, the 
 | Market record and band | `RiskModule.getMarket(marketId)`, `marketsOf(pool)`, `routeOf(pool, tickLower, tickUpper)` | B C M |
 | Vault-token price | `LPOracle.latestAnswer()`, `getPrices()` (token prices and the pool's `sqrtPriceX96`) | C M (band-edge and depeg alerts) |
 | Liquidation unwind preview | `LiquidationModule.previewUnwind(account, marketId, units)` | B |
-| Draw-cap coverage | `RiskModule.coverage(hub, asset)`, `FirstLossReserve.fundedBalance()`, `isBelowMinimum()` | C M |
 | Keeper registry | `RiskModule.getKeepers()`, `isKeeper(account)` | B M |
 | Flash path | `FlashLiquidator.isFlashBorrower()`, `flashPremium(amount)` | B |
 | Price source rounds | `latestRoundData()` of every Aave V4 price source the manifest records for the markets' tokens (`LPOracle.reserveIds`, `AaveOracle.getReserveSource`) | M |

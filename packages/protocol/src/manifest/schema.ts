@@ -28,7 +28,6 @@ const feedList = arr(obj({ feed: address, heartbeatSeconds: { type: "integer", m
 const immutableProps = { address, codeHash: hash, startBlock: block, artifact: nullable({ type: "string" }) };
 const upgradeableProps = { address, codeHash: hash, implementation: address, implementationCodeHash: hash, startBlock: block };
 const tick: Schema = { type: "integer", minimum: -887272, maximum: 887272 };
-const lossLayer = obj({ ...immutableProps, hub: address, hubLabel: { type: "string" }, asset: address, symbol: { type: "string" }, minimum: decimal });
 
 /** The manifest's top-level properties; `uniswapV4` is the only optional one (a chain without a v4 integration). */
 const manifestProps: Record<string, Schema> = {
@@ -59,7 +58,6 @@ const manifestProps: Record<string, Schema> = {
   }),
   markets: arr(ref("market")),
   debtReserves: arr(ref("debtReserve")),
-  coverage: obj({ firstLossReserves: arr(lossLayer), daoDeficitOffsets: arr(lossLayer) }),
   aave: obj({
     hubs: arr(obj({ ...upgradeableProps, label: { type: "string" }, tier: { type: "integer", minimum: 1, maximum: 3 } })),
     borrowSpokes: arr(ref("labelledUpgradeable")),
@@ -121,7 +119,6 @@ export const releaseManifestSchema: Schema = {
       asset: address,
       decimals: { type: "integer", minimum: 0, maximum: 36 },
       isGho: { type: "boolean" },
-      firstLossReserve: address,
       feeds: feedList,
     }),
   },

@@ -32,7 +32,6 @@ A USDC Spoke has a 2,500 USDC escrowed offset and 250,000 USDC of staked supply 
 |---|---|---|---|
 | AvanaUmbrella | Escrow 2,500, stakers 7,500 | In the liquidation | 0 |
 | Aave's `UmbrellaSpoke` | Treasury 2,500 when an operator acts; stakers 7,500, slashed when someone calls `slash` and settled when the collector pays | Three separate transactions | 10,000 until the operator and the collector act |
-| Avana's former First-Loss Reserve | Avana's reserve, then the DAO offset | When the coverage caller acts | The rest beyond both layers |
 
 With Aave's `UmbrellaSpoke`, a staker inside their unstake window can withdraw between the liquidation and the slash, leaving the deficit to the remaining stakers or the Hub. In AvanaUmbrella no block separates them. `test_umbrellaSettlesTheDeficitInTheLiquidation` (`test/integration/LiquidationEconomics.AaveV4.integration.t.sol`) runs the whole sequence on Aave V4 inside one liquidation.
 

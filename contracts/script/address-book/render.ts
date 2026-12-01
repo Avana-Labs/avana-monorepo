@@ -132,7 +132,7 @@ const integrationText: Record<string, (v: string) => string> = {
   lpVault: (v) =>
     `Holds every ${v} position NFT pledged through this integration, one record per position with its floor credit, and changes or unwinds its liquidity on withdrawal and liquidation. Not upgradeable; only this integration's RiskModule, AaveAdapter and LiquidationModule can call its restricted functions.`,
   riskModule: () =>
-    "Avana's rules for this integration: pool listings as a Full range and a Custom range market, the Aave check at activation, eligibility and floor credit, First-Loss coverage of draw caps, the fee and the keeper registry. Not upgradeable; the AccessManager restricts every setter.",
+    "Avana's rules for this integration: pool listings as a Full range and a Custom range market, the Aave check at activation, eligibility and floor credit, the debt reserves, the fee, the deficit settlers and the keeper registry. Not upgradeable; the AccessManager restricts every setter.",
   liquidationModule: () =>
     "Partial liquidation in kind, open to anyone: Aave's `liquidationCall`, then an unwind of only the liquidity worth the seized vault tokens, paid out in both pool tokens with Avana's fee share split off. Not upgradeable, no admin.",
   aaveAdapter: () =>
@@ -213,25 +213,11 @@ export function renderAddresses(m: Model, problems: string[]): string {
       core.push([`${v} ${name}`, integrationText[key](v), address]);
     }
   }
-  for (const l of m.lossLayers) {
-    core.push(
-      [
-        `First-Loss Reserve, ${l.symbol} (${l.hub} Hub)`,
-        `Avana's first-loss capital for ${l.symbol} on the ${l.hub} Hub, held as Hub added shares: it covers deficits the Hub records on its allowed CDP Spokes before any other layer. Funded by Avana Labs. Not upgradeable; governed through the Aave AccessManager.`,
-        l.firstLossReserve,
-      ],
-      [
-        `DAO deficit offset, ${l.symbol} (${l.hub} Hub)`,
-        `Second loss layer for ${l.symbol} on the ${l.hub} Hub, funded by the Aave DAO treasury: it pays only the part of a deficit beyond what the ${l.symbol} First-Loss Reserve holds while that reserve is active. The same FirstLossReserve contract; not upgradeable; governed through the Aave AccessManager.`,
-        l.daoDeficitOffset,
-      ],
-    );
-  }
   core.push(["AvanaCreate3Factory", "Deploys Avana contracts at addresses that depend only on the deployer and a salt, so every address is known before deployment. Immutable.", m.manifest.create3Factory]);
   out.push(
     "### Avana core",
     "",
-    "The contracts Avana deploys on this chain: the AccessManager, one core stack per AMM integration, and both loss layers of each (Hub, debt asset). None is upgradeable; a new version is a new deployment.",
+    "The contracts Avana deploys on this chain: the AccessManager and one core stack per AMM integration. None is upgradeable; a new version is a new deployment.",
     "",
     table(["Name", "Description", "Address"], core),
     "",
@@ -257,7 +243,7 @@ export function renderAddresses(m: Model, problems: string[]): string {
 
   const x = m.manifest;
   const ext: string[][] = [
-    ["Aave V4 AccessManager", "Holds the Aave V4 roles of this chain and is the authority of every First-Loss Reserve and DAO deficit offset.", x.aave.accessManager],
+    ["Aave V4 AccessManager", "Holds the Aave V4 roles of this chain.", x.aave.accessManager],
   ];
   const groups = ["aave-v4", "aave-v3", ...KIND_ORDER.filter((k) => m.integrations.some((y) => y.kind === k)).map((k) => GROUP_OF[k])];
   for (const group of groups) {
@@ -277,7 +263,7 @@ export function renderAddresses(m: Model, problems: string[]): string {
     }
   }
   ext.push(
-    ["Aave governance executor", "Admin of Avana's AccessManager; sends the Aave payloads that configure the Hubs, the Spokes and the loss layers.", x.roles.aaveGovernanceExecutor],
+    ["Aave governance executor", "Admin of Avana's AccessManager; sends the Aave payloads that configure the Hubs and the Spokes.", x.roles.aaveGovernanceExecutor],
     ["Aave Protocol Guardian", "Holds the one-way `freezeReserve` and `pauseReserve` of the SpokeConfigurator (`AVANA_RESERVE_GUARDIAN_ROLE` on the Aave AccessManager).", x.roles.aaveProtocolGuardian],
   );
   const read = new Set([...m.markets.flatMap((y) => y.feeds), ...m.debtReserves.flatMap((y) => y.feeds)].map((f) => f.feed.toLowerCase()));
@@ -349,20 +335,11 @@ export function renderParameters(m: Model): string {
     "",
     "### Debt reserves",
     "",
-    `The reserves each CDP Spoke lends, each with the First-Loss Reserve its RiskModule registered for it (under Avana core on [Contract Addresses](${link(m, "addresses", "avana-core")})).`,
+    "The reserves each CDP Spoke lends, as its RiskModule registered them.",
     "",
     table(
-      ["Spoke", "Hub", "Asset", "Reserve ID", "Decimals", "First-Loss Reserve"],
-      m.debtReserves.map((r) => [r.spoke, r.hub, r.symbol, r.reserveId, String(r.decimals), r.firstLossReserve]),
-    ),
-    "",
-    "### Loss layers",
-    "",
-    "The minimum funded balance of each (Hub, debt asset)'s First-Loss Reserve and DAO deficit offset, in whole tokens.",
-    "",
-    table(
-      ["Hub", "Asset", "First-Loss Reserve minimum", "DAO deficit offset minimum"],
-      m.lossLayers.map((l) => [l.hub, l.symbol, `${units(l.minimum, l.decimals)} ${l.symbol}`, `${units(l.offsetMinimum, l.decimals)} ${l.symbol}`]),
+      ["Spoke", "Hub", "Asset", "Reserve ID", "Decimals"],
+      m.debtReserves.map((r) => [r.spoke, r.hub, r.symbol, r.reserveId, String(r.decimals)]),
     ),
     "",
   );
@@ -393,7 +370,7 @@ export function renderParameters(m: Model): string {
     [
       "Governance delay",
       seconds(m.governanceDelay),
-      "Execution delay of the governance Safe's `AVANA_GOVERNANCE_ROLE`: listings, activations, debt reserves, the fee, the coverage ratio, Custom range widths and keeper additions wait it.",
+      "Execution delay of the governance Safe's `AVANA_GOVERNANCE_ROLE`: listings, activations, debt reserves, the fee, Custom range widths and keeper additions wait it.",
     ],
     ["Keepers", String(r.keepers.length), "Liquidation bots registered in every RiskModule's keeper registry; borrowing stops while none is."],
   ];
@@ -431,7 +408,7 @@ export function renderAccessControls(m: Model): string {
   const rows: string[][] = [
     [
       `[Aave governance executor](${addr("external-dependencies")})`,
-      "`ADMIN_ROLE` of Avana's AccessManager: grants and revokes every Avana role, maps functions to roles and, as the default guardian of every role, cancels any scheduled operation. Sends the Aave payloads and the vault-token role operation. On the Aave AccessManager it holds the loss layers' reserve-admin role, their withdraw role (14-day delay) and, unless the loss-layers AIP names another caller, their coverage role.",
+      "`ADMIN_ROLE` of Avana's AccessManager: grants and revokes every Avana role, maps functions to roles and, as the default guardian of every role, cancels any scheduled operation. Sends the Aave payloads and the vault-token role operation.",
       "On Contract Addresses",
     ],
     [
@@ -441,7 +418,7 @@ export function renderAccessControls(m: Model): string {
     ],
     [
       "Governance Safe",
-      `${kind(r.governanceSafe, "4-of-7 Safe.", "a 4-of-7 Safe")} \`AVANA_GOVERNANCE_ROLE\` at the governance delay and \`AVANA_TIGHTEN_ROLE\` at 12 hours on Avana's AccessManager: it schedules every listing, activation, debt-reserve, fee, coverage-ratio and keeper change and executes it once the delay has passed. Not the AccessManager's admin.`,
+      `${kind(r.governanceSafe, "4-of-7 Safe.", "a 4-of-7 Safe")} \`AVANA_GOVERNANCE_ROLE\` at the governance delay and \`AVANA_TIGHTEN_ROLE\` at 12 hours on Avana's AccessManager: it schedules every listing, activation, debt-reserve, fee and keeper change and executes it once the delay has passed. Not the AccessManager's admin.`,
       r.governanceSafe,
     ],
     [

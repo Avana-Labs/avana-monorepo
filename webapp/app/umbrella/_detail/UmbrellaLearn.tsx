@@ -10,7 +10,7 @@ const cards = [
     icon: ShieldCheck,
   },
   {
-    title: "First-loss protection",
+    title: "Offset pays first",
     body: "The Avana Deficits Offset pays first. Umbrella stake absorbs eligible losses remaining above the offset.",
     icon: Umbrella,
   },

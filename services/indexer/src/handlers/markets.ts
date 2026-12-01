@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // RiskModule listing: every pool's two markets (Full range and Custom range), their activation, the debt reserves
-// with their First-Loss Reserves, and the keeper registry. The pool a pair of markets lists starts its series here.
+// and the keeper registry. The pool a pair of markets lists starts its series here.
 
 import { ponder } from "ponder:registry";
 import schema from "ponder:schema";
@@ -80,7 +80,7 @@ ponder.on("RiskModule:MarketActivated", async ({ event, context }) => {
 ponder.on("RiskModule:DebtReserveSet", async ({ event, context }) => {
   const p = await recordLog(event, context, "RiskModule.DebtReserveSet");
   const a = event.args;
-  const row = { hub: a.hub, asset: a.asset, firstLossReserve: a.firstLossReserve, listed: true, lastBlock: p.blockNumber };
+  const row = { hub: a.hub, asset: a.asset, listed: true, lastBlock: p.blockNumber };
   await context.db
     .insert(schema.debtReserve)
     .values({ chainId: p.chainId, riskModule: event.log.address, spoke: a.spoke, debtReserveId: a.reserveId, ...row })
@@ -104,4 +104,4 @@ for (const [name, active] of [["KeeperAdded", true], ["KeeperRemoved", false]] a
   });
 }
 
-logOnly("RiskModule", ["SpokeRegistered", "SpokeWidthSet", "CoverageRatioSet", "FeeSet"]);
+logOnly("RiskModule", ["SpokeRegistered", "SpokeWidthSet", "FeeSet"]);

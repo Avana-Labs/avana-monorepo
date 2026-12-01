@@ -40,8 +40,6 @@ export function contractTable(m: ReleaseManifest, explorer: string | undefined =
     imm("Avana markets", `Vault token, market ${mk.marketId} (${mk.name})`, mk.vaultToken);
     imm("Avana markets", `LPOracle, market ${mk.marketId} (${mk.name})`, mk.lpOracle);
   }
-  m.coverage.firstLossReserves.forEach((c) => imm("Coverage", `First-Loss Reserve ${c.hubLabel} ${c.symbol}`, c));
-  m.coverage.daoDeficitOffsets.forEach((c) => imm("Coverage", `Aave DAO deficit offset ${c.hubLabel} ${c.symbol}`, c));
   const groupName: Record<string, string> = {
     "aave-v4": "Aave V4",
     "aave-v3": "Aave V3",

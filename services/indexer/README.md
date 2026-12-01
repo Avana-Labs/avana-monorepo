@@ -9,7 +9,7 @@ Ponder indexer with a PostgreSQL store for Avana and Aave V4 events on Ethereum 
 | `src/handlers/` | One file per area; every event handler writes the `event_log` row first, except pool swaps, mints and burns, which only feed the pool's series (`pools.ts`); `series.ts` is the hourly sampler |
 | `src/lib/` | Provenance, the log writer, log-only registration, the series writer and the pool series aggregation |
 | `src/config/` | ABIs from `packages/protocol`, the factory events taken from them, and manifest-driven sources |
-| `test/` | Unit tests (vitest): the handlers on scripted logs through an in-memory store (`test/harness`; account attribution, debt, custody, reserves and deficit offsets, risk premiums), replay and reorg properties of the whole handler set, event coverage of every followed ABI, factory events and log-only subscriptions against the ABIs, export authentication, the keeper stream's paging rules and kinds, the wallet history's request, parties and paging, the snapshot reader's ABI fragments against the generated ABIs, pool series aggregation |
+| `test/` | Unit tests (vitest): the handlers on scripted logs through an in-memory store (`test/harness`; account attribution, debt, custody, reserves, risk premiums), replay and reorg properties of the whole handler set, event coverage of every followed ABI, factory events and log-only subscriptions against the ABIs, export authentication, the keeper stream's paging rules and kinds, the wallet history's request, parties and paging, the snapshot reader's ABI fragments against the generated ABIs, pool series aggregation |
 | `src/api/` | The authenticated export (event pages, series pages, pool history, wallet history, risk premium refresh list) and the keeper stream, the only HTTP routes besides Ponder's own `/health`, `/ready`, `/status` and `/metrics` |
 
 ## Configuration
@@ -41,4 +41,4 @@ npm run dev         # local, against Anvil or a fork
 npm run start -- --schema avana_<release>
 ```
 
-Factory sources (vault tokens, First-Loss Reserves, market pools) take their announcing event from the generated ABIs (`factoryEvents` in `src/config/abis.ts`), so a changed event signature fails the typecheck or the tests instead of leaving a source that matches no log.
+Factory sources (vault tokens, market pools) take their announcing event from the generated ABIs (`factoryEvents` in `src/config/abis.ts`), so a changed event signature fails the typecheck or the tests instead of leaving a source that matches no log.

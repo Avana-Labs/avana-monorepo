@@ -1112,7 +1112,6 @@ const dict: TranslationDictionary = {
   "Covered reserve": "カバー対象のリザーブ",
   "Current realized shortfall in {symbol}. Staker exposure is the active deficit remaining after the deficit offset.":
     "{symbol} の現在の実現不足額。不足額オフセット後に残る有効な不足額がステーカーのエクスポージャーです。",
-  "DAO first-loss offset": "DAOファーストロス・オフセット",
   "Desired coverage amount for this asset, followed by the current active-capital coverage ratio.":
     "この資産に必要なカバレッジ金額と、現在の有効資本カバレッジ比率。",
   "Hub tail target": "Hubテール目標",
@@ -1135,7 +1134,7 @@ const dict: TranslationDictionary = {
   "Hub + reserve coverage": "Hub + リザーブのカバレッジ",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "カバレッジは特定のHubリザーブごとに定義され、そのリザーブを借り入れる各Spokeの対象不足額（クレジットラインからの引き出しを含む）をカバーします。",
-  "First-loss protection": "ファーストロス保護",
+  "Offset pays first": "オフセットが最初に負担",
   "Independent underwriting": "独立した引受評価",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "目標流動性と報酬配分は、リザーブのリスク、経済性、機会費用、そしてカバレッジ提供者が受け入れるスラッシングとロックアップのリスクを反映します。",

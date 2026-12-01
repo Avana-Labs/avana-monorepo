@@ -303,14 +303,13 @@ abstract contract DeployInputs is Script {
         return true;
     }
 
-    /// @notice `.parameters`: `timelockNormalDelay`, `coverageRatioBps` and the fee of `.globals`
+    /// @notice `.parameters`: `timelockNormalDelay` and the fee of `.globals`
     /// (`avanaFeeShareBps`, `feeRecipient`).
     function _params(
         string memory json
     ) private view returns (CoreParams memory p) {
         p.feeShareBps = uint16(vm.parseJsonUint(json, ".parameters.globals.avanaFeeShareBps"));
         p.feeRecipient = _addr(json, ".parameters.globals.feeRecipient");
-        p.coverageRatioBps = uint16(vm.parseJsonUint(json, ".parameters.coverageRatioBps"));
         p.timelockNormalDelay = vm.parseJsonUint(json, ".parameters.timelockNormalDelay");
     }
 

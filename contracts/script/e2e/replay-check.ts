@@ -135,7 +135,7 @@ async function convexMode() {
   };
 
   const client = createPublicClient({ transport: http(rpc) }) as PublicClient;
-  const { ABI_HASH, aaveAdapterAbi, aaveV4SpokeAbi, firstLossReserveAbi, flashloanRepayAbi, liquidationModuleAbi, riskModuleAbi } = await import("@avana/protocol/abis");
+  const { ABI_HASH, aaveAdapterAbi, aaveV4SpokeAbi, flashloanRepayAbi, liquidationModuleAbi, riskModuleAbi } = await import("@avana/protocol/abis");
   const { MULTICALL3_ADDRESS, loadManifest } = await import("@avana/services-common");
   const { chainDeploymentOf, readChainSnapshot } = await import("@avana/services-common/views");
   // The addresses the services' snapshot reads, from the manifest as the services load it (schema and ABI hash checked).
@@ -355,11 +355,8 @@ async function convexMode() {
   ok("liquidations", `${rollupsEqual}/${perDay.size} market-days rolled up with the chain's liquidation count`);
 
   // ── Payouts ──
-  // Repay with collateral, and both loss layers (each First-Loss Reserve and the DAO deficit offset behind it).
+  // Repay with collateral.
   await sameLogs("payouts", "FlashloanRepay.RepaidWithCollateral", flashloanRepayAbi as Abi, integrations.map((x) => x.flashloanRepay.address as Address), eqArgs(["wallet", "positionKey", "asset", "repaid", "premium", "liquidity"]));
-  const layers = [...manifest.coverage.firstLossReserves, ...manifest.coverage.daoDeficitOffsets].map((l: Json) => l.address as Address);
-  await sameLogs("payouts", "FirstLossReserve.DeficitCovered", firstLossReserveAbi as Abi, layers, eqArgs(["spoke", "caller", "covered", "shares", "balanceAfter"]));
-  await sameLogs("payouts", "FirstLossReserve.Funded", firstLossReserveAbi as Abi, layers, eqArgs(["funder", "amount", "shares", "balanceAfter"]));
 
   // ── Intents ──
   // One protocol transaction of the rehearsal (a liquidation, else an account creation), one transaction without logs

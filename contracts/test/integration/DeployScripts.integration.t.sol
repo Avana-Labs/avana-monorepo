@@ -113,7 +113,6 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     string internal constant NETWORK = "deploy-test";
     string internal constant DIR = "deployments-local/deploy-test";
     uint40 internal constant GHO_DRAW_CAP = 1_000_000;
-    uint256 internal constant COVERAGE_RATIO_BPS = 1000;
 
     address internal deployer = makeAddr("deployer");
     address internal controller = makeAddr("payloadsController");
@@ -177,7 +176,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         assertTrue(vm.parseJsonAddressArray(avana, ".flashloanRepays")[0].code.length != 0, "FlashloanRepay deployed");
 
         _checkAccess(manager, rm);
-        _checkLaunchWithoutCoverage(rm);
+        _checkDebtReserve(rm);
         address[2] memory pools = [address(stablePool), address(daiPool)];
         uint16[2] memory ltvs = [uint16(9000), uint16(8500)];
         // The higher of the two tokens' max bonus on the reference Spoke: USDC/USDT 4.5%, DAI/USDC DAI's 5%.
@@ -322,16 +321,11 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         assertFalse(steward, "the risk steward cannot list");
     }
 
-    function _checkLaunchWithoutCoverage(
+    function _checkDebtReserve(
         IRiskModule rm
     ) private view {
-        assertFalse(vm.exists(_out("coverage")), "the launch recipe creates no legacy reserve output");
         uint256 debtReserve = IAaveV4Spoke(aave.cdpSpoke).getReserveId(aave.hub, ghoAssetId);
-        assertEq(
-            rm.getDebtReserve(aave.cdpSpoke, debtReserve).firstLossReserve,
-            address(0),
-            "launch does not require a loss layer"
-        );
+        assertEq(rm.getDebtReserve(aave.cdpSpoke, debtReserve).hub, aave.hub, "GHO is a registered debt reserve");
         assertTrue(IAaveV4Spoke(aave.cdpSpoke).getReserveConfig(debtReserve).borrowable, "GHO borrowable");
         rm.checkBorrow(aave.cdpSpoke, debtReserve);
     }
@@ -520,9 +514,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
                 _integration(),
                 '],"aavePayload":',
                 _aavePayload(),
-                ',"coverage":{"funder":',
-                _q(avanaLabs),
-                '},"listing":',
+                ',"listing":',
                 _listing(),
                 "}"
             )
@@ -599,8 +591,6 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         return string.concat(
             '{"timelockNormalDelay":',
             vm.toString(NORMAL_DELAY),
-            ',"coverageRatioBps":',
-            vm.toString(COVERAGE_RATIO_BPS),
             ',"globals":{"avanaFeeShareBps":2000,"feeRecipient":',
             _q(feeRecipient),
             "}}"
@@ -622,11 +612,9 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
             '{"tokenMinter":',
             _q(tokenMinter),
             ',"hubs":[{"label":"stable","lendSpoke":"lendStable","cdpSpokes":["cdpStable"]}],',
-            '"debtAssets":[{"symbol":"GHO","decimals":18,"coverageMinimum":100000,"offsetMinimum":75000,"token":',
+            '"debtAssets":[{"symbol":"GHO","decimals":18,"token":',
             _q(address(gho)),
-            '}],"lossLayerRoles":{"coverageRole":500,"reserveAdminRole":501,"withdrawRole":503,"coverageCaller":',
-            _q(coverageCaller),
-            "}}"
+            "}]}"
         );
     }
 

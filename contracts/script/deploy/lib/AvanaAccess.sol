@@ -4,7 +4,6 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {AvanaRoles} from "../../../src/AvanaRoles.sol";
-import {IFirstLossReserve} from "../../../src/interfaces/IFirstLossReserve.sol";
 import {ILPVault} from "../../../src/interfaces/ILPVault.sol";
 import {IRiskModule} from "../../../src/interfaces/IRiskModule.sol";
 import {IVaultToken} from "../../../src/interfaces/IVaultToken.sol";
@@ -12,9 +11,9 @@ import {IVaultToken} from "../../../src/interfaces/IVaultToken.sol";
 /// @title AvanaAccess
 /// @notice Avana's AccessManager roles, their labels, the execution delay of each role and the map of every restricted
 /// core function to its role.
-/// @dev Shared by the deploy scripts and the tests. The tighten role carries 12 hours, the governance role 4 to 5 days
-/// and First-Loss Reserve `withdraw` 14 days (on the Aave AccessManager, `08_AaveLossLayersPayload`). The DAO (the Aave
-/// governance executor), the manager's admin, is the guardian of every role and can cancel any scheduled operation.
+/// @dev Shared by the deploy scripts and the tests. The tighten role carries 12 hours and the governance role 4 to 5
+/// days. The DAO (the Aave governance executor), the manager's admin, is the guardian of every role and can cancel any
+/// scheduled operation.
 /// Contract-to-contract calls take core roles of their own, one set per integration (`coreRole`), so the adapter of
 /// one LPVault cannot call another LPVault: `100 · integrationId + kind`, each held by one contract with no delay.
 library AvanaAccess {
@@ -39,9 +38,6 @@ library AvanaAccess {
     /// @notice Highest governance delay: 5 days.
     uint32 internal constant GOVERNANCE_DELAY_MAX = 5 days;
 
-    /// @notice Execution delay of the First-Loss Reserve withdraw role: 14 days.
-    uint32 internal constant RESERVE_WITHDRAW_DELAY = 14 days;
-
     /// @notice The governance delay: `normalDelay` (the config's `timelockNormalDelay`) when it lies between 4 and 5
     /// days, else 4 days.
     function governanceDelay(
@@ -60,7 +56,6 @@ library AvanaAccess {
     ) internal pure returns (uint32) {
         if (role == AvanaRoles.TIGHTEN_ROLE) return TIGHTEN_DELAY;
         if (role == AvanaRoles.GOVERNANCE_ROLE) return governanceDelay(normalDelay);
-        if (role == AvanaRoles.RESERVE_WITHDRAW_ROLE) return RESERVE_WITHDRAW_DELAY;
         revert("AvanaAccess: unknown role");
     }
 
@@ -70,7 +65,6 @@ library AvanaAccess {
     ) internal pure returns (string memory) {
         if (role == AvanaRoles.TIGHTEN_ROLE) return AvanaRoles.TIGHTEN_LABEL;
         if (role == AvanaRoles.GOVERNANCE_ROLE) return AvanaRoles.GOVERNANCE_LABEL;
-        if (role == AvanaRoles.RESERVE_WITHDRAW_ROLE) return AvanaRoles.RESERVE_WITHDRAW_LABEL;
         revert("AvanaAccess: unknown role");
     }
 
@@ -139,35 +133,15 @@ library AvanaAccess {
 
     /// @notice Every other RiskModule setter, listing and registration. The governance role (4 to 5 days).
     function riskModuleGovernanceSelectors() internal pure returns (bytes4[] memory s) {
-        s = new bytes4[](9);
+        s = new bytes4[](8);
         s[0] = IRiskModule.registerSpoke.selector;
         s[1] = IRiskModule.setSpokeWidth.selector;
         s[2] = IRiskModule.listPool.selector;
         s[3] = IRiskModule.activateMarket.selector;
         s[4] = IRiskModule.setDebtReserve.selector;
-        s[5] = IRiskModule.setCoverageRatio.selector;
-        s[6] = IRiskModule.setFee.selector;
-        s[7] = IRiskModule.addKeeper.selector;
-        s[8] = IRiskModule.setLiquidationFeeRecipient.selector;
-    }
-
-    /// @notice First-Loss Reserve `coverDeficit`: the coverage caller (Aave AccessManager).
-    function reserveCoverageSelectors() internal pure returns (bytes4[] memory s) {
-        s = new bytes4[](1);
-        s[0] = IFirstLossReserve.coverDeficit.selector;
-    }
-
-    /// @notice First-Loss Reserve `setAllowedSpoke` and `setMinimum`: the reserve admin (Aave AccessManager).
-    function reserveAdminSelectors() internal pure returns (bytes4[] memory s) {
-        s = new bytes4[](2);
-        s[0] = IFirstLossReserve.setAllowedSpoke.selector;
-        s[1] = IFirstLossReserve.setMinimum.selector;
-    }
-
-    /// @notice First-Loss Reserve `withdraw`: the withdraw role, held with the 14-day delay (Aave AccessManager).
-    function reserveWithdrawSelectors() internal pure returns (bytes4[] memory s) {
-        s = new bytes4[](1);
-        s[0] = IFirstLossReserve.withdraw.selector;
+        s[5] = IRiskModule.setFee.selector;
+        s[6] = IRiskModule.addKeeper.selector;
+        s[7] = IRiskModule.setLiquidationFeeRecipient.selector;
     }
 
     function _uintToString(
@@ -189,9 +163,8 @@ library AvanaAccess {
 
     /// @notice The roles Avana adds to the manager, in id order.
     function roles() internal pure returns (uint64[] memory ids) {
-        ids = new uint64[](3);
+        ids = new uint64[](2);
         ids[0] = AvanaRoles.TIGHTEN_ROLE;
         ids[1] = AvanaRoles.GOVERNANCE_ROLE;
-        ids[2] = AvanaRoles.RESERVE_WITHDRAW_ROLE;
     }
 }

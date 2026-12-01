@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Finds what one chain's snapshot reads, at the snapshot's block: the manifest's Hubs, each Hub asset with every Spoke
-// the Hub lists for it, the manifest's CDP Spokes with their home Hubs, each asset's First-Loss Reserve and DAO deficit
-// offset, and the Lend Spokes. The manifest's Lend Spokes are always read; on a Hub that none of them supplies, a Spoke
-// is read as a Lend Spoke when it is shaped like one: not a CDP Spoke, not a loss layer, not the asset's fee receiver,
-// active, with an add cap and no draw cap, and answering `getReserveCount`. A Hub or Spoke the manifest names that has
+// the Hub lists for it, the manifest's CDP Spokes with their home Hubs, and the Lend Spokes. The manifest's Lend Spokes
+// are always read; on a Hub that none of them supplies, a Spoke is read as a Lend Spoke when it is shaped like one: not a
+// CDP Spoke, not the asset's fee receiver, active, with an add cap and no draw cap, and answering `getReserveCount`. A Hub or Spoke the manifest names that has
 // no code yet at the block read (one a later release step adds) is left out.
 
 import { hubViewsAbi, spokeViewsAbi } from "./abi.ts";
-import { type ContractCall, type ViewClient, ZERO, all, lower, some, uniq } from "./client.ts";
+import { type ContractCall, type ViewClient, all, lower, some, uniq } from "./client.ts";
 import type { Address, ChainDeployment } from "./types.ts";
 
 export interface DecodedSpokeData {
@@ -38,10 +37,6 @@ export interface HubAssetInfo {
   readonly feeReceiver: Address;
   readonly liquidityFeeBps: number;
   readonly irStrategy: Address;
-  /** The manifest's First-Loss Reserve of (hub, underlying); the zero address when none covers it. */
-  readonly firstLossReserve: Address;
-  /** The manifest's DAO deficit offsets of (hub, underlying) that the Hub lists as Spokes of the asset. */
-  readonly deficitOffsets: readonly Address[];
   readonly spokes: readonly { readonly spoke: Address; readonly data: DecodedSpokeData }[];
 }
 
@@ -50,7 +45,6 @@ export interface Topology {
   readonly cdpSpokes: readonly Address[];
   /** The manifest's home Hub of every CDP Spoke. */
   readonly homeHubOf: ReadonlyMap<Address, Address>;
-  readonly coverage: ReadonlySet<Address>;
   /** The manifest's Lend Spokes in manifest order, then those found on later Hubs in address order. */
   readonly lendSpokes: readonly Address[];
   readonly assets: readonly HubAssetInfo[];
@@ -103,29 +97,24 @@ export async function discover(client: ViewClient, dep: ChainDeployment): Promis
   const listed = base.map((b) => ({ ...b, spokeAddrs: addrs.slice(cursor, (cursor += b.spokeCount)) }));
   const data = (await all(client, listed.flatMap((b) => b.spokeAddrs.map((sp) => hubCall(b.hub, "getSpoke", [b.assetId, sp]))))) as DecodedSpokeData[];
   cursor = 0;
-  const layerOf = (list: ChainDeployment["firstLossReserves"], hub: Address, asset: Address) =>
-    list.filter((f) => lower(f.hub) === hub && lower(f.asset) === asset).map((f) => lower(f.address));
   const assets: HubAssetInfo[] = listed.map(({ spokeAddrs, spokeCount: _, ...b }) => ({
     ...b,
-    firstLossReserve: layerOf(dep.firstLossReserves, b.hub, b.underlying)[0] ?? ZERO,
-    deficitOffsets: layerOf(dep.deficitOffsets, b.hub, b.underlying).filter((o) => spokeAddrs.includes(o)),
     spokes: spokeAddrs.map((spoke) => ({ spoke, data: data[cursor++]! })),
   }));
-  const coverage = new Set([...dep.firstLossReserves.map((c) => lower(c.address)), ...dep.deficitOffsets.map((c) => lower(c.address))]);
   const cdp = new Set(cdpSpokes);
   const manifestLend = manifestLendAll.filter((sp) => liveLend.has(sp));
 
   // 4. Lend Spokes.
   const supplied = new Set(assets.filter((a) => a.spokes.some((s) => manifestLend.includes(s.spoke))).map((a) => a.hub));
-  const candidates = uniq(assets.filter((a) => !supplied.has(a.hub)).flatMap((a) => a.spokes.filter((s) => lendShaped(s, a, cdp, coverage)).map((s) => s.spoke)))
+  const candidates = uniq(assets.filter((a) => !supplied.has(a.hub)).flatMap((a) => a.spokes.filter((s) => lendShaped(s, a, cdp)).map((s) => s.spoke)))
     .filter((sp) => !manifestLend.includes(sp))
     .sort();
   const probes = await some(client, candidates.map((sp): ContractCall => ({ address: sp, abi: spokeViewsAbi, functionName: "getReserveCount", args: [] })));
   const lendSpokes = [...manifestLend, ...candidates.filter((_, i) => probes[i] !== null)];
 
-  return { hubs, cdpSpokes, homeHubOf, coverage, lendSpokes, assets };
+  return { hubs, cdpSpokes, homeHubOf, lendSpokes, assets };
 }
 
-function lendShaped(s: { spoke: Address; data: DecodedSpokeData }, a: { feeReceiver: Address }, cdp: ReadonlySet<Address>, coverage: ReadonlySet<Address>): boolean {
-  return !cdp.has(s.spoke) && !coverage.has(s.spoke) && s.spoke !== a.feeReceiver && s.data.active && BigInt(s.data.addCap) > 0n && BigInt(s.data.drawCap) === 0n;
+function lendShaped(s: { spoke: Address; data: DecodedSpokeData }, a: { feeReceiver: Address }, cdp: ReadonlySet<Address>): boolean {
+  return !cdp.has(s.spoke) && s.spoke !== a.feeReceiver && s.data.active && BigInt(s.data.addCap) > 0n && BigInt(s.data.drawCap) === 0n;
 }

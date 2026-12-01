@@ -29,7 +29,7 @@
  *    check reverts.
  *  - `ClTickMath.getTickAtSqrtPrice` is a ghost function of the square-root price, so both read the same listing
  *    tick; its fixed 14-step loop does not fit loop_iter 2 (the tick math is not what these rules check).
- *  - Other external reads (activation and coverage) are unresolved view calls: any return value.
+ *  - Other external reads (activation) are unresolved view calls: any return value.
  *  - The AccessManager's `canCall` decision is the ghost AuthorityModel (setup/AuthorityModel.spec), bound by sighash
  *    because the low-level STATICCALL of `restricted` has no resolvable target; `consumeScheduledOp` is NONDET.
  */

@@ -112,7 +112,7 @@ export async function buildUmbrellaPlan(client: PublicClient, record: UmbrellaRe
     const others = await Promise.all(covered.filter(s => !isAddressEqual(s, spoke)).map(s => read<bigint>(umbrella, umbrellaOperationsAbi, "getDeficitOffset", [hub, id, s])));
     if (requested > current && others.reduce((a, b) => a + b, requested) > escrow) throw new Error("Combined Spoke offsets exceed the funded escrow");
     if (requested < current) plan.note = "A reduction is scheduled: it applies 22 days later through executeDeficitOffsetReduction.";
-    plan.transactions.push(call(umbrellaData("setDeficitOffset", [...scope, requested]), "Set this Spoke's funded first-loss offset"));
+    plan.transactions.push(call(umbrellaData("setDeficitOffset", [...scope, requested]), "Set this Spoke's funded deficit offset"));
     return plan;
   }
   if (action === "settle") {

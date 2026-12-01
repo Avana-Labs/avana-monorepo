@@ -56,11 +56,6 @@ run("deployments:setDeployment", {
   hubs: dep.hubs.map((hub, tier) => ({ address: hub.address, label: hub.label ?? `Hub ${tier + 1}`, tier })),
   lendSpokes: [...dep.lendSpokes],
   cdpSpokes: [...dep.cdpSpokes],
-  firstLossReserves: dep.firstLossReserves.map((r) => ({
-    address: r.address,
-    asset: r.asset,
-    ...(r.hub ? { hub: r.hub } : {}),
-  })),
   marketRegistry: dep.marketRegistry,
   timelock: FIXTURE_ADDRESS("71"),
   explorerUrl: FIXTURE_EXPLORER,

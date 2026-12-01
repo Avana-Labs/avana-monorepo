@@ -115,7 +115,6 @@ const ERRORS = [
   ...lpVaultAbi,
   ...lpOracleAbi,
   ...riskModuleAbi,
-  ...firstLossReserveAbi,
   ...accessManagerAbi,
   ...aaveV4SpokeAbi,
   ...aaveV4HubAbi,
@@ -1294,7 +1293,7 @@ async function uncoveredDeficit(e: Env) {
   }
 
   const registered = await e.read(m.riskModule, riskModuleAbi, "getDebtReserve", [m.spoke, a.debtReserveId]);
-  const ok = eq(registered.firstLossReserve, ZERO_ADDRESS) && liq.debtAfter === 0n && left === 0n;
+  const ok = !eq(registered.hub, ZERO_ADDRESS) && liq.debtAfter === 0n && left === 0n;
   return { ok, detail: ok ? "borrowed without a backstop; liquidation records the uncovered Hub/Spoke deficit" : "uncovered deficit accounting or reserve registration differs" };
   } finally {
     await e.rpc("evm_revert", [snapshot]);

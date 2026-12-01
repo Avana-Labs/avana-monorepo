@@ -121,7 +121,6 @@
     "maxMarketCount": 16,
     "keeperFloor": 1,
     "timelockNormalDelay": 432000,
-    "coverageRatioBps": 30,
     "globals": {
       "maxFlashFeeBps": 10,
       "avanaFeeShareBps": 2000,
@@ -869,9 +868,7 @@
         "decimals": 18,
         "priceSource": "$world:.feeds.GHO.primary",
         "drawCap": 10000000,
-        "bootstrapSupply": "20000000000000000000000000",
-        "coverageMinimum": 100000,
-        "offsetMinimum": 75000
+        "bootstrapSupply": "20000000000000000000000000"
       },
       {
         "symbol": "USDC",
@@ -879,9 +876,7 @@
         "decimals": 6,
         "priceSource": "$world:.feeds.USDC.primary",
         "drawCap": 10000000,
-        "bootstrapSupply": "20000000000000",
-        "coverageMinimum": 100000,
-        "offsetMinimum": 75000
+        "bootstrapSupply": "20000000000000"
       },
       {
         "symbol": "USDT",
@@ -889,16 +884,9 @@
         "decimals": 6,
         "priceSource": "$world:.feeds.USDT.primary",
         "drawCap": 5000000,
-        "bootstrapSupply": "10000000000000",
-        "coverageMinimum": 50000,
-        "offsetMinimum": 25000
+        "bootstrapSupply": "10000000000000"
       }
     ],
-    "lossLayerRoles": {
-      "coverageRole": 500,
-      "reserveAdminRole": 501,
-      "withdrawRole": 503
-    },
     "guardianRole": 502
   },
   "listing": {
@@ -1898,8 +1886,5 @@
       }
     },
     "uniswapV3Factory": "$world:.uniswapV3Factory"
-  },
-  "coverage": {
-    "funder": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
   }
 }

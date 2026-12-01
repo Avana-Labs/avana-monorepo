@@ -9,7 +9,7 @@ import {console2} from "forge-std/console2.sol";
 
 /// @title AaveCalls
 /// @notice An Aave-side AIP as a list of direct calls by the Aave governance executor (the account that holds the Aave
-/// V4 roles): configurator listings, AccessManager grants and First-Loss Reserve settings, in order.
+/// V4 roles): configurator listings and AccessManager grants, in order.
 /// @dev On Ethereum and Base the calls are only written to `deployments-local/<network>/aip-<name>.json` for the AIP
 /// author. On a test network the PayloadsController stand-in (`aaveLocal.payloadsController`) runs each through the
 /// executor stand-in's `executeTransaction(target, 0, "", data, false)`, in order, and the file is written as well.

@@ -187,23 +187,13 @@ abstract contract DeployBase is DeployInputs {
     }
 
     /// @notice Whether `aavePayload.debtAssets[i]` is only lent (`lendOnly`): on the Lend Spoke, never borrowed by a CDP
-    /// Spoke, so it has no First-Loss Reserve or deficit offset either.
+    /// Spoke.
     function _assetLendOnly(
         string memory c,
         uint256 i
     ) internal view returns (bool) {
         string memory k = string.concat(".aavePayload.debtAssets[", vm.toString(i), "].lendOnly");
         return vm.keyExistsJson(c, k) && vm.parseJsonBool(c, k);
-    }
-
-    /// @notice Whether (Hub `h`, asset `i`) of `aavePayload` has loss layers: the asset is on the Hub and borrowable.
-    function _coveredPair(
-        string memory c,
-        uint256 h,
-        uint256 i
-    ) internal view returns (bool) {
-        string memory label = vm.parseJsonString(c, string.concat(".aavePayload.hubs[", vm.toString(h), "].label"));
-        return _assetOnHub(c, i, label) && !_assetLendOnly(c, i);
     }
 
     /// @notice Creation code of `<Contract>` in `out/<file>/`, from the profile the file is deployed with.

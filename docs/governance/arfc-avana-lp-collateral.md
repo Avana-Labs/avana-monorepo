@@ -301,9 +301,9 @@ The evidence below concerns the existing implementation on `main`, tested with t
 
 | Check | What it covers | Source |
 |---|---|---|
-| Certora Prover | 13 gate confs: AaveAdapterAccounts, AaveAdapterRouting, FirstLossReserve, FloorCreditMath, Hub, LPOracle, LPVaultV2, LPVaultV3, LiquidationModule, PlatformFlow, RiskModuleActivation, RiskModuleBands, VaultToken. Every rule verified with its vacuity check | [`contracts/certora/conf`](../../contracts/certora/conf), [`contracts/certora/README.md`](../../contracts/certora/README.md) |
+| Certora Prover | 12 gate confs: AaveAdapterAccounts, AaveAdapterRouting, FloorCreditMath, Hub, LPOracle, LPVaultV2, LPVaultV3, LiquidationModule, PlatformFlow, RiskModuleActivation, RiskModuleBands, VaultToken. Every rule verified with its vacuity check | [`contracts/certora/conf`](../../contracts/certora/conf), [`contracts/certora/README.md`](../../contracts/certora/README.md) |
 | CI gates | `contracts` (long suite: deep invariants, fork, differential, SMTChecker), `security-slow` and `mutation-gate` | [`.github/workflows`](../../.github/workflows) |
-| Branch coverage | 100% minimum for every file in `contracts/src`; two branches recorded as unreachable, each with its reason | [`coverage-thresholds.json`](../../.github/security/coverage-thresholds.json) |
+| Branch coverage | 100% minimum for every file in `contracts/src`; one branch recorded as unreachable, with its reason | [`coverage-thresholds.json`](../../.github/security/coverage-thresholds.json) |
 | Differential tests | Uniswap v2 LP value against Aave's `UniswapV2PriceProvider` geometric price; the `mulDiv` and `sqrt` facts the Certora specs assume, against an exact reference | [`contracts/test/differential`](../../contracts/test/differential) |
 
 ### Bugs found and fixed while hardening
@@ -343,7 +343,7 @@ Avana Labs is the author of this proposal. We have not been compensated by any t
 
 Avana design records, in the public repository:
 - [LP-vault credit](../../contracts/design/vault.md), [LPOracle](../../contracts/design/oracle.md), [RiskModule](../../contracts/design/risk.md), [AaveAdapter](../../contracts/design/adapter.md)
-- [LiquidationModule](../../contracts/design/liquidation.md), [repay with collateral](../../contracts/design/periphery.md), [FirstLossReserve](../../contracts/design/reserve.md), [Uniswap v2 markets](../../contracts/design/uniswap-v2.md)
+- [LiquidationModule](../../contracts/design/liquidation.md), [repay with collateral](../../contracts/design/periphery.md), [Uniswap v2 markets](../../contracts/design/uniswap-v2.md)
 - [Lifecycle model and external assumptions](../../contracts/design/README.md)
 
 Related discussions:

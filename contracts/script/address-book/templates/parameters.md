@@ -1,10 +1,10 @@
 ---
 title: Market Parameters
-description: Each Avana market's band and listing values per Spoke, the loss layers, and the protocol-wide Avana and Aave-side rules.
+description: Each Avana market's band and listing values per Spoke, the debt reserves, and the protocol-wide Avana and Aave-side rules.
 updated: {{updated}}
 ---
 
-**Deployment values.** Each network's section shows the values that network's deployment listed with, read from its release manifest and deploy output. On mainnet the Aave DAO sets collateral factors, caps, liquidation bonuses, rate curves and First-Loss Reserve minimums through its proposals; Avana's LTVs copy Aave's own collateral factors.
+**Deployment values.** Each network's section shows the values that network's deployment listed with, read from its release manifest and deploy output. On mainnet the Aave DAO sets collateral factors, caps, liquidation bonuses and rate curves through its proposals; Avana's LTVs copy Aave's own collateral factors.
 
 {{networks}}
 
@@ -40,7 +40,7 @@ These rules are the same on every network. Bounds are enforced on-chain unless t
 | Parameter | Value | Bounds | Description | Source |
 | --- | --- | --- | --- | --- |
 | `checkBorrow` | — | — | A borrow needs an approved debt reserve and a registered keeper. Aave checks caps, liquidity and account health. | `RiskModule.sol` `checkBorrow` |
-| Liquidation fee recipient override | Default recipient at launch | Per CDP Spoke and debt reserve | Governance may direct the existing bonus share to the Avana Deficits Offset. Clearing it restores the default. | `RiskModule.sol` `setLiquidationFeeRecipient` |
+| Liquidation fee recipient override | The default fee recipient | Per CDP Spoke and debt reserve | Governance may direct the existing bonus share to the Avana Deficits Offset. Clearing it restores the default. | `RiskModule.sol` `setLiquidationFeeRecipient` |
 | `feeShareBps` | Set by governance | 0–5,000 bps (`MAX_FEE_SHARE_BPS`) | Avana's share of each liquidation's bonus, paid to `feeRecipient` in the seized pool tokens. | `RiskModule.sol` `setFee`, `LiquidationMath.sol` `feeUnits` |
 | `feeRecipient` | Avana treasury | Non-zero address | Receives the fee share; set with the share by `setFee`. | `RiskModule.sol` `setFee` |
 | `MAX_KEEPERS` | 16 | — | Most keepers one RiskModule registers. Borrowing stops while none is; liquidation is open to anyone. | `RiskModule.sol` |
@@ -59,22 +59,9 @@ The Aave DAO sets these on its Hubs and Spokes; the deployment payloads propose 
 | Liquidity fee | Set by governance; 0 unless the payload gives one | — | Share of borrow interest the Hub keeps for its fee receiver, the treasury Spoke. | `06_AaveDeploymentPayload.s.sol` `_liquidityFee` |
 | CDP liquidation configuration | The reference Spoke's | — | Target health factor, health factor for the max bonus and bonus factor of each CDP Spoke, copied from its reference Spoke. | `06_AaveDeploymentPayload.s.sol` `_hubSpokes` |
 
-### Legacy loss layers
-
-The original reserve contracts remain available for legacy configurations. New markets launch with no funded coverage requirement. The later Avana Deficits Offset and Umbrella activation is described in the [ARFC](../../docs/governance/arfc-avana-lp-collateral.md#deficits-and-avana-umbrella).
-
-| Parameter | Value | Bounds | Description | Source |
-| --- | --- | --- | --- | --- |
-| Loss order | Avana, then the DAO, then disclosure | — | The offset pays only the part of a deficit beyond what the Avana layer holds while that layer is active on the Hub. A loss beyond both stays recorded on the Hub. | `FirstLossReserve.sol` `coverDeficit`, `design/reserve.md` |
-| Coverage | `min(maxAmount, deficit beyond the front layer, balance)` | — | Covers only a deficit the Hub recorded for an allowed CDP Spoke, in the reserve's own asset, by burning its Hub added shares. | `FirstLossReserve.sol` |
-| Minimum | Per network | — | Funded balance the funding proposal sets; a cover or withdrawal that leaves less raises an alert. Each network's minimums are under its Loss layers. | `07_DeployFirstLossReserves.s.sol`, `FirstLossReserve.sol` `setMinimum` |
-| `WITHDRAWAL_DELAY` | 1,209,600 s (14 days) | — | Execution delay of the withdraw role on the Aave AccessManager. A withdrawal reverts while an allowed Spoke has a recorded deficit. | `FirstLossReserve.sol`, `08_AaveLossLayersPayload.s.sol` |
-| `fund` | Anyone | — | Pulls the asset straight to the Hub and adds it to the reserve; the funder gets no claim. | `FirstLossReserve.sol` `fund` |
-
 ### Governance delays
 
 | Parameter | Value | Bounds | Description | Source |
 | --- | --- | --- | --- | --- |
 | Governance delay | Per network | 345,600–432,000 s (4 to 5 days) | Execution delay of `AVANA_GOVERNANCE_ROLE` for the governance Safe: the config's `timelockNormalDelay` when it lies between 4 and 5 days, else 4 days. Each network's value is under its Chain settings. | `AvanaAccess.sol` `governanceDelay`, `03_DeployAvana.s.sol` |
 | Tighten delay | 43,200 s (12 hours) for the governance Safe; none for the Joint Configuration Safe | — | Execution delay of `AVANA_TIGHTEN_ROLE`: `removeDebtReserve` and `removeKeeper`. | `AvanaAccess.sol` (`TIGHTEN_DELAY`), `03_DeployAvana.s.sol` |
-| Reserve withdrawal delay | 1,209,600 s (14 days) | — | Execution delay of the First-Loss Reserves' withdraw role, held by the Aave governance executor. | `AvanaAccess.sol` (`RESERVE_WITHDRAW_DELAY`), `08_AaveLossLayersPayload.s.sol` |

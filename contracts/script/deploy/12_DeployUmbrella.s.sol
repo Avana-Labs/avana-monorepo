@@ -9,12 +9,29 @@ import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
 import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
 import {AvanaUmbrella} from "../../src/umbrella/AvanaUmbrella.sol";
 import {IUmbrellaConfigurationV4} from "../../src/umbrella/interfaces/IUmbrellaConfigurationV4.sol";
-import {IHubConfiguratorAddSpoke} from "./08_AaveLossLayersPayload.s.sol";
 import {AaveCalls} from "./lib/AaveCalls.sol";
 import {AccessOperations, IAccessManagerOps} from "./lib/AccessOperations.sol";
 import {UmbrellaDeployment} from "./lib/UmbrellaDeployment.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IRewardsStructs} from "aave-umbrella-v4/rewards/interfaces/IRewardsStructs.sol";
+
+/// @notice The HubConfigurator call that lists a Spoke on its Hub asset (aave-v4 a3ef63e).
+interface IHubConfiguratorAddSpoke {
+    struct SpokeConfig {
+        uint40 addCap;
+        uint40 drawCap;
+        uint24 riskPremiumThreshold;
+        bool active;
+        bool halted;
+    }
+
+    function addSpoke(
+        address hub,
+        address spoke,
+        uint256 assetId,
+        SpokeConfig calldata config
+    ) external;
+}
 
 /// @notice Avana's Umbrella for one Hub asset and CDP Spoke on anvil and the test networks: the Umbrella, the Aave V4
 /// `TokenizationSpoke` stakers stake, their Hub listing, the funded offset escrow and rewards, and a scheduled Avana

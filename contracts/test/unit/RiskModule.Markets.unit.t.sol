@@ -14,13 +14,7 @@ import {ClTickMath} from "../../src/libraries/ClTickMath.sol";
 import {FloorCreditMath} from "../../src/libraries/FloorCreditMath.sol";
 import {LPPriceMath} from "../../src/libraries/LPPriceMath.sol";
 import {BandTestFeed, BandTestReferenceSpoke, BandTestToken} from "../utils/mocks/BandOracleMocks.sol";
-import {
-    RiskTestAaveOracle,
-    RiskTestFirstLossReserve,
-    RiskTestHub,
-    RiskTestSpoke,
-    RiskTestVault
-} from "../utils/mocks/RiskModuleTestMocks.sol";
+import {RiskTestAaveOracle, RiskTestHub, RiskTestSpoke, RiskTestVault} from "../utils/mocks/RiskModuleTestMocks.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";
 import {IAccessManaged} from "@openzeppelin/contracts/access/manager/IAccessManaged.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
@@ -804,226 +798,62 @@ contract RiskModuleMarketsUnitTest is Test {
         rm.creditOf(custom, c.bandLower - 10, b, l);
     }
 
-    // ─── Debt reserves and coverage ───
+    // ─── Debt reserves ───
 
-    function _debtSetup() internal returns (RiskTestFirstLossReserve flr, uint256 reserveId) {
+    function _debtSetup() internal returns (uint256 reserveId) {
         reserveId = 3;
         hub.setAsset(address(usdc), 5);
         spoke.setReserve(reserveId, address(usdc), address(hub), 5);
-        flr = new RiskTestFirstLossReserve(address(usdc), address(hub));
-        flr.setAllowed(address(spoke), true);
-        rm.setDebtReserve(address(spoke), reserveId, address(flr));
+        rm.setDebtReserve(address(spoke), reserveId);
     }
 
     function test_setDebtReserve() public {
-        (RiskTestFirstLossReserve flr, uint256 reserveId) = _debtSetup();
-        IRiskModule.DebtReserve memory d = rm.getDebtReserve(address(spoke), reserveId);
+        hub.setAsset(address(usdc), 5);
+        spoke.setReserve(3, address(usdc), address(hub), 5);
+        vm.expectEmit(address(rm));
+        emit IRiskModule.DebtReserveSet(address(spoke), 3, address(hub), address(usdc));
+        rm.setDebtReserve(address(spoke), 3);
+        IRiskModule.DebtReserve memory d = rm.getDebtReserve(address(spoke), 3);
         assertEq(d.hub, address(hub));
         assertEq(d.asset, address(usdc));
         assertEq(d.assetId, 5);
-        assertEq(d.firstLossReserve, address(flr));
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveExists.selector, address(spoke), reserveId));
-        rm.setDebtReserve(address(spoke), reserveId, address(flr));
-    }
-
-    /// @notice Bug hunted: one Spoke counted twice in a Hub asset's coverage. A Spoke that lists two reserve ids of
-    /// the same Hub asset would add its draw cap twice to the coverage sum (and be removed only once); the second id
-    /// is refused.
-    function test_setDebtReserve_refusesASecondReserveOfTheSameHubAssetOnOneSpoke() public {
-        (RiskTestFirstLossReserve flr,) = _debtSetup();
-        spoke.setReserve(4, address(usdc), address(hub), 5);
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveExists.selector, address(spoke), 4));
-        rm.setDebtReserve(address(spoke), 4, address(flr));
-        assertEq(rm.getDebtReserve(address(spoke), 4).hub, address(0));
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveExists.selector, address(spoke), 3));
+        rm.setDebtReserve(address(spoke), 3);
     }
 
     function test_setDebtReserve_reverts() public {
         hub.setAsset(address(usdc), 5);
         spoke.setReserve(3, address(usdc), address(hub), 5);
-        RiskTestFirstLossReserve wrong = new RiskTestFirstLossReserve(address(weth), address(hub));
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidFirstLossReserve.selector, address(wrong)));
-        rm.setDebtReserve(address(spoke), 3, address(wrong));
         vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveNotListed.selector, address(spoke), 8));
-        rm.setDebtReserve(address(spoke), 8, address(wrong));
+        rm.setDebtReserve(address(spoke), 8);
         vm.expectRevert(abi.encodeWithSelector(IRiskModule.SpokeNotRegistered.selector, stranger));
-        rm.setDebtReserve(stranger, 3, address(wrong));
+        rm.setDebtReserve(stranger, 3);
     }
 
-    function test_setDebtReserve_oneFirstLossReservePerPair() public {
-        _debtSetup();
-        RiskTestSpoke spoke2 = new RiskTestSpoke();
-        rm.registerSpoke(address(spoke2), address(hub), IRiskModule.SpokeKind.Stable, address(referenceSpoke));
-        spoke2.setReserve(1, address(usdc), address(hub), 5);
-        RiskTestFirstLossReserve other = new RiskTestFirstLossReserve(address(usdc), address(hub));
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidFirstLossReserve.selector, address(other)));
-        rm.setDebtReserve(address(spoke2), 1, address(other));
-    }
-
-    /// @notice The DAO offset is not Avana's layer, and a reserve that has not allowed the Spoke does not count.
-    function test_setDebtReserve_refusesAnOffsetAndAnUnallowedSpoke() public {
-        hub.setAsset(address(usdc), 5);
-        spoke.setReserve(3, address(usdc), address(hub), 5);
-        RiskTestFirstLossReserve flr = new RiskTestFirstLossReserve(address(usdc), address(hub));
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidFirstLossReserve.selector, address(flr)));
-        rm.setDebtReserve(address(spoke), 3, address(flr));
-        flr.setAllowed(address(spoke), true);
-        flr.setFirstLossLayer(makeAddr("offset"));
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidFirstLossReserve.selector, address(flr)));
-        rm.setDebtReserve(address(spoke), 3, address(flr));
-    }
-
-    /// @notice Two RiskModules on one Hub share one reserve, so each one's coverage is the whole allowlist.
-    function test_coverage_countsEverySpokeTheReserveAllows() public {
-        (RiskTestFirstLossReserve flr,) = _debtSetup();
-        hub.setDrawCap(5, address(spoke), 1_000_000);
-        RiskModule other = new RiskModule(address(am), address(vault), lm);
-        RiskTestSpoke spoke2 = new RiskTestSpoke();
-        other.registerSpoke(address(spoke2), address(hub), IRiskModule.SpokeKind.Stable, address(referenceSpoke));
-        spoke2.setReserve(1, address(usdc), address(hub), 5);
-        flr.setAllowed(address(spoke2), true);
-        other.setDebtReserve(address(spoke2), 1, address(flr));
-        hub.setDrawCap(5, address(spoke2), 400_000);
-        (uint256 sum,,) = rm.coverage(address(hub), address(usdc));
-        (uint256 sum2,,) = other.coverage(address(hub), address(usdc));
-        assertEq(sum, 1_400_000);
-        assertEq(sum2, sum);
-    }
-
-    function test_coverage_andCheckBorrow() public {
-        (RiskTestFirstLossReserve flr, uint256 reserveId) = _debtSetup();
-        rm.setCoverageRatio(1000);
-        hub.setDrawCap(5, address(spoke), 1_000_000);
-
+    function test_removeDebtReserve_andCheckBorrow() public {
+        uint256 reserveId = _debtSetup();
         vm.expectRevert(IRiskModule.NoActiveKeeper.selector);
         rm.checkBorrow(address(spoke), reserveId);
         rm.addKeeper(makeAddr("keeper"));
-
-        (uint256 sum, uint256 required, uint256 funded) = rm.coverage(address(hub), address(usdc));
-        assertEq(sum, 1_000_000);
-        assertEq(required, 100_000e6);
-        assertEq(funded, 0);
         rm.checkBorrow(address(spoke), reserveId);
 
-        flr.setFunded(100_000e6);
-        rm.checkBorrow(address(spoke), reserveId);
-
-        // A second Spoke borrowing the same asset adds its draw cap.
-        RiskTestSpoke spoke2 = new RiskTestSpoke();
-        rm.registerSpoke(address(spoke2), address(hub), IRiskModule.SpokeKind.Stable, address(referenceSpoke));
-        spoke2.setReserve(1, address(usdc), address(hub), 5);
-        flr.setAllowed(address(spoke2), true);
-        rm.setDebtReserve(address(spoke2), 1, address(flr));
-        hub.setDrawCap(5, address(spoke2), 500_000);
-        (sum, required,) = rm.coverage(address(hub), address(usdc));
-        assertEq(sum, 1_500_000);
-        assertEq(required, 150_000e6);
-        rm.checkBorrow(address(spoke), reserveId);
-
-        rm.removeDebtReserve(address(spoke2), 1);
-        // Coverage follows the reserve's allowlist, so the Spoke stops counting only once it is disallowed.
-        flr.setAllowed(address(spoke2), false);
-        rm.checkBorrow(address(spoke), reserveId);
-        rm.removeDebtReserve(address(spoke), reserveId);
-        flr.setAllowed(address(spoke), true);
-        RiskTestFirstLossReserve rotated = new RiskTestFirstLossReserve(address(usdc), address(hub));
-        rotated.setAllowed(address(spoke), true);
-        rm.setDebtReserve(address(spoke), reserveId, address(rotated));
-        assertEq(rm.getDebtReserve(address(spoke), reserveId).firstLossReserve, address(rotated));
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveNotListed.selector, address(spoke2), 1));
-        rm.checkBorrow(address(spoke2), 1);
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveNotListed.selector, address(spoke2), 1));
-        rm.removeDebtReserve(address(spoke2), 1);
-    }
-
-    function test_checkBorrow_isIndependentOfTheLegacyReserveAllowlist() public {
-        (RiskTestFirstLossReserve flr, uint256 reserveId) = _debtSetup();
-        rm.setCoverageRatio(1000);
-        rm.addKeeper(makeAddr("keeper"));
-        hub.setDrawCap(5, address(spoke), 1_000_000);
-        flr.setFunded(100_000e6);
-        rm.checkBorrow(address(spoke), reserveId);
-
-        flr.setAllowed(address(spoke), false);
-        rm.checkBorrow(address(spoke), reserveId);
-
-        flr.setAllowed(address(spoke), true);
-        rm.checkBorrow(address(spoke), reserveId);
-    }
-
-    function test_coverageView_discountsFundsAnInactiveReserveCannotUse() public {
-        (RiskTestFirstLossReserve flr, uint256 reserveId) = _debtSetup();
-        rm.addKeeper(makeAddr("keeper"));
-        rm.setCoverageRatio(1000);
-        hub.setDrawCap(5, address(spoke), 1_000_000);
-        flr.setFunded(100_000e6);
-        rm.checkBorrow(address(spoke), reserveId);
-
-        hub.setSpokeActive(5, address(flr), false);
-        (, uint256 required, uint256 funded) = rm.coverage(address(hub), address(usdc));
-        assertEq(required, 100_000e6);
-        assertEq(funded, 0);
-        assertEq(flr.fundedBalance(), 100_000e6, "the reserve still holds nominal funds");
-        rm.checkBorrow(address(spoke), reserveId);
-
-        hub.setSpokeActive(5, address(flr), true);
-        rm.checkBorrow(address(spoke), reserveId);
-    }
-
-    function test_coverage_uncappedNeverCovered() public {
-        (RiskTestFirstLossReserve flr, uint256 reserveId) = _debtSetup();
-        rm.setCoverageRatio(1);
-        rm.addKeeper(makeAddr("keeper"));
-        hub.setDrawCap(5, address(spoke), type(uint40).max);
-        flr.setFunded(type(uint128).max);
-        (uint256 sum, uint256 required,) = rm.coverage(address(hub), address(usdc));
-        assertEq(sum, 2 ** 128);
-        assertGt(required, type(uint128).max);
-        rm.checkBorrow(address(spoke), reserveId);
-    }
-
-    /// @notice Bug hunted: a coverage requirement that overflows reads as small, or makes `coverage()` revert and
-    /// with it every view that reads it. With an uncapped Spoke (2^128 whole tokens) and an asset of 40 decimals the
-    /// product passes 2^256; the reported requirement must read as `type(uint256).max`.
-    function test_legacyCoverage_overflowingRequirementSaturates() public {
-        BandTestToken wide = new BandTestToken("WIDE", 40);
-        hub.setAsset(address(wide), 6);
-        spoke.setReserve(4, address(wide), address(hub), 6);
-        RiskTestFirstLossReserve flr = new RiskTestFirstLossReserve(address(wide), address(hub));
-        flr.setAllowed(address(spoke), true);
-        rm.setDebtReserve(address(spoke), 4, address(flr));
-        rm.setCoverageRatio(10_000);
-        rm.addKeeper(makeAddr("keeper"));
-        hub.setDrawCap(6, address(spoke), type(uint40).max);
-        flr.setFunded(type(uint128).max);
-        (uint256 sum, uint256 required, uint256 funded) = rm.coverage(address(hub), address(wide));
-        assertEq(sum, 2 ** 128);
-        assertEq(required, type(uint256).max, "overflow reads as the largest requirement");
-        assertEq(funded, type(uint128).max);
-        rm.checkBorrow(address(spoke), 4);
-    }
-
-    function test_coverage_zeroRatioOrNoSpokes() public {
-        (uint256 sum, uint256 required, uint256 funded) = rm.coverage(address(hub), address(usdc));
-        assertEq(sum + required + funded, 0);
-        (, uint256 reserveId) = _debtSetup();
-        hub.setDrawCap(5, address(spoke), 1000);
-        rm.addKeeper(makeAddr("keeper"));
-        rm.checkBorrow(address(spoke), reserveId);
-    }
-
-    function test_setCoverageRatio() public {
         vm.expectEmit(address(rm));
-        emit IRiskModule.CoverageRatioSet(2500);
-        rm.setCoverageRatio(2500);
-        assertEq(rm.coverageRatioBps(), 2500);
-        vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidCoverageRatio.selector, 10_001));
-        rm.setCoverageRatio(10_001);
+        emit IRiskModule.DebtReserveRemoved(address(spoke), reserveId);
+        rm.removeDebtReserve(address(spoke), reserveId);
+        assertEq(rm.getDebtReserve(address(spoke), reserveId).hub, address(0));
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveNotListed.selector, address(spoke), reserveId));
+        rm.checkBorrow(address(spoke), reserveId);
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.DebtReserveNotListed.selector, address(spoke), reserveId));
+        rm.removeDebtReserve(address(spoke), reserveId);
+
+        rm.setDebtReserve(address(spoke), reserveId);
+        rm.checkBorrow(address(spoke), reserveId);
     }
 
     function test_borrowWithoutBackstopAndRotateFeeRecipient() public {
         uint256 reserveId = 3;
         spoke.setReserve(reserveId, address(usdc), address(hub), 5);
-        rm.setDebtReserve(address(spoke), reserveId, address(0));
+        rm.setDebtReserve(address(spoke), reserveId);
         rm.addKeeper(makeAddr("keeper"));
         rm.checkBorrow(address(spoke), reserveId);
 
@@ -1041,7 +871,7 @@ contract RiskModuleMarketsUnitTest is Test {
     // ─── Deficit settler ───
 
     function test_setDeficitSettler() public {
-        (, uint256 reserveId) = _debtSetup();
+        uint256 reserveId = _debtSetup();
         RiskTestSettler umbrella = new RiskTestSettler();
 
         vm.expectRevert(abi.encodeWithSelector(IRiskModule.InvalidDeficitSettler.selector, address(umbrella)));
@@ -1063,7 +893,7 @@ contract RiskModuleMarketsUnitTest is Test {
     }
 
     function test_setDeficitSettler_restricted() public {
-        (, uint256 reserveId) = _debtSetup();
+        uint256 reserveId = _debtSetup();
         vm.prank(stranger);
         vm.expectRevert(abi.encodeWithSelector(IAccessManaged.AccessManagedUnauthorized.selector, stranger));
         rm.setDeficitSettler(address(spoke), reserveId, address(0));
@@ -1113,7 +943,7 @@ contract RiskModuleMarketsUnitTest is Test {
     /// would go on with no keeper watching (checkBorrow only counts the list) and the 16-keeper cap would fill with
     /// stale slots, so governance could not add a replacement.
     function test_removeKeeper_shrinksTheListSoBorrowingStops() public {
-        (, uint256 reserveId) = _debtSetup();
+        uint256 reserveId = _debtSetup();
         hub.setDrawCap(5, address(spoke), 1000);
         address k = makeAddr("onlyKeeper");
         rm.addKeeper(k);

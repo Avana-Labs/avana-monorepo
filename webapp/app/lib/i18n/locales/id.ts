@@ -1073,7 +1073,6 @@ const dict: TranslationDictionary = {
   "Covered reserve": "Reserve yang dilindungi",
   "Current realized shortfall in {symbol}. Staker exposure is the active deficit remaining after the deficit offset.":
     "Kekurangan terealisasi saat ini dalam {symbol}. Eksposur staker adalah defisit aktif yang tersisa setelah offset defisit.",
-  "DAO first-loss offset": "Offset kerugian pertama DAO",
   "Desired coverage amount for this asset, followed by the current active-capital coverage ratio.":
     "Jumlah perlindungan yang diinginkan untuk aset ini, diikuti rasio perlindungan modal aktif saat ini.",
   "Hub tail target": "Target tail Hub",
@@ -1096,7 +1095,7 @@ const dict: TranslationDictionary = {
   "Hub + reserve coverage": "Perlindungan Hub + reserve",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "Perlindungan ditetapkan untuk reserve Hub tertentu dan mencakup defisit yang memenuhi syarat dari setiap Spoke yang meminjam reserve tersebut, termasuk penarikan credit line.",
-  "First-loss protection": "Perlindungan first-loss",
+  "Offset pays first": "Offset membayar lebih dulu",
   "Independent underwriting": "Underwriting independen",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "Likuiditas target dan emisi imbalan mencerminkan risiko reserve, ekonomi, biaya peluang, serta risiko slashing dan lockup yang diterima penyedia perlindungan.",

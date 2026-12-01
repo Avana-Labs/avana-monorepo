@@ -1143,7 +1143,6 @@ const dict: TranslationDictionary = {
   "Covered reserve": "受保障储备金",
   "Current realized shortfall in {symbol}. Staker exposure is the active deficit remaining after the deficit offset.":
     "{symbol} 当前已实现缺口。质押者敞口是扣除缺口抵扣后的剩余有效缺口。",
-  "DAO first-loss offset": "DAO 首损抵扣",
   "Desired coverage amount for this asset, followed by the current active-capital coverage ratio.":
     "该资产的目标保障金额，以及当前有效资本保障比率。",
   "Hub tail target": "Hub 尾部目标",
@@ -1166,7 +1165,7 @@ const dict: TranslationDictionary = {
   "Hub + reserve coverage": "Hub + 储备金保障",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "保障针对特定 Hub 储备金定义，并覆盖每个借用该储备金的 Spoke 所产生的合格缺口，包括信用额度提款。",
-  "First-loss protection": "首损保护",
+  "Offset pays first": "抵扣优先承担",
   "Independent underwriting": "独立承保",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "目标流动性和奖励发放反映储备金风险、经济性、机会成本，以及保障提供者承担的削减和锁定风险。",

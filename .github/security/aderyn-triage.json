@@ -162,42 +162,6 @@
       "reason": "A loop counter starting at its default 0."
     },
     {
-      "fingerprint": "04f51311498b46c9",
-      "check": "reentrancy-state-change",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "b78aba6d61c958f0",
-      "check": "reentrancy-state-change",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "725e698b34dd2415",
-      "check": "reentrancy-state-change",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "ed5c3227c67d87ec",
-      "check": "reentrancy-state-change",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "2575e8276e66be02",
-      "check": "require-revert-in-loop",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "A failed check reverts the whole call, the intended outcome inside the loop."
-    },
-    {
-      "fingerprint": "2fa74ca0797b5215",
-      "check": "uninitialized-local-variable",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "A loop counter starting at its default 0."
-    },
-    {
       "fingerprint": "668e92f419684add",
       "check": "reentrancy-state-change",
       "file": "src/RiskModule.sol",

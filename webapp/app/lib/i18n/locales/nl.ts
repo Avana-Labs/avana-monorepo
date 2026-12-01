@@ -1073,7 +1073,6 @@ const dict: TranslationDictionary = {
   "Covered reserve": "Gedekte reserve",
   "Current realized shortfall in {symbol}. Staker exposure is the active deficit remaining after the deficit offset.":
     "Huidig gerealiseerd tekort in {symbol}. De stakerblootstelling is het actieve tekort dat overblijft na de tekort-offset.",
-  "DAO first-loss offset": "DAO first-loss-offset",
   "Desired coverage amount for this asset, followed by the current active-capital coverage ratio.":
     "Gewenste dekking voor dit asset, gevolgd door de huidige dekkingsratio van actief kapitaal.",
   "Hub tail target": "Hub-taildoel",
@@ -1096,7 +1095,7 @@ const dict: TranslationDictionary = {
   "Hub + reserve coverage": "Hub- en reservedekking",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "Dekking wordt gedefinieerd voor een specifieke Hub-reserve en dekt in aanmerking komende tekorten van elke Spoke die uit die reserve leent, inclusief opnames uit kredietlijnen.",
-  "First-loss protection": "First-loss-bescherming",
+  "Offset pays first": "Offset betaalt eerst",
   "Independent underwriting": "Onafhankelijke risicobeoordeling",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "Doelliquiditeit en beloningsuitgifte weerspiegelen reserverisico, economie, opportuniteitskosten en het slashing- en lockuprisico dat dekkingsaanbieders accepteren.",

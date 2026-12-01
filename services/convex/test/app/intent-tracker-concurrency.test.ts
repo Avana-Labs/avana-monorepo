@@ -40,7 +40,7 @@ test("a delayed receipt cannot hold up another wallet's mined transaction", asyn
       hubs: [],
       lendSpokes: [],
       cdpSpokes: [],
-      firstLossReserves: [],
+     
       explorerUrl: "",
       nativeUsdFeed: wallet,
       release: "local",

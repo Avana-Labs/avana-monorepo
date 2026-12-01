@@ -100,8 +100,6 @@ for (const [symbol, supply, supplyCap] of [["WBTC", 100, 500], ["DAI", 250_000, 
     drawCap: 0,
     supplyCap,
     bootstrapSupply: (BigInt(supply) * 10n ** BigInt(decimals)).toString(),
-    coverageMinimum: 0,
-    offsetMinimum: 0,
   });
 }
 config.listing.debtAssets = Object.keys(capAndSupply).map((symbol) => ({

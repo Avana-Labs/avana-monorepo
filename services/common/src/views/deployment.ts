@@ -17,9 +17,6 @@ export function chainDeploymentOf(m: ServiceManifest): ChainDeployment {
     hubs: m.aave.hubs.map((h) => ({ address: lower(h.address), label: h.label, tier: h.tier })),
     lendSpokes: m.aave.lendSpokes.map((s) => lower(s.address)),
     cdpSpokes: cdpSpokes.map((address) => ({ address, hub: homeHub.get(address) ?? ("0x0000000000000000000000000000000000000000" as Address) })),
-    firstLossReserves: m.coverage.firstLossReserves.map((f) => ({ address: lower(f.address), asset: lower(f.asset), hub: lower(f.hub) })),
-    deficitOffsets: m.coverage.daoDeficitOffsets.map((f) => ({ address: lower(f.address), asset: lower(f.asset), hub: lower(f.hub) })),
-    riskModules: m.avana.integrations.map((x) => lower(x.riskModule.address)),
     markets: m.markets.map((mk) => {
       const riskModule = riskModuleOf.get(mk.integrationId);
       if (!riskModule) throw new Error(`market ${mk.marketId} names integration ${mk.integrationId}, which the manifest does not list`);

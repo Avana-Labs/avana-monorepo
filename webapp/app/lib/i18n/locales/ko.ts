@@ -1053,7 +1053,6 @@ const dict: TranslationDictionary = {
   "Covered reserve": "보호되는 리저브",
   "Current realized shortfall in {symbol}. Staker exposure is the active deficit remaining after the deficit offset.":
     "현재 {symbol}의 실현 부족액입니다. 스테이커 노출은 부족액 오프셋을 뺀 뒤 남은 활성 부족액입니다.",
-  "DAO first-loss offset": "DAO 선순위 손실 오프셋",
   "Desired coverage amount for this asset, followed by the current active-capital coverage ratio.":
     "이 자산의 목표 커버리지 금액과 현재 활성 자본 커버리지 비율입니다.",
   "Hub tail target": "Hub 테일 목표",
@@ -1076,7 +1075,7 @@ const dict: TranslationDictionary = {
   "Hub + reserve coverage": "Hub + 리저브 커버리지",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "커버리지는 특정 Hub 리저브에 대해 정의되며, 해당 리저브를 차입하는 모든 적격 Spoke의 부족액(신용 한도 인출 포함)을 커버합니다.",
-  "First-loss protection": "선순위 손실 보호",
+  "Offset pays first": "오프셋이 먼저 부담",
   "Independent underwriting": "독립적 언더라이팅",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "목표 유동성과 보상 배출은 리저브 위험, 경제성, 기회비용, 커버리지 제공자가 부담하는 슬래싱 및 락업 위험을 반영합니다.",

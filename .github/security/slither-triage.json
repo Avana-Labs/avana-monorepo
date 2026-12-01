@@ -281,12 +281,6 @@
       "reason": "The caller's own swap route to a target outside Avana's contracts; the revert reason is bubbled."
     },
     {
-      "fingerprint": "fc3c9579c041e40c",
-      "check": "calls-loop",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "Bounded loop: Slipstream's four fixed generations, one account's positions in one market, the Spokes of one Hub asset, or the actions of one Uniswap v4 batch; every callee is Aave, Uniswap, Aerodrome or Avana's own contract, and a revert fails the whole call by design."
-    },
-    {
       "fingerprint": "1c43bc73549ff15d",
       "check": "uninitialized-state",
       "file": "src/libraries/RiskModuleStorage.sol",

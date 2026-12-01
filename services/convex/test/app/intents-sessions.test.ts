@@ -30,7 +30,7 @@ async function served(t: ReturnType<typeof convexTest>) {
     hubs: [{ address: OTHER, label: "Stable LP Hub", tier: 1 }],
     lendSpokes: [OTHER],
     cdpSpokes: [],
-    firstLossReserves: [],
+   
     marketRegistry: OTHER,
     timelock: OTHER,
     explorerUrl: "https://etherscan.io",

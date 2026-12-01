@@ -26,7 +26,6 @@ CVL rules for the Avana core. Run locally in WSL; not run in CI. CI runs the met
 | `LPOracleSummaries` | LPOracleSummariesHarness | `mulDiv` and `sqrt` summaries, integer mode | 16 |
 | `LPOracleSummariesPrecise` | LPOracleSummariesHarness | `mulDiv` limb facts, word mode | 2 of 16 |
 | `LiquidationModule` | LiquidationModuleHarness | Unwind sizing and payout split | 10 |
-| `FirstLossReserve` | FirstLossReserve | Funding, cover order, withdrawal delay, waterfall by amount, one wei cannot block, exact amounts, no double payment | 10 |
 | `PlatformFlow` | AaveAdapter | Supply backed by credit; pledge, borrow, repay, release; pledge, borrow, liquidate, withdraw | 5 |
 | `Hub` | Aave V4 HubInstance (`a3ef63e`) | Vault-token asset: added assets equal added shares | 2 |
 

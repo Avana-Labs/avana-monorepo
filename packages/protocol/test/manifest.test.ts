@@ -98,7 +98,6 @@ describe("contract table", () => {
     expect(md).toContain(`[${A(13)}](https://sepolia.etherscan.io/address/${A(13)})`);
     expect(md).toContain("## Avana integration 1 (uniswap-v3)");
     expect(md).toContain("Vault token, market 2 (USDC-USDT-100 custom)");
-    expect(md).toContain("First-Loss Reserve stable USDC");
     expect(md).toContain("USDC (test-network stand-in)");
     expect(md).toContain(H(11));
   });

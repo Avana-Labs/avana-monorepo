@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Writes a chain's deployment row from its verified release manifest: `setFromManifest` takes the manifest itself
-// (schema 2: Hubs, Spokes, loss layers, each integration's core stack, the markets, two per pool, and the debt
+// (schema 2: Hubs, Spokes, each integration's core stack, the markets, two per pool, and the debt
 // reserves); `setDeployment` takes the same fields one by one. Run by an operator with each release (internal: no
 // client can call either).
 
@@ -34,8 +34,6 @@ const deploymentArgs = {
   lendSpokes: v.array(addr),
   /** A Spoke with its home Hub; a bare address (an older caller) has no home Hub recorded. */
   cdpSpokes: v.array(v.union(addr, v.object({ address: addr, hub: v.optional(addr) }))),
-  firstLossReserves: v.array(v.object({ address: addr, asset: addr, hub: v.optional(addr) })),
-  deficitOffsets: v.optional(v.array(v.object({ address: addr, asset: addr, hub: addr }))),
   accessManager: v.optional(addr),
   integrations: v.optional(v.array(integration)),
   markets: v.optional(v.array(market)),
@@ -58,8 +56,6 @@ type DeploymentArgs = {
   hubs: { address: string; label: string; tier: number }[];
   lendSpokes: string[];
   cdpSpokes: (string | { address: string; hub?: string })[];
-  firstLossReserves: { address: string; asset: string; hub?: string }[];
-  deficitOffsets?: { address: string; asset: string; hub: string }[];
   accessManager?: string;
   integrations?: { integrationId: number; kind: string; lpVault: string; riskModule: string; liquidationModule: string; aaveAdapter: string; flashloanRepay: string }[];
   markets?: { marketId: string; integrationId: number; kind: "full-range" | "custom-range"; name: string; pool: string; spoke: string; hub: string; vaultToken: string; lpOracle: string; reserveId: string; tokens: string[] }[];
@@ -85,8 +81,6 @@ async function write(ctx: MutationCtx, a: DeploymentArgs) {
       const hub = typeof s === "string" ? home.get(address) : s.hub ? lower(s.hub) : home.get(address);
       return { address, ...(hub ? { hub } : {}) };
     }),
-    firstLossReserves: a.firstLossReserves.map((c) => ({ address: lower(c.address), asset: lower(c.asset), ...(c.hub ? { hub: lower(c.hub) } : {}) })),
-    ...(a.deficitOffsets ? { deficitOffsets: a.deficitOffsets.map((c) => ({ address: lower(c.address), asset: lower(c.asset), hub: lower(c.hub) })) } : {}),
     ...(a.accessManager ? { accessManager: lower(a.accessManager) } : {}),
     ...(a.integrations
       ? { integrations: a.integrations.map((x) => ({ integrationId: x.integrationId, kind: x.kind, lpVault: lower(x.lpVault), riskModule: lower(x.riskModule), liquidationModule: lower(x.liquidationModule), aaveAdapter: lower(x.aaveAdapter), flashloanRepay: lower(x.flashloanRepay) })) }
@@ -122,8 +116,6 @@ export function deploymentOfManifest(m: Json, settings: { explorerUrl: string; n
     hubs: m.aave.hubs.map((h: Json) => ({ address: h.address, label: h.label, tier: h.tier })),
     lendSpokes: m.aave.lendSpokes.map((s: Json) => s.address),
     cdpSpokes: m.aave.borrowSpokes.map((s: Json) => s.address),
-    firstLossReserves: m.coverage.firstLossReserves.map((f: Json) => ({ address: f.address, asset: f.asset, hub: f.hub })),
-    deficitOffsets: m.coverage.daoDeficitOffsets.map((f: Json) => ({ address: f.address, asset: f.asset, hub: f.hub })),
     accessManager: m.avana.accessManager.address,
     integrations: m.avana.integrations.map((x: Json) => ({
       integrationId: x.integrationId,

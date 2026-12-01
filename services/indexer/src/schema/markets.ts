@@ -49,7 +49,6 @@ export const debtReserve = onchainTable(
     debtReserveId: t.bigint().notNull(),
     hub: t.hex().notNull(),
     asset: t.hex().notNull(),
-    firstLossReserve: t.hex().notNull(),
     listed: t.boolean().notNull(),
     lastBlock: t.bigint().notNull(),
   }),

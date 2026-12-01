@@ -50,9 +50,9 @@
     },
     {
       "check": "`decimals()` is not a part of the ERC-20 standard",
-      "reason": "Avana reads decimals() only from tokens it configures through a timelock operation or a deployment: listed tokens (the listing reverts if the call fails, REQ-CONFIG-050; MarketRegistry's credit-line coverage check reads a listed debt asset), the constructor checks of PegModuleRoute (its tokenOut) and AvanaFirstLossReserve (its Hub asset), the LPOracle's guarded static read, and oracle interfaces (Chainlink AggregatorV3, Aave V4 oracle and price feeds, Avana's LPOracle) where decimals() is part of the interface. A token without decimals() makes the configuring call revert (fail closed).",
+      "reason": "Avana reads decimals() only from tokens it configures through a timelock operation or a deployment: listed tokens (the listing reverts if the call fails, REQ-CONFIG-050; MarketRegistry's credit-line coverage check reads a listed debt asset), the constructor check of PegModuleRoute (its tokenOut), the LPOracle's guarded static read, and oracle interfaces (Chainlink AggregatorV3, Aave V4 oracle and price feeds, Avana's LPOracle) where decimals() is part of the interface. A token without decimals() makes the configuring call revert (fail closed).",
       "approval": "approved (Avana Labs, 2026-11-11)",
-      "review": "Excluded detector. Checked 2026-11-11 repo-wide; the reason was incomplete and is corrected: besides listed tokens and oracle interfaces, decimals() is read in constructors of PegModuleRoute (tokenOut) and AvanaFirstLossReserve (Hub asset) and by MarketRegistry's credit-line coverage check, each of which reverts for a token without decimals() (fail closed)."
+      "review": "Excluded detector. Checked 2026-11-11 repo-wide; the reason was incomplete and is corrected: besides listed tokens and oracle interfaces, decimals() is read in the constructor of PegModuleRoute (tokenOut) and by MarketRegistry's credit-line coverage check, each of which reverts for a token without decimals() (fail closed)."
     }
   ],
   "accepted": [
@@ -398,12 +398,6 @@
       "check": "Unsafe solidity low-level call can cause gas grief attack",
       "file": "src/libraries/SwapCalls.sol",
       "reason": "The swap target is the caller's own route in the caller's own transaction; griefing only costs the caller."
-    },
-    {
-      "fingerprint": "3e40a06ac9ba877e",
-      "check": "Some tokens may revert when zero value transfers are made",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call; listed tokens are Aave reserves that accept zero transfers, and most sites skip zero."
     },
     {
       "fingerprint": "73f806134ccbc37f",

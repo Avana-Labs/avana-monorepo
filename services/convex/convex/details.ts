@@ -120,7 +120,7 @@ export async function readContent(ctx: QueryCtx, w: World, scope: PageScope, slu
     const asset = bySlug(w, scope, slug) as HubAssetDoc;
     const symbol = symbolOf(w, asset.chainId, asset.underlying);
     const hub = hubLabelOf(w, asset.chainId, asset.hub);
-    description = `Supply ${symbol} through the Lend Spoke of ${hub}. Deposits share one liquidity pool. Borrowing Spokes on the same Hub can draw from it within their credit limits. Suppliers earn the variable Hub supply rate, funded by borrower interest after the reserve factor. You can withdraw up to your balance when the Hub has idle liquidity. A deficit beyond Avana's First-Loss Reserve and the DAO Deficit Offset can reduce liquidity available to withdraw.`;
+    description = `Supply ${symbol} through the Lend Spoke of ${hub}. Deposits share one liquidity pool. Borrowing Spokes on the same Hub can draw from it within their credit limits. Suppliers earn the variable Hub supply rate, funded by borrower interest after the reserve factor. You can withdraw up to your balance when the Hub has idle liquidity. A deficit the Umbrella does not cover can reduce liquidity available to withdraw.`;
   }
   if (!description && market) {
     const venue = await marketVenue(ctx, market);

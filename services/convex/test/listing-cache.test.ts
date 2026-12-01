@@ -27,7 +27,7 @@ it("invalidates once for a finalized listing batch and never again for its repla
       hubs: [],
       lendSpokes: [],
       cdpSpokes: [],
-      firstLossReserves: [],
+     
       explorerUrl: "",
       nativeUsdFeed: address,
       release: "local",

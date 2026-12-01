@@ -440,10 +440,9 @@ solvers = ["z3"]
 show_unproved = true
 show_unsupported = true
 show_proved_safe = true
-# PROP-043 and PROP-044: the core contracts (VaultToken, LPOracle, RiskModule, AaveAdapter, LiquidationModule,
-# FirstLossReserve) and the Uniswap v3 integration, which carries the abstract LPVault (the model checker skips abstract
-# contracts).
-contracts = { "src/integrations/UniswapV3Integration.sol" = ["UniswapV3Integration"], "src/VaultToken.sol" = ["VaultToken"], "src/LPOracle.sol" = ["LPOracle"], "src/RiskModule.sol" = ["RiskModule"], "src/AaveAdapter.sol" = ["AaveAdapter"], "src/LiquidationModule.sol" = ["LiquidationModule"], "src/FirstLossReserve.sol" = ["FirstLossReserve"] }
+# PROP-043 and PROP-044: the core contracts (VaultToken, LPOracle, RiskModule, AaveAdapter, LiquidationModule) and the
+# Uniswap v3 integration, which carries the abstract LPVault (the model checker skips abstract contracts).
+contracts = { "src/integrations/UniswapV3Integration.sol" = ["UniswapV3Integration"], "src/VaultToken.sol" = ["VaultToken"], "src/LPOracle.sol" = ["LPOracle"], "src/RiskModule.sol" = ["RiskModule"], "src/AaveAdapter.sol" = ["AaveAdapter"], "src/LiquidationModule.sol" = ["LiquidationModule"] }
 
 [profile.coverage]
 # Coverage builds without the optimizer and without via-IR so source maps stay exact. Fork,

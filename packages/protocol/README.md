@@ -18,7 +18,7 @@ Import paths: `@avana/protocol/abis`, `@avana/protocol/addresses`, `@avana/proto
 
 | Export | Artifact | Build |
 |---|---|---|
-| `aaveAdapterAbi`, `riskModuleAbi`, `lpVaultAbi`, `vaultTokenAbi`, `lpOracleAbi`, `liquidationModuleAbi`, `firstLossReserveAbi` | The seven core contracts' interfaces (`IAaveAdapter`, `IRiskModule`, ...), with their functions, events and errors | `contracts/out` |
+| `aaveAdapterAbi`, `riskModuleAbi`, `lpVaultAbi`, `vaultTokenAbi`, `lpOracleAbi`, `liquidationModuleAbi` | The six core contracts' interfaces (`IAaveAdapter`, `IRiskModule`, ...), with their functions, events and errors | `contracts/out` |
 | `flashloanRepayAbi` | `IFlashloanRepay`, the repay-with-collateral periphery | `contracts/out` |
 | `accessManagerAbi` | OpenZeppelin's `IAccessManager`, Avana's one AccessManager per chain | `contracts/out` |
 | `flashLiquidatorAbi` | `IFlashLiquidator` of `packages/liquidator/` | `packages/liquidator/out` |
@@ -50,7 +50,7 @@ node packages/protocol/scripts/generate-abis.mjs --check   # exit 1 if a committ
 
 ## Addresses
 
-`src/addresses/generated.ts` lists every verified deployment by chain ID and release tag: the AccessManager, each integration's core stack (LPVault, RiskModule, LiquidationModule, AaveAdapter, FlashloanRepay), the flash liquidators with their operators, the markets (two per pool, Full range and Custom range, with band and LTV), the debt reserves with their First-Loss Reserves, and the Aave V4 Hubs and Spokes and the Aave V3 Pool, with the release, commit, ABI hash and start block. It is written from `contracts/deployments/verified/<network>-<release>.json`, each file checked against the manifest schema (schema 2) and its name; nothing is entered by hand. No deployment is verified yet, so the library is empty.
+`src/addresses/generated.ts` lists every verified deployment by chain ID and release tag: the AccessManager, each integration's core stack (LPVault, RiskModule, LiquidationModule, AaveAdapter, FlashloanRepay), the flash liquidators with their operators, the markets (two per pool, Full range and Custom range, with band and LTV), the debt reserves, and the Aave V4 Hubs and Spokes and the Aave V3 Pool, with the release, commit, ABI hash and start block. It is written from `contracts/deployments/verified/<network>-<release>.json`, each file checked against the manifest schema (schema 2) and its name; nothing is entered by hand. No deployment is verified yet, so the library is empty.
 
 ```ts
 import { getAddresses } from "@avana/protocol/addresses";

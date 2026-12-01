@@ -37,12 +37,12 @@ The [`services`](../.github/workflows/services.yml) workflow runs the same steps
 
 ## Scopes
 
-A chain has several Aave V4 Hubs (on the local deployment three: GHO, USDC and USDT on each). Each Hub has one or more supply-only Lend Spokes and its CDP Spokes (one per AMM protocol), each (Hub, debt asset) its First-Loss Reserve and, behind it, possibly the Aave DAO's deficit offset (a Spoke whose `FIRST_LOSS_LAYER()` is that First-Loss Reserve, the second loss layer). The services start from the Hubs and Spokes of the release manifest and add, at every read, each Hub the RiskModule has registered and each CDP Spoke it has approved since; on a Hub that no manifest Lend Spoke supplies, a Spoke shaped like a Lend Spoke (not CDP, not Coverage, not a deficit offset, not the fee receiver, with an add cap and no draw cap) is read as its Lend Spoke. A Hub, Spoke or market listed on chain therefore shows up, with its data and series, without a code or configuration change. The services keep every number at the scope that owns it:
+A chain has several Aave V4 Hubs (on the local deployment three: GHO, USDC and USDT on each). Each Hub has one or more supply-only Lend Spokes and its CDP Spokes (one per AMM protocol). The services start from the Hubs and Spokes of the release manifest and add, at every read, each Hub the RiskModule has registered and each CDP Spoke it has approved since; on a Hub that no manifest Lend Spoke supplies, a Spoke shaped like a Lend Spoke (not CDP, not the fee receiver, with an add cap and no draw cap) is read as its Lend Spoke. A Hub, Spoke or market listed on chain therefore shows up, with its data and series, without a code or configuration change. The services keep every number at the scope that owns it:
 
 | Scope | Key | Owns |
 |---|---|---|
 | Hub | chain, Hub | Label (from the manifest), tier, recorded flag, application state, its Lend and CDP Spokes; its totals are the sum of its Hub assets |
-| Hub asset | chain, Hub, assetId | Added, owed (drawn + premium), liquidity, deficit, rates, rate curve, reserve factor, every Lend Spoke reserve on it and the price of the first one's oracle, coverage and the deficit offset's funds |
+| Hub asset | chain, Hub, assetId | Added, owed (drawn + premium), liquidity, deficit, rates, rate curve, reserve factor, every Lend Spoke reserve on it and the price of the first one's oracle |
 | Spoke slice | chain, Hub, assetId, Spoke | One Spoke's added, owed, deficit and caps on that asset |
 | CDP debt reserve | chain, Spoke, reserveId | The reserve's flags and debt price; its Hub asset is joined, never copied |
 | Collateral market | chain, integrationId, marketId | Pool, range, vault token, accepted price, collateral value, collateral factor, collateral risk, cap headroom; per debt reserve the market's borrow rate |
@@ -52,7 +52,7 @@ A chain has several Aave V4 Hubs (on the local deployment three: GHO, USDC and U
 A Lend page is one Hub asset; the same token on two Hubs is two Hub assets with two pages, and the Lend totals add the Hub assets of every Hub while the per-Hub breakdown keeps them apart. A Borrow asset page is one CDP Spoke's slice of the same Hub asset, read from the same row; a pool page is one market. The identities that tie them, checked on fixture data by the tests:
 
 - Per Hub asset, Σ CDP slices' owed = the Hub's owed, up to one base unit per Spoke (each Spoke rounds up); only CDP Spokes draw.
-- Σ slices' added = the Hub's added (Lend Spoke + First-Loss Reserve + deficit offset + fee receiver), each rounding down.
+- Σ slices' added = the Hub's added (Lend Spokes + fee receiver + other suppliers), each rounding down.
 - What a market can borrow now of one debt reserve is `min(⌊market window room × 10^dec / price⌋, (Hub, asset) window room)`, and more frees up at the earlier of the two windows' next expiry. Example: market room $250,000 and USDC at $0.9999 give 250,025.0025 USDC when the (Hub, USDC) window has more room.
 - added + accrued fees = liquidity + owed + deficit: "available" is the Hub's liquidity, never added − owed.
 - What a Spoke can draw is `min(drawCap − owed − deficit, liquidity)`, and all CDP Spokes together `min(Σ cap room, liquidity)`.
@@ -141,9 +141,9 @@ The signal list below is what the keeper and the app are built against. The pagi
 | M-10 | Liquidation failures the LiquidationBot reports per market; the share of a market's collateral seized (`LiquidationModule.Liquidated`) | 1 failure per market per hour; 10 % seized in 1 hour | 3 per market per hour; 20 % seized in 1 hour | governance, guardians | P-04 |
 | M-11 | Route depth at stress size. Retired: liquidation is in kind, there are no swap routes | — | — | governance | P-04 |
 | M-12 | GSM exposure headroom. Retired with the swap routes | — | — | risk service providers | P-04 |
-| M-13 | First-Loss Reserve balance against its `minimum()`; DAO deficit offset balance against its minimum | a reserve below 150 %; the offset below 100 % | a reserve below 100 % | Avana Labs top-up; Aave DAO top-up of the offset | P-09 |
-| M-14 | Draw-cap coverage: the First-Loss Reserve's balance against Σ `RiskModule.coverage(hub, asset).required` | below 150 % | below 100 % (borrowing stops: `CoverageBelowRatio`) | risk service providers, Aave DAO | P-09 |
-| M-15 | Hub deficit per asset | any | uncovered after 24 hours (coverage window 72 hours) | coverage role holder (the Aave governance executor unless the loss-layers AIP names another caller) | P-09 |
+| M-13 | Loss-layer balances. Retired: Hub deficits are covered through the Umbrella | — | — | Avana Labs | P-09 |
+| M-14 | Funded balance against draw caps. Retired: borrowing no longer depends on a funded balance | — | — | risk service providers | P-09 |
+| M-15 | Hub deficit per asset | any | uncovered after 24 hours (coverage window 72 hours) | anyone (the Umbrella's `settle` is permissionless), Avana Labs | P-09 |
 | M-16 | A liquidatable account the LiquidationBot cannot fund (no balance of the debt asset and no flash path) | — | every | Avana Labs, keeper on-call | P-09 |
 | M-17 | Keeper gas balance. Retired: M-35, read by the monitor | — | — | Avana Labs | P-08 |
 | M-18 | `drawn / drawCap` per asset | 80 % | 90 % | risk service providers | P-10 |
@@ -172,7 +172,7 @@ Rules:
 - Pages reach both the governance Safe and the Emergency Guardian signers and the Aave Protocol Guardian contact; warns reach the on-call engineer and the named responder.
 - Every signal is read from on-chain state at a known block, re-checked against a second RPC source before paging, and stored with the block number in the incident log.
 - The app sends each borrower health alerts at the levels that borrower chooses, and shows the state of each of their markets in plain language: price state, a frozen or paused reserve and what still works.
-- The app's Lend page shows each lender, per (Hub, asset), the supply rate, the borrow rate the asset's utilization curve sets, the utilization and idle liquidity it can withdraw now (`M-19` uses the same reads), and any deficit left by both loss layers (the Avana First-Loss Reserve, then the DAO Deficit Offset) with the backed value per share; while a deficit stays uncovered (`M-15`) it alerts every lender of that (Hub, asset), builds no new supply into it, keeps withdrawals open, and before each withdrawal shows the backed value per share beside the price Aave will pay, with the plain statement that Aave pays withdrawals in full first-come while liquidity lasts and the last lenders hold the unbacked claims until a loss layer is refilled.
+- The app's Lend page shows each lender, per (Hub, asset), the supply rate, the borrow rate the asset's utilization curve sets, the utilization and idle liquidity it can withdraw now (`M-19` uses the same reads), and any deficit the Umbrella leaves uncovered (after the Avana Deficits Offset and the stakers) with the backed value per share; while a deficit stays uncovered (`M-15`) it alerts every lender of that (Hub, asset), builds no new supply into it, keeps withdrawals open, and before each withdrawal shows the backed value per share beside the price Aave will pay, with the plain statement that Aave pays withdrawals in full first-come while liquidity lasts and the last lenders hold the unbacked claims until the deficit is covered.
 
 
 ## Licence

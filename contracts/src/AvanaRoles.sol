@@ -20,15 +20,9 @@ library AvanaRoles {
     /// (4 to 5 days).
     uint64 internal constant GOVERNANCE_ROLE = 2;
 
-    /// @notice First-Loss Reserve `withdraw`; executes 14 days after scheduling.
-    uint64 internal constant RESERVE_WITHDRAW_ROLE = 3;
-
     /// @notice Label of `TIGHTEN_ROLE`.
     string internal constant TIGHTEN_LABEL = "AVANA_TIGHTEN_ROLE";
 
     /// @notice Label of `GOVERNANCE_ROLE`.
     string internal constant GOVERNANCE_LABEL = "AVANA_GOVERNANCE_ROLE";
-
-    /// @notice Label of `RESERVE_WITHDRAW_ROLE`.
-    string internal constant RESERVE_WITHDRAW_LABEL = "AVANA_RESERVE_WITHDRAW_ROLE";
 }

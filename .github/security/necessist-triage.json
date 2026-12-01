@@ -37,7 +37,7 @@
       "id": "NE-001",
       "class": "noise",
       "pattern": "N-CHECK",
-      "removals": 1093,
+      "removals": 1091,
       "reason": "The removed statement is a call to a test helper that only checks (its body is assertions and/or a vm.prank + vm.expectRevert/expectEmit/expectCall + the checked call, with no warp, roll, deal, store or startPrank). Removing a check can never make a test fail; Necessist skips Foundry's own assert*/vm.expect* statements but not helpers that wrap them. Helper bodies were resolved in the same test file at aa340fb, else across test/.",
       "approval": "pending",
       "locations": [
@@ -194,20 +194,6 @@
           "line_aa340fb": 236,
           "line_fda9bed": 236,
           "statement": "_expectDao(address(other), add);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_002_coverageSpokeRegistration",
-          "line_aa340fb": 51,
-          "line_fda9bed": null,
-          "statement": "_assertRegistration(ghoCoverage, address(gho), ghoAssetId, usdcAssetId, ADD_CAP_GHO);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_hubCallsOnOwnAssetOnly",
-          "line_aa340fb": 558,
-          "line_fda9bed": null,
-          "statement": "_expectNoForbiddenHubCall();"
         },
         {
           "file": "test/unit/DebtOracle.Boundaries.unit.t.sol",
@@ -1279,7 +1265,7 @@
       "id": "NE-002",
       "class": "equivalent-or-harmless",
       "pattern": "N-ASSUME",
-      "removals": 134,
+      "removals": 132,
       "reason": "vm.assume in a fuzz test: it only narrows the generated inputs. The property still held on the 256 runs without it (MUTATE_FUZZ_RUNS = 256), so the filter is either redundant with the test's own bound() calls or excludes inputs the property also covers; it never pins behaviour.",
       "approval": "pending",
       "locations": [
@@ -1431,21 +1417,6 @@
           "line_aa340fb": 639,
           "line_fda9bed": 639,
           "statement": ".assume(a != address(timelock))",
-          "kind": "method-call removal (same removal as the statement at this line)"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_293_constructorRequiresFourteenDays",
-          "line_aa340fb": 85,
-          "line_fda9bed": null,
-          "statement": "vm.assume(delay != RESERVE_WITHDRAWAL_DELAY);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_293_constructorRequiresFourteenDays",
-          "line_aa340fb": 85,
-          "line_fda9bed": null,
-          "statement": ".assume(delay != RESERVE_WITHDRAWAL_DELAY)",
           "kind": "method-call removal (same removal as the statement at this line)"
         },
         {
@@ -2253,7 +2224,7 @@
       "id": "NE-005",
       "class": "noise",
       "pattern": "N-INDEPENDENCE",
-      "removals": 57,
+      "removals": 56,
       "reason": "Independence tests: the test pins that an action is NOT affected by a hostile or stopped environment (a broken registry or RiskModule, a frozen wallet, a paused Hub, another Hub's pause, an approve-all RiskModule, a halted Spoke), and sets several such conditions at once. Removing one of them leaves the action in a less hostile environment, where it must pass too; the statement is what makes the test meaningful, but its removal cannot make a correct implementation fail. Selected by the setter (setBroken(true), setFrozen(.., true), a Paused/Frozen pause, setApproveAll(true), _setHalted(.., true), _setState) in a test whose name states the independence (Ignores, Still, Never, NoEffect, OtherHub, InEveryPauseState, WithBroken, ReadsNoRegistry, ...).",
       "approval": "pending",
       "locations": [
@@ -2300,13 +2271,6 @@
           "line_aa340fb": 361,
           "line_fda9bed": 361,
           "statement": "_setState(other, s);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_haltedSpokesStillCovered",
-          "line_aa340fb": 229,
-          "line_fda9bed": null,
-          "statement": "_setHalted(ghoAssetId, aave.cdpSpoke, true);"
         },
         {
           "file": "test/unit/Lens.ActionsEdge.unit.t.sol",
@@ -3580,7 +3544,7 @@
       "id": "NE-077",
       "class": "needs-review",
       "pattern": "BOUND-REVIEW",
-      "removals": 26,
+      "removals": 15,
       "reason": "Removing this bound should make the test fail on inputs the fuzzer generates in most campaigns: Foundry's edge values (0, 1, or the type maximum) or large random values make a setup call or the test's own arithmetic revert here (a zero amount or request that the contract refuses, an overflowing product or timestamp, a transfer or burn above the balance, a modulo by zero). The job ran the default profile (fixed seed 0xa7a7a, FOUNDRY_FUZZ_RUNS = 256 from security-slow.sh), so a pass is not explained by the code. The bound itself is needed and the test does not check less with it; what needs review is whether the Necessist job exercised fuzz inputs at all (the same question applies to the other fuzz removals of this run, including NE-002). Confirm by re-running this one removal with forge test --match-test.",
       "approval": "pending",
       "locations": [
@@ -3590,83 +3554,6 @@
           "line_aa340fb": 59,
           "line_6805212": 59,
           "statement": "price8 = bound(price8, 1, 1e20);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.DeficitCoverage.unit.t.sol",
-          "test": "testFuzz_TEST_128_amountBounded",
-          "line_aa340fb": 85,
-          "line_6805212": null,
-          "statement": "lost = bound(lost, 1, 400_000 * u[a]);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.DeficitCoverage.unit.t.sol",
-          "test": "testFuzz_TEST_128_amountBounded",
-          "line_aa340fb": 86,
-          "line_6805212": null,
-          "statement": "extraFund = bound(extraFund, 0, 100_000) * u[a];"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.DeficitCoverage.unit.t.sol",
-          "test": "testFuzz_TEST_128_amountBounded",
-          "line_aa340fb": 92,
-          "line_6805212": null,
-          "statement": "maxAmount = bound(maxAmount, 1, 2 * lost);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "testFuzz_TEST_199_coverageIsThreeWayMin",
-          "line_aa340fb": 264,
-          "line_6805212": null,
-          "statement": "lost = bound(lost, 1e6, drawn);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "testFuzz_TEST_199_coverageIsThreeWayMin",
-          "line_aa340fb": 265,
-          "line_6805212": null,
-          "statement": "elapsed = bound(elapsed, 1, 730 days);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "testFuzz_TEST_199_coverageIsThreeWayMin",
-          "line_aa340fb": 272,
-          "line_6805212": null,
-          "statement": "maxAmount = bound(maxAmount, 1, 2 * (deficitRay / RAY + 1));"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_293_fundAtAccruedPrice",
-          "line_aa340fb": 175,
-          "line_6805212": null,
-          "statement": "elapsed = bound(elapsed, 1 days, 730 days);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_080_donationsNotCounted",
-          "line_aa340fb": 269,
-          "line_6805212": null,
-          "statement": "dust = bound(dust, 1, 1e6);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_293_withdrawnIsMinOfRequestAndBalance",
-          "line_aa340fb": 481,
-          "line_6805212": null,
-          "statement": "amount = bound(amount, 1, 1_000_000e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_293_withdrawnIsMinOfRequestAndBalance",
-          "line_aa340fb": 482,
-          "line_6805212": null,
-          "statement": "lost = bound(lost, 0, 150_000e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_293_withdrawnIsMinOfRequestAndBalance",
-          "line_aa340fb": 483,
-          "line_6805212": null,
-          "statement": "extra = bound(extra, 0, 365 days);"
         },
         {
           "file": "test/unit/RouteReads.unit.t.sol",
@@ -7147,23 +7034,6 @@
       ]
     },
     {
-      "id": "NE-264",
-      "class": "equivalent-or-harmless",
-      "pattern": "BOUND-FUZZ-NARROW",
-      "removals": 1,
-      "reason": "bound() only narrows the generated input. The assertions take their expectation from the same variables (or are inequalities that hold for any value), so every run checks the same property; values the bound excludes either satisfy it as well or make a setup call revert, and the 256 generated runs (fixed seed, dictionary_weight = 60) did not reach such a value. With the bound in place the test does not check less.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "testFuzz_TEST_199_coverOnlyByRoleForAllowlistedAndLive",
-          "line_aa340fb": 307,
-          "line_6805212": null,
-          "statement": "maxAmount = bound(maxAmount, 0, 400_000e18);"
-        }
-      ]
-    },
-    {
       "id": "NE-265",
       "class": "equivalent-or-harmless",
       "pattern": "BOUND-FUZZ-NARROW",
@@ -8480,30 +8350,6 @@
       "locations": []
     },
     {
-      "id": "NE-321",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-FIXTURE",
-      "removals": 2,
-      "reason": "CoverageSpokeFixture setUp funds each Coverage Spoke with FIRST_LOSS_RESERVE_MINIMUM_GHO (100,000e18; the tests assert totalFunded == FIRST_LOSS_RESERVE_MINIMUM_GHO at start), more than the amount this test covers or withdraws, and the expected values are read from fundedBalance() after this step.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_080_donationsNotCounted",
-          "line_aa340fb": 275,
-          "line_6805212": null,
-          "statement": "_fund(ghoCoverage, gho, avanaLabs, 1e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_withdrawalWaitsFourteenDays",
-          "line_aa340fb": 357,
-          "line_6805212": null,
-          "statement": "_fund(ghoCoverage, gho, avanaLabs, 50_000e18);"
-        }
-      ]
-    },
-    {
       "id": "NE-322",
       "class": "equivalent-or-harmless",
       "pattern": "HELPER-FIXTURE",
@@ -8541,23 +8387,6 @@
           "line_aa340fb": 57,
           "line_6805212": 57,
           "statement": "_fresh(0);"
-        }
-      ]
-    },
-    {
-      "id": "NE-324",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-FIXTURE",
-      "removals": 1,
-      "reason": "test_TEST_247_uncoveredDeficitSubtractsBothLayers: the offset Spoke added in setUp has no supply, so the Hub already reports 0 added assets for it; _offsetFunded(0) mocks the value already returned.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_uncoveredDeficitSubtractsBothLayers",
-          "line_aa340fb": 68,
-          "line_6805212": 68,
-          "statement": "_offsetFunded(0);"
         }
       ]
     },
@@ -8630,23 +8459,6 @@
           "line_aa340fb": 207,
           "line_6805212": 208,
           "statement": "_poke();"
-        }
-      ]
-    },
-    {
-      "id": "NE-328",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-FUZZ-NARROW",
-      "removals": 1,
-      "reason": "`if (extraFund > 0) _fund(...)` only varies the funded balance; the fixture already funds the reserve and the test reads fundedBalance() after this step, so every assertion (covered <= funded, <= deficit, <= maxAmount) is relative to the balance actually present.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.DeficitCoverage.unit.t.sol",
-          "test": "testFuzz_TEST_128_amountBounded",
-          "line_aa340fb": 87,
-          "line_6805212": null,
-          "statement": "_fund(cs[a], a == 0 ? gho : usdc, avanaLabs, extraFund);"
         }
       ]
     },
@@ -8887,110 +8699,6 @@
       ]
     },
     {
-      "id": "NE-337",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-NEGATIVE",
-      "removals": 7,
-      "reason": "Lens.DeficitOffset tests pin that a Spoke is NOT counted as this pair's deficit offset (malformed FIRST_LOSS_LAYER, another layer, no Umbrella, no code) and that nothing is subtracted; without the removed funding / mode / added assets the offset holds nothing (or stays in the previous non-matching mode), so nothing is subtracted for that reason too. With the statement, a Lens that counted the Spoke would subtract and fail.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_malformedOrOtherLayerIsNoOffset",
-          "line_aa340fb": 108,
-          "line_6805212": 108,
-          "statement": "_offsetFunded(300_001);"
-        },
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_malformedOrOtherLayerIsNoOffset",
-          "line_aa340fb": 121,
-          "line_6805212": 121,
-          "statement": "offset.set(LensFirstLossLayerMock.Mode.Address, makeAddr(\"anotherUmbrella\"));"
-        },
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_malformedOrOtherLayerIsNoOffset",
-          "line_aa340fb": 121,
-          "line_6805212": 121,
-          "statement": ".set(LensFirstLossLayerMock.Mode.Address, makeAddr(\"anotherUmbrella\"))"
-        },
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_noUmbrellaMeansNoOffset",
-          "line_aa340fb": 129,
-          "line_6805212": 129,
-          "statement": "_offsetFunded(300_001);"
-        },
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_aSpokeWithoutCodeIsNoOffset",
-          "line_aa340fb": 166,
-          "line_6805212": 166,
-          "statement": "_mock(abi.encodeWithSignature(\"getSpokeAddedAssets(uint256,address)\", ghoAssetId, bare), 300_001);"
-        },
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_aSpokeWithoutCodeIsNoOffset",
-          "line_aa340fb": 167,
-          "line_6805212": 167,
-          "statement": "offset.set(LensFirstLossLayerMock.Mode.Revert, address(ghoCov));"
-        },
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_aSpokeWithoutCodeIsNoOffset",
-          "line_aa340fb": 167,
-          "line_6805212": 167,
-          "statement": ".set(LensFirstLossLayerMock.Mode.Revert, address(ghoCov))"
-        }
-      ]
-    },
-    {
-      "id": "NE-338",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-NEGATIVE",
-      "removals": 5,
-      "reason": "The deficit report (or other setup) makes the call otherwise valid so that the refusal can only come from the rule the test names; without it the same rule, which the contract checks first, refuses with the same revert data. The test pins a refusal; the setup that makes it meaningful is present.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_spokeNotAllowlistedReverts",
-          "line_aa340fb": 90,
-          "line_6805212": null,
-          "statement": "_reportDeficit(ghoAssetId, aave.cdpSpoke, 100e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_nothingToCover",
-          "line_aa340fb": 159,
-          "line_6805212": null,
-          "statement": "_reportDeficit(ghoAssetId, aave.cdpSpoke, 10e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_onlyCoverageRole",
-          "line_aa340fb": 215,
-          "line_6805212": null,
-          "statement": "_reportDeficit(ghoAssetId, aave.cdpSpoke, 10e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_062_roleMap",
-          "line_aa340fb": 542,
-          "line_6805212": null,
-          "statement": "_reportDeficit(ghoAssetId, aave.cdpSpoke, 1e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_accessManagerDelaysAndRevocation",
-          "line_aa340fb": 740,
-          "line_6805212": null,
-          "statement": "_reportDeficit(ghoAssetId, aave.cdpSpoke, 1e18);"
-        }
-      ]
-    },
-    {
       "id": "NE-340",
       "class": "equivalent-or-harmless",
       "pattern": "HELPER-NEGATIVE",
@@ -9045,37 +8753,6 @@
       "reason": "The row pins that a further markDebtFree changes nothing (a second refresh, an account never bound, a second clear that must not underflow the count). Without the call the state is unchanged too, so a correct implementation passes either way; the call is the trigger that makes the row meaningful.",
       "approval": "pending",
       "locations": []
-    },
-    {
-      "id": "NE-343",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-NEGATIVE",
-      "removals": 3,
-      "reason": "test_TEST_199_alertOnlyBelowMinimum's last case pins that a coverage leaving the reserve above the minimum emits no ReserveBelowMinimum. Without vm.recordLogs() nothing is recorded, and without the _cover nothing happens; both leave the absence assertion and isBelowMinimum() == false true. The test pins an absence; the recorder and the cover are what make it meaningful and they are present.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_alertOnlyBelowMinimum",
-          "line_aa340fb": 142,
-          "line_6805212": null,
-          "statement": "vm.recordLogs();"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_alertOnlyBelowMinimum",
-          "line_aa340fb": 142,
-          "line_6805212": null,
-          "statement": ".recordLogs()"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_alertOnlyBelowMinimum",
-          "line_aa340fb": 143,
-          "line_6805212": null,
-          "statement": "_cover(ghoCoverage, aave.cdpSpoke, 1000e18);"
-        }
-      ]
     },
     {
       "id": "NE-344",
@@ -10469,40 +10146,6 @@
       "locations": []
     },
     {
-      "id": "NE-443",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-SUBSUMED",
-      "removals": 1,
-      "reason": "_setHalted(Coverage Spoke, false) before the not-active case: the first half of the same test pins that a halted Coverage Spoke still covers, so leaving it halted does not change the HUB_SPOKE_NOT_ACTIVE refusal that the last case expects.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_haltedSpokesStillCovered",
-          "line_aa340fb": 242,
-          "line_6805212": null,
-          "statement": "_setHalted(ghoAssetId, address(ghoCoverage), false);"
-        }
-      ]
-    },
-    {
-      "id": "NE-444",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-SUBSUMED",
-      "removals": 1,
-      "reason": "_fund(1e18) before setFirstLossReserveMinimum(0): with a zero minimum isBelowMinimum() is false for any balance, so the extra funding does not change the final assertion.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_minimumIsAlertOnly",
-          "line_aa340fb": 332,
-          "line_6805212": null,
-          "statement": "_fund(ghoCoverage, gho, avanaLabs, 1e18);"
-        }
-      ]
-    },
-    {
       "id": "NE-445",
       "class": "equivalent-or-harmless",
       "pattern": "HELPER-SUBSUMED",
@@ -10533,23 +10176,6 @@
           "line_aa340fb": 151,
           "line_6805212": 152,
           "statement": "_keepOthersFresh(t);"
-        }
-      ]
-    },
-    {
-      "id": "NE-447",
-      "class": "equivalent-or-harmless",
-      "pattern": "HELPER-SUBSUMED",
-      "removals": 1,
-      "reason": "test_TEST_247_everyMatchingSpokeCountsAndTheFirstIsNamed: assertEq(v.offsetFunded, 300_001) pins directly that both offsets' added assets count and deficitOffset pins the first; without _deficits only the 'uncovered = 0' line becomes trivial.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/Lens.DeficitOffset.unit.t.sol",
-          "test": "test_TEST_247_everyMatchingSpokeCountsAndTheFirstIsNamed",
-          "line_aa340fb": 151,
-          "line_6805212": 151,
-          "statement": "_deficits();"
         }
       ]
     },
@@ -15519,30 +15145,6 @@
       ]
     },
     {
-      "id": "NE-645",
-      "class": "equivalent-or-harmless",
-      "pattern": "MOCK-SETTER-SAME-OUTCOME",
-      "removals": 2,
-      "reason": "test_TEST_247_hubAssetExposureNoSharesOrDeficitAboveAssets: the mocked 2,000,000 GHO deficit exceeds the Hub's 1,000,000 GHO of added assets whether or not the coverage Spoke (100,000 GHO funded) stays registered, so priceAdj is 0 either way.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/Lens.Risk.unit.t.sol",
-          "test": "test_TEST_247_hubAssetExposureNoSharesOrDeficitAboveAssets",
-          "line_aa340fb": 236,
-          "line_6805212": null,
-          "statement": "reg.setCoverageSpoke(aave.hub, address(debt), address(0));"
-        },
-        {
-          "file": "test/unit/Lens.Risk.unit.t.sol",
-          "test": "test_TEST_247_hubAssetExposureNoSharesOrDeficitAboveAssets",
-          "line_aa340fb": 236,
-          "line_6805212": null,
-          "statement": ".setCoverageSpoke(aave.hub, address(debt), address(0))"
-        }
-      ]
-    },
-    {
       "id": "NE-650",
       "class": "equivalent-or-harmless",
       "pattern": "MOCK-SETTER-SAME-REFUSAL",
@@ -17667,30 +17269,6 @@
           "line_aa340fb": 255,
           "line_6805212": 255,
           "statement": ".prank(address(adapter))"
-        }
-      ]
-    },
-    {
-      "id": "NE-761",
-      "class": "equivalent-or-harmless",
-      "pattern": "PRANK-SUBSUMED",
-      "removals": 2,
-      "reason": "vm.prank(aaveGovernanceExecutor) inside `if (deficit remains)`: the branch runs only when the reported loss exceeds the funded reserve (100,000e18), which the 256 generated runs did not produce, so the removal was not executed. The branch's rule (DeficitOutstanding blocks the withdrawal until the Spoke is removed from the allowlist) is pinned by the unit tests at CoverageSpoke.unit.t.sol lines 621-650.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_293_withdrawnIsMinOfRequestAndBalance",
-          "line_aa340fb": 496,
-          "line_6805212": null,
-          "statement": "vm.prank(aaveGovernanceExecutor);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_293_withdrawnIsMinOfRequestAndBalance",
-          "line_aa340fb": 496,
-          "line_6805212": null,
-          "statement": ".prank(aaveGovernanceExecutor)"
         }
       ]
     },
@@ -20571,54 +20149,6 @@
       ]
     },
     {
-      "id": "NE-918",
-      "class": "equivalent-or-harmless",
-      "pattern": "WARP-BOUNDARY",
-      "removals": 2,
-      "reason": "vm.warp(1_781_209_599) moves to the last second before executableAt = 1_781_209_600; without it the time is 1_780_000_000, also before executableAt, and the refusal WithdrawalNotReady(id, 1_781_209_600) has the same data. The test as written pins the last second; the assertion also holds earlier.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_withdrawalWaitsFourteenDays",
-          "line_aa340fb": 369,
-          "line_6805212": null,
-          "statement": "vm.warp(1_781_209_599);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_withdrawalWaitsFourteenDays",
-          "line_aa340fb": 369,
-          "line_6805212": null,
-          "statement": ".warp(1_781_209_599)"
-        }
-      ]
-    },
-    {
-      "id": "NE-919",
-      "class": "equivalent-or-harmless",
-      "pattern": "WARP-BOUNDARY",
-      "removals": 2,
-      "reason": "vm.warp past RESERVE_WITHDRAWAL_DELAY before cancelWithdrawal(b): cancellation is allowed at any time while a request is pending, so the call succeeds before the delay as well. The warp moves the case past executableAt to pin that cancelling stays possible then; the final assertion (totalWithdrawn == 0) holds at either time.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_requestAndCancelRules",
-          "line_aa340fb": 467,
-          "line_6805212": null,
-          "statement": "vm.warp(block.timestamp + RESERVE_WITHDRAWAL_DELAY + 1);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_requestAndCancelRules",
-          "line_aa340fb": 467,
-          "line_6805212": null,
-          "statement": ".warp(block.timestamp + RESERVE_WITHDRAWAL_DELAY + 1)"
-        }
-      ]
-    },
-    {
       "id": "NE-920",
       "class": "equivalent-or-harmless",
       "pattern": "WARP-BOUNDARY",
@@ -21594,30 +21124,6 @@
           "line_aa340fb": 386,
           "line_6805212": 386,
           "statement": ".warp(t0)"
-        }
-      ]
-    },
-    {
-      "id": "NE-962",
-      "class": "equivalent-or-harmless",
-      "pattern": "WARP-RELATIVE",
-      "removals": 2,
-      "reason": "vm.warp(block.timestamp + elapsed) lets interest accrue on the drawn amount before the deficit report; every expectation (deficitRay, funded, expected, expectedShares) is read from the Hub after the warp, so the three-way minimum is checked the same way with no elapsed time.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "testFuzz_TEST_199_coverageIsThreeWayMin",
-          "line_aa340fb": 267,
-          "line_6805212": null,
-          "statement": "vm.warp(block.timestamp + elapsed);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "testFuzz_TEST_199_coverageIsThreeWayMin",
-          "line_aa340fb": 267,
-          "line_6805212": null,
-          "statement": ".warp(block.timestamp + elapsed)"
         }
       ]
     },
@@ -22764,30 +22270,6 @@
       "locations": []
     },
     {
-      "id": "NE-1045",
-      "class": "noise",
-      "pattern": "HELPER-INDEPENDENCE",
-      "removals": 2,
-      "reason": "test_TEST_293_viewsNeverRevert halts and deactivates the Coverage Spoke on the Hub to pin that its views still answer; removing one of the conditions leaves a less hostile Hub state, where the views must answer too (same as NE-005).",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_viewsNeverRevert",
-          "line_aa340fb": 341,
-          "line_6805212": null,
-          "statement": "_setHalted(ghoAssetId, address(ghoCoverage), true);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_viewsNeverRevert",
-          "line_aa340fb": 343,
-          "line_6805212": null,
-          "statement": "_setActive(ghoAssetId, address(ghoCoverage), false);"
-        }
-      ]
-    },
-    {
       "id": "NE-1046",
       "class": "noise",
       "pattern": "HELPER-INDEPENDENCE",
@@ -23380,58 +22862,6 @@
       "reason": "test_TEST_018_withdrawalIgnoresPoolLockAndPolicy locks the pool, makes the RiskModule refuse and makes the oracle fail to pin that the withdrawal is not affected by them. Removing one condition leaves a less hostile environment, where the withdrawal must also complete.",
       "approval": "pending",
       "locations": []
-    },
-    {
-      "id": "NE-1069",
-      "class": "noise",
-      "pattern": "MOCK-SETTER-INDEPENDENCE",
-      "removals": 6,
-      "reason": "The test pins that tokens sent to the Hub or the Coverage Spoke outside fund() are not counted (or do not mask a short delivery) and sets donations as the hostile condition; removing one donation leaves a less hostile environment, where the same result must hold (same as NE-005).",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_reserveIsTheInstanceAddedSharesOnItsHub",
-          "line_aa340fb": 151,
-          "line_6805212": null,
-          "statement": "gho.mint(aave.hub, 333e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_reserveIsTheInstanceAddedSharesOnItsHub",
-          "line_aa340fb": 151,
-          "line_6805212": null,
-          "statement": ".mint(aave.hub, 333e18)"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_fundRefusesShortDelivery",
-          "line_aa340fb": 207,
-          "line_6805212": null,
-          "statement": "fee.mint(aave.hub, 10e18);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_fundRefusesShortDelivery",
-          "line_aa340fb": 207,
-          "line_6805212": null,
-          "statement": ".mint(aave.hub, 10e18)"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_080_donationsNotCounted",
-          "line_aa340fb": 272,
-          "line_6805212": null,
-          "statement": "gho.mint(aave.hub, dust);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "testFuzz_TEST_080_donationsNotCounted",
-          "line_aa340fb": 272,
-          "line_6805212": null,
-          "statement": ".mint(aave.hub, dust)"
-        }
-      ]
     },
     {
       "id": "NE-1072",
@@ -24629,44 +24059,6 @@
       ]
     },
     {
-      "id": "NE-1146",
-      "class": "noise",
-      "pattern": "PROTOCOL-CALL-CHECK",
-      "removals": 4,
-      "reason": "The call is itself the check that the operation does not revert (disallowing a Spoke that was never allowlisted; cancelling a pending request after its delay has passed); nothing later reads its effect. Removing a call whose only role is to not revert removes a check, which cannot make a test fail.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_allowlistRules",
-          "line_aa340fb": 302,
-          "line_6805212": null,
-          "statement": "ghoCoverage.setAllowedBorrowSpoke(attacker, false);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_allowlistRules",
-          "line_aa340fb": 302,
-          "line_6805212": null,
-          "statement": ".setAllowedBorrowSpoke(attacker, false)"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_requestAndCancelRules",
-          "line_aa340fb": 468,
-          "line_6805212": null,
-          "statement": "ghoCoverage.cancelWithdrawal(b);"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_requestAndCancelRules",
-          "line_aa340fb": 468,
-          "line_6805212": null,
-          "statement": ".cancelWithdrawal(b)"
-        }
-      ]
-    },
-    {
       "id": "NE-1147",
       "class": "noise",
       "pattern": "PROTOCOL-CALL-CHECK",
@@ -25064,34 +24456,10 @@
       "locations": []
     },
     {
-      "id": "NE-1191",
-      "class": "noise",
-      "pattern": "STOP-PRANK-OVERWRITTEN",
-      "removals": 2,
-      "reason": "vm.stopPrank() at the end of each loop iteration: the next iteration's vm.startPrank replaces the prank, and after the loop _reportDeficit (CoverageSpokeFixture) starts its own prank of the Spoke and _cover pranks coverageCaller, so no later call runs as the looped address.",
-      "approval": "pending",
-      "locations": [
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_coversOnlyRecordedDeficits",
-          "line_aa340fb": 197,
-          "line_6805212": null,
-          "statement": "vm.stopPrank();"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.PerAsset.unit.t.sol",
-          "test": "test_TEST_199_coversOnlyRecordedDeficits",
-          "line_aa340fb": 197,
-          "line_6805212": null,
-          "statement": ".stopPrank()"
-        }
-      ]
-    },
-    {
       "id": "NE-1194",
       "class": "noise",
       "pattern": "STOP-PRANK-UNREAD",
-      "removals": 22,
+      "removals": 18,
       "reason": "vm.stopPrank() after the last pranked call: every later statement is an assertion or a view call, which gives the same result whoever the caller is, so ending the prank or not changes nothing the test reads.",
       "approval": "pending",
       "locations": [
@@ -25177,34 +24545,6 @@
           "test": "test_TEST_125_addCapIsInWholeTokens",
           "line_aa340fb": 87,
           "line_6805212": 87,
-          "statement": ".stopPrank()"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_fundMovesExactAmountToHub",
-          "line_aa340fb": 125,
-          "line_6805212": null,
-          "statement": "vm.stopPrank();"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_fundMovesExactAmountToHub",
-          "line_aa340fb": 125,
-          "line_6805212": null,
-          "statement": ".stopPrank()"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_requestAndCancelRules",
-          "line_aa340fb": 469,
-          "line_6805212": null,
-          "statement": "vm.stopPrank();"
-        },
-        {
-          "file": "test/unit/CoverageSpoke.unit.t.sol",
-          "test": "test_TEST_293_requestAndCancelRules",
-          "line_aa340fb": 469,
-          "line_6805212": null,
           "statement": ".stopPrank()"
         },
         {

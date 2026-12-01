@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 // The Lend and Hub views on a chain with several Hubs, from rows the snapshot reader reads off the fixture chain:
 // totals add every Hub, the breakdowns keep each Hub apart, the same token on two Hubs has two pages, a Lend page
-// shows its draw-cap coverage, and a Hub a later release step deploys joins the totals once it has code.
+// shows its CDP Spokes' borrow capacity, and a Hub a later release step deploys joins the totals once it has code.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -104,14 +104,12 @@ describe("Lend views across Hubs", () => {
   });
 });
 
-describe("draw-cap coverage", () => {
-  it("shows the CDP Spokes' draw-cap sum, the balance it requires and the funded balance on the Lend page", async () => {
+describe("borrow capacity", () => {
+  it("shows the sum of the CDP Spokes' draw caps on the Lend page", async () => {
     const w = worldOf(await read(fixtureHubsChain.start));
-    const value = (id: string) => params(w, HUB_A).find((p) => p.id === id)!.value;
-    // CDP A's draw cap of 4,000,000 USDC at the fake RiskModule's 5 % needs 200,000 USDC, the First-Loss Reserve's balance.
-    expect([value("borrowCapacity"), value("coverageRequired"), value("firstLoss"), value("coverageBound")]).toEqual(["4,000,000 USDC", "200,000 USDC", "200,000 USDC", "Holds"]);
-    // Hub B's USDC has no First-Loss Reserve, so no coverage figures.
-    expect(params(w, HUB_B).find((p) => p.id === "coverageRequired")!.value).toBe("—");
+    const borrow = (hub: string) => params(w, hub).find((p) => p.id === "borrowCapacity")!.value;
+    // Hub A USDC: CDP A's 4,000,000. Hub B USDC: CDP B's 3,000,000 and CDP A's 1,000,000.
+    expect([borrow(HUB_A), borrow(HUB_B)]).toEqual(["4,000,000 USDC", "4,000,000 USDC"]);
     expect(hubSummary(w.hubsByKey.get(`1:${HUB_B}`)!, "Core", w.hubAssets)).toMatchObject({ label: "Core", cdpSpokes: [CDP_B] });
   });
 
@@ -135,7 +133,7 @@ describe("a Hub a later release step deploys", () => {
     const after = totalsOf(w);
     expect(after.hubCount).toBe(3);
     const c = after.byHub.find((h) => h.hub === HUB_C)!;
-    // Hub C's USDC: 2,050,000 added, the DAO deficit offset's 50,000 included.
+    // Hub C's USDC: 2,050,000 added.
     expect(c).toMatchObject({ label: "Edge", slug: "ethereum-edge", tier: 3, lendAssets: 1, suppliedUsd: 2_050_000, borrowedUsd: 500_000 });
     expect(after.suppliedUsd).toBeCloseTo(before.suppliedUsd + 2_050_000, 6);
     expect(after.byToken.find((x) => x.symbol === "USDC")!.hubs.map((h) => h.label)).toEqual(["Stable", "Core", "Edge"]);

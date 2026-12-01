@@ -88,8 +88,7 @@ interface ILendSpoke {
 /// - `AvanaBootstrapSupply` (test networks): the DAO treasury's bootstrap supply of each Lend Spoke, from the executor.
 /// - `AvanaFlashBorrowers` (Aave V3): `FLASH_BORROWER` for Avana's operator FlashLiquidators (`avana.json`).
 /// @dev On Ethereum and Base the script writes the payloads' actions only (`aip-<name>.json`) for the AIP author; on
-/// test networks it deploys and executes them as the PayloadsController stand-in. First-Loss Reserves and the DAO
-/// deficit offsets are registered by their own AIP (`08_AaveLossLayersPayload`) once they are deployed.
+/// test networks it deploys and executes them as the PayloadsController stand-in.
 contract AaveDeploymentPayload is AavePayloads {
     string internal cfg;
     address internal executor;
@@ -171,13 +170,8 @@ contract AaveDeploymentPayload is AavePayloads {
         address configurator = _addr(cfg, ".aave.spokeConfigurator");
         address guardian = _addr(cfg, ".governance.aaveProtocolGuardian");
         uint64 role = uint64(vm.parseJsonUint(cfg, ".aavePayload.guardianRole"));
-        // Outside Aave V4's role ranges (0-499, aave-v4 Roles.sol) and apart from Avana's loss-layer roles.
-        require(
-            role >= 500 && role != vm.parseJsonUint(cfg, ".aavePayload.lossLayerRoles.coverageRole")
-                && role != vm.parseJsonUint(cfg, ".aavePayload.lossLayerRoles.reserveAdminRole")
-                && role != vm.parseJsonUint(cfg, ".aavePayload.lossLayerRoles.withdrawRole"),
-            "aavePayload.guardianRole: outside 0-499 and not a loss-layer role"
-        );
+        // Outside Aave V4's role ranges (0-499, aave-v4 Roles.sol).
+        require(role >= 500, "aavePayload.guardianRole: outside 0-499");
         IGuardianAccessViews v = IGuardianAccessViews(am);
         if (!v.isRoleLabeled(role)) {
             _roleUpdate(

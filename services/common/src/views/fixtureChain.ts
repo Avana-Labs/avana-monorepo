@@ -3,7 +3,7 @@
 // Test data only: an in-memory chain that answers the snapshot reader's view calls the way the contracts do, so the
 // tests run the real reader (snapshot.ts, discovery.ts) end to end. It holds Hubs with their assets and Spokes, Lend
 // Spokes with their oracles, CDP Spokes with their oracles and debt reserves, the markets (the RiskModule's records,
-// their LPOracles and vault-token reserves), the RiskModule's draw-cap coverage and the First-Loss Reserves' balances.
+// their LPOracles and vault-token reserves).
 // A call to an address or function the chain does not hold fails, as it reverts on chain.
 
 import type { CallResult, ContractCall, ViewClient } from "./client.ts";
@@ -28,8 +28,6 @@ export interface FakeAsset {
   readonly liquidity: bigint;
   readonly drawnRateRay: bigint;
   readonly slices: readonly FakeSlice[];
-  /** The First-Loss Reserve of (Hub, asset): a Spoke of the asset whose added amount is its funded balance. */
-  readonly firstLossReserve?: Address;
 }
 
 export interface FakeHub {
@@ -97,41 +95,12 @@ const eq = (a: unknown, b: string) => String(a).toLowerCase() === b.toLowerCase(
 
 class CallFailed extends Error {}
 
-/** The coverage ratio of the fake RiskModule: 5 %. */
-export const FAKE_COVERAGE_RATIO_BPS = 500n;
-const MAX_SPOKE_CAP = 2n ** 40n - 1n;
-
-/**
- * `RiskModule.coverage(hub, asset)`: the live draw caps of every CDP Spoke with a debt reserve of the asset on the Hub
- * (an unbounded cap counts 2^128), the balance they require at `FAKE_COVERAGE_RATIO_BPS` and the First-Loss Reserve's
- * funded balance.
- */
-function coverage(c: FakeChain, hub: unknown, asset: unknown): { drawCapSum: bigint; required: bigint; funded: bigint } {
-  const h = c.hubs.find((x) => eq(hub, x.hub));
-  const a = h?.assets.find((x) => eq(asset, x.underlying));
-  if (!a) return { drawCapSum: 0n, required: 0n, funded: 0n };
-  const spokes = c.cdpSpokes.filter((s) => s.debtReserves.some((r) => eq(hub, r.hub) && eq(asset, r.asset)));
-  const drawCapSum = spokes.reduce((acc, s) => {
-    const cap = BigInt(a.slices.find((x) => x.spoke === s.spoke)?.drawCap ?? 0);
-    return acc + (cap === MAX_SPOKE_CAP ? 2n ** 128n : cap);
-  }, 0n);
-  const needed = drawCapSum * 10n ** BigInt(a.decimals) * FAKE_COVERAGE_RATIO_BPS;
-  const required = (needed + 9_999n) / 10_000n;
-  return { drawCapSum, required, funded: fundedOf(c, a) };
-}
-
-const fundedOf = (_c: FakeChain, a: FakeAsset) => (a.firstLossReserve ? (a.slices.find((x) => x.spoke === a.firstLossReserve)?.added ?? 0n) : 0n);
-
 /** The view the chain answers for one call; throws `CallFailed` when the contract would refuse the call. */
 function answer(c: FakeChain, call: ContractCall): unknown {
   const at = call.address.toLowerCase();
   const args = call.args ?? [];
   const fn = call.functionName;
   if (at === c.riskModule) {
-    if (fn === "coverage") {
-      const cov = coverage(c, args[0], args[1]);
-      return [cov.drawCapSum, cov.required, cov.funded];
-    }
     if (fn === "getMarket") {
       const m = c.markets.find((x) => x.marketId === args[0]);
       if (!m) throw new CallFailed("MarketNotListed");
@@ -247,8 +216,6 @@ function answer(c: FakeChain, call: ContractCall): unknown {
   if (vault && fn === "symbol") return `av-${vault.marketId}`;
   const token = c.hubs.flatMap((h) => h.assets).find((a) => a.underlying === at);
   if (token && fn === "decimals") return token.decimals;
-  const layer = c.hubs.flatMap((h) => h.assets).find((a) => a.firstLossReserve === at);
-  if (layer && fn === "fundedBalance") return fundedOf(c, layer);
   if (at === c.rateStrategy && fn === "getInterestRateData") return { optimalUsageRatio: 8_000, baseDrawnRate: 0, rateGrowthBeforeOptimal: 400, rateGrowthAfterOptimal: 6_000 };
   throw new CallFailed(`${fn} on ${at}`);
 }

@@ -54,7 +54,7 @@ if (arg("phase") === "prepare") {
     const r = { ...template, spoke: m.spoke, riskModule: m.riskModule, debtReserveId: Number(m.debtReserveId) };
     assert.equal(await e.read(r.umbrella, umbrellaAbi, 'isSpokeCovered', [r.hub, BigInt(r.assetId), r.spoke]), false);
     const debtConfig = await e.read(m.riskModule, riskModuleAbi, 'getDebtReserve', [m.spoke, m.debtReserveId]);
-    assert(isAddressEqual(debtConfig.firstLossReserve, zeroAddress), 'Launch required a legacy reserve');
+    assert(!isAddressEqual(debtConfig.hub, zeroAddress), 'debt reserve not registered');
     const owner = `0x${(0xbc01n + BigInt(index++)).toString(16).padStart(40, '0')}` as Address;
     const position = await e.mintPosition(m, owner, 50_000n);
     const account = await e.pledge(m, owner, position);

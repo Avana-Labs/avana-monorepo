@@ -17,7 +17,6 @@
 #                                 LiquidationModule, AaveAdapter, FlashloanRepay, operator FlashLiquidators), every
 #                                 role, the admin handed to the DAO (Aave governance executor)
 #   06-aave-deployment-aip        AAVE  debt assets, Lend and CDP Spokes, bootstrap supply, FLASH_BORROWER
-#   Steps 07 and 08 are explicit legacy reserve rehearsals, not launch prerequisites.
 #   09-listing-setup              CDP Spokes, approved debt reserves, default fee recipient and keepers (timelock)
 #   09-execute-listing-setup
 #   09-listing-markets            listPool: each pool as a Full range and a Custom range market (timelock)
@@ -70,9 +69,6 @@ case "$step" in
   02-test-world) script=02_DeployWorld.s.sol ;;
   03-avana) script=03_DeployAvana.s.sol ;;
   06-aave-deployment-aip) script=06_AaveDeploymentPayload.s.sol ;;
-  07-deploy-first-loss-reserves) script=07_DeployFirstLossReserves.s.sol; envs+=(AVANA_COVERAGE_STEP=deploy) ;;
-  08-aave-loss-layers-aip) script=08_AaveLossLayersPayload.s.sol ;;
-  07-fund-first-loss-reserves) script=07_DeployFirstLossReserves.s.sol; envs+=(AVANA_COVERAGE_STEP=fund) ;;
   09-listing-setup) script=09_ListMarkets.s.sol; envs+=(AVANA_LISTING_STEP=setup); schedule=1 ;;
   09-execute-listing-setup) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=listing-setup) ;;
   09-listing-markets) script=09_ListMarkets.s.sol; envs+=(AVANA_LISTING_STEP=markets); schedule=1 ;;
