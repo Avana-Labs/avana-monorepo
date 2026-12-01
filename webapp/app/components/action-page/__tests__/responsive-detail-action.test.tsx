@@ -4,6 +4,8 @@ const state = vi.hoisted(() => ({ desktop: true, session: null as object | null 
 vi.mock("@/app/lib/use-media-query", () => ({ useMediaQuery: () => state.desktop }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useOptionalAvanaSessions: () => state.session }))
 vi.mock("@/app/components/action-page/action-page-launch-cta", () => ({
+  // A plain anchor stands in for the launch CTA in this mock.
+  // eslint-disable-next-line @next/next/no-html-link-for-pages
   ActionPageLaunchCta: () => <a href="/actions/borrow/borrow">Borrow</a>,
 }))
 import { ResponsiveDetailAction } from "../responsive-detail-action"

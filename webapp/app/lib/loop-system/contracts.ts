@@ -1,4 +1,4 @@
-import type { Address, Hex } from "viem"
+import type { Address } from "viem"
 import type { LoopRouterCall } from "./chain"
 
 export type LoopActionType = "loop" | "deleverage" | "close"
