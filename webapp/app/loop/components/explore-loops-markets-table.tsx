@@ -26,7 +26,6 @@ import { CarouselArrowButtons } from "@/app/components/carousel-arrow-buttons"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
 import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
-import { useCurrency } from "@/app/lib/currency/use-currency"
 import { MarketFiltersBar, MarketFiltersEmptyState } from "@/app/lib/ui/market-filters"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import {
@@ -140,16 +139,6 @@ function formatTrendingLeverageLabel(maxLeverageLabel: string) {
   if (!Number.isFinite(value)) return maxLeverageLabel.toUpperCase()
   const compact = Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, "")
   return `${compact}X`
-}
-
-function parseCompactUsdLabel(value?: string) {
-  if (!value) return null
-  const match = value.trim().match(/^\$?([\d,.]+)([KMB])?$/i)
-  if (!match) return null
-  const amount = Number.parseFloat(match[1].replace(/,/g, ""))
-  if (!Number.isFinite(amount)) return null
-  const suffix = match[2]?.toUpperCase()
-  return amount * (suffix === "B" ? 1e9 : suffix === "M" ? 1e6 : suffix === "K" ? 1e3 : 1)
 }
 
 function resolveMarketIdFromHref(href: string) {
@@ -341,7 +330,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, trendingSnapshots }: 
   )
 }
 
-// Fits the 1152px content column like the Borrow table; capacity filled stays on the detail page.
+// Fits the 1152px content column like the Borrow table; capacity filled and liquidity stay on the detail page.
 const LOOP_TABLE_LAYOUT = tableColumnLayout([
   "index",
   "identity", // Collateral: the LP pair, its band and fee type
@@ -349,7 +338,6 @@ const LOOP_TABLE_LAYOUT = tableColumnLayout([
   "metric", // Max leverage
   "compact", // Net APY
   "compact", // Borrow APY
-  "metric", // Liquidity
   "action",
 ])
 
@@ -448,9 +436,6 @@ function LoopMarketsSection({ title, rows }: { title: string; rows: LoopPageData
                 <th className={cn(TABLE_HEADER_CELL, "px-4")}>
                   {sortHeader("borrowApy", t("Borrow APY"), t("Annualized cost to borrow the debt asset."))}
                 </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader("points", t("Liquidity"), t("Amount still available to borrow from this market."))}
-                </th>
                 <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
                   <span className="sr-only">{t("Quick actions")}</span>
                 </th>
@@ -494,7 +479,6 @@ const LoopTableRow = React.memo(function LoopTableRow({
 }) {
   const router = useRouter()
   const { t } = useTranslation()
-  const { compact } = useCurrency()
   const hasNegativeApy = isNegativeLoopApy(row.apy)
 
   return (
@@ -541,33 +525,6 @@ const LoopTableRow = React.memo(function LoopTableRow({
         <CellLink href={row.href} className={cn("block font-data", TABLE_CELL_NUMERIC)}>
           {row.borrowApy}
         </CellLink>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        {row.waitlistHref ? (
-          <div className="inline-flex items-center">
-            <Button asChild size="sm" className="h-6 rounded-xs px-2.5 text-[11px]">
-              <a href={row.waitlistHref} target="_blank" rel="noreferrer">
-                {t("Join waitlist")}
-              </a>
-            </Button>
-          </div>
-        ) : (
-          <CellLink href={row.href} className="block text-foreground">
-            <span className={cn("block", TABLE_CELL_NUMERIC)}>
-              {row.availablePrimary ??
-                (parseCompactUsdLabel(row.points) == null
-                  ? (row.points ?? "—")
-                  : compact(parseCompactUsdLabel(row.points) as number))}
-            </span>
-            {row.availableSecondary ? (
-              <span className={cn("block tabular-nums", TABLE_CELL_SECONDARY)}>
-                {parseCompactUsdLabel(row.availableSecondary) == null
-                  ? row.availableSecondary
-                  : compact(parseCompactUsdLabel(row.availableSecondary) as number)}
-              </span>
-            ) : null}
-          </CellLink>
-        )}
       </td>
       <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
         <HoverActionGroup className="gap-2">
