@@ -1,0 +1,209 @@
+import { describe, expect, it } from "vitest"
+import {
+  LOOP_PROTOCOL_MIN_HEALTH_FACTOR,
+  loopFeeModeOf,
+  loopMarketsFromRow,
+  loopMarketSlug,
+  parseLoopMarketSlug,
+  loopMarketsFromRows,
+  loopMaxLeverageFromLtv,
+  loopPositionCashflowUsd,
+  type ServerLoopMarketDetail,
+  type ServerLoopMarketRow,
+} from "@/app/lib/loop-system/data"
+import { buildLoopMarketDetail, buildLoopMarketRates, buildLoopQuickStats } from "@/app/lib/loop-system/detail"
+import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
+
+const USDC = "0x00000000000000000000000000000000000000c1"
+const USDT = "0x00000000000000000000000000000000000000c2"
+const GHO = "0x00000000000000000000000000000000000000c3"
+
+const row: ServerLoopMarketRow = {
+  chainId: 1,
+  integrationId: 4,
+  marketId: "7",
+  slug: "v4-usdc-usdt",
+  name: "USDC / USDT",
+  kind: "custom-range",
+  active: true,
+  poolId: `0x${"11".repeat(32)}`,
+  hook: "0x00000000000000000000000000000000000000f4",
+  pair: { tokens: [USDC, USDT], symbols: ["USDC", "USDT"], decimals: [6, 6] },
+  feeType: "dynamic-stable-pair",
+  feePips: null,
+  tvlUsd: 1_000_000,
+  swapFeeAprPct: 8,
+  donations24hUsd: 12,
+  borrow: [
+    { reserveId: "9", asset: GHO, symbol: "GHO", borrowApyPct: 1 },
+    { reserveId: "3", asset: USDT, symbol: "USDT", borrowApyPct: 6 },
+    { reserveId: "2", asset: USDC, symbol: "USDC", borrowApyPct: 5 },
+  ],
+  borrowApyPct: 1,
+  maxLtvPct: 80,
+  band: { lower: -100, upper: 100 },
+}
+
+describe("loop markets from services/convex", () => {
+  it("borrows the cheapest pool-token reserve and derives leverage and net APY", () => {
+    const markets = loopMarketsFromRow(row)
+    // One Loop market per pool token the market lends; GHO is not a pool token, so it gives none.
+    expect(markets.map((entry) => entry.id)).toEqual(["v4-usdc-usdt--usdt", "v4-usdc-usdt--usdc"])
+    const market = markets.find((entry) => entry.debt.symbol === "USDC")!
+    expect(market.debt).toMatchObject({ reserveId: "2", symbol: "USDC", decimals: 6, borrowApy: 0.05 })
+    expect(market.poolSlug).toBe("v4-usdc-usdt")
+    expect(market.pairLabel).toBe("USDC / USDT")
+    expect(market.feeMode).toBe("stable")
+    expect(market.collateralFactor).toBe(0.8)
+    expect(market.maxLeverage).toBeCloseTo(5, 9)
+    expect(market.minHealthFactor).toBe(LOOP_PROTOCOL_MIN_HEALTH_FACTOR)
+    // Swap fees on 5x the equity minus interest on 4x: 0.08 × 5 − 0.05 × 4.
+    expect(market.netApyAtMax).toBeCloseTo(0.2, 9)
+    expect(market.availableLiquidityUsd).toBeNull()
+    expect(market.liquidationThreshold).toBeUndefined()
+    expect(market.tickLower).toBe(-100)
+  })
+
+  it("leaves out a market with no pool-token debt reserve", () => {
+    const noDebt = { ...row, borrow: [{ reserveId: "9", asset: GHO, symbol: "GHO", borrowApyPct: 1 }] }
+    expect(loopMarketsFromRow(noDebt)).toEqual([])
+    expect(loopMarketsFromRows([noDebt, row])).toHaveLength(2)
+  })
+
+  it("takes the pool and debt figures from the Borrow data", () => {
+    const [usdt] = loopMarketsFromRow(row, {
+      pool: { tvlUsd: 2_000_000, spoke: "spoke-a" },
+      assets: [{ symbol: "USDT", borrowApr: 4, availableUsd: 750_000, utilization: 60, spokeId: "spoke-a" }],
+    })
+    expect(usdt).toMatchObject({ tvlUsd: 2_000_000, availableLiquidityUsd: 750_000, utilizationPct: 60 })
+    expect(usdt!.debt.borrowApy).toBeCloseTo(0.04, 9)
+  })
+
+  it("round-trips the market slug", () => {
+    expect(parseLoopMarketSlug(loopMarketSlug("v4-usdc-usdt", "USDC"))).toEqual({
+      poolSlug: "v4-usdc-usdt",
+      debtSymbol: "usdc",
+    })
+    expect(parseLoopMarketSlug("v4-usdc-usdt")).toBeNull()
+  })
+
+  it("reads the pool's fee mode: StablePair for pegged pairs, VolatilePair otherwise", () => {
+    expect(loopFeeModeOf("dynamic-stable-pair")).toBe("stable")
+    expect(loopFeeModeOf("stable")).toBe("stable")
+    expect(loopFeeModeOf("volatile")).toBe("volatile")
+    expect(loopMarketsFromRow({ ...row, feeType: "volatile" as never })[0]!.feeMode).toBe("volatile")
+  })
+
+  it("caps leverage from the max LTV at the action ceiling", () => {
+    expect(loopMaxLeverageFromLtv(0.9)).toBeCloseTo(10, 9)
+    expect(loopMaxLeverageFromLtv(0.95)).toBe(10)
+    expect(loopMaxLeverageFromLtv(0)).toBe(1)
+  })
+})
+
+describe("loop position cash flow", () => {
+  it("values each part apart at the given prices", () => {
+    const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
+    const cashflow = loopPositionCashflowUsd(
+      {
+        position: { pledgedAt: 1_700_000_000_000 } as never,
+        ledger: {
+          collected: ["0", "0"],
+          donations: ["1000000", "0"],
+          donatesUnverified: 1,
+          executionCosts: { swapFees: ["0", "500000"], gasWei: "1000000000000000" },
+          loops: 1,
+          unwinds: 0,
+          debt: [{ reserveId: "2", borrowed: "10000000000", repaid: "2000000000" }],
+          deficitReported: false,
+          riskPremiumBps: 2000,
+        },
+        cashflow: {
+          swapFeesEarned: ["3000000", "4000000"],
+          donationsReceived: ["1000000", "0"],
+          borrowInterest: [
+            {
+              reserveId: "2",
+              currentDebt: "8040000000",
+              accrued: "40000000",
+              projectedPerYear: "482400000",
+              projectedApyPct: 6,
+            },
+          ],
+          executionCosts: { swapFees: ["0", "500000"], gasWei: "1000000000000000" },
+        },
+      },
+      market,
+      { token0: 1, token1: 1, eth: 3_000 },
+    )!
+    expect(cashflow.swapFeesUsd).toBeCloseTo(7, 9)
+    expect(cashflow.donationsUsd).toBeCloseTo(1, 9)
+    expect(cashflow.donationsVerified).toBe(false)
+    expect(cashflow.borrowInterestUsd).toBeCloseTo(40, 9)
+    expect(cashflow.debtPrincipalUsd).toBeCloseTo(8_000, 9)
+    // 0.5 USDT of loop swap fees plus 0.001 ETH of gas at $3,000.
+    expect(cashflow.executionCostsUsd).toBeCloseTo(3.5, 9)
+    expect(cashflow.projectedInterestApyPct).toBe(6)
+  })
+
+  it("is null until the live reads were passed", () => {
+    const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
+    expect(loopPositionCashflowUsd({ cashflow: null } as never, market, { token0: 1, token1: 1, eth: null })).toBeNull()
+  })
+})
+
+describe("loop market detail", () => {
+  const detailDoc: ServerLoopMarketDetail = {
+    ...row,
+    feePolicy: { referenceTick: "0" },
+    swapFeeApr30dPct: 7.5,
+    donations30dUsd: 300,
+    donatesUnverified30d: 2,
+    recentExecutions: [
+      {
+        kind: "loop",
+        txHash: `0x${"ab".repeat(32)}`,
+        blockNumber: "10",
+        at: 1_700_000_000_000,
+        liquidityDelta: "1000",
+        borrowed: "2500000000",
+        repaid: "0",
+        swappedIn: "1250000000",
+        swappedOut: "1249000000",
+        refundedDebtToken: "0",
+        refundedOtherToken: "0",
+        finalDebt: "2500000000",
+        healthFactorWad: "1500000000000000000",
+      },
+    ],
+  }
+
+  it("builds the page from loop.market without inventing figures", () => {
+    const detail = buildLoopMarketDetail(detailDoc, "usdc")!
+    expect(detail.cashflow).toEqual({
+      swapFeeApr: 0.075,
+      borrowApr: 0.05,
+      donationsUsd30d: 300,
+      swapFeesUsd30d: null,
+      donationsUnverified30d: 2,
+    })
+    expect(detail.transactions).toEqual([
+      expect.objectContaining({ kind: "loop", amountLabel: "2,500 USDC", tokenSymbol: "USDC" }),
+    ])
+    expect(detail.hero.contract?.explorerHref).toBeNull()
+    const t = (key: string) => key
+    expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).map((stat) => stat.value)).toEqual([
+      "$1000000",
+      "8.00%",
+      "7.50%",
+      "$12",
+    ])
+    expect(buildLoopMarketRates(detail, t).find((stat) => stat.id === "feeType")?.value).toBe("Stable fee (StablePair)")
+  })
+
+  it("fills the static copy with the market", () => {
+    const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
+    expect(loopAboutDescription(market)).toContain("Loop USDC / USDT levers")
+    expect(loopFaqs(market)[0]!.answer).toContain("borrows USDC against your pledged USDC / USDT position")
+  })
+})

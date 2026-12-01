@@ -10,3 +10,18 @@ describe("market snapshot hydrator price source", () => {
     expect(source).toMatch(/scope\.marketSnapshots \? \{\} : "skip"/)
   })
 })
+
+describe("Loop runtime scope", () => {
+  it("opens the wallet session and the Loop markets on Loop pages and actions only", async () => {
+    const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
+    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop/loop", "/actions/loop/close"]) {
+      expect(resolveProductRuntimeScope(path)).toMatchObject({
+        walletSession: true,
+        loopMarkets: true,
+        swapTransactions: false,
+      })
+    }
+    expect(resolveProductRuntimeScope("/borrow").loopMarkets).toBe(false)
+    expect(resolveProductRuntimeScope("/loopy").loopMarkets).toBe(false)
+  })
+})

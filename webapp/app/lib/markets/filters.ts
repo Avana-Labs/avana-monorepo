@@ -50,19 +50,43 @@ export function chainFilterId(chainId: number | undefined): ChainId | null {
 export function hubFilterOptions(items: readonly FilterableItem[]): FilterOption[] {
   const byId = new Map<string, FilterOption>()
   for (const item of items) {
-    if (item.hub && !byId.has(item.hub)) byId.set(item.hub, { id: item.hub, label: item.hubLabel || item.hub, brand: true })
+    if (item.hub && !byId.has(item.hub))
+      byId.set(item.hub, { id: item.hub, label: item.hubLabel || item.hub, brand: true })
   }
   return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label, "en"))
 }
 
 // ----- Markets ---------------------------------------------------------------
 
-const categoryOptions = (product: "lend"): ReadonlyArray<FilterOption<MarketCategory>> =>
+const categoryOptions = (product: "lend" | "loop"): ReadonlyArray<FilterOption<MarketCategory>> =>
   CATEGORY_CHIPS[product]
     .filter((chip): chip is { id: MarketCategory; label: string } => chip.id !== "all")
     .map((chip) => ({ id: chip.id, label: chip.label }))
 
 export const LEND_MARKET_OPTIONS = categoryOptions("lend")
+export const LOOP_MARKET_OPTIONS = categoryOptions("loop")
+
+/**
+ * The Markets facets a loop belongs to, from its pool legs and its debt asset: a BTC or ETH loop when any leg is,
+ * a Forex loop when every leg is a stablecoin, a Smart loop when every leg is one family.
+ */
+export function loopCategories(symbols: readonly string[]): MarketCategory[] {
+  const families = symbols.map((symbol) => categorizeMarket(symbol))
+  const categories = new Set<MarketCategory>()
+  if (families.includes("btc")) categories.add("btc")
+  if (families.includes("eth")) categories.add("eth")
+  if (families.length > 0 && families.every((family) => family === "forex")) categories.add("forex")
+  if (families.includes("utility")) categories.add("utility")
+  const first = families[0]
+  if (
+    first &&
+    families.every((family) => family === first) &&
+    (first === "eth" || first === "forex" || first === "btc")
+  ) {
+    categories.add("smart")
+  }
+  return [...categories]
+}
 
 /** The DEX (AMM protocol) a CDP Spoke accepts LP positions from. */
 export type BorrowMarketId = "uniswap-v2" | "uniswap-v3" | "uniswap-v4" | "aerodrome-slipstream"
@@ -197,7 +221,12 @@ export function activeFilterCount(state: MarketFilterState): number {
 
 // ----- Row adapters ----------------------------------------------------------
 
-export function lendFilterItem(row: { symbol: string; hub: string; hubLabel?: string; chainId?: number }): FilterableItem {
+export function lendFilterItem(row: {
+  symbol: string
+  hub: string
+  hubLabel?: string
+  chainId?: number
+}): FilterableItem {
   const { symbol } = row
   const chain = chainFilterId(row.chainId)
   return {
@@ -206,6 +235,29 @@ export function lendFilterItem(row: { symbol: string; hub: string; hubLabel?: st
     ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
     markets: [categorizeMarket(symbol)],
     assets: [symbol.toUpperCase()],
+  }
+}
+
+/** A Loop row: the pool's legs ("USDC / USDT") and the debt asset. */
+export function loopFilterItem(row: {
+  protocol: string
+  asset: string
+  hub?: string
+  hubLabel?: string
+  chainId?: number
+}): FilterableItem {
+  const legs = row.protocol
+    .split("/")
+    .map((leg) => leg.trim())
+    .filter(Boolean)
+  const symbols = [...new Set([...legs, row.asset.trim()].map((symbol) => symbol.toUpperCase()))]
+  const chain = chainFilterId(row.chainId)
+  return {
+    chains: chain ? [chain] : row.chainId ? [] : MARKET_CHAINS,
+    hub: row.hub ?? "",
+    ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
+    markets: loopCategories(symbols),
+    assets: symbols,
   }
 }
 

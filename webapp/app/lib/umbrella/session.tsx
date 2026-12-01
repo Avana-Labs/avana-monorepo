@@ -121,10 +121,17 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       setTransaction(status)
       try {
         const chain = await import("./chain")
-        const hash = await chain.sendUmbrellaAction(entry.deployments[0], account, action, amount, (hash) => {
-          status = { ...status, hash, phase: "pending" }
-          setTransaction(status)
-        })
+        const hash = await chain.sendUmbrellaAction(
+          entry.deployments[0],
+          account,
+          action,
+          amount,
+          (hash) => {
+            status = { ...status, hash, phase: "pending" }
+            setTransaction(status)
+          },
+          BigInt(entry.market?.priceUsd8 ?? 0),
+        )
         setTransaction({ ...status, hash, phase: "confirmed" })
         return true
       } catch (error) {

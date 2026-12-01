@@ -1,12 +1,23 @@
 import { encodeFunctionData, isAddress, parseAbi, zeroAddress, type Address, type Hex } from "viem"
 import { quoteFee } from "@/convex/lib/fees"
-import { buildActionBatch, sendActionBatch, type BatchChain, type BatchWallet, type Call } from "@/app/lib/fees/fee-batch"
+import {
+  buildActionBatch,
+  sendActionBatch,
+  type BatchChain,
+  type BatchWallet,
+  type Call,
+} from "@/app/lib/fees/fee-batch"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { frontendFeeAmount, frontendFeeRules, type FeeAction, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/swap-system/swap-execution"
 import type { ChainBorrowRefs, ChainMarketRef, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import type { ChainDebtReserveRef } from "@/app/lib/borrow-system/chain-positions"
-import type { ActionResult, TransactionActionType, TransactionIntent, TransactionPreview } from "@/app/lib/borrow-system/contracts"
+import type {
+  ActionResult,
+  TransactionActionType,
+  TransactionIntent,
+  TransactionPreview,
+} from "@/app/lib/borrow-system/contracts"
 import { lensAccountAbi } from "@/app/lib/borrow-system/lens-account-abi"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { currentCollateralValueUsd6, currentDebtValueUsd6 } from "@/app/lib/borrow-system/model"
@@ -44,7 +55,13 @@ const PLEDGE_SHORTFALL_BPS = 100n
 
 /** What sending reads from the account's chain. */
 export type BorrowChain = {
-  readContract(args: { address: Address; abi: readonly unknown[]; functionName: string; args?: readonly unknown[]; account?: Address }): Promise<unknown>
+  readContract(args: {
+    address: Address
+    abi: readonly unknown[]
+    functionName: string
+    args?: readonly unknown[]
+    account?: Address
+  }): Promise<unknown>
   latestBlockTimestamp(): Promise<bigint>
   batchChain(parameterStore: Address): BatchChain
   waitForReceipt(hash: Hex): Promise<"success" | "reverted">
@@ -120,10 +137,10 @@ export function pickCovering<T>(items: readonly T[], value: (item: T) => bigint,
   return null
 }
 
-/** The LP-value fee of a pledge or a collateral withdrawal, paid in the market's debt stablecoin (USDC first). */
+/** The USD-value fee of a pledge, a collateral withdrawal or an LP fee claim, paid in the market's debt stablecoin (USDC first). */
 function lpFee(
   deps: BorrowExecutionDeps,
-  action: "pledge" | "withdrawCollateral",
+  action: "pledge" | "withdrawCollateral" | "claimFees",
   valueUsd6: bigint,
   refs: ChainBorrowRefs,
   chainId: number,
@@ -136,13 +153,19 @@ function lpFee(
   if (!stable || valueUsd6 <= 0n) return { fee: 0n, feeToken: zeroAddress }
   const quote = quoteFee(deps.rules ?? frontendFeeRules(), {
     action,
-    basis: { kind: "lpValue", valueUsd8: valueUsd6 * 100n, decimals: stable.decimals, priceUsd8: BigInt(stable.priceUsd8!) },
+    basis: {
+      kind: "lpValue",
+      valueUsd8: valueUsd6 * 100n,
+      decimals: stable.decimals,
+      priceUsd8: BigInt(stable.priceUsd8!),
+    },
     gas: NO_GAS,
   })
   return { fee: quote.feeAmount, feeToken: stable.asset as Address }
 }
 
-const lensOf = (refs: ChainBorrowRefs, chainId: number) => refs.lenses.find((l) => l.chainId === chainId)?.lens as Address | undefined
+const lensOf = (refs: ChainBorrowRefs, chainId: number) =>
+  refs.lenses.find((l) => l.chainId === chainId)?.lens as Address | undefined
 
 /**
  * The LP NFTs a pledge of `amountUsd6` in the market `poolSlug` takes: only `positionKey`'s when given, else whole NFTs
@@ -155,9 +178,11 @@ export function selectPledgeLps(
   amountUsd6: bigint,
   positionKey?: string,
 ): PledgeableLp[] | null {
-  const owned = lps.filter((lp) =>
-    lp.chainId === market.chainId && lp.marketId === market.marketId &&
-    (market.integrationId === undefined || lp.integrationId === market.integrationId),
+  const owned = lps.filter(
+    (lp) =>
+      lp.chainId === market.chainId &&
+      lp.marketId === market.marketId &&
+      (market.integrationId === undefined || lp.integrationId === market.integrationId),
   )
   if (positionKey) {
     const one = owned.find((lp) => lp.positionKey.toLowerCase() === positionKey.toLowerCase())
@@ -183,7 +208,11 @@ export function pledgePositionKey(
   return picked?.length === 1 ? picked[0]!.positionKey : undefined
 }
 
-async function planPledge(deps: BorrowExecutionDeps, intent: TransactionIntent, refs: ChainBorrowRefs): Promise<PlannedAction> {
+async function planPledge(
+  deps: BorrowExecutionDeps,
+  intent: TransactionIntent,
+  refs: ChainBorrowRefs,
+): Promise<PlannedAction> {
   const market = refs.markets?.find((m) => m.poolSlug === intent.marketId)
   const lens = market ? lensOf(refs, market.chainId) : undefined
   const chain = market ? deps.chain(market.chainId) : null
@@ -196,10 +225,17 @@ async function planPledge(deps: BorrowExecutionDeps, intent: TransactionIntent, 
   const picked = selectPledgeLps(lps, market, intent.amountUsd6, intent.positionKey)
   if (!picked) throw new ActionError("Your LP positions in this market are worth less than this amount.")
 
-  const adapter = (await chain.readContract({ address: lens, abi: LENS_ADDRESSES_ABI, functionName: "ADAPTER" })) as Address
+  const adapter = (await chain.readContract({
+    address: lens,
+    abi: LENS_ADDRESSES_ABI,
+    functionName: "ADAPTER",
+  })) as Address
   const deadline = (await chain.latestBlockTimestamp()) + ACTION_DEADLINE_SECONDS
   const calls: Call[] = picked.flatMap((lp) => [
-    { to: lp.npm as Address, data: encodeFunctionData({ abi: ERC721_ABI, functionName: "approve", args: [lp.lpVault as Address, lp.tokenId] }) },
+    {
+      to: lp.npm as Address,
+      data: encodeFunctionData({ abi: ERC721_ABI, functionName: "approve", args: [lp.lpVault as Address, lp.tokenId] }),
+    },
     {
       to: adapter,
       data: encodeFunctionData({
@@ -210,12 +246,22 @@ async function planPledge(deps: BorrowExecutionDeps, intent: TransactionIntent, 
     },
   ])
   const value = picked.reduce((s, lp) => s + lp.valueUsd6, 0n)
-  return { chainId: market.chainId, lens, feeAction: "pledge", calls, ...lpFee(deps, "pledge", value, refs, market.chainId, market.spoke) }
+  return {
+    chainId: market.chainId,
+    lens,
+    feeAction: "pledge",
+    calls,
+    ...lpFee(deps, "pledge", value, refs, market.chainId, market.spoke),
+  }
 }
 
 type RecordViewLike = { integrationId: number; positionKey: Hex; creditedAfterReconcile: bigint }
 
-async function planWithdrawCollateral(deps: BorrowExecutionDeps, intent: TransactionIntent, refs: ChainBorrowRefs): Promise<PlannedAction> {
+async function planWithdrawCollateral(
+  deps: BorrowExecutionDeps,
+  intent: TransactionIntent,
+  refs: ChainBorrowRefs,
+): Promise<PlannedAction> {
   const id = intent.positionId ? parseCollateralId(intent.positionId) : null
   const ref = id ? refs.accounts.find((a) => a.chainId === id.chainId && a.marketId === id.marketId) : undefined
   const lens = ref ? lensOf(refs, ref.chainId) : undefined
@@ -239,13 +285,20 @@ async function planWithdrawCollateral(deps: BorrowExecutionDeps, intent: Transac
   const valueUsd6 = position && market ? currentCollateralValueUsd6(position, market) : 0n
   const payload = intent.payload?.type === "removeCollateral" ? intent.payload : undefined
   const bps = BigInt(
-    payload?.percentBps ?? (valueUsd6 > 0n && intent.amountUsd6 > 0n ? Number((intent.amountUsd6 * 10_000n) / valueUsd6) : 0),
+    payload?.percentBps ??
+      (valueUsd6 > 0n && intent.amountUsd6 > 0n ? Number((intent.amountUsd6 * 10_000n) / valueUsd6) : 0),
   )
   if (bps <= 0n) throw new ActionError("Enter an amount to withdraw.")
   const picked =
-    bps >= 10_000n ? records : (pickCovering(records, (r) => r.creditedAfterReconcile, (totalUnits * bps) / 10_000n) ?? records)
+    bps >= 10_000n
+      ? records
+      : (pickCovering(records, (r) => r.creditedAfterReconcile, (totalUnits * bps) / 10_000n) ?? records)
 
-  const adapter = (await chain.readContract({ address: lens, abi: LENS_ADDRESSES_ABI, functionName: "ADAPTER" })) as Address
+  const adapter = (await chain.readContract({
+    address: lens,
+    abi: LENS_ADDRESSES_ABI,
+    functionName: "ADAPTER",
+  })) as Address
   const deadline = (await chain.latestBlockTimestamp()) + ACTION_DEADLINE_SECONDS
   const calls: Call[] = picked.map((r) => ({
     to: adapter,
@@ -288,26 +341,49 @@ function targetChainId(intent: TransactionIntent, refs: ChainBorrowRefs): number
   }
 }
 
-async function planBorrow(deps: BorrowExecutionDeps, intent: TransactionIntent, account: Address, refs: ChainBorrowRefs): Promise<PlannedAction> {
+async function planBorrow(
+  deps: BorrowExecutionDeps,
+  intent: TransactionIntent,
+  account: Address,
+  refs: ChainBorrowRefs,
+): Promise<PlannedAction> {
   const ref = refs.accounts.find((a) => a.poolSlug === intent.marketId)
   if (!ref) throw new ActionError("Pledge collateral in this market before borrowing.")
   const reserve = refs.debtReserves.find(
-    (r) => r.chainId === ref.chainId && r.spoke.toLowerCase() === ref.spoke.toLowerCase() && r.assetSlug === intent.assetId,
+    (r) =>
+      r.chainId === ref.chainId && r.spoke.toLowerCase() === ref.spoke.toLowerCase() && r.assetSlug === intent.assetId,
   )
   const lens = refs.lenses.find((l) => l.chainId === ref.chainId)?.lens as Address | undefined
   const chain = deps.chain(ref.chainId)
   if (!reserve || !lens || !chain) throw new ActionError("This asset cannot be borrowed in this market.")
   const amount = usd6ToUnits(intent.amountUsd6, reserve)
   if (amount <= 0n) throw new ActionError("Enter an amount to borrow.")
-  const adapter = (await chain.readContract({ address: lens, abi: LENS_ADDRESSES_ABI, functionName: "ADAPTER" })) as Address
+  const adapter = (await chain.readContract({
+    address: lens,
+    abi: LENS_ADDRESSES_ABI,
+    functionName: "ADAPTER",
+  })) as Address
   const [nonce, latest] = await Promise.all([
-    chain.readContract({ address: adapter, abi: AAVE_ADAPTER_ABI, functionName: "borrowNonce", args: [ref.proxy as Address] }) as Promise<bigint>,
+    chain.readContract({
+      address: adapter,
+      abi: AAVE_ADAPTER_ABI,
+      functionName: "borrowNonce",
+      args: [ref.proxy as Address],
+    }) as Promise<bigint>,
     chain.latestBlockTimestamp(),
   ])
   const data = encodeFunctionData({
     abi: AAVE_ADAPTER_ABI,
     functionName: "borrow",
-    args: [BigInt(ref.marketId), BigInt(reserve.reserveId), amount, account, latest + ACTION_DEADLINE_SECONDS, BORROW_MIN_HEALTH_FACTOR, nonce],
+    args: [
+      BigInt(ref.marketId),
+      BigInt(reserve.reserveId),
+      amount,
+      account,
+      latest + ACTION_DEADLINE_SECONDS,
+      BORROW_MIN_HEALTH_FACTOR,
+      nonce,
+    ],
   })
   const priceUsd8 = reserve.priceUsd8 ? BigInt(reserve.priceUsd8) : 0n
   return {
@@ -320,13 +396,21 @@ async function planBorrow(deps: BorrowExecutionDeps, intent: TransactionIntent, 
   }
 }
 
-async function planRepay(deps: BorrowExecutionDeps, intent: TransactionIntent, account: Address, refs: ChainBorrowRefs): Promise<PlannedAction> {
+async function planRepay(
+  deps: BorrowExecutionDeps,
+  intent: TransactionIntent,
+  account: Address,
+  refs: ChainBorrowRefs,
+): Promise<PlannedAction> {
   const id = intent.debtPositionId ? parseDebtId(intent.debtPositionId) : null
   const ref = id ? refs.accounts.find((a) => a.chainId === id.chainId && a.marketId === id.marketId) : undefined
   const reserve =
     id && ref
       ? refs.debtReserves.find(
-          (r) => r.chainId === id.chainId && r.spoke.toLowerCase() === ref.spoke.toLowerCase() && r.reserveId === id.reserveId,
+          (r) =>
+            r.chainId === id.chainId &&
+            r.spoke.toLowerCase() === ref.spoke.toLowerCase() &&
+            r.reserveId === id.reserveId,
         )
       : undefined
   const lens = ref ? (refs.lenses.find((l) => l.chainId === ref.chainId)?.lens as Address | undefined) : undefined
@@ -340,16 +424,30 @@ async function planRepay(deps: BorrowExecutionDeps, intent: TransactionIntent, a
   if (base <= 0n) throw new ActionError("Enter an amount to repay.")
   const spend = repayAll ? base + (base * REPAY_ALL_BUFFER_BPS) / 10_000n : base
 
-  const adapter = (await chain.readContract({ address: lens, abi: LENS_ADDRESSES_ABI, functionName: "ADAPTER" })) as Address
+  const adapter = (await chain.readContract({
+    address: lens,
+    abi: LENS_ADDRESSES_ABI,
+    functionName: "ADAPTER",
+  })) as Address
   const latest = await chain.latestBlockTimestamp()
   const calls: Call[] = [
-    { to: reserve.asset as Address, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [adapter, spend] }) },
+    {
+      to: reserve.asset as Address,
+      data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [adapter, spend] }),
+    },
     {
       to: adapter,
       data: encodeFunctionData({
         abi: AAVE_ADAPTER_ABI,
         functionName: "repay",
-        args: [account, BigInt(ref.marketId), BigInt(reserve.reserveId), spend, repayAll, latest + ACTION_DEADLINE_SECONDS],
+        args: [
+          account,
+          BigInt(ref.marketId),
+          BigInt(reserve.reserveId),
+          spend,
+          repayAll,
+          latest + ACTION_DEADLINE_SECONDS,
+        ],
       }),
     },
   ]
@@ -406,7 +504,7 @@ function result(
       kind: actionType,
       status,
       requestedAmountUsd6: intent.amountUsd6,
-      executedAmountUsd6: status === "success" ? executedUsd6 ?? intent.amountUsd6 : 0n,
+      executedAmountUsd6: status === "success" ? (executedUsd6 ?? intent.amountUsd6) : 0n,
       simulated: false,
       timestamp,
       hash,
@@ -434,30 +532,62 @@ async function executeCurrentBorrowAction(
   const chain = deps.chain(chainId)!
   const reads = chain.batchChain(zeroAddress)
   const simulation = await reads.simulate(wallet.account, plan.calls)
-  if (simulation?.some((ok) => !ok) || (!simulation && plan.calls.length === 1 && !await reads.callSucceeds(wallet.account, plan.calls[0]!))) {
+  if (
+    simulation?.some((ok) => !ok) ||
+    (!simulation && plan.calls.length === 1 && !(await reads.callSucceeds(wallet.account, plan.calls[0]!)))
+  ) {
     throw new CurrentActionError("The chain rejected this action. Review the position and try again.")
   }
   if (plan.feeAction === null) {
     const hash = await wallet.sendTransaction(plan.calls[0]!)
-    recordSentHashes(deps.recordIntent ?? recordSubmittedIntent, { chainId, wallet: wallet.account, kind: "claimFees", hashes: [hash] })
-    if (await chain.waitForReceipt(hash) !== "success") return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
+    recordSentHashes(deps.recordIntent ?? recordSubmittedIntent, {
+      chainId,
+      wallet: wallet.account,
+      kind: "claimFees",
+      hashes: [hash],
+    })
+    if ((await chain.waitForReceipt(hash)) !== "success")
+      return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
     deps.onConfirmed?.()
     return result(deps, intent, "success", hash, { chainId })
   }
   const collateralChange = plan.after.collateralValueUsd6 - plan.before.collateralValueUsd6
-  const lpFees = plan.feeAction === "pledge" || plan.feeAction === "withdrawCollateral"
-    ? lpFee(deps, plan.feeAction, collateralChange < 0n ? -collateralChange : collateralChange, refs, chainId, plan.spoke)
-    : null
-  const fee = lpFees?.fee ?? (plan.feeReserve
-    ? frontendFeeAmount(plan.feeAction, plan.feeUnits, plan.feeReserve.decimals, deps.rules ?? frontendFeeRules(), BigInt(plan.feeReserve.priceUsd8 ?? "0"))
-    : 0n)
+  const lpFees =
+    plan.feeAction === "pledge" || plan.feeAction === "withdrawCollateral"
+      ? lpFee(
+          deps,
+          plan.feeAction,
+          collateralChange < 0n ? -collateralChange : collateralChange,
+          refs,
+          chainId,
+          plan.spoke,
+        )
+      : plan.feeAction === "claimFees"
+        ? lpFee(deps, "claimFees", plan.feeValueUsd6, refs, chainId, plan.spoke)
+        : null
+  const fee =
+    lpFees?.fee ??
+    (plan.feeReserve
+      ? frontendFeeAmount(
+          plan.feeAction,
+          plan.feeUnits,
+          plan.feeReserve.decimals,
+          deps.rules ?? frontendFeeRules(),
+          BigInt(plan.feeReserve.priceUsd8 ?? "0"),
+        )
+      : 0n)
   const batch = await buildActionBatch({
-    action: plan.feeAction, account: wallet.account, calls: plan.calls, quote: { feeAmount: fee }, feeToken: lpFees?.feeToken ?? plan.feeToken,
+    action: plan.feeAction,
+    account: wallet.account,
+    calls: plan.calls,
+    quote: { feeAmount: fee },
+    feeToken: lpFees?.feeToken ?? plan.feeToken,
     chain: {
       ...reads,
       async readFeeRecipient() {
         const recipient = refs.feeRecipients?.find((r) => r.chainId === chainId)?.recipient
-        if (!recipient || !isAddress(recipient) || recipient === zeroAddress) throw new CurrentActionError("Fee configuration is unavailable.")
+        if (!recipient || !isAddress(recipient) || recipient === zeroAddress)
+          throw new CurrentActionError("Fee configuration is unavailable.")
         return recipient
       },
     },
@@ -471,11 +601,13 @@ async function executeCurrentBorrowAction(
     const receipt = await wallet.waitForCalls(sent.id)
     hash = receipt.hash
     recordSentHashes(recorder, { chainId, wallet: wallet.account, kind: plan.feeAction, hashes: [hash] })
-    if (receipt.status !== "success") return result(deps, intent, "failed", hash ?? "", { chainId, error: "The transaction reverted." })
+    if (receipt.status !== "success")
+      return result(deps, intent, "failed", hash ?? "", { chainId, error: "The transaction reverted." })
   } else {
     for (const sentHash of sent.hashes) {
       hash = sentHash
-      if (await chain.waitForReceipt(hash) !== "success") return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
+      if ((await chain.waitForReceipt(hash)) !== "success")
+        return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
     }
   }
   deps.onConfirmed?.(intent.actionType === "deposit" ? plan.market : undefined, wallet.account)
@@ -494,7 +626,10 @@ async function executeCurrentBorrowAction(
  * whole records, so the amount sent covers the amount asked. Claim and liquidation are not sent from here. Resolves
  * with a failed result (never throws) for anything the chain or the wallet refuses.
  */
-export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: TransactionIntent): Promise<ActionResult> {
+export async function executeBorrowOnChain(
+  deps: BorrowExecutionDeps,
+  intent: TransactionIntent,
+): Promise<ActionResult> {
   const refs = deps.refs(intent.walletId)
   if (!refs) return result(deps, intent, "failed", "", { error: "Your accounts are still loading." })
 
@@ -516,7 +651,11 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
             ? await planPledge(deps, intent, refs)
             : await planWithdrawCollateral(deps, intent, refs)
     const chain = deps.chain(plan.chainId)!
-    const parameterStore = (await chain.readContract({ address: plan.lens, abi: LENS_ADDRESSES_ABI, functionName: "PARAMETER_STORE" })) as Address
+    const parameterStore = (await chain.readContract({
+      address: plan.lens,
+      abi: LENS_ADDRESSES_ABI,
+      functionName: "PARAMETER_STORE",
+    })) as Address
     const batch = await buildActionBatch({
       action: plan.feeAction,
       account: wallet.account,
@@ -550,8 +689,13 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     deps.onConfirmed?.()
     return result(deps, intent, "success", hash ?? "", { chainId })
   } catch (error) {
-    if (isUserRejection(error)) return result(deps, intent, "failed", "", { ...(chainId ? { chainId } : {}), error: "You rejected the transaction." })
-    const message = error instanceof ActionError || error instanceof CurrentActionError ? error.message : "The transaction failed."
+    if (isUserRejection(error))
+      return result(deps, intent, "failed", "", {
+        ...(chainId ? { chainId } : {}),
+        error: "You rejected the transaction.",
+      })
+    const message =
+      error instanceof ActionError || error instanceof CurrentActionError ? error.message : "The transaction failed."
     return result(deps, intent, "failed", "", { ...(chainId ? { chainId } : {}), error: message })
   }
 }

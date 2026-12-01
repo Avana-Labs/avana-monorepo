@@ -7,7 +7,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 
-type HowItWorksTopic = "lend" | "borrow" | "umbrella"
+type HowItWorksTopic = "lend" | "borrow" | "loop" | "umbrella"
 
 type HowItWorksSection = { heading: string; body: string }
 type HowItWorksContent = {
@@ -23,6 +23,25 @@ type HowItWorksContent = {
  * is a separate translation pass — the trigger label itself IS localized.
  */
 const HOW_IT_WORKS: Record<HowItWorksTopic, HowItWorksContent> = {
+  loop: {
+    title: "How Loop works",
+    intro:
+      "Loop levers a pledged Uniswap v4 LP position in one transaction: it borrows against the position, swaps part of the loan into the pool's other token, and adds both back to the same NFT — repeating up to eight times.",
+    sections: [
+      {
+        heading: "Leverage, in one action",
+        body: "Choose a target leverage and review the exact steps. Each step only borrows what the position can carry at that moment, and if any step falls short of its quote the whole transaction reverts.",
+      },
+      {
+        heading: "What you earn and pay",
+        body: "Your recurring return is the pool's swap fees on the larger position minus the borrow interest on the debt. Donations to the pool are one-off and never counted in the APY. The loop's own swaps pay the pool fee once, as an execution cost.",
+      },
+      {
+        heading: "Liquidation risk",
+        body: "Leverage tightens the buffer above the liquidation point: smaller moves affect your health factor more. You can deleverage or close the loop in one transaction at any time.",
+      },
+    ],
+  },
   umbrella: {
     title: "How Umbrella works",
     intro: "Stake assets to provide optional protection for eligible Aave V4 deficits.",

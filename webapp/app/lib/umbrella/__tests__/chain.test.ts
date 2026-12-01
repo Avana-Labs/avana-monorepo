@@ -1,15 +1,27 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { decodeFunctionData, parseAbi, type Address, type Hex } from "viem"
 import type { UmbrellaDeployment } from "../deployment"
-const mock = vi.hoisted(() => ({ read: vi.fn(), send: vi.fn() }))
+const mock = vi.hoisted(() => ({ read: vi.fn(), send: vi.fn(), sendCalls: vi.fn(), atomic: false }))
 vi.mock("@/app/lib/chain/public-client", () => ({
   chainPublicClient: () => ({
     readContract: mock.read,
     waitForTransactionReceipt: async () => ({ status: "success" }),
+    // The batch simulation: every call succeeds.
+    simulateCalls: async ({ calls }: { calls: unknown[] }) => ({ results: calls.map(() => ({ status: "success" })) }),
+    call: async () => ({}),
   }),
 }))
 vi.mock("@/app/lib/borrow-system/chain-execution-viem", () => ({
-  connectedBorrowWallet: async () => ({ account: `0x${"d".repeat(40)}`, sendTransaction: mock.send }),
+  connectedBorrowWallet: async () =>
+    mock.atomic
+      ? {
+          account: `0x${"d".repeat(40)}`,
+          sendTransaction: mock.send,
+          supportsAtomicBatch: async () => true,
+          sendCalls: mock.sendCalls,
+          waitForCalls: async () => ({ status: "success", hash: `0x${"e".repeat(64)}` }),
+        }
+      : { account: `0x${"d".repeat(40)}`, sendTransaction: mock.send },
 }))
 import { readUmbrellaMarketGroup, sendUmbrellaAction } from "../chain"
 const address = (digit: string) => `0x${digit.repeat(40)}` as Address
@@ -175,5 +187,100 @@ describe("supply shares left in the wallet", () => {
       data: sent[0].data,
     })
     expect([sent[0].to, functionName, args[0]]).toEqual([first.tokenizationSpoke, "redeem", 40n])
+  })
+})
+
+describe("front-end fee leg with an atomic wallet (Q-409)", () => {
+  const account = address("d")
+  const RECIPIENT = address("f")
+  const transfer = parseAbi(["function transfer(address to, uint256 amount) returns (bool)"])
+  let batches: { to: Address; data?: Hex }[][] = []
+  beforeEach(() => {
+    mock.atomic = true
+    batches = []
+    mock.sendCalls.mockReset().mockImplementation(async (calls: { to: Address; data?: Hex }[]) => {
+      batches.push(calls)
+      return { id: "batch-1" }
+    })
+    mock.send.mockReset()
+    mock.read.mockImplementation(async ({ functionName, args }: { functionName: string; args?: unknown[] }) => {
+      switch (functionName) {
+        case "decimals":
+          return 6
+        case "feeRecipient":
+          return RECIPIENT
+        case "allowance":
+          return 0n
+        case "previewDeposit":
+          return 500_000_000n
+        case "previewRedeem":
+          return (args?.[0] as bigint) * 2n
+        case "convertToShares":
+          return 1_000_000_000n
+        case "maxWithdraw":
+          return 750_000_000n
+        case "calculateCurrentUserRewards":
+          return [
+            [first.asset, address("b")],
+            [3_000_000_000n, 9n],
+          ]
+        default:
+          throw new Error(functionName)
+      }
+    })
+  })
+  const feeOf = (call: { to: Address; data?: Hex }) => {
+    const { functionName, args } = decodeFunctionData({ abi: transfer, data: call.data! })
+    return [call.to, functionName, args[0].toLowerCase(), args[1]]
+  }
+
+  it("stakes in one batch with 10 bps of the amount paid first, in the hub asset, to the RiskModule's recipient", async () => {
+    const hash = await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+    expect(hash).toBe(`0x${"e".repeat(64)}`)
+    expect(mock.send).not.toHaveBeenCalled()
+    const [calls] = batches
+    expect(calls!.map((c) => c.to)).toEqual([
+      first.asset,
+      first.asset,
+      first.tokenizationSpoke,
+      first.tokenizationSpoke,
+      first.stakeToken,
+    ])
+    expect(feeOf(calls![0]!)).toEqual([first.asset, "transfer", RECIPIENT, 1_000_000n])
+    const stake = decodeFunctionData({
+      abi: parseAbi(["function deposit(uint256 assets, address receiver) returns (uint256)"]),
+      data: calls![4]!.data!,
+    })
+    expect(stake.args[0]).toBe(500_000_000n) // the shares the supply mints
+  })
+
+  it("unstakes the shares the withdraw returns and pays 10 bps of the redeemed assets last", async () => {
+    await sendUmbrellaAction(first, account, "unstake", 2_000_000_000n, () => {})
+    const [calls] = batches
+    expect(calls!.map((c) => c.to)).toEqual([first.stakeToken, first.tokenizationSpoke, first.asset])
+    const redeem = decodeFunctionData({
+      abi: parseAbi(["function redeem(uint256 shares, address receiver, address owner) returns (uint256)"]),
+      data: calls![1]!.data!,
+    })
+    expect(redeem.args[0]).toBe(750_000_000n) // capped at maxWithdraw
+    expect(feeOf(calls![2]!)).toEqual([first.asset, "transfer", RECIPIENT, 1_500_000n]) // 10 bps of 1,500 redeemed
+  })
+
+  it("charges a reward claim on the rewards paid in the hub asset only, last", async () => {
+    await sendUmbrellaAction(first, account, "claim", 0n, () => {})
+    const [calls] = batches
+    expect(calls!.map((c) => c.to)).toEqual([first.rewardsController, first.asset])
+    expect(feeOf(calls![1]!)).toEqual([first.asset, "transfer", RECIPIENT, 3_000_000n])
+  })
+
+  it("sends the cooldown alone, with no fee", async () => {
+    mock.send.mockImplementation(async () => `0x${"1".repeat(64)}`)
+    await sendUmbrellaAction(first, account, "cooldown", 0n, () => {})
+    expect(batches).toEqual([])
+    expect(mock.send).toHaveBeenCalledTimes(1)
+  })
+
+  afterEach(() => {
+    mock.atomic = false
   })
 })

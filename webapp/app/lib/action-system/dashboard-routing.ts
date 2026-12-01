@@ -5,6 +5,8 @@ type DashboardTabKey = "wallet" | "lend" | "borrow" | "referrals" | "rewards"
 const PRODUCT_TAB: Record<ActionProduct, DashboardTabKey> = {
   borrow: "borrow",
   lend: "lend",
+  // A loop is a Borrow position: the dashboard's Borrow tab shows the pledged NFT and its debt.
+  loop: "borrow",
   rewards: "rewards",
 }
 

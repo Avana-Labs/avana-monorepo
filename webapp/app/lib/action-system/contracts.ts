@@ -1,12 +1,13 @@
 import { safeInternalHref } from "@/app/lib/safe-links"
 
-export type ActionProduct = "borrow" | "lend" | "rewards"
+export type ActionProduct = "borrow" | "lend" | "loop" | "rewards"
 
 export type BorrowActionKind = "borrow" | "repay" | "supply" | "remove" | "claim" | "pledge"
 export type LendActionKind = "deposit" | "withdraw"
+export type LoopActionKind = "loop" | "deleverage" | "close"
 export type RewardsActionKind = "claim"
 
-export type ActionKind = BorrowActionKind | LendActionKind | RewardsActionKind
+export type ActionKind = BorrowActionKind | LendActionKind | LoopActionKind | RewardsActionKind
 
 export type ActionPageMode = "page" | "overlay" | "embedded"
 
@@ -169,6 +170,29 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
       primaryVerb: "Withdraw",
     },
   },
+  loop: {
+    loop: {
+      product: "loop",
+      kind: "loop",
+      title: "Loop",
+      subtitle: "Configure and review your leverage.",
+      primaryVerb: "Loop",
+    },
+    deleverage: {
+      product: "loop",
+      kind: "deleverage",
+      title: "Deleverage",
+      subtitle: "Configure and review your unwind.",
+      primaryVerb: "Deleverage",
+    },
+    close: {
+      product: "loop",
+      kind: "close",
+      title: "Close position",
+      subtitle: "Review the full unwind and collateral withdrawal.",
+      primaryVerb: "Close",
+    },
+  },
   rewards: {
     claim: {
       product: "rewards",
@@ -195,7 +219,7 @@ export function getActionDescriptor(product: ActionProduct, kind: ActionKind): A
 }
 
 export function isValidActionProduct(product: string): product is ActionProduct {
-  return product === "borrow" || product === "lend" || product === "rewards"
+  return product === "borrow" || product === "lend" || product === "loop" || product === "rewards"
 }
 
 export function isValidAction(product: string, kind: string): product is ActionProduct {
@@ -212,6 +236,7 @@ export function actionPagePath(product: ActionProduct, kind: ActionKind, params?
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   borrow: "/borrow",
   lend: "/lend",
+  loop: "/loop",
   rewards: "/dashboard?tab=rewards",
 }
 

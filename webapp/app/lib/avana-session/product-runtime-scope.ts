@@ -14,6 +14,8 @@ export type ProductRuntimeScope = {
   hydrateLendMarkets: boolean
   swapTransactions: boolean
   rewards: boolean
+  /** The Loop markets list (`loop:listMarkets`), for the Loop pages and their actions. */
+  loopMarkets: boolean
 }
 
 const IDLE: ProductRuntimeScope = {
@@ -23,6 +25,7 @@ const IDLE: ProductRuntimeScope = {
   hydrateLendMarkets: false,
   swapTransactions: false,
   rewards: false,
+  loopMarkets: false,
 }
 
 function pathPrefix(pathname: string, route: string) {
@@ -48,6 +51,18 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
       walletSession: true,
       marketSnapshots: true,
       hydrateLendMarkets: true,
+    }
+  }
+
+  if (pathPrefix(pathname, "/loop") || pathPrefix(pathname, "/actions/loop")) {
+    // Loop runs on a pledged Borrow position: the Borrow markets (pool and debt figures), the wallet's chain
+    // accounts (always read) and the Loop markets.
+    return {
+      ...IDLE,
+      walletSession: true,
+      marketSnapshots: true,
+      hydrateBorrowMarkets: true,
+      loopMarkets: true,
     }
   }
 

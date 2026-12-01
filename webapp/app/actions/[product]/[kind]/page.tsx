@@ -28,6 +28,11 @@ const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> 
     deposit: "Lend deposit",
     withdraw: "Lend withdraw",
   },
+  loop: {
+    loop: "Loop",
+    deleverage: "Deleverage loop",
+    close: "Close loop",
+  },
   rewards: {
     claim: "Redeem points",
   },
@@ -74,6 +79,7 @@ export default async function ActionPage({ params, searchParams }: PageProps) {
       initialAmount={readParam(query.amount)}
       initialPositionId={readParam(query.position)}
       initialDebtId={readParam(query.debt)}
+      initialLeverage={readParam(query.leverage)}
     />
   )
 }

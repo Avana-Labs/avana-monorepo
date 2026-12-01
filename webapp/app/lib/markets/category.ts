@@ -89,7 +89,7 @@ export function categorizeMarket(symbol: string | null | undefined): MarketCateg
 export type CategoryChip = { id: "all" | MarketCategory; label: string }
 
 /** Chip rows per product, labelled to the user's spec. `all` is always first. */
-export const CATEGORY_CHIPS: Record<"lend" | "borrow", CategoryChip[]> = {
+export const CATEGORY_CHIPS: Record<"lend" | "borrow" | "loop", CategoryChip[]> = {
   lend: [
     { id: "all", label: "All" },
     { id: "btc", label: "BTC Based" },
@@ -105,6 +105,14 @@ export const CATEGORY_CHIPS: Record<"lend" | "borrow", CategoryChip[]> = {
     { id: "forex", label: "Forex Pools" },
     { id: "utility", label: "Utility Pools" },
     { id: "smart", label: "Smart Pools" },
+  ],
+  loop: [
+    { id: "all", label: "All" },
+    { id: "btc", label: "BTC Loops" },
+    { id: "eth", label: "ETH Loops" },
+    { id: "forex", label: "Forex Loops" },
+    { id: "utility", label: "Utility Loops" },
+    { id: "smart", label: "Smart Loops" },
   ],
 }
 

@@ -1,14 +1,40 @@
 import type { Metadata } from "next"
+import { SchemaMarkup, buildWebPageSchema } from "@/app/components/seo/schema"
+import { fetchLoopPage } from "@/app/lib/loop-system/data-server"
+import { buildSeoMetadata } from "@/app/lib/seo-metadata"
+import { SITE_URL } from "@/app/lib/site-url"
+import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
+import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 
-export const metadata: Metadata = {
+const DESCRIPTION = "Lever pledged Uniswap v4 LP positions in one transaction."
+
+export const metadata: Metadata = buildSeoMetadata({
   title: "Loop",
-  robots: { index: false },
-}
+  description: DESCRIPTION,
+  path: "/loop",
+  index: true,
+  keywords: ["loop LP positions", "leveraged liquidity", "Uniswap v4", "Aave v4"],
+})
 
-export default function LoopPage() {
+export default async function LoopPage() {
+  const schema = (
+    <SchemaMarkup data={buildWebPageSchema({ name: "Loop", description: DESCRIPTION, url: `${SITE_URL}/loop` })} />
+  )
+  if (isLighthouseAuditMode()) {
+    return (
+      <>
+        {schema}
+        <LighthouseAuditSurface title="Loop TVL">{DESCRIPTION}</LighthouseAuditSurface>
+      </>
+    )
+  }
+
+  const [pageData, { LoopClient }] = await Promise.all([fetchLoopPage(), import("./loop-client")])
+
   return (
-    <main className="container mx-auto px-4 py-8">
-      <h1 className="sr-only">Loop</h1>
-    </main>
+    <>
+      {schema}
+      <LoopClient pageData={pageData} />
+    </>
   )
 }

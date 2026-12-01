@@ -11,6 +11,9 @@ import { ActionReviewStage } from "@/app/components/action-page/action-review-st
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
+import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   assetAmount,
@@ -82,7 +85,10 @@ export function UmbrellaSidebar({
       </p>
     )
   const decimals = market.decimals
-  const maxStake = position ? (position.balance < position.maxDeposit ? position.balance : position.maxDeposit) : 0n
+  // A stake pays its front-end fee in the hub asset on top of the amount, so the wallet must hold both.
+  const stakeFeeBps = BigInt(frontendFeeBps("stake"))
+  const balanceAfterFee = position ? (position.balance * 10_000n) / (10_000n + stakeFeeBps) : 0n
+  const maxStake = position ? (balanceAfterFee < position.maxDeposit ? balanceAfterFee : position.maxDeposit) : 0n
   const limit = tab === "stake" ? maxStake : (position?.maxWithdraw ?? 0n)
   const claimValue = rewardValueUsd(entry)
   const amount = tab === "cooldown" ? (position?.staked ?? 0n) : enteredAmount(input, decimals)
@@ -154,7 +160,8 @@ export function UmbrellaSidebar({
             { id: "cooldown", label: "Cooldown", value: duration(market.cooldown) },
             { id: "withdrawal-window", label: "Unstake window", value: duration(market.window) },
           ],
-    platformFeeLabel: "–",
+    // Q-409: 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
+    platformFeeLabel: formatActionFeeSummary(UMBRELLA_FEE_ACTIONS[tab] ?? "cooldown", amountUsd ?? 0),
     blockedReason,
     validationErrors: [],
     risk:

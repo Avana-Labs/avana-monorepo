@@ -49,8 +49,8 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
               tone: "positive" as const,
             },
           ],
-    // Claiming LP fees is not a Q-409 action: no front-end fee.
-    platformFeeLabel: formatActionFeeSummary("claim", options.claimUsd),
+    // Claiming LP fees is a Q-409 action: 10 bps of the claimed value, paid in the market's debt stablecoin.
+    platformFeeLabel: formatActionFeeSummary("claimFees", options.claimUsd),
     risk: null,
     blockedReason: options.allowed ? null : (options.blockedReason ?? "Nothing to claim"),
     validationErrors: options.blockedReason ? [options.blockedReason] : [],

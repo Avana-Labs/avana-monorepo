@@ -6,6 +6,7 @@ import {
   BORROW_ASSET_KIND_CONFIG,
   BORROW_POOL_KIND_CONFIG,
   LEND_KIND_CONFIG,
+  LOOP_KIND_CONFIG,
   type DetailTransactionPreset,
   type TransactionKindConfig,
 } from "@/app/components/detail-transaction-table/kind-configs"
@@ -77,7 +78,11 @@ function MarketTransactions({
   return (
     <DetailTransactionTable
       transactions={enrichedTransactions}
-      preset={preset === "pool" && enrichedTransactions.some((row) => row.txHash && !row.tokenAmountLabel?.includes("/")) ? "standard" : preset}
+      preset={
+        preset === "pool" && enrichedTransactions.some((row) => row.txHash && !row.tokenAmountLabel?.includes("/"))
+          ? "standard"
+          : preset
+      }
       kindConfig={kindConfig}
       context={context}
       title={title}
@@ -89,4 +94,4 @@ function MarketTransactions({
   )
 }
 
-export { BORROW_ASSET_KIND_CONFIG, BORROW_POOL_KIND_CONFIG, LEND_KIND_CONFIG }
+export { BORROW_ASSET_KIND_CONFIG, BORROW_POOL_KIND_CONFIG, LEND_KIND_CONFIG, LOOP_KIND_CONFIG }

@@ -16,7 +16,7 @@ export type RewardsRedeemLabels = {
 /**
  * The preview of redeeming points for a temporary fee discount, in the same rows as every other action page: the points
  * spent as the amount, the discount as the rate row, when it ends and the points left as metrics, and the platform fee
- * row (a redemption pays no fee).
+ * row (a redemption moves no tokens, so it pays no fee; not a Q-409 action).
  */
 export function mapRewardsRedeemPreviewToActionUi(options: {
   allowed: boolean

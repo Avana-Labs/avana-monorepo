@@ -27,11 +27,23 @@ describe("front-end fee (Q-409)", () => {
     expect(frontendFeeUsd("withdrawCollateral", 1000)).toBe(1)
   })
 
-  it("maps action page kinds to Q-409 actions, with no fee for claim", () => {
+  it("charges every value-moving action and leaves token-free ones free", () => {
+    for (const action of ["loop", "close", "stake", "unstake", "claimRewards", "claimFees"])
+      expect(frontendFeeUsd(action, 1000), action).toBe(1)
+    // A loop borrowing 9,000 USDC in three steps pays 9 USDC; a close repaying 5,000 USDC pays 5.
+    expect(frontendFeeAmount("loop", 9_000_000_000n, 6)).toBe(9_000_000n)
+    expect(frontendFeeAmount("close", 5_000_000_000n, 6)).toBe(5_000_000n)
+    // An LP fee claim is valued in USD and paid in the debt stablecoin, not in a token amount.
+    expect(frontendFeeAmount("claimFees", 5_000_000_000n, 6)).toBe(0n)
+    for (const action of ["cooldown", "redeem"]) expect(frontendFeeUsd(action, 1000), action).toBe(0)
+  })
+
+  it("maps action page kinds to Q-409 actions, a claim of LP fees included", () => {
     expect(
-      ["borrow", "repay", "supply", "pledge", "remove", "deposit", "withdraw", "claim"].map(feeActionForKind),
-    ).toEqual(["borrow", "repay", "pledge", "pledge", "withdrawCollateral", "supply", "withdraw", null])
+      ["borrow", "repay", "supply", "pledge", "remove", "deposit", "withdraw", "claim", "redeem"].map(feeActionForKind),
+    ).toEqual(["borrow", "repay", "pledge", "pledge", "withdrawCollateral", "supply", "withdraw", "claimFees", null])
     expect(frontendFeeBps("claim")).toBe(0)
+    expect(frontendFeeBps("claimFees")).toBe(10)
     expect(frontendFeeBps("swap")).toBe(10)
     expect(statedFeeBps()).toBe(10)
   })

@@ -69,6 +69,24 @@ export const BORROW_POOL_KIND_CONFIG: TransactionKindConfig = {
   },
 }
 
+/** Loop market activity: loops and unwinds (`loop.market` recentExecutions). */
+export const LOOP_KIND_CONFIG: TransactionKindConfig = {
+  labels: {
+    loop: "Loop",
+    deleverage: "Deleverage",
+    close: "Close",
+  },
+  tones: {
+    loop: OUTFLOW_TONE,
+    deleverage: INFLOW_TONE,
+    close: INFLOW_TONE,
+  },
+  describeFor: (row, { collateralSymbol }) => {
+    if (row.tokenSymbol && row.tokenAmountLabel) return `${row.tokenAmountLabel} ${row.tokenSymbol}`
+    return `${collateralSymbol} loop`
+  },
+}
+
 export type DetailTransactionPreset = "standard" | "pool"
 
 type DetailTransactionColumnId = "time" | "type" | "for" | "usd" | "token0" | "token1" | "wallet"

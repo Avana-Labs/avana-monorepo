@@ -1,0 +1,213 @@
+import type { Address, Hex } from "viem"
+
+/**
+ * Loop: an LP pledges a Uniswap v4 NFT in an Avana market, then the AaveAdapter's `loop()` borrows the market's
+ * debt asset, swaps part of it into the pool's other token through the LoopHook pool and adds both to the same NFT,
+ * up to eight steps in one transaction. Deleverage and Close run the reverse in one transaction.
+ *
+ * Every figure here comes from services/convex (markets, history, cashflow) or the chain (the NFT, the account, the
+ * pool price, the hook's fee). Nothing is simulated in the browser except the quote's own arithmetic.
+ */
+
+/** `ILoopHook.FeeMode` of a configured pool. */
+export type LoopFeeMode = "stable" | "volatile"
+
+export type LoopToken = {
+  address: Address
+  symbol: string
+  decimals: number
+  /** USD per whole token, from the Convex price feed; null when no valid price is published. */
+  priceUsd: number | null
+}
+
+/** One Loop market: an Avana market on a LoopHook pool, with the debt reserve its loops borrow. */
+export type LoopMarket = {
+  /** URL slug, `/loop/markets/<id>`. */
+  id: string
+  chainId: number
+  /** RiskModule market id (uint256, decimal). */
+  marketId: string
+  integrationId: number
+  /** The Borrow list's pool slug of the same market: the key of the wallet's chain references. */
+  poolSlug: string
+  /** v4 PoolId (bytes32). */
+  poolId: Hex
+  /** The approved LoopHook the pool uses; `loop()` is sent with it as `expectedHook`. */
+  hook: Address
+  /** "USDC / USDT". */
+  pairLabel: string
+  token0: LoopToken
+  token1: LoopToken
+  debt: LoopToken & { reserveId: string; borrowApy: number }
+  /**
+   * The pool's dynamic fee: Uniswap Labs' StablePair for pegged pairs, VolatilePair for the others (the hook's
+   * `feeMode`). The fee a swap pays is the hook's `quoteFee`.
+   */
+  feeMode: LoopFeeMode
+  /** Avana's listed collateral band for the pool. */
+  tickLower: number
+  tickUpper: number
+  /** 0..1. Aave V4 values health with the collateral factor. */
+  collateralFactor: number
+  /** 0..1, shown next to CF in the table; services/convex does not report it yet. */
+  liquidationThreshold?: number
+  /** Lowest health factor a loop step may leave (e.g. 1.05); the signed `minHealthFactor` never goes below it. */
+  minHealthFactor: number
+  /** Advertised maximum leverage at the market's minimum health factor. */
+  maxLeverage: number
+  /** Swap-fee APR of the market's band over the last 24 h (0..1). Donations are one-off and never part of it. */
+  swapFeeApr: number
+  /** Donations to the pool over the last 24 h (USD): one-off, shown apart. */
+  donations24hUsd: number
+  /** Net recurring APY at the maximum leverage: swap fees on the looped value minus borrow interest (0..1). */
+  netApyAtMax: number
+  tvlUsd: number
+  /** What the debt reserve can still lend (USD); null while services/convex does not report it. */
+  availableLiquidityUsd: number | null
+  utilizationPct?: number
+  hubId?: string
+  hubLabel?: string
+  status: "active" | "paused"
+}
+
+/** Headline metrics of the Loop page, summed over the markets the table lists. */
+export type LoopHeroMetrics = {
+  totalLiquidityUsd: number
+  marketCount: number
+  averageMaxApy: number
+  averageMaxLeverage: number
+}
+
+/** One row of the explore table. */
+export type LoopMarketRow = {
+  href: string
+  /** Pool pair label ("USDC / USDT"): the collateral is the pledged NFT of this pool. */
+  protocol: string
+  protocolName?: string
+  /** Token whose icon stands for the pool (the non-debt token). */
+  protocolIconSymbol: string
+  /** The pool's two tokens, for the Collateral cell's paired icons. */
+  token0Symbol: string
+  token1Symbol: string
+  /** The pool's fee mode (StablePair or VolatilePair). */
+  fee: LoopFeeMode
+  /** Debt asset symbol. */
+  asset: string
+  /** Debt reserve borrow APY ("5.00%"). */
+  borrowApy: string
+  assetName?: string
+  kind: "Loop"
+  apy: string
+  apyLabel: string
+  partnerRewards?: string
+  points?: string
+  availablePrimary?: string
+  availableSecondary?: string
+  rewardRows?: Array<{ label: string; value: string }>
+  waitlistHref?: string
+  collateralFactor: number
+  liquidationThreshold?: number
+  capacityFilledPct?: number
+  hub?: string
+  hubLabel?: string
+  chainId?: number
+}
+
+export type LoopTrendingSnapshot = {
+  marketId: string
+  label: string
+  href: string
+  maxLeverageLabel: string
+  apyLabel: string
+  apyPct: number
+  availableLabel: string
+  availableUsd: number
+  collateralSymbol: string
+  collateralIconSymbol: string
+  borrowSymbol: string
+}
+
+export type LoopPageData = {
+  markets: readonly LoopMarket[]
+  heroMetrics: LoopHeroMetrics
+  rows: readonly LoopMarketRow[]
+  trendingSnapshots: readonly LoopTrendingSnapshot[]
+  pageSize: number
+}
+
+/** A pledged NFT in a Loop market, read from the chain for the connected wallet. */
+export type LoopPosition = {
+  /** `loop:<chainId>:<marketId>:<positionKey>`. */
+  id: string
+  /** The LP market's (Borrow pool) slug: the position backs every Loop market of that pool. */
+  marketSlug: string
+  chainId: number
+  marketId: string
+  positionKey: Hex
+  tickLower: number
+  tickUpper: number
+  liquidity: bigint
+  /** USD value Avana credits for this NFT (the account's collateral value, this record's share). */
+  collateralValueUsd: number
+  /** USD of the account's debt in the market's debt reserve, interest included. */
+  debtValueUsd: number
+  /** Account health factor; null without debt. */
+  healthFactor: number | null
+  /** Account collateral factor (0..1) Aave values health with. */
+  collateralFactor: number
+  /** The account's value / (value − debt). */
+  leverage: number
+  /** Debt reserves of the LP market's tokens the account already owes. */
+  debtReserveIds: string[]
+  /** Whether the account holds other NFTs in the market (its debt is then shared). */
+  sharesAccount: boolean
+}
+
+/** Market-level cash flow on the detail page, recurring rates only plus one-off events listed apart. */
+export type LoopMarketCashflow = {
+  /** Trailing swap-fee APR of in-range liquidity (0..1), donations excluded. */
+  swapFeeApr: number
+  /** Debt reserve borrow APR (0..1). */
+  borrowApr: number
+  /** Donations to the pool in the trailing window (USD), shown apart: one-off and outside the APR. */
+  donationsUsd30d: number
+  /** Swap fees paid to LPs in the trailing window (USD), donations excluded; null while not reported. */
+  swapFeesUsd30d: number | null
+  /** Donations in the window whose share of a pledged NFT could not be verified. */
+  donationsUnverified30d: number
+}
+
+/**
+ * One position's cash flow since it was first looped, from the indexer via Convex.
+ * Swap fees and donations never double-count: the indexer splits Donate out of fee growth.
+ */
+export type LoopPositionCashflow = {
+  swapFeesUsd: number
+  /** Donations attributed to this NFT; only those whose share the indexer verified at the Donate log. */
+  donationsUsd: number
+  /** Whether every donation in the window could be attributed (otherwise unverified donations are left out). */
+  donationsVerified: boolean
+  /** Current debt − (Σ borrowed − Σ repaid). */
+  borrowInterestUsd: number
+  /** Σ borrowed − Σ repaid. */
+  debtPrincipalUsd: number
+  /** One-time execution costs: the loops' own swap fees, and gas when an ETH price is known. */
+  executionCostsUsd: number
+  /** Projected borrow interest APY on the current debt (drawn rate with the account's risk premium). */
+  projectedInterestApyPct: number | null
+  since: number | null
+}
+
+export type LoopTxHistoryRow = {
+  id: string
+  at: string
+  timeLabel?: string
+  kind: "loop" | "deleverage" | "close"
+  amountLabel: string
+  tokenAmountLabel?: string
+  tokenSymbol?: string
+  tokenSymbolSecondary?: string
+  walletLabel?: string
+  walletHref?: string
+  txHashShort: string
+}

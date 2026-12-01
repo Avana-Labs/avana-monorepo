@@ -20,7 +20,10 @@ const ray = 1_000_000_000_000_000_000_000_000_000n
 const unit = (decimals: number) => BigInt(`1${"0".repeat(decimals)}`)
 
 export class CurrentActionError extends Error {
-  constructor(message: string, readonly before?: TransactionMetricsSnapshot) {
+  constructor(
+    message: string,
+    readonly before?: TransactionMetricsSnapshot,
+  ) {
     super(message)
   }
 }
@@ -56,12 +59,19 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
   if (!adapter || !chain) throw new CurrentActionError("The market's deployment is unavailable.")
   const to = adapter.aaveAdapter as Address
   const lpVault = adapter.lpVault as Address
-  let account = refs.accounts.find((a) => a.chainId === market.chainId && a.integrationId === market.integrationId && a.marketId === market.marketId)
+  let account = refs.accounts.find(
+    (a) => a.chainId === market.chainId && a.integrationId === market.integrationId && a.marketId === market.marketId,
+  )
   const local = state.markets[market.poolSlug]
   if (!local) throw new CurrentActionError("The market is still loading.")
   const marketId = BigInt(market.marketId)
   if (!account && intent.actionType !== "deposit") {
-    const proxy = await chain.readContract({ address: to, abi: aaveAdapterAbi, functionName: "accountOf", args: [wallet, marketId] }) as Address
+    const proxy = (await chain.readContract({
+      address: to,
+      abi: aaveAdapterAbi,
+      functionName: "accountOf",
+      args: [wallet, marketId],
+    })) as Address
     if (proxy !== zeroAddress) account = { ...market, proxy }
   }
   const data = account ? await readAccountData(chain, account) : null
@@ -72,45 +82,77 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
   const metrics = (collateralUsd6: bigint, totalBorrowedUsd6: bigint) => {
     const capacity = (collateralUsd6 * cf) / wad
     return {
-      collateralValueUsd6: collateralUsd6, totalBorrowedUsd6,
-      borrowCapacityUsd6: capacity, availableBorrowCapacityUsd6: capacity > totalBorrowedUsd6 ? capacity - totalBorrowedUsd6 : 0n,
+      collateralValueUsd6: collateralUsd6,
+      totalBorrowedUsd6,
+      borrowCapacityUsd6: capacity,
+      availableBorrowCapacityUsd6: capacity > totalBorrowedUsd6 ? capacity - totalBorrowedUsd6 : 0n,
       currentLtvWad: collateralUsd6 > 0n ? (totalBorrowedUsd6 * wad) / collateralUsd6 : 0n,
       healthFactorWad: totalBorrowedUsd6 > 0n ? (collateralUsd6 * threshold) / totalBorrowedUsd6 : null,
     }
   }
-  const before = { ...metrics(collateralBefore, debtBefore), healthFactorWad: !data || data.healthFactor === maxUint256 ? null : data.healthFactor }
+  const before = {
+    ...metrics(collateralBefore, debtBefore),
+    healthFactorWad: !data || data.healthFactor === maxUint256 ? null : data.healthFactor,
+  }
   let after = before
   let feeAction: FeeAction | null
   let feeToken = zeroAddress as Address
   let feeUnits = 0n
   let feeReserve: ChainDebtReserveRef | undefined
+  /** USD-value basis (6 decimals) of an LP fee claim, paid in the debt stablecoin. */
+  let feeValueUsd6 = 0n
   let calls: Call[]
-  const reserves = refs.debtReserves.filter((r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase())
+  const reserves = refs.debtReserves.filter(
+    (r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase(),
+  )
 
   switch (intent.actionType) {
     case "deposit": {
-      const candidates = deps.lps?.(wallet).filter((p) => p.chainId === market.chainId && p.integrationId === market.integrationId && p.marketId === market.marketId) ?? []
+      const candidates =
+        deps
+          .lps?.(wallet)
+          .filter(
+            (p) =>
+              p.chainId === market.chainId &&
+              p.integrationId === market.integrationId &&
+              p.marketId === market.marketId,
+          ) ?? []
       const lp = intent.positionKey
         ? candidates.find((p) => p.positionKey.toLowerCase() === intent.positionKey?.toLowerCase())
-        : candidates.filter((p) => p.valueUsd6 >= intent.amountUsd6).sort((a, b) => a.valueUsd6 < b.valueUsd6 ? -1 : 1)[0]
+        : candidates
+            .filter((p) => p.valueUsd6 >= intent.amountUsd6)
+            .sort((a, b) => (a.valueUsd6 < b.valueUsd6 ? -1 : 1))[0]
       if (!lp || intent.amountUsd6 <= 0n) throw new CurrentActionError("Select an eligible LP position.")
-      const [pool, lower, upper] = await chain.readContract({
-        address: lpVault, abi: lpVaultAbi, functionName: "positionInfo", args: [lp.positionKey],
-      }) as readonly [Hex, number, number, bigint]
-      const route = await chain.readContract({
-        address: adapter.riskModule as Address, abi: riskModuleAbi, functionName: "routeOf", args: [pool, lower, upper],
-      }) as bigint
+      const [pool, lower, upper] = (await chain.readContract({
+        address: lpVault,
+        abi: lpVaultAbi,
+        functionName: "positionInfo",
+        args: [lp.positionKey],
+      })) as readonly [Hex, number, number, bigint]
+      const route = (await chain.readContract({
+        address: adapter.riskModule as Address,
+        abi: riskModuleAbi,
+        functionName: "routeOf",
+        args: [pool, lower, upper],
+      })) as bigint
       if (route !== marketId) throw new CurrentActionError("This LP position belongs to a different range market.")
-      const credit = await chain.readContract({
-        address: lpVault, abi: lpVaultAbi, functionName: "previewCredit", args: [marketId, lp.positionKey],
-      }) as bigint
+      const credit = (await chain.readContract({
+        address: lpVault,
+        abi: lpVaultAbi,
+        functionName: "previewCredit",
+        args: [marketId, lp.positionKey],
+      })) as bigint
       const price = local.snapshot.lpTokenPriceUsd6
-      if (credit <= 0n || price <= 0n || market.vaultDecimals === undefined) throw new CurrentActionError("Collateral credit is unavailable.")
+      if (credit <= 0n || price <= 0n || market.vaultDecimals === undefined)
+        throw new CurrentActionError("Collateral credit is unavailable.")
       const creditUsd = (credit * price) / unit(market.vaultDecimals)
       after = metrics(collateralBefore + creditUsd, debtBefore)
       feeAction = "pledge"
       calls = [
-        { to: lp.npm as Address, data: encodeFunctionData({ abi: nft, functionName: "approve", args: [lpVault, lp.tokenId] }) },
+        {
+          to: lp.npm as Address,
+          data: encodeFunctionData({ abi: nft, functionName: "approve", args: [lpVault, lp.tokenId] }),
+        },
         { to, data: encodePledge({ positionKey: lp.positionKey }) },
       ]
       break
@@ -128,8 +170,10 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       if (intent.actionType === "borrow") {
         if (amount <= 0n) throw new CurrentActionError("Enter a larger amount.")
         const liquidity = state.assets[reserve.assetSlug]?.snapshot.availableLiquidityUsd6
-        if (liquidity !== undefined && liquidity < before.availableBorrowCapacityUsd6) before.availableBorrowCapacityUsd6 = liquidity
-        if (intent.amountUsd6 > before.availableBorrowCapacityUsd6) throw new CurrentActionError("Exceeds available borrowing power.", before)
+        if (liquidity !== undefined && liquidity < before.availableBorrowCapacityUsd6)
+          before.availableBorrowCapacityUsd6 = liquidity
+        if (intent.amountUsd6 > before.availableBorrowCapacityUsd6)
+          throw new CurrentActionError("Exceeds available borrowing power.", before)
         after = metrics(collateralBefore, debtBefore + valueOf(amount, reserve))
         feeAction = "borrow"
         feeUnits = amount
@@ -140,7 +184,12 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         if (requested <= 0n) throw new CurrentActionError("No repayable debt for this amount.")
         const full = requested === owed
         const approval = full ? owed + owed / 200n + 1n : requested
-        const balance = await chain.readContract({ address: feeToken, abi: erc20, functionName: "balanceOf", args: [wallet] }) as bigint
+        const balance = (await chain.readContract({
+          address: feeToken,
+          abi: erc20,
+          functionName: "balanceOf",
+          args: [wallet],
+        })) as bigint
         if (balance < requested) throw new CurrentActionError("The amount exceeds your wallet balance.", before)
         const repaidUsd6 = valueOf(requested, reserve)
         after = metrics(collateralBefore, debtBefore > repaidUsd6 ? debtBefore - repaidUsd6 : 0n)
@@ -159,7 +208,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       const records = await readPledgedPositions(chain, lpVault, account)
       const position = records.find((r) => r.key.toLowerCase() === collateral.positionKey?.toLowerCase())
       if (!position) throw new CurrentActionError("This position is no longer pledged.")
-      const bps = intent.payload?.type === "removeCollateral" ? intent.payload.percentBps ?? 10_000 : 10_000
+      const bps = intent.payload?.type === "removeCollateral" ? (intent.payload.percentBps ?? 10_000) : 10_000
       if (!Number.isInteger(bps) || bps <= 0 || bps > 10_000) {
         throw new CurrentActionError("Enter a valid withdrawal percentage.")
       }
@@ -169,10 +218,13 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       let amount0Min = 0n
       let amount1Min = 0n
       if (liquidity > 0n) {
-        const [removed, amount0, amount1] = await chain.readContract({
-          address: lpVault, abi: lpVaultAbi, functionName: "removeLiquidity", account: to,
+        const [removed, amount0, amount1] = (await chain.readContract({
+          address: lpVault,
+          abi: lpVaultAbi,
+          functionName: "removeLiquidity",
+          account: to,
           args: [position.key, liquidity, 0n, 0n, wallet],
-        }) as readonly [bigint, bigint, bigint]
+        })) as readonly [bigint, bigint, bigint]
         if (amount0 === 0n && amount1 === 0n) throw new CurrentActionError("This withdrawal is too small.")
         creditRemoved = removed
         amount0Min = (amount0 * 99n) / 100n
@@ -187,21 +239,43 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       feeAction = "withdrawCollateral"
       if (liquidity > 0n) {
         await chain.readContract({
-          address: to, abi: aaveAdapterAbi, functionName: "withdraw", account: wallet,
+          address: to,
+          abi: aaveAdapterAbi,
+          functionName: "withdraw",
+          account: wallet,
           args: [position.key, liquidity, amount0Min, amount1Min, wallet],
         })
       }
-      calls = [{ to, data: encodeWithdraw({ positionKey: position.key, liquidity, amount0Min, amount1Min, recipient: wallet }) }]
+      calls = [
+        {
+          to,
+          data: encodeWithdraw({ positionKey: position.key, liquidity, amount0Min, amount1Min, recipient: wallet }),
+        },
+      ]
       break
     }
     case "claim": {
-      if (!account || !reward?.positionKey || rewards.length !== 1) throw new CurrentActionError("Select one LP position to collect fees.")
-      feeAction = null
+      if (!account || !reward?.positionKey || rewards.length !== 1)
+        throw new CurrentActionError("Select one LP position to collect fees.")
+      feeAction = "claimFees"
+      feeValueUsd6 = reward.claimableUsd6
       calls = [{ to, data: encodeCollectFees({ marketId, positionKeys: [reward.positionKey] }) }]
       break
     }
     default:
       throw new CurrentActionError("This action is not available here.")
   }
-  return { market, chainId: market.chainId, spoke: market.spoke, calls, feeAction, feeToken, feeUnits, feeReserve, before, after }
+  return {
+    market,
+    chainId: market.chainId,
+    spoke: market.spoke,
+    calls,
+    feeAction,
+    feeToken,
+    feeUnits,
+    feeReserve,
+    feeValueUsd6,
+    before,
+    after,
+  }
 }

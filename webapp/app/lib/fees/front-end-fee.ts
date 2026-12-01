@@ -8,11 +8,13 @@ import {
 } from "@/convex/lib/fees"
 
 /**
- * The Avana front-end fee (Q-409): 10 bps by default of every action the app builds, from the rules
- * in Convex `frontendFee.getConfig`. The amount always comes from `quoteFee` in
- * services/convex/convex/lib/fees.ts, the one function that also sizes the fee transfer the app
- * adds to the action's batch, so the fee shown is the fee sent. Not an app action, so no fee: the
- * faucet's setup steps and keeper liquidations.
+ * The Avana front-end fee (Q-409): 10 bps by default of every value-moving action the app builds (the
+ * list is `FEE_ACTIONS`: lending, borrowing, swaps, Loop's loop, reduce leverage and close, Umbrella's
+ * stake, unstake and reward claims, LP fee claims), from the rules in Convex `frontendFee.getConfig`.
+ * The amount always comes from `quoteFee` in services/convex/convex/lib/fees.ts, the one function
+ * that also sizes the fee transfer the app adds to the action's batch, so the fee shown is the fee
+ * sent. No fee: actions that move no tokens (Umbrella's cooldown, a points redemption), the faucet's
+ * setup steps and keeper liquidations.
  */
 
 export type { FeeAction, FeeRules } from "@/convex/lib/fees"
@@ -62,7 +64,7 @@ export function isFeeAction(action: string): action is FeeAction {
   return (FEE_ACTIONS as readonly string[]).includes(action)
 }
 
-/** The rate of an action in bps; 0 for anything that is not a Q-409 action (claim, for example). */
+/** The rate of an action in bps; 0 for anything that is not a Q-409 action (a cooldown or a points redemption, for example). */
 export function frontendFeeBps(action: string, rules: FeeRules = currentRules): number {
   if (!isFeeAction(action)) return 0
   const quote = quoteFee(rules, {
@@ -121,9 +123,11 @@ export function fillFeeRate(text: string, bps: number, language = "EN"): string 
     .replace("{pct}", COMMA_DECIMAL_LANGUAGES.has(language.toUpperCase()) ? pct.replace(".", ",") : pct)
 }
 
-/** The Q-409 action of an action page kind; claim (collecting LP fees) is none and pays no fee. */
+/** The Q-409 action of an action page kind; claim collects LP fees (`claimFees`). */
 export function feeActionForKind(kind: string): FeeAction | null {
   switch (kind) {
+    case "claim":
+      return "claimFees"
     case "borrow":
       return "borrow"
     case "repay":

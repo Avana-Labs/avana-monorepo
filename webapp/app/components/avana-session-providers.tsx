@@ -7,6 +7,7 @@ import { AvanaSessionsProvider } from "@/app/lib/avana-session/avana-sessions-pr
 import { ConvexMarketSnapshotHydrators } from "@/app/lib/avana-session/convex-market-snapshot-hydrators"
 import { ChainBorrowPositionsHydrator } from "@/app/lib/avana-session/chain-borrow-positions-hydrator"
 import { ChainLendPositionsHydrator } from "@/app/lib/avana-session/chain-lend-positions-hydrator"
+import { LoopMarketsHydrator } from "@/app/lib/avana-session/loop-markets-hydrator"
 import { resolveProductRuntimeScope } from "@/app/lib/avana-session/product-runtime-scope"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { getSiweConvexClient, SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
@@ -42,6 +43,7 @@ function SessionTree({ walletId, live, children }: { walletId: string; live: boo
       {live ? <ConvexMarketSnapshotHydrators scope={scope} /> : null}
       {live ? <ChainBorrowPositionsHydrator walletId={walletId} /> : null}
       {live ? <ChainLendPositionsHydrator walletId={walletId} /> : null}
+      {live && scope.loopMarkets ? <LoopMarketsHydrator walletId={walletId} /> : null}
       {children}
     </AvanaSessionsProvider>
   )

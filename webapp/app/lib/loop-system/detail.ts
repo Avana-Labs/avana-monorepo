@@ -1,0 +1,162 @@
+import { getAddress, isAddress } from "viem"
+import type { ChartFeed } from "@/app/components/charts"
+import type { AssetDetail, PoolDetail, QuickStat } from "@/app/lib/borrow-detail"
+import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
+import { chainName } from "@/app/lib/chains"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { loopMarketsFromRow, type LoopBorrowData, type ServerLoopMarketDetail } from "./data"
+import { resolveLoopTokenLogo } from "./token-logo"
+import { loopMarketToRow } from "./read-model"
+import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
+
+type Translate = (key: string) => string
+
+type LoopTokenVisual = {
+  symbol: string
+  shortLabel: string
+  bgClass: string
+  textClass: string
+  iconUrl?: string
+}
+
+export type LoopMarketHero = {
+  visuals: [LoopTokenVisual, LoopTokenVisual]
+  name: string
+  chain: string
+  explorerUrl?: string
+  /** The pool's LoopHook; no explorer link is published for it yet. */
+  contract: HeroContract | null
+}
+
+/** Everything the Loop market detail page renders, from `loop.market` and the pool's hero series. Never simulated. */
+export type LoopMarketDetail = {
+  id: string
+  market: LoopMarket
+  hero: LoopMarketHero
+  heroFeed?: ChartFeed
+  heroBorrowedFeed?: ChartFeed
+  heroUtilizationFeed?: ChartFeed
+  cashflow: LoopMarketCashflow
+  transactions: LoopTxHistoryRow[]
+  /** 30-day swap-fee APR of the band (0..1), donations excluded. */
+  swapFeeApr30d: number
+  /** The fee configuration (StablePair or VolatilePair) as `loop.market` reports it; null when not reported. */
+  feePolicy: Readonly<Record<string, string>> | null
+  row: LoopMarketRow
+  /** The Borrow market detail of the LP pool (pool and collateral sections); null when it cannot be read. */
+  pool: PoolDetail | null
+  /** The Borrow asset detail of the debt reserve (borrow sections); null when it cannot be read. */
+  asset: AssetDetail | null
+}
+
+function visual(symbol: string): LoopTokenVisual {
+  return {
+    symbol,
+    shortLabel: formatTokenDisplaySymbol(symbol).slice(0, 4),
+    bgClass: "bg-muted",
+    textClass: "text-foreground",
+    iconUrl: resolveLoopTokenLogo(symbol),
+  }
+}
+
+const shortHash = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
+
+/** The market's recent loops and unwinds, amounts in the debt token at the debt token's decimals. */
+function executionRows(doc: ServerLoopMarketDetail, market: LoopMarket): LoopTxHistoryRow[] {
+  return doc.recentExecutions.map((execution) => {
+    const units = execution.kind === "loop" ? execution.borrowed : execution.repaid
+    const amount = Number(units) / 10 ** market.debt.decimals
+    const tokenAmountLabel = amount.toLocaleString("en-US", { maximumFractionDigits: amount >= 100 ? 2 : 6 })
+    return {
+      id: `${execution.txHash}:${execution.kind}`,
+      at: new Date(execution.at).toISOString(),
+      kind: execution.kind,
+      // The server reports token amounts; no USD is shown rather than one priced here.
+      amountLabel: `${tokenAmountLabel} ${market.debt.symbol}`,
+      tokenAmountLabel,
+      tokenSymbol: market.debt.symbol,
+      txHashShort: shortHash(execution.txHash),
+    }
+  })
+}
+
+/**
+ * One Loop market's page: the LP market's `loop.market` (hook, fee policy, swap fees without donations, donations,
+ * executions) for the chosen debt token, joined with the Borrow pool detail and the debt asset's Borrow detail.
+ * Null when the debt symbol is not one of the pool's borrowable tokens.
+ */
+export function buildLoopMarketDetail(
+  doc: ServerLoopMarketDetail,
+  debtSymbol: string,
+  borrow: { pool?: PoolDetail | null; asset?: AssetDetail | null; data?: LoopBorrowData } = {},
+): LoopMarketDetail | null {
+  const market = loopMarketsFromRow(doc, borrow.data).find(
+    (entry) => entry.debt.symbol.toLowerCase() === debtSymbol.toLowerCase(),
+  )
+  if (!market) return null
+  const pool = borrow.pool ?? null
+  return {
+    id: market.id,
+    market,
+    hero: {
+      visuals: [visual(market.token0.symbol), visual(market.token1.symbol)],
+      name: market.pairLabel,
+      chain: chainName(market.chainId) ?? "—",
+      contract: isAddress(market.hook) ? { address: getAddress(market.hook), explorerHref: null } : null,
+    },
+    ...(pool?.heroFeed ? { heroFeed: pool.heroFeed } : {}),
+    ...(pool?.heroBorrowedFeed ? { heroBorrowedFeed: pool.heroBorrowedFeed } : {}),
+    ...(pool?.heroUtilizationFeed ? { heroUtilizationFeed: pool.heroUtilizationFeed } : {}),
+    cashflow: {
+      swapFeeApr: doc.swapFeeApr30dPct / 100,
+      borrowApr: market.debt.borrowApy,
+      donationsUsd30d: doc.donations30dUsd,
+      swapFeesUsd30d: null,
+      donationsUnverified30d: doc.donatesUnverified30d,
+    },
+    transactions: executionRows(doc, market),
+    swapFeeApr30d: doc.swapFeeApr30dPct / 100,
+    feePolicy: doc.feePolicy,
+    row: loopMarketToRow(market),
+    pool,
+    asset: borrow.asset ?? null,
+  }
+}
+
+/** "Stable fee (StablePair)" or "Volatile fee (VolatilePair)". */
+export function loopFeeModeLabel(mode: LoopMarket["feeMode"], t: Translate) {
+  return mode === "stable" ? t("Stable fee (StablePair)") : t("Volatile fee (VolatilePair)")
+}
+
+const pct = (fraction: number) => (Number.isFinite(fraction) ? `${(fraction * 100).toFixed(2)}%` : "—")
+
+/** Key Statistics, from the market row; labels through `t()`. */
+export function buildLoopQuickStats(
+  detail: LoopMarketDetail,
+  t: Translate,
+  formatUsd: (usd: number) => string,
+): QuickStat[] {
+  const { market } = detail
+  return [
+    { id: "tvl", label: t("Loop TVL"), value: formatUsd(market.tvlUsd) },
+    { id: "swapFeeApr", label: t("Swap fee APR (24h)"), value: pct(market.swapFeeApr) },
+    { id: "swapFeeApr30d", label: t("Swap fee APR (30d)"), value: pct(detail.swapFeeApr30d) },
+    { id: "donations24h", label: t("Donations (24h, one-off)"), value: formatUsd(market.donations24hUsd) },
+  ]
+}
+
+/** Market Rates: borrow cost, leverage and the pool's fee type. */
+export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): QuickStat[] {
+  const { market } = detail
+  return [
+    { id: "borrowApy", label: t("Borrow APY"), value: pct(market.debt.borrowApy) },
+    { id: "maxLtv", label: t("Max LTV"), value: pct(market.collateralFactor) },
+    { id: "maxLeverage", label: t("Max leverage"), value: `${market.maxLeverage.toFixed(2)}x` },
+    { id: "netApyAtMax", label: t("Net APY at max leverage"), value: pct(market.netApyAtMax) },
+    {
+      id: "feeType",
+      label: t("Swap fee"),
+      value: loopFeeModeLabel(market.feeMode, t),
+    },
+  ]
+}
