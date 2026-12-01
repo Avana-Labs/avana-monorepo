@@ -41,7 +41,7 @@ function headerButtonClass(active: boolean) {
 
 function headerCellClass(extra?: string) {
   return cn(
-    "bg-table-header px-4 pb-2 pt-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58",
+    "bg-table-header h-11 px-4 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg",
     extra,
   )
 }

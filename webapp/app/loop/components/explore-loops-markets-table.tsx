@@ -16,10 +16,12 @@ import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressi
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
+import { CapacityFilled } from "@/app/components/capacity-filled"
+import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopTab = "all" | LoopCategory
-type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "borrowApy" | "swapFeeApr"
+type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "borrowApy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
 
 const isLoopCategory = (value: string): value is LoopCategory =>
   LOOP_CATEGORIES.some((category) => category.id === value)
@@ -117,6 +119,10 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
           return (numeric(a.borrowApy) - numeric(b.borrowApy)) * direction
         case "swapFeeApr":
           return (numeric(a.swapFeeApr) - numeric(b.swapFeeApr)) * direction
+        case "collateralFactor":
+          return ((a.collateralFactor ?? -1) - (b.collateralFactor ?? -1)) * direction
+        case "capacityFilled":
+          return ((a.capacityFilledPct ?? -1) - (b.capacityFilledPct ?? -1)) * direction
         case "apy":
         default:
           return (numeric(a.apy) - numeric(b.apy)) * direction
@@ -242,16 +248,20 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
               <col className="w-[84px] sm:w-[110px]" />
               <col className="hidden w-[110px] md:table-column" />
               <col className="hidden w-[130px] lg:table-column" />
+              <col className="hidden w-[80px] xl:table-column" />
+              <col className="hidden w-[150px] xl:table-column" />
             </colgroup>
             <thead>
-              <tr className="rounded-lg bg-muted/50 text-left text-[14px] text-muted-foreground">
+              <tr className="rounded-lg bg-table-header text-left text-[14px] text-muted-foreground">
                 <th className="hidden h-11 rounded-l-lg pl-4 pr-2 font-normal sm:table-cell">#</th>
                 {header("protocol", t("Collateral"), "rounded-l-lg sm:rounded-none")}
                 {header("asset", t("Debt"))}
                 {header("leverage", t("Leverage"), "text-right")}
                 {header("apy", t("Net APY"), "text-right max-md:rounded-r-lg")}
                 {header("borrowApy", t("Borrow APY"), "hidden text-right md:table-cell max-lg:rounded-r-lg")}
-                {header("swapFeeApr", t("Swap fee APR"), "hidden rounded-r-lg pr-4 text-right lg:table-cell")}
+                {header("swapFeeApr", t("Swap fee APR"), "hidden pr-4 text-right lg:table-cell lg:rounded-r-lg xl:rounded-none")}
+                {header("collateralFactor", t("CF"), "hidden text-right xl:table-cell")}
+                {header("capacityFilled", t("Capacity Filled"), "hidden rounded-r-lg pr-4 xl:table-cell")}
               </tr>
             </thead>
             <tbody>
@@ -298,6 +308,7 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
   )
   const negative = isNegativeLoopApy(row.apy)
   return (
+    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <tr className="group cursor-pointer transition-colors hover:bg-muted/40">
       <td className="hidden p-0 text-muted-foreground sm:table-cell">{cell(index + 1, "pl-4 pr-2")}</td>
       <td className="p-0">
@@ -346,6 +357,13 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
       <td className="hidden p-0 text-right tabular-nums lg:table-cell">
         {cell(row.swapFeeApr ?? "—", "justify-end pr-4")}
       </td>
+      <td className="hidden p-0 text-right tabular-nums xl:table-cell">
+        {cell(row.collateralFactor != null ? formatLtvPct(row.collateralFactor * 100) : "—", "justify-end")}
+      </td>
+      <td className="hidden p-0 xl:table-cell">
+        {cell(<CapacityFilled value={row.capacityFilledPct} />, "pr-4")}
+      </td>
     </tr>
+    </MorphPart>
   )
 })

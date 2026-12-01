@@ -138,13 +138,16 @@ function AssetRowView({
   const router = useRouter()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = row.href ?? `/lend/markets/${marketId}`
+  const depositsUsd = redenominateCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)
   const morph = useMorphSource({
     href: detailHref,
     title: row.name,
     subtitle: row.symbol,
     icons: [morphIcon(row.symbol, row.logoSrc)],
+    figure: depositsUsd,
   })
   return (
+    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <tr
       className={`${TABLE_BODY_ROW} asset-swap group cursor-pointer transition-colors`}
       style={{ animationDelay: `${delay}ms` }}
@@ -182,9 +185,9 @@ function AssetRowView({
 
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
         <div className={TABLE_CELL_NUMERIC}>{row.totalDepositsLabel ?? row.totalDepositsPrimary}</div>
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-          {redenominateCompactUsd(row.totalDepositsSecondaryLabel ?? row.totalDepositsSecondary, ctx)}
-        </div>
+        <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
+          <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{depositsUsd}</div>
+        </MorphPart>
       </td>
 
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
@@ -206,6 +209,7 @@ function AssetRowView({
         onClick={(event) => event.stopPropagation()}
       >
         {onDeposit ? (
+          <MorphPart morphKey={morph.morphKey} part="panel" on={morph.on}>
           <HoverActionGroup className="gap-2">
             <Button
               type="button"
@@ -221,9 +225,11 @@ function AssetRowView({
               {t("Deposit")}
             </Button>
           </HoverActionGroup>
+          </MorphPart>
         ) : null}
       </td>
     </tr>
+    </MorphPart>
   )
 }
 

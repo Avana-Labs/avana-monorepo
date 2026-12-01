@@ -22,6 +22,7 @@ import {
   TABLE_CELL_NUMERIC,
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
+  TABLE_HEADER_ROW,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_LEFT,
   TABLE_ROW_HOVER_RIGHT,
@@ -98,7 +99,7 @@ export function UmbrellaPositions({
               <col className="w-[18%]" />
             </colgroup>
             <thead>
-              <tr className="text-left">
+              <tr className={TABLE_HEADER_ROW}>
                 <th className={cn(TABLE_HEADER_CELL, "pl-5")}>
                   {header("Covered reserve", "The Hub asset and eligible Spokes this stake protects.")}
                 </th>

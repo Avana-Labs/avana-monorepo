@@ -74,6 +74,7 @@ import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { formatLtvPct, formatRiskPremium, type BorrowSpokeId } from "@/app/lib/borrow-market-rows"
 import { BORROW_MARKET_OPTIONS } from "@/app/lib/markets/filters"
 import { chainName } from "@/app/lib/chains"
+import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 
 const DASH = "\u2014"
 const MASK = "••••"
@@ -446,7 +447,9 @@ export function DashboardWalletTab({ walletId, balances }: { walletId: string; b
           ? "down"
           : "neutral"
 
-  if (walletId && effectiveBalances === undefined) return <AccountPositionsLoading onRetry={refreshWalletBalances} />
+  const undeployed = useNetworkModeUndeployed()
+  if (walletId && effectiveBalances === undefined && !undeployed)
+    return <AccountPositionsLoading onRetry={refreshWalletBalances} />
 
   return (
     <section id="dashboard-wallet" className={detailSectionStackClass} aria-label={t("Wallet balances")}>

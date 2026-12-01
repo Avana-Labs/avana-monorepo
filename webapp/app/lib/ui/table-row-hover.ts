@@ -5,15 +5,18 @@
 export const TABLE_BASE = "text-[12px]"
 
 export const TABLE_HEADER_CELL =
-  "bg-table-header pb-2 pt-2.5 text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58"
+  "bg-table-header text-[14px] font-normal normal-case tracking-normal text-muted-foreground"
 
-/** Canonical 33px desktop header strip and 72px populated row geometry. */
+/**
+ * Canonical desktop header strip (the Loop table's): a 44px rounded band with 14px sentence-case
+ * labels, and the 72px populated row geometry below it.
+ */
 export const TABLE_HEADER_ROW =
-  "h-[33px] bg-table-header text-left text-muted-foreground [&>th]:whitespace-nowrap [&>th]:pb-2 [&>th]:pt-2.5 [&>th]:text-[11px] [&>th]:font-normal [&>th]:!uppercase [&>th]:tracking-[0.08em] [&>th]:text-muted-foreground [&>th:first-child]:pl-6 [&>th:last-child]:pr-5 dark:[&>th]:text-white/58"
+  "h-11 bg-table-header text-left text-muted-foreground [&>th]:h-11 [&>th]:whitespace-nowrap [&>th]:text-[14px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-l-lg [&>th:first-child]:pl-6 [&>th:last-child]:rounded-r-lg [&>th:last-child]:pr-5"
 
-/** Force uppercase labels — CSS alone is overridden in some sortable header buttons. */
+/** Header labels keep their sentence case (the Loop table's style). */
 export function formatTableHeaderLabel(label: string): string {
-  return label.toLocaleUpperCase("en-US")
+  return label
 }
 
 export const TABLE_BODY_ROW = "h-[72px]"

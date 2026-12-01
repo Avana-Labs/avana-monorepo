@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
+import { HereMorph } from "@/app/components/morph"
 
 type HeroBalanceDisplayProps = {
   value: string
@@ -73,7 +74,8 @@ export function HeroBalanceDisplay({
   subtitle,
   variant = "default",
   className,
-}: HeroBalanceDisplayProps) {
+  valueMorph = false,
+}: HeroBalanceDisplayProps & { valueMorph?: boolean }) {
   return (
     <div className={cn("space-y-1.5", className)}>
       {label ? (
@@ -82,6 +84,7 @@ export function HeroBalanceDisplay({
         </span>
       ) : null}
       <div className="flex items-center gap-2">
+        <MaybeHereFigure on={valueMorph}>
         <span
           className={cn(
             "leading-none text-foreground",
@@ -94,6 +97,7 @@ export function HeroBalanceDisplay({
         >
           {hidden ? "••••••••" : value}
         </span>
+        </MaybeHereFigure>
         {valueSuffix}
       </div>
       {hidden ? (
@@ -113,4 +117,9 @@ export function HeroBalanceDisplay({
 
 export function resolveDeltaTone(delta: string): "positive" | "negative" {
   return delta.trim().startsWith("-") || delta.includes("-$") ? "negative" : "positive"
+}
+
+/** The detail hero's balance figure receives the pressed row's figure (`HereMorph`). */
+function MaybeHereFigure({ on, children }: { on: boolean; children: ReactNode }) {
+  return on ? <HereMorph part="figure">{children}</HereMorph> : <>{children}</>
 }

@@ -39,6 +39,8 @@ import {
   MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
 import { NAV_BACK } from "@/app/components/page-transition"
+import { HereMorph } from "@/app/components/morph"
+import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 
 const PledgedLiquidityIncrease = dynamic(() =>
   import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
@@ -104,6 +106,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               <span className="font-normal text-foreground">{detail.hero.name}</span>
             </nav>
 
+            <HereMorph part="surface">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
               <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
                 <PoolHeroIdentity detail={detail} className="pb-0" />
@@ -115,6 +118,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                 {authedWallet && !sandbox ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
 
                 <AboutNewsSection
+                  afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} />}
                   about={about}
                   aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
                   compactAboutTitle
@@ -155,11 +159,16 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               </div>
 
               <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
+                <HereMorph part="panel">
+                  <div>
                 <DetailSidebarSession>
                   <PoolBorrowSidebar detail={detail} bandSlugs={bandSlugs} />
                 </DetailSidebarSession>
+                  </div>
+                </HereMorph>
               </aside>
             </div>
+            </HereMorph>
           </DetailPageWidth>
         </div>
       </main>

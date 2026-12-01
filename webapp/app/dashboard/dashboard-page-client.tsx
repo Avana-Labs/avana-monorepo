@@ -43,6 +43,11 @@ import { useReportDashboardReady } from "@/app/lib/network-mode/dashboard-ready"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { DashboardAccessNotice } from "./dashboard-access-notice"
+import { useQuery } from "convex/react"
+import { makeFunctionReference } from "convex/server"
+
+/** The Sandbox wallet's onboarding record (answered by the Sandbox engine in Sandbox mode only). */
+const SANDBOX_ONBOARDING_STATE = makeFunctionReference<"query">("sandbox/onboarding:getWalletOnboardingState")
 
 type DashboardPromoTabId = Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow" | "referrals">
 type DashboardAccountTabId = Extract<RewardsPromoTabId, "lend" | "borrow">
@@ -110,6 +115,13 @@ export function DashboardPageClient() {
   // A network switch waits on this Dashboard: ready once the wallet's positions are in, or at once
   // when there is no wallet to read (a guest, or a network this build has no deployment of).
   const networkMode = useNetworkMode()
+  const sandboxOnboarding = useQuery(
+    SANDBOX_ONBOARDING_STATE,
+    networkMode === "sandbox" && walletId ? { wallet: walletId } : "skip",
+  ) as { profile?: { onboardedAt?: number } } | null | undefined
+  // The starter grant and demo positions finish within a moment of the claim.
+  const sandboxOnboardedAt = sandboxOnboarding?.profile?.onboardedAt
+  const sandboxStarterCutoffMs = sandboxOnboardedAt ? sandboxOnboardedAt + 10_000 : 0
   const access = useTransactAccess()
   useReportDashboardReady(
     (avana.borrow.positionsLoaded && avana.lend.positionsLoaded) ||
@@ -183,6 +195,9 @@ export function DashboardPageClient() {
   ]
   const seenIds = new Set<string>()
   const allActivityRows = combinedActivityRows.filter((row) => {
+    // Sandbox: the starter portfolio is written when the session opens; the feed starts after it,
+    // as in the standalone Sandbox.
+    if (sandboxStarterCutoffMs && Date.parse(row.at) <= sandboxStarterCutoffMs) return false
     if (seenIds.has(row.id)) return false
     seenIds.add(row.id)
     return true

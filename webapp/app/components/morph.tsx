@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import type { ReactNode } from "react"
+import { usePathname } from "next/navigation"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 
 /**
@@ -48,13 +49,17 @@ export type MorphTarget = {
   title: string
   subtitle?: string
   icons: MorphIcon[]
+  /** The row's headline figure (TVL / deposits), shown in the hero's balance line. */
+  figure?: string
+  /** A sparkline the card draws, stretched into the hero chart frame while the chart loads. */
+  series?: readonly number[]
 }
 
 type Armed = MorphTarget & { key: string; instance: string }
 
 let armed: Armed | null = null
-/** Mounted sources per destination key, in mount order. */
-const mounted = new Map<string, string[]>()
+/** Each source's element. A page kept hidden behind another stays in the document. */
+const sourceElements = new Map<string, Element>()
 const listeners = new Set<() => void>()
 let version = 0
 
@@ -99,7 +104,7 @@ function arm(target: MorphTarget, instance: string) {
  */
 function claims(key: string, instance: string): boolean {
   if (!armed || armed.key !== key) return false
-  if (armed.instance !== instance && !(mounted.get(key) ?? []).includes(armed.instance)) {
+  if (armed.instance !== instance && !sourceElements.get(armed.instance)?.isConnected) {
     armed = { ...armed, instance }
   }
   return armed.instance === instance
@@ -119,20 +124,15 @@ export function useMorphSource(target: MorphTarget) {
   const instance = React.useId()
   React.useSyncExternalStore(subscribe, snapshot, () => 0)
   const key = morphKey(target.href)
-  React.useEffect(() => {
-    const list = mounted.get(key) ?? []
-    mounted.set(key, [...list, instance])
-    return () => {
-      const next = (mounted.get(key) ?? []).filter((id) => id !== instance)
-      if (next.length) mounted.set(key, next)
-      else mounted.delete(key)
-    }
-  }, [key, instance])
   const on = claims(key, instance)
   const targetRef = React.useRef(target)
   targetRef.current = target
   const handlers = React.useMemo(
     () => ({
+      ref: (element: Element | null) => {
+        if (element) sourceElements.set(instance, element)
+        else if (!sourceElements.get(instance)?.isConnected) sourceElements.delete(instance)
+      },
       onPointerDown: () => arm(targetRef.current, instance),
       onKeyDown: (event: React.KeyboardEvent) => {
         if (event.key === "Enter" || event.key === " ") arm(targetRef.current, instance)
@@ -140,12 +140,32 @@ export function useMorphSource(target: MorphTarget) {
     }),
     [instance],
   )
+  React.useEffect(
+    () => () => {
+      // Drop the entry once the element has really left the document (not when hidden).
+      if (!sourceElements.get(instance)?.isConnected) sourceElements.delete(instance)
+    },
+    [instance],
+  )
   return { on, morphKey: key, handlers }
 }
 
+export type MorphPartName = "surface" | "icon" | "icon-2" | "title" | "figure" | "chart" | "panel"
+
+/** The CSS class each part animates with (globals.css): images scale, text swaps crisp, boxes stretch. */
+const PART_CLASS: Record<MorphPartName, string> = {
+  surface: "morph-surface",
+  icon: "morph",
+  "icon-2": "morph",
+  title: "morph-text",
+  figure: "morph-figure",
+  chart: "morph-chart",
+  panel: "morph-panel",
+}
+
 /**
- * One morphing part. `icon` parts scale as images; `title` parts swap the text at its final size
- * while the box moves, so large text never shows a blurred, scaled-up copy.
+ * One morphing part. The row and the detail page wrap their matching pieces in the same part; a
+ * part with no partner on the other side simply appears or disappears with its page.
  */
 export function MorphPart({
   morphKey: key,
@@ -154,18 +174,36 @@ export function MorphPart({
   children,
 }: {
   morphKey: string
-  part: "icon" | "icon-2" | "title"
+  part: MorphPartName
   on?: boolean
   children: ReactNode
 }) {
   return (
-    <ViewTransition
-      name={on && key ? `morph-${part}-${key}` : undefined}
-      share={part === "title" ? "morph-text" : "morph"}
-      default="none"
-    >
+    <ViewTransition name={on && key ? `morph-${part}-${key}` : undefined} share={PART_CLASS[part]} default="none">
       {children}
     </ViewTransition>
+  )
+}
+
+/** The detail page's own morph key: its path. */
+export function useHereMorphKey(): string {
+  return morphKey(usePathname() ?? "")
+}
+
+/** A sparkline drawn edge to edge in its box (featured cards and the hero-first chart frame). */
+export function MorphSparkline({ values, className }: { values: readonly number[]; className?: string }) {
+  const finite = values.filter((value) => Number.isFinite(value))
+  if (finite.length < 2) return null
+  const min = Math.min(...finite)
+  const span = Math.max(...finite) - min || 1
+  const step = 100 / (finite.length - 1)
+  const d = finite
+    .map((value, index) => `${index === 0 ? "M" : "L"}${(index * step).toFixed(2)},${(100 - ((value - min) / span) * 90 - 5).toFixed(2)}`)
+    .join(" ")
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={className} aria-hidden>
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
+    </svg>
   )
 }
 
@@ -212,6 +250,15 @@ export function ScopedMorphIcon({ children }: { children: ReactNode }) {
   const on = Boolean(scope && scope.owner.current === id)
   return (
     <MorphPart morphKey={scope?.key ?? ""} part="icon" on={on}>
+      {children}
+    </MorphPart>
+  )
+}
+
+/** A detail-page part keyed by the page's own path (the receiving end of a row's morph). */
+export function HereMorph({ part, children }: { part: MorphPartName; children: ReactNode }) {
+  return (
+    <MorphPart morphKey={useHereMorphKey()} part={part}>
       {children}
     </MorphPart>
   )

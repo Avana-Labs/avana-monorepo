@@ -52,6 +52,10 @@ import type { LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/lo
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { NAV_BACK } from "@/app/components/page-transition"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
+import { useSandboxWalletBalances } from "@/app/lib/sandbox-mode/wallet-balances"
+import { SANDBOX_OPENING_PREFIX } from "@/app/lib/sandbox-mode/loop-opening"
 
 /** Below the current leverage by more than this, the leverage screen reduces leverage. */
 const LEVERAGE_EPSILON = 0.005
@@ -151,7 +155,9 @@ export function LoopActionPageClient({
   )
   const [selectedPositionId, setSelectedPositionId] = useState<string | undefined>(initialPositionId)
   const [selectedMarketId, setSelectedMarketId] = useState<string | undefined>(validInitialMarketId)
-  const position = useMemo(() => {
+  const sandbox = useIsSandbox()
+  const [openAmount, setOpenAmount] = useState("")
+  const realPosition = useMemo(() => {
     const selected = selectedPositionId ? walletPositions.find((entry) => entry.id === selectedPositionId) : undefined
     if (selected) return selected
     const inPool = initialPool ? walletPositions.find((entry) => entry.marketSlug === initialPool) : undefined
@@ -160,16 +166,42 @@ export function LoopActionPageClient({
   // The Loop market: the selected debt token of the position's LP market, else one it already owes.
   const market = useMemo(() => {
     const chosen = selectedMarketId ? marketsById.get(selectedMarketId) : undefined
-    if (chosen && (!position || chosen.poolSlug === position.marketSlug)) return chosen
-    if (position) {
-      const inPool = session.markets.filter((entry) => entry.poolSlug === position.marketSlug)
+    if (chosen && (!realPosition || chosen.poolSlug === realPosition.marketSlug)) return chosen
+    if (realPosition) {
+      const inPool = session.markets.filter((entry) => entry.poolSlug === realPosition.marketSlug)
       // A debt the account already owes first (its debt is shared), else GHO where the pool offers it.
       return (
-        inPool.find((entry) => position.debtReserveIds.includes(entry.debt.reserveId)) ?? defaultLoopDebtMarket(inPool)
+        inPool.find((entry) => realPosition.debtReserveIds.includes(entry.debt.reserveId)) ??
+        defaultLoopDebtMarket(inPool)
       )
     }
     return (validInitialMarketId ? marketsById.get(validInitialMarketId) : undefined) ?? session.markets[0] ?? null
-  }, [marketsById, position, selectedMarketId, session.markets, validInitialMarketId])
+  }, [marketsById, realPosition, selectedMarketId, session.markets, validInitialMarketId])
+  // Sandbox opens a loop from wallet collateral (as the standalone Sandbox's Multiply does) when the
+  // simulated wallet has no position in this market: the Collateral field then takes a token amount.
+  const openingNew = Boolean(
+    sandbox && kind === "loop" && market && !walletPositions.some((entry) => entry.marketSlug === market.poolSlug),
+  )
+  const sandboxBalances = useSandboxWalletBalances(openingNew ? SANDBOX_WALLET_ADDRESS : null)
+  const openSymbol = market?.token0.symbol ?? ""
+  const openBalance = useMemo(
+    () =>
+      (sandboxBalances ?? [])
+        .filter(
+          (row) =>
+            row.sourceType === "wallet" &&
+            (row.assetId.toLowerCase() === openSymbol.toLowerCase() ||
+              row.assetId.toLowerCase().endsWith(`:${openSymbol.toLowerCase()}`)),
+        )
+        .reduce((sum, row) => sum + row.amount, 0),
+    [openSymbol, sandboxBalances],
+  )
+  const position = useMemo<LoopPosition | null>(() => {
+    if (!openingNew || !market) return realPosition
+    const amount = parsePositiveActionAmount(openAmount)
+    if (amount == null) return null
+    return sandboxOpeningPosition(market, amount)
+  }, [market, openAmount, openingNew, realPosition])
   /** The LP market's Loop markets: one per pool token the contract can borrow. */
   const debtMarkets = useMemo(
     () => (market ? session.markets.filter((entry) => entry.poolSlug === market.poolSlug) : []),
@@ -570,8 +602,9 @@ export function LoopActionPageClient({
         ) : null}
       </div>
     ) : null
+  const openUsdLabel = position && openingNew ? formatActionUsd(position.collateralValueUsd, { exact: true }) : undefined
   const emptyReason =
-    walletPositions.length > 0
+    walletPositions.length > 0 || openingNew
       ? undefined
       : !session.positionsLoaded
         ? t("Loading wallet position")
@@ -629,16 +662,21 @@ export function LoopActionPageClient({
           verb={primaryVerb}
           inputLabel={t("Collateral")}
           emptyReason={emptyReason}
-          amount=""
-          displayAmount={collateralValue}
-          amountUsdLabel={collateralUsdLabel}
-          amountUnitLabel="USD"
-          onAmountChange={() => undefined}
+          amount={openingNew ? openAmount : ""}
+          displayAmount={openingNew ? undefined : collateralValue}
+          amountUsdLabel={openingNew ? openUsdLabel : collateralUsdLabel}
+          amountUnitLabel={openingNew ? openSymbol : "USD"}
+          onAmountChange={(value) => {
+            if (!openingNew) return
+            setHasUserInput(true)
+            setOpenAmount(value)
+          }}
+          onMax={openingNew && openBalance > 0 ? () => setOpenAmount(String(openBalance)) : undefined}
           preview={previewUi}
           assetSymbol={market?.token0.symbol}
           borrowSymbol={market?.debt.symbol}
           assetLabel={market?.pairLabel}
-          assetOptions={positionOptions}
+          assetOptions={openingNew ? undefined : positionOptions}
           selectedAssetId={position?.id}
           onAssetSelect={(id) => {
             setHasUserInput(kind !== "deleverage")
@@ -669,13 +707,19 @@ export function LoopActionPageClient({
           secondaryHref={closeHref}
           isPending={isPending}
           outcome={outcome}
-          showBalance={Boolean(position)}
-          balanceLabel={position ? t("Position") : undefined}
-          balanceValue={position ? `${position.leverage.toFixed(2)}x` : undefined}
-          amountReadOnly
+          showBalance={openingNew || Boolean(position)}
+          balanceLabel={openingNew ? t("Balance") : position ? t("Position") : undefined}
+          balanceValue={
+            openingNew
+              ? `${openBalance.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${openSymbol}`
+              : position
+                ? `${position.leverage.toFixed(2)}x`
+                : undefined
+          }
+          amountReadOnly={!openingNew}
           amountFooter={controls}
           allowAssetSwitchWhenReadOnly
-          hideAmountInput={!position}
+          hideAmountInput={!position && !openingNew}
           amountPlacement="inline"
           homeLayout={isHomeLayout}
           singlePrimaryCta={sidebar || deleverageCloseOnly}
@@ -699,4 +743,28 @@ export function LoopActionPageClient({
       ) : null}
     </ActionPageShell>
   )
+}
+
+/**
+ * A Sandbox loop that does not exist yet: the typed collateral at 1x, no debt. The Sandbox adapter
+ * reads the market and amount back from its id and opens it at the chosen leverage.
+ */
+function sandboxOpeningPosition(market: LoopMarket, amount: number): LoopPosition {
+  return {
+    id: `${SANDBOX_OPENING_PREFIX}${market.poolSlug}:${amount}`,
+    marketSlug: market.poolSlug,
+    chainId: market.chainId,
+    marketId: market.marketId,
+    positionKey: `0x${"0".repeat(64)}`,
+    tickLower: market.tickLower,
+    tickUpper: market.tickUpper,
+    liquidity: 0n,
+    collateralValueUsd: amount * (market.token0.priceUsd ?? 0),
+    debtValueUsd: 0,
+    healthFactor: null,
+    collateralFactor: market.collateralFactor,
+    leverage: 1,
+    debtReserveIds: [],
+    sharesAccount: false,
+  }
 }

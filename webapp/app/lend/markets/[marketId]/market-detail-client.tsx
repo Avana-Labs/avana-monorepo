@@ -24,6 +24,8 @@ import {
   MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
 import { NAV_BACK } from "@/app/components/page-transition"
+import { HereMorph } from "@/app/components/morph"
+import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -86,6 +88,7 @@ export function LendMarketDetailClient({ detail }: Props) {
               <span className="font-normal text-foreground">{detail.hero.name}</span>
             </nav>
 
+            <HereMorph part="surface">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
               <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
                 <LendHeroIdentity detail={detail} className="pb-0" />
@@ -95,6 +98,7 @@ export function LendMarketDetailClient({ detail }: Props) {
                 <LendHero detail={detail} hideIdentity className="mb-12" />
 
                 <AboutNewsSection
+                  afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} />}
                   about={detail.about}
                   aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
                   compactAboutTitle
@@ -130,11 +134,16 @@ export function LendMarketDetailClient({ detail }: Props) {
               </div>
 
               <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
+                <HereMorph part="panel">
+                  <div>
                 <DetailSidebarSession>
                   <LendSidebar detail={detail} />
                 </DetailSidebarSession>
+                  </div>
+                </HereMorph>
               </aside>
             </div>
+            </HereMorph>
           </DetailPageWidth>
         </div>
       </main>

@@ -9,6 +9,8 @@ import { formatChartAxis, formatChartValue } from "./format"
 import { HeroBalanceDisplay } from "./hero-balance-display"
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartRangeOption, type ChartValueFormat } from "./types"
+import { HereMorph } from "@/app/components/morph"
+import { ChartSkeleton } from "./chart-skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
 export const HERO_AXIS_MASK = "••"
@@ -30,10 +32,9 @@ const HeroAreaChart = dynamic(() => import("./hero-area-chart").then((mod) => mo
 
 function HeroAreaChartPlaceholder() {
   return (
-    <div
-      aria-hidden
-      className="relative h-[210px] before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)] sm:h-[240px]"
-    />
+    <div aria-hidden className="relative h-[210px] sm:h-[240px]">
+      <ChartSkeleton />
+    </div>
   )
 }
 
@@ -160,9 +161,11 @@ export function MarketHeroChart({
         className={balanceClassName}
         valueSuffix={balanceSuffix}
         subtitle={balanceSubtitle}
+        valueMorph
       />
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
+      <HereMorph part="chart">
       <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
         <HeroAreaChart
           data={points}
@@ -180,6 +183,7 @@ export function MarketHeroChart({
           </p>
         ) : null}
       </div>
+      </HereMorph>
       {showFooter ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           {showRangeSelector ? (

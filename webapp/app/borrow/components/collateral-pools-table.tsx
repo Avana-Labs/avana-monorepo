@@ -164,8 +164,10 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     href: borrowMarketDetailPath(pool.id),
     title: formatBorrowPairLabel(pool),
     icons: pool.visuals.map((visual): MorphIcon => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
+    figure: compact(pool.tvlUsd),
   })
   return (
+    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <tr
       className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
       onClick={() => onViewMarket(pool)}
@@ -188,7 +190,11 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
       <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
         {formatApy((pool.aprMin + pool.aprMax) / 2)}
       </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>{compact(pool.tvlUsd)}</td>
+      <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+        <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
+          <span className="inline-block">{compact(pool.tvlUsd)}</span>
+        </MorphPart>
+      </td>
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
         <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatLtvPct(pool.ltv)}</div>
         {liquidationThresholdCaption(pool) ? (
@@ -201,6 +207,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         <CapacityFilled value={pool.capacityFilledPct} />
       </td>
       <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+        <MorphPart morphKey={morph.morphKey} part="panel" on={morph.on}>
         <HoverActionGroup className="gap-2">
           {onUseAsCollateral ? (
             <Button
@@ -218,8 +225,10 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
             </Button>
           ) : null}
         </HoverActionGroup>
+        </MorphPart>
       </td>
     </tr>
+    </MorphPart>
   )
 })
 

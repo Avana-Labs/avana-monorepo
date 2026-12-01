@@ -102,7 +102,6 @@ const CURATED_FIXTURES: Record<string, FixtureOverride> = {
           title: "LTV raised to 70%",
           description: "Risk council bumped the ceiling from 65% to 70%.",
         },
-        { date: "2025-08-02", title: "Oracle window shortened", description: "Switched from 60m to 30m TWAP." },
       ],
     },
     risk: {
@@ -132,7 +131,7 @@ const CURATED_FIXTURES: Record<string, FixtureOverride> = {
           label: "Oracle latency",
           bps: 18,
           level: "moderate",
-          description: "30-minute TWAP can lag during sharp moves; mitigated by kink in the risk curve.",
+          description: "Token feeds update on their own schedule and can trail sharp moves; mitigated by the kink in the risk curve.",
         },
         {
           id: "smart-contract",
@@ -178,11 +177,6 @@ const CURATED_FIXTURES: Record<string, FixtureOverride> = {
       stats: [],
       history: [
         { date: "2024-07-22", title: "Pool onboarded", description: "WBTC/WETH added to the Bluechip spoke." },
-        {
-          date: "2025-02-14",
-          title: "Dual-oracle",
-          description: "Added Chainlink feed alongside the TWAP for resilience.",
-        },
       ],
     },
     risk: {
@@ -191,7 +185,7 @@ const CURATED_FIXTURES: Record<string, FixtureOverride> = {
       score: 44,
       headline: "Moderate risk · +0.85% premium",
       summary:
-        "WBTC carries BitGo custody risk on top of BTC volatility. The pair's depth is comfortable and the dual-oracle setup mitigates single-feed failure modes.",
+        "WBTC carries BitGo custody risk on top of BTC volatility. The pair's depth is comfortable and both tokens are priced from Aave V4's oracle feeds, not from the pool.",
       breakdown: [
         {
           id: "vol",
@@ -212,7 +206,7 @@ const CURATED_FIXTURES: Record<string, FixtureOverride> = {
           label: "Oracle",
           bps: 14,
           level: "low",
-          description: "Chainlink feed + 30m TWAP with deviation guardrails.",
+          description: "Both tokens priced from Chainlink feeds through Aave V4's oracle, not from the pool.",
         },
         { id: "depth", label: "Liquidity depth", bps: 8, level: "low", description: "$2.6M of 2% depth." },
         {

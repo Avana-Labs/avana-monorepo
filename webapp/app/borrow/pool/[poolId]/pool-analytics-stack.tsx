@@ -12,6 +12,7 @@ import {
 import { DetailPageNotice } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
+import { DetailTopHolders } from "@/app/components/detail-page/detail-market-insights"
 
 type TransactionProps = ComponentProps<typeof DetailMarketTransactions>
 
@@ -39,6 +40,7 @@ export function PoolAnalyticsStack({
       {detail.liquidationRisk && detail.liquidationRisk.length > 0 ? (
         <LiquidationRiskSection stats={detail.liquidationRisk} />
       ) : null}
+      <DetailTopHolders scope="pool" slug={detail.id} totalUsd={detail.row.tvlUsd} />
       <DetailMarketTransactions
         scope="pool"
         slug={detail.row.id}

@@ -88,12 +88,12 @@ export function DetailTransactionTable({
                 ))}
               </colgroup>
               <thead>
-                <tr className="text-left text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+                <tr className="bg-table-header text-left text-[14px] font-normal text-muted-foreground [&>th]:h-11 [&>th:first-child]:rounded-l-lg [&>th:last-child]:rounded-r-lg">
                   {columns.map((column, index) => (
                     <th
                       key={column.id}
                       className={cn(
-                        "overflow-hidden bg-table-header px-2 pb-2 pt-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58",
+                        "overflow-hidden bg-table-header px-2 text-[14px] font-normal text-muted-foreground",
                         index === 0 && "rounded-l-radius-lg pl-4",
                         index === columns.length - 1 && "rounded-r-radius-lg pr-4",
                       )}

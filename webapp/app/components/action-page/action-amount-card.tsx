@@ -567,6 +567,7 @@ export function ActionFooter({
 
   return (
     <div
+      data-mobile-bottom-bar={sticky || undefined}
       className={cn(
         "grid gap-3",
         secondaryLabel === null ? "grid-cols-1" : "grid-cols-2",

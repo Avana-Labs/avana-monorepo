@@ -188,6 +188,7 @@ export function DebtsPanel({
                       target={{ href: detailHref, title: debtSymbol, icons: [morphIcon(debtSymbol)] }}
                     >
                       {(morph) => (
+                      <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
                       <tr
                         className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
                         onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
@@ -244,6 +245,7 @@ export function DebtsPanel({
                           </HoverActionGroup>
                         </td>
                       </tr>
+                      </MorphPart>
                       )}
                     </MorphSource>
                   )

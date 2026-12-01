@@ -428,13 +428,16 @@ export function LendActionPageClient({
       })
 
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
+      const payload = preview.intent.payload
+      const executedAmount = payload && "amount" in payload && typeof payload.amount === "number" ? payload.amount : parsed
       setSuccessUi(
         mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
-          description: `${parsed.toFixed(4)} ${market.asset.symbol} processed.`,
+          // The amount that was executed (the reviewed intent), in the app's token format.
+          description: `${formatActionAmount(executedAmount, market.asset.symbol, 4)} processed.`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: market.chainId,
-          metrics: lendSuccessMetrics(executionPreviewUi.metrics, kind, parsed, market.asset.symbol),
+          metrics: lendSuccessMetrics(executionPreviewUi.metrics, kind, executedAmount, market.asset.symbol),
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
           preview: executionPreviewUi,

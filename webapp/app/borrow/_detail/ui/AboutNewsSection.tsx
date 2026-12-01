@@ -32,6 +32,8 @@ type Props = {
   /** Legacy prop; media placement is now fixed to the news-style thumbnail. */
   mediaVariant?: "card" | "icon"
   afterAbout?: React.ReactNode
+  /** Rendered right after the parameters, before the changelog (the Oracle Configuration). */
+  afterParameters?: React.ReactNode
   className?: string
 }
 
@@ -44,6 +46,7 @@ export function AboutNewsSection({
   newsTitle = "Risk Parameters",
   governanceUrl,
   afterAbout,
+  afterParameters,
   className,
 }: Props) {
   const { t } = useTranslation()
@@ -124,6 +127,8 @@ export function AboutNewsSection({
             </div>
           </section>
 
+          {afterParameters}
+
           <section aria-label={t("Parameter changelog")} className="space-y-5">
             <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
               {t("Parameter changelog")}
@@ -138,16 +143,16 @@ export function AboutNewsSection({
                 </colgroup>
                 <thead>
                   <tr className="bg-table-header text-left text-muted-foreground">
-                    <th className="bg-table-header pb-2 pl-5 pr-4 pt-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58">
+                    <th className="bg-table-header h-11 pl-5 pr-4 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg">
                       {t("Parameter")}
                     </th>
-                    <th className="bg-table-header px-4 pb-2 pt-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58">
+                    <th className="bg-table-header h-11 px-4 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg">
                       {t("Previous")}
                     </th>
-                    <th className="bg-table-header px-4 pb-2 pt-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58">
+                    <th className="bg-table-header h-11 px-4 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg">
                       {t("Current")}
                     </th>
-                    <th className="bg-table-header px-4 pb-2 pr-5 pt-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58">
+                    <th className="bg-table-header h-11 px-4 pr-5 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg">
                       {t("Date")}
                     </th>
                   </tr>

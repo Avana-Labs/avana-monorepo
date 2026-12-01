@@ -1,19 +1,199 @@
 import "server-only"
 
 import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
+import { buildPoolDetail } from "@/app/lib/borrow-detail/detail-base"
+import type { PoolDetail, QuickStat, RiskAssessment } from "@/app/lib/borrow-detail/types"
+import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
+import { applyDetailContentOverlay } from "@/app/lib/detail-page/live-detail-helpers"
+import { EMPTY_RISK_ASSESSMENT } from "@/app/lib/detail-page/empty-risk-assessment"
 import { parseLoopMarketSlug } from "@/app/lib/loop-system/data"
 import { visual, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { loopMarketToRow } from "@/app/lib/loop-system/read-model"
+import type { LoopMarket, LoopTxHistoryRow } from "@/app/lib/loop-system/types"
 import { sandboxServerQuery } from "./server-reads"
 import { sandboxLoopMarkets, type SandboxMultiplySnapshotRow } from "./loop-markets"
 
-type Series = { points?: ReadonlyArray<{ t: string; v: number }> } | null
+type Points = ReadonlyArray<{ t: string; v: number }>
+type Series = { points?: Points } | null
+
+// The Sandbox snapshot's reads of one Multiply market (`snapshot/multiply/<slug>.json`).
+type Parameter = { id: string; label: string; value: string; description?: string }
+type Changelog = NonNullable<PoolDetail["about"]["governanceParameters"]>["changelog"]
+type SnapshotContent = NonNullable<Parameters<typeof applyDetailContentOverlay>[1]>
+type SnapshotTransaction = {
+  id: string
+  at: string
+  kind: string
+  amountLabel: string
+  tokenAmountLabel?: string
+  tokenSymbol?: string
+  walletLabel?: string
+  txHashShort?: string
+}
+type SnapshotQuickStat = { id: string; label: string; value: string; delta?: QuickStat["delta"] }
+
+/** The Loop kind of a Sandbox Multiply transaction: opening and adding raise leverage, reducing lowers it. */
+const LOOP_KIND: Record<string, LoopTxHistoryRow["kind"]> = {
+  open: "loop",
+  add: "loop",
+  reduce: "deleverage",
+  close: "close",
+}
+
+/** A deterministic short hash from a seed (FNV-1a), for the simulated transactions the snapshot labels "sim-…". */
+function seededHash(seed: string) {
+  let hash = 0x811c9dc5
+  let out = ""
+  for (let round = 0; out.length < 12; round += 1) {
+    for (const char of `${seed}:${round}`) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0
+    out += hash.toString(16).padStart(8, "0")
+  }
+  return `0x${out.slice(0, 4)}…${out.slice(-4)}`
+}
+
+/** The snapshot's recent Multiply activity as Loop rows, amounts in USD (the Sandbox prices every action in USD). */
+function loopTransactions(rows: readonly SnapshotTransaction[], market: LoopMarket): LoopTxHistoryRow[] {
+  return rows.flatMap((row) => {
+    const kind = LOOP_KIND[row.kind]
+    if (!kind) return []
+    return [
+      {
+        id: row.id,
+        at: row.at,
+        kind,
+        amountLabel: row.amountLabel,
+        ...(row.tokenAmountLabel ? { tokenAmountLabel: row.tokenAmountLabel } : {}),
+        tokenSymbol: row.tokenSymbol ?? market.token0.symbol,
+        ...(row.walletLabel ? { walletLabel: row.walletLabel } : {}),
+        txHashShort: !row.txHashShort || row.txHashShort.startsWith("sim-") ? seededHash(row.id) : row.txHashShort,
+      },
+    ]
+  })
+}
+
+/** The Loop row's collateral factor and liquidation threshold, by risk-parameter id. */
+function listedParameters(market: LoopMarket, digits: number): Record<string, string> {
+  const pct = (fraction: number) => `${(fraction * 100).toFixed(digits)}%`
+  return {
+    collateralFactor: pct(market.collateralFactor),
+    ...(market.liquidationThreshold != null ? { liquidationThreshold: pct(market.liquidationThreshold) } : {}),
+  }
+}
 
 /**
- * A Sandbox Loop market's detail page: the Sandbox Multiply market read as a Loop market, its
- * supply and utilization history from the Sandbox snapshot, and its rates as the cash flow. The
- * Sandbox has no LP pool, collateral bands or on-chain executions behind a market, so those
- * sections stay empty.
+ * The risk parameters with the Loop row's collateral factor and liquidation threshold (the snapshot's
+ * parameters were captured before the Sandbox catalog set the listed LTV), so the page shows one
+ * figure for each.
+ */
+function alignedParameters(parameters: readonly Parameter[], market: LoopMarket): Parameter[] {
+  const listed = listedParameters(market, 2)
+  return parameters.map((parameter) => {
+    const value = listed[parameter.id]
+    return value ? { ...parameter, value } : parameter
+  })
+}
+
+/** The newest changelog entry of each aligned parameter ends at the value the page shows. */
+function alignedChangelog(changelog: Changelog, parameters: readonly Parameter[], market: LoopMarket): Changelog {
+  const listed = listedParameters(market, 2)
+  const byLabel = new Map(
+    parameters.filter((parameter) => listed[parameter.id]).map((p) => [p.label.toLowerCase(), p.value] as const),
+  )
+  const seen = new Set<string>()
+  // Entries are newest first.
+  return changelog.map((entry) => {
+    const key = entry.parameter.toLowerCase()
+    const current = byLabel.get(key)
+    if (current === undefined || seen.has(key)) return entry
+    seen.add(key)
+    return { ...entry, current }
+  })
+}
+
+/** The risk card's metrics with the Loop row's max leverage, collateral factor and threshold. */
+function alignedRisk(risk: RiskAssessment, market: LoopMarket): RiskAssessment {
+  const listed = listedParameters(market, 0)
+  const byMetric: Record<string, string | undefined> = {
+    leverage: `${market.maxLeverage.toFixed(2)}x`,
+    collateralFactor: listed.collateralFactor,
+    lt: listed.liquidationThreshold,
+  }
+  return {
+    ...risk,
+    metrics: risk.metrics.map((metric) => {
+      const value = byMetric[metric.id]
+      return value ? { ...metric, value } : metric
+    }),
+  }
+}
+
+/**
+ * The collateral market behind a Sandbox Loop market, as a Borrow pool detail: the collateral /
+ * debt pair with the snapshot's market stats, risk assessment, About content, risk parameters and
+ * parameter changelog.
+ */
+async function sandboxLoopPool(market: LoopMarket): Promise<PoolDetail> {
+  const slug = market.poolSlug
+  const read = (name: string, args: Record<string, unknown> = { slug }) =>
+    sandboxServerQuery(name, args).catch(() => null)
+  const [content, riskParameters, risk, quickStats] = await Promise.all([
+    read("multiply/content:getContent") as Promise<SnapshotContent | null>,
+    read("multiply/riskParameters:getRiskParameters") as Promise<{ parameters: Parameter[] } | null>,
+    read("multiply/riskAssessment:getRisk") as Promise<RiskAssessment | null>,
+    read("markets:getQuickStats", { scope: "multiply", slug }) as Promise<SnapshotQuickStat[] | null>,
+  ])
+  const [collateral, debt] = [visual(market.token0.symbol), visual(market.token1.symbol)]
+  const row: BorrowPoolRow = {
+    id: slug,
+    name: market.pairLabel,
+    venue: "Sandbox Multiply",
+    feeTier: "",
+    tvlUsd: market.tvlUsd,
+    spoke: slug,
+    spokeLabel: "Sandbox Multiply",
+    dexId: "sandbox",
+    dexLabel: "Sandbox",
+    chain: "Sandbox",
+    ltv: market.collateralFactor * 100,
+    dexes: [],
+    borrowableTokens: [debt],
+    aprMin: market.swapFeeApr * 100,
+    aprMax: market.swapFeeApr * 100,
+    availableUsd: market.availableLiquidityUsd ?? 0,
+    riskPremiumBps: risk?.premiumBps ?? 0,
+    visuals: [collateral, debt],
+    constituents: [{ symbol: market.token0.symbol, weight: 1 }],
+    collateralExampleUsd: 10_000,
+    trendUp: true,
+  }
+  const base = buildPoolDetail(row)
+  // The pair price (filled live on the page), then the snapshot's market stats (the same supply APY,
+  // TVL and liquidity the Loop row reads from the market list).
+  const stats: QuickStat[] = [...base.quickStats.filter((stat) => stat.id === "price"), ...(quickStats ?? [])]
+  const withContent = applyDetailContentOverlay(
+    { ...base, quickStats: stats, risk: risk ? alignedRisk(risk, market) : EMPTY_RISK_ASSESSMENT },
+    content,
+    { clearWhenMissing: true },
+  )
+  const parameters = alignedParameters(riskParameters?.parameters ?? [], market)
+  if (parameters.length === 0) return withContent
+  return {
+    ...withContent,
+    about: {
+      ...withContent.about,
+      governanceParameters: {
+        parameters,
+        changelog: alignedChangelog(withContent.about.governanceParameters?.changelog ?? [], parameters, market),
+      },
+    },
+  }
+}
+
+/**
+ * A Sandbox Loop market's detail page: the Sandbox Multiply market read as a Loop market, with its
+ * supply, borrowed and utilization history, collateral market (stats, risk, risk parameters,
+ * changelog), and recent activity from the Sandbox snapshot. The Sandbox has no collateral
+ * bands (one full-range band per market), so that section stays hidden.
  */
 export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMarketDetail | null> {
   const parsed = parseLoopMarketSlug(slug)
@@ -28,8 +208,19 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     (await sandboxServerQuery("markets:getMultiplyHeroSeries", { slug: market.poolSlug, metric, range: "ALL" }).catch(
       () => null,
     )) as Series
-  const [supply, utilization] = await Promise.all([series("supply"), series("utilization")])
+  const [supply, utilization, supplyBorrow, pool, activity] = await Promise.all([
+    series("supply"),
+    series("utilization"),
+    sandboxServerQuery("markets:getMultiplySupplyBorrow", { slug: market.poolSlug }).catch(() => null) as Promise<{
+      borrowed?: { points?: Points }
+    } | null>,
+    sandboxLoopPool(market),
+    sandboxServerQuery("markets:getRecentTransactions", { scope: "multiply", slug: market.poolSlug }).catch(
+      () => [],
+    ) as Promise<SnapshotTransaction[] | null>,
+  ])
   const heroFeed = buildHeroFeedFromConvexSeries(supply?.points ?? [], "usdCompact") ?? undefined
+  const heroBorrowedFeed = buildHeroFeedFromConvexSeries(supplyBorrow?.borrowed?.points ?? [], "usdCompact") ?? undefined
   const heroUtilizationFeed = buildHeroFeedFromConvexSeries(utilization?.points ?? [], "percent") ?? undefined
   return {
     id: market.id,
@@ -41,6 +232,7 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
       contract: null,
     },
     ...(heroFeed ? { heroFeed } : {}),
+    ...(heroBorrowedFeed ? { heroBorrowedFeed } : {}),
     ...(heroUtilizationFeed ? { heroUtilizationFeed } : {}),
     cashflow: {
       swapFeeApr: market.swapFeeApr,
@@ -49,11 +241,11 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
       swapFeesUsd30d: null,
       donationsUnverified30d: 0,
     },
-    transactions: [],
+    transactions: loopTransactions(activity ?? [], market),
     swapFeeApr30d: market.swapFeeApr,
     feeConfig: null,
     row: loopMarketToRow(market),
-    pool: null,
+    pool,
     asset: null,
     bands: [],
   }

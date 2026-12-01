@@ -220,6 +220,7 @@ export function DashboardInvestments({
                       target={{ href: detailHref, title: token.name, subtitle: token.symbol, icons: [morphIcon(token.symbol)] }}
                     >
                       {(morph) => (
+                      <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
                       <tr
                         className={cn(TABLE_BODY_ROW, "group cursor-pointer transition-colors")}
                         onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
@@ -297,6 +298,7 @@ export function DashboardInvestments({
                           </HoverActionGroup>
                         </td>
                       </tr>
+                      </MorphPart>
                       )}
                     </MorphSource>
                   )

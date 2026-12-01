@@ -84,6 +84,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
     icons: [{ url: asset.visual.iconUrl, label: asset.symbol, textClass: asset.visual.textClass }],
   })
   return (
+    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <tr
       className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
       onClick={() => router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })}
@@ -133,6 +134,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.availableUsd)}</div>
       </td>
       <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+        <MorphPart morphKey={morph.morphKey} part="panel" on={morph.on}>
         <HoverActionGroup className="gap-2">
           <Button
             type="button"
@@ -148,8 +150,10 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
             {t("Borrow")}
           </Button>
         </HoverActionGroup>
+        </MorphPart>
       </td>
     </tr>
+    </MorphPart>
   )
 })
 

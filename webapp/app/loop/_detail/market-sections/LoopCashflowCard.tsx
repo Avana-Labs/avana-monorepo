@@ -77,7 +77,7 @@ export function LoopCashflowCard({ detail }: { detail: Pick<LoopMarketDetail, "c
             <col className="w-[25%]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-border text-left text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+            <tr className="bg-table-header text-left text-[14px] font-normal text-muted-foreground [&>th]:h-11 [&>th:first-child]:rounded-l-lg [&>th:first-child]:pl-3 [&>th:last-child]:rounded-r-lg [&>th:last-child]:pr-3">
               <th className="pb-2 pt-3">{t("Line")}</th>
               <th className="pb-2 pt-3 text-right">{t("30 Days")}</th>
               <th className="pb-2 pt-3 text-right">{t("Your position")}</th>

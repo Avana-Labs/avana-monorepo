@@ -72,8 +72,10 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
     href: row.href,
     title: row.title,
     icons: row.pool.visuals.map((visual): MorphIcon => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
+    figure: row.value,
   })
   return (
+    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <MarketDetailLink
       showPendingUnderline
       href={row.href}
@@ -99,11 +101,14 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
           </div>
         </MorphPart>
         <div className="mt-1 flex items-center gap-x-1.5 font-data text-[12px] font-medium leading-tight">
-          <span className="tabular-nums text-foreground">{row.value}</span>
+          <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
+            <span className="inline-block tabular-nums text-foreground">{row.value}</span>
+          </MorphPart>
           <span className="text-muted-foreground">·</span>
           <span className={cn("tabular-nums", row.deltaClassName)}>{row.delta}</span>
         </div>
       </div>
     </MarketDetailLink>
+    </MorphPart>
   )
 }
