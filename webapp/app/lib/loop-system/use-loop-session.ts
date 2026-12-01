@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { isAddress } from "viem"
 import {
   chainBorrowRefs,
   onBorrowPositionsRefresh,
@@ -116,6 +117,13 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
   }, [walletId])
 
   useEffect(() => {
+    // A guest (no wallet address) has no positions: done at once, so the actions show the Get Started state
+    // instead of waiting for chain references that never come.
+    if (!isAddress(walletId) && !injected) {
+      setPositions([])
+      setPositionsLoaded(true)
+      return
+    }
     if (markets.length === 0) return
     let cancelled = false
     // The chain references load after the session mounts; retry until they name this wallet.

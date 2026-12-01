@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { ActionIcon } from "@/app/components/action-icon"
-import { CapacityFilled } from "@/app/components/capacity-filled"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
@@ -44,6 +43,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   formatLoopPairLabel,
   translateLoopBorrowLabel,
+  translateLoopRangeLabel,
   translateLoopSupplyLabel,
 } from "@/app/lib/loop-system/market-labels"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
@@ -114,6 +114,7 @@ function buildLoopSearchText(row: LoopPageData["rows"][number]): string {
 import {
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
+  TABLE_CELL_CAPTION,
   TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
   TABLE_CELL_PADDING,
@@ -340,14 +341,14 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, trendingSnapshots }: 
   )
 }
 
+// Fits the 1152px content column like the Borrow table; capacity filled stays on the detail page.
 const LOOP_TABLE_LAYOUT = tableColumnLayout([
   "index",
-  "identity", // Collateral: the LP pair
+  "identity", // Collateral: the LP pair, its band and fee type
   "compact", // Debt asset
-  "compact", // Max leverage
+  "metric", // Max leverage
   "compact", // Net APY
   "compact", // Borrow APY
-  "gauge", // Capacity filled
   "metric", // Liquidity
   "action",
 ])
@@ -448,15 +449,6 @@ function LoopMarketsSection({ title, rows }: { title: string; rows: LoopPageData
                   {sortHeader("borrowApy", t("Borrow APY"), t("Annualized cost to borrow the debt asset."))}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader(
-                    "capacityFilled",
-                    t("Capacity Filled"),
-                    t(
-                      "Share of supplied funds currently borrowed. Higher usage raises rates and can delay withdrawals.",
-                    ),
-                  )}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
                   {sortHeader("points", t("Liquidity"), t("Amount still available to borrow from this market."))}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
@@ -521,14 +513,15 @@ const LoopTableRow = React.memo(function LoopTableRow({
             <span className={cn("block truncate", TABLE_CELL_PRIMARY)}>
               {formatLoopPairLabel(row.token0Symbol, row.token1Symbol)}
             </span>
-            <span className={cn("block truncate", TABLE_CELL_SECONDARY)}>{loopFeeModeLabel(row.fee, t)}</span>
+            <span className={cn("block truncate", TABLE_CELL_SECONDARY)}>{translateLoopRangeLabel(t, row.range)}</span>
+            <span className={cn("block truncate", TABLE_CELL_CAPTION)}>{loopFeeModeLabel(row.fee, t)}</span>
           </span>
         </CellLink>
       </td>
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
         <CellLink href={row.href} className="flex min-w-0 items-center gap-2">
           <TokenIcon symbol={row.asset} size="md" eager={index < 2} />
-          <span className={cn("truncate", TABLE_CELL_PRIMARY)}>{formatTokenDisplaySymbol(row.asset)}</span>
+          <span className={cn("whitespace-nowrap", TABLE_CELL_PRIMARY)}>{formatTokenDisplaySymbol(row.asset)}</span>
         </CellLink>
       </td>
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
@@ -547,11 +540,6 @@ const LoopTableRow = React.memo(function LoopTableRow({
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
         <CellLink href={row.href} className={cn("block font-data", TABLE_CELL_NUMERIC)}>
           {row.borrowApy}
-        </CellLink>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CellLink href={row.href} className="block">
-          <CapacityFilled value={row.capacityFilledPct} />
         </CellLink>
       </td>
       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
@@ -634,7 +622,7 @@ function TrendingLoopCard({
             {translateLoopSupplyLabel(t, snapshot.collateralSymbol)}
           </div>
           <div className="mt-1 truncate text-[13px] text-muted-foreground dark:text-white/48">
-            {translateLoopBorrowLabel(t, snapshot.borrowSymbol)}
+            {translateLoopBorrowLabel(t, snapshot.borrowSymbol)} · {translateLoopRangeLabel(t, snapshot.range)}
           </div>
         </div>
 

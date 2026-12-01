@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   LOOP_PROTOCOL_MIN_HEALTH_FACTOR,
   loopFeeModeOf,
+  loopRangeOf,
   loopMarketsFromRow,
   loopMarketSlug,
   parseLoopMarketSlug,
@@ -13,6 +14,7 @@ import {
 } from "@/app/lib/loop-system/data"
 import { buildLoopMarketDetail, buildLoopMarketRates, buildLoopQuickStats } from "@/app/lib/loop-system/detail"
 import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
+import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
 
 const USDC = "0x00000000000000000000000000000000000000c1"
 const USDT = "0x00000000000000000000000000000000000000c2"
@@ -77,6 +79,23 @@ describe("loop markets from services/convex", () => {
     })
     expect(usdt).toMatchObject({ tvlUsd: 2_000_000, availableLiquidityUsd: 750_000, utilizationPct: 60 })
     expect(usdt!.debt.borrowApy).toBeCloseTo(0.04, 9)
+  })
+
+  it("labels the Full range and Custom band markets of a pool apart", () => {
+    const identity = (key: string) => key
+    expect(
+      translateLoopRangeLabel(identity, loopRangeOf({ kind: "full-range", band: { lower: -887272, upper: 887272 } })),
+    ).toBe("Full range")
+    expect(
+      translateLoopRangeLabel(identity, loopRangeOf({ kind: "custom-range", band: { lower: -101, upper: 100 } })),
+    ).toBe("Custom ±1.0%")
+    expect(
+      translateLoopRangeLabel(
+        identity,
+        loopRangeOf({ kind: "custom-range", band: { lower: -206900, upper: -185616 } }),
+      ),
+    ).toBe("Custom −65.5% / +189.8%")
+    expect(translateLoopMarketTitle(identity, "USDC / USDT", "USDC")).toBe("USDC / USDT · Borrow USDC")
   })
 
   it("round-trips the market slug", () => {

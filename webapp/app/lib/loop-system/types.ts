@@ -9,6 +9,12 @@ import type { Address, Hex } from "viem"
  * pool price, the hook's fee). Nothing is simulated in the browser except the quote's own arithmetic.
  */
 
+/**
+ * The LP market's range: Avana lists each pool twice, a Full range market and a Custom band market. `lowerPct` and
+ * `upperPct` are the band's edges from its center price (Custom only).
+ */
+export type LoopRange = { kind: "full" | "custom"; lowerPct: number; upperPct: number }
+
 /** `ILoopHook.FeeMode` of a configured pool. */
 export type LoopFeeMode = "stable" | "volatile"
 
@@ -44,6 +50,8 @@ export type LoopMarket = {
    * `feeMode`). The fee a swap pays is the hook's `quoteFee`.
    */
   feeMode: LoopFeeMode
+  /** Full range or Custom band market of the pool. */
+  range: LoopRange
   /** Avana's listed collateral band for the pool. */
   tickLower: number
   tickUpper: number
@@ -91,6 +99,8 @@ export type LoopMarketRow = {
   token1Symbol: string
   /** The pool's fee mode (StablePair or VolatilePair). */
   fee: LoopFeeMode
+  /** Full range or Custom band, shown under the pair. */
+  range: LoopRange
   /** Debt asset symbol. */
   asset: string
   /** Debt reserve borrow APY ("5.00%"). */
@@ -125,6 +135,7 @@ export type LoopTrendingSnapshot = {
   collateralSymbol: string
   collateralIconSymbol: string
   borrowSymbol: string
+  range: LoopRange
 }
 
 export type LoopPageData = {

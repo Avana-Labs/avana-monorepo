@@ -123,6 +123,35 @@ export function buildLoopMarketDetail(
   }
 }
 
+/** Borrow-side stats that a Borrow pool detail carries as "—": shown with the debt asset instead. */
+export const DEBT_STAT_IDS: ReadonlySet<string> = new Set(["borrowApy", "reserveFactor"])
+
+const UNAVAILABLE = "—"
+
+/**
+ * The debt asset's stats: the Borrow asset detail's when it loaded (its unavailable rows dropped), with the borrow
+ * APY, liquidity and utilization from the debt reserve when the asset detail lacks them.
+ */
+export function buildLoopDebtStats(
+  detail: LoopMarketDetail,
+  t: Translate,
+  formatUsd: (usd: number) => string,
+): QuickStat[] {
+  const { market } = detail
+  const fromAsset = (detail.asset?.quickStats ?? []).filter((stat) => stat.value !== UNAVAILABLE)
+  const has = (id: string) => fromAsset.some((stat) => stat.id === id)
+  const reserve: QuickStat[] = [
+    ...(has("borrowApy") ? [] : [{ id: "borrowApy", label: t("Borrow APY"), value: pct(market.debt.borrowApy) }]),
+    ...(market.availableLiquidityUsd != null && !has("available")
+      ? [{ id: "available", label: t("Liquidity"), value: formatUsd(market.availableLiquidityUsd) }]
+      : []),
+    ...(market.utilizationPct != null && !has("utilization")
+      ? [{ id: "utilization", label: t("Utilization"), value: `${market.utilizationPct.toFixed(2)}%` }]
+      : []),
+  ]
+  return [...reserve, ...fromAsset]
+}
+
 /** "Stable fee (StablePair)" or "Volatile fee (VolatilePair)". */
 export function loopFeeModeLabel(mode: LoopMarket["feeMode"], t: Translate) {
   return mode === "stable" ? t("Stable fee (StablePair)") : t("Volatile fee (VolatilePair)")

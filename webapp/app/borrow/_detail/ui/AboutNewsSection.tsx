@@ -10,6 +10,8 @@ import { NewsCard } from "./NewsCard"
 import { buildNewsItems } from "@/app/borrow/_detail/lib/news"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { redenominateCompactUsd } from "@/app/lib/currency/format"
+import { useCurrency } from "@/app/lib/currency/use-currency"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 
@@ -45,6 +47,12 @@ export function AboutNewsSection({
   className,
 }: Props) {
   const { t } = useTranslation()
+  const { ctx } = useCurrency()
+  // Money parameters arrive as compact USD ("$350.00K"): show them in the display currency; other values translate.
+  const shownValue = (value: string) => {
+    const money = redenominateCompactUsd(value, ctx)
+    return money !== value ? money : t(value)
+  }
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
   const governanceParameters = normalizeGovernanceParameters(about)
   const changelog = useTablePagination(governanceParameters?.changelog ?? [], 5)
@@ -92,7 +100,7 @@ export function AboutNewsSection({
                       ) : null}
                     </div>
                     <div className="mt-2 font-data text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground">
-                      {t(parameter.value)}
+                      {shownValue(parameter.value)}
                     </div>
                   </>
                 )
@@ -154,10 +162,10 @@ export function AboutNewsSection({
                         </span>
                       </th>
                       <td className="px-4 py-3 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground">
-                        {t(entry.previous)}
+                        {shownValue(entry.previous)}
                       </td>
                       <td className="px-4 py-3 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal [overflow-wrap:anywhere]">
-                        {t(entry.current)}
+                        {shownValue(entry.current)}
                       </td>
                       <td className="px-4 py-3 pr-5 align-top text-[13px] text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5">

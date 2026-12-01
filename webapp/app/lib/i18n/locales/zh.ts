@@ -1923,6 +1923,9 @@ const dict: TranslationDictionary = {
   "This account's debt is shared across its NFTs in this market. Close repays only what releasing this NFT needs.": "此账户的债务由其在此市场中的 NFT 共同承担。Close 只偿还释放此 NFT 所需的部分。",
   "Stable fee (StablePair)": "稳定费率（StablePair）",
   "Volatile fee (VolatilePair)": "波动费率（VolatilePair）",
+  "Full range": "全区间",
+  "Custom ±{pct}%": "自定义 ±{pct}%",
+  "Custom −{low}% / +{high}%": "自定义 −{low}% / +{high}%",
 }
 
 export default dict

@@ -2014,6 +2014,9 @@ const dict: TranslationDictionary = {
   "This account's debt is shared across its NFTs in this market. Close repays only what releasing this NFT needs.": "La deuda de esta cuenta se reparte entre sus NFT en este mercado. Close solo paga lo que requiere liberar este NFT.",
   "Stable fee (StablePair)": "Comisión estable (StablePair)",
   "Volatile fee (VolatilePair)": "Comisión volátil (VolatilePair)",
+  "Full range": "Rango completo",
+  "Custom ±{pct}%": "Personalizado ±{pct} %",
+  "Custom −{low}% / +{high}%": "Personalizado −{low} % / +{high} %",
 }
 
 export default dict

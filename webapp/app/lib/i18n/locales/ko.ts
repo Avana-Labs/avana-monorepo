@@ -1872,6 +1872,9 @@ const dict: TranslationDictionary = {
   "This account's debt is shared across its NFTs in this market. Close repays only what releasing this NFT needs.": "이 계정의 부채는 이 마켓의 NFT들이 함께 부담합니다. Close는 이 NFT를 해제하는 데 필요한 만큼만 상환합니다.",
   "Stable fee (StablePair)": "안정형 수수료(StablePair)",
   "Volatile fee (VolatilePair)": "변동형 수수료(VolatilePair)",
+  "Full range": "전체 범위",
+  "Custom ±{pct}%": "사용자 지정 ±{pct}%",
+  "Custom −{low}% / +{high}%": "사용자 지정 −{low}% / +{high}%",
 }
 
 export default dict

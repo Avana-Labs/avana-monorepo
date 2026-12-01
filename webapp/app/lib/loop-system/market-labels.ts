@@ -73,6 +73,24 @@ export function translateLoopBorrowLabel(t: (key: string) => string, borrowSymbo
   return translateLoopRoleLabel(t, LOOP_BORROW_LABEL, LOOP_BORROW_VERB, "{borrow}", displaySymbol(borrowSymbol))
 }
 
+/** "Full range", "Custom ±1.0%" or, for an uneven band, "Custom −65.5% / +190.0%". */
+export function translateLoopRangeLabel(
+  t: (key: string) => string,
+  range: { kind: "full" | "custom"; lowerPct: number; upperPct: number },
+) {
+  if (range.kind === "full") return t("Full range")
+  const low = range.lowerPct.toFixed(1)
+  const high = range.upperPct.toFixed(1)
+  return low === high
+    ? t("Custom ±{pct}%").replace("{pct}", low)
+    : t("Custom −{low}% / +{high}%").replace("{low}", low).replace("{high}", high)
+}
+
+/** The market's title: the pool and the debt it borrows ("USDC / USDT · Borrow USDC"). */
+export function translateLoopMarketTitle(t: (key: string) => string, pairLabel: string, debtSymbol: string) {
+  return `${displaySymbol(pairLabel)} · ${translateLoopBorrowLabel(t, debtSymbol)}`
+}
+
 export function translateLoopMarketLabel(t: (key: string) => string, collateralSymbol: string, borrowSymbol: string) {
   return `${translateLoopSupplyLabel(t, collateralSymbol)} · ${translateLoopBorrowLabel(t, borrowSymbol)}`
 }

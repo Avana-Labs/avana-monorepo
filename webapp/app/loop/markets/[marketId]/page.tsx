@@ -2,6 +2,8 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { fetchLoopMarketDetail } from "@/app/lib/loop-system/data-server"
+import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
+import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
 import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
 import { LoopMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
@@ -14,6 +16,11 @@ type PageProps = {
 }
 
 const FALLBACK_TITLE = "Loop market · Avana"
+
+/** "USDC / USDT · Borrow USDC · Full range": the pool, the debt it borrows and the band (English, for SEO). */
+function loopPageTitle(detail: LoopMarketDetail) {
+  return `${translateLoopMarketTitle((key) => key, detail.market.pairLabel, detail.market.debt.symbol)} · ${translateLoopRangeLabel((key) => key, detail.market.range)}`
+}
 const FALLBACK_DESCRIPTION = "Explore Loop market details, leverage, swap fees and borrow rates on Avana."
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -29,11 +36,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await fetchLoopMarketDetail(marketId).catch(() => null)
   if (!detail) return { title: FALLBACK_TITLE, description: FALLBACK_DESCRIPTION }
   return buildSeoMetadata({
-    title: `${detail.hero.name} · Avana Loop`,
+    title: `${loopPageTitle(detail)} · Avana Loop`,
     description: loopAboutDescription(detail.market),
     path: `/loop/markets/${marketId}`,
     index: true,
-    keywords: [detail.hero.name, "leveraged LP", "loop market", "Uniswap v4"],
+    keywords: [detail.market.pairLabel, detail.market.debt.symbol, "leveraged LP", "loop market", "Uniswap v4"],
   })
 }
 
@@ -49,14 +56,14 @@ export default async function LoopMarketDetailPage({ params }: PageProps) {
       <SchemaMarkup
         data={[
           buildWebPageSchema({
-            name: `${detail.hero.name} · Avana Loop`,
+            name: `${loopPageTitle(detail)} · Avana Loop`,
             description: loopAboutDescription(detail.market),
             url: canonicalUrl,
           }),
           buildBreadcrumbSchema([
             { name: "Home", url: SITE_URL },
             { name: "Loop", url: `${SITE_URL}/loop` },
-            { name: detail.hero.name, url: canonicalUrl },
+            { name: loopPageTitle(detail), url: canonicalUrl },
           ]),
           buildFaqSchema(loopFaqs(detail.market)),
         ]}

@@ -7,7 +7,7 @@ import type {
 import type { LoopPositionRef, LoopPositionView } from "@/convex/loop"
 import { LOOP_ACTION_MAX_LEVERAGE } from "./leverage-limits"
 import { loopNetApy } from "./read-model"
-import type { LoopFeeMode, LoopMarket, LoopPositionCashflow } from "./types"
+import type { LoopFeeMode, LoopMarket, LoopPositionCashflow, LoopRange } from "./types"
 
 /**
  * The boundary between the Loop pages and services/convex (`services/convex/convex/loop.ts`):
@@ -38,6 +38,17 @@ export function loopMaxLeverageFromLtv(maxLtv: number) {
  */
 export function loopFeeModeOf(feeType: string): LoopFeeMode {
   return /stable/i.test(feeType) ? "stable" : "volatile"
+}
+
+/** The market's range from its kind and band: a Custom band's edges as percentages from the band's center price. */
+export function loopRangeOf(row: Pick<ServerLoopMarketRow, "kind" | "band">): LoopRange {
+  if (row.kind === "full-range") return { kind: "full", lowerPct: 0, upperPct: 0 }
+  const half = (row.band.upper - row.band.lower) / 2
+  return {
+    kind: "custom",
+    lowerPct: (1 - Math.pow(1.0001, -half)) * 100,
+    upperPct: (Math.pow(1.0001, half) - 1) * 100,
+  }
 }
 
 /** The Borrow page's figures a Loop market reuses: its LP pool row and the debt asset's borrow row. */
@@ -107,6 +118,7 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         token1: token(1),
         debt: { ...debtToken, reserveId: reserve.reserveId, borrowApy },
         feeMode: loopFeeModeOf(row.feeType),
+        range: loopRangeOf(row),
         tickLower: row.band.lower,
         tickUpper: row.band.upper,
         collateralFactor,
