@@ -21,6 +21,11 @@ import { ReferralAttributionSync } from "@/app/lib/rewards/referral-attribution-
 import { SwapContractsSync } from "@/app/lib/swap-system/swap-contracts-sync"
 import { RoutersSync } from "@/app/lib/routers/routers-sync"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
+// Rendered in the same pass as the page (not lazily), so a Sandbox page hydrates with the same
+// empty sessions the server rendered; the engine itself and its data load on demand.
+import { SandboxSessionProviders } from "@/app/lib/sandbox-mode/sandbox-session-providers"
 
 // Dev open-gate / Playwright: a Convex client is always mounted so queries resolve to "loading"
 // instead of throwing when no deployment URL is configured (CI, Lighthouse).
@@ -56,10 +61,21 @@ function SessionTree({ walletId, live, children }: { walletId: string; live: boo
  */
 export function AvanaSessionProviders({ walletId, children }: { walletId?: string; children: ReactNode }) {
   const { authedWallet, isSignedIn } = useSiweAuth()
+  const mode = useNetworkMode()
+  if (mode === "sandbox") {
+    // Sandbox: the tab's simulated wallet and engine (no Convex deployment, wallet or chain reads).
+    return (
+      <SiweConvexProvider>
+        <SandboxSessionProviders>{children}</SandboxSessionProviders>
+      </SiweConvexProvider>
+    )
+  }
+  // A chain mode this build has no deployment for: sessions stay empty (read-only).
+  const live = hasConvexClient && (!mode || isNetworkModeDeployed(mode))
   if (isPlaywrightTestMode() || shouldUseOpenGateSession()) {
     return (
       <OpenGateConvexProvider>
-        <SessionTree walletId={TEST_MODE_WALLET_ADDRESS} live={hasConvexClient}>
+        <SessionTree walletId={TEST_MODE_WALLET_ADDRESS} live={live}>
           {children}
         </SessionTree>
       </OpenGateConvexProvider>
@@ -68,7 +84,7 @@ export function AvanaSessionProviders({ walletId, children }: { walletId?: strin
   const sessionWallet = walletId ?? (isSignedIn && authedWallet ? authedWallet : GUEST_WALLET_ID)
   return (
     <SiweConvexProvider>
-      <SessionTree walletId={sessionWallet} live={hasConvexClient}>
+      <SessionTree walletId={sessionWallet} live={live}>
         {children}
       </SessionTree>
     </SiweConvexProvider>

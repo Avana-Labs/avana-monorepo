@@ -1,0 +1,127 @@
+import type { Address, Hex } from "viem"
+import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
+import type { MultiplyMarketRecord } from "@sandbox/app/lib/multiply-engine/types"
+import { categorizeMarket } from "@/app/lib/markets/category"
+import { loopMarketSlug } from "@/app/lib/loop-system/data"
+import { loopNetApy } from "@/app/lib/loop-system/read-model"
+import type { LoopCategory } from "@/app/lib/loop-system/categories"
+import type { LoopMarket, LoopToken } from "@/app/lib/loop-system/types"
+
+/**
+ * The Sandbox's Multiply markets as Loop markets. Every one of the Sandbox catalog's markets is
+ * listed (the catalog is kept whole), on the Loop page's three tabs:
+ * - Stable Loops: a stablecoin looped against a stablecoin (USDC / GHO, DAI / USDT).
+ * - Smart Loops: an ETH or BTC asset looped against its own family (wstETH / ETH, cbBTC / WBTC).
+ * - Blue-chip Loops: the rest (ETH / GHO, AAVE / GHO, WBTC / USDT).
+ *
+ * A Sandbox market loops one collateral token against one debt token: it is read as a one-band
+ * Loop market whose "pool" is the collateral / debt pair and whose fee APR is the collateral's
+ * supply APY, so net APY at max leverage is the same figure the standalone Sandbox shows.
+ */
+
+/** One Multiply row of the Sandbox snapshot (`markets.listMultiplyMarketSnapshots`). */
+export type SandboxMultiplySnapshotRow = {
+  slug: string
+  symbol?: string
+  maxLtvPct?: number
+  suppliedUsd?: number
+  borrowedUsd?: number
+  availableUsd?: number
+  tvlUsd?: number
+  utilizationPct?: number
+  supplyApyPct?: number
+  borrowAprPct?: number
+}
+
+const NO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address
+const NO_POOL = `0x${"0".repeat(64)}` as Hex
+const FULL_RANGE_TICKS = 887_272
+
+function familyOf(symbol: string) {
+  return categorizeMarket(symbol)
+}
+
+/** The Loop tab of a Sandbox market. */
+export function sandboxLoopCategory(collateral: string, debt: string): LoopCategory {
+  const a = familyOf(collateral)
+  const b = familyOf(debt)
+  if (a === "forex" && b === "forex") return "stable"
+  if (a === b && (a === "eth" || a === "btc")) return "smart"
+  return "blue-chip"
+}
+
+function token(symbol: string, priceUsd: number): LoopToken {
+  return { address: NO_ADDRESS, symbol, decimals: 18, priceUsd: Number.isFinite(priceUsd) ? priceUsd : null }
+}
+
+function finite(value: number | undefined, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback
+}
+
+export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMultiplySnapshotRow): LoopMarket {
+  const collateral = record.collateralAsset.symbol
+  const debtSymbol = record.borrowAsset.symbol
+  const supplyApy = row?.supplyApyPct != null ? row.supplyApyPct / 100 : record.economics.supplyApy
+  const borrowApy = row?.borrowAprPct != null ? row.borrowAprPct / 100 : record.economics.borrowApy
+  const collateralFactor = row?.maxLtvPct != null ? row.maxLtvPct / 100 : record.risk.maxLtv
+  const maxLeverage = record.risk.publicMaxMultiplier
+  const tvlUsd = finite(row?.tvlUsd ?? row?.suppliedUsd, record.economics.availableLiquidityUsd)
+  const available = finite(row?.availableUsd, record.economics.availableLiquidityUsd)
+  const category = sandboxLoopCategory(collateral, debtSymbol)
+  return {
+    id: loopMarketSlug(record.id, debtSymbol),
+    chainId: 1,
+    marketId: String(record.rank),
+    integrationId: 0,
+    poolSlug: record.id,
+    poolId: NO_POOL,
+    hook: NO_ADDRESS,
+    pairLabel: `${collateral} / ${debtSymbol}`,
+    token0: token(collateral, record.collateralAsset.priceUsd),
+    token1: token(debtSymbol, record.borrowAsset.priceUsd),
+    debt: { ...token(debtSymbol, record.borrowAsset.priceUsd), reserveId: `${record.id}:${debtSymbol}`, borrowApy },
+    debtRouted: false,
+    category,
+    feeMode: category === "stable" ? "stable" : "volatile",
+    bands: [
+      {
+        slug: record.id,
+        marketId: String(record.rank),
+        integrationId: 0,
+        range: { kind: "full", lowerPct: 0, upperPct: 0 },
+        tickLower: -FULL_RANGE_TICKS,
+        tickUpper: FULL_RANGE_TICKS,
+        collateralFactor,
+        liquidationThreshold: record.risk.liquidationThreshold,
+        maxLeverage,
+        swapFeeApr: supplyApy,
+        tvlUsd,
+      },
+    ],
+    tickLower: -FULL_RANGE_TICKS,
+    tickUpper: FULL_RANGE_TICKS,
+    collateralFactor,
+    liquidationThreshold: record.risk.liquidationThreshold,
+    minHealthFactor: record.risk.minHealthFactor,
+    maxLeverage,
+    swapFeeApr: supplyApy,
+    donations24hUsd: 0,
+    netApyAtMax: loopNetApy(supplyApy, borrowApy, maxLeverage),
+    tvlUsd,
+    availableLiquidityUsd: available,
+    ...(row?.utilizationPct != null ? { utilizationPct: row.utilizationPct } : {}),
+    status: record.ui.status === "active" ? "active" : "paused",
+  }
+}
+
+/** Every Sandbox Multiply market as a Loop market, with the snapshot's figures where it has them. */
+export function sandboxLoopMarkets(rows: readonly SandboxMultiplySnapshotRow[] = []): LoopMarket[] {
+  const bySlug = new Map(rows.map((row) => [row.slug, row] as const))
+  return MULTIPLY_MARKET_CATALOG.map((record) => sandboxLoopMarket(record, bySlug.get(record.id)))
+}
+
+/** The Sandbox Multiply market a Loop market id names (`<multiply id>--<debt>`). */
+export function sandboxMultiplyIdOf(loopMarketId: string): string {
+  const at = loopMarketId.lastIndexOf("--")
+  return at > 0 ? loopMarketId.slice(0, at) : loopMarketId
+}

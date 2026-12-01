@@ -1,0 +1,140 @@
+"use client"
+
+/**
+ * React bindings for the in-browser sandbox backend, with the same contract the app's
+ * components were written against: `useQuery` returns `undefined` while loading and
+ * re-renders whenever the visitor's data changes; `useMutation` returns an async function.
+ */
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useCallback, useMemo, useSyncExternalStore } from "react"
+import {
+  getFunctionName,
+  type FunctionArgs,
+  type FunctionReference,
+  type FunctionReturnType,
+} from "@sandbox/app/lib/sandbox-engine/_generated/api"
+import { getSandboxEngine, isLiveReadPath, runSandboxMutation, runSandboxQuery, sandboxClient } from "./client"
+
+type EntryState = { value: any; error: unknown; loaded: boolean }
+type Entry = {
+  path: string
+  args: Record<string, unknown>
+  state: EntryState
+  listeners: Set<() => void>
+  inflight: number
+}
+
+const entries = new Map<string, Entry>()
+let engineHooked = false
+
+function hookEngine() {
+  if (engineHooked || typeof window === "undefined") return
+  engineHooked = true
+  void getSandboxEngine()
+    .then((engine) =>
+      engine.subscribe(() => {
+        for (const entry of entries.values()) {
+          if (!isLiveReadPath(entry.path)) continue
+          if (entry.listeners.size > 0) load(entry)
+          else entries.delete(keyOf(entry.path, entry.args))
+        }
+      }),
+    )
+    .catch((error) => console.error("[sandbox] engine failed to start", error))
+}
+
+const keyOf = (path: string, args: Record<string, unknown>) => `${path}|${JSON.stringify(args)}`
+
+function setState(entry: Entry, state: EntryState) {
+  entry.state = state
+  for (const listener of [...entry.listeners]) listener()
+}
+
+function load(entry: Entry) {
+  const ticket = ++entry.inflight
+  runSandboxQuery(entry.path, entry.args).then(
+    (value) => {
+      if (ticket === entry.inflight) setState(entry, { value, error: undefined, loaded: true })
+    },
+    (error) => {
+      if (ticket === entry.inflight) setState(entry, { value: undefined, error, loaded: true })
+    },
+  )
+}
+
+function entryFor(path: string, args: Record<string, unknown>): Entry {
+  const key = keyOf(path, args)
+  let entry = entries.get(key)
+  if (!entry) {
+    entry = {
+      path,
+      args,
+      state: { value: undefined, error: undefined, loaded: false },
+      listeners: new Set(),
+      inflight: 0,
+    }
+    entries.set(key, entry)
+    if (typeof window !== "undefined") load(entry)
+  }
+  return entry
+}
+
+const SKIP_STATE: EntryState = { value: undefined, error: undefined, loaded: false }
+const noopSubscribe = () => () => {}
+
+export function useQuery<Ref extends FunctionReference>(
+  ref: Ref,
+  ...rest: [args?: FunctionArgs<Ref> | "skip"]
+): FunctionReturnType<Ref> | undefined {
+  const args = rest[0]
+  const path = getFunctionName(ref)
+  const skip = args === "skip"
+  const argsKey = skip ? "skip" : JSON.stringify(args ?? {})
+  hookEngine()
+
+  const entry = useMemo(
+    () => (skip ? null : entryFor(path, JSON.parse(argsKey) as Record<string, unknown>)),
+    // Keyed on the serialized args so a new-but-equal args object reuses the subscription.
+    [path, argsKey],
+  )
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (!entry) return () => {}
+      entry.listeners.add(listener)
+      if (!entries.has(keyOf(entry.path, entry.args))) {
+        entries.set(keyOf(entry.path, entry.args), entry)
+        load(entry)
+      }
+      return () => entry.listeners.delete(listener)
+    },
+    [entry],
+  )
+  const state = useSyncExternalStore(
+    entry ? subscribe : noopSubscribe,
+    () => (entry ? entry.state : SKIP_STATE),
+    () => SKIP_STATE,
+  )
+  if (state.error) throw state.error
+  return state.value
+}
+
+export function useMutation<Ref extends FunctionReference>(ref: Ref) {
+  const path = getFunctionName(ref)
+  return useMemo(() => {
+    const run = (args: FunctionArgs<Ref> = {} as FunctionArgs<Ref>): Promise<FunctionReturnType<Ref>> =>
+      runSandboxMutation(path, args as Record<string, unknown>)
+    return Object.assign(run, { withOptimisticUpdate: () => run })
+  }, [path])
+}
+
+export function useConvex() {
+  return sandboxClient
+}
+
+export type { Preloaded } from "./preload"
+
+/** There is no sign-in: the sandbox wallet is always the authenticated identity. */
+export function useConvexAuth() {
+  return { isLoading: false, isAuthenticated: true }
+}

@@ -5,6 +5,7 @@ import type { LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { isUsableConvexPrice } from "@/app/lib/prices/validated-convex-price"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
+import { readScopeKey } from "@/app/lib/convex/server-client"
 
 /**
  * Server-side Convex fetchers for the lend detail page. Every fetcher degrades to `null`/`[]`
@@ -30,7 +31,7 @@ export async function fetchLendDetailHydration(slug: string, route?: string) {
   if (!client) throw new Error("Market data is unavailable. Please try again.")
   const startedAt = Date.now()
   try {
-    const result = await shareMarketRead(["live-lend", process.env.NEXT_PUBLIC_CONVEX_URL ?? "", slug], () =>
+    const result = await shareMarketRead(["live-lend", await readScopeKey(), slug], () =>
       client.query(api.detailHydration.getLendDetail, { slug }),
     )
     reportServerFetchSuccess(

@@ -17,12 +17,28 @@ import {
   selectLoopFeatured,
 } from "./read-model"
 import type { LoopMarket, LoopPageData } from "./types"
+import { isSandboxRequest } from "@/app/lib/network-mode/server"
+
+/** Sandbox: the Sandbox's Multiply markets as Loop markets (`sandbox-mode/loop-markets`). */
+async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
+  const [{ sandboxServerQuery }, { sandboxLoopMarkets }] = await Promise.all([
+    import("@/app/lib/sandbox-mode/server-reads"),
+    import("@/app/lib/sandbox-mode/loop-markets"),
+  ])
+  const rows = (await sandboxServerQuery("markets:listMultiplyMarketSnapshots", {}).catch(() => [])) as Parameters<
+    typeof sandboxLoopMarkets
+  >[0]
+  return sandboxLoopMarkets(rows ?? [])
+}
 
 /**
  * The Loop list page: one row per (LP market with an approved LoopHook, debt reserve that is one of the pool's tokens).
  * `loop.markets` names the hooked LP markets; the pool and debt figures are the Borrow page's.
  */
 export async function fetchLoopPage(): Promise<LoopPageData> {
+  if (await isSandboxRequest()) {
+    return buildLoopPageData(await fetchSandboxLoopMarkets(), new Map(), Math.floor(Date.now() / 1000))
+  }
   const client = publicConvexClient()
   if (!client) return EMPTY_LOOP_PAGE
   const startedAt = Date.now()
@@ -80,6 +96,10 @@ function borrowFigures(borrow: Awaited<ReturnType<typeof fetchBorrowPage>> | nul
  * detail's `id` is the canonical slug, so a band's slug can redirect to it.
  */
 export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDetail | null> {
+  if (await isSandboxRequest()) {
+    const { fetchSandboxLoopMarketDetail } = await import("@/app/lib/sandbox-mode/loop-detail-server")
+    return fetchSandboxLoopMarketDetail(slug)
+  }
   const parsed = parseLoopMarketSlug(slug)
   const client = publicConvexClient()
   if (!parsed || !client) return null

@@ -29,6 +29,7 @@ import {
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { lendDepositSelectItems, lendWithdrawSelectItems } from "@/app/lib/action-system/resolve-lend-context"
@@ -415,7 +416,8 @@ export function LendActionPageClient({
               liveAccrual: true,
             })
 
-      const simulated = false
+      // Sandbox actions are simulated in this tab and keep the paced wallet and processing stages.
+      const simulated = isSandboxPage()
       const result = await runActionSubmitFlow({
         simulated,
         needsAllowance: kind === "deposit",

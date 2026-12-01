@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useSyncExternalStore, type ReactNode } from "react"
 import { fetchSiweAccessToken, getSiweSession, hydrateSiweSession, subscribeSiwe, type SiweSession } from "./auth-store"
 import { IS_DEV_SHORTCUT_MODE, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 
 /**
  * The session the SERVER verified from the `avana_siwe` cookie, used as the store's hydration
@@ -52,11 +54,13 @@ export function useLiveSiweToken(): SiweSession | null {
  */
 export function useConvexSiweAuth() {
   const session = useLiveSiweToken()
+  const sandbox = useIsSandbox()
   const fetchAccessToken = useCallback(
     async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => fetchSiweAccessToken(forceRefreshToken),
     [],
   )
-  return { isLoading: false, isAuthenticated: session != null, fetchAccessToken }
+  // The Sandbox wallet needs no token: its reads are answered in this tab.
+  return { isLoading: false, isAuthenticated: sandbox || session != null, fetchAccessToken }
 }
 
 /**
@@ -74,6 +78,10 @@ export function useConvexSiweAuth() {
 export function useSiweAuth() {
   // The server-owned session is the durable sign-in state; access tokens refresh on demand.
   const session = useLiveSiweToken()
+  const sandbox = useIsSandbox()
+
+  // In Sandbox the simulated wallet is always signed in: no wallet, login or signature.
+  if (sandbox) return { authedWallet: SANDBOX_WALLET_ADDRESS, isSignedIn: true }
 
   const authedWallet = session?.wallet ?? (IS_DEV_SHORTCUT_MODE ? TEST_MODE_WALLET_ADDRESS : null)
   const isSignedIn = IS_DEV_SHORTCUT_MODE || (session != null && authedWallet != null)

@@ -1,6 +1,7 @@
 import "server-only"
 import { unstable_cache } from "next/cache"
 import { fetchTokenPrices } from "./server-snapshot"
+import { scopedPublicConvexClient } from "@/app/lib/convex/server-client"
 import { setCanonicalPrices } from "./canonical"
 import { waitForServerSeed } from "@/app/lib/performance/server-seed"
 import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
@@ -12,10 +13,11 @@ import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fe
  * revalidate in the background every 60s. The client overlay still refreshes live once mounted.
  * `fetchTokenPrices` reads no request-specific data (a plain Convex query), so it is cache-safe.
  */
-const getCachedTokenPrices = unstable_cache(fetchTokenPrices, ["server-token-prices"], { revalidate: 60 })
 const PRICE_SEED_MEMORY_TTL_MS = 2_000
-let recentPriceSeed: { prices: Record<string, number>; expiresAt: number } | undefined
-let pendingPriceSeed: Promise<Record<string, number>> | undefined
+type Seed = { prices: Record<string, number>; expiresAt: number }
+// Per network mode (Sandbox prices are the Sandbox snapshot's; a chain mode's are its deployment's).
+const recentPriceSeed = new Map<string, Seed>()
+const pendingPriceSeed = new Map<string, Promise<Record<string, number>>>()
 
 /**
  * Fetch the live oracle prices ONCE on the server: hydrate the server-side canonical store
@@ -27,21 +29,32 @@ let pendingPriceSeed: Promise<Record<string, number>> | undefined
  * routes — the client no longer depends on that subscription to escape the fixture. Returns an
  * empty map when no deployment is configured / it is unreachable (client falls back to fixture).
  */
-export function loadServerTokenPrices(): Promise<Record<string, number>> {
+export async function loadServerTokenPrices(): Promise<Record<string, number>> {
+  // The mode is read outside the cross-request cache, which cannot read cookies.
+  const { client, scopeKey } = await scopedPublicConvexClient()
   // Avoid reopening Next's cache for each wave of requests in the same burst.
-  if (recentPriceSeed && recentPriceSeed.expiresAt > Date.now()) return Promise.resolve(recentPriceSeed.prices)
-  pendingPriceSeed ??= readServerTokenPrices().finally(() => {
-    pendingPriceSeed = undefined
-  })
-  return pendingPriceSeed
+  const recent = recentPriceSeed.get(scopeKey)
+  if (recent && recent.expiresAt > Date.now()) return recent.prices
+  let pending = pendingPriceSeed.get(scopeKey)
+  if (!pending) {
+    pending = readServerTokenPrices(scopeKey, () => fetchTokenPrices(client)).finally(() => {
+      pendingPriceSeed.delete(scopeKey)
+    })
+    pendingPriceSeed.set(scopeKey, pending)
+  }
+  return pending
 }
 
-async function readServerTokenPrices(): Promise<Record<string, number>> {
+async function readServerTokenPrices(
+  scopeKey: string,
+  read: () => Promise<Record<string, number> | null>,
+): Promise<Record<string, number>> {
   try {
-    const prices = await waitForServerSeed(getCachedTokenPrices(), null)
+    const cached = unstable_cache(read, ["server-token-prices", scopeKey], { revalidate: 60 })
+    const prices = await waitForServerSeed(cached(), null)
     if (prices) {
       setCanonicalPrices(prices)
-      recentPriceSeed = { prices, expiresAt: Date.now() + PRICE_SEED_MEMORY_TTL_MS }
+      recentPriceSeed.set(scopeKey, { prices, expiresAt: Date.now() + PRICE_SEED_MEMORY_TTL_MS })
       return prices
     }
   } catch (error) {

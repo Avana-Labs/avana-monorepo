@@ -21,6 +21,11 @@ const approvalAbi = parseAbi(["function approve(address spender, uint256 amount)
 const amountBps = 9_900n
 const bps = 10_000n
 const minimum = (amount: bigint) => (amount * amountBps + bps - 1n) / bps
+// 10^decimals. Its own statement: Turbopack's evaluator rejects `**` nested in a product.
+function tokenScale(decimals: number): bigint {
+  const scale = 10n ** BigInt(decimals)
+  return scale
+}
 
 /** How long the increase's signature stays valid on chain. */
 const DEADLINE_SECONDS = 600n
@@ -150,7 +155,7 @@ export function PledgedLiquidityIncrease({
       const priceOf = (token: Address) =>
         BigInt(refs.tokenPrices?.find((p) => p.chainId === market.chainId && p.token.toLowerCase() === token.toLowerCase())?.priceUsd8 ?? "0")
       const addedUsd6 =
-        (used0 * priceOf(token0)) / (100n * 10n ** BigInt(decimals0)) + (used1 * priceOf(token1)) / (100n * 10n ** BigInt(decimals1))
+        (used0 * priceOf(token0)) / (100n * tokenScale(decimals0)) + (used1 * priceOf(token1)) / (100n * tokenScale(decimals1))
       const reserves = refs.debtReserves.filter((r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase())
       const { fee, feeReserveId, feeToken } = lpValueFee(frontendFeeRules(), "pledge", addedUsd6, reserves)
       const feeReserve = reserves.find((r) => BigInt(r.reserveId) === feeReserveId)

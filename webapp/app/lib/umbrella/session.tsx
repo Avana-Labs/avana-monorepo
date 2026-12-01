@@ -163,8 +163,9 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
   }
 }
 
-type UmbrellaSession = ReturnType<typeof useUmbrellaSession>
-const UmbrellaContext = createContext<UmbrellaSession | null>(null)
+export type UmbrellaSession = ReturnType<typeof useUmbrellaSession>
+/** Provided by UmbrellaProvider (chain) or, on Sandbox pages, by the Sandbox Umbrella provider. */
+export const UmbrellaContext = createContext<UmbrellaSession | null>(null)
 
 export function UmbrellaProvider({
   deployments,

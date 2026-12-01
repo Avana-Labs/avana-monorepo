@@ -1,12 +1,18 @@
 import "server-only"
 import { ConvexHttpClient } from "convex/browser"
+import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
 import { fetchWithReadDeadline } from "@/app/lib/detail-page/public-metadata-cache"
 import { requestCache } from "@/app/lib/detail-page/request-cache"
 import { reportServerFetchFailure } from "@/app/lib/detail-page/report-server-fetch-failure"
+import { isNetworkModeDeployed, isNetworkModeRolloutEnabled, type NetworkModeId } from "@/app/lib/network-mode/modes"
+import { readNetworkMode } from "@/app/lib/network-mode/server"
 
-// Public metadata only. Reuse the client within an RSC request without importing
-// the borrow catalog and every detail-page hydration helper into the root layout.
-export const publicConvexClient = requestCache((): ConvexHttpClient | null => {
+/** The part of ConvexHttpClient the server readers use. */
+export type PublicReadClient = {
+  query<Query extends FunctionReference<"query">>(query: Query, args: FunctionArgs<Query>): Promise<FunctionReturnType<Query>>
+}
+
+const liveClient = requestCache((): ConvexHttpClient | null => {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL
   if (!url || !/^https?:\/\//.test(url)) return null
   try {
@@ -16,3 +22,54 @@ export const publicConvexClient = requestCache((): ConvexHttpClient | null => {
     return null
   }
 })
+
+const NO_DEPLOYMENT = "No deployment of this network is configured in this build."
+
+/** A reader bound to one network mode: Sandbox reads the Sandbox snapshot, a chain mode its deployment. */
+function clientForMode(mode: NetworkModeId, live: ConvexHttpClient | null): PublicReadClient {
+  return {
+    async query(query, args) {
+      if (mode === "sandbox") {
+        const { sandboxServerQuery } = await import("@/app/lib/sandbox-mode/server-reads")
+        return (await sandboxServerQuery(getFunctionName(query), args as Record<string, unknown>)) as never
+      }
+      if (!live || !isNetworkModeDeployed(mode)) throw new Error(NO_DEPLOYMENT)
+      return live.query(query, args)
+    },
+  }
+}
+
+/**
+ * Public metadata only. Reuse the client within an RSC request without importing the borrow
+ * catalog and every detail-page hydration helper into the root layout.
+ *
+ * With network modes on, each read follows the requesting tab's mode (its session cookie): Sandbox
+ * reads come from the Sandbox snapshot, a chain mode reads its deployment's services/convex, and a
+ * chain mode this build has no deployment for fails each read, so its screens show empty states.
+ * Code inside a cross-request cache (`unstable_cache`) cannot read cookies: it uses
+ * `scopedPublicConvexClient`, which resolves the mode first and returns a key part for the cache.
+ */
+export const publicConvexClient = requestCache((): PublicReadClient | null => {
+  const live = liveClient()
+  if (!isNetworkModeRolloutEnabled()) return live
+  return {
+    async query(query, args) {
+      const mode = (await readNetworkMode()) ?? "ethereum-sepolia"
+      return clientForMode(mode, live).query(query, args)
+    },
+  }
+})
+
+/** The request's reader with its mode already resolved, and the cache-key part of that mode. */
+export async function scopedPublicConvexClient(): Promise<{ client: PublicReadClient | null; scopeKey: string }> {
+  const live = liveClient()
+  const url = process.env.NEXT_PUBLIC_CONVEX_URL ?? ""
+  if (!isNetworkModeRolloutEnabled()) return { client: live, scopeKey: url }
+  const mode = (await readNetworkMode()) ?? "ethereum-sepolia"
+  return { client: clientForMode(mode, live), scopeKey: mode === "sandbox" ? "sandbox" : `${mode}:${url}` }
+}
+
+/** Key part that keeps server read sharing apart per network mode. */
+export async function readScopeKey(): Promise<string> {
+  return (await scopedPublicConvexClient()).scopeKey
+}

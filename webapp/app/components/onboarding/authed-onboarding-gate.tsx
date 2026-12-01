@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
-import { requiresOnboarding } from "@/app/lib/route-access"
+import { onboardingPath, requiresOnboarding } from "@/app/lib/route-access"
 import { clearGetStartedIntent, hasGetStartedIntent } from "@/app/lib/web3/get-started-intent"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import { ONBOARDED_COOKIE } from "./onboarded-cookie"
@@ -103,7 +103,7 @@ function CheckerBody({
     if (walletState === undefined || !hasGetStartedIntent()) return
     clearGetStartedIntent()
     trackEvent("get_started_signed_in", { onboarded: isDone })
-    if (!isDone && isOpenRoute) router.push("/dashboard")
+    if (!isDone && isOpenRoute) router.push(onboardingPath())
   }, [walletState, isDone, isOpenRoute, router])
 
   if (isDone || walletState === undefined) return offline ? <OfflineGate /> : null

@@ -9,7 +9,7 @@ import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
-import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
+import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-page/action-success-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
@@ -220,7 +220,9 @@ export function UmbrellaSidebar({
             <ActionSuccessStage
               success={{
                 title: confirmedTitle(currentTransaction),
-                description: "Your transaction was confirmed on-chain.",
+                description: isSimulatedHash(currentTransaction.hash)
+                  ? "Your simulated transaction was recorded in Sandbox."
+                  : "Your transaction was confirmed on-chain.",
                 receiptHash: currentTransaction.hash ?? null,
                 receiptChainId: entry.deployments[0].chainId,
                 receiptContext: currentTransaction.amount

@@ -6,6 +6,12 @@ import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { syntheticBlockFromHash } from "@/app/lib/action-system/synthetic-receipt"
+
+/** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
+export function isSimulatedHash(hash: string | null | undefined): hash is string {
+  return typeof hash === "string" && hash.startsWith("sim-")
+}
 
 export function ActionSuccessStage({
   success,
@@ -35,7 +41,10 @@ export function ActionSuccessStage({
     }).catch(() => {})
     return () => { cancelled = true }
   }, [chainId, hash])
-  const metadata = confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null
+  // A simulated receipt's block is derived from its hash (stable across revisits); its time is when it showed.
+  const [simulatedAt] = useState(() => Date.now())
+  const simulated = isSimulatedHash(hash) ? { block: syntheticBlockFromHash(hash), dateMs: simulatedAt } : null
+  const metadata = simulated ?? (confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null)
 
   const symbol = receipt?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
 

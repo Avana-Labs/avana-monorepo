@@ -1,3 +1,5 @@
+import { isNetworkModeRolloutEnabled } from "@/app/lib/network-mode/modes"
+
 /**
  * Routes that need a signed-in wallet which finished onboarding. Everything else is open to
  * guests and to signed-in wallets still onboarding: they browse live market data, and the
@@ -5,6 +7,17 @@
  */
 const ONBOARDING_ROUTES = ["/dashboard"]
 
+/**
+ * With network modes on, the Dashboard is open too: a guest sees it read-only with Connect wallet,
+ * a wallet still onboarding sees it read-only with Finish setup (the flow lives on /onboarding),
+ * and Sandbox always opens on its funded Dashboard.
+ */
 export function requiresOnboarding(pathname: string) {
+  if (isNetworkModeRolloutEnabled()) return false
   return ONBOARDING_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
+}
+
+/** Where a wallet that has not finished onboarding goes to finish it. */
+export function onboardingPath() {
+  return isNetworkModeRolloutEnabled() ? "/onboarding" : "/dashboard"
 }
