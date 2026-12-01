@@ -58,6 +58,9 @@ export const MERGE_RULES: Readonly<Record<SeriesScopeKind, Readonly<Record<strin
     sqrtPriceX96: "last",
     tick: "last",
     liquidity: "last",
+    /** Uniswap v4 only: the token amounts the pool holds after the bucket's last log (indexer src/lib/v4Tvl.ts). */
+    tvl0: "last",
+    tvl1: "last",
     tickHigh: "max",
     tickLow: "min",
     donations0: "sum",
@@ -213,6 +216,6 @@ export interface SeriesExportPage {
  * Bumped on any change to a series metric's name, unit or meaning. The export refuses a page of another version
  * (packages/export), and Convex re-imports every closed bucket when its stored rows carry another version
  * (`ingestCheckpoints.seriesSchemaVersion`). Version 2: a Uniswap v4 donation moved from `fees*` to `donations*`, and
- * the `nft` scope.
+ * the `nft` scope. Version 3: a Uniswap v4 pool's held token amounts (`tvl0`, `tvl1`).
  */
-export const SERIES_SCHEMA_VERSION = 2;
+export const SERIES_SCHEMA_VERSION = 3;

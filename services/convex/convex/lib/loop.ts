@@ -280,6 +280,8 @@ function lastBefore(buckets: ReadonlyMap<number, Values>, t: number, metric: str
  * pool (`pool`) and of the debt's Hub asset (`debt`). A point is emitted only where both series are known: the pool has
  * a swap state and buckets back to the start of its 24 h window, and the Hub asset has a drawn rate. Nothing is filled
  * in where the series are missing. Prices are the current ones (`pricing`).
+ * With `partialWindow` (a pool listed less than 24 h before `t`, as on a new chain) a point needs only some pool history
+ * before it, and its swap-fee APR annualizes the fees of the hours it has.
  */
 export function loopRateHistory(input: {
   readonly pool: ReadonlyMap<number, Values>;
@@ -290,20 +292,23 @@ export function loopRateHistory(input: {
   readonly from: number;
   readonly now: number;
   readonly step: number;
+  readonly partialWindow?: boolean;
 }): LoopRatePoint[] {
-  const { pool, debt, band, pricing, collateralRiskBps, from, now, step } = input;
+  const { pool, debt, band, pricing, collateralRiskBps, from, now, step, partialWindow = false } = input;
   if (!pricing || step <= 0) return [];
   const firstPool = Math.min(...pool.keys());
   const out: LoopRatePoint[] = [];
   for (let t = from; t < now; t += step) {
-    if (!(firstPool <= t - FEE_WINDOW)) continue;
+    // The seconds of fee history behind `t`: the full window, or with `partialWindow` whatever the pool has.
+    const covered = Math.min(FEE_WINDOW, t - firstPool);
+    if (partialWindow ? !(covered > 0) : !(covered >= FEE_WINDOW)) continue;
     const state = lastBefore(pool, t, "sqrtPriceX96");
     const rate = lastBefore(debt, t, "drawnRateRay");
     if (!state?.sqrtPriceX96 || rate?.drawnRateRay === undefined) continue;
     const inWindow = [...pool.entries()].filter(([start]) => start >= t - FEE_WINDOW && start < t).map(([, v]) => v);
     out.push({
       t,
-      swapFeeAprPct: lpFeeAprPct(inWindow, 1, { sqrtPriceX96: state.sqrtPriceX96, tickLower: band.tickLower, tickUpper: band.tickUpper }, pricing),
+      swapFeeAprPct: lpFeeAprPct(inWindow, covered / FEE_WINDOW, { sqrtPriceX96: state.sqrtPriceX96, tickLower: band.tickLower, tickUpper: band.tickUpper }, pricing),
       borrowAprPct: rayToAprPct(marketBorrowRateRay(rate.drawnRateRay, collateralRiskBps)),
     });
   }

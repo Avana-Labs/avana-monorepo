@@ -226,7 +226,6 @@ export function poolRiskAssessment(market: MarketRow, risk?: PageRisk, baseRateR
     metrics: [
       { id: "cf", label: "Collateral factor", value: pct(bpsToPct(market.collateralFactorBps)) },
       { id: "bonus", label: "Max liquidation bonus", value: pct(bpsToPct(liquidationBonusBps(market.maxLiquidationBonusBps))) },
-      { id: "price", label: "Price state", value: priceLabel(market) },
     ],
   };
 }

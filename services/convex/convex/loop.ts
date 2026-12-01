@@ -12,6 +12,7 @@
 //   loop.rateHistory({ markets: [{ slug, reserveId }] })      → LoopRateHistory[]  each market's swap-fee APR and
 //                                                                borrow APR over the last 7 days, every 6 h, from the
 //                                                                stored pool and Hub asset series (lib/loop.ts).
+//                                                                With less history, hourly over the last 24 h.
 //
 // Swap-fee APRs read the pool series' `fees*`, which hold swap fees only; donations and execution costs are reported
 // beside them as one-off figures and never enter an APR.
@@ -252,16 +253,18 @@ export const rateHistory = query({
         poolBuckets(ctx, m, "hour", from - DAY),
         debtRateBuckets(ctx, hubAssetKey(reserve), from),
       ]);
-      const points = loopRateHistory({
+      const input = {
         pool,
         debt,
         band: { tickLower: m.bandLower, tickUpper: m.bandUpper },
         pricing: poolPricing(w, m),
         collateralRiskBps: m.collateralRiskBps,
-        from,
         now,
-        step: HISTORY_STEP,
-      });
+      };
+      let points = loopRateHistory({ ...input, from, step: HISTORY_STEP });
+      // Short history (a new chain or a market listed in the last day): chart what exists, hourly over the last 24 h
+      // like the Lend sparklines, each swap-fee APR over the pool hours before it.
+      if (points.length < 2) points = loopRateHistory({ ...input, from: Math.floor(now / HOUR) * HOUR - 23 * HOUR, step: HOUR, partialWindow: true });
       out.push({ slug, reserveId, points });
     }
     return out;
