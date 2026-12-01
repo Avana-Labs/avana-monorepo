@@ -89,17 +89,27 @@ Unwinding a position near liquidation shows why the unwind repays first. Take $2
 
 ### What a $10,000 loop earns
 
-Three loops on $10,000 of LP collateral, one per Loop category, at Ethereum rates of 1 December 2026. Debt is priced at the Aave V4 Core Hub, because the ARFC keeps Avana's GHO base rate at or above Core's: GHO 5.31%, USDC 5.22%, WBTC 0.27%. Pool fees are each pool's 30-day fee APR (DefiLlama), and the stable and correlated bands earn twice their pool's average, the share an Avana band near the price holds against the pool's spread-out liquidity. Net APR = fee APR × leverage − borrow APR × (leverage − 1), on the LP's own $10,000.
+The same $10,000 LP position, held as it is or looped once with Avana, at Ethereum rates of 1 December 2026:
 
-| Loop | Collateral | Debt | Collateral factor | Leverage (health factor) | Position / debt | Fee APR | Net APR | Per year | Unlevered |
-|---|---|---|---|---|---|---|---|---|---|
-| Stable | USDC/USDT dynamic-fee pool, Avana band | GHO 5.31% | 90% | 5.5x (1.10) | $55,000 / $45,000 GHO | 8.4% | **22.3%** | **$2,230** | $840 |
-| Blue-chip | ETH/USDT 0.3% | GHO 5.31% | 80% | 3x (1.20) | $30,000 / $20,000 GHO | 34.8% | **93.8%** | **$9,380** | $3,480 |
-| Blue-chip | WBTC/USDC 0.3% | GHO 5.31% | 80% | 3x (1.20) | $30,000 / $20,000 GHO | 25.1% | **64.7%** | **$6,470** | $2,510 |
-| Smart | USDC/USDT dynamic-fee pool, Avana band | USDC 5.22% | 90% | 5.5x (1.10) | $55,000 / $45,000 USDC | 8.4% | **22.7%** | **$2,270** | $840 |
-| Smart | cbBTC/WBTC 0.01%, Avana band | WBTC 0.27% | 90% | 5.5x (1.10) | $55,000 / $45,000 of WBTC | 6.6% | **35.1%** | **$3,510** | $660 |
+| Loop | LP position → debt | Same LP, not looped | Looped with Avana | Extra per year | Earnings |
+|---|---|---|---|---|---|
+| **Stable** | USDC/USDT → GHO | $840 a year (8.4%) | **$2,230 a year (22.3%)** | **+$1,390** | **2.7x** |
+| **Blue-chip** | ETH/USDT → GHO | $3,480 a year (34.8%) | **$9,380 a year (93.8%)** | **+$5,900** | **2.7x** |
+| **Blue-chip** | WBTC/USDC → GHO | $2,510 a year (25.1%) | **$6,470 a year (64.7%)** | **+$3,960** | **2.6x** |
+| **Smart** | USDC/USDT → USDC | $840 a year (8.4%) | **$2,270 a year (22.7%)** | **+$1,430** | **2.7x** |
+| **Smart** | cbBTC/WBTC → WBTC | $660 a year (6.6%) | **$3,510 a year (35.1%)** | **+$2,850** | **5.3x** |
 
-Each loop is one transaction of up to eight steps. The one-time swap cost is the loop's own swaps on the borrowed amount: about $25 for a Stable Loop (GHO into USDC, then half into USDT), about $40 for a Blue-chip Loop (GHO into USDT or USDC, then half into ETH or WBTC) and about $2 for a Smart Loop (half of the loan within the same pool). A month of the Stable Loop's extra earnings over the unlevered position ($116) repays it more than four times.
+How the figures are built. Debt is priced at the Aave V4 Core Hub, because the ARFC keeps Avana's GHO base rate at or above Core's: GHO 5.31%, USDC 5.22%, WBTC 0.27%. Pool fees are each pool's 30-day fee APR (DefiLlama), and the stable and correlated bands earn twice their pool's average, the share an Avana band near the price holds against the pool's spread-out liquidity. Net APR = fee APR × leverage − borrow APR × (leverage − 1), on the LP's own $10,000.
+
+| Loop | Collateral | Debt | Collateral factor | Leverage (health factor) | Position / debt | Fee APR | Net APR |
+|---|---|---|---|---|---|---|---|
+| Stable | USDC/USDT dynamic-fee pool, Avana band | GHO 5.31% | 90% | 5.5x (1.10) | $55,000 / $45,000 GHO | 8.4% | 22.3% |
+| Blue-chip | ETH/USDT 0.3% | GHO 5.31% | 80% | 3x (1.20) | $30,000 / $20,000 GHO | 34.8% | 93.8% |
+| Blue-chip | WBTC/USDC 0.3% | GHO 5.31% | 80% | 3x (1.20) | $30,000 / $20,000 GHO | 25.1% | 64.7% |
+| Smart | USDC/USDT dynamic-fee pool, Avana band | USDC 5.22% | 90% | 5.5x (1.10) | $55,000 / $45,000 USDC | 8.4% | 22.7% |
+| Smart | cbBTC/WBTC 0.01%, Avana band | WBTC 0.27% | 90% | 5.5x (1.10) | $55,000 / $45,000 of WBTC | 6.6% | 35.1% |
+
+Each loop is one transaction of up to eight steps. The one-time swap cost is the loop's own swaps on the borrowed amount: about $25 for a Stable Loop (GHO into USDC, then half into USDT), about $40 for a Blue-chip Loop (GHO into USDT or USDC, then half into ETH or WBTC) and about $2 for a Smart Loop (half of the loan within the same pool). A month of the Stable Loop's extra earnings over the same LP not looped ($116) repays it more than four times.
 
 What each loop trades for the yield:
 
