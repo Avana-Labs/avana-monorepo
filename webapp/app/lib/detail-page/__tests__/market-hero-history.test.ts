@@ -5,7 +5,10 @@ const query = vi.hoisted(() => vi.fn())
 const nextCache = vi.hoisted(() => vi.fn((read) => read))
 vi.mock("server-only", () => ({}))
 vi.mock("next/cache", () => ({ unstable_cache: nextCache }))
-vi.mock("@/app/lib/convex/server-client", () => ({ publicConvexClient: () => ({ query }) }))
+vi.mock("@/app/lib/convex/server-client", () => ({
+  publicConvexClient: () => ({ query }),
+  scopedPublicConvexClient: async () => ({ client: { query }, scopeKey: "test-network" }),
+}))
 
 beforeEach(() => {
   query.mockReset().mockResolvedValue({ points: [{ t: "2026-11-25", v: 20 }, { t: "2026-11-26", v: 30 }] })
