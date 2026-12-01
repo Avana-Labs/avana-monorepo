@@ -32,6 +32,7 @@ import { loopAboutDescription } from "@/app/lib/loop-system/content"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -93,7 +94,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
               aria-label={t("Breadcrumb")}
               className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]"
             >
-              <Link href="/loop" className="transition-colors hover:text-foreground">
+              <Link href="/loop" transitionTypes={[NAV_BACK]} className="transition-colors hover:text-foreground">
                 {t("Loop")}
               </Link>
               <span aria-hidden className="font-normal text-muted-foreground">

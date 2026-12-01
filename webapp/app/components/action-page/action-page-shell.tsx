@@ -8,6 +8,7 @@ import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contra
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { NAV_BACK } from "@/app/components/page-transition"
+import { MorphScope } from "@/app/components/morph"
 
 type ActionPageShellProps = {
   mode?: ActionPageMode
@@ -129,7 +130,9 @@ export function ActionPageShell({
         {/* One consistent gap between the stacked cards on every surface — the tight
             homepage rhythm (gap-2), not the roomier gap-4 the sidebar/full action
             pages used before. */}
-        <div className={cn("flex min-h-0 flex-1 flex-col gap-2")}>{children}</div>
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-2")}>
+          <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
+        </div>
 
         {footer ? <div className="mt-4">{footer}</div> : null}
       </div>

@@ -12,6 +12,7 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
+import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 
 /**
  * The Loop page's Featured carousel: the card of the former Lend Featured carousel (pair icons, label, APY and a
@@ -90,10 +91,16 @@ function FeaturedLoopCard({
   const activeIndex = hover?.marketId === market.marketId ? hover.pointIndex : null
   const point = activeIndex == null ? null : graph.points[activeIndex]
   const stroke = market.netApyPct < 0 ? "#f87171" : "#58d89a"
+  const morph = useMorphSource({
+    href: market.href,
+    title: market.pairLabel,
+    icons: [morphIcon(market.token0Symbol), morphIcon(market.token1Symbol)],
+  })
 
   return (
     <MarketDetailLink
       showPendingUnderline
+      {...morph.handlers}
       data-carousel-card
       data-featured-card={market.marketId}
       data-series-seeded={market.series.seeded ? "true" : undefined}
@@ -115,11 +122,17 @@ function FeaturedLoopCard({
       <div className="absolute left-6 right-6 top-6 z-10 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex shrink-0 items-center">
-            <TokenIcon symbol={market.token0Symbol} size="md" eager={eager} />
-            <TokenIcon symbol={market.token1Symbol} size="md" eager={eager} className="-ml-2 ring-2 ring-background" />
+            <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+              <TokenIcon symbol={market.token0Symbol} size="md" eager={eager} />
+            </MorphPart>
+            <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
+              <TokenIcon symbol={market.token1Symbol} size="md" eager={eager} className="-ml-2 ring-2 ring-background" />
+            </MorphPart>
           </span>
           <div className="min-w-0">
-            <div className="truncate text-[15px] font-normal tracking-normal">{market.pairLabel}</div>
+            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+              <div className="truncate text-[15px] font-normal tracking-normal">{market.pairLabel}</div>
+            </MorphPart>
             <div className="truncate text-[13px] text-muted-foreground">
               {t("Debt")} · {formatTokenDisplaySymbol(market.debtSymbol)}
             </div>

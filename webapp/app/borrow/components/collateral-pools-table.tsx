@@ -46,6 +46,7 @@ import {
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
+import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -96,7 +97,7 @@ function SectionTabs({
   )
 }
 
-function CollateralAssetCell({ pool }: { pool: BorrowPoolRow }) {
+function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { on: boolean; morphKey: string } }) {
   const { compact } = useCurrency()
   const { t } = useTranslation()
   // Sub-label: TVL, flipping to the risk premium on desktop row hover (the premium has no column
@@ -108,17 +109,23 @@ function CollateralAssetCell({ pool }: { pool: BorrowPoolRow }) {
   return (
     <div className="flex min-w-0 items-center gap-4 max-md:gap-2">
       <div className="flex shrink-0 items-center">
-        <span className="relative z-[1]">
-          <TokenBubble visual={pool.visuals[0]} size="table" ring={false} className="bg-transparent" />
-        </span>
-        <span className="-ml-3">
-          <TokenBubble visual={pool.visuals[1]} size="table" ring={false} className="bg-transparent" />
-        </span>
+        <MorphPart morphKey={morph?.morphKey ?? ""} part="icon" on={morph?.on ?? false}>
+          <span className="relative z-[1]">
+            <TokenBubble visual={pool.visuals[0]} size="table" ring={false} className="bg-transparent" />
+          </span>
+        </MorphPart>
+        <MorphPart morphKey={morph?.morphKey ?? ""} part="icon-2" on={morph?.on ?? false}>
+          <span className="-ml-3">
+            <TokenBubble visual={pool.visuals[1]} size="table" ring={false} className="bg-transparent" />
+          </span>
+        </MorphPart>
       </div>
       <div className="min-w-0">
-        <div className="truncate text-[15px] font-normal tracking-normal text-foreground dark:text-white">
-          {formatBorrowPairLabel(pool)}
-        </div>
+        <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
+          <div className="truncate text-[15px] font-normal tracking-normal text-foreground dark:text-white">
+            {formatBorrowPairLabel(pool)}
+          </div>
+        </MorphPart>
         <div className="mt-1 truncate text-[13px] font-normal tracking-normal text-muted-foreground dark:text-white/38">
           <HoverFlip front={tvl} back={premium} touch={`${tvl} · ${premium}`} />
         </div>
@@ -153,8 +160,17 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 }) {
   const { compact } = useCurrency()
   const { t } = useTranslation()
+  const morph = useMorphSource({
+    href: borrowMarketDetailPath(pool.id),
+    title: formatBorrowPairLabel(pool),
+    icons: pool.visuals.map((visual): MorphIcon => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
+  })
   return (
-    <tr className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`} onClick={() => onViewMarket(pool)}>
+    <tr
+      className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
+      onClick={() => onViewMarket(pool)}
+      {...morph.handlers}
+    >
       <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
         {index + 1}
       </td>
@@ -166,7 +182,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
           onClick={(event) => event.stopPropagation()}
           className="block rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <CollateralAssetCell pool={pool} />
+          <CollateralAssetCell pool={pool} morph={morph} />
         </MarketDetailLink>
       </td>
       <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>

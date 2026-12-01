@@ -12,6 +12,7 @@ import {
 } from "@/app/components/header-desktop-menu-data"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNavigationPrefetch } from "./navigation-prefetch"
+import { NavIndicator } from "@/app/components/morph"
 
 const DeferredHeaderDesktopMenuPanel = dynamic(() => import("@/app/components/header-desktop-menu-panel"), {
   ssr: false,
@@ -183,9 +184,10 @@ export default function HeaderDesktopNavigation({
                   setFocusPanel(true)
                   openDesktopMenu(menuId)
                 }}
-                className={`${PILL_CLASS} ${isHighlighted ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`relative ${PILL_CLASS} ${isHighlighted ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 <span className="whitespace-nowrap">{t(link.label)}</span>
+                {isSection ? <NavIndicator /> : null}
               </Link>
             )
           }
@@ -197,9 +199,10 @@ export default function HeaderDesktopNavigation({
               prefetch={prefetchNavigation(link.href)}
               onMouseEnter={closeDesktopMenu}
               onFocus={closeDesktopMenu}
-              className={`${PILL_CLASS} ${isSection ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              className={`relative ${PILL_CLASS} ${isSection ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}
             >
               <span className="whitespace-nowrap">{t(link.label)}</span>
+              {isSection ? <NavIndicator /> : null}
             </Link>
           )
         })}

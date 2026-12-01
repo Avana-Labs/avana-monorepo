@@ -25,6 +25,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/transaction-history"
 import { cn } from "@/lib/utils"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 const RiskSection = dynamic(() => import("@/app/borrow/_detail/pool-sections").then((mod) => mod.RiskSection), {
   ssr: false,
@@ -63,7 +64,7 @@ export function AssetDetailClient({ detail }: Props) {
               aria-label={t("Breadcrumb")}
               className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]"
             >
-              <Link href="/borrow" className="transition-colors hover:text-foreground">
+              <Link href="/borrow" transitionTypes={[NAV_BACK]} className="transition-colors hover:text-foreground">
                 {t("Borrow")}
               </Link>
               <span aria-hidden className="font-normal text-muted-foreground">

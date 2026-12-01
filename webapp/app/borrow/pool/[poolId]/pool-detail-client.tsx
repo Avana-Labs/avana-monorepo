@@ -38,6 +38,7 @@ import {
   DetailPageWidth,
   MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 const PledgedLiquidityIncrease = dynamic(() =>
   import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
@@ -94,7 +95,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               aria-label={t("Breadcrumb")}
               className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]"
             >
-              <Link href="/borrow" className="transition-colors hover:text-foreground">
+              <Link href="/borrow" transitionTypes={[NAV_BACK]} className="transition-colors hover:text-foreground">
                 {t("Borrow")}
               </Link>
               <span aria-hidden className="font-normal text-muted-foreground">

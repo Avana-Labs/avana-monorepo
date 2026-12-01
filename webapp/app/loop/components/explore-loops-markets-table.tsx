@@ -15,6 +15,7 @@ import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
+import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopTab = "all" | LoopCategory
@@ -277,11 +278,17 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
 const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: LoopRow; index: number }) {
   const { t } = useTranslation()
   const subline = row.category ? loopCategoryLabel(t, row.category) : loopFeeModeLabel(row.fee, t)
+  const morph = useMorphSource({
+    href: row.href,
+    title: row.protocol,
+    icons: [morphIcon(row.token0Symbol), morphIcon(row.token1Symbol)],
+  })
   const cell = (children: React.ReactNode, className?: string, label?: string) => (
     <Link
       href={row.href}
       prefetch={false}
       transitionTypes={[NAV_FORWARD]}
+      {...morph.handlers}
       tabIndex={label ? 0 : -1}
       aria-label={label}
       className={cn("flex h-[66px] items-center px-3", className)}
@@ -297,16 +304,22 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
         {cell(
           <span className="flex min-w-0 items-center gap-3">
             <span className="flex shrink-0 items-center">
-              <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
-              <TokenIcon
-                symbol={row.token1Symbol}
-                size="md"
-                eager={index < 4}
-                className="-ml-2 ring-2 ring-background"
-              />
+              <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+                <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
+              </MorphPart>
+              <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
+                <TokenIcon
+                  symbol={row.token1Symbol}
+                  size="md"
+                  eager={index < 4}
+                  className="-ml-2 ring-2 ring-background"
+                />
+              </MorphPart>
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-foreground">{row.protocol}</span>
+              <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+                <span className="block truncate text-foreground">{row.protocol}</span>
+              </MorphPart>
               <span className="block truncate text-[13px] text-muted-foreground">{subline}</span>
             </span>
           </span>,

@@ -52,6 +52,7 @@ import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressi
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
+import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 
 type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   marketId?: string
@@ -137,10 +138,17 @@ function AssetRowView({
   const router = useRouter()
   const marketId = "marketId" in row && typeof row.marketId === "string" ? row.marketId : row.symbol.toLowerCase()
   const detailHref = row.href ?? `/lend/markets/${marketId}`
+  const morph = useMorphSource({
+    href: detailHref,
+    title: row.name,
+    subtitle: row.symbol,
+    icons: [morphIcon(row.symbol, row.logoSrc)],
+  })
   return (
     <tr
       className={`${TABLE_BODY_ROW} asset-swap group cursor-pointer transition-colors`}
       style={{ animationDelay: `${delay}ms` }}
+      {...morph.handlers}
       onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
     >
       <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
@@ -148,14 +156,18 @@ function AssetRowView({
       </td>
       <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
         <div className="flex min-w-0 items-center gap-3">
-          <AssetIcon row={row} eager={index < 2} />
+          <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+            <AssetIcon row={row} eager={index < 2} />
+          </MorphPart>
           <div className="min-w-0">
             <MarketDetailLink
               href={detailHref}
               onClick={(event) => event.stopPropagation()}
               className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}
             >
-              {row.name}
+              <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+                <span className="block truncate">{row.name}</span>
+              </MorphPart>
             </MarketDetailLink>
             <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
               <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />

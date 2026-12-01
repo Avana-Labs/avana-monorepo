@@ -20,6 +20,8 @@ import { openExternal } from "@/app/lib/safe-links"
 import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { usePathname } from "next/navigation"
+import { MorphPart, morphKey } from "@/app/components/morph"
 
 type LendHeroProps = {
   detail: LendMarketDetail
@@ -41,6 +43,7 @@ export function LendHeroIdentity({
   className?: string
 }) {
   const { t } = useTranslation()
+  const heroMorphKey = morphKey(usePathname() ?? "")
   const contract = detail.hero.contract ?? null
   const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
     ? detail.hero.explorerUrl
@@ -52,14 +55,18 @@ export function LendHeroIdentity({
         <div className="flex min-w-0 items-center gap-4">
           <div className="relative shrink-0">
             {leading}
-            <TokenAvatar visual={detail.hero.visual} />
+            <MorphPart morphKey={heroMorphKey} part="icon">
+              <TokenAvatar visual={detail.hero.visual} />
+            </MorphPart>
           </div>
 
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-3 whitespace-nowrap">
-              <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
-                {detail.hero.name}
-              </h1>
+              <MorphPart morphKey={heroMorphKey} part="title">
+                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                  {detail.hero.name}
+                </h1>
+              </MorphPart>
               <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
                 {detail.hero.symbol}
               </span>

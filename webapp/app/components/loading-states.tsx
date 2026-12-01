@@ -10,6 +10,8 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspace-tabs"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { HOME_MODE_ITEMS } from "@/app/components/home/home-workspace-card"
+import { MorphPart, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
+import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
 /**
  * Client-gated loading skeletons — shown only while a page's client data isn't ready.
@@ -522,16 +524,66 @@ function MarketGroupSkeleton({
 
 // market details — pair/single-token identities match each real detail route.
 
+/** One hero token icon, sized and drawn like the detail heroes' own avatars. */
+function HeroTokenIcon({ icon }: { icon: MorphIcon }) {
+  return (
+    <span role="img" aria-label={icon.label} className={cn("inline-flex size-16 items-center justify-center", icon.textClass)}>
+      {icon.url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={sizedLocalIconSrc(icon.url, 64)} alt="" className="size-16 object-contain" width={64} height={64} />
+      ) : (
+        <span className="text-[12px] font-medium">{icon.label}</span>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Hero-first identity: when the user pressed a row for this page, the row's icons and title are
+ * already known, so the real hero identity paints at once and the row morphs straight into it.
+ * A direct visit (nothing armed) shows the neutral placeholders.
+ */
 function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
+  const pathname = usePathname()
+  const armed = useArmedMorph()
+  const key = morphKey(pathname ?? "")
+  const hero = armed && armed.key === key ? armed : null
   return (
     <div className="flex items-center justify-between gap-6 border-b border-border pb-5">
       <div className="flex min-w-0 items-center gap-4">
-        <div className={cn("relative shrink-0", paired ? "h-16 w-[86px]" : "size-16")}>
-          <Skeleton className="absolute left-0 top-0 size-16 rounded-full" />
-          {paired ? <Skeleton className="absolute left-[22px] top-0 size-16 rounded-full" /> : null}
-        </div>
-        <div className="space-y-2.5">
-          <Skeleton className="h-6 w-48 rounded-xs" />
+        {hero ? (
+          <div className="relative shrink-0">
+            <div className="flex -space-x-2.5">
+              {hero.icons.slice(0, 2).map((icon, index) => (
+                <MorphPart key={`${icon.label}-${index}`} morphKey={key} part={index === 0 ? "icon" : "icon-2"}>
+                  <HeroTokenIcon icon={icon} />
+                </MorphPart>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className={cn("relative shrink-0", paired ? "h-16 w-[86px]" : "size-16")}>
+            <Skeleton className="absolute left-0 top-0 size-16 rounded-full" />
+            {paired ? <Skeleton className="absolute left-[22px] top-0 size-16 rounded-full" /> : null}
+          </div>
+        )}
+        <div className="min-w-0 space-y-2.5">
+          {hero ? (
+            <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
+              <MorphPart morphKey={key} part="title">
+                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                  {hero.title}
+                </h1>
+              </MorphPart>
+              {hero.subtitle ? (
+                <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
+                  {hero.subtitle}
+                </span>
+              ) : null}
+            </div>
+          ) : (
+            <Skeleton className="h-6 w-48 rounded-xs" />
+          )}
           <div className="flex items-center gap-3">
             <Skeleton className="h-4 w-20 rounded-xs" />
             <Skeleton className="h-4 w-28 rounded-xs" />
@@ -639,6 +691,10 @@ function LendMarketDetailSkeleton() {
   return <DetailPageSkeleton testId="lend-market-detail-skeleton" paired={false} />
 }
 
+function LoopMarketDetailSkeleton() {
+  return <DetailPageSkeleton testId="loop-market-detail-skeleton" paired />
+}
+
 /**
  * Route-aware content skeleton, rendered BELOW the persistent site header (which sits
  * above the session/auth gates) so a skeleton never swaps the whole page. Falls back to
@@ -663,6 +719,7 @@ export function RouteContentSkeleton() {
     return <BorrowAssetDetailSkeleton />
   }
   if (pathname.startsWith("/lend/markets/")) return <LendMarketDetailSkeleton />
+  if (pathname.startsWith("/loop/markets/")) return <LoopMarketDetailSkeleton />
   if (pathname === "/borrow") return <BorrowPageSkeleton />
   if (pathname === "/lend") return <LendPageSkeleton />
   if (pathname === "/") return <HomeWorkspaceSkeleton />

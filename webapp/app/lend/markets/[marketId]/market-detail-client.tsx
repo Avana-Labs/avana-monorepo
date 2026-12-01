@@ -23,6 +23,7 @@ import {
   DetailPageWidth,
   MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
+import { NAV_BACK } from "@/app/components/page-transition"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -76,7 +77,7 @@ export function LendMarketDetailClient({ detail }: Props) {
               aria-label={t("Breadcrumb")}
               className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]"
             >
-              <Link href="/lend" className="transition-colors hover:text-foreground">
+              <Link href="/lend" transitionTypes={[NAV_BACK]} className="transition-colors hover:text-foreground">
                 {t("Lend")}
               </Link>
               <span aria-hidden className="font-normal text-muted-foreground">
