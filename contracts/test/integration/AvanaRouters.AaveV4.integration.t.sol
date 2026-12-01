@@ -60,7 +60,8 @@ contract AvanaRoutersAaveV4IntegrationTest is AaveV4MarketTestBase, RouterTestHe
         vm.prank(aaveDao);
         ILifecycleSpokeConfigurator(aave.spokeConfigurator)
             .updatePositionManager(aave.lendSpoke, address(actionRouter), true);
-        lendReserve = IAaveV4Spoke(aave.lendSpoke).getReserveId(aave.hub, IAaveV4Hub(aave.hub).getAssetId(address(debt)));
+        lendReserve =
+            IAaveV4Spoke(aave.lendSpoke).getReserveId(aave.hub, IAaveV4Hub(aave.hub).getAssetId(address(debt)));
 
         debt.mint(erin, 1e24);
         vm.startPrank(erin);
@@ -83,7 +84,8 @@ contract AvanaRoutersAaveV4IntegrationTest is AaveV4MarketTestBase, RouterTestHe
         (uint96 nonce,,,,,,,,,,,) = nfpm.positions(uint256(key));
         p.manager = address(nfpm);
         p.deadline = block.timestamp + 1 hours;
-        bytes32 structHash = keccak256(abi.encode(NFPM_PERMIT_TYPEHASH, address(vault), uint256(key), nonce, p.deadline));
+        bytes32 structHash =
+            keccak256(abi.encode(NFPM_PERMIT_TYPEHASH, address(vault), uint256(key), nonce, p.deadline));
         bytes32 digest =
             keccak256(abi.encodePacked("\x19\x01", INfpmPermitDomain(address(nfpm)).DOMAIN_SEPARATOR(), structHash));
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(erinKey, digest);
@@ -95,7 +97,8 @@ contract AvanaRoutersAaveV4IntegrationTest is AaveV4MarketTestBase, RouterTestHe
         uint256 units
     ) internal view returns (uint256) {
         IAaveV4Oracle o = IAaveV4Oracle(spoke.ORACLE());
-        uint256 basis = Math.mulDiv(o.getReservePrice(vtReserveId) * 1e18, 1e18, o.getReservePrice(debtReserveId) * 1e18);
+        uint256 basis =
+            Math.mulDiv(o.getReservePrice(vtReserveId) * 1e18, 1e18, o.getReservePrice(debtReserveId) * 1e18);
         return Math.mulDiv(units, basis, 1e18) * 25 / 10_000;
     }
 

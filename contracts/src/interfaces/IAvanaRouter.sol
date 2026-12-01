@@ -73,7 +73,9 @@ interface IAvanaRouter {
     /// @notice A contract was registered as `kind`, or removed (`None`).
     event TargetSet(address indexed target, TargetKind kind);
     /// @notice `wallet` paid `amount` of `token` as the fee of the router function `action`.
-    event FeePaid(address indexed wallet, bytes4 indexed action, address indexed token, uint256 amount, address recipient);
+    event FeePaid(
+        address indexed wallet, bytes4 indexed action, address indexed token, uint256 amount, address recipient
+    );
 
     /// @notice Registers `target` as `kind`.
     /// @dev Restricted (governance role). Reverts `InvalidAddress` for a zero target and `UnknownTarget` for `None`.

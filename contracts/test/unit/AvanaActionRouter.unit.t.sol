@@ -193,8 +193,7 @@ contract AvanaActionRouterTest is RouterTestHelpers {
 
     function _signedApproval() internal view returns (IAvanaActionRouter.ManagerApproval memory a) {
         a.deadline = block.timestamp + 1 hours;
-        (uint8 v, bytes32 r, bytes32 s) =
-            vm.sign(daveKey, spoke.managerDigest(dave, address(router), 0, a.deadline));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(daveKey, spoke.managerDigest(dave, address(router), 0, a.deadline));
         a.signature = abi.encodePacked(r, s, v);
     }
 
@@ -221,7 +220,8 @@ contract AvanaActionRouterTest is RouterTestHelpers {
 
     function test_supply_byPermit2CreditsTheWallet() public {
         _approveRouter();
-        IAvanaRouter.Pull memory pull = _permit2Two(daveKey, address(router), address(usdc), 1e18, address(usdc), 1e15, 0);
+        IAvanaRouter.Pull memory pull =
+            _permit2Two(daveKey, address(router), address(usdc), 1e18, address(usdc), 1e15, 0);
         vm.prank(dave);
         uint256 supplied = router.supply(address(spoke), RESERVE, 1e18, 1e15, _approval(), pull);
         assertEq(supplied, 1e18);
@@ -292,7 +292,8 @@ contract AvanaActionRouterTest is RouterTestHelpers {
         amount = bound(amount, 1, 1e23);
         fee = bound(fee, 0, amount / 100);
         uint256 cap = amount * 25 / 10_000;
-        IAvanaRouter.Pull memory pull = _permit2Two(daveKey, address(router), address(usdc), amount, address(usdc), fee, 0);
+        IAvanaRouter.Pull memory pull =
+            _permit2Two(daveKey, address(router), address(usdc), amount, address(usdc), fee, 0);
         if (fee == 0) pull = _permit2One(daveKey, address(router), address(usdc), amount, 0);
         if (fee > cap) vm.expectRevert(abi.encodeWithSelector(IAvanaRouter.FeeAboveCap.selector, fee, cap));
         vm.prank(dave);
@@ -347,7 +348,8 @@ contract AvanaActionRouterTest is RouterTestHelpers {
     // ─── Umbrella ───
 
     function test_stake_fromTheAssetMintsTheStakeTokenToTheWallet() public {
-        IAvanaRouter.Pull memory pull = _permit2Two(daveKey, address(router), address(usdc), 1e18, address(usdc), 1e15, 0);
+        IAvanaRouter.Pull memory pull =
+            _permit2Two(daveKey, address(router), address(usdc), 1e18, address(usdc), 1e15, 0);
         vm.prank(dave);
         uint256 staked = router.stake(address(stk), false, 1e18, 1e15, pull);
         assertEq(staked, 1e18);
@@ -388,7 +390,9 @@ contract AvanaActionRouterTest is RouterTestHelpers {
         RouterTestStake unlisted = new RouterTestStake(shares, address(umbrella), address(rewards));
         vm.startPrank(dave);
         vm.expectRevert(
-            abi.encodeWithSelector(IAvanaRouter.UnknownTarget.selector, address(other), IAvanaRouter.TargetKind.Umbrella)
+            abi.encodeWithSelector(
+                IAvanaRouter.UnknownTarget.selector, address(other), IAvanaRouter.TargetKind.Umbrella
+            )
         );
         router.stake(address(rogue), false, 1e18, 0, _noPull());
         vm.expectRevert(

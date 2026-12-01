@@ -141,12 +141,12 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
         uint256[] memory amounts;
         (rewards, amounts) = IRewardsClaimPermit(IUmbrellaStakeTokenLike(stakeToken).REWARDS_CONTROLLER())
             .claimAllRewardsPermit(
-            stakeToken,
-            msg.sender,
-            address(this),
-            deadline,
-            IRewardsClaimPermit.SignatureParams(sig.v, sig.r, sig.s)
-        );
+                stakeToken,
+                msg.sender,
+                address(this),
+                deadline,
+                IRewardsClaimPermit.SignatureParams(sig.v, sig.r, sig.s)
+            );
         if (fees.length != rewards.length) revert FeesLength(rewards.length, fees.length);
         received = new uint256[](rewards.length);
         for (uint256 i = 0; i < rewards.length; ++i) {
@@ -170,9 +170,10 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
         updates[0] = ISpokePositionManagers.PositionManagerUpdate(address(this), true);
         try ISpokePositionManagers(spoke)
             .setUserPositionManagersWithSig(
-            ISpokePositionManagers.SetUserPositionManagers(msg.sender, updates, approval.nonce, approval.deadline),
-            approval.signature
-        ) {} catch {}
+                ISpokePositionManagers.SetUserPositionManagers(msg.sender, updates, approval.nonce, approval.deadline),
+                approval.signature
+            ) {}
+            catch {}
     }
 
     /// @dev Checks that a registered Umbrella lists `stakeToken` (its owner); returns the token it stakes and the hub

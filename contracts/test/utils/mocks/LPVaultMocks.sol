@@ -81,7 +81,9 @@ contract MockPositionManager is ERC721 {
     ) external payable {
         require(block.timestamp <= deadline, "permit expired");
         address owner = ownerOf(tokenId);
-        require(ecrecover(permitDigest(spender, tokenId, permitNonces[tokenId]++, deadline), v, r, s) == owner, "bad permit");
+        require(
+            ecrecover(permitDigest(spender, tokenId, permitNonces[tokenId]++, deadline), v, r, s) == owner, "bad permit"
+        );
         _approve(spender, tokenId, owner);
     }
 

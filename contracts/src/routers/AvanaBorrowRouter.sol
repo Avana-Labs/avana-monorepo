@@ -102,9 +102,8 @@ contract AvanaBorrowRouter is IAvanaBorrowRouter, AvanaRouterBase {
         address vault = IAaveAdapter(adapter).LP_VAULT();
         IERC20(token0).forceApprove(vault, amounts[0]);
         IERC20(token1).forceApprove(vault, amounts[1]);
-        bytes memory call = abi.encodeCall(
-            IAaveAdapter.addLiquidity, (positionKey, amounts[0], amounts[1], amounts[2], amounts[3])
-        );
+        bytes memory call =
+            abi.encodeCall(IAaveAdapter.addLiquidity, (positionKey, amounts[0], amounts[1], amounts[2], amounts[3]));
         (liquidity, credit,,) = abi.decode(_act(adapter, call), (uint128, uint128, uint256, uint256));
         IERC20(token0).forceApprove(vault, 0);
         IERC20(token1).forceApprove(vault, 0);
@@ -209,8 +208,7 @@ contract AvanaBorrowRouter is IAvanaBorrowRouter, AvanaRouterBase {
         _only(adapter, TargetKind.Adapter);
         _only(operator, TargetKind.Operator);
         ILPVault.Position memory p = ILPVault(IAaveAdapter(adapter).LP_VAULT()).getPosition(positionKey);
-        IAaveV4Spoke spoke =
-            IAaveV4Spoke(IRiskModule(IAaveAdapter(adapter).RISK_MODULE()).getMarket(p.marketId).spoke);
+        IAaveV4Spoke spoke = IAaveV4Spoke(IRiskModule(IAaveAdapter(adapter).RISK_MODULE()).getMarket(p.marketId).spoke);
         uint256 debtBefore = spoke.getUserTotalDebt(reserveId, p.account);
         _act(adapter, abi.encodeCall(IAaveAdapter.allowWithdraw, (operator, positionKey, maxLiquidity, data)));
         uint256 debtAfter = spoke.getUserTotalDebt(reserveId, p.account);
@@ -233,7 +231,8 @@ contract AvanaBorrowRouter is IAvanaBorrowRouter, AvanaRouterBase {
         _only(adapter, TargetKind.Adapter);
         totals = abi.decode(
             _act(
-                adapter, abi.encodeCall(IAaveAdapter.loop, (t.positionKey, t.hook, t.marketId, t.reserveId, steps, limits))
+                adapter,
+                abi.encodeCall(IAaveAdapter.loop, (t.positionKey, t.hook, t.marketId, t.reserveId, steps, limits))
             ),
             (ILoopExecutor.Totals)
         );

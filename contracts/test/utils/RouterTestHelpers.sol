@@ -88,9 +88,8 @@ abstract contract RouterTestHelpers is Test {
                 p.permit2.deadline
             )
         );
-        bytes32 digest = keccak256(
-            abi.encodePacked("\x19\x01", ISignatureTransfer(permit2).DOMAIN_SEPARATOR(), structHash)
-        );
+        bytes32 digest =
+            keccak256(abi.encodePacked("\x19\x01", ISignatureTransfer(permit2).DOMAIN_SEPARATOR(), structHash));
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, digest);
         p.signature = abi.encodePacked(r, s, v);
     }

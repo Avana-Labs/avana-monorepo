@@ -117,7 +117,9 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
         (targets[2], kinds[2]) = (address(op), IAvanaRouter.TargetKind.Operator);
         (targets[3], kinds[3]) = (address(loopAdapter), IAvanaRouter.TargetKind.Adapter);
         deployCodeTo(
-            "AvanaBorrowRouter.sol:AvanaBorrowRouter", abi.encode(address(am), permit2, address(rm), targets, kinds), ROUTER
+            "AvanaBorrowRouter.sol:AvanaBorrowRouter",
+            abi.encode(address(am), permit2, address(rm), targets, kinds),
+            ROUTER
         );
         router = AvanaBorrowRouter(ROUTER);
 
@@ -186,9 +188,7 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
     function test_registry_setAndRemove() public {
         vm.expectRevert(abi.encodeWithSelector(IAvanaRouter.InvalidAddress.selector, address(0)));
         router.setTarget(address(0), IAvanaRouter.TargetKind.Adapter);
-        vm.expectRevert(
-            abi.encodeWithSelector(IAvanaRouter.UnknownTarget.selector, dave, IAvanaRouter.TargetKind.None)
-        );
+        vm.expectRevert(abi.encodeWithSelector(IAvanaRouter.UnknownTarget.selector, dave, IAvanaRouter.TargetKind.None));
         router.setTarget(dave, IAvanaRouter.TargetKind.None);
         // An adapter built for another router is refused.
         RouterLoopAdapter other = new RouterLoopAdapter(address(rm), address(vault));
@@ -224,9 +224,8 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
         _pledged(1e18);
         // Anyone else appending Dave's address acts for themselves.
         vm.prank(alice);
-        (bool ok, bytes memory ret) = address(adapter).call(
-            bytes.concat(abi.encodeCall(IAaveAdapter.borrow, (FULL, DEBT_RESERVE, 1e17, alice)), bytes20(dave))
-        );
+        (bool ok, bytes memory ret) = address(adapter)
+            .call(bytes.concat(abi.encodeCall(IAaveAdapter.borrow, (FULL, DEBT_RESERVE, 1e17, alice)), bytes20(dave)));
         assertFalse(ok);
         assertEq(ret, abi.encodeWithSelector(IAaveAdapter.NoAccount.selector, alice, FULL));
         assertEq(_debt(dave), 0);
@@ -240,7 +239,8 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
         calls[0] = abi.encodeCall(IAaveAdapter.pledge, (key));
         calls[1] = abi.encodeCall(IAaveAdapter.borrow, (FULL, DEBT_RESERVE, 1e17, dave));
         vm.prank(ROUTER);
-        (bool ok,) = address(adapter).call(bytes.concat(abi.encodeWithSignature("multicall(bytes[])", calls), bytes20(dave)));
+        (bool ok,) =
+            address(adapter).call(bytes.concat(abi.encodeWithSignature("multicall(bytes[])", calls), bytes20(dave)));
         assertTrue(ok);
         assertEq(_debt(dave), 1e17);
         assertEq(usdc.balanceOf(dave), 1e24 + 1e17);
@@ -268,8 +268,7 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
     function test_pledge_withTheNftPermit() public {
         bytes32 key = _mint(dave, FULL_LOWER, FULL_UPPER, 1e18);
         uint256 deadline = block.timestamp + 1 hours;
-        (uint8 v, bytes32 r, bytes32 s) =
-            vm.sign(daveKey, pm.permitDigest(address(vault), uint256(key), 0, deadline));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(daveKey, pm.permitDigest(address(vault), uint256(key), 0, deadline));
         IAvanaBorrowRouter.NftPermit memory nft =
             IAvanaBorrowRouter.NftPermit(address(pm), deadline, 0, abi.encodePacked(r, s, v));
         IAvanaRouter.Pull memory pull = _permit2One(daveKey, ROUTER, address(usdc), 2e15, 1);
@@ -310,9 +309,7 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
         IAvanaBorrowRouter.NftPermit memory nft = IAvanaBorrowRouter.NftPermit(dave, 0, 0, "");
         vm.prank(dave);
         vm.expectRevert(
-            abi.encodeWithSelector(
-                IAvanaRouter.UnknownTarget.selector, dave, IAvanaRouter.TargetKind.PositionManagerV3
-            )
+            abi.encodeWithSelector(IAvanaRouter.UnknownTarget.selector, dave, IAvanaRouter.TargetKind.PositionManagerV3)
         );
         router.pledge(address(adapter), key, nft, DEBT_RESERVE, 0, _noPull());
         nft.manager = address(pm);
@@ -385,8 +382,7 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
         vm.startPrank(dave);
         vm.expectRevert(IAvanaRouter.PullMismatch.selector);
         router.withdrawCollateral(address(adapter), key, 1e17, mins, DEBT_RESERVE, 2e14, wrongToken);
-        IAvanaRouter.Pull memory extra =
-            _permit2Two(daveKey, ROUTER, address(usdc), 2e14, address(usdc), 1, 0);
+        IAvanaRouter.Pull memory extra = _permit2Two(daveKey, ROUTER, address(usdc), 2e14, address(usdc), 1, 0);
         vm.expectRevert(IAvanaRouter.PullMismatch.selector);
         router.withdrawCollateral(address(adapter), key, 1e17, mins, DEBT_RESERVE, 2e14, extra);
         vm.stopPrank();
@@ -462,8 +458,7 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
 
     function test_addLiquidity_noFeeAndFeeCap() public {
         bytes32 key = _pledged(1e18);
-        IAvanaRouter.Pull memory pull =
-            _permit2Two(daveKey, ROUTER, address(token0), 1e17, address(token1), 1e17, 0);
+        IAvanaRouter.Pull memory pull = _permit2Two(daveKey, ROUTER, address(token0), 1e17, address(token1), 1e17, 0);
         vm.prank(dave);
         router.addLiquidity(address(adapter), key, [uint256(1e17), 1e17, 0, 0], DEBT_RESERVE, 0, pull);
         address[] memory t = new address[](3);
@@ -595,8 +590,9 @@ contract AvanaBorrowRouterTest is AaveAdapterTestBase, RouterTestHelpers {
         (t[1], c[1]) = (address(adapter), abi.encodeCall(IAaveAdapter.withdraw, (key, 2e17, 0, 0, address(op))));
         IAvanaRouter.Pull memory pull = _permit2One(daveKey, ROUTER, address(usdc), 5e14, 0);
         vm.prank(dave);
-        uint256 repaid =
-            router.repayWithCollateral(address(adapter), address(op), key, 2e17, abi.encode(t, c), DEBT_RESERVE, 5e14, pull);
+        uint256 repaid = router.repayWithCollateral(
+            address(adapter), address(op), key, 2e17, abi.encode(t, c), DEBT_RESERVE, 5e14, pull
+        );
         assertEq(repaid, 2e17);
         assertEq(_debt(dave), 2e17);
         assertEq(usdc.balanceOf(feeTo), 5e14);
