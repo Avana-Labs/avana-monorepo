@@ -1743,6 +1743,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "गिरवी से मुक्त पोज़िशन",
   "Position #{id}": "पोज़िशन #{id}",
   "Unwrap LP tokens": "LP टोकन अनरैप करें",
+  "Not started": "शुरू नहीं हुआ",
+  "Cooldown status": "कूलडाउन स्थिति",
+  "Staked {amount}": "{amount} स्टेक किया गया",
+  "Unstaked {amount}": "{amount} अनस्टेक की पुष्टि हुई",
+  "Withdrew {amount}": "{amount} निकाला गया",
+  "Cooldown started": "कूलडाउन शुरू हुआ",
+  "Rewards claimed": "रिवॉर्ड्स क्लेम किए गए",
+  "Supplied, not staked": "सप्लाई किया, स्टेक नहीं",
+  "{amount} not staked": "{amount} स्टेक नहीं",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "आपके वॉलेट में Aave V4 सप्लाई जो स्टेक नहीं है। इसे स्टेक करें या अपने वॉलेट में निकालें।",
 }
 
 export default dict

@@ -1778,6 +1778,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "担保外のポジション",
   "Position #{id}": "ポジション #{id}",
   "Unwrap LP tokens": "LPトークンをアンラップ",
+  "Not started": "未開始",
+  "Cooldown status": "クールダウンの状態",
+  "Staked {amount}": "{amount} をステークしました",
+  "Unstaked {amount}": "{amount} のアンステークを確認しました",
+  "Withdrew {amount}": "{amount} を引き出しました",
+  "Cooldown started": "クールダウンを開始しました",
+  "Rewards claimed": "報酬を受け取りました",
+  "Supplied, not staked": "供給済み・未ステーク",
+  "{amount} not staked": "{amount} 未ステーク",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "ウォレット内のステークされていない Aave V4 の供給分です。ステークするか、ウォレットに引き出してください。",
 }
 
 export default dict

@@ -10,8 +10,7 @@ import type { readUmbrellaMarket, readUmbrellaPosition, UmbrellaAction } from ".
 type Market = Awaited<ReturnType<typeof readUmbrellaMarket>>
 type Position = Awaited<ReturnType<typeof readUmbrellaPosition>>
 export type UmbrellaMarketId = string
-export type UmbrellaActionKind = UmbrellaAction
-export type CooldownStatus = "idle" | "cooling" | "ready" | "expired"
+export type UmbrellaActionKind = Exclude<UmbrellaAction, "stakeSupply" | "withdrawSupply">
 export type UmbrellaEntry = {
   id: string
   deployments: UmbrellaDeployment[]
@@ -24,7 +23,9 @@ export type UmbrellaEntry = {
 export type UmbrellaTransaction = {
   marketId: string
   wallet: string
-  label: string
+  action: UmbrellaAction
+  /** Hub asset units the action moves, captured when it starts. */
+  amount: bigint
   phase: "wallet" | "pending" | "confirmed" | "error"
   hash?: Hex
   error?: string
@@ -32,14 +33,6 @@ export type UmbrellaTransaction = {
 
 export function assetAmount(value: bigint, decimals: number) {
   return Number(formatUnits(value, decimals))
-}
-
-/** Derives cooldown state from the chain clock and the upstream share snapshot. */
-export function cooldownStatus(position?: Position): CooldownStatus {
-  if (!position?.cooldownAssets) return "idle"
-  const end = BigInt(position.cooldown.endOfCooldown)
-  if (position.chainTime < end) return "cooling"
-  return position.chainTime <= end + BigInt(position.cooldown.withdrawalWindow) ? "ready" : "expired"
 }
 
 function groupDeployments(deployments: UmbrellaDeployment[]) {
@@ -121,14 +114,15 @@ function useUmbrellaSession(deployments: UmbrellaDeployment[]) {
       let status: UmbrellaTransaction = {
         wallet: account,
         marketId: entry.id,
+        action,
+        amount,
         phase: "wallet",
-        label: { stake: "Stake", cooldown: "Cooldown", unstake: "Unstake", claim: "Rewards claim" }[action],
       }
       setTransaction(status)
       try {
         const chain = await import("./chain")
-        const hash = await chain.sendUmbrellaAction(entry.deployments[0], account, action, amount, (hash, label) => {
-          status = { ...status, label, hash, phase: "pending" }
+        const hash = await chain.sendUmbrellaAction(entry.deployments[0], account, action, amount, (hash) => {
+          status = { ...status, hash, phase: "pending" }
           setTransaction(status)
         })
         setTransaction({ ...status, hash, phase: "confirmed" })

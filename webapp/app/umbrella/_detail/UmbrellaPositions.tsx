@@ -17,13 +17,7 @@ import {
 import { TokenIcon } from "@/app/components/token-icon"
 import { Button } from "@/components/ui/button"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import {
-  assetAmount,
-  cooldownStatus,
-  rewardValueUsd,
-  useUmbrella,
-  type UmbrellaActionKind,
-} from "@/app/lib/umbrella/session"
+import { assetAmount, rewardValueUsd, useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import {
   TABLE_CELL_NUMERIC,
   TABLE_CELL_SECONDARY,
@@ -33,6 +27,7 @@ import {
   TABLE_ROW_HOVER_RIGHT,
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
+import { cooldownStatus } from "./cooldown"
 import { formatPct, formatUsd, tokenAmount } from "./format"
 
 type SelectAction = (marketId: string, action: UmbrellaActionKind) => void
@@ -55,6 +50,7 @@ export function UmbrellaPositions({
       entry.position &&
       (entry.position.staked > 0n ||
         entry.position.balance > 0n ||
+        entry.position.idle > 0n ||
         entry.position.rewards.some((reward) => reward.amount > 0n)),
   )
   const unavailable = !!account && entries.some((entry) => entry.walletError || !entry.position)
@@ -163,6 +159,14 @@ export function UmbrellaPositions({
                           <span className={TABLE_CELL_SECONDARY}>
                             {masked(formatUsd(assetAmount(position.staked, market.decimals) * price))}
                           </span>
+                          {position.idle > 0n ? (
+                            <span className={cn(TABLE_CELL_SECONDARY, "text-warning")}>
+                              {t("{amount} not staked").replace(
+                                "{amount}",
+                                masked(tokenAmount(position.idle, market.decimals, market.symbol)),
+                              )}
+                            </span>
+                          ) : null}
                         </div>
                       </td>
                       <td className={cn("px-4 py-3.5 text-right", TABLE_ROW_HOVER_BG)}>
@@ -229,6 +233,13 @@ export function UmbrellaPositions({
                     label={t("Deposited")}
                     value={masked(tokenAmount(position.staked, market.decimals, market.symbol))}
                   />
+                  {position.idle > 0n ? (
+                    <MarketMobileStatRow
+                      label={t("Supplied, not staked")}
+                      value={masked(tokenAmount(position.idle, market.decimals, market.symbol))}
+                      valueClassName="text-warning"
+                    />
+                  ) : null}
                   <MarketMobileStatRow
                     label={t("Claimable rewards")}
                     value={masked(formatUsd(rewardValueUsd(entry)))}

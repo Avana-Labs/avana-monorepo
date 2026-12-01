@@ -1719,6 +1719,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "مركز غير مرهون",
   "Position #{id}": "المركز #{id}",
   "Unwrap LP tokens": "فك تغليف رموز LP",
+  "Not started": "لم يبدأ",
+  "Cooldown status": "حالة الانتظار",
+  "Staked {amount}": "تم رهن {amount}",
+  "Unstaked {amount}": "تم تأكيد فك {amount}",
+  "Withdrew {amount}": "تم سحب {amount}",
+  "Cooldown started": "بدأت فترة الانتظار",
+  "Rewards claimed": "تمت المطالبة بالمكافآت",
+  "Supplied, not staked": "مُودَع، غير مرهون",
+  "{amount} not staked": "{amount} غير مرهون",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "إيداع Aave V4 في محفظتك غير مرهون. ارهنه أو اسحبه إلى محفظتك.",
 }
 
 export default dict

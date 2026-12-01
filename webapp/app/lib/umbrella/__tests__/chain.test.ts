@@ -144,3 +144,36 @@ describe("unstake", () => {
     expect(args[0]).toBe(30n)
   })
 })
+describe("supply shares left in the wallet", () => {
+  const account = address("d")
+  const sent: { to: Address; data: Hex }[] = []
+  beforeEach(() => {
+    sent.length = 0
+    mock.read.mockImplementation(async ({ address: to, functionName }: { address: Address; functionName: string }) => {
+      if (functionName === "balanceOf" && to === first.tokenizationSpoke) return 40n
+      if (functionName === "allowance") return 40n
+      throw new Error(functionName)
+    })
+    mock.send.mockReset().mockImplementation(async (tx: { to: Address; data: Hex }) => {
+      sent.push(tx)
+      return `0x${sent.length.toString(16).padStart(64, "0")}`
+    })
+  })
+  it("stakes every share the wallet holds", async () => {
+    await sendUmbrellaAction(first, account, "stakeSupply", 0n, () => {})
+    expect(sent).toHaveLength(1)
+    const { functionName, args } = decodeFunctionData({
+      abi: parseAbi(["function deposit(uint256 assets, address receiver) returns (uint256)"]),
+      data: sent[0].data,
+    })
+    expect([sent[0].to, functionName, args[0]]).toEqual([first.stakeToken, "deposit", 40n])
+  })
+  it("redeems every share the wallet holds through the TokenizationSpoke", async () => {
+    await sendUmbrellaAction(first, account, "withdrawSupply", 0n, () => {})
+    const { functionName, args } = decodeFunctionData({
+      abi: parseAbi(["function redeem(uint256 shares, address receiver, address owner) returns (uint256)"]),
+      data: sent[0].data,
+    })
+    expect([sent[0].to, functionName, args[0]]).toEqual([first.tokenizationSpoke, "redeem", 40n])
+  })
+})

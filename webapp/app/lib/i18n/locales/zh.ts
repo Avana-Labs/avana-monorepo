@@ -1765,6 +1765,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "未质押仓位",
   "Position #{id}": "仓位 #{id}",
   "Unwrap LP tokens": "解封 LP 代币",
+  "Not started": "未开始",
+  "Cooldown status": "冷却状态",
+  "Staked {amount}": "已质押 {amount}",
+  "Unstaked {amount}": "已确认解押 {amount}",
+  "Withdrew {amount}": "已提取 {amount}",
+  "Cooldown started": "冷却已开始",
+  "Rewards claimed": "奖励已领取",
+  "Supplied, not staked": "已供应，未质押",
+  "{amount} not staked": "{amount} 未质押",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "钱包中未质押的 Aave V4 供应。可将其质押或提取到钱包。",
 }
 
 export default dict

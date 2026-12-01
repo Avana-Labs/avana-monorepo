@@ -93,7 +93,8 @@ export type ActionSuccessUi = {
   metrics: ActionMetricRow[]
   primaryCtaLabel: string
   primaryCtaHref: string
-  secondaryCtaLabel: string
+  /** Omitted for a single-button confirmation. */
+  secondaryCtaLabel?: string
   receiptContext?: {
     verb: string
     amountUsd?: number

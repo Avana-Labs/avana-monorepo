@@ -1758,6 +1758,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "Позиция вне залога",
   "Position #{id}": "Позиция #{id}",
   "Unwrap LP tokens": "Развернуть LP-токены",
+  "Not started": "Не начат",
+  "Cooldown status": "Статус кулдауна",
+  "Staked {amount}": "{amount} в стейкинге",
+  "Unstaked {amount}": "Анстейк {amount} подтверждён",
+  "Withdrew {amount}": "Выведено {amount}",
+  "Cooldown started": "Кулдаун начат",
+  "Rewards claimed": "Награды получены",
+  "Supplied, not staked": "Внесено, не в стейкинге",
+  "{amount} not staked": "{amount} не в стейкинге",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "Депозит Aave V4 в вашем кошельке, который не в стейкинге. Застейкайте его или выведите в кошелёк.",
 }
 
 export default dict

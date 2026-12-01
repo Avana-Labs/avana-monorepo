@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 import { formatUnits, parseUnits } from "viem"
+import { ActionIcon } from "@/app/components/action-icon"
+import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
@@ -12,12 +14,15 @@ import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   assetAmount,
-  cooldownStatus,
   rewardValueUsd,
   useUmbrella,
   type UmbrellaActionKind,
+  type UmbrellaEntry,
+  type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
+import { Button } from "@/components/ui/button"
 import { UmbrellaRiskMetrics } from "./UmbrellaCoverage"
+import { cooldownView } from "./cooldown"
 import { duration, formatPct, formatUsd, tokenAmount } from "./format"
 
 const tabs = [
@@ -26,7 +31,14 @@ const tabs = [
   { id: "cooldown", label: "Cooldown" },
   { id: "unstake", label: "Unstake" },
 ] as const
-const titles = { stake: "Stake", claim: "Claim rewards", cooldown: "Start cooldown", unstake: "Unstake" }
+const titles: Record<UmbrellaTransaction["action"], string> = {
+  stake: "Stake",
+  claim: "Claim rewards",
+  cooldown: "Start cooldown",
+  unstake: "Unstake",
+  stakeSupply: "Stake",
+  withdrawSupply: "Withdraw",
+}
 
 export function enteredAmount(value: string, decimals: number) {
   if (!/^\d*(?:\.\d+)?$/.test(value) || (value.split(".")[1]?.length ?? 0) > decimals) return 0n
@@ -53,6 +65,7 @@ export function UmbrellaSidebar({
   const position = entry?.position
   const currentTransaction = session.transaction?.marketId === entry?.id ? session.transaction : undefined
   const title = titles[tab]
+  const activeTitle = titles[currentTransaction?.action ?? tab]
 
   function chooseTab(next: UmbrellaActionKind) {
     if (session.busy) return
@@ -73,7 +86,8 @@ export function UmbrellaSidebar({
   const limit = tab === "stake" ? maxStake : (position?.maxWithdraw ?? 0n)
   const claimValue = rewardValueUsd(entry)
   const amount = tab === "cooldown" ? (position?.staked ?? 0n) : enteredAmount(input, decimals)
-  const status = cooldownStatus(position)
+  const cooldown = cooldownView(t, market, position)
+  const status = cooldown.status
   const canCooldown = !!position?.shares && (status === "idle" || status === "expired")
   const hasRewards = position?.rewards.some((reward) => reward.amount > 0n) ?? false
   const blockedReason =
@@ -129,10 +143,17 @@ export function UmbrellaSidebar({
       ? tokenAmount(tab === "stake" ? position.balance : position.staked, decimals, market.symbol)
       : "–",
     maxAmount: assetAmount(limit, decimals),
-    metrics: [
-      { id: "cooldown", label: "Cooldown", value: duration(market.cooldown) },
-      { id: "withdrawal-window", label: "Withdrawal window", value: duration(market.window) },
-    ],
+    metrics:
+      tab === "cooldown" || tab === "unstake"
+        ? [
+            { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
+            { id: "cooldown", label: "Cooldown", value: cooldown.cooldown },
+            { id: "withdrawal-window", label: "Unstake window", value: cooldown.window },
+          ]
+        : [
+            { id: "cooldown", label: "Cooldown", value: duration(market.cooldown) },
+            { id: "withdrawal-window", label: "Unstake window", value: duration(market.window) },
+          ],
     platformFeeLabel: "–",
     blockedReason,
     validationErrors: [],
@@ -155,14 +176,35 @@ export function UmbrellaSidebar({
     if (!(await session.act(entry, tab, amount))) setReview(false)
   }
 
+  function reset() {
+    session.clearTransaction()
+    setInput("")
+    setReview(false)
+  }
+
+  const confirmedTitle = ({ action, amount }: UmbrellaTransaction) => {
+    const messages = {
+      stake: t("Staked {amount}"),
+      stakeSupply: t("Staked {amount}"),
+      unstake: t("Unstaked {amount}"),
+      withdrawSupply: t("Withdrew {amount}"),
+      cooldown: t("Cooldown started"),
+      claim: t("Rewards claimed"),
+    }
+    return messages[action].replace("{amount}", tokenAmount(amount, decimals, market.symbol))
+  }
+
   return (
     <div className="flex w-full flex-col" aria-label={t("Umbrella actions")}>
       <DetailActionTabs items={tabs} value={tab} onChange={chooseTab} ariaLabel={t("Umbrella actions")} />
+      {!review && (!currentTransaction || currentTransaction.phase === "error") ? (
+        <SuppliedShares entry={entry} />
+      ) : null}
       <div className="mt-2">
         <ActionPageShell title={title} hideTitle hideClose mode="embedded" density="sidebar">
           {session.busy && currentTransaction ? (
             <ActionProcessingStage
-              verb={title}
+              verb={activeTitle}
               preview={preview}
               closeHref="/umbrella"
               stage={currentTransaction.phase === "wallet" ? "wallet_sign" : "submitted"}
@@ -170,25 +212,25 @@ export function UmbrellaSidebar({
           ) : currentTransaction?.phase === "confirmed" ? (
             <ActionSuccessStage
               success={{
-                title: `${currentTransaction.label} confirmed`,
+                title: confirmedTitle(currentTransaction),
                 description: "Your transaction was confirmed on-chain.",
                 receiptHash: currentTransaction.hash ?? null,
                 receiptChainId: entry.deployments[0].chainId,
+                receiptContext: currentTransaction.amount
+                  ? {
+                      verb: activeTitle,
+                      amountLabel: tokenAmount(currentTransaction.amount, decimals, market.symbol),
+                      amountUsd: assetAmount(currentTransaction.amount, decimals) * price,
+                      rateLabel: "",
+                      rateValue: "",
+                      marketValue: preview.marketValue,
+                    }
+                  : undefined,
                 metrics: [],
                 primaryCtaLabel: "Done",
                 primaryCtaHref: "/umbrella",
-                secondaryCtaLabel: "Done",
               }}
-              onPrimary={() => {
-                session.clearTransaction()
-                setInput("")
-                setReview(false)
-              }}
-              onSecondary={() => {
-                session.clearTransaction()
-                setInput("")
-                setReview(false)
-              }}
+              onPrimary={reset}
             />
           ) : review ? (
             <ActionReviewStage
@@ -232,7 +274,16 @@ export function UmbrellaSidebar({
               balanceLabel={preview.balanceLabel}
               balanceValue={preview.balanceValue}
               onMax={() => setInput(formatUnits(limit, decimals))}
-              detailsSlot={<UmbrellaRiskMetrics entry={entry} />}
+              detailsSlot={
+                tab === "cooldown" || tab === "unstake" ? (
+                  <div className="space-y-3">
+                    <CooldownState entry={entry} />
+                    <UmbrellaRiskMetrics entry={entry} />
+                  </div>
+                ) : (
+                  <UmbrellaRiskMetrics entry={entry} />
+                )
+              }
               deferDetailsUntilAmount
               animateDetails={false}
               allowAssetSwitchWhenReadOnly
@@ -244,6 +295,74 @@ export function UmbrellaSidebar({
             />
           )}
         </ActionPageShell>
+      </div>
+    </div>
+  )
+}
+
+/** The selected reserve's live cooldown, from the same view as the cooldown card. */
+function CooldownState({ entry }: { entry: UmbrellaEntry }) {
+  const { t } = useTranslation()
+  const view = cooldownView(t, entry.market!, entry.position)
+  return (
+    <div className="space-y-3 rounded-radius-md bg-card px-4 py-4" data-testid="umbrella-cooldown-state">
+      {[
+        [t("Cooldown status"), view.label],
+        [t("Cooldown"), view.cooldown],
+        [t("Unstake window"), view.window],
+      ].map(([label, value]) => (
+        <div className="flex items-center justify-between gap-3" key={label}>
+          <span className="text-[14px] text-muted-foreground">{label}</span>
+          <span className="text-[15px] font-semibold tabular-nums">{value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** TokenizationSpoke supply shares in the wallet that are not staked, with actions to stake or redeem them. */
+function SuppliedShares({ entry }: { entry: UmbrellaEntry }) {
+  const { t } = useTranslation()
+  const session = useUmbrella()
+  const market = entry.market!
+  const idle = entry.position?.idle ?? 0n
+  if (!idle) return null
+  const disabled = !session.account || session.busy
+  return (
+    <div className="mt-2 rounded-radius-md bg-card px-4 py-4" data-testid="umbrella-supplied-shares">
+      <div className="flex items-center justify-between gap-3">
+        <span className="inline-flex items-center gap-1.5 text-[14px] text-muted-foreground">
+          {t("Supplied, not staked")}
+          <ActionMetricHelp
+            text={t("Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.")}
+            topic={t("Supplied, not staked")}
+          />
+        </span>
+        <span className="text-[15px] font-semibold tabular-nums">
+          {tokenAmount(idle, market.decimals, market.symbol)}
+        </span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Button
+          size="sm"
+          variant="brand-secondary"
+          className="gap-2"
+          disabled={disabled}
+          onClick={() => void session.act(entry, "withdrawSupply", idle)}
+        >
+          <ActionIcon label="withdraw" />
+          {t("Withdraw")}
+        </Button>
+        <Button
+          size="sm"
+          variant="brand"
+          className="gap-2"
+          disabled={disabled || !market.active || idle > (entry.position?.maxDeposit ?? 0n)}
+          onClick={() => void session.act(entry, "stakeSupply", idle)}
+        >
+          <ActionIcon label="stake" />
+          {t("Stake")}
+        </Button>
       </div>
     </div>
   )

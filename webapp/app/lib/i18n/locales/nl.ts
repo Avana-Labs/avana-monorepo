@@ -1758,6 +1758,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "Niet-verpande positie",
   "Position #{id}": "Positie #{id}",
   "Unwrap LP tokens": "LP-tokens unwrappen",
+  "Not started": "Niet gestart",
+  "Cooldown status": "Cooldownstatus",
+  "Staked {amount}": "{amount} gestaket",
+  "Unstaked {amount}": "Unstake van {amount} bevestigd",
+  "Withdrew {amount}": "{amount} opgenomen",
+  "Cooldown started": "Cooldown gestart",
+  "Rewards claimed": "Beloningen geclaimd",
+  "Supplied, not staked": "Gestort, niet gestaket",
+  "{amount} not staked": "{amount} niet gestaket",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "Aave V4-storting in je wallet die niet gestaket is. Stake deze of neem deze op naar je wallet.",
 }
 
 export default dict

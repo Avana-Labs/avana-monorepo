@@ -4,9 +4,10 @@ import { ActionMetricHelp } from "@/app/components/action-page/action-metric-hel
 import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { Eye, EyeOff } from "@/app/components/icons"
-import { assetAmount, cooldownStatus, useUmbrella } from "@/app/lib/umbrella/session"
+import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { formatCompactUsd, formatPct, formatUsd } from "./format"
+import { cooldownStatus } from "./cooldown"
+import { formatPct, formatUsd } from "./format"
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
@@ -59,12 +60,12 @@ export function UmbrellaHero() {
     {
       label: "In cooldown",
       hint: "Your cooling stake continues to earn rewards and remains slashable.",
-      value: formatCompactUsd(unavailable || !loaded ? null : cooling),
+      value: formatUsd(unavailable || !loaded ? null : cooling),
     },
     {
       label: "Withdrawal ready",
       hint: "The amount the contracts currently allow you to withdraw during the open withdrawal window.",
-      value: formatCompactUsd(unavailable || !loaded ? null : ready),
+      value: formatUsd(unavailable || !loaded ? null : ready),
     },
   ]
 

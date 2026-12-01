@@ -1714,6 +1714,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "담보 해제된 포지션",
   "Position #{id}": "포지션 #{id}",
   "Unwrap LP tokens": "LP 토큰 언래핑",
+  "Not started": "시작 안 됨",
+  "Cooldown status": "쿨다운 상태",
+  "Staked {amount}": "{amount} 스테이킹됨",
+  "Unstaked {amount}": "{amount} 언스테이크 확인됨",
+  "Withdrew {amount}": "{amount} 출금됨",
+  "Cooldown started": "쿨다운 시작됨",
+  "Rewards claimed": "보상 수령 완료",
+  "Supplied, not staked": "공급됨, 스테이킹 안 됨",
+  "{amount} not staked": "{amount} 스테이킹 안 됨",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "지갑에 있는 스테이킹되지 않은 Aave V4 공급분입니다. 스테이킹하거나 지갑으로 출금하세요.",
 }
 
 export default dict

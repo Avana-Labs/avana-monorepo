@@ -1751,6 +1751,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "Teminatta olmayan pozisyon",
   "Position #{id}": "Pozisyon #{id}",
   "Unwrap LP tokens": "LP token'larının sarmalamasını kaldır",
+  "Not started": "Başlamadı",
+  "Cooldown status": "Cooldown durumu",
+  "Staked {amount}": "{amount} stake edildi",
+  "Unstaked {amount}": "{amount} unstake onaylandı",
+  "Withdrew {amount}": "{amount} çekildi",
+  "Cooldown started": "Cooldown başladı",
+  "Rewards claimed": "Ödüller talep edildi",
+  "Supplied, not staked": "Arz edildi, stake edilmedi",
+  "{amount} not staked": "{amount} stake edilmedi",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "Cüzdanınızda stake edilmemiş Aave V4 arzı. Stake edin veya cüzdanınıza çekin.",
 }
 
 export default dict

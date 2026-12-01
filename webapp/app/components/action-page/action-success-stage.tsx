@@ -68,7 +68,7 @@ export function ActionSuccessStage({
 
       <ActionFooter
         primaryLabel={success.primaryCtaLabel}
-        secondaryLabel={secondaryLabel ?? success.secondaryCtaLabel}
+        secondaryLabel={secondaryLabel ?? success.secondaryCtaLabel ?? null}
         primaryHref={onPrimary ? undefined : success.primaryCtaHref}
         secondaryHref={onSecondary ? undefined : closeHref}
         onPrimary={onPrimary}

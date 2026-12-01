@@ -542,7 +542,8 @@ export function ActionFooter({
   /** Token ticker for the "Insufficient {symbol}" CTA — interpolated after
    *  translation so the label localizes while the ticker stays verbatim. */
   primaryLabelSymbol?: string
-  secondaryLabel?: string
+  /** `null` renders the primary button alone. */
+  secondaryLabel?: string | null
   onPrimary?: () => void
   onSecondary?: () => void
   primaryHref?: string
@@ -562,14 +563,15 @@ export function ActionFooter({
   return (
     <div
       className={cn(
-        "grid grid-cols-2 gap-3",
+        "grid gap-3",
+        secondaryLabel === null ? "grid-cols-1" : "grid-cols-2",
         sticky &&
           "sticky bottom-0 z-20 -mx-4 border-t border-border bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none",
         className,
       )}
       data-testid="action-footer"
     >
-      {secondaryHref && !onSecondary ? (
+      {secondaryLabel === null ? null : secondaryHref && !onSecondary ? (
         <Link href={secondaryHref} className={secondaryClassName}>
           {t(secondaryLabel)}
         </Link>

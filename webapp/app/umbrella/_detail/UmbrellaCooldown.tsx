@@ -3,8 +3,9 @@
 import { ActionIcon } from "@/app/components/action-icon"
 import { TokenIcon } from "@/app/components/token-icon"
 import { Button } from "@/components/ui/button"
-import { cooldownStatus, useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
+import { useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { cooldownStatus, cooldownView } from "./cooldown"
 import { duration } from "./format"
 
 /** Cooldown cards use the chain's timestamps, including during local Anvil time advancement. */
@@ -32,10 +33,7 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
         <ul className="flex w-full gap-3">
           {cooling.map((entry) => {
             const market = entry.market!
-            const position = entry.position!
-            const status = cooldownStatus(position)
-            const end = BigInt(position.cooldown.endOfCooldown)
-            const ready = status === "ready"
+            const view = cooldownView(t, market, entry.position)
             return (
               <li
                 key={entry.id}
@@ -53,22 +51,18 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                       </div>
                     </div>
                   </div>
-                  <div className="mt-3 text-[12px] font-semibold uppercase tracking-wide">
-                    {t(ready ? "Withdrawal ready" : status === "expired" ? "Cooldown expired" : "In cooldown")}
-                  </div>
+                  <div className="mt-3 text-[12px] font-semibold uppercase tracking-wide">{view.label}</div>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <div>
                       <div className="text-[13px] text-muted-foreground">{t("Cooldown")}</div>
                       <div className="mt-1 text-[20px] font-semibold tracking-[-0.04em] tabular-nums">
-                        {status === "cooling" ? duration(end - position.chainTime) : t(ready ? "Ready" : "Expired")}
+                        {view.cooldown}
                       </div>
                     </div>
                     <div>
                       <div className="text-[13px] text-muted-foreground">{t("Unstake window")}</div>
                       <div className="mt-1 text-[20px] font-semibold tracking-[-0.04em] tabular-nums">
-                        {ready
-                          ? duration(end + BigInt(position.cooldown.withdrawalWindow) - position.chainTime)
-                          : duration(market.window)}
+                        {view.window}
                       </div>
                     </div>
                   </div>
@@ -76,11 +70,11 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                     size="sm"
                     variant="brand"
                     className="mt-4 h-10 w-full gap-2"
-                    disabled={status === "cooling"}
-                    onClick={() => onAction(entry.id, ready ? "unstake" : "cooldown")}
+                    disabled={view.status === "cooling"}
+                    onClick={() => onAction(entry.id, view.action)}
                   >
-                    <ActionIcon label={t(status === "expired" ? "Restart cooldown" : "Remove")} />
-                    {t(status === "expired" ? "Restart cooldown" : "Remove")}
+                    <ActionIcon label={view.action} />
+                    {view.actionLabel}
                   </Button>
                 </div>
               </li>

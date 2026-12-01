@@ -1753,6 +1753,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "Posisi yang tidak dijaminkan",
   "Position #{id}": "Posisi #{id}",
   "Unwrap LP tokens": "Unwrap token LP",
+  "Not started": "Belum dimulai",
+  "Cooldown status": "Status cooldown",
+  "Staked {amount}": "{amount} di-stake",
+  "Unstaked {amount}": "Unstake {amount} dikonfirmasi",
+  "Withdrew {amount}": "{amount} ditarik",
+  "Cooldown started": "Cooldown dimulai",
+  "Rewards claimed": "Reward diklaim",
+  "Supplied, not staked": "Disuplai, belum di-stake",
+  "{amount} not staked": "{amount} belum di-stake",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "Suplai Aave V4 di dompet Anda yang belum di-stake. Stake atau tarik ke dompet Anda.",
 }
 
 export default dict

@@ -307,7 +307,7 @@ export async function readUmbrellaPosition(config: UmbrellaDeployment, account: 
   }
 }
 
-export type UmbrellaAction = "stake" | "cooldown" | "unstake" | "claim"
+export type UmbrellaAction = "stake" | "cooldown" | "unstake" | "claim" | "stakeSupply" | "withdrawSupply"
 
 class UmbrellaWalletUnavailable extends Error {
   constructor() {
@@ -317,7 +317,8 @@ class UmbrellaWalletUnavailable extends Error {
 }
 
 /** Sends the approved wallet's transactions and waits for the chain before refreshing balances. `amount` is in hub
- * asset units: a stake supplies it to Aave V4 and stakes the shares; an unstake withdraws the shares and redeems them. */
+ * asset units: a stake supplies it to Aave V4 and stakes the shares; an unstake withdraws the shares and redeems them.
+ * The supply actions stake or redeem every TokenizationSpoke share in the wallet and ignore `amount`. */
 export async function sendUmbrellaAction(
   config: UmbrellaDeployment,
   account: Address,
@@ -397,6 +398,21 @@ export async function sendUmbrellaAction(
         "Withdraw supply",
       )
     }
+    case "stakeSupply": {
+      const shares = await shareBalance()
+      await approve(config.tokenizationSpoke, config.stakeToken, shares, "Approval")
+      return send(
+        config.stakeToken,
+        encodeFunctionData({ abi: stakeAbi, functionName: "deposit", args: [shares, account] }),
+        "Stake",
+      )
+    }
+    case "withdrawSupply":
+      return send(
+        config.tokenizationSpoke,
+        encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [await shareBalance(), account, account] }),
+        "Withdraw supply",
+      )
     case "claim":
       return send(
         config.rewardsController,

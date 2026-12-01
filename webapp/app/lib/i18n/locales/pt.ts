@@ -1807,6 +1807,16 @@ const dict: TranslationDictionary = {
   "Unpledged position": "Posição fora de garantia",
   "Position #{id}": "Posição #{id}",
   "Unwrap LP tokens": "Desencapsular tokens de LP",
+  "Not started": "Não iniciado",
+  "Cooldown status": "Status do cooldown",
+  "Staked {amount}": "{amount} em stake",
+  "Unstaked {amount}": "Retirada de {amount} confirmada",
+  "Withdrew {amount}": "{amount} sacado",
+  "Cooldown started": "Cooldown iniciado",
+  "Rewards claimed": "Recompensas resgatadas",
+  "Supplied, not staked": "Fornecido, sem stake",
+  "{amount} not staked": "{amount} sem stake",
+  "Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.": "Fornecimento no Aave V4 na sua carteira que não está em stake. Faça stake ou saque para a sua carteira.",
 }
 
 export default dict

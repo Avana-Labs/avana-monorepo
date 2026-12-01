@@ -8,7 +8,9 @@ export function getProcessingTitle(verb: string, symbol: string) {
     Claim: "Claiming",
     Swap: "Swapping",
     Pledge: "Pledging",
+    Stake: "Staking",
+    Unstake: "Unstaking",
   }
-  const label = labels[verb] ?? `${verb}ing`
+  const label = labels[verb] ?? `${verb.replace(/e$/, "")}ing`
   return `${label} ${symbol}`
 }
