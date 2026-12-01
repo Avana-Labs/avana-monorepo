@@ -87,6 +87,26 @@ Unwinding a position near liquidation shows why the unwind repays first. Take $2
 
 `test_close_repaysAllAndReturnsTheNft` closes a looped NFT in one transaction and returns it to the wallet with its remaining liquidity.
 
+### What a $10,000 loop earns
+
+Three loops on $10,000 of LP collateral, one per Loop category, at Ethereum rates of 1 December 2026. Debt is priced at the Aave V4 Core Hub, because the ARFC keeps Avana's GHO base rate at or above Core's: GHO 5.31%, USDC 5.22%, WBTC 0.27%. Pool fees are each pool's 30-day fee APR (DefiLlama), and the stable and correlated bands earn twice their pool's average, the share an Avana band near the price holds against the pool's spread-out liquidity. Net APR = fee APR × leverage − borrow APR × (leverage − 1), on the LP's own $10,000.
+
+| Loop | Collateral | Debt | Collateral factor | Leverage (health factor) | Position / debt | Fee APR | Net APR | Per year | Unlevered |
+|---|---|---|---|---|---|---|---|---|---|
+| Stable | USDC/USDT dynamic-fee pool, Avana band | GHO 5.31% | 90% | 5.5x (1.10) | $55,000 / $45,000 GHO | 8.4% | **22.3%** | **$2,230** | $840 |
+| Blue-chip | ETH/USDT 0.3% | GHO 5.31% | 80% | 3x (1.20) | $30,000 / $20,000 GHO | 34.8% | **93.8%** | **$9,380** | $3,480 |
+| Blue-chip | WBTC/USDC 0.3% | GHO 5.31% | 80% | 3x (1.20) | $30,000 / $20,000 GHO | 25.1% | **64.7%** | **$6,470** | $2,510 |
+| Smart | USDC/USDT dynamic-fee pool, Avana band | USDC 5.22% | 90% | 5.5x (1.10) | $55,000 / $45,000 USDC | 8.4% | **22.7%** | **$2,270** | $840 |
+| Smart | cbBTC/WBTC 0.01%, Avana band | WBTC 0.27% | 90% | 5.5x (1.10) | $55,000 / $45,000 of WBTC | 6.6% | **35.1%** | **$3,510** | $660 |
+
+Each loop is one transaction of up to eight steps. The one-time swap cost is the loop's own swaps on the borrowed amount: about $25 for a Stable Loop (GHO into USDC, then half into USDT), about $40 for a Blue-chip Loop (GHO into USDT or USDC, then half into ETH or WBTC) and about $2 for a Smart Loop (half of the loan within the same pool). A month of the Stable Loop's extra earnings over the unlevered position ($116) repays it more than four times.
+
+What each loop trades for the yield:
+
+- **Stable and Smart USDC/USDT.** The fee APR must stay above the borrow APR divided by (leverage − 1) / leverage: at 5.5x the loop earns while the band's fee APR is above 4.34% against GHO (4.27% against USDC). Outside its band the NFT earns nothing while interest accrues, so the band sits where the pair trades.
+- **Blue-chip.** At a health factor of 1.2 the position can lose 16.7% of its value before liquidation, about a 31% move in ETH or BTC for a full-range position; impermanent loss on the levered position is part of the trade.
+- **Smart cbBTC/WBTC.** Debt and collateral are the same asset, so price moves cancel; the risk left is a depeg between cbBTC and WBTC of about 9%.
+
 ## Objections considered
 
 - **"A hook on a collateral pool can trap the collateral."** Only hooks on the approved list can carry a registered pool, and the list refuses any hook whose flags allow a remove-liquidity callback or a returned delta. Withdrawals, releases and liquidation unwinds never call the hook.
