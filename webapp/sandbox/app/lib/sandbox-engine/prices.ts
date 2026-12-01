@@ -47,6 +47,23 @@ export const TOKEN_LLAMA_IDS: Record<string, string> = {
   frxusd: "coingecko:frax-usd",
   usdg: "coingecko:global-dollar",
   rlusd: "coingecko:ripple-usd",
+  // Solana DEX Spoke tokens: SPL mints (`solana:<mint>`), SOL by its coingecko slug.
+  sol: "coingecko:solana",
+  ray: "solana:4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+  jup: "solana:JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+  trump: "solana:6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+  met: "solana:METvsvVRapdj9cFLzq4Tr43xK4tAjQfwX76z3n6mWQL",
+  jitosol: "solana:J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn",
+  msol: "solana:mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So",
+  jupsol: "solana:jupSoLaHXQiZZTSfEWMTRRgpnyFm8f6sZdosWBjx93v",
+  bsol: "solana:bSo13r4TkiE4KumL71LsHTPpL2euBYLFx6h9HP3piy1",
+  pyusd: "solana:2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+  jupusd: "solana:JuprjznTrTSp2UFa3ZBUFgwdAmtZCq4MQCwysN55USD",
+  wlfi: "solana:WLFinEv6ypjkczcS83FZqFpgFZYwQXutRbxGe7oC16g",
+  pump: "solana:pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+  pengu: "solana:2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+  troll: "solana:5UUH9RTDiSpq6HKS6bp4NdU9PNJpXRXuiw6ShBTBhgH2",
+  cate: "solana:Ai66LHZG9MCzg1WKdawwqduVAXpNDUuV8M3uyq5ppump",
 }
 
 /**
@@ -90,7 +107,19 @@ export function classifyPriceStatus(ageMs: number): "fresh" | "stale" | "invalid
  */
 export const PRICE_MIN_CONFIDENCE = 0.8
 
-const USD_PEGGED_SYMBOLS = new Set(["usdc", "usdt", "dai", "gho", "crvusd", "usde", "frxusd", "usdg", "rlusd"])
+const USD_PEGGED_SYMBOLS = new Set([
+  "usdc",
+  "usdt",
+  "dai",
+  "gho",
+  "crvusd",
+  "usde",
+  "frxusd",
+  "usdg",
+  "rlusd",
+  "pyusd",
+  "jupusd",
+])
 export const USD_PEGGED_MIN_PRICE = 0.5
 export const USD_PEGGED_MAX_PRICE = 1.5
 

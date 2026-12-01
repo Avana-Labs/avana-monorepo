@@ -18,7 +18,8 @@ export type EngineSeed = {
 
 export type PersistedState = ReturnType<MemoryDatabase["dumpTables"]> & { version: number }
 
-export const PERSIST_VERSION = 3
+// 4: five Spokes became Solana DEX Spokes (new market slugs); sessions saved before then reset.
+export const PERSIST_VERSION = 4
 
 function indexMap(): IndexMap {
   const out: IndexMap = {}

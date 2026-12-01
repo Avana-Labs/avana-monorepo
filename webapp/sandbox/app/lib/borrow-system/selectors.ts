@@ -64,6 +64,10 @@ function venueChipLabel(venue: string) {
   if (venue.toLowerCase().includes("curve")) return "Curve"
   if (venue.toLowerCase().includes("balancer")) return "Balancer"
   if (venue.toLowerCase().includes("aerodrome")) return "Aerodrome"
+  if (venue.toLowerCase().includes("raydium")) return "Raydium"
+  if (venue.toLowerCase().includes("meteora")) return "Meteora"
+  if (venue.toLowerCase().includes("orca")) return "Orca"
+  if (venue.toLowerCase().includes("pumpswap")) return "PumpSwap"
   return venue
 }
 

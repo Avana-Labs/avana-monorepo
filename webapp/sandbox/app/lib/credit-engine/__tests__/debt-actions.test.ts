@@ -77,7 +77,7 @@ describe("borrow debt actions", () => {
         assetId: EXAMPLE_CURVE_USDT_ASSET_ID,
         amountUsd6: parseFixed("300", 6),
       }),
-    ).toThrow("Wallet wallet-1 has no collateral in spoke curve-crypto")
+    ).toThrow("Wallet wallet-1 has no collateral in spoke pumpswap")
   })
 
   it("rejects a borrow when the target spoke is out of borrowing power even if wallet-wide credit remains", () => {

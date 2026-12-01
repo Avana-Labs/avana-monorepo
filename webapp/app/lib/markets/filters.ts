@@ -89,13 +89,26 @@ export function loopCategories(symbols: readonly string[]): MarketCategory[] {
 }
 
 /** The DEX (AMM protocol) a CDP Spoke accepts LP positions from. */
-export type BorrowMarketId = "uniswap-v2" | "uniswap-v3" | "uniswap-v4" | "aerodrome-slipstream"
+export type BorrowMarketId =
+  | "uniswap-v2"
+  | "uniswap-v3"
+  | "uniswap-v4"
+  | "aerodrome-slipstream"
+  | "raydium"
+  | "meteora"
+  | "orca"
+  | "pumpswap"
 
 export const BORROW_MARKET_OPTIONS: ReadonlyArray<FilterOption<BorrowMarketId>> = [
   { id: "uniswap-v2", label: "Uniswap V2", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "uniswap-v3", label: "Uniswap V3", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "uniswap-v4", label: "Uniswap V4", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "aerodrome-slipstream", label: "Aerodrome Slipstream", brand: true, iconSrc: "/asset-icons/aero.png" },
+  // Solana DEXes (Sandbox Solana DEX Spokes).
+  { id: "raydium", label: "Raydium", brand: true, iconSrc: "/asset-icons/raydium.png" },
+  { id: "meteora", label: "Meteora", brand: true, iconSrc: "/asset-icons/meteora.png" },
+  { id: "orca", label: "Orca", brand: true, iconSrc: "/asset-icons/orca.png" },
+  { id: "pumpswap", label: "PumpSwap", brand: true, iconSrc: "/asset-icons/pumpswap.png" },
 ]
 
 /**
@@ -121,6 +134,10 @@ export function borrowSpokeOptions(
 /** The DEX market of a row, from its DEX label or Spoke id. */
 export function borrowMarketForSpoke(spokeOrDex: string): BorrowMarketId | null {
   const key = spokeOrDex.toLowerCase()
+  if (key.includes("raydium")) return "raydium"
+  if (key.includes("meteora")) return "meteora"
+  if (key.includes("orca")) return "orca"
+  if (key.includes("pumpswap")) return "pumpswap"
   if (key.includes("uni")) return /v\s*4/.test(key) ? "uniswap-v4" : /v\s*2/.test(key) ? "uniswap-v2" : "uniswap-v3"
   if (key.includes("aero") || key.includes("slipstream")) return "aerodrome-slipstream"
   return null

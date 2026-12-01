@@ -142,7 +142,7 @@ async function getOrSeedConfig(ctx: MutationCtx) {
  * changes (new lend assets, new collateral pools) — the cached singleton is otherwise kept
  * forever and newly seeded markets never become grantable.
  */
-export const STARTER_CATALOG_VERSION = 2
+export const STARTER_CATALOG_VERSION = 3
 
 type StarterCatalogRow = {
   slug: string
