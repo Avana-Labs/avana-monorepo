@@ -11,7 +11,7 @@
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createPublicClient, http } from "viem";
-import { AccountSet, LiquidationBot, loadSigner, viemChain } from "@avana/liquidator/bot";
+import { AccountSet, CowInventory, LiquidationBot, loadSigner, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
 import { integrationsOf, loadRunnerConfig, spokeDebtReservesOf } from "./config.ts";
 import { readHalt, startKillSwitch } from "./killSwitch.ts";
@@ -37,10 +37,12 @@ async function main(): Promise<void> {
   const signer = await loadSigner(settings.keystore, settings.passwordFile);
   const chain = viemChain(settings.rpcUrl, settings.chainId, signer);
   const reserves = spokeDebtReservesOf(manifest);
+  // One inventory for the signer's wallet, shared by every integration's bot.
+  const inventory = settings.cow ? new CowInventory(settings.cow, settings.chainId, chain, signer, undefined, log) : null;
   const instances: Instance[] = integrationsOf(manifest, signer.address).map((x) => ({
     integrationId: x.integrationId,
     adapter: x.aaveAdapter.toLowerCase(),
-    bot: new LiquidationBot(chain, instanceConfig(settings, x, reserves), signer.address, (m, f) => log(m, { integrationId: x.integrationId, ...f })),
+    bot: new LiquidationBot(chain, instanceConfig(settings, x, reserves), signer.address, (m, f) => log(m, { integrationId: x.integrationId, ...f }), inventory ?? undefined),
     rpcAccounts: new AccountSet(chain, x.aaveAdapter, BigInt(Math.min(...manifest.avana.integrations.map((i) => i.aaveAdapter.startBlock)))),
   }));
   if (!manifest.roles.keepers.some((k) => k.toLowerCase() === signer.address.toLowerCase())) {
@@ -64,7 +66,7 @@ async function main(): Promise<void> {
       return { ok: r.kind === "ok", accounts: accountsFromRecords(r.records) };
     };
   }
-  const runner = new Runner(settings.chainId, instances, sink, state, stream, (b) => monitor?.heartbeat(b), log);
+  const runner = new Runner(settings.chainId, instances, sink, state, stream, (b) => monitor?.heartbeat(b), log, inventory);
 
   const counters = { passes: 0, liquidations: 0, failures: 0, lastBlock: 0n };
   if (config.metricsPort !== null) {
@@ -83,7 +85,7 @@ async function main(): Promise<void> {
   }
 
   const client = createPublicClient({ transport: http(settings.rpcUrl) });
-  log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null });
+  log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, cow: settings.cow?.apiUrl ?? null });
   for (;;) {
     try {
       const block = await client.getBlock();

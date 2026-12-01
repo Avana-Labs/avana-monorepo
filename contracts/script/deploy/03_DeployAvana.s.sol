@@ -24,7 +24,7 @@ interface IAccessManagerAdmin {
 /// @title DeployAvana
 /// @notice Step 3: Avana's AccessManager and, for every integration of the config, its core stack: the LPVault, the
 /// RiskModule, the LiquidationModule, the AaveAdapter and, with an Aave V3 Pool, FlashloanRepay and one operator
-/// FlashLiquidator per `operatorHelpers` entry; the `AaveAdapterLogic` library every AaveAdapter links; and
+/// FlashLiquidator per `operatorHelpers` entry (its Universal Router routes pull through Permit2, `loopHook.permit2`); the `AaveAdapterLogic` library every AaveAdapter links; and
 /// `AvanaBorrowRouter`, the router every AaveAdapter forwards for. Then every role of the manager, and the admin handed
 /// to the DAO (the Aave governance executor, guardian of every role). Writes `deployments-local/<network>/avana.json`.
 /// @dev Every contract is CREATE3-deployed in the deployer's namespace (`_deploy3`), so its address depends only on the
@@ -83,7 +83,7 @@ contract DeployAvana is RouterDeployment, DeploymentOutput {
             _deployOnce("AccessManager", _artifact("AccessManager.sol", "AccessManager"), abi.encode(deployer));
         _deployOnce(ADAPTER_LOGIC, _artifact("AaveAdapterLogic.sol", ADAPTER_LOGIC), "");
         for (uint256 i = 0; i < c.integrations.length; ++i) {
-            d.stacks[i] = _deployStack(c, c.integrations[i], d.accessManager);
+            d.stacks[i] = _deployStack(c, c.integrations[i], d.accessManager, permit2);
         }
         // The router each AaveAdapter was built to forward for, in the same run, so its address never stays empty.
         (address[] memory targets, IAvanaRouter.TargetKind[] memory kinds) = _borrowTargets(cfg, d.stacks);
@@ -109,7 +109,8 @@ contract DeployAvana is RouterDeployment, DeploymentOutput {
     function _deployStack(
         ChainInputs memory c,
         IntegrationInput memory integ,
-        address manager
+        address manager,
+        address permit2
     ) private returns (CoreStack memory s) {
         s.integrationId = integ.integrationId;
         s.kind = integ.kind;
@@ -148,7 +149,7 @@ contract DeployAvana is RouterDeployment, DeploymentOutput {
             s.flashLiquidators[h] = _deployOnce(
                 string.concat(p, "FlashLiquidator.", vm.toString(h)),
                 vm.getCode(path),
-                abi.encode(c.v3Pool, s.liquidationModule, c.operatorHelpers[h].signer)
+                abi.encode(c.v3Pool, s.liquidationModule, c.operatorHelpers[h].signer, permit2)
             );
         }
     }

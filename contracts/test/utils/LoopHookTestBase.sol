@@ -10,7 +10,7 @@ import {
 import {
     VolatileFeeConfig
 } from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/volatile/interfaces/IVolatileFeeConfiguration.sol";
-import {UniversalRouterStandIn} from "../../script/deploy/local/UniversalRouterStandIn.sol";
+import {IUniswapV3FactoryPools, UniversalRouterStandIn} from "../../script/deploy/local/UniversalRouterStandIn.sol";
 import {AaveAdapter} from "../../src/AaveAdapter.sol";
 import {VaultToken} from "../../src/VaultToken.sol";
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
@@ -171,7 +171,7 @@ abstract contract LoopHookTestBase is AaveV4Fixture, UniswapV4WorldFixture {
 
     /// @dev The Universal Router the executor swaps through.
     function _router() internal virtual returns (address) {
-        return address(new UniversalRouterStandIn(pm, IAllowanceTransfer(permit2)));
+        return address(new UniversalRouterStandIn(pm, IAllowanceTransfer(permit2), IUniswapV3FactoryPools(address(0))));
     }
 
     // ─── Quotes ───

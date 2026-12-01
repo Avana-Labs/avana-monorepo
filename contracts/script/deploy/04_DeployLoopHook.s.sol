@@ -42,7 +42,8 @@ interface IV4PoolInitialize {
 /// - The executor and then the hook, CREATE3-deployed in 03's namespace; the hook at a salt mined so its address carries
 ///   exactly the before-add-liquidity, after-add-liquidity and before-swap flags, the executor built with that address.
 ///   The executor swaps through the Universal Router (`loopHook.universalRouter`; on a local chain without one, the
-///   `local/UniversalRouterStandIn` this step deploys) with Permit2, and flash-borrows from `loopHook.flashPool`.
+///   `local/UniversalRouterStandIn` this step deploys, with `loopHook.v3Factory` for its v3 command) with Permit2, and
+///   flash-borrows from `loopHook.flashPool`.
 /// - Each pool initialized on the PoolManager at the square-root price of its two tokens' `prices` (8 decimals) and
 ///   decimals (permissionless); a pool not registered yet whose price is not within 0.1% of that (someone initialized it
 ///   first, elsewhere) stops the step. A StablePair pool's reference price is the same price.
@@ -148,10 +149,18 @@ contract DeployLoopHook is AccessOperations, CoreRecord {
         router = _deploy3(
             "UniversalRouterStandIn",
             bytes.concat(
-                _artifact("UniversalRouterStandIn.sol", "UniversalRouterStandIn"), abi.encode(poolManager, permit2)
+                _artifact("UniversalRouterStandIn.sol", "UniversalRouterStandIn"),
+                abi.encode(poolManager, permit2, _v3Factory())
             )
         );
         console2.log("UniversalRouterStandIn", router);
+    }
+
+    /// @dev The Uniswap v3 factory the stand-in's `V3_SWAP_EXACT_IN` swaps in (`loopHook.v3Factory`); zero without one.
+    function _v3Factory() private view returns (address) {
+        if (!vm.keyExistsJson(cfg, ".loopHook.v3Factory")) return address(0);
+        if (bytes(vm.parseJsonString(cfg, ".loopHook.v3Factory")).length == 0) return address(0);
+        return _addr(cfg, ".loopHook.v3Factory");
     }
 
     /// @dev The first salt of `keccak256(abi.encode(_salt("LoopHook"), n))` whose CREATE3 address carries exactly the

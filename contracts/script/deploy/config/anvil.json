@@ -914,6 +914,7 @@
   "loopHook": {
     "integrationId": 3,
     "universalRouter": "",
+    "v3Factory": "$world:.uniswapV3Factory",
     "permit2": "$world:.permit2",
     "flashPool": "$world:.aaveV3Pool",
     "maxTempFeeBlockGap": 1,

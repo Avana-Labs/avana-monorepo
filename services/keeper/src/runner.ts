@@ -7,10 +7,11 @@
 //
 // Alerts: M-16 pages at once for a liquidatable account no bot can fund (no balance and no
 // flash path); M-10 warns for a liquidation that failed, per market; M-09 warns once an account stays liquidatable for
-// 60 s of block time and pages at 300 s.
+// 60 s of block time and pages at 300 s; M-38 warns for an inventory sale (the CoW order that sells a direct
+// liquidation's pool tokens back to the debt asset) that could not be placed, expired or was cancelled.
 
 import type { Address, Hash } from "viem";
-import type { Account, Config, Outcome } from "@avana/liquidator/bot";
+import type { Account, Config, InventoryEvent, Outcome } from "@avana/liquidator/bot";
 import type { Alert, AlertSink } from "./alerts.ts";
 
 /** What the runner needs of a LiquidationBot. */
@@ -37,9 +38,15 @@ export interface Head {
   readonly timestamp: number;
 }
 
+/** What the runner needs of the CoW inventory the bots share (one wallet): one step per pass. */
+export interface InventoryStep {
+  step(halted: boolean): Promise<InventoryEvent[]>;
+}
+
 export interface PassReport {
   readonly halted: boolean;
   readonly outcomes: readonly (Outcome & { readonly integrationId: number })[];
+  readonly inventory: readonly InventoryEvent[];
   readonly alerts: readonly Alert[];
   readonly source: "stream" | "rpc";
 }
@@ -62,6 +69,8 @@ export class Runner {
     private readonly stream: (() => Promise<{ ok: boolean; accounts: ReadonlyMap<string, readonly Account[]> }>) | null,
     private readonly heartbeat: (block: bigint) => void = () => {},
     private readonly log: (message: string, fields?: Record<string, unknown>) => void = () => {},
+    /** The CoW inventory sales; null when they are off. */
+    private readonly inventory: InventoryStep | null = null,
   ) {}
 
   async pass(head: Head): Promise<PassReport> {
@@ -83,10 +92,31 @@ export class Runner {
         for (const o of await x.bot.pass(accounts)) outcomes.push({ ...o, integrationId: x.integrationId });
       }
     } else this.log("halted: no liquidation is sent");
-    const alerts = this.alerts(head, outcomes);
+    let inventory: InventoryEvent[] = [];
+    if (this.inventory) {
+      try {
+        inventory = await this.inventory.step(this.state.halted);
+      } catch (e) {
+        this.log("CoW inventory step failed", { message: e instanceof Error ? e.message : String(e) });
+      }
+      for (const e of inventory) this.log("CoW inventory sale", { ...e });
+    }
+    const alerts = [...this.alerts(head, outcomes), ...this.inventoryAlerts(head, inventory)];
     for (const a of alerts) await this.sink.send(a);
     this.heartbeat(head.number);
-    return { halted: this.state.halted, outcomes, alerts, source: streamOk ? "stream" : "rpc" };
+    return { halted: this.state.halted, outcomes, inventory, alerts, source: streamOk ? "stream" : "rpc" };
+  }
+
+  private inventoryAlerts(head: Head, events: readonly InventoryEvent[]): Alert[] {
+    const out: Alert[] = [];
+    for (const e of events) {
+      if (e.kind === "placed" || e.kind === "filled") continue;
+      const detail: Record<string, string> = { outcome: e.kind, buyToken: e.buyToken.toLowerCase() };
+      if (e.kind === "failed") detail.reason = e.message.slice(0, 500);
+      else detail.orderId = e.orderId;
+      out.push({ chainId: this.chainId, blockNumber: head.number, signal: "M-38", level: "warn", subject: `token:${e.token.toLowerCase()}`, detail });
+    }
+    return out;
   }
 
   private alerts(head: Head, outcomes: readonly (Outcome & { integrationId: number })[]): Alert[] {
@@ -128,7 +158,7 @@ export function instanceConfig(
   x: { aaveAdapter: Address; liquidationModule: Address; flashLiquidator?: Address },
   spokeDebtReserves: ReadonlyMap<string, readonly bigint[]>,
 ): Config {
-  if (x.flashLiquidator && !settings.swapRouter) throw new Error("LIQUIDATION_BOT_SWAP_ROUTER is required while the manifest names a FlashLiquidator this signer operates");
+  if (x.flashLiquidator && !settings.universalRouter) throw new Error("LIQUIDATION_BOT_UNIVERSAL_ROUTER is required while the manifest names a FlashLiquidator this signer operates");
   return {
     ...settings,
     adapter: x.aaveAdapter,

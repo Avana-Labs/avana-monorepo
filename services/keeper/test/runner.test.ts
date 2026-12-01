@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The bot runner's pass: accounts from the bot stream or, while it fails, the bot's own RPC scan; one LiquidationBot
-// per integration; nothing sent while halted; M-16, M-10 and M-09 from the outcomes; the heartbeat every pass; and
-// each integration's LiquidationBot configuration from the manifest.
+// per integration; nothing sent while halted; M-16, M-10 and M-09 from the outcomes; M-38 from the CoW inventory sales;
+// the heartbeat every pass; and each integration's LiquidationBot configuration from the manifest.
 
 import { describe, expect, it } from "vitest";
-import type { Account, Outcome } from "@avana/liquidator/bot";
+import type { Account, InventoryEvent, Outcome } from "@avana/liquidator/bot";
 import type { Address } from "viem";
 import type { Alert } from "../src/alerts.ts";
 import { type Instance, Runner, instanceConfig } from "../src/runner.ts";
@@ -107,7 +107,7 @@ describe("Runner.pass", () => {
 });
 
 describe("instanceConfig", () => {
-  const settings = { rpcUrl: "http://x", chainId: 1, swapLegs: [], fromBlock: 0n, pollMs: 1, maxTopUp: 0n, profitSlippageBps: 50n, keystore: "/k" };
+  const settings = { rpcUrl: "http://x", chainId: 1, swapRoutes: [], routeConnectors: [], fromBlock: 0n, pollMs: 1, maxTopUp: 0n, profitSlippageBps: 50n, keystore: "/k" };
   it("takes the integration's contracts and the debt reserves per Spoke", () => {
     const reserves = new Map([[A(0xb0).toLowerCase(), [1n, 2n]]]);
     const c = instanceConfig(settings, { aaveAdapter: A(1), liquidationModule: A(2) }, reserves);
@@ -115,7 +115,44 @@ describe("instanceConfig", () => {
     expect(c.flashLiquidator).toBeUndefined();
   });
 
-  it("refuses a FlashLiquidator without a swap router", () => {
-    expect(() => instanceConfig(settings, { aaveAdapter: A(1), liquidationModule: A(2), flashLiquidator: A(3) }, new Map())).toThrow(/SWAP_ROUTER/);
+  it("refuses a FlashLiquidator without a Universal Router", () => {
+    expect(() => instanceConfig(settings, { aaveAdapter: A(1), liquidationModule: A(2), flashLiquidator: A(3) }, new Map())).toThrow(/UNIVERSAL_ROUTER/);
+    const c = instanceConfig({ ...settings, universalRouter: A(9), v4ExactInput: "periphery-1.0" }, { aaveAdapter: A(1), liquidationModule: A(2), flashLiquidator: A(3) }, new Map());
+    expect(c.flashLiquidator).toBe(A(3));
+  });
+});
+
+describe("CoW inventory", () => {
+  const events: InventoryEvent[] = [
+    { kind: "placed", token: A(0xc1), buyToken: A(0xc0), orderId: "0x01", sellAmount: 10n, buyAmount: 9n },
+    { kind: "filled", token: A(0xc1), buyToken: A(0xc0), orderId: "0x01", executedBuyAmount: 9n },
+    { kind: "expired", token: A(0xc2), buyToken: A(0xc0), orderId: "0x02" },
+    { kind: "failed", token: A(0xc3), buyToken: A(0xc0), message: "CoW quote HTTP 400: NoLiquidity" },
+  ];
+
+  it("steps the inventory every pass, halted or not, and warns M-38 for a sale that expired or could not be placed", async () => {
+    const sent: Alert[] = [];
+    const halts: boolean[] = [];
+    const state = { halted: false };
+    const inventory = { step: async (halted: boolean) => (halts.push(halted), events) };
+    const runner = new Runner(1, [], { send: async (a) => void sent.push(a) }, state, null, () => {}, () => {}, inventory);
+    const r = await runner.pass({ number: 3n, timestamp: 10 });
+    expect(r.inventory).toEqual(events);
+    expect(sent.map((a) => [a.signal, a.level, a.subject, a.detail.outcome])).toEqual([
+      ["M-38", "warn", `token:${A(0xc2).toLowerCase()}`, "expired"],
+      ["M-38", "warn", `token:${A(0xc3).toLowerCase()}`, "failed"],
+    ]);
+    expect(sent[1]!.detail.reason).toMatch(/NoLiquidity/);
+    state.halted = true;
+    await runner.pass({ number: 4n, timestamp: 22 });
+    expect(halts).toEqual([false, true]);
+  });
+
+  it("keeps the pass going when the inventory step throws", async () => {
+    const lines: string[] = [];
+    const runner = new Runner(1, [], { send: async () => {} }, { halted: false }, null, () => {}, (m) => lines.push(m), { step: async () => { throw new Error("down"); } });
+    const r = await runner.pass({ number: 3n, timestamp: 10 });
+    expect(r.inventory).toEqual([]);
+    expect(lines).toContain("CoW inventory step failed");
   });
 });

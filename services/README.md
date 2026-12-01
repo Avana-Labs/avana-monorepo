@@ -30,7 +30,7 @@ npm run test -w services/keeper                # one package
 | `services/common` | Manifest loading (ABI-hash refusal, exact bigint IDs), environment reads, chain lookup, provenance keys and ordering; series buckets, merge rules and gap filling; Hub accounting identities on the fixture snapshot, cap room and shared liquidity, rate conversions; the snapshot reader against a scripted multicall |
 | `services/indexer` | Factory events match the generated ABIs and decode the child address; every log-only event exists in its contract's ABI; export authentication (signature, key rotation, clock skew); the snapshot reader's ABI fragments against the generated ABIs; pool series aggregation |
 | `services/convex` | Spoke slices reconcile to the Hub totals the Lend page shows; the frontend fee (10 bps on each action, the 25 bps ceiling, the LP-value basis, rounding down) and fee + gas totals; chart buckets and quick stats; export page checks, request signing and listing metadata hashes; activity feeds by page |
-| `services/keeper` | The bot runner's pass (stream or RPC accounts, one LiquidationBot per integration, nothing sent while halted, `M-09`, `M-10`, `M-16`), the bot stream client (signing, paging, reorg, failure), configuration (secrets from files, all-or-none sets) and the monitor sink |
+| `services/keeper` | The bot runner's pass (stream or RPC accounts, one LiquidationBot per integration, nothing sent while halted, `M-09`, `M-10`, `M-16`, `M-38`), the bot stream client (signing, paging, reorg, failure), configuration (secrets from files, all-or-none sets) and the monitor sink |
 | `packages/protocol` | `ABI_HASH` matches the committed ABIs; no selector collision inside an ABI |
 
 The [`services`](../.github/workflows/services.yml) workflow runs the same steps for each package on every pull request and push to `main` that touches these packages, the workspace manifests or `.nvmrc`. Before installing it fails if any `@avana/` dependency is not a `file:` or `workspace:` link or the lock file resolves one from a registry; the `gate` job passes only when every package passed.
@@ -107,7 +107,7 @@ The bot runner hosts Avana's own bots against one chain's release manifest; toda
 - **Discovery.** `AaveAdapter.AccountCreated` from the indexer's bot stream ([indexer/EXPORT.md](indexer/EXPORT.md#keeper-stream)), or the bot's own RPC scan while the stream fails. Every decision re-reads the chain.
 - **Keys.** An encrypted Foundry keystore and its password file; nothing secret in the environment (`LIQUIDATION_BOT_*` refuses a variable named like a key or password). The keystore's address is the `FlashLiquidator`'s `OPERATOR` and the keeper the RiskModules register.
 - **Safety.** The mutual-TLS kill switch halts sending at once and persists across restarts; every transaction is simulated first; the flash path's `minProfit` is the simulated profit less `LIQUIDATION_BOT_PROFIT_SLIPPAGE_BPS`, and a sale that falls short is topped up only up to `LIQUIDATION_BOT_MAX_TOP_UP`.
-- **Monitoring.** The runner posts `M-09`, `M-10` and `M-16` and a heartbeat per pass to the monitor; the monitor reads the keeper wallets' gas itself (`M-35`).
+- **Monitoring.** The runner posts `M-09`, `M-10`, `M-16` and `M-38` and a heartbeat per pass to the monitor; the monitor reads the keeper wallets' gas itself (`M-35`).
 - **Gas.** Each keeper wallet is refilled from the keeper top-up wallet (`keeperTopUp` in the deploy config, or `KEEPER_TOPUP_WALLET`) by deploy step `11-fund-keepers` when it falls below `minBalanceWei`; `M-35` warns when the step is due.
 
 Configuration: [keeper/.env.example](keeper/.env.example). Run: `npm start -w @avana/keeper`; the bot alone, without the runner: `npm start -w @avana/liquidator`.
@@ -118,11 +118,11 @@ Each keeper wallet (the RiskModules' keepers and the FlashLiquidators' operators
 
 - **Keeper wallet low (`M-35` warn, below `minBalanceWei`).** Run `11-fund-keepers`. If it pages (below a third of the minimum), run it now and find out why the warn was not acted on.
 - **Top-up wallet low (`M-35` warn, below one full refill of every keeper).** Treasury refills the top-up wallet.
-- **Liquidation proceeds.** The LiquidationBot keeps the pool tokens of a direct liquidation and the profit of a flash liquidation in its own wallet; converting them is a manual treasury decision.
+- **Liquidation proceeds.** The LiquidationBot keeps the profit of a flash liquidation in its own wallet. With `LIQUIDATION_BOT_COW_ENABLED`, it sells the pool tokens of a direct liquidation back to the debt asset through CoW Protocol orders (`M-38` warns for one that could not be placed, expired or was cancelled); without it, converting them is a manual treasury decision.
 
 ### Tests
 
-`npm test -w @avana/keeper` (the runner's pass, stream client, configuration and monitor sink) and `npm test -w @avana/liquidator` (the LiquidationBot's decision, pass, settings and signer); the FlashLiquidator's Solidity tests run in `packages/liquidator/` with `forge test -j 2`.
+`npm test -w @avana/keeper` (the runner's pass, stream client, configuration and monitor sink) and `npm test -w @avana/liquidator` (the LiquidationBot's decision, pass, settings, signer, routes and CoW inventory); the FlashLiquidator's Solidity tests run in `packages/liquidator/` with `forge test -j 2`.
 
 ## Monitoring and alerting
 
@@ -167,6 +167,7 @@ The signal list below is what the keeper and the app are built against. The pagi
 | M-35 | Keeper wallet gas balance (the RiskModules' keepers and the flash liquidators' operators) and the keeper top-up wallet (`keeperTopUp`, `KEEPER_TOPUP_WALLET`), against the refill rule of `11-fund-keepers` | a keeper wallet below `minBalanceWei`; the top-up wallet below one full refill | a keeper wallet below a third of `minBalanceWei` | Avana Labs, keeper on-call | P-08 |
 | M-36 | Band edge: a Custom range market's pool tick against its band (fixed for life) | within 10 % of the band's width from an edge | outside the band | risk service providers, guardians | P-03 |
 | M-37 | Depeg above 1 % on a Stable or Correlated pair: the pool price against the LPOracle's fair price, or a Stable token's Chainlink price below $0.99. Response: freeze the market's vault-token reserve | depegged and already frozen | depegged while the reserve is open | Emergency Guardian, guardians, risk service providers | P-03 |
+| M-38 | A LiquidationBot inventory sale (the CoW order selling a direct liquidation's pool tokens back to the debt asset) that could not be placed, expired or was cancelled | every | — | keeper on-call, Avana Labs | P-08 |
 
 Rules:
 

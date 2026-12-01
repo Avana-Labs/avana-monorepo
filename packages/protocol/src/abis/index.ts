@@ -34,4 +34,4 @@ export const ABI_ARTIFACTS = {
 } as const;
 
 /** keccak256 of the canonical JSON of every ABI above; the release manifest's abiHash must equal it (TEST-149). */
-export const ABI_HASH = "0x89bc972486fada3d9bc03e90a6b4a7221a3f4032b18698af53f8cafbe2286123" as const;
+export const ABI_HASH = "0xa06c4b6672faf510ad647f0fb30e88e783d02c99131e352d26f064e3a5213218" as const;

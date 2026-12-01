@@ -177,3 +177,62 @@ contract MockRouter {
         TestToken(tokenOut).mint(msg.sender, out);
     }
 }
+
+/// @notice Permit2's allowance transfer: `approve` by the owner for a spender, with expiration 0 meaning this block;
+/// `transferFrom` by the spender within amount and expiration.
+contract MockPermit2 {
+    struct Allowed {
+        uint160 amount;
+        uint48 expiration;
+    }
+
+    error AllowanceExpired();
+    error InsufficientAllowance();
+
+    mapping(address owner => mapping(address token => mapping(address spender => Allowed))) public allowance;
+
+    function approve(
+        address token,
+        address spender,
+        uint160 amount,
+        uint48 expiration
+    ) external {
+        allowance[msg.sender][token][spender] = Allowed(amount, expiration == 0 ? uint48(block.timestamp) : expiration);
+    }
+
+    function transferFrom(
+        address from,
+        address to,
+        uint160 amount,
+        address token
+    ) external {
+        Allowed storage a = allowance[from][token][msg.sender];
+        if (block.timestamp > a.expiration) revert AllowanceExpired();
+        if (a.amount < amount) revert InsufficientAllowance();
+        if (a.amount != type(uint160).max) a.amount -= amount;
+        IERC20(token).transferFrom(from, to, amount);
+    }
+}
+
+/// @notice A router that pulls its input through Permit2, as the Universal Router does, then mints `tokenOut` at
+/// `rateBps` of it.
+contract MockPermit2Router {
+    MockPermit2 public immutable PERMIT2;
+
+    constructor(
+        MockPermit2 permit2
+    ) {
+        PERMIT2 = permit2;
+    }
+
+    function swap(
+        address tokenIn,
+        address tokenOut,
+        uint256 amountIn,
+        uint256 rateBps
+    ) external returns (uint256 out) {
+        PERMIT2.transferFrom(msg.sender, address(this), uint160(amountIn), tokenIn);
+        out = amountIn * rateBps / 10_000;
+        TestToken(tokenOut).mint(msg.sender, out);
+    }
+}
