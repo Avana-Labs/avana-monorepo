@@ -58,6 +58,26 @@ const LOCAL_ASSET_ICON_SLUGS: Record<string, string> = {
   FRXUSD: "frxusd",
   USDG: "usdg",
   RLUSD: "rlusd",
+  // Solana DEX Spoke tokens and DEX logos
+  RAY: "ray",
+  JUP: "jup",
+  TRUMP: "trump",
+  MET: "met",
+  JITOSOL: "jitosol",
+  MSOL: "msol",
+  JUPSOL: "jupsol",
+  BSOL: "bsol",
+  PYUSD: "pyusd",
+  JUPUSD: "jupusd",
+  WLFI: "wlfi",
+  PUMP: "pump",
+  PENGU: "pengu",
+  TROLL: "troll",
+  CATE: "cate",
+  RAYDIUM: "raydium",
+  METEORA: "meteora",
+  ORCA: "orca",
+  PUMPSWAP: "pumpswap",
 }
 
 /** Neutral local token placeholder used when a symbol has no mapped icon. */

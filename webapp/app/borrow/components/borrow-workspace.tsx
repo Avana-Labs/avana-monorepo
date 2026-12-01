@@ -38,9 +38,9 @@ export const SMART_SPOKES = new Set<string>([
   "uni-v2",
   "uni-v3-stable",
   "uni-v3-bluechip",
-  "curve-crypto",
+  "pumpswap",
   "bal-weighted",
-  "bal-boosted",
+  "orca-stable",
   "bal-reclamm",
   "aero-slipstream-bluechip",
 ])

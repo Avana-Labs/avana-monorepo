@@ -66,7 +66,7 @@ function buildHeroCards(pageData: BorrowCatalogData) {
       ["uni-v3-bluechip", "WETH", "USDC"],
     ],
     [
-      ["uni-robinhood-stocks", "TSLA", "USDG"],
+      ["raydium-clmm", "SOL", "USDC"],
       ["aero-concentrated-stocks", "USDC", "AAPLc"],
     ],
     [

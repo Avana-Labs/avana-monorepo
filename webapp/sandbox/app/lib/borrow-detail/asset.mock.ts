@@ -20,6 +20,12 @@ import { buildAssetRiskAssessment } from "./risk-model"
 import { buildAssetProtocolParameters } from "./protocol-parameters"
 import { buildAssetFaqs } from "./content-model"
 import { buildRiskParameterSet } from "./risk-parameters"
+import {
+  isSolanaSpoke,
+  shortSolanaAddress,
+  solanaBase58FromSeed,
+  solscanAccountUrl,
+} from "@sandbox/app/lib/solana-spokes"
 import type {
   AboutCard,
   AllocationRow,
@@ -249,10 +255,15 @@ function deltaFromPct(pct: number): DeltaStat {
 }
 
 function buildHero(asset: SpokeBorrowableRecord, fixture: AssetFixture | undefined): AssetDetailHero {
-  const contractAddress = fixture?.contractAddress ?? contractAddressFor(asset.id, "token")
-  const contractLabel =
-    fixture?.contractLabel ??
-    (/^0x[a-fA-F0-9]{40}$/.test(contractAddress) ? shortAddress(contractAddress) : contractAddress)
+  // Solana DEX Spokes show a Solana-style (base58) synthetic account instead of a hex one.
+  const solana = isSolanaSpoke(asset.spokeId)
+  const contractAddress = solana
+    ? solanaBase58FromSeed(`${asset.id}:token`)
+    : (fixture?.contractAddress ?? contractAddressFor(asset.id, "token"))
+  const contractLabel = solana
+    ? shortSolanaAddress(contractAddress, "...")
+    : (fixture?.contractLabel ??
+      (/^0x[a-fA-F0-9]{40}$/.test(contractAddress) ? shortAddress(contractAddress) : contractAddress))
   return {
     visual: asset.visual,
     name: asset.name,
@@ -260,7 +271,7 @@ function buildHero(asset: SpokeBorrowableRecord, fixture: AssetFixture | undefin
     subtitle: fixture?.subtitle
       ? `${fixture.subtitle} Available through ${asset.spokeLabel}.`
       : `${asset.name} — ${asset.subtitle}.`,
-    chain: fixture?.chain ?? "Ethereum",
+    chain: solana ? "Solana" : (fixture?.chain ?? "Ethereum"),
     category: asset.category === "stable" ? "stable" : "crypto",
     contractLabel,
     contractAddress,
@@ -533,7 +544,9 @@ function buildAssetGovernanceParameters(
   const liquidationBonusPct = isStable ? 5 : 7
   const supplyCapUsd = Math.max(25_000_000, Math.ceil((supplied * 1.75) / 1_000_000) * 1_000_000)
   const borrowCapUsd = Math.max(10_000_000, Math.ceil((borrowed * 2.25) / 1_000_000) * 1_000_000)
-  const proposalHref = `https://etherscan.io/address/${contractAddressFor(asset.id, "governance")}`
+  const proposalHref = isSolanaSpoke(asset.spokeId)
+    ? `https://solscan.io/tx/${solanaBase58FromSeed(`${asset.id}:governance`, 88)}`
+    : `https://etherscan.io/address/${contractAddressFor(asset.id, "governance")}`
   const reserve = reserveFactorPct(asset)
 
   return {
@@ -612,6 +625,7 @@ function buildTransactions(asset: SpokeBorrowableRecord): TxHistoryRow[] {
   const rand = prngFromString(`${asset.id}:tx`)
   const kinds: TxHistoryRow["kind"][] = ["supply", "borrow", "repay", "withdraw", "rewards", "liquidation"]
   const priceUsd = canonicalPriceUsd(asset.baseAssetId) ?? 1
+  const solana = isSolanaSpoke(asset.spokeId)
   const out: TxHistoryRow[] = []
   const now = Date.now()
   for (let i = 0; i < 12; i++) {
@@ -630,7 +644,17 @@ function buildTransactions(asset: SpokeBorrowableRecord): TxHistoryRow[] {
       .padStart(8, "0")}${Math.floor(rand() * 0xffffffff)
       .toString(16)
       .padStart(8, "0")}`
-    const walletLabel = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
+    // Solana DEX Spokes show Solana accounts and signatures; the PRNG draws stay the same.
+    const solanaWallet = solana ? solanaBase58FromSeed(`${asset.id}:wallet:${walletAddress}`) : null
+    const walletLabel = solanaWallet
+      ? shortSolanaAddress(solanaWallet, "...")
+      : `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
+    const evmTxShort = `0x${Math.floor(rand() * 0xffffff)
+      .toString(16)
+      .padStart(6, "0")}…${Math.floor(rand() * 0xffff)
+      .toString(16)
+      .padStart(4, "0")}`
+    const signature = solana ? solanaBase58FromSeed(`${asset.id}:tx:${i}`, 88) : null
     out.push({
       id: `${asset.id}-tx-${i}`,
       at,
@@ -641,12 +665,8 @@ function buildTransactions(asset: SpokeBorrowableRecord): TxHistoryRow[] {
       tokenSymbol: asset.baseAssetId.toUpperCase(),
       counterpartyLabel: kind === "liquidation" ? "Liquidator" : undefined,
       walletLabel,
-      walletHref: `https://etherscan.io/address/${walletAddress}`,
-      txHashShort: `0x${Math.floor(rand() * 0xffffff)
-        .toString(16)
-        .padStart(6, "0")}…${Math.floor(rand() * 0xffff)
-        .toString(16)
-        .padStart(4, "0")}`,
+      walletHref: solanaWallet ? solscanAccountUrl(solanaWallet) : `https://etherscan.io/address/${walletAddress}`,
+      txHashShort: signature ? `${signature.slice(0, 6)}…${signature.slice(-4)}` : evmTxShort,
     })
   }
   return out

@@ -79,7 +79,7 @@ describe("credit engine action validation", () => {
     })
 
     expect(result.allowed).toBe(false)
-    expect(result.validationErrors).toContain("Wallet wallet-1 has no collateral in spoke curve-crypto")
+    expect(result.validationErrors).toContain("Wallet wallet-1 has no collateral in spoke pumpswap")
   })
 
   it("passes valid actions without validation errors", () => {

@@ -236,6 +236,97 @@ const TOKEN_MAP: Record<string, TokenIconMeta> = {
     bgClass: "bg-teal-100",
     textClass: "text-teal-700",
   },
+  // Solana DEX Spoke tokens
+  RAY: {
+    symbol: "RAY",
+    iconUrl: getLocalAssetIcon("RAY"),
+    bgClass: "bg-indigo-100",
+    textClass: "text-indigo-700",
+  },
+  JUP: {
+    symbol: "JUP",
+    iconUrl: getLocalAssetIcon("JUP"),
+    bgClass: "bg-teal-100",
+    textClass: "text-teal-700",
+  },
+  TRUMP: {
+    symbol: "TRUMP",
+    iconUrl: getLocalAssetIcon("TRUMP"),
+    bgClass: "bg-amber-100",
+    textClass: "text-amber-700",
+  },
+  MET: {
+    symbol: "MET",
+    iconUrl: getLocalAssetIcon("MET"),
+    bgClass: "bg-orange-100",
+    textClass: "text-orange-700",
+  },
+  JitoSOL: {
+    symbol: "JitoSOL",
+    iconUrl: getLocalAssetIcon("JitoSOL"),
+    bgClass: "bg-emerald-100",
+    textClass: "text-emerald-700",
+  },
+  mSOL: {
+    symbol: "mSOL",
+    iconUrl: getLocalAssetIcon("mSOL"),
+    bgClass: "bg-teal-100",
+    textClass: "text-teal-600",
+  },
+  JupSOL: {
+    symbol: "JupSOL",
+    iconUrl: getLocalAssetIcon("JupSOL"),
+    bgClass: "bg-teal-100",
+    textClass: "text-teal-700",
+  },
+  bSOL: {
+    symbol: "bSOL",
+    iconUrl: getLocalAssetIcon("bSOL"),
+    bgClass: "bg-indigo-100",
+    textClass: "text-indigo-600",
+  },
+  PYUSD: {
+    symbol: "PYUSD",
+    iconUrl: getLocalAssetIcon("PYUSD"),
+    bgClass: "bg-blue-100",
+    textClass: "text-blue-700",
+  },
+  JupUSD: {
+    symbol: "JupUSD",
+    iconUrl: getLocalAssetIcon("JupUSD"),
+    bgClass: "bg-teal-100",
+    textClass: "text-teal-700",
+  },
+  WLFI: {
+    symbol: "WLFI",
+    iconUrl: getLocalAssetIcon("WLFI"),
+    bgClass: "bg-zinc-100",
+    textClass: "text-zinc-700",
+  },
+  PUMP: {
+    symbol: "PUMP",
+    iconUrl: getLocalAssetIcon("PUMP"),
+    bgClass: "bg-emerald-100",
+    textClass: "text-emerald-700",
+  },
+  PENGU: {
+    symbol: "PENGU",
+    iconUrl: getLocalAssetIcon("PENGU"),
+    bgClass: "bg-sky-100",
+    textClass: "text-sky-700",
+  },
+  TROLL: {
+    symbol: "TROLL",
+    iconUrl: getLocalAssetIcon("TROLL"),
+    bgClass: "bg-zinc-100",
+    textClass: "text-zinc-700",
+  },
+  CATE: {
+    symbol: "CATE",
+    iconUrl: getLocalAssetIcon("CATE"),
+    bgClass: "bg-yellow-100",
+    textClass: "text-yellow-700",
+  },
 }
 
 /**
@@ -256,6 +347,11 @@ const DISPLAY_SYMBOL_ALIASES: Record<string, string> = {
   SDAI: "sDAI",
   CBBTC: "cbBTC",
   USDE: "USDe",
+  JITOSOL: "JitoSOL",
+  MSOL: "mSOL",
+  JUPSOL: "JupSOL",
+  BSOL: "bSOL",
+  JUPUSD: "JupUSD",
 }
 
 export function formatTokenDisplaySymbol(symbol: string): string {

@@ -6,8 +6,8 @@ export const EXAMPLE_CURVE_MARKET_ID = "curve-eth-usdt"
 export const EXAMPLE_UNI_USDC_ASSET_ID = "uni-v3-bluechip:usdc"
 const EXAMPLE_UNI_USDT_ASSET_ID = "uni-v3-bluechip:usdt"
 const EXAMPLE_UNI_WETH_ASSET_ID = "uni-v3-bluechip:weth"
-const EXAMPLE_CURVE_USDC_ASSET_ID = "curve-crypto:usdc"
-export const EXAMPLE_CURVE_USDT_ASSET_ID = "curve-crypto:usdt"
+const EXAMPLE_CURVE_USDC_ASSET_ID = "pumpswap:usdc"
+export const EXAMPLE_CURVE_USDT_ASSET_ID = "pumpswap:usdt"
 export const EXAMPLE_WALLET_1_DEBT_ID = `wallet-1:${EXAMPLE_UNI_USDC_ASSET_ID}`
 export const EXAMPLE_WALLET_1_REWARD_ID = "claim-eth-usdc"
 
@@ -74,7 +74,7 @@ export function makeExampleBorrowSystemState(): BorrowSystemState {
       },
       [EXAMPLE_CURVE_MARKET_ID]: {
         id: EXAMPLE_CURVE_MARKET_ID,
-        spokeId: "curve-crypto",
+        spokeId: "pumpswap",
         display: {
           name: "ETH / USDT",
           lpSymbol: "CURVE ETH/USDT",
@@ -251,7 +251,7 @@ export function makeExampleBorrowSystemState(): BorrowSystemState {
       [EXAMPLE_CURVE_USDC_ASSET_ID]: {
         id: EXAMPLE_CURVE_USDC_ASSET_ID,
         baseAssetId: "usdc",
-        spokeId: "curve-crypto",
+        spokeId: "pumpswap",
         marketIds: [EXAMPLE_CURVE_MARKET_ID],
         slug: "usdc",
         contextLabel: "USD Coin on Curve crypto",
@@ -290,7 +290,7 @@ export function makeExampleBorrowSystemState(): BorrowSystemState {
       [EXAMPLE_CURVE_USDT_ASSET_ID]: {
         id: EXAMPLE_CURVE_USDT_ASSET_ID,
         baseAssetId: "usdt",
-        spokeId: "curve-crypto",
+        spokeId: "pumpswap",
         marketIds: [EXAMPLE_CURVE_MARKET_ID],
         slug: "usdt",
         contextLabel: "Tether on Curve crypto",

@@ -110,7 +110,7 @@ describe("credit metrics", () => {
   it("applies lower borrow capacity for higher-risk volatile pool vs stable pool", () => {
     const state = makeExampleBorrowSystemState()
     const uniCapacity = calculateBorrowCapacityUsd6(state, "wallet-1", "uni-v3-bluechip")
-    const curveCapacity = calculateBorrowCapacityUsd6(state, "wallet-1", "curve-crypto")
+    const curveCapacity = calculateBorrowCapacityUsd6(state, "wallet-1", "pumpswap")
 
     expect(uniCapacity).toBeGreaterThan(curveCapacity)
     expect(formatFixed(uniCapacity, 6)).toBe("10960.6068")

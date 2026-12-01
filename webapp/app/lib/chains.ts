@@ -42,8 +42,16 @@ export function chainKey(chainId: number | undefined): ChainKey | null {
   return CHAIN_KEYS.find((key) => ids[key] === chainId) ?? null
 }
 
-/** "Ethereum" or "Base" for a chain id of this network, else null. */
+/**
+ * Solana is not an EVM chain and has no EVM chain id. Sandbox markets on the Solana DEX Spokes carry
+ * this sentinel (Solana mainnet's id in the SPL token list) so their chain reads "Solana"; it is never
+ * a wallet or RPC chain id.
+ */
+export const SOLANA_CHAIN_ID = 101
+
+/** "Ethereum" or "Base" for a chain id of this network, "Solana" for the Solana sentinel, else null. */
 export function chainName(chainId: number | undefined): string | null {
+  if (chainId === SOLANA_CHAIN_ID) return "Solana"
   const key = chainKey(chainId)
   return key ? CHAIN_NAMES[key] : null
 }

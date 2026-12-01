@@ -4,26 +4,26 @@ import { healthFactorBand } from "@sandbox/app/lib/health/health-factor-bands"
 import { lpTokenPriceUsd, normalizeWeights, type WeightedConstituent } from "@sandbox/app/lib/prices/lp-token-price"
 import { canonicalPriceUsd } from "@sandbox/app/lib/prices/canonical"
 
-export type BorrowDexId = "uniswap" | "curve" | "balancer" | "aerodrome"
+export type BorrowDexId = "uniswap" | "curve" | "balancer" | "aerodrome" | "raydium" | "meteora" | "orca" | "pumpswap"
 
 export type BorrowSpokeId =
   | "uni-v2"
   | "uni-v3-stable"
   | "uni-v3-bluechip"
-  | "uni-v3-gov"
+  | "raydium-clmm"
   | "curve-stable"
   | "curve-correlated"
-  | "curve-crypto"
+  | "pumpswap"
   | "bal-stable"
-  | "bal-correlated"
+  | "meteora-damm-v2"
   | "bal-weighted"
-  | "bal-boosted"
+  | "orca-stable"
   | "bal-reclamm"
   | "aero-basic-stable"
   | "aero-basic-volatile"
   | "aero-slipstream-bluechip"
   | "aero-concentrated-stocks"
-  | "uni-robinhood-stocks"
+  | "meteora-dlmm"
 
 export type BorrowAssetVisual = {
   symbol: string
@@ -555,6 +555,119 @@ const VISUALS = {
     textClass: "text-slate-700",
     iconUrl: getTokenIconMeta("MU").iconUrl,
   },
+  // ----- Solana DEX tokens (Raydium, Meteora, Orca, PumpSwap Spokes) -----
+  SOL: {
+    symbol: "SOL",
+    shortLabel: "SO",
+    bgClass: "bg-violet-100",
+    textClass: "text-violet-700",
+    iconUrl: getTokenIconMeta("SOL").iconUrl,
+  },
+  RAY: {
+    symbol: "RAY",
+    shortLabel: "R",
+    bgClass: "bg-indigo-100",
+    textClass: "text-indigo-700",
+    iconUrl: getTokenIconMeta("RAY").iconUrl,
+  },
+  JUP: {
+    symbol: "JUP",
+    shortLabel: "J",
+    bgClass: "bg-teal-100",
+    textClass: "text-teal-700",
+    iconUrl: getTokenIconMeta("JUP").iconUrl,
+  },
+  TRUMP: {
+    symbol: "TRUMP",
+    shortLabel: "Tr",
+    bgClass: "bg-amber-100",
+    textClass: "text-amber-700",
+    iconUrl: getTokenIconMeta("TRUMP").iconUrl,
+  },
+  MET: {
+    symbol: "MET",
+    shortLabel: "Me",
+    bgClass: "bg-orange-100",
+    textClass: "text-orange-700",
+    iconUrl: getTokenIconMeta("MET").iconUrl,
+  },
+  JitoSOL: {
+    symbol: "JitoSOL",
+    shortLabel: "Ji",
+    bgClass: "bg-emerald-100",
+    textClass: "text-emerald-700",
+    iconUrl: getTokenIconMeta("JitoSOL").iconUrl,
+  },
+  mSOL: {
+    symbol: "mSOL",
+    shortLabel: "mS",
+    bgClass: "bg-teal-100",
+    textClass: "text-teal-600",
+    iconUrl: getTokenIconMeta("mSOL").iconUrl,
+  },
+  JupSOL: {
+    symbol: "JupSOL",
+    shortLabel: "JS",
+    bgClass: "bg-teal-100",
+    textClass: "text-teal-700",
+    iconUrl: getTokenIconMeta("JupSOL").iconUrl,
+  },
+  bSOL: {
+    symbol: "bSOL",
+    shortLabel: "bS",
+    bgClass: "bg-indigo-100",
+    textClass: "text-indigo-600",
+    iconUrl: getTokenIconMeta("bSOL").iconUrl,
+  },
+  PYUSD: {
+    symbol: "PYUSD",
+    shortLabel: "Py",
+    bgClass: "bg-blue-100",
+    textClass: "text-blue-700",
+    iconUrl: getTokenIconMeta("PYUSD").iconUrl,
+  },
+  JupUSD: {
+    symbol: "JupUSD",
+    shortLabel: "JU",
+    bgClass: "bg-teal-100",
+    textClass: "text-teal-700",
+    iconUrl: getTokenIconMeta("JupUSD").iconUrl,
+  },
+  WLFI: {
+    symbol: "WLFI",
+    shortLabel: "Wl",
+    bgClass: "bg-zinc-100",
+    textClass: "text-zinc-700",
+    iconUrl: getTokenIconMeta("WLFI").iconUrl,
+  },
+  PUMP: {
+    symbol: "PUMP",
+    shortLabel: "Pu",
+    bgClass: "bg-emerald-100",
+    textClass: "text-emerald-700",
+    iconUrl: getTokenIconMeta("PUMP").iconUrl,
+  },
+  PENGU: {
+    symbol: "PENGU",
+    shortLabel: "Pg",
+    bgClass: "bg-sky-100",
+    textClass: "text-sky-700",
+    iconUrl: getTokenIconMeta("PENGU").iconUrl,
+  },
+  TROLL: {
+    symbol: "TROLL",
+    shortLabel: "Tl",
+    bgClass: "bg-zinc-100",
+    textClass: "text-zinc-700",
+    iconUrl: getTokenIconMeta("TROLL").iconUrl,
+  },
+  CATE: {
+    symbol: "CATE",
+    shortLabel: "Ca",
+    bgClass: "bg-yellow-100",
+    textClass: "text-yellow-700",
+    iconUrl: getTokenIconMeta("CATE").iconUrl,
+  },
 } satisfies Record<string, BorrowAssetVisual>
 
 function v(symbol: keyof typeof VISUALS): BorrowAssetVisual {
@@ -595,6 +708,43 @@ export const BORROW_DEXES: BorrowDex[] = [
     dotClass: "bg-blue-500",
     pillBgClass: "bg-blue-50",
     pillTextClass: "text-blue-700",
+  },
+  // Solana DEXes. TVL reads the sum of the Spokes' captured liquidity, the same basis as the other DEXes.
+  {
+    id: "raydium",
+    label: "Raydium",
+    tvlUsd: 1_210_000_000,
+    dotClass: "bg-indigo-500",
+    pillBgClass: "bg-indigo-50",
+    pillTextClass: "text-indigo-700",
+    iconUrl: "/asset-icons/raydium.png",
+  },
+  {
+    id: "meteora",
+    label: "Meteora",
+    tvlUsd: 68_000_000,
+    dotClass: "bg-orange-500",
+    pillBgClass: "bg-orange-50",
+    pillTextClass: "text-orange-700",
+    iconUrl: "/asset-icons/meteora.png",
+  },
+  {
+    id: "orca",
+    label: "Orca",
+    tvlUsd: 26_000_000,
+    dotClass: "bg-amber-500",
+    pillBgClass: "bg-amber-50",
+    pillTextClass: "text-amber-700",
+    iconUrl: "/asset-icons/orca.png",
+  },
+  {
+    id: "pumpswap",
+    label: "PumpSwap",
+    tvlUsd: 430_000_000,
+    dotClass: "bg-emerald-500",
+    pillBgClass: "bg-emerald-50",
+    pillTextClass: "text-emerald-700",
+    iconUrl: "/asset-icons/pumpswap.png",
   },
 ]
 
@@ -654,12 +804,13 @@ export const BORROW_SPOKES: BorrowSpoke[] = [
     liquidationUsdApprox: 3_400,
   },
   {
-    id: "uni-v3-gov",
-    dex: "uniswap",
-    label: "Uniswap v3 Governance & DAO LPs",
-    description: "Concentrated-liquidity LP positions",
+    // Solana: Raydium CLMM position NFTs held by Avana's Solana vault program.
+    id: "raydium-clmm",
+    dex: "raydium",
+    label: "Raydium Concentrated",
+    description: "Raydium CLMM position NFTs on Solana",
     eMode: false,
-    borrowableTokens: [v("USDC"), v("USDT"), v("DAI"), v("WETH")],
+    borrowableTokens: [v("GHO"), v("USDC"), v("USDT")],
     maxLtv: 55,
     aprApprox: 7.8,
     riskPremiumBps: 180,
@@ -669,15 +820,14 @@ export const BORROW_SPOKES: BorrowSpoke[] = [
     pillTextClass: "text-amber-700",
     liquidationUsdApprox: 1_200,
   },
-  // Tokenized stocks (Uniswap Robinhood, USDG-quoted). Grouped with the other
-  // Uniswap spokes so it surfaces in the catalog with them, not buried on the last page.
+  // Solana: Meteora DLMM position accounts (price bins) held by Avana's Solana vault program.
   {
-    id: "uni-robinhood-stocks",
-    dex: "uniswap",
-    label: "Uniswap Robinhood Stocks",
-    description: "Tokenized-equity concentrated LP positions",
+    id: "meteora-dlmm",
+    dex: "meteora",
+    label: "Meteora DLMM",
+    description: "Meteora DLMM position accounts on Solana",
     eMode: false,
-    borrowableTokens: [v("USDG"), v("GHO"), v("USDC"), v("USDT")],
+    borrowableTokens: [v("GHO"), v("USDC"), v("USDT")],
     maxLtv: 55,
     aprApprox: 12,
     riskPremiumBps: 180,
@@ -722,12 +872,13 @@ export const BORROW_SPOKES: BorrowSpoke[] = [
     liquidationUsdApprox: 2_900,
   },
   {
-    id: "curve-crypto",
-    dex: "curve",
-    label: "Curve Crypto LPs",
-    description: "CryptoSwap LP tokens",
+    // Solana: PumpSwap full-range LP tokens (listed pools only).
+    id: "pumpswap",
+    dex: "pumpswap",
+    label: "PumpSwap",
+    description: "PumpSwap LP tokens on Solana",
     eMode: false,
-    borrowableTokens: [v("USDC"), v("USDT"), v("DAI"), v("WETH"), v("WBTC")],
+    borrowableTokens: [v("GHO"), v("USDC"), v("USDT")],
     maxLtv: 70,
     aprApprox: 6.1,
     riskPremiumBps: 110,
@@ -756,12 +907,13 @@ export const BORROW_SPOKES: BorrowSpoke[] = [
     liquidationUsdApprox: 2_050,
   },
   {
-    id: "bal-correlated",
-    dex: "balancer",
-    label: "Balancer Correlated LPs",
-    description: "Stable / Composable Stable BPT",
+    // Solana: Meteora DAMM v2 position NFTs (SOL liquid-staking pairs).
+    id: "meteora-damm-v2",
+    dex: "meteora",
+    label: "Meteora DAMM V2",
+    description: "Meteora DAMM v2 position NFTs on Solana",
     eMode: true,
-    borrowableTokens: [v("WETH"), v("wstETH"), v("rETH"), v("cbETH")],
+    borrowableTokens: [v("GHO"), v("USDC"), v("USDT")],
     maxLtv: 88,
     aprApprox: 3.0,
     riskPremiumBps: 45,
@@ -788,12 +940,13 @@ export const BORROW_SPOKES: BorrowSpoke[] = [
     liquidationUsdApprox: 1_350,
   },
   {
-    id: "bal-boosted",
-    dex: "balancer",
-    label: "Balancer Boosted LPs",
-    description: "Boosted BPT",
+    // Solana: Orca Whirlpool position NFTs on stablecoin pairs.
+    id: "orca-stable",
+    dex: "orca",
+    label: "Orca Stablecoins",
+    description: "Orca Whirlpool position NFTs on Solana",
     eMode: false,
-    borrowableTokens: [v("USDC"), v("USDT"), v("DAI"), v("GHO")],
+    borrowableTokens: [v("GHO"), v("USDC"), v("USDT")],
     maxLtv: 85,
     aprApprox: 4.5,
     riskPremiumBps: 55,
@@ -917,20 +1070,20 @@ const SPOKE_DEFAULT_FEE_TIER: Record<BorrowSpokeId, string> = {
   "uni-v2": "0.30%",
   "uni-v3-stable": "0.05%",
   "uni-v3-bluechip": "0.30%",
-  "uni-v3-gov": "1.00%",
+  "raydium-clmm": "0.25%",
   "curve-stable": "0.04%",
   "curve-correlated": "0.04%",
-  "curve-crypto": "0.40%",
+  "pumpswap": "0.25%",
   "bal-stable": "0.04%",
-  "bal-correlated": "0.04%",
+  "meteora-damm-v2": "0.25%",
   "bal-weighted": "0.30%",
-  "bal-boosted": "0.10%",
+  "orca-stable": "0.01%",
   "bal-reclamm": "0.30%",
   "aero-basic-stable": "0.05%",
   "aero-basic-volatile": "0.30%",
   "aero-slipstream-bluechip": "0.05%",
   "aero-concentrated-stocks": "0.05%",
-  "uni-robinhood-stocks": "0.30%",
+  "meteora-dlmm": "0.10%",
 }
 
 const POOL_SEEDS: Record<BorrowSpokeId, PoolSeed[]> = {
@@ -954,11 +1107,12 @@ const POOL_SEEDS: Record<BorrowSpokeId, PoolSeed[]> = {
     { pair: ["WETH", "USDT"], trendUp: true },
     { pair: ["cbBTC", "WETH"], trendUp: true },
   ],
-  "uni-v3-gov": [
-    { pair: ["AAVE", "WETH"], trendUp: true },
-    { pair: ["UNI", "WETH"], trendUp: false },
-    { pair: ["CRV", "WETH"], trendUp: false },
-    { pair: ["LDO", "WETH"], trendUp: true },
+  // Raydium CLMM pools (real fee tiers).
+  "raydium-clmm": [
+    { pair: ["SOL", "USDC"], trendUp: true, feeTier: "0.04%" },
+    { pair: ["RAY", "SOL"], trendUp: false, feeTier: "0.05%" },
+    { pair: ["JUP", "SOL"], trendUp: false, feeTier: "0.05%" },
+    { pair: ["SOL", "USDT"], trendUp: true, feeTier: "0.01%" },
   ],
   "curve-stable": [
     { pair: ["USDC", "USDT"], trendUp: true },
@@ -983,20 +1137,12 @@ const POOL_SEEDS: Record<BorrowSpokeId, PoolSeed[]> = {
     { pair: ["cbETH", "ETH"], trendUp: false },
     { pair: ["weETH", "ETH"], trendUp: true },
   ],
-  "curve-crypto": [
-    { pair: ["USDT", "ETH"], trendUp: true },
-    { pair: ["WBTC", "ETH"], trendUp: true },
-    { pair: ["CRV", "ETH"], trendUp: false },
-    {
-      pair: ["WBTC", "ETH"],
-      name: "USDC / WBTC / ETH",
-      trendUp: true,
-      composition: [
-        { symbol: "USDC", weight: 1 },
-        { symbol: "WBTC", weight: 1 },
-        { symbol: "ETH", weight: 1 },
-      ],
-    },
+  // PumpSwap listed pools.
+  "pumpswap": [
+    { pair: ["PUMP", "USDC"], trendUp: true },
+    { pair: ["PENGU", "SOL"], trendUp: true },
+    { pair: ["TROLL", "SOL"], trendUp: false },
+    { pair: ["CATE", "SOL"], trendUp: true },
   ],
   "bal-stable": [
     {
@@ -1013,11 +1159,12 @@ const POOL_SEEDS: Record<BorrowSpokeId, PoolSeed[]> = {
     { pair: ["EURC", "USDC"], trendUp: false },
     { pair: ["sDAI", "USDC"], trendUp: true },
   ],
-  "bal-correlated": [
-    { pair: ["wstETH", "WETH"], trendUp: true },
-    { pair: ["rETH", "WETH"], trendUp: true },
-    { pair: ["cbETH", "WETH"], trendUp: false },
-    { pair: ["weETH", "WETH"], trendUp: true },
+  // Meteora DAMM v2 SOL liquid-staking pools.
+  "meteora-damm-v2": [
+    { pair: ["JitoSOL", "SOL"], trendUp: true },
+    { pair: ["mSOL", "SOL"], trendUp: true },
+    { pair: ["JupSOL", "SOL"], trendUp: false },
+    { pair: ["bSOL", "SOL"], trendUp: true },
   ],
   "bal-weighted": [
     {
@@ -1057,21 +1204,12 @@ const POOL_SEEDS: Record<BorrowSpokeId, PoolSeed[]> = {
       ],
     },
   ],
-  "bal-boosted": [
-    {
-      pair: ["USDC", "DAI"],
-      name: "bb-a-USDC / bb-a-DAI / bb-a-USDT",
-      trendUp: true,
-      composition: [
-        { symbol: "USDC", weight: 1 },
-        { symbol: "DAI", weight: 1 },
-        { symbol: "USDT", weight: 1 },
-      ],
-    },
-    { pair: ["sDAI", "USDC"], trendUp: true },
-    // Single-asset boosted pools (aToken wrapper + underlying) — value tracks the underlying.
-    { pair: ["USDC", "USDC"], name: "waUSDC / USDC", trendUp: false, composition: [{ symbol: "USDC", weight: 1 }] },
-    { pair: ["DAI", "DAI"], name: "waDAI / DAI", trendUp: true, composition: [{ symbol: "DAI", weight: 1 }] },
+  // Orca Whirlpool stablecoin pools.
+  "orca-stable": [
+    { pair: ["PYUSD", "USDC"], trendUp: true },
+    { pair: ["USDG", "USDC"], trendUp: true },
+    { pair: ["USDC", "USDT"], trendUp: false },
+    { pair: ["PYUSD", "USDe"], trendUp: true },
   ],
   "bal-reclamm": [
     { pair: ["WETH", "USDC"], trendUp: true },
@@ -1108,16 +1246,16 @@ const POOL_SEEDS: Record<BorrowSpokeId, PoolSeed[]> = {
     { pair: ["USDC", "SPCXc"], trendUp: true },
     { pair: ["USDC", "TSLAc"], trendUp: false },
   ],
-  // Uniswap Robinhood tokenized-stock pools (USDG-quoted).
-  "uni-robinhood-stocks": [
-    { pair: ["NVDA", "USDG"], trendUp: true },
-    { pair: ["SPCX", "USDG"], trendUp: true },
-    { pair: ["AAPL", "USDG"], trendUp: true },
-    { pair: ["GOOGL", "USDG"], trendUp: true },
-    { pair: ["TSLA", "USDG"], trendUp: false },
-    { pair: ["META", "USDG"], trendUp: true },
-    { pair: ["AMC", "USDG"], trendUp: false },
-    { pair: ["MU", "USDG"], trendUp: true },
+  // Meteora DLMM pools (real fee tiers where the pool is known).
+  "meteora-dlmm": [
+    { pair: ["SOL", "USDC"], trendUp: true, feeTier: "0.04%" },
+    { pair: ["JUP", "USDC"], trendUp: true },
+    { pair: ["TRUMP", "USDC"], trendUp: true, feeTier: "0.10%" },
+    { pair: ["MET", "USDC"], trendUp: true },
+    { pair: ["JitoSOL", "SOL"], trendUp: false },
+    { pair: ["JupUSD", "USDC"], trendUp: true, feeTier: "0.01%" },
+    { pair: ["WLFI", "USDC"], trendUp: false },
+    { pair: ["MU", "USDC"], trendUp: true, feeTier: "0.20%" },
   ],
 }
 
@@ -1159,6 +1297,7 @@ const STABLE_SYMBOLS = new Set([
   "TUSD",
   "MIM",
   "PYUSD",
+  "USDG",
   "EURC",
   "EURS",
 ])

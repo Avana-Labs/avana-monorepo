@@ -25,6 +25,15 @@ import { getRegistryToken } from "@sandbox/app/lib/tokens/registry"
 import { buildPoolProtocolParameters } from "./protocol-parameters"
 import { buildRiskParameterSet } from "./risk-parameters"
 import { resolveHeroContractAddress } from "@sandbox/app/borrow/_detail/lib/hero-chart-feeds"
+import {
+  SOLANA_POOL_ADDRESSES,
+  describeSolanaPool,
+  isSolanaSpoke,
+  shortSolanaAddress,
+  solanaBase58FromSeed,
+  solanaPoolFaqs,
+  solscanAccountUrl,
+} from "@sandbox/app/lib/solana-spokes"
 import type {
   AboutCard,
   CashflowCard,
@@ -342,6 +351,7 @@ function deltaDown(pct: number): DeltaStat {
 }
 
 function pickChain(row: BorrowPoolRow): string {
+  if (isSolanaSpoke(row.spoke)) return "Solana"
   const venue = row.venue.toLowerCase()
   if (venue.includes("aerodrome") || venue.includes("base")) return "Base"
   if (venue.includes("arbitrum")) return "Arbitrum"
@@ -399,8 +409,15 @@ function buildHero(row: BorrowPoolRow, fixture: FixtureOverride | undefined): Po
     subtitle: fixture?.subtitle ?? `${row.name} accepted as LP collateral. Supply to unlock borrow power.`,
     feeTier: fixture?.feeTier,
     chain: fixture?.chain ?? pickChain(row),
-    explorerUrl: fixture?.explorerUrl ?? `https://etherscan.io/address/${resolveHeroContractAddress(row.id)}`,
+    explorerUrl: fixture?.explorerUrl ?? heroExplorerUrl(row),
   }
+}
+
+/** Solana pools link their real pool account on Solscan (none when the pool has no verified address). */
+function heroExplorerUrl(row: BorrowPoolRow): string | undefined {
+  if (!isSolanaSpoke(row.spoke)) return `https://etherscan.io/address/${resolveHeroContractAddress(row.id)}`
+  const address = SOLANA_POOL_ADDRESSES[row.id]
+  return address ? solscanAccountUrl(address) : undefined
 }
 
 function buildHeroMetricSeries(
@@ -571,7 +588,7 @@ function buildPoolGovernanceParameters(row: BorrowPoolRow): NonNullable<AboutCar
   }
 }
 
-const STOCK_SPOKE_IDS = new Set<string>(["aero-concentrated-stocks", "uni-robinhood-stocks"])
+const STOCK_SPOKE_IDS = new Set<string>(["aero-concentrated-stocks"])
 
 /** The tokenized-equity leg of a stock pool (e.g. NVDAc), with its underlying company name. */
 function stockLegOf(row: BorrowPoolRow): { symbol: string; name: string } | null {
@@ -587,6 +604,16 @@ function stockLegOf(row: BorrowPoolRow): { symbol: string; name: string } | null
 /** About copy: a tokenized-equity variant for the stock spokes, else the generic LP-collateral copy. */
 function describePool(row: BorrowPoolRow, spoke: ReturnType<typeof getSpokeById>): string {
   const venueLabel = getDexById(row.dexes[0]?.id as Parameters<typeof getDexById>[0])?.label ?? row.venue
+  if (isSolanaSpoke(row.spoke)) {
+    // Only the Meteora MU / USDC pool has a tokenized-equity (xStock) leg.
+    return describeSolanaPool({
+      spokeId: row.spoke,
+      spokeLabel: spoke.label,
+      dexLabel: venueLabel,
+      name: row.name,
+      stockLeg: stockLegOf(row),
+    })
+  }
   const stock = STOCK_SPOKE_IDS.has(row.spoke) ? stockLegOf(row) : null
   if (stock) {
     const stableLeg = row.visuals.map((visual) => visual.symbol).find((symbol) => symbol !== stock.symbol) ?? "USDC"
@@ -633,8 +660,18 @@ function buildCollateralHistory(row: BorrowPoolRow): TxHistoryRow[] {
   const now = Date.now()
   const token0Symbol = row.visuals[0].symbol.toUpperCase()
   const token1Symbol = row.visuals[1].symbol.toUpperCase()
-  const token0Usd = token0Symbol.includes("BTC") ? 68_400 : token0Symbol.includes("ETH") ? 3_450 : 1
-  const token1Usd = token1Symbol.includes("BTC") ? 68_400 : token1Symbol.includes("ETH") ? 3_450 : 1
+  const solana = isSolanaSpoke(row.spoke)
+  // Solana pools price their legs from the canonical store (SOL, JitoSOL, … are not ETH/BTC/stable).
+  const legUsd = (symbol: string) =>
+    solana
+      ? sandboxBaselinePriceUsd(symbol)
+      : symbol.includes("BTC")
+        ? 68_400
+        : symbol.includes("ETH")
+          ? 3_450
+          : 1
+  const token0Usd = legUsd(token0Symbol)
+  const token1Usd = legUsd(token1Symbol)
 
   for (let i = 0; i < 12; i++) {
     const kind = kinds[i % kinds.length]
@@ -654,7 +691,11 @@ function buildCollateralHistory(row: BorrowPoolRow): TxHistoryRow[] {
       .padStart(8, "0")}${Math.floor(seed() * 0xffffffff)
       .toString(16)
       .padStart(8, "0")}`
-    const walletLabel = `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
+    // Solana pools show a Solana account and signature; the PRNG draws stay the same for every pool.
+    const solanaWallet = solana ? solanaBase58FromSeed(`${row.id}:wallet:${walletAddress}`) : null
+    const walletLabel = solanaWallet
+      ? shortSolanaAddress(solanaWallet, "...")
+      : `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
     const token0Share = kind === "rewards" ? 0 : 0.48 + seed() * 0.14
     const token1Share = 1 - token0Share
     const token0Amount = (amount * token0Share) / token0Usd
@@ -673,16 +714,27 @@ function buildCollateralHistory(row: BorrowPoolRow): TxHistoryRow[] {
         kind === "rewards" ? undefined : `${formatTokenAmount(token0Amount)} / ${formatTokenAmount(token1Amount)}`,
       counterpartyLabel: undefined,
       walletLabel,
-      walletHref: `https://etherscan.io/address/${walletAddress}`,
-      txHashShort: `0x${Math.floor(seed() * 0xffffff)
-        .toString(16)
-        .padStart(6, "0")}…${Math.floor(seed() * 0xffff)
-        .toString(16)
-        .padStart(4, "0")}`,
+      walletHref: solanaWallet ? solscanAccountUrl(solanaWallet) : `https://etherscan.io/address/${walletAddress}`,
+      txHashShort: solanaTxShort(
+        solana,
+        `${row.id}:tx:${i}`,
+        `0x${Math.floor(seed() * 0xffffff)
+          .toString(16)
+          .padStart(6, "0")}…${Math.floor(seed() * 0xffff)
+          .toString(16)
+          .padStart(4, "0")}`,
+      ),
     })
   }
 
   return out
+}
+
+/** A Solana signature's short form ("5Kd9xQ…7hTp") for Solana pools; the EVM hash otherwise. */
+function solanaTxShort(solana: boolean, seed: string, evmShort: string): string {
+  if (!solana) return evmShort
+  const signature = solanaBase58FromSeed(seed, 88)
+  return `${signature.slice(0, 6)}…${signature.slice(-4)}`
 }
 
 function formatRelativeAge(ageMs: number) {
@@ -719,7 +771,14 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
     cashflow: buildCashflow(row, fixture),
     risk: buildRisk(row, fixture),
     about: buildAbout(row, fixture),
-    faqs: buildPoolFaqs(row.name),
+    faqs: isSolanaSpoke(row.spoke)
+      ? solanaPoolFaqs({
+          spokeId: row.spoke,
+          spokeLabel: getSpokeById(row.spoke).label,
+          dexLabel: getDexById(row.dexes[0]?.id as Parameters<typeof getDexById>[0])?.label ?? row.venue,
+          name: row.name,
+        })
+      : buildPoolFaqs(row.name),
     transactions: buildCollateralHistory(row),
     row,
   }
