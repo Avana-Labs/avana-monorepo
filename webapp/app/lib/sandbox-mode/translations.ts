@@ -18,36 +18,6 @@ type Translation = (args: Record<string, any>, ctx: SandboxReadContext) => Promi
 
 const SPARKLINE_POINTS = 24
 
-/** Sandbox activity kinds as the app's wallet activity names them, per product. */
-const LEND_KIND: Record<string, string> = { deposit: "supply", supply: "supply", withdraw: "withdraw" }
-const BORROW_KIND: Record<string, string> = {
-  deposit: "supply",
-  supply: "supply",
-  withdraw: "withdraw",
-  borrow: "borrow",
-  repay: "repay",
-  liquidation: "liquidation",
-}
-
-/** One Sandbox activity item (`sandbox/transactions:getActivity`) as an app wallet-activity row, or null. */
-function activityRow(item: any) {
-  const slug = typeof item.marketSlug === "string" ? item.marketSlug : null
-  if (!slug || item.status !== "success") return null
-  const lend = item.product === "lend" ? LEND_KIND[item.kind] : undefined
-  const borrow = item.product === "borrow" ? BORROW_KIND[item.kind] : undefined
-  const kind = lend ?? borrow
-  if (!kind) return null
-  return {
-    id: String(item.id),
-    at: new Date(item.at).toISOString(),
-    kind,
-    amountUsd: typeof item.amountUsd === "number" ? item.amountUsd : 0,
-    txHash: item.hash,
-    chainId: 1,
-    page: { scope: lend ? "lend" : "pool", slug },
-  }
-}
-
 export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
   /** Lend list sparklines: the tail of each market's supply-APY history. */
   "markets:getLendSparklines": async ({ slugs }, ctx) => {
@@ -75,12 +45,12 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
   // Submitted on-chain transactions (intents) do not exist in the Sandbox.
   "intents:listForWallet": () => [],
 
-  /** The Dashboard feed: the Sandbox wallet's Lend and Borrow activity (paged reads get one page with all of it). */
-  "wallet/activity:listForWallet": async ({ wallet, paginationOpts }, ctx) => {
-    const items = ctx.hasEngine ? ((await ctx.read("sandbox/transactions:getActivity", { wallet, limit: 200 })) ?? []) : []
-    const rows = (items as any[]).map(activityRow).filter(Boolean)
-    return paginationOpts ? { page: rows, isDone: true, continueCursor: "" } : rows
-  },
+  /**
+   * The Dashboard feed reads the Sandbox sessions' own transaction history (the same rows the
+   * standalone Sandbox lists), so the indexed-activity read has nothing to add.
+   */
+  "wallet/activity:listForWallet": ({ paginationOpts }) =>
+    paginationOpts ? { page: [], isDone: true, continueCursor: "" } : [],
   "wallet/history:older": () => ({ status: "ok", next: null, rows: [] }),
 
   /**

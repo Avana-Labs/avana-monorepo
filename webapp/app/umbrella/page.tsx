@@ -2,6 +2,8 @@ import type { Metadata } from "next"
 import { umbrellaDeployments, type UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { UmbrellaProvider } from "@/app/lib/umbrella/session"
 import { UmbrellaWorkspace } from "./umbrella-workspace"
+import { isSandboxRequest } from "@/app/lib/network-mode/server"
+import { SandboxUmbrellaProvider } from "@/app/lib/sandbox-mode/umbrella-provider"
 
 export const metadata: Metadata = {
   title: "Umbrella",
@@ -9,7 +11,15 @@ export const metadata: Metadata = {
   robots: { index: false },
 }
 
-export default function UmbrellaPage() {
+export default async function UmbrellaPage() {
+  // Sandbox: the Sandbox's Umbrella markets and the simulated wallet's stakes.
+  if (await isSandboxRequest()) {
+    return (
+      <SandboxUmbrellaProvider>
+        <UmbrellaWorkspace />
+      </SandboxUmbrellaProvider>
+    )
+  }
   let deployments: UmbrellaDeployment[] = []
   let message = "Umbrella has no configured markets on this deployment."
   try {

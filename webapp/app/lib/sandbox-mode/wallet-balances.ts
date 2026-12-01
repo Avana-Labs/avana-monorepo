@@ -1,7 +1,7 @@
 "use client"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
@@ -59,9 +59,14 @@ export function sandboxBalanceRows(buckets: Buckets, walletId: string): UserAsse
 
 /** The Sandbox wallet's balance rows; undefined while the engine answers. */
 export function useSandboxWalletBalances(walletId: string | null | undefined): UserAssetBalance[] | undefined {
+  // The first render matches the server's (still loading), even when a later-loading component finds the
+  // balances already read by the tab: the rows appear after mount.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
   const buckets = useQuery(productBalancesRef, walletId ? { wallet: walletId } : "skip") as Buckets | null | undefined
   return useMemo(
-    () => (buckets === undefined ? undefined : buckets === null ? [] : sandboxBalanceRows(buckets, walletId ?? "")),
-    [buckets, walletId],
+    () =>
+      !mounted || buckets === undefined ? undefined : buckets === null ? [] : sandboxBalanceRows(buckets, walletId ?? ""),
+    [buckets, mounted, walletId],
   )
 }

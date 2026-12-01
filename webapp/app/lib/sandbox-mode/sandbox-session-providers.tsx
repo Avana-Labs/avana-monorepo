@@ -80,7 +80,26 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
     } as BorrowSession
   }, [sandbox])
 
-  const swap = useMemo(() => (sandbox ? (sandbox.swap as unknown as SwapSession) : null), [sandbox])
+  // The Sandbox quotes its fee in the output token; the app's Swap screen reads it in the input
+  // token. Quotes are handed over in the app's terms and handed back unchanged to execute.
+  const swap = useMemo(() => {
+    if (!sandbox) return null
+    const session = sandbox.swap as any
+    const toApp = (quote: any) =>
+      quote && typeof quote.feeBps === "number" && typeof quote.inputAmount === "number"
+        ? { ...quote, feeAmount: (quote.inputAmount * quote.feeBps) / 10_000, sandboxFeeAmount: quote.feeAmount }
+        : quote
+    const toSandbox = (quote: any) =>
+      quote && quote.sandboxFeeAmount !== undefined
+        ? (({ sandboxFeeAmount, ...rest }) => ({ ...rest, feeAmount: sandboxFeeAmount }))(quote)
+        : quote
+    return {
+      ...session,
+      getQuote: async (request: any) => toApp(await session.getQuote(request)),
+      getIndicativeQuote: async (request: any) => toApp(await session.getIndicativeQuote(request)),
+      executeSwap: (quote: any, options?: any) => session.executeSwap(toSandbox(quote), options),
+    } as SwapSession
+  }, [sandbox])
 
   const value = useMemo<AvanaSessions | null>(
     () =>

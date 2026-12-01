@@ -57,7 +57,13 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/multiply") || pathPrefix(pathname, "/actions/multiply")) {
+  // The app's Loop page shows the Sandbox's Multiply markets and positions.
+  if (
+    pathPrefix(pathname, "/multiply") ||
+    pathPrefix(pathname, "/actions/multiply") ||
+    pathPrefix(pathname, "/loop") ||
+    pathPrefix(pathname, "/actions/loop")
+  ) {
     return {
       ...IDLE,
       walletSession: true,
