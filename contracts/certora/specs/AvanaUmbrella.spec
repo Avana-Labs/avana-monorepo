@@ -8,6 +8,8 @@
  *   offsetFallsOnlyByCoverageOrNotice   a Spoke's offset falls only when a coverage pays it down or a scheduled
  *                                       reduction is executed; setting it, reconfiguring coverage or replacing the
  *                                       stake token never lowers it (the draft resets it on reconfiguration)
+ *   stakeTokenCreationKeepsOffsetAndEscrow
+ *                                       `createStakeTokens` changes no offset and no escrow shares
  *   offsetIncreaseFitsTheEscrow         a successful increase leaves the Spoke's offset within the escrow's value
  *   onlyOffsetManagerSetsOffsets        setDeficitOffset succeeds only for an OFFSET_MANAGER_ROLE holder
  *   reductionIsScheduledWithNotice      a reduction changes no offset at once and schedules it COVERAGE_NOTICE later
@@ -26,6 +28,21 @@
  * loop defeats the Prover's pointer analysis, which then cannot resolve the sighash of the escrow read that follows in
  * `setDeficitOffset`, so that read fell to the NONDET default instead of `sharesValue`. Every rule here holds for any
  * total: `setDeficitOffset` still requires total - current + new <= escrow, so new <= escrow.
+ *
+ * Split of the two parametric rules: both exclude `createStakeTokens`, which `stakeTokenCreationKeepsOffsetAndEscrow`
+ * covers with equality, so together they state exactly the original two rules over every non-view method. Every other
+ * method instance proves in seconds; the `createStakeTokens` instances ran past 60 minutes (about 71% and 75% proved).
+ * Its `_createStakeToken` builds the name, symbol and creation data as strings in memory (the Prover's memory
+ * partitioning and pointer analysis fail there) before the proxy factory calls.
+ *
+ * `_createStakeToken` is NONDET. Its external calls (underlying name and symbol, proxy factory) are already NONDET
+ * (above), dropping its revert on a zero underlying only adds executions, and its one storage write is
+ * `stakeTokens.add(token)`: the set's length and element slots and its position mapping, all rooted at the
+ * UmbrellaStkManager ERC-7201 slot (0xd011...4200). The offsets live under the UmbrellaConfigurationV4 root
+ * (0x79ae...b900) and the escrow shares under the AvanaUmbrella root (0xd35d...8b00), each behind keccak mapping keys,
+ * so that write cannot reach them (the same keccak non-collision every mapping rule here relies on). The summary drops
+ * only that write, so it is sound for offsets and escrow shares; `createStakeTokens` is its only caller, so it acts
+ * only in `stakeTokenCreationKeepsOffsetAndEscrow`.
  *
  * Timestamps: `readyAt` is a uint40 (`uint40(block.timestamp + COVERAGE_NOTICE)`), so the scheduling rules assume
  * block.timestamp + COVERAGE_NOTICE fits in a uint40 (until about the year 36800).
@@ -48,6 +65,8 @@ methods {
     function _.previewRemoveByShares(uint256, uint256 shares) external => sharesValue(shares) expect uint256;
     // See the header: keeps the escrow read in setDeficitOffset resolved.
     function UmbrellaConfigurationV4._getTotalDeficitOffset(address, uint256) internal returns (uint256) => NONDET;
+    // See the header: stake-token creation through the proxy factory; drops only the stake-token set write.
+    function UmbrellaStkManager._createStakeToken(IUmbrellaStkManager.StakeTokenSetup calldata) internal returns (address) => NONDET;
     // Every other external call: see the header. Allowed by check-methods.py UNRESOLVED_NONDET.
     unresolved external in _._ => DISPATCH [] default NONDET;
 }
@@ -73,7 +92,12 @@ definition offsetPayDown(method f) returns bool =
     || f.selector == sig:settle(address, uint256, address).selector
     || f.selector == sig:executeDeficitOffsetReduction(address, uint256, address).selector;
 
-rule escrowMovesOnlyThroughItsPaths(method f, address hub, uint256 assetId) filtered { f -> !f.isView } {
+definition stakeTokenCreation(method f) returns bool =
+    f.selector == sig:createStakeTokens(IUmbrellaStkManager.StakeTokenSetup[]).selector;
+
+rule escrowMovesOnlyThroughItsPaths(method f, address hub, uint256 assetId)
+    filtered { f -> !f.isView && !stakeTokenCreation(f) }
+{
     env e;
     calldataarg args;
     transientStorageEmpty();
@@ -82,13 +106,27 @@ rule escrowMovesOnlyThroughItsPaths(method f, address hub, uint256 assetId) filt
     assert getEscrowShares(hub, assetId) != before => escrowPath(f);
 }
 
-rule offsetFallsOnlyByCoverageOrNotice(method f, address hub, uint256 assetId, address spoke) filtered { f -> !f.isView } {
+rule offsetFallsOnlyByCoverageOrNotice(method f, address hub, uint256 assetId, address spoke)
+    filtered { f -> !f.isView && !stakeTokenCreation(f) }
+{
     env e;
     calldataarg args;
     transientStorageEmpty();
     uint256 before = getDeficitOffset(hub, assetId, spoke);
     f(e, args);
     assert getDeficitOffset(hub, assetId, spoke) < before => offsetPayDown(f);
+}
+
+/// The `createStakeTokens` instance of the two rules above, with equality; see the header for the summary.
+rule stakeTokenCreationKeepsOffsetAndEscrow(address hub, uint256 assetId, address spoke) {
+    env e;
+    calldataarg args;
+    transientStorageEmpty();
+    uint256 offsetBefore = getDeficitOffset(hub, assetId, spoke);
+    uint256 escrowBefore = getEscrowShares(hub, assetId);
+    createStakeTokens(e, args);
+    assert getDeficitOffset(hub, assetId, spoke) == offsetBefore;
+    assert getEscrowShares(hub, assetId) == escrowBefore;
 }
 
 rule offsetIncreaseFitsTheEscrow(address hub, uint256 assetId, address spoke, uint256 newOffset) {

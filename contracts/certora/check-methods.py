@@ -91,6 +91,9 @@ INTERNAL_SUMMARIES = {
     "LPPriceMath.sqrtPriceX96": OVER_APPROXIMATION,
     # The covered-Spoke offset sum as NONDET, so the Prover resolves the escrow read after it (AvanaUmbrella.spec).
     "UmbrellaConfigurationV4._getTotalDeficitOffset": OVER_APPROXIMATION,
+    # Stake-token creation as NONDET: its external calls are NONDET already and its one write, the stake-token set in
+    # the UmbrellaStkManager namespace, is storage no AvanaUmbrella rule reads (argued in the spec header).
+    "UmbrellaStkManager._createStakeToken": "AvanaUmbrella.spec",
 }
 
 # Specs verified by no conf: the contract whose interface their unqualified entries bind to.

@@ -28,7 +28,7 @@ CVL rules for the Avana core. Run locally in WSL; not run in CI. CI runs the met
 | `LiquidationModule` | LiquidationModuleHarness | Unwind sizing, payout split, remainder of an emptied account to the fee recipient, settlement of every borrowed reserve | 14 |
 | `PlatformFlow` | AaveAdapter | Supply backed by credit; pledge, borrow, repay, release; pledge, borrow, liquidate, withdraw | 5 |
 | `Hub` | Aave V4 HubInstance (`a3ef63e`) | Vault-token asset: added assets equal added shares | 2 |
-| `AvanaUmbrella` | AvanaUmbrella | Escrowed offset paths, offset falls only by coverage or notice, increase within the escrow, notice on reductions and withdrawals, offset manager authority | 8 |
+| `AvanaUmbrella` | AvanaUmbrella | Escrowed offset paths, offset falls only by coverage or notice, stake-token creation keeps offsets and escrow, increase within the escrow, notice on reductions and withdrawals, offset manager authority | 9 |
 
 Shared models in `specs/setup/`: `AuthorityModel` (AccessManager decisions), `Erc20Model` (standard ERC-20 tokens), `TransientModel` (empty transient storage at rule start). Harnesses live in `test/utils/harness/`.
 
