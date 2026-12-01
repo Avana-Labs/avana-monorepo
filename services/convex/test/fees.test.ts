@@ -5,7 +5,7 @@
 // the chain's gas price and native price.
 
 import { describe, expect, it } from "vitest";
-import { type AmountBasis, DEFAULT_FEE_RULES, DIRECTION, FEE_ACTIONS, type FeeRules, feeBpsFor, LP_VALUE_ACTIONS, lpValueFee, MAX_FEE_BPS, quoteFee, tenureDiscountBps } from "../convex/lib/fees.ts";
+import { type AmountBasis, DEFAULT_FEE_RULES, DIRECTION, FEE_ACTIONS, type FeeRules, feeBpsFor, LP_VALUE_ACTIONS, lpValueFee, MAX_FEE_BPS, PER_TOKEN_ACTIONS, quoteFee, quotePerToken, tenureDiscountBps } from "../convex/lib/fees.ts";
 
 // 200,000 gas at 20 gwei base + 1 gwei tip, ETH at $3,000.
 const gas = { gasUnits: 200_000n, baseFeeWei: 20_000_000_000n, priorityFeeWei: 1_000_000_000n, l1FeeWei: 0n, nativeUsd8: 300_000_000_000n };
@@ -35,8 +35,8 @@ describe("frontend fee defaults", () => {
     }
   });
 
-  it("uses the USD-value basis for pledge, withdraw collateral and LP fee claims only", () => {
-    expect([...LP_VALUE_ACTIONS].sort()).toEqual(["claimFees", "pledge", "withdrawCollateral"]);
+  it("uses the USD-value basis for pledge and withdraw collateral only", () => {
+    expect([...LP_VALUE_ACTIONS].sort()).toEqual(["pledge", "withdrawCollateral"]);
   });
 
   it("puts the fee first for a paying action and last for a receiving one", () => {
@@ -54,9 +54,18 @@ describe("frontend fee defaults", () => {
 
   it("charges Umbrella stake, unstake and reward claims on the amount, and an LP fee claim on its USD value", () => {
     for (const action of ["stake", "unstake", "claimRewards"] as const) expect(quoteFee(DEFAULT_FEE_RULES, { action, basis: amount(usdc(2_000)), gas }).feeAmount, action).toBe(usdc(2));
-    // $120 of fees in two pool tokens: 0.12 USDC.
-    expect(quoteFee(DEFAULT_FEE_RULES, { action: "claimFees", basis: lpValue(120n * ONE), gas }).feeAmount).toBe(120_000n);
-    expect(() => quoteFee(DEFAULT_FEE_RULES, { action: "claimFees", basis: amount(usdc(1)), gas })).toThrow(/lpValue/);
+    expect(() => quoteFee(DEFAULT_FEE_RULES, { action: "claimFees", basis: lpValue(120n * ONE), gas })).toThrow(/amount/);
+  });
+
+  it("takes an LP fee claim's fee from each claimed token, in that token, gas counted once", () => {
+    // 120 USDC and 0.05 WETH ($3,000) claimed: 0.12 USDC and 0.00005 WETH, as the router's fees[2].
+    const [usdcFee, wethFee] = quotePerToken(DEFAULT_FEE_RULES, "claimFees", [amount(usdc(120)), amount(5n * 10n ** 16n, 300_000_000_000n, 18)], gas);
+    expect([usdcFee!.feeAmount, wethFee!.feeAmount]).toEqual([120_000n, 5n * 10n ** 13n]);
+    expect([usdcFee!.feeUsd, wethFee!.feeUsd]).toEqual([0.12, 0.15]);
+    expect(usdcFee!.gasWei).toBe(200_000n * 21_000_000_000n);
+    expect(wethFee!.gasWei).toBe(0n);
+    expect([...PER_TOKEN_ACTIONS]).toEqual(["claimFees"]);
+    expect(() => quotePerToken(DEFAULT_FEE_RULES, "borrow", [amount(usdc(1))], gas)).toThrow(/per token/);
   });
 });
 

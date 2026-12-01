@@ -8,7 +8,7 @@
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx, query } from "./_generated/server";
 import { explorerLinks } from "./lib/explorer.ts";
-import { swapContracts } from "./lib/swapContracts.ts";
+import { SWAP_VENUE_CONTRACTS, swapContracts } from "./lib/swapContracts.ts";
 import { chainSlug } from "./lib/format.ts";
 
 const lower = (x: string) => x.toLowerCase();
@@ -45,6 +45,8 @@ const deploymentArgs = {
   spokeOracles: v.optional(v.array(v.object({ spoke: addr, oracle: addr }))),
   // The manifest's `external` list as is ({ group, name, address, standIn }); the swap provider reads it.
   external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address: addr, standIn: v.boolean() }))),
+  // The manifest's routers (contracts/design/routers.md); absent before step 13 has run.
+  routers: v.optional(v.object({ borrowRouter: addr, actionRouter: addr, permit2: addr })),
   // The replaced core's addresses, which older callers (the web app's local seed) still pass; accepted and not stored.
   lens: v.optional(addr),
   marketRegistry: v.optional(addr),
@@ -66,6 +68,7 @@ type DeploymentArgs = {
   release: string;
   spokeOracles?: { spoke: string; oracle: string }[];
   external?: { group: string; name: string; address: string; standIn: boolean }[];
+  routers?: { borrowRouter: string; actionRouter: string; permit2: string };
 };
 
 async function write(ctx: MutationCtx, a: DeploymentArgs) {
@@ -95,6 +98,7 @@ async function write(ctx: MutationCtx, a: DeploymentArgs) {
     release: a.release,
     ...(a.spokeOracles ? { spokeOracles: a.spokeOracles.map((x) => ({ spoke: lower(x.spoke), oracle: lower(x.oracle) })) } : {}),
     ...(a.external ? { external: a.external.map((x) => ({ group: x.group, name: x.name, address: lower(x.address), standIn: x.standIn })) } : {}),
+    ...(a.routers ? { routers: { borrowRouter: lower(a.routers.borrowRouter), actionRouter: lower(a.routers.actionRouter), permit2: lower(a.routers.permit2) } } : {}),
   };
   const existing = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", a.chainId)).unique();
   if (existing) await ctx.db.replace(existing._id, row);
@@ -146,6 +150,7 @@ export function deploymentOfManifest(m: Json, settings: { explorerUrl: string; n
     release: m.release,
     ...(settings.spokeOracles ? { spokeOracles: settings.spokeOracles } : {}),
     external: m.external.map((e: Json) => ({ group: e.group, name: e.name, address: e.address, standIn: e.standIn })),
+    ...(m.routers ? { routers: { borrowRouter: m.routers.borrowRouter.address, actionRouter: m.routers.actionRouter.address, permit2: m.routers.permit2 } } : {}),
   };
 }
 
@@ -175,4 +180,21 @@ export const swapContractsOf = query({
     // The swap's front-end fee goes to the manifest's feeRecipient.
     return d ? { ...swapContracts(d.chainId, d.nativeUsdFeed, d.external ?? []), feeRecipient: d.feeRecipient ?? null } : null;
   },
+});
+
+/**
+ * The Avana routers of every served chain (`{ chainId, borrowRouter, actionRouter, permit2, v4Quoter }`): the app sends
+ * each action as one call to one of them, its front-end fee inside the call. `v4Quoter` is the chain's Uniswap V4Quoter
+ * (null without one), which prices the multi-hop legs of a Loop that borrows GHO. A chain whose manifest has no routers
+ * is left out.
+ */
+const routeQuoter = (external: readonly { group: string; name: string; address: string }[]) =>
+  external.find((e) => e.group === SWAP_VENUE_CONTRACTS["uniswap-v4"].group && e.name === SWAP_VENUE_CONTRACTS["uniswap-v4"].quoter)?.address ?? null;
+
+export const routers = query({
+  args: {},
+  handler: async (ctx) =>
+    (await ctx.db.query("deployments").collect()).flatMap((d) =>
+      d.routers ? [{ chainId: d.chainId, ...d.routers, v4Quoter: routeQuoter(d.external ?? []) }] : [],
+    ),
 });

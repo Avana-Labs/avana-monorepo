@@ -23,6 +23,21 @@ describe("deploymentOfManifest", () => {
     expect(d.feeRecipient).toBe(m.feeRecipient);
   });
 
+  it("records the routers when the manifest has them, and none before step 13", () => {
+    const m = sampleManifest();
+    expect(deploymentOfManifest(JSON.parse(JSON.stringify(m)), settings).routers).toBeUndefined();
+    const imm = (address: string) => ({ address, codeHash: "0x00", startBlock: 1, artifact: null });
+    const withRouters = {
+      ...m,
+      routers: { borrowRouter: imm("0x00000000000000000000000000000000000000b1"), actionRouter: imm("0x00000000000000000000000000000000000000a1"), permit2: "0x000000000022d473030f116ddee9f6b43ac78ba3", feeSource: m.avana.integrations[0]!.riskModule.address, swapRouters: [] },
+    };
+    expect(deploymentOfManifest(JSON.parse(JSON.stringify(withRouters)), settings).routers).toEqual({
+      borrowRouter: "0x00000000000000000000000000000000000000b1",
+      actionRouter: "0x00000000000000000000000000000000000000a1",
+      permit2: "0x000000000022d473030f116ddee9f6b43ac78ba3",
+    });
+  });
+
   it("refuses a manifest of the replaced schema", () => {
     expect(() => deploymentOfManifest({ ...sampleManifest(), schemaVersion: 1 }, settings)).toThrow(/schema 1/);
   });

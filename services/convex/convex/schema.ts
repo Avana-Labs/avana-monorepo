@@ -65,6 +65,8 @@ export default defineSchema({
     spokeOracles: v.optional(v.array(v.object({ spoke: address, oracle: address }))),
     /** The manifest's `external` list: third-party contracts (swap venues, tokens, feeds) by group and name. */
     external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address, standIn: v.boolean() }))),
+    /** The manifest's `routers` (step 13): every app action is one call to one of them, with Permit2 for its pulls. */
+    routers: v.optional(v.object({ borrowRouter: address, actionRouter: address, permit2: address })),
   }).index("by_chain", ["chainId"]),
 
   /** One row per (chain, Hub): label, tier, its Lend and CDP Spokes and lend assets. Its totals are its `hubAssets`. */

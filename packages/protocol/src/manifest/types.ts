@@ -158,4 +158,20 @@ export interface ReleaseManifest {
   readonly external: readonly External[];
   /** The chain's Uniswap v4 PoolManager (third-party, `artifact` null); present only with a Uniswap v4 integration. */
   readonly uniswapV4?: { readonly poolManager: Immutable };
+  /**
+   * The two routers every app action goes through, the fee inside the same call (contracts/design/routers.md), from
+   * step 13's routers.json; absent before that step has run.
+   */
+  readonly routers?: Routers;
+}
+
+export interface Routers {
+  readonly borrowRouter: Immutable;
+  readonly actionRouter: Immutable;
+  /** Uniswap's Permit2, through which both routers pull the wallet's tokens and its fee. */
+  readonly permit2: Address;
+  /** The RiskModule whose `feeRecipient` receives every router fee (`FEE_SOURCE`). */
+  readonly feeSource: Address;
+  /** The swap routers the action router may call (config `routers.swapRouters`, each on its allowlist). */
+  readonly swapRouters: readonly Address[];
 }

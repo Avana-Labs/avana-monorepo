@@ -6,6 +6,8 @@ export { aaveAdapterAbi } from "./aaveAdapter.ts";
 export { aaveV4HubAbi } from "./aaveV4Hub.ts";
 export { aaveV4SpokeAbi } from "./aaveV4Spoke.ts";
 export { accessManagerAbi } from "./accessManager.ts";
+export { avanaActionRouterAbi } from "./avanaActionRouter.ts";
+export { avanaBorrowRouterAbi } from "./avanaBorrowRouter.ts";
 export { flashLiquidatorAbi } from "./flashLiquidator.ts";
 export { flashloanRepayAbi } from "./flashloanRepay.ts";
 export { liquidationModuleAbi } from "./liquidationModule.ts";
@@ -20,6 +22,8 @@ export const ABI_ARTIFACTS = {
   aaveV4HubAbi: "IHub",
   aaveV4SpokeAbi: "ISpoke",
   accessManagerAbi: "IAccessManager",
+  avanaActionRouterAbi: "IAvanaActionRouter",
+  avanaBorrowRouterAbi: "IAvanaBorrowRouter",
   flashLiquidatorAbi: "IFlashLiquidator",
   flashloanRepayAbi: "IFlashloanRepay",
   liquidationModuleAbi: "ILiquidationModule",
@@ -30,4 +34,4 @@ export const ABI_ARTIFACTS = {
 } as const;
 
 /** keccak256 of the canonical JSON of every ABI above; the release manifest's abiHash must equal it (TEST-149). */
-export const ABI_HASH = "0x697f35be196789d7b487381a84f27215f0d2831753083e2ceb7dba0194039a21" as const;
+export const ABI_HASH = "0xca83c9814c76b913f95e14c75110bbedcdc3cd9023761526b126b4c97abc1be6" as const;

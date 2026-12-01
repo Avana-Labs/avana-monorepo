@@ -7,7 +7,7 @@
 // deployer's renunciation replayed from its role events.
 
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { type Address, type Hex, type PublicClient, getAddress, parseAbi, parseAbiItem } from "viem";
 import { riskModuleAbi } from "../abis/index.ts";
 import { codeHash, getLogsChunked, implementationOf } from "./chain.ts";
@@ -41,12 +41,18 @@ async function managerRoles(client: PublicClient, manager: Address, fromBlock: n
   return holders;
 }
 
+type Span = { start: number; length: number };
+/** An external library the runtime code links: its artifact (`<File>.sol:<Library>`) and where its address sits. */
+type Link = { artifact: string; start: number };
+
 /**
- * Runtime code of the release artifact with every immutable position masked (Foundry `immutableReferences`).
+ * Runtime code of the release artifact with every immutable position and every linked library address masked (Foundry
+ * `immutableReferences`, `linkReferences`), and the links. A library's own address guard (`PUSH20 <address> ADDRESS EQ`,
+ * zero in the artifact, filled at deployment) is masked too.
  * `artifact` is `<File>.sol:<Contract>` in contracts/out, or `<build>:<File>.sol:<Contract>` with build `out-aave` or
  * `liquidator` (packages/liquidator/out).
  */
-function artifactRuntime(contractsDir: string, artifact: string): { code: string; masks: { start: number; length: number }[] } | null {
+function artifactRuntime(contractsDir: string, artifact: string): { code: string; masks: Span[]; links: Link[] } | null {
   const parts = artifact.split(":");
   const [build, file, name] = parts.length === 3 ? parts : ["out", ...parts];
   const outDir = build === "liquidator" ? join(contractsDir, "..", "packages", "liquidator", "out") : join(contractsDir, build!);
@@ -54,13 +60,19 @@ function artifactRuntime(contractsDir: string, artifact: string): { code: string
   // A contract another compiler profile also builds has one artifact per profile; the default one is `.default.json`.
   const path = [join(dir, `${name}.json`), join(dir, `${name}.default.json`)].find(existsSync);
   if (!path) return null;
-  const a = JSON.parse(readFileSync(path, "utf8")) as {
-    deployedBytecode: { object: string; immutableReferences?: Record<string, { start: number; length: number }[]> };
-  };
-  return { code: a.deployedBytecode.object.replace(/^0x/, ""), masks: Object.values(a.deployedBytecode.immutableReferences ?? {}).flat() };
+  const d = (JSON.parse(readFileSync(path, "utf8")) as {
+    deployedBytecode: { object: string; immutableReferences?: Record<string, Span[]>; linkReferences?: Record<string, Record<string, Span[]>> };
+  }).deployedBytecode;
+  const code = d.object.replace(/^0x/, "").toLowerCase();
+  const links = Object.entries(d.linkReferences ?? {}).flatMap(([source, libs]) =>
+    Object.entries(libs).flatMap(([lib, spans]) => spans.map((sp) => ({ artifact: `${basename(source)}:${lib}`, start: sp.start }))),
+  );
+  const masks = [...Object.values(d.immutableReferences ?? {}).flat(), ...links.map((l) => ({ start: l.start, length: 20 }))];
+  if (/^73(00){20}3014/.test(code)) masks.push({ start: 1, length: 20 });
+  return { code, masks, links };
 }
 
-function mask(code: string, masks: { start: number; length: number }[]): string {
+function mask(code: string, masks: Span[]): string {
   const chars = code.split("");
   for (const m of masks) for (let i = m.start * 2; i < (m.start + m.length) * 2; i++) chars[i] = "0";
   return chars.join("");
@@ -69,6 +81,13 @@ function mask(code: string, masks: { start: number; length: number }[]): string 
 const GETTERS = ["LP_VAULT", "RISK_MODULE", "LIQUIDATION_MODULE", "ADAPTER", "POOL", "OPERATOR"] as const;
 const GETTER_ABI = parseAbi(GETTERS.map((n) => `function ${n}() view returns (address)`));
 const AUTHORITY = parseAbi(["function authority() view returns (address)"]);
+/** The router reads verify checks (IAvanaRouter); `targetKind` is the allowlist entry, 0 for none. */
+const ROUTER_ABI = parseAbi([
+  "function FEE_SOURCE() view returns (address)",
+  "function PERMIT2() view returns (address)",
+  "function MAX_FEE_BPS() view returns (uint256)",
+  "function targetKind(address target) view returns (uint8)",
+]);
 
 export async function verifyManifest(m: ReleaseManifest, client: PublicClient, contractsDir: string): Promise<Check[]> {
   const checks: Check[] = [];
@@ -84,9 +103,28 @@ export async function verifyManifest(m: ReleaseManifest, client: PublicClient, c
     if (!x.artifact) return;
     const ref = artifactRuntime(contractsDir, x.artifact);
     if (!ref) return add(`release bytecode ${label}`, "pending", `artifact ${x.artifact} not in this build`);
-    const code = ((await client.getCode({ address: x.address })) ?? "0x").replace(/^0x/, "");
+    const code = ((await client.getCode({ address: x.address })) ?? "0x").replace(/^0x/, "").toLowerCase();
     const ok = code.length === ref.code.length && mask(code, ref.masks) === mask(ref.code, ref.masks);
-    add(`release bytecode ${label}`, ok, `${x.artifact}, ${ref.masks.length} immutable positions masked`);
+    add(`release bytecode ${label}`, ok, `${x.artifact}, ${ref.masks.length} immutable and library positions masked`);
+    if (!ok) return;
+    // Each linked library: one address per library, holding that library's release code.
+    const linked = new Map<string, string>();
+    for (const l of ref.links) {
+      const at = `0x${code.slice(l.start * 2, (l.start + 20) * 2)}`;
+      const seen = linked.get(l.artifact);
+      if (seen !== undefined && seen !== at) return add(`release bytecode ${label} links ${l.artifact}`, false, `${seen} and ${at}`);
+      linked.set(l.artifact, at);
+    }
+    for (const [lib, at] of linked) {
+      const libRef = artifactRuntime(contractsDir, lib);
+      if (!libRef) {
+        add(`release bytecode ${label} library ${lib}`, "pending", `artifact ${lib} not in this build`);
+        continue;
+      }
+      const libCode = ((await client.getCode({ address: getAddress(at) })) ?? "0x").replace(/^0x/, "").toLowerCase();
+      const libOk = libCode.length === libRef.code.length && mask(libCode, libRef.masks) === mask(libRef.code, libRef.masks);
+      add(`release bytecode ${label} library ${lib}`, libOk, at);
+    }
   };
 
   await compare("Avana AccessManager", m.avana.accessManager);
@@ -137,6 +175,25 @@ export async function verifyManifest(m: ReleaseManifest, client: PublicClient, c
     add(`${tag} active`, r.active ? true : "pending", r.active ? "" : "activated by 09_ListMarkets activate, not run yet");
     const pair = await client.readContract({ address: x.riskModule.address, abi: riskModuleAbi, functionName: "marketsOf", args: [mk.pool] });
     add(`${tag} pool's ${mk.kind} market`, (mk.kind === "full-range" ? pair.fullRange : pair.customRange) === BigInt(mk.marketId));
+  }
+  // Routers: code, the fee source (one of the manifest's RiskModules), Permit2, the 25 bps cap and the swap allowlist.
+  if (m.routers) {
+    const r = m.routers;
+    const riskModules = m.avana.integrations.map((x) => x.riskModule.address);
+    for (const [label, router] of [["AvanaBorrowRouter", r.borrowRouter], ["AvanaActionRouter", r.actionRouter]] as const) {
+      await compare(label, router);
+      const get = (functionName: "FEE_SOURCE" | "PERMIT2" | "MAX_FEE_BPS") => client.readContract({ address: router.address, abi: ROUTER_ABI, functionName }).catch(() => null);
+      const source = await get("FEE_SOURCE");
+      add(`${label} FEE_SOURCE`, typeof source === "string" && same(source, r.feeSource) && riskModules.some((a) => same(a, source)), String(source));
+      const permit2 = await get("PERMIT2");
+      add(`${label} PERMIT2`, typeof permit2 === "string" && same(permit2, r.permit2), String(permit2));
+      const cap = await get("MAX_FEE_BPS");
+      add(`${label} MAX_FEE_BPS`, cap === 25n, String(cap));
+    }
+    for (const swap of r.swapRouters) {
+      const kind = await client.readContract({ address: r.actionRouter.address, abi: ROUTER_ABI, functionName: "targetKind", args: [swap] }).catch(() => null);
+      add(`AvanaActionRouter allows swap router ${swap}`, typeof kind === "number" && kind !== 0, String(kind));
+    }
   }
   for (const u of [...m.aave.hubs, ...m.aave.borrowSpokes, ...m.aave.lendSpokes, m.aave.v3Pool]) {
     add(`ERC-1967 implementation ${u.address}`, (await implementationOf(client, u.address)) === u.implementation || u.implementation === u.address, u.implementation);

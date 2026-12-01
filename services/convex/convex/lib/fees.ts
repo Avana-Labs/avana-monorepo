@@ -3,17 +3,18 @@
 // The frontend fee and the total shown before signing (Q-409). The app charges 10 bps on every app action that moves
 // value: supply, withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage (also Loop's
 // reduce leverage), swap, loop (on the total borrowed, in the debt token), close (on the debt repaid), Umbrella stake,
-// unstake and reward claims, and LP fee claims (on the USD value claimed, in the market's debt stablecoin). Never above
-// MAX_FEE_BPS, the 25 bps ceiling of the listing ARFC. Free: actions that move no tokens (Umbrella's cooldown, a points
-// redemption) and keeper liquidations, which are not app actions. No
-// contract charges a fee (Q-231): the app adds one ERC-20 transfer to the action's batch (EIP-5792 `wallet_sendCalls`,
-// or a smart account's multicall), so the fee and the action succeed or fail together. The transfer goes to the
-// ParameterStore's `feeRecipient`, which the app reads on chain before building the batch (never from Convex or the
-// manifest); it is the same timelocked address that receives the liquidation fee share. The app simulates the batch,
-// and if the fee transfer would revert (a token that blocklists `feeRecipient`, for example), it drops the fee leg and
-// sends the action alone. The rules live in Convex (`feeConfig`); this module is the one place that turns them into
-// amounts, and the app calls the same function to build the transfer, so the amount shown is the amount sent. The
-// gas estimate is the simulation of the whole batch, fee transfer included.
+// unstake and reward claims, and LP fee claims (on each claimed token, in that token). Free: actions that move no
+// tokens (Umbrella's cooldown, a points redemption) and keeper liquidations, which are not app actions.
+//
+// Router model (Q-231, contracts/design/routers.md): every app action is one call to AvanaBorrowRouter or
+// AvanaActionRouter, signed by the wallet that acts, with the fee inside the same call. The fee is an amount the wallet
+// signs (a Permit2 transfer leg or an approval the router pulls); the router forwards it to the `feeRecipient` its
+// `FEE_SOURCE` RiskModule names (the same timelocked address that receives the liquidation fee share) and reverts above
+// `MAX_FEE_BPS` = 25 bps of the action's basis as the router measures it on chain, so the 25 bps ceiling of the listing
+// ARFC is enforced by the contract, not only by these rules. The fee and the action succeed or fail together; a direct
+// contract call outside the routers pays none. The rules live in Convex (`feeConfig`, never above the same 25 bps);
+// this module is the one place that turns them into amounts, and the app passes the same figure as the router call's
+// `fee`, so the amount shown is the amount sent. The gas estimate is the simulation of the router call.
 
 export type FeeAction =
   | "supply"
@@ -79,9 +80,16 @@ export const DIRECTION: Readonly<Record<FeeAction, "pay" | "receive">> = {
 
 /**
  * Actions whose basis is a USD value paid in the market's debt stablecoin: pledge and withdraw collateral (the
- * position's oracle value) and LP fee claims (the claimed fees' value, which come in two pool tokens).
+ * position's oracle value; the router caps it at 25 bps of the credit's oracle value).
  */
-export const LP_VALUE_ACTIONS: ReadonlySet<FeeAction> = new Set<FeeAction>(["pledge", "withdrawCollateral", "claimFees"]);
+export const LP_VALUE_ACTIONS: ReadonlySet<FeeAction> = new Set<FeeAction>(["pledge", "withdrawCollateral"]);
+
+/**
+ * Actions charged once per token: an LP fee claim takes the fee from each claimed token in that token
+ * (`AvanaBorrowRouter.collectFees`' `fees[2]`, each capped at 25 bps of that token collected). Quote each token with the
+ * amount basis (`quotePerToken`).
+ */
+export const PER_TOKEN_ACTIONS: ReadonlySet<FeeAction> = new Set<FeeAction>(["claimFees"]);
 
 export interface FeeRules {
   readonly enabled: boolean;
@@ -118,7 +126,7 @@ export interface AmountBasis {
   readonly priceUsd8: bigint;
 }
 
-/** Basis of pledge, withdraw collateral and LP fee claims: a USD value, fee paid in the debt stablecoin. */
+/** Basis of pledge and withdraw collateral: a USD value, fee paid in the debt stablecoin. */
 export interface LpValueBasis {
   readonly kind: "lpValue";
   /** The position's LPOracle value as Lens reports it, USD with 8 decimals. */
@@ -252,3 +260,14 @@ export function quoteFee(rules: FeeRules, q: FeeQuoteInput): FeeQuote {
 
 /** Rules in force until a `feeConfig` row is written: 10 bps on every app action, no exemptions, no USD cap. */
 export const DEFAULT_FEE_RULES: FeeRules = { enabled: true, defaultBps: 10, actionBps: {}, exemptActions: [], maxFeeUsd: null };
+
+/**
+ * The fee of an action charged once per token (an LP fee claim): one amount-basis quote per claimed token, each in that
+ * token, e.g. 10 bps of 120 USDC and of 0.05 WETH claimed is 0.12 USDC and 0.00005 WETH. Gas is counted once, on the
+ * first token's quote; the router call carries both amounts.
+ */
+export function quotePerToken(rules: FeeRules, action: FeeAction, bases: readonly AmountBasis[], gas: GasInputs): FeeQuote[] {
+  if (!PER_TOKEN_ACTIONS.has(action)) throw new Error(`${action} is not charged per token`);
+  const noGas: GasInputs = { ...gas, gasUnits: 0n, l1FeeWei: 0n };
+  return bases.map((basis, i) => quoteFee(rules, { action, basis, gas: i === 0 ? gas : noGas }));
+}

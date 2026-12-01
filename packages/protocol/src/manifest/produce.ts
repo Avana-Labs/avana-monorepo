@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Release manifest producer: reads what the step 9 deploy scripts wrote (contracts/deployments-local/<network>/:
-// avana.json from 03_DeployAvana, markets.json from 09_ListMarkets, and aave.json / world.json on test networks), the network's inputs (contracts/script/deploy/config/<network>.json) and
+// avana.json from 03_DeployAvana, markets.json from 09_ListMarkets, routers.json from 13_DeployRouters when it has run,
+// and aave.json / world.json on test networks), the network's inputs (contracts/script/deploy/config/<network>.json) and
 // the Foundry broadcast receipts, then reads every code hash, the tokens, reserve IDs and feeds of each market and the
 // keeper registry from the chain, and writes a manifest that validates against schema.ts.
 
@@ -11,7 +12,7 @@ import { type Address, type Hex, type PublicClient, getAddress, parseAbi, zeroAd
 import { ABI_HASH, lpOracleAbi, lpVaultAbi, riskModuleAbi } from "../abis/index.ts";
 import { broadcastBlocks, codeHash, firstBlockWithCode, implementationOf } from "./chain.ts";
 import { validate } from "./schema.ts";
-import type { DebtReserve, External, FlashLiquidator, Immutable, Integration, Market, ReleaseManifest, Upgradeable } from "./types.ts";
+import type { DebtReserve, External, FlashLiquidator, Immutable, Integration, Market, ReleaseManifest, Routers, Upgradeable } from "./types.ts";
 
 export interface ProduceOptions {
   readonly client: PublicClient;
@@ -187,6 +188,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
   // The top-up wallet as 11_FundKeepers reads it: KEEPER_TOPUP_WALLET when set, else the config's keeperTopUp.wallet.
   const topUpWallet = process.env.KEEPER_TOPUP_WALLET || (at(config, "keeperTopUp.wallet") as string | undefined);
   const uniswapV4 = await uniswapV4PoolManager(client, integrations, imm);
+  const routers = has("routers") ? await deployedRouters(outputs("routers"), config, outputs, imm) : null;
   const gov = (k: string) => cfgAddr(`governance.${k}`);
 
   const manifest: ReleaseManifest = {
@@ -231,6 +233,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
     },
     external,
     ...(uniswapV4 ? { uniswapV4 } : {}),
+    ...(routers ? { routers } : {}),
   };
   const errors = validate(manifest);
   if (errors.length > 0) throw new Error(`produced manifest fails the schema:\n${errors.map((e) => `  ${e.path}: ${e.message}`).join("\n")}`);
@@ -354,4 +357,24 @@ async function uniswapV4PoolManager(
     poolManager = pm;
   }
   return poolManager ? { poolManager: await imm(poolManager, null) } : null;
+}
+
+/**
+ * Both routers from routers.json (13_DeployRouters), their Permit2 and fee source, and the swap routers the config puts
+ * on the action router's allowlist (`routers.swapRouters`, literal or `$<file>:<path>` references).
+ */
+async function deployedRouters(
+  out: Json,
+  config: Json,
+  outputs: (file: string) => Json,
+  imm: (a: unknown, artifact: string | null) => Promise<Immutable>,
+): Promise<Routers> {
+  const swaps = ((at(config, "routers.swapRouters") as unknown[]) ?? []).map((v) => resolveAddress(v, outputs));
+  return {
+    borrowRouter: await imm(out.borrowRouter, art("AvanaBorrowRouter")),
+    actionRouter: await imm(out.actionRouter, art("AvanaActionRouter")),
+    permit2: getAddress(out.permit2 as string),
+    feeSource: getAddress(out.feeSource as string),
+    swapRouters: [...new Set(swaps)],
+  };
 }

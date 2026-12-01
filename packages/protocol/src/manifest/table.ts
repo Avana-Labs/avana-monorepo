@@ -36,6 +36,10 @@ export function contractTable(m: ReleaseManifest, explorer: string | undefined =
     imm(g, "FlashloanRepay", x.flashloanRepay);
     a.flashLiquidators.filter((f) => f.integrationId === x.integrationId).forEach((f) => imm(g, `FlashLiquidator (operator ${f.operator})`, f));
   }
+  if (m.routers) {
+    imm("Avana routers", "AvanaBorrowRouter", m.routers.borrowRouter);
+    imm("Avana routers", "AvanaActionRouter", m.routers.actionRouter);
+  }
   for (const mk of m.markets) {
     imm("Avana markets", `Vault token, market ${mk.marketId} (${mk.name})`, mk.vaultToken);
     imm("Avana markets", `LPOracle, market ${mk.marketId} (${mk.name})`, mk.lpOracle);
