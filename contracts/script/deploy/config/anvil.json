@@ -826,6 +826,22 @@
         "fee": 100,
         "tickSpacing": 1,
         "usd": 1000000
+      },
+      {
+        "name": "GHO-USDC-v4-100",
+        "a": "GHO",
+        "b": "USDC",
+        "fee": 100,
+        "tickSpacing": 1,
+        "usd": 4000000
+      },
+      {
+        "name": "GHO-USDT-v4-100",
+        "a": "GHO",
+        "b": "USDT",
+        "fee": 100,
+        "tickSpacing": 1,
+        "usd": 2000000
       }
     ]
   },
@@ -868,7 +884,13 @@
         "decimals": 18,
         "priceSource": "$world:.feeds.GHO.primary",
         "drawCap": 10000000,
-        "bootstrapSupply": "20000000000000000000000000"
+        "bootstrapSupply": "20000000000000000000000000",
+        "rateModel": {
+          "optimalUsageBps": 9000,
+          "baseDrawnRateBps": 531,
+          "rateGrowthBeforeOptimalBps": 0,
+          "rateGrowthAfterOptimalBps": 6000
+        }
       },
       {
         "symbol": "USDC",
@@ -889,12 +911,16 @@
     ],
     "guardianRole": 502
   },
+  "routers": {
+    "swapRouters": ["$world:.uniswapV3SwapRouter", "$world:.slipstreamSwapRouter"]
+  },
   "loopHook": {
     "integrationId": 3,
     "universalRouter": "",
     "permit2": "$world:.permit2",
     "flashPool": "$world:.aaveV3Pool",
     "maxTempFeeBlockGap": 1,
+    "routedDebtAssets": ["$world:.tokens.GHO"],
     "pools": [
       {
         "name": "USDC-USDT-v4-loop",
@@ -924,9 +950,9 @@
         }
       },
       {
-        "name": "wstETH-WETH-v4-loop",
-        "tokens": ["$world:.tokens.wstETH", "$world:.tokens.WETH"],
-        "prices": [357000000000, 300000000000],
+        "name": "WETH-USDT-v4-loop",
+        "tokens": ["$world:.tokens.WETH", "$world:.tokens.USDT"],
+        "prices": [300000000000, 100000000],
         "tickSpacing": 4,
         "mode": "volatile",
         "volatile": {
@@ -2036,37 +2062,24 @@
         }
       },
       {
-        "name": "univ4-loop-wstETH-WETH",
+        "name": "univ4-loop-WETH-USDT",
         "integrationId": 3,
-        "spoke": "uniV4Correlated",
-        "pool": "wstETH-WETH-v4-loop",
+        "spoke": "uniV4Volatile",
+        "pool": "WETH-USDT-v4-loop",
         "generation": 0,
         "tickLower": 0,
         "tickUpper": 0,
-        "collateralFactorBps": 3400,
-        "maxLiquidationBonus": 10600,
+        "collateralFactorBps": 3000,
+        "maxLiquidationBonus": 10800,
         "collateralRisk": 0,
         "poolRiskFactorBps": 4000,
-        "slippageAllowanceBps": 230,
-        "slippageAllowanceMinBps": 40,
+        "slippageAllowanceBps": 300,
+        "slippageAllowanceMinBps": 50,
         "minPledgeUsd": "10",
         "marketUsdCap": "5000000",
         "topUpSliceUsd": "500000",
         "stressFloorUsd": "1",
         "routes": [
-          {
-            "token": "wstETH",
-            "asset": "GHO",
-            "depthThreshold": 5000000,
-            "primary": [
-              "wstETH-USDC-500",
-              "GHO-USDC-100"
-            ],
-            "backup": [
-              "wstETH-USDT-500",
-              "GHO-USDT-100"
-            ]
-          },
           {
             "token": "WETH",
             "asset": "GHO",
@@ -2075,34 +2088,45 @@
               "GHO-WETH-3000"
             ],
             "backup": [
-              "WETH-USDT-500",
+              "WETH-USDC-500",
+              "GHO-USDC-100"
+            ]
+          },
+          {
+            "token": "USDT",
+            "asset": "GHO",
+            "depthThreshold": 5000000,
+            "primary": [
               "GHO-USDT-100"
+            ],
+            "backup": [
+              "USDC-USDT-500",
+              "GHO-USDC-100"
             ]
           }
         ],
         "content": {
-          "slug": "uniswap-v4-loop-wsteth-weth",
-          "name": "wstETH/WETH Uniswap v4 Loop",
+          "slug": "uniswap-v4-loop-weth-usdt",
+          "name": "WETH/USDT Uniswap v4 Loop",
           "category": "crypto",
           "venueLabel": "Uniswap v4",
-          "description": "Borrow GHO against a wstETH/WETH liquidity position in the Uniswap v4 LoopHook pool with a dynamic fee.",
-          "longText": "A position in this pool is pledged as collateral through Avana's Uniswap v4 integration. The pool runs Avana's LoopHook, which admits liquidity only inside this market's band and lets the position's owner loop, deleverage or close it in one transaction. Swaps pay Uniswap Labs' VolatilePair dynamic fee, a resting spread that leans with each block's price move and charges in-block backruns. The position is held in Avana's LP vault and represented on Aave V4 by the market's vault token, which the Uniswap v4 CDP Spoke of the correlated Hub accepts as collateral. The position is valued from the Chainlink prices of both tokens, and the price of the Uniswap v3 pool of the same pair must agree with them within 0.5%.",
+          "description": "Borrow GHO against a WETH/USDT liquidity position in the Uniswap v4 LoopHook pool with a dynamic fee.",
+          "longText": "A position in this pool is pledged as collateral through Avana's Uniswap v4 integration. The pool runs Avana's LoopHook, which admits liquidity only inside this market's band and lets the position's owner loop, deleverage or close it in one transaction; a loop borrows GHO and swaps it into WETH and USDT by quoted routes. Swaps pay Uniswap Labs' VolatilePair dynamic fee, a resting spread that leans with each block's price move and charges in-block backruns. The position is held in Avana's LP vault and represented on Aave V4 by the market's vault token, which the Uniswap v4 CDP Spoke of the volatile Hub accepts as collateral. The position is valued from the Chainlink prices of both tokens, and the price of the Uniswap v3 pool of the same pair must agree with them within 1%.",
           "faqs": [
             {
               "question": "What do I pledge?",
-              "answer": "A Uniswap v4 liquidity position in the wstETH/WETH LoopHook pool with a dynamic fee. The market's vault token stands for it on Aave V4."
+              "answer": "A Uniswap v4 liquidity position in the WETH/USDT LoopHook pool with a dynamic fee. The market's vault token stands for it on Aave V4."
             },
             {
               "question": "What can I borrow?",
-              "answer": "GHO from the correlated Hub, up to 34% of the position's value."
+              "answer": "GHO from the volatile Hub, up to 30% of the position's value."
             },
             {
               "question": "How is the position valued?",
-              "answer": "From the Chainlink prices of both tokens and the position's liquidity and range. The price of the Uniswap v3 pool of the same pair must agree with the Chainlink prices within 0.5%."
+              "answer": "From the Chainlink prices of both tokens and the position's liquidity and range. The price of the Uniswap v3 pool of the same pair must agree with the Chainlink prices within 1%."
             }
           ]
-        },
-        "eModeLtvBps": 9300
+        }
       }
     ],
     "pools": {
@@ -2156,9 +2180,9 @@
         "tickSpacing": 4,
         "hooks": "$loop-hook:.hook"
       },
-      "wstETH-WETH-v4-loop": {
-        "currency0": "$loop-hook:.pools['wstETH-WETH-v4-loop'].currency0",
-        "currency1": "$loop-hook:.pools['wstETH-WETH-v4-loop'].currency1",
+      "WETH-USDT-v4-loop": {
+        "currency0": "$loop-hook:.pools['WETH-USDT-v4-loop'].currency0",
+        "currency1": "$loop-hook:.pools['WETH-USDT-v4-loop'].currency1",
         "fee": 8388608,
         "tickSpacing": 4,
         "hooks": "$loop-hook:.hook"

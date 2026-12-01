@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {AvanaRoles} from "../../../src/AvanaRoles.sol";
+import {IAvanaRouter} from "../../../src/interfaces/IAvanaRouter.sol";
 import {ILPVault} from "../../../src/interfaces/ILPVault.sol";
 import {ILoopHook} from "../../../src/interfaces/ILoopHook.sol";
 import {IRiskModule} from "../../../src/interfaces/IRiskModule.sol";
@@ -162,11 +163,33 @@ library AvanaAccess {
         s[0] = IUniswapV4Integration.revokeHook.selector;
     }
 
-    /// @notice The LoopHook's fee setters (StablePair and VolatilePair). The governance role (4 to 5 days).
+    /// @notice The LoopHook's fee setters (StablePair and VolatilePair) and its routed-debt-asset approval. The
+    /// governance role (4 to 5 days).
     function loopHookGovernanceSelectors() internal pure returns (bytes4[] memory s) {
-        s = new bytes4[](2);
+        s = new bytes4[](3);
         s[0] = ILoopHook.setStableFeeConfig.selector;
         s[1] = ILoopHook.setVolatileFeeConfig.selector;
+        s[2] = ILoopHook.setRoutedDebtAssetApproval.selector;
+    }
+
+    /// @notice The LoopHook's revoke-only `revokeRoutedDebtAsset`: the tighten role (12 hours for the Safe, at once for
+    /// the risk steward).
+    function loopHookTightenSelectors() internal pure returns (bytes4[] memory s) {
+        s = new bytes4[](1);
+        s[0] = ILoopHook.revokeRoutedDebtAsset.selector;
+    }
+
+    /// @notice A router's `setTarget` (both routers). The governance role (4 to 5 days).
+    function routerGovernanceSelectors() internal pure returns (bytes4[] memory s) {
+        s = new bytes4[](1);
+        s[0] = IAvanaRouter.setTarget.selector;
+    }
+
+    /// @notice A router's revoke-only `removeTarget` (both routers): the tighten role (12 hours for the Safe, at once for
+    /// the risk steward).
+    function routerTightenSelectors() internal pure returns (bytes4[] memory s) {
+        s = new bytes4[](1);
+        s[0] = IAvanaRouter.removeTarget.selector;
     }
 
     function _uintToString(

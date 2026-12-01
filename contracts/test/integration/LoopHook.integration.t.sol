@@ -217,7 +217,7 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
         bytes32 nft = _customRangeNft(60, 600);
         uint256 alice1 = token1.balanceOf(alice);
         ILoopExecutor.Step[] memory steps = new ILoopExecutor.Step[](1);
-        steps[0] = ILoopExecutor.Step(100e18, 0, 0, 0, 1);
+        steps[0] = ILoopExecutor.Step(100e18, 0, 0, 0, 1, _noLegs());
         ILoopExecutor.Limits memory limits =
             ILoopExecutor.Limits(100e18, 1e18, 1, SafeCast.toUint48(block.timestamp + 60));
         uint128 before = vault.getPosition(nft).liquidity;
@@ -235,7 +235,7 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
     function test_loop_topsUpAnOutOfRangeNftWithItsWholeLoanSwapped() public {
         bytes32 nft = _customRangeNft(-600, -60);
         ILoopExecutor.Step[] memory steps = new ILoopExecutor.Step[](1);
-        steps[0] = ILoopExecutor.Step(100e18, 100e18, 90e18, TickMath.getSqrtPriceAtTick(-600), 1);
+        steps[0] = ILoopExecutor.Step(100e18, 100e18, 90e18, TickMath.getSqrtPriceAtTick(-600), 1, _noLegs());
         ILoopExecutor.Limits memory limits =
             ILoopExecutor.Limits(100e18, 1e18, 1, SafeCast.toUint48(block.timestamp + 60));
         uint128 before = vault.getPosition(nft).liquidity;
@@ -251,7 +251,7 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
     /// @notice A one-token top-up of an NFT in range adds no liquidity, which the LPVault refuses.
     function test_loop_oneTokenTopUpOfAnInRangeNftFailsItsMinimum() public {
         ILoopExecutor.Step[] memory steps = new ILoopExecutor.Step[](1);
-        steps[0] = ILoopExecutor.Step(100e18, 0, 0, 0, 1);
+        steps[0] = ILoopExecutor.Step(100e18, 0, 0, 0, 1, _noLegs());
         vm.expectRevert(abi.encodeWithSelector(ILPVault.InvalidAmount.selector, position, 0));
         vm.prank(alice);
         adapter.loop(position, address(hook), MARKET, debtReserve, steps, _limits());
@@ -570,7 +570,7 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
     function test_unwind_refusesASwapWithNothingToSwap() public {
         bytes32 nft = _customRangeNft(60, 600);
         ILoopExecutor.Step[] memory steps = new ILoopExecutor.Step[](1);
-        steps[0] = ILoopExecutor.Step(100e18, 0, 0, 0, 1);
+        steps[0] = ILoopExecutor.Step(100e18, 0, 0, 0, 1, _noLegs());
         vm.prank(alice);
         adapter.loop(
             nft,
@@ -945,7 +945,7 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
         address otherAdapter = address(
             new LoopExecutor(
                 address(hook),
-                address(new AaveAdapter(address(risk))),
+                address(new AaveAdapter(address(risk), address(0))),
                 router,
                 IAllowanceTransfer(permit2),
                 address(flashPool)
@@ -1020,8 +1020,8 @@ abstract contract LoopHookIntegrationTest is LoopHookTestBase {
         for (uint256 i; i < stepCount; ++i) {
             uint128 swapAmount = uint128(uint256(borrow) * swapBps / 10_000);
             steps[i] = swapAmount == 0
-                ? ILoopExecutor.Step(borrow, 0, 0, 0, 1)
-                : ILoopExecutor.Step(borrow, swapAmount, 1, TickMath.getSqrtPriceAtTick(-6000), 1);
+                ? ILoopExecutor.Step(borrow, 0, 0, 0, 1, _noLegs())
+                : ILoopExecutor.Step(borrow, swapAmount, 1, TickMath.getSqrtPriceAtTick(-6000), 1, _noLegs());
         }
         ILoopExecutor.Limits memory limits =
             ILoopExecutor.Limits(type(uint256).max, 1e18, 1, SafeCast.toUint48(block.timestamp + 60));

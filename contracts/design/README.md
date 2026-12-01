@@ -12,6 +12,7 @@ What Avana Labs decided for each part of the contracts in `contracts/src`, and w
 | [liquidation.md](liquidation.md) | LiquidationModule | Partial in-kind liquidation, the fee size and the liquidation settings copied from Aave. |
 | [umbrella.md](umbrella.md) | AvanaUmbrella | Deficit coverage: escrowed Avana offset, then slashed supply-share stakers, settled in the liquidation. |
 | [periphery.md](periphery.md) | FlashloanRepay | Repay with collateral through an Aave V3 flash loan and a one-call withdraw allowance. |
+| [routers.md](routers.md) | AvanaBorrowRouter, AvanaActionRouter | Every app action as one call with one signature at most, the fee in the same transaction and capped at 25 bps on chain; no contract sets a fee (Q-231). |
 | [loop-hook.md](loop-hook.md) | LoopHook, LoopExecutor | Looping, deleveraging and closing a pledged Uniswap v4 NFT in one transaction; the approved-hook list and Uniswap Labs' StablePair and VolatilePair fees per pool. |
 | [integrations.md](integrations.md) | AMM parts | What each AMM part (Uniswap v2, v3, v4, Slipstream) adds to the shared LPVault base. |
 | [uniswap-v2.md](uniswap-v2.md) | UniswapV2Integration | Full range markets for Uniswap v2 LP tokens through an ERC-721 wrapper. |
@@ -20,7 +21,7 @@ Below the index: the end-to-end flows across contracts, then the protocol lifecy
 
 ## End-to-end flows
 
-Who calls what, in order. Per-contract detail is in the records indexed above.
+Who calls what, in order. Per-contract detail is in the records indexed above. The app sends each user step below as one call to `AvanaBorrowRouter` (Borrow and Loop) or `AvanaActionRouter` (Lend, Umbrella, swaps), which makes the call for the wallet with its approvals and fee in the same transaction ([routers.md](routers.md)).
 
 ```mermaid
 sequenceDiagram

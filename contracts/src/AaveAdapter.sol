@@ -9,11 +9,10 @@ import {IAaveAdapter} from "./interfaces/IAaveAdapter.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
 import {ILiquidationModule} from "./interfaces/ILiquidationModule.sol";
 import {ILoopExecutor} from "./interfaces/ILoopExecutor.sol";
-import {ILoopHook} from "./interfaces/ILoopHook.sol";
 import {IRiskModule} from "./interfaces/IRiskModule.sol";
-import {IUniswapV4Integration} from "./interfaces/IUniswapV4Integration.sol";
 import {IVaultToken} from "./interfaces/IVaultToken.sol";
 import {IWithdrawReceiver} from "./interfaces/IWithdrawReceiver.sol";
+import {AaveAdapterLogic} from "./libraries/AaveAdapterLogic.sol";
 import {AaveAdapterStorage} from "./libraries/AaveAdapterStorage.sol";
 import {AaveConfigLogic} from "./libraries/AaveConfigLogic.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -30,6 +29,9 @@ import {TransientSlot} from "@openzeppelin/contracts/utils/TransientSlot.sol";
 /// `mint`, `burn` and `addValidProxy`, and the Spokes must have it active as a position manager. It is the vault
 /// tokens' only valid proxy: tokens are minted to it and supplied for the account in the same call, and Aave sends
 /// withdrawn tokens back to it to burn. `multicall` batches calls with the caller kept as `msg.sender`.
+/// The wallet of a user call is its caller, or, when the caller is `ROUTER`, the address in the last 20 bytes of the
+/// calldata (ERC-2771's layout): the router names only its own caller there, so either way only a wallet acts for
+/// itself. Payers and recipients stay `msg.sender`: the router pays a repay or added liquidity and receives fees.
 contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransient, Multicall {
     using SafeERC20 for IERC20;
     using TransientSlot for *;
@@ -52,13 +54,18 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
     address public immutable override RISK_MODULE;
     /// @inheritdoc IAaveAdapter
     address public immutable override LP_VAULT;
+    /// @inheritdoc IAaveAdapter
+    address public immutable override ROUTER;
 
-    /// @dev Reads the LPVault from the RiskModule. Reverts `InvalidAddress` for a zero RiskModule.
+    /// @dev Reads the LPVault from the RiskModule. Reverts `InvalidAddress` for a zero RiskModule. `router` may be zero
+    /// (no router).
     constructor(
-        address riskModule
+        address riskModule,
+        address router
     ) {
         if (riskModule == address(0)) revert InvalidAddress(riskModule);
         RISK_MODULE = riskModule;
+        ROUTER = router;
         LP_VAULT = IRiskModule(riskModule).LP_VAULT();
         if (LP_VAULT == address(0)) revert InvalidAddress(LP_VAULT);
     }
@@ -76,13 +83,14 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         if (marketId == 0) revert NoMarketFits(pool, tickLower, tickUpper);
         IRiskModule.Market memory m = IRiskModule(RISK_MODULE).getMarket(marketId);
         if (!m.active) revert MarketNotActive(marketId);
-        (address account, bool created) = _accountFor(msg.sender, marketId, m.spoke);
-        credit = ILPVault(LP_VAULT).pledge(msg.sender, account, marketId, positionKey);
+        address wallet = _msgSender();
+        (address account, bool created) = _accountFor(wallet, marketId, m.spoke);
+        credit = ILPVault(LP_VAULT).pledge(wallet, account, marketId, positionKey);
         _supply(m, account, credit);
         if (created) IAaveV4Spoke(m.spoke).setUsingAsCollateral(m.reserveId, true, account);
         // nonReentrant holds the lock across the calls before this event, so no reentrant call can reorder or forge it.
         // forge-lint: disable-next-line(reentrancy-events)
-        emit Pledged(msg.sender, marketId, positionKey, credit);
+        emit Pledged(wallet, marketId, positionKey, credit);
     }
 
     /// @inheritdoc IAaveAdapter
@@ -94,7 +102,7 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         uint256 amount1Min
     ) external override nonReentrant returns (uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1) {
         uint256[4] memory amounts = [amount0Desired, amount1Desired, amount0Min, amount1Min];
-        return _addLiquidity(msg.sender, msg.sender, positionKey, amounts);
+        return _addLiquidity(_msgSender(), msg.sender, positionKey, amounts);
     }
 
     function _addLiquidity(
@@ -170,9 +178,10 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         (address account, uint256 marketId) = _ownedPosition(positionKey);
         IAaveV4Spoke spoke = IAaveV4Spoke(IRiskModule(RISK_MODULE).getMarket(marketId).spoke);
         uint256 before = spoke.getUserAccountData(account).healthFactor;
-        _setAllowance(msg.sender, operator, positionKey, maxLiquidity);
-        emit WithdrawAllowed(msg.sender, positionKey, operator, maxLiquidity);
-        IWithdrawReceiver(operator).onWithdrawAllowed(msg.sender, positionKey, maxLiquidity, data);
+        address wallet = _msgSender();
+        _setAllowance(wallet, operator, positionKey, maxLiquidity);
+        emit WithdrawAllowed(wallet, positionKey, operator, maxLiquidity);
+        IWithdrawReceiver(operator).onWithdrawAllowed(wallet, positionKey, maxLiquidity, data);
         _setAllowance(address(0), address(0), bytes32(0), 0);
         uint256 afterCall = spoke.getUserAccountData(account).healthFactor;
         if (afterCall < before) revert HealthFactorDecreased(before, afterCall);
@@ -183,7 +192,7 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         uint256 marketId,
         bytes32[] calldata positionKeys
     ) external override nonReentrant returns (uint256[] memory amounts0, uint256[] memory amounts1) {
-        return ILPVault(LP_VAULT).collectFees(_existing(msg.sender, marketId), positionKeys, msg.sender);
+        return ILPVault(LP_VAULT).collectFees(_existing(_msgSender(), marketId), positionKeys, msg.sender);
     }
 
     // ─── Debt ───
@@ -195,7 +204,7 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         uint256 amount,
         address recipient
     ) external override nonReentrant {
-        _borrow(msg.sender, marketId, reserveId, amount, recipient);
+        _borrow(_msgSender(), marketId, reserveId, amount, recipient);
     }
 
     /// @inheritdoc IAaveAdapter
@@ -208,7 +217,7 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         ILoopExecutor.Limits calldata limits
     ) external override nonReentrant returns (ILoopExecutor.Totals memory totals) {
         address executor = _authorizeLoop(positionKey, expectedHook, expectedMarket, reserveId, LOOP_CALL);
-        totals = ILoopExecutor(executor).loop(msg.sender, positionKey, expectedMarket, reserveId, steps, limits);
+        totals = ILoopExecutor(executor).loop(_msgSender(), positionKey, expectedMarket, reserveId, steps, limits);
         LOOP_AUTHORIZATION.asBytes32().tstore(bytes32(0));
     }
 
@@ -245,7 +254,7 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         address executor = _authorizeLoop(
             positionKey, expectedHook, expectedMarket, reserveId, closing ? CLOSE_CALL : DELEVERAGE_CALL
         );
-        totals = ILoopExecutor(executor).unwind(msg.sender, positionKey, expectedMarket, reserveId, params, closing);
+        totals = ILoopExecutor(executor).unwind(_msgSender(), positionKey, expectedMarket, reserveId, params, closing);
         LOOP_AUTHORIZATION.asBytes32().tstore(bytes32(0));
     }
 
@@ -260,18 +269,8 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
     ) private returns (address executor) {
         (, uint256 marketId) = _ownedPosition(positionKey);
         if (marketId != expectedMarket) revert UnexpectedLoopMarket(expectedMarket, marketId);
-        IRiskModule.Market memory market = IRiskModule(RISK_MODULE).getMarket(marketId);
-        if (kind == LOOP_CALL && !market.active) revert MarketNotActive(marketId);
-        address hook = IUniswapV4Integration(LP_VAULT).poolKey(market.pool).hooks;
-        if (hook == address(0) || hook != expectedHook || !IUniswapV4Integration(LP_VAULT).isApprovedHook(hook)) {
-            revert NotApprovedLoopHook(market.pool, expectedHook);
-        }
-        executor = ILoopHook(hook).EXECUTOR();
-        // The executor must be the one built for this adapter and this hook.
-        if (ILoopExecutor(executor).ADAPTER() != address(this) || ILoopExecutor(executor).HOOK() != hook) {
-            revert NotApprovedLoopHook(market.pool, expectedHook);
-        }
-        LOOP_AUTHORIZATION.asBytes32().tstore(_loopAuthorization(executor, msg.sender, positionKey, reserveId, kind));
+        executor = AaveAdapterLogic.loopExecutor(RISK_MODULE, LP_VAULT, marketId, expectedHook, kind == LOOP_CALL);
+        LOOP_AUTHORIZATION.asBytes32().tstore(_loopAuthorization(executor, _msgSender(), positionKey, reserveId, kind));
     }
 
     /// @inheritdoc IAaveAdapter
@@ -397,22 +396,8 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
     ) external override nonReentrant returns (uint256 minted) {
         address account = _existing(wallet, marketId);
         IRiskModule.Market memory m = IRiskModule(RISK_MODULE).getMarket(marketId);
-        IAaveV4Spoke spoke = IAaveV4Spoke(m.spoke);
-        if (spoke.getReserveConfig(m.reserveId).receiveSharesEnabled) revert ReceiveSharesEnabled(marketId);
-        ILiquidationModule liquidations = _liquidations(m.vaultToken);
-        uint256 entitlement = liquidations.remintEntitlement(account, marketId);
-        if (entitlement == 0) return 0;
-        uint256 credit = ILPVault(LP_VAULT).accountCredit(account, marketId);
-        uint256 supplied = spoke.getUserSuppliedAssets(m.reserveId, account);
-        if (credit <= supplied) return 0;
-        uint256 total = IERC20(m.vaultToken).totalSupply();
-        uint256 backed = ILPVault(LP_VAULT).getMarket(marketId).totalCredit;
-        uint256 room = backed > total ? backed - total : 0;
-        minted = credit - supplied;
-        if (minted > entitlement) minted = entitlement;
-        if (minted > room) minted = room;
+        minted = AaveAdapterLogic.syncAmount(LP_VAULT, m, account, marketId);
         if (minted == 0) return 0;
-        liquidations.consumeRemintEntitlement(account, marketId, minted);
         _supply(m, account, minted);
         // forge-lint: disable-next-line(reentrancy-events)
         emit SupplySynced(wallet, marketId, minted);
@@ -468,11 +453,22 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         if (account == address(0)) revert NoAccount(wallet, marketId);
     }
 
-    /// @dev The caller's account and market of a pledged position; reverts `NotPositionOwner` otherwise.
+    /// @dev The calling wallet's account and market of a pledged position; reverts `NotPositionOwner` otherwise.
     function _ownedPosition(
         bytes32 positionKey
     ) internal view returns (address account, uint256 marketId) {
-        return _ownedPositionFor(msg.sender, positionKey);
+        return _ownedPositionFor(_msgSender(), positionKey);
+    }
+
+    /// @dev The wallet a call acts for: the caller, or the last 20 bytes of the calldata when the caller is `ROUTER`.
+    function _msgSender() internal view override returns (address) {
+        if (msg.sender == ROUTER && msg.data.length >= 24) return address(bytes20(msg.data[msg.data.length - 20:]));
+        return msg.sender;
+    }
+
+    /// @dev `multicall` passes the router's 20-byte suffix on to each call.
+    function _contextSuffixLength() internal view override returns (uint256) {
+        return msg.sender == ROUTER ? 20 : 0;
     }
 
     function _ownedPositionFor(
@@ -518,7 +514,7 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
     ) internal returns (address wallet, address account, uint256 marketId) {
         if (msg.sender != ALLOWED_OPERATOR.asAddress().tload()) {
             (account, marketId) = _ownedPosition(positionKey);
-            return (msg.sender, account, marketId);
+            return (_msgSender(), account, marketId);
         }
         ILPVault.Position memory p = ILPVault(LP_VAULT).getPosition(positionKey);
         uint256 left = ALLOWED_LIQUIDITY.asUint256().tload();

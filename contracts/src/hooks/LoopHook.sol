@@ -57,7 +57,8 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 /// @notice Avana's Uniswap v4 hook for Loop pools: admits liquidity only inside an active Avana market's band, records
 /// the liquidity the PositionManager adds to each NFT, and prices each swap with Uniswap Labs' StablePair or
 /// VolatilePair fee, chosen per pool.
-/// @dev Not upgradeable. Its only admin calls are the two fee setters (restricted). It holds no tokens. Its address
+/// @dev Not upgradeable. Its only admin calls are the two fee setters and the routed-debt-asset list (restricted). It
+/// holds no tokens. Its address
 /// carries exactly the before-add-liquidity, after-add-liquidity and before-swap flags; it has no remove-liquidity
 /// callback and returns no delta. Loops, deleverages and closes run in `EXECUTOR`.
 contract LoopHook is ILoopHook, BaseHook, AccessManaged {
@@ -87,6 +88,7 @@ contract LoopHook is ILoopHook, BaseHook, AccessManaged {
     mapping(bytes32 pool => StableFeeState state) private _stableStates;
     mapping(bytes32 pool => VolatileFeeConfig config) private _volatileConfigs;
     mapping(bytes32 pool => VolatileFeeState state) private _volatileStates;
+    mapping(address asset => bool approved) private _routedDebtAssets;
 
     /// @param manager The PoolManager.
     /// @param adapter The AaveAdapter of the Uniswap v4 LPVault's markets.
@@ -175,6 +177,37 @@ contract LoopHook is ILoopHook, BaseHook, AccessManaged {
         bytes32 positionKey
     ) private pure returns (bytes32) {
         return keccak256(abi.encode(OBSERVED, pool, positionKey));
+    }
+
+    // ─── Routed debt assets ───
+
+    /// @inheritdoc ILoopHook
+    function setRoutedDebtAssetApproval(
+        address asset,
+        bool approved
+    ) external override restricted {
+        if (asset == address(0)) revert InvalidRoutedDebtAsset(asset);
+        _routedDebtAssets[asset] = approved;
+        // Restricted to a governance role: the calls before this event are the AccessManager's check.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit RoutedDebtAssetApproval(asset, approved);
+    }
+
+    /// @inheritdoc ILoopHook
+    function revokeRoutedDebtAsset(
+        address asset
+    ) external override restricted {
+        _routedDebtAssets[asset] = false;
+        // Restricted to the tighten role: the calls before this event are the AccessManager's check.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit RoutedDebtAssetApproval(asset, false);
+    }
+
+    /// @inheritdoc ILoopHook
+    function isRoutedDebtAsset(
+        address asset
+    ) external view override returns (bool) {
+        return _routedDebtAssets[asset];
     }
 
     // ─── Fee configuration ───

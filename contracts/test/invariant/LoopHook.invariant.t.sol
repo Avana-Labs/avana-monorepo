@@ -57,7 +57,9 @@ contract LoopHookHandler is Test {
         uint128 swapAmount = uint128(uint256(borrow) * bound(swapBps, 3000, 7000) / 10_000);
         ILoopExecutor.Step[] memory steps = new ILoopExecutor.Step[](bound(stepCount, 1, 3));
         for (uint256 i; i < steps.length; ++i) {
-            steps[i] = ILoopExecutor.Step(borrow, swapAmount, 1, TickMath.getSqrtPriceAtTick(-6000), 1);
+            steps[i] = ILoopExecutor.Step(
+                borrow, swapAmount, 1, TickMath.getSqrtPriceAtTick(-6000), 1, new ILoopExecutor.Leg[](0)
+            );
         }
         vm.prank(ALICE);
         try ADAPTER.loop(

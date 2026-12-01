@@ -85,7 +85,7 @@ abstract contract LiquidationModuleTestBase is Test {
         module = new LiquidationModule(address(rm));
         rm.setLiquidationModule(address(module));
         rm.setFee(FEE_SHARE_BPS, feeRecipient);
-        adapter = new AaveAdapter(address(rm));
+        adapter = new AaveAdapter(address(rm), address(0));
         spoke.setManagerActive(address(adapter), true);
 
         vtFull = new VaultToken(_params("F", FULL));

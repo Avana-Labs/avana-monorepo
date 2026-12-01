@@ -57,6 +57,34 @@ contract MockPositionManager is ERC721 {
         feesOnDecrease = on;
     }
 
+    /// @notice Nonce of each token's next permit.
+    mapping(uint256 tokenId => uint256 nonce) public permitNonces;
+
+    /// @notice The digest a permit signs: `keccak256(abi.encode(this, spender, tokenId, nonce, deadline))`.
+    function permitDigest(
+        address spender,
+        uint256 tokenId,
+        uint256 nonce,
+        uint256 deadline
+    ) public view returns (bytes32) {
+        return keccak256(abi.encode(address(this), spender, tokenId, nonce, deadline));
+    }
+
+    /// @dev A v3-style NFT permit (spender, token, deadline, v, r, s) over `permitDigest`, signed by the owner.
+    function permit(
+        address spender,
+        uint256 tokenId,
+        uint256 deadline,
+        uint8 v,
+        bytes32 r,
+        bytes32 s
+    ) external payable {
+        require(block.timestamp <= deadline, "permit expired");
+        address owner = ownerOf(tokenId);
+        require(ecrecover(permitDigest(spender, tokenId, permitNonces[tokenId]++, deadline), v, r, s) == owner, "bad permit");
+        _approve(spender, tokenId, owner);
+    }
+
     function setReenter(
         address target,
         bytes calldata data

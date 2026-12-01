@@ -34,6 +34,7 @@ If this ARFC passes, two follow-up ARFCs would ask the Aave DAO for the followin
 - The pools to list, two markets each, with any per-pool band width that differs from its Spoke kind's default.
 - Users can borrow approved debt assets once the collateral and debt reserves are enabled and Hub liquidity is available. Listing, activation and borrowing are independent of backstop deployment and funding.
 - `FLASH_BORROWER` on the Aave V3 Pool for Avana's operator flash liquidators, so their flash loans carry no premium.
+- Avana's `AvanaActionRouter` as a position manager of each Lend Spoke (`updatePositionManager`), as the AaveAdapter is on each CDP Spoke, so a wallet that approves it can supply and withdraw in one transaction with the app fee. It acts only for the wallet that calls it.
 - The holders of Avana's AccessManager roles on each chain.
 
 **Funding ARFC**, per chain
@@ -123,7 +124,7 @@ Interest goes to the Hub's suppliers in proportion to their supply, after the DA
 
 Avana Labs takes no share of interest. The app fee and the contribution to the offset have different recipients.
 
-- **Frontend fees go to Avana Labs.** The app charges 10 bps by default on every app action that moves value: supplying and withdrawing, pledging and withdrawing collateral, borrowing, repaying (also with collateral), swaps, the Loop product's loop (on the total borrowed), reduce leverage and close (on the debt repaid), Umbrella staking, unstaking and reward claims, and LP fee claims. Actions that move no tokens, such as Umbrella's cooldown, pay none. The app adds the fee to the action's transaction batch when the wallet supports it. Direct contract calls pay no app fee. Avana commits to a ceiling of 25 bps without a new ARFC.
+- **Frontend fees go to Avana Labs.** The app charges 10 bps by default on every app action that moves value: supplying and withdrawing, pledging and withdrawing collateral, borrowing, repaying (also with collateral), swaps, the Loop product's loop (on the total borrowed), reduce leverage and close (on the debt repaid), Umbrella staking, unstaking and reward claims, and LP fee claims. Actions that move no tokens, such as Umbrella's cooldown, pay none. The app sends every action as one call to Avana's routers (`AvanaBorrowRouter` for Borrow and Loop, `AvanaActionRouter` for Lend, Umbrella and swaps), so any wallet signs at most one signature and one transaction per action, and the fee is paid in that same transaction. The wallet signs its own fee amount; the router forwards it to the RiskModule's `feeRecipient`, holds nothing, and reverts any fee above 25 bps of the action's basis measured on chain. No contract sets a fee or takes one from users who call the protocol directly; direct contract calls pay no app fee. Avana commits to a ceiling of 25 bps without a new ARFC, and the routers enforce it on chain.
 - **Liquidation fees fund the Avana Deficits Offset.** Before coverage is enabled, the 20% share of the Aave liquidation bonus keeps going to the existing fee recipient. Governance can change the destination for a Spoke and debt reserve to the offset's wallet. The full share then goes there automatically in the two pool tokens. The liquidation settles in kind. Operators batch conversions into the debt asset and add them to the offset's escrow. The later proposal will specify how to handle receipts above the proposed funding ceiling. The LP owner's trading fees remain theirs.
 
 ### Capacity
@@ -140,6 +141,25 @@ Annual gross borrower interest at constant all-in rates of 4.5% and 9%, assuming
 | 10M GHO | $40M | $450,000 | $900,000 |
 | 50M GHO | $200M | $2.25M | $4.5M |
 | 500M GHO | $2B | $22.5M | $45M |
+
+## Why LPs come to Avana
+
+Avana gives a liquidity provider three things to do with a position that stays in its pool and keeps earning its trading fees:
+
+- **Lend.** Supply GHO, USDC or USDT through the Lend Spoke and earn the Hub supply rate (see [Lending](#lending)).
+- **Borrow.** Pledge the LP position and borrow GHO against it without leaving the pool (see [Borrowing and repayment](#borrowing-and-repayment)).
+- **Loop.** Turn the borrowed GHO back into more of the same position, up to eight times in one transaction, so the position earns trading fees on more liquidity than the LP put in. Deleverage and close are one transaction each.
+
+Looping is where the earnings change. The same $10,000 LP position, held as it is or looped once with Avana, at Ethereum rates of 1 December 2026:
+
+| Loop | LP position → debt | Same LP, not looped | Looped with Avana | Extra per year | GHO borrowed |
+|---|---|---|---|---|---|
+| **Stable** | USDC/USDT → GHO, 5.5x | $840 a year (8.4%) | **$2,230 a year (22.3%)** | **+$1,390 (2.7x)** | 45,000 |
+| **Blue-chip** | ETH/USDT → GHO, 3x | $3,480 a year (34.8%) | **$9,380 a year (93.8%)** | **+$5,900 (2.7x)** | 20,000 |
+| **Blue-chip** | WBTC/USDC → GHO, 3x | $2,510 a year (25.1%) | **$6,470 a year (64.7%)** | **+$3,960 (2.6x)** | 20,000 |
+| **Smart** | cbBTC/WBTC → WBTC, 5.5x | $660 a year (6.6%) | **$3,510 a year (35.1%)** | **+$2,850 (5.3x)** | – |
+
+GHO is priced at the Core Hub rate (5.31%), the floor this proposal keeps for Avana. Fee APRs are each pool's 30-day average, and the stable and correlated bands earn twice their pool's average. Stable and Blue-chip Loops borrow GHO, so every looped dollar is new GHO demand: one $10,000 Stable Loop borrows 45,000 GHO. Smart Loops borrow an asset correlated with the collateral (USDC against USDC/USDT, WBTC against cbBTC/WBTC), so the debt keeps the collateral's price. The LoopHook design record gives the method, the swap costs and each loop's risks.
 
 ## Pricing, borrowing and liquidation
 
@@ -177,7 +197,7 @@ Aave requires a health factor of at least 1.00 after borrowing. Its reserve perm
 - **Repay.** Anyone can repay any account's debt at any time. Avana adds no gate to repayment; only an Aave-side pause of the Spoke or a Hub halt can block it.
 - **Repay with collateral.** In one transaction a helper flash-borrows the debt asset from the Aave V3 Pool, repays, withdraws part of one position, runs the wallet's swaps and repays the loan. The allowance lasts one call, covers part of one position, and reverts unless the health factor ends at least where it started.
 - **Withdraw.** The position returns with its uncollected fees. A withdrawal that leaves debt must pass Aave's health check; a debt-free account always exits.
-- **Loop, deleverage and close (Uniswap v4).** On a pool of an approved hook, the LP can loop a pledged NFT in one transaction: borrow, swap part of the loan into the other pool token and add both to the same NFT, up to eight times, with the final debt, health factor and liquidity checked against the LP's signed quote. A deleverage or close flash-borrows from the Aave V3 Pool, repays first, removes part of the NFT and swaps it into the debt token; a close repays the amount the LP quoted (all of the debt for an account's only NFT, never debt the account's other NFTs back) and returns the NFT, and Aave checks that release against any remaining debt. Only the AaveAdapter enters the hook's executor, inside the LP's own call, scoped to that wallet, position, debt reserve and kind of call (loop, deleverage or close). Every Loop pool has a dynamic fee priced by Uniswap Labs' audited StablePair (pegged pairs) or VolatilePair (other pairs) fee code, used unchanged.
+- **Loop, deleverage and close (Uniswap v4).** On a pool of an approved hook, the LP can loop a pledged NFT in one transaction, up to eight steps, with the final debt, health factor and liquidity checked against the LP's signed quote. Stable Loops (stable pairs) and Blue-chip Loops (ETH or BTC against a dollar stablecoin) borrow GHO, which is not a pool token: each step borrows GHO and swaps it into both pool tokens along two quoted Uniswap v4 routes of at most three hops, each with its own minimum output and a limit on the Loop pool's price, then adds both tokens to the same NFT. Smart Loops (a correlated pair whose debt is one of its own tokens: USDC/USDT with USDC or USDT, cbBTC/WBTC with WBTC) swap part of the loan into the other token through the Loop pool itself. A loop borrows only a pool token or a routed debt asset Avana governance has approved on the hook (GHO first); the risk steward can revoke one at once, and a revocation never blocks a deleverage or close. A deleverage or close flash-borrows the debt asset from the Aave V3 Pool, repays first, removes part of the NFT and swaps it back into the debt asset (for GHO, both tokens along quoted routes with their own minimums); a close repays the amount the LP quoted (all of the debt for an account's only NFT, never debt the account's other NFTs back) and returns the NFT, and Aave checks that release against any remaining debt. Only the AaveAdapter enters the hook's executor, inside the LP's own call, scoped to that wallet, position, debt reserve and kind of call (loop, deleverage or close). Every Loop pool has a dynamic fee priced by Uniswap Labs' audited StablePair (pegged pairs) or VolatilePair (other pairs) fee code, used unchanged.
 
 ### Liquidation
 
@@ -204,7 +224,7 @@ Because the liquidity is sized at the oracle price and a concentrated position i
 
 - **Aave DAO.** Owns and configures every Avana Hub and Spoke. Aave governance and its authorized stewards control draw and supply caps, collateral factors, bonuses, rate models, reserves and Hub controls within their respective mandates.
 - **Approved hooks.** A Uniswap v4 pool with a hook is collateral only when Avana governance has approved the hook on the Uniswap v4 LPVault and registered the pool's exact key. A hook whose flags allow a remove-liquidity callback or a returned delta cannot be approved, so no hook can block a withdrawal or a liquidation. The list starts with Avana's LoopHook; more hooks can be approved later under the same rules, and removing one stops new loops through it without touching pledged positions. Approval is a governance call; the risk steward can remove a hook at once through a revoke-only call, like the other risk-reducing calls.
-- **Avana settings.** Spoke registration, band defaults, pool listing, activation, debt reserve registration, hook approval and removal, hooked-pool registration, each Loop pool's fee mode and parameters, fee routing and keepers go through Avana's per-chain AccessManager. Risk-reducing calls have a 12-hour delay, with immediate access for the designated risk steward. Other governance calls wait 4 to 5 days. The later Umbrella proposal will specify coverage permissions and roles.
+- **Avana settings.** Spoke registration, band defaults, pool listing, activation, debt reserve registration, hook approval and removal, hooked-pool registration, each Loop pool's fee mode and parameters, fee routing, keepers and the list of contracts the routers may call go through Avana's per-chain AccessManager. Risk-reducing calls have a 12-hour delay, with immediate access for the designated risk steward. Other governance calls wait 4 to 5 days. The later Umbrella proposal will specify coverage permissions and roles.
 - **Upgrades.** The Hub and Spokes are Aave V4's standard contracts, upgradeable by the Aave DAO like its own. Avana's contracts are immutable: a new version is a new deployment that governance lists, and users move by repaying and re-pledging, with their NFTs staying theirs throughout. Avana Umbrella follows Aave's Umbrella and sits behind governance-owned proxies.
 - **No Avana pause.** Repayment, fee collection, debt-free withdrawal and liquidation are never stopped by an Avana control.
 

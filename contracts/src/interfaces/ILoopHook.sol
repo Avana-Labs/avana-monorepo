@@ -37,6 +37,30 @@ interface ILoopHook {
     error IneligibleRange(bytes32 pool, uint256 marketId, int24 tickLower, int24 tickUpper);
     /// @notice The key is not a dynamic-fee pool of this hook, or a pool has no fee mode.
     error InvalidFeePolicy(bytes32 pool);
+    /// @notice A routed debt asset cannot be the zero address (native ETH).
+    error InvalidRoutedDebtAsset(address asset);
+
+    /// @notice Governance approved or revoked `asset` as a routed debt asset of this hook's loops.
+    event RoutedDebtAssetApproval(address indexed asset, bool approved);
+
+    /// @notice Approves or revokes `asset` as a debt asset the executor may route into a Loop pool's two tokens (GHO
+    /// first). Restricted to the governance role.
+    /// @dev A loop whose debt reserve is not one of the pool's tokens borrows only an approved asset. Deleverages and
+    /// closes do not read the list: they only lower risk.
+    function setRoutedDebtAssetApproval(
+        address asset,
+        bool approved
+    ) external;
+
+    /// @notice Revokes `asset` as a routed debt asset at once. Restricted to the tighten role (revoke-only).
+    function revokeRoutedDebtAsset(
+        address asset
+    ) external;
+
+    /// @notice Whether a loop may borrow `asset` and route it into a Loop pool's two tokens.
+    function isRoutedDebtAsset(
+        address asset
+    ) external view returns (bool approved);
 
     /// @notice Sets a dynamic-fee pool of this hook to the StablePair fee. Restricted.
     /// @dev Validates `config` as `StableFeeConfiguration` does (`IStableFeeConfiguration` errors), resets the pool's

@@ -12,6 +12,8 @@ import {AvanaRoles} from "../../src/AvanaRoles.sol";
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Oracle} from "../../src/dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
+import {IAaveAdapter} from "../../src/interfaces/IAaveAdapter.sol";
+import {IAvanaRouter} from "../../src/interfaces/IAvanaRouter.sol";
 import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
 import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {BandMath} from "../../src/libraries/BandMath.sol";
@@ -119,6 +121,8 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     address internal tokenMinter = makeAddr("tokenMinter");
     address internal riskSteward = makeAddr("riskSteward");
     address internal topUpWallet = makeAddr("keeperTopUpWallet");
+    /// @dev Permit2 stand-in for the borrow router 03 deploys (its constructor only checks that Permit2 has code).
+    address internal permit2 = makeAddr("Permit2");
 
     uint256 internal constant KEEPER_MIN = 1 ether;
     uint256 internal constant KEEPER_TARGET = 3 ether;
@@ -154,6 +158,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         _deployAaveV4();
         _deployWorld();
         _aaveDeploymentDone();
+        vm.etch(permit2, hex"00");
         string memory root = string.concat(vm.projectRoot(), "/", DIR);
         if (vm.exists(root)) vm.removeDir(root, true);
         vm.createDir(root, true);
@@ -174,6 +179,18 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         assertEq(rm.LIQUIDATION_MODULE(), module, "RiskModule names the LiquidationModule");
         assertEq(rm.LP_VAULT(), vm.parseJsonAddressArray(avana, ".lpVaults")[0], "RiskModule names the LPVault");
         assertTrue(vm.parseJsonAddressArray(avana, ".flashloanRepays")[0].code.length != 0, "FlashloanRepay deployed");
+        // 03 deploys the borrow router the adapter forwards for, in the same run, with the adapter and FlashloanRepay.
+        IAvanaRouter router = IAvanaRouter(IAaveAdapter(adapter).ROUTER());
+        assertTrue(address(router).code.length != 0, "borrow router deployed by 03");
+        assertEq(address(router.PERMIT2()), permit2, "borrow router Permit2");
+        assertEq(router.FEE_SOURCE(), address(rm), "borrow router fee source: the first RiskModule");
+        assertEq(uint8(router.targetKind(adapter)), uint8(IAvanaRouter.TargetKind.Adapter), "adapter registered");
+        assertEq(
+            uint8(router.targetKind(vm.parseJsonAddressArray(avana, ".flashloanRepays")[0])),
+            uint8(IAvanaRouter.TargetKind.Operator),
+            "FlashloanRepay registered as an operator"
+        );
+        assertEq(uint8(router.targetKind(nfpm)), uint8(IAvanaRouter.TargetKind.PositionManagerV3), "NFPM registered");
 
         _checkAccess(manager, rm);
         _checkDebtReserve(rm);
@@ -521,7 +538,9 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
                 _aavePayload(),
                 ',"listing":',
                 _listing(),
-                "}"
+                ',"loopHook":{"permit2":',
+                _q(permit2),
+                "}}"
             )
         );
     }

@@ -3,26 +3,53 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {PathKey} from "../../dependencies/uniswap-v4-periphery-ea2bf2e/src/libraries/PathKey.sol";
+
 /// @title ILoopExecutor
 /// @notice Runs a wallet's loop, deleverage and close on one pledged Uniswap v4 NFT of a LoopHook pool in a single
 /// transaction. Each LoopHook names its one executor (`ILoopHook.EXECUTOR`), and each executor its one hook.
 /// @dev Only the AaveAdapter enters `loop` and `unwind`, inside the wallet's own adapter call, which holds the adapter's
 /// reentrancy lock and a transient authorization scoped to this executor, the wallet, the position, the debt reserve
-/// and the kind of call. Every check of a quote reverts the whole transaction. The design record is
-/// `contracts/design/loop-hook.md`.
+/// and the kind of call. Every check of a quote reverts the whole transaction. A debt reserve that is one of the pool's
+/// two tokens takes the single-pool path: each swap runs through the Loop pool itself. Any other debt reserve (GHO) is
+/// routed: each step swaps the loan into both pool tokens by two quoted multi-hop paths (`Leg`), and the unwind swaps
+/// both back. The design record is `contracts/design/loop-hook.md`.
 interface ILoopExecutor {
-    /// @notice One step of a loop: borrow, swap part of the loan into the other pool token, add both to the NFT.
+    /// @notice One exact-input multi-hop swap of a routed loop or unwind, through the Universal Router's v4 router.
+    /// Leg 0 is token0's, leg 1 token1's. A loop's leg swaps the debt asset into its pool token; an unwind's leg swaps
+    /// all of its pool token removed into the debt asset.
+    /// @dev The path starts at the leg's input (the executor sets it) and must end at its output, with one to `MAX_HOPS`
+    /// hops; each hop names no hook or this executor's LoopHook, and carries no hook data. A leg that does not swap is
+    /// all zeros with an empty path.
+    /// @param amountIn A loop's debt asset swapped, exact input; zero in an unwind, whose input is measured.
+    /// @param minOut Least output of the whole path; zero exactly when the leg does not swap.
+    /// @param sqrtPriceLimitX96 Furthest Loop-pool price the leg may leave, in the direction it moves the Loop pool (up
+    /// when it buys token0 or sells token1, down otherwise), checked after the leg whether or not its path crosses the
+    /// Loop pool; zero exactly when the leg does not swap.
+    /// @param path The hops, as the v4 router's `ExactInputParams.path`.
+    struct Leg {
+        uint128 amountIn;
+        uint128 minOut;
+        uint160 sqrtPriceLimitX96;
+        PathKey[] path;
+    }
+
+    /// @notice One step of a loop: borrow, swap part of the loan into the other pool token (or, routed, all of it into
+    /// both pool tokens), add both to the NFT.
     /// @param borrowAmount Debt token drawn on the wallet's account; above zero.
-    /// @param swapAmount Part of the loan swapped, exact input; zero for no swap, at most `borrowAmount`.
+    /// @param swapAmount Part of the loan swapped, exact input; zero for no swap, at most `borrowAmount`; zero when routed.
     /// @param minSwapOut Least other-token output; zero exactly when `swapAmount` is zero.
     /// @param sqrtPriceLimitX96 Furthest pool price the swap may leave; zero exactly when `swapAmount` is zero.
     /// @param minLiquidityAdded Least liquidity the step adds to the NFT; above zero.
+    /// @param legs Empty for a debt reserve in the pool; for a routed debt reserve, exactly two (token0's, token1's),
+    /// whose inputs add up to `borrowAmount`.
     struct Step {
         uint128 borrowAmount;
         uint128 swapAmount;
         uint128 minSwapOut;
         uint160 sqrtPriceLimitX96;
         uint128 minLiquidityAdded;
+        Leg[] legs;
     }
 
     /// @notice The bounds a loop's quote holds after its last step.
@@ -43,10 +70,13 @@ interface ILoopExecutor {
     /// @param swappedOut Other token the swaps returned.
     /// @param repaid Debt token the pool did not take, repaid at once.
     /// @param refundedDebt Debt token sent back to the wallet (what the repayment could not use).
-    /// @param refundedOther Other token the pool did not take, sent back to the wallet.
+    /// @param refundedOther Other token the pool did not take, sent back to the wallet; zero when routed.
     /// @param liquidityAdded Liquidity added to the NFT.
     /// @param finalDebt The account's debt of the reserve afterwards.
     /// @param healthFactor The account's health factor afterwards.
+    /// @param routedIn Routed: debt asset each leg swapped (token0's leg, token1's leg); zeros otherwise.
+    /// @param routedOut Routed: token0 and token1 the legs returned; zeros otherwise.
+    /// @param routedRefunded Routed: token0 and token1 the pool did not take, sent back to the wallet; zeros otherwise.
     struct Totals {
         uint256 borrowed;
         uint256 swappedIn;
@@ -57,21 +87,26 @@ interface ILoopExecutor {
         uint128 liquidityAdded;
         uint256 finalDebt;
         uint256 healthFactor;
+        uint256[2] routedIn;
+        uint256[2] routedOut;
+        uint256[2] routedRefunded;
     }
 
     /// @notice A deleverage or close: repay first with an Aave V3 flash loan, then remove liquidity, swap the other
-    /// token into the debt token and pay the loan back.
+    /// token (routed: both tokens) into the debt token and pay the loan back.
     /// @param repayAmount Debt repaid up front, capped at the debt (`type(uint256).max` repays all of it); above zero. A
     /// close repays exactly this and no more, so the account's other NFTs keep backing the rest.
     /// @param liquidity Liquidity removed from the NFT; above zero, and below the NFT's liquidity for a deleverage.
     /// @param amount0Min Least token0 the removal returns.
     /// @param amount1Min Least token1 the removal returns.
     /// @param minSwapOut Least debt token from swapping all the other token removed; zero keeps it unswapped and sends
-    /// it to the wallet.
+    /// it to the wallet. Zero when routed.
     /// @param sqrtPriceLimitX96 Furthest pool price the swap may leave; zero exactly when `minSwapOut` is zero.
     /// @param maxFinalDebt Most debt of the reserve afterwards.
     /// @param minHealthFactor Least health factor afterwards (18 decimals); at least one.
     /// @param deadline Last timestamp the quote is valid.
+    /// @param legs Empty for a debt reserve in the pool; for a routed debt reserve, exactly two (token0's, token1's),
+    /// each swapping all of its token removed (`amountIn` zero) or, with `minOut` zero, sending it to the wallet.
     struct Unwind {
         uint256 repayAmount;
         uint128 liquidity;
@@ -82,6 +117,7 @@ interface ILoopExecutor {
         uint256 maxFinalDebt;
         uint256 minHealthFactor;
         uint48 deadline;
+        Leg[] legs;
     }
 
     /// @notice What a deleverage or close did.
@@ -92,10 +128,13 @@ interface ILoopExecutor {
     /// @param swappedIn Other token swapped.
     /// @param swappedOut Debt token the swap returned.
     /// @param refundedDebt Debt token sent to the wallet.
-    /// @param refundedOther Other token sent to the wallet.
+    /// @param refundedOther Other token sent to the wallet; zero when routed.
     /// @param finalDebt The account's debt of the reserve afterwards.
     /// @param healthFactor The account's health factor afterwards.
     /// @param closed Whether the NFT was released to the wallet.
+    /// @param routedIn Routed: token0 and token1 the legs swapped; zeros otherwise.
+    /// @param routedOut Routed: debt asset each leg returned (token0's leg, token1's leg); zeros otherwise.
+    /// @param routedRefunded Routed: token0 and token1 sent to the wallet; zeros otherwise.
     struct UnwindTotals {
         uint256 flashed;
         uint256 premium;
@@ -108,6 +147,9 @@ interface ILoopExecutor {
         uint256 finalDebt;
         uint256 healthFactor;
         bool closed;
+        uint256[2] routedIn;
+        uint256[2] routedOut;
+        uint256[2] routedRefunded;
     }
 
     /// @notice A constructor argument is not a contract.
@@ -118,8 +160,13 @@ interface ILoopExecutor {
     error InvalidFlashCallback();
     /// @notice The market's pool is not a pool of this executor's hook, or holds native ETH.
     error WrongPool(bytes32 pool);
-    /// @notice The debt reserve is unregistered, on another Hub than the market's Spoke, or not a pool token.
+    /// @notice The debt reserve is unregistered or on another Hub than the market's Spoke, or a loop's reserve is
+    /// neither a pool token nor a routed debt asset the hook approves (`ILoopHook.isRoutedDebtAsset`).
     error UnsupportedDebtAsset(uint256 reserveId, address asset);
+    /// @notice A leg breaks the route rules: legs for a pool-token reserve, not two for a routed one, a path with the
+    /// wrong end currency, no hop or more than `MAX_HOPS`, a hop through a foreign hook or with hook data, a loop's legs
+    /// not spending exactly the loan, or fields inconsistent with whether the leg swaps.
+    error InvalidRoute();
     /// @notice The loop's limits are expired or malformed, or it has no steps or more than `MAX_STEPS`.
     error InvalidLimits();
     /// @notice A step breaks the step rules, or the loan differs from the amount asked.
@@ -151,8 +198,8 @@ interface ILoopExecutor {
     );
 
     /// @notice Runs the wallet's quoted steps on its pledged NFT. Only the AaveAdapter, inside `AaveAdapter.loop`.
-    /// @dev Each step borrows, swaps through the Universal Router, adds both tokens to the same NFT, repays what the
-    /// pool did not take and refunds the rest, before the next step draws on the new collateral.
+    /// @dev Each step borrows, swaps through the Universal Router (routed: both legs), adds both tokens to the same NFT,
+    /// repays what the pool did not take and refunds the rest, before the next step draws on the new collateral.
     /// @return totals What the loop did.
     function loop(
         address wallet,
@@ -181,6 +228,9 @@ interface ILoopExecutor {
 
     /// @notice The most steps one loop may run.
     function MAX_STEPS() external view returns (uint256 maxSteps);
+
+    /// @notice The most hops one routed leg may take.
+    function MAX_HOPS() external view returns (uint256 maxHops);
 
     /// @notice The LoopHook whose pools this executor serves.
     function HOOK() external view returns (address hook);

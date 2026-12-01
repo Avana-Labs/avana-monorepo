@@ -58,6 +58,7 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
     ClTestToken internal usdc;
     ClTestToken internal usdt;
     ClTestToken internal wethToken;
+    ClTestToken internal gho;
     AvanaCreate3Factory internal create3Factory;
 
     function setUp() public {
@@ -65,11 +66,12 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
         executor = new AaveGovernanceExecutorOwnedStandIn(controller);
         manager = new AccessManager(address(this));
         vault = new UniswapV4Integration(address(manager), address(posm));
-        adapter = new AaveAdapter(address(new LoopTestRiskModule(address(vault))));
+        adapter = new AaveAdapter(address(new LoopTestRiskModule(address(vault))), address(0));
         flashPool = new MockFlashPool();
         usdc = new ClTestToken("USDC", 6);
         usdt = new ClTestToken("USDT", 6);
         wethToken = new ClTestToken("WETH", 18);
+        gho = new ClTestToken("GHO", 18);
         manager.grantRole(AvanaRoles.GOVERNANCE_ROLE, safe, DELAY);
         manager.grantRole(AvanaRoles.ADMIN_ROLE, address(executor), 0);
         manager.renounceRole(AvanaRoles.ADMIN_ROLE, address(this));
@@ -115,6 +117,15 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
             AvanaRoles.TIGHTEN_ROLE,
             "revokeHook takes the immediate risk-reducing role"
         );
+        assertEq(
+            manager.getTargetFunctionRole(hook, ILoopHook.setRoutedDebtAssetApproval.selector),
+            AvanaRoles.GOVERNANCE_ROLE
+        );
+        assertEq(
+            manager.getTargetFunctionRole(hook, ILoopHook.revokeRoutedDebtAsset.selector),
+            AvanaRoles.TIGHTEN_ROLE,
+            "revokeRoutedDebtAsset takes the immediate risk-reducing role"
+        );
 
         bytes32 stableId = vm.parseJsonBytes32(record, ".pools['USDC-USDT-v4-loop'].poolId");
         bytes32 volatileId = vm.parseJsonBytes32(record, ".pools['WETH-USDC-v4-loop'].poolId");
@@ -136,6 +147,7 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
         vm.setEnv("AVANA_OPERATIONS", "loop-hook");
         _run("05_ExecuteOperations.s.sol:ExecuteOperations");
         assertTrue(vault.isApprovedHook(hook));
+        assertTrue(ILoopHook(hook).isRoutedDebtAsset(address(gho)), "GHO approved as a routed debt asset");
         assertEq(vault.poolKey(stableId).hooks, hook);
         assertEq(vault.poolKey(volatileId).fee, LPFeeLibrary.DYNAMIC_FEE_FLAG);
         assertEq(uint8(ILoopHook(hook).feeMode(stableId)), uint8(ILoopHook.FeeMode.Stable), "pegged pair: StablePair");
@@ -252,7 +264,9 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
                 vm.toString(permit2),
                 "\",\"flashPool\":\"",
                 vm.toString(address(flashPool)),
-                "\",\"maxTempFeeBlockGap\":1,"
+                "\",\"maxTempFeeBlockGap\":1,\"routedDebtAssets\":[\"",
+                vm.toString(address(gho)),
+                "\"],"
             ),
             "\"pools\":[{\"name\":\"USDC-USDT-v4-loop\",\"tokens\":",
             stable,

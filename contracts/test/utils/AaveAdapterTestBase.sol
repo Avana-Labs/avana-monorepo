@@ -90,7 +90,7 @@ abstract contract AaveAdapterTestBase is Test {
         rm = new LiquidationTestRiskModule(address(vault));
         liquidationModule = new AdapterTestLiquidationModule(address(rm));
         rm.setLiquidationModule(address(liquidationModule));
-        adapter = new AaveAdapter(address(rm));
+        adapter = new AaveAdapter(address(rm), _adapterRouter());
         spoke.setManagerActive(address(adapter), true);
 
         vtFull = new VaultToken(_params("F", FULL));
@@ -113,6 +113,11 @@ abstract contract AaveAdapterTestBase is Test {
             usdc.approve(address(adapter), type(uint256).max);
             vm.stopPrank();
         }
+    }
+
+    /// @dev The adapter's `ROUTER`; none unless a test names one.
+    function _adapterRouter() internal virtual returns (address) {
+        return address(0);
     }
 
     function _grantAdapterRoles() internal {

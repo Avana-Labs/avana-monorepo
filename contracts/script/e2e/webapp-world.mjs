@@ -64,42 +64,63 @@ config.listing.markets.push({
     description: "Borrow stablecoins against a full-range WBTC/USDC liquidity position.",
   },
 });
-// Loop mirrors Borrow: every Borrow pair gets one Avana Loop pool (dynamic fee, LoopHook) from 04-loop-hook, and its
-// Loop market. WBTC/USDC is volatile, so it takes Uniswap Labs' VolatilePair defaults, as WETH/USDC does.
+// Loop markets come in three categories (contracts/design/loop-hook.md), all from 04-loop-hook (dynamic fee, LoopHook):
+// - Stable: USDC/USDT (StablePair), GHO debt routed into both tokens through the GHO/USDC and GHO/USDT v4 pools.
+// - Blue-chip: WETH/USDC, WETH/USDT and WBTC/USDC (VolatilePair), GHO debt routed through a GHO pool and, for the
+//   ETH or BTC leg, the Loop pool itself.
+// - Smart: a correlated pair whose debt is one of its own tokens, on the single-pool path: USDC/USDT with USDC or USDT
+//   debt (the Stable pool's market), and cbBTC/WBTC (StablePair) with WBTC debt.
 const loopTemplate = config.loopHook.pools.find(({ name }) => name === "WETH-USDC-v4-loop");
-const wbtc = config.world.tokens.find(({ symbol }) => symbol === "WBTC");
-config.loopHook.pools.push({
-  ...loopTemplate,
-  name: "WBTC-USDC-v4-loop",
-  tokens: ["$world:.tokens.WBTC", "$world:.tokens.USDC"],
-  prices: [wbtc.price8, 100_000_000],
-});
-config.listing.uniswapV4Pools["WBTC-USDC-v4-loop"] = {
-  ...config.listing.uniswapV4Pools["WETH-USDC-v4-loop"],
-  currency0: "$loop-hook:.pools['WBTC-USDC-v4-loop'].currency0",
-  currency1: "$loop-hook:.pools['WBTC-USDC-v4-loop'].currency1",
+const stableTemplate = config.loopHook.pools.find(({ name }) => name === "USDC-USDT-v4-loop");
+const priceOf = (symbol) => config.world.tokens.find((token) => token.symbol === symbol).price8;
+const addLoop = (name, template, [a, b], spoke, category, debt, description) => {
+  config.loopHook.pools.push({
+    ...template,
+    name,
+    tokens: [`$world:.tokens.${a}`, `$world:.tokens.${b}`],
+    prices: [priceOf(a), priceOf(b)],
+  });
+  config.listing.uniswapV4Pools[name] = {
+    ...config.listing.uniswapV4Pools[template.name],
+    currency0: `$loop-hook:.pools['${name}'].currency0`,
+    currency1: `$loop-hook:.pools['${name}'].currency1`,
+  };
+  config.listing.markets.push({
+    name: `univ4-loop-${a}-${b}`,
+    integrationId: 3,
+    spoke,
+    pool: name,
+    marketUsdCap: "5000000",
+    content: {
+      slug: `uniswap-v4-loop-${a.toLowerCase()}-${b.toLowerCase()}`,
+      name: `${a}/${b} Uniswap v4 Loop`,
+      category,
+      venueLabel: "Uniswap v4",
+      description: `Borrow ${debt} against a ${a}/${b} liquidity position in the Uniswap v4 LoopHook pool with a dynamic fee. ${description}`,
+    },
+  });
 };
-config.listing.markets.push({
-  name: "univ4-loop-WBTC-USDC",
-  integrationId: 3,
-  spoke: "uniV4Volatile",
-  pool: "WBTC-USDC-v4-loop",
-  marketUsdCap: "5000000",
-  content: {
-    slug: "uniswap-v4-loop-wbtc-usdc",
-    name: "WBTC/USDC Uniswap v4 Loop",
-    category: "volatile",
-    venueLabel: "Uniswap v4",
-    description: "Borrow GHO against a WBTC/USDC liquidity position in the Uniswap v4 LoopHook pool with a dynamic fee.",
-  },
-});
-// Every Borrow pair must have its Loop pool: a pair is the first two symbols of a pool name, native ETH as WETH.
+addLoop("WBTC-USDC-v4-loop", loopTemplate, ["WBTC", "USDC"], "uniV4Volatile", "volatile", "GHO", "A Blue-chip Loop.");
+addLoop(
+  "cbBTC-WBTC-v4-loop",
+  stableTemplate,
+  ["cbBTC", "WBTC"],
+  "uniV4Correlated",
+  "crypto",
+  "WBTC",
+  "A Smart Loop: the debt is one of the pair's own tokens.",
+);
+// Every Borrow pair in a Loop category must have its Loop pool: a pair is the first two symbols of a pool name,
+// native ETH as WETH. wstETH/WETH fits none: it is not a dollar pair, and WETH is not borrowable here, so it has no
+// Smart Loop.
 const pairOf = (a, b) => [a === "ETH" ? "WETH" : a, b === "ETH" ? "WETH" : b].sort().join("/");
 const symbolOf = (ref) => ref.replace("$world:.tokens.", "");
+const noLoopCategory = new Set([pairOf("wstETH", "WETH")]);
 const loopPairs = new Set(config.loopHook.pools.map(({ tokens }) => pairOf(symbolOf(tokens[0]), symbolOf(tokens[1]))));
 for (const { pool } of config.listing.markets) {
   if (pool.includes("-loop")) continue;
   const [a, b] = pool.split("-");
+  if (noLoopCategory.has(pairOf(a, b))) continue;
   if (!loopPairs.has(pairOf(a, b))) throw new Error(`Borrow pair ${pairOf(a, b)} has no Loop pool in loopHook.pools`);
 }
 const listedPools = new Set(config.listing.markets.map(({ pool }) => pool));
@@ -107,10 +128,11 @@ const rehearsalPools = new Set([...listedPools, "LINK-USDC-3000", "GHO-USDC-100"
 config.world.uniswapPools = config.world.uniswapPools.filter(({ name }) => rehearsalPools.has(name));
 config.world.slipstreamPools = config.world.slipstreamPools.filter(({ name }) => listedPools.has(name));
 config.listing.pools = Object.fromEntries(Object.entries(config.listing.pools).filter(([name]) => listedPools.has(name)));
-const supported = new Set(["USDC", "USDT", "DAI", "GHO", "WETH", "wstETH", "WBTC", "LINK"]);
+const supported = new Set(["USDC", "USDT", "DAI", "GHO", "WETH", "wstETH", "WBTC", "cbBTC", "LINK"]);
 config.world.tokens = config.world.tokens.filter(({ symbol }) => supported.has(symbol));
 
-config.listing.tokens = [...new Set([...config.listing.tokens.map(({ symbol }) => symbol), "WBTC"])].map((symbol) => ({
+const listedSymbols = [...config.listing.tokens.map(({ symbol }) => symbol), "WBTC", "cbBTC"];
+config.listing.tokens = [...new Set(listedSymbols)].map((symbol) => ({
   symbol,
   address: `$world:.tokens.${symbol}`,
 }));
@@ -127,25 +149,32 @@ for (const asset of config.aavePayload.debtAssets) {
     bootstrapSupply: (BigInt(supply) * 10n ** BigInt(asset.decimals)).toString(),
   });
 }
-for (const [symbol, supply, supplyCap] of [["WBTC", 100, 500], ["DAI", 250_000, 1_000_000], ["LINK", 10_000, 50_000]]) {
+// WBTC is borrowable for the cbBTC/WBTC Smart Loop, on that Loop market's Spoke only; DAI and LINK are only lent.
+const smartDebt = { WBTC: ["uniV4Correlated"] };
+for (const [symbol, drawCap, supply, supplyCap] of [
+  ["WBTC", 50, 100, 500],
+  ["DAI", 0, 250_000, 1_000_000],
+  ["LINK", 0, 10_000, 50_000],
+]) {
   const { decimals } = config.world.tokens.find((token) => token.symbol === symbol);
   config.aavePayload.debtAssets.push({
     symbol,
     decimals,
     token: `$world:.tokens.${symbol}`,
     priceSource: `$world:.feeds.${symbol}.primary`,
-    lendOnly: true,
-    drawCap: 0,
+    ...(drawCap === 0 ? { lendOnly: true } : {}),
+    drawCap,
     supplyCap,
     bootstrapSupply: (BigInt(supply) * 10n ** BigInt(decimals)).toString(),
   });
 }
-config.listing.debtAssets = Object.keys(capAndSupply).map((symbol) => ({
+config.listing.debtAssets = [...Object.keys(capAndSupply), ...Object.keys(smartDebt)].map((symbol) => ({
   symbol,
   address: `$world:.tokens.${symbol}`,
   feeds: { primary: `$world:.feeds.${symbol}.primary` },
 }));
-config.listing.debtReserves = config.listing.spokes.flatMap(({ label }) =>
-  Object.keys(capAndSupply).map((symbol) => ({ spoke: label, symbol })),
-);
+config.listing.debtReserves = [
+  ...config.listing.spokes.flatMap(({ label }) => Object.keys(capAndSupply).map((symbol) => ({ spoke: label, symbol }))),
+  ...Object.entries(smartDebt).flatMap(([symbol, spokes]) => spokes.map((spoke) => ({ spoke, symbol }))),
+];
 writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");

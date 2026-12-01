@@ -280,4 +280,9 @@ interface IAaveAdapter {
 
     /// @notice The LPVault that holds the NFTs.
     function LP_VAULT() external view returns (address lpVault);
+
+    /// @notice Avana's borrow router, or zero. A user call from it acts for the wallet in the calldata's last 20 bytes,
+    /// which the router sets to its own caller, so each wallet still acts only for itself; payers and recipients
+    /// remain the caller.
+    function ROUTER() external view returns (address router);
 }

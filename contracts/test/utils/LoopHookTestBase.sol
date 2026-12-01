@@ -100,7 +100,7 @@ abstract contract LoopHookTestBase is AaveV4Fixture, UniswapV4WorldFixture {
         vault = new UniswapV4Integration(address(manager), address(posm));
         risk = new LoopTestRiskModule(address(vault));
         risk.registerSpoke(address(spoke), aave.hub);
-        adapter = new AaveAdapter(address(risk));
+        adapter = new AaveAdapter(address(risk), address(0));
         router = _router();
         flashPool = new MockFlashPool();
         address hookAddress = address(uint160(0x4444) << 144 | HOOK_FLAGS);
@@ -180,9 +180,12 @@ abstract contract LoopHookTestBase is AaveV4Fixture, UniswapV4WorldFixture {
     function _steps() internal pure returns (ILoopExecutor.Step[] memory steps) {
         steps = new ILoopExecutor.Step[](2);
         uint160 bound = TickMath.getSqrtPriceAtTick(-600);
-        steps[0] = ILoopExecutor.Step(1400e18, 700e18, 680e18, bound, 660e18);
-        steps[1] = ILoopExecutor.Step(600e18, 300e18, 280e18, bound, 270e18);
+        steps[0] = ILoopExecutor.Step(1400e18, 700e18, 680e18, bound, 660e18, _noLegs());
+        steps[1] = ILoopExecutor.Step(600e18, 300e18, 280e18, bound, 270e18, _noLegs());
     }
+
+    /// @dev No legs: the single-pool path.
+    function _noLegs() internal pure returns (ILoopExecutor.Leg[] memory legs) {}
 
     function _limits() internal view returns (ILoopExecutor.Limits memory) {
         return ILoopExecutor.Limits(2000e18, 1.1e18, 940e18, SafeCast.toUint48(block.timestamp + 60));

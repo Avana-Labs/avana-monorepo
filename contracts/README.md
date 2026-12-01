@@ -6,7 +6,7 @@ Foundry workspace for the Avana core on Aave V4. Design records and flows: [desi
 
 | Contract | File | Form |
 |---|---|---|
-| AaveAdapter | `src/AaveAdapter.sol` | User entry point; one account proxy per wallet and market (`AccountProxy`) |
+| AaveAdapter | `src/AaveAdapter.sol` | User entry point; one account proxy per wallet and market (`AccountProxy`); links the external library `AaveAdapterLogic` |
 | RiskModule | `src/RiskModule.sol` | Listing, routing, borrow checks, fee and keepers (`BandMath`, `AaveConfigLogic`) |
 | LPVault | `src/LPVault.sol` | NFT custody and floor credit (`FloorCreditMath`) |
 | VaultToken | `src/VaultToken.sol` | ERC-20 collateral, one per band market |

@@ -292,7 +292,8 @@ if [[ " $STEPS " == *" deploy "* ]]; then
     run_script 09-listing-activate &&
     advance 432001 wait-listing-activate &&
     run_script 09-execute-listing-activate &&
-    run_script 11-fund-keepers
+    run_script 11-fund-keepers &&
+    run_script 13-routers
 fi
 
 # Later releases: the operator's changes after the first deployment, through the same named steps, each acting only

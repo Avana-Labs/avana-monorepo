@@ -6,6 +6,7 @@ pragma solidity 0.8.28;
 import {IAllowanceTransfer} from "../../../dependencies/permit2-cc56ad0/src/interfaces/IAllowanceTransfer.sol";
 import {IV4Router} from "../../../dependencies/uniswap-v4-periphery-ea2bf2e/src/interfaces/IV4Router.sol";
 import {Actions} from "../../../dependencies/uniswap-v4-periphery-ea2bf2e/src/libraries/Actions.sol";
+import {PathKey} from "../../../dependencies/uniswap-v4-periphery-ea2bf2e/src/libraries/PathKey.sol";
 import {IUniversalRouter} from "../../../src/dependencies/uniswap-v4/IUniversalRouter.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
@@ -14,11 +15,12 @@ import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {TransientStateLibrary} from "@uniswap/v4-core/src/libraries/TransientStateLibrary.sol";
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 
 /// @title UniversalRouterStandIn
 /// @notice The Universal Router 2.0 `V4_SWAP` command on a test network that has no Universal Router: `execute` with
-/// one `V4_SWAP` per input, whose actions are v4-periphery 1.0.1's `SWAP_EXACT_IN_SINGLE`, `SETTLE_ALL` and `TAKE_ALL`,
-/// paid through Permit2 by the caller of `execute`. The same calldata runs on the canonical router on Ethereum and Base.
+/// one `V4_SWAP` per input, whose actions are v4-periphery 1.0.1's `SWAP_EXACT_IN_SINGLE`, `SWAP_EXACT_IN` (multi-hop),
+/// `SETTLE_ALL` and `TAKE_ALL`, paid through Permit2 by the caller of `execute`. The same calldata runs on the canonical router on Ethereum and Base.
 /// @dev Follows `V4Router` and the router's `Dispatcher`: the caller is the locker and payer, the swap's own price limit
 /// is the pool's extreme, `amountOutMinimum` is checked on the swap, and `SETTLE_ALL` and `TAKE_ALL` settle the router's
 /// whole open delta against their maximum and minimum. Native ETH and every other command and action are refused.
@@ -81,6 +83,8 @@ contract UniversalRouterStandIn is IUniversalRouter, IUnlockCallback {
             uint8 action = uint8(actions[i]);
             if (action == Actions.SWAP_EXACT_IN_SINGLE) {
                 _swapExactInSingle(abi.decode(params[i], (IV4Router.ExactInputSingleParams)));
+            } else if (action == Actions.SWAP_EXACT_IN) {
+                _swapExactIn(abi.decode(params[i], (IV4Router.ExactInputParams)));
             } else if (action == Actions.SETTLE_ALL) {
                 (Currency currency, uint256 maxAmount) = abi.decode(params[i], (Currency, uint256));
                 _settleAll(currency, maxAmount);
@@ -103,6 +107,33 @@ contract UniversalRouterStandIn is IUniversalRouter, IUnlockCallback {
         );
         uint256 amountOut = SafeCast.toUint256(int256(p.zeroForOne ? delta.amount1() : delta.amount0()));
         if (amountOut < p.amountOutMinimum) revert V4TooLittleReceived(p.amountOutMinimum, amountOut);
+    }
+
+    /// @dev `V4Router._swapExactInput`: each hop's output is the next hop's input, and the last output is checked
+    /// against the minimum; intermediate currencies net to zero inside the PoolManager.
+    function _swapExactIn(
+        IV4Router.ExactInputParams memory p
+    ) private {
+        Currency currencyIn = p.currencyIn;
+        uint256 amountIn = p.amountIn;
+        for (uint256 i; i < p.path.length; ++i) {
+            PathKey memory hop = p.path[i];
+            Currency currencyOut = hop.intermediateCurrency;
+            bool zeroForOne = currencyIn < currencyOut;
+            (Currency c0, Currency c1) = zeroForOne ? (currencyIn, currencyOut) : (currencyOut, currencyIn);
+            BalanceDelta delta = POOL_MANAGER.swap(
+                PoolKey(c0, c1, hop.fee, hop.tickSpacing, hop.hooks),
+                IPoolManager.SwapParams(
+                    zeroForOne,
+                    -int256(amountIn),
+                    zeroForOne ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1
+                ),
+                hop.hookData
+            );
+            amountIn = SafeCast.toUint256(int256(zeroForOne ? delta.amount1() : delta.amount0()));
+            currencyIn = currencyOut;
+        }
+        if (amountIn < p.amountOutMinimum) revert V4TooLittleReceived(p.amountOutMinimum, amountIn);
     }
 
     function _settleAll(

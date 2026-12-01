@@ -47,10 +47,12 @@ interface IV4PoolInitialize {
 ///   decimals (permissionless); a pool not registered yet whose price is not within 0.1% of that (someone initialized it
 ///   first, elsewhere) stops the step. A StablePair pool's reference price is the same price.
 /// - The operation `loop-hook-roles` the DAO sends at once as the manager's admin: the LPVault's `setHookApproval` and
-///   `registerHookedPool` and the hook's two fee setters to the governance role, and the LPVault's revoke-only
-///   `revokeHook` to the tighten role (`AvanaAccess`).
-/// - The operation `loop-hook` for the governance Safe: approve the hook on the LPVault, set each pool's fee mode, then
-///   register each pool, in that order (a pool registers only with its fee set).
+///   `registerHookedPool` and the hook's two fee setters and `setRoutedDebtAssetApproval` to the governance role, and
+///   the LPVault's revoke-only `revokeHook` and the hook's revoke-only `revokeRoutedDebtAsset` to the tighten role
+///   (`AvanaAccess`).
+/// - The operation `loop-hook` for the governance Safe: approve the hook on the LPVault, approve each routed debt asset
+///   (`loopHook.routedDebtAssets`, GHO first: a debt asset outside a pool that loops route into both pool tokens), set
+///   each pool's fee mode, then register each pool, in that order (a pool registers only with its fee set).
 /// Writes `deployments-local/<network>/loop-hook.json` (the hook, the executor, the router and, under `pools.<name>`,
 /// each pool's key, mode and `PoolId`), which the listing config references (`$loop-hook:`): `09_ListMarkets` lists the
 /// pools once `05_ExecuteOperations` has run `loop-hook`.
@@ -216,7 +218,7 @@ contract DeployLoopHook is AccessOperations, CoreRecord {
         address lpVault,
         address hook
     ) private returns (bool ready) {
-        Operation memory op = _newOperation("loop-hook-roles", 3);
+        Operation memory op = _newOperation("loop-hook-roles", 4);
         bytes4[] memory vaultSelectors = AvanaAccess.uniswapV4GovernanceSelectors();
         bytes4[] memory hookSelectors = AvanaAccess.loopHookGovernanceSelectors();
         if (!_governed(lpVault, vaultSelectors, AvanaRoles.GOVERNANCE_ROLE)) {
@@ -230,6 +232,7 @@ contract DeployLoopHook is AccessOperations, CoreRecord {
             );
         }
         bytes4[] memory revokeSelectors = AvanaAccess.uniswapV4TightenSelectors();
+        bytes4[] memory hookRevokeSelectors = AvanaAccess.loopHookTightenSelectors();
         if (!_governed(lpVault, revokeSelectors, AvanaRoles.TIGHTEN_ROLE)) {
             _add(
                 op,
@@ -247,7 +250,17 @@ contract DeployLoopHook is AccessOperations, CoreRecord {
                 abi.encodeCall(
                     IAccessManagerOps.setTargetFunctionRole, (hook, hookSelectors, AvanaRoles.GOVERNANCE_ROLE)
                 ),
-                "LoopHook setStableFeeConfig and setVolatileFeeConfig to the governance role"
+                "LoopHook setStableFeeConfig, setVolatileFeeConfig and setRoutedDebtAssetApproval to the governance role"
+            );
+        }
+        if (!_governed(hook, hookRevokeSelectors, AvanaRoles.TIGHTEN_ROLE)) {
+            _add(
+                op,
+                manager,
+                abi.encodeCall(
+                    IAccessManagerOps.setTargetFunctionRole, (hook, hookRevokeSelectors, AvanaRoles.TIGHTEN_ROLE)
+                ),
+                "LoopHook revokeRoutedDebtAsset to the tighten role"
             );
         }
         if (op.targets.length != 0) {
@@ -265,7 +278,8 @@ contract DeployLoopHook is AccessOperations, CoreRecord {
         }
         ready = _governed(lpVault, vaultSelectors, AvanaRoles.GOVERNANCE_ROLE)
             && _governed(lpVault, revokeSelectors, AvanaRoles.TIGHTEN_ROLE)
-            && _governed(hook, hookSelectors, AvanaRoles.GOVERNANCE_ROLE);
+            && _governed(hook, hookSelectors, AvanaRoles.GOVERNANCE_ROLE)
+            && _governed(hook, hookRevokeSelectors, AvanaRoles.TIGHTEN_ROLE);
         if (!ready) console2.log("loop-hook: waits for the DAO's loop-hook-roles; rerun this step after it");
     }
 
@@ -282,19 +296,33 @@ contract DeployLoopHook is AccessOperations, CoreRecord {
         return true;
     }
 
-    /// @dev The Safe's operation: approval, the dynamic pool's policy, then each registration not on chain yet.
+    /// @dev The Safe's operation: approval, each routed debt asset, the dynamic pool's policy, then each registration
+    /// not on chain yet.
     function _schedule(
         IUniswapV4Integration v4,
         address hook,
         HookedPool[] memory pools
     ) private {
-        Operation memory op = _newOperation("loop-hook", 1 + 2 * pools.length);
+        address[] memory routed = vm.keyExistsJson(cfg, ".loopHook.routedDebtAssets")
+            ? _addrs(cfg, ".loopHook.routedDebtAssets")
+            : new address[](0);
+        Operation memory op = _newOperation("loop-hook", 1 + routed.length + 2 * pools.length);
         if (!v4.isApprovedHook(hook)) {
             _add(
                 op,
                 address(v4),
                 abi.encodeCall(IUniswapV4Integration.setHookApproval, (hook, true)),
                 "Approve the LoopHook on the Uniswap v4 LPVault"
+            );
+        }
+        for (uint256 i = 0; i < routed.length; ++i) {
+            require(routed[i].code.length != 0, "loopHook.routedDebtAssets: an ERC-20 token");
+            if (ILoopHook(hook).isRoutedDebtAsset(routed[i])) continue;
+            _add(
+                op,
+                hook,
+                abi.encodeCall(ILoopHook.setRoutedDebtAssetApproval, (routed[i], true)),
+                string.concat("Approve ", IERC20Metadata(routed[i]).symbol(), " as a routed debt asset of the LoopHook")
             );
         }
         for (uint256 i = 0; i < pools.length; ++i) {

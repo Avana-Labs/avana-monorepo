@@ -13,9 +13,10 @@
 #   00-factories                  Safe Singleton Factory and AvanaCreate3Factory
 #   01-aave-v4                    AAVE  Aave V4 and its config engine (test networks only)
 #   02-test-world                       tokens, Chainlink OCR2 feeds, Uniswap v3, Slipstream, Aave V3 (test networks)
-#   03-avana                      Avana's AccessManager and one core stack per integration (LPVault, RiskModule,
-#                                 LiquidationModule, AaveAdapter, FlashloanRepay, operator FlashLiquidators), every
-#                                 role, the admin handed to the DAO (Aave governance executor)
+#   03-avana                      Avana's AccessManager, the AaveAdapterLogic library, one core stack per integration
+#                                 (LPVault, RiskModule, LiquidationModule, AaveAdapter, FlashloanRepay, operator
+#                                 FlashLiquidators), the borrow router the adapters forward for (needs loopHook.permit2),
+#                                 every role, the admin handed to the DAO (Aave governance executor)
 #   04-loop-hook                  the LoopHook of the Uniswap v4 integration (mined flag address), its pools initialized,
 #                                 the DAO's function roles, and approval, fee policy and registration (timelock)
 #   04-execute-loop-hook
@@ -32,6 +33,9 @@
 #                                       target (rerun whenever a signer runs low; script/README.md, Keeper gas)
 #   12-umbrella-local             Optional local rehearsal, one Hub asset and Spoke, with a scheduled fee override
 #   12-execute-umbrella-fees       Apply the scheduled override after the governance delay
+#   13-routers                    the action router, a check of the borrow router 03 deployed (every app action goes
+#                                 through the two routers in one transaction with its fee), the DAO's function roles,
+#                                 and the action router as each Lend Spoke's position manager
 #
 # Keeper top-up wallet: on every chain but a local node, KEEPER_TOPUP_WALLET (an address) or the config's
 # keeperTopUp.wallet is required, and every step stops at once without it. 11-fund-keepers signs as that wallet: its
@@ -85,6 +89,7 @@ case "$step" in
   11-fund-keepers) script=11_FundKeepers.s.sol ;;
   12-umbrella-local) script=12_DeployUmbrella.s.sol; schedule=1 ;;
   12-execute-umbrella-fees) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=umbrella-fees) ;;
+  13-routers) script=13_DeployRouters.s.sol; schedule=1 ;;
   *) echo "unknown step $step; the steps are listed at the top of script/deploy/step.sh" >&2; exit 2 ;;
 esac
 

@@ -24,6 +24,9 @@
     "src/VaultToken.sol": 100,
     "src/LPVault.sol": 100,
     "src/libraries/FloorCreditMath.sol": 100,
+    "src/routers/AvanaRouterBase.sol": 90,
+    "src/routers/AvanaBorrowRouter.sol": 90,
+    "src/routers/AvanaActionRouter.sol": 90,
     "src/hooks/LoopHook.sol": 80,
     "src/hooks/LoopExecutor.sol": 80
   }

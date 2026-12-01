@@ -167,7 +167,7 @@ abstract contract AaveV4MarketTestBase is AaveV4Fixture, ClPoolFixture {
         module = new LiquidationModule(address(rm));
         rm.setLiquidationModule(address(module));
         rm.setFee(2000, feeRecipient);
-        adapter = new AaveAdapter(address(rm));
+        adapter = new AaveAdapter(address(rm), _adapterRouter());
         vt = new VaultToken(
             IVaultToken.Params({
                 name: "Avana TKA/TKB Uniswap v3 Full Range",
@@ -186,6 +186,11 @@ abstract contract AaveV4MarketTestBase is AaveV4Fixture, ClPoolFixture {
         debt.mint(liquidator, 1e24);
         vm.prank(liquidator);
         debt.approve(address(module), type(uint256).max);
+    }
+
+    /// @dev The adapter's `ROUTER`; none unless a suite names one.
+    function _adapterRouter() internal virtual returns (address) {
+        return address(0);
     }
 
     /// @dev The pool's fee tier.

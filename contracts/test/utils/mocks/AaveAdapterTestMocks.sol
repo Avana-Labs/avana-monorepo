@@ -6,6 +6,7 @@ pragma solidity 0.8.28;
 import {IAaveV4Spoke} from "../../../src/dependencies/aave/IAaveV4Spoke.sol";
 import {IRiskModule} from "../../../src/interfaces/IRiskModule.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
 /// @notice The RiskModule calls the AaveAdapter makes, with the RiskModule's routing rule over set markets.
 contract AdapterTestRiskModule {
@@ -122,6 +123,8 @@ contract AdapterTestSpoke {
     uint256 public supplyHaircut;
     /// @dev Units of each repay the Spoke does not take, like Aave rounding the repaid debt shares down.
     uint256 public repayShortfall;
+    /// @dev The Spoke's AaveOracle, for the routers' LP-value fee caps; zero until a test sets one.
+    address public ORACLE;
 
     constructor(
         AdapterTestHub hub
@@ -192,6 +195,12 @@ contract AdapterTestSpoke {
         uint256 reserveId
     ) external view returns (IAaveV4Spoke.ReserveConfig memory c) {
         c.receiveSharesEnabled = receiveSharesEnabled[reserveId];
+    }
+
+    function setOracle(
+        address oracle
+    ) external {
+        ORACLE = oracle;
     }
 
     function setPrice(
@@ -277,6 +286,8 @@ contract AdapterTestSpoke {
     ) external view returns (IAaveV4Spoke.Reserve memory r) {
         r.underlying = underlyingOf[reserveId];
         r.hub = address(HUB);
+        (bool ok, bytes memory data) = r.underlying.staticcall(abi.encodeCall(IERC20Metadata.decimals, ()));
+        if (ok && data.length == 32) r.decimals = abi.decode(data, (uint8));
     }
 
     function getUserSuppliedAssets(

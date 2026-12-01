@@ -4,12 +4,13 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {AvanaRoles} from "../../src/AvanaRoles.sol";
+import {IAvanaRouter} from "../../src/interfaces/IAvanaRouter.sol";
 import {AvanaCreate3Factory} from "./AvanaCreate3Factory.sol";
 import {IAccessManagerOps} from "./lib/AccessOperations.sol";
 import {AvanaAccess} from "./lib/AvanaAccess.sol";
-import {DeployBase} from "./lib/DeployBase.sol";
 import {AvanaDeployment, ChainInputs, CoreStack, IntegrationInput} from "./lib/DeployTypes.sol";
 import {DeploymentOutput} from "./lib/DeploymentOutput.sol";
+import {RouterDeployment} from "./lib/RouterDeployment.sol";
 import {console2} from "forge-std/console2.sol";
 
 /// @notice The AccessManager admin calls 03 makes beyond `IAccessManagerOps`.
@@ -23,11 +24,17 @@ interface IAccessManagerAdmin {
 /// @title DeployAvana
 /// @notice Step 3: Avana's AccessManager and, for every integration of the config, its core stack: the LPVault, the
 /// RiskModule, the LiquidationModule, the AaveAdapter and, with an Aave V3 Pool, FlashloanRepay and one operator
-/// FlashLiquidator per `operatorHelpers` entry. Then every role of the manager, and the admin handed to the DAO (the
-/// Aave governance executor, guardian of every role). Writes `deployments-local/<network>/avana.json`.
+/// FlashLiquidator per `operatorHelpers` entry; the `AaveAdapterLogic` library every AaveAdapter links; and
+/// `AvanaBorrowRouter`, the router every AaveAdapter forwards for. Then every role of the manager, and the admin handed
+/// to the DAO (the Aave governance executor, guardian of every role). Writes `deployments-local/<network>/avana.json`.
 /// @dev Every contract is CREATE3-deployed in the deployer's namespace (`_deploy3`), so its address depends only on the
 /// deployer, the release and its name. The RiskModule is built with the LiquidationModule's predicted address: the
-/// module's constructor checks that the RiskModule names it.
+/// module's constructor checks that the RiskModule names it. Each AaveAdapter is built with the borrow router's
+/// predicted address, and the router is deployed in the same run, after the stacks, with Avana's AccessManager,
+/// Permit2 (`loopHook.permit2`), the first stack's RiskModule as fee source, and its targets: every AaveAdapter, every
+/// FlashloanRepay as an operator and the config's NFT managers (`RouterDeployment._borrowTargets`). No address an
+/// AaveAdapter trusts is left empty after this step; the router is checked against the release build before the step
+/// ends (`RouterDeployment._checkRouter`). `13_DeployRouters` deploys the action router and registers later targets.
 /// Roles, set while the deployer is the manager's initial admin:
 /// - core roles, one set per integration with no delay (`AvanaAccess.coreRole`): the RiskModule on
 ///   `LPVault.listMarket`, the AaveAdapter on the LPVault's user flows, the LiquidationModule on `LPVault.unwind`, and
@@ -39,9 +46,14 @@ interface IAccessManagerAdmin {
 /// - the admin role to the DAO (`governance.aaveGovernanceExecutor`), then renounced by the deployer.
 /// A rerun keeps every contract already at its address and skips the roles once the deployer is no longer admin.
 /// Run: `script/deploy/step.sh 03-avana`.
-contract DeployAvana is DeployBase, DeploymentOutput {
+contract DeployAvana is RouterDeployment, DeploymentOutput {
     string internal constant FLASH_LIQUIDATOR_ARTIFACT =
         "../packages/liquidator/out/FlashLiquidator.sol/FlashLiquidator.json";
+    string internal constant ADAPTER_LOGIC = "AaveAdapterLogic";
+    string internal constant ADAPTER_LOGIC_FQN = "src/libraries/AaveAdapterLogic.sol:AaveAdapterLogic";
+
+    /// @dev The AaveAdapter's init code, linked to `AaveAdapterLogic` at its address in this namespace.
+    bytes internal adapterCode;
 
     function run() external {
         ChainInputs memory c = _loadInputs(_network());
@@ -57,12 +69,26 @@ contract DeployAvana is DeployBase, DeploymentOutput {
         d.deployer = deployer;
         d.stacks = new CoreStack[](c.integrations.length);
 
+        string memory cfg = vm.readFile(_configPath(_network()));
+        address permit2 = _addr(cfg, ".loopHook.permit2");
+        require(permit2.code.length != 0, "loopHook.permit2 has no code: the borrow router takes Permit2");
+        require(c.integrations.length != 0, "no integration: the borrow router's fee source is the first RiskModule");
+        string[] memory fqns = new string[](1);
+        address[] memory libs = new address[](1);
+        (fqns[0], libs[0]) = (ADAPTER_LOGIC_FQN, _predict(ADAPTER_LOGIC));
+        adapterCode = _artifactLinked("out", "AaveAdapter.sol", "AaveAdapter", fqns, libs);
+
         vm.startBroadcast(deployer);
         d.accessManager =
             _deployOnce("AccessManager", _artifact("AccessManager.sol", "AccessManager"), abi.encode(deployer));
+        _deployOnce(ADAPTER_LOGIC, _artifact("AaveAdapterLogic.sol", ADAPTER_LOGIC), "");
         for (uint256 i = 0; i < c.integrations.length; ++i) {
             d.stacks[i] = _deployStack(c, c.integrations[i], d.accessManager);
         }
+        // The router each AaveAdapter was built to forward for, in the same run, so its address never stays empty.
+        (address[] memory targets, IAvanaRouter.TargetKind[] memory kinds) = _borrowTargets(cfg, d.stacks);
+        address feeSource = d.stacks[0].riskModule;
+        _deployOnce(BORROW_ROUTER, _routerCode(BORROW_ROUTER, d.accessManager, permit2, feeSource, targets, kinds), "");
         (bool admin,) = IAccessManagerOps(d.accessManager).hasRole(AvanaRoles.ADMIN_ROLE, deployer);
         if (admin) {
             _configureRoles(c, IAccessManagerOps(d.accessManager), d.stacks);
@@ -70,6 +96,8 @@ contract DeployAvana is DeployBase, DeploymentOutput {
             console2.log("roles: the deployer is no longer the manager's admin; nothing changed");
         }
         vm.stopBroadcast();
+        // A kept router (an earlier run's) must be this release's, built for this deployment.
+        _checkRouter(BORROW_ROUTER, d.accessManager, permit2, feeSource, d.stacks);
 
         _writeAvanaOutput(_outputPath("avana"), c, d);
         console2.log("AccessManager", d.accessManager);
@@ -99,8 +127,9 @@ contract DeployAvana is DeployBase, DeploymentOutput {
             abi.encode(s.riskModule)
         );
         require(s.liquidationModule == predictedModule, "LiquidationModule off its prediction");
+        // The adapter forwards for the borrow router `run` deploys at its address after the stacks.
         s.aaveAdapter = _deployOnce(
-            string.concat(p, "AaveAdapter"), _artifact("AaveAdapter.sol", "AaveAdapter"), abi.encode(s.riskModule)
+            string.concat(p, "AaveAdapter"), adapterCode, abi.encode(s.riskModule, _predict(BORROW_ROUTER))
         );
         s.flashLiquidators = new address[](c.v3Pool == address(0) ? 0 : c.operatorHelpers.length);
         if (c.v3Pool == address(0)) return s;
