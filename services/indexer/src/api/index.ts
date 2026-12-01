@@ -7,7 +7,7 @@
 import { Hono } from "hono";
 import { EXPORT_MAX_RECORDS } from "@avana/services-common";
 import { requireExportAuth } from "./auth.ts";
-import { buildExportPage } from "./exportPage.ts";
+import { buildExportPage, headReached } from "./exportPage.ts";
 import { buildHistoryPage } from "./history.ts";
 import { parseHistoryRequest } from "../lib/history.ts";
 import { buildKeeperEvents } from "./keeperEvents.ts";
@@ -39,7 +39,8 @@ app.get("/keeper/v1/events", async (c) => {
 
 /**
  * GET /export/v1/pages?chainId=1&after=<throughBlock>&limit=<n>
- * 200 with an ExportPage; 204 when no new block is final and indexed; 400 on a malformed parameter.
+ * 200 with an ExportPage; 204 when no new block is final and indexed; 400 on a malformed parameter; 503 before the
+ * indexer has handled a block at the chain head (a fresh or reindexing store), so an early pull fails visibly.
  */
 app.get("/export/v1/pages", async (c) => {
   const chainId = c.req.query("chainId") ?? "";
@@ -50,6 +51,7 @@ app.get("/export/v1/pages", async (c) => {
   }
   const n = Number(limit);
   if (n < 1 || n > EXPORT_MAX_RECORDS) return c.json({ error: `limit must be 1..${EXPORT_MAX_RECORDS}` }, 400);
+  if (!(await headReached(Number(chainId)))) return c.json({ error: "indexing; pages are served once the indexer reaches the chain head" }, 503);
   const page = await buildExportPage(Number(chainId), after === undefined ? null : { throughBlock: after }, n);
   if (page === null) return c.body(null, 204);
   return c.json(page);
@@ -57,7 +59,8 @@ app.get("/export/v1/pages", async (c) => {
 
 /**
  * GET /export/v1/series?chainId=1&after=<throughTime>&limit=<n>
- * 200 with a SeriesExportPage of closed buckets; 204 when no bucket closed after the cursor; 400 on a bad parameter.
+ * 200 with a SeriesExportPage of closed buckets; 204 when no bucket closed after the cursor; 400 on a bad parameter;
+ * 503 before the indexer has handled a block at the chain head.
  */
 app.get("/export/v1/series", async (c) => {
   const chainId = c.req.query("chainId") ?? "";
@@ -68,6 +71,7 @@ app.get("/export/v1/series", async (c) => {
   }
   const n = Number(limit);
   if (n < 1 || n > SERIES_MAX_RECORDS) return c.json({ error: `limit must be 1..${SERIES_MAX_RECORDS}` }, 400);
+  if (!(await headReached(Number(chainId)))) return c.json({ error: "indexing; series are served once the indexer reaches the chain head" }, 503);
   const page = await buildSeriesPage(Number(chainId), after === undefined ? null : Number(after), n);
   if (page === null) return c.body(null, 204);
   return c.json(page);

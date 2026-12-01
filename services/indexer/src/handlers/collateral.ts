@@ -11,6 +11,7 @@ import { VAULT_TOKEN_SOURCES } from "../config/aaveSources.ts";
 import { integrationOfStack, stackIntegration } from "../config/integrations.ts";
 import { logOnly } from "../lib/logOnly.ts";
 import { recordLog } from "../lib/record.ts";
+import { stateReadBlock } from "../lib/stateFloor.ts";
 import { setPledged } from "../lib/v4Track.ts";
 
 type Ctx = Parameters<typeof recordLog>[1];
@@ -79,7 +80,7 @@ ponder.on("LPVault:PositionPledged", async ({ event, context }) => {
  */
 async function v4Range(context: Ctx, chainId: number, lpVault: `0x${string}`, positionKey: `0x${string}`, block: bigint) {
   if (integrationOfStack(chainId, "lpVault", lpVault)?.kind !== "uniswap-v4") return null;
-  const [poolId, tickLower, tickUpper] = (await context.client.readContract({ address: lpVault, abi: lpVaultAbi, functionName: "positionInfo", args: [positionKey], blockNumber: block })) as readonly [`0x${string}`, number, number, bigint];
+  const [poolId, tickLower, tickUpper] = (await context.client.readContract({ address: lpVault, abi: lpVaultAbi, functionName: "positionInfo", args: [positionKey], blockNumber: stateReadBlock(chainId, block) })) as readonly [`0x${string}`, number, number, bigint];
   return { poolId: poolId.toLowerCase() as `0x${string}`, tickLower: Number(tickLower), tickUpper: Number(tickUpper) };
 }
 

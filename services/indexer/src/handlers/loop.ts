@@ -21,6 +21,7 @@ import { loopExecutorAbi, loopHookAbi, uniswapV4IntegrationAbi } from "../config
 import { logOnly } from "../lib/logOnly.ts";
 import { type LogEventLike, recordLog } from "../lib/record.ts";
 import { writeObservation } from "../lib/seriesWrite.ts";
+import { stateReadBlock } from "../lib/stateFloor.ts";
 
 ponder.on("UniswapV4Integration:PoolRegistered", async ({ event, context }) => {
   const key = (await context.client.readContract({
@@ -28,7 +29,8 @@ ponder.on("UniswapV4Integration:PoolRegistered", async ({ event, context }) => {
     abi: uniswapV4IntegrationAbi,
     functionName: "poolKey",
     args: [event.args.poolId],
-    blockNumber: event.block.number,
+    // At the log's block, or at the state floor of a restored development node (lib/stateFloor.ts).
+    blockNumber: stateReadBlock(context.chain.id, event.block.number),
   })) as { hooks: `0x${string}` };
   await recordLog({ ...event, args: { ...event.args, hooks: key.hooks.toLowerCase() } } as unknown as LogEventLike, context, "UniswapV4Integration.PoolRegistered");
 });
@@ -38,7 +40,7 @@ ponder.on("UniswapV4Integration:HookApprovalSet", async ({ event, context }) => 
   if (!event.args.approved) return;
   const hook = event.args.hook.toLowerCase() as `0x${string}`;
   const read = <T>(address: `0x${string}`, abi: typeof loopHookAbi | typeof loopExecutorAbi, functionName: "EXECUTOR" | "HOOK") =>
-    context.client.readContract({ address, abi, functionName, blockNumber: event.block.number } as never) as Promise<T>;
+    context.client.readContract({ address, abi, functionName, blockNumber: stateReadBlock(context.chain.id, event.block.number) } as never) as Promise<T>;
   let executor: `0x${string}`;
   try {
     executor = (await read<`0x${string}`>(hook, loopHookAbi, "EXECUTOR")).toLowerCase() as `0x${string}`;

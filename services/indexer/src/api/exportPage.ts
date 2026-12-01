@@ -28,6 +28,17 @@ function clientFor(chainId: number) {
   return client;
 }
 
+/**
+ * Whether the indexer has handled a block at the chain head since it started: the Progress block source writes its
+ * row from the first block after the start ("latest"), so a fresh or reindexing store has none while it backfills.
+ * Until then the export answers 503 (the client's `ExportUnavailable`), not 204: "nothing new" would let Convex's pull
+ * return quietly with an empty import.
+ */
+export async function headReached(chainId: number): Promise<boolean> {
+  const [progress] = await db.select().from(schema.chainProgress).where(eq(schema.chainProgress.chainId, chainId));
+  return progress !== undefined;
+}
+
 /** Highest block the export may serve: finalized on the chain and fully handled by the indexer. */
 export async function servableThrough(chainId: number): Promise<{ through: bigint; finalized: bigint }> {
   const client = clientFor(chainId);
