@@ -10,6 +10,7 @@ import { DetailPageNotice } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { loopFaqs } from "@/app/lib/loop-system/content"
+import { DetailTopHolders } from "@/app/components/detail-page/detail-market-insights"
 
 type TransactionProps = ComponentProps<typeof DetailMarketTransactions>
 
@@ -29,6 +30,7 @@ export function LoopAnalyticsStack({
   const { t } = useTranslation()
   return (
     <>
+      <DetailTopHolders scope="loop" slug={detail.market.poolSlug} totalUsd={detail.market.tvlUsd} maxLeverage={detail.market.maxLeverage} />
       <DetailMarketTransactions
         // Loop activity comes with the market detail (`loop:getMarketDetail`); no separate live feed yet.
         scope="pool"

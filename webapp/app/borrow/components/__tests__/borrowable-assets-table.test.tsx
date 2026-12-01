@@ -39,8 +39,9 @@ describe("BorrowableAssetsPanel loan variant", () => {
       button.textContent?.includes("Capacity Filled"),
     )
     expect(capacityHeading).toBeDefined()
-    // Shared SortHeaderButton: CSS uppercase on the button, never wraps.
-    expect(capacityHeading).toHaveClass("!uppercase", "whitespace-nowrap")
+    // Shared SortHeaderButton: sentence case like the Loop header strip, never wraps.
+    expect(capacityHeading).toHaveClass("whitespace-nowrap")
+    expect(capacityHeading).not.toHaveClass("!uppercase")
 
     const borrowableRow = container.querySelector("tbody tr")
     expect(borrowableRow).not.toBeNull()

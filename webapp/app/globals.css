@@ -847,14 +847,39 @@ button,
   }
 }
 
+/* A network switch arriving on its Dashboard: the page stays covered (set by the head script before
+   first paint) until the switch overlay mounts above this cover, so the old or new page never flashes. */
+html[data-network-switching] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 199;
+  background: hsl(var(--background));
+}
+
+/* Chart loading state (app/components/charts/chart-skeleton.tsx): breathes like other skeletons. */
+.chart-skeleton {
+  animation: skeleton-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-skeleton {
+    animation: none;
+  }
+}
+
 /*
- * Page transitions (app/components/page-transition.tsx). The root stays live: header, menus and
- * skeletons swap at once and stay interactive, while each page's own boundary fades or slides.
+ * Page transitions (app/components/page-transition.tsx) and shared-element morphs
+ * (app/components/morph.tsx). The root stays live: the header, menus and loading states swap at
+ * once and stay interactive. Pages dissolve quickly and rise into place while a pressed row's icon
+ * and title fly into the detail hero, so a navigation reads as one continuous surface.
  */
 :root {
-  --page-exit-duration: 120ms;
-  --page-enter-duration: 200ms;
-  --page-move-duration: 280ms;
+  --page-exit-duration: 140ms;
+  --page-enter-duration: 260ms;
+  --page-rise: 14px;
+  --morph-duration: 420ms;
+  --morph-ease: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 ::view-transition {
@@ -878,45 +903,155 @@ button,
   }
 }
 
-@keyframes page-slide {
+@keyframes page-rise {
   from {
-    translate: var(--page-slide-offset);
+    translate: 0 var(--page-rise);
   }
   to {
-    translate: 0;
+    translate: 0 0;
   }
 }
 
+@keyframes page-sink {
+  from {
+    translate: 0 calc(var(--page-rise) * -1);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+/* Lateral moves (header tabs, reveals after a loading state). */
 ::view-transition-old(.page-fade-out) {
   animation: var(--page-exit-duration) ease-in both page-fade reverse;
 }
 
 ::view-transition-new(.page-fade-in) {
-  animation: var(--page-enter-duration) ease-out var(--page-exit-duration) both page-fade;
+  animation: var(--page-enter-duration) var(--morph-ease) both page-fade;
 }
 
+/* Into a detail page: the list dissolves while the morph flies; the page rises under it. */
 ::view-transition-old(.nav-forward),
 ::view-transition-old(.nav-back) {
-  animation:
-    var(--page-exit-duration) ease-in both page-fade reverse,
-    var(--page-move-duration) ease-in-out both page-slide reverse;
+  animation: var(--page-exit-duration) ease-in both page-fade reverse;
 }
 
-::view-transition-new(.nav-forward),
+::view-transition-new(.nav-forward) {
+  animation:
+    var(--page-enter-duration) var(--morph-ease) 60ms both page-fade,
+    var(--morph-duration) var(--morph-ease) both page-rise;
+}
+
+/* Back to the list: the list settles down into place as the hero shrinks into its row. */
 ::view-transition-new(.nav-back) {
   animation:
-    var(--page-enter-duration) ease-out var(--page-exit-duration) both page-fade,
-    var(--page-move-duration) ease-in-out both page-slide;
+    var(--page-enter-duration) var(--morph-ease) both page-fade,
+    var(--morph-duration) var(--morph-ease) both page-sink;
 }
 
-::view-transition-old(.nav-forward),
-::view-transition-new(.nav-back) {
-  --page-slide-offset: -40px;
+/* Shared elements: icons scale as images, titles move while showing the final text crisp. */
+::view-transition-group(.morph),
+::view-transition-group(.morph-text) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+  z-index: 50;
 }
 
-::view-transition-new(.nav-forward),
-::view-transition-old(.nav-back) {
-  --page-slide-offset: 40px;
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+}
+
+::view-transition-old(.morph-text) {
+  animation: calc(var(--morph-duration) * 0.4) ease-out both page-fade reverse;
+}
+
+::view-transition-new(.morph-text) {
+  animation: var(--morph-duration) var(--morph-ease) both page-fade;
+  height: 100%;
+  object-fit: none;
+  object-position: left center;
+}
+
+/*
+ * The rest of the pressed row spreads out in a short stagger: its surface stretches into the page,
+ * its figure into the hero balance, its action button into the action panel, a card's sparkline
+ * into the chart frame. Each lands a beat after the icon and title.
+ */
+::view-transition-group(.morph-surface) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+  z-index: 10;
+}
+
+::view-transition-old(.morph-surface) {
+  animation: calc(var(--morph-duration) * 0.5) ease-out both page-fade reverse;
+}
+
+::view-transition-new(.morph-surface) {
+  animation: var(--morph-duration) var(--morph-ease) both page-fade;
+}
+
+::view-transition-group(.morph-figure) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+  animation-delay: 40ms;
+  z-index: 50;
+}
+
+::view-transition-old(.morph-figure) {
+  animation: calc(var(--morph-duration) * 0.4) ease-out 40ms both page-fade reverse;
+}
+
+::view-transition-new(.morph-figure) {
+  animation: var(--morph-duration) var(--morph-ease) 40ms both page-fade;
+  height: 100%;
+  object-fit: none;
+  object-position: left center;
+}
+
+::view-transition-group(.morph-panel) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+  animation-delay: 80ms;
+  z-index: 40;
+}
+
+::view-transition-old(.morph-panel) {
+  animation: calc(var(--morph-duration) * 0.45) ease-out 80ms both page-fade reverse;
+}
+
+::view-transition-new(.morph-panel) {
+  animation: var(--morph-duration) var(--morph-ease) 80ms both page-fade;
+}
+
+::view-transition-group(.morph-chart) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+  animation-delay: 60ms;
+  z-index: 30;
+}
+
+::view-transition-old(.morph-chart) {
+  animation: var(--morph-duration) var(--morph-ease) 60ms both page-fade reverse;
+}
+
+::view-transition-new(.morph-chart) {
+  animation: var(--morph-duration) var(--morph-ease) 120ms both page-fade;
+}
+
+/* Header tab indicator glides between tabs. */
+::view-transition-group(.nav-indicator) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--morph-ease);
+  z-index: 60;
+}
+
+::view-transition-old(.nav-indicator),
+::view-transition-new(.nav-indicator) {
+  animation: none;
+  height: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

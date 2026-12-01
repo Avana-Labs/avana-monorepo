@@ -35,6 +35,7 @@ import {
 import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { NAV_FORWARD } from "@/app/components/page-transition"
+import { MorphPart, MorphSource, morphIcon } from "@/app/components/morph"
 
 const MASK = "••••"
 
@@ -214,79 +215,92 @@ export function DashboardInvestments({
                   const marketId = resolveMarketId(token)
                   const detailHref = `/lend/markets/${marketId}`
                   return (
-                    <tr
+                    <MorphSource
                       key={token.id}
-                      className={cn(TABLE_BODY_ROW, "group cursor-pointer transition-colors")}
-                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
+                      target={{ href: detailHref, title: token.name, subtitle: token.symbol, icons: [morphIcon(token.symbol)] }}
                     >
-                      <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
-                        <div className="flex min-w-0 items-center gap-3">
-                          <TokenIcon symbol={token.symbol} size="table" />
-                          <div className="flex min-w-0 flex-col">
-                            <span className={cn("truncate", TABLE_CELL_PRIMARY)}>{token.name}</span>
-                            <span className={cn("min-w-0 truncate tabular-nums", TABLE_CELL_SECONDARY)}>
-                              <TokenTickerPriceLabel symbol={token.symbol} />
-                            </span>
+                      {(morph) => (
+                      <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
+                      <tr
+                        className={cn(TABLE_BODY_ROW, "group cursor-pointer transition-colors")}
+                        onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
+                        {...morph.handlers}
+                      >
+                        <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+                              <TokenIcon symbol={token.symbol} size="table" />
+                            </MorphPart>
+                            <div className="flex min-w-0 flex-col">
+                              <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+                                <span className={cn("block truncate", TABLE_CELL_PRIMARY)}>{token.name}</span>
+                              </MorphPart>
+                              <span className={cn("min-w-0 truncate tabular-nums", TABLE_CELL_SECONDARY)}>
+                                <TokenTickerPriceLabel symbol={token.symbol} />
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{m(formatTokenAmount(token.balance, token.symbol))}</div>
-                        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-                          {m(formatUsdExact(token.suppliedUsd))}
-                        </div>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{token.apyPct.toFixed(2)}%</div>
-                        <EarnedCell
-                          token={token}
-                          anchorMs={accrualSinceMs}
-                          show={showDollarAmounts}
-                          className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "text-success")}
-                        />
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-                        <HoverActionGroup className="gap-2">
-                          {/* Add is phone-only: desktop rows open the market, which has Deposit. */}
-                          <Button
-                            type="button"
-                            size="table"
-                            variant="table-primary"
-                            className="w-auto md:hidden"
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              router.push(
-                                actionPagePath("lend", "deposit", {
-                                  market: marketId,
-                                  return: returnHref ?? detailHref,
-                                }),
-                              )
-                            }}
-                          >
-                            <ActionIcon label="Deposit" />
-                            Add
-                          </Button>
-                          <Button
-                            type="button"
-                            size="table"
-                            variant="table-secondary"
-                            className={TABLE_ACTION_BUTTON}
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              router.push(
-                                actionPagePath("lend", "withdraw", {
-                                  market: marketId,
-                                  return: returnHref ?? detailHref,
-                                }),
-                              )
-                            }}
-                          >
-                            <ActionIcon label="Withdraw" />
-                            Withdraw
-                          </Button>
-                        </HoverActionGroup>
-                      </td>
-                    </tr>
+                        </td>
+                        <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                          <div className={TABLE_CELL_NUMERIC}>{m(formatTokenAmount(token.balance, token.symbol))}</div>
+                          <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
+                            {m(formatUsdExact(token.suppliedUsd))}
+                          </div>
+                        </td>
+                        <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                          <div className={TABLE_CELL_NUMERIC}>{token.apyPct.toFixed(2)}%</div>
+                          <EarnedCell
+                            token={token}
+                            anchorMs={accrualSinceMs}
+                            show={showDollarAmounts}
+                            className={cn(TABLE_CELL_SECONDARY_UNCOLORED, "text-success")}
+                          />
+                        </td>
+                        <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                          <HoverActionGroup className="gap-2">
+                            {/* Add is phone-only: desktop rows open the market, which has Deposit. */}
+                            <Button
+                              type="button"
+                              size="table"
+                              variant="table-primary"
+                              className="w-auto md:hidden"
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                router.push(
+                                  actionPagePath("lend", "deposit", {
+                                    market: marketId,
+                                    return: returnHref ?? detailHref,
+                                  }),
+                                )
+                              }}
+                            >
+                              <ActionIcon label="Deposit" />
+                              Add
+                            </Button>
+                            <Button
+                              type="button"
+                              size="table"
+                              variant="table-secondary"
+                              className={TABLE_ACTION_BUTTON}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                router.push(
+                                  actionPagePath("lend", "withdraw", {
+                                    market: marketId,
+                                    return: returnHref ?? detailHref,
+                                  }),
+                                )
+                              }}
+                            >
+                              <ActionIcon label="Withdraw" />
+                              Withdraw
+                            </Button>
+                          </HoverActionGroup>
+                        </td>
+                      </tr>
+                      </MorphPart>
+                      )}
+                    </MorphSource>
                   )
                 })}
               </tbody>

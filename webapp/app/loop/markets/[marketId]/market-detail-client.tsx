@@ -32,6 +32,9 @@ import { loopAboutDescription } from "@/app/lib/loop-system/content"
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { NAV_BACK } from "@/app/components/page-transition"
+import { HereMorph } from "@/app/components/morph"
+import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -93,7 +96,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
               aria-label={t("Breadcrumb")}
               className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]"
             >
-              <Link href="/loop" className="transition-colors hover:text-foreground">
+              <Link href="/loop" transitionTypes={[NAV_BACK]} className="transition-colors hover:text-foreground">
                 {t("Loop")}
               </Link>
               <span aria-hidden className="font-normal text-muted-foreground">
@@ -104,6 +107,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
               </span>
             </nav>
 
+            <HereMorph part="surface">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
               <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
                 <MarketHeroIdentity detail={detail} className="pb-0" />
@@ -117,6 +121,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
                 </section>
 
                 <AboutNewsSection
+                  afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={detail.market.token0.priceUsd} />}
                   about={about}
                   aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
                   compactAboutTitle
@@ -161,12 +166,17 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
               </div>
 
               <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
+                <HereMorph part="panel">
+                  <div>
                 {/* Guests browse on public data: the embedded actions mount their own session, as on Borrow. */}
                 <DetailSidebarSession>
                   <MarketSidebar detail={detail} />
                 </DetailSidebarSession>
+                  </div>
+                </HereMorph>
               </aside>
             </div>
+            </HereMorph>
           </DetailPageWidth>
         </div>
       </main>

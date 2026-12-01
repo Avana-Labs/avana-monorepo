@@ -15,6 +15,7 @@ import { sanitizeDecimalInput } from "@/app/lib/action-system/amount-input"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
+import { ScopedMorphIcon } from "@/app/components/morph"
 
 // The amount text scales down as the number grows so it always stays fully
 // visible (Uniswap-style), rather than clipping under the asset pill. A hidden
@@ -369,7 +370,9 @@ export function ActionAmountCard({
                 {borrowSymbol ? (
                   <ActionTokenPairIcon collateralSymbol={symbol} borrowSymbol={borrowSymbol} size="pill" />
                 ) : isAssetPlaceholder ? null : (
-                  <ActionTokenIcon symbol={symbol} size="pill" />
+                  <ScopedMorphIcon>
+                    <ActionTokenIcon symbol={symbol} size="pill" />
+                  </ScopedMorphIcon>
                 )}
                 {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
               </span>
@@ -382,7 +385,9 @@ export function ActionAmountCard({
               {borrowSymbol ? (
                 <ActionTokenPairIcon collateralSymbol={symbol} borrowSymbol={borrowSymbol} size="pill" />
               ) : isAssetPlaceholder ? null : (
-                <ActionTokenIcon symbol={symbol} size="pill" />
+                <ScopedMorphIcon>
+                  <ActionTokenIcon symbol={symbol} size="pill" />
+                </ScopedMorphIcon>
               )}
               {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
             </div>
@@ -584,6 +589,7 @@ export function ActionFooter({
 
   return (
     <div
+      data-mobile-bottom-bar={sticky || undefined}
       className={cn(
         "grid gap-3",
         secondaryLabel === null ? "grid-cols-1" : "grid-cols-2",

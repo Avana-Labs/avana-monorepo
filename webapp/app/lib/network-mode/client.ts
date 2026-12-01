@@ -1,5 +1,7 @@
 "use client"
 
+import { isNetworkModeDeployed } from "./modes"
+
 import { createContext, createElement, useContext, useSyncExternalStore, type ReactNode } from "react"
 import {
   isNetworkModeRolloutEnabled,
@@ -10,7 +12,8 @@ import {
 } from "./modes"
 
 /** Destination of a switch in progress, kept across the navigation to its Dashboard. */
-export const PENDING_SWITCH_KEY = "avana.network-switch"
+export { PENDING_SWITCH_KEY } from "./modes"
+import { PENDING_SWITCH_KEY } from "./modes"
 
 const NetworkModeContext = createContext<NetworkModeId | null>(null)
 
@@ -107,4 +110,13 @@ export function switchNetworkMode(target: NetworkModeId) {
 /** Retry of a failed switch: the same destination, from scratch. */
 export function retryNetworkSwitch() {
   window.location.assign("/dashboard")
+}
+
+/**
+ * True when this tab's network mode has no deployment in this build: its reads never answer, so
+ * screens show their empty state at once instead of waiting.
+ */
+export function useNetworkModeUndeployed(): boolean {
+  const mode = useNetworkMode()
+  return mode !== null && !isNetworkModeDeployed(mode)
 }

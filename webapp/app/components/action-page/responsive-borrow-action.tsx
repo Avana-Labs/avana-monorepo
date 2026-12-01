@@ -2,11 +2,15 @@
 
 import dynamic from "next/dynamic"
 import { ResponsiveDetailAction } from "@/app/components/action-page/responsive-detail-action"
+import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import type { ActionKind } from "@/app/lib/action-system/contracts"
 
 type BorrowActionKind = Extract<ActionKind, "borrow" | "repay" | "supply" | "remove" | "claim">
 
-const BorrowActionPageClient = dynamic(() => import("./borrow-action-page-client").then((mod) => mod.BorrowActionPageClient), { ssr: false })
+const BorrowActionPageClient = dynamic(() => import("./borrow-action-page-client").then((mod) => mod.BorrowActionPageClient), {
+  ssr: false,
+  loading: () => <ActionSessionLoading />,
+})
 
 export function ResponsiveBorrowAction({
   kind,

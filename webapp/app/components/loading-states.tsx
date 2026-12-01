@@ -10,6 +10,11 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspace-tabs"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { HOME_MODE_ITEMS } from "@/app/components/home/home-workspace-card"
+import { MorphPart, MorphSparkline, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
+import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { ChartSkeleton } from "@/app/components/charts/chart-skeleton"
+import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
+import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 
 /**
  * Client-gated loading skeletons — shown only while a page's client data isn't ready.
@@ -522,16 +527,66 @@ function MarketGroupSkeleton({
 
 // market details — pair/single-token identities match each real detail route.
 
+/** One hero token icon, sized and drawn like the detail heroes' own avatars. */
+function HeroTokenIcon({ icon }: { icon: MorphIcon }) {
+  return (
+    <span role="img" aria-label={icon.label} className={cn("inline-flex size-16 items-center justify-center", icon.textClass)}>
+      {icon.url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={sizedLocalIconSrc(icon.url, 64)} alt="" className="size-16 object-contain" width={64} height={64} />
+      ) : (
+        <span className="text-[12px] font-medium">{icon.label}</span>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Hero-first identity: when the user pressed a row for this page, the row's icons and title are
+ * already known, so the real hero identity paints at once and the row morphs straight into it.
+ * A direct visit (nothing armed) shows the neutral placeholders.
+ */
 function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
+  const pathname = usePathname()
+  const armed = useArmedMorph()
+  const key = morphKey(pathname ?? "")
+  const hero = armed && armed.key === key ? armed : null
   return (
     <div className="flex items-center justify-between gap-6 border-b border-border pb-5">
       <div className="flex min-w-0 items-center gap-4">
-        <div className={cn("relative shrink-0", paired ? "h-16 w-[86px]" : "size-16")}>
-          <Skeleton className="absolute left-0 top-0 size-16 rounded-full" />
-          {paired ? <Skeleton className="absolute left-[22px] top-0 size-16 rounded-full" /> : null}
-        </div>
-        <div className="space-y-2.5">
-          <Skeleton className="h-6 w-48 rounded-xs" />
+        {hero ? (
+          <div className="relative shrink-0">
+            <div className="flex -space-x-2.5">
+              {hero.icons.slice(0, 2).map((icon, index) => (
+                <MorphPart key={`${icon.label}-${index}`} morphKey={key} part={index === 0 ? "icon" : "icon-2"}>
+                  <HeroTokenIcon icon={icon} />
+                </MorphPart>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className={cn("relative shrink-0", paired ? "h-16 w-[86px]" : "size-16")}>
+            <Skeleton className="absolute left-0 top-0 size-16 rounded-full" />
+            {paired ? <Skeleton className="absolute left-[22px] top-0 size-16 rounded-full" /> : null}
+          </div>
+        )}
+        <div className="min-w-0 space-y-2.5">
+          {hero ? (
+            <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
+              <MorphPart morphKey={key} part="title">
+                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                  {hero.title}
+                </h1>
+              </MorphPart>
+              {hero.subtitle ? (
+                <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
+                  {hero.subtitle}
+                </span>
+              ) : null}
+            </div>
+          ) : (
+            <Skeleton className="h-6 w-48 rounded-xs" />
+          )}
           <div className="flex items-center gap-3">
             <Skeleton className="h-4 w-20 rounded-xs" />
             <Skeleton className="h-4 w-28 rounded-xs" />
@@ -547,27 +602,75 @@ function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
   )
 }
 
-function DetailActionRailSkeleton() {
+/** The pressed row's morph when it opened this page; null on a direct visit. */
+function useHereArmedMorph() {
+  const pathname = usePathname()
+  const armed = useArmedMorph()
+  const key = morphKey(pathname ?? "")
+  return { key, hero: armed && armed.key === key ? armed : null }
+}
+
+type PanelShellTab = { id: string; label: string }
+
+/** The detail page's action panel as it looks before any input: real tabs, card and button. */
+function panelShellFor(pathname: string): { tabs: PanelShellTab[]; cardLabel: string | null } {
+  if (pathname.startsWith("/lend/markets/")) {
+    return { tabs: [{ id: "deposit", label: "Deposit" }, { id: "withdraw", label: "Withdraw" }], cardLabel: "Deposit" }
+  }
+  if (pathname.startsWith("/borrow/assets/")) {
+    return { tabs: [{ id: "borrow", label: "Borrow" }, { id: "repay", label: "Repay" }], cardLabel: "Borrow" }
+  }
+  if (pathname.startsWith("/borrow/markets/") || pathname.startsWith("/borrow/pool/")) {
+    return {
+      tabs: [{ id: "pledge", label: "Pledge" }, { id: "remove", label: "Remove" }, { id: "claim", label: "Claim" }],
+      cardLabel: "Pledge",
+    }
+  }
+  return {
+    tabs: [{ id: "loop", label: "Loop" }, { id: "deleverage", label: "Deleverage" }, { id: "close", label: "Close" }],
+    cardLabel: null,
+  }
+}
+
+/**
+ * Uniswap-style: the action panel is already there, empty, while the page's data loads. It uses
+ * the panel's own tabs, amount card and button (inert), with the pressed row's asset when known.
+ */
+function DetailActionPanelShell({ pathname, hero }: { pathname: string; hero: ReturnType<typeof useArmedMorph> }) {
+  const { tabs, cardLabel } = panelShellFor(pathname)
+  const symbols = hero?.icons.map((icon) => icon.label) ?? []
+  const pair = symbols.length > 1
   return (
-    <div className="mt-6">
-      <div className="grid grid-cols-2 gap-2">
-        <Skeleton className="h-10 rounded-full" />
-        <Skeleton className="h-10 rounded-full" />
+    <div className="mt-6" aria-busy="true">
+      <DetailActionTabs items={tabs} value={tabs[0]!.id} onChange={() => {}} ariaLabel="Actions" />
+      <div className="mt-3 space-y-3">
+        {cardLabel ? (
+          <ActionAmountCard
+            label={cardLabel}
+            amount=""
+            onAmountChange={() => {}}
+            approxUsdLabel="$0.00"
+            assetLabel={pair ? `${symbols[0]} / ${symbols[1]}` : (hero?.subtitle ?? symbols[0] ?? "Asset")}
+            assetSymbol={symbols[0]}
+            borrowSymbol={pair ? symbols[1] : undefined}
+            readOnly
+            hideAssetSelector={!hero}
+          />
+        ) : (
+          <Surface className="space-y-3 p-4">
+            <Skeleton className="h-4 w-24 rounded-xs" />
+            <Skeleton className="h-2 w-full rounded-full" />
+          </Surface>
+        )}
+        <ActionFooter primaryLabel="Enter an amount" primaryDisabled secondaryLabel={null} />
       </div>
-      <Surface className="mt-3 space-y-3 p-4">
-        <Skeleton className="h-4 w-24 rounded-xs" />
-        <Skeleton className="h-[112px] w-full rounded-radius-md" />
-        <div className="grid grid-cols-2 gap-3">
-          <Skeleton className="h-14 rounded-radius-md" />
-          <Skeleton className="h-14 rounded-radius-md" />
-        </div>
-        <Skeleton className="h-14 w-full rounded-radius-md" />
-      </Surface>
     </div>
   )
 }
 
 function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolean }) {
+  const pathname = usePathname() ?? ""
+  const { key, hero } = useHereArmedMorph()
   return (
     <Page mainClassName="px-4 pb-24 pt-12 md:pb-12 md:pt-14">
       <div data-testid={testId}>
@@ -575,14 +678,33 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
           <Skeleton className="h-4 w-16 rounded-xs" />
           <Skeleton className="h-4 w-28 rounded-xs" />
         </div>
+        <MorphPart morphKey={key} part="surface" on={Boolean(hero)}>
         <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
           <div className="min-w-0 lg:col-span-2">
             <DetailIdentitySkeleton paired={paired} />
           </div>
           <div className="min-w-0 lg:col-start-1 lg:row-start-2">
             <section className="mb-12 pt-9">
-              <Skeleton className="h-8 w-36 rounded-xs" />
-              <Skeleton className="mt-5 h-[260px] w-full rounded-xs" shimmer />
+              {hero?.figure ? (
+                <div className="flex items-center gap-2">
+                  <MorphPart morphKey={key} part="figure">
+                    <span className="text-[29px] font-normal leading-none tracking-[-0.015em] text-foreground sm:text-[32px] md:text-[34px]">
+                      {hero.figure}
+                    </span>
+                  </MorphPart>
+                </div>
+              ) : (
+                <Skeleton className="h-8 w-36 rounded-xs" />
+              )}
+              <MorphPart morphKey={key} part="chart" on={Boolean(hero)}>
+                <div className="relative mt-5 h-[260px] w-full">
+                  {hero?.series ? (
+                    <MorphSparkline values={hero.series} className="absolute inset-0 h-full w-full text-success/70" />
+                  ) : (
+                    <ChartSkeleton />
+                  )}
+                </div>
+              </MorphPart>
               <div className="mt-4 flex gap-5">
                 {Array.from({ length: 6 }).map((_, index) => (
                   <Skeleton key={`detail-range-${index}`} className="h-4 w-8 rounded-xs" />
@@ -619,9 +741,14 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
             </section>
           </div>
           <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
-            <DetailActionRailSkeleton />
+            <MorphPart morphKey={key} part="panel" on={Boolean(hero)}>
+              <div>
+                <DetailActionPanelShell pathname={pathname} hero={hero} />
+              </div>
+            </MorphPart>
           </aside>
         </div>
+        </MorphPart>
       </div>
     </Page>
   )
@@ -637,6 +764,10 @@ function BorrowAssetDetailSkeleton() {
 
 function LendMarketDetailSkeleton() {
   return <DetailPageSkeleton testId="lend-market-detail-skeleton" paired={false} />
+}
+
+function LoopMarketDetailSkeleton() {
+  return <DetailPageSkeleton testId="loop-market-detail-skeleton" paired />
 }
 
 /**
@@ -663,6 +794,7 @@ export function RouteContentSkeleton() {
     return <BorrowAssetDetailSkeleton />
   }
   if (pathname.startsWith("/lend/markets/")) return <LendMarketDetailSkeleton />
+  if (pathname.startsWith("/loop/markets/")) return <LoopMarketDetailSkeleton />
   if (pathname === "/borrow") return <BorrowPageSkeleton />
   if (pathname === "/lend") return <LendPageSkeleton />
   if (pathname === "/") return <HomeWorkspaceSkeleton />

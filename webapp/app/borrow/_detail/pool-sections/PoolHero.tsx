@@ -22,6 +22,8 @@ import {
 import { useWalletMarketActivity } from "@/app/lib/chart-feeds/use-wallet-market-activity"
 import { emptyHeroFeed } from "@/app/lib/chart-feeds"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { usePathname } from "next/navigation"
+import { MorphPart, morphKey } from "@/app/components/morph"
 
 type PoolHeroProps = {
   detail: PoolDetail
@@ -43,6 +45,7 @@ export function PoolHeroIdentity({
   className?: string
 }) {
   const { t } = useTranslation()
+  const heroMorphKey = morphKey(usePathname() ?? "")
   const contract = detail.hero.contract ?? null
   const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
     ? detail.hero.explorerUrl
@@ -56,16 +59,22 @@ export function PoolHeroIdentity({
           <div className="relative shrink-0">
             {leading}
             <div className="flex -space-x-2.5">
-              <TokenAvatar visual={detail.hero.visuals[0]} />
-              <TokenAvatar visual={detail.hero.visuals[1]} />
+              <MorphPart morphKey={heroMorphKey} part="icon">
+                <TokenAvatar visual={detail.hero.visuals[0]} />
+              </MorphPart>
+              <MorphPart morphKey={heroMorphKey} part="icon-2">
+                <TokenAvatar visual={detail.hero.visuals[1]} />
+              </MorphPart>
             </div>
           </div>
 
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
-              <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
-                {detail.hero.name}
-              </h1>
+              <MorphPart morphKey={heroMorphKey} part="title">
+                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                  {detail.hero.name}
+                </h1>
+              </MorphPart>
             </div>
             <HeroContractLine contextLabel="Market on" chainLabel={detail.hero.chain} contract={contract} />
           </div>

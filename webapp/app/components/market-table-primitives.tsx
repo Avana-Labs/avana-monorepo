@@ -26,9 +26,8 @@ export function SortIcon() {
 }
 
 /**
- * Sortable column header label. Uppercases in CSS (`!uppercase`: Tailwind preflight resets
- * `text-transform` on buttons, so the `<th>`'s uppercase would not reach the label) and never
- * wraps, so every table's header strip reads the same. `hint` explains the column on hover.
+ * Sortable column header label, in the header strip's sentence case. It never wraps, so every
+ * table's header strip reads the same. `hint` explains the column on hover.
  */
 export function SortHeaderButton({
   label,
@@ -46,7 +45,7 @@ export function SortHeaderButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex items-center gap-2 whitespace-nowrap !uppercase transition-colors",
+        "flex items-center gap-2 whitespace-nowrap transition-colors",
         active ? "text-foreground dark:text-white" : "text-muted-foreground dark:text-white/42",
       )}
     >

@@ -17,18 +17,21 @@ const card = (marketId: string, seeded: boolean, values: number[]): LoopFeatured
 
 describe("Loop Featured carousel", () => {
   it("shows each market's pair, debt, Net APY and a sparkline, linking to its page", () => {
-    const { container, getByText, getAllByText } = render(
+    const { container, getByText } = render(
       <LoopFeatured markets={[card("a", false, [20, 24, 31.5]), card("b", true, [12, 12, 12])]} />,
     )
     expect(getByText("Featured")).toBeTruthy()
-    expect(getByText("31.50%")).toBeTruthy()
-    expect(getAllByText("Net APY")).toHaveLength(2)
-    const cards = container.querySelectorAll("[data-featured-card]")
-    expect([...cards].map((node) => node.getAttribute("href"))).toEqual(["/loop/markets/a", "/loop/markets/b"])
+    // The marquee repeats its cards in an aria-hidden copy; the assertions read the visible set.
+    const cards = [...container.querySelectorAll("[data-featured-card]")].filter(
+      (node) => !node.closest('[aria-hidden="true"]'),
+    )
+    expect(cards.map((node) => node.textContent).join(" ")).toContain("31.50%")
+    expect(cards.filter((node) => node.textContent?.includes("Net APY"))).toHaveLength(2)
+    expect(cards.map((node) => node.getAttribute("href"))).toEqual(["/loop/markets/a", "/loop/markets/b"])
     // The seeded card is marked and draws a flat line through the middle.
     expect(cards[1]!.getAttribute("data-series-seeded")).toBe("true")
     expect(cards[0]!.getAttribute("data-series-seeded")).toBeNull()
-    const paths = [...cards].map((node) => node.querySelector("svg[preserveAspectRatio] path")?.getAttribute("d"))
+    const paths = cards.map((node) => node.querySelector("svg[preserveAspectRatio] path")?.getAttribute("d"))
     expect(paths[1]).toBe("M0,36.000L198,36.000L396,36.000")
     expect(paths[0]).toMatch(/^M0,64\.000L198,[\d.]+L396,8\.000$/)
   })

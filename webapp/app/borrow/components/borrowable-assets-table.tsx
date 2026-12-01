@@ -41,6 +41,7 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { NAV_FORWARD } from "@/app/components/page-transition"
+import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 
 type BorrowableAssetsTableProps = {
   rows: BorrowableAsset[]
@@ -76,10 +77,18 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   const router = useRouter()
   const { compact } = useCurrency()
   const { t } = useTranslation()
+  const morph = useMorphSource({
+    href: borrowAssetDetailPath(asset.id),
+    title: asset.name,
+    subtitle: asset.symbol.trim().toLowerCase() === asset.name.trim().toLowerCase() ? undefined : asset.symbol,
+    icons: [{ url: asset.visual.iconUrl, label: asset.symbol, textClass: asset.visual.textClass }],
+  })
   return (
+    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <tr
       className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
       onClick={() => router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })}
+      {...morph.handlers}
     >
       <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
         {index + 1}
@@ -92,9 +101,13 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
           onClick={(event) => event.stopPropagation()}
           className="flex min-w-0 items-center gap-4 rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <TokenBubble visual={asset.visual} size="table" ring={false} className="bg-transparent" eager={index < 2} />
+          <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+            <TokenBubble visual={asset.visual} size="table" ring={false} className="bg-transparent" eager={index < 2} />
+          </MorphPart>
           <div className="min-w-0">
-            <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{asset.name}</div>
+            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+              <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{asset.name}</div>
+            </MorphPart>
             <div className={cn("truncate tabular-nums", TABLE_CELL_SECONDARY)}>
               <TickerPriceFlip
                 symbol={asset.symbol}
@@ -121,6 +134,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.availableUsd)}</div>
       </td>
       <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+        <MorphPart morphKey={morph.morphKey} part="panel" on={morph.on}>
         <HoverActionGroup className="gap-2">
           <Button
             type="button"
@@ -136,8 +150,10 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
             {t("Borrow")}
           </Button>
         </HoverActionGroup>
+        </MorphPart>
       </td>
     </tr>
+    </MorphPart>
   )
 })
 

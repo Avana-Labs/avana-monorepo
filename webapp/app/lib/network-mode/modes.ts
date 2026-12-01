@@ -22,6 +22,10 @@ export type NetworkMode = {
 
 export const NETWORK_MODE_STORAGE_KEY = "avana.network-mode"
 export const NETWORK_MODE_COOKIE = "avana_network_mode"
+/** The switch in progress (target, from), kept in the tab across the switch's navigation. */
+export const PENDING_SWITCH_KEY = "avana.network-switch"
+/** Set on <html> before first paint while a switch is arriving, so the page never flashes. */
+export const SWITCH_ARRIVING_ATTRIBUTE = "data-network-switching"
 export const DEFAULT_NETWORK_MODE: NetworkModeId = "ethereum-sepolia"
 
 export const ETHEREUM_SEPOLIA_CHAIN_ID = 11155111

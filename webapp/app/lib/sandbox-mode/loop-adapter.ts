@@ -14,6 +14,8 @@ import type {
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
 import { sandboxMultiplyIdOf } from "./loop-markets"
+import { parseSandboxOpening } from "./loop-opening"
+import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
 /**
  * The Loop session's Sandbox adapter: Loop, Deleverage and Close on the Sandbox's Multiply
@@ -50,8 +52,35 @@ function metrics(collateralValueUsd: number, debtValueUsd: number, lt: number, s
 }
 
 function positionOf(state: MultiplySession["state"], positionId: string) {
+  const opening = parseSandboxOpening(positionId)
+  if (opening) {
+    const record = state.markets[opening.marketId]
+    if (!record) return undefined
+    const priceUsd = record.collateralAsset.priceUsd as number
+    return {
+      id: positionId,
+      walletId: SANDBOX_WALLET,
+      marketId: opening.marketId,
+      collateralAmount: opening.amount,
+      collateralValueUsd: opening.amount * priceUsd,
+      debtValueUsd: 0,
+      multiplier: 1,
+      healthFactor: "infinity" as const,
+      opening: true,
+    }
+  }
   return state.positions[positionId] as
-    | { id: string; walletId: string; marketId: string; collateralAmount: number; collateralValueUsd: number; debtValueUsd: number; multiplier: number; healthFactor: number | "infinity" }
+    | {
+        id: string
+        walletId: string
+        marketId: string
+        collateralAmount: number
+        collateralValueUsd: number
+        debtValueUsd: number
+        multiplier: number
+        healthFactor: number | "infinity"
+        opening?: boolean
+      }
     | undefined
 }
 
@@ -135,7 +164,18 @@ export function useSandboxLoopAdapter(multiply: MultiplySession | null | undefin
         return result.receipt
       }
       let receipt
-      if (intent.actionType === "close") {
+      if (position.opening) {
+        // Open the loop from wallet collateral at the target, as the Sandbox's Multiply does.
+        const priceUsd = record.collateralAsset.priceUsd as number
+        receipt = await run({
+          type: "multiply",
+          walletId: position.walletId,
+          marketId: position.marketId,
+          collateralAmount: position.collateralAmount,
+          selectedMultiplier: intent.targetLeverage,
+          collateralPriceUsd: priceUsd,
+        })
+      } else if (intent.actionType === "close") {
         receipt = await run({ type: "close", walletId: position.walletId, positionId: position.id })
       } else if (intent.actionType === "deleverage") {
         receipt = await run({

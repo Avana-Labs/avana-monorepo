@@ -21,6 +21,8 @@ import {
 } from "@/app/lib/chart-feeds/wallet-position-feed"
 import { useWalletMarketActivity } from "@/app/lib/chart-feeds/use-wallet-market-activity"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { usePathname } from "next/navigation"
+import { MorphPart, morphKey } from "@/app/components/morph"
 
 type Props = {
   detail: AssetDetail
@@ -42,6 +44,7 @@ export function AssetHeroIdentity({
   className?: string
 }) {
   const { t } = useTranslation()
+  const heroMorphKey = morphKey(usePathname() ?? "")
   const contract = detail.hero.contract ?? null
   const websiteHref = isSafeHeroLink(detail.hero.websiteUrl) ? detail.hero.websiteUrl : (contract?.explorerHref ?? null)
   const showSymbol =
@@ -54,6 +57,7 @@ export function AssetHeroIdentity({
         <div className="flex min-w-0 items-center gap-4">
           <div className="relative shrink-0">
             {leading}
+            <MorphPart morphKey={heroMorphKey} part="icon">
             <span
               role="img"
               aria-label={detail.hero.symbol}
@@ -73,13 +77,16 @@ export function AssetHeroIdentity({
                 <span className="text-[13px] font-medium">{detail.hero.visual.shortLabel}</span>
               )}
             </span>
+            </MorphPart>
           </div>
 
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
-              <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
-                {detail.hero.name}
-              </h1>
+              <MorphPart morphKey={heroMorphKey} part="title">
+                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                  {detail.hero.name}
+                </h1>
+              </MorphPart>
               {showSymbol ? (
                 <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
                   {detail.hero.symbol}

@@ -37,7 +37,8 @@ async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
  */
 export async function fetchLoopPage(): Promise<LoopPageData> {
   if (await isSandboxRequest()) {
-    return buildLoopPageData(await fetchSandboxLoopMarkets(), new Map(), Math.floor(Date.now() / 1000))
+    const page = buildLoopPageData(await fetchSandboxLoopMarkets(), new Map(), Math.floor(Date.now() / 1000))
+    return { ...page, featured: await withSandboxFeaturedHistory(page.featured) }
   }
   const client = publicConvexClient()
   if (!client) return EMPTY_LOOP_PAGE
@@ -165,4 +166,36 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
     reportServerFetchFailure("fetchLoopMarketDetail", error, { product: "loop", slug, query: "loop.market" })
     throw new Error("Market data is unavailable. Please try again.", { cause: error })
   }
+}
+
+const SANDBOX_FEATURED_DAYS = 30
+
+/**
+ * Sandbox: each Featured card's line from the Sandbox's own daily APY history for that market (its last
+ * 30 days), scaled so the line ends at the card's Net APY. A market without history keeps its flat seed.
+ */
+async function withSandboxFeaturedHistory(featured: LoopPageData["featured"]): Promise<LoopPageData["featured"]> {
+  const { sandboxServerQuery } = await import("@/app/lib/sandbox-mode/server-reads")
+  return Promise.all(
+    featured.map(async (card) => {
+      const poolSlug = card.marketId.slice(0, Math.max(0, card.marketId.lastIndexOf("--")))
+      const series = (await sandboxServerQuery("markets:getMultiplyHeroSeries", {
+        slug: poolSlug,
+        metric: "apy",
+        range: "ALL",
+      }).catch(() => null)) as { points?: { t: string; v: number }[] } | null
+      const points = (series?.points ?? []).filter((point) => Number.isFinite(point.v)).slice(-SANDBOX_FEATURED_DAYS)
+      const last = points[points.length - 1]?.v
+      if (points.length < 2 || !last) return card
+      const scale = card.netApyPct / last
+      return {
+        ...card,
+        series: {
+          values: points.map((point) => point.v * scale),
+          timestamps: points.map((point) => Math.floor(Date.parse(point.t) / 1000)),
+          seeded: false,
+        },
+      }
+    }),
+  )
 }

@@ -17,6 +17,7 @@ import { onNetworkDashboardReady } from "@/app/lib/network-mode/dashboard-ready"
 import { networkModeFor, switchHeadline, type NetworkModeId } from "@/app/lib/network-mode/modes"
 import { SANDBOX_FAILURE_EVENT, hasSavedSandboxSession } from "@/app/lib/sandbox-mode/session-signals"
 import { ProgressRail, ThinkingSteps } from "./thinking-steps"
+import { SWITCH_ARRIVING_ATTRIBUTE } from "@/app/lib/network-mode/modes"
 import { SandboxNotice } from "./sandbox-notice"
 
 /** The Sandbox onboarding's funding steps (a fresh tab funds a new $1M portfolio). */
@@ -45,8 +46,8 @@ function stepsFor(target: NetworkModeId, fresh: boolean): readonly string[] {
 
 /**
  * Full-screen switch progress: "Opening Sandbox…" / "Switching to Ethereum Sepolia…". It covers
- * the page from the pick until the destination's Dashboard reports ready, then shows the Sandbox
- * notice when the destination is Sandbox. Slow loads and failures offer Retry and a way back.
+ * the page from the pick until the destination's Dashboard reports ready; in Sandbox the Sandbox
+ * notice then stays on screen. Slow loads and failures offer Retry and a way back.
  */
 export function NetworkSwitchOverlay() {
   const mode = useNetworkMode()
@@ -59,7 +60,7 @@ export function NetworkSwitchOverlay() {
   const [phase, setPhase] = useState<Phase>("idle")
   const [ready, setReady] = useState(false)
   const [done, setDone] = useState(0)
-  const [notice, setNotice] = useState(false)
+  const [checked, setChecked] = useState(false)
   const dialogRef = useRef<HTMLDivElement>(null)
 
   // On load: a switch that navigated here continues until this Dashboard is ready.
@@ -72,9 +73,8 @@ export function NetworkSwitchOverlay() {
       setPhase("switching")
     } else {
       if (pending) clearPendingSwitch()
-      // A Sandbox page loaded without a switch (refresh, a link): the notice still shows.
-      if (mode === "sandbox") setNotice(true)
     }
+    setChecked(true)
     // Once per page load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])
@@ -95,6 +95,15 @@ export function NetworkSwitchOverlay() {
   const target = arriving?.target ?? leavingTo
   const visible = Boolean(target) && (leavingTo !== null || phase === "switching" || phase === "slow" || phase === "failed")
 
+  // The head script covers an arriving switch's page before it paints; lift the cover once this
+  // overlay is up (or once this load turns out not to continue a switch), never before.
+  useEffect(() => {
+    if (!checked) return
+    if (visible || phase === "idle" || phase === "done") {
+      document.documentElement.removeAttribute(SWITCH_ARRIVING_ATTRIBUTE)
+    }
+  }, [checked, phase, visible])
+
   useEffect(() => {
     if (!visible) return
     dialogRef.current?.focus()
@@ -109,10 +118,10 @@ export function NetworkSwitchOverlay() {
     if (!arriving) return
     clearPendingSwitch()
     setPhase("done")
-    if (arriving.target === "sandbox") setNotice(true)
   }, [arriving])
 
-  if (!visible || !target) return notice ? <SandboxNotice onDismiss={() => setNotice(false)} /> : null
+  // Sandbox: the notice stays up on every page for as long as the tab is in Sandbox.
+  if (!visible || !target) return mode === "sandbox" ? <SandboxNotice /> : null
 
   const steps = stepsFor(target, leavingTo ? !hasSavedSandboxSession() : fresh)
   const pct = Math.min(100, 8 + (done / steps.length) * 92)

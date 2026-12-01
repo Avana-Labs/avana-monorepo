@@ -9,6 +9,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { NAV_BACK } from "@/app/components/page-transition"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
+import { MorphScope } from "@/app/components/morph"
 
 type ActionPageShellProps = {
   mode?: ActionPageMode
@@ -136,11 +137,13 @@ export function ActionPageShell({
             homepage rhythm (gap-2), not the roomier gap-4 the sidebar/full action
             pages used before. */}
         <div className={cn("flex min-h-0 flex-1 flex-col gap-2")}>
-          {showTitleBlock ? (
-            <ActionPanelHeaderSlotProvider node={titleSlot}>{children}</ActionPanelHeaderSlotProvider>
-          ) : (
-            children
-          )}
+          <MorphScope fromHref={mode === "page" ? closeHref : undefined}>
+            {showTitleBlock ? (
+              <ActionPanelHeaderSlotProvider node={titleSlot}>{children}</ActionPanelHeaderSlotProvider>
+            ) : (
+              children
+            )}
+          </MorphScope>
         </div>
 
         {footer ? <div className="mt-4">{footer}</div> : null}
