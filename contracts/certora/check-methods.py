@@ -89,6 +89,8 @@ INTERNAL_SUMMARIES = {
     "ClTickMath.getTickAtSqrtPrice": OVER_APPROXIMATION,
     "BandMath.unitDecimals": OVER_APPROXIMATION,
     "LPPriceMath.sqrtPriceX96": OVER_APPROXIMATION,
+    # The covered-Spoke offset sum as NONDET, so the Prover resolves the escrow read after it (AvanaUmbrella.spec).
+    "UmbrellaConfigurationV4._getTotalDeficitOffset": OVER_APPROXIMATION,
 }
 
 # Specs verified by no conf: the contract whose interface their unqualified entries bind to.

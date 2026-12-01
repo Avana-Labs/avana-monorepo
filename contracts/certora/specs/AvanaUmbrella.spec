@@ -21,6 +21,14 @@
  * TokenizationSpoke, the proxy factory and the delegatecalled AvanaUmbrellaLogic) is NONDET: it changes none of the
  * Umbrella's storage and returns any value. That over-approximates their effects on the rules' quantities, which live
  * only in the Umbrella's own storage.
+ *
+ * `_getTotalDeficitOffset` (the sum over the covered Spokes) is NONDET, an over-approximation. Its `_getCoveredSpokes`
+ * loop defeats the Prover's pointer analysis, which then cannot resolve the sighash of the escrow read that follows in
+ * `setDeficitOffset`, so that read fell to the NONDET default instead of `sharesValue`. Every rule here holds for any
+ * total: `setDeficitOffset` still requires total - current + new <= escrow, so new <= escrow.
+ *
+ * Timestamps: `readyAt` is a uint40 (`uint40(block.timestamp + COVERAGE_NOTICE)`), so the scheduling rules assume
+ * block.timestamp + COVERAGE_NOTICE fits in a uint40 (until about the year 36800).
  */
 
 import "setup/TransientModel.spec";
@@ -38,6 +46,8 @@ methods {
     function hasRole(bytes32, address) external returns (bool) envfree;
 
     function _.previewRemoveByShares(uint256, uint256 shares) external => sharesValue(shares) expect uint256;
+    // See the header: keeps the escrow read in setDeficitOffset resolved.
+    function UmbrellaConfigurationV4._getTotalDeficitOffset(address, uint256) internal returns (uint256) => NONDET;
     // Every other external call: see the header. Allowed by check-methods.py UNRESOLVED_NONDET.
     unresolved external in _._ => DISPATCH [] default NONDET;
 }
@@ -46,6 +56,8 @@ methods {
 definition OFFSET_MANAGER() returns bytes32 = to_bytes32(0x6169ebc636d614429130898997df13edde19c1411e0f08ee95ab282a76efa3a8);
 /// 22 days
 definition NOTICE() returns mathint = 1900800;
+/// `readyAt` is a uint40; see the header.
+definition MAX_UINT40() returns mathint = 2^40 - 1;
 
 ghost sharesValue(uint256) returns uint256;
 
@@ -101,6 +113,7 @@ rule reductionIsScheduledWithNotice(address hub, uint256 assetId, address spoke,
     transientStorageEmpty();
     uint256 before = getDeficitOffset(hub, assetId, spoke);
     require newOffset < before;
+    require e.block.timestamp + NOTICE() <= MAX_UINT40();
     setDeficitOffset(e, hub, assetId, spoke, newOffset);
     IAvanaUmbrella.OffsetReduction r = getOffsetReduction(hub, assetId, spoke);
     assert getDeficitOffset(hub, assetId, spoke) == before;
@@ -119,6 +132,7 @@ rule reductionWaitsForTheNotice(address hub, uint256 assetId, address spoke) {
 rule withdrawalIsScheduledWithNotice(address hub, uint256 assetId, uint256 amount, address to) {
     env e;
     transientStorageEmpty();
+    require e.block.timestamp + NOTICE() <= MAX_UINT40();
     requestOffsetWithdrawal(e, hub, assetId, amount, to);
     IAvanaUmbrella.OffsetWithdrawal w = getOffsetWithdrawal(hub, assetId);
     assert w.amount == amount && w.to == to && w.readyAt == e.block.timestamp + NOTICE();
