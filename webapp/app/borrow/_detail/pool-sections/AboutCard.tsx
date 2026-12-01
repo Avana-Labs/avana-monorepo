@@ -106,6 +106,8 @@ function XGlyph() {
 function contractChipLabel(label: string, t: (key: string) => string): string {
   if (label === "Vault Contract Address") return t("Vault")
   if (label === "Risk Manager Address") return t("Risk Manager")
+  // A row labelled with its own (shortened) address gets no name: the chip already shows the address.
+  if (/^[0-9A-Za-z]{3,10}(\.\.\.|…)[0-9A-Za-z]{3,10}$/.test(label) || /^(0x)?[0-9A-Za-z]{32,64}$/.test(label)) return ""
   const short = label.replace(/ (Contract )?Address$/, "")
   return t(short)
 }
