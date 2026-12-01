@@ -1957,10 +1957,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "Segera hadir",
   "Route swap cost": "Biaya swap berute",
   "min {amount}": "min. {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "Loop yang meminjam GHO dibuka setelah swap berute aktif.",
   "Filter by chain": "Saring menurut chain",
   "GHO Savings": "Tabungan GHO",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Dapatkan bunga dari pinjaman GHO berjaminan LP di Aave V4, selaras dengan Aave.",
+  "Avana's routers are not available on this network yet.": "Router Avana belum tersedia di jaringan ini.",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "Saat ini tidak ada rute untuk GHO ke token pool ini. Coba lagi sebentar lagi.",
+  "No route available": "Tidak ada rute",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "Jumlahnya tersebar di beberapa Lend Spoke. Tarik paling banyak sebesar yang disimpan salah satunya.",
 }
 
 export default dict

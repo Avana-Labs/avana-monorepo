@@ -1,28 +1,17 @@
 import { parseAbi } from "viem"
 
 /**
- * The Loop entry points of the AaveAdapter, the LoopHook's fee reads and the LoopExecutor's events, from
- * `contracts/src/interfaces/IAaveAdapter.sol`, `ILoopHook.sol` and `ILoopExecutor.sol`. Hand-written like the
- * borrow executor's adapter ABI until `@avana/protocol/abis` is regenerated from a build that carries them; the
- * structs mirror the Solidity field for field.
+ * The LoopHook's fee reads and the LoopExecutor's events, from `contracts/src/interfaces/ILoopHook.sol` and
+ * `ILoopExecutor.sol`. The loop, deleverage and close calls themselves go through `AvanaBorrowRouter`
+ * (`avanaBorrowRouterAbi` from `@avana/protocol/abis`). The structs mirror the Solidity field for field: a routed debt
+ * (GHO) carries two `Leg`s per step or unwind, and the totals report what the legs swapped.
  */
 const LOOP_STRUCTS = [
-  "struct Step { uint128 borrowAmount; uint128 swapAmount; uint128 minSwapOut; uint160 sqrtPriceLimitX96; uint128 minLiquidityAdded; }",
-  "struct Limits { uint256 maxFinalDebt; uint256 minHealthFactor; uint128 minTotalLiquidityAdded; uint48 deadline; }",
-  "struct Totals { uint256 borrowed; uint256 swappedIn; uint256 swappedOut; uint256 repaid; uint256 refundedDebt; uint256 refundedOther; uint128 liquidityAdded; uint256 finalDebt; uint256 healthFactor; }",
-  "struct Unwind { uint256 repayAmount; uint128 liquidity; uint128 amount0Min; uint128 amount1Min; uint128 minSwapOut; uint160 sqrtPriceLimitX96; uint256 maxFinalDebt; uint256 minHealthFactor; uint48 deadline; }",
-  "struct UnwindTotals { uint256 flashed; uint256 premium; uint256 repaid; uint128 liquidityRemoved; uint256 swappedIn; uint256 swappedOut; uint256 refundedDebt; uint256 refundedOther; uint256 finalDebt; uint256 healthFactor; bool closed; }",
+  "struct PathKey { address intermediateCurrency; uint24 fee; int24 tickSpacing; address hooks; bytes hookData; }",
+  "struct Leg { uint128 amountIn; uint128 minOut; uint160 sqrtPriceLimitX96; PathKey[] path; }",
+  "struct Totals { uint256 borrowed; uint256 swappedIn; uint256 swappedOut; uint256 repaid; uint256 refundedDebt; uint256 refundedOther; uint128 liquidityAdded; uint256 finalDebt; uint256 healthFactor; uint256[2] routedIn; uint256[2] routedOut; uint256[2] routedRefunded; }",
+  "struct UnwindTotals { uint256 flashed; uint256 premium; uint256 repaid; uint128 liquidityRemoved; uint256 swappedIn; uint256 swappedOut; uint256 refundedDebt; uint256 refundedOther; uint256 finalDebt; uint256 healthFactor; bool closed; uint256[2] routedIn; uint256[2] routedOut; uint256[2] routedRefunded; }",
 ] as const
-
-export const LOOP_ADAPTER_ABI = parseAbi([
-  ...LOOP_STRUCTS,
-  "function loop(bytes32 positionKey, address expectedHook, uint256 expectedMarket, uint256 reserveId, Step[] steps, Limits limits) returns (Totals totals)",
-  "function deleverage(bytes32 positionKey, address expectedHook, uint256 expectedMarket, uint256 reserveId, Unwind params) returns (UnwindTotals totals)",
-  "function close(bytes32 positionKey, address expectedHook, uint256 expectedMarket, uint256 reserveId, Unwind params) returns (UnwindTotals totals)",
-  "error NotApprovedLoopHook(bytes32 pool, address hook)",
-  "error NoLoopAuthorization(address caller)",
-  "error UnexpectedLoopMarket(uint256 expectedMarket, uint256 actualMarket)",
-])
 
 /**
  * The LoopHook: the pool's fee, Uniswap Labs' StablePair (pegged pairs) or VolatilePair (other pairs) per `feeMode`.
@@ -50,6 +39,7 @@ export const LOOP_EXECUTOR_ABI = parseAbi([
   "error InvalidLimits()",
   "error InvalidStep()",
   "error InvalidUnwind()",
+  "error InvalidRoute()",
   "error SwapOutsideLimits()",
   "error TopUpMismatch(uint128 expectedMinimum, uint128 added, uint128 observed)",
   "error InsufficientProceeds(uint256 balance, uint256 owed)",

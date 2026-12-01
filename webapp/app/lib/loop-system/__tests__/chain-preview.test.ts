@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
-import { decodeFunctionData, encodeFunctionResult, maxUint256, type Hex } from "viem"
-import { LOOP_ADAPTER_ABI } from "@/app/lib/loop-system/abi"
-import { loopPositionId, previewLoopOnChain, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
+import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
+import { decodeFunctionData, encodeFunctionResult, maxUint256, type Address, type Hex } from "viem"
+import { LOOP_NO_ROUTE, loopPositionId, previewLoopOnChain, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
 import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopIntent } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -16,6 +16,9 @@ const HOOK = "0x00000000000000000000000000000000000000f4"
 const MANAGER = "0x00000000000000000000000000000000000000f5"
 const USDC = "0x00000000000000000000000000000000000000c1"
 const USDT = "0x00000000000000000000000000000000000000c2"
+const GHO = "0x00000000000000000000000000000000000000c3"
+const ROUTER = "0x00000000000000000000000000000000000000b1"
+const QUOTER = "0x00000000000000000000000000000000000000b2"
 const POOL = `0x${"11".repeat(32)}` as Hex
 const KEY = `0x${"0".repeat(62)}2a` as Hex
 
@@ -82,16 +85,31 @@ const intent: LoopIntent = {
   requestedAt: 0,
 }
 
+type Leg = { amountIn: bigint; minOut: bigint; sqrtPriceLimitX96: bigint; path: readonly { intermediateCurrency: string; hooks: string }[] }
 type LoopArgs = readonly [
-  Hex,
-  string,
-  bigint,
-  bigint,
-  readonly { minLiquidityAdded: bigint; borrowAmount: bigint; minSwapOut: bigint; swapAmount: bigint }[],
+  Address,
+  { positionKey: Hex; hook: string; marketId: bigint; reserveId: bigint },
+  readonly { minLiquidityAdded: bigint; borrowAmount: bigint; minSwapOut: bigint; swapAmount: bigint; legs: readonly Leg[] }[],
   { maxFinalDebt: bigint; minHealthFactor: bigint; minTotalLiquidityAdded: bigint; deadline: number },
+  bigint,
 ]
 
-function fakeChain(options: { rejectTight?: boolean } = {}) {
+const ghoMarket: LoopMarket = {
+  ...market,
+  id: "usdc-usdt-gho-loop",
+  debt: { address: GHO, symbol: "GHO", decimals: 18, priceUsd: 1, reserveId: "3", borrowApy: 0.04 },
+  debtRouted: true,
+}
+const ghoRefs: ChainBorrowRefs = {
+  ...refs,
+  debtReserves: [
+    ...refs.debtReserves,
+    { chainId: 1, spoke: SPOKE, reserveId: "3", asset: GHO, assetSlug: "gho", decimals: 18, priceUsd8: "100000000" },
+  ],
+  tokenPrices: [...refs.tokenPrices!, { chainId: 1, token: USDC, priceUsd8: "100000000" }],
+}
+
+function fakeChain(options: { rejectTight?: boolean; gho?: boolean; noRoute?: boolean } = {}) {
   const reads: Record<string, unknown> = {
     getUserAccountData: {
       totalCollateralValue: 9_976_000_000n * 10n ** 20n,
@@ -107,25 +125,38 @@ function fakeChain(options: { rejectTight?: boolean } = {}) {
     extsload: `0x${(2n ** 96n).toString(16).padStart(64, "0")}`,
     quoteFee: 100,
     EXECUTOR: "0x00000000000000000000000000000000000000e0",
+    poolKey: { currency0: USDC, currency1: USDT, fee: 8_388_608, tickSpacing: 1, hooks: HOOK },
   }
+  const quotes: { path: readonly { intermediateCurrency: string; fee: number; hooks: string }[] }[] = []
   const calls: LoopArgs[] = []
   const chain: LoopChain = {
-    readContract: vi.fn(async ({ functionName }) => {
+    readContract: vi.fn(async ({ functionName, args }) => {
+      if (functionName === "quoteExactInput") {
+        // Direct hookless GHO pools at fee 100 exist; GHO is worth 1 USD, as are USDC and USDT (6 decimals).
+        const params = (args as readonly [{ exactCurrency: string; path: readonly { intermediateCurrency: string; fee: number; hooks: string }[]; exactAmount: bigint }])[0]
+        quotes.push(params)
+        if (options.noRoute || params.path.length !== 1 || params.path[0]!.fee !== 100) throw new Error("no pool")
+        const ghoIn = params.exactCurrency.toLowerCase() === GHO
+        const out = ghoIn ? params.exactAmount / 10n ** 12n : params.exactAmount * 10n ** 12n
+        return [(out * 9_990n) / 10_000n, 0n]
+      }
       if (!(functionName in reads)) throw new Error(`unexpected read ${functionName}`)
       return reads[functionName]
     }),
     latestBlockTimestamp: async () => 1_000n,
-    call: vi.fn(async ({ data }) => {
-      const decoded = decodeFunctionData({ abi: LOOP_ADAPTER_ABI, data })
+    call: vi.fn(async ({ to, data }) => {
+      expect(to).toBe(ROUTER)
+      const decoded = decodeFunctionData({ abi: avanaBorrowRouterAbi, data })
       const args = decoded.args as unknown as LoopArgs
       calls.push(args)
       if (options.rejectTight && calls.length > 1) return { ok: false as const, error: new Error("FinalLimits") }
-      const borrowed = args[4].reduce((sum, step) => sum + step.borrowAmount, 0n)
-      const swappedIn = args[4].reduce((sum, step) => sum + step.swapAmount, 0n)
+      const borrowed = args[2].reduce((sum, step) => sum + step.borrowAmount, 0n)
+      const swappedIn = args[2].reduce((sum, step) => sum + step.swapAmount, 0n)
+      const routedIn = [0, 1].map((i) => args[2].reduce((sum, step) => sum + (step.legs[i]?.amountIn ?? 0n), 0n))
       return {
         ok: true as const,
         data: encodeFunctionResult({
-          abi: LOOP_ADAPTER_ABI,
+          abi: avanaBorrowRouterAbi,
           functionName: "loop",
           result: {
             borrowed,
@@ -137,6 +168,9 @@ function fakeChain(options: { rejectTight?: boolean } = {}) {
             liquidityAdded: 1_000_000_000_000n,
             finalDebt: borrowed,
             healthFactor: 1_800_000_000_000_000_000n,
+            routedIn: [routedIn[0]!, routedIn[1]!],
+            routedOut: [routedIn[0]! / 10n ** 12n, routedIn[1]! / 10n ** 12n],
+            routedRefunded: [0n, 0n],
           },
         }),
       }
@@ -144,12 +178,13 @@ function fakeChain(options: { rejectTight?: boolean } = {}) {
     waitForReceipt: async () => ({ status: "success", logs: [] }),
   }
   const deps: LoopExecutionDeps = {
-    refs: () => refs,
+    refs: () => (options.gho ? ghoRefs : refs),
     chain: () => chain,
     wallet: async () => null,
-    market: (slug) => (slug === market.id ? market : null),
+    market: (slug) => (slug === market.id ? market : slug === ghoMarket.id ? ghoMarket : null),
+    routers: () => ({ chainId: 1, borrowRouter: ROUTER, actionRouter: ROUTER, permit2: ROUTER, v4Quoter: QUOTER }),
   }
-  return { deps, calls }
+  return { deps, calls, quotes }
 }
 
 describe("previewLoopOnChain", () => {
@@ -161,43 +196,76 @@ describe("previewLoopOnChain", () => {
     expect(preview.allowed).toBe(true)
     expect(calls).toHaveLength(2)
     const [loose, tight] = calls
-    // The hook, market and reserve the LP reviewed.
-    expect(tight![0]).toBe(KEY)
-    expect(tight![1].toLowerCase()).toBe(HOOK)
-    expect(tight![2]).toBe(7n)
-    expect(tight![3]).toBe(2n)
+    // Through the borrow router: the adapter, then the hook, market and reserve the LP reviewed; no fee in a simulation.
+    expect(tight![0].toLowerCase()).toBe(ADAPTER)
+    expect({ ...tight![1], hook: tight![1].hook.toLowerCase() }).toEqual({ positionKey: KEY, hook: HOOK, marketId: 7n, reserveId: 2n })
+    expect(tight![4]).toBe(0n)
+    // A debt in the pool (Smart Loop) has no routed legs.
+    expect(tight![2].every((step) => step.legs.length === 0)).toBe(true)
     // Loose first: only the floor and the deadline bind.
-    expect(loose![4].every((step) => step.minLiquidityAdded === 1n)).toBe(true)
-    expect(loose![5].maxFinalDebt).toBe(maxUint256)
+    expect(loose![2].every((step) => step.minLiquidityAdded === 1n)).toBe(true)
+    expect(loose![3].maxFinalDebt).toBe(maxUint256)
     // Then the simulated result less slippage, with an interest buffer on the debt.
-    expect(tight![4].map((step) => step.borrowAmount)).toEqual(loose![4].map((step) => step.borrowAmount))
-    expect(tight![4].every((step) => step.minLiquidityAdded > 1n)).toBe(true)
-    expect(tight![5].minTotalLiquidityAdded).toBe((1_000_000_000_000n * 9_950n) / 10_000n)
-    const borrowed = loose![4].reduce((sum, step) => sum + step.borrowAmount, 0n)
-    expect(tight![5].maxFinalDebt).toBeGreaterThan(borrowed)
-    expect(tight![5].minHealthFactor).toBe((1_800_000_000_000_000_000n * 9_950n) / 10_000n)
-    expect(tight![5].deadline).toBe(1_600)
+    expect(tight![2].map((step) => step.borrowAmount)).toEqual(loose![2].map((step) => step.borrowAmount))
+    expect(tight![2].every((step) => step.minLiquidityAdded > 1n)).toBe(true)
+    expect(tight![3].minTotalLiquidityAdded).toBe((1_000_000_000_000n * 9_950n) / 10_000n)
+    const borrowed = loose![2].reduce((sum, step) => sum + step.borrowAmount, 0n)
+    expect(tight![3].maxFinalDebt).toBeGreaterThan(borrowed)
+    expect(tight![3].minHealthFactor).toBe((1_800_000_000_000_000_000n * 9_950n) / 10_000n)
+    expect(tight![3].deadline).toBe(1_600)
 
     expect(preview.reviewed).toMatchObject({
       chainId: 1,
-      to: ADAPTER,
+      router: ROUTER,
+      call: { functionName: "loop" },
       deadline: 1_600,
       executor: "0x00000000000000000000000000000000000000e0",
     })
     // The front-end fee (Q-409) on the total borrowed, in the debt token: a real fee leg and fee row.
-    const borrowedUnits = loose![4].reduce((sum, step) => sum + step.borrowAmount, 0n)
+    const borrowedUnits = loose![2].reduce((sum, step) => sum + step.borrowAmount, 0n)
     expect(preview.reviewed!.fee).toMatchObject({ action: "loop", token: USDC })
     expect(preview.reviewed!.fee!.amount).toBe(
       frontendFeeAmount("loop", borrowedUnits, 6, frontendFeeRules(), 100_000_000n),
     )
     expect(preview.reviewed!.fee!.amount).toBeGreaterThan(0n)
     expect(preview.platformFee.usd).toBeGreaterThan(0)
-    const reviewedArgs = decodeFunctionData({ abi: LOOP_ADAPTER_ABI, data: preview.reviewed!.data })
-      .args as unknown as LoopArgs
-    expect(reviewedArgs[5]).toEqual(tight![5])
+    expect(preview.reviewed!.call.args[3]).toEqual(tight![3])
     expect(preview.after.healthFactor).toBe(1.8)
-    expect(preview.stepCount).toBe(loose![4].length)
+    expect(preview.stepCount).toBe(loose![2].length)
     expect(preview.executionCostUsd).toBeGreaterThan(0)
+  })
+
+  it("quotes a GHO loop with two routed legs per step that spend the loan, priced by the V4Quoter", async () => {
+    const { deps, calls, quotes } = fakeChain({ gho: true })
+    const preview = await previewLoopOnChain(deps, { ...intent, marketSlug: ghoMarket.id })
+    expect(preview.validationErrors).toEqual([])
+    expect(preview.allowed).toBe(true)
+    // Routes were searched over hookless pools and the Loop pool, direct and through a connector.
+    expect(quotes.some((q) => q.path.length === 2)).toBe(true)
+    expect(quotes.some((q) => q.path.some((hop) => hop.hooks.toLowerCase() === HOOK))).toBe(true)
+    const [loose, tight] = calls
+    expect(tight![1].reserveId).toBe(3n)
+    for (const step of tight![2]) {
+      expect(step.swapAmount).toBe(0n)
+      expect(step.legs).toHaveLength(2)
+      expect(step.legs[0]!.amountIn + step.legs[1]!.amountIn).toBe(step.borrowAmount)
+      expect(step.legs[0]!.path.at(-1)!.intermediateCurrency.toLowerCase()).toBe(USDC)
+      expect(step.legs[1]!.path.at(-1)!.intermediateCurrency.toLowerCase()).toBe(USDT)
+      expect(step.legs.every((leg) => leg.sqrtPriceLimitX96 > 0n)).toBe(true)
+    }
+    // Loose legs accept any output; tight legs carry the simulated output less slippage.
+    expect(loose![2].every((step) => step.legs.every((leg) => leg.minOut === 1n))).toBe(true)
+    expect(tight![2].every((step) => step.legs.every((leg) => leg.minOut > 1n))).toBe(true)
+    // The fee is in GHO, on the total borrowed.
+    expect(preview.reviewed!.fee).toMatchObject({ action: "loop", token: GHO })
+  })
+
+  it("blocks a GHO loop when no route reaches the pool tokens", async () => {
+    const { deps, calls } = fakeChain({ gho: true, noRoute: true })
+    const preview = await previewLoopOnChain(deps, { ...intent, marketSlug: ghoMarket.id })
+    expect(preview.allowed).toBe(false)
+    expect(preview.validationErrors).toEqual([LOOP_NO_ROUTE])
+    expect(calls).toEqual([])
   })
 
   it("blocks the review when the tightened call no longer simulates", async () => {

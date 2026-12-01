@@ -37,6 +37,8 @@ export type LoopStep = {
   minSwapOut: bigint
   sqrtPriceLimitX96: bigint
   minLiquidityAdded: bigint
+  /** Routed debt only (GHO): token0's and token1's legs, whose inputs add up to `borrowAmount`. */
+  legs?: [LoopRouteLeg, LoopRouteLeg]
 }
 
 /** `Limits` of AaveAdapter.loop(). `deadline` is a uint48, which viem types as a number. */
@@ -48,17 +50,26 @@ export type LoopLimits = {
 }
 
 /**
- * One swap leg of a routed-debt step (GHO): part of the borrowed debt swapped into one pool token through a multi-hop
- * route, with its own signed minimum. The executor's route paths are added when its ABI lands.
+ * One swap leg of a routed-debt loop or unwind (GHO): a loop's part of the borrowed debt swapped into one pool token,
+ * or an unwind's pool token removed swapped into the debt, through a multi-hop route, with its own signed minimum.
+ * The route itself is the chain layer's (`loopRouterCall`); an unwind's `amountIn` is the estimate it is measured at.
  */
 export type LoopRouteLeg = { token: 0 | 1; amountIn: bigint; estAmountOut: bigint; minAmountOut: bigint }
+
+/**
+ * How a routed debt (GHO) prices: both pool tokens' USD prices and the routes' expected cost (LP fees and price impact
+ * over every hop, bps of the amount in), from the routes the chain layer quoted.
+ */
+export type RoutedPricing = {
+  token0: { usd: number; decimals: number }
+  token1: { usd: number; decimals: number }
+  routeCostBps: number
+}
 
 /** A planned step with the quote's own estimates, kept for tightening after the simulation. */
 export type PlannedLoopStep = LoopStep & {
   estSwapOut: bigint
   estLiquidityAdded: bigint
-  /** Routed debt only: the two legs that turn the borrow into both pool tokens. */
-  legs?: [LoopRouteLeg, LoopRouteLeg]
 }
 
 export type LoopPositionInput = {
@@ -132,6 +143,8 @@ export type LoopUnwindParams = {
   maxFinalDebt: bigint
   minHealthFactor: bigint
   deadline: number
+  /** Routed debt only (GHO): token0's and token1's legs, each swapping all of its token removed into the debt. */
+  legs?: [LoopRouteLeg, LoopRouteLeg]
 }
 
 /**
@@ -164,6 +177,8 @@ export type UnwindQuote = {
   costs: { swapFeesUsd: number; flashPremiumUsd: number }
   /** Direction of the unwind swap (other token → debt token). */
   zeroForOne: boolean
+  /** Routed debt only: both tokens removed, each swapped into the debt. */
+  legs?: [LoopRouteLeg, LoopRouteLeg]
   errors: string[]
   warnings: string[]
 }
@@ -308,6 +323,8 @@ type GrowInputs = {
   maxLeverage: number
   slippageBps?: number
   maxSteps?: number
+  /** A routed debt (GHO): each step swaps all of the loan into both tokens instead of part of it through the pool. */
+  routed?: RoutedPricing
 }
 
 function side(position: LoopPositionInput, value: number, debt: number, liquidity: bigint): LoopQuoteSide {
@@ -343,7 +360,8 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
     warnings,
   }
 
-  if (!(prices.debtUsd > 0) || !(prices.otherUsd > 0)) {
+  const routed = input.routed
+  if (!(prices.debtUsd > 0) || !(prices.otherUsd > 0) || (routed && !(routed.token0.usd > 0 && routed.token1.usd > 0))) {
     errors.push("Prices for this pool are unavailable. Try again shortly.")
     return empty
   }
@@ -372,7 +390,17 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
   // The pool as the plan moves it: each step's swap shifts the price and its top-up adds in-range liquidity.
   let poolSqrtPrice = sqrtPrice
   let poolLiquidity = Number(pool.activeLiquidity ?? 0n)
+  const routeKeep = routed ? 1 - routed.routeCostBps / 10_000 : 1
   const topUp = (borrow: number) => {
+    if (routed) {
+      // Routed: all of the loan becomes both tokens in the NFT's ratio, less the routes' cost; the Loop pool's price is
+      // not moved by the quote.
+      const per = amountsPerLiquidity(poolSqrtPrice, position.tickLower, position.tickUpper)
+      const usdPerLiquidity =
+        (per.amount0 * routed.token0.usd) / 10 ** routed.token0.decimals + (per.amount1 * routed.token1.usd) / 10 ** routed.token1.decimals
+      const added = usdPerLiquidity > 0 ? (borrow * debtUnitUsd * routeKeep) / usdPerLiquidity : 0
+      return { share: 1, gap: 0, out: 0, sqrtPriceAfter: poolSqrtPrice, added: added > 0 && Number.isFinite(added) ? added : 0 }
+    }
     const split = splitBorrow(borrow, poolSqrtPrice, position.tickLower, position.tickUpper, {
       feePips: pool.feePips,
       debtIsToken0: pool.debtIsToken0,
@@ -418,8 +446,9 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
     const borrowAmount = BigInt(Math.floor(stepUsd / debtUnitUsd))
     if (borrowAmount <= 0n) break
     const step = topUp(Number(borrowAmount))
-    const swapAmount =
-      step.share >= 1 - 1e-9
+    const swapAmount = routed
+      ? 0n
+      : step.share >= 1 - 1e-9
         ? borrowAmount
         : step.share <= 1e-9
           ? 0n
@@ -427,7 +456,9 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
     const estSwapOut = step.out > 0 && Number.isFinite(step.out) ? BigInt(Math.floor(step.out)) : 0n
     const estLiquidityAdded = BigInt(Math.floor(step.added))
     if (estLiquidityAdded <= 0n) break
-    swapFeesUsd += Number(swapAmount) * debtUnitUsd * (pool.feePips / PIPS)
+    swapFeesUsd += routed
+      ? Number(borrowAmount) * debtUnitUsd * (1 - routeKeep)
+      : Number(swapAmount) * debtUnitUsd * (pool.feePips / PIPS)
     const addedUsd = Number(estLiquidityAdded) * creditPerLiquidity
     retained = addedUsd / (Number(borrowAmount) * debtUnitUsd)
     value += addedUsd
@@ -446,6 +477,21 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
       minLiquidityAdded: 1n,
       estSwapOut,
       estLiquidityAdded,
+      ...(routed
+        ? {
+            legs: planRoutedTopUp({
+              borrowAmount,
+              sqrtPriceX96: pool.sqrtPriceX96,
+              tickLower: position.tickLower,
+              tickUpper: position.tickUpper,
+              debt: { usd: prices.debtUsd, decimals: pool.debtDecimals },
+              token0: routed.token0,
+              token1: routed.token1,
+              routeCostBps: routed.routeCostBps,
+              slippageBps,
+            }).legs,
+          }
+        : {}),
     })
     remainingUsd = (targetDebtRatio * value - debt) / (1 - targetDebtRatio * retained)
   }
@@ -495,6 +541,8 @@ export type SimulatedLoopTotals = {
   finalDebt: bigint
   healthFactor: bigint
   swappedOut?: bigint
+  /** Routed: token0 and token1 the legs returned. */
+  routedOut?: readonly [bigint, bigint]
 }
 
 const applyBps = (value: bigint, bps: number) => (value * BigInt(10_000 - bps)) / 10_000n
@@ -515,6 +563,25 @@ export function healthFactorWad(value: number) {
 }
 
 /**
+ * A routed step's legs signed: each leg's estimate scaled down to what the chain's legs returned in all (when below the
+ * estimate), less slippage; a leg that swaps keeps a minimum of at least one unit.
+ */
+function tightenLegs(
+  legs: [LoopRouteLeg, LoopRouteLeg],
+  estTotals: readonly [bigint, bigint],
+  routedOut: readonly [bigint, bigint] | undefined,
+  slippageBps: number,
+): [LoopRouteLeg, LoopRouteLeg] {
+  const one = (leg: LoopRouteLeg): LoopRouteLeg => {
+    if (leg.amountIn <= 0n) return { ...leg, minAmountOut: 0n }
+    const out = routedOut ? scale(leg.estAmountOut, routedOut[leg.token], estTotals[leg.token]) : leg.estAmountOut
+    const min = applyBps(out, slippageBps)
+    return { ...leg, minAmountOut: min > 0n ? min : 1n }
+  }
+  return [one(legs[0]), one(legs[1])]
+}
+
+/**
  * The signed plan: each step's minimums at the quote's estimate scaled down to what the chain simulated, less
  * slippage; the total liquidity and health factor at the simulated values less slippage (never under the market
  * floor); the final debt at the simulated value plus an interest buffer.
@@ -527,6 +594,10 @@ export function tightenLoopQuote(
   const slippageBps = options.slippageBps ?? LOOP_DEFAULT_SLIPPAGE_BPS
   const buffer = BigInt(options.interestBufferBps ?? LOOP_INTEREST_BUFFER_BPS)
   const swappedOut = simulated.swappedOut ?? quote.totals.estSwappedOut
+  const legTotals = quote.steps.reduce<[bigint, bigint]>(
+    (sum, step) => [sum[0] + (step.legs?.[0].estAmountOut ?? 0n), sum[1] + (step.legs?.[1].estAmountOut ?? 0n)],
+    [0n, 0n],
+  )
   const steps = quote.steps.map((step) => {
     const minSwapOut =
       step.swapAmount > 0n ? applyBps(scale(step.estSwapOut, swappedOut, quote.totals.estSwappedOut), slippageBps) : 0n
@@ -540,6 +611,7 @@ export function tightenLoopQuote(
       minSwapOut: step.swapAmount > 0n && minSwapOut <= 0n ? 1n : minSwapOut,
       sqrtPriceLimitX96: step.sqrtPriceLimitX96,
       minLiquidityAdded: minLiquidityAdded > 0n ? minLiquidityAdded : 1n,
+      ...(step.legs ? { legs: tightenLegs(step.legs, legTotals, simulated.routedOut, slippageBps) } : {}),
     }
   })
   const floor = healthFactorWad(options.minHealthFactor)
@@ -576,6 +648,8 @@ type UnwindInputs = {
   otherCollateralUsd?: number
   /** Close only: the account's whole debt (USD), which the remaining NFTs must carry. */
   accountDebtUsd?: number
+  /** A routed debt (GHO): both tokens removed are swapped into it instead of the other token through the pool. */
+  routed?: RoutedPricing
 }
 
 /** `repayAmount` that repays all of the reserve's debt. */
@@ -615,7 +689,13 @@ export function quoteUnwind(input: UnwindInputs): UnwindQuote {
     errors,
     warnings,
   }
-  if (!(prices.debtUsd > 0) || !(prices.otherUsd > 0) || !(sqrtPrice > 0)) {
+  const routed = input.routed
+  if (
+    !(prices.debtUsd > 0) ||
+    !(prices.otherUsd > 0) ||
+    !(sqrtPrice > 0) ||
+    (routed && !(routed.token0.usd > 0 && routed.token1.usd > 0))
+  ) {
     errors.push("Prices for this pool are unavailable. Try again shortly.")
     return base
   }
@@ -635,7 +715,12 @@ export function quoteUnwind(input: UnwindInputs): UnwindQuote {
   const price = rawPrice(sqrtPrice)
   // Debt-token units one unit of liquidity yields once its other-token leg is swapped (after the LP fee).
   const otherAsDebt = (pool.debtIsToken0 ? otherPer / price : otherPer * price) * (1 - pool.feePips / PIPS)
-  const proceedsPerLiquidity = debtPer + otherAsDebt
+  // Routed: both tokens become the debt through their routes, less the routes' cost.
+  const routeKeep = routed ? 1 - routed.routeCostBps / 10_000 : 1
+  const unitUsd = (token: { usd: number; decimals: number }) => token.usd / 10 ** token.decimals
+  const asDebt = (amount: number, token: 0 | 1) =>
+    routed ? (amount * unitUsd(token === 0 ? routed.token0 : routed.token1) * routeKeep) / debtUnitUsd : 0
+  const proceedsPerLiquidity = routed ? asDebt(per.amount0, 0) + asDebt(per.amount1, 1) : debtPer + otherAsDebt
   const creditPerLiquidity = position.collateralValueUsd / Number(position.liquidity)
   if (!(proceedsPerLiquidity > 0)) {
     errors.push("This position cannot be unwound at the current price.")
@@ -701,17 +786,26 @@ export function quoteUnwind(input: UnwindInputs): UnwindQuote {
   const removed = Number(liquidityToRemove)
   const estAmount0 = BigInt(Math.floor(per.amount0 * removed))
   const estAmount1 = BigInt(Math.floor(per.amount1 * removed))
-  const swapAmount = pool.debtIsToken0 ? estAmount1 : estAmount0
-  const estSwapOut = estimateSwapOut(
-    swapAmount,
-    sqrtPrice,
-    pool.feePips,
-    !pool.debtIsToken0,
-    Number(pool.activeLiquidity ?? 0n),
-  )
-  const proceeds = Number((pool.debtIsToken0 ? estAmount0 : estAmount1) + estSwapOut)
-  const swapFeesUsd =
-    (Number(swapAmount) / (pool.debtIsToken0 ? price : 1 / price)) * debtUnitUsd * (pool.feePips / PIPS)
+  const legOut = (amount: bigint, token: 0 | 1) => {
+    const out = asDebt(Number(amount), token)
+    return out > 0 && Number.isFinite(out) ? BigInt(Math.floor(out)) : 0n
+  }
+  const legs: [LoopRouteLeg, LoopRouteLeg] | undefined = routed
+    ? [
+        { token: 0, amountIn: estAmount0, estAmountOut: legOut(estAmount0, 0), minAmountOut: applyBps(legOut(estAmount0, 0), slippageBps) },
+        { token: 1, amountIn: estAmount1, estAmountOut: legOut(estAmount1, 1), minAmountOut: applyBps(legOut(estAmount1, 1), slippageBps) },
+      ]
+    : undefined
+  const swapAmount = routed ? 0n : pool.debtIsToken0 ? estAmount1 : estAmount0
+  const estSwapOut = routed
+    ? 0n
+    : estimateSwapOut(swapAmount, sqrtPrice, pool.feePips, !pool.debtIsToken0, Number(pool.activeLiquidity ?? 0n))
+  const proceeds = legs
+    ? Number(legs[0].estAmountOut + legs[1].estAmountOut)
+    : Number((pool.debtIsToken0 ? estAmount0 : estAmount1) + estSwapOut)
+  const swapFeesUsd = routed
+    ? (Number(estAmount0) * unitUsd(routed.token0) + Number(estAmount1) * unitUsd(routed.token1)) * (1 - routeKeep)
+    : (Number(swapAmount) / (pool.debtIsToken0 ? price : 1 / price)) * debtUnitUsd * (pool.feePips / PIPS)
   // Flash-repay what the proceeds cover even at full slippage; the rest of the proceeds repay after the loan.
   const coverable = (proceeds * (1 - slippageBps / 10_000)) / (1 + premium)
   const closeRepay = Math.min(debtUnits, closeRepayUnits)
@@ -747,6 +841,7 @@ export function quoteUnwind(input: UnwindInputs): UnwindQuote {
     estRepaidUsd: repaidUnits * debtUnitUsd,
     estReturnedUsd: closing ? remainingValue + leftoverUnits * debtUnitUsd : 0,
     costs: { swapFeesUsd, flashPremiumUsd: premiumUnits * debtUnitUsd },
+    ...(legs ? { legs } : {}),
   }
 }
 
@@ -760,6 +855,9 @@ export function looseUnwindParams(
 ): LoopUnwindParams {
   const swaps = quote.swapAmount > 0n
   return {
+    ...(quote.legs
+      ? { legs: quote.legs.map((leg) => ({ ...leg, minAmountOut: leg.amountIn > 0n ? 1n : 0n })) as [LoopRouteLeg, LoopRouteLeg] }
+      : {}),
     repayAmount: quote.repayAmount,
     liquidity: quote.liquidityToRemove,
     amount0Min: 0n,
@@ -778,6 +876,9 @@ export type SimulatedUnwindTotals = {
   swappedOut: bigint
   finalDebt: bigint
   healthFactor: bigint
+  /** Routed: token0 and token1 the legs swapped, and the debt each returned. */
+  routedIn?: readonly [bigint, bigint]
+  routedOut?: readonly [bigint, bigint]
 }
 
 /**
@@ -800,10 +901,20 @@ export function tightenUnwindParams(
   const floor = healthFactorWad(Math.max(1, options.minHealthFactor))
   const hf = applyBps(simulated.healthFactor, slippageBps)
   const closing = quote.kind === "close"
+  // Routed: each token removed is all swapped, so its leg's input is its amount out of the NFT.
+  const routedIn = loose.legs ? (simulated.routedIn ?? [quote.estAmount0, quote.estAmount1]) : null
   return {
     ...loose,
-    amount0Min: options.debtIsToken0 ? debtMin : otherMin,
-    amount1Min: options.debtIsToken0 ? otherMin : debtMin,
+    ...(loose.legs
+      ? {
+          legs: loose.legs.map((leg) => {
+            const out = simulated.routedOut?.[leg.token] ?? leg.estAmountOut
+            return { ...leg, minAmountOut: leg.minAmountOut > 0n ? applyBps(out, slippageBps) || 1n : 0n }
+          }) as [LoopRouteLeg, LoopRouteLeg],
+        }
+      : {}),
+    amount0Min: routedIn ? applyBps(routedIn[0], slippageBps) : options.debtIsToken0 ? debtMin : otherMin,
+    amount1Min: routedIn ? applyBps(routedIn[1], slippageBps) : options.debtIsToken0 ? otherMin : debtMin,
     minSwapOut: loose.minSwapOut > 0n ? applyBps(simulated.swappedOut, slippageBps) || 1n : 0n,
     maxFinalDebt:
       closing && quote.repayAmount === REPAY_ALL

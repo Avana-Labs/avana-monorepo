@@ -1,7 +1,8 @@
-import { decodeFunctionData, getAddress, parseAbi, type Address } from "viem"
+import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
+import { decodeFunctionData, getAddress, type Address, type Hex } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import {
-  AAVE_ADAPTER_ABI,
+  ROUTERS_UNAVAILABLE,
   executeBorrowOnChain,
   pickCovering,
   pledgePositionKey,
@@ -15,31 +16,45 @@ import { RAY } from "@/app/lib/borrow-system/model"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
 const WALLET = getAddress("0x00000000000000000000000000000000000000c1")
-const LENS = getAddress("0x00000000000000000000000000000000000000d1")
 const ADAPTER = getAddress("0x00000000000000000000000000000000000000d2")
-const STORE = getAddress("0x00000000000000000000000000000000000000d3")
-const USDC = getAddress("0x00000000000000000000000000000000000000e1")
-const SPOKE = "0x00000000000000000000000000000000000000aa"
-const PROXY = "0x00000000000000000000000000000000000000bb"
-const NPM = getAddress("0x00000000000000000000000000000000000000e2")
 const VAULT = getAddress("0x00000000000000000000000000000000000000e3")
+const RISK = getAddress("0x00000000000000000000000000000000000000d4")
+const USDC = getAddress("0x00000000000000000000000000000000000000e1")
+const WETH = getAddress("0x00000000000000000000000000000000000000e4")
+const NPM = getAddress("0x00000000000000000000000000000000000000e2")
+const SPOKE = getAddress("0x00000000000000000000000000000000000000aa")
+const PROXY = getAddress("0x00000000000000000000000000000000000000bb")
+const BORROW_ROUTER = getAddress("0x00000000000000000000000000000000000000b1")
+const ACTION_ROUTER = getAddress("0x00000000000000000000000000000000000000a1")
+const PERMIT2 = getAddress("0x000000000022D473030F116dDEE9F6B43aC78BA3")
 const KEY_A = `0x${"0".repeat(62)}0a` as const
 const KEY_B = `0x${"0".repeat(62)}0b` as const
+const HASH = `0x${"ab".repeat(32)}` as const
+const SIG = `0x${"11".repeat(32)}${"22".repeat(32)}1b` as const
 
+const market = {
+  chainId: 31337,
+  integrationId: 1,
+  marketId: "7",
+  spoke: SPOKE,
+  poolSlug: "weth-usdc-30",
+  vaultDecimals: 18,
+  tokens: [WETH, USDC],
+  tokenDecimals: [18, 6],
+}
 const refs: ChainBorrowRefs = {
   wallet: WALLET,
-  lenses: [{ chainId: 31337, lens: LENS }],
-  accounts: [{ chainId: 31337, marketId: "7", spoke: SPOKE, proxy: PROXY, poolSlug: "weth-usdc-30" }],
-  markets: [
-    { chainId: 31337, marketId: "7", spoke: SPOKE, poolSlug: "weth-usdc-30" },
-    { chainId: 31337, marketId: "8", spoke: SPOKE, poolSlug: "wbtc-usdc-30" },
-  ],
-  debtReserves: [{ chainId: 31337, spoke: SPOKE, reserveId: "1", asset: USDC, assetSlug: "usdc-a", decimals: 6, priceUsd8: "100000000" }],
+  lenses: [],
+  adapters: [{ chainId: 31337, integrationId: 1, aaveAdapter: ADAPTER, lpVault: VAULT, riskModule: RISK }],
+  accounts: [{ chainId: 31337, integrationId: 1, marketId: "7", spoke: SPOKE, proxy: PROXY, poolSlug: "weth-usdc-30" }],
+  markets: [market],
+  tokenPrices: [{ chainId: 31337, token: USDC.toLowerCase(), priceUsd8: "100000000" }],
+  debtReserves: [{ chainId: 31337, spoke: SPOKE, reserveId: "1", asset: USDC, assetSlug: "usdc", decimals: 6, priceUsd8: "100000000" }],
 }
 
-const lp = (tokenId: bigint, valueUsd6: bigint, positionKey: `0x${string}` = KEY_A): PledgeableLp => ({
+const lp = (tokenId: bigint, valueUsd6: bigint, positionKey: Hex = KEY_A): PledgeableLp => ({
   chainId: 31337,
-  marketId: "8",
+  marketId: "7",
   integrationId: 1,
   positionKey,
   npm: NPM,
@@ -48,56 +63,98 @@ const lp = (tokenId: bigint, valueUsd6: bigint, positionKey: `0x${string}` = KEY
   valueUsd6,
 })
 
-const RECORDS = [
-  { recordId: 1n, integrationId: 1, positionKey: KEY_A, creditedAfterReconcile: 100n },
-  { recordId: 2n, integrationId: 1, positionKey: KEY_B, creditedAfterReconcile: 300n },
-  { recordId: 3n, integrationId: 1, positionKey: KEY_B, creditedAfterReconcile: 0n },
-]
+type Opts = {
+  reverted?: boolean
+  simulationFails?: boolean
+  routerAllowance?: bigint
+  permit2Allowance?: bigint
+  nftApproved?: boolean
+  lps?: PledgeableLp[]
+  balance?: bigint
+}
 
-function harness(opts: { atomic?: boolean; reverted?: boolean; lps?: PledgeableLp[] } = {}) {
-  const sent: { to: Address; data?: `0x${string}` }[][] = []
+function harness(opts: Opts = {}) {
+  const sent: { to: Address; data: Hex; value?: bigint }[] = []
+  const signed: { primaryType: string; message: Record<string, unknown> }[] = []
+  const reads = vi.fn(async ({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
+    switch (functionName) {
+      case "getUserAccountData":
+        // $100,000 collateral, $10,000 debt.
+        return { totalCollateralValue: 100_000n * 10n ** 26n, totalDebtValueRay: 10_000n * 10n ** 26n * RAY, healthFactor: 8n * 10n ** 18n, avgCollateralFactor: 0n }
+      case "getUserTotalDebt":
+        return 10_000_000_000n
+      case "balanceOf":
+        return opts.balance ?? 50_000_000_000n
+      case "allowance":
+        return args?.[1] === PERMIT2 ? (opts.permit2Allowance ?? 0n) : (opts.routerAllowance ?? 0n)
+      case "positionInfo":
+        return [`0x${"0".repeat(64)}`, -100, 100, 1_000n]
+      case "routeOf":
+        return 7n
+      case "previewCredit":
+        return 50_000n * 10n ** 18n
+      case "positionsOf":
+        return [KEY_B]
+      case "getPosition":
+        return { account: PROXY, marketId: 7n, liquidity: 1_000n, credit: 100_000n * 10n ** 18n }
+      case "removeLiquidity":
+        return [50_000n * 10n ** 18n, 10n ** 18n, 2_000_000_000n]
+      case "withdraw":
+        return 0n
+      case "collectFees":
+        return [[5n * 10n ** 16n], [120_000_000n]]
+      case "getApproved":
+        return opts.nftApproved ? VAULT : getAddress("0x0000000000000000000000000000000000000000")
+      case "isApprovedForAll":
+        return false
+      case "targetKind":
+        return 3
+      case "positions":
+        return 4n
+      case "DOMAIN_SEPARATOR":
+        throw new Error("no domain")
+      case "eip712Domain":
+        return ["0x0f", "Uniswap V3 Positions NFT-V1", "1"]
+      default:
+        throw new Error(`unexpected read ${functionName}`)
+    }
+  })
   const chain: BorrowChain = {
-    readContract: vi.fn(async ({ functionName }: { functionName: string }) => {
-      if (functionName === "ADAPTER") return ADAPTER
-      if (functionName === "PARAMETER_STORE") return STORE
-      if (functionName === "borrowNonce") return 3n
-      if (functionName === "getRecords") return RECORDS
-      if (functionName === "feeRecipient") return getAddress("0x00000000000000000000000000000000000000f1")
-      throw new Error(`unexpected read ${functionName}`)
-    }),
+    readContract: reads as never,
     latestBlockTimestamp: async () => 1_000n,
-    batchChain: () => ({
-      readFeeRecipient: async () => getAddress("0x00000000000000000000000000000000000000f1"),
-      callSucceeds: async () => true,
-      simulate: async () => null,
-    }),
-    waitForReceipt: async () => (opts.reverted ? "reverted" : "success"),
+    call: async () => (opts.simulationFails ? { ok: false, error: new Error("revert") } : { ok: true, data: "0x" }),
+    waitForReceipt: async () => ({ status: opts.reverted ? "reverted" : "success", logs: [] }),
   }
   const wallet: BorrowWallet = {
     account: WALLET,
-    supportsAtomicBatch: async () => opts.atomic ?? false,
-    sendCalls: async (calls: { to: Address; data?: `0x${string}` }[]) => {
-      sent.push(calls)
-      return { id: "batch-1" }
+    chainId: 31337,
+    sendTransaction: async (call) => {
+      sent.push(call)
+      return HASH
     },
-    sendTransaction: async (call: { to: Address; data?: `0x${string}` }) => {
-      sent.push([call])
-      return `0x${"ab".repeat(32)}`
+    signTypedData: async (request) => {
+      signed.push(request)
+      return SIG
     },
-    waitForCalls: async () => ({ status: opts.reverted ? "failure" : "success", hash: `0x${"cd".repeat(32)}` }),
-  } as unknown as BorrowWallet
+  }
   const state = emptyBorrowSystemState(WALLET)
+  state.markets["weth-usdc-30"] = {
+    riskConfig: { collateralFactorWad: 8n * 10n ** 17n, liquidationThresholdWad: 85n * 10n ** 16n },
+    snapshot: { lpTokenPriceUsd6: 1_000_000n },
+  } as never
   state.accounts[WALLET]!.debtPositions.push({
     id: "debt:31337:7:1",
-    assetId: "usdc-a",
-    baseAssetId: "usdc-a",
+    assetId: "usdc",
+    baseAssetId: "usdc",
     spokeId: SPOKE,
     marketId: "weth-usdc-30",
-    debtSharesUsd6: 1_200_000_000n,
+    debtSharesUsd6: 10_000_000_000n,
     debtIndexRay: RAY,
     borrowRateWad: 0n,
-    principalBorrowedUsd6: 1_200_000_000n,
+    principalBorrowedUsd6: 10_000_000_000n,
   })
+  state.accounts[WALLET]!.collateralPositions.push({ id: "collateral:31337:7", marketId: "weth-usdc-30", positionKey: KEY_B } as never)
+  state.accounts[WALLET]!.rewardPositions.push({ id: "reward-1", marketId: "weth-usdc-30", positionKey: KEY_B, claimableUsd6: 1n } as never)
   const onConfirmed = vi.fn()
   const deps = {
     refs: (w: string) => (w === WALLET ? refs : null),
@@ -105,11 +162,13 @@ function harness(opts: { atomic?: boolean; reverted?: boolean; lps?: PledgeableL
     chain: () => chain,
     wallet: async () => wallet,
     state: () => state,
+    routers: () => ({ chainId: 31337, borrowRouter: BORROW_ROUTER, actionRouter: ACTION_ROUTER, permit2: PERMIT2 }),
     onConfirmed,
     rules: DEFAULT_FEE_RULES,
     now: () => 5,
+    permit2Nonce: () => 9n,
   }
-  return { deps, sent, onConfirmed }
+  return { deps, sent, signed, onConfirmed }
 }
 
 const intent = (over: Partial<TransactionIntent>): TransactionIntent => ({
@@ -122,104 +181,84 @@ const intent = (over: Partial<TransactionIntent>): TransactionIntent => ({
   ...over,
 })
 
-const adapterCall = (calls: { to: Address; data?: `0x${string}` }[]) => {
-  const call = calls.find((c) => c.to === ADAPTER)!
-  return decodeFunctionData({ abi: AAVE_ADAPTER_ABI, data: call.data! })
+const routerCall = (sent: { to: Address; data: Hex }[]) => {
+  expect(sent.filter((c) => c.to === BORROW_ROUTER)).toHaveLength(1)
+  return decodeFunctionData({ abi: avanaBorrowRouterAbi, data: sent.find((c) => c.to === BORROW_ROUTER)!.data })
 }
 
-describe("executeBorrowOnChain", () => {
-  it("borrows the USD amount in token units with the account's nonce", async () => {
-    const { deps, sent, onConfirmed } = harness()
-    const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc-a", amountUsd6: 1_200_000_000n }))
-    expect(r.result.status).toBe("success")
-    const all = sent.flat()
-    const call = adapterCall(all)
+describe("executeBorrowOnChain through the borrow router", () => {
+  it("borrows in one transaction with the fee taken from the amount drawn, no signature", async () => {
+    const { deps, sent, signed, onConfirmed } = harness()
+    const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_200_000_000n }))
+    expect(r.result).toMatchObject({ status: "success", hash: HASH, feeIncluded: true })
+    expect(sent).toHaveLength(1)
+    expect(signed).toEqual([])
+    const call = routerCall(sent)
     expect(call.functionName).toBe("borrow")
-    expect(call.args).toEqual([7n, 1n, 1_200_000_000n, WALLET, 1_600n, 10n ** 18n, 3n])
+    expect(call.args).toEqual([ADAPTER, 7n, 1n, 1_200_000_000n, 1_200_000n])
     expect(onConfirmed).toHaveBeenCalledTimes(1)
   })
 
-  it("reports the sent transaction to Convex with the action's kind: the batch hash, or each hash without batching", async () => {
-    const recordIntent = vi.fn(async (_args: { chainId: number; wallet: string; txHash: `0x${string}`; kind: string }) => {})
-    const alone = harness()
-    await executeBorrowOnChain({ ...alone.deps, recordIntent }, intent({ marketId: "weth-usdc-30", assetId: "usdc-a", amountUsd6: 1_200_000_000n }))
-    expect(recordIntent.mock.calls.map((c) => c[0])).toEqual([
-      expect.objectContaining({ wallet: WALLET, txHash: `0x${"ab".repeat(32)}`, kind: "borrow" }),
-    ])
-
-    recordIntent.mockClear()
-    const batched = harness({ atomic: true })
-    await executeBorrowOnChain({ ...batched.deps, recordIntent }, intent({ marketId: "weth-usdc-30", assetId: "usdc-a", amountUsd6: 1_200_000_000n }))
-    expect(recordIntent.mock.calls.map((c) => c[0])).toEqual([
-      expect.objectContaining({ wallet: WALLET, txHash: `0x${"cd".repeat(32)}`, kind: "borrow" }),
-    ])
-  })
-
-  it("repays everything owed with a buffer and repayAll when the amount covers the debt", async () => {
-    const { deps, sent } = harness()
-    const r = await executeBorrowOnChain(
-      deps,
-      intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 1_200_000_000n }),
-    )
+  it("repays with one Permit2 signature for the amount and the fee when Permit2 holds the allowance", async () => {
+    const { deps, sent, signed } = harness({ permit2Allowance: 2n ** 255n })
+    const r = await executeBorrowOnChain(deps, intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 2_000_000_000n }))
     expect(r.result.status).toBe("success")
-    const call = adapterCall(sent.flat())
+    expect(sent).toHaveLength(1)
+    expect(signed.map((s) => s.primaryType)).toEqual(["PermitBatchTransferFrom"])
+    const call = routerCall(sent)
     expect(call.functionName).toBe("repay")
-    expect(call.args).toEqual([WALLET, 7n, 1n, 1_206_000_000n, true, 1_600n])
+    const [adapter, marketId, reserveId, amount, fee, pull] = call.args as readonly [Address, bigint, bigint, bigint, bigint, { permit2: { permitted: unknown[]; nonce: bigint }; signature: Hex }]
+    expect([adapter, marketId, reserveId, amount, fee]).toEqual([ADAPTER, 7n, 1n, 2_000_000_000n, 2_000_000n])
+    expect(pull.permit2.permitted).toEqual([
+      { token: USDC, amount: 2_000_000_000n },
+      { token: USDC, amount: 2_000_000n },
+    ])
+    expect(pull.permit2.nonce).toBe(9n)
+    expect(pull.signature).toBe(SIG)
   })
 
-  it("repays part of a debt without repayAll", async () => {
-    const { deps, sent } = harness()
-    await executeBorrowOnChain(deps, intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 200_000_000n }))
-    expect(adapterCall(sent.flat()).args).toEqual([WALLET, 7n, 1n, 200_000_000n, false, 1_600n])
+  it("needs no signature when the router already has the allowance", async () => {
+    const { deps, sent, signed } = harness({ routerAllowance: 2n ** 255n })
+    await executeBorrowOnChain(deps, intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 2_000_000_000n }))
+    expect(signed).toEqual([])
+    const pull = routerCall(sent).args[5] as { permit2: { permitted: unknown[] }; permits: unknown[] }
+    expect(pull.permit2.permitted).toEqual([])
+    expect(pull.permits).toEqual([])
   })
 
-  it("fails without sending when the market has no account", async () => {
-    const { deps, sent } = harness()
-    const r = await executeBorrowOnChain(deps, intent({ marketId: "other", assetId: "usdc-a", amountUsd6: 1n }))
-    expect(r.result.status).toBe("failed")
-    expect(sent).toEqual([])
+  it("approves Permit2 once for a token without EIP-2612, then signs, still one router transaction", async () => {
+    const recordIntent = vi.fn(async () => {})
+    const { deps, sent, signed } = harness()
+    await executeBorrowOnChain({ ...deps, recordIntent }, intent({ actionType: "repay", debtPositionId: "debt:31337:7:1", amountUsd6: 2_000_000_000n }))
+    expect(sent.map((c) => c.to)).toEqual([USDC, BORROW_ROUTER])
+    expect(signed.map((s) => s.primaryType)).toEqual(["PermitBatchTransferFrom"])
+    expect(recordIntent.mock.calls.map((c) => (c as unknown as [{ kind: string }])[0].kind)).toEqual(["approve", "repay"])
   })
 
-  it("pledges the one LP NFT that covers the amount, fee first, after approving the market's LPVault", async () => {
-    const { deps, sent } = harness({ atomic: true, lps: [lp(11n, 30_000_000_000n), lp(12n, 50_000_000_000n, KEY_B)] })
-    const r = await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "wbtc-usdc-30", amountUsd6: 40_000_000_000n }))
+  it("pledges with the NFT permit for the LPVault and the LP-value fee in USDC, in one transaction", async () => {
+    const { deps, sent, signed, onConfirmed } = harness({ permit2Allowance: 2n ** 255n, lps: [lp(11n, 30_000_000_000n), lp(12n, 60_000_000_000n, KEY_B)] })
+    const r = await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))
     expect(r.result.status).toBe("success")
-    const all = sent.flat()
-    expect(all.map((c) => c.to)).toEqual([USDC, NPM, ADAPTER])
-    const fee = decodeFunctionData({ abi: parseAbi(["function transfer(address,uint256)"]), data: all[0]!.data! })
-    expect(fee.args[1]).toBe(50_000_000n) // 10 bps of the $50,000 pledged, in USDC
-    const approve = decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: all[1]!.data! })
-    expect(approve.args).toEqual([VAULT, 12n])
-    const call = adapterCall(all)
+    expect(sent).toHaveLength(1)
+    expect(signed.map((s) => s.primaryType)).toEqual(["Permit", "PermitBatchTransferFrom"])
+    expect(signed[0]!.message).toMatchObject({ spender: VAULT, tokenId: 12n, nonce: 4n })
+    const call = routerCall(sent)
     expect(call.functionName).toBe("pledge")
-    expect(call.args).toEqual([8n, { integrationId: 1, positionKey: KEY_B }, 1_600n])
+    const [adapter, key, nft, feeReserveId, fee] = call.args as readonly [Address, Hex, { manager: Address }, bigint, bigint]
+    // 10 bps of the $50,000 credit, in USDC.
+    expect([adapter, key, nft.manager, feeReserveId, fee]).toEqual([ADAPTER, KEY_B, NPM, 1n, 50_000_000n])
+    expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ poolSlug: "weth-usdc-30" }), WALLET)
   })
 
-  it("pledges only the LP NFT the intent names", async () => {
-    const { deps, sent } = harness({ lps: [lp(11n, 30_000_000_000n), lp(12n, 50_000_000_000n, KEY_B)] })
-    await executeBorrowOnChain(
-      deps,
-      intent({ actionType: "deposit", marketId: "wbtc-usdc-30", amountUsd6: 40_000_000_000n, positionKey: KEY_A }),
-    )
-    expect(adapterCall(sent.flat()).args).toEqual([8n, { integrationId: 1, positionKey: KEY_A }, 1_600n])
+  it("skips the NFT permit when the LPVault is already approved", async () => {
+    const { deps, sent, signed } = harness({ nftApproved: true, routerAllowance: 2n ** 255n, lps: [lp(12n, 60_000_000_000n, KEY_B)] })
+    await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "weth-usdc-30", amountUsd6: 40_000_000_000n }))
+    expect(signed).toEqual([])
+    expect((routerCall(sent).args[2] as { manager: Address }).manager).toBe("0x0000000000000000000000000000000000000000")
   })
 
-  it("names the one LP NFT covering a pledge on the intent, and none when several are needed", () => {
-    const lps = [lp(11n, 30_000_000_000n), lp(12n, 50_000_000_000n, KEY_B)]
-    expect(pledgePositionKey(refs, lps, "wbtc-usdc-30", 40_000_000_000n)).toBe(KEY_B)
-    expect(pledgePositionKey(refs, lps, "wbtc-usdc-30", 70_000_000_000n)).toBeUndefined()
-    expect(pledgePositionKey(null, lps, "wbtc-usdc-30", 1n)).toBeUndefined()
-  })
-
-  it("fails without sending when the wallet has no LP NFT for the market", async () => {
-    const { deps, sent } = harness({ lps: [{ ...lp(11n, 1n), marketId: "7" }] })
-    const r = await executeBorrowOnChain(deps, intent({ actionType: "deposit", marketId: "wbtc-usdc-30", amountUsd6: 1n }))
-    expect(r.result).toMatchObject({ status: "failed", error: "Your wallet has no LP position for this market." })
-    expect(sent).toEqual([])
-  })
-
-  it("withdraws the record covering the percentage, with its units after reconcile", async () => {
-    const { deps, sent } = harness()
+  it("withdraws part of a position with the LP-value fee on the value removed", async () => {
+    const { deps, sent } = harness({ routerAllowance: 2n ** 255n })
     const r = await executeBorrowOnChain(
       deps,
       intent({
@@ -229,34 +268,53 @@ describe("executeBorrowOnChain", () => {
       }),
     )
     expect(r.result.status).toBe("success")
-    const calls = sent.flat().filter((c) => c.to === ADAPTER).map((c) => decodeFunctionData({ abi: AAVE_ADAPTER_ABI, data: c.data! }))
-    expect(calls).toHaveLength(1)
-    expect(calls[0]!.functionName).toBe("withdraw")
-    expect(calls[0]!.args).toEqual([7n, { integrationId: 1, positionKey: KEY_B }, 300n, 1_600n, 10n ** 18n])
+    const call = routerCall(sent)
+    expect(call.functionName).toBe("withdrawCollateral")
+    const [, key, liquidity, mins, feeReserveId, fee] = call.args as readonly [Address, Hex, bigint, readonly bigint[], bigint, bigint]
+    expect([key, liquidity, mins, feeReserveId]).toEqual([KEY_B, 500n, [99n * 10n ** 16n, 1_980_000_000n], 1n])
+    // Half of $100,000 removed: 10 bps is 50 USDC.
+    expect(fee).toBe(50_000_000n)
   })
 
-  it("withdraws every credited record at 100%", async () => {
-    const { deps, sent } = harness()
-    await executeBorrowOnChain(
+  it("collects LP fees with the fee taken from each claimed token, in that token", async () => {
+    const { deps, sent, signed } = harness()
+    const r = await executeBorrowOnChain(
       deps,
-      intent({
-        actionType: "withdraw",
-        positionId: "collateral:31337:7",
-        payload: { type: "removeCollateral", walletId: WALLET, positionId: "collateral:31337:7", percentBps: 10_000 },
-      }),
+      intent({ actionType: "claim", payload: { type: "claim", walletId: WALLET, rewardPositionIds: ["reward-1"] } as never }),
     )
-    const units = sent
-      .flat()
-      .filter((c) => c.to === ADAPTER)
-      .map((c) => decodeFunctionData({ abi: AAVE_ADAPTER_ABI, data: c.data! }).args[2])
-    expect(units).toEqual([100n, 300n])
+    expect(r.result.status).toBe("success")
+    expect(signed).toEqual([])
+    const call = routerCall(sent)
+    expect(call.functionName).toBe("collectFees")
+    expect(call.args).toEqual([ADAPTER, 7n, [KEY_B], [5n * 10n ** 13n, 120_000n]])
+  })
+
+  it("sends nothing when the simulation of the router call fails", async () => {
+    const { deps, sent } = harness({ simulationFails: true })
+    const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000n }))
+    expect(r.result).toMatchObject({ status: "failed", error: "The chain rejected this action. Review the position and try again." })
+    expect(sent).toEqual([])
+  })
+
+  it("fails without sending when the chain has no routers", async () => {
+    const { deps, sent } = harness()
+    const r = await executeBorrowOnChain({ ...deps, routers: () => null }, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000n }))
+    expect(r.result).toMatchObject({ status: "failed", error: ROUTERS_UNAVAILABLE })
+    expect(sent).toEqual([])
   })
 
   it("reports a reverted transaction and does not refresh", async () => {
     const { deps, onConfirmed } = harness({ reverted: true })
-    const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc-a", amountUsd6: 1_000_000n }))
-    expect(r.result).toMatchObject({ status: "failed", error: "The transaction reverted." })
+    const r = await executeBorrowOnChain(deps, intent({ marketId: "weth-usdc-30", assetId: "usdc", amountUsd6: 1_000_000n }))
+    expect(r.result).toMatchObject({ status: "failed", error: "The transaction reverted.", hash: HASH })
     expect(onConfirmed).not.toHaveBeenCalled()
+  })
+
+  it("names the one LP NFT covering a pledge on the intent, and none when several are needed", () => {
+    const lps = [lp(11n, 30_000_000_000n), lp(12n, 50_000_000_000n, KEY_B)]
+    expect(pledgePositionKey(refs, lps, "weth-usdc-30", 40_000_000_000n)).toBe(KEY_B)
+    expect(pledgePositionKey(refs, lps, "weth-usdc-30", 70_000_000_000n)).toBeUndefined()
+    expect(pledgePositionKey(null, lps, "weth-usdc-30", 1n)).toBeUndefined()
   })
 })
 

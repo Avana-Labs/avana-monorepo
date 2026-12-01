@@ -1968,10 +1968,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "即将推出",
   "Route swap cost": "路由兑换成本",
   "min {amount}": "最少 {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "借入 GHO 的循环将在路由兑换上线后开放。",
   "Filter by chain": "按链筛选",
   "GHO Savings": "GHO 储蓄",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "从 Aave V4 上以 LP 为抵押的 GHO 借款中赚取利息，与 Aave 保持一致。",
+  "Avana's routers are not available on this network yet.": "Avana 路由器在此网络上尚不可用。",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "目前没有可将 GHO 兑换为此池代币的路径。请稍后再试。",
+  "No route available": "暂无可用路径",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "该金额分布在多个 Lend Spoke 中。每次最多提取其中一个所持有的金额。",
 }
 
 export default dict

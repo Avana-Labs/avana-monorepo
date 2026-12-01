@@ -1,20 +1,24 @@
+import { avanaActionRouterAbi } from "@avana/protocol/abis"
 import {
   encodeFunctionData,
   erc20Abi,
   isAddressEqual,
   maxUint256,
   parseAbi,
+  zeroAddress,
+  zeroHash,
   type Address,
   type Hex,
   type PublicClient,
 } from "viem"
-import { trackEvent } from "@/app/lib/analytics/track-event"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
-import { buildActionBatch, sendActionBatch, type BatchChain, type Call } from "@/app/lib/fees/fee-batch"
-import { viemBatchChain } from "@/app/lib/fees/fee-batch-viem"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
+import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
+import { buildPull, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
+import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
+import { sendRouterCall } from "@/app/lib/routers/send"
 import type { UmbrellaDeployment } from "./deployment"
-import { UMBRELLA_FEE_ACTIONS, type UmbrellaAction } from "./fees"
+import type { UmbrellaAction } from "./fees"
 
 /** Aave's UmbrellaStakeToken: an ERC-4626 vault over TokenizationSpoke shares, with a cooldown. */
 const stakeAbi = parseAbi([
@@ -24,6 +28,9 @@ const stakeAbi = parseAbi([
   "function convertToAssets(uint256) view returns (uint256)",
   "function maxDeposit(address) view returns (uint256)",
   "function maxWithdraw(address) view returns (uint256)",
+  "function maxRedeem(address) view returns (uint256)",
+  "function previewWithdraw(uint256 assets) view returns (uint256)",
+  "function previewRedeem(uint256 shares) view returns (uint256)",
   "function getCooldown() view returns (uint256)",
   "function getUnstakeWindow() view returns (uint256)",
   "function getStakerCooldown(address) view returns ((uint192 amount, uint32 endOfCooldown, uint32 withdrawalWindow))",
@@ -337,15 +344,26 @@ class UmbrellaWalletUnavailable extends Error {
   }
 }
 
-/** Sends the approved wallet's transactions and waits for the chain before refreshing balances. `amount` is in hub
- * asset units: a stake supplies it to Aave V4 and stakes the shares; an unstake withdraws the shares and redeems them.
- * The supply actions stake or redeem every TokenizationSpoke share in the wallet and ignore `amount`.
+/** How long an Umbrella action's signatures stay valid on chain. */
+const UMBRELLA_DEADLINE_SECONDS = 600n
+
+/**
+ * Sends one Umbrella action as one transaction and waits for the chain before refreshing balances. `amount` is in hub
+ * asset units. Every value-moving action is one call to the `AvanaActionRouter` with its front-end fee inside
+ * (contracts/design/routers.md), in the hub asset unless a reward pays in another token:
  *
- * A wallet with atomic batches (EIP-5792) sends each value-moving action as one batch with its front-end fee leg to the
- * RiskModule's `feeRecipient`, read on chain, through the same builder as Borrow (`buildActionBatch`): the fee is
- * dropped when the simulation shows only its transfer would fail. Any other wallet sends the steps one by one, waiting
- * for each, without the fee, and the action is counted (`fee_free_action`). `priceUsd8` is the hub asset's price, for
- * the fee's USD cap. */
+ * - stake: the hub asset supplied to the TokenizationSpoke and staked, the amount and the fee pulled with one signature
+ *   (Permit2 or EIP-2612; none with an allowance);
+ * - stakeSupply: every TokenizationSpoke share in the wallet staked (`fromShares`), the fee in the hub asset;
+ * - unstake: the stake token redeemed into the hub asset, with the stake token's EIP-2612 permit for the router, the fee
+ *   from the proceeds;
+ * - claim: every reward, with the RewardsController's claim permit for the router, the fee from each reward in that
+ *   reward's token.
+ *
+ * The cooldown moves no tokens and pays no fee: it stays one direct call to the stake token. So does withdrawSupply,
+ * which redeems TokenizationSpoke shares an earlier unstake left in the wallet: the router has no call for it, and a
+ * router unstake leaves no shares behind. `priceUsd8` is the hub asset's price, for the fee's USD cap.
+ */
 export async function sendUmbrellaAction(
   config: UmbrellaDeployment,
   account: Address,
@@ -355,247 +373,168 @@ export async function sendUmbrellaAction(
   priceUsd8 = 0n,
 ) {
   const client = readClient(config.chainId)
-  const { connectedBorrowWallet } = await import("@/app/lib/borrow-system/chain-execution-viem")
+  const { connectedBorrowWallet, viemRouterChain } = await import("@/app/lib/borrow-system/chain-execution-viem")
   const wallet = await connectedBorrowWallet(config.chainId)
   if (!wallet || !isAddressEqual(wallet.account, account)) throw new UmbrellaWalletUnavailable()
+  const chain = viemRouterChain(client as unknown as PublicClient)
 
+  /** One direct transaction (the cooldown, a leftover supply redemption). */
   const send = async (to: Address, data: Hex, step: string) => {
     const hash = await wallet.sendTransaction({ to, data })
     onHash(hash, step)
-    const receipt = await client.waitForTransactionReceipt({ hash })
+    const receipt = await chain.waitForReceipt(hash)
     if (receipt.status !== "success") throw new Error("The transaction reverted.")
     return hash
   }
-  /** Approves exactly `value`, clearing a smaller leftover first for tokens such as USDT that refuse a change. */
-  const approve = async (token: Address, spender: Address, value: bigint, step: string) => {
-    const allowance = await client.readContract({
-      address: token,
-      abi: erc20Abi,
-      functionName: "allowance",
-      args: [account, spender],
-    })
-    if (allowance >= value) return
-    if (allowance !== 0n) {
-      await send(token, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, 0n] }), step)
-    }
-    await send(token, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, value] }), step)
-  }
   const shareBalance = () =>
-    client.readContract({
-      address: config.tokenizationSpoke,
-      abi: sharesAbi,
-      functionName: "balanceOf",
-      args: [account],
-    })
+    client.readContract({ address: config.tokenizationSpoke, abi: sharesAbi, functionName: "balanceOf", args: [account] })
 
-  const feeAction = UMBRELLA_FEE_ACTIONS[action]
-  if (feeAction && action !== "cooldown") {
-    const atomic = typeof wallet.supportsAtomicBatch === "function" && (await wallet.supportsAtomicBatch())
-    if (atomic) {
-      const plan = await umbrellaBatchPlan(client, config, account, action, amount)
-      const decimals = await client.readContract({ address: config.asset, abi: erc20Abi, functionName: "decimals" })
-      const fee = frontendFeeAmount(feeAction, plan.feeBasis, decimals, frontendFeeRules(), priceUsd8)
-      const feeChain: BatchChain = viemBatchChain(client as unknown as PublicClient, config.riskModule)
-      const batch = await buildActionBatch({
-        action: feeAction,
-        account,
-        calls: plan.calls,
-        quote: { feeAmount: fee },
-        feeToken: config.asset,
-        chain: feeChain,
-      })
-      const sent = await sendActionBatch(feeAction, batch, wallet, undefined, (hash) => onHash(hash, plan.step))
-      if (sent.kind === "batch") {
-        const receipt = await wallet.waitForCalls(sent.id)
-        if (receipt.hash) onHash(receipt.hash, plan.step)
-        if (receipt.status !== "success") throw new Error("The transaction reverted.")
-        return receipt.hash ?? undefined
-      }
-      let last: Hex | undefined
-      for (const hash of sent.hashes) {
-        last = hash
-        if ((await client.waitForTransactionReceipt({ hash })).status !== "success")
-          throw new Error("The transaction reverted.")
-      }
-      return last
-    }
-    trackEvent("fee_free_action", { action: feeAction, reason: "no_atomic_batch" })
+  if (action === "cooldown") {
+    return send(config.stakeToken, encodeFunctionData({ abi: stakeAbi, functionName: "cooldown" }), "Cooldown")
+  }
+  if (action === "withdrawSupply") {
+    return send(
+      config.tokenizationSpoke,
+      encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [await shareBalance(), account, account] }),
+      "Withdraw supply",
+    )
   }
 
-  switch (action) {
+  const routers = routerAddresses(config.chainId)
+  if (!routers) throw new Error(ROUTERS_UNAVAILABLE)
+  const router = routers.actionRouter
+  const rules = frontendFeeRules()
+  const deadline = (await chain.latestBlockTimestamp()) + UMBRELLA_DEADLINE_SECONDS
+  const decimals = await client.readContract({ address: config.asset, abi: erc20Abi, functionName: "decimals" })
+  const feeOn = (feeAction: "stake" | "unstake", basis: bigint) => frontendFeeAmount(feeAction, basis, decimals, rules, priceUsd8)
+  const onApproval = (hash: Hex) => onHash(hash, "Approval")
+  const plan = await umbrellaRouterPlan(client, config, account, action, amount)
+
+  let data: Hex
+  switch (plan.kind) {
     case "stake": {
-      await approve(config.asset, config.tokenizationSpoke, amount, "Approval")
-      const before = await shareBalance()
-      await send(
-        config.tokenizationSpoke,
-        encodeFunctionData({ abi: sharesAbi, functionName: "deposit", args: [amount, account] }),
-        "Supply",
-      )
-      const shares = (await shareBalance()) - before
-      await approve(config.tokenizationSpoke, config.stakeToken, shares, "Approval")
-      return send(
-        config.stakeToken,
-        encodeFunctionData({ abi: stakeAbi, functionName: "deposit", args: [shares, account] }),
-        "Stake",
-      )
+      const fee = feeOn("stake", plan.feeBasis)
+      const pull = await buildPull({
+        chain,
+        wallet,
+        spender: router,
+        permit2: routers.permit2,
+        legs: [
+          { token: plan.fromShares ? config.tokenizationSpoke : config.asset, amount: plan.amount },
+          { token: config.asset, amount: fee },
+        ],
+        deadline,
+        onApproval,
+      })
+      data = encodeFunctionData({
+        abi: avanaActionRouterAbi,
+        functionName: "stake",
+        args: [config.stakeToken, plan.fromShares, plan.amount, fee, pull],
+      })
+      break
     }
-    case "cooldown":
-      return send(config.stakeToken, encodeFunctionData({ abi: stakeAbi, functionName: "cooldown" }), "Cooldown")
     case "unstake": {
-      const [requested, available] = await Promise.all([
-        client.readContract({
-          address: config.tokenizationSpoke,
-          abi: sharesAbi,
-          functionName: "convertToShares",
-          args: [amount],
-        }),
-        client.readContract({
-          address: config.stakeToken,
-          abi: stakeAbi,
-          functionName: "maxWithdraw",
-          args: [account],
-        }),
-      ])
-      const shares = requested < available ? requested : available
-      const before = await shareBalance()
-      await send(
-        config.stakeToken,
-        encodeFunctionData({ abi: stakeAbi, functionName: "withdraw", args: [shares, account, account] }),
-        "Unstake",
-      )
-      const withdrawn = (await shareBalance()) - before
-      return send(
-        config.tokenizationSpoke,
-        encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [withdrawn, account, account] }),
-        "Withdraw supply",
-      )
+      const fee = feeOn("unstake", plan.feeBasis)
+      const allowance = await client.readContract({
+        address: config.stakeToken,
+        abi: erc20Abi,
+        functionName: "allowance",
+        args: [account, router],
+      })
+      let permit: TokenPermit = NO_TOKEN_PERMIT
+      if (allowance < plan.stakeShares) {
+        const signed = await signTokenPermit(chain, wallet, config.stakeToken, router, plan.stakeShares, deadline)
+        if (signed) permit = signed
+        else await send(config.stakeToken, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [router, plan.stakeShares] }), "Approval")
+      }
+      data = encodeFunctionData({
+        abi: avanaActionRouterAbi,
+        functionName: "unstake",
+        args: [config.stakeToken, plan.stakeShares, false, fee, permit],
+      })
+      break
     }
-    case "stakeSupply": {
-      const shares = await shareBalance()
-      await approve(config.tokenizationSpoke, config.stakeToken, shares, "Approval")
-      return send(
-        config.stakeToken,
-        encodeFunctionData({ abi: stakeAbi, functionName: "deposit", args: [shares, account] }),
-        "Stake",
+    case "claim": {
+      const fees = await Promise.all(
+        plan.rewards.map(async (reward) => {
+          const isAsset = isAddressEqual(reward.token, config.asset)
+          const rewardDecimals = isAsset
+            ? decimals
+            : await client.readContract({ address: reward.token, abi: erc20Abi, functionName: "decimals" })
+          return frontendFeeAmount("claimRewards", reward.amount, rewardDecimals, rules, isAsset ? priceUsd8 : 0n)
+        }),
       )
+      const sig = await umbrellaClaimPermit({
+        chain,
+        wallet,
+        rewardsController: config.rewardsController,
+        stakeToken: config.stakeToken,
+        router,
+        deadline,
+      })
+      data = encodeFunctionData({
+        abi: avanaActionRouterAbi,
+        functionName: "claimRewards",
+        args: [config.stakeToken, deadline, sig, fees],
+      })
+      break
     }
-    case "withdrawSupply":
-      return send(
-        config.tokenizationSpoke,
-        encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [await shareBalance(), account, account] }),
-        "Withdraw supply",
-      )
-    case "claim":
-      return send(
-        config.rewardsController,
-        encodeFunctionData({ abi: rewardsAbi, functionName: "claimAllRewards", args: [config.stakeToken, account] }),
-        "Rewards claim",
-      )
   }
+  const sent = await sendRouterCall({ chain, wallet, call: { to: router, data }, onSubmitted: (hash) => onHash(hash, plan.step) })
+  if (sent.status !== "success") throw new Error("The transaction reverted.")
+  return sent.hash
 }
 
+const NO_TOKEN_PERMIT: TokenPermit = { token: zeroAddress, value: 0n, deadline: 0n, v: 0, r: zeroHash, s: zeroHash }
+
+type UmbrellaRouterPlan =
+  | { kind: "stake"; fromShares: boolean; amount: bigint; feeBasis: bigint; step: string }
+  | { kind: "unstake"; stakeShares: bigint; feeBasis: bigint; step: string }
+  | { kind: "claim"; rewards: { token: Address; amount: bigint }[]; step: string }
+
 /**
- * The calls of one value-moving Umbrella action as one batch, approvals included, and the hub-asset amount its fee is
- * charged on. Amounts the sequential path measures between steps are previewed here: the shares a supply mints
- * (`previewDeposit`) and the assets a redemption returns (`previewRedeem`). An unstake redeems exactly the shares its
- * withdraw returns, so unrelated supply shares in the wallet stay.
+ * The action router call of one value-moving Umbrella action and the hub-asset amount its fee is charged on: a stake on
+ * the amount staked (or the hub asset the staked shares redeem for), an unstake on the hub asset its stake shares
+ * redeem for (`previewRedeem` of both vaults), a claim on each reward as read now. An unstake redeems the stake shares
+ * worth the requested amount, capped at what the wallet may withdraw now.
  */
-export async function umbrellaBatchPlan(
+export async function umbrellaRouterPlan(
   client: Pick<Client, "readContract">,
   config: UmbrellaDeployment,
   account: Address,
-  action: Exclude<UmbrellaAction, "cooldown">,
+  action: Exclude<UmbrellaAction, "cooldown" | "withdrawSupply">,
   amount: bigint,
-): Promise<{ calls: Call[]; feeBasis: bigint; step: string }> {
-  const approvals = async (token: Address, spender: Address, value: bigint): Promise<Call[]> => {
-    const allowance = await client.readContract({
-      address: token,
-      abi: erc20Abi,
-      functionName: "allowance",
-      args: [account, spender],
-    })
-    if (allowance >= value) return []
-    const approve = (v: bigint): Call => ({
-      to: token,
-      data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, v] }),
-    })
-    // Tokens such as USDT refuse to change a non-zero allowance.
-    return allowance !== 0n ? [approve(0n), approve(value)] : [approve(value)]
-  }
-  const stakeDeposit = (shares: bigint): Call => ({
-    to: config.stakeToken,
-    data: encodeFunctionData({ abi: stakeAbi, functionName: "deposit", args: [shares, account] }),
-  })
-  const redeem = (shares: bigint): Call => ({
-    to: config.tokenizationSpoke,
-    data: encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [shares, account, account] }),
-  })
-  const preview = (fn: "previewDeposit" | "previewRedeem", value: bigint) =>
-    client.readContract({ address: config.tokenizationSpoke, abi: sharesAbi, functionName: fn, args: [value] })
-  const shareBalance = () =>
-    client.readContract({
-      address: config.tokenizationSpoke,
-      abi: sharesAbi,
-      functionName: "balanceOf",
-      args: [account],
-    })
-
+): Promise<UmbrellaRouterPlan> {
+  const previewRedeem = (value: bigint) =>
+    client.readContract({ address: config.tokenizationSpoke, abi: sharesAbi, functionName: "previewRedeem", args: [value] })
   switch (action) {
-    case "stake": {
-      const shares = await preview("previewDeposit", amount)
-      return {
-        calls: [
-          ...(await approvals(config.asset, config.tokenizationSpoke, amount)),
-          {
-            to: config.tokenizationSpoke,
-            data: encodeFunctionData({ abi: sharesAbi, functionName: "deposit", args: [amount, account] }),
-          },
-          ...(await approvals(config.tokenizationSpoke, config.stakeToken, shares)),
-          stakeDeposit(shares),
-        ],
-        feeBasis: amount,
-        step: "Stake",
-      }
+    case "stake":
+      return { kind: "stake", fromShares: false, amount, feeBasis: amount, step: "Stake" }
+    case "stakeSupply": {
+      const shares = await client.readContract({
+        address: config.tokenizationSpoke,
+        abi: sharesAbi,
+        functionName: "balanceOf",
+        args: [account],
+      })
+      return { kind: "stake", fromShares: true, amount: shares, feeBasis: await previewRedeem(shares), step: "Stake" }
     }
     case "unstake": {
-      const [requested, available] = await Promise.all([
-        client.readContract({
-          address: config.tokenizationSpoke,
-          abi: sharesAbi,
-          functionName: "convertToShares",
-          args: [amount],
-        }),
-        client.readContract({
-          address: config.stakeToken,
-          abi: stakeAbi,
-          functionName: "maxWithdraw",
-          args: [account],
-        }),
+      const [requested, available, redeemable] = await Promise.all([
+        client.readContract({ address: config.tokenizationSpoke, abi: sharesAbi, functionName: "convertToShares", args: [amount] }),
+        client.readContract({ address: config.stakeToken, abi: stakeAbi, functionName: "maxWithdraw", args: [account] }),
+        client.readContract({ address: config.stakeToken, abi: stakeAbi, functionName: "maxRedeem", args: [account] }),
       ])
-      const shares = requested < available ? requested : available
-      return {
-        calls: [
-          {
-            to: config.stakeToken,
-            data: encodeFunctionData({ abi: stakeAbi, functionName: "withdraw", args: [shares, account, account] }),
-          },
-          redeem(shares),
-        ],
-        feeBasis: await preview("previewRedeem", shares),
-        step: "Unstake",
-      }
-    }
-    case "stakeSupply": {
-      const shares = await shareBalance()
-      return {
-        calls: [...(await approvals(config.tokenizationSpoke, config.stakeToken, shares)), stakeDeposit(shares)],
-        feeBasis: await preview("previewRedeem", shares),
-        step: "Stake",
-      }
-    }
-    case "withdrawSupply": {
-      const shares = await shareBalance()
-      return { calls: [redeem(shares)], feeBasis: await preview("previewRedeem", shares), step: "Withdraw supply" }
+      const spokeShares = requested < available ? requested : available
+      const wanted = await client.readContract({
+        address: config.stakeToken,
+        abi: stakeAbi,
+        functionName: "previewWithdraw",
+        args: [spokeShares],
+      })
+      const stakeShares = wanted < redeemable ? wanted : redeemable
+      const out = await client.readContract({ address: config.stakeToken, abi: stakeAbi, functionName: "previewRedeem", args: [stakeShares] })
+      return { kind: "unstake", stakeShares, feeBasis: await previewRedeem(out), step: "Unstake" }
     }
     case "claim": {
       const [tokens, amounts] = await client.readContract({
@@ -604,24 +543,7 @@ export async function umbrellaBatchPlan(
         functionName: "calculateCurrentUserRewards",
         args: [config.stakeToken, account],
       })
-      const inAsset = tokens.reduce(
-        (sum, token, i) => (isAddressEqual(token, config.asset) ? sum + (amounts[i] ?? 0n) : sum),
-        0n,
-      )
-      return {
-        calls: [
-          {
-            to: config.rewardsController,
-            data: encodeFunctionData({
-              abi: rewardsAbi,
-              functionName: "claimAllRewards",
-              args: [config.stakeToken, account],
-            }),
-          },
-        ],
-        feeBasis: inAsset,
-        step: "Rewards claim",
-      }
+      return { kind: "claim", rewards: tokens.map((token, i) => ({ token, amount: amounts[i] ?? 0n })), step: "Rewards claim" }
     }
   }
 }

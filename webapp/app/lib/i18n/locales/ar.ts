@@ -1923,10 +1923,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "قريبًا",
   "Route swap cost": "تكلفة المبادلات الموجّهة",
   "min {amount}": "الحد الأدنى {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "تُفتح الحلقات التي تقترض GHO عند تفعيل المبادلات الموجّهة.",
   "Filter by chain": "التصفية حسب السلسلة",
   "GHO Savings": "مدخرات GHO",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "اكسب فائدة من اقتراض GHO المضمون بمراكز LP على Aave V4، بما يتوافق مع Aave.",
+  "Avana's routers are not available on this network yet.": "موجّهات Avana غير متاحة على هذه الشبكة بعد.",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "لا يتوفر حاليًا مسار لـ GHO إلى رموز هذا المجمع. حاول مرة أخرى بعد قليل.",
+  "No route available": "لا يتوفر مسار",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "المبلغ موزّع على عدة Lend Spokes. اسحب كحد أقصى ما يحتفظ به أحدها.",
 }
 
 export default dict

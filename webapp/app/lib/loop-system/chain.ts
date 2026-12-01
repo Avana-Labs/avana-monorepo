@@ -1,4 +1,4 @@
-import { lpVaultAbi } from "@avana/protocol/abis"
+import { avanaBorrowRouterAbi, lpVaultAbi } from "@avana/protocol/abis"
 import {
   decodeFunctionResult,
   encodeAbiParameters,
@@ -8,6 +8,7 @@ import {
   parseAbi,
   parseEventLogs,
   toHex,
+  zeroAddress,
   type Address,
   type Hex,
   type Log,
@@ -16,16 +17,14 @@ import { readAccountData, readDebt, readPledgedPositions } from "@/app/lib/borro
 import { adapterFor, type ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import type { ChainBorrowAccountRef, ChainDebtReserveRef } from "@/app/lib/borrow-system/chain-positions"
 import { isUserRejection } from "@/app/lib/swap-system/swap-execution"
-import { buildActionBatch, sendActionBatch, type BatchChain, type Call } from "@/app/lib/fees/fee-batch"
-import { frontendFeeAmount, frontendFeeRules, isFeeAction } from "@/app/lib/fees/front-end-fee"
+import { V4_POOL_KEYS } from "@/app/lib/swap-system/onchain-config"
+import { V4_QUOTER_ABI } from "@/app/lib/swap-system/providers/onchain-pools"
+import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
-import {
-  AAVE_V3_POOL_PREMIUM_ABI,
-  LOOP_ADAPTER_ABI,
-  LOOP_EXECUTOR_ABI,
-  LOOP_HOOK_ABI,
-  POOL_MANAGER_EXTSLOAD_ABI,
-} from "./abi"
+import { buildPull, NO_PULL, type RouterChain, type RouterPull, type RouterWallet } from "@/app/lib/routers/pull"
+import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
+import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
+import { AAVE_V3_POOL_PREMIUM_ABI, LOOP_EXECUTOR_ABI, LOOP_HOOK_ABI, POOL_MANAGER_EXTSLOAD_ABI } from "./abi"
 import type {
   LoopFeeLeg,
   LoopExecutionTotals,
@@ -39,48 +38,31 @@ import {
   LOOP_DEFAULT_FLASH_PREMIUM_BPS,
   LOOP_DEFAULT_SLIPPAGE_BPS,
   LOOP_QUOTE_TTL_SECONDS,
+  sqrtPriceLimit,
   looseLoopLimits,
   looseUnwindParams,
   quoteLoop,
   quoteUnwind,
   tightenLoopQuote,
   tightenUnwindParams,
+  type LoopLimits,
   type LoopPoolInput,
   type LoopPositionInput,
   type LoopPricesInput,
+  type LoopRouteLeg,
+  type LoopStep,
+  type LoopUnwindParams,
+  type RoutedPricing,
 } from "./quote"
 import { loopNetApy } from "./read-model"
 import type { LoopMarket, LoopPosition } from "./types"
 import { loopMarketForBand, type LoopPositionRef } from "./data"
 
-/** What the Loop executor reads and sends on a market's chain. */
-export type LoopChain = {
-  readContract(args: {
-    address: Address
-    abi: readonly unknown[]
-    functionName: string
-    args?: readonly unknown[]
-  }): Promise<unknown>
-  latestBlockTimestamp(): Promise<bigint>
-  /** `eth_call` from `account`: the return data, or the revert. */
-  call(args: {
-    account: Address
-    to: Address
-    data: Hex
-  }): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown }>
-  /** Batch simulation for the fee leg (fee-batch.ts `BatchChain` without the recipient read). */
-  batch?(): Pick<BatchChain, "simulate" | "callSucceeds">
-  waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[] }>
-}
+/** What the Loop executor reads and sends on a market's chain: a router call's chain. */
+export type LoopChain = RouterChain
 
-export type LoopWallet = {
-  account: Address
-  sendTransaction(call: { to: Address; data: Hex }): Promise<Hex>
-  /** EIP-5792 batches: when present, the fee leg goes in one atomic batch with the call (fee-batch.ts). */
-  supportsAtomicBatch?(): Promise<boolean>
-  sendCalls?(calls: readonly Call[]): Promise<{ id: string }>
-  waitForCalls?(id: string): Promise<{ status: "success" | "failure"; hash: Hex | null }>
-}
+/** The connected wallet: one signature for the fee's pull at most, and the one transaction to the borrow router. */
+export type LoopWallet = RouterWallet
 
 export type LoopExecutionDeps = {
   refs(wallet: string): ChainBorrowRefs | null
@@ -92,6 +74,10 @@ export type LoopExecutionDeps = {
   slippageBps?: number
   /** Reports each sent transaction to Convex; defaults to `recordSubmittedIntent`. */
   recordIntent?: IntentRecorder
+  /** The chain's routers (and V4Quoter); defaults to the manifest's, as Convex serves them. */
+  routers?(chainId: number): RouterAddresses | null
+  /** The Permit2 nonce of a signature (random by default). */
+  permit2Nonce?: () => bigint
 }
 
 /** Seconds before the deadline a reviewed call is still sent; later, it is treated as expired. */
@@ -100,7 +86,12 @@ const POOLS_SLOT = 6n
 const VALUE_TO_USD6 = 10n ** 20n
 const RAY = 10n ** 27n
 const WAD = 10n ** 18n
-const V4_INTEGRATION_ABI = parseAbi(["function POOL_MANAGER() view returns (address)"])
+const V4_INTEGRATION_ABI = parseAbi([
+  "function POOL_MANAGER() view returns (address)",
+  "function poolKey(bytes32 poolId) view returns ((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key)",
+])
+/** Hops one routed leg is searched over (the executor allows up to `MAX_HOPS`, three). */
+const ROUTE_MAX_HOPS = 2
 
 export class LoopQuoteError extends Error {}
 /** The reviewed call can no longer be sent as reviewed. */
@@ -307,9 +298,206 @@ export async function readLoopPositions(
   return out.flat()
 }
 
+/** One hop of a v4 path (`PathKey`), as the v4 router and the V4Quoter take it. */
+export type LoopPathKey = { intermediateCurrency: Address; fee: number; tickSpacing: number; hooks: Address; hookData: Hex }
+
+/** A routed leg's path and its quoted rate (output units per input unit at the probe). */
+export type LoopLegRoute = { path: LoopPathKey[]; rate: number }
+
+/** How a routed (GHO) loop or unwind reaches both pool tokens: token0's leg's route, then token1's. */
+export type LoopRouting = {
+  routes: readonly [LoopLegRoute, LoopLegRoute]
+  /** The Loop pool's price the legs' price limits are set from. */
+  sqrtPriceX96: bigint
+  /** The price limits' room: the slippage, once per step the quote takes. */
+  limitBps: number
+}
+
+/** `ILoopExecutor.Leg`, as the router ABI takes it. */
+type AbiLeg = { amountIn: bigint; minOut: bigint; sqrtPriceLimitX96: bigint; path: LoopPathKey[] }
+const NO_LEG: AbiLeg = { amountIn: 0n, minOut: 0n, sqrtPriceLimitX96: 0n, path: [] }
+
+/**
+ * A loop, deleverage or close as the borrow router call that sends it, without its fee and pull: the router function
+ * and its first arguments (the adapter, the `LoopTarget`, the steps and limits or the unwind), ABI-shaped.
+ */
+export type LoopRouterCall =
+  | { functionName: "loop"; args: readonly [Address, LoopTarget, readonly unknown[], LoopLimits] }
+  | { functionName: "deleverage" | "close"; args: readonly [Address, LoopTarget, Record<string, unknown>] }
+
+/** `IAvanaBorrowRouter.LoopTarget`: the position, hook, market and debt reserve the adapter checks. */
+export type LoopTarget = { positionKey: Hex; hook: Address; marketId: bigint; reserveId: bigint }
+
+/**
+ * A routed leg as the executor takes it: a loop's leg spends its `amountIn` of the debt; an unwind's leg spends all of
+ * its token removed (`amountIn` zero). Its price limit bounds the Loop pool in the direction the leg moves it (up when
+ * it buys token0 or sells token1). A leg that does not swap is all zeros with an empty path.
+ */
+function abiLeg(leg: LoopRouteLeg, unwind: boolean, routing: LoopRouting): AbiLeg {
+  const swaps = unwind ? leg.minAmountOut > 0n : leg.amountIn > 0n
+  if (!swaps) return NO_LEG
+  // Buying token0 or selling token1 raises the Loop pool's price: zeroForOne is false.
+  const zeroForOne = unwind ? leg.token === 0 : leg.token === 1
+  return {
+    amountIn: unwind ? 0n : leg.amountIn,
+    minOut: leg.minAmountOut > 0n ? leg.minAmountOut : 1n,
+    sqrtPriceLimitX96: sqrtPriceLimit(routing.sqrtPriceX96, zeroForOne, routing.limitBps),
+    path: routing.routes[leg.token].path,
+  }
+}
+
+/**
+ * The one place a Loop's router arguments are built: each step's (or the unwind's) fields, and for a routed debt (GHO)
+ * its two legs with their paths and price limits. A debt that is one of the pool's tokens (Smart Loops) has no legs.
+ */
+export function loopRouterCall(
+  kind: "loop" | "deleverage" | "close",
+  adapter: Address,
+  target: LoopTarget,
+  plan: { steps: readonly LoopStep[]; limits: LoopLimits } | { params: LoopUnwindParams },
+  routing: LoopRouting | null,
+): LoopRouterCall {
+  const legsOf = (legs: readonly [LoopRouteLeg, LoopRouteLeg] | undefined, unwind: boolean) =>
+    legs && routing ? [abiLeg(legs[0], unwind, routing), abiLeg(legs[1], unwind, routing)] : []
+  if (kind === "loop") {
+    if (!("steps" in plan)) throw new Error("A loop takes steps.")
+    const steps = plan.steps.map((step) => ({
+      borrowAmount: step.borrowAmount,
+      swapAmount: step.swapAmount,
+      minSwapOut: step.swapAmount > 0n ? step.minSwapOut : 0n,
+      sqrtPriceLimitX96: step.swapAmount > 0n ? step.sqrtPriceLimitX96 : 0n,
+      minLiquidityAdded: step.minLiquidityAdded,
+      legs: legsOf(step.legs, false),
+    }))
+    return { functionName: "loop", args: [adapter, target, steps, plan.limits] }
+  }
+  if (!("params" in plan)) throw new Error("An unwind takes its parameters.")
+  const { legs, ...params } = plan.params
+  return { functionName: kind, args: [adapter, target, { ...params, legs: legsOf(legs, true) }] }
+}
+
+/** The calldata of a reviewed Loop call with its fee and pull. */
+export function encodeLoopRouterCall(call: LoopRouterCall, fee: bigint, pull: RouterPull): Hex {
+  return encodeFunctionData({
+    abi: avanaBorrowRouterAbi,
+    functionName: call.functionName,
+    args: [...call.args, fee, pull] as never,
+  })
+}
+
+type HopKey = Omit<LoopPathKey, "intermediateCurrency">
+
+/**
+ * The best path from `from` to `to` for `amountIn`, by the V4Quoter: direct, or through one connector (a debt asset of
+ * the Spoke or a pool token), over hookless pools and the Loop pool itself. Null when no candidate quotes.
+ */
+async function bestPath(
+  chain: Pick<LoopChain, "readContract">,
+  quoter: Address,
+  from: Address,
+  to: Address,
+  connectors: readonly Address[],
+  loopPool: (HopKey & { currency0: Address; currency1: Address }) | null,
+  amountIn: bigint,
+): Promise<{ path: LoopPathKey[]; amountOut: bigint } | null> {
+  const hops = (a: Address, b: Address): HopKey[] => {
+    const hookless = V4_POOL_KEYS.map((key) => ({ fee: key.fee, tickSpacing: key.tickSpacing, hooks: zeroAddress, hookData: "0x" as Hex }))
+    const pair = new Set([lower(a), lower(b)])
+    const viaLoop =
+      loopPool && pair.has(lower(loopPool.currency0)) && pair.has(lower(loopPool.currency1))
+        ? [{ fee: loopPool.fee, tickSpacing: loopPool.tickSpacing, hooks: loopPool.hooks, hookData: "0x" as Hex }]
+        : []
+    return [...viaLoop, ...hookless]
+  }
+  const candidates: LoopPathKey[][] = hops(from, to).map((hop) => [{ ...hop, intermediateCurrency: to }])
+  if (ROUTE_MAX_HOPS >= 2) {
+    for (const connector of connectors) {
+      if (lower(connector) === lower(from) || lower(connector) === lower(to)) continue
+      for (const first of hops(from, connector))
+        for (const second of hops(connector, to))
+          candidates.push([
+            { ...first, intermediateCurrency: connector },
+            { ...second, intermediateCurrency: to },
+          ])
+    }
+  }
+  const quotes = await Promise.all(
+    candidates.map(async (path) => {
+      try {
+        const [amountOut] = (await chain.readContract({
+          address: quoter,
+          abi: V4_QUOTER_ABI,
+          functionName: "quoteExactInput",
+          args: [{ exactCurrency: from, path, exactAmount: amountIn }],
+        })) as readonly [bigint, bigint]
+        return amountOut > 0n ? { path, amountOut } : null
+      } catch {
+        return null
+      }
+    }),
+  )
+  return quotes.reduce<{ path: LoopPathKey[]; amountOut: bigint } | null>(
+    (best, quote) => (quote && (!best || quote.amountOut > best.amountOut) ? quote : best),
+    null,
+  )
+}
+
+/** Shown when a GHO Loop finds no route into (or out of) one of the pool's tokens. */
+export const LOOP_NO_ROUTE = "No route for GHO into this pool's tokens is available right now. Try again shortly."
+
+/**
+ * The routes of a routed (GHO) loop or unwind: token0's and token1's leg, each the best V4Quoter path for a probe of
+ * about a tenth of the position's value, and the pricing the quote plans with (the worse route's cost).
+ */
+async function readRouting(
+  ctx: QuoteContext,
+  direction: "in" | "out",
+): Promise<{ routes: readonly [LoopLegRoute, LoopLegRoute]; pricing: RoutedPricing }> {
+  const routed = ctx.routed
+  if (!routed) throw new LoopQuoteError(LOOP_NO_ROUTE)
+  const { market } = ctx
+  const debt = market.debt.address
+  const probeUsd = Math.min(100_000, Math.max(100, ctx.position.collateralValueUsd / 10))
+  const unitsOf = (usd: number, token: { usd: number; decimals: number }) =>
+    BigInt(Math.max(1, Math.floor((usd / token.usd) * 10 ** Math.min(token.decimals, 15)))) * 10n ** BigInt(Math.max(0, token.decimals - 15))
+  const debtToken = { usd: ctx.prices.debtUsd, decimals: market.debt.decimals }
+  const tokens = [market.token0.address, market.token1.address] as const
+  const legs = await Promise.all(
+    ([0, 1] as const).map(async (i) => {
+      const token = i === 0 ? routed.token0 : routed.token1
+      const [from, to, fromToken, toToken] =
+        direction === "in" ? [debt, tokens[i], debtToken, token] : [tokens[i], debt, token, debtToken]
+      const amountIn = unitsOf(probeUsd, fromToken)
+      const best = await bestPath(ctx.chain, routed.quoter, from, to, routed.connectors, routed.loopPool, amountIn)
+      if (!best) throw new LoopQuoteError(LOOP_NO_ROUTE)
+      const inUsd = (Number(amountIn) / 10 ** fromToken.decimals) * fromToken.usd
+      const outUsd = (Number(best.amountOut) / 10 ** toToken.decimals) * toToken.usd
+      const costBps = inUsd > 0 ? Math.max(0, Math.round((1 - outUsd / inUsd) * 10_000)) : 0
+      return { route: { path: best.path, rate: Number(best.amountOut) / Number(amountIn) }, costBps }
+    }),
+  )
+  return {
+    routes: [legs[0]!.route, legs[1]!.route],
+    pricing: { token0: routed.token0, token1: routed.token1, routeCostBps: Math.max(legs[0]!.costBps, legs[1]!.costBps) },
+  }
+}
+
+/** The pricing and route inputs of a routed (GHO) debt: both tokens' prices, the V4Quoter, connectors, the Loop pool. */
+type RoutedContext = {
+  token0: { usd: number; decimals: number }
+  token1: { usd: number; decimals: number }
+  quoter: Address
+  connectors: Address[]
+  loopPool: (HopKey & { currency0: Address; currency1: Address }) | null
+}
+
 type QuoteContext = {
   market: LoopMarket
   chain: LoopChain
+  /** The borrow router the loop is sent to. */
+  router: Address
+  /** A routed debt (GHO): what its legs are routed and priced with; null for a debt that is a pool token. */
+  routed: RoutedContext | null
   refs: MarketChainRefs
   position: LoopPositionInput
   pool: LoopPoolInput
@@ -337,8 +525,12 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
   const chain = deps.chain(market.chainId)
   if (!refs) throw new LoopQuoteError("Your accounts are still loading.")
   if (!chainRefs || !chain) throw new LoopQuoteError("Pledge a Uniswap v4 position in this market first.")
+  const routers = (deps.routers ?? routerAddresses)(market.chainId)
+  if (!routers) throw new LoopQuoteError(ROUTERS_UNAVAILABLE)
 
-  const debtIsToken0 = lower(market.token0.address) === lower(market.debt.address)
+  // A routed debt (GHO) is neither pool token: its legs buy both, so the quote's "other" token is token0 for display.
+  const debtRouted = Boolean(market.debtRouted)
+  const debtIsToken0 = !debtRouted && lower(market.token0.address) === lower(market.debt.address)
   const other = debtIsToken0 ? market.token1 : market.token0
   const poolManagerPromise = chain.readContract({
     address: chainRefs.lpVault,
@@ -375,14 +567,39 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
       args: [market.poolId, swapZeroForOne],
     }) as Promise<number>,
   ])
-  const otherPrice =
-    refs.tokenPrices?.find((p) => p.chainId === market.chainId && lower(p.token) === lower(other.address))?.priceUsd8 ??
-    null
+  const tokenUsd = (token: LoopMarket["token0"]) =>
+    priceOf(refs.tokenPrices?.find((p) => p.chainId === market.chainId && lower(p.token) === lower(token.address))?.priceUsd8) ||
+    token.priceUsd ||
+    0
   const debtUsd = priceOf(chainRefs.reserve.priceUsd8) || market.debt.priceUsd || 0
-  const otherUsd = priceOf(otherPrice) || other.priceUsd || 0
+  const otherUsd = tokenUsd(other)
+  let routed: RoutedContext | null = null
+  if (debtRouted) {
+    if (!routers.v4Quoter) throw new LoopQuoteError(LOOP_NO_ROUTE)
+    const key = (await chain
+      .readContract({ address: chainRefs.lpVault, abi: V4_INTEGRATION_ABI, functionName: "poolKey", args: [market.poolId] })
+      .catch(() => null)) as { currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address } | null
+    const connectors = [
+      ...new Set(
+        [market.token0.address, market.token1.address, ...refs.debtReserves.filter((r) => r.chainId === market.chainId).map((r) => r.asset)].map(lower),
+      ),
+    ] as Address[]
+    routed = {
+      token0: { usd: tokenUsd(market.token0), decimals: market.token0.decimals },
+      token1: { usd: tokenUsd(market.token1), decimals: market.token1.decimals },
+      quoter: routers.v4Quoter,
+      connectors,
+      loopPool:
+        key && key.tickSpacing !== 0
+          ? { currency0: key.currency0, currency1: key.currency1, fee: Number(key.fee), tickSpacing: Number(key.tickSpacing), hooks: key.hooks, hookData: "0x" }
+          : null,
+    }
+  }
   return {
     market,
     chain,
+    router: routers.borrowRouter,
+    routed,
     refs: chainRefs,
     position: {
       liquidity,
@@ -511,17 +728,13 @@ function tradeOf(
 }
 
 /**
- * Quotes an intent against the chain: reads the NFT, the account, the pool price and the hook fee; plans the steps
- * (or the unwind); simulates the plan with loose minimums from the wallet; tightens the minimums to the simulated
- * result less slippage; simulates the signed call once more. The preview carries those exact calldata bytes.
+ * Quotes an intent against the chain: reads the NFT, the account, the pool price and the hook fee (and for a GHO debt,
+ * the routes of both legs); plans the steps (or the unwind); simulates the borrow router call with loose minimums and
+ * no fee from the wallet; tightens the minimums to the simulated result less slippage; simulates the signed call once
+ * more. The preview carries those exact router arguments; sending adds the fee and its pull.
  */
-/** The block reason of a GHO loop until the executor's routed swaps are wired. */
-export const LOOP_ROUTED_NOT_LIVE = "Loops that borrow GHO open once routed swaps go live."
-
 export async function previewLoopOnChain(deps: LoopExecutionDeps, intent: LoopIntent): Promise<LoopTransactionPreview> {
   const market = deps.market(intent.marketSlug)
-  // A routed debt (GHO) needs the executor's route paths, wired when its ABI lands; the quote's legs are ready.
-  if (market?.debtRouted && intent.actionType === "loop") return blockedPreview(intent, market, LOOP_ROUTED_NOT_LIVE)
   try {
     const ctx = await readQuoteContext(deps, intent)
     return intent.actionType === "loop" ? await previewGrow(deps, intent, ctx) : await previewUnwind(deps, intent, ctx)
@@ -540,6 +753,7 @@ async function previewGrow(
   const { market } = ctx
   const slippageBps = intent.slippageBps ?? deps.slippageBps ?? LOOP_DEFAULT_SLIPPAGE_BPS
   const rates = { swapFeeApr: market.swapFeeApr, borrowApr: market.debt.borrowApy }
+  const routing = ctx.routed ? await readRouting(ctx, "in") : null
   const quote = quoteLoop({
     position: ctx.position,
     pool: ctx.pool,
@@ -548,6 +762,7 @@ async function previewGrow(
     minHealthFactor: market.minHealthFactor,
     maxLeverage: market.maxLeverage,
     slippageBps,
+    ...(routing ? { routed: routing.pricing } : {}),
   })
   const base: LoopTransactionPreview = {
     intent,
@@ -577,24 +792,30 @@ async function previewGrow(
     return { ...base, validationErrors: ["The loop borrows more than the market can lend. Lower the target."] }
   }
 
-  const positionKey = parseLoopPositionId(intent.positionId)!.positionKey
-  const encode = (steps: readonly unknown[], limits: unknown) =>
-    encodeFunctionData({
-      abi: LOOP_ADAPTER_ABI,
-      functionName: "loop",
-      args: [positionKey, market.hook, BigInt(market.marketId), BigInt(market.debt.reserveId), steps, limits] as never,
-    })
-  const loose = await ctx.chain.call({
-    account: ctx.account,
-    to: ctx.refs.adapter,
-    data: encode(quote.steps.map(stripEstimates), looseLoopLimits(market.minHealthFactor, ctx.deadline)),
-  })
+  const target = loopTarget(intent, market)
+  const legRouting = routing
+    ? { routes: routing.routes, sqrtPriceX96: ctx.pool.sqrtPriceX96, limitBps: slippageBps * Math.max(1, quote.steps.length) }
+    : null
+  const looseSteps = quote.steps.map((step) => ({
+    ...stripEstimates(step),
+    ...(step.legs
+      ? { legs: step.legs.map((leg) => ({ ...leg, minAmountOut: leg.amountIn > 0n ? 1n : 0n })) as [LoopRouteLeg, LoopRouteLeg] }
+      : {}),
+  }))
+  const looseCall = loopRouterCall(
+    "loop",
+    ctx.refs.adapter,
+    target,
+    { steps: looseSteps, limits: looseLoopLimits(market.minHealthFactor, ctx.deadline) },
+    legRouting,
+  )
+  const loose = await simulateLoopCall(ctx, looseCall)
   if (!loose.ok)
     return {
       ...base,
       validationErrors: ["The chain rejected this loop at current prices. Lower the target or try again."],
     }
-  const simulated = decodeFunctionResult({ abi: LOOP_ADAPTER_ABI, functionName: "loop", data: loose.data })
+  const simulated = decodeFunctionResult({ abi: avanaBorrowRouterAbi, functionName: "loop", data: loose.data })
   const tight = tightenLoopQuote(
     quote,
     {
@@ -602,11 +823,12 @@ async function previewGrow(
       finalDebt: simulated.finalDebt,
       healthFactor: simulated.healthFactor,
       swappedOut: simulated.swappedOut,
+      routedOut: [simulated.routedOut[0], simulated.routedOut[1]],
     },
     { slippageBps, minHealthFactor: market.minHealthFactor, deadline: ctx.deadline },
   )
-  const data = encode(tight.steps, tight.limits)
-  const check = await ctx.chain.call({ account: ctx.account, to: ctx.refs.adapter, data })
+  const call = loopRouterCall("loop", ctx.refs.adapter, target, tight, legRouting)
+  const check = await simulateLoopCall(ctx, call)
   if (!check.ok)
     return {
       ...base,
@@ -640,13 +862,28 @@ async function previewGrow(
     platformFee: { action: "loop", usd: fee?.usd ?? 0 },
     reviewed: {
       chainId: market.chainId,
-      to: ctx.refs.adapter,
-      data,
+      router: ctx.router,
+      call,
       deadline: ctx.deadline,
       fee,
       executor: await readLoopExecutor(ctx.chain, market.hook).catch(() => null),
     },
   }
+}
+
+/** The position, hook, market and debt reserve the LP reviewed, as the adapter checks them. */
+function loopTarget(intent: LoopIntent, market: LoopMarket): LoopTarget {
+  return {
+    positionKey: parseLoopPositionId(intent.positionId)!.positionKey,
+    hook: market.hook,
+    marketId: BigInt(market.marketId),
+    reserveId: BigInt(market.debt.reserveId),
+  }
+}
+
+/** Simulates a Loop router call from the wallet with no fee and no pull (the fee leg is added when sending). */
+function simulateLoopCall(ctx: Pick<QuoteContext, "chain" | "account" | "router">, call: LoopRouterCall) {
+  return ctx.chain.call({ account: ctx.account, to: ctx.router, data: encodeLoopRouterCall(call, 0n, NO_PULL) })
 }
 
 const stripEstimates = ({
@@ -693,6 +930,7 @@ async function previewUnwind(
   const slippageBps = intent.slippageBps ?? deps.slippageBps ?? LOOP_DEFAULT_SLIPPAGE_BPS
   const rates = { swapFeeApr: market.swapFeeApr, borrowApr: market.debt.borrowApy }
   const flashPremiumBps = await readFlashPremiumBps(ctx.chain, market.hook)
+  const routing = ctx.routed ? await readRouting(ctx, "out") : null
   const quote = quoteUnwind({
     kind,
     position: ctx.position,
@@ -703,6 +941,7 @@ async function previewUnwind(
     slippageBps,
     flashPremiumBps,
     ...(kind === "close" ? { otherCollateralUsd: ctx.otherCollateralUsd, accountDebtUsd: ctx.accountDebtUsd } : {}),
+    ...(routing ? { routed: routing.pricing } : {}),
   })
   const base: LoopTransactionPreview = {
     intent,
@@ -737,24 +976,24 @@ async function previewUnwind(
   }
   if (quote.errors.length > 0) return base
 
-  const positionKey = parseLoopPositionId(intent.positionId)!.positionKey
-  const encode = (params: unknown) =>
-    encodeFunctionData({
-      abi: LOOP_ADAPTER_ABI,
-      functionName: kind,
-      args: [positionKey, market.hook, BigInt(market.marketId), BigInt(market.debt.reserveId), params] as never,
-    })
+  const target = loopTarget(intent, market)
+  const legRouting = routing ? { routes: routing.routes, sqrtPriceX96: ctx.pool.sqrtPriceX96, limitBps: slippageBps } : null
   const loose = looseUnwindParams(quote, ctx.pool, market.minHealthFactor, ctx.deadline, slippageBps)
-  const first = await ctx.chain.call({ account: ctx.account, to: ctx.refs.adapter, data: encode(loose) })
+  const first = await simulateLoopCall(ctx, loopRouterCall(kind, ctx.refs.adapter, target, { params: loose }, legRouting))
   if (!first.ok) return { ...base, validationErrors: ["The chain rejected this unwind at current prices. Try again."] }
-  const simulated = decodeFunctionResult({ abi: LOOP_ADAPTER_ABI, functionName: kind, data: first.data })
-  const params = tightenUnwindParams(quote, loose, simulated, {
-    slippageBps,
-    minHealthFactor: market.minHealthFactor,
-    debtIsToken0: ctx.pool.debtIsToken0,
-  })
-  const data = encode(params)
-  const check = await ctx.chain.call({ account: ctx.account, to: ctx.refs.adapter, data })
+  const simulated = decodeFunctionResult({ abi: avanaBorrowRouterAbi, functionName: kind, data: first.data })
+  const params = tightenUnwindParams(
+    quote,
+    loose,
+    {
+      ...simulated,
+      routedIn: [simulated.routedIn[0], simulated.routedIn[1]],
+      routedOut: [simulated.routedOut[0], simulated.routedOut[1]],
+    },
+    { slippageBps, minHealthFactor: market.minHealthFactor, debtIsToken0: ctx.pool.debtIsToken0 },
+  )
+  const call = loopRouterCall(kind, ctx.refs.adapter, target, { params }, legRouting)
+  const check = await simulateLoopCall(ctx, call)
   if (!check.ok) return { ...base, validationErrors: ["The chain rejected this unwind at current prices. Try again."] }
 
   const debtUnitUsd = ctx.prices.debtUsd / 10 ** market.debt.decimals
@@ -787,8 +1026,8 @@ async function previewUnwind(
     platformFee: { action: kind, usd: fee?.usd ?? 0 },
     reviewed: {
       chainId: market.chainId,
-      to: ctx.refs.adapter,
-      data,
+      router: ctx.router,
+      call,
       deadline: ctx.deadline,
       fee,
       executor: await readLoopExecutor(ctx.chain, market.hook).catch(() => null),
@@ -890,75 +1129,11 @@ function result(
 }
 
 /**
- * Sends the reviewed call with its fee leg the way every app action goes (fee-batch.ts): one atomic batch when the
- * wallet supports it (the fee dropped if its transfer would revert), otherwise the call alone without the fee.
- */
-async function sendReviewed(
-  deps: LoopExecutionDeps,
-  intent: LoopIntent,
-  reviewed: LoopReviewedCall,
-  chain: LoopChain,
-  wallet: LoopWallet,
-): Promise<{ hash: string; failed: boolean; feeIncluded: boolean }> {
-  const call = { to: reviewed.to, data: reviewed.data }
-  const recorder = deps.recordIntent ?? recordSubmittedIntent
-  const record = (kind: string, hash: Hex | null) =>
-    recordSentHashes(recorder, { chainId: reviewed.chainId, wallet: wallet.account, kind, hashes: [hash] })
-  const fee = reviewed.fee
-  const recipient = deps
-    .refs(intent.walletId)
-    ?.feeRecipients?.find((entry) => entry.chainId === reviewed.chainId)?.recipient
-  const batchChain = chain.batch?.()
-  if (
-    !fee ||
-    fee.amount <= 0n ||
-    !isFeeAction(fee.action) ||
-    !recipient ||
-    !batchChain ||
-    !wallet.supportsAtomicBatch ||
-    !wallet.sendCalls ||
-    !wallet.waitForCalls
-  ) {
-    const hash = await wallet.sendTransaction(call)
-    record(intent.actionType, hash)
-    return { hash, failed: false, feeIncluded: false }
-  }
-  const feeAction = fee.action
-  const batch = await buildActionBatch({
-    action: feeAction,
-    account: wallet.account,
-    calls: [call],
-    quote: { feeAmount: fee.amount },
-    feeToken: fee.token,
-    chain: { ...batchChain, readFeeRecipient: async () => recipient as Address },
-  })
-  const sent = await sendActionBatch(
-    feeAction,
-    batch,
-    {
-      supportsAtomicBatch: wallet.supportsAtomicBatch,
-      sendCalls: wallet.sendCalls,
-      sendTransaction: wallet.sendTransaction,
-    },
-    undefined,
-    (hash, kind) => record(kind, hash),
-  )
-  if (sent.kind === "batch") {
-    const receipt = await wallet.waitForCalls(sent.id)
-    record(feeAction, receipt.hash)
-    return {
-      hash: receipt.hash ?? "",
-      failed: receipt.status !== "success" || !receipt.hash,
-      feeIncluded: sent.feeIncluded,
-    }
-  }
-  return { hash: sent.hashes.at(-1) ?? "", failed: false, feeIncluded: false }
-}
-
-/**
- * Sends exactly the reviewed call. Before signing it checks the deadline against the chain's latest block and
- * simulates the same bytes from the wallet; either failing means the quote expired and the LP reviews a new one.
- * Resolves with a failed result (never throws) for anything the chain or the wallet refuses.
+ * Sends exactly the reviewed router call as the action's one transaction. Before any signature it checks the deadline
+ * against the chain's latest block and simulates the reviewed arguments from the wallet (without the fee); either
+ * failing means the quote expired and the LP reviews a new one. Then the fee's pull (one Permit2 or EIP-2612 signature,
+ * none with an allowance) and the call, simulated once more and sent to the borrow router. Resolves with a failed result
+ * (never throws) for anything the chain or the wallet refuses.
  */
 export async function executeLoopReviewed(
   deps: LoopExecutionDeps,
@@ -975,31 +1150,45 @@ export async function executeLoopReviewed(
         error: "Connect the selected wallet on this network.",
       })
     }
-    const latest = Number(await chain.latestBlockTimestamp())
-    if (latest + LOOP_SEND_MARGIN_SECONDS >= reviewed.deadline) throw new LoopQuoteExpiredError()
-    const check = await chain.call({ account: wallet.account, to: reviewed.to, data: reviewed.data })
+    const routers = (deps.routers ?? routerAddresses)(reviewed.chainId)
+    if (!routers || lower(routers.borrowRouter) !== lower(reviewed.router)) throw new LoopQuoteExpiredError()
+    const latest = await chain.latestBlockTimestamp()
+    if (Number(latest) + LOOP_SEND_MARGIN_SECONDS >= reviewed.deadline) throw new LoopQuoteExpiredError()
+    const check = await simulateLoopCall({ chain, account: wallet.account, router: reviewed.router }, reviewed.call)
     if (!check.ok) throw new LoopQuoteExpiredError()
-    const sentHash = await sendReviewed(deps, intent, reviewed, chain, wallet)
-    if (sentHash.failed) {
-      return result(deps, intent, "failed", sentHash.hash, {
-        chainId: reviewed.chainId,
-        error: "The transaction reverted.",
-      })
-    }
-    const hash = sentHash.hash as Hex
-    const receipt = await chain.waitForReceipt(hash)
-    if (receipt.status !== "success") {
-      return result(deps, intent, "failed", hash, { chainId: reviewed.chainId, error: "The transaction reverted." })
+
+    const recorder = deps.recordIntent ?? recordSubmittedIntent
+    const record = (kind: string) => (hash: Hex) =>
+      recordSentHashes(recorder, { chainId: reviewed.chainId, wallet: wallet.account, kind, hashes: [hash] })
+    const fee = reviewed.fee?.amount ?? 0n
+    const pull = await buildPull({
+      chain,
+      wallet,
+      spender: reviewed.router,
+      permit2: routers.permit2,
+      legs: reviewed.fee ? [{ token: reviewed.fee.token, amount: fee }] : [],
+      deadline: BigInt(reviewed.deadline),
+      ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
+      onApproval: record("approve"),
+    })
+    const sent = await sendRouterCall({
+      chain,
+      wallet,
+      call: { to: reviewed.router, data: encodeLoopRouterCall(reviewed.call, fee, pull) },
+      onSubmitted: record(intent.actionType),
+    })
+    if (sent.status !== "success") {
+      return result(deps, intent, "failed", sent.hash, { chainId: reviewed.chainId, error: "The transaction reverted." })
     }
     deps.onConfirmed?.()
-    const totals = parseLoopReceiptTotals(receipt.logs, reviewed.executor)
-    return result(deps, intent, "success", hash, {
+    const totals = parseLoopReceiptTotals(sent.logs, reviewed.executor)
+    return result(deps, intent, "success", sent.hash, {
       chainId: reviewed.chainId,
-      feeIncluded: sentHash.feeIncluded,
+      feeIncluded: true,
       ...(totals ? { totals } : {}),
     })
   } catch (error) {
-    if (error instanceof LoopQuoteExpiredError) {
+    if (error instanceof LoopQuoteExpiredError || error instanceof RouterCallRejectedError) {
       return result(deps, intent, "failed", "", { chainId: reviewed.chainId, error: "Quote expired", expired: true })
     }
     if (isUserRejection(error))

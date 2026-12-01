@@ -14,7 +14,6 @@ import { ProductionLendReadAdapter } from "./production-read-adapter"
 import { ProductionLendTransactionAdapter } from "./production-transaction-adapter"
 import { executeLendOnChain, previewLendOnChain } from "./chain-execution"
 import { lendHubAssets } from "./chain-lend-refs"
-import { chainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
 import { requestLendPositionsRefresh } from "./use-chain-lend-positions"
 import { emptyLendSystemState, mergeConvexLendSnapshots, type LendConvexSnapshot } from "./market-hydration"
@@ -52,8 +51,6 @@ export function useLendSession({
     if (injectedTransactionAdapter) return injectedTransactionAdapter
     const deps = {
       hubAssets: lendHubAssets,
-      feeRecipient: (wallet: string, chainId: number) =>
-        chainBorrowRefs(wallet)?.feeRecipients?.find((row) => row.chainId === chainId)?.recipient,
       chain: viemBorrowChain,
       wallet: connectedBorrowWallet,
       state: () => stateRef.current,

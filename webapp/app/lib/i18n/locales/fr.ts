@@ -2012,10 +2012,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "Bientôt",
   "Route swap cost": "Coût des swaps routés",
   "min {amount}": "min. {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "Les boucles qui empruntent du GHO ouvriront avec les swaps routés.",
   "Filter by chain": "Filtrer par chaîne",
   "GHO Savings": "Épargne GHO",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Gagnez des intérêts sur les emprunts de GHO adossés à des LP sur Aave V4, aligné avec Aave.",
+  "Avana's routers are not available on this network yet.": "Les routeurs d'Avana ne sont pas encore disponibles sur ce réseau.",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "Aucune route pour GHO vers les jetons de ce pool n'est disponible pour le moment. Réessayez dans un instant.",
+  "No route available": "Aucune route disponible",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "Le montant est réparti sur plusieurs Lend Spokes. Retirez au plus ce que l'un d'eux détient.",
 }
 
 export default dict

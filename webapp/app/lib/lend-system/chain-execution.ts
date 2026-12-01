@@ -1,9 +1,13 @@
-import { encodeFunctionData, formatUnits, isAddress, maxUint256, parseAbi, parseUnits, zeroAddress, type Address, type Hex } from "viem"
-import { buildActionBatch, sendActionBatch, type Call } from "@/app/lib/fees/fee-batch"
+import { avanaActionRouterAbi } from "@avana/protocol/abis"
+import { encodeFunctionData, formatUnits, isAddress, maxUint256, parseAbi, parseUnits, type Address, type Hex } from "viem"
 import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/swap-system/swap-execution"
-import { recordSentHashes, recordSubmittedIntent } from "@/app/lib/intents/record-intent"
-import type { BorrowChain, BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
+import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
+import { ACTION_DEADLINE_SECONDS, type BorrowChain, type BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
+import { spokeManagerApproval } from "@/app/lib/routers/permits"
+import { buildPull } from "@/app/lib/routers/pull"
+import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
+import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
 import type { LendActionResult, LendTransactionIntent, LendTransactionPreview } from "@/app/lib/lend-system/contracts"
 import type { LendSystemState } from "@/app/lib/lend-system/model"
@@ -13,23 +17,29 @@ export const LEND_SPOKE_ABI = parseAbi([
   "function withdraw(uint256 reserveId, uint256 amount, address onBehalfOf) returns (uint256, uint256)",
   "function getUserSuppliedAssets(uint256 reserveId, address user) view returns (uint256)",
 ])
-const ERC20_ABI = parseAbi([
-  "function approve(address spender, uint256 amount) returns (bool)",
-  "function balanceOf(address owner) view returns (uint256)",
-])
+const ERC20_ABI = parseAbi(["function balanceOf(address owner) view returns (uint256)"])
 
 export type LendExecutionDeps = {
   hubAssets(): readonly LendHubAssetRef[] | null
-  feeRecipient(walletId: string, chainId: number): string | undefined
   chain(chainId: number): BorrowChain | null
   wallet(chainId: number): Promise<BorrowWallet | null>
   state(): LendSystemState
   onConfirmed?(): void
   rules?: FeeRules
   now?: () => number
+  /** The chain's routers; defaults to the manifest's, as Convex serves them. */
+  routers?(chainId: number): RouterAddresses | null
+  /** Reports each sent transaction to Convex; defaults to `recordSubmittedIntent`. */
+  recordIntent?: IntentRecorder
+  /** The Permit2 nonce of a signature (random by default). */
+  permit2Nonce?: () => bigint
 }
 
-type PlannedLend = { feeAction: "supply" | "withdraw"; calls: Call[]; amount: bigint }
+/** One Lend action as the action router call that sends it: the Spoke reserve, the amount sent and the fee's basis. */
+type PlannedLend = { feeAction: "supply" | "withdraw"; spoke: Address; reserveId: bigint; amount: bigint; feeBasis: bigint }
+
+/** Shown when no single Lend Spoke holds the amount: a router withdrawal reads one reserve. */
+export const WITHDRAW_ONE_SPOKE = "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds."
 
 class ActionError extends Error {}
 
@@ -47,25 +57,14 @@ function supplyReserve(asset: LendHubAssetRef) {
   return open[0]!
 }
 
-function planSupply(asset: LendHubAssetRef, account: Address, amount: bigint): PlannedLend {
+function planSupply(asset: LendHubAssetRef, amount: bigint): PlannedLend {
   const reserve = supplyReserve(asset)
-  const spoke = reserve.spoke as Address
-  return {
-    feeAction: "supply",
-    amount,
-    calls: [
-      { to: asset.underlying as Address, data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [spoke, amount] }) },
-      {
-        to: spoke,
-        data: encodeFunctionData({ abi: LEND_SPOKE_ABI, functionName: "supply", args: [BigInt(reserve.reserveId), amount, account] }),
-      },
-    ],
-  }
+  return { feeAction: "supply", spoke: reserve.spoke as Address, reserveId: BigInt(reserve.reserveId), amount, feeBasis: amount }
 }
 
 /**
- * Withdraws `requested` from the asset's lend reserves, largest supply first, each at most what it holds now. A reserve
- * the request empties is withdrawn with the maximum amount, which the Spoke caps to the whole supply at execution, so
+ * Withdraws `requested` from the one lend reserve that holds it (the smallest supply that covers it). A request that
+ * empties the reserve is withdrawn with the maximum amount, which the Spoke caps to the whole supply at execution, so
  * interest accrued after the read leaves no dust; the fee stays sized on the amount read.
  */
 async function planWithdraw(chain: BorrowChain, asset: LendHubAssetRef, account: Address, requested: bigint): Promise<PlannedLend> {
@@ -80,21 +79,19 @@ async function planWithdraw(chain: BorrowChain, asset: LendHubAssetRef, account:
       })) as bigint,
     })),
   )
-  const order = held.filter((r) => r.supplied > 0n).sort((a, b) => (a.supplied > b.supplied ? -1 : a.supplied < b.supplied ? 1 : 0))
+  const order = held.filter((r) => r.supplied > 0n).sort((a, b) => (a.supplied < b.supplied ? -1 : a.supplied > b.supplied ? 1 : 0))
   if (order.length === 0) throw new ActionError("Nothing is supplied to withdraw.")
-  const calls: Call[] = []
-  let left = requested
-  for (const r of order) {
-    if (left <= 0n) break
-    const take = r.supplied < left ? r.supplied : left
-    calls.push({
-      to: r.spoke as Address,
-      data: encodeFunctionData({ abi: LEND_SPOKE_ABI, functionName: "withdraw", args: [BigInt(r.reserveId), take === r.supplied ? maxUint256 : take, account] }),
-    })
-    left -= take
+  const total = order.reduce((sum, r) => sum + r.supplied, 0n)
+  if (requested > total) throw new ActionError("The amount exceeds your supplied balance.")
+  const reserve = order.find((r) => r.supplied >= requested)
+  if (!reserve) throw new ActionError(WITHDRAW_ONE_SPOKE)
+  return {
+    feeAction: "withdraw",
+    spoke: reserve.spoke as Address,
+    reserveId: BigInt(reserve.reserveId),
+    amount: requested === reserve.supplied ? maxUint256 : requested,
+    feeBasis: requested,
   }
-  if (left > 0n) throw new ActionError("The amount exceeds your supplied balance.")
-  return { feeAction: "withdraw", calls, amount: requested }
 }
 
 const NO_METRICS = {
@@ -207,10 +204,11 @@ function result(
 }
 
 /**
- * Sends a Lend supply or withdrawal to the asset's Lend Spoke in the fee batch (Q-409): the supply, to the asset's one
- * open lend reserve on its chain, with its approval and its fee (10 bps of the amount, in the supplied token) first; the withdrawal, from the asset's lend reserves
- * largest first, with its fee last. Claim is not sent from here. Resolves with a failed result (never throws) for
- * anything the chain or the wallet refuses.
+ * Sends a Lend supply or withdrawal as one call to the `AvanaActionRouter`, its front-end fee (10 bps of the amount, in
+ * the asset) inside the call (contracts/design/routers.md): the supply, to the asset's one open lend reserve, pulls the
+ * amount and the fee with one signature (Permit2 or EIP-2612); the withdrawal pays the fee from the assets withdrawn.
+ * The first action on a Spoke also carries the wallet's signed approval of the router as its position manager there.
+ * Claim is not sent from here. Resolves with a failed result (never throws) for anything the chain or the wallet refuses.
  */
 export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTransactionIntent): Promise<LendActionResult> {
   if (intent.actionType !== "deposit" && intent.actionType !== "withdraw") {
@@ -218,55 +216,53 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
   }
   try {
     const { asset, chain, requested } = resolveIntent(deps, intent)
+    const routers = (deps.routers ?? routerAddresses)(asset.chainId)
+    if (!routers) throw new ActionError(ROUTERS_UNAVAILABLE)
     const wallet = await deps.wallet(asset.chainId)
     if (!wallet) throw new ActionError("Connect a wallet on this network.")
     if (wallet.account.toLowerCase() !== intent.walletId.toLowerCase()) throw new ActionError("The connected account changed. Review the action again.")
 
-    const plan =
-      intent.actionType === "deposit"
-        ? planSupply(asset, wallet.account, requested)
-        : await planWithdraw(chain, asset, wallet.account, requested)
-    const fee = frontendFeeAmount(plan.feeAction, plan.amount, asset.decimals, deps.rules ?? frontendFeeRules(), BigInt(asset.priceUsd8))
-    const batch = await buildActionBatch({
-      action: plan.feeAction,
-      account: wallet.account,
-      calls: plan.calls,
-      quote: { feeAmount: fee },
-      feeToken: asset.underlying as Address,
-      chain: {
-        ...chain.batchChain(zeroAddress),
-        async readFeeRecipient() {
-          const address = deps.feeRecipient(intent.walletId, asset.chainId)
-          if (!address || !isAddress(address) || address === zeroAddress) throw new ActionError("This market's fee configuration is unavailable.")
-          return address
-        },
-      },
-    })
-    const sent = await sendActionBatch(plan.feeAction, batch, wallet, undefined, (hash, kind) =>
-      recordSentHashes(recordSubmittedIntent, { chainId: asset.chainId, wallet: wallet.account, kind, hashes: [hash] }),
-    )
-
-    let hash: Hex | null = null
-    let ok = true
-    if (sent.kind === "batch") {
-      const r = await wallet.waitForCalls(sent.id)
-      ok = r.status === "success"
-      hash = r.hash
-      recordSentHashes(recordSubmittedIntent, { chainId: asset.chainId, wallet: wallet.account, kind: plan.feeAction, hashes: [hash] })
-    } else {
-      for (const h of sent.hashes) {
-        hash = h
-        if ((await chain.waitForReceipt(h)) !== "success") {
-          ok = false
-          break
-        }
-      }
-    }
-    if (!ok) return result(deps, intent, "failed", hash ?? "", "The transaction reverted.")
+    const plan = intent.actionType === "deposit" ? planSupply(asset, requested) : await planWithdraw(chain, asset, wallet.account, requested)
+    const fee = frontendFeeAmount(plan.feeAction, plan.feeBasis, asset.decimals, deps.rules ?? frontendFeeRules(), BigInt(asset.priceUsd8))
+    const recorder = deps.recordIntent ?? recordSubmittedIntent
+    const record = (kind: string) => (hash: Hex) => recordSentHashes(recorder, { chainId: asset.chainId, wallet: wallet.account, kind, hashes: [hash] })
+    const deadline = (await chain.latestBlockTimestamp()) + ACTION_DEADLINE_SECONDS
+    const approval = await spokeManagerApproval({ chain, wallet, spoke: plan.spoke, router: routers.actionRouter, deadline })
+    const underlying = asset.underlying as Address
+    const data =
+      plan.feeAction === "supply"
+        ? encodeFunctionData({
+            abi: avanaActionRouterAbi,
+            functionName: "supply",
+            args: [
+              plan.spoke,
+              plan.reserveId,
+              plan.amount,
+              fee,
+              approval,
+              await buildPull({
+                chain,
+                wallet,
+                spender: routers.actionRouter,
+                permit2: routers.permit2,
+                legs: [
+                  { token: underlying, amount: plan.amount },
+                  { token: underlying, amount: fee },
+                ],
+                deadline,
+                ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
+                onApproval: record("approve"),
+              }),
+            ],
+          })
+        : encodeFunctionData({ abi: avanaActionRouterAbi, functionName: "withdraw", args: [plan.spoke, plan.reserveId, plan.amount, fee, approval] })
+    const sent = await sendRouterCall({ chain, wallet, call: { to: routers.actionRouter, data }, onSubmitted: record(plan.feeAction) })
+    if (sent.status !== "success") return result(deps, intent, "failed", sent.hash, "The transaction reverted.")
     deps.onConfirmed?.()
-    return result(deps, intent, "success", hash ?? "", undefined, sent.feeIncluded)
+    return result(deps, intent, "success", sent.hash, undefined, true)
   } catch (error) {
     if (isUserRejection(error)) return result(deps, intent, "failed", "", "You rejected the transaction.")
-    return result(deps, intent, "failed", "", error instanceof ActionError ? error.message : "The transaction failed.")
+    const message = error instanceof ActionError || error instanceof RouterCallRejectedError ? error.message : "The transaction failed."
+    return result(deps, intent, "failed", "", message)
   }
 }

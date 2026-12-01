@@ -2,12 +2,17 @@
 
 import { useRef, useState, type FormEvent } from "react"
 import { decodeFunctionResult, encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address, type Hex } from "viem"
-import { aaveAdapterAbi } from "@avana/protocol/abis"
+import { aaveAdapterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { encodeAddLiquidity } from "@avana/protocol/calldata"
 import { Button } from "@/components/ui/button"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { adapterFor, chainBorrowRefs, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
-import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
+import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
+import { lpValueFee } from "@/app/lib/borrow-system/current-actions"
+import { frontendFeeRules } from "@/app/lib/fees/front-end-fee"
+import { buildPull } from "@/app/lib/routers/pull"
+import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
+import { sendRouterCall } from "@/app/lib/routers/send"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -17,11 +22,22 @@ const amountBps = 9_900n
 const bps = 10_000n
 const minimum = (amount: bigint) => (amount * amountBps + bps - 1n) / bps
 
-type Call = { to: Address; data: Hex }
+/** How long the increase's signature stays valid on chain. */
+const DEADLINE_SECONDS = 600n
+
+/** A reviewed increase: the `AvanaBorrowRouter.addLiquidity` arguments, its fee and what the review showed. */
 type Quote = {
   chainId: number
   expiresAt: number
-  calls: Call[]
+  adapter: Address
+  positionKey: Hex
+  tokens: readonly [Address, Address]
+  /** token0 and token1 desired, then their minimums. */
+  amounts: readonly [bigint, bigint, bigint, bigint]
+  feeReserveId: bigint
+  fee: bigint
+  feeToken: Address
+  feeLabel: string
   expected: readonly [string, string]
   min: readonly [string, string]
 }
@@ -75,13 +91,35 @@ export function PledgedLiquidityIncrease({
       const account = wallet as Address
       if (quote) {
         if (Date.now() >= quote.expiresAt) throw new Error(t("The quote expired. Review the increase again."))
+        const routers = routerAddresses(quote.chainId)
+        if (!routers) throw new Error(t(ROUTERS_UNAVAILABLE))
         const signer = await connectedBorrowWallet(quote.chainId)
         if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on the position's network."))
-        for (const call of quote.calls) {
-          const hash = await signer.sendTransaction(call)
-          const receipt = await client.waitForTransactionReceipt({ hash })
-          if (receipt.status !== "success") throw new Error(t("The transaction reverted. Review a fresh quote."))
-        }
+        // One router transaction: both tokens and the fee pulled with one signature, the fee inside the same call.
+        const chain = viemRouterChain(client)
+        const deadline = (await chain.latestBlockTimestamp()) + DEADLINE_SECONDS
+        const pull = await buildPull({
+          chain,
+          wallet: signer,
+          spender: routers.borrowRouter,
+          permit2: routers.permit2,
+          legs: [
+            { token: quote.tokens[0], amount: quote.amounts[0] },
+            { token: quote.tokens[1], amount: quote.amounts[1] },
+            { token: quote.feeToken, amount: quote.fee },
+          ],
+          deadline,
+        })
+        const data = encodeFunctionData({
+          abi: avanaBorrowRouterAbi,
+          functionName: "addLiquidity",
+          args: [quote.adapter, quote.positionKey, quote.amounts, quote.feeReserveId, quote.fee, pull],
+        })
+        const sent = await sendRouterCall({ chain, wallet: signer, call: { to: routers.borrowRouter, data } }).catch((error: unknown) => {
+          if (error instanceof Error && error.name === "RouterCallRejectedError") throw new Error(t("The chain could not quote this increase. Check the amounts and your balances."))
+          throw error
+        })
+        if (sent.status !== "success") throw new Error(t("The transaction reverted. Review a fresh quote."))
         setQuote(null)
         setAmounts(["", ""])
         setStatus(t("Liquidity increased."))
@@ -108,10 +146,25 @@ export function PledgedLiquidityIncrease({
       if (liquidity <= 0n) throw new Error(t("These amounts would add no liquidity."))
       const amount0Min = minimum(used0)
       const amount1Min = minimum(used1)
+      // The fee is charged on the value added, as a pledge of it, in a debt reserve of the market's Spoke (USDC first).
+      const priceOf = (token: Address) =>
+        BigInt(refs.tokenPrices?.find((p) => p.chainId === market.chainId && p.token.toLowerCase() === token.toLowerCase())?.priceUsd8 ?? "0")
+      const addedUsd6 =
+        (used0 * priceOf(token0)) / (100n * 10n ** BigInt(decimals0)) + (used1 * priceOf(token1)) / (100n * 10n ** BigInt(decimals1))
+      const reserves = refs.debtReserves.filter((r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase())
+      const { fee, feeReserveId, feeToken } = lpValueFee(frontendFeeRules(), "pledge", addedUsd6, reserves)
+      const feeReserve = reserves.find((r) => BigInt(r.reserveId) === feeReserveId)
       setQuote({
         chainId: market.chainId,
         expiresAt: Date.now() + 60_000,
-        calls: [...approvals, { to, data: encodeAddLiquidity({ ...increase, amount0Min, amount1Min }) }],
+        adapter: to,
+        positionKey,
+        tokens: [token0, token1],
+        amounts: [amount0Desired, amount1Desired, amount0Min, amount1Min],
+        feeReserveId,
+        fee,
+        feeToken,
+        feeLabel: `${formatUnits(fee, feeReserve?.decimals ?? 6)} ${(feeReserve?.assetSlug ?? "").toUpperCase()}`,
         expected: [formatUnits(used0, decimals0), formatUnits(used1, decimals1)],
         min: [formatUnits(amount0Min, decimals0), formatUnits(amount1Min, decimals1)],
       })
@@ -155,6 +208,8 @@ export function PledgedLiquidityIncrease({
             .replace("{symbol1}", symbols?.[1] ?? "")
             .replace("{min0}", quote.min[0])
             .replace("{min1}", quote.min[1])}
+          <br />
+          {t("Avana Platform Fee")}: {quote.feeLabel}
         </p>
       ) : null}
       {status ? <p role="status" className="text-sm">{status}</p> : null}

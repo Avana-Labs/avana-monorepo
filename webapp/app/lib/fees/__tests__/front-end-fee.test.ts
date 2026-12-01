@@ -33,8 +33,8 @@ describe("front-end fee (Q-409)", () => {
     // A loop borrowing 9,000 USDC in three steps pays 9 USDC; a close repaying 5,000 USDC pays 5.
     expect(frontendFeeAmount("loop", 9_000_000_000n, 6)).toBe(9_000_000n)
     expect(frontendFeeAmount("close", 5_000_000_000n, 6)).toBe(5_000_000n)
-    // An LP fee claim is valued in USD and paid in the debt stablecoin, not in a token amount.
-    expect(frontendFeeAmount("claimFees", 5_000_000_000n, 6)).toBe(0n)
+    // An LP fee claim is charged on each claimed token, in that token: 10 bps of 5,000 USDC claimed.
+    expect(frontendFeeAmount("claimFees", 5_000_000_000n, 6)).toBe(5_000_000n)
     for (const action of ["cooldown", "redeem"]) expect(frontendFeeUsd(action, 1000), action).toBe(0)
   })
 

@@ -1,5 +1,14 @@
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { formatActionApproxUsd, formatActionFeeSummary, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatActionApproxUsd, formatActionNetworkFee, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
+
+/**
+ * The fee of an LP fee claim as `AvanaBorrowRouter.collectFees` takes it: one fee per claimed token, in that token, so
+ * each token's USD cap applies to that token alone. The sum of the per-token fees, in USD.
+ */
+export function claimFeesPlatformFeeUsd(tokenTotals: Record<string, number>): number {
+  return Object.values(tokenTotals).reduce((sum, usd) => sum + (usd > 0 ? frontendFeeUsd("claimFees", usd) : 0), 0)
+}
 
 export function mapBorrowRewardsClaimPreviewToActionUi(options: {
   allowed: boolean
@@ -49,8 +58,12 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
               tone: "positive" as const,
             },
           ],
-    // Claiming LP fees is a Q-409 action: 10 bps of the claimed value, paid in the market's debt stablecoin.
-    platformFeeLabel: formatActionFeeSummary("claimFees", options.claimUsd),
+    // Claiming LP fees is a Q-409 action: 10 bps of each claimed token, in that token (AvanaBorrowRouter.collectFees).
+    platformFeeLabel: formatActionNetworkFee(
+      Object.keys(options.tokenTotals).length > 0
+        ? claimFeesPlatformFeeUsd(options.tokenTotals)
+        : frontendFeeUsd("claimFees", options.claimUsd),
+    ),
     risk: null,
     blockedReason: options.allowed ? null : (options.blockedReason ?? "Nothing to claim"),
     validationErrors: options.blockedReason ? [options.blockedReason] : [],

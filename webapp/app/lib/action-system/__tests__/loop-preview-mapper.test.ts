@@ -57,8 +57,16 @@ function loopPreviewFixture(overrides: Partial<LoopTransactionPreview> = {}): Lo
     platformFee: { action: "loop", usd: 15 },
     reviewed: {
       chainId: 1,
-      to: "0x0000000000000000000000000000000000000001",
-      data: "0x",
+      router: "0x0000000000000000000000000000000000000001",
+      call: {
+        functionName: "loop",
+        args: [
+          "0x0000000000000000000000000000000000000002",
+          { positionKey: `0x${"0".repeat(64)}`, hook: "0x0000000000000000000000000000000000000003", marketId: 7n, reserveId: 2n },
+          [],
+          { maxFinalDebt: 0n, minHealthFactor: 0n, minTotalLiquidityAdded: 0n, deadline: 1_700_000_600 },
+        ],
+      },
       deadline: 1_700_000_600,
       fee: null,
     },

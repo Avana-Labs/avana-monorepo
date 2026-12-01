@@ -18,7 +18,6 @@ vi.mock("wagmi/actions", () => ({
   },
 }))
 vi.mock("@/app/lib/web3/web3-provider", () => ({ wagmiConfig: {} }))
-vi.mock("@/app/lib/fees/fee-batch-viem", () => ({ viemBatchWallet: () => ({}) }))
 
 import { connectedBorrowWallet } from "../chain-execution-viem"
 
@@ -72,6 +71,19 @@ describe("the wallet handoff after a page reload", () => {
     expect(await pending).toBeNull()
     expect(wallet.unsubscribe).toHaveBeenCalledOnce()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it("signs and sends on the chain it was asked for, one transaction per action", async () => {
+    const sendTransaction = vi.fn(async () => "0xabc")
+    const signTypedData = vi.fn(async () => "0xsig")
+    wallet.getWalletClient.mockResolvedValueOnce({ account: { address }, chain: { id: 31337 }, sendTransaction, signTypedData })
+    const signer = await connectedBorrowWallet(31337)
+    expect(signer?.chainId).toBe(31337)
+    await signer!.sendTransaction({ to: address, data: "0x12" })
+    expect(sendTransaction).toHaveBeenCalledWith(expect.objectContaining({ to: address, data: "0x12" }))
+    expect(sendTransaction.mock.calls[0]).not.toHaveProperty("0.value")
+    await signer!.signTypedData({ domain: { name: "Permit2" }, types: {}, primaryType: "X", message: {} })
+    expect(signTypedData).toHaveBeenCalledWith(expect.objectContaining({ primaryType: "X", account: { address } }))
   })
 
   it("keeps the chain check when an account is already connected", async () => {

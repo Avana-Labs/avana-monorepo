@@ -82,8 +82,10 @@ export function translateLoopMessage(t: Translate, message: string): string {
       )
     case "Acknowledge the price difference to continue.":
       return t("Acknowledge the price difference to continue.")
-    case "Loops that borrow GHO open once routed swaps go live.":
-      return t("Loops that borrow GHO open once routed swaps go live.")
+    case "No route for GHO into this pool's tokens is available right now. Try again shortly.":
+      return t("No route for GHO into this pool's tokens is available right now. Try again shortly.")
+    case "Avana's routers are not available on this network yet.":
+      return t("Avana's routers are not available on this network yet.")
     default:
       return t(message)
   }
@@ -95,7 +97,7 @@ export function translateLoopMessage(t: Translate, message: string): string {
  */
 export function loopBlockedCta(t: Translate, reason: string | undefined): string {
   const r = (reason ?? "").toLowerCase()
-  if (r.includes("routed swaps")) return t("Coming soon")
+  if (r.includes("no route for gho")) return t("No route available")
   if (r.includes("rejected this")) return t("Rejected by the chain")
   if (r.includes("could not be read")) return t("Quote unavailable")
   if (r.includes("price") && r.includes("unavailable")) return t("Price unavailable")

@@ -1,40 +1,30 @@
-import { encodeFunctionData, maxUint256, parseAbi, parseUnits, type Address, type Hex } from "viem"
-import { buildActionBatch, sendActionBatch, type BatchChain, type BatchWallet, type Call } from "@/app/lib/fees/fee-batch"
+import { avanaActionRouterAbi } from "@avana/protocol/abis"
+import { encodeFunctionData, parseUnits, type Address, type Hex } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fees/front-end-fee"
+import { buildPull, NO_PULL, type RouterChain, type RouterPull, type RouterWallet } from "@/app/lib/routers/pull"
+import { routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
+import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import type { SwapAsset } from "./contracts"
 import type { SwapContracts } from "./onchain-config"
 import { encodePoolPath, type ExecutionRoute } from "./providers/onchain-pools"
 import { isQuoteUsable, type SwapQuote, type SwapTransactionRecord, type SwapTransactionStatus } from "./quote-types"
 
 /**
- * Sends a quoted swap on the chain's own pools, in the batch every app action uses (Q-409, `fee-batch.ts`):
+ * Sends a quoted swap on the chain's own pools as one call to the `AvanaActionRouter` (contracts/design/routers.md):
+ * `swap({ router, path, amountIn, minOut, deadline, unwrapNative }, fee, pull)` on the venue's registered SwapRouter
+ * (Uniswap v3 or Aero Slipstream `exactInput`), with the front-end fee in the input token inside the same transaction.
  *
- * 1. the front-end fee to the ParameterStore's `feeRecipient` (read on chain through the Lens), first, since the user
- *    pays with the input;
- * 2. `approve(router, amountIn)` for the exact amount, only when the allowance is short (never for native ETH);
- * 3. the venue router's `exactInput` on the quoted route, with `minOut` from the quote and the slippage, and a deadline
- *    600 s after the latest block (the chain's clock, not the wall clock). Native ETH in is sent as value; native ETH
- *    out is `multicall([exactInput to the router, unwrapWETH9(minOut, user)])`.
+ * - An ERC-20 input and its fee are pulled with one signature (Permit2, or the token's EIP-2612 permit; none with an
+ *   allowance already given to the router; a token with neither is approved to Permit2 once).
+ * - Native ETH in is sent as value (`amountIn + fee`), the path starting at the SwapRouter's WETH9; native ETH out is
+ *   unwrapped to the wallet (`unwrapNative`).
+ * - `minOut` is the quoted output less the slippage; the deadline is 600 s after the latest block (the chain's clock).
  *
- * A wallet without atomic batches approves first (`sendSwapApproval`), then swaps, as two transactions without the
- * fee. An expired quote is never sent.
+ * An expired quote is never sent.
  */
 
 export const SWAP_DEADLINE_SECONDS = 600n
-
-/** The SwapRouter of Uniswap v3 and of Aero Slipstream (same `exactInput` params; the path differs). */
-export const SWAP_ROUTER_ABI = parseAbi([
-  "struct ExactInputParams { bytes path; address recipient; uint256 deadline; uint256 amountIn; uint256 amountOutMinimum; }",
-  "function exactInput(ExactInputParams params) payable returns (uint256 amountOut)",
-  "function unwrapWETH9(uint256 amountMinimum, address recipient) payable",
-  "function multicall(bytes[] data) payable returns (bytes[] results)",
-])
-const ERC20_ABI = parseAbi([
-  "function approve(address spender, uint256 amount) returns (bool)",
-  "function allowance(address owner, address spender) view returns (uint256)",
-])
-export const LENS_PARAMETER_STORE_ABI = parseAbi(["function PARAMETER_STORE() view returns (address)"])
 
 /** The least output the swap accepts: the quoted output less the slippage, rounded down. */
 export function minimumOut(amountOut: bigint, slippageBps: number): bigint {
@@ -47,55 +37,48 @@ export function venueRouter(contracts: SwapContracts, venue: ExecutionRoute["ven
   return router ? (router as Address) : null
 }
 
-/** The approve call (when asked) and the swap call of a quoted route. */
-export function swapCalls(args: {
-  route: ExecutionRoute
+/** `IAvanaActionRouter.SwapCall` of a quoted route. */
+export type SwapRouterCall = {
   router: Address
-  account: Address
+  path: Hex
+  amountIn: bigint
   minOut: bigint
   deadline: bigint
-  approve: boolean
+  unwrapNative: boolean
+}
+
+/** The action router call of a quoted route: its `SwapCall`, fee and pull, and the native value it carries. */
+export function swapRouterCall(args: {
+  route: ExecutionRoute
+  router: Address
+  minOut: bigint
+  deadline: bigint
+  fee: bigint
+  pull: RouterPull
   inputNative: boolean
   outputNative: boolean
-}): Call[] {
-  const { route, router, account, minOut, deadline } = args
-  const path = encodePoolPath(route.route, route.venue)
-  const exactInput = (recipient: Address) =>
-    encodeFunctionData({
-      abi: SWAP_ROUTER_ABI,
-      functionName: "exactInput",
-      args: [{ path, recipient, deadline, amountIn: route.amountIn, amountOutMinimum: minOut }],
-    })
-  const data = args.outputNative
-    ? encodeFunctionData({
-        abi: SWAP_ROUTER_ABI,
-        functionName: "multicall",
-        args: [[exactInput(router), encodeFunctionData({ abi: SWAP_ROUTER_ABI, functionName: "unwrapWETH9", args: [minOut, account] })]],
-      })
-    : exactInput(account)
-  const swap: Call = { to: router, data, ...(args.inputNative ? { value: route.amountIn } : {}) }
-  if (!args.approve || args.inputNative) return [swap]
-  const approve: Call = {
-    to: route.route.tokens[0]!.address,
-    data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [router, route.amountIn] }),
+}): { data: Hex; value?: bigint } {
+  const call: SwapRouterCall = {
+    router: args.router,
+    path: encodePoolPath(args.route.route, args.route.venue),
+    amountIn: args.route.amountIn,
+    minOut: args.minOut,
+    deadline: args.deadline,
+    unwrapNative: args.outputNative,
   }
-  return [approve, swap]
+  const data = encodeFunctionData({
+    abi: avanaActionRouterAbi,
+    functionName: "swap",
+    args: [call, args.fee, args.inputNative ? NO_PULL : args.pull],
+  })
+  return args.inputNative ? { data, value: args.route.amountIn + args.fee } : { data }
 }
 
 /** What sending reads from the swap chain. */
-export type SwapChain = {
-  readContract(args: { address: Address; abi: readonly unknown[]; functionName: string; args?: readonly unknown[] }): Promise<unknown>
-  latestBlockTimestamp(): Promise<bigint>
-  batchChain(parameterStore: Address): BatchChain
-  waitForReceipt(hash: Hex): Promise<"success" | "reverted">
-}
+export type SwapChain = RouterChain
 
 /** The connected wallet on the swap chain. */
-export type SwapWallet = BatchWallet & {
-  account: Address
-  /** Waits for an EIP-5792 batch; its transaction hash when the wallet reports one. */
-  waitForCalls(id: string): Promise<{ status: "success" | "failure"; hash: Hex | null }>
-}
+export type SwapWallet = RouterWallet
 
 export type SwapExecutionDeps = {
   contracts: SwapContracts
@@ -103,13 +86,18 @@ export type SwapExecutionDeps = {
   chain: SwapChain
   wallet(): Promise<SwapWallet | null>
   executionRoute(quoteId: string): ExecutionRoute | undefined
+  /** The chain's routers; defaults to the manifest's, as Convex serves them. */
+  routers?(chainId: number): RouterAddresses | null
   rules?: FeeRules
   now?: () => number
   newId?: (prefix: string) => string
   /** Reports each sent transaction to Convex; defaults to `recordSubmittedIntent`, which does nothing without a session. */
   recordIntent?: IntentRecorder
+  /** The Permit2 nonce of a signature (random by default). */
+  permit2Nonce?: () => bigint
 }
 
+/** The approval step the swap screens still offer: always complete, since the swap call carries its own pull. */
 export type SwapApprovalResult = {
   status: "approval_confirmed" | "rejected" | "failed"
   hash: string | null
@@ -135,12 +123,6 @@ export function isUserRejection(error: unknown): boolean {
     e = e.cause as typeof e
   }
   return false
-}
-
-/** The router's allowance from the account for the input token; unlimited for native ETH. */
-export async function readSwapAllowance(chain: SwapChain, account: Address, token: Address, router: Address, native: boolean): Promise<bigint> {
-  if (native) return maxUint256
-  return (await chain.readContract({ address: token, abi: ERC20_ABI, functionName: "allowance", args: [account, router] })) as bigint
 }
 
 function defaultId(prefix: string) {
@@ -176,38 +158,11 @@ function swapRecord(
   }
 }
 
-/** Approves the router for a wallet that cannot batch: the exact route amount, one transaction. */
-export async function sendSwapApproval(
-  deps: SwapExecutionDeps,
-  assetId: string,
-  amount: number,
-  venue: ExecutionRoute["venue"],
-): Promise<SwapApprovalResult> {
-  const asset = deps.assets.find((a) => a.id === assetId)
-  if (asset?.isNative) return { status: "approval_confirmed", hash: null, failureReason: null }
-  const token = deps.contracts.tokens.find((t) => t.symbol.toUpperCase() === asset?.symbol.toUpperCase())?.address as Address | undefined
-  const router = venueRouter(deps.contracts, venue)
-  const wallet = await deps.wallet()
-  if (!asset || !token || !router || !wallet) return { status: "failed", hash: null, failureReason: "Approval failed." }
-  const { amountIn } = routeAmountIn(amount, asset, deps.rules)
-  try {
-    const hash = await wallet.sendTransaction({
-      to: token,
-      data: encodeFunctionData({ abi: ERC20_ABI, functionName: "approve", args: [router, amountIn] }),
-    })
-    if ((await deps.chain.waitForReceipt(hash)) !== "success") return { status: "failed", hash, failureReason: "Approval failed." }
-    return { status: "approval_confirmed", hash, failureReason: null }
-  } catch (error) {
-    if (isUserRejection(error)) return { status: "rejected", hash: null, failureReason: "User rejected approval." }
-    return { status: "failed", hash: null, failureReason: "Approval failed." }
-  }
-}
-
 /**
- * Sends a quoted swap. With an atomic batch the approval (when needed) rides in the same batch as the fee and the
- * swap, so both confirm with it and share its hash; without one the swap goes alone, after `sendSwapApproval`.
+ * Sends a quoted swap as one action router transaction, after at most one signature for the input's pull. Resolves
+ * with the swap's record, never throws.
  */
-export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, walletId: string, approvalHash?: string): Promise<SwapTransactionRecord> {
+export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, walletId: string): Promise<SwapTransactionRecord> {
   const now = deps.now?.() ?? Date.now()
   const id = (deps.newId ?? defaultId)("swap")
   const record = (status: SwapTransactionStatus, extra?: Partial<SwapTransactionRecord>) => swapRecord(quote, walletId, id, now, status, extra)
@@ -218,8 +173,8 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
   const input = deps.assets.find((a) => a.id === quote.inputAssetId)
   const output = deps.assets.find((a) => a.id === quote.outputAssetId)
   const router = route ? venueRouter(deps.contracts, route.venue) : null
-  const lens = deps.contracts.lens as Address | undefined
-  if (!route || !input || !output || !router || !lens) return record("failed", { failureReason: "This quote can no longer be sent." })
+  const routers = (deps.routers ?? routerAddresses)(deps.contracts.chainId)
+  if (!route || !input || !output || !router || !routers) return record("failed", { failureReason: "This quote can no longer be sent." })
   const { fee, amountIn } = routeAmountIn(quote.inputAmount, input, deps.rules)
   if (amountIn !== route.amountIn) return record("failed", { failureReason: "This quote can no longer be sent." })
 
@@ -227,62 +182,53 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
   if (!wallet) return record("failed", { failureReason: "Connect a wallet to swap." })
 
   const tokenIn = route.route.tokens[0]!.address
+  const inputNative = Boolean(input.isNative)
+  const recorder = deps.recordIntent ?? recordSubmittedIntent
+  const recordSent = (kind: string) => (hash: Hex) =>
+    recordSentHashes(recorder, { chainId: deps.contracts.chainId, wallet: wallet.account, kind, hashes: [hash] })
   try {
-    const atomic = await wallet.supportsAtomicBatch()
-    const [allowance, latest, parameterStore] = await Promise.all([
-      readSwapAllowance(deps.chain, wallet.account, tokenIn, router, Boolean(input.isNative)),
-      deps.chain.latestBlockTimestamp(),
-      deps.chain.readContract({ address: lens, abi: LENS_PARAMETER_STORE_ABI, functionName: "PARAMETER_STORE" }) as Promise<Address>,
-    ])
-    const approveInBatch = atomic && allowance < route.amountIn
-    const calls = swapCalls({
+    const deadline = (await deps.chain.latestBlockTimestamp()) + SWAP_DEADLINE_SECONDS
+    let approvalHash: Hex | undefined
+    const pull = inputNative
+      ? NO_PULL
+      : await buildPull({
+          chain: deps.chain,
+          wallet,
+          spender: routers.actionRouter,
+          permit2: routers.permit2,
+          legs: [
+            { token: tokenIn, amount: route.amountIn },
+            { token: tokenIn, amount: fee },
+          ],
+          deadline,
+          ...(deps.permit2Nonce ? { nonce: deps.permit2Nonce } : {}),
+          onApproval: (hash) => {
+            approvalHash = hash
+            recordSent("approve")(hash)
+          },
+        })
+    const call = swapRouterCall({
       route,
       router,
-      account: wallet.account,
       minOut: minimumOut(route.amountOut, quote.slippageBps),
-      deadline: latest + SWAP_DEADLINE_SECONDS,
-      approve: approveInBatch,
-      inputNative: Boolean(input.isNative),
+      deadline,
+      fee,
+      pull,
+      inputNative,
       outputNative: Boolean(output.isNative),
     })
-    const batch = await buildActionBatch({
-      action: "swap",
-      account: wallet.account,
-      calls,
-      quote: { feeAmount: fee },
-      feeToken: input.isNative ? "native" : tokenIn,
-      chain: deps.chain.batchChain(parameterStore),
+    const sent = await sendRouterCall({
+      chain: deps.chain,
+      wallet,
+      call: { to: routers.actionRouter, ...call },
+      onSubmitted: recordSent("swap"),
     })
-    const sent = await sendActionBatch("swap", batch, wallet)
-
-    let hash: Hex | null = null
-    let ok = true
-    const recorder = deps.recordIntent ?? recordSubmittedIntent
-    const recordSent = (hashes: readonly (Hex | null)[]) =>
-      recordSentHashes(recorder, { chainId: deps.contracts.chainId, wallet: wallet.account, kind: "swap", hashes })
-    if (sent.kind === "batch") {
-      const result = await wallet.waitForCalls(sent.id)
-      ok = result.status === "success"
-      hash = result.hash
-      recordSent([hash])
-    } else {
-      recordSent(sent.hashes)
-      for (const h of sent.hashes) {
-        hash = h
-        if ((await deps.chain.waitForReceipt(h)) !== "success") {
-          ok = false
-          break
-        }
-      }
-    }
-    const hashes = {
-      ...(hash ? { swapTransactionHash: hash } : {}),
-      ...(approveInBatch && hash ? { approvalTransactionHash: hash } : approvalHash ? { approvalTransactionHash: approvalHash } : {}),
-    }
-    if (!ok) return record("failed", { ...hashes, failureReason: "Swap transaction reverted." })
+    const hashes = { swapTransactionHash: sent.hash, ...(approvalHash ? { approvalTransactionHash: approvalHash } : {}) }
+    if (sent.status !== "success") return record("failed", { ...hashes, failureReason: "Swap transaction reverted." })
     return record("confirmed", { ...hashes, confirmedAt: deps.now?.() ?? Date.now() })
   } catch (error) {
     if (isUserRejection(error)) return record("rejected", { failureReason: "User rejected swap." })
+    if (error instanceof RouterCallRejectedError) return record("failed", { failureReason: "Swap transaction reverted." })
     return record("failed", { failureReason: "Swap transaction failed." })
   }
 }

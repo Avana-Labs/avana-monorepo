@@ -1947,10 +1947,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "जल्द आ रहा है",
   "Route swap cost": "रूटेड स्वैप लागत",
   "min {amount}": "न्यूनतम {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "GHO उधार लेने वाले लूप रूटेड स्वैप शुरू होने पर खुलेंगे।",
   "Filter by chain": "चेन के अनुसार फ़िल्टर करें",
   "GHO Savings": "GHO बचत",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Aave V4 पर LP-समर्थित GHO उधार से ब्याज कमाएँ, Aave के अनुरूप।",
+  "Avana's routers are not available on this network yet.": "Avana के राउटर इस नेटवर्क पर अभी उपलब्ध नहीं हैं।",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "इस पूल के टोकन में GHO के लिए अभी कोई रूट उपलब्ध नहीं है। थोड़ी देर में फिर से प्रयास करें।",
+  "No route available": "कोई रूट उपलब्ध नहीं",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "राशि कई Lend Spokes में बँटी है। अधिकतम उतना निकालें जितना उनमें से एक में है।",
 }
 
 export default dict

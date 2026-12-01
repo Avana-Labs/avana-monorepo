@@ -1,20 +1,29 @@
+import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { describe, expect, it, vi } from "vitest"
-import { encodeAbiParameters, encodeEventTopics, type Hex, type Log } from "viem"
+import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, getAddress, type Address, type Hex, type Log } from "viem"
 import { LOOP_EXECUTOR_ABI } from "@/app/lib/loop-system/abi"
 import {
   executeLoopReviewed,
   loopPositionId,
+  loopRouterCall,
   parseLoopPositionId,
   parseLoopReceiptTotals,
   readV4Slot0,
   type LoopChain,
   type LoopExecutionDeps,
+  type LoopRouting,
 } from "@/app/lib/loop-system/chain"
 import type { LoopIntent, LoopReviewedCall } from "@/app/lib/loop-system/contracts"
 
-const WALLET = "0x00000000000000000000000000000000000000aa"
-const ADAPTER = "0x00000000000000000000000000000000000000ad"
+const WALLET = getAddress("0x00000000000000000000000000000000000000aa")
+const ADAPTER = getAddress("0x00000000000000000000000000000000000000ad")
+const ROUTER = getAddress("0x00000000000000000000000000000000000000b1")
+const PERMIT2 = getAddress("0x000000000022D473030F116dDEE9F6B43aC78BA3")
+const HOOK = getAddress("0x00000000000000000000000000000000000000f4")
+const USDC = getAddress("0x00000000000000000000000000000000000000c1")
+const USDT = getAddress("0x00000000000000000000000000000000000000c2")
 const KEY = `0x${"0".repeat(62)}2a` as Hex
+const SIG = `0x${"11".repeat(32)}${"22".repeat(32)}1b` as Hex
 
 const intent: LoopIntent = {
   id: "loop-1",
@@ -25,7 +34,16 @@ const intent: LoopIntent = {
   targetLeverage: 2,
   requestedAt: 0,
 }
-const reviewed: LoopReviewedCall = { chainId: 1, to: ADAPTER, data: "0xdeadbeef", deadline: 2_000, fee: null }
+const target = { positionKey: KEY, hook: HOOK, marketId: 7n, reserveId: 2n }
+const limits = { maxFinalDebt: 10n ** 9n, minHealthFactor: 10n ** 18n, minTotalLiquidityAdded: 5n, deadline: 2_000 }
+const step = { borrowAmount: 1_000n, swapAmount: 500n, minSwapOut: 490n, sqrtPriceLimitX96: 2n ** 95n, minLiquidityAdded: 7n }
+const reviewed: LoopReviewedCall = {
+  chainId: 1,
+  router: ROUTER,
+  call: loopRouterCall("loop", ADAPTER, target, { steps: [step], limits }, null),
+  deadline: 2_000,
+  fee: null,
+}
 
 function loopExecutedLog(): Log {
   const topics = encodeEventTopics({
@@ -48,6 +66,9 @@ function loopExecutedLog(): Log {
           { name: "liquidityAdded", type: "uint128" },
           { name: "finalDebt", type: "uint256" },
           { name: "healthFactor", type: "uint256" },
+          { name: "routedIn", type: "uint256[2]" },
+          { name: "routedOut", type: "uint256[2]" },
+          { name: "routedRefunded", type: "uint256[2]" },
         ],
       },
     ],
@@ -63,21 +84,30 @@ function loopExecutedLog(): Log {
         liquidityAdded: 12_345n,
         finalDebt: 99n,
         healthFactor: 1_500_000_000_000_000_000n,
+        routedIn: [0n, 0n],
+        routedOut: [0n, 0n],
+        routedRefunded: [0n, 0n],
       },
     ],
   )
   return { address: ADAPTER, topics: topics as Log["topics"], data } as unknown as Log
 }
 
-function deps(overrides: { latest?: bigint; callOk?: boolean; status?: "success" | "reverted" } = {}) {
-  const sendTransaction = vi.fn(async () => "0xhash" as Hex)
+function deps(overrides: { latest?: bigint; callOk?: boolean; status?: "success" | "reverted"; routers?: boolean } = {}) {
+  const sent: { to: Address; data: Hex }[] = []
+  const signed: { primaryType: string }[] = []
+  const sendTransaction = vi.fn(async (c: { to: Address; data: Hex }) => {
+    sent.push(c)
+    return "0xhash" as Hex
+  })
   const call = vi.fn(async () =>
-    overrides.callOk === false
-      ? { ok: false as const, error: new Error("revert") }
-      : { ok: true as const, data: "0x" as Hex },
+    overrides.callOk === false ? { ok: false as const, error: new Error("revert") } : { ok: true as const, data: "0x" as Hex },
   )
   const chain: LoopChain = {
-    readContract: vi.fn(),
+    readContract: vi.fn(async ({ functionName, args }: { functionName: string; args?: readonly unknown[] }) => {
+      if (functionName === "allowance") return args?.[1] === PERMIT2 ? 2n ** 255n : 0n
+      throw new Error(`unexpected read ${functionName}`)
+    }) as never,
     latestBlockTimestamp: async () => overrides.latest ?? 1_000n,
     call,
     waitForReceipt: async () => ({ status: overrides.status ?? "success", logs: [loopExecutedLog()] }),
@@ -86,43 +116,83 @@ function deps(overrides: { latest?: bigint; callOk?: boolean; status?: "success"
   const d: LoopExecutionDeps = {
     refs: () => null,
     chain: () => chain,
-    wallet: async () => ({ account: WALLET, sendTransaction }),
+    wallet: async () => ({
+      account: WALLET,
+      chainId: 1,
+      sendTransaction,
+      signTypedData: async (request) => {
+        signed.push(request)
+        return SIG
+      },
+    }),
     market: () => null,
+    routers: () => (overrides.routers === false ? null : { chainId: 1, borrowRouter: ROUTER, actionRouter: ROUTER, permit2: PERMIT2 }),
     onConfirmed,
     now: () => 42,
+    permit2Nonce: () => 5n,
   }
-  return { d, sendTransaction, call, onConfirmed }
+  return { d, sent, signed, sendTransaction, call, onConfirmed }
 }
 
-describe("executeLoopReviewed", () => {
-  it("simulates and sends exactly the reviewed call, then reads the totals from the receipt", async () => {
-    const { d, sendTransaction, call, onConfirmed } = deps()
+describe("executeLoopReviewed through the borrow router", () => {
+  it("simulates and sends exactly the reviewed arguments in one router transaction, then reads the totals", async () => {
+    const { d, sent, call, onConfirmed } = deps()
     const result = await executeLoopReviewed(d, intent, reviewed)
+    expect(result).toMatchObject({ status: "success", hash: "0xhash", chainId: 1, feeIncluded: true })
+    expect(result.totals?.liquidityChange).toBe(12_345n)
+    expect(call).toHaveBeenCalledTimes(2)
+    expect(sent).toHaveLength(1)
+    const decoded = decodeFunctionData({ abi: avanaBorrowRouterAbi, data: sent[0]!.data })
+    expect(decoded.functionName).toBe("loop")
+    const [adapter, sentTarget, steps, sentLimits, fee] = decoded.args as readonly [Address, unknown, readonly { legs: unknown[] }[], unknown, bigint]
+    expect(adapter).toBe(ADAPTER)
+    expect(sentTarget).toEqual(target)
+    expect(steps[0]).toMatchObject({ ...step, legs: [] })
+    expect(sentLimits).toEqual(limits)
+    expect(fee).toBe(0n)
+    expect(onConfirmed).toHaveBeenCalledTimes(1)
+  })
 
-    expect(call).toHaveBeenCalledWith({ account: WALLET, to: ADAPTER, data: "0xdeadbeef" })
-    expect(sendTransaction).toHaveBeenCalledTimes(1)
-    expect(sendTransaction).toHaveBeenCalledWith({ to: ADAPTER, data: "0xdeadbeef" })
+  it("pulls the fee in the debt token with one Permit2 signature inside the same transaction", async () => {
+    const { d, sent, signed } = deps()
+    const fee = { action: "deleverage", token: USDC, amount: 1_000_000n, usd: 1 }
+    const unwind = loopRouterCall("deleverage", ADAPTER, target, {
+      params: {
+        repayAmount: 10n,
+        liquidity: 5n,
+        amount0Min: 1n,
+        amount1Min: 1n,
+        minSwapOut: 1n,
+        sqrtPriceLimitX96: 2n ** 95n,
+        maxFinalDebt: 1n,
+        minHealthFactor: 10n ** 18n,
+        deadline: 2_000,
+      },
+    }, null)
+    const result = await executeLoopReviewed(d, { ...intent, actionType: "deleverage" }, { ...reviewed, call: unwind, fee })
     expect(result.status).toBe("success")
-    expect(result.hash).toBe("0xhash")
-    expect(result.totals).toEqual({
-      liquidityChange: 12_345n,
-      finalDebt: 99n,
-      healthFactor: 1_500_000_000_000_000_000n,
-    })
-    expect(onConfirmed).toHaveBeenCalled()
+    expect(signed.map((s) => s.primaryType)).toEqual(["PermitBatchTransferFrom"])
+    expect(sent).toHaveLength(1)
+    const decoded = decodeFunctionData({ abi: avanaBorrowRouterAbi, data: sent[0]!.data })
+    expect(decoded.functionName).toBe("deleverage")
+    const [, , params, sentFee, pull] = decoded.args as readonly [Address, unknown, { legs: unknown[] }, bigint, { permit2: { permitted: unknown[] } }]
+    expect(params.legs).toEqual([])
+    expect(sentFee).toBe(1_000_000n)
+    expect(pull.permit2.permitted).toEqual([{ token: USDC, amount: 1_000_000n }])
   })
 
   it("treats a passed deadline as an expired quote and never signs", async () => {
-    const { d, sendTransaction } = deps({ latest: 1_990n })
+    const { d, sendTransaction, signed } = deps({ latest: 1_990n })
     const result = await executeLoopReviewed(d, intent, reviewed)
     expect(result).toMatchObject({ status: "failed", expired: true, error: "Quote expired" })
     expect(sendTransaction).not.toHaveBeenCalled()
+    expect(signed).toEqual([])
   })
 
-  it("treats a reviewed call that no longer simulates as an expired quote", async () => {
+  it("treats reviewed arguments that no longer simulate as an expired quote", async () => {
     const { d, sendTransaction } = deps({ callOk: false })
     const result = await executeLoopReviewed(d, intent, reviewed)
-    expect(result.expired).toBe(true)
+    expect(result).toMatchObject({ status: "failed", expired: true })
     expect(sendTransaction).not.toHaveBeenCalled()
   })
 
@@ -130,68 +200,87 @@ describe("executeLoopReviewed", () => {
     const { d, onConfirmed } = deps({ status: "reverted" })
     const result = await executeLoopReviewed(d, intent, reviewed)
     expect(result).toMatchObject({ status: "failed", hash: "0xhash", error: "The transaction reverted." })
-    expect(result.expired).toBeUndefined()
+    expect(result.totals).toBeUndefined()
     expect(onConfirmed).not.toHaveBeenCalled()
   })
 
-  it("refuses another wallet than the intent's", async () => {
+  it("refuses another wallet than the intent's, and a router that is no longer the chain's", async () => {
     const { d, sendTransaction } = deps()
-    d.wallet = async () => ({ account: "0x00000000000000000000000000000000000000bb", sendTransaction })
-    const result = await executeLoopReviewed(d, intent, reviewed)
-    expect(result.error).toBe("Connect the selected wallet on this network.")
+    const other = await executeLoopReviewed(d, { ...intent, walletId: "0x00000000000000000000000000000000000000bb" }, reviewed)
+    expect(other).toMatchObject({ status: "failed", error: "Connect the selected wallet on this network." })
+    const gone = await executeLoopReviewed(deps({ routers: false }).d, intent, reviewed)
+    expect(gone).toMatchObject({ status: "failed", expired: true })
     expect(sendTransaction).not.toHaveBeenCalled()
   })
 })
 
-describe("executeLoopReviewed fee leg", () => {
-  it("sends the reviewed call and its fee transfer in one atomic batch, as borrow does", async () => {
-    const { d, sendTransaction } = deps()
-    const sendCalls = vi.fn(async () => ({ id: "batch-1" }))
-    const waitForCalls = vi.fn(async () => ({ status: "success" as const, hash: "0xbatch" as Hex }))
-    d.wallet = async () => ({
-      account: WALLET,
-      sendTransaction,
-      supportsAtomicBatch: async () => true,
-      sendCalls,
-      waitForCalls,
-    })
-    d.refs = () => ({
-      wallet: WALLET,
-      lenses: [],
-      accounts: [],
-      debtReserves: [],
-      feeRecipients: [{ chainId: 1, recipient: "0x00000000000000000000000000000000000000fe" }],
-    })
-    const chain = d.chain(1)!
-    chain.batch = () => ({ simulate: async (_account, calls) => calls.map(() => true), callSucceeds: async () => true })
-    const fee = {
-      action: "deleverage",
-      token: "0x00000000000000000000000000000000000000c1" as const,
-      amount: 1_000n,
-      usd: 0.001,
-    }
-    const result = await executeLoopReviewed(d, { ...intent, actionType: "deleverage" }, { ...reviewed, fee })
+describe("loopRouterCall", () => {
+  const routing: LoopRouting = {
+    routes: [
+      { path: [{ intermediateCurrency: USDC, fee: 100, tickSpacing: 1, hooks: "0x0000000000000000000000000000000000000000", hookData: "0x" }], rate: 1 },
+      {
+        path: [
+          { intermediateCurrency: USDC, fee: 100, tickSpacing: 1, hooks: "0x0000000000000000000000000000000000000000", hookData: "0x" },
+          { intermediateCurrency: USDT, fee: 8_388_608, tickSpacing: 1, hooks: HOOK, hookData: "0x" },
+        ],
+        rate: 1,
+      },
+    ],
+    sqrtPriceX96: 2n ** 96n,
+    limitBps: 50,
+  }
 
-    expect(sendTransaction).not.toHaveBeenCalled()
-    const calls = (sendCalls.mock.calls[0] as unknown as [readonly { to: string; data?: string }[]])[0]
-    // Deleverage pays its fee: the transfer goes first, then exactly the reviewed call.
-    expect(calls).toHaveLength(2)
-    expect(calls[1]).toEqual({ to: ADAPTER, data: "0xdeadbeef" })
-    expect(calls[0]!.to).toBe(fee.token)
-    expect(result).toMatchObject({ status: "success", hash: "0xbatch", feeIncluded: true })
+  it("gives a GHO step two legs that spend the loan, with paths, minimums and price limits in each leg's direction", () => {
+    const routedStep = {
+      borrowAmount: 1_000n,
+      swapAmount: 0n,
+      minSwapOut: 0n,
+      sqrtPriceLimitX96: 0n,
+      minLiquidityAdded: 7n,
+      legs: [
+        { token: 0 as const, amountIn: 600n, estAmountOut: 599n, minAmountOut: 596n },
+        { token: 1 as const, amountIn: 400n, estAmountOut: 399n, minAmountOut: 397n },
+      ] as [never, never],
+    }
+    const call = loopRouterCall("loop", ADAPTER, { ...target, reserveId: 3n }, { steps: [routedStep], limits }, routing)
+    const [legA, legB] = (call.args[2] as readonly { legs: { amountIn: bigint; minOut: bigint; sqrtPriceLimitX96: bigint; path: unknown[] }[] }[])[0]!.legs
+    expect(legA).toMatchObject({ amountIn: 600n, minOut: 596n, path: routing.routes[0].path })
+    expect(legB).toMatchObject({ amountIn: 400n, minOut: 397n, path: routing.routes[1].path })
+    // Buying token0 raises the Loop pool's price; buying token1 lowers it.
+    expect(legA!.sqrtPriceLimitX96).toBeGreaterThan(2n ** 96n)
+    expect(legB!.sqrtPriceLimitX96).toBeLessThan(2n ** 96n)
+    expect(legA!.amountIn + legB!.amountIn).toBe(routedStep.borrowAmount)
   })
 
-  it("sends the call alone without a fee rule for the action", async () => {
-    const { d, sendTransaction } = deps()
-    const fee = {
-      action: "not-a-fee-action",
-      token: "0x00000000000000000000000000000000000000c1" as const,
-      amount: 1_000n,
-      usd: 0,
-    }
-    const result = await executeLoopReviewed(d, intent, { ...reviewed, fee })
-    expect(sendTransaction).toHaveBeenCalledWith({ to: ADAPTER, data: "0xdeadbeef" })
-    expect(result.feeIncluded).toBe(false)
+  it("gives a GHO unwind legs that spend all of each token removed, and a leg that does not swap is all zeros", () => {
+    const call = loopRouterCall(
+      "close",
+      ADAPTER,
+      target,
+      {
+        params: {
+          repayAmount: 10n,
+          liquidity: 5n,
+          amount0Min: 1n,
+          amount1Min: 0n,
+          minSwapOut: 0n,
+          sqrtPriceLimitX96: 0n,
+          maxFinalDebt: 0n,
+          minHealthFactor: 10n ** 18n,
+          deadline: 2_000,
+          legs: [
+            { token: 0, amountIn: 50n, estAmountOut: 49n, minAmountOut: 48n },
+            { token: 1, amountIn: 0n, estAmountOut: 0n, minAmountOut: 0n },
+          ],
+        },
+      },
+      routing,
+    )
+    const { legs } = call.args[2] as { legs: { amountIn: bigint; minOut: bigint; sqrtPriceLimitX96: bigint; path: unknown[] }[] }
+    expect(legs[0]).toMatchObject({ amountIn: 0n, minOut: 48n, path: routing.routes[0].path })
+    // Selling token0 lowers the Loop pool's price.
+    expect(legs[0]!.sqrtPriceLimitX96).toBeLessThan(2n ** 96n)
+    expect(legs[1]).toEqual({ amountIn: 0n, minOut: 0n, sqrtPriceLimitX96: 0n, path: [] })
   })
 })
 

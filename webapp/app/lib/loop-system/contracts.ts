@@ -1,4 +1,5 @@
 import type { Address, Hex } from "viem"
+import type { LoopRouterCall } from "./chain"
 
 export type LoopActionType = "loop" | "deleverage" | "close"
 export type LoopTransactionStatus = "idle" | "pending" | "success" | "failed"
@@ -18,7 +19,7 @@ export type LoopIntent = {
   requestedAt: number
 }
 
-/** The front-end fee leg of a Loop action (Q-409): its fee action, token and amount, sent in the batch. */
+/** The front-end fee of a Loop action (Q-409): its fee action, token and amount, signed and paid inside the router call. */
 export type LoopFeeLeg = {
   /** `loop` (basis: total borrowed), `deleverage` or `close` (basis: debt repaid). */
   action: string
@@ -43,11 +44,13 @@ export type LoopMetricsSnapshot = {
  */
 export type LoopReviewedCall = {
   chainId: number
-  to: Address
-  data: Hex
+  /** The `AvanaBorrowRouter` the call is sent to. */
+  router: Address
+  /** The reviewed router arguments (`loopRouterCall`); sending adds the fee and its pull. */
+  call: LoopRouterCall
   /** Unix seconds after which the chain rejects the call. */
   deadline: number
-  /** The fee leg sent with the call; null without a fee (no rule for the action, or a zero fee). */
+  /** The fee the wallet signs with the call, in the debt token; null without a fee (no rule, or a zero fee). */
   fee: LoopFeeLeg | null
   /** The hook's LoopExecutor, whose `LoopExecuted` / `UnwindExecuted` logs carry the receipt's totals. */
   executor?: Address | null
@@ -126,7 +129,7 @@ export type LoopTransactionResult = {
   error?: string
   /** The reviewed quote's deadline passed or its simulation failed: the LP must review a fresh quote. */
   expired?: boolean
-  /** Whether the fee leg went in the batch (false when the wallet sent the call alone). */
+  /** Whether the fee was paid inside the router call (always, once sent: the routers take no call without it). */
   feeIncluded?: boolean
   totals?: LoopExecutionTotals
 }

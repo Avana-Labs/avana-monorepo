@@ -332,3 +332,56 @@ describe("loop codec", () => {
     expect(typeof decoded.limits.deadline).toBe("number")
   })
 })
+
+describe("routed debt (GHO)", () => {
+  // GHO (18 decimals) borrowed into a USDC/USDT NFT through routes that cost 20 bps.
+  const routed = { token0: { usd: 1, decimals: 6 }, token1: { usd: 1, decimals: 6 }, routeCostBps: 20 }
+  const ghoPool = { ...pool, debtIsToken0: false, debtDecimals: 18 }
+
+  it("swaps all of each loan into both tokens by two legs, none through the pool's own swap", () => {
+    const quote = quoteLoop({ position, pool: ghoPool, prices, targetLeverage: 3, minHealthFactor: 1.05, maxLeverage: 7, routed })
+    expect(quote.errors).toEqual([])
+    for (const step of quote.steps) {
+      expect([step.swapAmount, step.minSwapOut, step.sqrtPriceLimitX96]).toEqual([0n, 0n, 0n])
+      expect(step.legs![0].amountIn + step.legs![1].amountIn).toBe(step.borrowAmount)
+      // A centered range takes about half of each token.
+      expect(Number(step.legs![0].amountIn) / Number(step.borrowAmount)).toBeCloseTo(0.5, 1)
+      expect(step.legs![0].minAmountOut).toBeLessThan(step.legs![0].estAmountOut)
+    }
+    expect(quote.costs.swapFeesUsd).toBeCloseTo(quote.totals.borrowedUsd * 0.002, 6)
+  })
+
+  it("signs each leg at what the chain returned less slippage", () => {
+    const quote = quoteLoop({ position, pool: ghoPool, prices, targetLeverage: 2, minHealthFactor: 1.05, maxLeverage: 7, routed })
+    const est0 = quote.steps.reduce((sum, step) => sum + step.legs![0].estAmountOut, 0n)
+    const tight = tightenLoopQuote(
+      quote,
+      { liquidityAdded: quote.totals.estLiquidityAdded, finalDebt: 1n, healthFactor: 2n * 10n ** 18n, routedOut: [est0 / 2n, 10n ** 30n] },
+      { slippageBps: 50, minHealthFactor: 1.05, deadline: 1 },
+    )
+    const leg0 = tight.steps[0]!.legs![0]
+    // Half of the estimate came back on token0's legs: each minimum is scaled to it, less 50 bps.
+    expect(leg0.minAmountOut).toBe((((quote.steps[0]!.legs![0].estAmountOut * (est0 / 2n)) / est0) * 9_950n) / 10_000n)
+    // More than the estimate never raises a minimum above the estimate less slippage.
+    expect(tight.steps[0]!.legs![1].minAmountOut).toBe((quote.steps[0]!.legs![1].estAmountOut * 9_950n) / 10_000n)
+  })
+
+  it("unwinds both tokens into the debt by legs, with the removal minimums from what the legs swapped", () => {
+    const levered = { ...position, liquidity: 3_000_000_000_000n, collateralValueUsd: 30_000, debtValueUsd: 20_000, debtUnits: 20_000n * 10n ** 18n }
+    const quote = quoteUnwind({ kind: "deleverage", position: levered, pool: ghoPool, prices, targetLeverage: 2, minHealthFactor: 1.05, routed })
+    expect(quote.errors).toEqual([])
+    expect(quote.swapAmount).toBe(0n)
+    expect(quote.legs!.map((leg) => leg.amountIn)).toEqual([quote.estAmount0, quote.estAmount1])
+    const loose = looseUnwindParams(quote, ghoPool, 1.05, 1)
+    expect([loose.minSwapOut, loose.sqrtPriceLimitX96]).toEqual([0n, 0n])
+    expect(loose.legs!.map((leg) => leg.minAmountOut)).toEqual([1n, 1n])
+    const tight = tightenUnwindParams(
+      quote,
+      loose,
+      { swappedIn: 0n, swappedOut: 0n, finalDebt: 1n, healthFactor: 2n * 10n ** 18n, routedIn: [1_000n, 2_000n], routedOut: [10n ** 21n, 2n * 10n ** 21n] },
+      { slippageBps: 50, minHealthFactor: 1.05, debtIsToken0: false },
+    )
+    expect([tight.amount0Min, tight.amount1Min]).toEqual([995n, 1_990n])
+    expect(tight.legs!.map((leg) => leg.minAmountOut)).toEqual([995n * 10n ** 18n, 1_990n * 10n ** 18n])
+  })
+})

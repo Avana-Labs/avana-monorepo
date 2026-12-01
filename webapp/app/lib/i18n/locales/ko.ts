@@ -1918,10 +1918,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "곧 출시",
   "Route swap cost": "라우팅 스왑 비용",
   "min {amount}": "최소 {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "GHO를 빌리는 루프는 라우팅 스왑이 시작되면 열립니다.",
   "Filter by chain": "체인별 필터",
   "GHO Savings": "GHO 저축",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Aave V4에서 LP 담보 GHO 차입으로 이자를 받으세요. Aave와 함께합니다.",
+  "Avana's routers are not available on this network yet.": "Avana 라우터는 아직 이 네트워크에서 사용할 수 없습니다.",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "지금은 이 풀의 토큰으로 가는 GHO 경로가 없습니다. 잠시 후 다시 시도하세요.",
+  "No route available": "사용 가능한 경로 없음",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "금액이 여러 Lend Spoke에 나뉘어 있습니다. 그중 하나가 보유한 금액까지만 출금하세요.",
 }
 
 export default dict

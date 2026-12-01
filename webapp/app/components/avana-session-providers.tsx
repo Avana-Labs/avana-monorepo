@@ -19,6 +19,7 @@ import { PreferencesProfileSync } from "@/app/components/preferences-profile-syn
 import { FrontendFeeRulesSync } from "@/app/lib/fees/front-end-fee-sync"
 import { ReferralAttributionSync } from "@/app/lib/rewards/referral-attribution-sync"
 import { SwapContractsSync } from "@/app/lib/swap-system/swap-contracts-sync"
+import { RoutersSync } from "@/app/lib/routers/routers-sync"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 
 // Dev open-gate / Playwright: a Convex client is always mounted so queries resolve to "loading"
@@ -88,6 +89,7 @@ export function ProductSessionRuntime({
       <FrontendFeeRulesSync />
       <ReferralAttributionSync />
       <SwapContractsSync />
+      <RoutersSync />
       <TokenPricesProvider initialPrices={initialTokenPrices}>{children}</TokenPricesProvider>
     </AvanaSessionProviders>
   )

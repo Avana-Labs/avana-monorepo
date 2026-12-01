@@ -1982,10 +1982,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "近日公開",
   "Route swap cost": "ルートスワップのコスト",
   "min {amount}": "最小 {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "GHOを借りるループは、ルートスワップの開始後に利用できます。",
   "Filter by chain": "チェーンで絞り込む",
   "GHO Savings": "GHO 貯蓄",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Aave V4でのLP担保のGHO借入から利息を得られます。Aaveと歩調を合わせた運用です。",
+  "Avana's routers are not available on this network yet.": "Avana のルーターはこのネットワークではまだ利用できません。",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "現在、このプールのトークンへの GHO のルートがありません。しばらくしてからもう一度お試しください。",
+  "No route available": "ルートがありません",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "金額が複数の Lend Spoke に分かれています。1 つの Spoke が保有する額までを出金してください。",
 }
 
 export default dict

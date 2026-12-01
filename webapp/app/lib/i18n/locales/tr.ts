@@ -1955,10 +1955,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "Yakında",
   "Route swap cost": "Yönlendirilmiş swap maliyeti",
   "min {amount}": "en az {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "GHO borçlanan döngüler, yönlendirilmiş swap'lar devreye girince açılır.",
   "Filter by chain": "Zincire göre filtrele",
   "GHO Savings": "GHO Birikimi",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Aave V4'te LP teminatlı GHO borçlanmasından faiz kazanın; Aave ile uyumlu.",
+  "Avana's routers are not available on this network yet.": "Avana yönlendiricileri bu ağda henüz kullanılamıyor.",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "Şu anda GHO için bu havuzun tokenlarına giden bir rota yok. Birazdan tekrar deneyin.",
+  "No route available": "Rota yok",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "Tutar birden fazla Lend Spoke'a dağılmış. En fazla birinin tuttuğu kadarını çekin.",
 }
 
 export default dict

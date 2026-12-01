@@ -1962,10 +1962,13 @@ const dict: TranslationDictionary = {
   "Coming soon": "Binnenkort",
   "Route swap cost": "Kosten van gerouteerde swaps",
   "min {amount}": "min. {amount}",
-  "Loops that borrow GHO open once routed swaps go live.": "Loops die GHO lenen openen zodra gerouteerde swaps live zijn.",
   "Filter by chain": "Filteren op chain",
   "GHO Savings": "GHO-sparen",
   "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Verdien rente op door LP's gedekte GHO-leningen op Aave V4, in lijn met Aave.",
+  "Avana's routers are not available on this network yet.": "De routers van Avana zijn nog niet beschikbaar op dit netwerk.",
+  "No route for GHO into this pool's tokens is available right now. Try again shortly.": "Er is nu geen route voor GHO naar de tokens van deze pool. Probeer het zo opnieuw.",
+  "No route available": "Geen route beschikbaar",
+  "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "Het bedrag is verdeeld over meerdere Lend Spokes. Neem maximaal op wat één ervan aanhoudt.",
 }
 
 export default dict
