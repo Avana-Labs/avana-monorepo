@@ -120,6 +120,9 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         (!borrow.pool?.spoke || !entry.spokeId || lower(entry.spokeId) === lower(borrow.pool.spoke)),
     )
     const borrowApy = (asset ? asset.borrowApr : reserve.borrowApyPct) / 100
+    // Loop lists only the three categories; a pair borrowing an unrelated own token (WETH/USDC borrowing USDC) is not one.
+    const category = loopCategoryOf([row.pair.symbols[0], row.pair.symbols[1]], debtToken.symbol)
+    if (!category) return []
     return [
       {
         id: loopMarketSlug(row.slug, debtToken.symbol),
@@ -134,7 +137,7 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         token1: token(1),
         debt: { ...debtToken, reserveId: reserve.reserveId, borrowApy },
         debtRouted: routed,
-        category: loopCategoryOf([row.pair.symbols[0], row.pair.symbols[1]], debtToken.symbol),
+        category,
         feeMode: loopFeeModeOf(row.feeType),
         bands: [
           {
@@ -198,7 +201,8 @@ export function loopMarketsFromRows(
       const sameDebt = perBand.flatMap((markets) => markets.filter((entry) => entry.debt.symbol === symbol))
       const base = sameDebt[0]!
       const bands = sameDebt.flatMap((entry) => entry.bands)
-      const best = sameDebt.reduce((top, entry) => (entry.maxLeverage > top.maxLeverage ? entry : top), base)
+      // The row quotes one band throughout (the one with the best net APY), so leverage, swap fee APR and net APY agree.
+      const best = sameDebt.reduce((top, entry) => (entry.netApyAtMax > top.netApyAtMax ? entry : top), base)
       return {
         ...base,
         id: loopMarketSlug(canonical.slug, base.debt.symbol),
@@ -206,7 +210,8 @@ export function loopMarketsFromRows(
         bands,
         collateralFactor: Math.max(...bands.map((band) => band.collateralFactor)),
         maxLeverage: best.maxLeverage,
-        netApyAtMax: Math.max(...sameDebt.map((entry) => entry.netApyAtMax)),
+        swapFeeApr: best.swapFeeApr,
+        netApyAtMax: best.netApyAtMax,
         tvlUsd: bands.reduce((sum, band) => sum + band.tvlUsd, 0),
         availableLiquidityUsd:
           sameDebt.find((entry) => entry.availableLiquidityUsd != null)?.availableLiquidityUsd ?? null,
