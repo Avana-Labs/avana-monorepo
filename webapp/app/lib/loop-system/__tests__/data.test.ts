@@ -155,7 +155,7 @@ describe("loop position cash flow", () => {
 describe("loop market detail", () => {
   const detailDoc: ServerLoopMarketDetail = {
     ...row,
-    feePolicy: { referenceTick: "0" },
+    feeConfig: { kind: "stable" },
     swapFeeApr30dPct: 7.5,
     donations30dUsd: 300,
     donatesUnverified30d: 2,

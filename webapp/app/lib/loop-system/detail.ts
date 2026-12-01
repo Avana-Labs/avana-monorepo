@@ -41,7 +41,7 @@ export type LoopMarketDetail = {
   /** 30-day swap-fee APR of the band (0..1), donations excluded. */
   swapFeeApr30d: number
   /** The fee configuration (StablePair or VolatilePair) as `loop.market` reports it; null when not reported. */
-  feePolicy: Readonly<Record<string, string>> | null
+  feeConfig: Readonly<Record<string, string>> | null
   row: LoopMarketRow
   /** The Borrow market detail of the LP pool (pool and collateral sections); null when it cannot be read. */
   pool: PoolDetail | null
@@ -116,7 +116,7 @@ export function buildLoopMarketDetail(
     },
     transactions: executionRows(doc, market),
     swapFeeApr30d: doc.swapFeeApr30dPct / 100,
-    feePolicy: doc.feePolicy,
+    feeConfig: doc.feeConfig,
     row: loopMarketToRow(market),
     pool,
     asset: borrow.asset ?? null,
