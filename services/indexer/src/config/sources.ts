@@ -22,6 +22,7 @@ import {
 } from "@avana/services-common";
 import { type ChainDeployment, chainDeploymentOf } from "@avana/services-common/views";
 import { factoryEvents } from "./abis.ts";
+import { hookApprovalSet } from "./loopAbis.ts";
 import { manifests as loadedManifests, poolAddressOf } from "./integrations.ts";
 
 export { integrationOfRiskModule, lpVaultOfAdapter, poolAddressOf } from "./integrations.ts";
@@ -158,6 +159,39 @@ export const poolManagerSource = () =>
     activeChains.flatMap((c) => {
       const pm = poolManagerOf(manifests.get(c.id)!);
       return pm ? [[c.key, pm] as const] : [];
+    }),
+  );
+
+/** The LPVaults of a manifest's Uniswap v4 integrations. */
+const v4LpVaults = (m: ServiceManifest) => m.avana.integrations.filter((x) => x.kind === "uniswap-v4").map((x) => x.lpVault);
+
+/** The Uniswap v4 LPVaults, for their own events (hooked-pool registration, hook approval); only chains with one. */
+export const v4IntegrationSource = () => whereListed(v4LpVaults);
+
+/**
+ * Every hook a Uniswap v4 LPVault puts on its approved-hook list (`HookApprovalSet`), from Avana's deployment: the
+ * LoopHook's fee configurations. A hook removed later stays followed; its logs still describe its pools.
+ */
+export const loopHookSource = () =>
+  Object.fromEntries(
+    activeChains.flatMap((c) => {
+      const m = manifests.get(c.id)!;
+      const vaults = v4LpVaults(m);
+      if (vaults.length === 0) return [];
+      return [[c.key, { address: factory({ address: vaults.map((v) => v.address), event: hookApprovalSet, parameter: "hook" }), startBlock: avanaStart(m) }] as const];
+    }),
+  );
+
+/**
+ * The LoopExecutor's loops and unwinds, on chains with a Uniswap v4 integration. The executor's address is the hook's
+ * `EXECUTOR()`, which no event announces, so the source matches the two events' topics from any address and the
+ * handlers keep only executors read from an approved hook (`loop_executor`, src/handlers/loop.ts).
+ */
+export const loopExecutorSource = () =>
+  Object.fromEntries(
+    activeChains.flatMap((c) => {
+      const m = manifests.get(c.id)!;
+      return v4LpVaults(m).length === 0 ? [] : [[c.key, { startBlock: avanaStart(m) }] as const];
     }),
   );
 

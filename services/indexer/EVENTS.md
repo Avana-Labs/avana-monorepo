@@ -53,10 +53,10 @@ The Adapter routes a pledge itself (`RiskModule.routeOf`): exact full-range tick
 
 | Event | Updates | Used by |
 |---|---|---|
-| `PositionPledged(bytes32 positionKey idx, address account idx, uint256 marketId idx, address from, uint128 liquidity, uint128 credit)` | `position`; `market_collateral` +1 position, + liquidity, + credit, +1 pledge | B C |
+| `PositionPledged(bytes32 positionKey idx, address account idx, uint256 marketId idx, address from, uint128 liquidity, uint128 credit)` | `position`; `market_collateral` +1 position, + liquidity, + credit, +1 pledge; a Uniswap v4 LPVault's position also reads `positionInfo` for its pool and ticks and joins its pool's `v4_pool_track.pledged` | B C |
 | `LiquidityAdded(bytes32 positionKey idx, address payer idx, uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1)` | `position`, `market_collateral` + liquidity, + credit | C |
 | `LiquidityRemoved(bytes32 positionKey idx, address recipient idx, uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1)` | `position`, `market_collateral` − liquidity, − credit, +1 withdrawal | B C |
-| `PositionReleased(bytes32 positionKey idx, address account idx, address recipient idx, uint128 liquidity, uint128 credit)` | `position.held = false`; `market_collateral` −1 position, +1 withdrawal | B C |
+| `PositionReleased(bytes32 positionKey idx, address account idx, address recipient idx, uint128 liquidity, uint128 credit)` | `position.held = false`; `market_collateral` −1 position, +1 withdrawal; leaves `v4_pool_track.pledged` | B C |
 | `PositionUnwound(bytes32 positionKey idx, address recipient idx, uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1)` | `position`, `market_collateral` − liquidity, − credit, +1 unwind (a liquidation) | B C M |
 | `MarketListed`, `FeesCollected`, `FeesHeld` | log | C |
 
@@ -124,9 +124,21 @@ A pool of a Uniswap v4 integration is a PoolId in the chain's PoolManager (`Unis
 
 | Contract | Event | Updates | Used by |
 |---|---|---|---|
-| PoolManager | `Swap(bytes32 id idx, ...)` | `series_point` pool; the amounts are the swapper's deltas (negated), the fee is the log's own | C |
-| PoolManager | `ModifyLiquidity(bytes32 id idx, ...)` | `series_point` pool: mints or burns by the sign of `liquidityDelta` | C |
-| PoolManager | `Donate(bytes32 id idx, ...)` | `series_point` pool: added to `fees0`, `fees1` | C |
+| PoolManager | `Swap(bytes32 id idx, ...)` | `series_point` pool; the amounts are the swapper's deltas (negated), the fee is the log's own; `v4_pool_track` tick and active liquidity | C |
+| PoolManager | `ModifyLiquidity(bytes32 id idx, ...)` | `series_point` pool: mints or burns by the sign of `liquidityDelta`; `v4_pool_track` active liquidity when the range holds the tick; `position.poolLiquidity` of the pledged NFT whose key is the salt (same ticks) | C |
+| PoolManager | `Donate(bytes32 id idx, ...)` | `series_point` pool: `donations0`, `donations1`, `donates` (never `fees*`), `donatesUnverified` when some pledged NFT's share cannot be verified; `series_point` nft: each verified share `amount × L_nft / L_active` (src/lib/donations.ts) as `donations0`, `donations1`, or `donatesUnverified` | C |
+
+The Uniswap v4 LPVaults are also followed for their own events (`UniswapV4Integration`), every hook they approve through `HookApprovalSet` (`LoopHookStable` and `LoopHookVolatile`, two factory sources over the same hooks, since Uniswap's two `FeeConfigUpdated` events share a name), and each approved hook's executor (`LoopExecutor`, matched by topic from any address, with transaction receipts; only executors in `loop_executor` are kept). Their ABIs are interim (`src/config/loopAbis.ts`) until packages/protocol exports them.
+
+| Contract | Event | Updates | Used by |
+|---|---|---|---|
+| UniswapV4Integration | `PoolRegistered(bytes32 poolId idx, address currency0, address currency1, uint24 fee, int24 tickSpacing)` | `event_log`, with `hooks` added to the arguments from `poolKey(poolId)` at the log's block (zero for a hookless pool) | C |
+| UniswapV4Integration | `HookApprovalSet(address hook idx, bool approved)` | `event_log`; the hook joins the `LoopHookStable` and `LoopHookVolatile` sources; when approved, `loop_executor` gets the hook's `EXECUTOR()` if that executor's `HOOK()` is the hook | C |
+| LoopHookStable | `FeeConfigUpdated(PoolId poolId idx, StableFeeConfig feeConfig)` | `event_log` (the pool's fee mode: Uniswap StablePair) | C |
+| LoopHookVolatile | `FeeConfigUpdated(PoolId poolId idx, VolatileFeeConfig feeConfig)` | `event_log` (the pool's fee mode: Uniswap VolatilePair) | C |
+| LoopHookVolatile | `FeeStateUpdated(PoolId poolId idx, uint40 blockNumber, uint160 sqrtPriceTopX96, uint24 askPermFeeE6, uint24 bidPermFeeE6, uint24 tempFeeE6, bool tempOnBid)` | `event_log` (once per block with a swap) | C |
+| LoopExecutor | `LoopExecuted(address wallet idx, bytes32 positionKey idx, uint256 marketId idx, uint256 reserveId, Totals totals)` | from a `loop_executor` address only: `event_log`; `series_point` nft: `loops`, `executionSwapFees0`, `executionSwapFees1` (the fees of the transaction's own swaps in the NFT's pool, `v4_tx_swap_fee`), `executionGasWei` (receipt) | C |
+| LoopExecutor | `UnwindExecuted(address wallet idx, bytes32 positionKey idx, uint256 marketId idx, uint256 reserveId, UnwindTotals totals)` | as `LoopExecuted`, counting `unwinds` | C |
 
 The `SeriesSampler` block source runs once an hour of block time from the later of Avana's deployment and the first Lend Spoke's. At each sample block it runs the snapshot reader (`@avana/services-common/views`) through Ponder's client pinned to that block:
 

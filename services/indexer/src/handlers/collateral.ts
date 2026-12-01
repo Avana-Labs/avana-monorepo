@@ -6,10 +6,12 @@
 import { ponder } from "ponder:registry";
 import schema from "ponder:schema";
 import { zeroAddress } from "viem";
+import { lpVaultAbi } from "@avana/protocol/abis";
 import { VAULT_TOKEN_SOURCES } from "../config/aaveSources.ts";
-import { stackIntegration } from "../config/integrations.ts";
+import { integrationOfStack, stackIntegration } from "../config/integrations.ts";
 import { logOnly } from "../lib/logOnly.ts";
 import { recordLog } from "../lib/record.ts";
+import { setPledged } from "../lib/v4Track.ts";
 
 type Ctx = Parameters<typeof recordLog>[1];
 type Totals = { positions?: number; liquidity?: bigint; credit?: bigint; pledges?: number; withdrawals?: number; unwinds?: number };
@@ -49,13 +51,37 @@ ponder.on("LPVault:PositionPledged", async ({ event, context }) => {
   // The market is the emitting LPVault's integration's: market IDs are numbered per RiskModule.
   const integrationId = stackIntegration(p.chainId, "lpVault", event.log.address);
   const stamp = { lastBlock: p.blockNumber, lastBlockHash: p.blockHash, lastLogIndex: p.logIndex };
-  const row = { integrationId, marketId: a.marketId, account: a.account, wallet: zeroAddress, liquidity: a.liquidity, credit: a.credit, held: true, pledgedBlock: p.blockNumber, ...stamp };
+  const range = await v4Range(context, p.chainId, event.log.address, a.positionKey, p.blockNumber);
+  const row = {
+    integrationId,
+    marketId: a.marketId,
+    account: a.account,
+    wallet: zeroAddress,
+    liquidity: a.liquidity,
+    credit: a.credit,
+    // The rebuilt pool liquidity starts from the pledged liquidity: a mint in the same transaction precedes this log.
+    ...(range ? { poolId: range.poolId, tickLower: range.tickLower, tickUpper: range.tickUpper, poolLiquidity: a.liquidity } : { poolId: null, tickLower: null, tickUpper: null, poolLiquidity: null }),
+    held: true,
+    pledgedBlock: p.blockNumber,
+    ...stamp,
+  };
   await context.db
     .insert(schema.position)
     .values({ chainId: p.chainId, lpVault: event.log.address, positionKey: a.positionKey, ...row })
     .onConflictDoUpdate(row);
+  if (range) await setPledged(context, p.chainId, range.poolId, { lpVault: event.log.address, positionKey: a.positionKey }, true, p.blockNumber);
   await moveMarket(context, p.chainId, integrationId, a.marketId, p.blockNumber, { positions: 1, liquidity: a.liquidity, credit: a.credit, pledges: 1 });
 });
+
+/**
+ * The pool and ticks of a position a Uniswap v4 LPVault holds, read from `positionInfo` at the pledge block (fixed for
+ * the NFT's life); null for another integration. A failed read stops the indexer (fail closed).
+ */
+async function v4Range(context: Ctx, chainId: number, lpVault: `0x${string}`, positionKey: `0x${string}`, block: bigint) {
+  if (integrationOfStack(chainId, "lpVault", lpVault)?.kind !== "uniswap-v4") return null;
+  const [poolId, tickLower, tickUpper] = (await context.client.readContract({ address: lpVault, abi: lpVaultAbi, functionName: "positionInfo", args: [positionKey], blockNumber: block })) as readonly [`0x${string}`, number, number, bigint];
+  return { poolId: poolId.toLowerCase() as `0x${string}`, tickLower: Number(tickLower), tickUpper: Number(tickUpper) };
+}
 
 type Moved = { liquidity: bigint; credit: bigint };
 
@@ -73,6 +99,7 @@ function positionChange(kind: string, delta: (a: Moved) => { dl: bigint; dc: big
     await context.db
       .update(schema.position, key)
       .set({ liquidity: row.liquidity + d.dl, credit: row.credit + d.dc, ...(d.release ? { held: false } : {}), ...stamp });
+    if (d.release && row.poolId) await setPledged(context, p.chainId, row.poolId, { lpVault: key.lpVault, positionKey: key.positionKey }, false, p.blockNumber);
     await moveMarket(context, p.chainId, row.integrationId, row.marketId, p.blockNumber, { liquidity: d.dl, credit: d.dc, ...(d.release ? { positions: -1 } : {}), ...d.count });
   });
 }

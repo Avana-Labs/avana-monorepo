@@ -78,7 +78,7 @@ A version 1 entry carrying `links` or `risk` is refused.
 
 ## Frontend fee
 
-The app charges 10 bps on every app action: supply, withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage, and swap if it ships. A keeper's liquidation is not an app action and pays none. No contract charges, computes or enforces the fee, so a direct contract caller pays none.
+The app charges 10 bps on every app action that moves value: supply, withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage (also Loop's reduce leverage), swap, loop (on the total borrowed, in the debt token), close (on the debt repaid), Umbrella stake, unstake and reward claim (in the hub asset), and LP fee claim (on the claimed fees' USD value, in the debt stablecoin). Actions that move no tokens (Umbrella's cooldown, a points redemption) pay none, and a keeper's liquidation is not an app action and pays none. No contract charges, computes or enforces the fee, so a direct contract caller pays none.
 
 - **Collection.** The app adds one ERC-20 transfer to the action's batch (`wallet_sendCalls`, EIP-5792, or a smart account's multicall), so fee and action succeed or revert together.
 - **Recipient.** The RiskModule's `feeRecipient`, the same address that receives the 20 % liquidation fee share; it changes only through governance. The app reads it on chain before it builds the batch; Convex holds no recipient. Frontend fees are transfers from user accounts, and liquidation fees come from the LiquidationModule's `FeePaid` event, so the two are told apart by source.
@@ -157,7 +157,7 @@ The export serves only finalized blocks, so a rebuild means something outside no
 3. In bounded mutations (`ingest/apply.rewind`) it deletes `ingestedLogs`, changelog and account rows above that checkpoint, then sets the checkpoint to it.
 4. The pull resumes from there and rebuilds the rows from the export.
 
-<a id="rebuild"></a>A new `schemaVersion` rebuilds from block 0 into fresh tables and switches the views when the new tables reach the old checkpoint.
+<a id="rebuild"></a>A new `schemaVersion` rebuilds from block 0 into fresh tables and switches the views when the new tables reach the old checkpoint. A new series schema version (`SERIES_SCHEMA_VERSION`, recorded as `ingestCheckpoints.seriesSchemaVersion`) resets the series cursor: the next pull re-imports every closed bucket and replaces each stored live row.
 
 ## Transaction progress
 

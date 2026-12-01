@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// The frontend fee and the total shown before signing (Q-409). The app charges 10 bps on every app action (supply,
-// withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage, swap), never above
-// MAX_FEE_BPS, the 25 bps ceiling of the listing ARFC; keeper liquidations are not app actions and pay none. No
+// The frontend fee and the total shown before signing (Q-409). The app charges 10 bps on every app action that moves
+// value: supply, withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage (also Loop's
+// reduce leverage), swap, loop (on the total borrowed, in the debt token), close (on the debt repaid), Umbrella stake,
+// unstake and reward claims, and LP fee claims (on the USD value claimed, in the market's debt stablecoin). Never above
+// MAX_FEE_BPS, the 25 bps ceiling of the listing ARFC. Free: actions that move no tokens (Umbrella's cooldown, a points
+// redemption) and keeper liquidations, which are not app actions. No
 // contract charges a fee (Q-231): the app adds one ERC-20 transfer to the action's batch (EIP-5792 `wallet_sendCalls`,
 // or a smart account's multicall), so the fee and the action succeed or fail together. The transfer goes to the
 // ParameterStore's `feeRecipient`, which the app reads on chain before building the batch (never from Convex or the
@@ -21,14 +24,41 @@ export type FeeAction =
   | "withdrawCollateral"
   | "repayWithCollateral"
   | "deleverage"
-  | "swap";
+  | "swap"
+  | "loop"
+  | "close"
+  | "stake"
+  | "unstake"
+  | "claimRewards"
+  | "claimFees";
 
-export const FEE_ACTIONS: readonly FeeAction[] = ["supply", "withdraw", "pledge", "borrow", "repay", "withdrawCollateral", "repayWithCollateral", "deleverage", "swap"];
+export const FEE_ACTIONS: readonly FeeAction[] = [
+  "supply",
+  "withdraw",
+  "pledge",
+  "borrow",
+  "repay",
+  "withdrawCollateral",
+  "repayWithCollateral",
+  "deleverage",
+  "swap",
+  "loop",
+  "close",
+  "stake",
+  "unstake",
+  "claimRewards",
+  "claimFees",
+];
 
 /** Ceiling the listing ARFC commits to: the app never charges more without a new ARFC. */
 export const MAX_FEE_BPS = 25;
 
-/** Whether the user pays the amount (supply, pledge, repay) or receives it (withdraw, borrow). */
+/**
+ * Whether the user pays the amount (supply, pledge, repay) or receives it (withdraw, borrow). The batch puts the fee
+ * first for a paying action and last for a receiving one, whose tokens reach the wallet only during the action. A loop
+ * pays: its loan goes into the NFT, so the fee comes from the wallet's debt token before the steps. A close receives:
+ * what the repayment leaves comes back to the wallet, and the fee follows it.
+ */
 export const DIRECTION: Readonly<Record<FeeAction, "pay" | "receive">> = {
   supply: "pay",
   pledge: "pay",
@@ -36,13 +66,22 @@ export const DIRECTION: Readonly<Record<FeeAction, "pay" | "receive">> = {
   repayWithCollateral: "pay",
   deleverage: "pay",
   swap: "pay",
+  loop: "pay",
+  stake: "pay",
   withdraw: "receive",
   borrow: "receive",
   withdrawCollateral: "receive",
+  close: "receive",
+  unstake: "receive",
+  claimRewards: "receive",
+  claimFees: "receive",
 };
 
-/** Actions that move an LP position: their basis is the position's oracle USD value, paid in the debt stablecoin. */
-export const LP_VALUE_ACTIONS: ReadonlySet<FeeAction> = new Set<FeeAction>(["pledge", "withdrawCollateral"]);
+/**
+ * Actions whose basis is a USD value paid in the market's debt stablecoin: pledge and withdraw collateral (the
+ * position's oracle value) and LP fee claims (the claimed fees' value, which come in two pool tokens).
+ */
+export const LP_VALUE_ACTIONS: ReadonlySet<FeeAction> = new Set<FeeAction>(["pledge", "withdrawCollateral", "claimFees"]);
 
 export interface FeeRules {
   readonly enabled: boolean;
@@ -79,7 +118,7 @@ export interface AmountBasis {
   readonly priceUsd8: bigint;
 }
 
-/** Basis of pledge and withdraw collateral: the position's oracle USD value, fee paid in the debt stablecoin. */
+/** Basis of pledge, withdraw collateral and LP fee claims: a USD value, fee paid in the debt stablecoin. */
 export interface LpValueBasis {
   readonly kind: "lpValue";
   /** The position's LPOracle value as Lens reports it, USD with 8 decimals. */

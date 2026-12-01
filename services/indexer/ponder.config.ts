@@ -14,6 +14,8 @@ import {
   coreSource,
   flashLiquidatorSource,
   hubSource,
+  loopExecutorSource,
+  loopHookSource,
   perChain,
   poolManagerSource,
   samplerSource,
@@ -22,6 +24,7 @@ import {
   vaultTokenListedSource,
   vaultTokenSource,
   v2PoolSource,
+  v4IntegrationSource,
 } from "./src/config/sources.ts";
 
 const a = (x: { address: `0x${string}`; startBlock: number }) => ({ address: x.address, startBlock: x.startBlock });
@@ -54,6 +57,13 @@ export default createConfig({
     AmmV2Pool: { abi: v2PoolAbi, chain: v2PoolSource() },
     // The Uniswap v4 PoolManager of a chain whose manifest names one; only pools a market lists by PoolId are kept.
     UniswapV4PoolManager: { abi: uniswapV4PoolManagerAbi, chain: poolManagerSource() },
+    // The Uniswap v4 LPVaults' own events, every hook they approve (LoopHook), and the hooks' executors, by topic, with
+    // receipts for the loops' gas.
+    UniswapV4Integration: { abi: abis.UniswapV4Integration, chain: v4IntegrationSource() },
+    // The same hooks twice: Uniswap's StablePair and VolatilePair `FeeConfigUpdated` share a name.
+    LoopHookStable: { abi: abis.LoopHookStable, chain: loopHookSource() },
+    LoopHookVolatile: { abi: abis.LoopHookVolatile, chain: loopHookSource() },
+    LoopExecutor: { abi: abis.LoopExecutor, chain: loopExecutorSource(), includeTransactionReceipts: true },
   },
   // One row per chain records the last block handled at the realtime head; the export never serves past it.
   blocks: {

@@ -1,0 +1,317 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+// Loop (LoopHook on Uniswap v4, looped on Aave V4) queries for the web app's /loop pages. Shapes are in lib/loop.ts.
+//
+//   loop.markets({ chainId? })                                → LoopMarketRow[]   Loop markets: v4 markets whose pool is
+//                                                                registered with a hook still on its LPVault's approved
+//                                                                list (LoopHook); a hook removed later drops its markets.
+//   loop.market({ slug })                                     → LoopMarketDetail | null  (null for a removed hook too)
+//   loop.positionsForWallet({ wallet })                       → LoopPositionRef[]  the wallet's NFTs in Loop markets.
+//   loop.position({ chainId, lpVault, positionKey, live? })   → LoopPositionView | null  ledger, history, executions,
+//                                                                and the cashflow when the app passes its live reads.
+//
+// Swap-fee APRs read the pool series' `fees*`, which hold swap fees only; donations and execution costs are reported
+// beside them as one-off figures and never enter an APR.
+
+import { v } from "convex/values";
+import { rayToApyPct } from "@avana/services-common/views";
+import type { Doc } from "./_generated/dataModel";
+import { query, type QueryCtx } from "./_generated/server";
+import { combineSources, sumOver, type StoredPoint, type Values } from "./lib/charts.ts";
+import { poolSeriesKey } from "./lib/format.ts";
+import {
+  type LoopCashflow,
+  type LoopExecution,
+  type LoopLedger,
+  type LoopMarketDetail,
+  type LoopMarketRow,
+  foldDebt,
+  foldNftSeries,
+  loopCashflow,
+  pairUsd,
+} from "./lib/loop.ts";
+import { hubAssetKey } from "./lib/pages.ts";
+import { lpFeeAprPct } from "./lib/windows.ts";
+import { type MarketDoc, type World, lastPoolState, loadWorld, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
+
+export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow } from "./lib/loop.ts";
+
+/** A wallet's NFT in a Loop market. */
+export interface LoopPositionRef {
+  readonly chainId: number;
+  readonly lpVault: string;
+  readonly positionKey: string;
+  readonly integrationId: number;
+  readonly marketId: string;
+  readonly marketSlug: string;
+  readonly held: boolean;
+}
+
+/** One line of a position's history, newest first. */
+export interface LoopHistoryItem {
+  readonly at: number;
+  readonly blockNumber: string;
+  readonly txHash: string;
+  readonly kind: "pledged" | "collected" | "released" | "borrow" | "repay" | "liquidation" | "deficit" | LoopExecution["kind"];
+  readonly amount0?: string;
+  readonly amount1?: string;
+  readonly reserveId?: string;
+  readonly amount?: string;
+}
+
+export interface LoopPositionView {
+  readonly position: {
+    readonly chainId: number;
+    readonly lpVault: string;
+    readonly positionKey: string;
+    readonly integrationId: number;
+    readonly marketId: string;
+    /** The account proxy the NFT is pledged to; borrow interest is the account's, shared by its NFTs in the market. */
+    readonly account: string;
+    readonly wallet: string | null;
+    readonly held: boolean;
+    readonly pledgedBlock: string;
+    readonly pledgedAt: number;
+  };
+  readonly market: { readonly slug: string; readonly name: string; readonly spoke: string; readonly tokens: readonly string[]; readonly symbols: readonly string[]; readonly decimals: readonly number[] } | null;
+  readonly ledger: LoopLedger;
+  readonly executions: readonly LoopExecution[];
+  readonly history: readonly LoopHistoryItem[];
+  /** Null unless `live` was passed. */
+  readonly cashflow: LoopCashflow | null;
+}
+
+const HOUR = 3_600;
+const DAY = 86_400;
+
+type LoopPoolDoc = Doc<"loopPools">;
+
+/** The latest registration or fee-policy row of each hooked pool, by `chainId:poolId`. */
+async function loopPools(ctx: QueryCtx, chainId?: number): Promise<Map<string, LoopPoolDoc>> {
+  const rows = await ctx.db.query("loopPools").collect();
+  const latest = new Map<string, LoopPoolDoc>();
+  const later = (a: LoopPoolDoc, b: LoopPoolDoc) => BigInt(a.blockNumber) > BigInt(b.blockNumber) || (a.blockNumber === b.blockNumber && a.logIndex > b.logIndex);
+  for (const r of rows) {
+    if (chainId !== undefined && r.chainId !== chainId) continue;
+    const key = `${r.chainId}:${r.poolId}`;
+    const prev = latest.get(key);
+    if (!prev || later(r, prev)) latest.set(key, r);
+  }
+  return latest;
+}
+
+/** Pool buckets of one market's pool from `from` (live and pre-listing history merged). */
+async function poolBuckets(ctx: QueryCtx, m: MarketDoc, resolution: "hour" | "day", from: number): Promise<Map<number, Values>> {
+  return combineSources("pool", await scopePoints(ctx, "pool", poolSeriesKey(m), resolution, from));
+}
+
+function donationsUsd(w: World, m: MarketDoc, buckets: ReadonlyMap<number, Values>, from: number): number {
+  const pricing = poolPricing(w, m);
+  if (!pricing) return 0;
+  return pairUsd([sumOver(buckets, "donations0", from, Number.MAX_SAFE_INTEGER), sumOver(buckets, "donations1", from, Number.MAX_SAFE_INTEGER)], pricing.decimals, pricing.priceUsd);
+}
+
+async function marketRow(ctx: QueryCtx, w: World, m: MarketDoc, pool: LoopPoolDoc, now: number): Promise<LoopMarketRow> {
+  const from = Math.floor(now / HOUR) * HOUR - 24 * HOUR;
+  const [day, hourly] = await Promise.all([pool24h(ctx, w, m, now), poolBuckets(ctx, m, "hour", from)]);
+  const borrow = m.borrow.map((b) => {
+    const reserve = w.reserves.find((r) => r.chainId === m.chainId && r.spoke === m.spoke && r.reserveId === b.reserveId);
+    return { reserveId: b.reserveId, asset: reserve?.asset ?? null, symbol: reserve ? symbolOf(w, m.chainId, reserve.asset) : null, borrowApyPct: rayToApyPct(b.borrowRateRay) };
+  });
+  return {
+    chainId: m.chainId,
+    integrationId: m.integrationId,
+    marketId: m.marketId,
+    slug: m.slug,
+    name: m.name,
+    kind: m.kind,
+    active: m.active,
+    poolId: m.pool,
+    hook: pool.hook,
+    pair: {
+      tokens: [m.tokens[0]!, m.tokens[1]!],
+      symbols: [symbolOf(w, m.chainId, m.tokens[0]!), symbolOf(w, m.chainId, m.tokens[1]!)],
+      decimals: [m.tokenDecimals[0] ?? 18, m.tokenDecimals[1] ?? 18],
+    },
+    feeType: pool.feeType!,
+    tvlUsd: Number(BigInt(m.suppliedUsd8)) / 1e8,
+    swapFeeAprPct: day.lpFeeAprPct ?? 0,
+    donations24hUsd: donationsUsd(w, m, hourly, from),
+    borrow,
+    borrowApyPct: borrow.length ? Math.min(...borrow.map((b) => b.borrowApyPct)) : null,
+    maxLtvPct: m.ltvBps / 100,
+    band: { lower: m.bandLower, upper: m.bandUpper },
+  };
+}
+
+/** `chainId:lpVault:hook` of every hook whose latest `HookApprovalSet` approves it. */
+async function approvedHooks(ctx: QueryCtx): Promise<Set<string>> {
+  const latest = new Map<string, Doc<"loopHookApprovals">>();
+  for (const r of await ctx.db.query("loopHookApprovals").collect()) {
+    const key = `${r.chainId}:${r.lpVault}:${r.hook}`;
+    const prev = latest.get(key);
+    if (!prev || BigInt(r.blockNumber) > BigInt(prev.blockNumber) || (r.blockNumber === prev.blockNumber && r.logIndex > prev.logIndex)) latest.set(key, r);
+  }
+  return new Set([...latest.entries()].filter(([, r]) => r.approved).map(([k]) => k));
+}
+
+/** The markets of hooked pools whose hook is still approved on the pool's LPVault, with each one's pool row. */
+async function loopMarkets(ctx: QueryCtx, w: World, chainId?: number): Promise<{ m: MarketDoc; pool: LoopPoolDoc }[]> {
+  const [pools, approved] = await Promise.all([loopPools(ctx, chainId), approvedHooks(ctx)]);
+  return w.markets.flatMap((m) => {
+    const pool = pools.get(`${m.chainId}:${m.pool.toLowerCase()}`);
+    // A pool needs its fee mode to swap; the hook sets it before registration, so a pool without one is not listed.
+    return pool?.lpVault && pool.feeType && approved.has(`${m.chainId}:${pool.lpVault}:${pool.hook}`) ? [{ m, pool }] : [];
+  });
+}
+
+export const markets = query({
+  args: { chainId: v.optional(v.number()) },
+  handler: async (ctx, { chainId }): Promise<LoopMarketRow[]> => {
+    const w = await loadWorld(ctx);
+    const now = await seriesNow(ctx, chainId);
+    return Promise.all((await loopMarkets(ctx, w, chainId)).map(({ m, pool }) => marketRow(ctx, w, m, pool, now)));
+  },
+});
+
+export const market = query({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }): Promise<LoopMarketDetail | null> => {
+    const w = await loadWorld(ctx);
+    const hit = (await loopMarkets(ctx, w)).find(({ m }) => m.slug === slug);
+    if (!hit) return null;
+    const { m, pool } = hit;
+    const now = await seriesNow(ctx, m.chainId);
+    const from = Math.floor(now / DAY) * DAY - 30 * DAY;
+    const [row, daily, executions] = await Promise.all([
+      marketRow(ctx, w, m, pool, now),
+      poolBuckets(ctx, m, "day", from),
+      ctx.db
+        .query("loopExecutions")
+        .withIndex("by_market", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
+        .order("desc")
+        .take(20),
+    ]);
+    const pricing = poolPricing(w, m);
+    const state = lastPoolState(daily);
+    const recent = [...daily.entries()].filter(([t]) => t >= from).map(([, x]) => x);
+    return {
+      ...row,
+      feeConfig: pool.feeConfig ?? {},
+      swapFeeApr30dPct: pricing && state ? lpFeeAprPct(recent, 30, { sqrtPriceX96: state.sqrtPriceX96, tickLower: m.bandLower, tickUpper: m.bandUpper }, pricing) : 0,
+      donations30dUsd: donationsUsd(w, m, daily, from),
+      donatesUnverified30d: Number(sumOver(daily, "donatesUnverified", from, Number.MAX_SAFE_INTEGER)),
+      recentExecutions: executions.map(executionOf),
+    };
+  },
+});
+
+export const positionsForWallet = query({
+  args: { wallet: v.string() },
+  handler: async (ctx, { wallet }): Promise<LoopPositionRef[]> => {
+    const owner = wallet.toLowerCase();
+    const named = await ctx.db.query("positionEvents").withIndex("by_wallet", (q) => q.eq("wallet", owner)).collect();
+    const w = await loadWorld(ctx);
+    const loop = await loopMarkets(ctx, w);
+    const out = new Map<string, LoopPositionRef>();
+    for (const e of named) {
+      const events = await positionEventsOf(ctx, e.chainId, e.lpVault, e.positionKey);
+      const p = positionState(events);
+      if (!p || p.wallet !== owner) continue;
+      const hit = loop.find(({ m }) => m.chainId === e.chainId && m.integrationId === p.integrationId && m.marketId === p.marketId);
+      if (!hit) continue;
+      out.set(`${e.chainId}:${e.lpVault}:${e.positionKey}`, { chainId: e.chainId, lpVault: e.lpVault, positionKey: e.positionKey, integrationId: p.integrationId, marketId: p.marketId, marketSlug: hit.m.slug, held: p.held });
+    }
+    return [...out.values()];
+  },
+});
+
+const liveValidator = v.object({
+  held: v.optional(v.array(v.string())),
+  uncollected: v.optional(v.array(v.string())),
+  baseline: v.optional(v.array(v.string())),
+  debts: v.optional(v.array(v.object({ reserveId: v.string(), debt: v.string() }))),
+});
+
+export const position = query({
+  args: { chainId: v.number(), lpVault: v.string(), positionKey: v.string(), live: v.optional(liveValidator) },
+  handler: async (ctx, { chainId, lpVault, positionKey, live }): Promise<LoopPositionView | null> => {
+    const vault = lpVault.toLowerCase();
+    const key = positionKey.toLowerCase();
+    const events = await positionEventsOf(ctx, chainId, vault, key);
+    const p = positionState(events);
+    if (!p) return null;
+    const w = await loadWorld(ctx);
+    const m = w.markets.find((x) => x.chainId === chainId && x.integrationId === p.integrationId && x.marketId === p.marketId);
+    const debtEvents = m
+      ? await ctx.db.query("accountDebtEvents").withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", m.spoke).eq("proxy", p.account)).collect()
+      : [];
+    const since = Math.floor(p.pledgedAt / 1000 / HOUR) * HOUR;
+    const nft = combineSources("nft", (await scopePoints(ctx, "nft", `${chainId}:${vault}:${key}`, "hour", since)) as StoredPoint[]);
+    const executions = (await ctx.db.query("loopExecutions").withIndex("by_position", (q) => q.eq("chainId", chainId).eq("positionKey", key).gte("at", p.pledgedAt)).collect()).map(executionOf);
+    const ledger: LoopLedger = { collected: p.collected, ...foldNftSeries(nft.values()), ...foldDebt(debtEvents) };
+    const drawnRateRay = (reserveId: string) => {
+      const r = m ? w.reserves.find((x) => x.chainId === chainId && x.spoke === m.spoke && x.reserveId === reserveId) : undefined;
+      return (r && w.assetsByKey.get(hubAssetKey(r))?.drawnRateRay) ?? null;
+    };
+    const pair = (x?: readonly string[]) => (x ? ([x[0] ?? "0", x[1] ?? "0"] as const) : undefined);
+    const cashflow = live ? loopCashflow(ledger, { held: pair(live.held), uncollected: pair(live.uncollected), baseline: pair(live.baseline), debts: live.debts }, drawnRateRay) : null;
+    const history: LoopHistoryItem[] = [
+      ...p.since.filter((e) => e.kind !== "wallet").map((e) => ({ at: e.at, blockNumber: e.blockNumber, txHash: e.txHash, kind: e.kind as "pledged" | "collected" | "released", ...(e.amount0 ? { amount0: e.amount0, amount1: e.amount1 } : {}) })),
+      ...debtEvents.filter((e) => e.kind !== "premium" && e.at >= p.pledgedAt).map((e) => ({ at: e.at, blockNumber: e.blockNumber, txHash: e.txHash, kind: e.kind as "borrow" | "repay" | "liquidation" | "deficit", ...(e.reserveId ? { reserveId: e.reserveId } : {}), ...(e.amount ? { amount: e.amount } : {}) })),
+      ...executions.map((e) => ({ at: e.at, blockNumber: e.blockNumber, txHash: e.txHash, kind: e.kind })),
+    ].sort((a, b) => b.at - a.at);
+    return {
+      position: { chainId, lpVault: vault, positionKey: key, integrationId: p.integrationId, marketId: p.marketId, account: p.account, wallet: p.wallet, held: p.held, pledgedBlock: p.pledgedBlock, pledgedAt: p.pledgedAt },
+      market: m ? { slug: m.slug, name: m.name, spoke: m.spoke, tokens: m.tokens, symbols: m.tokens.map((t) => symbolOf(w, chainId, t)), decimals: m.tokenDecimals } : null,
+      ledger,
+      executions,
+      history,
+      cashflow,
+    };
+  },
+});
+
+async function positionEventsOf(ctx: QueryCtx, chainId: number, lpVault: string, positionKey: string) {
+  return ctx.db.query("positionEvents").withIndex("by_position", (q) => q.eq("chainId", chainId).eq("lpVault", lpVault).eq("positionKey", positionKey)).collect();
+}
+
+/** The NFT's current pledge: its account and market, wallet, collected fees and whether it is still held. */
+export function positionState(events: readonly Doc<"positionEvents">[]) {
+  const ordered = [...events].sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : BigInt(a.blockNumber) < BigInt(b.blockNumber) ? -1 : 1));
+  const start = ordered.map((e) => e.kind).lastIndexOf("pledged");
+  if (start < 0) return null;
+  const pledge = ordered[start]!;
+  const since = ordered.slice(start);
+  const sum = (k: "amount0" | "amount1") => since.filter((e) => e.kind === "collected").reduce((acc, e) => acc + BigInt(e[k] ?? "0"), 0n).toString();
+  return {
+    integrationId: pledge.integrationId ?? 0,
+    marketId: pledge.marketId ?? "0",
+    account: pledge.account ?? "",
+    wallet: since.filter((e) => e.kind === "wallet").at(-1)?.wallet ?? null,
+    held: !since.some((e) => e.kind === "released"),
+    pledgedBlock: pledge.blockNumber,
+    pledgedAt: pledge.at,
+    collected: [sum("amount0"), sum("amount1")] as const,
+    since,
+  };
+}
+
+function executionOf(e: Doc<"loopExecutions">): LoopExecution {
+  return {
+    kind: e.kind,
+    txHash: e.txHash,
+    blockNumber: e.blockNumber,
+    at: e.at,
+    liquidityDelta: e.liquidityDelta,
+    borrowed: e.borrowed,
+    repaid: e.repaid,
+    swappedIn: e.swappedIn,
+    swappedOut: e.swappedOut,
+    refundedDebtToken: e.refundedDebtToken,
+    refundedOtherToken: e.refundedOtherToken,
+    finalDebt: e.finalDebt,
+    healthFactorWad: e.healthFactorWad,
+    ...(e.flashPremium === undefined ? {} : { flashPremium: e.flashPremium }),
+  };
+}

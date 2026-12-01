@@ -63,3 +63,54 @@ export const ammPoolId = onchainTable(
   }),
   (table) => ({ pk: primaryKey({ columns: [table.chainId, table.poolId] }) }),
 );
+
+/**
+ * Each approved LoopHook's executor (`EXECUTOR()`, read when the hook is approved and checked against the executor's
+ * `HOOK()`): the LoopExecutor source matches its events by topic, and only these addresses' logs are kept.
+ */
+export const loopExecutor = onchainTable(
+  "loop_executor",
+  (t) => ({
+    chainId: t.integer().notNull(),
+    executor: t.hex().notNull(),
+    hook: t.hex().notNull(),
+    lpVault: t.hex().notNull(),
+    approvedBlock: t.bigint().notNull(),
+  }),
+  (table) => ({ pk: primaryKey({ columns: [table.chainId, table.executor] }) }),
+);
+
+/**
+ * The swap fees of the latest transaction that swapped in each listed Uniswap v4 pool (one row per pool, replaced by
+ * the next transaction): a loop or unwind log later in the same transaction reads its own swaps' fees here.
+ */
+export const v4TxSwapFee = onchainTable(
+  "v4_tx_swap_fee",
+  (t) => ({
+    chainId: t.integer().notNull(),
+    poolId: t.hex().notNull(),
+    txHash: t.hex().notNull(),
+    fee0: t.bigint().notNull(),
+    fee1: t.bigint().notNull(),
+  }),
+  (table) => ({ pk: primaryKey({ columns: [table.chainId, table.poolId] }) }),
+);
+
+/**
+ * The tick and active liquidity of each listed Uniswap v4 pool, rebuilt in log order (src/lib/donations.ts), and the
+ * pledged NFTs of the pool: what a `Donate` is attributed with. `anchored` once a `Swap` has reported both.
+ */
+export const v4PoolTrack = onchainTable(
+  "v4_pool_track",
+  (t) => ({
+    chainId: t.integer().notNull(),
+    poolId: t.hex().notNull(),
+    tick: t.integer(),
+    activeLiquidity: t.bigint().notNull(),
+    anchored: t.boolean().notNull(),
+    /** `[{ lpVault, positionKey }]` of the positions pledged in this pool and still held. */
+    pledged: t.json().notNull(),
+    lastBlock: t.bigint().notNull(),
+  }),
+  (table) => ({ pk: primaryKey({ columns: [table.chainId, table.poolId] }) }),
+);

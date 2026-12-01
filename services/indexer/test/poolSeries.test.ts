@@ -56,6 +56,16 @@ describe("bucket aggregation", () => {
     expect(records.filter((r) => r.resolution === "hour").map((r) => r.bucketStart)).toEqual([H, H + 3_600]);
   });
 
+  it("sums a v4 donation into donations, never into the swap fees", () => {
+    const records = aggregatePoolLogs(1, POOL, [
+      swap(100n, 0, H + 10, 1_000_000n, -999_000n, 1),
+      { kind: "Donate", blockNumber: 100n, logIndex: 1, timestamp: H + 10, args: { amount0: 40n, amount1: 7n } },
+      { kind: "Donate", blockNumber: 101n, logIndex: 0, timestamp: H + 20, args: { amount0: 2n, amount1: 0n } },
+    ], 500);
+    const hour = records.find((r) => r.resolution === "hour")!;
+    expect(hour.values).toMatchObject({ fees0: "500", fees1: "0", donations0: "42", donations1: "7", donates: "2" });
+  });
+
   it("orders logs by block and log index whatever order they arrive in", () => {
     const shuffled = [logs[3]!, logs[1]!, logs[0]!, logs[2]!];
     expect(aggregatePoolLogs(1, POOL, shuffled, 100)).toEqual(aggregatePoolLogs(1, POOL, logs, 100));

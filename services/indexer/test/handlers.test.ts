@@ -190,6 +190,8 @@ describe("positions and market totals", () => {
 
   it("counts each LPVault's pledges under its own integration's market", async () => {
     const run = new Run();
+    // The Uniswap v4 LPVault's pledge reads the NFT's pool and ticks.
+    run.client.readContract = async () => [`0x${"7c".repeat(32)}`, -60, 60, 50n];
     const other = `0x${"00".repeat(31)}2b` as const;
     await run.deliverAll(pledged(8n, 1_000n, 400n));
     await run.deliver({ source: "LPVault", event: "PositionPledged", args: { positionKey: other, account: PROXY, marketId: 8n, from: WALLET, liquidity: 50n, credit: 30n }, address: V4.lpVault, block: 25n, logIndex: 0 });
@@ -198,9 +200,9 @@ describe("positions and market totals", () => {
       [1, 8n, 1, 1_000n],
       [3, 8n, 1, 50n],
     ]);
-    expect(run.store.rows(schema.position).map((p) => [p.integrationId, p.marketId]).sort()).toEqual([
-      [1, 8n],
-      [3, 8n],
+    expect(run.store.rows(schema.position).map((p) => [p.integrationId, p.marketId, p.tickLower, p.tickUpper, p.poolLiquidity]).sort()).toEqual([
+      [1, 8n, null, null, null],
+      [3, 8n, -60, 60, 50n],
     ]);
   });
 

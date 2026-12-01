@@ -25,6 +25,15 @@ export const position = onchainTable(
     wallet: t.hex().notNull(),
     liquidity: t.bigint().notNull(),
     credit: t.bigint().notNull(),
+    /**
+     * Uniswap v4 positions only (null elsewhere): the NFT's ticks, read from `LPVault.positionInfo` at the pledge, and
+     * its liquidity rebuilt from the PoolManager's `ModifyLiquidity` logs (salt = positionKey) from the pledge on. The
+     * donation attribution (src/lib/donations.ts) uses the ticks and checks `poolLiquidity` against `liquidity`.
+     */
+    poolId: t.hex(),
+    tickLower: t.integer(),
+    tickUpper: t.integer(),
+    poolLiquidity: t.bigint(),
     held: t.boolean().notNull(),
     pledgedBlock: t.bigint().notNull(),
     lastBlock: t.bigint().notNull(),

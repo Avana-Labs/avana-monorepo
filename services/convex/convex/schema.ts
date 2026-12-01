@@ -371,6 +371,110 @@ export default defineSchema({
     .index("by_proxy", ["chainId", "proxy"])
     .index("by_wallet", ["wallet"]),
 
+  /**
+   * LPVault logs of pledged positions (one NFT an LPVault holds), one row per log, for the Loop cashflow: the pledge
+   * (account, market), the wallet (`AaveAdapter.Pledged`), fees collected, the release. Kept per log, not as running
+   * sums, so a rewind deletes rows above the checkpoint like the other import tables.
+   */
+  positionEvents: defineTable({
+    chainId: v.number(),
+    lpVault: address,
+    positionKey: hex,
+    kind: v.union(v.literal("pledged"), v.literal("wallet"), v.literal("collected"), v.literal("released")),
+    integrationId: v.optional(v.number()),
+    marketId: v.optional(dec),
+    account: v.optional(address),
+    wallet: v.optional(address),
+    amount0: v.optional(dec),
+    amount1: v.optional(dec),
+    blockNumber: dec,
+    logIndex: v.number(),
+    txHash: v.string(),
+    at: v.number(),
+  })
+    .index("by_position", ["chainId", "lpVault", "positionKey"])
+    .index("by_wallet", ["wallet"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /**
+   * A Spoke's logs of one announced account (PositionProxy), one row per log: borrowed (`Borrow.drawnAmount`), repaid
+   * (`Repay.totalAmountRepaid`, `LiquidationCall.debtAmountRestored`), a reported deficit, the risk premium.
+   */
+  accountDebtEvents: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    proxy: address,
+    kind: v.union(v.literal("borrow"), v.literal("repay"), v.literal("liquidation"), v.literal("deficit"), v.literal("premium")),
+    reserveId: v.optional(dec),
+    amount: v.optional(dec),
+    riskPremiumBps: v.optional(v.number()),
+    blockNumber: dec,
+    logIndex: v.number(),
+    txHash: v.string(),
+    at: v.number(),
+  })
+    .index("by_account", ["chainId", "spoke", "proxy"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /** Each loop and unwind execution of an NFT, with the totals its event carries (lib/loop.ts `LoopExecution`). */
+  loopExecutions: defineTable({
+    chainId: v.number(),
+    positionKey: hex,
+    integrationId: v.optional(v.number()),
+    marketId: v.optional(dec),
+    kind: v.union(v.literal("loop"), v.literal("deleverage"), v.literal("close")),
+    liquidityDelta: dec,
+    borrowed: dec,
+    repaid: dec,
+    swappedIn: dec,
+    swappedOut: dec,
+    refundedDebtToken: dec,
+    refundedOtherToken: dec,
+    finalDebt: dec,
+    healthFactorWad: v.union(dec, v.null()),
+    /** An unwind's Aave V3 flash-loan premium in the debt token: a one-time cost. */
+    flashPremium: v.optional(dec),
+    blockNumber: dec,
+    logIndex: v.number(),
+    txHash: v.string(),
+    at: v.number(),
+  })
+    .index("by_position", ["chainId", "positionKey", "at"])
+    .index("by_market", ["chainId", "integrationId", "marketId", "at"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /**
+   * Hooked Uniswap v4 pools registered with an approved hook, and the hook's fee mode for each, one row per log (the
+   * latest per pool applies). Every Loop pool has a dynamic fee priced by Uniswap Labs' StablePair (`stable`) or
+   * VolatilePair (`volatile`) fee, configured before registration; `feeConfig` is that configuration as emitted.
+   */
+  loopPools: defineTable({
+    chainId: v.number(),
+    poolId: hex,
+    hook: address,
+    /** The Uniswap v4 LPVault the pool is registered on (its approved-hook list applies); absent before registration. */
+    lpVault: v.optional(address),
+    /** Null until the hook sets the pool's mode (`StableFeeConfigSet` or `VolatileFeeConfigSet`). */
+    feeType: v.union(v.literal("stable"), v.literal("volatile"), v.null()),
+    feeConfig: v.union(v.record(v.string(), dec), v.null()),
+    blockNumber: dec,
+    logIndex: v.number(),
+  })
+    .index("by_pool", ["chainId", "poolId", "blockNumber"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /** Each Uniswap v4 LPVault's hook approvals (`HookApprovalSet`), one row per log; the latest per hook applies. */
+  loopHookApprovals: defineTable({
+    chainId: v.number(),
+    lpVault: address,
+    hook: address,
+    approved: v.boolean(),
+    blockNumber: dec,
+    logIndex: v.number(),
+  })
+    .index("by_hook", ["chainId", "lpVault", "hook"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
   /** Export import state, one row per chain (README, "Scheduled pull"). */
   ingestCheckpoints: defineTable({
     chainId: v.number(),
@@ -379,6 +483,12 @@ export default defineSchema({
     schemaVersion: v.number(),
     lastPageHash: v.string(),
     seriesThroughTime: v.number(),
+    /**
+     * The series schema version the stored series rows were imported under. When it differs from
+     * `SERIES_SCHEMA_VERSION` (absent counts as differing), the pull resets `seriesThroughTime` to -1 and re-imports every
+     * closed bucket, replacing the stored live rows (ingest/apply.ts `resetSeriesCursor`).
+     */
+    seriesSchemaVersion: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_chain", ["chainId"]),
 

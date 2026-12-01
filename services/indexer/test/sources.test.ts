@@ -125,6 +125,15 @@ describe("indexer sources", () => {
     expect(sources.lpVaultOfAdapter(SEPOLIA, addr(0x103))).toBe(addr(0x100));
   });
 
+  it("follows the Uniswap v4 LPVault's own events and every hook it approves, from Avana's deployment", () => {
+    expect(sources.v4IntegrationSource()).toEqual({ sepolia: { address: [addr(0x300)], startBlock: 108 } });
+    const hooks = sources.loopHookSource().sepolia!;
+    expect(hooks.startBlock).toBe(100);
+    expect(hooks.address).toMatchObject({ address: [addr(0x300)], parameter: "hook", event: { name: "HookApprovalSet" } });
+    // The executor is the hook's EXECUTOR(), announced by no event: matched by topic, filtered by the handlers.
+    expect(sources.loopExecutorSource()).toEqual({ sepolia: { startBlock: 100 } });
+  });
+
   it("follows no PoolManager on a chain whose manifest names none", () => {
     expect(sources.poolManagerSource()).toEqual({});
   });

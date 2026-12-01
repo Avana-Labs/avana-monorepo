@@ -18,6 +18,7 @@ import {
   riskModuleAbi,
   vaultTokenAbi,
 } from "@avana/protocol/abis";
+import { loopExecutorAbi, loopHookStableAbi, loopHookVolatileAbi, uniswapV4IntegrationAbi } from "./loopAbis.ts";
 
 /** ERC-1967 `Upgraded`; drives the implementation table and the monitor's upgrade alert. */
 export const upgradeEvents = parseAbi(["event Upgraded(address indexed implementation)"]);
@@ -33,6 +34,13 @@ export const abis = {
   AccessManager: accessManagerAbi,
   AaveSpoke: mergeAbis([aaveV4SpokeAbi, upgradeEvents]),
   AaveHub: mergeAbis([aaveV4HubAbi, upgradeEvents]),
+  /** The Uniswap v4 LPVaults' own events (hooked-pool registration, hook approval); interim ABI (loopAbis.ts). */
+  UniswapV4Integration: uniswapV4IntegrationAbi,
+  /** Every hook a Uniswap v4 LPVault approves (LoopHook), once per fee mode's events; interim ABIs (loopAbis.ts). */
+  LoopHookStable: loopHookStableAbi,
+  LoopHookVolatile: loopHookVolatileAbi,
+  /** Each approved LoopHook's executor (`EXECUTOR()`); interim ABI (loopAbis.ts). */
+  LoopExecutor: loopExecutorAbi,
 } as const;
 
 /**

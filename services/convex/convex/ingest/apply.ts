@@ -17,6 +17,7 @@ import { noteFirstSeen } from "../lib/membership.ts";
 import { activateReferral } from "../lib/referrals.ts";
 import { addSupplyVolume, awardQuestForLog, supplyUsdOfLog } from "../lib/rewards.ts";
 import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSeriesKey } from "../lib/format.ts";
+import { recordLoopLog, rewindLoopRows } from "../lib/loopIngest.ts";
 
 /** The integration kind as the web app's balance reader names it (`keccak256` of the protocol tag). */
 export function ammProtocolOf(kind: string | undefined): `0x${string}` {
@@ -252,6 +253,7 @@ export const applyPage = internalMutation({
         const found = await ctx.db.query("accounts").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", d.account!.spoke).eq("proxy", d.account!.proxy)).unique();
         if (!found) await ctx.db.insert("accounts", { chainId, ...d.account, blockNumber: r.blockNumber });
       }
+      await recordLoopLog(ctx, dep, r, d.log.at);
       for (const c of d.changes) await ctx.db.insert("parameterChanges", { chainId, ...c, at: d.log.at, blockNumber: r.blockNumber, txHash: r.txHash, source: r.kind });
       if (d.listing) await listingEvent(ctx, chainId, d.listing, r.blockNumber);
       if (r.kind === "MarketRegistry.MarketRegistered" && !/^0x0{40}$/.test(String(r.args.pool))) {
@@ -266,6 +268,7 @@ export const applyPage = internalMutation({
       schemaVersion: page.schemaVersion,
       lastPageHash: page.pageHash,
       seriesThroughTime: cp?.seriesThroughTime ?? -1,
+      ...(cp?.seriesSchemaVersion === undefined ? {} : { seriesSchemaVersion: cp.seriesSchemaVersion }),
       updatedAt: Date.now(),
     };
     if (cp) await ctx.db.replace(cp._id, row);
@@ -317,6 +320,22 @@ export const applyV2Replay = internalMutation({
       written++;
     }
     return written;
+  },
+});
+
+/**
+ * Restarts the series import from the first bucket when the stored rows were imported under another series schema
+ * version (or none recorded): the pull then re-reads every closed bucket and `upsertSeries` replaces each live row, so a
+ * metric whose meaning changed (version 2: donations out of `fees*`) is rebuilt. Pre-listing history rows are kept.
+ * The current-row refreshes in `applySeriesPage` compare block numbers, so replayed old buckets never overwrite newer rows.
+ */
+export const resetSeriesCursor = internalMutation({
+  args: { chainId: v.number(), version: v.number() },
+  handler: async (ctx, { chainId, version }) => {
+    const cp = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+    if (!cp || cp.seriesSchemaVersion === version) return { reset: false };
+    await ctx.db.patch(cp._id, { seriesThroughTime: -1, seriesSchemaVersion: version, updatedAt: Date.now() });
+    return { reset: true };
   },
 });
 
@@ -419,6 +438,7 @@ export const rewind = internalMutation({
     const later = (b: string) => BigInt(b) > BigInt(throughBlock);
     for (const c of (await ctx.db.query("parameterChanges").collect()).filter((c) => c.chainId === chainId && later(c.blockNumber))) await ctx.db.delete(c._id);
     for (const a of (await ctx.db.query("accounts").collect()).filter((a) => a.chainId === chainId && later(a.blockNumber))) await ctx.db.delete(a._id);
+    await rewindLoopRows(ctx, chainId, throughBlock);
     for (const h of (await ctx.db.query("ingestCheckpointHistory").withIndex("by_chain_block", (q) => q.eq("chainId", chainId)).collect()).filter((h) => BigInt(h.throughBlock) > BigInt(throughBlock))) await ctx.db.delete(h._id);
     const cp = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
     if (cp) await ctx.db.patch(cp._id, { throughBlock, throughBlockHash, updatedAt: Date.now() });

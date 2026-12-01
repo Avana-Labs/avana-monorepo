@@ -21,6 +21,7 @@ import "../../src/handlers/collateral.ts";
 import "../../src/handlers/governance.ts";
 import "../../src/handlers/hubs.ts";
 import "../../src/handlers/liquidation.ts";
+import "../../src/handlers/loop.ts";
 import "../../src/handlers/markets.ts";
 import "../../src/handlers/premium.ts";
 import "../../src/handlers/pools.ts";

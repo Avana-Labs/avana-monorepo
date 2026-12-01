@@ -9,7 +9,7 @@ import { query } from "./_generated/server";
 import { combineSources, filledBuckets } from "./lib/charts.ts";
 import { chainOfScopeKey, scopePoints, seriesNow } from "./model.ts";
 
-const kind = v.union(v.literal("hubAsset"), v.literal("hubAssetSpoke"), v.literal("market"), v.literal("marketReserve"), v.literal("pool"), v.literal("position"));
+const kind = v.union(v.literal("hubAsset"), v.literal("hubAssetSpoke"), v.literal("market"), v.literal("marketReserve"), v.literal("pool"), v.literal("position"), v.literal("nft"));
 
 export const get = query({
   args: { scopeKind: kind, scopeKey: v.string(), metric: v.string(), resolution: v.union(v.literal("hour"), v.literal("day")), days: v.optional(v.number()) },
