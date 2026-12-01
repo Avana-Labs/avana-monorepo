@@ -16,6 +16,8 @@
 export const KNOWN_UNTRANSLATED: readonly string[] = [
   // The practice mode's name; several locales use the English word.
   "Sandbox",
+  // The About chip for a market's vault contract; several locales use the English word, as in "Vault Contract Address".
+  "Vault",
   // The action summary's "Details" toggle; German and Dutch use the same word.
   "Details",
   // Wallet Overview tiles — new copy awaiting the locale backfill.

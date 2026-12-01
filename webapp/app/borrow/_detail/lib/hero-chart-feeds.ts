@@ -7,6 +7,7 @@ import {
 } from "@/app/components/charts"
 import type { Series, TimeRangeId } from "@/app/lib/borrow-detail"
 import { isSafeExternalUrl } from "@/app/lib/safe-links"
+import { solscanAccountAddress } from "@/app/lib/detail-page/contract-address"
 
 const RANGE_MAP = {
   "1D": "1D",
@@ -67,8 +68,9 @@ export function buildFeedFromRangeSeries(
   }
 }
 
-function addressFromExplorerUrl(url?: string): string | null {
-  return url?.match(/0x[a-fA-F0-9]{40}/)?.[0] ?? null
+/** The address in an explorer link: an EVM `0x` address, or the base58 account in a Solscan `/account/` link. */
+export function addressFromExplorerUrl(url?: string | null): string | null {
+  return url?.match(/0x[a-fA-F0-9]{40}/)?.[0] ?? solscanAccountAddress(url)
 }
 
 /**

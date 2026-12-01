@@ -148,6 +148,11 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
     [bandId, detail, session?.collateralPools],
   )
 
+  const lpPairSymbols = React.useMemo(() => {
+    const [token0, token1] = pool.visuals ?? []
+    return token0?.symbol && token1?.symbol ? ([token0.symbol, token1.symbol] as const) : undefined
+  }, [pool.visuals])
+
   React.useEffect(() => {
     setTab("pledge")
   }, [detail.id])
@@ -162,7 +167,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
         ) : null}
         {tab === "pledge" ? (
           embedActions ? (
-            <ResponsiveBorrowAction key={pool.id} kind="supply" market={pool.id} closeHref={closeHref} sidebar />
+            <ResponsiveBorrowAction key={pool.id} kind="supply" market={pool.id} closeHref={closeHref} sidebar lpPairSymbols={lpPairSymbols} />
           ) : (
             <ActionPageLaunchCta product="borrow" kind="supply" market={pool.id} returnTo={closeHref} />
           )
@@ -170,7 +175,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
 
         {tab === "remove" ? (
           embedActions ? (
-            <ResponsiveBorrowAction key={pool.id} kind="remove" market={pool.id} closeHref={closeHref} sidebar />
+            <ResponsiveBorrowAction key={pool.id} kind="remove" market={pool.id} closeHref={closeHref} sidebar lpPairSymbols={lpPairSymbols} />
           ) : (
             <ActionPageLaunchCta product="borrow" kind="remove" market={pool.id} returnTo={closeHref} />
           )

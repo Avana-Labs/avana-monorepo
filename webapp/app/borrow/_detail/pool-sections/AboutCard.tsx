@@ -1,10 +1,15 @@
 "use client"
 
 import * as React from "react"
-import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ArrowUpRight, Check, Copy, Globe } from "@/app/components/icons"
 import type { AboutCard as AboutCardData } from "@/app/lib/borrow-detail"
 import { ABOUT_CONTRACT_ADDRESS_HELP } from "@/app/lib/detail-page/about-contract-addresses"
+import {
+  isBase58Address,
+  isEvmAddress,
+  shortContractAddress,
+  solscanAccountAddress,
+} from "@/app/lib/detail-page/contract-address"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isSafeExternalUrl } from "@/app/lib/safe-links"
@@ -48,10 +53,13 @@ function translateAboutDescription(description: string, t: (key: string) => stri
 
 type AboutStat = AboutCardData["stats"][number]
 
-/** The row's full address: the one services/convex sent, else the one in its explorer link. */
+/**
+ * The row's full address: the one services/convex sent (EVM or Solana base58), else the one in its explorer link
+ * (`/address/0x…`, or a Solscan `/account/<base58>`).
+ */
 function statAddress(stat: AboutStat): string | null {
-  if (stat.address && /^0x[0-9a-fA-F]{40}$/.test(stat.address)) return stat.address
-  return stat.href?.match(/\/address\/(0x[0-9a-fA-F]{40})\/?$/)?.[1] ?? null
+  if (isEvmAddress(stat.address) || isBase58Address(stat.address)) return stat.address
+  return stat.href?.match(/\/address\/(0x[0-9a-fA-F]{40})\/?$/)?.[1] ?? solscanAccountAddress(stat.href)
 }
 
 function hostOf(href: string | null): string {
@@ -63,17 +71,21 @@ function hostOf(href: string | null): string {
   }
 }
 
-/** The explorer's own name from its host (Etherscan, Basescan), else null for the generic "Explorer". */
+/** The explorer's own name from its host (Etherscan, Basescan, Solscan), else null for the generic "Explorer". */
 function explorerName(href: string): string | null {
   const host = hostOf(href)
+  if (/(^|\.)solscan\.io$/.test(host)) return "Solscan"
   if (/(^|\.)basescan\.org$/.test(host)) return "Basescan"
   if (/(^|\.)etherscan\.io$/.test(host)) return "Etherscan"
   return null
 }
 
 /** The chain's icon: from the explorer host, else the network mode, else the generic network mark. */
-function chainIconSrc(explorerHref: string | null, mode: string | null): string {
+function chainIconSrc(explorerHref: string | null, mode: string | null, address?: string | null): string {
   const host = hostOf(explorerHref)
+  if (/(^|\.)solscan\.io$/.test(host) || (address && !isEvmAddress(address) && isBase58Address(address))) {
+    return "/asset-icons/w64/sol.webp"
+  }
   if (/(^|\.)basescan\.org$/.test(host) || mode === "base-sepolia") return "/asset-icons/w64/base.webp"
   if (/(^|\.)etherscan\.io$/.test(host) || mode === "ethereum-sepolia") return "/asset-icons/w64/eth.webp"
   return "/asset-icons/w64/network.webp"
@@ -90,29 +102,114 @@ function XGlyph() {
   )
 }
 
-/** True when the About card has at least one link chip to show. */
-function hasAboutLinks(token: AboutStat | undefined, links?: AboutTokenLinks): boolean {
+/** The chip's short name for a contract row: "Vault Contract Address" reads "Vault". */
+function contractChipLabel(label: string, t: (key: string) => string): string {
+  if (label === "Vault Contract Address") return t("Vault")
+  if (label === "Risk Manager Address") return t("Risk Manager")
+  const short = label.replace(/ (Contract )?Address$/, "")
+  return t(short)
+}
+
+/** True when the About card has at least one chip to show. */
+function hasAboutLinks(token: AboutStat | undefined, others: readonly AboutStat[], links?: AboutTokenLinks): boolean {
   return (
     Boolean(token && (statAddress(token) || isSafeExternalUrl(token.href))) ||
+    others.length > 0 ||
     isSafeExternalUrl(links?.websiteUrl) ||
     isSafeExternalUrl(links?.xUrl)
   )
 }
 
 /**
- * Uniswap's token links under the About text: the address chip (chain icon, short address, copy), then the explorer,
- * the website and X. Only links the page really has render: no explorer on a local chain, and the website and X only
- * from the token's metadata.
+ * One address chip: a leading chain icon (the token) or a short name ("Vault"), the short address and a copy icon,
+ * then an explorer arrow when the row has an explorer link.
  */
-function AboutLinkChips({ token, links }: { token: AboutStat | undefined; links?: AboutTokenLinks }) {
+function AddressChip({
+  address,
+  label,
+  iconSrc,
+  explorerHref,
+  help,
+  testId,
+}: {
+  address: string
+  label?: string
+  iconSrc?: string
+  explorerHref?: string | null
+  help?: string
+  testId: string
+}) {
   const { t } = useTranslation()
-  const mode = useNetworkMode()
   const [copied, setCopied] = React.useState(false)
   React.useEffect(() => {
     if (!copied) return
     const id = window.setTimeout(() => setCopied(false), 1500)
     return () => window.clearTimeout(id)
   }, [copied])
+  const short = shortContractAddress(address)
+  const copyButton = (
+    <button
+      type="button"
+      className={explorerHref ? "inline-flex h-full items-center gap-2 focus-visible:outline-none" : CHIP_CLASS}
+      title={help ? `${t(help)}\n${address}` : address}
+      aria-label={`${t("Copy address")}${label ? ` ${label}` : ""} ${address}`}
+      onClick={() => {
+        void navigator.clipboard
+          ?.writeText(address)
+          .then(() => setCopied(true))
+          .catch(() => {})
+      }}
+      data-testid={explorerHref ? undefined : testId}
+    >
+      {iconSrc ? (
+        // eslint-disable-next-line @next/next/no-img-element -- tiny local chain icon at a fixed box
+        <img src={iconSrc} alt="" aria-hidden="true" width={16} height={16} className="size-4 rounded-full" />
+      ) : null}
+      {label ? <span className="text-muted-foreground">{label}</span> : null}
+      <span className="font-data tabular-nums">{short}</span>
+      {copied ? (
+        <Check className="size-3.5 text-muted-foreground" aria-hidden />
+      ) : (
+        <Copy className="size-3.5 text-muted-foreground" aria-hidden />
+      )}
+      <span className="sr-only" role="status">
+        {copied ? t("Copied") : ""}
+      </span>
+    </button>
+  )
+  if (!explorerHref) return copyButton
+  return (
+    <span className={CHIP_CLASS} data-testid={testId}>
+      {copyButton}
+      <a
+        href={explorerHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`${t("View on explorer")}${label ? ` ${label}` : ""}`}
+      >
+        <ArrowUpRight className="size-3.5" aria-hidden />
+      </a>
+    </span>
+  )
+}
+
+/**
+ * Uniswap's token links under the About text: the token address chip (chain icon, short address, copy), the explorer,
+ * the website and X, then the market's other contracts as labelled address chips ("Vault 0x23e6...4020"). Only links
+ * the page really has render: no explorer on a local chain, and the website and X only from the token's metadata.
+ */
+function AboutLinkChips({
+  token,
+  others,
+  links,
+}: {
+  token: AboutStat | undefined
+  others: readonly AboutStat[]
+  links?: AboutTokenLinks
+}) {
+  const { t } = useTranslation()
+  const mode = useNetworkMode()
 
   const address = token ? statAddress(token) : null
   const explorerHref = token && isSafeExternalUrl(token.href) ? token.href : null
@@ -122,38 +219,12 @@ function AboutLinkChips({ token, links }: { token: AboutStat | undefined; links?
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="about-link-chips">
       {address ? (
-        <button
-          type="button"
-          className={CHIP_CLASS}
-          title={address}
-          aria-label={`${t("Copy address")} ${address}`}
-          onClick={() => {
-            void navigator.clipboard
-              ?.writeText(address)
-              .then(() => setCopied(true))
-              .catch(() => {})
-          }}
-          data-testid="about-address-chip"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- tiny local chain icon at a fixed box */}
-          <img
-            src={chainIconSrc(explorerHref, mode)}
-            alt=""
-            aria-hidden="true"
-            width={16}
-            height={16}
-            className="size-4 rounded-full"
-          />
-          <span className="font-data tabular-nums">{`${address.slice(0, 6)}...${address.slice(-4)}`}</span>
-          {copied ? (
-            <Check className="size-3.5 text-muted-foreground" aria-hidden />
-          ) : (
-            <Copy className="size-3.5 text-muted-foreground" aria-hidden />
-          )}
-          <span className="sr-only" role="status">
-            {copied ? t("Copied") : ""}
-          </span>
-        </button>
+        <AddressChip
+          address={address}
+          iconSrc={chainIconSrc(explorerHref, mode, address)}
+          help={ABOUT_CONTRACT_ADDRESS_HELP[TOKEN_ROW_LABEL]}
+          testId="about-address-chip"
+        />
       ) : null}
       {explorerHref ? (
         <a
@@ -180,6 +251,39 @@ function AboutLinkChips({ token, links }: { token: AboutStat | undefined; links?
           <span>X</span>
         </a>
       ) : null}
+      {others.map((stat) => {
+        const statAddr = statAddress(stat)
+        const href = isSafeExternalUrl(stat.href) ? stat.href : null
+        if (statAddr) {
+          return (
+            <AddressChip
+              key={stat.label}
+              address={statAddr}
+              label={contractChipLabel(stat.label, t)}
+              explorerHref={href}
+              help={ABOUT_CONTRACT_ADDRESS_HELP[stat.label]}
+              testId="about-contract-chip"
+            />
+          )
+        }
+        // A row without an address keeps its label and value, as a plain chip.
+        const content = (
+          <>
+            <span className="text-muted-foreground">{t(stat.label)}</span>
+            <span className="font-data tabular-nums">{t(stat.value)}</span>
+            {href ? <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden /> : null}
+          </>
+        )
+        return href ? (
+          <a key={stat.label} href={href} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
+            {content}
+          </a>
+        ) : (
+          <span key={stat.label} className={CHIP_CLASS.replace(" hover:bg-hover", "")}>
+            {content}
+          </span>
+        )
+      })}
     </div>
   )
 }
@@ -195,11 +299,9 @@ export function AboutCard({ about, title = "About", compact = false, plain = fal
   const visibleStats = about.stats.filter(
     (stat) => stat.label !== "Deployed On" && stat.label !== TOKEN_ROW_LABEL && stat.label !== ORACLE_ROW_LABEL,
   )
-  const showLinks = hasAboutLinks(tokenStat, links)
+  const showLinks = hasAboutLinks(tokenStat, visibleStats, links)
   const hasBody =
-    (typeof description === "string" ? description.trim().length > 0 : Boolean(description)) ||
-    visibleStats.length > 0 ||
-    showLinks
+    (typeof description === "string" ? description.trim().length > 0 : Boolean(description)) || showLinks
   if (!hasBody) return null
 
   return (
@@ -240,43 +342,10 @@ export function AboutCard({ about, title = "About", compact = false, plain = fal
 
       {showLinks ? (
         <div className={plain ? undefined : "px-4 pb-3"}>
-          <AboutLinkChips token={tokenStat} links={links} />
+          <AboutLinkChips token={tokenStat} others={visibleStats} links={links} />
         </div>
       ) : null}
 
-      {visibleStats.length > 0 ? (
-        <dl className={plain ? "text-[14px]" : "px-4 pb-2 text-[14px]"}>
-          {visibleStats.map((s) => {
-            const help = ABOUT_CONTRACT_ADDRESS_HELP[s.label]
-            return (
-              <div key={s.label} className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="flex min-w-0 items-center gap-1.5 text-text-low">
-                  <span className={s.href ? "min-w-0 truncate" : "truncate"}>{t(s.label)}</span>
-                  {help ? <ActionMetricHelp text={help} topic={s.label} /> : null}
-                </dt>
-                <dd className="min-w-0 truncate text-right font-data font-medium tabular-nums text-text-extra-high">
-                  {s.href ? (
-                    <a
-                      href={s.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center justify-end gap-2 text-text-extra-high transition-colors hover:text-text-high"
-                    >
-                      <span className="truncate font-data font-medium tabular-nums">{t(s.value)}</span>
-                      <ArrowUpRight
-                        className="size-4 shrink-0 text-text-low transition-colors group-hover:text-text-high"
-                        aria-hidden
-                      />
-                    </a>
-                  ) : (
-                    t(s.value)
-                  )}
-                </dd>
-              </div>
-            )
-          })}
-        </dl>
-      ) : null}
     </section>
   )
 }

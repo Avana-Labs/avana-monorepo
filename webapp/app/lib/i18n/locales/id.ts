@@ -2097,6 +2097,8 @@ const dict: TranslationDictionary = {
   "Pledged LP positions your loops run on": "Posisi LP yang dijaminkan tempat loop Anda berjalan",
   "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "APY bersih tertimbang ekuitas: biaya swap atas nilai yang di-loop dikurangi bunga pinjaman",
   "Your collateral divided by your equity across every loop": "Jaminan Anda dibagi ekuitas Anda di semua loop",
+  "Vault": "Vault",
+  "Risk Manager": "Manajer Risiko",
 }
 
 export default dict

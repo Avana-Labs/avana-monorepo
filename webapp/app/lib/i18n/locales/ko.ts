@@ -2058,6 +2058,8 @@ const dict: TranslationDictionary = {
   "Pledged LP positions your loops run on": "루프가 실행되는 담보 LP 포지션",
   "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "자기자본 가중 순 APY: 레버리지 가치에 대한 스왑 수수료에서 차입 이자를 뺀 값",
   "Your collateral divided by your equity across every loop": "모든 루프에 걸친 담보를 자기자본으로 나눈 값",
+  "Vault": "볼트",
+  "Risk Manager": "리스크 매니저",
 }
 
 export default dict

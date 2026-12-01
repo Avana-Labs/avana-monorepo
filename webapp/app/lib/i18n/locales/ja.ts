@@ -2122,6 +2122,8 @@ const dict: TranslationDictionary = {
   "Pledged LP positions your loops run on": "ループが稼働する担保 LP ポジション",
   "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "自己資本加重のネットAPY：レバレッジをかけた価値に対するスワップ手数料から借入利息を差し引いたもの",
   "Your collateral divided by your equity across every loop": "すべてのループにおける担保を自己資本で割った値",
+  "Vault": "ボールト",
+  "Risk Manager": "リスクマネージャー",
 }
 
 export default dict

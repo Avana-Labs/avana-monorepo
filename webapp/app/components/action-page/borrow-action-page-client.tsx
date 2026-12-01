@@ -80,6 +80,7 @@ export function BorrowActionPageClient({
   initialAmount = "",
   initialPositionId,
   initialDebtId,
+  lpPairSymbols,
 }: {
   kind: Extract<ActionKind, "borrow" | "repay" | "supply" | "remove" | "claim">
   closeHref?: string
@@ -91,6 +92,8 @@ export function BorrowActionPageClient({
   initialAmount?: string
   initialPositionId?: string
   initialDebtId?: string
+  /** The page's own pool pair (token0, token1): the LP pill's icons when the session has no visuals for the market. */
+  lpPairSymbols?: readonly [string, string]
 }) {
   const descriptor = getActionDescriptor("borrow", kind)
   // Re-render the fee rows when the front-end fee rules load from Convex.
@@ -411,9 +414,10 @@ export function BorrowActionPageClient({
     if (kind !== "supply" && kind !== "remove") return null
     const market = session.state.markets[marketId]
     const visuals = market?.display.visuals
-    if (!visuals || visuals.length < 2) return null
-    return [visuals[0]!.symbol, visuals[1]!.symbol] as const
-  }, [kind, marketId, session.state.markets])
+    if (visuals && visuals.length >= 2) return [visuals[0]!.symbol, visuals[1]!.symbol] as const
+    // Display only: the pool page passes its pair, so the pill shows both icons while the session has no market yet.
+    return lpPairSymbols ?? null
+  }, [kind, lpPairSymbols, marketId, session.state.markets])
 
   // A page opened on one market (?market=) only offers LP of that market's integration and venue: picking a v3 or
   // Slipstream position on a Uniswap v4 market can't pledge it.

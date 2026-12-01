@@ -2108,6 +2108,8 @@ const dict: TranslationDictionary = {
   "Pledged LP positions your loops run on": "你的循环所依托的已质押 LP 仓位",
   "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "按权益加权的净 APY：杠杆价值上的兑换手续费减去借款利息",
   "Your collateral divided by your equity across every loop": "所有循环中抵押品除以权益",
+  "Vault": "金库",
+  "Risk Manager": "风险管理合约",
 }
 
 export default dict

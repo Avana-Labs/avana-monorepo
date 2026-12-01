@@ -4,6 +4,7 @@ import { ArrowUpRight, Copy } from "@/app/components/icons"
 import { NetworkBadge, useNetworkBadgeLabel } from "@/app/components/network-badge"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
+import { isEvmAddress, shortContractAddress } from "@/app/lib/detail-page/contract-address"
 
 const ADDRESS_TEXT = "text-[15px] font-medium leading-none text-foreground/75"
 
@@ -46,7 +47,8 @@ export function HeroContractLine({
               title={contract.address}
             >
               <Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              <span>{contract.address.slice(0, 6)}</span>
+              {/* EVM keeps its first six characters ("0x7573"); a Solana address reads "7xKX…9fQa". */}
+              <span>{isEvmAddress(contract.address) ? contract.address.slice(0, 6) : shortContractAddress(contract.address)}</span>
             </button>
             {contract.explorerHref ? (
               <a
