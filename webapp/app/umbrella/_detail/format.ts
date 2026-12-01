@@ -2,6 +2,7 @@ import { formatUnits } from "viem"
 import { formatCompactUsd as compact } from "@/app/lib/borrow-market-rows"
 import { getActiveCurrency } from "@/app/lib/currency/active-rate"
 import { currencyContext, formatExactCurrency } from "@/app/lib/currency/format"
+import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 
 /** Exact amounts with the active currency's fixed decimals, so neighbouring values align ("$8.40", "$7.88"). */
 export function formatUsd(value: number | null) {
@@ -10,10 +11,9 @@ export function formatUsd(value: number | null) {
   return formatExactCurrency(value, currencyContext(currency, rate))
 }
 export const formatCompactUsd = (value: number | null) => (value === null ? "–" : compact(value))
-export const formatPct = (value: number | null) =>
-  value === null ? "–" : `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}%`
+export const formatPct = (value: number | null) => (value === null ? "–" : formatPercent(value))
 export function tokenAmount(value: bigint, decimals: number, symbol: string) {
-  return `${Number(formatUnits(value, decimals)).toLocaleString(undefined, { maximumFractionDigits: 6 })} ${symbol}`
+  return formatTokenAmount(Number(formatUnits(value, decimals)), symbol)
 }
 export function duration(seconds: bigint) {
   const hours = Math.max(0, Math.ceil(Number(seconds) / 3600))

@@ -29,6 +29,7 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
+import { formatTokenAmount } from "@/app/lib/format"
 
 const ActionReviewStage = dynamic(
   () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
@@ -55,12 +56,7 @@ function fallbackOutput(inputAssetId: string) {
   return inputAssetId === "usdc" ? "eth" : "usdc"
 }
 
-function formatAmount(value: number) {
-  if (!Number.isFinite(value)) return "0"
-  if (value === 0) return "0"
-  if (value < 0.0001) return "<0.0001"
-  return value.toLocaleString(undefined, { maximumFractionDigits: 6 })
-}
+const formatAmount = (value: number) => formatTokenAmount(value)
 
 function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWAP_ASSETS)[number]) {
   switch (reason) {

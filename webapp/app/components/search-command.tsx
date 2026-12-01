@@ -9,6 +9,7 @@ import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import type { BorrowAssetVisual } from "@/app/lib/borrow-market-rows"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatApy } from "@/app/lib/format"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -100,7 +101,7 @@ async function getSearchResults(
       .filter((part) => part && part.trim())
       .join(" / "),
     eyebrow: "Borrow asset",
-    metric: `${asset.borrowApr.toFixed(1)}% APR`,
+    metric: `${formatApy(asset.borrowApr)} APR`,
     href: borrowAssetDetailPath(asset.id),
     keywords: `${asset.id} ${asset.symbol} ${asset.name} borrow debt credit asset`,
     visual: asset.visual,
@@ -112,7 +113,7 @@ async function getSearchResults(
     title: market.asset.name,
     subtitle: `${market.asset.symbol} ${t("lending market")} / ${Math.round(market.utilization * 100)}% ${t("utilization")}`,
     eyebrow: "Lend asset",
-    metric: `${(market.supplyApy * 100).toFixed(1)}% APY`,
+    metric: `${formatApy(market.supplyApy * 100)} APY`,
     href: `/lend/markets/${market.marketId}`,
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
     visual: {

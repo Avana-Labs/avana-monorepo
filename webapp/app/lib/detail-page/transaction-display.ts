@@ -1,13 +1,12 @@
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
+import { formatTokenAmount } from "@/app/lib/format"
 
 /** Format a token quantity for transaction tables (commas, sane precision). */
 export function formatDetailTokenAmount(value: number): string {
   // An amount with no price to derive it from is unknown, not 0.
   if (!Number.isFinite(value)) return "—"
-  const abs = Math.abs(value)
-  const digits = abs >= 1_000 ? 2 : abs >= 1 ? 4 : 6
-  return abs.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: digits })
+  return formatTokenAmount(Math.abs(value))
 }
 
 const COMPACT_USD_RE = /^(<?)([+-]?)\$([\d,]+(?:\.\d+)?)([BMK]?)$/

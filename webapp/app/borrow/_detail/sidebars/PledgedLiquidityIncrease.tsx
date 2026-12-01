@@ -10,12 +10,15 @@ import { adapterFor, chainBorrowRefs, requestBorrowPositionsRefresh } from "@/ap
 import { connectedBorrowWallet, viemRouterChain } from "@/app/lib/borrow-system/chain-execution-viem"
 import { lpValueFee } from "@/app/lib/borrow-system/current-actions"
 import { frontendFeeRules } from "@/app/lib/fees/front-end-fee"
+import { formatTokenAmount } from "@/app/lib/format"
 import { buildPull } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+
+const tokenLabel = (value: bigint, decimals: number) => formatTokenAmount(Number(formatUnits(value, decimals)))
 
 const approvalAbi = parseAbi(["function approve(address spender, uint256 amount) returns (bool)"])
 const amountBps = 9_900n
@@ -169,9 +172,9 @@ export function PledgedLiquidityIncrease({
         feeReserveId,
         fee,
         feeToken,
-        feeLabel: `${formatUnits(fee, feeReserve?.decimals ?? 6)} ${(feeReserve?.assetSlug ?? "").toUpperCase()}`,
-        expected: [formatUnits(used0, decimals0), formatUnits(used1, decimals1)],
-        min: [formatUnits(amount0Min, decimals0), formatUnits(amount1Min, decimals1)],
+        feeLabel: formatTokenAmount(Number(formatUnits(fee, feeReserve?.decimals ?? 6)), (feeReserve?.assetSlug ?? "").toUpperCase()),
+        expected: [tokenLabel(used0, decimals0), tokenLabel(used1, decimals1)],
+        min: [tokenLabel(amount0Min, decimals0), tokenLabel(amount1Min, decimals1)],
       })
     } catch (error) {
       setQuote(null)

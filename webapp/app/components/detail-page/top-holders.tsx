@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { formatTokenAmount } from "@/app/lib/format"
 import { TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
 
 /** One holder in a market: an address and its aggregated position. */
@@ -62,7 +63,7 @@ function ago(seconds: number, nowMs: number): string {
 }
 
 function amountLabel(amount: number): string {
-  return amount.toLocaleString("en-US", { maximumFractionDigits: amount >= 1000 ? 2 : 5 })
+  return formatTokenAmount(amount)
 }
 
 /**

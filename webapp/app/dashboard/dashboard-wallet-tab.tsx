@@ -72,6 +72,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { formatLtvPct, formatRiskPremium, type BorrowSpokeId } from "@/app/lib/borrow-market-rows"
+import { formatTokenAmount } from "@/app/lib/format"
 import { BORROW_MARKET_OPTIONS } from "@/app/lib/markets/filters"
 import { chainName } from "@/app/lib/chains"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
@@ -103,14 +104,9 @@ function sectionCount(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`
 }
 
-function formatAssetAmount(amount: number, symbol: string) {
-  const maximumFractionDigits = amount >= 100 ? 2 : amount >= 1 ? 3 : 4
-  return `${amount.toLocaleString(undefined, { maximumFractionDigits })} ${symbol}`
-}
+const formatAssetAmount = (amount: number, symbol: string) => formatTokenAmount(amount, symbol)
 
-function formatPoolAmount(amount: number) {
-  return amount.toLocaleString(undefined, { maximumFractionDigits: 6 })
-}
+const formatPoolAmount = (amount: number) => formatTokenAmount(amount)
 
 /**
  * Token P/L against the onboarding cost basis. Free starter tokens are granted at

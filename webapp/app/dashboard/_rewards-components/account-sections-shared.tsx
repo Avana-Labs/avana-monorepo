@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
 import { DashboardLoading } from "@/app/components/loading-states"
+import { formatTokenAmount } from "@/app/lib/format"
 
 export function AccountPositionsLoading({ onRetry }: { onRetry: () => void }) {
   return (
@@ -49,11 +50,7 @@ export function AccountPositionsLoading({ onRetry }: { onRetry: () => void }) {
   )
 }
 
-/** Adaptive token-amount precision so `amount × unit price` reconciles with the USD value. */
-function formatAvailableAmount(value: number, symbol: string) {
-  const maximumFractionDigits = value >= 100 ? 2 : value >= 1 ? 4 : 6
-  return `${value.toLocaleString("en-US", { maximumFractionDigits })} ${symbol}`
-}
+const formatAvailableAmount = (value: number, symbol: string) => formatTokenAmount(value, symbol)
 
 /** Per-row CTA for an available balance (e.g. Deposit on Lend). */
 type AvailableRowAction = {

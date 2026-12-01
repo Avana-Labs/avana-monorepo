@@ -7,6 +7,7 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import { loopMarketsFromRows, type LoopBorrowData, type ServerLoopMarketDetail } from "./data"
 import { resolveLoopTokenLogo } from "./token-logo"
+import { formatTokenAmount } from "@/app/lib/format"
 import { loopMarketToRow } from "./read-model"
 import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
 
@@ -76,7 +77,7 @@ function executionRows(docs: readonly ServerLoopMarketDetail[], market: LoopMark
   return executions.map((execution) => {
     const units = execution.kind === "loop" ? execution.borrowed : execution.repaid
     const amount = Number(units) / 10 ** market.debt.decimals
-    const tokenAmountLabel = amount.toLocaleString("en-US", { maximumFractionDigits: amount >= 100 ? 2 : 6 })
+    const tokenAmountLabel = formatTokenAmount(amount)
     return {
       id: `${execution.txHash}:${execution.kind}`,
       at: new Date(execution.at).toISOString(),

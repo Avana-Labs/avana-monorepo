@@ -12,6 +12,7 @@ import {
   formatActionUsd,
 } from "@/app/lib/action-system/formatters"
 import { HEALTH_BANDS } from "@/app/lib/health/health-factor-bands"
+import { formatTokenAmount } from "@/app/lib/format"
 
 type Translate = (key: string) => string
 
@@ -123,7 +124,7 @@ function tradeMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetr
     metricValue(
       "rate",
       t("Rate"),
-      `1 ${trade.soldSymbol} = ${trade.rate.toLocaleString("en-US", { maximumFractionDigits: 6 })} ${trade.boughtSymbol}`,
+      `1 ${trade.soldSymbol} = ${formatTokenAmount(trade.rate, trade.boughtSymbol)}`,
     ),
     metricValue(
       "price-difference",

@@ -12,6 +12,7 @@ import { ActionProcessingStage } from "@/app/components/action-page/action-proce
 import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-page/action-success-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
+import { formatTokenAmount } from "@/app/lib/format"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -125,10 +126,12 @@ export function UmbrellaSidebar({
   )
   const displayAmount =
     tab === "cooldown"
-      ? formatUnits(position?.staked ?? 0n, decimals)
+      ? formatTokenAmount(assetAmount(position?.staked ?? 0n, decimals))
       : tab === "claim"
         ? underlyingRewards
-          ? formatUnits(position?.rewards.reduce((sum, reward) => sum + reward.amount, 0n) ?? 0n, decimals)
+          ? formatTokenAmount(
+              assetAmount(position?.rewards.reduce((sum, reward) => sum + reward.amount, 0n) ?? 0n, decimals),
+            )
           : "–"
         : input
   const amountLabel =
