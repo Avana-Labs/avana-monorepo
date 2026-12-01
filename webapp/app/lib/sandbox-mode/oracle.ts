@@ -48,6 +48,7 @@ export function sandboxOracleConfiguration({
   symbol,
   pairSymbol,
   priceUsd,
+  unitLabel,
   lp = false,
   nowSeconds,
 }: {
@@ -55,14 +56,17 @@ export function sandboxOracleConfiguration({
   symbol: string
   /** LP collateral: the pair's other token. */
   pairSymbol?: string
+  /** The shown price: one token, or one LP vault token when `unitLabel` names it. */
   priceUsd: number
+  /** What one unit of `priceUsd` is (an LP pair's vault token); defaults to `symbol`. */
+  unitLabel?: string
   lp?: boolean
   nowSeconds: number
 }): OracleConfiguration {
   const seed = hash(`${slug}:${symbol}`)
   const next = sequence(seed)
   const fixed = symbol.toUpperCase() === "GHO"
-  const stable = STABLES.has(symbol.toUpperCase())
+  const stable = STABLES.has(symbol.toUpperCase()) && (!pairSymbol || STABLES.has(pairSymbol.toUpperCase()))
   // Stables barely move; other tokens drift by a fraction of a percent per hour.
   const step = fixed ? 0 : stable ? 0.0004 : 0.006
   const updatedAt = nowSeconds - (120 + Math.floor(next() * 40 * 60))
@@ -77,7 +81,7 @@ export function sandboxOracleConfiguration({
   const address = `0x${hex(seed, 40)}`
   return {
     kind: lp ? "lp" : "asset",
-    symbol,
+    symbol: unitLabel ?? symbol,
     oraclePriceUsd: priceUsd,
     oracleUpdatedAt: updatedAt,
     marketPriceUsd,

@@ -84,9 +84,20 @@ export function DetailOracle({
   const oracle = useMemo<OracleConfiguration | null>(() => {
     const price = priceUsd ?? priceFor(symbol) ?? null
     if (sandbox) {
-      return price != null && price > 0
-        ? sandboxOracleConfiguration({ slug: `${scope}:${slug}`, symbol, pairSymbol, priceUsd: price, lp, nowSeconds: nowSeconds() })
-        : null
+      if (!(price != null && price > 0)) return null
+      // LP collateral is priced per vault token, as LPOracle answers on a chain: the fair value of one
+      // unit of liquidity from the two token prices (2·√(p0·p1)).
+      const pairPrice = lp && pairSymbol ? priceFor(pairSymbol) : null
+      const lpPrice = pairPrice != null && pairPrice > 0 ? 2 * Math.sqrt(price * pairPrice) : null
+      return sandboxOracleConfiguration({
+        slug: `${scope}:${slug}`,
+        symbol,
+        pairSymbol,
+        priceUsd: lpPrice ?? price,
+        ...(lpPrice != null ? { unitLabel: `${symbol} / ${pairSymbol} LP` } : {}),
+        lp,
+        nowSeconds: nowSeconds(),
+      })
     }
     const sourceAddress = config ? (config.kind === "lp" ? config.lpOracle : config.aaveOracle) : oracleRowOf(rows)?.address
     // The about card's oracle slot links the same contract on the chain's explorer.

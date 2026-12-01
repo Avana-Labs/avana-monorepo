@@ -104,6 +104,19 @@ function deriveTier(wallet: string, min: number, max: number): { tier: number; s
   return { tier, seed: (hash >>> 0).toString(16) }
 }
 
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+
+/**
+ * When a starter leg is recorded: the portfolio is written at the claim, but its transactions are
+ * dated over the previous weeks (tokens first, then pledges, deposits and loops, a few hours
+ * apart), so the Activity feed shows a history like a chain wallet's instead of one burst.
+ */
+function starterHistoryAt(now: number, bucket: "asset" | "pool" | "lend" | "multiply", index: number): number {
+  const startDaysAgo = { asset: 21, pool: 16, lend: 10, multiply: 5 }[bucket]
+  return now - startDaysAgo * DAY_MS + index * (DAY_MS + 5 * HOUR_MS) + (index % 3) * 47 * 60_000
+}
+
 async function getOrSeedEconomy(ctx: MutationCtx) {
   const existing = await ctx.db.query("sandboxEconomy").first()
   if (existing) return existing
@@ -615,7 +628,7 @@ export const claim = mutation({
         amountUsd: leg.amountUsd,
         marketSlug: leg.assetId,
         syntheticTxHash: hash,
-        at: now,
+        at: starterHistoryAt(now, "asset", index),
       })
     }
 
@@ -640,7 +653,7 @@ export const claim = mutation({
         status: "open",
         collateralValueUsd6: amountUsd6,
         debtValueUsd6: "0",
-        openedAt: now,
+        openedAt: starterHistoryAt(now, "pool", index),
         lastUpdatedAt: now,
         openTxSynthetic: hash,
       })
@@ -670,7 +683,7 @@ export const claim = mutation({
         amountUsd: leg.amountUsd,
         syntheticTxHash: hash,
         simulated: true,
-        at: now,
+        at: starterHistoryAt(now, "pool", index),
       })
     }
 
@@ -695,7 +708,7 @@ export const claim = mutation({
         status: "open",
         suppliedUsd6: amountUsd6,
         earnedUsd6: "0",
-        openedAt: now,
+        openedAt: starterHistoryAt(now, "lend", index),
         lastUpdatedAt: now,
         openTxSynthetic: hash,
       })
@@ -712,7 +725,7 @@ export const claim = mutation({
         amountUsd: leg.amountUsd,
         syntheticTxHash: hash,
         simulated: true,
-        at: now,
+        at: starterHistoryAt(now, "lend", index),
       })
     }
 
@@ -783,7 +796,7 @@ export const claim = mutation({
         healthFactor: debtValueUsd > 0 ? grossExposureUsd / debtValueUsd : 2,
         liquidationPrice: null,
         netApyPct: 0,
-        openedAt: now,
+        openedAt: starterHistoryAt(now, "multiply", index),
         lastUpdatedAt: now,
         openTxSynthetic: hash,
       })
@@ -800,7 +813,7 @@ export const claim = mutation({
         amountUsd: leg.amountUsd,
         syntheticTxHash: hash,
         simulated: true,
-        at: now,
+        at: starterHistoryAt(now, "multiply", index),
       })
     }
 

@@ -50,6 +50,24 @@ function selectionStride(length: number, seed: number) {
   return stride
 }
 
+/**
+ * Splits a bucket unevenly (weights 0.55..1.45 from the wallet's seed), in exact cents, so a
+ * starter portfolio reads like positions opened one by one rather than one amount repeated.
+ */
+function splitWeighted(amountUsd: number, count: number, seed: number) {
+  const totalCents = Math.round(amountUsd * 100)
+  let state = (seed >>> 0) || 1
+  const weights = Array.from({ length: count }, () => {
+    state = Math.imul(state ^ (state >>> 15), 2246822519) >>> 0
+    state = Math.imul(state ^ (state >>> 13), 3266489917) >>> 0
+    return 0.55 + (((state ^ (state >>> 16)) >>> 0) / 4294967296) * 0.9
+  })
+  const sum = weights.reduce((total, weight) => total + weight, 0)
+  const cents = weights.map((weight) => Math.floor((weight / sum) * totalCents))
+  cents[0]! += totalCents - cents.reduce((total, value) => total + value, 0)
+  return cents.map((value) => value / 100)
+}
+
 function splitExact(amountUsd: number, count: number) {
   const totalCents = Math.round(amountUsd * 100)
   const baseCents = Math.floor(totalCents / count)
@@ -110,7 +128,7 @@ function allocateBucket(
     selected.push(candidates[index]!)
   }
 
-  const amounts = splitExact(amountUsd, selected.length)
+  const amounts = splitWeighted(amountUsd, selected.length, normalizedSeed)
   return selected.map((market, index) => ({
     marketSlug: market.slug,
     amountUsd: amounts[index]!,

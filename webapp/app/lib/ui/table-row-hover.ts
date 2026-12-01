@@ -88,8 +88,6 @@ export const TABLE_COLUMN_MIN_PX = {
   actionPhone2: 144,
   /** Two action buttons side by side. */
   actions2: 212,
-  /** Three action buttons side by side (Dashboard loops: Loop more, Deleverage, Close). */
-  actions3: 312,
   /** Bare row-open arrow. */
   arrow: 72,
 } as const
@@ -110,7 +108,6 @@ const ANCHOR_KINDS: ReadonlySet<TableColumnKind> = new Set([
   "actionCompact",
   "actionPhone2",
   "actions2",
-  "actions3",
   "arrow",
 ])
 
@@ -123,7 +120,6 @@ const ANCHOR_FLOOR_PX: Partial<Record<TableColumnKind, number>> = {
   actionCompact: 140,
   actionPhone2: 140,
   actions2: 204,
-  actions3: 300,
   arrow: 56,
 }
 
@@ -193,7 +189,6 @@ export const TABLE_COLUMN_PHONE_CLASS: Record<TableColumnKind, string> = {
   actionCompact: "max-md:!w-[140px]",
   actionPhone2: "max-md:!w-[212px]",
   actions2: "max-md:!w-[212px]",
-  actions3: "max-md:!w-[312px]",
   arrow: "max-md:!w-[64px]",
 }
 

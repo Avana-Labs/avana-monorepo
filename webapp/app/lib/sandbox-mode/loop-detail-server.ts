@@ -10,6 +10,8 @@ import { parseLoopMarketSlug } from "@/app/lib/loop-system/data"
 import { visual, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { loopMarketToRow } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopTxHistoryRow } from "@/app/lib/loop-system/types"
+import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
+import type { LoopCategory } from "@/app/lib/loop-system/categories"
 import { sandboxServerQuery } from "./server-reads"
 import { sandboxLoopMarkets, type SandboxMultiplySnapshotRow } from "./loop-markets"
 
@@ -192,8 +194,7 @@ async function sandboxLoopPool(market: LoopMarket): Promise<PoolDetail> {
 /**
  * A Sandbox Loop market's detail page: the Sandbox Multiply market read as a Loop market, with its
  * supply, borrowed and utilization history, collateral market (stats, risk, risk parameters,
- * changelog), and recent activity from the Sandbox snapshot. The Sandbox has no collateral
- * bands (one full-range band per market), so that section stays hidden.
+ * changelog), recent activity from the Sandbox snapshot, and its two collateral bands.
  */
 export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMarketDetail | null> {
   const parsed = parseLoopMarketSlug(slug)
@@ -247,6 +248,63 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     row: loopMarketToRow(market),
     pool,
     asset: null,
-    bands: [],
+    bands: sandboxCollateralBands(market),
   }
+}
+
+/** Custom range width per risk tier, as the band markets are listed: a share of the listing price. */
+const CUSTOM_RANGE: Record<LoopCategory, { lower: number; upper: number }> = {
+  stable: { lower: 0.99, upper: 1.01 },
+  smart: { lower: 0.95, upper: 1.05 },
+  "blue-chip": { lower: 0.345, upper: 2.898 },
+}
+
+const TICK_BASE = Math.log(1.0001)
+
+/**
+ * The Sandbox pool's two band markets, as a chain lists them: Full range and a Custom range around
+ * the listing price. The market's figures split between them; the Custom range carries the larger
+ * share of positions, as concentrated liquidity does.
+ */
+function sandboxCollateralBands(market: LoopMarket): CollateralBand[] {
+  const p0 = market.token0.priceUsd ?? 0
+  const p1 = market.token1.priceUsd ?? 0
+  const price = p0 > 0 && p1 > 0 ? p0 / p1 : null
+  const range = CUSTOM_RANGE[market.category ?? "blue-chip"]
+  const full = market.bands[0]
+  const tvl = market.tvlUsd ?? 0
+  const borrowed = Math.max(0, tvl - (market.availableLiquidityUsd ?? tvl))
+  const band = (
+    kind: "full" | "custom",
+    share: number,
+    ltvStep: number,
+    positions: number,
+  ): CollateralBand => {
+    const ltv = Math.max(0, market.collateralFactor - ltvStep)
+    const bandTvl = tvl * share
+    const used = Math.min(bandTvl * ltv, borrowed * share)
+    const lower = kind === "custom" && price != null ? price * range.lower : null
+    const upper = kind === "custom" && price != null ? price * range.upper : null
+    return {
+      slug: `${market.poolSlug}${kind === "custom" ? "-custom" : ""}`,
+      marketId: `${market.marketId}${kind === "custom" ? "-c" : ""}`,
+      kind,
+      tickLower: lower != null ? Math.floor(Math.log(lower) / TICK_BASE) : (full?.tickLower ?? 0),
+      tickUpper: upper != null ? Math.ceil(Math.log(upper) / TICK_BASE) : (full?.tickUpper ?? 0),
+      priceLower: lower,
+      priceUpper: upper,
+      tvlUsd: bandTvl,
+      ltv,
+      liquidationThreshold: Math.max(ltv, (market.liquidationThreshold ?? market.collateralFactor) - ltvStep),
+      liquidationBonus: 0.05,
+      capacityUsedUsd: used,
+      capacityRemainingUsd: Math.max(0, bandTvl * ltv - used),
+      priceInside: true,
+      positions,
+      status: "active",
+      venueHref: null,
+    }
+  }
+  const seed = [...market.poolSlug].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
+  return [band("full", 0.38, 0, 6 + (seed % 9)), band("custom", 0.62, 0.03, 14 + (seed % 17))]
 }

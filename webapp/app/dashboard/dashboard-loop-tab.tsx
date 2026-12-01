@@ -1,12 +1,12 @@
 "use client"
 
-import { useMemo } from "react"
+import { Fragment, useMemo } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
 import { TokenIcon } from "@/app/components/token-icon"
-import { DesktopTableSurface, HoverActionGroup, ScrollableTable } from "@/app/components/market-table-primitives"
+import { DesktopTableSurface, ScrollableTable } from "@/app/components/market-table-primitives"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -49,18 +49,18 @@ import { buildLoopBalanceMetrics } from "./dashboard-tab-metrics"
 
 const MASK = "••••"
 
-// Each loop shows its three actions as buttons; on a narrow column the table scrolls sideways
-// with the market column pinned, like the other dashboard tables.
+// Four data columns fit the dashboard column; each loop's three actions sit on their own row under
+// it, so nothing scrolls sideways on desktop.
 const LOOP_POSITIONS_LAYOUT = tableColumnLayout(
   [
     "identityCompact", // Pair + debt asset
     "compact", // Collateral + debt
     "compact", // Leverage + health factor
     "compact", // Net APY
-    "actions3", // Loop more, Deleverage, Close
   ],
   { referenceWidth: DASHBOARD_TABLE_REFERENCE_PX },
 )
+const LOOP_COLUMNS = 4
 
 export type DashboardLoopRow = {
   position: LoopPosition
@@ -187,18 +187,15 @@ export function LoopPositionsTable({ rows, returnHref }: { rows: DashboardLoopRo
                     )}
                   />
                 </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+                <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5")}>
                   <LoopMetricHeader
                     label={t("Net APY")}
                     help={t("Swap fees on the looped value minus borrow interest, on your equity, at current rates.")}
                   />
                 </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
-                  <span className="sr-only">{t("Manage")}</span>
-                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border dark:divide-white/6">
+            <tbody>
               {rows.map(({ position, market, netApyPct }) => {
                 const detailHref = `/loop/markets/${market.id}`
                 const params = { market: market.id, position: position.id, return: returnHref }
@@ -210,64 +207,71 @@ export function LoopPositionsTable({ rows, returnHref }: { rows: DashboardLoopRo
                 const debtSymbol = formatTokenDisplaySymbol(market.debt.symbol)
                 const healthBand = healthFactorBand(position.healthFactor)
                 return (
-                  <tr
-                    key={position.id}
-                    className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                    onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
-                  >
-                    <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex shrink-0 items-center">
-                          <TokenIcon symbol={market.token0.symbol} size="md" />
-                          <TokenIcon symbol={market.token1.symbol} size="md" className="-ml-2 ring-2 ring-background" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{market.pairLabel}</div>
-                          <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
-                            {t("Borrows {asset}").replace("{asset}", debtSymbol)}
+                  <Fragment key={position.id}>
+                    <tr
+                      className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
+                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
+                    >
+                      <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="flex shrink-0 items-center">
+                            <TokenIcon symbol={market.token0.symbol} size="md" />
+                            <TokenIcon
+                              symbol={market.token1.symbol}
+                              size="md"
+                              className="-ml-2 ring-2 ring-background"
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{market.pairLabel}</div>
+                            <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
+                              {t("Borrows {asset}").replace("{asset}", debtSymbol)}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                      <div className={TABLE_CELL_NUMERIC}>{m(compact(position.collateralValueUsd))}</div>
-                      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-                        {t("Debt")} {m(compact(position.debtValueUsd))}
-                      </div>
-                    </td>
-                    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                      <div className={TABLE_CELL_NUMERIC}>{`${position.leverage.toFixed(2)}x`}</div>
-                      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums", healthBand.textClass)}>
-                        {t("HF")} {formatActionHealthFactor(position.healthFactor)}
-                      </div>
-                    </td>
-                    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                      <div className={cn(TABLE_CELL_NUMERIC, netApyPct < 0 ? "text-danger" : "text-success")}>
-                        {formatPercent(netApyPct, { sign: true })}
-                      </div>
-                    </td>
-                    <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-                      <HoverActionGroup className="gap-2">
-                        {actions.map((action) => (
-                          <Button
-                            key={action.id}
-                            asChild
-                            size="table"
-                            variant={action.id === "loop" ? "table-primary" : "table-secondary"}
-                            className={TABLE_ACTION_BUTTON}
-                          >
-                            <Link
-                              href={action.href}
-                              transitionTypes={[NAV_FORWARD]}
-                              onClick={(event) => event.stopPropagation()}
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                        <div className={TABLE_CELL_NUMERIC}>{m(compact(position.collateralValueUsd))}</div>
+                        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
+                          {t("Debt")} {m(compact(position.debtValueUsd))}
+                        </div>
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                        <div className={TABLE_CELL_NUMERIC}>{`${position.leverage.toFixed(2)}x`}</div>
+                        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums", healthBand.textClass)}>
+                          {t("HF")} {formatActionHealthFactor(position.healthFactor)}
+                        </div>
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING_TRAILING, TABLE_ROW_HOVER_BG, TABLE_ROW_HOVER_RIGHT)}>
+                        <div className={cn(TABLE_CELL_NUMERIC, netApyPct < 0 ? "text-danger" : "text-success")}>
+                          {formatPercent(netApyPct, { sign: true })}
+                        </div>
+                      </td>
+                    </tr>
+                    <tr className="border-b border-border dark:border-white/6">
+                      <td colSpan={LOOP_COLUMNS} className="px-6 pb-4 pt-0">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {actions.map((action) => (
+                            <Button
+                              key={action.id}
+                              asChild
+                              size="table"
+                              variant={action.id === "loop" ? "table-primary" : "table-secondary"}
+                              className={TABLE_ACTION_BUTTON}
                             >
-                              {action.label}
-                            </Link>
-                          </Button>
-                        ))}
-                      </HoverActionGroup>
-                    </td>
-                  </tr>
+                              <Link
+                                href={action.href}
+                                transitionTypes={[NAV_FORWARD]}
+                                onClick={(event) => event.stopPropagation()}
+                              >
+                                {action.label}
+                              </Link>
+                            </Button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  </Fragment>
                 )
               })}
             </tbody>
