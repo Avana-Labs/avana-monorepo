@@ -19,6 +19,7 @@
 // risk premium, 8,040 of debt projects 8,040 × 0.05 × 1.2 = 482.4 a year.
 
 import { RAY, marketBorrowRateRay, rayToApyPct } from "@avana/services-common/views";
+import type { PoolBands } from "./poolBands.ts";
 
 export const YEAR_SECONDS = 365n * 86_400n;
 
@@ -73,6 +74,8 @@ export interface LoopMarketDetail extends LoopMarketRow {
   /** Donations of the last 30 days whose share of some pledged NFT could not be verified. */
   readonly donatesUnverified30d: number;
   readonly recentExecutions: readonly LoopExecution[];
+  /** The pool's current price and tick, and per band market its pledged positions, TVL and range (lib/poolBands.ts). */
+  readonly bands: PoolBands;
 }
 
 // ---- Position shapes -------------------------------------------------------------------------------------------

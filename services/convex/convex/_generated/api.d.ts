@@ -90,6 +90,7 @@ import type * as lib_loopIngest from "../lib/loopIngest.js";
 import type * as lib_membership from "../lib/membership.js";
 import type * as lib_metadata from "../lib/metadata.js";
 import type * as lib_pages from "../lib/pages.js";
+import type * as lib_poolBands from "../lib/poolBands.js";
 import type * as lib_redemption from "../lib/redemption.js";
 import type * as lib_redemptionRules from "../lib/redemptionRules.js";
 import type * as lib_referrals from "../lib/referrals.js";
@@ -219,6 +220,7 @@ declare const fullApi: ApiFromModules<{
   "lib/membership": typeof lib_membership;
   "lib/metadata": typeof lib_metadata;
   "lib/pages": typeof lib_pages;
+  "lib/poolBands": typeof lib_poolBands;
   "lib/redemption": typeof lib_redemption;
   "lib/redemptionRules": typeof lib_redemptionRules;
   "lib/referrals": typeof lib_referrals;

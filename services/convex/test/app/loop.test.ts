@@ -128,6 +128,14 @@ describe("loop queries", () => {
     expect(view?.executions).toEqual([expect.objectContaining({ kind: "loop", liquidityDelta: "700", borrowed: "1000", finalDebt: "999", healthFactorWad: "1500000000000000000" })])
     const detail = await t.query(api.loop.market, { slug: view!.market!.slug })
     expect(detail?.recentExecutions.map((e) => e.kind)).toEqual(["loop"])
+    // The band holds the one pledged NFT; no swap yet, so no price and no range.
+    expect(detail?.bands).toMatchObject({ pool: POOL_ID, tick: null, asOf: null, bands: [{ marketId: market.marketId, positions: 1, tickLower: market.bandLower, tickUpper: market.bandUpper, inRange: null }] })
+    await t.run(async (ctx) => {
+      await ctx.db.insert("series", { chainId: CHAIN, scopeKind: "pool", scopeKey: `${CHAIN}:${POOL_ID}`, resolution: "hour", bucketStart: 7_200, source: "live", blockNumber: "14", values: { sqrtPriceX96: "79228162514264337593543950336", tick: "0" } })
+    })
+    const priced = await t.query(api.loop.market, { slug: view!.market!.slug })
+    expect(priced?.bands).toMatchObject({ tick: 0, sqrtPriceX96: "79228162514264337593543950336", asOf: { bucketStart: 7_200, blockNumber: "14" }, bands: [{ inRange: market.bandLower <= 0 && 0 < market.bandUpper }] })
+    expect(await t.query(api.detailHydration.getBorrowPoolDetail, { slug: view!.market!.slug }).then((d) => d.bands?.bands[0]?.positions)).toBe(1)
 
     // A rewind to block 11 removes the repay and the collection.
     // The pull calls rewind until it reports done: logs first, then the derived rows.

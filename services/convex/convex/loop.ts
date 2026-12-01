@@ -31,10 +31,12 @@ import {
   pairUsd,
 } from "./lib/loop.ts";
 import { hubAssetKey } from "./lib/pages.ts";
+import { readPoolBands } from "./lib/poolBands.ts";
 import { lpFeeAprPct } from "./lib/windows.ts";
 import { type MarketDoc, type World, lastPoolState, loadWorld, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
 
 export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow } from "./lib/loop.ts";
+export type { PoolBand, PoolBands } from "./lib/poolBands.ts";
 
 /** A wallet's NFT in a Loop market. */
 export interface LoopPositionRef {
@@ -183,7 +185,7 @@ export const market = query({
     const { m, pool } = hit;
     const now = await seriesNow(ctx, m.chainId);
     const from = Math.floor(now / DAY) * DAY - 30 * DAY;
-    const [row, daily, executions] = await Promise.all([
+    const [row, daily, executions, bands] = await Promise.all([
       marketRow(ctx, w, m, pool, now),
       poolBuckets(ctx, m, "day", from),
       ctx.db
@@ -191,6 +193,7 @@ export const market = query({
         .withIndex("by_market", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
         .order("desc")
         .take(20),
+      readPoolBands(ctx, m),
     ]);
     const pricing = poolPricing(w, m);
     const state = lastPoolState(daily);
@@ -202,6 +205,7 @@ export const market = query({
       donations30dUsd: donationsUsd(w, m, daily, from),
       donatesUnverified30d: Number(sumOver(daily, "donatesUnverified", from, Number.MAX_SAFE_INTEGER)),
       recentExecutions: executions.map(executionOf),
+      bands,
     };
   },
 });

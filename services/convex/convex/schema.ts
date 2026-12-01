@@ -393,6 +393,7 @@ export default defineSchema({
     at: v.number(),
   })
     .index("by_position", ["chainId", "lpVault", "positionKey"])
+    .index("by_market", ["chainId", "integrationId", "marketId"])
     .index("by_wallet", ["wallet"])
     .index("by_chain_block", ["chainId", "blockNumber"]),
 

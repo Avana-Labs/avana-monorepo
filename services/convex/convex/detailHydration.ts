@@ -8,6 +8,7 @@ import { query } from "./_generated/server";
 import { readAddresses, readAllocationForAsset, readContent, readInterestRateModel, readLiquidationRisk, readPoolBorrowables, readRisk, readRiskParameters, readRiskScored, readSiloedMarket } from "./details.ts";
 import { readMarketSnapshot, readRecentTransactions, readSupplyBorrow } from "./markets.ts";
 import { loadDetailWorld } from "./detailWorld.ts";
+import { readPoolBands } from "./lib/poolBands.ts";
 
 const args = { slug: v.string() };
 
@@ -35,8 +36,11 @@ export const getBorrowPoolDetail = query({
   args,
   handler: async (ctx, { slug }) => {
     const w = await loadDetailWorld(ctx, "pool", slug);
+    const market = await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).unique();
     return {
       snapshot: await readMarketSnapshot(ctx, w, "pool", slug),
+      /** The pool's current price and tick, and per band market its pledged positions, TVL and range (lib/poolBands.ts). */
+      bands: market ? await readPoolBands(ctx, market) : null,
       transactions: await readRecentTransactions(ctx, w, "pool", slug),
       risk: await readRiskScored(ctx, w, "pool", slug),
       content: await readContent(ctx, w, "pool", slug),
