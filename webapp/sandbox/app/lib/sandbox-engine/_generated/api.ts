@@ -2,7 +2,7 @@
  * Function references for the in-browser sandbox engine.
  *
  * `api.sandbox.transactions.getPortfolio` yields a reference whose path is
- * `sandbox/transactions:getPortfolio` (the naming the old backend used). Engine functions
+ * `sandbox/transactions:getPortfolio` (the engine's module naming). Engine functions
  * carry their argument and return types; market-data reads served from the static snapshot
  * (see app/lib/sandbox-data/snapshot-resolver.ts) are typed loosely.
  */

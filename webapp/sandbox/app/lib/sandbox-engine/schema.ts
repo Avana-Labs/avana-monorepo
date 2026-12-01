@@ -6,7 +6,7 @@
  * in sync when renaming a field.
  *
  * Products are siloed: `borrow*` / `lend*` / `multiply*` tables are slug-keyed and
- * must not share rows. `markets` is the legacy shared identity hub that
+ * must not share rows. `markets` is the older shared identity hub that
  * `walletEvents` / allocation still FK against.
  */
 
@@ -95,7 +95,7 @@ export default defineSchema({
 
   /**
    * Product-siloed borrow market identity (pool + asset). Prefer this for display
-   * metadata; legacy `markets` is still the FK hub for walletEvents / allocation.
+   * metadata; the shared `markets` table is still the FK hub for walletEvents / allocation.
    */
   borrowMarkets: defineTable({
     slug: v.string(),
@@ -230,7 +230,7 @@ export default defineSchema({
     .index("by_market_kind_at", ["marketId", "kind", "at"]),
 
   /**
-   * LEGACY shared daily market snapshot, one row per (market, day). Prefer the
+   * Older shared daily market snapshot, one row per (market, day). Prefer the
    * product-siloed `borrowDailyStats` / `lendDailyStats` / `multiplyDailyStats`; kept
    * for dual-read and the seed still dual-writes. Write path: daily aggregator job.
    */
@@ -359,7 +359,7 @@ export default defineSchema({
   }).index("by_singleton", ["singleton"]),
 
   /**
-   * LEGACY shared daily revenue per market (Cashflow card). Prefer the siloed
+   * Older shared daily revenue per market (Cashflow card). Prefer the siloed
    * `borrowRevenueDaily` / `lendRevenueDaily` / `multiplyRevenueDaily`; kept for
    * dual-read and the seed still dual-writes.
    */
@@ -426,7 +426,7 @@ export default defineSchema({
     .index("by_pool_day", ["poolId", "day"]),
 
   /**
-   * LEGACY shared risk review snapshots (Risk Premium card). Prefer the siloed
+   * Older shared risk review snapshots (Risk Premium card). Prefer the siloed
    * `borrowRiskAssessments` / `lendRiskAssessments` / `multiplyRiskAssessments`; kept
    * for dual-read and the seed still dual-writes.
    */
@@ -628,7 +628,7 @@ export default defineSchema({
   }).index("by_currency", ["currency"]),
 
   /**
-   * LEGACY shared editorial content (About / history / FAQs). Prefer the siloed
+   * Older shared editorial content (About / history / FAQs). Prefer the siloed
    * `borrowMarketContent` / `lendMarketContent` / `multiplyMarketContent`; kept for
    * dual-read and the seed still dual-writes.
    */
@@ -1857,7 +1857,7 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_owner_bucket", ["ownerSubject", "bucketStart"]),
 
-  /** Marks that legacy usage/reservations were folded into the bounded cost buckets. */
+  /** Marks that older usage/reservations were folded into the bounded cost buckets. */
   askAIQuotaState: defineTable({
     ownerSubject: v.string(),
     initializedAt: v.number(),
@@ -1980,9 +1980,8 @@ export default defineSchema({
 
   /** Normalized cache populated only by external market-provider ingestion. */
   askAIMarketSnapshots: defineTable({
-    // Only coingecko/defillama/aave are writable by current ingestion, but the legacy
-    // literals must stay until prod rows are cleaned up — narrowing first makes Convex
-    // reject the existing documents during schema validation.
+    // Only coingecko/defillama/aave are writable by current ingestion; the other literals
+    // stay in the union so older stored rows keep validating.
     source: v.union(
       v.literal("coingecko"),
       v.literal("defillama"),
@@ -2003,7 +2002,7 @@ export default defineSchema({
     .index("by_fetched_at", ["fetchedAt"]),
 
   askAIMarketProviderRuns: defineTable({
-    // Historical run rows use the same legacy source set as market snapshots.
+    // Historical run rows use the same source set as market snapshots.
     source: v.union(
       v.literal("coingecko"),
       v.literal("defillama"),

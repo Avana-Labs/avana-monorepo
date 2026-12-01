@@ -165,7 +165,7 @@ export function buildDashboardWalletBalanceRows({
       const isLpToken = balance.isLpToken ?? asset?.isLpToken ?? false
       const livePrice = !isLpToken ? priceFor?.(asset?.symbol ?? balance.assetId) : undefined
       // Multiply available buckets are USD ledgers. Their token amount may be a
-      // legacy USD-denominated value, so never revalue them as `amount × price`.
+      // USD-denominated value from older stored rows, so never revalue them as `amount × price`.
       // Derive the display quantity from the canonical stored USD value instead.
       const isMultiplyAvailable = balance.sourceType === "multiply_available"
       const hasLivePrice = livePrice != null && Number.isFinite(livePrice) && livePrice > 0

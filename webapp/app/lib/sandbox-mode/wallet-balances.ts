@@ -13,7 +13,7 @@ type Buckets = { liquid: any[]; lend: any[]; borrow: any[]; multiply: any[] }
 
 /**
  * The Sandbox wallet's balances as the app's balance rows: liquid tokens, Lend supplies and Borrow
- * LP / debt rows, the same mapping the standalone Sandbox uses. Multiply (Loop) positions are read
+ * LP / debt rows, the same mapping the Sandbox engine uses. Multiply (Loop) positions are read
  * by the Loop session and are not wallet rows.
  */
 export function sandboxBalanceRows(buckets: Buckets, walletId: string): UserAssetBalance[] {

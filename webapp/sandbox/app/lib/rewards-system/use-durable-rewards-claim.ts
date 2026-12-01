@@ -20,7 +20,7 @@ export function useDurableRewardsClaim() {
       // (rewardsClaimTxHash([taskId])), so every durable row dedups into its
       // quest-titled seed row — including a multi-quest "claim all".
       const syntheticTxHashes = taskIds.map((taskId) => rewardsClaimTxHash([taskId]))
-      // Legacy single-hash arg + the receipt link target: the first task's row
+      // Single-hash arg (older callers) + the receipt link target: the first task's row
       // (always written, so /sandbox/transactions/<hash> resolves).
       const syntheticTxHash = syntheticTxHashes[0]
       const persisted = await recordRewardsClaim({

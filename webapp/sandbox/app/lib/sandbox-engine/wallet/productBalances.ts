@@ -166,7 +166,7 @@ export const listForWallet = query({
         )
         .map((market) => [market.slug, market.priceUsd!] as const),
     )
-    // A multiply debt row with no live collateral or position is an ORPHAN: legacy data whose
+    // A multiply debt row with no live collateral or position is an ORPHAN: older stored data whose
     // debt was written under a different asset id than the close zeroed. Debt against zero
     // collateral is impossible and its equity already returned to `available`, so counting it
     // double-subtracts. Excluded at READ time so existing orphans self-heal without a reseed.
@@ -177,7 +177,7 @@ export const listForWallet = query({
       }
     }
     // Available Multiply buckets are USD ledgers plus a display token quantity; normalize at
-    // READ time too, so legacy rows written with a $1/token fallback cannot inflate anything.
+    // READ time too, so older stored rows written with a $1/token fallback cannot inflate anything.
     const multiply = rawMultiply
       .filter((row) => !(row.state === "debt" && row.marketId != null && !multiplyMarketHasPosition.has(row.marketId)))
       .map((row) => {

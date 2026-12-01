@@ -16,7 +16,7 @@ import type { LoopMarket, LoopToken } from "@/app/lib/loop-system/types"
  *
  * A Sandbox market loops one collateral token against one debt token: it is read as a one-band
  * Loop market whose "pool" is the collateral / debt pair and whose fee APR is the collateral's
- * supply APY, so net APY at max leverage is the same figure the standalone Sandbox shows.
+ * supply APY, so net APY at max leverage is the same figure the Sandbox engine computes.
  */
 
 /** One Multiply row of the Sandbox snapshot (`markets.listMultiplyMarketSnapshots`). */

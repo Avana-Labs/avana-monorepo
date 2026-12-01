@@ -8,7 +8,7 @@
  * baseline instead of silently surfacing yesterday's numbers.
  *
  * History:
- *  - v1: original sandbox sessions.
+ *  - v1: first session format.
  *  - v2: single sandbox price baseline (ETH $1934, not $3500) + downstream
  *        engine/read-model corrections. v1 sessions cached the old prices.
  *  - v3: concise pool venue label ("Uniswap v2 LPs", not "Uniswap ·

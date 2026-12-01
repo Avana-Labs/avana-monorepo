@@ -34,7 +34,7 @@ const NO_UNREAD: readonly string[] = []
  * The Sandbox's product sessions for the app's screens.
  *
  * Borrow, Lend and Swap run on the Sandbox's own sessions (the same state, simulations and
- * receipts as the standalone Sandbox), mounted for the tab's simulated wallet and backed by the
+ * receipts as the Sandbox engine), mounted for the tab's simulated wallet and backed by the
  * in-tab engine. Their values are handed to the app's session contexts, so every screen renders
  * them through its one implementation. The Sandbox sessions carry the app sessions' fields;
  * the chain-only ones (position refreshes) are no-ops here, and positions count as loaded once the

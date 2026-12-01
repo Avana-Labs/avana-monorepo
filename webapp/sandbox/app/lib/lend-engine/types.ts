@@ -29,7 +29,7 @@ export type LendMarket = {
   supplyCap?: number
   status: LendMarketStatus
   riskTier: LendRiskTier
-  /** Display/seed grouping (stable / crypto / stock). Optional so legacy constructors stay valid. */
+  /** Display/seed grouping (stable / crypto / stock). Optional so older constructors stay valid. */
   category?: LendMarketCategory
   liquidityIndex: number
   lastAccrualTimestamp: number

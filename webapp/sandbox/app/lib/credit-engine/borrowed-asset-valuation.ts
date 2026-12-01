@@ -29,7 +29,7 @@ export function totalBorrowedUsd6(positions: ReadonlyArray<{ tokenAmountWad: big
 /**
  * Reprice a USD6 debt figure (principal + accrued interest, fixed at borrow-time price) to the
  * current token price. Returns the input unchanged when either price is missing/non-positive, so
- * legacy positions with no captured borrow-time price are a safe no-op.
+ * older stored positions with no captured borrow-time price are a safe no-op.
  */
 export function repriceDebtValueUsd6(
   debtValueUsd6AtBorrow: bigint,

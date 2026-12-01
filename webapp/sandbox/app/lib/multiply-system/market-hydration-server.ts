@@ -23,7 +23,7 @@ type MultiplyMarketSnapshot = {
   borrowAprPct: number
 }
 
-// Market data comes from the static snapshot of the retired backend.
+// Market data comes from a static market snapshot bundled with the build.
 const convexClient = (): SnapshotClient | null => snapshotClient
 
 export async function fetchMultiplyDetailHydration(slug: string, route?: string) {

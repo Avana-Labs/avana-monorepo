@@ -298,7 +298,7 @@ export function useMultiplySession({
             kind: transaction.kind as MultiplyTransactionHistoryItem["kind"],
             status: transaction.status,
             amountUsd: transaction.amountUsd,
-            // Use the leverage captured AT the transaction; the fallbacks cover legacy rows
+            // Use the leverage captured AT the transaction; the fallbacks cover older stored rows
             // written before multiplierBefore/After were persisted.
             multiplierBefore: transaction.multiplierBefore ?? 1,
             multiplierAfter:

@@ -47,7 +47,7 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
 
   /**
    * The Dashboard feed reads the Sandbox sessions' own transaction history (the same rows the
-   * standalone Sandbox lists), so the indexed-activity read has nothing to add.
+   * Sandbox engine lists), so the indexed-activity read has nothing to add.
    */
   "wallet/activity:listForWallet": ({ paginationOpts }) =>
     paginationOpts ? { page: [], isDone: true, continueCursor: "" } : [],
@@ -55,7 +55,7 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
 
   /**
    * Rewards on the Dashboard: the Sandbox's reward tasks, earned and claimable amounts from its
-   * rewards engine (the same figures the standalone Sandbox shows).
+   * rewards engine (the same figures the Sandbox engine computes).
    */
   "wallet/rewards:summary": async ({ wallet }, ctx) => {
     const none = {

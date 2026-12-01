@@ -50,7 +50,7 @@ export function buildMockMultiplySystemStateWithSeedPosition(walletId = "demo-wa
 }
 
 /**
- * Detect the legacy demo-only ETH/USDT position seeded into fresh local wallets: one position with
+ * Detect the older demo-only ETH/USDT position seeded into fresh local wallets: one position with
  * no matching transaction. Matching this exact shape preserves real persisted positions.
  */
 export function isLegacySeedOnlyMultiplyState(state: MultiplySystemState, walletId: string) {

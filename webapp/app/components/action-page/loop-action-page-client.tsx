@@ -182,7 +182,7 @@ export function LoopActionPageClient({
     }
     return (validInitialMarketId ? marketsById.get(validInitialMarketId) : undefined) ?? session.markets[0] ?? null
   }, [marketsById, realPosition, selectedMarketId, session.markets, validInitialMarketId])
-  // Sandbox opens a loop from wallet collateral (as the standalone Sandbox's Multiply does) when the
+  // Sandbox opens a loop from wallet collateral (as the Sandbox engine's Multiply does) when the
   // simulated wallet has no position in this market: the Collateral field then takes a token amount.
   const openingNew = Boolean(
     sandbox && kind === "loop" && market && !walletPositions.some((entry) => entry.marketSlug === market.poolSlug),

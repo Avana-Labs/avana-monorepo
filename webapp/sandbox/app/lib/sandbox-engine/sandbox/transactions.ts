@@ -747,7 +747,7 @@ async function assertBorrowCollateralConserved(
   }
 }
 
-/** LP token quantity of an 18-decimal collateral leg; undefined for the legacy usd6 leg shape. */
+/** LP token quantity of an 18-decimal collateral leg; undefined for the older usd6 leg shape. */
 function collateralLegTokenAmount(leg: { collateralShares: string; principalTokenAmount: string }) {
   const principal = BigInt(leg.principalTokenAmount)
   const raw = principal > 0n ? principal : BigInt(leg.collateralShares)
@@ -1636,7 +1636,7 @@ export const recordRewardsClaim = mutation({
       const parsed = rewardsState ? (JSON.parse(rewardsState.stateJson) as { events?: unknown }) : null
       if (Array.isArray(parsed?.events)) events = parsed.events as typeof events
     } catch {
-      // saveState already rejects malformed JSON. Treat legacy malformed rows as no evidence.
+      // saveState already rejects malformed JSON. Treat older malformed rows as no evidence.
     }
     const walletEvents = events.filter((event) => event.wallet?.toLowerCase() === wallet)
     const hasEvent = (type: string, marketId?: string) =>
@@ -1688,7 +1688,7 @@ export const recordRewardsClaim = mutation({
 
     // Single-claim guard: reject any task id already paid out on a prior successful claim row
     // for this wallet. Durable, so a stale client rewards blob (multi-device, cold reload)
-    // opens no double-claim window. Only enforceable on the catalog path — legacy claims
+    // opens no double-claim window. Only enforceable on the catalog path — older claims
     // carry no task ids.
     const alreadyClaimed = new Set<string>()
     for (const row of walletTransactions) {

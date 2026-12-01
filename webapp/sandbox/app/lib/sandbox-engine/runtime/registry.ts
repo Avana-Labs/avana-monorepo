@@ -1,5 +1,5 @@
 /**
- * Every engine module, keyed by the path the old backend used (`sandbox/transactions`).
+ * Every engine module, keyed by module path (`sandbox/transactions`).
  * A function reference `sandbox/transactions:getPortfolio` resolves to
  * `ENGINE_MODULES["sandbox/transactions"].getPortfolio`.
  */

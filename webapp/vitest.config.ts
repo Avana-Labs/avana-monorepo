@@ -28,7 +28,7 @@ export default defineConfig({
     alias: {
       // The Convex API and the Ask AI library live in services/convex (same mapping as tsconfig `paths`).
       "@/convex": path.resolve(__dirname, "../services/convex/convex"),
-      // The imported Avana Sandbox (engine, catalog, data) keeps its own module tree under sandbox/.
+      // Sandbox mode's engine, catalog and data live under sandbox/.
       "@sandbox": path.resolve(__dirname, "sandbox"),
       "@": path.resolve(__dirname, "."),
       // Next.js `server-only` guard isn't resolvable under vitest; stub it.

@@ -176,7 +176,7 @@ export function ConvexWalletHydrators({
     return {
       ...session,
       // Product balances are the canonical wallet source for all action surfaces.
-      // The legacy sandbox session balance query can contain only a partial starter
+      // A session saved by an earlier engine version can hold only a partial starter
       // basket, which caused Dashboard to show eight assets while Lend Deposit showed
       // only the stale GHO row.
       balances: liquidRows.map((row) => ({
@@ -381,7 +381,7 @@ export function ConvexAvanaSessionsProvider({ walletId, children }: { walletId: 
   const remoteRewardsState = !scope.rewards
     ? null
     : (rewardsState?.stateJson ?? (rewardsState === null ? null : undefined))
-  // Missing `revision` on legacy rows matches server (`existing.revision ?? 0`).
+  // Missing `revision` on older stored rows matches server (`existing.revision ?? 0`).
   const remoteRewardsRevision = !scope.rewards
     ? null
     : rewardsState === undefined

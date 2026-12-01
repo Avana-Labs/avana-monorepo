@@ -27,7 +27,7 @@ export const ROUTE_BUDGETS = {
   "borrow/markets/[marketId]/page": 490 * KiB, // 475
   "borrow/assets/[assetId]/page": 495 * KiB, // 480
   "actions/[product]/[kind]/page": 465 * KiB, // 451; the Loop action client loads dynamically, outside this set
-  // Loop: not measured yet (no build since the port); set at the Lend/Borrow equivalents, lower after the first build.
+  // Loop: not measured yet (no baseline build yet); set at the Lend/Borrow equivalents, lower after the first build.
   "loop/page": 430 * KiB,
   "loop/markets/[marketId]/page": 490 * KiB,
 }

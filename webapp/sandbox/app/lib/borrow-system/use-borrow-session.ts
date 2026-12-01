@@ -406,7 +406,7 @@ export function useBorrowSession({
               baseAssetId: debt.baseAssetId,
               spokeId: debt.spokeId as import("@sandbox/app/lib/credit-engine").BorrowSpokeId,
               marketId: debt.marketSlug,
-              // Legacy repayment rows (written before the debt asset was persisted) can carry
+              // Older repayment rows (written before the debt asset was persisted) can carry
               // phantom interest, so rebuild only those from the durable ledger.
               debtSharesUsd6:
                 reconciledPrincipal === undefined

@@ -1,6 +1,6 @@
 /**
  * Local stand-in for `defineSchema` / `defineTable`: records each table's index field lists
- * so the in-memory database can serve `withIndex` exactly as the old backend did.
+ * so the in-memory database can serve `withIndex` with Convex index semantics.
  */
 import type { Validator } from "./values"
 

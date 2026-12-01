@@ -281,7 +281,7 @@ describe("rewards task requirements", () => {
       firstLoginAt: now,
     })
 
-    // connect-wallet is claimed; a legacy create-profile claim still counts toward the
+    // connect-wallet is claimed; an older create-profile claim still counts toward the
     // wallet's claimed total even though that quest was retired from the catalog.
     expect(summary.totalClaimedAmount).toBe(45)
     // Claimable now: first-lend-deposit (40) + supply-5k-lend (100) + first-borrow (50).

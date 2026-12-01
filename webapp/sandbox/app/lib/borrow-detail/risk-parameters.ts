@@ -142,7 +142,7 @@ export function normalizeGovernanceParameters(about: AboutCard): GovernanceParam
   const byId = new Map(usable.map((parameter) => [parameter.id, parameter]))
   const byLabel = new Map(usable.map((parameter) => [parameter.label.trim().toLowerCase(), parameter]))
 
-  // Legacy builders still emit `ltv` / `supplyCap` ids — index those too.
+  // Older builders still emit `ltv` / `supplyCap` ids — index those too.
   for (const parameter of usable) {
     if (parameter.id === "ltv") byId.set("collateralFactor", parameter)
     if (parameter.id === "supplyCap") byId.set("depositCapacity", parameter)

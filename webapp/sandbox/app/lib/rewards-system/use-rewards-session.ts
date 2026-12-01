@@ -57,7 +57,7 @@ export function useRewardsSession({
         try {
           remote = JSON.parse(remoteState) as RewardsSessionState
         } catch {
-          // A malformed legacy row must not crash every authenticated page. The
+          // A malformed older stored row must not crash every authenticated page. The
           // seeded state below replaces it through the normal Convex persistence path.
         }
       }

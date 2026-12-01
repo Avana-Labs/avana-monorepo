@@ -1,9 +1,9 @@
 /**
- * Serves the market-data read API from the static snapshot captured from the retired
- * backend (see scripts/snapshot-convex.mts). Works on the server (RSC hydration) and in
+ * Serves the market-data read API from a static market snapshot bundled with the build
+ * (sandbox/app/lib/sandbox-data/snapshot/). Works on the server (RSC hydration) and in
  * the browser; each market's file is loaded lazily on first use.
  *
- * Paths use the backend naming, e.g. `markets:getMarketSnapshot` or
+ * Paths use the engine's module naming, e.g. `markets:getMarketSnapshot` or
  * `borrow/cashflow:getBreakdownForPool`.
  */
 

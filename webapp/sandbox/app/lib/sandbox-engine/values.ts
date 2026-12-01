@@ -1,8 +1,8 @@
 /**
  * Local stand-in for the `convex/values` surface the sandbox engine uses.
  *
- * The engine modules were ported from the retired Convex backend and still declare
- * argument validators with `v.*`. Validation is not needed in-process (every caller is
+ * The engine modules declare argument validators with Convex-style `v.*` validators, so the
+ * engine shares the app's query API. Validation is not needed in-process (every caller is
  * typed app code), so validators are inert descriptors that still carry their static type
  * for `Infer`.
  */

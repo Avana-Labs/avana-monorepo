@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /**
- * Document and id types for the in-browser sandbox engine. The ported handlers were written
- * against per-table generated types; the engine keeps them structurally open instead.
+ * Document and id types for the in-browser sandbox engine. The engine handlers are written
+ * against structurally open document types rather than per-table generated ones.
  */
 
 /** Document id, encoded as `<table>|<n>`. */
