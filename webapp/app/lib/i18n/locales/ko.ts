@@ -1908,6 +1908,20 @@ const dict: TranslationDictionary = {
   "Paused": "일시 중지됨",
   "Pledged NFT {id}": "담보된 NFT {id}",
   "Unpledged LP · {value}": "담보되지 않은 LP · {value}",
+  "All chains": "모든 체인",
+  "Loop categories": "루프 카테고리",
+  "Stable Loops": "스테이블 루프",
+  "Blue-chip Loops": "블루칩 루프",
+  "A stable-pair LP as collateral, borrowing GHO.": "스테이블 페어 LP를 담보로 GHO 차입.",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "ETH 또는 BTC 페어 LP를 담보로 GHO 차입.",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "상관된 페어가 자신의 토큰 중 하나를 빌려 부채가 담보 가격을 따라갑니다.",
+  "Coming soon": "곧 출시",
+  "Route swap cost": "라우팅 스왑 비용",
+  "min {amount}": "최소 {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "GHO를 빌리는 루프는 라우팅 스왑이 시작되면 열립니다.",
+  "Filter by chain": "체인별 필터",
+  "GHO Savings": "GHO 저축",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Aave V4에서 LP 담보 GHO 차입으로 이자를 받으세요. Aave와 함께합니다.",
 }
 
 export default dict

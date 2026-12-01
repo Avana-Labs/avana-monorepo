@@ -48,6 +48,30 @@ export const LOOP_LARGE_PRICE_DIFFERENCE_PCT = 1
 
 /** The swap rows: what is sold and bought, the rate and how far it is from the pool's mid price. */
 function tradeMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetricRow[] {
+  // A routed debt (GHO) buys both pool tokens: one row per leg with its minimum, then the routes' cost.
+  if (preview.routeLegs?.length) {
+    return [
+      metricValue(
+        "selling",
+        t("Selling"),
+        formatActionAmount(
+          preview.routeLegs.reduce((sum, leg) => sum + leg.sold, 0),
+          preview.routeLegs[0]!.soldSymbol,
+          6,
+        ),
+      ),
+      ...preview.routeLegs.map((leg, index) =>
+        metricValue(
+          `buying-${index}`,
+          t("Buying"),
+          `${formatActionAmount(leg.bought, leg.boughtSymbol, 6)} (${fill(t("min {amount}"), {
+            amount: formatActionAmount(leg.minBought, leg.boughtSymbol, 6),
+          })})`,
+        ),
+      ),
+      metricValue("route-cost", t("Route swap cost"), formatActionUsd(preview.routeCostUsd ?? 0, { exact: true })),
+    ]
+  }
   const trade = preview.trade
   if (!trade) return []
   const large = trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT

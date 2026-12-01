@@ -1947,6 +1947,20 @@ const dict: TranslationDictionary = {
   "Paused": "Dijeda",
   "Pledged NFT {id}": "NFT dijaminkan {id}",
   "Unpledged LP · {value}": "LP belum dijaminkan · {value}",
+  "All chains": "Semua chain",
+  "Loop categories": "Kategori loop",
+  "Stable Loops": "Loop stabil",
+  "Blue-chip Loops": "Loop blue-chip",
+  "A stable-pair LP as collateral, borrowing GHO.": "LP pasangan stabil sebagai jaminan, meminjam GHO.",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "LP pasangan ETH atau BTC sebagai jaminan, meminjam GHO.",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "Pasangan berkorelasi yang meminjam salah satu tokennya sendiri, sehingga utang mengikuti harga jaminan.",
+  "Coming soon": "Segera hadir",
+  "Route swap cost": "Biaya swap berute",
+  "min {amount}": "min. {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "Loop yang meminjam GHO dibuka setelah swap berute aktif.",
+  "Filter by chain": "Saring menurut chain",
+  "GHO Savings": "Tabungan GHO",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Dapatkan bunga dari pinjaman GHO berjaminan LP di Aave V4, selaras dengan Aave.",
 }
 
 export default dict

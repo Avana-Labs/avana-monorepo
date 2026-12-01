@@ -82,6 +82,8 @@ export function translateLoopMessage(t: Translate, message: string): string {
       )
     case "Acknowledge the price difference to continue.":
       return t("Acknowledge the price difference to continue.")
+    case "Loops that borrow GHO open once routed swaps go live.":
+      return t("Loops that borrow GHO open once routed swaps go live.")
     default:
       return t(message)
   }
@@ -93,6 +95,7 @@ export function translateLoopMessage(t: Translate, message: string): string {
  */
 export function loopBlockedCta(t: Translate, reason: string | undefined): string {
   const r = (reason ?? "").toLowerCase()
+  if (r.includes("routed swaps")) return t("Coming soon")
   if (r.includes("rejected this")) return t("Rejected by the chain")
   if (r.includes("could not be read")) return t("Quote unavailable")
   if (r.includes("price") && r.includes("unavailable")) return t("Price unavailable")

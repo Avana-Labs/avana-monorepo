@@ -96,6 +96,12 @@ export type LoopTransactionPreview = {
     /** How far the execution rate is under the pool's mid price (%), LP fee included. */
     priceDifferencePct: number
   } | null
+  /**
+   * Routed debt (GHO) only: the two swap legs of the loop (debt into each pool token) and the routes' extra cost in
+   * USD, shown in the review instead of the single trade.
+   */
+  routeLegs?: { sold: number; soldSymbol: string; bought: number; boughtSymbol: string; minBought: number }[]
+  routeCostUsd?: number
   /** The front-end fee the batch sends (USD, 0 without one) and its fee action. */
   platformFee: { action: string; usd: number }
   reviewed: LoopReviewedCall | null

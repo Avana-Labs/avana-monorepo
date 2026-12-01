@@ -1945,6 +1945,20 @@ const dict: TranslationDictionary = {
   "Paused": "Duraklatıldı",
   "Pledged NFT {id}": "Rehnedilmiş NFT {id}",
   "Unpledged LP · {value}": "Rehnedilmemiş LP · {value}",
+  "All chains": "Tüm zincirler",
+  "Loop categories": "Döngü kategorileri",
+  "Stable Loops": "Stabil döngüler",
+  "Blue-chip Loops": "Blue-chip döngüler",
+  "A stable-pair LP as collateral, borrowing GHO.": "Teminat olarak stabil bir çift LP'si, GHO borçlanır.",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "Teminat olarak bir ETH veya BTC çifti LP'si, GHO borçlanır.",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "Kendi tokenlarından birini borçlanan korelasyonlu bir çift; borç teminatın fiyatını izler.",
+  "Coming soon": "Yakında",
+  "Route swap cost": "Yönlendirilmiş swap maliyeti",
+  "min {amount}": "en az {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "GHO borçlanan döngüler, yönlendirilmiş swap'lar devreye girince açılır.",
+  "Filter by chain": "Zincire göre filtrele",
+  "GHO Savings": "GHO Birikimi",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Aave V4'te LP teminatlı GHO borçlanmasından faiz kazanın; Aave ile uyumlu.",
 }
 
 export default dict

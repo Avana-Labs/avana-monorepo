@@ -54,22 +54,12 @@ for (const width of [390, 1280]) {
     expect(await page.evaluate(() => sessionStorage.getItem("market-row-visible-feedback"))).toBeNull()
   })
 
-  test(`Lend Featured opens different cards after stepping the carousel at ${width}px`, async ({ page }) => {
-    // Reduced motion pauses the marquee, so card positions are stable for clicks.
-    await page.emulateMedia({ reducedMotion: "reduce" })
+  test(`Lend Featured GHO card opens the GHO deposit at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto("/lend", { waitUntil: "domcontentloaded" })
-    const rail = page.getByTestId("lend-featured-rail")
-    const links = rail.getByRole("link")
-    const hrefs = await links.evaluateAll((items) => items.map((item) => item.getAttribute("href")))
-    expect(hrefs.length).toBeGreaterThan(1)
-    await expect(page.getByRole("button", { name: "How it works", exact: true }).first()).toBeEnabled()
-    const track = rail.locator("[style*='translate3d']")
-    const before = await track.getAttribute("style")
-    await page.getByRole("button", { name: "Next featured" }).click()
-    await expect.poll(() => track.getAttribute("style")).not.toBe(before)
-    await links.nth(1).click()
-    await expect(page.getByRole("heading", { name: /^About / }).first()).toBeVisible()
-    expect(new URL(page.url()).pathname).toBe(hrefs[1])
+    const card = page.getByTestId("lend-featured-gho")
+    await expect(card.getByRole("heading", { name: "GHO Savings" })).toBeVisible()
+    const deposit = card.getByRole("link", { name: "Deposit", exact: true })
+    expect(await deposit.getAttribute("href")).toContain("/actions/lend/deposit")
   })
 }

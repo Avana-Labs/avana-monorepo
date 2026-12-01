@@ -29,6 +29,7 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
   const maxLeverage = resolveLoopMarketDisplayMaxLeverage(market.maxLeverage)
   return {
     href: loopMarketHref(market),
+    category: market.category ?? null,
     protocol: market.pairLabel,
     protocolIconSymbol: loopCollateralIconSymbol(market),
     token0Symbol: market.token0.symbol,
@@ -36,6 +37,7 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     fee: market.feeMode,
     asset: market.debt.symbol,
     borrowApy: pct(market.debt.borrowApy),
+    swapFeeApr: pct(market.swapFeeApr),
     assetName: formatTokenDisplaySymbol(market.debt.symbol),
     kind: "Loop",
     apy: pct(market.netApyAtMax),

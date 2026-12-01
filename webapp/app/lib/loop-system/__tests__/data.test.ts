@@ -7,6 +7,7 @@ import {
   loopMarketSlug,
   parseLoopMarketSlug,
   loopMarketsFromRows,
+  defaultLoopDebtMarket,
   loopMaxLeverageFromLtv,
   loopPositionCashflowUsd,
   type ServerLoopMarketDetail,
@@ -48,8 +49,15 @@ const row: ServerLoopMarketRow = {
 describe("loop markets from services/convex", () => {
   it("borrows the cheapest pool-token reserve and derives leverage and net APY", () => {
     const markets = loopMarketsFromRow(row)
-    // One Loop market per pool token the market lends; GHO is not a pool token, so it gives none.
-    expect(markets.map((entry) => entry.id)).toEqual(["v4-usdc-usdt--usdt", "v4-usdc-usdt--usdc"])
+    // One Loop market per pool token the market lends, plus GHO (routed into both tokens).
+    expect(markets.map((entry) => entry.id)).toEqual(["v4-usdc-usdt--gho", "v4-usdc-usdt--usdt", "v4-usdc-usdt--usdc"])
+    const gho = markets.find((entry) => entry.debt.symbol === "GHO")!
+    expect(gho).toMatchObject({ debtRouted: true, category: "stable" })
+    expect(gho.debt).toMatchObject({ reserveId: "9", decimals: 18 })
+    expect(markets.find((entry) => entry.debt.symbol === "USDT")).toMatchObject({
+      debtRouted: false,
+      category: "smart",
+    })
     const market = markets.find((entry) => entry.debt.symbol === "USDC")!
     expect(market.debt).toMatchObject({ reserveId: "2", symbol: "USDC", decimals: 6, borrowApy: 0.05 })
     expect(market.poolSlug).toBe("v4-usdc-usdt")
@@ -76,7 +84,11 @@ describe("loop markets from services/convex", () => {
       band: { lower: -887272, upper: 887272 },
     }
     const markets = loopMarketsFromRows([row, full])
-    expect(markets.map((entry) => entry.id)).toEqual(["v4-usdc-usdt-full--usdt", "v4-usdc-usdt-full--usdc"])
+    expect(markets.map((entry) => entry.id)).toEqual([
+      "v4-usdc-usdt-full--gho",
+      "v4-usdc-usdt-full--usdt",
+      "v4-usdc-usdt-full--usdc",
+    ])
     const usdc = markets.find((entry) => entry.debt.symbol === "USDC")!
     expect(usdc.bands.map((band) => band.marketId)).toEqual(["8", "7"])
     expect(usdc.marketId).toBe("8")
@@ -86,24 +98,29 @@ describe("loop markets from services/convex", () => {
     expect(usdc.tvlUsd).toBe(1_400_000)
   })
 
-  it("leaves out a market with no pool-token debt reserve", () => {
-    // A second band of the same pool whose Spoke lends no pool token adds no market of its own.
+  it("leaves out a debt reserve that is neither a pool token nor GHO", () => {
+    // A second band of the same pool whose Spoke lends only another asset adds no market of its own.
     const noDebt = {
       ...row,
       slug: `${row.slug}-band`,
       marketId: String(Number(row.marketId) + 1),
-      borrow: [{ reserveId: "9", asset: GHO, symbol: "GHO", borrowApyPct: 1 }],
+      borrow: [{ reserveId: "11", asset: `0x${"0".repeat(38)}d1`, symbol: "DAI", borrowApyPct: 1 }],
     }
     expect(loopMarketsFromRow(noDebt)).toEqual([])
-    expect(loopMarketsFromRows([noDebt, row])).toHaveLength(2)
+    expect(loopMarketsFromRows([noDebt, row])).toHaveLength(3)
     expect(loopMarketsFromRows([noDebt, row]).every((market) => market.bands.length === 1)).toBe(true)
   })
 
+  it("defaults the debt to GHO where the pool offers it", () => {
+    expect(defaultLoopDebtMarket(loopMarketsFromRow(row))?.debt.symbol).toBe("GHO")
+    expect(defaultLoopDebtMarket(loopMarketsFromRow({ ...row, borrow: row.borrow.slice(1) }))?.debt.symbol).toBe("USDT")
+  })
+
   it("takes the pool and debt figures from the Borrow data", () => {
-    const [usdt] = loopMarketsFromRow(row, {
+    const usdt = loopMarketsFromRow(row, {
       pool: { tvlUsd: 2_000_000, spoke: "spoke-a" },
       assets: [{ symbol: "USDT", borrowApr: 4, availableUsd: 750_000, utilization: 60, spokeId: "spoke-a" }],
-    })
+    }).find((entry) => entry.debt.symbol === "USDT")
     expect(usdt).toMatchObject({ tvlUsd: 2_000_000, availableLiquidityUsd: 750_000, utilizationPct: 60 })
     expect(usdt!.debt.borrowApy).toBeCloseTo(0.04, 9)
   })

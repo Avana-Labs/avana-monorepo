@@ -1913,6 +1913,20 @@ const dict: TranslationDictionary = {
   "Paused": "متوقف مؤقتًا",
   "Pledged NFT {id}": "NFT مرهون {id}",
   "Unpledged LP · {value}": "LP غير مرهون · {value}",
+  "All chains": "كل السلاسل",
+  "Loop categories": "فئات الحلقات",
+  "Stable Loops": "حلقات مستقرة",
+  "Blue-chip Loops": "حلقات الأصول الكبرى",
+  "A stable-pair LP as collateral, borrowing GHO.": "LP لزوج مستقر كضمان، مع اقتراض GHO.",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "LP لزوج ETH أو BTC كضمان، مع اقتراض GHO.",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "زوج مترابط يقترض أحد رمزيه، فيتبع الدين سعر الضمان.",
+  "Coming soon": "قريبًا",
+  "Route swap cost": "تكلفة المبادلات الموجّهة",
+  "min {amount}": "الحد الأدنى {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "تُفتح الحلقات التي تقترض GHO عند تفعيل المبادلات الموجّهة.",
+  "Filter by chain": "التصفية حسب السلسلة",
+  "GHO Savings": "مدخرات GHO",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "اكسب فائدة من اقتراض GHO المضمون بمراكز LP على Aave V4، بما يتوافق مع Aave.",
 }
 
 export default dict

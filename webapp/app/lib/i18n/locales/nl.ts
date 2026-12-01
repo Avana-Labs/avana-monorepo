@@ -1952,6 +1952,20 @@ const dict: TranslationDictionary = {
   "Paused": "Gepauzeerd",
   "Pledged NFT {id}": "Ingezette NFT {id}",
   "Unpledged LP · {value}": "Niet-ingezette LP · {value}",
+  "All chains": "Alle chains",
+  "Loop categories": "Loopcategorieën",
+  "Stable Loops": "Stabiele loops",
+  "Blue-chip Loops": "Blue-chip-loops",
+  "A stable-pair LP as collateral, borrowing GHO.": "Een LP van een stabiel paar als onderpand, leent GHO.",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "Een LP van een ETH- of BTC-paar als onderpand, leent GHO.",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "Een gecorreleerd paar leent een van zijn eigen tokens, zodat de schuld de prijs van het onderpand volgt.",
+  "Coming soon": "Binnenkort",
+  "Route swap cost": "Kosten van gerouteerde swaps",
+  "min {amount}": "min. {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "Loops die GHO lenen openen zodra gerouteerde swaps live zijn.",
+  "Filter by chain": "Filteren op chain",
+  "GHO Savings": "GHO-sparen",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Verdien rente op door LP's gedekte GHO-leningen op Aave V4, in lijn met Aave.",
 }
 
 export default dict

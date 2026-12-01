@@ -1,4 +1,5 @@
 import type { Address, Hex } from "viem"
+import { LOOP_ROUTED_DEBT_SYMBOL, loopCategoryOf } from "./categories"
 import type {
   LoopCashflow,
   LoopMarketDetail as ServerLoopMarketDetail,
@@ -83,6 +84,9 @@ export function parseLoopMarketSlug(slug: string): { poolSlug: string; debtSymbo
  * debt figures come from the Borrow data when given; `loop.markets` adds only the hook, the fee type and the swap-fee
  * APR without donations.
  */
+/** GHO's decimals (the reserve row names the asset and symbol only). */
+const LOOP_ROUTED_DEBT_DECIMALS = 18
+
 export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowData = {}): LoopMarket[] {
   const tokens = row.pair.tokens.map(lower)
   const token = (index: 0 | 1) => ({
@@ -97,9 +101,19 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
   const seen = new Set<number>()
   return row.borrow.flatMap((reserve): LoopMarket[] => {
     const index = reserve.asset ? tokens.indexOf(lower(reserve.asset)) : -1
-    if (index < 0 || seen.has(index)) return []
-    seen.add(index)
-    const debtToken = token(index === 0 ? 0 : 1)
+    // GHO is not a pool token: the executor routes it into both tokens (multi-hop swaps).
+    const routed = index < 0 && Boolean(reserve.asset) && reserve.symbol?.toUpperCase() === LOOP_ROUTED_DEBT_SYMBOL
+    const slot = routed ? -1 : index
+    if ((index < 0 && !routed) || seen.has(slot)) return []
+    seen.add(slot)
+    const debtToken = routed
+      ? {
+          address: reserve.asset as Address,
+          symbol: LOOP_ROUTED_DEBT_SYMBOL,
+          decimals: LOOP_ROUTED_DEBT_DECIMALS,
+          priceUsd: null,
+        }
+      : token(index === 0 ? 0 : 1)
     const asset = borrow.assets?.find(
       (entry) =>
         lower(entry.symbol) === lower(debtToken.symbol) &&
@@ -119,6 +133,8 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         token0: token(0),
         token1: token(1),
         debt: { ...debtToken, reserveId: reserve.reserveId, borrowApy },
+        debtRouted: routed,
+        category: loopCategoryOf([row.pair.symbols[0], row.pair.symbols[1]], debtToken.symbol),
         feeMode: loopFeeModeOf(row.feeType),
         bands: [
           {
@@ -258,4 +274,11 @@ export function loopPositionCashflowUsd(
     projectedInterestApyPct: interest?.projectedApyPct ?? null,
     since: view.position.pledgedAt,
   }
+}
+
+/** The debt a pool's Loop defaults to: GHO where the pool offers it, else its first debt market. */
+export function defaultLoopDebtMarket<Market extends { debt: { symbol: string } }>(
+  markets: readonly Market[],
+): Market | null {
+  return markets.find((market) => market.debt.symbol.toUpperCase() === LOOP_ROUTED_DEBT_SYMBOL) ?? markets[0] ?? null
 }

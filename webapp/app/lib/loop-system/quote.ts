@@ -47,8 +47,19 @@ export type LoopLimits = {
   deadline: number
 }
 
+/**
+ * One swap leg of a routed-debt step (GHO): part of the borrowed debt swapped into one pool token through a multi-hop
+ * route, with its own signed minimum. The executor's route paths are added when its ABI lands.
+ */
+export type LoopRouteLeg = { token: 0 | 1; amountIn: bigint; estAmountOut: bigint; minAmountOut: bigint }
+
 /** A planned step with the quote's own estimates, kept for tightening after the simulation. */
-export type PlannedLoopStep = LoopStep & { estSwapOut: bigint; estLiquidityAdded: bigint }
+export type PlannedLoopStep = LoopStep & {
+  estSwapOut: bigint
+  estLiquidityAdded: bigint
+  /** Routed debt only: the two legs that turn the borrow into both pool tokens. */
+  legs?: [LoopRouteLeg, LoopRouteLeg]
+}
 
 export type LoopPositionInput = {
   liquidity: bigint
@@ -803,3 +814,43 @@ export function tightenUnwindParams(
 }
 
 export { fromUnits as loopUnitsToAmount, toUnits as loopAmountToUnits }
+
+/** Inputs of a routed-debt top-up: the borrow, the NFT's range at the pool price, and the tokens' USD prices. */
+export type RoutedTopUpInput = {
+  borrowAmount: bigint
+  sqrtPriceX96: bigint
+  tickLower: number
+  tickUpper: number
+  debt: { usd: number; decimals: number }
+  token0: { usd: number; decimals: number }
+  token1: { usd: number; decimals: number }
+  /** The routes' expected cost (LP fees and price impact over every hop), bps of the amount in. */
+  routeCostBps: number
+  slippageBps: number
+}
+
+/**
+ * Splits a routed borrow (GHO) into the two legs the NFT's token ratio needs at the pool price, each with its expected
+ * output after the route cost and the minimum the slippage allows, and the route cost in USD. Pure.
+ */
+export function planRoutedTopUp(input: RoutedTopUpInput) {
+  const sqrtPrice = sqrtPriceOf(input.sqrtPriceX96)
+  const per = amountsPerLiquidity(sqrtPrice, input.tickLower, input.tickUpper)
+  const unitUsd = (token: { usd: number; decimals: number }) => token.usd / 10 ** token.decimals
+  const value0 = per.amount0 * unitUsd(input.token0)
+  const value1 = per.amount1 * unitUsd(input.token1)
+  const share0 = value0 + value1 > 0 ? value0 / (value0 + value1) : 0.5
+  const amountIn0 = BigInt(Math.floor(Number(input.borrowAmount) * share0))
+  const amountIn1 = input.borrowAmount - amountIn0
+  const debtUnitUsd = unitUsd(input.debt)
+  const keep = 1 - input.routeCostBps / 10_000
+  const leg = (token: 0 | 1, amountIn: bigint): LoopRouteLeg => {
+    const outUnitUsd = unitUsd(token === 0 ? input.token0 : input.token1)
+    const est = outUnitUsd > 0 ? (Number(amountIn) * debtUnitUsd * keep) / outUnitUsd : 0
+    const estAmountOut = est > 0 && Number.isFinite(est) ? BigInt(Math.floor(est)) : 0n
+    const minAmountOut = (estAmountOut * BigInt(10_000 - input.slippageBps)) / 10_000n
+    return { token, amountIn, estAmountOut, minAmountOut }
+  }
+  const legs: [LoopRouteLeg, LoopRouteLeg] = [leg(0, amountIn0), leg(1, amountIn1)]
+  return { legs, routeCostUsd: Number(input.borrowAmount) * debtUnitUsd * (input.routeCostBps / 10_000) }
+}

@@ -1,5 +1,5 @@
 import type { LendAssetGroup, LendFeaturedAsset, LendFeaturedAssetId } from "@/app/lib/data/lend-rows"
-import type { LendFeaturedSnapshot } from "@/app/lib/lend-system/read-model"
+import type { LendFeaturedGho, LendFeaturedSnapshot } from "@/app/lib/lend-system/read-model"
 
 export type LendMarket = {
   symbol: string
@@ -23,5 +23,7 @@ export type LendPageData = {
   featuredAssets: Readonly<Record<string, LendFeaturedAsset>>
   featuredSequence: ReadonlyArray<LendFeaturedAssetId>
   featuredSnapshots: ReadonlyArray<LendFeaturedSnapshot>
+  /** The featured GHO card; null when GHO is not listed. */
+  featuredGho?: LendFeaturedGho | null
   assetGroups: ReadonlyArray<LendAssetGroup>
 }

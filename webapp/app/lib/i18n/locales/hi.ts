@@ -1937,6 +1937,20 @@ const dict: TranslationDictionary = {
   "Paused": "रोका गया",
   "Pledged NFT {id}": "गिरवी NFT {id}",
   "Unpledged LP · {value}": "बिना गिरवी LP · {value}",
+  "All chains": "सभी चेन",
+  "Loop categories": "लूप श्रेणियाँ",
+  "Stable Loops": "स्थिर लूप",
+  "Blue-chip Loops": "ब्लू-चिप लूप",
+  "A stable-pair LP as collateral, borrowing GHO.": "कोलैटरल के रूप में स्थिर जोड़ी का LP, GHO उधार।",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "कोलैटरल के रूप में ETH या BTC जोड़ी का LP, GHO उधार।",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "एक सहसंबद्ध जोड़ी अपने ही टोकन में से एक उधार लेती है, इसलिए कर्ज़ कोलैटरल की कीमत के साथ चलता है।",
+  "Coming soon": "जल्द आ रहा है",
+  "Route swap cost": "रूटेड स्वैप लागत",
+  "min {amount}": "न्यूनतम {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "GHO उधार लेने वाले लूप रूटेड स्वैप शुरू होने पर खुलेंगे।",
+  "Filter by chain": "चेन के अनुसार फ़िल्टर करें",
+  "GHO Savings": "GHO बचत",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Aave V4 पर LP-समर्थित GHO उधार से ब्याज कमाएँ, Aave के अनुरूप।",
 }
 
 export default dict

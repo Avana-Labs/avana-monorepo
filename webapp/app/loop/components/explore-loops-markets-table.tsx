@@ -1,152 +1,50 @@
 "use client"
 
 import * as React from "react"
-import { ActionIcon } from "@/app/components/action-icon"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
-import {
-  DesktopTableSurface,
-  HoverActionGroup,
-  ScrollableTable,
-  SortHeaderButton,
-} from "@/app/components/market-table-primitives"
+import { useSearchParams } from "next/navigation"
+import { ChevronDown, Search } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
-import {
-  TOKEN_ICON_TABLE_PAIR_WIDTH_PX,
-  TOKEN_ICON_TABLE_PX,
-  TOKEN_ICON_TRENDING_PX,
-  pairedLoopBorrowPx,
-  pairedLoopContainerWidthPx,
-} from "@/app/lib/token-icon-sizes"
-import { actionPagePath } from "@/app/lib/action-system/contracts"
-import type { LoopPageData } from "@/app/lib/loop-system/types"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { CarouselArrowButtons } from "@/app/components/carousel-arrow-buttons"
 import { HowItWorks } from "@/app/components/how-it-works"
-import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
-import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
-import { MarketFiltersBar, MarketFiltersEmptyState } from "@/app/lib/ui/market-filters"
-import { categorizeMarket } from "@/app/lib/markets/category"
-import {
-  EMPTY_MARKET_FILTERS,
-  LOOP_MARKET_OPTIONS,
-  activeFilterCount,
-  buildAssetOptions,
-  loopFilterItem,
-  matchesMarketFilters,
-  type FilterableItem,
-  type MarketFilterState,
-} from "@/app/lib/markets/filters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import {
-  formatLoopPairLabel,
-  translateLoopBorrowLabel,
-  translateLoopSupplyLabel,
-} from "@/app/lib/loop-system/market-labels"
+import { CHAIN_OPTIONS, chainFilterId } from "@/app/lib/markets/filters"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
+import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
+import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import { cn } from "@/lib/utils"
 
-const isLoopCategory = (value: string) => LOOP_MARKET_OPTIONS.some((option) => option.id === value)
+type LoopRow = LoopPageData["rows"][number]
+type LoopTab = "all" | LoopCategory
+type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "borrowApy" | "swapFeeApr"
 
-// Loop markets are grouped by their pool's family, mirroring the Lend page's grouped asset tables
-// (Stablecoins → Ethereum → Bitcoin → Other). A pool is a family when its token standing for the
-// pledged NFT is; Utility and Smart collateral both fall into "Other Assets".
-type LoopGroupKey = "forex" | "eth" | "btc" | "other"
+const isLoopCategory = (value: string): value is LoopCategory =>
+  LOOP_CATEGORIES.some((category) => category.id === value)
 
-const LOOP_GROUP_ORDER: Array<{ key: LoopGroupKey; title: string }> = [
-  { key: "forex", title: "Stablecoins" },
-  { key: "eth", title: "Ethereum-Based" },
-  { key: "btc", title: "Bitcoin Based" },
-  { key: "other", title: "Other Assets" },
-]
+type Translate = (key: string) => string
 
-function loopGroupLabel(t: (key: string) => string, title: string) {
-  // "Stablecoins" keeps its English form in some locales by design: an existing key, looked up as is.
-  if (title === "Stablecoins") return t(title)
-  if (title === "Ethereum-Based") return t("Ethereum-Based")
-  if (title === "Bitcoin Based") return t("Bitcoin Based")
-  return t("Other Assets")
+/** Literal keys, so the locale tests cover every tab and category label. */
+function loopCategoryLabel(t: Translate, category: LoopCategory) {
+  switch (category) {
+    case "stable":
+      return t("Stable Loops")
+    case "blue-chip":
+      return t("Blue-chip Loops")
+    default:
+      return t("Smart Loops")
+  }
 }
 
-function loopGroupKey(collateralSymbol: string): LoopGroupKey {
-  const category = categorizeMarket(collateralSymbol)
-  return category === "forex" || category === "eth" || category === "btc" ? category : "other"
-}
-
-/**
- * Sort rows into the collateral-family order the table groups them by (stable within a family).
- * Progressive reveal slices BEFORE grouping; an unordered slice would add newly revealed rows to
- * groups above the viewport and push what the reader is looking at down the page.
- */
-export function orderLoopRowsByGroup<Row extends { protocolIconSymbol: string }>(rows: readonly Row[]): Row[] {
-  const rank = new Map(LOOP_GROUP_ORDER.map((group, index) => [group.key, index]))
-  return rows
-    .map((row, index) => ({
-      row,
-      index,
-      rank: rank.get(loopGroupKey(row.protocolIconSymbol)) ?? LOOP_GROUP_ORDER.length,
-    }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map((entry) => entry.row)
-}
-
-// Pure, row-only — hoisted out of the component so it isn't reallocated every render and
-// can be memoised per `rows` instead of recomputed for every row on every keystroke.
-function buildLoopSearchText(row: LoopPageData["rows"][number]): string {
-  return [
-    row.protocol,
-    row.asset,
-    row.kind,
-    row.apy,
-    row.apyLabel,
-    row.partnerRewards ?? "",
-    row.points ?? "",
-    ...(row.rewardRows?.flatMap((reward) => [reward.label, reward.value]) ?? []),
-  ]
-    .join(" ")
-    .toLowerCase()
-}
-
-import {
-  TABLE_ACTION_BUTTON,
-  TABLE_BODY_ROW,
-  TABLE_CELL_INDEX,
-  TABLE_CELL_NUMERIC,
-  TABLE_CELL_PADDING,
-  TABLE_CELL_PADDING_LEADING,
-  TABLE_CELL_PADDING_TRAILING,
-  TABLE_CELL_PRIMARY,
-  TABLE_CELL_SECONDARY,
-  TABLE_HEADER_CELL,
-  TABLE_HEADER_ROW,
-  TABLE_INDEX_PHONE_HIDDEN,
-  TABLE_ROW_HOVER_BG,
-  TABLE_ROW_HOVER_RIGHT,
-  tableColumnLayout,
-  tableStickyCell,
-} from "@/app/lib/ui/table-row-hover"
-
-type LoopSortKey = "protocol" | "asset" | "apy" | "rewards" | "borrowApy" | "capacityFilled" | "points"
-
-function formatTrendingLeverageLabel(maxLeverageLabel: string) {
-  const match = maxLeverageLabel.trim().match(/^([\d.]+)x$/i)
-  if (!match) return maxLeverageLabel.toUpperCase()
-  const value = Number.parseFloat(match[1] ?? "")
-  if (!Number.isFinite(value)) return maxLeverageLabel.toUpperCase()
-  const compact = Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, "")
-  return `${compact}X`
-}
-
-function resolveMarketIdFromHref(href: string) {
-  return href.split("/").pop() ?? ""
-}
-
-type ExploreLoopsMarketsTableProps = {
-  rows: LoopPageData["rows"]
-  trendingSnapshots: LoopPageData["trendingSnapshots"]
-  pageSize: LoopPageData["pageSize"]
+function loopCategoryDescription(t: Translate, category: LoopCategory) {
+  switch (category) {
+    case "stable":
+      return t("A stable-pair LP as collateral, borrowing GHO.")
+    case "blue-chip":
+      return t("An ETH or BTC pair LP as collateral, borrowing GHO.")
+    default:
+      return t("A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.")
+  }
 }
 
 export function isNegativeLoopApy(apy?: string) {
@@ -155,167 +53,226 @@ export function isNegativeLoopApy(apy?: string) {
   return Number.isFinite(value) && value < 0
 }
 
-export function ExploreLoopsMarketsTable({ pageSize, rows, trendingSnapshots }: ExploreLoopsMarketsTableProps) {
+const numeric = (value?: string) => {
+  if (!value) return Number.NEGATIVE_INFINITY
+  const parsed = Number.parseFloat(value.replace(/[^0-9.-]/g, ""))
+  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY
+}
+
+function searchTextOf(row: LoopRow) {
+  return [row.protocol, row.asset, row.assetName, row.token0Symbol, row.token1Symbol].join(" ").toLowerCase()
+}
+
+type ExploreLoopsMarketsTableProps = {
+  rows: LoopPageData["rows"]
+  /** Not shown: the category tabs replace the Trending carousel. */
+  trendingSnapshots?: LoopPageData["trendingSnapshots"]
+  pageSize: LoopPageData["pageSize"]
+}
+
+/**
+ * The Loop markets: one table under category tabs (All, Stable, Blue-chip, Smart), with search and a chain filter on
+ * the right. Each row links to the market's page, where the user loops.
+ */
+export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarketsTableProps) {
   const { t } = useTranslation()
   const searchParams = useSearchParams()
-  // Deep links (e.g. the header mega-menu's "View all") can preselect a category via ?category=.
-  const [filters, setFilters] = React.useState<MarketFilterState>(() => {
-    const param = searchParams?.get("category")
-    return { ...EMPTY_MARKET_FILTERS, markets: param && isLoopCategory(param) ? [param] : [] }
-  })
-  const [search, setSearch] = React.useState("")
-  const searchQuery = search.trim().toLowerCase()
-
-  // Keep the Markets filter in sync with the URL when a header mega-menu "View all" changes the
-  // category on this same page; the #markets hash on the link handles scrolling to this table.
-  const categoryParam = searchParams?.get("category")
+  // Deep links can preselect a tab via ?category=.
+  const categoryParam = searchParams?.get("category") ?? ""
+  const [tab, setTab] = React.useState<LoopTab>(isLoopCategory(categoryParam) ? categoryParam : "all")
   React.useEffect(() => {
-    if (categoryParam && isLoopCategory(categoryParam)) {
-      setFilters((current) => ({ ...current, markets: [categoryParam] }))
-    }
+    if (isLoopCategory(categoryParam)) setTab(categoryParam)
   }, [categoryParam])
+  const [search, setSearch] = React.useState("")
+  const [chain, setChain] = React.useState("all")
+  const [sortKey, setSortKey] = React.useState<LoopSortKey>("apy")
+  const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("desc")
+  const query = search.trim().toLowerCase()
 
-  const filterItemByRow = React.useMemo(() => {
-    const map = new Map<(typeof rows)[number], FilterableItem>()
-    for (const row of rows) map.set(row, loopFilterItem(row))
-    return map
+  const chainOptions = React.useMemo(() => {
+    const present = new Set(rows.map((row) => chainFilterId(row.chainId)).filter(Boolean))
+    return CHAIN_OPTIONS.filter((option) => present.has(option.id))
   }, [rows])
-  const filterItems = React.useMemo(() => [...filterItemByRow.values()], [filterItemByRow])
-  const assetOptions = React.useMemo(
+  const tabs = React.useMemo(
     () =>
-      buildAssetOptions(
-        rows.flatMap((row) => [
-          ...row.protocol.split("/").map((leg) => ({ symbol: leg.trim() })),
-          { symbol: row.asset, name: row.assetName },
-        ]),
+      (["all", ...LOOP_CATEGORIES.map((category) => category.id)] as LoopTab[]).filter(
+        (id) => id === "all" || rows.some((row) => row.category === id),
       ),
     [rows],
   )
 
-  // Compute each row's searchable text ONCE per `rows` change (keyed by row identity),
-  // instead of rebuilding it for every row on every keystroke.
-  const searchTextByRow = React.useMemo(() => {
-    const map = new Map<(typeof rows)[number], string>()
-    for (const row of rows) map.set(row, buildLoopSearchText(row))
-    return map
-  }, [rows])
+  const filteredRows = React.useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          (tab === "all" || row.category === tab) &&
+          (chain === "all" || chainFilterId(row.chainId) === chain) &&
+          (query.length === 0 || searchTextOf(row).includes(query)),
+      ),
+    [chain, query, rows, tab],
+  )
 
-  // Facet filter — recomputes only when the filters (or rows) change, so typing in search
-  // doesn't re-run it. No active facet short-circuits to the full list.
-  const categoryFilteredRows = React.useMemo(() => {
-    if (activeFilterCount(filters) === 0) return rows
-    return rows.filter((row) => {
-      const item = filterItemByRow.get(row)
-      return item ? matchesMarketFilters(item, filters) : false
+  const sortedRows = React.useMemo(() => {
+    const direction = sortDirection === "asc" ? 1 : -1
+    return [...filteredRows].sort((a, b) => {
+      switch (sortKey) {
+        case "protocol":
+          return a.protocol.localeCompare(b.protocol) * direction
+        case "asset":
+          return a.asset.localeCompare(b.asset) * direction
+        case "leverage":
+          return (numeric(a.partnerRewards) - numeric(b.partnerRewards)) * direction
+        case "borrowApy":
+          return (numeric(a.borrowApy) - numeric(b.borrowApy)) * direction
+        case "swapFeeApr":
+          return (numeric(a.swapFeeApr) - numeric(b.swapFeeApr)) * direction
+        case "apy":
+        default:
+          return (numeric(a.apy) - numeric(b.apy)) * direction
+      }
     })
-  }, [filters, filterItemByRow, rows])
+  }, [filteredRows, sortDirection, sortKey])
 
-  // Search filter runs over the already-category-filtered set using the precomputed text —
-  // the only work a keystroke triggers now.
-  const filteredRows = React.useMemo(() => {
-    if (searchQuery.length === 0) return categoryFilteredRows
-    return categoryFilteredRows.filter((row) => (searchTextByRow.get(row) ?? "").includes(searchQuery))
-  }, [categoryFilteredRows, searchQuery, searchTextByRow])
-
-  const effectivePageSize = Math.max(1, pageSize || 12)
-
-  // Reveal rows on scroll instead of paginating: only the first chunk renders up
-  // front, then the sentinel eases in the rest as the user scrolls down.
   const { visibleCount, hasMore, isRevealing, sentinelRef } = useProgressiveReveal({
-    total: filteredRows.length,
-    chunkSize: effectivePageSize,
-    resetKey: `${JSON.stringify(filters)}|${searchQuery}`,
+    total: sortedRows.length,
+    chunkSize: Math.max(1, pageSize || 12),
+    resetKey: `${tab}|${chain}|${query}|${sortKey}|${sortDirection}`,
   })
-  const orderedRows = React.useMemo(() => orderLoopRowsByGroup(filteredRows), [filteredRows])
-  const revealedRows = React.useMemo(() => orderedRows.slice(0, visibleCount), [orderedRows, visibleCount])
+  const visibleRows = sortedRows.slice(0, visibleCount)
 
-  // Bucket the revealed rows into the ordered collateral-family groups, dropping
-  // any empty group — the same grouped-table treatment the Lend page uses.
-  const groupedSections = React.useMemo(() => {
-    const buckets: Record<LoopGroupKey, Array<LoopPageData["rows"][number]>> = {
-      forex: [],
-      eth: [],
-      btc: [],
-      other: [],
+  const toggleSort = (key: LoopSortKey) => {
+    if (key === sortKey) {
+      setSortDirection((current) => (current === "asc" ? "desc" : "asc"))
+      return
     }
-    for (const row of revealedRows) buckets[loopGroupKey(row.protocolIconSymbol)].push(row)
-    return LOOP_GROUP_ORDER.map((group) => ({ title: group.title, rows: buckets[group.key] })).filter(
-      (group) => group.rows.length > 0,
-    )
-  }, [revealedRows])
-
-  const carouselRef = React.useRef<HighlightCarouselHandle>(null)
+    setSortKey(key)
+    setSortDirection(key === "protocol" || key === "asset" ? "asc" : "desc")
+  }
+  const header = (key: LoopSortKey, label: string, className?: string) => (
+    <th
+      className={cn("h-11 px-3 font-normal", className)}
+      aria-sort={sortKey === key ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button
+        type="button"
+        onClick={() => toggleSort(key)}
+        className={cn(
+          "inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
+          sortKey === key && "text-foreground",
+        )}
+      >
+        {label}
+        {sortKey === key ? (
+          <span aria-hidden className="text-[11px]">
+            {sortDirection === "asc" ? "↑" : "↓"}
+          </span>
+        ) : null}
+      </button>
+    </th>
+  )
 
   return (
-    <section id="markets" className="mt-7 scroll-mt-24">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="mt-1 text-[22px] font-normal tracking-[-0.01em] text-foreground md:text-[24px]">
-          {t("Trending")}
-        </h2>
-        <div className="flex items-center gap-2.5">
+    <section id="markets" className="mt-10 scroll-mt-24">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("Loop categories")}>
+          {tabs.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={cn(
+                "whitespace-nowrap rounded-full px-3.5 py-1.5 text-[15px] transition-colors",
+                tab === id ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {id === "all" ? t("All") : loopCategoryLabel(t, id)}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
           <HowItWorks topic="loop" className="hidden md:inline-flex" />
-          <CarouselArrowButtons
-            canPrev
-            canNext
-            onPrev={() => carouselRef.current?.step(-1)}
-            onNext={() => carouselRef.current?.step(1)}
-            prevLabel={t("Previous trending")}
-            nextLabel={t("Next trending")}
-          />
+          <label className="relative flex h-9 items-center">
+            <span className="sr-only">{t("Search loops")}</span>
+            <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t("Search loops")}
+              className="h-9 w-[150px] rounded-full border border-border bg-transparent pl-9 pr-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40 sm:w-[200px]"
+            />
+          </label>
+          {chainOptions.length > 1 ? (
+            <label className="relative flex h-9 items-center">
+              <span className="sr-only">{t("Filter by chain")}</span>
+              <select
+                value={chain}
+                onChange={(event) => setChain(event.target.value)}
+                className="h-9 appearance-none rounded-full border border-border bg-transparent pl-3.5 pr-8 text-[14px] text-foreground outline-none"
+              >
+                <option value="all">{t("All chains")}</option>
+                {chainOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-3 size-4 text-muted-foreground" />
+            </label>
+          ) : null}
         </div>
       </div>
 
-      <HighlightCarousel
-        ref={carouselRef}
-        className="mt-5 h-[104px]"
-        syncKey="loop-trending"
-        // About 12 s per card keeps the scroll at the same unhurried pace however many loops are trending.
-        durationSeconds={Math.max(38, trendingSnapshots.length * 12)}
-        renderSequence={(interactive) =>
-          trendingSnapshots.map((snapshot, index) => (
-            <TrendingLoopCard
-              key={`${interactive ? "a" : "b"}-${snapshot.marketId}-${index}`}
-              snapshot={snapshot}
-              interactive={interactive}
-            />
-          ))
-        }
-      />
+      {tab !== "all" ? (
+        <p className="mt-3 text-[14px] text-muted-foreground">{loopCategoryDescription(t, tab)}</p>
+      ) : null}
 
-      <MarketFiltersBar
-        className="mt-11"
-        items={filterItems}
-        value={filters}
-        onChange={setFilters}
-        marketOptions={LOOP_MARKET_OPTIONS}
-        assetOptions={assetOptions}
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={t("Search loops")}
-      />
-
-      {/* At least one screen tall, so narrowing the filters never shortens the page enough to
-          force the browser to pull the scroll position back. */}
-      <div className="mt-[68px] min-h-[100svh] space-y-14">
-        {groupedSections.length > 0 ? (
-          groupedSections.map((group) => (
-            <div key={group.title} className="space-y-8">
-              <LoopMarketsSection title={group.title} rows={group.rows} />
-              {group.title === "Ethereum-Based" ? (
-                <div className="flex justify-center">
-                  <div className="h-px w-full max-w-[980px] bg-gradient-to-r from-transparent via-border/80 to-transparent dark:via-white/10" />
-                </div>
-              ) : null}
-            </div>
-          ))
+      <div className="mt-5 min-h-[60svh]">
+        {sortedRows.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-[14px] text-muted-foreground">
+            {t("No loops match these filters.")}
+            <button
+              type="button"
+              className="rounded-full border border-border px-3 py-1 text-foreground"
+              onClick={() => {
+                setTab("all")
+                setChain("all")
+                setSearch("")
+              }}
+            >
+              {t("Clear filters")}
+            </button>
+          </div>
         ) : (
-          <MarketFiltersEmptyState
-            message={t("No loops match these filters.")}
-            onClear={() => {
-              setFilters(EMPTY_MARKET_FILTERS)
-              setSearch("")
-            }}
-          />
+          <table className="w-full table-fixed border-collapse text-[15px]">
+            <colgroup>
+              <col className="hidden w-12 sm:table-column" />
+              <col />
+              <col className="w-[110px] sm:w-[150px]" />
+              <col className="w-[84px] sm:w-[110px]" />
+              <col className="w-[84px] sm:w-[110px]" />
+              <col className="hidden w-[110px] md:table-column" />
+              <col className="hidden w-[130px] lg:table-column" />
+            </colgroup>
+            <thead>
+              <tr className="rounded-lg bg-muted/50 text-left text-[14px] text-muted-foreground">
+                <th className="hidden h-11 rounded-l-lg pl-4 pr-2 font-normal sm:table-cell">#</th>
+                {header("protocol", t("Collateral"), "rounded-l-lg sm:rounded-none")}
+                {header("asset", t("Debt"))}
+                {header("leverage", t("Leverage"), "text-right")}
+                {header("apy", t("Net APY"), "text-right max-md:rounded-r-lg")}
+                {header("borrowApy", t("Borrow APY"), "hidden text-right md:table-cell max-lg:rounded-r-lg")}
+                {header("swapFeeApr", t("Swap fee APR"), "hidden rounded-r-lg pr-4 text-right lg:table-cell")}
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRows.map((row, index) => (
+                <LoopTableRow key={row.href} row={row} index={index} />
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
 
@@ -323,357 +280,72 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, trendingSnapshots }: 
         <RevealSentinel
           sentinelRef={sentinelRef}
           active={isRevealing}
-          className="mt-10 flex items-center justify-center py-8"
+          className="mt-6 flex items-center justify-center py-8"
         />
       ) : null}
     </section>
   )
 }
 
-// Fits the 1152px content column like the Borrow table; capacity filled and liquidity stay on the detail page.
-const LOOP_TABLE_LAYOUT = tableColumnLayout([
-  "index",
-  "identity", // Collateral: the LP pair, its band and fee type
-  "compact", // Debt asset
-  "metric", // Max leverage
-  "compact", // Net APY
-  "compact", // Borrow APY
-  "action",
-])
-
-function LoopMarketsSection({ title, rows }: { title: string; rows: LoopPageData["rows"] }) {
+/** One market: every cell links to its page, so the whole row is the link. */
+const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: LoopRow; index: number }) {
   const { t } = useTranslation()
-  const [sortKey, setSortKey] = React.useState<LoopSortKey>("protocol")
-  const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("asc")
-
-  const toggleSort = (nextKey: LoopSortKey) => {
-    if (sortKey === nextKey) {
-      setSortDirection((current) => (current === "asc" ? "desc" : "asc"))
-      return
-    }
-
-    setSortKey(nextKey)
-    setSortDirection(nextKey === "protocol" || nextKey === "asset" ? "asc" : "desc")
-  }
-
-  const sortedRows = React.useMemo(() => {
-    const direction = sortDirection === "asc" ? 1 : -1
-    const parseValue = (value?: string) => {
-      if (!value) return Number.NEGATIVE_INFINITY
-      const numeric = Number.parseFloat(value.replace(/[^0-9.-]/g, ""))
-      return Number.isFinite(numeric) ? numeric : Number.NEGATIVE_INFINITY
-    }
-
-    return [...rows].sort((a, b) => {
-      switch (sortKey) {
-        case "asset":
-          return a.asset.localeCompare(b.asset) * direction
-        case "apy":
-          return (parseValue(a.apy) - parseValue(b.apy)) * direction
-        case "rewards":
-          return (
-            (parseValue(a.rewardRows?.[0]?.value ?? a.partnerRewards) -
-              parseValue(b.rewardRows?.[0]?.value ?? b.partnerRewards)) *
-            direction
-          )
-        case "borrowApy":
-          return (parseValue(a.borrowApy) - parseValue(b.borrowApy)) * direction
-        case "capacityFilled":
-          return ((a.capacityFilledPct ?? -1) - (b.capacityFilledPct ?? -1)) * direction
-        case "points":
-          return (parseValue(a.points) - parseValue(b.points)) * direction
-        case "protocol":
-        default:
-          return a.protocol.localeCompare(b.protocol) * direction
-      }
-    })
-  }, [rows, sortDirection, sortKey])
-
-  const sortHeader = (key: LoopSortKey, label: string, hint?: string) => (
-    <SortHeaderButton label={label} hint={hint} active={sortKey === key} onClick={() => toggleSort(key)} />
-  )
-
-  return (
-    <section className="space-y-5">
-      {/* Sticky like the Lend spoke headers: each group title hangs under the site
-          header while its own table scrolls, then the next group's title takes over. */}
-      <div className="sticky top-16 z-20 flex flex-col gap-3 bg-background py-2 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="text-[22px] font-normal tracking-[-0.01em] text-foreground dark:text-white md:text-[24px]">
-            {loopGroupLabel(t, title)}
-          </h2>
-        </div>
-      </div>
-
-      <DesktopTableSurface className="!rounded-none [contain-intrinsic-size:auto_640px] [content-visibility:auto]">
-        <div>
-          <ScrollableTable layout={LOOP_TABLE_LAYOUT}>
-            <thead>
-              <tr className={TABLE_HEADER_ROW}>
-                <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
-                  {sortHeader(
-                    "protocol",
-                    t("Collateral"),
-                    t("The pool position you pledge and the asset you borrow against it to build leverage."),
-                  )}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader("asset", t("Debt asset"), t("The pool token the loop borrows."))}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader("rewards", t("Max leverage"), t("The maximum leverage available on this loop."))}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader(
-                    "apy",
-                    t("Net APY"),
-                    t(
-                      "Estimated net yield at maximum leverage: swap fees minus borrow costs. Donations are not included.",
-                    ),
-                  )}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader("borrowApy", t("Borrow APY"), t("Annualized cost to borrow the debt asset."))}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
-                  <span className="sr-only">{t("Quick actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody key={`${title}-${sortKey}-${sortDirection}`} className="divide-y divide-border dark:divide-white/6">
-              {sortedRows.map((row, index) => (
-                <LoopTableRow
-                  key={`${row.kind}-${row.protocol}-${row.asset}-${row.href}-${index}`}
-                  row={row}
-                  index={index}
-                />
-              ))}
-              {sortedRows.length === 0 ? (
-                <tr>
-                  <td
-                    className="px-6 py-10 text-[12px] text-muted-foreground dark:text-white/60"
-                    colSpan={LOOP_TABLE_LAYOUT.widths.length}
-                  >
-                    {t("No loops in this category yet.")}
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </ScrollableTable>
-        </div>
-      </DesktopTableSurface>
-    </section>
-  )
-}
-
-// Memoized so an unchanged row doesn't re-render when a sibling row changes (e.g. a
-// re-sort or a keystroke that leaves this row's props identical). Props are stable
-// references (row) plus a primitive index; hooks are read internally.
-const LoopTableRow = React.memo(function LoopTableRow({
-  row,
-  index,
-}: {
-  row: LoopPageData["rows"][number]
-  index: number
-}) {
-  const router = useRouter()
-  const { t } = useTranslation()
-  const hasNegativeApy = isNegativeLoopApy(row.apy)
-
-  return (
-    <tr
-      className={`${TABLE_BODY_ROW} group asset-swap cursor-pointer transition-colors`}
-      onClick={() => router.push(row.href)}
-      style={{ animationDelay: `${index * 40}ms` }}
+  const subline = row.category ? loopCategoryLabel(t, row.category) : loopFeeModeLabel(row.fee, t)
+  const cell = (children: React.ReactNode, className?: string, label?: string) => (
+    <Link
+      href={row.href}
+      prefetch={false}
+      tabIndex={label ? 0 : -1}
+      aria-label={label}
+      className={cn("flex h-[66px] items-center px-3", className)}
     >
-      <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
-        {index + 1}
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
-        <CellLink href={row.href} className="flex min-w-0 items-center gap-3">
-          <PairedLoopIcons collateralSymbol={row.token0Symbol} borrowSymbol={row.token1Symbol} eager={index < 2} />
-          <span className="min-w-0">
-            <span className={cn("block truncate", TABLE_CELL_PRIMARY)}>
-              {formatLoopPairLabel(row.token0Symbol, row.token1Symbol)}
+      {children}
+    </Link>
+  )
+  const negative = isNegativeLoopApy(row.apy)
+  return (
+    <tr className="group cursor-pointer transition-colors hover:bg-muted/40">
+      <td className="hidden p-0 text-muted-foreground sm:table-cell">{cell(index + 1, "pl-4 pr-2")}</td>
+      <td className="p-0">
+        {cell(
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex shrink-0 items-center">
+              <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
+              <TokenIcon
+                symbol={row.token1Symbol}
+                size="md"
+                eager={index < 4}
+                className="-ml-2 ring-2 ring-background"
+              />
             </span>
-            <span className={cn("block truncate", TABLE_CELL_SECONDARY)}>{loopFeeModeLabel(row.fee, t)}</span>
-          </span>
-        </CellLink>
+            <span className="min-w-0">
+              <span className="block truncate text-foreground">{row.protocol}</span>
+              <span className="block truncate text-[13px] text-muted-foreground">{subline}</span>
+            </span>
+          </span>,
+          undefined,
+          `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
+        )}
       </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CellLink href={row.href} className="flex min-w-0 items-center gap-2">
-          <TokenIcon symbol={row.asset} size="md" eager={index < 2} />
-          <span className={cn("whitespace-nowrap", TABLE_CELL_PRIMARY)}>{formatTokenDisplaySymbol(row.asset)}</span>
-        </CellLink>
+      <td className="p-0">
+        {cell(
+          <span className="flex min-w-0 items-center gap-2">
+            <TokenIcon symbol={row.asset} size="md" eager={index < 4} />
+            <span className="truncate text-foreground">{formatTokenDisplaySymbol(row.asset)}</span>
+          </span>,
+        )}
       </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CellLink href={row.href} className={cn("block font-data", TABLE_CELL_NUMERIC)}>
-          {row.rewardRows?.[0]?.value ?? row.partnerRewards ?? "—"}
-        </CellLink>
+      <td className="p-0 text-right tabular-nums">{cell(row.partnerRewards ?? "—", "justify-end")}</td>
+      <td className="p-0 text-right tabular-nums">
+        {cell(
+          <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>,
+          "justify-end",
+        )}
       </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CellLink
-          href={row.href}
-          className={cn(TABLE_CELL_NUMERIC, "font-data", row.apy ? "" : "text-muted-foreground")}
-        >
-          {row.apy || "—"}
-        </CellLink>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CellLink href={row.href} className={cn("block font-data", TABLE_CELL_NUMERIC)}>
-          {row.borrowApy}
-        </CellLink>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-        <HoverActionGroup className="gap-2">
-          <Button
-            type="button"
-            size="table"
-            variant={hasNegativeApy ? "table-secondary" : "table-primary"}
-            className={TABLE_ACTION_BUTTON}
-            title={
-              hasNegativeApy
-                ? t("Negative net APY: borrow costs exceed swap fees. Review before opening this loop.")
-                : undefined
-            }
-            onClick={(event) => {
-              event.stopPropagation()
-              const marketId = resolveMarketIdFromHref(row.href)
-              if (!marketId) return
-              router.push(actionPagePath("loop", "loop", { market: marketId, return: row.href }))
-            }}
-          >
-            <ActionIcon label={hasNegativeApy ? "Review risk" : "Loop"} />
-            {hasNegativeApy ? t("Review risk") : t("Loop")}
-          </Button>
-        </HoverActionGroup>
+      <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
+      <td className="hidden p-0 text-right tabular-nums lg:table-cell">
+        {cell(row.swapFeeApr ?? "—", "justify-end pr-4")}
       </td>
     </tr>
   )
 })
-
-function TrendingLoopCard({
-  snapshot,
-  interactive = true,
-}: {
-  snapshot: LoopPageData["trendingSnapshots"][number]
-  interactive?: boolean
-}) {
-  const { t } = useTranslation()
-
-  const cardClassName = cn(HIGHLIGHT_CARD_CLASS, "h-[104px] w-[min(372px,calc(100vw-2rem))] p-5")
-
-  const content = (
-    <>
-      <div className="relative z-10 flex h-full items-center gap-3">
-        <TrendingPairedLoopIcons
-          collateralSymbol={snapshot.collateralIconSymbol}
-          borrowSymbol={snapshot.borrowSymbol}
-          eager
-        />
-
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-normal tracking-normal text-foreground">
-            {translateLoopSupplyLabel(t, snapshot.collateralSymbol)}
-          </div>
-          <div className="mt-1 truncate text-[13px] text-muted-foreground dark:text-white/48">
-            {translateLoopBorrowLabel(t, snapshot.borrowSymbol)}
-          </div>
-        </div>
-
-        <div className="shrink-0 text-right">
-          <div className="font-data text-[15px] font-normal tracking-normal text-success">{snapshot.apyLabel}</div>
-          <div className="mt-1 font-data text-[13px] text-muted-foreground dark:text-white/48">
-            {formatTrendingLeverageLabel(snapshot.maxLeverageLabel)}
-          </div>
-        </div>
-      </div>
-    </>
-  )
-
-  if (!interactive) {
-    return (
-      <div aria-hidden="true" className={cardClassName}>
-        {content}
-      </div>
-    )
-  }
-
-  return (
-    <Link href={snapshot.href} className={cardClassName}>
-      {content}
-    </Link>
-  )
-}
-
-const TRENDING_BORROW_PX = pairedLoopBorrowPx(TOKEN_ICON_TRENDING_PX)
-const TRENDING_CONTAINER_WIDTH_PX = pairedLoopContainerWidthPx(TOKEN_ICON_TRENDING_PX)
-
-function TrendingPairedLoopIcons({
-  collateralSymbol,
-  borrowSymbol,
-  eager = false,
-}: {
-  collateralSymbol: string
-  borrowSymbol: string
-  eager?: boolean
-}) {
-  return (
-    <span
-      className="relative block shrink-0"
-      style={{ height: TOKEN_ICON_TRENDING_PX, width: TRENDING_CONTAINER_WIDTH_PX }}
-    >
-      <TokenIcon
-        symbol={collateralSymbol}
-        size="table"
-        pixelSize={TOKEN_ICON_TRENDING_PX}
-        className="absolute left-0 top-0"
-        eager={eager}
-      />
-      <TokenIcon
-        symbol={borrowSymbol}
-        size="md"
-        pixelSize={TRENDING_BORROW_PX}
-        className="absolute bottom-0 right-0 z-10"
-        eager={eager}
-      />
-    </span>
-  )
-}
-
-function PairedLoopIcons({
-  collateralSymbol,
-  borrowSymbol,
-  eager = false,
-}: {
-  collateralSymbol: string
-  borrowSymbol: string
-  eager?: boolean
-}) {
-  const borrowPx = pairedLoopBorrowPx(TOKEN_ICON_TABLE_PX)
-
-  return (
-    <span
-      className="relative block shrink-0"
-      style={{ height: TOKEN_ICON_TABLE_PX, width: TOKEN_ICON_TABLE_PAIR_WIDTH_PX }}
-    >
-      <TokenIcon symbol={collateralSymbol} size="table" className="absolute left-0 top-0" eager={eager} />
-      <TokenIcon
-        symbol={borrowSymbol}
-        size="md"
-        pixelSize={borrowPx}
-        className="absolute bottom-0 right-0 z-10"
-        eager={eager}
-      />
-    </span>
-  )
-}
-
-function CellLink({ href, className, children }: { href: string; className?: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className={cn("block text-left", className)}>
-      {children}
-    </Link>
-  )
-}

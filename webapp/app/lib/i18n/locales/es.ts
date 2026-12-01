@@ -2049,6 +2049,20 @@ const dict: TranslationDictionary = {
   "Frozen": "Congelada",
   "Pledged NFT {id}": "NFT comprometido {id}",
   "Unpledged LP · {value}": "LP sin comprometer · {value}",
+  "All chains": "Todas las cadenas",
+  "Loop categories": "Categorías de bucles",
+  "Stable Loops": "Bucles estables",
+  "Blue-chip Loops": "Bucles blue-chip",
+  "A stable-pair LP as collateral, borrowing GHO.": "Un LP de par estable como colateral, pidiendo GHO.",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "Un LP de par ETH o BTC como colateral, pidiendo GHO.",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "Un par correlacionado que pide uno de sus propios tokens, así la deuda sigue el precio del colateral.",
+  "Coming soon": "Próximamente",
+  "Route swap cost": "Coste de los swaps enrutados",
+  "min {amount}": "mín. {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "Los bucles que piden GHO abrirán cuando los swaps enrutados estén activos.",
+  "Filter by chain": "Filtrar por cadena",
+  "GHO Savings": "Ahorro en GHO",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Gana intereses de los préstamos de GHO respaldados por LP en Aave V4, alineado con Aave.",
 }
 
 export default dict

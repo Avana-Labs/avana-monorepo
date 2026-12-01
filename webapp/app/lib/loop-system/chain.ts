@@ -515,8 +515,13 @@ function tradeOf(
  * (or the unwind); simulates the plan with loose minimums from the wallet; tightens the minimums to the simulated
  * result less slippage; simulates the signed call once more. The preview carries those exact calldata bytes.
  */
+/** The block reason of a GHO loop until the executor's routed swaps are wired. */
+export const LOOP_ROUTED_NOT_LIVE = "Loops that borrow GHO open once routed swaps go live."
+
 export async function previewLoopOnChain(deps: LoopExecutionDeps, intent: LoopIntent): Promise<LoopTransactionPreview> {
   const market = deps.market(intent.marketSlug)
+  // A routed debt (GHO) needs the executor's route paths, wired when its ABI lands; the quote's legs are ready.
+  if (market?.debtRouted && intent.actionType === "loop") return blockedPreview(intent, market, LOOP_ROUTED_NOT_LIVE)
   try {
     const ctx = await readQuoteContext(deps, intent)
     return intent.actionType === "loop" ? await previewGrow(deps, intent, ctx) : await previewUnwind(deps, intent, ctx)

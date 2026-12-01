@@ -1952,6 +1952,20 @@ const dict: TranslationDictionary = {
   "Paused": "Приостановлена",
   "Pledged NFT {id}": "Заложенный NFT {id}",
   "Unpledged LP · {value}": "Незаложенная LP · {value}",
+  "All chains": "Все сети",
+  "Loop categories": "Категории циклов",
+  "Stable Loops": "Стабильные циклы",
+  "Blue-chip Loops": "Циклы голубых фишек",
+  "A stable-pair LP as collateral, borrowing GHO.": "LP стабильной пары в залоге, заём в GHO.",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "LP пары с ETH или BTC в залоге, заём в GHO.",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "Коррелированная пара берёт в долг один из своих токенов, поэтому долг следует цене залога.",
+  "Coming soon": "Скоро",
+  "Route swap cost": "Стоимость маршрутных обменов",
+  "min {amount}": "мин. {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "Циклы с долгом в GHO откроются с запуском маршрутных обменов.",
+  "Filter by chain": "Фильтр по сети",
+  "GHO Savings": "Сбережения в GHO",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Получайте проценты с займов GHO под залог LP на Aave V4 — в согласии с Aave.",
 }
 
 export default dict

@@ -1,4 +1,5 @@
 import type { Address, Hex } from "viem"
+import type { LoopCategory } from "./categories"
 
 /**
  * Loop: an LP pledges a Uniswap v4 NFT in an Avana market, then the AaveAdapter's `loop()` borrows the market's
@@ -67,6 +68,10 @@ export type LoopMarket = {
   token0: LoopToken
   token1: LoopToken
   debt: LoopToken & { reserveId: string; borrowApy: number }
+  /** The debt is not one of the pool's tokens (GHO): each step swaps it into both tokens through routed swaps. */
+  debtRouted?: boolean
+  /** Stable, Blue-chip or Smart Loop; null when the market fits none. */
+  category?: LoopCategory | null
   /**
    * The pool's dynamic fee: Uniswap Labs' StablePair for pegged pairs, VolatilePair for the others (the hook's
    * `feeMode`). The fee a swap pays is the hook's `quoteFee`.
@@ -111,6 +116,10 @@ export type LoopHeroMetrics = {
 /** One row of the explore table. */
 export type LoopMarketRow = {
   href: string
+  /** Stable, Blue-chip or Smart Loop (the table's tabs); null when it fits none. */
+  category?: LoopCategory | null
+  /** The pool's swap-fee APR (donations excluded), formatted. */
+  swapFeeApr?: string
   /** Pool pair label ("USDC / USDT"): the collateral is the pledged NFT of this pool. */
   protocol: string
   protocolName?: string

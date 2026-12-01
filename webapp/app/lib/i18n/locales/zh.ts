@@ -1958,6 +1958,20 @@ const dict: TranslationDictionary = {
   "Frozen": "已冻结",
   "Pledged NFT {id}": "已质押 NFT {id}",
   "Unpledged LP · {value}": "未质押 LP · {value}",
+  "All chains": "所有链",
+  "Loop categories": "循环类别",
+  "Stable Loops": "稳定循环",
+  "Blue-chip Loops": "蓝筹循环",
+  "A stable-pair LP as collateral, borrowing GHO.": "以稳定币对 LP 作抵押，借入 GHO。",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "以 ETH 或 BTC 交易对 LP 作抵押，借入 GHO。",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "相关交易对借入自身代币之一，债务随抵押品价格变动。",
+  "Coming soon": "即将推出",
+  "Route swap cost": "路由兑换成本",
+  "min {amount}": "最少 {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "借入 GHO 的循环将在路由兑换上线后开放。",
+  "Filter by chain": "按链筛选",
+  "GHO Savings": "GHO 储蓄",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "从 Aave V4 上以 LP 为抵押的 GHO 借款中赚取利息，与 Aave 保持一致。",
 }
 
 export default dict

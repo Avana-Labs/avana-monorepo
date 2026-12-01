@@ -76,7 +76,9 @@ const FEATURED_SYMBOLS = ["USDT", "USDC", "GHO"] as const
 
 function featuredMarkets(markets: LendMarket[]): LendMarket[] {
   const bySymbol = new Map<string, LendMarket>()
-  for (const market of [...markets].sort((a, b) => suppliedUsdOf(b) - suppliedUsdOf(a) || a.marketId.localeCompare(b.marketId))) {
+  for (const market of [...markets].sort(
+    (a, b) => suppliedUsdOf(b) - suppliedUsdOf(a) || a.marketId.localeCompare(b.marketId),
+  )) {
     const symbol = market.asset.symbol.toUpperCase()
     if (!bySymbol.has(symbol)) bySymbol.set(symbol, market)
   }
@@ -91,7 +93,17 @@ function featuredMarkets(markets: LendMarket[]): LendMarket[] {
 
 function displayName(market: LendMarket) {
   const { name, symbol } = market.asset
-  return name.toUpperCase() === symbol.toUpperCase() ? tokenDisplayName(symbol) ?? name : name
+  return name.toUpperCase() === symbol.toUpperCase() ? (tokenDisplayName(symbol) ?? name) : name
+}
+
+/** The Lend page's featured GHO card: GHO's market (the one with the most supplied), its supply APY and supply. */
+export type LendFeaturedGho = { marketId: string; supplyApyPct: number; suppliedUsd: number }
+
+export function buildLendFeaturedGho(markets: readonly LendMarket[]): LendFeaturedGho | null {
+  const gho = markets
+    .filter((market) => market.asset.symbol.toUpperCase() === "GHO")
+    .sort((a, b) => (suppliedUsdOf(b) || 0) - (suppliedUsdOf(a) || 0))[0]
+  return gho ? { marketId: gho.marketId, supplyApyPct: gho.supplyApy * 100, suppliedUsd: suppliedUsdOf(gho) } : null
 }
 
 export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedSnapshot[] {
@@ -125,7 +137,7 @@ function featuredAssetsRecord(markets: LendMarket[]): Record<string, LendFeature
   return record
 }
 
-/** Width and height of the featured cards' sparkline drawing (hot-markets.tsx scales it to the card). */
+/** Width and height of the featured cards' sparkline drawing (the featured cards scale it). */
 const SPARKLINE_WIDTH = 396
 const SPARKLINE_HEIGHT = 60
 
@@ -157,7 +169,9 @@ export function withFeaturedSparklines(
   for (const [id, asset] of Object.entries(page.featuredAssets)) {
     const { points = [], timestamps } = sparklines[id] ?? {}
     const path = lendSparklinePath(points)
-    featuredAssets[id] = path ? { ...asset, path, values: [...points], ...(timestamps ? { timestamps: [...timestamps] } : {}) } : asset
+    featuredAssets[id] = path
+      ? { ...asset, path, values: [...points], ...(timestamps ? { timestamps: [...timestamps] } : {}) }
+      : asset
   }
   return { ...page, featuredAssets }
 }
@@ -182,7 +196,8 @@ function buildAssetGroups(markets: LendMarket[]): LendAssetGroup[] {
       chainId: market.chainId,
       apy: formatPercent(market.totalApy * 100),
       apyValue: market.totalApy * 100,
-      unitPriceUsd: Number.isFinite(market.assetPriceUsd) && market.assetPriceUsd > 0 ? market.assetPriceUsd : undefined,
+      unitPriceUsd:
+        Number.isFinite(market.assetPriceUsd) && market.assetPriceUsd > 0 ? market.assetPriceUsd : undefined,
       totalDepositsPrimary: formatTokenQuantity(market.totalSupplied, market.asset.symbol),
       totalDepositsSecondary: formatPositiveUsd(tvlUsd),
       totalDepositsValue: tvlUsd,
@@ -295,6 +310,7 @@ export function buildLendPageData(_walletId: string, state?: LendSystemState): L
     featuredAssets: featuredAssetsRecord(markets),
     featuredSequence: featuredMarkets(markets).map((market) => market.marketId),
     featuredSnapshots: buildLendFeaturedSnapshots(markets),
+    featuredGho: buildLendFeaturedGho(markets),
     assetGroups,
   }
 }

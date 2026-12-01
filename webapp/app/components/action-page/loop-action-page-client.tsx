@@ -1,5 +1,6 @@
 "use client"
 
+import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -160,7 +161,10 @@ export function LoopActionPageClient({
     if (chosen && (!position || chosen.poolSlug === position.marketSlug)) return chosen
     if (position) {
       const inPool = session.markets.filter((entry) => entry.poolSlug === position.marketSlug)
-      return inPool.find((entry) => position.debtReserveIds.includes(entry.debt.reserveId)) ?? inPool[0] ?? null
+      // A debt the account already owes first (its debt is shared), else GHO where the pool offers it.
+      return (
+        inPool.find((entry) => position.debtReserveIds.includes(entry.debt.reserveId)) ?? defaultLoopDebtMarket(inPool)
+      )
     }
     return (validInitialMarketId ? marketsById.get(validInitialMarketId) : undefined) ?? session.markets[0] ?? null
   }, [marketsById, position, selectedMarketId, session.markets, validInitialMarketId])

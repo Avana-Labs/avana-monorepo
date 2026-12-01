@@ -33,7 +33,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Loading dashboard…",
   "This is taking longer than usual.",
   // Merkl rewards — coming-soon copy awaiting the locale backfill.
-  "Coming soon",
   "Merkl reward campaigns will appear here once they go live.",
   "1 Day",
   "1D",

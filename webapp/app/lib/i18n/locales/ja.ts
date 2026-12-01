@@ -1972,6 +1972,20 @@ const dict: TranslationDictionary = {
   "Paused": "一時停止",
   "Pledged NFT {id}": "担保中のNFT {id}",
   "Unpledged LP · {value}": "未担保のLP · {value}",
+  "All chains": "すべてのチェーン",
+  "Loop categories": "ループのカテゴリ",
+  "Stable Loops": "ステーブルループ",
+  "Blue-chip Loops": "ブルーチップループ",
+  "A stable-pair LP as collateral, borrowing GHO.": "ステーブルペアのLPを担保にGHOを借入。",
+  "An ETH or BTC pair LP as collateral, borrowing GHO.": "ETHまたはBTCペアのLPを担保にGHOを借入。",
+  "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.": "相関ペアが自身のトークンの一方を借りるため、負債は担保の価格に連動します。",
+  "Coming soon": "近日公開",
+  "Route swap cost": "ルートスワップのコスト",
+  "min {amount}": "最小 {amount}",
+  "Loops that borrow GHO open once routed swaps go live.": "GHOを借りるループは、ルートスワップの開始後に利用できます。",
+  "Filter by chain": "チェーンで絞り込む",
+  "GHO Savings": "GHO 貯蓄",
+  "Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.": "Aave V4でのLP担保のGHO借入から利息を得られます。Aaveと歩調を合わせた運用です。",
 }
 
 export default dict
