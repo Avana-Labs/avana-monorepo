@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 // Configures the AvanaUmbrella deployment with real GHO, USDC and USDT fixtures on local Anvil only: one Aave V4
 // TokenizationSpoke per asset whose supply shares stakers stake, a funded offset escrow, and fee and settlement routes.
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   encodeFunctionData,
@@ -34,10 +34,14 @@ if (ctx.manifest.aave.hubs.length !== 1)
 const raw = JSON.parse(readFileSync(join(out, "umbrella.json"), "utf8"));
 const base = Array.isArray(raw) ? raw[0] : raw;
 if (base.version !== "avana-umbrella-1") throw new Error("Unexpected Umbrella revision");
-const artifact = (name: string) =>
-  JSON.parse(
-    readFileSync(join(CONTRACTS, "out", `${name}.sol`, `${name}.json`), "utf8"),
-  ).abi;
+// A source compiled under more than one compiler profile gets one artifact per profile (`<name>.<profile>.json`), all
+// with the same ABI, so any of them serves.
+const artifact = (name: string) => {
+  const dir = join(CONTRACTS, "out", `${name}.sol`);
+  const file = readdirSync(dir).find((f) => f === `${name}.json`) ?? readdirSync(dir).find((f) => f.startsWith(`${name}.`) && f.endsWith(".json"));
+  if (!file) throw new Error(`no artifact for ${name}: build first`);
+  return JSON.parse(readFileSync(join(dir, file), "utf8")).abi;
+};
 const umbrellaAbi = artifact("AvanaUmbrella");
 const aaveArtifact = (name: string) =>
   JSON.parse(readFileSync(join(CONTRACTS, "out-aave", `${name}.sol`, `${name}.json`), "utf8"));
