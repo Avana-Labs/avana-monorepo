@@ -77,19 +77,29 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const linkClass =
     "text-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-brand-readable"
 
+  // The full hash is in the barcode caption below; the header line shows 0x1234…abcd so it fits the card.
+  const shortHash = data.hash && data.hash.length > 14 ? `${data.hash.slice(0, 6)}…${data.hash.slice(-4)}` : data.hash
   const hashNode = data.hash ? (
     hashLink ? (
       data.hashExternal ? (
-        <a href={data.hashHref ?? undefined} target="_blank" rel="noopener noreferrer" className={linkClass}>
-          {data.hash}
+        <a
+          href={data.hashHref ?? undefined}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
+          title={data.hash}
+        >
+          {shortHash}
         </a>
       ) : (
-        <Link href={data.hashHref ?? "#"} className={linkClass}>
-          {data.hash}
+        <Link href={data.hashHref ?? "#"} className={linkClass} title={data.hash}>
+          {shortHash}
         </Link>
       )
     ) : (
-      <span className="text-foreground">{data.hash}</span>
+      <span className="text-foreground" title={data.hash}>
+        {shortHash}
+      </span>
     )
   ) : null
 
