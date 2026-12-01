@@ -1906,6 +1906,8 @@ const dict: TranslationDictionary = {
   "Custom band": "사용자 지정 밴드",
   "Frozen": "동결됨",
   "Paused": "일시 중지됨",
+  "Pledged NFT {id}": "담보된 NFT {id}",
+  "Unpledged LP · {value}": "담보되지 않은 LP · {value}",
 }
 
 export default dict

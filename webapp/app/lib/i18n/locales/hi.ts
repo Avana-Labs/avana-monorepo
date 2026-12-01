@@ -1935,6 +1935,8 @@ const dict: TranslationDictionary = {
   "Custom band": "कस्टम बैंड",
   "Frozen": "फ़्रीज़",
   "Paused": "रोका गया",
+  "Pledged NFT {id}": "गिरवी NFT {id}",
+  "Unpledged LP · {value}": "बिना गिरवी LP · {value}",
 }
 
 export default dict

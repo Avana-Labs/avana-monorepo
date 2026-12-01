@@ -51,7 +51,9 @@ export function PledgedLiquidityIncrease({
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
   const refs = chainBorrowRefs(wallet)
-  const market = refs?.markets?.find((row) => row.poolSlug === marketId)
+  // The NFT's own band market (its recorded market); the pool's canonical band until one is chosen.
+  const bandSlug = positions.find((position) => position.id === positionId)?.marketId ?? marketId
+  const market = refs?.markets?.find((row) => row.poolSlug === bandSlug)
   const symbols = market?.tokenSymbols
 
   const submit = async (event: FormEvent) => {

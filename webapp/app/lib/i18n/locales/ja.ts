@@ -1970,6 +1970,8 @@ const dict: TranslationDictionary = {
   "Custom band": "カスタムバンド",
   "Frozen": "凍結",
   "Paused": "一時停止",
+  "Pledged NFT {id}": "担保中のNFT {id}",
+  "Unpledged LP · {value}": "未担保のLP · {value}",
 }
 
 export default dict

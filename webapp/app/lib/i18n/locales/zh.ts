@@ -1956,6 +1956,8 @@ const dict: TranslationDictionary = {
   "A position is placed in the band its range fits when it is pledged.": "仓位在质押时会被放入其区间所适配的档位。",
   "Custom band": "自定义区间",
   "Frozen": "已冻结",
+  "Pledged NFT {id}": "已质押 NFT {id}",
+  "Unpledged LP · {value}": "未质押 LP · {value}",
 }
 
 export default dict

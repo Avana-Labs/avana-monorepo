@@ -7,6 +7,7 @@
 /** The fields of a Convex `markets` row (`collateralMarkets.list`) the bands read. */
 export type CollateralMarketDoc = {
   chainId: number
+  integrationId?: number
   marketId: string
   slug: string
   kind: "full-range" | "custom-range"
@@ -23,6 +24,24 @@ export type CollateralMarketDoc = {
   paused: boolean
   frozen: boolean
   integrationKind?: string
+  /** The pool's current tick, when services/convex reports it. */
+  poolTick?: number | null
+  /** NFTs pledged in the band, when services/convex reports it. */
+  positionCount?: number | null
+  /** Collateral pledged in the band, USD, when services/convex reports it. */
+  tvlUsd?: number | null
+}
+
+/** services/convex's pool bands (lib/poolBands.ts): the pool's tick and, per band market, positions, TVL and range. */
+export type PoolBandsReport = {
+  tick: number | null
+  bands: readonly {
+    integrationId: number
+    marketId: string
+    positions: number
+    tvlUsd: number
+    inRange: boolean | null
+  }[]
 }
 
 /** The band market's Borrow snapshot figures, when the Borrow data has them. */
@@ -119,6 +138,8 @@ export function buildCollateralBands(
     pool: string
     figures?: (slug: string) => CollateralBandFigures | null | undefined
     currentTick?: number | null
+    /** Read first when present: the pool's tick and each band's positions, TVL and range state. */
+    report?: PoolBandsReport | null
   },
 ): CollateralBand[] {
   const pool = options.pool.toLowerCase()
@@ -130,13 +151,17 @@ export function buildCollateralBands(
     )
     .map((doc): CollateralBand => {
       const figures = options.figures?.(doc.slug) ?? null
+      const reported = options.report?.bands.find(
+        (band) =>
+          band.marketId === doc.marketId && (doc.integrationId == null || band.integrationId === doc.integrationId),
+      )
       const supplied = usd8(doc.suppliedUsd8)
-      const tvlUsd = figures?.tvlUsd ?? (Number.isFinite(supplied) ? supplied : null)
+      const tvlUsd = reported?.tvlUsd ?? doc.tvlUsd ?? figures?.tvlUsd ?? (Number.isFinite(supplied) ? supplied : null)
       const ltv = doc.ltvBps / 10_000
       const capacityUsedUsd =
         tvlUsd != null && figures?.capacityFilledPct != null ? (tvlUsd * figures.capacityFilledPct) / 100 : null
       const [decimals0 = 18, decimals1 = 18] = doc.tokenDecimals
-      const tick = options.currentTick
+      const tick = options.report?.tick ?? options.currentTick ?? doc.poolTick ?? null
       return {
         slug: doc.slug,
         marketId: doc.marketId,
@@ -152,8 +177,8 @@ export function buildCollateralBands(
         capacityUsedUsd,
         capacityRemainingUsd:
           tvlUsd != null && capacityUsedUsd != null ? Math.max(0, tvlUsd * ltv - capacityUsedUsd) : null,
-        priceInside: tick == null ? null : tick >= doc.bandLower && tick < doc.bandUpper,
-        positions: null,
+        priceInside: reported?.inRange ?? (tick == null ? null : tick >= doc.bandLower && tick < doc.bandUpper),
+        positions: reported?.positions ?? doc.positionCount ?? null,
         status: doc.frozen ? "frozen" : doc.paused ? "paused" : doc.active ? "active" : "inactive",
         venueHref: venuePoolHref(doc.integrationKind, doc.chainId, doc.pool),
       }

@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { headers } from "next/headers"
 import { SchemaMarkup, buildWebPageSchema } from "@/app/components/seo/schema"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
+import { groupBorrowRowsByPool } from "@/app/lib/detail-page/collateral-bands-server"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
@@ -35,7 +36,9 @@ export default async function BorrowPage() {
   const [pageData, requestHeaders] = await Promise.all([fetchBorrowPage(), headers()])
   const userAgent = requestHeaders.get("user-agent") ?? ""
   const initialIsDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)
-  const { walletId, poolCatalog, borrowableAssets, pendingRows, heroMetrics } = pageData
+  const { walletId, borrowableAssets, pendingRows, heroMetrics } = pageData
+  // One row per pool (list, Trending and search); a pool's band markets are routed by RiskModule.routeOf.
+  const poolCatalog = await groupBorrowRowsByPool(pageData.poolCatalog)
 
   return (
     <>

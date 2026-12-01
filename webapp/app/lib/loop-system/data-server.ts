@@ -86,6 +86,7 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
     const bands = buildCollateralBands(collateral as unknown as CollateralMarketDoc[], {
       chainId: named.chainId,
       pool: named.poolId,
+      report: bandDocs[0]?.bands ?? null,
       figures: (bandSlug) => {
         const row = borrow?.poolCatalog.find((entry) => entry.id === bandSlug)
         return row ? { tvlUsd: row.tvlUsd, capacityFilledPct: row.capacityFilledPct } : null

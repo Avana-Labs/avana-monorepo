@@ -57,6 +57,18 @@ describe("collateral bands", () => {
     expect(custom!.positions).toBeNull()
   })
 
+  it("reads the pool tick, positions and TVL from services/convex when it reports them", () => {
+    const [band] = buildCollateralBands([doc({ integrationId: 4 })], {
+      chainId: 1,
+      pool: POOL,
+      report: {
+        tick: 250,
+        bands: [{ integrationId: 4, marketId: "7", positions: 3, tvlUsd: 42, inRange: false }],
+      },
+    })
+    expect(band).toMatchObject({ positions: 3, tvlUsd: 42, priceInside: false })
+  })
+
   it("prices ticks with the tokens' decimals", () => {
     // WETH (18) / USDC (6) at tick -200000: about 2,063 USDC per WETH.
     expect(priceAtTick(-200_000, 18, 6)).toBeCloseTo(2063.22, 1)

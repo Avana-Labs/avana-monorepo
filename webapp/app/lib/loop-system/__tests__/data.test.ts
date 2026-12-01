@@ -202,6 +202,7 @@ describe("loop market detail", () => {
   const detailDoc: ServerLoopMarketDetail = {
     ...row,
     feeConfig: { kind: "stable" },
+    bands: { pool: row.poolId, tick: null, sqrtPriceX96: null, asOf: null, bands: [] },
     swapFeeApr30dPct: 7.5,
     donations30dUsd: 300,
     donatesUnverified30d: 2,

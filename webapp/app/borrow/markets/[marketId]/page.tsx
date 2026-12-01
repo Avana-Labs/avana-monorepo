@@ -1,9 +1,11 @@
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
-import { fetchCollateralBands } from "@/app/lib/detail-page/collateral-bands-server"
+import { fetchCollateralBands, fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
+import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
+import { canonicalBandSlug, groupBorrowPoolRows, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { BorrowMarketDetailClientShell } from "./page-client-shell"
@@ -46,18 +48,33 @@ export default async function MarketDetailPage({ params }: PageProps) {
   const { marketId } = await params
   if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Total supplied" eyebrow={marketId} />
 
+  // One page per pool: a band market's URL moves to the pool's canonical band.
+  const slug = decodeURIComponent(marketId)
+  const docs = await fetchCollateralMarketDocs()
+  const canonical = canonicalBandSlug(slug, docs)
+  if (canonical !== slug) permanentRedirect(`/borrow/markets/${encodeURIComponent(canonical)}`)
+  const bandSlugs = poolBandSlugs(slug, docs)
+
   const detailPromise = getPoolDetailFromConvex(marketId)
-  const [feeds, quickStatsPreload, detailRaw, bands] = await Promise.all([
+  const [feeds, quickStatsPreload, detailRaw, borrow] = await Promise.all([
     loadMarketHeroHistory("pool", marketId),
     preloadDetailQuickStats("pool", marketId),
     detailPromise,
-    fetchCollateralBands(marketId),
+    fetchBorrowPage().catch(() => null),
   ])
   if (!detailRaw) notFound()
+  const bands = await fetchCollateralBands(slug, { docs, borrow })
   const detail = applyPoolPreloadedOverlays(detailRaw, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
   })
-  const detailWithFeeds = { ...detail, ...feeds }
+  // The page's row is the pool's: TVL and LTV over its bands.
+  const poolRow = borrow
+    ? groupBorrowPoolRows(
+        borrow.poolCatalog.filter((row) => bandSlugs.includes(row.id)),
+        docs,
+      ).find((row) => row.id === slug)
+    : undefined
+  const detailWithFeeds = { ...detail, ...feeds, ...(poolRow ? { row: { ...detail.row, ...poolRow } } : {}) }
   const canonicalUrl = `${SITE_URL}/borrow/markets/${marketId}`
   return (
     <>
@@ -76,7 +93,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
           buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),
         ]}
       />
-      <BorrowMarketDetailClientShell detail={detailWithFeeds} bands={bands} />
+      <BorrowMarketDetailClientShell detail={detailWithFeeds} bands={bands} bandSlugs={bandSlugs} />
     </>
   )
 }

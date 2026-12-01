@@ -1,0 +1,133 @@
+/**
+ * Borrow lists one row and one page per pool. Avana lists each pool as band markets (Full range, Custom band) and
+ * RiskModule.routeOf places a pledged NFT in the band its ticks fit, so users never choose a band: the pool reads as
+ * its canonical band (Full range when listed), and an action runs in the band of the NFT it acts on.
+ */
+import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
+import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
+import type { BorrowAccountState } from "@/app/lib/borrow-system/model/types"
+
+type BandDoc = Pick<CollateralMarketDoc, "chainId" | "slug" | "marketId" | "kind" | "pool">
+
+const poolKeyOf = (doc: BandDoc) => `${doc.chainId}:${doc.pool.toLowerCase()}`
+
+const canonicalFirst = (a: BandDoc, b: BandDoc) =>
+  Number(b.kind === "full-range") - Number(a.kind === "full-range") || Number(a.marketId) - Number(b.marketId)
+
+/** The band market slugs of the pool `slug` belongs to, canonical first; just `slug` when it is not listed. */
+export function poolBandSlugs(slug: string, docs: readonly BandDoc[]): string[] {
+  const doc = docs.find((entry) => entry.slug === slug)
+  if (!doc) return [slug]
+  const key = poolKeyOf(doc)
+  return docs
+    .filter((entry) => poolKeyOf(entry) === key)
+    .sort(canonicalFirst)
+    .map((entry) => entry.slug)
+}
+
+/** The pool's canonical band slug (its page's URL). */
+export function canonicalBandSlug(slug: string, docs: readonly BandDoc[]): string {
+  return poolBandSlugs(slug, docs)[0] ?? slug
+}
+
+/**
+ * One row per pool. TVL and the wallet's collateral are summed over the bands; LTV is up to the best band's; the
+ * debt reserves (and so the available liquidity) are the Spoke's, shared by the bands; the fee APR and premium are the
+ * canonical band's; capacity filled is weighted by TVL. The band label is dropped.
+ */
+export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readonly BandDoc[]): BorrowPoolRow[] {
+  const groups = new Map<string, BorrowPoolRow[]>()
+  for (const row of rows) {
+    const doc = docs.find((entry) => entry.slug === row.id)
+    const key = doc ? poolKeyOf(doc) : `row:${row.id}`
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  }
+  return [...groups.values()].map((bandRows) => {
+    if (bandRows.length === 1) return bandRows[0]!
+    const canonicalSlug = canonicalBandSlug(bandRows[0]!.id, docs)
+    const canonical = bandRows.find((row) => row.id === canonicalSlug) ?? bandRows[0]!
+    const tvlUsd = bandRows.reduce((sum, row) => sum + row.tvlUsd, 0)
+    const weighted = (pick: (row: BorrowPoolRow) => number | undefined) => {
+      const known = bandRows.filter((row) => pick(row) != null)
+      const weight = known.reduce((sum, row) => sum + row.tvlUsd, 0)
+      return known.length === 0
+        ? undefined
+        : weight > 0
+          ? known.reduce((sum, row) => sum + pick(row)! * row.tvlUsd, 0) / weight
+          : pick(known[0]!)
+    }
+    const capacityFilledPct = weighted((row) => row.capacityFilledPct)
+    const change24hPct = weighted((row) => row.change24hPct)
+    const events = bandRows.flatMap((row) => row.events ?? [])
+    return {
+      ...canonical,
+      id: canonical.id,
+      feeTier: "",
+      tvlUsd,
+      ltv: Math.max(...bandRows.map((row) => row.ltv)),
+      availableUsd: Math.max(...bandRows.map((row) => row.availableUsd)),
+      collateralExampleUsd: bandRows.reduce((sum, row) => sum + row.collateralExampleUsd, 0),
+      ...(capacityFilledPct != null ? { capacityFilledPct } : {}),
+      ...(change24hPct != null ? { change24hPct } : {}),
+      ...(events.length > 0 ? { events: [...new Map(events.map((event) => [event.label, event])).values()] } : {}),
+    }
+  })
+}
+
+/** An NFT the pool sidebar can act on, and the band market it runs in. */
+export type PoolNftOption = {
+  id: string
+  marketId: string
+  /** A pledged NFT (its recorded market) or the wallet's LP not yet pledged (the market routeOf gives its ticks). */
+  source: "pledged" | "wallet"
+  positionKey?: `0x${string}`
+  walletUsd6?: bigint
+}
+
+/**
+ * The wallet's NFTs in a pool's bands: each pledged NFT with its recorded market, and the wallet's unpledged LP per
+ * band (the balance reader routes each NFT with routeOf on its ticks).
+ */
+export function poolNftOptions(account: BorrowAccountState | null | undefined, bandSlugs: readonly string[]) {
+  if (!account) return []
+  const bands = new Set(bandSlugs)
+  const pledged: PoolNftOption[] = (account.collateralPositions ?? [])
+    .filter((position) => bands.has(position.marketId) && position.positionKey)
+    .map((position) => ({
+      id: `pledged:${position.positionKey}`,
+      marketId: position.marketId,
+      source: "pledged",
+      positionKey: position.positionKey,
+    }))
+  const wallet: PoolNftOption[] = bandSlugs
+    .filter((slug) => (account.walletLpBalancesUsd6?.[slug] ?? 0n) > 0n)
+    .map((slug) => ({
+      id: `wallet:${slug}`,
+      marketId: slug,
+      source: "wallet",
+      walletUsd6: account.walletLpBalancesUsd6?.[slug],
+    }))
+  return [...pledged, ...wallet]
+}
+
+/**
+ * The band an action on the pool page runs in: the selected NFT's, else the band of the wallet's first NFT the action
+ * needs (unpledged LP to pledge, a pledged NFT to remove, claim or increase), else the canonical band.
+ */
+export function bandForAction(
+  kind: "supply" | "remove" | "claim" | "increase",
+  options: readonly PoolNftOption[],
+  bandSlugs: readonly string[],
+  selectedId?: string | null,
+): string {
+  const selected = options.find((option) => option.id === selectedId)
+  if (selected) return selected.marketId
+  const wanted = kind === "supply" ? "wallet" : "pledged"
+  const first =
+    kind === "supply"
+      ? [...options]
+          .filter((option) => option.source === wanted)
+          .sort((a, b) => ((b.walletUsd6 ?? 0n) > (a.walletUsd6 ?? 0n) ? 1 : -1))[0]
+      : options.find((option) => option.source === wanted)
+  return first?.marketId ?? bandSlugs[0] ?? ""
+}

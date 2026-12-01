@@ -1945,6 +1945,8 @@ const dict: TranslationDictionary = {
   "Custom band": "Band kustom",
   "Frozen": "Dibekukan",
   "Paused": "Dijeda",
+  "Pledged NFT {id}": "NFT dijaminkan {id}",
+  "Unpledged LP · {value}": "LP belum dijaminkan · {value}",
 }
 
 export default dict

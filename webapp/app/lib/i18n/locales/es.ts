@@ -2047,6 +2047,8 @@ const dict: TranslationDictionary = {
   "A position is placed in the band its range fits when it is pledged.": "Una posición se coloca en la banda que corresponde a su rango al comprometerla.",
   "Custom band": "Banda personalizada",
   "Frozen": "Congelada",
+  "Pledged NFT {id}": "NFT comprometido {id}",
+  "Unpledged LP · {value}": "LP sin comprometer · {value}",
 }
 
 export default dict

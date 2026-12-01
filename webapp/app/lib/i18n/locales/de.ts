@@ -2002,6 +2002,8 @@ const dict: TranslationDictionary = {
   "Custom band": "Benutzerdefiniertes Band",
   "Frozen": "Eingefroren",
   "Paused": "Pausiert",
+  "Pledged NFT {id}": "Hinterlegtes NFT {id}",
+  "Unpledged LP · {value}": "Nicht hinterlegte LP · {value}",
 }
 
 export default dict

@@ -17,7 +17,7 @@ import {
 } from "@/app/borrow/_detail/lib/governance-parameters"
 import { PoolHero, PoolHeroIdentity, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
-import { useIncreasePositions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
+import { useIncreasePositions, usePoolBand } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
 import {
   Dialog,
   DialogContent,
@@ -57,6 +57,8 @@ type Props = {
   detail: PoolDetail
   /** The pool's collateral bands (the Collateral bands section). */
   bands?: readonly CollateralBand[]
+  /** The pool's band market slugs, canonical first. */
+  bandSlugs?: readonly string[]
 }
 
 /**
@@ -66,10 +68,11 @@ type Props = {
  * CompactBorrowCard reused) sticks on the right. Mobile: sections stack and
  * the sidebar collapses into a bottom sheet triggered by a fixed button.
  */
-export function PoolDetailClient({ detail, bands = [] }: Props) {
+export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
-  const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
+  const { authedWallet, pledgedPositions } = useIncreasePositions(detail, bandSlugs)
+  const band = usePoolBand(detail, bandSlugs)
   const [increaseOpen, setIncreaseOpen] = React.useState(false)
   const canIncrease = Boolean(authedWallet && (pledgedPositions.length || increaseOpen))
   const session = useBorrowSessionContextOptional()
@@ -149,7 +152,7 @@ export function PoolDetailClient({ detail, bands = [] }: Props) {
 
               <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
                 <DetailSidebarSession>
-                  <PoolBorrowSidebar detail={detail} />
+                  <PoolBorrowSidebar detail={detail} bandSlugs={bandSlugs} />
                 </DetailSidebarSession>
               </aside>
             </div>
@@ -159,14 +162,20 @@ export function PoolDetailClient({ detail, bands = [] }: Props) {
 
       <MobileDetailActionBar className={`grid gap-3 ${canIncrease ? "grid-cols-3" : "grid-cols-2"}`}>
         <Link
-          href={actionPagePath("borrow", "supply", { market: detail.id, return: `/borrow/markets/${detail.id}` })}
+          href={actionPagePath("borrow", "supply", {
+            market: band.bandFor("supply") || detail.id,
+            return: `/borrow/markets/${detail.id}`,
+          })}
           className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
         >
           <ActionIcon label="Pledge" />
           {t("Pledge")}
         </Link>
         <Link
-          href={actionPagePath("borrow", "claim", { market: detail.id, return: `/borrow/markets/${detail.id}` })}
+          href={actionPagePath("borrow", "claim", {
+            market: band.bandFor("claim") || detail.id,
+            return: `/borrow/markets/${detail.id}`,
+          })}
           className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
         >
           <ActionIcon label="Claim" />

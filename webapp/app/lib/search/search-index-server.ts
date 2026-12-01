@@ -1,6 +1,7 @@
 import "server-only"
 import type { BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
+import { groupBorrowRowsByPool } from "@/app/lib/detail-page/collateral-bands-server"
 import type { LendMarket } from "@/app/lib/lend-system/model"
 import { emptyLendSystemState, mergeConvexLendSnapshots } from "@/app/lib/lend-system/market-hydration"
 import { fetchLendMarketSnapshots } from "@/app/lib/lend-system/market-hydration-server"
@@ -20,7 +21,7 @@ export async function buildSearchIndex(): Promise<SearchIndex> {
   const [borrow, lendSnapshots] = await Promise.all([fetchBorrowPage(), fetchLendMarketSnapshots()])
   const lend = mergeConvexLendSnapshots(emptyLendSystemState("search"), lendSnapshots)
   return {
-    pools: [...borrow.poolCatalog],
+    pools: await groupBorrowRowsByPool(borrow.poolCatalog),
     assets: [...borrow.borrowableAssets],
     lendMarkets: Object.values(lend.markets),
   }

@@ -1911,6 +1911,8 @@ const dict: TranslationDictionary = {
   "Custom band": "نطاق مخصص",
   "Frozen": "مجمّد",
   "Paused": "متوقف مؤقتًا",
+  "Pledged NFT {id}": "NFT مرهون {id}",
+  "Unpledged LP · {value}": "LP غير مرهون · {value}",
 }
 
 export default dict
