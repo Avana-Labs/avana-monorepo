@@ -35,6 +35,8 @@ contract FlashloanRepay is IFlashloanRepay, IWithdrawReceiver, IAaveV3FlashLoanR
     address public immutable override RISK_MODULE;
 
     /// @dev Transient hash of the open loan's context (`keccak256("avana.flashloanrepay.context")`).
+    /// @dev Uniswap's canonical Permit2, at one address on every chain.
+    address private constant PERMIT2 = 0x000000000022D473030F116dDEE9F6B43aC78BA3;
     bytes32 private constant CONTEXT_SLOT = 0xa6bd6a693a7e7640866e0db3ac7216400efefced20da5775447e772cfb692c15;
 
     /// @dev What the flash-loan callback needs, bound to the open loan by hash.
@@ -128,7 +130,7 @@ contract FlashloanRepay is IFlashloanRepay, IWithdrawReceiver, IAaveV3FlashLoanR
         // `SwapCalls` refuses every ERC-20 target. Permit2 holds allowances without being one, so it is named here.
         address[] memory forbidden = new address[](4);
         (forbidden[0], forbidden[1], forbidden[2]) = (ADAPTER, LP_VAULT, POOL);
-        forbidden[3] = 0x000000000022D473030F116dDEE9F6B43aC78BA3;
+        forbidden[3] = PERMIT2;
         SwapCalls.run(c.params.swaps, forbidden);
 
         uint256 owed = amount + premium;
