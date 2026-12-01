@@ -42,7 +42,6 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   formatLoopPairLabel,
   translateLoopBorrowLabel,
-  translateLoopRangeLabel,
   translateLoopSupplyLabel,
 } from "@/app/lib/loop-system/market-labels"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
@@ -113,7 +112,6 @@ function buildLoopSearchText(row: LoopPageData["rows"][number]): string {
 import {
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
-  TABLE_CELL_CAPTION,
   TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
   TABLE_CELL_PADDING,
@@ -271,6 +269,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, trendingSnapshots }: 
         ref={carouselRef}
         className="mt-5 h-[104px]"
         syncKey="loop-trending"
+        // About 12 s per card keeps the scroll at the same unhurried pace however many loops are trending.
+        durationSeconds={Math.max(38, trendingSnapshots.length * 12)}
         renderSequence={(interactive) =>
           trendingSnapshots.map((snapshot, index) => (
             <TrendingLoopCard
@@ -497,8 +497,7 @@ const LoopTableRow = React.memo(function LoopTableRow({
             <span className={cn("block truncate", TABLE_CELL_PRIMARY)}>
               {formatLoopPairLabel(row.token0Symbol, row.token1Symbol)}
             </span>
-            <span className={cn("block truncate", TABLE_CELL_SECONDARY)}>{translateLoopRangeLabel(t, row.range)}</span>
-            <span className={cn("block truncate", TABLE_CELL_CAPTION)}>{loopFeeModeLabel(row.fee, t)}</span>
+            <span className={cn("block truncate", TABLE_CELL_SECONDARY)}>{loopFeeModeLabel(row.fee, t)}</span>
           </span>
         </CellLink>
       </td>
@@ -579,7 +578,7 @@ function TrendingLoopCard({
             {translateLoopSupplyLabel(t, snapshot.collateralSymbol)}
           </div>
           <div className="mt-1 truncate text-[13px] text-muted-foreground dark:text-white/48">
-            {translateLoopBorrowLabel(t, snapshot.borrowSymbol)} · {translateLoopRangeLabel(t, snapshot.range)}
+            {translateLoopBorrowLabel(t, snapshot.borrowSymbol)}
           </div>
         </div>
 
