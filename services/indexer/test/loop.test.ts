@@ -19,7 +19,7 @@ const HOOK = addr(0x20c0);
 const EXECUTOR = addr(0x20e0);
 const POOL_ID = `0x${"7c".repeat(32)}` as const;
 const KEY = `0x${"00".repeat(31)}2a` as const;
-const ZERO_TOTALS = { borrowed: 0n, swappedIn: 0n, swappedOut: 0n, repaid: 0n, refundedDebt: 0n, refundedOther: 0n, liquidityAdded: 0n, finalDebt: 0n, healthFactor: 0n };
+const ZERO_TOTALS = { borrowed: 0n, swappedIn: 0n, swappedOut: 0n, repaid: 0n, refundedDebt: 0n, refundedOther: 0n, liquidityAdded: 0n, finalDebt: 0n, healthFactor: 0n, routedIn: [0n, 0n], routedOut: [0n, 0n], routedRefunded: [0n, 0n] };
 
 const listed: LogSpec[] = [
   { source: "RiskModule", event: "MarketListed", args: { marketId: 1n, pool: POOL_ID, kind: 0, bandLower: -887_220, bandUpper: 887_220, unitDecimals: 18 }, address: V4.riskModule, block: 10n, logIndex: 0 },
@@ -138,7 +138,7 @@ describe("loop executions", () => {
     const unwind: LogSpec = {
       source: "LoopExecutor",
       event: "UnwindExecuted",
-      args: { wallet: addr(0xc0), positionKey: KEY, marketId: 2n, reserveId: 1n, totals: { flashed: 1n, premium: 0n, repaid: 1n, liquidityRemoved: 1n, swappedIn: 0n, swappedOut: 0n, refundedDebt: 0n, refundedOther: 0n, finalDebt: 0n, healthFactor: 0n, closed: true } },
+      args: { wallet: addr(0xc0), positionKey: KEY, marketId: 2n, reserveId: 1n, totals: { flashed: 1n, premium: 0n, repaid: 1n, liquidityRemoved: 1n, swappedIn: 0n, swappedOut: 0n, refundedDebt: 0n, refundedOther: 0n, finalDebt: 0n, healthFactor: 0n, closed: true, routedIn: [0n, 0n], routedOut: [0n, 0n], routedRefunded: [0n, 0n] } },
       address: EXECUTOR,
       block: 14n,
       logIndex: 0,

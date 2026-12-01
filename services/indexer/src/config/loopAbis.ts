@@ -12,9 +12,9 @@
 import { getAbiItem, parseAbi } from "viem";
 
 const totals =
-  "(uint256 borrowed,uint256 swappedIn,uint256 swappedOut,uint256 repaid,uint256 refundedDebt,uint256 refundedOther,uint128 liquidityAdded,uint256 finalDebt,uint256 healthFactor)";
+  "(uint256 borrowed,uint256 swappedIn,uint256 swappedOut,uint256 repaid,uint256 refundedDebt,uint256 refundedOther,uint128 liquidityAdded,uint256 finalDebt,uint256 healthFactor,uint256[2] routedIn,uint256[2] routedOut,uint256[2] routedRefunded)";
 const unwindTotals =
-  "(uint256 flashed,uint256 premium,uint256 repaid,uint128 liquidityRemoved,uint256 swappedIn,uint256 swappedOut,uint256 refundedDebt,uint256 refundedOther,uint256 finalDebt,uint256 healthFactor,bool closed)";
+  "(uint256 flashed,uint256 premium,uint256 repaid,uint128 liquidityRemoved,uint256 swappedIn,uint256 swappedOut,uint256 refundedDebt,uint256 refundedOther,uint256 finalDebt,uint256 healthFactor,bool closed,uint256[2] routedIn,uint256[2] routedOut,uint256[2] routedRefunded)";
 const stableFeeConfig = "(uint24 k,uint24 optimalFeeE6,uint8 targetMultiplier,uint160 referenceSqrtPriceX96)";
 const volatileFeeConfig =
   "(uint24 restingSpreadE6,uint24 backrunCaptureFractionE6,uint24 midFadeRateE6,uint24 maxMidFadeE6,uint24 skewRateE6,uint24 maxSkewStepE6,uint24 maxSkewE6,uint24 backrunThresholdE6,uint24 restoreFractionE6,uint24 restoreThresholdE6)";
