@@ -36,7 +36,7 @@ interface IPermit2Approve {
 /// @title WorldUniswapV4
 /// @notice Uniswap v4 on a test network, from the pinned builds: Permit2 (cc56ad0, `out-permit2/`), and v4 core v4.0.0
 /// and periphery 1.0.1 (`out-univ4/`): the PoolManager, the PositionManager (unsubscribe gas limit 100,000, no token
-/// descriptor, the world's WETH as WETH9) and StateView. Pools are hookless; each is initialized at a given price and
+/// descriptor, the world's WETH as WETH9), StateView and V4Quoter. Pools are hookless; each is initialized at a given price and
 /// gets a full-range position minted through the PositionManager, paid through Permit2 (native ETH by value).
 abstract contract WorldUniswapV4 is DeployBase {
     string internal constant UNIV4_OUT = "out-univ4";
@@ -50,6 +50,7 @@ abstract contract WorldUniswapV4 is DeployBase {
     address internal v4PoolManager;
     address internal v4PositionManager;
     address internal v4StateView;
+    address internal v4Quoter;
     /// @notice The rehearsal's swap helper on the PoolManager (`local/UniswapV4PoolActor.sol`, a test-network stand-in).
     address internal v4PoolActor;
 
@@ -75,6 +76,9 @@ abstract contract WorldUniswapV4 is DeployBase {
         v4StateView = _deploy(
             "UniswapV4StateView",
             bytes.concat(_artifactIn(UNIV4_OUT, "StateView.sol", "StateView"), abi.encode(v4PoolManager))
+        );
+        v4Quoter = _deploy(
+            "UniswapV4Quoter", bytes.concat(_artifactIn(UNIV4_OUT, "V4Quoter.sol", "V4Quoter"), abi.encode(v4PoolManager))
         );
         v4PoolActor = address(new UniswapV4PoolActor(v4PoolManager));
     }

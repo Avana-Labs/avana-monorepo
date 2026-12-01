@@ -200,6 +200,7 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
             vm.serializeAddress("world", "uniswapV4PoolManager", v4PoolManager);
             vm.serializeAddress("world", "uniswapV4PositionManager", v4PositionManager);
             vm.serializeAddress("world", "uniswapV4StateView", v4StateView);
+            vm.serializeAddress("world", "uniswapV4Quoter", v4Quoter);
             vm.serializeAddress("world", "uniswapV4PoolActor", v4PoolActor);
         }
         string memory json = vm.serializeString("world", "external", _externalJson(flashPool, v4));
@@ -685,7 +686,8 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
             _ext("uniswap-v4", "Permit2", permit2, false);
             _ext("uniswap-v4", "PoolManager", v4PoolManager, false);
             _ext("uniswap-v4", "PositionManager", v4PositionManager, false);
-            vm.serializeString("external", "uniswap-v4", _ext("uniswap-v4", "StateView", v4StateView, false));
+            _ext("uniswap-v4", "StateView", v4StateView, false);
+            vm.serializeString("external", "uniswap-v4", _ext("uniswap-v4", "UniswapV4Quoter", v4Quoter, false));
         }
         return vm.serializeString("external", "token", toks);
     }
