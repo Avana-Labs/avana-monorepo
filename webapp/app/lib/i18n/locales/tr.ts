@@ -1962,6 +1962,14 @@ const dict: TranslationDictionary = {
   "Swaps are not available on this network.": "Bu ağda takas kullanılamıyor.",
   "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "Takaslar, bu ağı desteklemeyen CoW Protocol üzerinden gerçekleştirilir. Takas yapmak için desteklenen bir ağa geçin.",
   "CoW order": "CoW emri",
+  "Connect a wallet to see your balances and positions.": "Bakiyelerini ve pozisyonlarını görmek için bir cüzdan bağla.",
+  "Connect wallet": "Cüzdan bağla",
+  "Finish setting up your wallet to start transacting.": "İşlem yapmaya başlamak için cüzdan kurulumunu tamamla.",
+  "Finish setup": "Kurulumu tamamla",
+  "Sandbox": "Sandbox",
+  "Simulated wallet. All activity is simulated.": "Simüle edilmiş cüzdan. Tüm etkinlikler simülasyondur.",
+  "This is taking longer than expected.": "Bu beklenenden uzun sürüyor.",
+  "You're in Sandbox. All activity is simulated.": "Sandbox'tasın. Tüm etkinlikler simülasyondur.",
 }
 
 export default dict

@@ -1954,6 +1954,14 @@ const dict: TranslationDictionary = {
   "Swaps are not available on this network.": "इस नेटवर्क पर स्वैप उपलब्ध नहीं हैं।",
   "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "स्वैप CoW Protocol से पूरे होते हैं, जो इस नेटवर्क को सपोर्ट नहीं करता। स्वैप करने के लिए किसी समर्थित नेटवर्क पर जाएँ।",
   "CoW order": "CoW ऑर्डर",
+  "Connect a wallet to see your balances and positions.": "अपने बैलेंस और पोज़िशन देखने के लिए वॉलेट कनेक्ट करें।",
+  "Connect wallet": "वॉलेट कनेक्ट करें",
+  "Finish setting up your wallet to start transacting.": "लेन-देन शुरू करने के लिए अपना वॉलेट सेटअप पूरा करें।",
+  "Finish setup": "सेटअप पूरा करें",
+  "Sandbox": "सैंडबॉक्स",
+  "Simulated wallet. All activity is simulated.": "सिम्युलेटेड वॉलेट। सारी गतिविधि सिम्युलेटेड है।",
+  "This is taking longer than expected.": "इसमें उम्मीद से ज़्यादा समय लग रहा है।",
+  "You're in Sandbox. All activity is simulated.": "आप सैंडबॉक्स में हैं। सारी गतिविधि सिम्युलेटेड है।",
 }
 
 export default dict

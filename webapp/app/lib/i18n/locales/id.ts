@@ -1964,6 +1964,14 @@ const dict: TranslationDictionary = {
   "Swaps are not available on this network.": "Swap tidak tersedia di jaringan ini.",
   "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "Swap diproses oleh CoW Protocol, yang tidak melayani jaringan ini. Beralihlah ke jaringan yang didukung untuk melakukan swap.",
   "CoW order": "Order CoW",
+  "Connect a wallet to see your balances and positions.": "Hubungkan wallet untuk melihat saldo dan posisi Anda.",
+  "Connect wallet": "Hubungkan wallet",
+  "Finish setting up your wallet to start transacting.": "Selesaikan pengaturan wallet Anda untuk mulai bertransaksi.",
+  "Finish setup": "Selesaikan pengaturan",
+  "Sandbox": "Sandbox",
+  "Simulated wallet. All activity is simulated.": "Wallet simulasi. Semua aktivitas disimulasikan.",
+  "This is taking longer than expected.": "Ini memakan waktu lebih lama dari perkiraan.",
+  "You're in Sandbox. All activity is simulated.": "Anda berada di Sandbox. Semua aktivitas disimulasikan.",
 }
 
 export default dict

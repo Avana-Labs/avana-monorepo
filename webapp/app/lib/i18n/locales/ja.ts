@@ -1989,6 +1989,14 @@ const dict: TranslationDictionary = {
   "Swaps are not available on this network.": "このネットワークではスワップを利用できません。",
   "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "スワップは CoW Protocol で約定しますが、CoW Protocol はこのネットワークに対応していません。スワップするには対応ネットワークに切り替えてください。",
   "CoW order": "CoW 注文",
+  "Connect a wallet to see your balances and positions.": "ウォレットを接続して残高とポジションを確認しましょう。",
+  "Connect wallet": "ウォレットを接続",
+  "Finish setting up your wallet to start transacting.": "取引を始めるにはウォレットの設定を完了してください。",
+  "Finish setup": "設定を完了",
+  "Sandbox": "サンドボックス",
+  "Simulated wallet. All activity is simulated.": "シミュレーションのウォレットです。すべての操作はシミュレーションです。",
+  "This is taking longer than expected.": "想定より時間がかかっています。",
+  "You're in Sandbox. All activity is simulated.": "サンドボックスにいます。すべての操作はシミュレーションです。",
 }
 
 export default dict

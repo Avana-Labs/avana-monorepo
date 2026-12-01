@@ -1975,6 +1975,14 @@ const dict: TranslationDictionary = {
   "Swaps are not available on this network.": "此网络不支持兑换。",
   "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "兑换由 CoW Protocol 成交，而 CoW Protocol 不支持此网络。请切换到受支持的网络进行兑换。",
   "CoW order": "CoW 订单",
+  "Connect a wallet to see your balances and positions.": "连接钱包以查看你的余额和仓位。",
+  "Connect wallet": "连接钱包",
+  "Finish setting up your wallet to start transacting.": "完成钱包设置即可开始交易。",
+  "Finish setup": "完成设置",
+  "Sandbox": "沙盒",
+  "Simulated wallet. All activity is simulated.": "模拟钱包。所有操作均为模拟。",
+  "This is taking longer than expected.": "耗时比预期更长。",
+  "You're in Sandbox. All activity is simulated.": "你正在使用沙盒。所有操作均为模拟。",
 }
 
 export default dict

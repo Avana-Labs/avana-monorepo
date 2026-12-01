@@ -2019,6 +2019,14 @@ const dict: TranslationDictionary = {
   "Swaps are not available on this network.": "Les swaps ne sont pas disponibles sur ce réseau.",
   "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "Les swaps sont exécutés par CoW Protocol, qui ne prend pas en charge ce réseau. Passez à un réseau pris en charge pour effectuer un swap.",
   "CoW order": "Ordre CoW",
+  "Connect a wallet to see your balances and positions.": "Connectez un wallet pour voir vos soldes et positions.",
+  "Connect wallet": "Connecter un wallet",
+  "Finish setting up your wallet to start transacting.": "Terminez la configuration de votre wallet pour commencer à effectuer des transactions.",
+  "Finish setup": "Terminer la configuration",
+  "Sandbox": "Sandbox",
+  "Simulated wallet. All activity is simulated.": "Wallet simulé. Toute l'activité est simulée.",
+  "This is taking longer than expected.": "Cela prend plus de temps que prévu.",
+  "You're in Sandbox. All activity is simulated.": "Vous êtes dans le Sandbox. Toute l'activité est simulée.",
 }
 
 export default dict

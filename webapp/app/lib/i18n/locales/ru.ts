@@ -1969,6 +1969,14 @@ const dict: TranslationDictionary = {
   "Swaps are not available on this network.": "Свопы недоступны в этой сети.",
   "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "Свопы исполняются через CoW Protocol, который не поддерживает эту сеть. Переключитесь на поддерживаемую сеть, чтобы сделать своп.",
   "CoW order": "Ордер CoW",
+  "Connect a wallet to see your balances and positions.": "Подключите кошелёк, чтобы увидеть балансы и позиции.",
+  "Connect wallet": "Подключить кошелёк",
+  "Finish setting up your wallet to start transacting.": "Завершите настройку кошелька, чтобы начать совершать транзакции.",
+  "Finish setup": "Завершить настройку",
+  "Sandbox": "Песочница",
+  "Simulated wallet. All activity is simulated.": "Симулированный кошелёк. Все действия симулированы.",
+  "This is taking longer than expected.": "Это занимает больше времени, чем ожидалось.",
+  "You're in Sandbox. All activity is simulated.": "Вы в песочнице. Все действия симулированы.",
 }
 
 export default dict

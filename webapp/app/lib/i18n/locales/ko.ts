@@ -1925,6 +1925,14 @@ const dict: TranslationDictionary = {
   "Swaps are not available on this network.": "이 네트워크에서는 스왑을 사용할 수 없습니다.",
   "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "스왑은 CoW Protocol을 통해 체결되며, CoW Protocol은 이 네트워크를 지원하지 않습니다. 스왑하려면 지원되는 네트워크로 전환하세요.",
   "CoW order": "CoW 주문",
+  "Connect a wallet to see your balances and positions.": "지갑을 연결하면 잔액과 포지션을 볼 수 있습니다.",
+  "Connect wallet": "지갑 연결",
+  "Finish setting up your wallet to start transacting.": "거래를 시작하려면 지갑 설정을 완료하세요.",
+  "Finish setup": "설정 완료",
+  "Sandbox": "샌드박스",
+  "Simulated wallet. All activity is simulated.": "시뮬레이션 지갑입니다. 모든 활동은 시뮬레이션입니다.",
+  "This is taking longer than expected.": "예상보다 오래 걸리고 있습니다.",
+  "You're in Sandbox. All activity is simulated.": "샌드박스에 있습니다. 모든 활동은 시뮬레이션입니다.",
 }
 
 export default dict

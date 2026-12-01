@@ -14,6 +14,8 @@
  * keys still awaiting a locale. Regenerated from actual coverage; it may only get shorter.
  */
 export const KNOWN_UNTRANSLATED: readonly string[] = [
+  // The practice mode's name; several locales use the English word.
+  "Sandbox",
   // Wallet Overview tiles — new copy awaiting the locale backfill.
   "Wallet Overview",
   "Unrealized P/L",
