@@ -57,6 +57,10 @@ ACCESS_CONTROL: set[str] = {"AvanaUmbrella"}
 # have no methods block, so there is nothing to check against an ABI (the fast tier builds src/ only).
 HARNESS_WITHOUT_METHODS = {"FloorCreditMathHarness", "LPOracleSummariesHarness"}
 
+# Test harnesses with no interface whose methods block holds only internal library summaries from INTERNAL_SUMMARIES:
+# no ABI is needed, and any other entry still fails (it is not internal, or it names no function of an ABI in out/).
+HARNESS_INTERNAL_SUMMARIES_ONLY = {"LiquidationMathHarness"}
+
 OVER_APPROXIMATION = "over-approximation"
 
 # Specs allowed one `unresolved external in _._ => DISPATCH [] default NONDET` entry: calls whose sighash the Prover
@@ -89,6 +93,15 @@ INTERNAL_SUMMARIES = {
     "ClTickMath.getTickAtSqrtPrice": OVER_APPROXIMATION,
     "BandMath.unitDecimals": OVER_APPROXIMATION,
     "LPPriceMath.sqrtPriceX96": OVER_APPROXIMATION,
+    # The LiquidationModule plan's valuation, NONDET (LiquidationModule.spec header, "Plan valuation summaries").
+    "ClTickMath.getSqrtPriceAtTick": OVER_APPROXIMATION,
+    "LPPriceMath.amounts": OVER_APPROXIMATION,
+    "LiquidationMath.value": OVER_APPROXIMATION,
+    "LiquidationMath.capacity": OVER_APPROXIMATION,
+    "LiquidationMath.excessRatio": OVER_APPROXIMATION,
+    # The plan's insertion sort as a no-op: sound because the positionsOf model returns the keys in any order (argued
+    # in the spec header).
+    "LiquidationModule._sort": "LiquidationModule.spec",
     # The covered-Spoke offset sum as NONDET, so the Prover resolves the escrow read after it (AvanaUmbrella.spec).
     "UmbrellaConfigurationV4._getTotalDeficitOffset": OVER_APPROXIMATION,
     # Stake-token creation as NONDET: its external calls are NONDET already and its one write, the stake-token set in
@@ -290,6 +303,8 @@ def main() -> int:
                 if blocks:
                     print(f"ERROR {rel}: {c} has no interface; call its functions directly, without a methods block")
                     errors += 1
+                continue
+            if c in HARNESS_INTERNAL_SUMMARIES_ONLY:
                 continue
             if not any(n in abis for n in iface(c)):
                 print(f"ERROR {rel}: no ABI in {out.name}/ for {c} (looked for {', '.join(iface(c))})")

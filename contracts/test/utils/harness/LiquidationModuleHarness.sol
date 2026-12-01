@@ -8,9 +8,10 @@ import {IAaveV4Spoke} from "../../../src/dependencies/aave/IAaveV4Spoke.sol";
 import {LiquidationMath} from "../../../src/libraries/LiquidationMath.sol";
 
 /// @title LiquidationModuleHarness
-/// @notice The LiquidationModule with external wrappers of the internal `LiquidationMath` steps and of the borrowed
-/// reserve list, so one verified contract carries `liquidate`, each arithmetic step and the reserves a liquidation
-/// settles (certora/specs/LiquidationModule.spec).
+/// @notice The LiquidationModule with an external wrapper of `LiquidationMath.feeUnits` and of the borrowed reserve
+/// list, so one verified contract carries `liquidate`, the fee formula it is compared with and the reserves a
+/// liquidation settles (certora/specs/LiquidationModule.spec). The other arithmetic steps are checked on their own
+/// through LiquidationMathHarness (certora/specs/LiquidationMath.spec).
 contract LiquidationModuleHarness is LiquidationModule {
     constructor(
         address riskModule
@@ -22,22 +23,6 @@ contract LiquidationModuleHarness is LiquidationModule {
         uint256 feeShareBps
     ) external pure returns (uint256) {
         return LiquidationMath.feeUnits(seized, bonusBps, feeShareBps);
-    }
-
-    function creditFor(
-        uint256 units,
-        uint256 credit,
-        uint256 cap
-    ) external pure returns (uint256) {
-        return LiquidationMath.creditFor(units, credit, cap);
-    }
-
-    function feePart(
-        uint256 amount,
-        uint256 fee,
-        uint256 seized
-    ) external pure returns (uint256) {
-        return LiquidationMath.feePart(amount, fee, seized);
     }
 
     /// @notice The reserves `liquidate` settles for `account` on `spoke`, as `_liquidationCall` lists them.

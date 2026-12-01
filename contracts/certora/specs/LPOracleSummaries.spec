@@ -1,7 +1,7 @@
 /*
- * The library summaries of LPOracle.spec and LiquidationModule.spec, proved against the library bytecode through
- * LPOracleSummariesHarness (test/utils/harness/LPOracleSummariesHarness.sol). No summaries here: each rule runs the
- * real code.
+ * The library summaries of LPOracle.spec, LiquidationMath.spec and LiquidationModule.spec, proved against the library
+ * bytecode through LPOracleSummariesHarness (test/utils/harness/LPOracleSummariesHarness.sol). No summaries here: each
+ * rule runs the real code.
  *
  *   ozMulDivIsFloor        OpenZeppelin Math.mulDiv(x, y, den) returns floor(x * y / den) whenever den > 0 and that
  *                          quotient is a word, and reverts exactly when it is not

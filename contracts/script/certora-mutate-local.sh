@@ -23,7 +23,7 @@
 # GAMBIT=tools/bin/gambit (script/install-security-tools.sh --gambit), CERTORA_MUTANT_TIMEOUT=3600 seconds per run,
 # CERTORA_MUTANTS (overrides every entry's num_mutants, for a short trial).
 #
-# Usage, from contracts/:  script/certora-mutate-local.sh VaultToken LiquidationModule ...
+# Usage, from contracts/:  script/certora-mutate-local.sh VaultToken LiquidationMath ...
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD

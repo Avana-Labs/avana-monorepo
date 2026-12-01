@@ -25,7 +25,11 @@ CVL rules for the Avana core. Run locally in WSL; not run in CI. CI runs the met
 | `LPOracle` | LPOracleHarness | Price steps of `LPPriceMath` | 17 |
 | `LPOracleSummaries` | LPOracleSummariesHarness | `mulDiv` and `sqrt` summaries, integer mode | 16 |
 | `LPOracleSummariesPrecise` | LPOracleSummariesHarness | `mulDiv` limb facts, word mode | 2 of 16 |
-| `LiquidationModule` | LiquidationModuleHarness | Unwind sizing, payout split, remainder of an emptied account to the fee recipient, settlement of every borrowed reserve | 14 |
+| `LiquidationMath` | LiquidationMathHarness | In progress, not yet proved: unwind bound, fee share of the bonus, fee part, their lemmas | 6 |
+| `LiquidationAaveCall` | LiquidationModuleHarness | In progress, not yet proved: one Aave `liquidationCall` with a seizure, the 20% fee in a liquidation | 2 of 8 |
+| `LiquidationRemainder` | LiquidationModuleHarness | In progress, not yet proved: remainder of an emptied account only on a deficit, to the fee recipient | 2 of 8 |
+| `LiquidationSettlement` | LiquidationModuleHarness | In progress, not yet proved: settlement of every borrowed reserve, only on a deficit | 2 of 8 |
+| `LiquidationValue` | LiquidationModuleHarness | In progress, not yet proved: payout split, every unwound token paid out, no value left in the module | 2 of 8 |
 | `PlatformFlow` | AaveAdapter | Supply backed by credit; pledge, borrow, repay, release; pledge, borrow, liquidate, withdraw | 5 |
 | `Hub` | Aave V4 HubInstance (`a3ef63e`) | Vault-token asset: added assets equal added shares | 2 |
 | `AvanaUmbrella` | AvanaUmbrella | Escrowed offset paths, offset falls only by coverage or notice, stake-token creation keeps offsets and escrow, increase within the escrow, notice on reductions and withdrawals, offset manager authority | 9 |
@@ -44,7 +48,7 @@ Requirements: Java 21, `solc-0.8.28` on `PATH`, `forge soldeer install`, and eit
 cd contracts
 python3 certora/check-methods.py                                  # methods blocks against the ABIs
 certoraRun certora/conf/VaultToken.conf --compilation_steps_only  # compile and type-check only
-certoraRun certora/conf/LiquidationModule.conf                    # every rule of one conf
+certoraRun certora/conf/LPOracle.conf                             # every rule of one conf
 certoraRun certora/conf/LPOracle.conf --rule <name>               # one rule
 ```
 

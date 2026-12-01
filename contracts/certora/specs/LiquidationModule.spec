@@ -1,34 +1,41 @@
 /*
- * LiquidationModule (src/LiquidationModule.sol, arithmetic in
- * src/libraries/LiquidationMath.sol, design design/liquidation.md), through LiquidationModuleHarness
- * (test/utils/harness/LiquidationModuleHarness.sol), which is the module plus external LiquidationMath wrappers and the
- * borrowed-reserve list.
+ * LiquidationModule (src/LiquidationModule.sol, arithmetic in src/libraries/LiquidationMath.sol, design
+ * design/liquidation.md): the `liquidate` path, through LiquidationModuleHarness
+ * (test/utils/harness/LiquidationModuleHarness.sol), which is the module plus an external `feeUnits` wrapper and the
+ * borrowed-reserve list. The arithmetic rules (unwind bound, fee formula, fee part and their lemmas) are in
+ * LiquidationMath.spec, on a harness with no module code.
  *
  *   liquidateGoesThroughAaveLiquidationCall  a liquidation is one Aave liquidationCall on the market's reserve for the
  *                                            account, without receive-shares, that seized units; Aave's own check
  *                                            refuses it at health factor >= 1, so the module liquidates only below 1
- *   unwindCreditAtMostSeizedUnits            a partial unwind removes at most the units seized from a position, and at
- *                                            most its credit: the borrower loses no more credit than Aave took from
- *                                            the supply, so the liquidation's health gain is Aave's (repaid debt
- *                                            against seized collateral) and the unwind never undoes it
- *   feeIsShareOfBonus                        feeUnits = floor(floor(seized * (bonus - 1) / bonus) * share), and none
- *                                            without a bonus; at share 20% it is at most 20% of the bonus units
  *   liquidationFeeIsTwentyPercentOfBonus     in a liquidation with the RiskModule's share at 2,000 bps and a fee
  *                                            recipient, the fee units are that formula at Aave's bonus, or none when
  *                                            no fee token was paid
- *   feePartAtMostAmount                      the fee recipient's part of each unwound token is at most the amount
  *   remainderOnlyWhenEmptiedWithDeficit      the rest of the account's positions is unwound exactly when Aave emptied
  *                                            the account and left debt (another borrowed reserve, or debt not repaid)
  *   remainderGoesToFeeRecipientUnlessRefused the remainder of each token goes to the fee recipient, or to the receiver
  *                                            when there is no fee recipient or the token refused that transfer
- *   payoutIsEverythingUnwound                the payout split is the plan's unwound tokens; every unwound token, plan
- *                                            and remainder, goes to the receiver or the fee recipient; every seized
- *                                            unit is burned
  *   everyBorrowedReserveIsSettled            on the deficit path, each borrowed reserve with a settler and a Hub
  *                                            deficit gets a settlement call
  *   settlesOnlyOnDeficit                     no settlement call outside the deficit path
+ *   payoutIsEverythingUnwound                the payout split is the plan's unwound tokens; every unwound token, plan
+ *                                            and remainder, goes to the receiver or the fee recipient; every seized
+ *                                            unit is burned
  *   noValueLeaks                             the module ends a liquidation holding exactly what it started with, for
  *                                            every token
+ *
+ * Confs, each with a `rule` list, so each scene gets through the Prover's preprocessing on its own:
+ *   LiquidationAaveCall.conf    liquidateGoesThroughAaveLiquidationCall, liquidationFeeIsTwentyPercentOfBonus;
+ *                               loop_iter 1: neither claim depends on the number of positions or borrowed reserves,
+ *                               so they are proved on the paths where every loop runs at most once (one position
+ *                               walked, one borrowed reserve listed or settled)
+ *   LiquidationRemainder.conf   remainderOnlyWhenEmptiedWithDeficit, remainderGoesToFeeRecipientUnlessRefused;
+ *                               loop_iter 2 (a split unwind, and a deficit through a second borrowed reserve)
+ *   LiquidationSettlement.conf  everyBorrowedReserveIsSettled, settlesOnlyOnDeficit; loop_iter 2 (a deficit in two
+ *                               reserves)
+ *   LiquidationValue.conf       payoutIsEverythingUnwound, noValueLeaks; loop_iter 2 (a partial and a split unwind)
+ * No assertion here multiplies symbolic integers: each mulDiv result is compared only with a mulDiv of the same terms
+ * or carried as a value, so the confs run without nonlinear solving.
  *
  * Summaries: tokens by Erc20Model (vault-token burn and supply included), except that any `transfer` may refuse (return
  * false and move nothing), as a token that refuses a recipient does; the Spoke's `liquidationCall` takes at most
@@ -44,12 +51,28 @@
  * then), lowers the record, and pays some amounts of the market's two tokens to its recipient. The unwinds made after
  * the second `positionsOf` call are the remainder's, the others the plan's. Oracle reads, `positionInfo` and
  * `accountCredit` are NONDET. The RiskModule reads (`getMarket`, fee settings, debt reserves, settlers) and the LPVault
- * `getMarket` read are the storage mocks of the conf. OpenZeppelin `Math.mulDiv` is floor(x * y / den) (an assumption,
+ * `getMarket` read are the storage mocks of the confs. OpenZeppelin `Math.mulDiv` is floor(x * y / den) (an assumption,
  * as in Aave's V4 library verification, checked by test/differential/MathSummaries.differential.t.sol): without it the
  * Prover's model of the 512-bit code returned wrong quotients, the false counterexamples of the 19-Nov run.
  *
  * `_plan` and `_candidates` build their arrays at the final length (no assembly length rewrite), so the Prover's
  * pointer analysis can resolve the calls in `liquidate` and the summaries above apply there.
+ *
+ * Plan valuation summaries. The plan's position values and order feed only the credit each plan step asks for; every
+ * rule here reads the unwinds through the `unwind` model above, which bounds the credit removed by the record whatever
+ * is asked, so the rules hold for any plan. The valuation code (Uniswap's tick table and 512-bit amount math, the value
+ * sums, the insertion sort's nested loop over memory structs) kept the 1-Dec run in the Prover's initial
+ * transformations for 32 minutes with no rule started, so it is summarized:
+ *   - `ClTickMath.getSqrtPriceAtTick`, `LPPriceMath.amounts`, `LiquidationMath.value`, `LiquidationMath.capacity` and
+ *     `LiquidationMath.excessRatio` are NONDET. Each is pure, so the summary returns any value and never reverts:
+ *     every real result is among the summarized ones, and dropping a revert only adds executions. The ticks they read
+ *     come from the NONDET `positionInfo` already. Without `capacity`'s floor at the credit a cap may be below the
+ *     credit or zero; the plan step then asks for any credit, which the `unwind` model still bounds by the record.
+ *   - `LiquidationModule._sort` is NONDET: a no-op, so the plan takes the candidates in the LPVault's order. Sorting
+ *     only permutes the candidates, and each candidate's data is a function of its key (the record ghosts) and of
+ *     NONDET reads (`positionInfo` and the valuation above). The `positionsOf` model returns any keys in any order, so
+ *     for every real execution it can return the keys already in the sorted order, and the unsorted plan is then the
+ *     sorted one. No rule reads the order itself.
  */
 
 import "setup/Erc20Model.spec";
@@ -94,9 +117,15 @@ methods {
 
     // Proven against the library bytecode in LPOracleSummaries.spec (ozMulDivIsFloor).
     function Math.mulDiv(uint256 x, uint256 y, uint256 den) internal returns (uint256) => mulDivFloor(x, y, den);
-}
 
-definition BPS() returns mathint = 10000;
+    // Plan valuation, see the header: over-approximations of pure functions, and the sort as a no-op.
+    function ClTickMath.getSqrtPriceAtTick(int24) internal returns (uint160) => NONDET;
+    function LPPriceMath.amounts(uint160, uint160, uint160, uint128) internal returns (uint256, uint256) => NONDET;
+    function LiquidationMath.value(uint256, uint256, uint256, uint256, uint8, uint8) internal returns (uint256) => NONDET;
+    function LiquidationMath.capacity(uint256, uint256, uint256, uint256) internal returns (uint256) => NONDET;
+    function LiquidationMath.excessRatio(uint256, uint256) internal returns (uint256) => NONDET;
+    function LiquidationModule._sort(LiquidationModule.Candidate[] memory) internal => NONDET;
+}
 
 // floor(x * y / den); the library reverts when den is 0 or the quotient is not a word, so those paths are dropped.
 function mulDivFloor(uint256 x, uint256 y, uint256 den) returns uint256 {
@@ -283,45 +312,11 @@ rule liquidateGoesThroughAaveLiquidationCall(ILiquidationModule.LiquidationParam
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The partial unwind
-// ---------------------------------------------------------------------------------------------------------------------
-
-// With the Math.mulDiv summary, creditFor is q = floor(units * credit / cap).
-rule unwindCreditAtMostSeizedUnits(uint256 units, uint256 credit, uint256 cap) {
-    env e;
-    require 0 < cap && units <= cap && credit <= cap;
-    uint256 c = creditFor(e, units, credit, cap);
-    mathint n = units * credit;
-    mathint q = n / cap;
-
-    // floorDivAtMost(n, cap)
-    require (n >= 0 && cap > 0) => q * cap <= n;
-    // productMonotone(a = credit, b = cap, k = units) and productMonotone(a = units, b = cap, k = credit)
-    require (credit <= cap && units >= 0) => credit * units <= cap * units;
-    require (units <= cap && credit >= 0) => units * credit <= cap * credit;
-    // cancelPositiveFactor(p = q, q = units, k = cap) and cancelPositiveFactor(p = q, q = credit, k = cap)
-    require (cap > 0 && q * cap <= units * cap) => q <= units;
-    require (cap > 0 && q * cap <= credit * cap) => q <= credit;
-
-    assert c <= units, "the unwind removes more credit than the units seized";
-    assert c <= credit, "the unwind removes more than the position's credit";
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
 // The fee
 // ---------------------------------------------------------------------------------------------------------------------
 
-rule feeIsShareOfBonus(uint256 seized, uint256 bonusBps, uint256 shareBps) {
-    env e;
-    require to_mathint(shareBps) <= BPS();
-    mathint fee = feeUnits(e, seized, bonusBps, shareBps);
-    mathint bonusUnits = bonusBps > BPS() ? (seized * (bonusBps - BPS())) / bonusBps : 0;
-    assert fee == (bonusUnits * shareBps) / BPS(), "the fee is not the share of the bonus units";
-    assert to_mathint(bonusBps) <= BPS() => fee == 0, "a fee was taken without a bonus";
-    assert shareBps == 2000 => fee * 5 <= bonusUnits, "at 20% the fee exceeds a fifth of the bonus";
-}
-
-// `_payout` drops the fee units when neither fee token was paid (both parts zero or refused).
+// `_payout` drops the fee units when neither fee token was paid (both parts zero or refused). The harness `feeUnits` is
+// the formula LiquidationMath.spec proves (feeIsShareOfBonus).
 rule liquidationFeeIsTwentyPercentOfBonus(ILiquidationModule.LiquidationParams p) {
     env e;
     startLiquidation(e, p);
@@ -329,43 +324,6 @@ rule liquidationFeeIsTwentyPercentOfBonus(ILiquidationModule.LiquidationParams p
     ILiquidationModule.LiquidationResult r = liquidate(e, p);
     assert r.feeUnits == feeUnits(e, r.seized, liquidationBonus, 2000) || (r.feeUnits == 0 && r.fee0 == 0 && r.fee1 == 0),
         "the fee is not 20% of Aave's bonus";
-}
-
-// With the Math.mulDiv summary, feePart is q = floor(amount * fee / seized).
-rule feePartAtMostAmount(uint256 amount, uint256 fee, uint256 seized) {
-    env e;
-    require 0 < seized && fee <= seized;
-    uint256 part = feePart(e, amount, fee, seized);
-    mathint n = amount * fee;
-    mathint q = n / seized;
-
-    // floorDivAtMost(n, seized)
-    require (n >= 0 && seized > 0) => q * seized <= n;
-    // productMonotone(a = fee, b = seized, k = amount)
-    require (fee <= seized && amount >= 0) => fee * amount <= seized * amount;
-    // cancelPositiveFactor(p = q, q = amount, k = seized)
-    require (seized > 0 && q * seized <= amount * seized) => q <= amount;
-
-    assert part <= amount, "the fee part exceeds the unwound amount";
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Lemmas: one nonlinear step each, over fresh integers. The rules above require them at their own terms.
-// ---------------------------------------------------------------------------------------------------------------------
-
-rule floorDivAtMost(mathint n, mathint q) {
-    require n >= 0 && q > 0;
-    assert (n / q) * q <= n, "floor(n / q) * q exceeds n";
-}
-
-rule productMonotone(mathint a, mathint b, mathint k) {
-    require a <= b && k >= 0;
-    assert a * k <= b * k, "multiplying by a non-negative reversed an order";
-}
-
-rule cancelPositiveFactor(mathint p, mathint q, mathint k) {
-    require k > 0 && p * k <= q * k;
-    assert p <= q, "a positive factor did not cancel";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

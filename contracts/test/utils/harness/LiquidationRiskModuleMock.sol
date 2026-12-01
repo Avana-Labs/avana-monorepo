@@ -7,8 +7,8 @@ import {IRiskModule} from "../../../src/interfaces/IRiskModule.sol";
 
 /// @title LiquidationRiskModuleMock
 /// @notice Storage-backed stand-in for the RiskModule reads the LiquidationModule makes, linked as its RISK_MODULE in
-/// certora/conf/LiquidationModule.conf so each market, the fee settings, the debt reserves and their deficit settlers
-/// are fixed during a liquidation.
+/// the Liquidation{AaveCall,Remainder,Settlement,Value}.conf confs so each market, the fee settings, the debt reserves
+/// and their deficit settlers are fixed during a liquidation.
 /// @dev `liquidationFeeRecipient` returns one stored address for every Spoke and reserve. A liquidation asks for one
 /// (Spoke, debt reserve) pair only, so this covers any recipient the RiskModule can return for it.
 contract LiquidationRiskModuleMock {
