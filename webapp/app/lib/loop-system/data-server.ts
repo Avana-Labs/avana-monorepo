@@ -3,7 +3,7 @@ import { api } from "@/convex/_generated/api"
 import { publicConvexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { getAssetDetailFromConvex, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
-import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
+import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { loopMarketsFromRows, parseLoopMarketSlug, type LoopBorrowData } from "./data"
@@ -121,7 +121,8 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
       Promise.all(bandRows.map((row) => client.query(api.loop.market, { slug: row.slug }))),
       client.query(api.collateralMarkets.list, { chainId: named.chainId }).catch(() => []),
       getPoolDetailFromConvex(canonical.poolSlug).catch(() => null),
-      loadMarketHeroHistory("pool", canonical.poolSlug),
+      // The page covers every band of the pool, so its hero sums the bands' series (Loop TVL is their sum too).
+      loadPoolBandsHeroHistory([canonical.poolSlug, ...bandRows.map((row) => row.slug).filter((slug) => slug !== canonical.poolSlug)]),
     ])
     reportServerFetchSuccess(
       "fetchLoopMarketDetail",

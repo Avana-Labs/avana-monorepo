@@ -90,6 +90,15 @@ export interface LoopExecution {
   readonly txHash: string;
   readonly blockNumber: string;
   readonly at: number;
+  /** The wallet the executor ran for; absent on rows imported before it was stored. */
+  readonly wallet?: string;
+  /** The debt reserve (on the market's Spoke) borrowed or repaid; absent on rows imported before it was stored. */
+  readonly reserveId?: string;
+  /** `loop.market` only: `borrowed` (a loop) or `repaid` (an unwind) in USD at the debt reserve's current price. */
+  readonly amountUsd?: number;
+  /** `loop.market` only: the debt reserve's token symbol and decimals, which `borrowed` and `repaid` are in. */
+  readonly debtSymbol?: string;
+  readonly debtDecimals?: number;
   /** Signed: liquidity added by a loop, removed (negative) by an unwind. */
   readonly liquidityDelta: string;
   readonly borrowed: string;

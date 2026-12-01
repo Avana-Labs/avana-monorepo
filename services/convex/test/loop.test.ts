@@ -95,6 +95,12 @@ describe("event decoding", () => {
     expect(LOOP_EXECUTION_KINDS["LoopExecutor.UnwindExecuted"]!({ positionKey: "0xab", totals: { ...totals, closed: false, finalDebt: "5", healthFactor: "2000000000000000000" } })).toMatchObject({ kind: "deleverage", healthFactorWad: "2000000000000000000" });
   });
 
+  it("keeps the wallet and the debt reserve each execution names", () => {
+    const totals = { borrowed: "40000000", swappedIn: "1", swappedOut: "1", repaid: "2", refundedDebt: "0", refundedOther: "0", liquidityAdded: "3", finalDebt: "38", healthFactor: "2" };
+    expect(LOOP_EXECUTION_KINDS["LoopExecutor.LoopExecuted"]!({ positionKey: "0x01", wallet: "0xABC", reserveId: "1", totals })).toMatchObject({ kind: "loop", wallet: "0xabc", reserveId: "1", borrowed: "40000000" });
+    expect(LOOP_EXECUTION_KINDS["LoopExecutor.LoopExecuted"]!({ positionKey: "0x01", totals })).not.toHaveProperty("wallet");
+  });
+
   it("reads a pool's StablePair or VolatilePair mode and keeps it through the registration", () => {
     expect(LOOP_POOL_KINDS["LoopHookVolatile.FeeStateUpdated"]).toBeUndefined();
     const registered = LOOP_POOL_KINDS["UniswapV4Integration.PoolRegistered"]!;

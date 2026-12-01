@@ -7,6 +7,7 @@ import { useIsSandbox, useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 import { useOracleConfig, useOracleHistory, type OracleScope } from "@/app/lib/detail-page/use-oracle-config"
 import { useTopHolders } from "@/app/lib/detail-page/use-top-holders"
+import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { feedFor, sandboxOracleConfiguration } from "@/app/lib/sandbox-mode/oracle"
 import { sandboxTopHolders } from "@/app/lib/sandbox-mode/top-holders"
@@ -76,6 +77,7 @@ export function DetailOracle({
   const sandbox = useIsSandbox()
   const chainId = useChainId()
   const priceFor = useCanonicalPriceFor()
+  const nowMs = useChainNowMs()
   const lp = scope === "pool" || scope === "loop"
   const rows = useChainOracleRows(scope, slug, !sandbox)
   const query = { chainId: sandbox ? undefined : chainId, scope: CHAIN_SCOPE[scope], slug }
@@ -128,7 +130,8 @@ export function DetailOracle({
     }
   }, [config, history, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
   if (!oracle) return null
-  return <OracleConfigurationSection oracle={oracle} />
+  // The feed's round time is a block time: its age runs on the chain's clock.
+  return <OracleConfigurationSection oracle={oracle} nowMs={nowMs} />
 }
 
 const VARIANT: Record<Scope, TopHoldersVariant> = {
@@ -160,6 +163,7 @@ export function DetailTopHolders({
 }) {
   const sandbox = useIsSandbox()
   const chainId = useChainId()
+  const nowMs = useChainNowMs()
   const chain = useTopHolders({
     chainId: sandbox ? undefined : chainId,
     scope: CHAIN_SCOPE[scope],
@@ -191,6 +195,8 @@ export function DetailTopHolders({
   const tokenAmounts = sandbox ? Boolean(priceUsd) : scope === "lend" || scope === "asset"
   return (
     <TopHoldersSection
+      // Last activity is a block time: its age runs on the chain's clock.
+      nowMs={nowMs}
       variant={VARIANT[scope]}
       holders={holders}
       symbol={tokenAmounts ? symbol : undefined}

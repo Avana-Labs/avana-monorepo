@@ -14,6 +14,7 @@ import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-his
 import { enrichDetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { useDetailMarketTransactions } from "@/app/lib/detail-page/use-detail-market-transactions"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
+import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 
 type Scope = "asset" | "pool" | "lend"
 
@@ -70,6 +71,8 @@ function MarketTransactions({
     }),
   })
 
+  // Indexed rows carry block times: their ages run on the chain's clock (session rows bring their own `timeLabel`).
+  const nowMs = useChainNowMs()
   const enrichedTransactions = React.useMemo(
     () => transactions.map((row) => enrichDetailTransactionRow(row, context ?? {}, preset)),
     [context, preset, transactions],
@@ -86,6 +89,7 @@ function MarketTransactions({
       kindConfig={kindConfig}
       context={context}
       title={title}
+      nowMs={nowMs}
       // Borrow DEBT feed: each row is a single borrowed token whose record stores only USD, so
       // reconcile the token quantity to that USD at the live price. Pool/lend carry real
       // recorded amounts and keep the frozen-of-record display.

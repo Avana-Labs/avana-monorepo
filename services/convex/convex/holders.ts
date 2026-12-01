@@ -7,7 +7,9 @@
 //     borrowAsset  borrowers of the CDP debt reserve, by drawn debt (shares × drawn index; risk premium excluded).
 //     borrowPool   wallets by pledged collateral: vault-token units supplied to the market's reserve, valued at the
 //                  LPOracle's accepted price.
-//     loop         as borrowPool, with each account's debt on the market's Spoke and its leverage.
+//     loop         every band market of the slug's pool (Full range and Custom range): each account's pledged
+//                  collateral and its debt on the market's Spoke in USD, grouped by wallet, with its leverage. The bands'
+//                  vault tokens differ, so `amount` and `totalAmount` are the collateral value in USD (2 decimals).
 //   Accounts are shown by wallet (one proxy per wallet and market). `lastActivityAt` is the latest share-moving log of
 //   the address in the scope, ms.
 //
@@ -18,7 +20,7 @@ import { v } from "convex/values";
 import { RAY } from "@avana/services-common/views";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation, query, type QueryCtx } from "./_generated/server";
-import { type HolderInput, type TopHolders, rankHolders, recordShareLog, sharesToAddedAssets, sharesToDrawn, usdOf } from "./lib/holders.ts";
+import { type HolderInput, type LoopHolderInput, type TopHolders, rankHolders, rankLoopers, recordShareLog, sharesToAddedAssets, sharesToDrawn, usdOf } from "./lib/holders.ts";
 
 export type { HolderRow, TopHolders } from "./lib/holders.ts";
 
@@ -81,26 +83,36 @@ export async function topHolders(ctx: QueryCtx, a: { chainId: number; scope: Hol
 
   const market = own(await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", a.slug)).collect());
   if (!market) return null;
-  const rows = await balances(ctx, a.chainId, market.spoke, market.reserveId, "supply");
-  const units = collateralUnits(rows, market);
-  const loop = a.scope === "loop";
-  const inputs: HolderInput[] = [];
-  for (const b of rows) {
-    const amount = units(b);
-    if (amount <= 0n) continue;
-    if (!loop) {
-      inputs.push({ holder: b.holder, amount, lastActivityAt: b.lastActivityAt });
-      continue;
-    }
-    const debts = await ctx.db.query("shareBalances").withIndex("by_user", (q) => q.eq("chainId", a.chainId).eq("spoke", market.spoke).eq("side", "debt").eq("user", b.user)).collect();
-    inputs.push({
-      holder: b.holder,
-      amount,
-      lastActivityAt: Math.max(b.lastActivityAt, ...debts.map((d) => d.lastActivityAt)),
-      debtUsd: await accountDebtUsd(ctx, a.chainId, market.spoke, b.user),
-    });
+  if (a.scope === "borrowPool") {
+    const rows = await balances(ctx, a.chainId, market.spoke, market.reserveId, "supply");
+    const units = collateralUnits(rows, market);
+    const inputs = rows.map((b) => ({ holder: b.holder, amount: units(b), lastActivityAt: b.lastActivityAt }));
+    return rankHolders(inputs, { decimals: market.vaultDecimals, priceUsd8: market.acceptedPrice, ...page, leverage: false });
   }
-  return rankHolders(inputs, { decimals: market.vaultDecimals, priceUsd8: market.acceptedPrice, ...page, leverage: loop });
+
+  // A Loop page covers its pool's band markets (Full range and Custom range), each with its own vault token: every
+  // account is valued in USD at its band's accepted price, then grouped by wallet.
+  const pool = market.pool.toLowerCase();
+  const bands = (await ctx.db.query("markets").withIndex("by_spoke", (q) => q.eq("chainId", a.chainId).eq("spoke", market.spoke)).collect()).filter(
+    (m) => m.pool.toLowerCase() === pool && m.integrationId === market.integrationId,
+  );
+  const inputs: LoopHolderInput[] = [];
+  for (const band of bands.length > 0 ? bands : [market]) {
+    const rows = await balances(ctx, a.chainId, band.spoke, band.reserveId, "supply");
+    const units = collateralUnits(rows, band);
+    for (const b of rows) {
+      const amount = units(b);
+      if (amount <= 0n) continue;
+      const debts = await ctx.db.query("shareBalances").withIndex("by_user", (q) => q.eq("chainId", a.chainId).eq("spoke", band.spoke).eq("side", "debt").eq("user", b.user)).collect();
+      inputs.push({
+        holder: b.holder,
+        collateralUsd: usdOf(amount, band.vaultDecimals, band.acceptedPrice),
+        debtUsd: await accountDebtUsd(ctx, a.chainId, band.spoke, b.user),
+        lastActivityAt: Math.max(b.lastActivityAt, ...debts.map((d) => d.lastActivityAt)),
+      });
+    }
+  }
+  return rankLoopers(inputs, page);
 }
 
 export const top = query({

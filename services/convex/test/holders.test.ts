@@ -136,7 +136,24 @@ describe("holders.top", () => {
     ]);
     const loop = await t.query(api.holders.top, { chainId: 1, scope: "loop", slug: "pool-full", limit: 1 });
     const debtUsd = 500 * (Number(BigInt(reserve.debtPrice)) / 1e8);
-    expect(loop!.rows).toEqual([{ address: WALLET, sharePct: 50, amount: "500000", amountUsd: 1_000_000, lastActivityAt: 5_000, leverage: 1_000_000 / (1_000_000 - debtUsd), debtUsd }]);
+    expect(loop!.rows).toEqual([{ address: WALLET, sharePct: 50, amount: "1000000.00", amountUsd: 1_000_000, lastActivityAt: 5_000, leverage: 1_000_000 / (1_000_000 - debtUsd), debtUsd }]);
+  });
+
+  it("ranks a Loop page over every band market of its pool, grouped by wallet in USD", async () => {
+    const t = await seeded();
+    // The pool's Custom range band: another vault token on the same Spoke, at another price.
+    const band = { ...market, marketId: "2", kind: "custom-range" as const, slug: "pool-custom", reserveId: "9", vaultToken: B, suppliedUnits: "3000000", acceptedPrice: "100000000" };
+    await t.run(async (ctx) => {
+      await ctx.db.insert("markets", band);
+      await ctx.db.insert("accounts", { chainId: 1, spoke: FIXTURE_U, proxy: A, wallet: WALLET, integrationId: 1, marketId: "2", blockNumber: "1" });
+      await recordShareLog(ctx, 1, { kind: "AaveSpoke.Supply", address: FIXTURE_U, args: { reserveId: "9", user: A, suppliedShares: "7" }, blockNumber: "20", logIndex: 99, txHash: `0x${"20".padStart(64, "0")}` }, 6_000);
+    });
+    const loop = await t.query(api.holders.top, { chainId: 1, scope: "loop", slug: "pool-full" });
+    const bandUsd = (Number(band.suppliedUnits) / 10 ** band.vaultDecimals) * 1;
+    expect(loop!.total).toBe(2);
+    expect(loop!.rows[0]).toMatchObject({ address: WALLET, amountUsd: 1_000_000 + bandUsd, lastActivityAt: 6_000 });
+    expect(loop!.totalUsd).toBe(2_000_000 + bandUsd);
+    expect(loop!.rows.map((r) => r.address)).toEqual([WALLET, LIQUIDATOR]);
   });
 
   it("returns null for an unknown page and applies a log once", async () => {

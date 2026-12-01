@@ -63,9 +63,10 @@ export function scopedAssetKeysMatch(left: string | undefined, right: string | u
   return a.slice(a.lastIndexOf(":") + 1) === b.slice(b.lastIndexOf(":") + 1)
 }
 
-export function formatRelativeTime(iso: string, language: LanguageCode = "EN") {
+/** The age of an event at `iso`, measured from `nowMs` (the chain's clock for indexed events: `useChainNowMs`). */
+export function formatRelativeTime(iso: string, language: LanguageCode = "EN", nowMs: number = Date.now()) {
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
-  const elapsedMs = Math.max(0, Date.now() - new Date(iso).getTime())
+  const elapsedMs = Math.max(0, nowMs - new Date(iso).getTime())
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "narrow" })
 
@@ -134,13 +135,14 @@ export function mapLoopTxRow(row: LoopTxHistoryRow): DetailTransactionRow {
     timeLabel: row.timeLabel,
     kind: row.kind,
     amountLabel: row.amountLabel,
-    amountUsd: parseCompactUsdLabel(row.amountLabel.replace(/^[+−-]/, "")) ?? undefined,
+    amountUsd: row.amountUsd ?? parseCompactUsdLabel(row.amountLabel.replace(/^[+−-]/, "")) ?? undefined,
     tokenAmountLabel: row.tokenAmountLabel,
     tokenSymbol: row.tokenSymbol,
     tokenSymbolSecondary: row.tokenSymbolSecondary,
     walletLabel: row.walletLabel,
     walletHref: row.walletHref,
     txHashShort: row.txHashShort,
+    ...(row.txHash ? { txHash: row.txHash } : {}),
   }
 }
 

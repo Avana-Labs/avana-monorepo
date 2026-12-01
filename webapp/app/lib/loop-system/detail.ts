@@ -8,6 +8,7 @@ import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import { loopMarketsFromRows, type LoopBorrowData, type ServerLoopMarketDetail } from "./data"
 import { resolveLoopTokenLogo } from "./token-logo"
 import { formatTokenAmount } from "@/app/lib/format"
+import { formatWalletLabel } from "@/app/lib/detail-page/transaction-history"
 import { loopMarketToRow } from "./read-model"
 import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
 
@@ -65,7 +66,12 @@ export function visual(symbol: string): LoopTokenVisual {
 
 const shortHash = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
 
-/** The market's recent loops and unwinds, amounts in the debt token at the debt token's decimals. */
+/**
+ * The pool's recent loops and unwinds over every band (the page covers the pool, like its hero, TVL and Top Loopers),
+ * each in its own debt token at that token's decimals and valued at the reserve's current price (`amountUsd`). A row
+ * whose debt token is unknown (stored before executions named their reserve) is left out rather than shown in the
+ * page's debt token.
+ */
 function executionRows(docs: readonly ServerLoopMarketDetail[], market: LoopMarket): LoopTxHistoryRow[] {
   const executions = docs
     .flatMap((doc) => doc.recentExecutions)
@@ -74,20 +80,28 @@ function executionRows(docs: readonly ServerLoopMarketDetail[], market: LoopMark
         all.findIndex((other) => other.txHash === execution.txHash && other.kind === execution.kind) === index,
     )
     .sort((a, b) => b.at - a.at)
-  return executions.map((execution) => {
+  return executions.flatMap((execution): LoopTxHistoryRow[] => {
+    const own = execution.reserveId === market.debt.reserveId
+    const symbol = execution.debtSymbol ?? (own ? market.debt.symbol : undefined)
+    const decimals = execution.debtDecimals ?? (own ? market.debt.decimals : undefined)
+    if (symbol === undefined || decimals === undefined) return []
     const units = execution.kind === "loop" ? execution.borrowed : execution.repaid
-    const amount = Number(units) / 10 ** market.debt.decimals
-    const tokenAmountLabel = formatTokenAmount(amount)
-    return {
-      id: `${execution.txHash}:${execution.kind}`,
-      at: new Date(execution.at).toISOString(),
-      kind: execution.kind,
-      // The server reports token amounts; no USD is shown rather than one priced here.
-      amountLabel: `${tokenAmountLabel} ${market.debt.symbol}`,
-      tokenAmountLabel,
-      tokenSymbol: market.debt.symbol,
-      txHashShort: shortHash(execution.txHash),
-    }
+    const tokenAmountLabel = formatTokenAmount(Number(units) / 10 ** decimals)
+    return [
+      {
+        id: `${execution.txHash}:${execution.kind}`,
+        at: new Date(execution.at).toISOString(),
+        kind: execution.kind,
+        amountLabel: `${tokenAmountLabel} ${symbol}`,
+        // The USD column reads `amountUsd` (the server's price), so no price is applied here.
+        ...(execution.amountUsd != null && Number.isFinite(execution.amountUsd) ? { amountUsd: execution.amountUsd } : {}),
+        tokenAmountLabel,
+        tokenSymbol: symbol,
+        ...(execution.wallet ? { walletLabel: formatWalletLabel(execution.wallet) } : {}),
+        txHashShort: shortHash(execution.txHash),
+        txHash: execution.txHash,
+      },
+    ]
   })
 }
 

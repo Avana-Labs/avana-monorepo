@@ -35,6 +35,8 @@ type Props = {
    * from the live-priced USD). Off for pool/lend, which carry real recorded amounts.
    */
   reconcileTokenToLiveUsd?: boolean
+  /** "Now" for the ages of rows without a `timeLabel` (indexed rows: the chain's clock); the wall clock when omitted. */
+  nowMs?: number
 }
 
 const COLUMN_WIDTHS: Record<DetailTransactionPreset, string[]> = {
@@ -49,6 +51,7 @@ export function DetailTransactionTable({
   context = {},
   title = "Activity History",
   reconcileTokenToLiveUsd = false,
+  nowMs,
 }: Props) {
   const { t, language } = useTranslation()
   const { ctx } = useCurrency()
@@ -125,7 +128,7 @@ export function DetailTransactionTable({
                               "font-data text-[13px] font-medium tabular-nums text-muted-foreground",
                             )}
                           >
-                            {row.timeLabel ?? formatRelativeTime(row.at, language)}
+                            {row.timeLabel ?? formatRelativeTime(row.at, language, nowMs)}
                           </td>
                         )
                       }

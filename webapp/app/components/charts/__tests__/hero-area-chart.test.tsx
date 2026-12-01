@@ -52,6 +52,23 @@ describe("HeroAreaChart", () => {
     expect(geometry.xAxisTicks.at(-1)?.x).toBe(geometry.points.at(-1)?.x)
   })
 
+  it("widens a flat series' auto bounds until the y-axis labels differ", () => {
+    const flat = Array.from({ length: 30 }, (_, index) => ({ time: index * 86_400_000, value: 44_200 + (index % 3), label: `d${index}` }))
+    const compactK = (value: number) => `$${(value / 1_000).toFixed(1)}K`
+    const geometry = buildHeroAreaGeometry(flat, 900, 310, "1M", compactK)
+    const labels = geometry.axisTicks.map((tick) => tick.label)
+    expect(labels.length).toBeGreaterThan(1)
+    expect(new Set(labels).size).toBe(labels.length)
+    expect(geometry.min).toBeLessThanOrEqual(44_200)
+    expect(geometry.max).toBeGreaterThanOrEqual(44_202)
+  })
+
+  it("shows a repeated label once when both bounds are explicit", () => {
+    const flat = [0, 1, 2].map((index) => ({ time: index, value: 5, label: `d${index}` }))
+    const geometry = buildHeroAreaGeometry(flat, 900, 310, "1M", () => "same", 4, 6)
+    expect(geometry.axisTicks.map((tick) => tick.label)).toEqual(["same"])
+  })
+
   it("subsamples dense day labels so 1M stays readable", () => {
     const series = Array.from({ length: 30 }, (_, index) => ({
       time: index,

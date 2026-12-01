@@ -8,13 +8,15 @@
 //   reserve1 = L · √P. A concentrated pool's series holds only its active liquidity, not its balances: null there.
 // - feeApr24hPct: the swap fees of the pool's hourly buckets over the last 24 h per unit of active liquidity, over the
 //   value of one unit of liquidity spread across the full range (lib/windows.ts): the fee APR of a full-range position,
-//   which for a v2 pair is fees ÷ TVL. Null before the pool's first swap or without both token prices; 0 when the
-//   pool has a price but no swap in the window.
+//   which for a v2 pair is fees ÷ TVL. Null without both token prices; 0 when no swap fell in the window, which is
+//   also the case when the indexed buckets hold no price yet (only a swap records the price, so no swap means no fees).
 // - pledgedUsd: Σ of the band markets' collateral value from the sampler (`markets.suppliedUsd8`).
 // - borrowedUsd: Σ of the debt each band market backs, each debt reserve at its Hub asset's price (`marketDebtUsd`).
-// - capacity: each band's vault token is a Hub asset; its add cap for the market's Spoke (`hubAssetSpokes.addCap`, whole
-//   tokens) bounds the collateral that Spoke accepts. Used = Σ added ÷ Σ cap in USD at the vault token's accepted price.
-//   Uncapped when any band's cap is the Spoke maximum; null when a band's cap is not stored or no cap has a value.
+// - capacity: each band's vault token is a Hub asset; its add cap for the market's Spoke (whole tokens) bounds the
+//   collateral that Spoke accepts. The sampler stores it on the market (`markets.addCap`, beside `suppliedUnits`, the
+//   Spoke's added vault tokens), or as a slice (`hubAssetSpokes`) when the vault token is also a Lend asset. Used =
+//   Σ added ÷ Σ cap in USD at the vault token's accepted price. Uncapped when any band's cap is the Spoke maximum; null
+//   when a band's cap is not stored or no cap has a value.
 
 import { type HubAssetSpokeRow, MAX_SPOKE_CAP, usd } from "@avana/services-common/views";
 import type { QueryCtx } from "../_generated/server";
@@ -52,9 +54,11 @@ export function poolTvlUsd(state: PoolState, pricing: PoolPricing | null, isV2: 
   return liquidity * valuePerLiquidityUsd(state.sqrtPriceX96, MIN_TICK, MAX_TICK, pricing);
 }
 
-/** Full-range fee APR over one day of buckets, percent; null before the pool's first swap or without prices. */
+/** Full-range fee APR over one day of buckets, percent; null without prices (or fees without a recorded price). */
 export function feeApr24hPct(buckets: Iterable<Values>, state: PoolState, pricing: PoolPricing | null): number | null {
-  if (!state || !pricing || state.sqrtPriceX96 === "0") return null;
+  if (!pricing) return null;
+  // Without a recorded price no swap happened in the buckets read, so none earned a fee.
+  if (!state || state.sqrtPriceX96 === "0") return [...buckets].some((v) => BigInt(v.fees0 ?? "0") > 0n || BigInt(v.fees1 ?? "0") > 0n) ? null : 0;
   return lpFeeAprPct(buckets, 1, { sqrtPriceX96: state.sqrtPriceX96, tickLower: MIN_TICK, tickUpper: MAX_TICK }, pricing);
 }
 
@@ -106,8 +110,9 @@ export async function readPoolKeyStats(ctx: QueryCtx, w: World, m: MarketDoc): P
     markets.map((x) => {
       const key = hubAssetKey({ chainId: x.chainId, hub: x.hub, assetId: x.hubAssetId });
       const asset = w.assetsByKey.get(key);
+      const slice = w.slices.find((s) => hubAssetKey(s) === key && s.spoke === x.spoke);
       return {
-        slice: w.slices.find((s) => hubAssetKey(s) === key && s.spoke === x.spoke),
+        slice: slice ?? (x.addCap === undefined ? undefined : { added: x.suppliedUnits, addCap: x.addCap }),
         decimals: asset?.decimals ?? x.vaultDecimals,
         priceUsd8: x.acceptedPrice,
       };

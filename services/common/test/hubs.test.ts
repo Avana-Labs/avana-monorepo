@@ -134,6 +134,7 @@ describe("a pool's two markets", () => {
       acceptedPrice: "200000000",
       suppliedUnits: (1_000n * 10n ** 18n).toString(),
       suppliedUsd8: (2_000n * 10n ** 8n).toString(),
+      addCap: "5000000",
       vaultDecimals: 18,
       symbol: "av-1",
       tokenDecimals: [6, 6],

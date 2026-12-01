@@ -2,7 +2,7 @@ import "server-only"
 import { unstable_cache } from "next/cache"
 import { api } from "@/convex/_generated/api"
 import { scopedPublicConvexClient, type PublicReadClient } from "@/app/lib/convex/server-client"
-import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
+import { buildHeroFeedFromConvexSeries, sumConvexSeries, utilizationSeries } from "@/app/lib/chart-feeds"
 import type { ChartFeed } from "@/app/components/charts"
 import { MARKET_HISTORY_TAG, marketHistoryTag, type MarketHistoryScope } from "./market-cache-tags"
 import { shareMarketRead } from "./shared-market-read"
@@ -48,4 +48,41 @@ export async function loadMarketHeroHistory(scope: MarketHistoryScope, slug: str
   })
   // Catch outside the cache so a failed read is never cached as an empty result.
   return shareMarketRead(keyParts, read).catch(() => ({}))
+}
+
+/**
+ * The hero series of one pool over its band markets (a Loop page covers the pool's Full range and Custom range bands):
+ * supplied and borrowed summed point-wise, utilization as summed borrowed over summed supplied. One band reads as
+ * `loadMarketHeroHistory("pool", slug)`.
+ */
+export async function loadPoolBandsHeroHistory(slugs: readonly string[]): Promise<HeroFeeds> {
+  if (slugs.length <= 1) return slugs[0] ? loadMarketHeroHistory("pool", slugs[0]) : {}
+  const { client, scopeKey } = await scopedPublicConvexClient()
+  if (!client) return {}
+  const keyParts = ["market-hero-bands-v1", scopeKey, ...slugs]
+  const read = unstable_cache(() => readBandsHistory(client, slugs), keyParts, {
+    revalidate: 30,
+    tags: [MARKET_HISTORY_TAG, ...slugs.map((slug) => marketHistoryTag("pool", slug))],
+  })
+  return shareMarketRead(keyParts, read).catch(() => ({}))
+}
+
+async function readBandsHistory(client: PublicReadClient, slugs: readonly string[]): Promise<HeroFeeds> {
+  const series = await Promise.all(
+    slugs.map((slug) =>
+      Promise.all([
+        client.query(api.markets.getPoolHeroSeries, { slug, range: "ALL", metric: "tvl" }),
+        client.query(api.markets.getPoolHeroSeries, { slug, range: "ALL", metric: "borrowed" }),
+      ]),
+    ),
+  )
+  const sum = (pick: (pair: (typeof series)[number]) => Series | null, intraday: boolean) =>
+    sumConvexSeries(series.map((pair) => (intraday ? pick(pair)?.intradayPoints : pick(pair)?.points) ?? []))
+  const supplied: Series = { points: sum(([tvl]) => tvl, false), intradayPoints: sum(([tvl]) => tvl, true) }
+  const borrowed: Series = { points: sum(([, debt]) => debt, false), intradayPoints: sum(([, debt]) => debt, true) }
+  const utilization: Series = {
+    points: utilizationSeries(supplied.points, borrowed.points),
+    intradayPoints: utilizationSeries(supplied.intradayPoints ?? [], borrowed.intradayPoints ?? []),
+  }
+  return { heroFeed: feed(supplied), heroBorrowedFeed: feed(borrowed), heroUtilizationFeed: feed(utilization, "percent") }
 }

@@ -12,6 +12,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { openExternal } from "@/app/lib/safe-links"
 import { useWalletActivity } from "@/app/lib/activity/use-wallet-activity"
 import { withoutIndexedSessionRows } from "@/app/lib/activity/indexed-session-rows"
+import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 import { cn } from "@/lib/utils"
 
 const MASK = "••••"
@@ -136,13 +137,18 @@ function applyAmountSign(sign: 1 | -1 | 0, body: string) {
   return sign > 0 ? `+${body}` : sign < 0 ? `-${body}` : body
 }
 
+/** The smallest USD amount the feed prints; a smaller non-zero amount shows as "<$0.01". */
+const SMALLEST_SHOWN_USD = 0.01
+
 function formatRowAmount(row: PortfolioActivityRow) {
   const sign = AMOUNT_SIGN_BY_KIND[row.kind]
   // Activity older than the indexed window has no USD value: the cell shows the token amount instead.
   if (row.amountUsd === undefined) return row.tokenAmountLabel ? applyAmountSign(sign, row.tokenAmountLabel) : "—"
   const magnitude = Math.abs(row.amountUsd)
-  const body = row.product === "rewards" ? `${magnitude.toLocaleString()} AVA` : formatCompactUsd(magnitude)
-  return applyAmountSign(sign, body)
+  if (row.product === "rewards") return applyAmountSign(sign, `${magnitude.toLocaleString()} AVA`)
+  // A non-zero amount worth less than a cent rounded to "-$0": it reads as a bound instead, without a sign.
+  if (magnitude > 0 && magnitude < SMALLEST_SHOWN_USD) return `<${formatCompactUsd(SMALLEST_SHOWN_USD)}`
+  return applyAmountSign(sign, formatCompactUsd(magnitude))
 }
 
 function amountToneClass(row: PortfolioActivityRow) {
@@ -181,9 +187,10 @@ function mergeActivityRows(
 /** Rows older than the indexed window (30 days) show their date ("Oct 3") instead of an age. */
 const DATED_AFTER_MS = 30 * 86_400_000
 
-function formatRelativeTime(iso: string) {
+/** The age of an event at `iso`, measured from `nowMs` (an indexed row's block time runs on the chain's clock). */
+function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
   const at = new Date(iso)
-  const elapsedMs = Math.max(0, Date.now() - at.getTime())
+  const elapsedMs = Math.max(0, nowMs - at.getTime())
   if (elapsedMs >= DATED_AFTER_MS) {
     const sameYear = at.getFullYear() === new Date().getFullYear()
     return at.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) })
@@ -223,6 +230,9 @@ export function RecentActivity({
   const hasMore = activity.hasMore
 
   const sortedRows = React.useMemo(() => mergeActivityRows(activity.rows, seedRows), [activity.rows, seedRows])
+  // Indexed rows carry block times, so their ages run on the chain's clock; the session's rows carry the wall clock's.
+  const chainNowMs = useChainNowMs()
+  const indexedIds = React.useMemo(() => new Set(activity.rows.map((row) => row.id)), [activity.rows])
 
   const loadMore = React.useCallback(() => {
     if ((!hasMore && sortedRows.length <= limit) || isLoadingMore) return
@@ -304,7 +314,7 @@ export function RecentActivity({
                         row.secondaryLabel && row.secondaryLabel.toLowerCase() !== KIND_LABEL[row.kind].toLowerCase()
                           ? row.secondaryLabel
                           : null,
-                        formatRelativeTime(row.at),
+                        formatRelativeTime(row.at, indexedIds.has(row.id) ? chainNowMs : Date.now()),
                       ]
                         .filter(Boolean)
                         .join(" · ")}

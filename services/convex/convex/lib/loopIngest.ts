@@ -94,6 +94,12 @@ const totalsOf = (a: Readonly<Record<string, unknown>>) => (a.totals ?? {}) as R
 /** Aave reports `2^256 − 1` for an account without debt. */
 const healthFactor = (t: Readonly<Record<string, unknown>>) => (dec(t.healthFactor) === MAX_UINT || dec(t.finalDebt) === "0" ? null : dec(t.healthFactor));
 
+/** The event's wallet and debt reserve (both events carry them), each left out when the record lacks it. */
+export const walletAndReserve = (a: Readonly<Record<string, unknown>>): { wallet?: string; reserveId?: string } => ({
+  ...(a.wallet === undefined || a.wallet === null ? {} : { wallet: lower(a.wallet) }),
+  ...(a.reserveId === undefined || a.reserveId === null ? {} : { reserveId: dec(a.reserveId) }),
+});
+
 /**
  * Loop and unwind events by record kind → the execution row (contracts/src/interfaces/ILoopExecutor.sol, emitted by the
  * hook's executor: `LoopExecuted` with `Totals`, `UnwindExecuted` with `UnwindTotals`). An unwind's flash loan is not an Aave borrow: `borrowed` is 0
@@ -104,6 +110,7 @@ export const LOOP_EXECUTION_KINDS: Readonly<Record<string, (a: Readonly<Record<s
     const t = totalsOf(a);
     return {
       positionKey: lower(a.positionKey),
+      ...walletAndReserve(a),
       kind: "loop",
       liquidityDelta: dec(t.liquidityAdded),
       borrowed: dec(t.borrowed),
@@ -120,6 +127,7 @@ export const LOOP_EXECUTION_KINDS: Readonly<Record<string, (a: Readonly<Record<s
     const t = totalsOf(a);
     return {
       positionKey: lower(a.positionKey),
+      ...walletAndReserve(a),
       kind: executionKind(t.closed === true || t.closed === "true"),
       liquidityDelta: (-BigInt(dec(t.liquidityRemoved))).toString(10),
       borrowed: "0",

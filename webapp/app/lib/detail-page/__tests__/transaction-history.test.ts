@@ -143,3 +143,10 @@ describe("transaction-history helpers", () => {
     expect(scopedAssetKeysMatch("bal-stable-sdai-usdc", "bal-stable:gho")).toBe(false)
   })
 })
+
+describe("formatRelativeTime against the chain's clock", () => {
+  it("measures a block time from the given now, so a chain running ahead does not read as 1s ago", () => {
+    const at = "2027-01-03T10:00:00.000Z"
+    expect(formatRelativeTime(at, "EN", Date.parse("2027-01-03T10:05:00.000Z"))).toBe("5m ago")
+  })
+})

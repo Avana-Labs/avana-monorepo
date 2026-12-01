@@ -246,3 +246,43 @@ export function rankHolders(inputs: readonly HolderInput[], o: { decimals: numbe
   });
   return { total: ranked.length, decimals: o.decimals, totalAmount: tokenUnits(total, o.decimals), totalUsd: usdOf(total, o.decimals, o.priceUsd8), rows };
 }
+
+export interface LoopHolderInput {
+  readonly holder: string;
+  readonly collateralUsd: number;
+  readonly debtUsd: number;
+  readonly lastActivityAt: number;
+}
+
+const usdUnits = (usd: number) => usd.toFixed(2);
+
+/**
+ * The Loop ranking over a pool's band markets: accounts grouped by wallet (collateral and debt add up, the latest
+ * activity wins), ranked by collateral value, each with its share of the total and its leverage (collateral over
+ * equity). The bands' vault tokens differ, so `amount` and `totalAmount` are USD with 2 decimals.
+ */
+export function rankLoopers(inputs: readonly LoopHolderInput[], o: { limit: number; offset: number }): TopHolders {
+  const grouped = new Map<string, { usd: number; debtUsd: number; lastActivityAt: number }>();
+  for (const x of inputs) {
+    const g = grouped.get(x.holder) ?? { usd: 0, debtUsd: 0, lastActivityAt: 0 };
+    g.usd += x.collateralUsd;
+    g.debtUsd += x.debtUsd;
+    g.lastActivityAt = Math.max(g.lastActivityAt, x.lastActivityAt);
+    grouped.set(x.holder, g);
+  }
+  const ranked = [...grouped.entries()].filter(([, g]) => g.usd > 0).sort(([a, x], [b, y]) => y.usd - x.usd || a.localeCompare(b));
+  const total = ranked.reduce((s, [, g]) => s + g.usd, 0);
+  const rows = ranked.slice(o.offset, o.offset + o.limit).map(([address, g]): HolderRow => {
+    const equity = g.usd - g.debtUsd;
+    return {
+      address,
+      sharePct: total > 0 ? Math.floor((g.usd / total) * 1_000_000) / 10_000 : 0,
+      amount: usdUnits(g.usd),
+      amountUsd: g.usd,
+      lastActivityAt: g.lastActivityAt,
+      leverage: equity > 0 ? g.usd / equity : null,
+      debtUsd: g.debtUsd,
+    };
+  });
+  return { total: ranked.length, decimals: 2, totalAmount: usdUnits(total), totalUsd: total, rows };
+}

@@ -187,6 +187,8 @@ export interface MarketRow {
   readonly tokenPricesUsd8?: readonly [DecimalString, DecimalString];
   readonly suppliedUnits: DecimalString;
   readonly suppliedUsd8: DecimalString;
+  /** The Hub's add cap of the vault token for the market's Spoke, whole vault tokens; absent when the Hub does not list it. */
+  readonly addCap?: DecimalString;
   /** The RiskModule's LTV, the same for both markets of a pool. */
   readonly ltvBps: number;
   /** The Spoke's dynamic reserve configuration of the vault token. */

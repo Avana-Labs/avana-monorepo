@@ -257,10 +257,14 @@ export type LoopTxHistoryRow = {
   timeLabel?: string
   kind: "loop" | "deleverage" | "close"
   amountLabel: string
+  /** The amount in USD at the debt reserve's current price; absent when not priced. */
+  amountUsd?: number
   tokenAmountLabel?: string
   tokenSymbol?: string
   tokenSymbolSecondary?: string
   walletLabel?: string
   walletHref?: string
   txHashShort: string
+  /** The full transaction hash: a session row this indexed row covers is dropped. */
+  txHash?: string
 }

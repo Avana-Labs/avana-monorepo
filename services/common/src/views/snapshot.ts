@@ -300,6 +300,8 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
     const supplied = second[i * 2 + 1] as bigint;
     const vaultDecimals = Number(reserve.decimals);
     const liq = liqConfigs.get(lower(m.spoke));
+    // The vault token's slice on the market's Spoke, from the topology (no extra read): its add cap bounds the collateral.
+    const capData = infoOf.get(`${lower(reserve.hub)}:${BigInt(reserve.assetId)}`)?.spokes.find((x) => x.spoke === lower(m.spoke))?.data;
     return {
       chainId: dep.chainId,
       marketId: s(m.marketId),
@@ -326,6 +328,7 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
       ...(tokenPricesUsd8 ? { tokenPricesUsd8 } : {}),
       suppliedUnits: s(supplied),
       suppliedUsd8: s((supplied * price) / 10n ** BigInt(vaultDecimals)),
+      ...(capData ? { addCap: s(BigInt(capData.addCap)) } : {}),
       ltvBps: Number(rm.ltvBps),
       collateralFactorBps: Number(dyn.collateralFactor),
       maxLiquidationBonusBps: Number(dyn.maxLiquidationBonus),

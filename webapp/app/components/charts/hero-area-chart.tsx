@@ -126,18 +126,33 @@ export function buildHeroAreaGeometry(
   // nonsensical (e.g. negative) axis ticks. For a non-negative series with no override,
   // clamp the auto floor at 0 so money charts never render negative gridline ticks.
   const auto = rawMin - Math.max(4, valueSpan * 0.08)
-  const min = domainMin ?? (rawMin >= 0 ? Math.max(0, auto) : auto)
-  const max = domainMax ?? rawMax + Math.max(4, valueSpan * 0.28)
+  let min = domainMin ?? (rawMin >= 0 ? Math.max(0, auto) : auto)
+  let max = domainMax ?? rawMax + Math.max(4, valueSpan * 0.28)
+  const yTickCount = width < 640 ? 5 : 6
+  const tickValuesOf = (low: number, high: number) =>
+    Array.from({ length: yTickCount }, (_, index) => high - (Math.max(1, high - low) * index) / (yTickCount - 1))
+  const repeatsLabels = (low: number, high: number) =>
+    new Set(tickValuesOf(low, high).map(formatYAxis)).size < yTickCount
+  // A flat series of large values ($44.2K ± a few dollars) gives ticks closer together than the axis label's
+  // precision, so every label read the same. Widen the auto bounds around the series until the labels differ; an
+  // explicit bound stays where it is.
+  for (let step = 0; step < 32 && repeatsLabels(min, max) && (domainMin === undefined || domainMax === undefined); step++) {
+    const half = Math.max(1, max - min)
+    if (domainMax === undefined) max += half / 2
+    if (domainMin === undefined) min = rawMin >= 0 ? Math.max(0, min - half / 2) : min - half / 2
+  }
   const range = Math.max(1, max - min)
   const plotHeight = Math.max(1, height - top - bottom)
   const plotWidth = Math.max(1, width - left - right)
-  const yTickCount = width < 640 ? 5 : 6
-  const tickValues = Array.from({ length: yTickCount }, (_, index) => max - (range * index) / (yTickCount - 1))
-  const axisTicks = tickValues.map((value) => ({
-    value,
-    y: top + ((max - value) / range) * plotHeight,
-    label: formatYAxis(value),
-  }))
+  const tickValues = tickValuesOf(min, max)
+  // Labels that still repeat (both bounds explicit) are shown once.
+  const axisTicks = tickValues
+    .map((value) => ({
+      value,
+      y: top + ((max - value) / range) * plotHeight,
+      label: formatYAxis(value),
+    }))
+    .filter((tick, index, all) => all.findIndex((other) => other.label === tick.label) === index)
   // Position points by timestamp so a gap in the data (e.g. a stale tail) shows as real
   // spacing rather than being evenly compressed by index. Falls back to index spacing when
   // every point shares a timestamp (zero span) or there is only a single point.

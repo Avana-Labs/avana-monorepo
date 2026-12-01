@@ -175,6 +175,29 @@ export const explorers = query({
 });
 
 /**
+ * How far each served chain's clock runs ahead of the wall clock, ms (`{ chainId, aheadMs }`), for ages the app shows
+ * ("5 min ago"): a local chain whose time was advanced stamps its blocks in the future, and an age against the wall
+ * clock would read as zero. Measured on the chain's newest stored log as its block time minus the time Convex stored
+ * it, so it never exceeds the real lead; 0 on a live network, whose blocks are stored after they are made, and for a
+ * chain without logs. The app adds it to the wall clock.
+ */
+const CLOCK_SCAN = 500;
+export const clocks = query({
+  args: {},
+  handler: async (ctx) => {
+    const chains = (await ctx.db.query("deployments").collect()).map((d) => d.chainId);
+    const newest = new Map<number, { at: number; storedAt: number }>();
+    for (const l of await ctx.db.query("ingestedLogs").withIndex("by_at").order("desc").take(CLOCK_SCAN)) {
+      if (!newest.has(l.chainId)) newest.set(l.chainId, { at: l.at, storedAt: l._creationTime });
+      if (newest.size === chains.length) break;
+    }
+    return chains.map((chainId) => {
+      const n = newest.get(chainId);
+      return { chainId, aheadMs: n ? Math.max(0, Math.round(n.at - n.storedAt)) : 0 };
+    });
+  },
+});
+/**
  * The swap provider's contracts on a chain (lib/swapContracts.ts): each venue's router and quoter and the tokens by
  * symbol, from the manifest's `external` list; null for a chain with no deployment.
  */

@@ -229,6 +229,9 @@ describe("loop market detail", () => {
         txHash: `0x${"ab".repeat(32)}`,
         blockNumber: "10",
         at: 1_700_000_000_000,
+        wallet: "0x00000000000000000000000000000000000000a7",
+        reserveId: "2",
+        amountUsd: 2_500,
         liquidityDelta: "1000",
         borrowed: "2500000000",
         repaid: "0",
@@ -252,8 +255,23 @@ describe("loop market detail", () => {
       donationsUnverified30d: 2,
     })
     expect(detail.transactions).toEqual([
-      expect.objectContaining({ kind: "loop", amountLabel: "2,500 USDC", tokenSymbol: "USDC" }),
+      expect.objectContaining({
+        kind: "loop",
+        amountLabel: "2,500 USDC",
+        amountUsd: 2_500,
+        tokenSymbol: "USDC",
+        walletLabel: "0x0000…00a7",
+        txHash: `0x${"ab".repeat(32)}`,
+      }),
     ])
+    // The GHO page covers the same pool: the USDC loop shows in USDC, from the server's debt token.
+    const usdcLoop = { ...detailDoc.recentExecutions[0]!, debtSymbol: "USDC", debtDecimals: 6 }
+    expect(buildLoopMarketDetail({ ...detailDoc, recentExecutions: [usdcLoop] }, "gho")!.transactions).toEqual([
+      expect.objectContaining({ amountLabel: "2,500 USDC", tokenSymbol: "USDC", amountUsd: 2_500 }),
+    ])
+    // A row stored before executions named their reserve has no known token: it is left out, not shown as GHO.
+    const { reserveId: _reserveId, ...unnamed } = detailDoc.recentExecutions[0]!
+    expect(buildLoopMarketDetail({ ...detailDoc, recentExecutions: [unnamed] }, "gho")!.transactions).toEqual([])
     expect(detail.hero.contract?.explorerHref).toBeNull()
     const t = (key: string) => key
     expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).map((stat) => stat.value)).toEqual([

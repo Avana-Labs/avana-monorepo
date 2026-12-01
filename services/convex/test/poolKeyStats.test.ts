@@ -34,9 +34,10 @@ describe("fee APR (24h)", () => {
     expect(feeApr24hPct(buckets, state, pricing)).toBeCloseTo(3.65, 4);
   });
 
-  it("is 0 with a price and no swap in the window, null without a price", () => {
+  it("is 0 without a swap in the window (also before the first recorded price), null without token prices", () => {
     expect(feeApr24hPct([], state, pricing)).toBe(0);
-    expect(feeApr24hPct([], null, pricing)).toBeNull();
+    expect(feeApr24hPct([{ liquidityAdded: "5", mints: "1" }], null, pricing)).toBe(0);
+    expect(feeApr24hPct([{ fees0: "1", liquidity: "5" }], null, pricing)).toBeNull();
     expect(feeApr24hPct([], state, null)).toBeNull();
   });
 });

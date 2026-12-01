@@ -203,6 +203,8 @@ export default defineSchema({
     tokenPricesUsd8: v.optional(v.array(dec)),
     suppliedUnits: dec,
     suppliedUsd8: dec,
+    /** The Hub's add cap of the vault token for the market's Spoke, whole vault tokens (`Hub.getSpoke(assetId, spoke).addCap`). */
+    addCap: v.optional(dec),
     /** The RiskModule's LTV, the same for both markets of a pool. */
     ltvBps: v.number(),
     collateralFactorBps: v.number(),
@@ -520,6 +522,10 @@ export default defineSchema({
     integrationId: v.optional(v.number()),
     marketId: v.optional(dec),
     kind: v.union(v.literal("loop"), v.literal("deleverage"), v.literal("close")),
+    /** The wallet the executor ran for (the event's `wallet`); absent on rows imported before it was stored. */
+    wallet: v.optional(address),
+    /** The debt reserve on the market's Spoke the execution borrowed or repaid (the event's `reserveId`); absent on rows imported before it was stored. */
+    reserveId: v.optional(dec),
     liquidityDelta: dec,
     borrowed: dec,
     repaid: dec,

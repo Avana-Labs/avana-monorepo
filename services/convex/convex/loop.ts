@@ -13,14 +13,17 @@
 //                                                                borrow APR over the last 7 days, every 6 h, from the
 //                                                                stored pool and Hub asset series (lib/loop.ts).
 //                                                                With less history, hourly over the last 24 h.
+//   loop.backfillExecutionWallets({ chainId, cursor? })      internal: fills each stored execution's wallet and debt
+//                                                                reserve from its stored log, for a deployment whose rows
+//                                                                were imported before they were stored.
 //
 // Swap-fee APRs read the pool series' `fees*`, which hold swap fees only; donations and execution costs are reported
 // beside them as one-off figures and never enter an APR.
 
 import { v } from "convex/values";
-import { rayToApyPct } from "@avana/services-common/views";
+import { rayToApyPct, usd } from "@avana/services-common/views";
 import type { Doc } from "./_generated/dataModel";
-import { query, type QueryCtx } from "./_generated/server";
+import { internalMutation, query, type QueryCtx } from "./_generated/server";
 import { combineSources, sumOver, type StoredPoint, type Values } from "./lib/charts.ts";
 import { poolSeriesKey } from "./lib/format.ts";
 import {
@@ -36,6 +39,7 @@ import {
   loopRateHistory,
   pairUsd,
 } from "./lib/loop.ts";
+import { walletAndReserve } from "./lib/loopIngest.ts";
 import { hubAssetKey } from "./lib/pages.ts";
 import { readPoolBands } from "./lib/poolBands.ts";
 import { lpFeeAprPct } from "./lib/windows.ts";
@@ -210,7 +214,7 @@ export const market = query({
       swapFeeApr30dPct: pricing && state ? lpFeeAprPct(recent, 30, { sqrtPriceX96: state.sqrtPriceX96, tickLower: m.bandLower, tickUpper: m.bandUpper }, pricing) : 0,
       donations30dUsd: donationsUsd(w, m, daily, from),
       donatesUnverified30d: Number(sumOver(daily, "donatesUnverified", from, Number.MAX_SAFE_INTEGER)),
-      recentExecutions: executions.map(executionOf),
+      recentExecutions: executions.map((e) => executionOf(e, debtOf(w, m, e))),
       bands,
     };
   },
@@ -313,7 +317,7 @@ export const position = query({
       : [];
     const since = Math.floor(p.pledgedAt / 1000 / HOUR) * HOUR;
     const nft = combineSources("nft", (await scopePoints(ctx, "nft", `${chainId}:${vault}:${key}`, "hour", since)) as StoredPoint[]);
-    const executions = (await ctx.db.query("loopExecutions").withIndex("by_position", (q) => q.eq("chainId", chainId).eq("positionKey", key).gte("at", p.pledgedAt)).collect()).map(executionOf);
+    const executions = (await ctx.db.query("loopExecutions").withIndex("by_position", (q) => q.eq("chainId", chainId).eq("positionKey", key).gte("at", p.pledgedAt)).collect()).map((e) => executionOf(e));
     const ledger: LoopLedger = { collected: p.collected, ...foldNftSeries(nft.values()), ...foldDebt(debtEvents) };
     const drawnRateRay = (reserveId: string) => {
       const r = m ? w.reserves.find((x) => x.chainId === chainId && x.spoke === m.spoke && x.reserveId === reserveId) : undefined;
@@ -362,12 +366,26 @@ export function positionState(events: readonly Doc<"positionEvents">[]) {
   };
 }
 
-function executionOf(e: Doc<"loopExecutions">): LoopExecution {
+/**
+ * The debt token of an execution (its reserve on the market's Spoke) and the USD value of what it borrowed (a loop) or
+ * repaid (an unwind) at the reserve's current price; undefined when the row names no reserve or it is not stored.
+ */
+function debtOf(w: World, m: MarketDoc, e: Doc<"loopExecutions">): Pick<LoopExecution, "amountUsd" | "debtSymbol" | "debtDecimals"> | undefined {
+  if (e.reserveId === undefined) return undefined;
+  const r = w.reserves.find((x) => x.chainId === m.chainId && x.spoke === m.spoke && x.reserveId === e.reserveId);
+  if (!r) return undefined;
+  return { amountUsd: usd(e.kind === "loop" ? e.borrowed : e.repaid, r.decimals, r.debtPrice), debtSymbol: symbolOf(w, m.chainId, r.asset), debtDecimals: r.decimals };
+}
+
+function executionOf(e: Doc<"loopExecutions">, debt?: Pick<LoopExecution, "amountUsd" | "debtSymbol" | "debtDecimals">): LoopExecution {
   return {
+    ...debt,
     kind: e.kind,
     txHash: e.txHash,
     blockNumber: e.blockNumber,
     at: e.at,
+    ...(e.wallet === undefined ? {} : { wallet: e.wallet }),
+    ...(e.reserveId === undefined ? {} : { reserveId: e.reserveId }),
     liquidityDelta: e.liquidityDelta,
     borrowed: e.borrowed,
     repaid: e.repaid,
@@ -380,3 +398,25 @@ function executionOf(e: Doc<"loopExecutions">): LoopExecution {
     ...(e.flashPremium === undefined ? {} : { flashPremium: e.flashPremium }),
   };
 }
+
+/**
+ * Fills the wallet and debt reserve of stored executions that lack them, from the stored log of the same transaction
+ * and log index (the import keeps 30 days of logs), 200 rows per call; call again with the returned cursor until `done`.
+ */
+export const backfillExecutionWallets = internalMutation({
+  args: { chainId: v.number(), cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { chainId, cursor }) => {
+    const page = await ctx.db.query("loopExecutions").withIndex("by_chain_block", (q) => q.eq("chainId", chainId)).paginate({ cursor: cursor ?? null, numItems: 200 });
+    let patched = 0;
+    for (const e of page.page) {
+      if (e.wallet !== undefined && e.reserveId !== undefined) continue;
+      const log = await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.eq("key", `${chainId}:${e.txHash}:${e.logIndex}`)).unique();
+      if (!log) continue;
+      const fields = walletAndReserve(log.args as Record<string, unknown>);
+      if (Object.keys(fields).length === 0) continue;
+      await ctx.db.patch(e._id, fields);
+      patched++;
+    }
+    return { cursor: page.continueCursor, done: page.isDone, patched };
+  },
+});

@@ -125,9 +125,12 @@ function OraclePriceChart({ points, format }: { points: readonly { t: number; v:
         <path d={area} fill="url(#oracle-area)" />
         <path d={line} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="mt-1 flex justify-between font-data text-[12px] text-muted-foreground" suppressHydrationWarning>
-        <span>{format(min)}</span>
-      </div>
+      {/* A flat series has one price: the low would repeat the high's label. */}
+      {format(min) !== format(max) ? (
+        <div className="mt-1 flex justify-between font-data text-[12px] text-muted-foreground" suppressHydrationWarning>
+          <span>{format(min)}</span>
+        </div>
+      ) : null}
       <div className="mt-1 flex justify-between text-[12px] text-muted-foreground" suppressHydrationWarning>
         <span>{date(t0)}</span>
         <span>{date(t1)}</span>

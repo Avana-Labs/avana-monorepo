@@ -177,6 +177,23 @@ describe("RecentActivity rows older than the indexed window", () => {
   })
 })
 
+describe("RecentActivity sub-cent amounts", () => {
+  it("shows a non-zero repay worth less than a cent as <$0.01, never -$0", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity
+          rows={[
+            makeRow({ id: "dust", txHash: `0x${"d".repeat(64)}`, product: "borrow", kind: "repay", amountUsd: 0.0038, primaryLabel: "WBTC", secondaryLabel: "via WBTC/cbBTC" }),
+          ]}
+        />
+      </DisplayPreferencesProvider>,
+    )
+    const view = within(container)
+    expect(view.getByText("<$0.01")).toBeInTheDocument()
+    expect(view.queryByText("-$0")).not.toBeInTheDocument()
+  })
+})
+
 describe("RecentActivity amount sign convention (#F2)", () => {
   it("assigns a consistent cash-flow sign to every action kind", () => {
     const cashIn: PortfolioActivityRow["kind"][] = ["borrow", "withdraw", "claim", "unstake", "reduce", "close"]
