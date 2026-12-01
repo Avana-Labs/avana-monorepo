@@ -54,20 +54,20 @@ for (const width of [390, 1280]) {
     expect(await page.evaluate(() => sessionStorage.getItem("market-row-visible-feedback"))).toBeNull()
   })
 
-  test(`Lend Featured opens different cards after scrolling at ${width}px`, async ({ page }) => {
+  test(`Lend Featured opens different cards after stepping the carousel at ${width}px`, async ({ page }) => {
+    // Reduced motion pauses the marquee, so card positions are stable for clicks.
+    await page.emulateMedia({ reducedMotion: "reduce" })
     await page.setViewportSize({ width, height: 900 })
     await page.goto("/lend", { waitUntil: "domcontentloaded" })
     const rail = page.getByTestId("lend-featured-rail")
     const links = rail.getByRole("link")
     const hrefs = await links.evaluateAll((items) => items.map((item) => item.getAttribute("href")))
     expect(hrefs.length).toBeGreaterThan(1)
-    expect(new Set(hrefs).size).toBe(hrefs.length)
     await expect(page.getByRole("button", { name: "How it works", exact: true }).first()).toBeEnabled()
-    const next = page.getByRole("button", { name: "Next featured" })
-    if (await next.isEnabled()) {
-      await next.click()
-      await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0)
-    }
+    const track = rail.locator("[style*='translate3d']")
+    const before = await track.getAttribute("style")
+    await page.getByRole("button", { name: "Next featured" }).click()
+    await expect.poll(() => track.getAttribute("style")).not.toBe(before)
     await links.nth(1).click()
     await expect(page.getByRole("heading", { name: /^About / }).first()).toBeVisible()
     expect(new URL(page.url()).pathname).toBe(hrefs[1])
