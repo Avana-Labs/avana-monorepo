@@ -88,7 +88,7 @@ const manifestProps: Record<string, Schema> = {
     }),
   ),
   uniswapV4: obj({ poolManager: ref("immutable") }),
-  routers: obj({ borrowRouter: ref("immutable"), actionRouter: ref("immutable"), permit2: address, feeSource: address, swapRouters: arr(address) }),
+  routers: obj({ borrowRouter: ref("immutable"), actionRouter: ref("immutable"), permit2: address, feeSource: address }),
 };
 
 export const releaseManifestSchema: Schema = {

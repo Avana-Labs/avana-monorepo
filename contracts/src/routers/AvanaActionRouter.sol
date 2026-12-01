@@ -9,17 +9,15 @@ import {AvanaRouterBase} from "./AvanaRouterBase.sol";
 import {
     IRewardsClaimPermit,
     ISpokePositionManagers,
-    ISwapRouterExactInput,
     IUmbrellaStakeTokenLike,
     IUmbrellaStakeTokens,
-    IVault4626,
-    IWrappedNative
+    IVault4626
 } from "./RouterExternal.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 /// @title AvanaActionRouter
-/// @notice Lend, Umbrella and swap actions in one call each, fee included: the router takes the wallet's tokens by one
+/// @notice Lend and Umbrella actions in one call each, fee included: the router takes the wallet's tokens by one
 /// signature, mints or credits the result to the wallet, and forwards the fee to the fee recipient.
 /// @dev Not upgradeable; holds nothing after a call. On a Lend Spoke it acts as the wallet's position manager, only for
 /// `msg.sender`.
@@ -156,48 +154,6 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
             _payFee(rewards[i], fees[i]);
             received[i] = _forward(rewards[i], msg.sender);
         }
-    }
-
-    // ─── Swap ───
-
-    /// @inheritdoc IAvanaActionRouter
-    function swap(
-        SwapCall calldata c,
-        uint256 fee,
-        Pull calldata pull
-    ) external payable override nonReentrant returns (uint256 amountOut) {
-        _only(c.router, TargetKind.SwapRouter);
-        if (c.amountIn == 0 || c.path.length < 43) revert InvalidAmount();
-        address tokenIn = address(bytes20(c.path[0:20]));
-        // Unwrapping sends the router's WETH9 balance, so the path must end in WETH9.
-        if (c.unwrapNative && address(bytes20(c.path[c.path.length - 20:])) != ISwapRouterExactInput(c.router).WETH9()) {
-            revert NativeMismatch();
-        }
-        _cap(fee, c.amountIn);
-        ISwapRouterExactInput.ExactInputParams memory params = ISwapRouterExactInput.ExactInputParams({
-            path: c.path,
-            recipient: c.unwrapNative ? c.router : msg.sender,
-            deadline: c.deadline,
-            amountIn: c.amountIn,
-            amountOutMinimum: c.minOut
-        });
-        if (msg.value != 0) {
-            if (msg.value != c.amountIn + fee || tokenIn != ISwapRouterExactInput(c.router).WETH9()) {
-                revert NativeMismatch();
-            }
-            if (fee != 0) {
-                IWrappedNative(tokenIn).deposit{value: fee}();
-                _payFee(tokenIn, fee);
-            }
-            amountOut = ISwapRouterExactInput(c.router).exactInput{value: c.amountIn}(params);
-        } else {
-            _pullWithFee(pull, tokenIn, c.amountIn, fee);
-            IERC20(tokenIn).forceApprove(c.router, c.amountIn);
-            amountOut = ISwapRouterExactInput(c.router).exactInput(params);
-            IERC20(tokenIn).forceApprove(c.router, 0);
-            _forward(tokenIn, msg.sender);
-        }
-        if (c.unwrapNative) ISwapRouterExactInput(c.router).unwrapWETH9(c.minOut, msg.sender);
     }
 
     // ─── Internals ───

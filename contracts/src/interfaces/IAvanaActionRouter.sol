@@ -6,15 +6,15 @@ pragma solidity 0.8.28;
 import {IAvanaRouter} from "./IAvanaRouter.sol";
 
 /// @title IAvanaActionRouter
-/// @notice Lend, Umbrella and swap actions in one call each, with the front-end fee in the same transaction.
+/// @notice Lend and Umbrella actions in one call each, with the front-end fee in the same transaction.
 /// @dev Lend: the router is a position manager of each registered Lend Spoke (Aave's `updatePositionManager`), and the
 /// wallet approves it once on that Spoke, by transaction or by the signature `ManagerApproval` carries. Supply mints to
 /// the wallet; withdraw sends the router the assets, which pays the fee from them and sends the rest on. Umbrella: a
 /// stake token is accepted when its owner is a registered Umbrella that lists it. A stake mints the stake token to the
 /// wallet. An unstake redeems the wallet's stake token with its allowance (an EIP-2612 permit of the stake token), and a
 /// claim uses the RewardsController's claim permit with this router as caller and receiver; both take the fee from the
-/// proceeds. Swap: `exactInput` on a registered SwapRouter, output to the wallet (or unwrapped to it). Cooldown is not
-/// here: it moves no tokens, pays no fee and is one call to the stake token.
+/// proceeds. Cooldown is not here: it moves no tokens, pays no fee and is one call to the stake token. Swaps are not
+/// here either: they are CoW Protocol orders, with the fee as the order's partner fee (`contracts/design/routers.md`).
 interface IAvanaActionRouter is IAvanaRouter {
     /// @notice The wallet's Aave V4 signature approving this router as its position manager on a Spoke
     /// (`setUserPositionManagersWithSig`), run before the action. An empty `signature` means none.
@@ -31,24 +31,6 @@ interface IAvanaActionRouter is IAvanaRouter {
         bytes32 s;
     }
 
-    /// @notice An `exactInput` swap.
-    /// @param router A registered SwapRouter.
-    /// @param path The route; its first 20 bytes are the input token.
-    /// @param amountIn The input, fee excluded.
-    /// @param minOut Least output.
-    /// @param deadline The SwapRouter's deadline.
-    /// @param unwrapNative Whether the output, the SwapRouter's WETH9, is sent to the wallet as the native token.
-    struct SwapCall {
-        address router;
-        bytes path;
-        uint256 amountIn;
-        uint256 minOut;
-        uint256 deadline;
-        bool unwrapNative;
-    }
-
-    /// @notice `msg.value` is not the input plus the fee, or the input is not the SwapRouter's WETH9.
-    error NativeMismatch();
     /// @notice One fee is needed per reward token.
     error FeesLength(uint256 rewards, uint256 fees);
 
@@ -106,14 +88,4 @@ interface IAvanaActionRouter is IAvanaRouter {
         SignatureParams calldata sig,
         uint256[] calldata fees
     ) external returns (address[] memory rewards, uint256[] memory received);
-
-    /// @notice Swaps on a registered SwapRouter, output to the wallet.
-    /// @dev The fee is in the input token. `Pull` legs: `amountIn`, then the fee. With `msg.value`, the input is native:
-    /// `msg.value` must be `amountIn + fee`, the path must start at the SwapRouter's WETH9, and the fee is paid as WETH.
-    /// Cap: `MAX_FEE_BPS` of `amountIn`.
-    function swap(
-        SwapCall calldata call,
-        uint256 fee,
-        Pull calldata pull
-    ) external payable returns (uint256 amountOut);
 }

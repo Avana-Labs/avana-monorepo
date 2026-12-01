@@ -172,6 +172,4 @@ export interface Routers {
   readonly permit2: Address;
   /** The RiskModule whose `feeRecipient` receives every router fee (`FEE_SOURCE`). */
   readonly feeSource: Address;
-  /** The swap routers the action router may call (config `routers.swapRouters`, each on its allowlist). */
-  readonly swapRouters: readonly Address[];
 }

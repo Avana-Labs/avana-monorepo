@@ -21,7 +21,7 @@ Below the index: the end-to-end flows across contracts, then the protocol lifecy
 
 ## End-to-end flows
 
-Who calls what, in order. Per-contract detail is in the records indexed above. The app sends each user step below as one call to `AvanaBorrowRouter` (Borrow and Loop) or `AvanaActionRouter` (Lend, Umbrella, swaps), which makes the call for the wallet with its approvals and fee in the same transaction ([routers.md](routers.md)).
+Who calls what, in order. Per-contract detail is in the records indexed above. The app sends each user step below as one call to `AvanaBorrowRouter` (Borrow and Loop) or `AvanaActionRouter` (Lend, Umbrella), which makes the call for the wallet with its approvals and fee in the same transaction ([routers.md](routers.md)). A swap is a CoW Protocol order with the fee as its partner fee.
 
 ```mermaid
 sequenceDiagram

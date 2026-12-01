@@ -77,11 +77,11 @@ describe("release manifest schema", () => {
   it("accepts the routers of step 13, which are optional, and refuses a malformed entry", () => {
     const m = structuredClone(sampleManifest()) as Record<string, any>;
     const router = (n: number) => ({ address: A(n), codeHash: H(n), startBlock: 9, artifact: `AvanaBorrowRouter.sol:AvanaBorrowRouter` });
-    m.routers = { borrowRouter: router(80), actionRouter: { ...router(81), artifact: "AvanaActionRouter.sol:AvanaActionRouter" }, permit2: A(82), feeSource: A(83), swapRouters: [A(84)] };
+    m.routers = { borrowRouter: router(80), actionRouter: { ...router(81), artifact: "AvanaActionRouter.sol:AvanaActionRouter" }, permit2: A(82), feeSource: A(83) };
     expect(validate(m)).toEqual([]);
     delete m.routers;
     expect(validate(m)).toEqual([]);
-    m.routers = { borrowRouter: { address: A(80) }, actionRouter: router(81), permit2: "0x1", feeSource: A(83), swapRouters: [] };
+    m.routers = { borrowRouter: { address: A(80) }, actionRouter: router(81), permit2: "0x1", feeSource: A(83) };
     const paths = validate(m).map((e) => e.path);
     expect(paths).toContain("$.routers.borrowRouter.codeHash");
     expect(paths).toContain("$.routers.permit2");

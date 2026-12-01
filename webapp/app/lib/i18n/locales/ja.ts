@@ -1987,6 +1987,9 @@ const dict: TranslationDictionary = {
   "No route for GHO into this pool's tokens is available right now. Try again shortly.": "現在、このプールのトークンへの GHO のルートがありません。しばらくしてからもう一度お試しください。",
   "No route available": "ルートがありません",
   "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "金額が複数の Lend Spoke に分かれています。1 つの Spoke が保有する額までを出金してください。",
+  "Swaps are not available on this network.": "このネットワークではスワップを利用できません。",
+  "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "スワップは CoW Protocol で約定しますが、CoW Protocol はこのネットワークに対応していません。スワップするには対応ネットワークに切り替えてください。",
+  "CoW order": "CoW 注文",
 }
 
 export default dict

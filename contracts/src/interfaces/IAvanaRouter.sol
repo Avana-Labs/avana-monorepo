@@ -18,7 +18,7 @@ interface IAvanaRouter {
     /// name (FlashloanRepay). `PositionManagerV3`: an NFT manager with Uniswap v3's `permit(spender, tokenId, deadline,
     /// v, r, s)` (Uniswap v3, Slipstream). `PositionManagerV4`: Uniswap v4's PositionManager. `LendSpoke`: an Aave V4
     /// Spoke that lists the action router as a position manager. `Umbrella`: an AvanaUmbrella, whose stake tokens are
-    /// accepted. `SwapRouter`: a Uniswap v3 or Slipstream SwapRouter (`exactInput` with a deadline).
+    /// accepted.
     enum TargetKind {
         None,
         Adapter,
@@ -26,8 +26,7 @@ interface IAvanaRouter {
         PositionManagerV3,
         PositionManagerV4,
         LendSpoke,
-        Umbrella,
-        SwapRouter
+        Umbrella
     }
 
     /// @notice An EIP-2612 `permit` the wallet signed for the router, run before the router pulls the token.

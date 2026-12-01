@@ -96,31 +96,3 @@ interface IRewardsClaimPermit {
         SignatureParams calldata sig
     ) external returns (address[] memory rewards, uint256[] memory amounts);
 }
-
-/// @notice The Uniswap v3 SwapRouter and Slipstream SwapRouter calls the action router makes (`exactInput` with a
-/// deadline, and PeripheryPayments).
-interface ISwapRouterExactInput {
-    struct ExactInputParams {
-        bytes path;
-        address recipient;
-        uint256 deadline;
-        uint256 amountIn;
-        uint256 amountOutMinimum;
-    }
-
-    function exactInput(
-        ExactInputParams calldata params
-    ) external payable returns (uint256 amountOut);
-
-    function unwrapWETH9(
-        uint256 amountMinimum,
-        address recipient
-    ) external payable;
-
-    function WETH9() external view returns (address);
-}
-
-/// @notice WETH9's `deposit`.
-interface IWrappedNative {
-    function deposit() external payable;
-}

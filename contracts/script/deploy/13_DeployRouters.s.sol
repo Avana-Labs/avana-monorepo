@@ -34,8 +34,8 @@ interface IRouterSpokeConfig {
 ///   this release's, built with this Permit2 and fee source, under Avana's AccessManager, and that every AaveAdapter
 ///   forwards for it (`RouterDeployment._checkRouter`), and stops otherwise;
 /// - `AvanaActionRouter`, CREATE3-deployed in 03's namespace, with each hub's Lend Spoke
-///   (`aavePayload.hubs[].lendSpoke`), the SwapRouters of `routers.swapRouters`, and the Umbrella of `umbrella.json` when
-///   `12-umbrella-local` has run; a kept one is checked the same way.
+///   (`aavePayload.hubs[].lendSpoke`) and the Umbrella of `umbrella.json` when `12-umbrella-local` has run; a kept one is
+///   checked the same way. Swaps are CoW Protocol orders and use no router.
 /// Both take Permit2 (`loopHook.permit2`) and the first stack's RiskModule as the source of the fee recipient.
 /// - The operation `router-roles` the DAO sends at once as the manager's admin: `setTarget` to the governance role and
 ///   the revoke-only `removeTarget` to the tighten role, on both routers (`AvanaAccess`).
@@ -87,10 +87,9 @@ contract DeployRouters is AccessOperations, CoreRecord, RouterDeployment {
         returns (address[] memory t, IAvanaRouter.TargetKind[] memory k, address[] memory lendSpokes)
     {
         uint256 hubs = _count(cfg, ".aavePayload.hubs");
-        address[] memory swaps = _addrs(cfg, ".routers.swapRouters");
         string memory umbrellaPath = _outputPath("umbrella");
         bool umbrella = vm.exists(umbrellaPath);
-        t = new address[](hubs + swaps.length + (umbrella ? 1 : 0));
+        t = new address[](hubs + (umbrella ? 1 : 0));
         k = new IAvanaRouter.TargetKind[](t.length);
         lendSpokes = new address[](hubs);
         uint256 j;
@@ -99,9 +98,6 @@ contract DeployRouters is AccessOperations, CoreRecord, RouterDeployment {
                 vm.parseJsonString(cfg, string.concat(".aavePayload.hubs[", vm.toString(i), "].lendSpoke"));
             lendSpokes[i] = _addr(cfg, string.concat(".aave.spokes.", label));
             (t[j], k[j++]) = (lendSpokes[i], IAvanaRouter.TargetKind.LendSpoke);
-        }
-        for (uint256 i = 0; i < swaps.length; ++i) {
-            (t[j], k[j++]) = (swaps[i], IAvanaRouter.TargetKind.SwapRouter);
         }
         if (umbrella) {
             (t[j], k[j++]) =

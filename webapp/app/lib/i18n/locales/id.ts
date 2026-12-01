@@ -1962,6 +1962,9 @@ const dict: TranslationDictionary = {
   "No route for GHO into this pool's tokens is available right now. Try again shortly.": "Saat ini tidak ada rute untuk GHO ke token pool ini. Coba lagi sebentar lagi.",
   "No route available": "Tidak ada rute",
   "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "Jumlahnya tersebar di beberapa Lend Spoke. Tarik paling banyak sebesar yang disimpan salah satunya.",
+  "Swaps are not available on this network.": "Swap tidak tersedia di jaringan ini.",
+  "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "Swap diproses oleh CoW Protocol, yang tidak melayani jaringan ini. Beralihlah ke jaringan yang didukung untuk melakukan swap.",
+  "CoW order": "Order CoW",
 }
 
 export default dict

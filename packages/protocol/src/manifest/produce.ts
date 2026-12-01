@@ -188,7 +188,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
   // The top-up wallet as 11_FundKeepers reads it: KEEPER_TOPUP_WALLET when set, else the config's keeperTopUp.wallet.
   const topUpWallet = process.env.KEEPER_TOPUP_WALLET || (at(config, "keeperTopUp.wallet") as string | undefined);
   const uniswapV4 = await uniswapV4PoolManager(client, integrations, imm);
-  const routers = has("routers") ? await deployedRouters(outputs("routers"), config, outputs, imm) : null;
+  const routers = has("routers") ? await deployedRouters(outputs("routers"), imm) : null;
   const gov = (k: string) => cfgAddr(`governance.${k}`);
 
   const manifest: ReleaseManifest = {
@@ -359,22 +359,12 @@ async function uniswapV4PoolManager(
   return poolManager ? { poolManager: await imm(poolManager, null) } : null;
 }
 
-/**
- * Both routers from routers.json (13_DeployRouters), their Permit2 and fee source, and the swap routers the config puts
- * on the action router's allowlist (`routers.swapRouters`, literal or `$<file>:<path>` references).
- */
-async function deployedRouters(
-  out: Json,
-  config: Json,
-  outputs: (file: string) => Json,
-  imm: (a: unknown, artifact: string | null) => Promise<Immutable>,
-): Promise<Routers> {
-  const swaps = ((at(config, "routers.swapRouters") as unknown[]) ?? []).map((v) => resolveAddress(v, outputs));
+/** Both routers from routers.json (13_DeployRouters), their Permit2 and fee source. */
+async function deployedRouters(out: Json, imm: (a: unknown, artifact: string | null) => Promise<Immutable>): Promise<Routers> {
   return {
     borrowRouter: await imm(out.borrowRouter, art("AvanaBorrowRouter")),
     actionRouter: await imm(out.actionRouter, art("AvanaActionRouter")),
     permit2: getAddress(out.permit2 as string),
     feeSource: getAddress(out.feeSource as string),
-    swapRouters: [...new Set(swaps)],
   };
 }

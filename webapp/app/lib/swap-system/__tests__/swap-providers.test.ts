@@ -1,270 +1,169 @@
-import { zeroAddress, type Address, type Hex } from "viem"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { zeroAddress, type Address } from "viem"
+import { describe, expect, it } from "vitest"
+import type { QuoteResults } from "@cowprotocol/cow-sdk"
+import { TRADABLE_SUPPORTED_CHAIN_IDS } from "@cowprotocol/cow-sdk"
 import {
-  createOnchainPoolsProvider,
-  encodePoolPath,
-  resolveSwapQuoteProvider,
-  swapProviderId,
-  v4QuoteParams,
-  type OnchainPoolsConfig,
-  type PoolToken,
-  type QuoterClient,
+  COW_CHAIN_IDS,
+  COW_NATIVE_TOKEN,
+  cowSupportsChain,
+  createCowSwapProvider,
+  usdPriceImpactPct,
+  type CowQuoteClient,
+  type CowQuoteParams,
+  type CowSwapConfig,
+  type CowToken,
 } from "@/app/lib/swap-system/providers"
+import { targetSlippageBps } from "@/app/lib/swap-system/providers/cow-swap"
+import { cowSwapConfig } from "@/app/lib/swap-system/use-swap-session"
+import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 
-const WETH: PoolToken = {
-  assetId: "weth",
-  symbol: "WETH",
-  address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
-  decimals: 18,
-}
-const ETH: PoolToken = { ...WETH, assetId: "eth", symbol: "ETH", isNative: true }
-const USDC: PoolToken = {
-  assetId: "usdc",
-  symbol: "USDC",
-  address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-  decimals: 6,
-}
-const LINK: PoolToken = {
-  assetId: "link",
-  symbol: "LINK",
-  address: "0x514910771AF9Ca656af840dff83E8264EcF986CA",
-  decimals: 18,
+const WALLET: Address = "0x00000000000000000000000000000000000000aa"
+const RECIPIENT: Address = "0x00000000000000000000000000000000000000fe"
+const USDC: CowToken = { symbol: "USDC", address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6, isNative: false }
+const WETH: CowToken = { symbol: "WETH", address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2", decimals: 18, isNative: false }
+const ETH: CowToken = { symbol: "ETH", address: COW_NATIVE_TOKEN, decimals: 18, isNative: true }
+
+const config: CowSwapConfig = {
+  chainId: 1,
+  token: (assetId) => ({ usdc: USDC, weth: WETH, eth: ETH })[assetId] ?? null,
+  partnerFee: () => ({ volumeBps: 10, recipient: RECIPIENT }),
 }
 
-const V3_QUOTER: Address = "0x61fFE014bA17989E743c5F6cB21bF9697530B21e"
-const V4_QUOTER: Address = "0x52F0E24D1c21C8A0cB1e5a5dD6198556BD9E1203"
-
-const v3Only: OnchainPoolsConfig = {
-  chainId: 31337,
-  tokens: [ETH, WETH, USDC, LINK],
-  venues: [{ venue: "uniswap-v3", quoter: V3_QUOTER, poolKeys: [500, 3000] }],
-  connectorAssetIds: ["weth", "usdc"],
-  quoteValiditySeconds: 30,
-  networkFeeUsd: (gas) => Number(gas) / 100_000,
-}
-
-const withV4: OnchainPoolsConfig = {
-  ...v3Only,
-  venues: [
-    ...v3Only.venues,
-    {
-      venue: "uniswap-v4",
-      quoter: V4_QUOTER,
-      poolKeys: [
-        { fee: 500, tickSpacing: 10 },
-        { fee: 3000, tickSpacing: 60 },
-      ],
-    },
-  ],
-  priceUsd: (assetId) => (assetId === "usdc" ? 1 : undefined),
-}
-
-/** Splits a packed Uniswap v3 path back into addresses and fee tiers. */
-function decodePath(path: Hex): { tokens: Address[]; fees: number[] } {
-  const hex = path.slice(2)
-  const tokens: Address[] = []
-  const fees: number[] = []
-  let offset = 0
-  while (offset < hex.length) {
-    tokens.push(`0x${hex.slice(offset, offset + 40)}`.toLowerCase() as Address)
-    offset += 40
-    if (offset < hex.length) {
-      fees.push(parseInt(hex.slice(offset, offset + 6), 16))
-      offset += 6
-    }
-  }
-  return { tokens, fees }
-}
-
-type V4Params = ReturnType<typeof v4QuoteParams>
-
-/**
- * A chain with:
- * - Uniswap v3 WETH/USDC 0.05 %: 2,000 USDC per WETH, 0.3 % less on a full-size trade, 120k gas.
- * - Uniswap v3 LINK/WETH 0.3 %: 0.01 WETH per LINK (so 20 USDC per LINK through WETH), 200k gas.
- * - Uniswap v4 ETH/USDC 0.05 % (native ETH), when `v4Rate` is set: v4Rate USDC per ETH, `v4Gas` gas.
- * Any other route reverts.
- */
-function fakeChain(v4Rate?: bigint, v4Gas = 100_000n): QuoterClient & { v4Calls: V4Params[] } {
-  const v4Calls: V4Params[] = []
-  const weth = WETH.address.toLowerCase()
-  const usdc = USDC.address.toLowerCase()
-  const link = LINK.address.toLowerCase()
+/** A CoW quote of 1 WETH for 3000 USDC: 2 USDC of network costs, 0.10 % partner fee, `slippage` off the rest. */
+function results(params: CowQuoteParams, suggested?: number): QuoteResults {
+  const slippage = params.slippageBps ?? suggested ?? 50
+  const afterNetwork = 2_998_000_000n
+  const afterFee = (afterNetwork * 9_990n) / 10_000n
+  const afterSlippage = (afterFee * BigInt(10_000 - slippage)) / 10_000n
   return {
-    v4Calls,
-    async readContract({ address, args }) {
-      if (address === V4_QUOTER) {
-        const params = args[0] as V4Params
-        v4Calls.push(params)
-        const hop = params.path[0]
-        if (
-          v4Rate !== undefined &&
-          params.exactCurrency === zeroAddress &&
-          params.path.length === 1 &&
-          hop?.intermediateCurrency === USDC.address &&
-          hop.fee === 500 &&
-          hop.tickSpacing === 10 &&
-          hop.hooks === zeroAddress
-        ) {
-          return [(params.exactAmount * v4Rate * 10n ** 6n) / 10n ** 18n, v4Gas] as const
-        }
-        throw new Error("execution reverted")
-      }
-      const [path, amountIn] = args as [Hex, bigint]
-      const { tokens, fees } = decodePath(path)
-      const key = tokens.map((token, index) => (index < fees.length ? `${token}:${fees[index]}` : token)).join(">")
-      const full = amountIn >= 10n ** 17n
-      if (key === `${weth}:500>${usdc}`) {
-        const out = (amountIn * 2000n * 10n ** 6n) / 10n ** 18n
-        return [full ? (out * 997n) / 1000n : out, [], [], 120_000n] as const
-      }
-      if (key === `${link}:3000>${weth}:500>${usdc}`) {
-        return [(amountIn * 20n * 10n ** 6n) / 10n ** 18n, [], [], 200_000n] as const
-      }
-      throw new Error("execution reverted")
+    tradeParameters: { ...(params.slippageBps === undefined && suggested !== undefined ? { slippageBps: suggested } : {}) },
+    amountsAndCosts: {
+      isSell: true,
+      costs: {
+        networkFee: { amountInSellCurrency: 666_666_666_666_666n, amountInBuyCurrency: 2_000_000n },
+        partnerFee: { amount: afterNetwork - afterFee, bps: params.partnerFee?.volumeBps ?? 0 },
+        protocolFee: { amount: 0n, bps: 0 },
+      },
+      beforeAllFees: { sellAmount: params.amount, buyAmount: 3_000_000_000n },
+      beforeNetworkCosts: { sellAmount: params.amount, buyAmount: 3_000_000_000n },
+      afterProtocolFees: { sellAmount: params.amount, buyAmount: 3_000_000_000n },
+      afterNetworkCosts: { sellAmount: params.amount, buyAmount: afterNetwork },
+      afterPartnerFees: { sellAmount: params.amount, buyAmount: afterFee },
+      afterSlippage: { sellAmount: params.amount, buyAmount: afterSlippage },
+      amountsToSign: { sellAmount: params.amount, buyAmount: afterSlippage },
     },
-  }
+    quoteResponse: { id: 7, expiration: "2099-01-01T00:00:00Z" },
+  } as unknown as QuoteResults
 }
 
-const request = { walletId: "0xabc", chainId: 31337, slippageBps: 50 }
-const clock = () => 1_000_000
+function fakeClient(suggested?: number) {
+  const calls: CowQuoteParams[] = []
+  const client: CowQuoteClient = {
+    quote: async (params) => {
+      calls.push(params)
+      return results(params, suggested)
+    },
+  }
+  return { client, calls }
+}
 
-describe("pool paths", () => {
-  it("packs token, 3-byte fee tier, token for Uniswap v3", () => {
-    const path = encodePoolPath({ tokens: [WETH, USDC], poolKeys: [500] }, "uniswap-v3")
-    expect(path.length).toBe(2 + (20 + 3 + 20) * 2)
-    expect(decodePath(path)).toEqual({ tokens: [WETH.address.toLowerCase(), USDC.address.toLowerCase()], fees: [500] })
+const request = { walletId: WALLET, chainId: 1, inputAssetId: "weth", outputAssetId: "usdc", inputAmount: 1, slippageBps: 50 }
+
+describe("CoW swap provider", () => {
+  it("lists the EVM chains the SDK trades on", () => {
+    expect([...COW_CHAIN_IDS].sort()).toEqual(TRADABLE_SUPPORTED_CHAIN_IDS.filter((id) => id !== 1000000001).sort())
+    expect(cowSupportsChain(1)).toBe(true)
+    expect(cowSupportsChain(11155111)).toBe(true)
+    expect(cowSupportsChain(31337)).toBe(false)
   })
 
-  it("packs Slipstream tick spacings in the same 3 bytes", () => {
-    expect(decodePath(encodePoolPath({ tokens: [WETH, USDC], poolKeys: [100] }, "slipstream")).fees).toEqual([100])
+  it("quotes a sell order with the partner fee and CoW's suggested slippage", async () => {
+    const { client, calls } = fakeClient(80)
+    const quote = await createCowSwapProvider(config, client, () => 1_000).quote(request)
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({ chainId: 1, owner: WALLET, sell: WETH, buy: USDC, amount: 10n ** 18n, partnerFee: { volumeBps: 10, recipient: RECIPIENT } })
+    expect(calls[0]!.slippageBps).toBeUndefined()
+    expect(quote).toMatchObject({ status: "valid", provider: "CoW Protocol", feeBps: 10, slippageBps: 80, route: ["WETH", "USDC"] })
+    expect(quote.estimatedOutputAmount).toBeCloseTo(2995.002, 6)
+    expect(quote.minimumOutputAmount).toBeCloseTo(2995.002 * 0.992, 3)
+    expect(quote.feeAmount).toBeCloseTo(0.001, 9)
+    expect(quote.networkFeeAmount).toBeCloseTo(0.000666, 5)
+    expect(quote.expiresAt).toBe(1_000 + 60_000)
   })
 
-  it("builds Uniswap v4 path keys over hookless pools, with native ETH as address(0)", () => {
-    const params = v4QuoteParams(
-      {
-        tokens: [ETH, WETH, USDC],
-        poolKeys: [
-          { fee: 100, tickSpacing: 1 },
-          { fee: 500, tickSpacing: 10 },
-        ],
-      },
-      7n,
-    )
-    expect(params.exactCurrency).toBe(zeroAddress)
-    expect(params.exactAmount).toBe(7n)
-    expect(params.path).toEqual([
-      { intermediateCurrency: WETH.address, fee: 100, tickSpacing: 1, hooks: zeroAddress, hookData: "0x" },
-      { intermediateCurrency: USDC.address, fee: 500, tickSpacing: 10, hooks: zeroAddress, hookData: "0x" },
-    ])
-  })
-})
+  it("quotes again at 100 bps when CoW suggests none, and at the request's slippage when it suggests less", async () => {
+    const none = fakeClient(undefined)
+    const quote = await createCowSwapProvider(config, none.client).quote(request)
+    expect(none.calls.map((c) => c.slippageBps)).toEqual([undefined, 100])
+    expect(quote.slippageBps).toBe(100)
 
-describe("on-chain pools provider", () => {
-  it("quotes the direct pool with output, minimum, fee, impact, network fee and expiry", async () => {
-    const provider = createOnchainPoolsProvider(v3Only, fakeChain(), clock)
-    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 1 })
-    expect(quote.status).toBe("valid")
-    expect(quote.provider).toBe("Uniswap v3")
-    expect(quote.route).toEqual(["ETH", "USDC"])
-    expect(quote.estimatedOutputAmount).toBeCloseTo(1994)
-    expect(quote.minimumOutputAmount).toBeCloseTo(1994 * 0.995)
-    expect(quote.exchangeRate).toBeCloseTo(1994)
-    expect(quote.feeBps).toBe(5)
-    expect(quote.priceImpactPct).toBeCloseTo(0.3)
-    expect(quote.networkFeeUsd).toBeCloseTo(1.2)
-    expect(quote.expiresAt).toBe(1_000_000 + 30_000)
+    const low = fakeClient(20)
+    expect((await createCowSwapProvider(config, low.client).quote(request)).slippageBps).toBe(50)
+    expect(low.calls.map((c) => c.slippageBps)).toEqual([undefined, 50])
+    expect(targetSlippageBps(undefined, 50)).toBe(100)
+    expect(targetSlippageBps(140, 50)).toBe(140)
   })
 
-  it("routes through a connector token when there is no direct pool", async () => {
-    const provider = createOnchainPoolsProvider(v3Only, fakeChain(), clock)
-    const quote = await provider.quote({ ...request, inputAssetId: "link", outputAssetId: "usdc", inputAmount: 10 })
-    expect(quote.status).toBe("valid")
-    expect(quote.route).toEqual(["LINK", "WETH", "USDC"])
-    expect(quote.estimatedOutputAmount).toBeCloseTo(200)
-    // 1 − 0.997 × 0.9995 of the input stays in the two pools.
-    expect(quote.feeBps).toBeCloseTo(34.98, 2)
+  it("keeps the SDK quote for sending, and quotes again for another owner with the same slippage", async () => {
+    const { client, calls } = fakeClient(80)
+    const provider = createCowSwapProvider(config, client)
+    const quote = await provider.quote({ ...request, walletId: "guest" })
+    const kept = provider.orderQuote(quote.id)!
+    expect(kept.params.owner).toBe(zeroAddress)
+    const again = await provider.requote(kept, { owner: WALLET })
+    expect(again.params).toMatchObject({ owner: WALLET, slippageBps: 80 })
+    expect(calls).toHaveLength(2)
   })
 
-  it("takes the Uniswap v4 pool when it gives more net of gas, and names the venue", async () => {
-    const chain = fakeChain(2000n)
-    const provider = createOnchainPoolsProvider(withV4, chain, clock)
-    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 1 })
-    expect(quote.provider).toBe("Uniswap v4")
-    expect(quote.route).toEqual(["ETH", "USDC"])
-    expect(quote.estimatedOutputAmount).toBeCloseTo(2000)
-    expect(quote.networkFeeUsd).toBeCloseTo(1)
-    expect(chain.v4Calls.length).toBeGreaterThan(0)
-    // A v4 route can be shown by the provider but is never kept as a route to send.
-    expect(provider.executionRoute?.(quote.id)).toBeUndefined()
+  it("sells native ETH as CoW's native token", async () => {
+    const { client, calls } = fakeClient(80)
+    await createCowSwapProvider(config, client).quote({ ...request, inputAssetId: "eth" })
+    expect(calls[0]!.sell.address).toBe(COW_NATIVE_TOKEN)
   })
 
-  it("keeps the route of a v3 quote to send it as priced", async () => {
-    const provider = createOnchainPoolsProvider(v3Only, fakeChain(), clock)
-    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 1 })
-    const route = provider.executionRoute?.(quote.id)
-    expect(route).toMatchObject({ venue: "uniswap-v3", amountIn: 10n ** 18n })
-    expect(route!.route.tokens.map((t) => t.symbol)).toEqual(["ETH", "USDC"])
-    expect(route!.amountOut).toBeGreaterThan(0n)
+  it("answers unsupported off CoW's chains, for unknown tokens, the same token, or a failed quote; idle for zero", async () => {
+    const { client, calls } = fakeClient(80)
+    const provider = createCowSwapProvider({ ...config, chainId: 31337 }, client)
+    expect((await provider.quote({ ...request, chainId: 31337 })).status).toBe("unsupported")
+    const mainnet = createCowSwapProvider(config, client)
+    expect((await mainnet.quote({ ...request, outputAssetId: "doge" })).status).toBe("unsupported")
+    expect((await mainnet.quote({ ...request, outputAssetId: "weth" })).status).toBe("unsupported")
+    expect((await mainnet.quote({ ...request, inputAmount: 0 })).status).toBe("idle")
+    expect(calls).toHaveLength(0)
+    const failing = createCowSwapProvider(config, { quote: async () => Promise.reject(new Error("NoLiquidity")) })
+    expect((await failing.quote(request)).status).toBe("unsupported")
   })
 
-  it("keeps Uniswap v3 when the v4 output is higher but its gas eats the difference", async () => {
-    // v4 gives 1,995 USDC for 50 USD of gas; v3 gives 1,994 for 1.2 USD.
-    const provider = createOnchainPoolsProvider(withV4, fakeChain(1995n, 5_000_000n), clock)
-    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 1 })
-    expect(quote.provider).toBe("Uniswap v3")
-    expect(quote.estimatedOutputAmount).toBeCloseTo(1994)
-  })
-
-  it("does not quote a token against itself (ETH and WETH on v3, ETH and ETH on v4)", async () => {
-    const provider = createOnchainPoolsProvider(withV4, fakeChain(2000n), clock)
-    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "weth", inputAmount: 1 })
-    expect(quote.status).toBe("unsupported")
-  })
-
-  it("answers unsupported for an unknown token, another chain or no route", async () => {
-    const provider = createOnchainPoolsProvider(v3Only, fakeChain(), clock)
-    const base = { ...request, inputAmount: 1 }
-    expect((await provider.quote({ ...base, inputAssetId: "doge", outputAssetId: "usdc" })).status).toBe("unsupported")
-    expect((await provider.quote({ ...base, chainId: 1, inputAssetId: "eth", outputAssetId: "usdc" })).status).toBe(
-      "unsupported",
-    )
-    expect((await provider.quote({ ...base, inputAssetId: "usdc", outputAssetId: "link" })).status).toBe("unsupported")
-  })
-
-  it("quotes nothing for a zero amount", async () => {
-    const chain = fakeChain(2000n)
-    const provider = createOnchainPoolsProvider(withV4, chain, clock)
-    const quote = await provider.quote({ ...request, inputAssetId: "eth", outputAssetId: "usdc", inputAmount: 0 })
-    expect(quote.status).toBe("idle")
-    expect(chain.v4Calls).toHaveLength(0)
+  it("measures price impact against USD prices, net of costs and fees", () => {
+    expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 2_940 }, 3_000, 1)).toBeCloseTo(2, 9)
+    expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 3_100 }, 3_000, 1)).toBe(0)
+    expect(usdPriceImpactPct({ inputAmount: 1, estimatedOutputAmount: 3_000 }, Number.NaN, 1)).toBe(0)
   })
 })
 
-describe("provider selection", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
+describe("CoW config from the manifest", () => {
+  const contracts = {
+    chainId: 1,
+    tokens: [
+      { symbol: "USDC", address: USDC.address },
+      { symbol: "WETH", address: WETH.address },
+    ],
+    feeRecipient: RECIPIENT,
+  }
+
+  it("resolves tokens by symbol, native ETH as CoW's native token, and no LP or disabled asset", () => {
+    const cfg = cowSwapConfig(contracts, SWAP_ASSETS, () => 10)
+    expect(cfg.token("usdc")).toEqual(USDC)
+    expect(cfg.token("eth")).toEqual(ETH)
+    expect(cfg.token("link")).toBeNull()
+    expect(cfg.token("wsteth")).toBeNull()
+    expect(cfg.token("eth-usdc-lp")).toBeNull()
   })
 
-  it("defaults to CoW Swap, which answers unsupported until connected", async () => {
-    expect(swapProviderId()).toBe("cow-swap")
-    const provider = resolveSwapQuoteProvider({ config: v3Only, client: fakeChain() })
-    expect(provider.id).toBe("cow-swap")
-    const quote = await provider.quote({
-      ...request,
-      chainId: 1,
-      inputAssetId: "eth",
-      outputAssetId: "usdc",
-      inputAmount: 1,
-    })
-    expect(quote.status).toBe("unsupported")
-    expect(quote.provider).toBe("CoW Swap")
-  })
-
-  it("uses the chain's pools when NEXT_PUBLIC_AVANA_SWAP_PROVIDER is onchain-pools", () => {
-    vi.stubEnv("NEXT_PUBLIC_AVANA_SWAP_PROVIDER", "onchain-pools")
-    expect(resolveSwapQuoteProvider({ config: withV4, client: fakeChain() }).id).toBe("onchain-pools")
-    // Without a pool config for the chain it keeps CoW Swap.
-    expect(resolveSwapQuoteProvider(null).id).toBe("cow-swap")
+  it("takes the swap fee rate as the partner fee to the manifest's fee recipient, capped at CoW's 100 bps", () => {
+    expect(cowSwapConfig(contracts, SWAP_ASSETS, () => 10).partnerFee()).toEqual({ volumeBps: 10, recipient: RECIPIENT })
+    expect(cowSwapConfig(contracts, SWAP_ASSETS, () => 250).partnerFee()).toEqual({ volumeBps: 100, recipient: RECIPIENT })
+    expect(cowSwapConfig(contracts, SWAP_ASSETS, () => 0).partnerFee()).toBeNull()
+    expect(cowSwapConfig({ ...contracts, feeRecipient: null }, SWAP_ASSETS, () => 10).partnerFee()).toBeNull()
   })
 })

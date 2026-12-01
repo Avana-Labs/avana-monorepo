@@ -1,35 +1,62 @@
 "use client"
 
 import { useCallback, useMemo, useState } from "react"
+import type { Address } from "viem"
+import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
-import { SWAP_ASSETS } from "./catalog"
-import { gasCostUsd, onchainPoolsConfig, quoteWithFrontendFee, swapChainClient } from "./onchain-config"
-import { resolveSwapQuoteProvider } from "./providers"
-import { useSwapContracts } from "./swap-contracts-sync"
-import { sendSwap, type SwapApprovalResult, type SwapExecutionDeps } from "./swap-execution"
-import { connectedSwapWallet, swapPublicClient, viemSwapChain } from "./swap-wallet"
+import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { SWAP_ASSETS, SWAP_CHAIN_ID } from "./catalog"
 import {
+  COW_MAX_PARTNER_FEE_BPS,
+  COW_NATIVE_TOKEN,
+  cowSupportsChain,
+  createCowSwapProvider,
+  type CowSwapConfig,
+} from "./providers/cow-swap"
+import { useSwapContracts, type SwapContracts } from "./swap-contracts-sync"
+import { sendSwap, type SwapApprovalResult, type SwapExecutionDeps } from "./swap-execution"
+import { swapChain } from "./swap-wallet"
+import {
+  unsupportedSwapQuote,
   type SwapExecutionOptions,
   type SwapQuote,
   type SwapQuoteRequest,
   type SwapSystemState,
   type SwapTransactionRecord,
 } from "./quote-types"
-import type { UserAssetBalance } from "./contracts"
+import type { SwapAsset, UserAssetBalance } from "./contracts"
 import { refreshWalletBalances, useConvexProductWalletBalances } from "./use-convex-wallet-balances"
 
+/** The CoW provider's view of the swap chain: its tokens by symbol (native ETH as CoW's native token) and the fee. */
+export function cowSwapConfig(contracts: SwapContracts, assets: readonly SwapAsset[], feeBps: () => number): CowSwapConfig {
+  const bySymbol = new Map(contracts.tokens.map((token) => [token.symbol.toUpperCase(), token.address as Address]))
+  const recipient = contracts.feeRecipient as Address | null
+  return {
+    chainId: contracts.chainId,
+    token(assetId) {
+      const asset = assets.find((a) => a.id === assetId)
+      if (!asset || !asset.isSwapEnabled || asset.isLpToken) return null
+      const address = asset.isNative ? COW_NATIVE_TOKEN : bySymbol.get(asset.symbol.toUpperCase())
+      return address ? { symbol: asset.symbol, address, decimals: asset.decimals, isNative: asset.isNative } : null
+    },
+    partnerFee() {
+      const volumeBps = Math.min(feeBps(), COW_MAX_PARTNER_FEE_BPS)
+      return recipient && volumeBps > 0 ? { volumeBps, recipient } : null
+    },
+  }
+}
+
 /**
- * Swap state of one wallet. Quotes come from the network's provider (NEXT_PUBLIC_AVANA_SWAP_PROVIDER):
- * the chain's own pools on the local chains, with the Q-409 fee taken from the input; CoW Swap,
- * which answers "unsupported" until connected, elsewhere. On the chain's own pools the swap is one
- * `AvanaActionRouter` call from the connected wallet, its input pulled by the signature the call
- * carries (`swap-execution.ts`), so there is no separate approval step; elsewhere none runs yet.
+ * Swap state of one wallet. Quotes and orders are CoW Protocol's (`providers/cow-swap.ts`, `swap-execution.ts`), the
+ * front-end fee as the order's partner fee. On a chain CoW does not serve (the local chains) there is no swap:
+ * `swapsAvailable` is false and every quote is unsupported.
  *
  * `guest` marks the guest home workspace's session, which renders outside every ConvexProvider and has
  * no balances to read.
  */
 export function useSwapSession({ walletId, guest = false }: { walletId: string; guest?: boolean }) {
   const [state, setState] = useState<SwapSystemState>({ balances: [], allowances: {}, transactions: [] })
+  const swapsAvailable = cowSupportsChain(SWAP_CHAIN_ID)
 
   // The wallet's balances on the active chain (`use-convex-wallet-balances.ts`); balances handed in through
   // `hydrateBalances` win while set.
@@ -40,35 +67,33 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
   }, [chainBalances, state.balances, walletId])
 
   const contracts = useSwapContracts()
-  const provider = useMemo(() => {
-    const client = contracts ? swapChainClient() : null
-    const config =
-      contracts && client
-        ? onchainPoolsConfig(contracts, SWAP_ASSETS, { networkFeeUsd: gasCostUsd(client, contracts.nativeUsdFeed) })
-        : null
-    return resolveSwapQuoteProvider(config && client ? { config, client } : null)
-  }, [contracts])
+  const provider = useMemo(
+    () =>
+      swapsAvailable && contracts
+        ? createCowSwapProvider(cowSwapConfig(contracts, SWAP_ASSETS, () => frontendFeeBps("swap")))
+        : null,
+    [contracts, swapsAvailable],
+  )
 
-  // Sending on the chain's own pools: the routes the provider priced, the chain and the connected wallet.
   const execution = useMemo((): SwapExecutionDeps | null => {
-    const client = contracts ? swapPublicClient() : null
-    if (!contracts || !client || !provider.executionRoute) return null
-    return {
-      contracts,
-      assets: SWAP_ASSETS,
-      chain: viemSwapChain(client),
-      wallet: connectedSwapWallet,
-      executionRoute: provider.executionRoute,
-    }
-  }, [contracts, provider])
+    const chain = provider ? swapChain(SWAP_CHAIN_ID) : null
+    if (!provider || !chain) return null
+    return { chainId: SWAP_CHAIN_ID, chain, provider, wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID) }
+  }, [provider])
+
   const getQuote = useCallback(
     async (request: Omit<SwapQuoteRequest, "walletId">): Promise<SwapQuote> => {
-      return quoteWithFrontendFee(provider, { ...request, walletId }, SWAP_ASSETS)
+      if (!provider) return unsupportedSwapQuote({ ...request, walletId })
+      return provider.quote({ ...request, walletId })
     },
     [provider, walletId],
   )
-  const getIndicativeQuote = getQuote
-  // The swap call carries its own pull (one Permit2 or EIP-2612 signature), so no approval is ever sent on its own.
+  // No second CoW request per keystroke: the indicative quote is empty and the Buy card waits for `getQuote`.
+  const getIndicativeQuote = useCallback(
+    async (request: Omit<SwapQuoteRequest, "walletId">): Promise<SwapQuote> => unsupportedSwapQuote({ ...request, walletId }),
+    [walletId],
+  )
+  // Sending gives the VaultRelayer the allowance it needs (a permit pre-hook or one approval), so no approval runs on its own.
   const requiresApproval = useCallback((_assetId: string, _amount: number) => false, [])
   const approve = useCallback(
     async (_assetId: string, _amount: number, _options?: SwapExecutionOptions): Promise<SwapApprovalResult> => {
@@ -104,6 +129,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
     () => ({
       walletId,
       isHydrated,
+      swapsAvailable,
       state,
       walletBalances,
       transactionHistory,
@@ -117,6 +143,7 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
     [
       walletId,
       isHydrated,
+      swapsAvailable,
       state,
       walletBalances,
       transactionHistory,

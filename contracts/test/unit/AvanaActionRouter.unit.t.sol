@@ -6,7 +6,7 @@ pragma solidity 0.8.28;
 import {IAvanaActionRouter} from "../../src/interfaces/IAvanaActionRouter.sol";
 import {IAvanaRouter} from "../../src/interfaces/IAvanaRouter.sol";
 import {AvanaActionRouter} from "../../src/routers/AvanaActionRouter.sol";
-import {ISpokePositionManagers, ISwapRouterExactInput} from "../../src/routers/RouterExternal.sol";
+import {ISpokePositionManagers} from "../../src/routers/RouterExternal.sol";
 import {RouterPermitToken, RouterTestHelpers} from "../utils/RouterTestHelpers.sol";
 import {AdapterTestHub, AdapterTestSpoke} from "../utils/mocks/AaveAdapterTestMocks.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";
@@ -129,64 +129,8 @@ contract RouterTestRewards {
     }
 }
 
-contract RouterTestWeth is ERC20 {
-    constructor() ERC20("WETH", "WETH") {}
-
-    function deposit() external payable {
-        _mint(msg.sender, msg.value);
-    }
-
-    function withdraw(
-        uint256 amount
-    ) external {
-        _burn(msg.sender, amount);
-        payable(msg.sender).transfer(amount);
-    }
-}
-
-/// @notice A SwapRouter stand-in: pays twice the input of the path's last token; wraps native input; unwraps WETH9.
-contract RouterTestSwapRouter {
-    address public immutable WETH9;
-
-    constructor(
-        address weth
-    ) {
-        WETH9 = weth;
-    }
-
-    receive() external payable {}
-
-    function exactInput(
-        ISwapRouterExactInput.ExactInputParams calldata p
-    ) external payable returns (uint256 out) {
-        require(block.timestamp <= p.deadline, "deadline");
-        address tokenIn = address(bytes20(p.path[0:20]));
-        address tokenOut = address(bytes20(p.path[p.path.length - 20:]));
-        if (msg.value != 0) {
-            require(tokenIn == WETH9 && msg.value == p.amountIn, "native");
-            RouterTestWeth(WETH9).deposit{value: msg.value}();
-        } else {
-            IERC20(tokenIn).transferFrom(msg.sender, address(this), p.amountIn);
-        }
-        out = p.amountIn * 2;
-        require(out >= p.amountOutMinimum, "slippage");
-        IERC20(tokenOut).transfer(p.recipient, out);
-    }
-
-    function unwrapWETH9(
-        uint256 amountMinimum,
-        address recipient
-    ) external payable {
-        uint256 balance = IERC20(WETH9).balanceOf(address(this));
-        require(balance >= amountMinimum, "too little");
-        RouterTestWeth(WETH9).withdraw(balance);
-        payable(recipient).transfer(balance);
-    }
-}
-
-/// @notice Unit tests of the action router: Lend supply and withdraw, Umbrella stake, unstake and reward claims, and
-/// swaps, each in one call with the fee capped and forwarded, the result credited to the wallet, and nothing left in the
-/// router.
+/// @notice Unit tests of the action router: Lend supply and withdraw, Umbrella stake, unstake and reward claims, each in
+/// one call with the fee capped and forwarded, the result credited to the wallet, and nothing left in the router.
 contract AvanaActionRouterTest is RouterTestHelpers {
     uint256 internal constant RESERVE = 3;
 
@@ -202,9 +146,6 @@ contract AvanaActionRouterTest is RouterTestHelpers {
     RouterTestStake internal stkUnderlying;
     RouterPermitToken internal rewardA;
     RouterPermitToken internal rewardB;
-    RouterTestWeth internal weth;
-    RouterTestSwapRouter internal swapRouter;
-    RouterPermitToken internal out;
     FeeSource internal feeSource;
     address internal dave;
     uint256 internal daveKey;
@@ -232,16 +173,11 @@ contract AvanaActionRouterTest is RouterTestHelpers {
         stkUnderlying = new RouterTestStake(usdc, address(umbrella), address(rewards));
         umbrella.list(address(stk));
         umbrella.list(address(stkUnderlying));
-        weth = new RouterTestWeth();
-        swapRouter = new RouterTestSwapRouter(address(weth));
-        out = new RouterPermitToken("OUT");
-        out.mint(address(swapRouter), 1e30);
 
-        address[] memory targets = new address[](3);
-        IAvanaRouter.TargetKind[] memory kinds = new IAvanaRouter.TargetKind[](3);
+        address[] memory targets = new address[](2);
+        IAvanaRouter.TargetKind[] memory kinds = new IAvanaRouter.TargetKind[](2);
         (targets[0], kinds[0]) = (address(spoke), IAvanaRouter.TargetKind.LendSpoke);
         (targets[1], kinds[1]) = (address(umbrella), IAvanaRouter.TargetKind.Umbrella);
-        (targets[2], kinds[2]) = (address(swapRouter), IAvanaRouter.TargetKind.SwapRouter);
         router = new AvanaActionRouter(address(am), permit2, address(feeSource), targets, kinds);
         spoke.setManagerActive(address(router), true);
 
@@ -274,14 +210,11 @@ contract AvanaActionRouterTest is RouterTestHelpers {
         assertEq(usdc.balanceOf(r), 0, "router usdc");
         assertEq(shares.balanceOf(r), 0, "router shares");
         assertEq(stk.balanceOf(r), 0, "router stake");
-        assertEq(weth.balanceOf(r), 0, "router weth");
-        assertEq(out.balanceOf(r), 0, "router out");
         assertEq(rewardA.balanceOf(r), 0, "router reward");
         assertEq(r.balance, 0, "router native");
         assertEq(usdc.allowance(r, address(spoke)), 0, "spoke allowance");
         assertEq(usdc.allowance(r, address(shares)), 0, "shares allowance");
         assertEq(shares.allowance(r, address(stk)), 0, "stake allowance");
-        assertEq(usdc.allowance(r, address(swapRouter)), 0, "swap allowance");
     }
 
     // ─── Lend ───
@@ -574,96 +507,6 @@ contract AvanaActionRouterTest is RouterTestHelpers {
         vm.prank(dave);
         vm.expectRevert(abi.encodeWithSelector(IAvanaRouter.FeeAboveCap.selector, 1, 0));
         router.claimRewards(address(stk), deadline, sig, fees);
-    }
-
-    // ─── Swap ───
-
-    function _path(
-        address a,
-        address b
-    ) internal pure returns (bytes memory) {
-        return abi.encodePacked(a, uint24(500), b);
-    }
-
-    function _swap(
-        address tokenIn,
-        uint256 amountIn,
-        bool unwrap
-    ) internal view returns (IAvanaActionRouter.SwapCall memory c) {
-        c = IAvanaActionRouter.SwapCall({
-            router: address(swapRouter),
-            path: _path(tokenIn, unwrap ? address(weth) : address(out)),
-            amountIn: amountIn,
-            minOut: amountIn,
-            deadline: block.timestamp,
-            unwrapNative: unwrap
-        });
-    }
-
-    function test_swap_byPermit2PaysTheWallet() public {
-        IAvanaRouter.Pull memory pull = _permit2Two(daveKey, address(router), address(usdc), 1e18, address(usdc), 1e15, 0);
-        vm.prank(dave);
-        uint256 amountOut = router.swap(_swap(address(usdc), 1e18, false), 1e15, pull);
-        assertEq(amountOut, 2e18);
-        assertEq(out.balanceOf(dave), 2e18);
-        assertEq(usdc.balanceOf(feeTo), 1e15);
-        _assertEmpty();
-    }
-
-    function test_swap_nativeInputPaysTheFeeAsWeth() public {
-        vm.prank(dave);
-        router.swap{value: 1e18 + 1e15}(_swap(address(weth), 1e18, false), 1e15, _noPull());
-        assertEq(out.balanceOf(dave), 2e18);
-        assertEq(weth.balanceOf(feeTo), 1e15);
-        _assertEmpty();
-    }
-
-    function test_swap_nativeMismatches() public {
-        vm.startPrank(dave);
-        vm.expectRevert(IAvanaActionRouter.NativeMismatch.selector);
-        router.swap{value: 1e18}(_swap(address(weth), 1e18, false), 1e15, _noPull());
-        vm.expectRevert(IAvanaActionRouter.NativeMismatch.selector);
-        router.swap{value: 1e18}(_swap(address(usdc), 1e18, false), 0, _noPull());
-        vm.stopPrank();
-    }
-
-    function test_swap_unwrapsTheOutputToTheWallet() public {
-        vm.deal(address(this), 10 ether);
-        weth.deposit{value: 10 ether}();
-        weth.transfer(address(swapRouter), 10 ether);
-        IAvanaRouter.Pull memory pull = _permit2One(daveKey, address(router), address(usdc), 1e18, 0);
-        uint256 before = dave.balance;
-        vm.prank(dave);
-        router.swap(_swap(address(usdc), 1e18, true), 0, pull);
-        // The stand-in unwraps its whole WETH balance to the wallet.
-        assertEq(dave.balance - before, 10 ether);
-        _assertEmpty();
-    }
-
-    function test_swap_unwrapNeedsAPathEndingInWeth() public {
-        IAvanaActionRouter.SwapCall memory c = _swap(address(usdc), 1e18, false);
-        c.unwrapNative = true;
-        c.minOut = 0;
-        vm.prank(dave);
-        vm.expectRevert(IAvanaActionRouter.NativeMismatch.selector);
-        router.swap(c, 0, _noPull());
-    }
-
-    function test_swap_rejectsUnknownRoutersShortPathsAndHighFees() public {
-        IAvanaActionRouter.SwapCall memory c = _swap(address(usdc), 1e18, false);
-        c.router = dave;
-        vm.startPrank(dave);
-        vm.expectRevert(
-            abi.encodeWithSelector(IAvanaRouter.UnknownTarget.selector, dave, IAvanaRouter.TargetKind.SwapRouter)
-        );
-        router.swap(c, 0, _noPull());
-        c = _swap(address(usdc), 1e18, false);
-        c.path = abi.encodePacked(address(usdc));
-        vm.expectRevert(IAvanaRouter.InvalidAmount.selector);
-        router.swap(c, 0, _noPull());
-        vm.expectRevert(abi.encodeWithSelector(IAvanaRouter.FeeAboveCap.selector, 2.5e15 + 1, 2.5e15));
-        router.swap(_swap(address(usdc), 1e18, false), 2.5e15 + 1, _noPull());
-        vm.stopPrank();
     }
 }
 

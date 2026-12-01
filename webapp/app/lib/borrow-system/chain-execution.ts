@@ -1,7 +1,7 @@
 import type { Address, Hex } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import type { FeeRules } from "@/app/lib/fees/front-end-fee"
-import { isUserRejection } from "@/app/lib/swap-system/swap-execution"
+import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { NO_NFT_PERMIT, lpVaultNftPermit } from "@/app/lib/routers/permits"
 import { buildPull, type RouterChain, type RouterWallet } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"

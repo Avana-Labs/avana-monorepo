@@ -1,7 +1,7 @@
 import { avanaActionRouterAbi } from "@avana/protocol/abis"
 import { encodeFunctionData, formatUnits, isAddress, maxUint256, parseAbi, parseUnits, type Address, type Hex } from "viem"
 import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fees/front-end-fee"
-import { isUserRejection } from "@/app/lib/swap-system/swap-execution"
+import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { ACTION_DEADLINE_SECONDS, type BorrowChain, type BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
 import { spokeManagerApproval } from "@/app/lib/routers/permits"

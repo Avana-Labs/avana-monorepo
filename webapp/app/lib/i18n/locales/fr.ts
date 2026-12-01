@@ -2017,6 +2017,9 @@ const dict: TranslationDictionary = {
   "No route for GHO into this pool's tokens is available right now. Try again shortly.": "Aucune route pour GHO vers les jetons de ce pool n'est disponible pour le moment. Réessayez dans un instant.",
   "No route available": "Aucune route disponible",
   "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "Le montant est réparti sur plusieurs Lend Spokes. Retirez au plus ce que l'un d'eux détient.",
+  "Swaps are not available on this network.": "Les swaps ne sont pas disponibles sur ce réseau.",
+  "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "Les swaps sont exécutés par CoW Protocol, qui ne prend pas en charge ce réseau. Passez à un réseau pris en charge pour effectuer un swap.",
+  "CoW order": "Ordre CoW",
 }
 
 export default dict

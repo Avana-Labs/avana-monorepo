@@ -1923,6 +1923,9 @@ const dict: TranslationDictionary = {
   "No route for GHO into this pool's tokens is available right now. Try again shortly.": "지금은 이 풀의 토큰으로 가는 GHO 경로가 없습니다. 잠시 후 다시 시도하세요.",
   "No route available": "사용 가능한 경로 없음",
   "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "금액이 여러 Lend Spoke에 나뉘어 있습니다. 그중 하나가 보유한 금액까지만 출금하세요.",
+  "Swaps are not available on this network.": "이 네트워크에서는 스왑을 사용할 수 없습니다.",
+  "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "스왑은 CoW Protocol을 통해 체결되며, CoW Protocol은 이 네트워크를 지원하지 않습니다. 스왑하려면 지원되는 네트워크로 전환하세요.",
+  "CoW order": "CoW 주문",
 }
 
 export default dict

@@ -1973,6 +1973,9 @@ const dict: TranslationDictionary = {
   "No route for GHO into this pool's tokens is available right now. Try again shortly.": "目前没有可将 GHO 兑换为此池代币的路径。请稍后再试。",
   "No route available": "暂无可用路径",
   "The amount is spread over several Lend Spokes. Withdraw at most what one of them holds.": "该金额分布在多个 Lend Spoke 中。每次最多提取其中一个所持有的金额。",
+  "Swaps are not available on this network.": "此网络不支持兑换。",
+  "Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.": "兑换由 CoW Protocol 成交，而 CoW Protocol 不支持此网络。请切换到受支持的网络进行兑换。",
+  "CoW order": "CoW 订单",
 }
 
 export default dict

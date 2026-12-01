@@ -29,7 +29,7 @@ describe("deploymentOfManifest", () => {
     const imm = (address: string) => ({ address, codeHash: "0x00", startBlock: 1, artifact: null });
     const withRouters = {
       ...m,
-      routers: { borrowRouter: imm("0x00000000000000000000000000000000000000b1"), actionRouter: imm("0x00000000000000000000000000000000000000a1"), permit2: "0x000000000022d473030f116ddee9f6b43ac78ba3", feeSource: m.avana.integrations[0]!.riskModule.address, swapRouters: [] },
+      routers: { borrowRouter: imm("0x00000000000000000000000000000000000000b1"), actionRouter: imm("0x00000000000000000000000000000000000000a1"), permit2: "0x000000000022d473030f116ddee9f6b43ac78ba3", feeSource: m.avana.integrations[0]!.riskModule.address },
     };
     expect(deploymentOfManifest(JSON.parse(JSON.stringify(withRouters)), settings).routers).toEqual({
       borrowRouter: "0x00000000000000000000000000000000000000b1",

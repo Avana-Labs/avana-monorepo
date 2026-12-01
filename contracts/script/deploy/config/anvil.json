@@ -911,9 +911,6 @@
     ],
     "guardianRole": 502
   },
-  "routers": {
-    "swapRouters": ["$world:.uniswapV3SwapRouter", "$world:.slipstreamSwapRouter"]
-  },
   "loopHook": {
     "integrationId": 3,
     "universalRouter": "",

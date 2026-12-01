@@ -19,6 +19,8 @@ import {
   validateSwapInputAmount,
   type SwapRestrictionReason,
 } from "@/app/lib/swap-system"
+import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
+import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -117,6 +119,8 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
   // No live price: unpriced (NaN, which the currency formatters show as "—"), never the catalog's placeholder 0.
   const inputPriceUsd = inputAsset ? (canonicalPriceFor(inputAsset.symbol) ?? Number.NaN) : Number.NaN
   const outputPriceUsd = outputAsset ? (canonicalPriceFor(outputAsset.symbol) ?? Number.NaN) : Number.NaN
+  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
+  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const inputBalance = inputAsset
     ? swap.walletBalances.find((balance) => balance.assetId === inputAsset.id && balance.sourceType === "wallet")
     : undefined
@@ -210,14 +214,14 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
         {
           id: "price-impact",
           label: t("Price impact"),
-          value: `${quote.priceImpactPct.toFixed(2)}%`,
-          tone: quote.priceImpactPct >= 3 ? "danger" : "default",
+          value: `${priceImpactPct.toFixed(2)}%`,
+          tone: priceImpactPct >= 3 ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
       risk:
-        quote.priceImpactPct >= 3
+        priceImpactPct >= 3
           ? {
               level: "danger",
               title: t("Large price difference"),
@@ -245,6 +249,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
     networkGuard.blockedReason,
     outputAsset,
     outputPriceUsd,
+    priceImpactPct,
     quote,
     t,
     validation,
@@ -253,7 +258,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
   const submitSwap = useCallback(async () => {
     if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
     if (networkGuard.isWrongNetwork) return
-    if (quote.priceImpactPct >= 3 && !acceptedPriceImpact) return
+    if (priceImpactPct >= 3 && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
     try {
@@ -282,6 +287,8 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
       const result = await runActionSubmitFlow({
         simulated: true,
         needsAllowance: approvalRequired,
+        // A CoW order is followed until it is filled, which can take longer than the default ceiling.
+        timeoutMs: 0,
         onStage: setStage,
         execute: async () => {
           if (approvalRequired) {
@@ -302,12 +309,14 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
         },
       })
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Swap failed."))
+      const received = result.transaction.outputAmount || executionQuote.estimatedOutputAmount
       setSuccessUi({
         quoteId: executionQuote.id,
         title: t("Swap successful."),
-        description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(executionQuote.estimatedOutputAmount)} ${outputAsset.symbol}.`,
+        description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(received)} ${outputAsset.symbol}.`,
         receiptHash: result.receipt.hash,
-        metrics: previewUi.metrics,
+        receiptChainId: SWAP_CHAIN_ID,
+        metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
         primaryCtaLabel: t("View wallet"),
         primaryCtaHref: "/dashboard?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
@@ -316,7 +325,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
           amountUsd: validation.amount * inputPriceUsd,
           amountLabel: `${amount} ${inputAsset.symbol}`,
           rateLabel: t("Received"),
-          rateValue: `${formatAmount(executionQuote.estimatedOutputAmount)} ${outputAsset.symbol}`,
+          rateValue: `${formatAmount(received)} ${outputAsset.symbol}`,
           marketValue: executionQuote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate
           // and the permalink receipt instead of a hash-derived amount.
@@ -342,6 +351,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
     outputAsset,
     outputAssetId,
     previewUi,
+    priceImpactPct,
     quote,
     slippageBps,
     swap,
@@ -360,8 +370,9 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
 
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
-  const primaryLabel =
-    !inputAsset || !outputAsset
+  const primaryLabel = !swap.swapsAvailable
+    ? "Swap unavailable"
+    : !inputAsset || !outputAsset
       ? "Select assets"
       : !inputBalance
         ? "Insufficient balance"
@@ -412,7 +423,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
           confirmationGate={
-            quote && quote.priceImpactPct >= 3
+            quote && priceImpactPct >= 3
               ? {
                   checked: acceptedPriceImpact,
                   onCheckedChange: setAcceptedPriceImpact,
@@ -425,6 +436,17 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
 
       {stage === "configure" || stage === "error" ? (
         <div className="space-y-4">
+          {!swap.swapsAvailable ? (
+            <div
+              className="rounded-radius-xl border border-border bg-surface-raised p-4 text-[14px] text-foreground"
+              data-testid="swap-unavailable-network"
+            >
+              <p className="font-medium">{t("Swaps are not available on this network.")}</p>
+              <p className="mt-1 text-muted-foreground">
+                {t("Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.")}
+              </p>
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1">
             <SwapAssetField
               label={t("Sell")}
@@ -481,6 +503,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
               primaryLabel={primaryLabel}
               secondaryHref={returnHref}
               primaryDisabled={
+                !swap.swapsAvailable ||
                 Boolean(networkGuard.blockedReason) ||
                 !validation.valid ||
                 quoteState === "loading" ||

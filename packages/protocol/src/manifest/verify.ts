@@ -190,10 +190,6 @@ export async function verifyManifest(m: ReleaseManifest, client: PublicClient, c
       const cap = await get("MAX_FEE_BPS");
       add(`${label} MAX_FEE_BPS`, cap === 25n, String(cap));
     }
-    for (const swap of r.swapRouters) {
-      const kind = await client.readContract({ address: r.actionRouter.address, abi: ROUTER_ABI, functionName: "targetKind", args: [swap] }).catch(() => null);
-      add(`AvanaActionRouter allows swap router ${swap}`, typeof kind === "number" && kind !== 0, String(kind));
-    }
   }
   for (const u of [...m.aave.hubs, ...m.aave.borrowSpokes, ...m.aave.lendSpokes, m.aave.v3Pool]) {
     add(`ERC-1967 implementation ${u.address}`, (await implementationOf(client, u.address)) === u.implementation || u.implementation === u.address, u.implementation);

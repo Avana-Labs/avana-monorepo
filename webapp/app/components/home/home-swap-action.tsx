@@ -18,6 +18,8 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
 import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import type { SwapQuote } from "@/app/lib/swap-system/quote-types"
+import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
+import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 
 const ActionReviewStage = dynamic(
@@ -77,6 +79,8 @@ export function HomeSwapAction() {
   const priceFor = useCanonicalPriceFor()
   const inputPriceUsd = inputAsset ? (priceFor(inputAsset.symbol) ?? Number.NaN) : Number.NaN
   const outputPriceUsd = outputAsset ? (priceFor(outputAsset.symbol) ?? Number.NaN) : Number.NaN
+  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
+  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const inputBalance = swap?.walletBalances.find(
     (balance) => balance.assetId === inputAsset?.id && balance.sourceType === "wallet",
   )
@@ -185,14 +189,14 @@ export function HomeSwapAction() {
         {
           id: "price-impact",
           label: t("Price impact"),
-          value: `${quote.priceImpactPct.toFixed(2)}%`,
-          tone: quote.priceImpactPct >= 3 ? "danger" : "default",
+          value: `${priceImpactPct.toFixed(2)}%`,
+          tone: priceImpactPct >= 3 ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
       risk:
-        quote.priceImpactPct >= 3
+        priceImpactPct >= 3
           ? {
               level: "danger",
               title: t("Large price difference"),
@@ -208,14 +212,14 @@ export function HomeSwapAction() {
         { id: "submit", label: t("Submit") },
       ],
     }
-  }, [amount, exact, inputAsset, inputPriceUsd, networkGuard.blockedReason, outputAsset, quote, swap, t, validation])
+  }, [amount, exact, inputAsset, inputPriceUsd, networkGuard.blockedReason, outputAsset, priceImpactPct, quote, swap, t, validation])
 
   const submitSwap = useCallback(async () => {
     if (!swap || !quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
     // Safety parity with /swap: never submit on the wrong network, and require an
     // explicit acknowledgement for a high price-impact swap. (#24)
     if (networkGuard.isWrongNetwork) return
-    if (quote.priceImpactPct >= 3 && !acceptedPriceImpact) return
+    if (priceImpactPct >= 3 && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
 
@@ -225,6 +229,8 @@ export function HomeSwapAction() {
       const result = await runActionSubmitFlow({
         simulated: true,
         needsAllowance: approvalRequired,
+        // A CoW order is followed until it is filled, which can take longer than the default ceiling.
+        timeoutMs: 0,
         onStage: setStage,
         execute: async () => {
           if (approvalRequired) {
@@ -247,12 +253,14 @@ export function HomeSwapAction() {
       const transaction = result.transaction
       if (transaction.status !== "confirmed") throw new Error(transaction.failureReason ?? t("Swap failed."))
 
+      const received = transaction.outputAmount || quote.estimatedOutputAmount
       setSuccessUi({
         quoteId: quote.id,
         title: t("Swap successful."),
-        description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(quote.estimatedOutputAmount)} ${outputAsset.symbol}.`,
+        description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(received)} ${outputAsset.symbol}.`,
         receiptHash: transaction.swapTransactionHash ?? null,
-        metrics: previewUi.metrics,
+        receiptChainId: SWAP_CHAIN_ID,
+        metrics: swapSuccessMetrics(previewUi.metrics, transaction, t),
         primaryCtaLabel: t("View wallet"),
         primaryCtaHref: "/dashboard?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
@@ -261,7 +269,7 @@ export function HomeSwapAction() {
           amountUsd: validation.amount * inputPriceUsd,
           amountLabel: `${amount} ${inputAsset.symbol}`,
           rateLabel: t("Received"),
-          rateValue: `${formatAmount(quote.estimatedOutputAmount)} ${outputAsset.symbol}`,
+          rateValue: `${formatAmount(received)} ${outputAsset.symbol}`,
           marketValue: quote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate
           // and the permalink receipt instead of a hash-derived amount.
@@ -284,6 +292,7 @@ export function HomeSwapAction() {
     networkGuard.isWrongNetwork,
     outputAsset,
     previewUi,
+    priceImpactPct,
     quote,
     swap,
     t,
@@ -315,7 +324,9 @@ export function HomeSwapAction() {
 
   // With Sell prefilled, ask for the Buy asset first: a wallet without ETH should see
   // "Select Asset", not "Insufficient balance", before it has picked anything.
-  const primaryLabel = !outputAssetId
+  const primaryLabel = swap?.swapsAvailable === false
+    ? "Swap unavailable"
+    : !outputAssetId
     ? "Select Asset"
     : !inputBalance
       ? inputAssetId
@@ -363,7 +374,7 @@ export function HomeSwapAction() {
           hideHeader
           amountVariant="raised"
           confirmationGate={
-            quote && quote.priceImpactPct >= 3
+            quote && priceImpactPct >= 3
               ? {
                   checked: acceptedPriceImpact,
                   onCheckedChange: setAcceptedPriceImpact,
@@ -410,6 +421,15 @@ export function HomeSwapAction() {
             </div>
           </div>
 
+          {swap && !swap.swapsAvailable ? (
+            <div
+              className="rounded-radius-xl border border-border bg-surface-raised p-4 text-[14px] text-foreground"
+              data-testid="swap-unavailable-network"
+            >
+              {t("Swaps are not available on this network.")}
+            </div>
+          ) : null}
+
           {outcome ? (
             <div className="rounded-radius-xl border border-danger/30 bg-danger/10 p-4 text-[14px] text-foreground">
               {outcome.message}
@@ -430,7 +450,11 @@ export function HomeSwapAction() {
             <button
               type="button"
               disabled={
-                !validation.valid || quoteState === "loading" || (!quote && quoteState !== "error") || isPending
+                swap?.swapsAvailable === false ||
+                !validation.valid ||
+                quoteState === "loading" ||
+                (!quote && quoteState !== "error") ||
+                isPending
               }
               onClick={() => {
                 if (quoteState === "error") {
@@ -443,7 +467,11 @@ export function HomeSwapAction() {
                 }
               }}
               className={primaryCtaClass({
-                disabled: !validation.valid || quoteState === "loading" || (!quote && quoteState !== "error"),
+                disabled:
+                  swap?.swapsAvailable === false ||
+                  !validation.valid ||
+                  quoteState === "loading" ||
+                  (!quote && quoteState !== "error"),
                 pending: isPending,
                 className: "mt-1",
               })}
