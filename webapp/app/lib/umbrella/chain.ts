@@ -1,4 +1,4 @@
-import { encodeFunctionData, erc20Abi, isAddressEqual, parseAbi, type Address, type Hex } from "viem"
+import { encodeFunctionData, erc20Abi, isAddressEqual, maxUint256, parseAbi, type Address, type Hex } from "viem"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import type { UmbrellaDeployment } from "./deployment"
 
@@ -279,7 +279,8 @@ export async function readUmbrellaPosition(config: UmbrellaDeployment, account: 
   const [staked, cooldownAssets, maxDeposit, maxWithdraw, idle, rewards] = await Promise.all([
     sharesToAssets(client, config, stakedShares),
     sharesToAssets(client, config, cooldownShares),
-    sharesToAssets(client, config, maxDepositShares),
+    // An uncapped stake token reports maxDeposit as uint256 max, which the TokenizationSpoke cannot convert.
+    maxDepositShares === maxUint256 ? Promise.resolve(maxUint256) : sharesToAssets(client, config, maxDepositShares),
     sharesToAssets(client, config, maxWithdrawShares),
     sharesToAssets(client, config, idleShares),
     Promise.all(

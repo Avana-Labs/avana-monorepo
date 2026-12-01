@@ -307,9 +307,10 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
 if (feeChanges.length) {
   let latest = await env.now();
   for (const change of feeChanges) {
-    const when = (await env.read(manager, accessAbi, "getSchedule", [
+    // getSchedule returns a uint48, which viem decodes as a number.
+    const when = BigInt(await env.read(manager, accessAbi, "getSchedule", [
       change.operation,
-    ])) as bigint;
+    ]));
     if (when > latest) latest = when;
   }
   await env.advance(Number(latest - (await env.now())) + 1);
