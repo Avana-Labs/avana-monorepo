@@ -6,7 +6,10 @@ import { cn } from "@/lib/utils"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
-import { ACTION_FIELD_RADIUS_CLASS } from "@/app/components/action-page/action-surface-tokens"
+import {
+  ACTION_FIELD_RADIUS_CLASS,
+  ACTION_SECONDARY_SURFACE_CLASS,
+} from "@/app/components/action-page/action-surface-tokens"
 import { primaryCtaClass, SECONDARY_CTA_CLASS } from "@/app/components/action-page/action-cta"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import { TokenPickerDialog } from "@/app/components/home/token-picker-dialog"
@@ -504,7 +507,7 @@ export function ActionAmountCard({
   return (
     <>
       <div
-        className={cn(ACTION_FIELD_RADIUS_CLASS, "border border-transparent bg-field-bottom text-card-foreground")}
+        className={cn(ACTION_FIELD_RADIUS_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "text-card-foreground")}
         data-testid="action-amount-card"
       >
         <div className="px-4 pb-4 pt-4">
@@ -515,7 +518,7 @@ export function ActionAmountCard({
         </div>
 
         {showReceiveWethToggle ? (
-          <div className="flex items-center justify-between border-t border-border px-4 py-3 text-[14px]">
+          <div className="flex items-center justify-between border-t border-background px-4 py-3 text-[14px]">
             <div className="flex items-center gap-1.5 text-muted-foreground">
               <span>{t("Receive WETH")}</span>
               <ActionMetricHelp
@@ -544,7 +547,7 @@ export function ActionAmountCard({
           </div>
         ) : null}
 
-        {footer ? <div className="border-t border-border">{footer}</div> : null}
+        {footer ? <div className="border-t border-background">{footer}</div> : null}
       </div>
       {assetPickerDialog}
       {menuSheet}

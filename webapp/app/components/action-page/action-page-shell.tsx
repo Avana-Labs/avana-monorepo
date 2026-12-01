@@ -76,7 +76,7 @@ export function ActionPageShell({
   return (
     <div
       className={cn(
-        "flex min-h-0 w-full flex-col bg-background text-foreground",
+        "group/action flex min-h-0 w-full flex-col bg-background text-foreground",
         mode === "page" && "min-h-[100dvh]",
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
         mode === "embedded" && density === "sidebar" && "rounded-none border-0 bg-transparent shadow-none",
@@ -86,6 +86,8 @@ export function ActionPageShell({
       )}
       data-testid="action-page-shell"
       data-mode={mode}
+      // The shared action surfaces size off this (group/action): the sidebar and the full page are one design.
+      data-density={density}
     >
       {showFlowHeader ? (
         <ActionFlowHeader

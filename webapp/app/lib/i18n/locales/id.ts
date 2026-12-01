@@ -1896,6 +1896,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "Daya pinjam",
   "Buying": "Membeli",
   "Custom slippage": "Slippage kustom",
+  "Enter a value above 0% and up to {max}%.": "Masukkan nilai di atas 0% dan paling banyak {max}%.",
   "Debt asset": "Aset utang",
   "Existing debt": "Utang yang ada",
   "I understand the large price impact.": "Saya memahami dampak harga yang besar.",

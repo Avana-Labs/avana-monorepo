@@ -434,7 +434,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
         <div className="space-y-4">
           {!swap.swapsAvailable ? (
             <div
-              className="rounded-radius-xl border border-border bg-surface-raised p-4 text-[14px] text-foreground"
+              className="rounded-radius-xl bg-field-bottom p-4 text-[14px] text-foreground"
               data-testid="swap-unavailable-network"
             >
               <p className="font-medium">{t("Swaps are not available on this network.")}</p>

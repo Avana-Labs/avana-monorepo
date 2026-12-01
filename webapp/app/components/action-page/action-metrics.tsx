@@ -3,6 +3,10 @@
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react"
 import { ChevronDown, Heart } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
+import {
+  ACTION_FIELD_RADIUS_CLASS,
+  ACTION_SECONDARY_SURFACE_CLASS,
+} from "@/app/components/action-page/action-surface-tokens"
 import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
@@ -27,10 +31,8 @@ export function ActionCard({
 } & ComponentPropsWithoutRef<"div">) {
   return (
     <div
-      // Flat surface. `shadow-elev-1` stacked a drop shadow under every secondary metric block
-      // on the action pages and sidebars, which read as heavy next to the shadowless detail rows.
-      // Structure comes from the border + card background, not elevation.
-      className={cn("rounded-radius-lg border border-border bg-card text-card-foreground", className)}
+      // A secondary box: the shared neutral fill with no border or shadow, as Uniswap's swap summary.
+      className={cn(ACTION_FIELD_RADIUS_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "text-card-foreground", className)}
       {...props}
     >
       {children}
@@ -207,7 +209,7 @@ export function hasCostsRow(rows: ActionMetricRow[] | undefined) {
 
 function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
   return (
-    <div className="divide-y divide-border/80">
+    <div className="divide-y divide-background">
       {rows.map((row) => (
         <ActionMetricRow
           key={row.id ?? row.label}
@@ -254,7 +256,7 @@ export function ActionMetricsBlock({ rows }: { rows: ActionMetricRow[] }) {
         <ActionCard className="overflow-hidden">
           {primaryRows.length > 0 ? <MetricRows rows={primaryRows} /> : null}
           {detailRows.length > 0 ? (
-            <div className={cn(primaryRows.length > 0 && "border-t border-border/80")}>
+            <div className={cn(primaryRows.length > 0 && "border-t border-background")}>
               <button
                 type="button"
                 className="flex w-full items-center justify-between gap-4 px-4 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -270,7 +272,7 @@ export function ActionMetricsBlock({ rows }: { rows: ActionMetricRow[] }) {
                   aria-hidden
                 />
               </button>
-              <div id={detailsId} hidden={!detailsOpen} className="border-t border-border/80">
+              <div id={detailsId} hidden={!detailsOpen} className="border-t border-background">
                 {detailsOpen ? <MetricRows rows={detailRows} /> : null}
               </div>
             </div>

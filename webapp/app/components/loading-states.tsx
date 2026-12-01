@@ -146,7 +146,7 @@ export function HomeWorkspaceSkeleton() {
             <button
               type="button"
               disabled
-              className="mt-1 inline-flex h-14 w-full items-center justify-center rounded-radius-xl bg-brand-soft text-[15px] font-normal text-brand-soft-foreground"
+              className="mt-1 inline-flex h-14 w-full items-center justify-center rounded-radius-xl bg-field-bottom text-[16px] font-normal text-muted-foreground"
               data-testid="action-footer-primary"
             >
               {t("Select Asset")}

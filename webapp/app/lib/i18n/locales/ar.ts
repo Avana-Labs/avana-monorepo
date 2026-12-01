@@ -1862,6 +1862,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "قوة الاقتراض",
   "Buying": "الشراء",
   "Custom slippage": "انزلاق مخصص",
+  "Enter a value above 0% and up to {max}%.": "أدخل قيمة أكبر من 0% وحتى {max}%.",
   "Debt asset": "أصل الدين",
   "Existing debt": "دين قائم",
   "I understand the large price impact.": "أفهم التأثير الكبير على السعر.",

@@ -109,7 +109,11 @@ describe("ActionSettingsPopover", () => {
 
     await user.click(trigger)
     expect(screen.getByTestId("action-settings-popover")).toBeInTheDocument()
-    expect(screen.getByTestId("action-settings-slippage-auto")).toHaveTextContent("Auto · 0.5%")
+    const auto = screen.getByTestId("action-settings-slippage-auto")
+    expect(auto).toHaveTextContent("Auto")
+    expect(auto).toHaveAttribute("aria-pressed", "true")
+    // The automatic value shows as the input's placeholder, beside its "%" suffix.
+    expect(screen.getByLabelText("Custom slippage")).toHaveAttribute("placeholder", "0.5")
     await user.type(screen.getByLabelText("Custom slippage"), "1")
     expect(onChange).toHaveBeenLastCalledWith(100)
     await user.click(screen.getByTestId("action-settings-slippage-auto"))
@@ -121,5 +125,20 @@ describe("ActionSettingsPopover", () => {
     rerender(<ActionSettingsPopover slippageBps={100} autoSlippageBps={50} onSlippageChange={onChange} />)
     expect(screen.getByTestId("action-settings-slippage-badge")).toHaveTextContent("1%")
     expect(trigger).toHaveAccessibleName("Transaction settings, Max slippage 1%")
+  })
+
+  it("flags a value outside the accepted range without applying it", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<ActionSettingsPopover slippageBps={null} autoSlippageBps={50} onSlippageChange={onChange} />)
+    await user.click(screen.getByTestId("action-settings-trigger"))
+    const input = screen.getByLabelText("Custom slippage")
+    await user.type(input, "6")
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByTestId("action-settings-slippage-hint")).toHaveTextContent("up to 5%")
+    await user.click(screen.getByTestId("action-settings-slippage-auto"))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(screen.queryByTestId("action-settings-slippage-hint")).toBeNull()
   })
 })

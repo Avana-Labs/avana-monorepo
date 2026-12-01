@@ -236,15 +236,18 @@ async function enrichAllocationWithCollateralFactors(
   })
 }
 
+type ContractStat = { label: string; value: string; href: string; address: string }
+
 /**
  * Contract-address rows for the About card, from services/convex (manifest addresses). A row's
  * salt maps to a display label when it is one of the known kinds; otherwise its own label shows.
  */
-function contractRowToStat(row: ConvexContractAddressRow): { label: string; value: string; href: string } {
+function contractRowToStat(row: ConvexContractAddressRow): ContractStat {
   return {
     label: aboutContractAddressLabelForSalt(row.salt) ?? row.label,
     value: row.label,
     href: row.href,
+    address: row.address,
   }
 }
 
@@ -262,7 +265,7 @@ function injectContractAddressStats<T extends { about: AssetDetail["about"] | Po
   const contractRows = sortAboutContractAddressRows(rows.filter((row) => Boolean(row.href || row.label)))
   if (contractRows.length === 0) return detail
   const seen = new Set<string>()
-  const contractStats: Array<{ label: string; value: string; href: string }> = []
+  const contractStats: ContractStat[] = []
   for (const stat of contractRows.map(contractRowToStat)) {
     if (seen.has(stat.label)) continue
     seen.add(stat.label)

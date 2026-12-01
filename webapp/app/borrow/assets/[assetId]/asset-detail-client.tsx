@@ -87,6 +87,7 @@ export function AssetDetailClient({ detail }: Props) {
                 <AboutNewsSection
                   afterParameters={<DetailOracle scope="asset" slug={detail.id} symbol={detail.hero.symbol} priceUsd={null} />}
                   about={about}
+                  aboutLinks={{ websiteUrl: detail.hero.websiteUrl, xUrl: detail.hero.xUrl }}
                   aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
                   compactAboutTitle
                   newsImageUrl={detail.hero.visual.iconUrl ?? undefined}

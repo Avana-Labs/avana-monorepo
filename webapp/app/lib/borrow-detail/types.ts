@@ -261,7 +261,8 @@ export type QuickStat = {
 
 export type AboutCard = {
   description: string
-  stats: Array<{ label: string; value: string; href?: string }>
+  /** A contract row also carries its full `address` (the About card copies it; `value` is the short form). */
+  stats: Array<{ label: string; value: string; href?: string; address?: string }>
   history: Array<{ date: string; title: string; description?: string }>
   news?: Array<{ title: string; description?: string; source: string; time: string }>
   governanceParameters?: {

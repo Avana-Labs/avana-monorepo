@@ -10,8 +10,8 @@ import { cn } from "@/lib/utils"
  * Prefer `<Button variant="brand" size="cta">` in new code.
  *
  * Primary  enabled : solid brand (cyan) fill + contrasting text.
- * Primary  disabled: soft brand tint + legible brand text (a <Link> can't be
- *                    `:disabled`, so the tint is painted explicitly here).
+ * Primary  disabled: neutral gray pill + muted text, as Uniswap's "Enter an amount"
+ *                    (a <Link> can't be `:disabled`, so it is painted explicitly here).
  * Secondary        : outlined surface button, matched height/radius.
  *
  * Sizes:
@@ -30,7 +30,7 @@ export function primaryCtaClass(
     buttonVariants({ variant: "brand", size: SIZE_TO_BUTTON[size] }),
     "cursor-pointer disabled:cursor-not-allowed",
     // A <Link> can't be `:disabled`, so paint the disabled look directly for it.
-    disabled && "cursor-not-allowed bg-brand-soft text-brand-soft-foreground hover:bg-brand-soft active:bg-brand-soft",
+    disabled && "cursor-not-allowed bg-field-bottom text-muted-foreground hover:bg-field-bottom active:bg-field-bottom",
     pending && "opacity-80",
     className,
   )

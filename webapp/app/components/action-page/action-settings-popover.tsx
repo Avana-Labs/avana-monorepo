@@ -41,8 +41,9 @@ const AUTO_LABEL = "Auto"
 const SLIPPAGE_HELP = "Your transaction reverts if the price moves against you by more than this percentage."
 
 /**
- * The action's settings: a gear button that opens a small card with the max slippage, "Auto" (the default, showing
- * its value) or a custom percentage. A custom value shows as a badge next to the gear.
+ * The action's settings, laid out as Uniswap's: a gear button that opens a card with one row per setting. "Max
+ * slippage" holds an "Auto" chip (the default) and a percentage input; typing a valid value turns Auto off, and
+ * clicking Auto clears it. A custom value shows as a badge next to the gear.
  */
 export function ActionSettingsPopover({
   slippageBps,
@@ -57,8 +58,11 @@ export function ActionSettingsPopover({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const labelId = useId()
+  const hintId = useId()
   const [custom, setCustom] = useState(slippageBps != null ? String(slippageBps / 100) : "")
   const isAuto = slippageBps == null
+  // A typed value the action does not accept (0, above the cap, not a number): it is not applied, and the row says why.
+  const invalidCustom = custom.trim() !== "" && parseCustomSlippageBps(custom) == null
 
   // Opening shows the value in force: the custom value, or an empty input on Auto.
   const handleOpenChange = (next: boolean) => {
@@ -84,7 +88,7 @@ export function ActionSettingsPopover({
         >
           {isAuto ? null : (
             <span
-              className="rounded-full bg-muted px-2 py-0.5 font-data text-[12px] text-foreground"
+              className="rounded-full bg-field-bottom px-2 py-0.5 font-data text-[12px] text-foreground"
               data-testid="action-settings-slippage-badge"
               aria-hidden
             >
@@ -97,19 +101,22 @@ export function ActionSettingsPopover({
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
           align="end"
-          sideOffset={8}
+          sideOffset={6}
           collisionPadding={12}
           aria-label={t("Transaction settings")}
-          className="z-[60] w-[min(300px,calc(100vw-24px))] rounded-[14px] border border-border bg-popover p-4 text-popover-foreground shadow-elev-2 outline-none dark:border-white/[0.08] dark:bg-[#1c1c1c]"
+          className="z-[60] w-[min(320px,calc(100vw-24px))] rounded-radius-xl border border-border bg-background px-4 py-1 text-foreground shadow-elev-2 outline-none"
           data-testid="action-settings-popover"
         >
-          <div className="flex items-center justify-between gap-3 text-[14px]">
-            <span className="flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+          <div className="flex min-h-[52px] items-center justify-between gap-3">
+            <span className="flex items-center gap-1.5 whitespace-nowrap text-[15px] font-medium leading-5 text-foreground">
               <span id={labelId}>{t("Max slippage")}</span>
               <ActionMetricHelp text={SLIPPAGE_HELP} topic="Max slippage" />
             </span>
             <span
-              className="flex items-center gap-1 rounded-full border border-border p-1"
+              className={cn(
+                "flex h-10 items-center gap-1 rounded-full border bg-background p-1 transition-colors focus-within:border-foreground/20",
+                invalidCustom ? "border-danger/60 focus-within:border-danger/60" : "border-border",
+              )}
               role="group"
               aria-labelledby={labelId}
             >
@@ -121,33 +128,47 @@ export function ActionSettingsPopover({
                   onSlippageChange(null)
                 }}
                 className={cn(
-                  "rounded-full px-2.5 py-1 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isAuto ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+                  "h-8 rounded-full px-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isAuto
+                    ? "bg-brand-soft text-brand-soft-foreground"
+                    : "text-muted-foreground hover:bg-hover hover:text-foreground",
                 )}
                 data-testid="action-settings-slippage-auto"
               >
-                {t(AUTO_LABEL)} · {pctLabel(autoSlippageBps)}
+                {t(AUTO_LABEL)}
               </button>
-              <span className="flex items-center gap-0.5 pr-2">
+              <span className="flex items-center gap-0.5 pl-1 pr-2.5">
                 <input
                   inputMode="decimal"
                   value={custom}
-                  placeholder={(autoSlippageBps / 100).toFixed(2)}
+                  placeholder={String(autoSlippageBps / 100)}
                   aria-label={t("Custom slippage")}
+                  aria-invalid={invalidCustom || undefined}
+                  aria-describedby={invalidCustom ? hintId : undefined}
                   onChange={(event) => {
                     setCustom(event.target.value)
                     const bps = parseCustomSlippageBps(event.target.value)
                     if (bps != null) onSlippageChange(bps)
                   }}
-                  className="w-12 bg-transparent text-right font-data text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+                  className="w-12 bg-transparent text-right font-data text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
                   data-testid="action-settings-slippage-input"
                 />
-                <span className="text-[13px] text-muted-foreground" aria-hidden>
+                <span className="text-[15px] text-muted-foreground" aria-hidden>
                   %
                 </span>
               </span>
             </span>
           </div>
+          {invalidCustom ? (
+            <p
+              id={hintId}
+              role="status"
+              className="-mt-1 pb-3 text-right text-[13px] leading-5 text-danger"
+              data-testid="action-settings-slippage-hint"
+            >
+              {t("Enter a value above 0% and up to {max}%.").replace("{max}", String(MAX_CUSTOM_SLIPPAGE_PCT))}
+            </p>
+          ) : null}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>

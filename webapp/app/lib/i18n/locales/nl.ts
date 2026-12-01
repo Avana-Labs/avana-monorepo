@@ -1901,6 +1901,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "Leenkracht",
   "Buying": "Koop",
   "Custom slippage": "Eigen slippage",
+  "Enter a value above 0% and up to {max}%.": "Voer een waarde in boven 0% en tot {max}%.",
   "Debt asset": "Schuldactief",
   "Existing debt": "Bestaande schuld",
   "I understand the large price impact.": "Ik begrijp de grote prijsimpact.",

@@ -1857,6 +1857,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "차입 능력",
   "Buying": "매수",
   "Custom slippage": "사용자 지정 슬리피지",
+  "Enter a value above 0% and up to {max}%.": "0%보다 크고 {max}% 이하인 값을 입력하세요.",
   "Debt asset": "부채 자산",
   "Existing debt": "기존 부채",
   "I understand the large price impact.": "큰 가격 영향을 이해합니다.",

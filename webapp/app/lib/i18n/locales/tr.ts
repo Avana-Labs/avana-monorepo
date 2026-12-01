@@ -1894,6 +1894,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "Borçlanma gücü",
   "Buying": "Alış",
   "Custom slippage": "Özel kayma",
+  "Enter a value above 0% and up to {max}%.": "%0'ın üzerinde ve en fazla %{max} olan bir değer girin.",
   "Debt asset": "Borç varlığı",
   "Existing debt": "Mevcut borç",
   "I understand the large price impact.": "Büyük fiyat etkisini anlıyorum.",

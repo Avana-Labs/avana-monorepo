@@ -87,17 +87,17 @@ function applyRiskParametersToAbout(
 /** Replace About contract-address rows with the services/convex rows (manifest addresses). */
 function injectLendContractAddressStats(
   detail: LendMarketDetail,
-  rows: ReadonlyArray<{ salt: string; label: string; href: string }>,
+  rows: ReadonlyArray<{ salt: string; label: string; href: string; address?: string }>,
 ): LendMarketDetail {
   const contractRows = sortAboutContractAddressRows(rows.filter((row) => Boolean(row.href || row.label)))
   if (contractRows.length === 0) return detail
   const seen = new Set<string>()
-  const contractStats: Array<{ label: string; value: string; href: string }> = []
+  const contractStats: Array<{ label: string; value: string; href: string; address?: string }> = []
   for (const row of contractRows) {
     const label = aboutContractAddressLabelForSalt(row.salt) ?? row.label
     if (seen.has(label)) continue
     seen.add(label)
-    contractStats.push({ label, value: row.label, href: row.href })
+    contractStats.push({ label, value: row.label, href: row.href, address: row.address })
   }
   return {
     ...detail,

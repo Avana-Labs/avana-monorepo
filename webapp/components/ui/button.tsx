@@ -15,10 +15,10 @@ const buttonVariants = cva(
         secondary: "border border-border bg-surface-inset text-foreground hover:bg-surface-hover",
         ghost: "text-muted-foreground hover:bg-hover hover:text-foreground",
         link: "text-foreground underline-offset-2 hover:underline",
-        // Canonical action CTA (Uniswap-style solid brand fill). Disabled falls back
-        // to the soft brand tint instead of a low-contrast dimmed fill.
+        // Canonical action CTA (Uniswap-style solid brand fill). Disabled or empty ("Enter an amount")
+        // is Uniswap's neutral gray pill with muted text, not a dimmed or tinted brand fill.
         brand:
-          "w-full bg-brand text-brand-foreground hover:bg-brand/90 active:bg-brand/80 focus-visible:ring-brand/40 disabled:!opacity-100 disabled:bg-brand-soft disabled:text-brand-soft-foreground",
+          "w-full bg-brand text-brand-foreground hover:bg-brand/90 active:bg-brand/80 focus-visible:ring-brand/40 disabled:!opacity-100 disabled:bg-field-bottom disabled:text-muted-foreground",
         // Secondary CTA that pairs with `brand` (matched height/radius).
         "brand-secondary": "w-full border border-border bg-surface-raised text-foreground hover:bg-surface-hover",
         // Muted pill that pairs with `brand` inside desktop table action columns.

@@ -1901,6 +1901,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "Кредитная сила",
   "Buying": "Покупка",
   "Custom slippage": "Своё проскальзывание",
+  "Enter a value above 0% and up to {max}%.": "Введите значение больше 0% и не более {max}%.",
   "Debt asset": "Актив долга",
   "Existing debt": "Существующий долг",
   "I understand the large price impact.": "Я понимаю сильное влияние на цену.",

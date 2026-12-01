@@ -1886,6 +1886,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "उधार क्षमता",
   "Buying": "खरीद",
   "Custom slippage": "कस्टम स्लिपेज",
+  "Enter a value above 0% and up to {max}%.": "0% से अधिक और अधिकतम {max}% तक का मान दर्ज करें।",
   "Debt asset": "ऋण एसेट",
   "Existing debt": "मौजूदा ऋण",
   "I understand the large price impact.": "मैं कीमत पर बड़े असर को समझता हूँ।",

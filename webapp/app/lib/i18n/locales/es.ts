@@ -1999,6 +1999,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "Poder de préstamo",
   "Buying": "Compra",
   "Custom slippage": "Slippage personalizado",
+  "Enter a value above 0% and up to {max}%.": "Introduce un valor mayor que 0 % y hasta {max} %.",
   "Debt asset": "Activo de la deuda",
   "Existing debt": "Deuda existente",
   "I understand the large price impact.": "Entiendo el gran impacto en el precio.",

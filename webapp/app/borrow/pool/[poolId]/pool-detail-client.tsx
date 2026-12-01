@@ -120,6 +120,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                 <AboutNewsSection
                   afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} />}
                   about={about}
+                  aboutLinks={{ xUrl: detail.hero.xUrl }}
                   aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
                   compactAboutTitle
                   newsImageUrl={detail.hero.visuals[0].iconUrl ?? detail.hero.visuals[1].iconUrl ?? undefined}

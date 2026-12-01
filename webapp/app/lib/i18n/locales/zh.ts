@@ -1908,6 +1908,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "借款能力",
   "Buying": "买入",
   "Custom slippage": "自定义滑点",
+  "Enter a value above 0% and up to {max}%.": "请输入大于 0% 且不超过 {max}% 的数值。",
   "Debt asset": "债务资产",
   "Existing debt": "现有债务",
   "I understand the large price impact.": "我了解较大的价格影响。",

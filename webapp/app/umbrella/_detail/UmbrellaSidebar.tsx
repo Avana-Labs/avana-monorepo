@@ -354,7 +354,7 @@ function CooldownState({ entry }: { entry: UmbrellaEntry }) {
   const { t } = useTranslation()
   const view = cooldownView(t, entry.market!, entry.position)
   return (
-    <div className="space-y-3 rounded-radius-md bg-card px-4 py-4" data-testid="umbrella-cooldown-state">
+    <div className="space-y-3 rounded-radius-xl bg-field-bottom px-4 py-4" data-testid="umbrella-cooldown-state">
       {[
         [t("Cooldown status"), view.label],
         [t("Cooldown"), view.cooldown],
@@ -378,7 +378,7 @@ function SuppliedShares({ entry }: { entry: UmbrellaEntry }) {
   if (!idle) return null
   const disabled = !session.account || session.busy
   return (
-    <div className="mt-2 rounded-radius-md bg-card px-4 py-4" data-testid="umbrella-supplied-shares">
+    <div className="mt-2 rounded-radius-xl bg-field-bottom px-4 py-4" data-testid="umbrella-supplied-shares">
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-1.5 text-[14px] text-muted-foreground">
           {t("Supplied, not staked")}

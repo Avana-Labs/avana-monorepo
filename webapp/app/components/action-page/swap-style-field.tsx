@@ -5,6 +5,8 @@ import { ArrowDown } from "@/app/components/icons"
 import {
   ACTION_FIELD_STACK_CLASS,
   ACTION_FIELD_SURFACE_CLASS,
+  ACTION_PRIMARY_SURFACE_CLASS,
+  ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
 import { cn } from "@/lib/utils"
 import type { ComponentPropsWithoutRef, ReactNode } from "react"
@@ -25,11 +27,12 @@ export function SwapStyleField({
     <div
       className={cn(
         ACTION_FIELD_SURFACE_CLASS,
-        "transition-[border-color,box-shadow] duration-200",
+        "transition-[border-color] duration-200",
+        // Uniswap's swap panel: the field being typed in is a page-colored card with a hairline, the other a
+        // neutral fill with no border. Focus only darkens the hairline; no colored glow.
         tone === "raised" &&
-          "border border-border bg-field-top text-card-foreground shadow-[0_1px_0_rgba(255,255,255,0.04)_inset] focus-within:border-brand/35 focus-within:shadow-[0_0_0_1px_hsl(var(--brand)/0.18),0_12px_32px_-20px_hsl(var(--brand)/0.22)] dark:shadow-none",
-        tone === "inset" &&
-          "border border-transparent bg-field-bottom focus-within:border-brand/30 focus-within:shadow-[0_0_0_1px_hsl(var(--brand)/0.12),0_8px_24px_-18px_hsl(var(--brand)/0.16)]",
+          cn(ACTION_PRIMARY_SURFACE_CLASS, "text-card-foreground focus-within:border-foreground/15"),
+        tone === "inset" && cn(ACTION_SECONDARY_SURFACE_CLASS, "text-card-foreground"),
         className,
       )}
       data-testid="swap-style-field"
@@ -73,7 +76,7 @@ export function SwapStyleFieldStack({
             // only (not a swap button): borrow's collateral→borrow flow isn't
             // reversible, so this indicates direction without implying a toggle.
             <div aria-hidden className="relative z-10 -my-3 flex justify-center">
-              <span className="flex size-7 items-center justify-center rounded-radius-md border-4 border-background bg-field-bottom text-muted-foreground">
+              <span className="flex size-7 items-center justify-center rounded-radius-md border-4 border-background bg-field-bottom text-foreground">
                 <ArrowDown className="size-3.5" />
               </span>
             </div>

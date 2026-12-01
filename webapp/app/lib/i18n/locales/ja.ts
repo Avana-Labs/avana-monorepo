@@ -1921,6 +1921,7 @@ const dict: TranslationDictionary = {
   "Borrowing power": "借入力",
   "Buying": "購入",
   "Custom slippage": "カスタムスリッページ",
+  "Enter a value above 0% and up to {max}%.": "0% より大きく {max}% 以下の値を入力してください。",
   "Debt asset": "負債資産",
   "Existing debt": "既存の負債",
   "I understand the large price impact.": "価格への大きな影響を理解しました。",
