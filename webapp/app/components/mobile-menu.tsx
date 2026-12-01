@@ -1,6 +1,6 @@
 "use client"
 
-import { personalDesktopHeaderLinks } from "./site-nav"
+import { mobileHeaderLinks } from "./site-nav"
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -163,7 +163,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     })
   }
 
-  const mainLinks = personalDesktopHeaderLinks
+  const mainLinks = mobileHeaderLinks
 
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]

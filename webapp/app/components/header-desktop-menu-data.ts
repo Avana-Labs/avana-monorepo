@@ -14,7 +14,7 @@ const PRODUCT_HREFS: Record<string, DesktopMenuId> = {
 // pill link, so panels can ship one at a time.
 const desktopMenusWithPanel: readonly DesktopMenuId[] = ["lend", "borrow"]
 
-// Home, Earn, Borrow and Swap stay left; pool discovery and Umbrella stay right.
+// Product links appear to the left of Search and Ask AI.
 export const desktopPrimaryLinks = personalDesktopHeaderLinks.slice(0, PRIMARY_HEADER_LINK_COUNT)
 
 export function menuIdForHref(href: string): DesktopMenuId | null {

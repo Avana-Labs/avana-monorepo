@@ -1,5 +1,5 @@
 import type { LucideIcon } from "@/app/components/icons"
-import { Layers3, Umbrella } from "@/app/components/icons"
+import { DashboardSquareAdd, Umbrella } from "@/app/components/icons"
 
 type DesktopHeaderLink = {
   href: string
@@ -11,10 +11,18 @@ type DesktopHeaderLink = {
 export const PRIMARY_HEADER_LINK_COUNT = 4
 
 export const personalDesktopHeaderLinks: DesktopHeaderLink[] = [
+  { href: "/", label: "Swap" },
+  { href: "/lend", label: "Earn" },
+  { href: "/borrow", label: "Borrow" },
+  { href: "/loop", label: "Loop" },
+  { href: "/dashboard", label: "Dashboard", icon: DashboardSquareAdd },
+  { href: "/umbrella", label: "Umbrella", icon: Umbrella },
+]
+
+export const mobileHeaderLinks: DesktopHeaderLink[] = [
   { href: "/dashboard", label: "Home" },
   { href: "/lend", label: "Earn" },
   { href: "/borrow", label: "Borrow" },
   { href: "/swap", label: "Swap" },
-  { href: "/liquidity-pools", label: "Liquidity Pools", icon: Layers3 },
   { href: "/umbrella", label: "Umbrella", icon: Umbrella },
 ]

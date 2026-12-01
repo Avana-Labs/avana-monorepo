@@ -30,6 +30,7 @@ const DESKTOP_MENU_OPEN_DELAY_MS = 90
 const DESKTOP_MENU_CLOSE_DELAY_MS = 180
 
 function isActiveHref(pathname: string, href: string) {
+  if (href === "/") return pathname === "/" || pathname === "/swap"
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 

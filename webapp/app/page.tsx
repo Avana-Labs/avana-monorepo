@@ -1,11 +1,8 @@
 import type { Metadata } from "next"
-import { cookies } from "next/headers"
-import { redirect } from "next/navigation"
 import { SchemaMarkup, buildOrganizationSchema, buildWebSiteSchema } from "@/app/components/seo/schema"
 import { HomePageClient } from "@/app/components/home-page-client"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
-import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
 
 export const metadata: Metadata = buildSeoMetadata({
@@ -16,8 +13,8 @@ export const metadata: Metadata = buildSeoMetadata({
   index: true,
 })
 
-/** Guests land on the homepage; returning verified wallets open their Home portfolio. */
-export default async function HomePage() {
+/** The homepage opens the Swap workspace. */
+export default function HomePage() {
   if (isLighthouseAuditMode()) {
     return (
       <>
@@ -29,7 +26,5 @@ export default async function HomePage() {
     )
   }
 
-  const jar = await cookies()
-  if (await readActiveSiweSession(jar.get("avana_siwe")?.value)) redirect("/dashboard")
   return <HomePageClient />
 }
