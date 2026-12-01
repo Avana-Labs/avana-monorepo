@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { formatApy, formatPercent } from "@/app/lib/format"
+import { formatApy, formatPercent, formatTokenAmount } from "@/app/lib/format"
 
 describe("formatPercent", () => {
   it("defaults to two decimals", () => {
@@ -37,5 +37,39 @@ describe("formatPercent", () => {
 describe("formatApy", () => {
   it("uses the 2dp asset convention", () => {
     expect(formatApy(5.3)).toBe("5.30%")
+  })
+})
+
+describe("formatTokenAmount", () => {
+  it("keeps 2 decimals at or above 100 units", () => {
+    expect(formatTokenAmount(18_464.530261, "GHO")).toBe("18,464.53 GHO")
+    expect(formatTokenAmount(18_965.08026)).toBe("18,965.08")
+    expect(formatTokenAmount(12_500)).toBe("12,500")
+    expect(formatTokenAmount(250.129)).toBe("250.13")
+  })
+
+  it("keeps up to 4 decimals between 1 and 100 units", () => {
+    expect(formatTokenAmount(12.3456789, "WETH")).toBe("12.3457 WETH")
+    expect(formatTokenAmount(1.5)).toBe("1.5")
+  })
+
+  it("keeps 4 significant digits below 1 unit, capped at 6 decimals", () => {
+    expect(formatTokenAmount(0.49321234, "cbBTC")).toBe("0.4932 cbBTC")
+    expect(formatTokenAmount(0.0049321234)).toBe("0.004932")
+    expect(formatTokenAmount(0.0000123456)).toBe("0.000012")
+    expect(formatTokenAmount(0.0000001)).toBe("<0.000001")
+  })
+
+  it("shortens to K/M/B when compact", () => {
+    expect(formatTokenAmount(18_464.53, "GHO", { compact: true })).toBe("18.46K GHO")
+    expect(formatTokenAmount(29_460_000, undefined, { compact: true })).toBe("29.46M")
+    expect(formatTokenAmount(1_200_000_000, undefined, { compact: true })).toBe("1.2B")
+    expect(formatTokenAmount(950.123, undefined, { compact: true })).toBe("950.12")
+  })
+
+  it("renders zero, non-finite and negative amounts", () => {
+    expect(formatTokenAmount(0, "GHO")).toBe("0 GHO")
+    expect(formatTokenAmount(Number.NaN)).toBe("0")
+    expect(formatTokenAmount(-1_234.567)).toBe("-1,234.57")
   })
 })

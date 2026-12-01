@@ -13,6 +13,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import type { PortfolioLendTabData, PortfolioSupplyPosition } from "@/app/lib/data/providers/portfolio"
 import { LiveInterestEarnedUsd } from "@/app/dashboard/live-accrual"
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
+import { formatTokenAmount } from "@/app/lib/format"
 import { getActiveCurrency } from "@/app/lib/currency/active-rate"
 import {
   DASHBOARD_TABLE_REFERENCE_PX,
@@ -72,14 +73,6 @@ function formatClaimableUsd(value: number) {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })}`
-}
-
-function formatTokenAmount(value: number, symbol: string) {
-  // Adaptive precision (matches the wallet Tokens table): more decimals for small
-  // balances so `amount × unit price` reconciles with the USD line instead of losing
-  // a few dollars to a hard 2-decimal round on high-unit-price tokens like weETH.
-  const maximumFractionDigits = value >= 100 ? 2 : value >= 1 ? 4 : 6
-  return `${value.toLocaleString("en-US", { maximumFractionDigits })} ${symbol}`
 }
 
 function resolveMarketId(token: PortfolioSupplyPosition) {

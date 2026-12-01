@@ -1,6 +1,7 @@
 import { aaveNumber, aaveObject, aavePlainText, aaveRows, type AaveObject } from "@/convex/lib/askAI/aaveMcp"
 import type { AskAIFinancialResult } from "./ask-ai-financial-result-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 
 const number = (value: unknown, suffix = "") => {
   const n = aaveNumber(value)
@@ -10,7 +11,14 @@ const dollars = (value: unknown) => {
   const n = aaveNumber(value)
   return n === undefined ? "Unavailable" : formatActionUsd(n, { exact: true })
 }
-const pct = (value: unknown) => number(value, "%")
+const pct = (value: unknown) => {
+  const n = aaveNumber(value)
+  return n === undefined ? "Unavailable" : formatPercent(n)
+}
+const tokens = (value: unknown) => {
+  const n = aaveNumber(value)
+  return n === undefined ? "Unavailable" : formatTokenAmount(n)
+}
 const bool = (value: unknown) => (value === true ? "Met" : value === false ? "Not met" : "Unavailable")
 
 const metricNames: Record<string, string> = {
@@ -84,8 +92,8 @@ export function buildAaveCard(kind: string, payload: unknown): AskAIFinancialRes
           label: data.collateralFactorPct !== undefined ? "Collateral factor (v4)" : "Liquidation threshold",
           value: pct(data.liquidationThresholdPct ?? data.collateralFactorPct),
         },
-        { label: "Supply cap (tokens)", value: number(aaveObject(data.supplyCap).value ?? data.supplyCap) },
-        { label: "Borrow cap (tokens)", value: number(aaveObject(data.borrowCap).value ?? data.borrowCap) },
+        { label: "Supply cap (tokens)", value: tokens(aaveObject(data.supplyCap).value ?? data.supplyCap) },
+        { label: "Borrow cap (tokens)", value: tokens(aaveObject(data.borrowCap).value ?? data.borrowCap) },
         {
           label: data.liquidityFeePct !== undefined ? "Liquidity fee (v4)" : "Reserve factor",
           value: pct(data.reserveFactorPct ?? data.liquidityFeePct),
@@ -169,12 +177,12 @@ export function buildAaveCard(kind: string, payload: unknown): AskAIFinancialRes
       title: "Aave claimable rewards",
       metrics: [],
       badges: rewards.length
-        ? rewards.slice(0, 6).map((row) => `${number(row.amount)} ${row.symbol} claimable`)
+        ? rewards.slice(0, 6).map((row) => `${tokens(row.amount)} ${row.symbol} claimable`)
         : ["No claimable rewards returned"],
       columns: ["Reward", "Amount", "Value", "Chain"],
       rows: rewards.slice(0, 30).map((row, index) => ({
         id: String(index),
-        cells: [row.symbol, number(row.amount), dollars(row.usd), number(row.chain)],
+        cells: [row.symbol, tokens(row.amount), dollars(row.usd), number(row.chain)],
       })),
     }
   }

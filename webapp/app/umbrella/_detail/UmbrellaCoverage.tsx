@@ -5,6 +5,7 @@ import { useOptionalDisplayPreferences } from "@/app/components/display-preferen
 import { TokenIcon } from "@/app/components/token-icon"
 import { assetAmount, useUmbrella, type UmbrellaEntry } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { formatPercent } from "@/app/lib/format"
 import { cn } from "@/lib/utils"
 import { formatCompactUsd, formatPct } from "./format"
 
@@ -57,7 +58,7 @@ export function UmbrellaOverview() {
                 target > 0
                   ? t("{pct}% of target").replace(
                       "{pct}",
-                      ((staked / target) * 100).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+                      formatPercent((staked / target) * 100).replace(/%$/, ""),
                     )
                   : "–",
               )}

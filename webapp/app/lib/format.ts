@@ -28,3 +28,34 @@ export function formatApy(value: number): string {
 export const formatUsd = formatUsdExact
 
 export { formatCompactUsd, formatUsdExact }
+
+const TOKEN_AMOUNT_MIN = 0.000001
+
+/**
+ * Canonical token-amount display (balances, "Available", "Outstanding debt", position amounts):
+ * - at or above 100 units: up to 2 decimals ("18,464.53")
+ * - 1 to 100 units: up to 4 decimals ("12.3457")
+ * - below 1 unit: 4 significant digits, capped at 6 decimals ("0.004932")
+ * - a positive amount below 0.000001: "<0.000001"
+ * - `compact`: 1,000 and above shortens to K/M/B with 2 decimals ("18.46K"), for tight layouts.
+ * Trailing zeros drop and thousands group in en-US, matching formatActionAmount, so the balance
+ * line can be parsed back by the amount card. The symbol is appended when given.
+ */
+export function formatTokenAmount(value: number, symbol?: string, opts: { compact?: boolean } = {}): string {
+  const withSymbol = (body: string) => (symbol ? `${body} ${symbol}` : body)
+  if (!Number.isFinite(value) || value === 0) return withSymbol("0")
+  const abs = Math.abs(value)
+  const sign = value < 0 ? "-" : ""
+  if (abs < TOKEN_AMOUNT_MIN) return withSymbol(`${sign === "-" ? ">-" : "<"}${TOKEN_AMOUNT_MIN.toFixed(6)}`)
+  const group = (n: number, options: Intl.NumberFormatOptions) =>
+    n.toLocaleString("en-US", { minimumFractionDigits: 0, ...options })
+  if (opts.compact && abs >= 1_000) {
+    const [divisor, suffix] =
+      abs >= 1_000_000_000 ? [1_000_000_000, "B"] : abs >= 1_000_000 ? [1_000_000, "M"] : [1_000, "K"]
+    return withSymbol(`${sign}${group(abs / divisor, { maximumFractionDigits: 2 })}${suffix}`)
+  }
+  if (abs >= 100) return withSymbol(`${sign}${group(abs, { maximumFractionDigits: 2 })}`)
+  if (abs >= 1) return withSymbol(`${sign}${group(abs, { maximumFractionDigits: 4 })}`)
+  const significant = Number(abs.toPrecision(4))
+  return withSymbol(`${sign}${group(significant, { maximumFractionDigits: 6 })}`)
+}

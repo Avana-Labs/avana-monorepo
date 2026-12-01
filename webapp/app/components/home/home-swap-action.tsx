@@ -21,6 +21,7 @@ import type { SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
+import { formatTokenAmount } from "@/app/lib/format"
 
 const ActionReviewStage = dynamic(
   () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
@@ -41,12 +42,7 @@ const SwapAssetPickerDialog = dynamic(() =>
   import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
 )
 
-function formatAmount(value: number) {
-  if (!Number.isFinite(value)) return "0"
-  if (value === 0) return "0"
-  if (value < 0.0001) return "<0.0001"
-  return value.toLocaleString(undefined, { maximumFractionDigits: 6 })
-}
+const formatAmount = (value: number) => formatTokenAmount(value)
 
 export { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 

@@ -40,6 +40,7 @@ import {
   snapLeverageToStep,
 } from "@/app/lib/loop-system/leverage-limits"
 import { formatActionAmount, formatActionHealthFactor, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatTokenAmount } from "@/app/lib/format"
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
 import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
 import { LOOP_DEFAULT_SLIPPAGE_BPS } from "@/app/lib/loop-system/quote"
@@ -733,7 +734,7 @@ export function LoopActionPageClient({
           balanceLabel={openingNew ? t("Balance") : position ? t("Position") : undefined}
           balanceValue={
             openingNew
-              ? `${openBalance.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${openSymbol}`
+              ? formatTokenAmount(openBalance, openSymbol)
               : position
                 ? formatActionUsd(position.collateralValueUsd)
                 : undefined
