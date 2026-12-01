@@ -47,7 +47,7 @@ test("closed-gate guest home keeps the wallet SDK out of initial scripts", async
   )
   const joined = bodies.join("\n")
   expect(joined).not.toMatch(/\bwagmi\b/)
-  // Numeric helpers carry viem version metadata. Wallet RPC methods identify the wallet runtime.
+  expect(joined).not.toMatch(/\bviem\b/)
   expect(joined).not.toMatch(/wallet_requestPermissions|wallet_switchEthereumChain|wallet_sendCalls/)
   expect(joined).not.toMatch(/connectkit/i)
 })

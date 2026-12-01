@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import dynamic from "next/dynamic"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
@@ -10,8 +11,10 @@ import { cn } from "@/lib/utils"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
-import dynamic from "next/dynamic"
-const PledgedLiquidityIncrease = dynamic(() => import("./PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease))
+
+const PledgedLiquidityIncrease = dynamic(() =>
+  import("./PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
+)
 
 type Props = {
   detail: PoolDetail

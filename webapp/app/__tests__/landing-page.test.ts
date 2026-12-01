@@ -7,16 +7,20 @@ vi.mock("next/navigation", () => ({
   },
 }))
 vi.mock("@/app/lib/siwe/session-store", () => ({ readActiveSiweSession: async () => auth.session }))
-import LandingPage from "../page"
+vi.mock("@/app/lib/test-mode", () => ({ isLighthouseAuditMode: () => false }))
+vi.mock("@/app/components/home-page-client", () => ({ HomePageClient: () => null }))
+import { HomePageClient } from "@/app/components/home-page-client"
+import HomePage from "../page"
 describe("landing destination", () => {
   beforeEach(() => {
     auth.session = null
   })
-  it("sends a guest or expired session to the public Borrow catalog", async () => {
-    await expect(LandingPage()).rejects.toThrow("redirect:/borrow")
+  it("shows a guest or expired session the homepage", async () => {
+    const page = await HomePage()
+    expect(page.type).toBe(HomePageClient)
   })
   it("sends a returning verified wallet to Home", async () => {
     auth.session = { wallet: "0x1234" }
-    await expect(LandingPage()).rejects.toThrow("redirect:/dashboard")
+    await expect(HomePage()).rejects.toThrow("redirect:/dashboard")
   })
 })

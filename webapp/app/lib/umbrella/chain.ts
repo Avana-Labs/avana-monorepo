@@ -383,14 +383,16 @@ export async function sendUmbrellaAction(
         client.readContract({ address: config.stakeToken, abi: stakeAbi, functionName: "maxWithdraw", args: [account] }),
       ])
       const shares = requested < available ? requested : available
+      const before = await shareBalance()
       await send(
         config.stakeToken,
         encodeFunctionData({ abi: stakeAbi, functionName: "withdraw", args: [shares, account, account] }),
         "Unstake",
       )
+      const withdrawn = (await shareBalance()) - before
       return send(
         config.tokenizationSpoke,
-        encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [await shareBalance(), account, account] }),
+        encodeFunctionData({ abi: sharesAbi, functionName: "redeem", args: [withdrawn, account, account] }),
         "Withdraw supply",
       )
     }

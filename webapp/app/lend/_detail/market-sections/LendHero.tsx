@@ -97,21 +97,21 @@ export function LendHero(props: LendHeroProps) {
 function LendHeroView({ detail, leading, actions, className, hideIdentity = false }: LendHeroProps) {
   const { t } = useTranslation()
   const session = useLendSessionContextOptional()
-  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), ...(session ? [t("Your position")] : [])], [t, session != null])
+  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), t("Your position")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const feed = React.useMemo(() => {
     const suppliedFeed = detail.heroFeed ?? getLendMarketHeroFeed(detail.id)
-    if (session && activeMetricTab === metricTabs[3]) {
+    if (activeMetricTab === metricTabs[3]) {
       const assetPriceUsd = session?.state.markets[detail.id]?.assetPriceUsd ?? Number.NaN
-      const currentValueUsd = Object.values(session?.state.positions)
+      const currentValueUsd = Object.values(session?.state.positions ?? {})
         .filter((position) => position.marketId === detail.id && position.status === "active")
         .reduce((sum, position) => sum + position.suppliedValueUsd, 0)
       return buildWalletPositionFeed(
         currentValueUsd,
-        session?.transactionHistory
+        (session?.transactionHistory ?? [])
           .filter((item) => item.marketId === detail.id && item.status === "success" && item.kind !== "claim")
           .map((item) => ({
             timestamp: item.timestamp,

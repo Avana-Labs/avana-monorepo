@@ -1,9 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import type { Address } from "viem"
+import { decodeFunctionData, parseAbi, type Address, type Hex } from "viem"
 import type { UmbrellaDeployment } from "../deployment"
-const mock = vi.hoisted(() => ({ read: vi.fn() }))
-vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => ({ readContract: mock.read }) }))
-import { readUmbrellaMarketGroup } from "../chain"
+const mock = vi.hoisted(() => ({ read: vi.fn(), send: vi.fn() }))
+vi.mock("@/app/lib/chain/public-client", () => ({
+  chainPublicClient: () => ({
+    readContract: mock.read,
+    waitForTransactionReceipt: async () => ({ status: "success" }),
+  }),
+}))
+vi.mock("@/app/lib/borrow-system/chain-execution-viem", () => ({
+  connectedBorrowWallet: async () => ({ account: `0x${"d".repeat(40)}`, sendTransaction: mock.send }),
+}))
+import { readUmbrellaMarketGroup, sendUmbrellaAction } from "../chain"
 const address = (digit: string) => `0x${digit.repeat(40)}` as Address
 const first: UmbrellaDeployment = {
   chainId: 31337,
@@ -108,5 +116,31 @@ describe("shared Umbrella staking reserve", () => {
       "one staking asset",
     )
     expect(mock.read).not.toHaveBeenCalled()
+  })
+})
+describe("unstake", () => {
+  it("redeems only the supply shares the withdraw returned, not unrelated supply", async () => {
+    const account = address("d")
+    let spokeShares = 1_000n
+    mock.read.mockImplementation(async ({ address: to, functionName }: { address: Address; functionName: string }) => {
+      if (functionName === "convertToShares") return 30n
+      if (functionName === "maxWithdraw") return 50n
+      if (functionName === "balanceOf" && to === first.tokenizationSpoke) return spokeShares
+      throw new Error(functionName)
+    })
+    const sent: { to: Address; data: Hex }[] = []
+    mock.send.mockReset().mockImplementation(async (tx: { to: Address; data: Hex }) => {
+      sent.push(tx)
+      if (tx.to === first.stakeToken) spokeShares += 30n
+      return `0x${sent.length.toString(16).padStart(64, "0")}`
+    })
+    await sendUmbrellaAction(first, account, "unstake", 60n, () => {})
+    const redeem = sent.find((tx) => tx.to === first.tokenizationSpoke)!
+    const { functionName, args } = decodeFunctionData({
+      abi: parseAbi(["function redeem(uint256 shares, address receiver, address owner) returns (uint256)"]),
+      data: redeem.data,
+    })
+    expect(functionName).toBe("redeem")
+    expect(args[0]).toBe(30n)
   })
 })

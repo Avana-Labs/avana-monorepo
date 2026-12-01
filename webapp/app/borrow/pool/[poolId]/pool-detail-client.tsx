@@ -6,6 +6,7 @@ import Link from "next/link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { secondaryCtaClass } from "@/app/components/action-page/action-cta"
+import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import {
@@ -15,7 +16,6 @@ import {
 import { PoolHero, PoolHeroIdentity, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
-const PledgedLiquidityIncrease = dynamic(() => import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease))
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -29,6 +29,9 @@ import {
   MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
 
+const PledgedLiquidityIncrease = dynamic(() =>
+  import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
+)
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
   { ssr: false },
@@ -131,7 +134,9 @@ export function PoolDetailClient({ detail }: Props) {
               </div>
 
               <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
-                <PoolBorrowSidebar detail={detail} />
+                <DetailSidebarSession>
+                  <PoolBorrowSidebar detail={detail} />
+                </DetailSidebarSession>
               </aside>
             </div>
           </DetailPageWidth>

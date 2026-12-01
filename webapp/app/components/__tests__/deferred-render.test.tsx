@@ -16,7 +16,7 @@ it("delays the child until the section enters the viewport and mounts it once", 
   vi.stubGlobal("IntersectionObserver", class {
     constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit) {
       observerCallback = callback
-      expect(options.rootMargin).toBe("0px")
+      expect(options.rootMargin).toBe("200px 0px")
     }
     observe = observe
     disconnect = disconnect

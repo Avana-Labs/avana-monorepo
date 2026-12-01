@@ -6,6 +6,7 @@ import Link from "next/link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
+import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import { QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { LendHero, LendHeroIdentity, LendSidebar } from "@/app/lend/_detail"
@@ -128,7 +129,9 @@ export function LendMarketDetailClient({ detail }: Props) {
               </div>
 
               <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
-                <LendSidebar detail={detail} />
+                <DetailSidebarSession>
+                  <LendSidebar detail={detail} />
+                </DetailSidebarSession>
               </aside>
             </div>
           </DetailPageWidth>

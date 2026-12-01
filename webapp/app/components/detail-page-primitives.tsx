@@ -25,6 +25,12 @@ export function DetailPageWidth({ children, className }: { children: ReactNode; 
   return <div className={cn("mx-auto", DETAIL_PAGE_MAX_W, className)}>{children}</div>
 }
 
+/**
+ * How far below the viewport the deferred analytics stack mounts. Its sections are lazy chunks that
+ * each pop in at full height; mounting about a screen early keeps that growth off screen.
+ */
+export const DEFERRED_DETAIL_ROOT_MARGIN = "1000px 0px"
+
 /** Skeleton for the deferred analytics stack, before it mounts and while its lazy module loads. */
 export function DeferredDetailPlaceholder({ className = "min-h-[120px]" }: { className?: string }) {
   return (
@@ -49,6 +55,7 @@ export function DeferredDetailContent({
     <DeferredRender
       className={className}
       initiallyVisible={process.env.NODE_ENV === "test"}
+      rootMargin={DEFERRED_DETAIL_ROOT_MARGIN}
       fallback={<DeferredDetailPlaceholder className={placeholderClassName} />}
     >
       {children}

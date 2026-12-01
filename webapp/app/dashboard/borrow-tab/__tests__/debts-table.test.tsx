@@ -202,6 +202,25 @@ describe("DebtsPanel", () => {
     expect(container.textContent).not.toMatch(/Opened/)
     expect(container.textContent).not.toMatch(/—/)
   })
+
+  it("keeps hook order stable when interest becomes known after load", () => {
+    const totals = {
+      totalBorrowed: 6_200,
+      totalCollateral: 10_000,
+      averageHf: 1.8,
+      accruedInterest: 33.6,
+      dailyInterest: 0.94,
+    }
+    const panel = (row: DebtRowContext) => (
+      <DebtsPanel rows={[row]} totals={totals} onRepay={vi.fn()} showSummary={false} showHeading={false} />
+    )
+    const { container, rerender } = render(panel({ ...usdtDebt, interestKnown: false }))
+    expect(container.textContent).toMatch(/—/)
+
+    rerender(panel({ ...usdtDebt, interestKnown: true }))
+    expect(container.textContent).toMatch(/33\.60/)
+    expect(container.textContent).not.toMatch(/—/)
+  })
 })
 
 describe("CurrentLtvCard borrowing-power status", () => {

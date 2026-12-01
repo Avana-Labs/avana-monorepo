@@ -42,11 +42,15 @@ afterEach(() => {
 })
 
 describe("ProductRuntimeProviders for guests", () => {
-  it.each(["/borrow/markets/usdc-usdt", "/borrow/assets/usdc", "/lend/markets/usdc"])("provides the actual desktop action session on %s", async (pathname) => {
+  it.each(["/borrow/markets/usdc-usdt", "/borrow/assets/usdc", "/lend/markets/usdc"])("keeps the page mounted across the desktop breakpoint on %s", async (pathname) => {
     state.pathname = pathname
+    const { rerender } = render(<ProductRuntimeProviders><p>page</p></ProductRuntimeProviders>)
+    const page = await screen.findByText("page")
     state.isDesktop = true
-    render(<ProductRuntimeProviders>page</ProductRuntimeProviders>)
-    expect(await screen.findByTestId("session-providers")).toHaveTextContent("page")
+    rerender(<ProductRuntimeProviders><p>page</p></ProductRuntimeProviders>)
+    expect(await screen.findByText("page")).toBe(page)
+    expect(screen.getByTestId("public-prices")).toContainElement(page)
+    expect(screen.queryByTestId("session-providers")).toBeNull()
   })
 
   it.each(["/", "/ask"])("starts without a product session on %s", (pathname) => {

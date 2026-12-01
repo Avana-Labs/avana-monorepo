@@ -417,6 +417,75 @@ function result(
 
 const SENT_ACTIONS: ReadonlySet<TransactionActionType> = new Set(["borrow", "repay", "deposit", "withdraw"])
 
+/** Sends an action planned against the current AaveAdapter deployment; reports the chain as soon as it is known. */
+async function executeCurrentBorrowAction(
+  deps: BorrowExecutionDeps,
+  intent: TransactionIntent,
+  refs: ChainBorrowRefs,
+  onChain: (chainId: number) => void,
+): Promise<ActionResult> {
+  const plan = await planCurrentBorrowAction(deps, intent, refs)
+  const chainId = plan.chainId
+  onChain(chainId)
+  const wallet = await deps.wallet(chainId)
+  if (!wallet || wallet.account.toLowerCase() !== intent.walletId.toLowerCase()) {
+    throw new CurrentActionError("Connect the selected wallet on this network.")
+  }
+  const chain = deps.chain(chainId)!
+  const reads = chain.batchChain(zeroAddress)
+  const simulation = await reads.simulate(wallet.account, plan.calls)
+  if (simulation?.some((ok) => !ok) || (!simulation && plan.calls.length === 1 && !await reads.callSucceeds(wallet.account, plan.calls[0]!))) {
+    throw new CurrentActionError("The chain rejected this action. Review the position and try again.")
+  }
+  if (plan.feeAction === null) {
+    const hash = await wallet.sendTransaction(plan.calls[0]!)
+    recordSentHashes(deps.recordIntent ?? recordSubmittedIntent, { chainId, wallet: wallet.account, kind: "claimFees", hashes: [hash] })
+    if (await chain.waitForReceipt(hash) !== "success") return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
+    deps.onConfirmed?.()
+    return result(deps, intent, "success", hash, { chainId })
+  }
+  const collateralChange = plan.after.collateralValueUsd6 - plan.before.collateralValueUsd6
+  const lpFees = plan.feeAction === "pledge" || plan.feeAction === "withdrawCollateral"
+    ? lpFee(deps, plan.feeAction, collateralChange < 0n ? -collateralChange : collateralChange, refs, chainId, plan.spoke)
+    : null
+  const fee = lpFees?.fee ?? (plan.feeReserve
+    ? frontendFeeAmount(plan.feeAction, plan.feeUnits, plan.feeReserve.decimals, deps.rules ?? frontendFeeRules(), BigInt(plan.feeReserve.priceUsd8 ?? "0"))
+    : 0n)
+  const batch = await buildActionBatch({
+    action: plan.feeAction, account: wallet.account, calls: plan.calls, quote: { feeAmount: fee }, feeToken: lpFees?.feeToken ?? plan.feeToken,
+    chain: {
+      ...reads,
+      async readFeeRecipient() {
+        const recipient = refs.feeRecipients?.find((r) => r.chainId === chainId)?.recipient
+        if (!recipient || !isAddress(recipient) || recipient === zeroAddress) throw new CurrentActionError("Fee configuration is unavailable.")
+        return recipient
+      },
+    },
+  })
+  const recorder = deps.recordIntent ?? recordSubmittedIntent
+  const sent = await sendActionBatch(plan.feeAction, batch, wallet, undefined, (hash, kind) =>
+    recordSentHashes(recorder, { chainId: plan.chainId, wallet: wallet.account, kind, hashes: [hash] }),
+  )
+  let hash: Hex | null = null
+  if (sent.kind === "batch") {
+    const receipt = await wallet.waitForCalls(sent.id)
+    hash = receipt.hash
+    recordSentHashes(recorder, { chainId, wallet: wallet.account, kind: plan.feeAction, hashes: [hash] })
+    if (receipt.status !== "success") return result(deps, intent, "failed", hash ?? "", { chainId, error: "The transaction reverted." })
+  } else {
+    for (const sentHash of sent.hashes) {
+      hash = sentHash
+      if (await chain.waitForReceipt(hash) !== "success") return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
+    }
+  }
+  deps.onConfirmed?.(intent.actionType === "deposit" ? plan.market : undefined, wallet.account)
+  return result(deps, intent, "success", hash ?? "", {
+    chainId,
+    feeIncluded: sent.feeIncluded,
+    ...(lpFees ? { executedUsd6: collateralChange < 0n ? -collateralChange : collateralChange } : {}),
+  })
+}
+
 /**
  * Sends a borrow, a repay, a pledge or a collateral withdrawal on the account's chain through the AaveAdapter, in the
  * fee batch (Q-409): the borrow with its fee last (paid from the borrowed tokens); the repay with its approval and its
@@ -431,67 +500,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
 
   let chainId: number | undefined
   try {
-    if (refs.adapters) {
-      const plan = await planCurrentBorrowAction(deps, intent, refs)
-      chainId = plan.chainId
-      const wallet = await deps.wallet(chainId)
-      if (!wallet || wallet.account.toLowerCase() !== intent.walletId.toLowerCase()) {
-        throw new CurrentActionError("Connect the selected wallet on this network.")
-      }
-      const chain = deps.chain(chainId)!
-      const reads = chain.batchChain(zeroAddress)
-      const simulation = await reads.simulate(wallet.account, plan.calls)
-      if (simulation?.some((ok) => !ok) || (!simulation && plan.calls.length === 1 && !await reads.callSucceeds(wallet.account, plan.calls[0]!))) {
-        throw new CurrentActionError("The chain rejected this action. Review the position and try again.")
-      }
-      if (plan.feeAction === null) {
-        const hash = await wallet.sendTransaction(plan.calls[0]!)
-        recordSentHashes(deps.recordIntent ?? recordSubmittedIntent, { chainId, wallet: wallet.account, kind: "claimFees", hashes: [hash] })
-        if (await chain.waitForReceipt(hash) !== "success") return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
-        deps.onConfirmed?.()
-        return result(deps, intent, "success", hash, { chainId })
-      }
-      const collateralChange = plan.after.collateralValueUsd6 - plan.before.collateralValueUsd6
-      const lpFees = plan.feeAction === "pledge" || plan.feeAction === "withdrawCollateral"
-        ? lpFee(deps, plan.feeAction, collateralChange < 0n ? -collateralChange : collateralChange, refs, chainId, plan.spoke)
-        : null
-      const fee = lpFees?.fee ?? (plan.feeReserve
-        ? frontendFeeAmount(plan.feeAction, plan.feeUnits, plan.feeReserve.decimals, deps.rules ?? frontendFeeRules(), BigInt(plan.feeReserve.priceUsd8 ?? "0"))
-        : 0n)
-      const batch = await buildActionBatch({
-        action: plan.feeAction, account: wallet.account, calls: plan.calls, quote: { feeAmount: fee }, feeToken: lpFees?.feeToken ?? plan.feeToken,
-        chain: {
-          ...reads,
-          async readFeeRecipient() {
-            const recipient = refs.feeRecipients?.find((r) => r.chainId === chainId)?.recipient
-            if (!recipient || !isAddress(recipient) || recipient === zeroAddress) throw new CurrentActionError("Fee configuration is unavailable.")
-            return recipient
-          },
-        },
-      })
-      const recorder = deps.recordIntent ?? recordSubmittedIntent
-      const sent = await sendActionBatch(plan.feeAction, batch, wallet, undefined, (hash, kind) =>
-        recordSentHashes(recorder, { chainId: plan.chainId, wallet: wallet.account, kind, hashes: [hash] }),
-      )
-      let hash: Hex | null = null
-      if (sent.kind === "batch") {
-        const receipt = await wallet.waitForCalls(sent.id)
-        hash = receipt.hash
-        recordSentHashes(recorder, { chainId, wallet: wallet.account, kind: plan.feeAction, hashes: [hash] })
-        if (receipt.status !== "success") return result(deps, intent, "failed", hash ?? "", { chainId, error: "The transaction reverted." })
-      } else {
-        for (const sentHash of sent.hashes) {
-          hash = sentHash
-          if (await chain.waitForReceipt(hash) !== "success") return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
-        }
-      }
-      deps.onConfirmed?.(intent.actionType === "deposit" ? plan.market : undefined, wallet.account)
-      return result(deps, intent, "success", hash ?? "", {
-        chainId,
-        feeIncluded: sent.feeIncluded,
-        ...(lpFees ? { executedUsd6: collateralChange < 0n ? -collateralChange : collateralChange } : {}),
-      })
-    }
+    if (refs.adapters) return await executeCurrentBorrowAction(deps, intent, refs, (id) => (chainId = id))
     if (!SENT_ACTIONS.has(intent.actionType)) throw new ActionError("This action is not available yet.")
     const target = targetChainId(intent, refs)
     if (target === undefined) throw new ActionError("This market is not open for this wallet.")

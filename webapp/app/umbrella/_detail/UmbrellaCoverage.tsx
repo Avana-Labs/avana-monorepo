@@ -53,7 +53,14 @@ export function UmbrellaOverview() {
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <div className="text-[18px] font-semibold tracking-[-0.04em] text-brand">
-              {display(target > 0 ? `${formatPct((staked / target) * 100)} ${t("of target")}` : "–")}
+              {display(
+                target > 0
+                  ? t("{pct}% of target").replace(
+                      "{pct}",
+                      ((staked / target) * 100).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+                    )
+                  : "–",
+              )}
             </div>
             <div className="mt-2 text-[14px] font-medium leading-5 text-muted-foreground">
               {display(formatCompactUsd(staked))} {t("staked")}

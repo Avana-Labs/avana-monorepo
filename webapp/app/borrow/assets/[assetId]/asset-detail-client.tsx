@@ -7,6 +7,7 @@ import { ActionIcon } from "@/app/components/action-icon"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
+import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import {
   DeferredDetailContent,
   DeferredDetailPlaceholder,
@@ -111,7 +112,9 @@ export function AssetDetailClient({ detail }: Props) {
 
               <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
                 <div className="sticky top-20">
-                  <AssetTokenSidebar detail={detail} />
+                  <DetailSidebarSession>
+                    <AssetTokenSidebar detail={detail} />
+                  </DetailSidebarSession>
                 </div>
               </aside>
             </div>

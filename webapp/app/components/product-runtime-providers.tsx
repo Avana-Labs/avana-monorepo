@@ -6,7 +6,6 @@ import type { ReactNode } from "react"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
-import { useMediaQuery } from "@/app/lib/use-media-query"
 
 const ProductSessionRuntime = dynamic(() =>
   import("@/app/components/avana-session-providers").then((mod) => mod.ProductSessionRuntime),
@@ -32,10 +31,8 @@ export function ProductRuntimeProviders({
 }) {
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
-  const isDesktop = useMediaQuery("(min-width: 1024px)", false, true)
   const isMarketRoute = ["/borrow", "/lend"].some((route) => pathname === route || pathname.startsWith(`${route}/`))
-  const hasDesktopAction = isDesktop && isMarketRoute && pathname !== "/borrow" && pathname !== "/lend"
-  if (!isSignedIn && !shouldUseOpenGateSession() && isMarketRoute && !hasDesktopAction) {
+  if (!isSignedIn && !shouldUseOpenGateSession() && isMarketRoute) {
     return (
       <PublicMarketPrices
         initialTokenPrices={initialTokenPrices}
