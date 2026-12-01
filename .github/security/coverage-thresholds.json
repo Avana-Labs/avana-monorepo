@@ -1,15 +1,6 @@
 {
   "floor": 80,
-  "unreachable": {
-    "src/integrations/UniswapV4Integration.sol": [
-      {
-        "function": "_isEncumbered",
-        "branch": "a hook outside the allowlist reverts HookNotAllowed",
-        "reason": "The market's PoolKey is fixed at bindMarket, which already refuses any hook outside the allowlist, and the allowlist is empty and immutable (only address(0) passes), so the re-check at receivePosition (REQ-AMM-V4-001) can never fail for a bound market. It stays as the defence the spec requires if an allowlist is ever added.",
-        "tests": "TEST-331 test_TEST_331_bindRefusesHookedPools (the same check refusing at bindMarket)"
-      }
-    ]
-  },
+  "unreachable": {},
   "files": {
     "src/AaveAdapter.sol": 100,
     "src/libraries/ClTickMath.sol": 100,
@@ -32,6 +23,8 @@
     "src/libraries/BandMath.sol": 100,
     "src/VaultToken.sol": 100,
     "src/LPVault.sol": 100,
-    "src/libraries/FloorCreditMath.sol": 100
+    "src/libraries/FloorCreditMath.sol": 100,
+    "src/hooks/LoopHook.sol": 80,
+    "src/hooks/LoopExecutor.sol": 80
   }
 }

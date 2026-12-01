@@ -16,6 +16,9 @@
 #   03-avana                      Avana's AccessManager and one core stack per integration (LPVault, RiskModule,
 #                                 LiquidationModule, AaveAdapter, FlashloanRepay, operator FlashLiquidators), every
 #                                 role, the admin handed to the DAO (Aave governance executor)
+#   04-loop-hook                  the LoopHook of the Uniswap v4 integration (mined flag address), its pools initialized,
+#                                 the DAO's function roles, and approval, fee policy and registration (timelock)
+#   04-execute-loop-hook
 #   06-aave-deployment-aip        AAVE  debt assets, Lend and CDP Spokes, bootstrap supply, FLASH_BORROWER
 #   09-listing-setup              CDP Spokes, approved debt reserves, default fee recipient and keepers (timelock)
 #   09-execute-listing-setup
@@ -68,6 +71,8 @@ case "$step" in
   01-aave-v4) script=01_DeployAaveV4.s.sol ;;
   02-test-world) script=02_DeployWorld.s.sol ;;
   03-avana) script=03_DeployAvana.s.sol ;;
+  04-loop-hook) script=04_DeployLoopHook.s.sol; schedule=1 ;;
+  04-execute-loop-hook) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=loop-hook) ;;
   06-aave-deployment-aip) script=06_AaveDeploymentPayload.s.sol ;;
   09-listing-setup) script=09_ListMarkets.s.sol; envs+=(AVANA_LISTING_STEP=setup); schedule=1 ;;
   09-execute-listing-setup) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=listing-setup) ;;

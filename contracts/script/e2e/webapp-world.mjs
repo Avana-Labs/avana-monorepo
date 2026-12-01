@@ -64,6 +64,44 @@ config.listing.markets.push({
     description: "Borrow stablecoins against a full-range WBTC/USDC liquidity position.",
   },
 });
+// Loop mirrors Borrow: every Borrow pair gets one Avana Loop pool (dynamic fee, LoopHook) from 04-loop-hook, and its
+// Loop market. WBTC/USDC is volatile, so it takes Uniswap Labs' VolatilePair defaults, as WETH/USDC does.
+const loopTemplate = config.loopHook.pools.find(({ name }) => name === "WETH-USDC-v4-loop");
+const wbtc = config.world.tokens.find(({ symbol }) => symbol === "WBTC");
+config.loopHook.pools.push({
+  ...loopTemplate,
+  name: "WBTC-USDC-v4-loop",
+  tokens: ["$world:.tokens.WBTC", "$world:.tokens.USDC"],
+  prices: [wbtc.price8, 100_000_000],
+});
+config.listing.uniswapV4Pools["WBTC-USDC-v4-loop"] = {
+  ...config.listing.uniswapV4Pools["WETH-USDC-v4-loop"],
+  currency0: "$loop-hook:.pools['WBTC-USDC-v4-loop'].currency0",
+  currency1: "$loop-hook:.pools['WBTC-USDC-v4-loop'].currency1",
+};
+config.listing.markets.push({
+  name: "univ4-loop-WBTC-USDC",
+  integrationId: 3,
+  spoke: "uniV4Volatile",
+  pool: "WBTC-USDC-v4-loop",
+  marketUsdCap: "5000000",
+  content: {
+    slug: "uniswap-v4-loop-wbtc-usdc",
+    name: "WBTC/USDC Uniswap v4 Loop",
+    category: "volatile",
+    venueLabel: "Uniswap v4",
+    description: "Borrow GHO against a WBTC/USDC liquidity position in the Uniswap v4 LoopHook pool with a dynamic fee.",
+  },
+});
+// Every Borrow pair must have its Loop pool: a pair is the first two symbols of a pool name, native ETH as WETH.
+const pairOf = (a, b) => [a === "ETH" ? "WETH" : a, b === "ETH" ? "WETH" : b].sort().join("/");
+const symbolOf = (ref) => ref.replace("$world:.tokens.", "");
+const loopPairs = new Set(config.loopHook.pools.map(({ tokens }) => pairOf(symbolOf(tokens[0]), symbolOf(tokens[1]))));
+for (const { pool } of config.listing.markets) {
+  if (pool.includes("-loop")) continue;
+  const [a, b] = pool.split("-");
+  if (!loopPairs.has(pairOf(a, b))) throw new Error(`Borrow pair ${pairOf(a, b)} has no Loop pool in loopHook.pools`);
+}
 const listedPools = new Set(config.listing.markets.map(({ pool }) => pool));
 const rehearsalPools = new Set([...listedPools, "LINK-USDC-3000", "GHO-USDC-100"]);
 config.world.uniswapPools = config.world.uniswapPools.filter(({ name }) => rehearsalPools.has(name));

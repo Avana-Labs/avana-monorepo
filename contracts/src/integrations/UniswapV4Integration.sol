@@ -6,6 +6,7 @@ pragma solidity 0.8.28;
 import {LPVault} from "../LPVault.sol";
 import {IUniswapV4PoolManager, UniswapV4PoolKey} from "../dependencies/uniswap-v4/IUniswapV4PoolManager.sol";
 import {IUniswapV4PositionManager} from "../dependencies/uniswap-v4/IUniswapV4PositionManager.sol";
+import {ILoopHook} from "../interfaces/ILoopHook.sol";
 import {IUniswapV4Integration} from "../interfaces/IUniswapV4Integration.sol";
 import {ClTickMath} from "../libraries/ClTickMath.sol";
 import {UniswapV4State} from "./UniswapV4State.sol";
@@ -16,7 +17,8 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 /// @title UniswapV4Integration
-/// @notice Uniswap v4 LPVault: the shared LPVault over the PositionManager, for hookless pools.
+/// @notice Uniswap v4 LPVault: the shared LPVault over the PositionManager, for hookless pools and pools of a hook on
+/// the governance-approved list.
 /// @dev Fees are taken in their own batch before every liquidity change, so each batch's token flow is exactly
 /// principal and the LPVault measures it by balance. Native ETH is wrapped and unwrapped inside the PositionManager.
 contract UniswapV4Integration is LPVault, IUniswapV4Integration {
@@ -35,12 +37,18 @@ contract UniswapV4Integration is LPVault, IUniswapV4Integration {
     uint256 internal constant CONTRACT_BALANCE = 1 << 255;
     address internal constant ADDRESS_THIS = address(2);
     uint256 private constant Q96 = 1 << 96;
+    /// @dev v4-core `Hooks` address flags a hook may not carry: before and after remove liquidity (bits 9, 8) and every
+    /// returns-delta flag (bits 3 to 0).
+    uint160 private constant FORBIDDEN_HOOK_FLAGS = 0x30F;
+    /// @dev v4-core `LPFeeLibrary.DYNAMIC_FEE_FLAG`.
+    uint24 private constant DYNAMIC_FEE = 1 << 23;
 
     IUniswapV4PoolManager internal immutable _PM;
     IUniswapV4PositionManager internal immutable _POSM;
     address internal immutable _WETH;
 
     mapping(bytes32 poolId => UniswapV4PoolKey key) internal _poolKeys;
+    mapping(address hook => bool approved) internal _approvedHooks;
 
     struct Batch {
         bytes actions;
@@ -68,13 +76,72 @@ contract UniswapV4Integration is LPVault, IUniswapV4Integration {
         UniswapV4PoolKey calldata key
     ) external override returns (bytes32 poolId) {
         poolId = keccak256(abi.encode(key));
+        if (key.hooks != address(0)) revert UnsupportedPool(poolId);
+        _registerPool(key, poolId);
+    }
+
+    /// @inheritdoc IUniswapV4Integration
+    function registerHookedPool(
+        UniswapV4PoolKey calldata key
+    ) external override restricted returns (bytes32 poolId) {
+        poolId = keccak256(abi.encode(key));
+        if (!_approvedHooks[key.hooks]) revert UnsupportedPool(poolId);
+        _checkHook(key.hooks);
+        // Every hooked pool has a dynamic fee, and its hook must already quote one, so a registered pool always swaps.
+        if (key.fee != DYNAMIC_FEE) revert UnsupportedPool(poolId);
+        // forge-lint: disable-next-line(unused-return)
+        ILoopHook(key.hooks).quoteFee(poolId, true);
+        _registerPool(key, poolId);
+    }
+
+    /// @inheritdoc IUniswapV4Integration
+    function setHookApproval(
+        address hook,
+        bool approved
+    ) external override restricted {
+        if (approved) _checkHook(hook);
+        _approvedHooks[hook] = approved;
+        // Restricted to a governance role: the call before this event is the AccessManager's check.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit HookApprovalSet(hook, approved);
+    }
+
+    /// @inheritdoc IUniswapV4Integration
+    function revokeHook(
+        address hook
+    ) external override restricted {
+        _approvedHooks[hook] = false;
+        // Restricted to the tighten role: the call before this event is the AccessManager's check.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit HookApprovalSet(hook, false);
+    }
+
+    /// @inheritdoc IUniswapV4Integration
+    function isApprovedHook(
+        address hook
+    ) external view override returns (bool) {
+        return _approvedHooks[hook];
+    }
+
+    /// @dev A hook may not run on a removal or return a delta: withdrawals and liquidations must always go through.
+    function _checkHook(
+        address hook
+    ) private view {
+        if (hook.code.length == 0 || uint160(hook) & FORBIDDEN_HOOK_FLAGS != 0) revert InvalidHook(hook);
+    }
+
+    function _registerPool(
+        UniswapV4PoolKey calldata key,
+        bytes32 poolId
+    ) private {
         (uint160 sqrtPriceX96,) = UniswapV4State.slot0(_PM, poolId);
         // Native ETH is read as WETH, so native ETH against WETH would be one token on both legs.
-        if (
-            key.hooks != address(0) || sqrtPriceX96 == 0 || key.tickSpacing <= 0
-                || (key.currency0 == address(0) && key.currency1 == _WETH)
-        ) revert UnsupportedPool(poolId);
+        if (sqrtPriceX96 == 0 || key.tickSpacing <= 0 || (key.currency0 == address(0) && key.currency1 == _WETH)) {
+            revert UnsupportedPool(poolId);
+        }
         _poolKeys[poolId] = key;
+        // The external PoolManager state read above is a static call.
+        // forge-lint: disable-next-line(reentrancy-events)
         emit PoolRegistered(poolId, key.currency0, key.currency1, key.fee, key.tickSpacing);
     }
 

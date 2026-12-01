@@ -34,6 +34,8 @@ interface IAccessManagerAdmin {
 ///   the burn role (vault-token `burn`, mapped per token in `09_ListMarkets`) held by both;
 /// - the RiskModule's setters: the governance role (the Safe, 4 to 5 days) and the tighten role (the Safe, 12 hours;
 ///   the risk steward, the Joint Configuration Safe, with no delay);
+/// - a Uniswap v4 LPVault's approved-hook list and hooked-pool registration: the governance role; its revoke-only
+///   `revokeHook`: the tighten role;
 /// - the admin role to the DAO (`governance.aaveGovernanceExecutor`), then renounced by the deployer.
 /// A rerun keeps every contract already at its address and skips the roles once the deployer is no longer admin.
 /// Run: `script/deploy/step.sh 03-avana`.
@@ -232,6 +234,10 @@ contract DeployAvana is DeployBase, DeploymentOutput {
         m.setTargetFunctionRole(s.lpVault, AvanaAccess.lpVaultLiquidationSelectors(), liquidation);
         m.setTargetFunctionRole(s.riskModule, AvanaAccess.riskModuleGovernanceSelectors(), AvanaRoles.GOVERNANCE_ROLE);
         m.setTargetFunctionRole(s.riskModule, AvanaAccess.riskModuleTightenSelectors(), AvanaRoles.TIGHTEN_ROLE);
+        if (_eq(s.kind, "uniswap-v4")) {
+            m.setTargetFunctionRole(s.lpVault, AvanaAccess.uniswapV4GovernanceSelectors(), AvanaRoles.GOVERNANCE_ROLE);
+            m.setTargetFunctionRole(s.lpVault, AvanaAccess.uniswapV4TightenSelectors(), AvanaRoles.TIGHTEN_ROLE);
+        }
         m.grantRole(risk, s.riskModule, 0);
         m.grantRole(adapter, s.aaveAdapter, 0);
         m.grantRole(liquidation, s.liquidationModule, 0);

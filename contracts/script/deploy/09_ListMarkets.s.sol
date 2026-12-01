@@ -37,7 +37,8 @@ import {console2} from "forge-std/console2.sol";
 /// - `markets`: the operation `listing-markets`: `listPool` for each pool not listed yet, with each token's reserve on
 ///   the Spoke's reference Spoke (the one reserve of that underlying there), at the listing tick of Aave's prices now and
 ///   the LTV of the lower of the two tokens' collateral factors on the reference Spoke (a market's `eModeLtvBps`
-///   overrides it for a correlated pair). A Uniswap v4 pool is registered on its LPVault first.
+///   overrides it for a correlated pair). A hookless Uniswap v4 pool is registered on its LPVault first; a hooked one
+///   is registered by `04_DeployLoopHook`'s governance operation before.
 /// - `vault-tokens`: each listed market's VaultToken (decimals the RiskModule chose at listing) and LPOracle (the price
 ///   Spoke and reserves the market recorded), deployed by 03's deployer, and the operation `vault-token-roles` the DAO
 ///   sends at once as the manager's admin: each token's `mint` and `addValidProxy` to its integration's adapter role
@@ -167,6 +168,11 @@ contract ListMarkets is AccessOperations, CoreRecord {
             if (p.v4Key.tickSpacing != 0) {
                 IUniswapV4Integration v4 = IUniswapV4Integration(p.stack.lpVault);
                 if (v4.poolKey(p.id).tickSpacing == 0) {
+                    // A hooked pool is registered by governance (04_DeployLoopHook's `loop-hook` operation).
+                    require(
+                        p.v4Key.hooks == address(0),
+                        string.concat(p.name, ": run 04-loop-hook and 04-execute-loop-hook first")
+                    );
                     vm.broadcast(_deployerOf());
                     v4.registerPool(p.v4Key);
                 }
@@ -563,7 +569,8 @@ contract ListMarkets is AccessOperations, CoreRecord {
 
     /// @notice `listing.markets[i]` resolved: its stack, Spoke, Hub, pool id, spacing and tokens in pool order. Its
     /// `pool` names an entry of `listing.pools` (a Uniswap v3 or Slipstream pool address) or of
-    /// `listing.uniswapV4Pools` (a hookless v4 key; native ETH counts as the PositionManager's WETH9).
+    /// `listing.uniswapV4Pools` (a v4 key, hookless or with an approved hook under `hooks`; native ETH counts as the
+    /// PositionManager's WETH9).
     function _pool(
         uint256 i
     ) private view returns (Pool memory p) {
@@ -594,7 +601,9 @@ contract ListMarkets is AccessOperations, CoreRecord {
                 currency1: _addr(cfg, string.concat(v4, ".currency1")),
                 fee: uint24(vm.parseJsonUint(cfg, string.concat(v4, ".fee"))),
                 tickSpacing: int24(int256(vm.parseJsonUint(cfg, string.concat(v4, ".tickSpacing")))),
-                hooks: address(0)
+                hooks: vm.keyExistsJson(cfg, string.concat(v4, ".hooks"))
+                    ? _addr(cfg, string.concat(v4, ".hooks"))
+                    : address(0)
             });
             p.id = keccak256(abi.encode(p.v4Key));
             p.tickSpacing = p.v4Key.tickSpacing;

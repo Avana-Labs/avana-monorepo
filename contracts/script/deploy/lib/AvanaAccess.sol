@@ -5,7 +5,9 @@ pragma solidity 0.8.28;
 
 import {AvanaRoles} from "../../../src/AvanaRoles.sol";
 import {ILPVault} from "../../../src/interfaces/ILPVault.sol";
+import {ILoopHook} from "../../../src/interfaces/ILoopHook.sol";
 import {IRiskModule} from "../../../src/interfaces/IRiskModule.sol";
+import {IUniswapV4Integration} from "../../../src/interfaces/IUniswapV4Integration.sol";
 import {IVaultToken} from "../../../src/interfaces/IVaultToken.sol";
 
 /// @title AvanaAccess
@@ -143,6 +145,28 @@ library AvanaAccess {
         s[6] = IRiskModule.addKeeper.selector;
         s[7] = IRiskModule.setLiquidationFeeRecipient.selector;
         s[8] = IRiskModule.setDeficitSettler.selector;
+    }
+
+    /// @notice The Uniswap v4 LPVault's approved-hook list and hooked-pool registration. The governance role (4 to 5
+    /// days).
+    function uniswapV4GovernanceSelectors() internal pure returns (bytes4[] memory s) {
+        s = new bytes4[](2);
+        s[0] = IUniswapV4Integration.setHookApproval.selector;
+        s[1] = IUniswapV4Integration.registerHookedPool.selector;
+    }
+
+    /// @notice The Uniswap v4 LPVault's revoke-only hook removal: the tighten role (12 hours for the Safe, at once for the
+    /// risk steward).
+    function uniswapV4TightenSelectors() internal pure returns (bytes4[] memory s) {
+        s = new bytes4[](1);
+        s[0] = IUniswapV4Integration.revokeHook.selector;
+    }
+
+    /// @notice The LoopHook's fee setters (StablePair and VolatilePair). The governance role (4 to 5 days).
+    function loopHookGovernanceSelectors() internal pure returns (bytes4[] memory s) {
+        s = new bytes4[](2);
+        s[0] = ILoopHook.setStableFeeConfig.selector;
+        s[1] = ILoopHook.setVolatileFeeConfig.selector;
     }
 
     function _uintToString(

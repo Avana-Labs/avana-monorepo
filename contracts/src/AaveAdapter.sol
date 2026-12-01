@@ -8,7 +8,10 @@ import {IAaveV4Spoke} from "./dependencies/aave/IAaveV4Spoke.sol";
 import {IAaveAdapter} from "./interfaces/IAaveAdapter.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
 import {ILiquidationModule} from "./interfaces/ILiquidationModule.sol";
+import {ILoopExecutor} from "./interfaces/ILoopExecutor.sol";
+import {ILoopHook} from "./interfaces/ILoopHook.sol";
 import {IRiskModule} from "./interfaces/IRiskModule.sol";
+import {IUniswapV4Integration} from "./interfaces/IUniswapV4Integration.sol";
 import {IVaultToken} from "./interfaces/IVaultToken.sol";
 import {IWithdrawReceiver} from "./interfaces/IWithdrawReceiver.sol";
 import {AaveAdapterStorage} from "./libraries/AaveAdapterStorage.sol";
@@ -36,6 +39,14 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
     bytes32 private constant ALLOWED_OPERATOR = 0xf3dbd24781f46a4764feeafda1afd01f4a5f4fe82e10ae966915a6953f732b9f;
     bytes32 private constant ALLOWED_POSITION = 0xf3dbd24781f46a4764feeafda1afd01f4a5f4fe82e10ae966915a6953f732ba0;
     bytes32 private constant ALLOWED_LIQUIDITY = 0xf3dbd24781f46a4764feeafda1afd01f4a5f4fe82e10ae966915a6953f732ba1;
+    /// @dev Transient slot of the open loop authorization (`keccak256("avana.aaveadapter.loop")`): the hash of the
+    /// executor, the wallet, the position, the debt reserve and the kind of call.
+    bytes32 private constant LOOP_AUTHORIZATION = keccak256("avana.aaveadapter.loop");
+    /// @dev Kinds of loop authorization: a loop borrows and adds; a deleverage removes part of the NFT; a close removes
+    /// part of it and releases it; all three repay.
+    uint8 private constant LOOP_CALL = 1;
+    uint8 private constant DELEVERAGE_CALL = 2;
+    uint8 private constant CLOSE_CALL = 3;
 
     /// @inheritdoc IAaveAdapter
     address public immutable override RISK_MODULE;
@@ -82,13 +93,23 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         uint256 amount0Min,
         uint256 amount1Min
     ) external override nonReentrant returns (uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1) {
-        (address account, uint256 marketId) = _ownedPosition(positionKey);
-        (liquidity, credit, amount0, amount1) = ILPVault(LP_VAULT)
-            .addLiquidity(positionKey, msg.sender, amount0Desired, amount1Desired, amount0Min, amount1Min);
+        uint256[4] memory amounts = [amount0Desired, amount1Desired, amount0Min, amount1Min];
+        return _addLiquidity(msg.sender, msg.sender, positionKey, amounts);
+    }
+
+    function _addLiquidity(
+        address wallet,
+        address payer,
+        bytes32 positionKey,
+        uint256[4] memory amounts
+    ) private returns (uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1) {
+        (address account, uint256 marketId) = _ownedPositionFor(wallet, positionKey);
+        (liquidity, credit, amount0, amount1) =
+            ILPVault(LP_VAULT).addLiquidity(positionKey, payer, amounts[0], amounts[1], amounts[2], amounts[3]);
         _supply(IRiskModule(RISK_MODULE).getMarket(marketId), account, credit);
         // nonReentrant holds the lock across the calls before this event, so no reentrant call can reorder or forge it.
         // forge-lint: disable-next-line(reentrancy-events)
-        emit LiquidityAdded(msg.sender, positionKey, liquidity, credit);
+        emit LiquidityAdded(wallet, positionKey, liquidity, credit);
     }
 
     /// @inheritdoc IAaveAdapter
@@ -101,14 +122,31 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
     ) external override nonReentrant returns (uint256 burned) {
         if (recipient == address(0) || recipient == address(this)) revert InvalidAddress(recipient);
         (address wallet, address account, uint256 marketId) = _withdrawer(positionKey, liquidity);
+        if (liquidity >= ILPVault(LP_VAULT).getPosition(positionKey).liquidity) liquidity = 0;
+        return
+            _withdraw(wallet, account, marketId, positionKey, [uint256(liquidity), amount0Min, amount1Min], recipient);
+    }
+
+    /// @dev Releases the whole NFT (`args[0]` zero) or removes `args[0]` liquidity with minimums `args[1]`, `args[2]`,
+    /// then trims the account's supply to its remaining credit.
+    function _withdraw(
+        address wallet,
+        address account,
+        uint256 marketId,
+        bytes32 positionKey,
+        uint256[3] memory args,
+        address recipient
+    ) private returns (uint256 burned) {
         uint256 removed;
-        if (liquidity == 0 || liquidity >= ILPVault(LP_VAULT).getPosition(positionKey).liquidity) {
-            liquidity = 0;
+        // `args[0]` came in as a uint128 liquidity.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        uint128 liquidity = uint128(args[0]);
+        if (liquidity == 0) {
             removed = ILPVault(LP_VAULT).release(positionKey, recipient);
         } else {
             // The LPVault pays the removed tokens to the recipient; the burn follows the remaining credit.
             // forge-lint: disable-next-line(unused-return)
-            (removed,,) = ILPVault(LP_VAULT).removeLiquidity(positionKey, liquidity, amount0Min, amount1Min, recipient);
+            (removed,,) = ILPVault(LP_VAULT).removeLiquidity(positionKey, liquidity, args[1], args[2], recipient);
         }
         IRiskModule.Market memory m = IRiskModule(RISK_MODULE).getMarket(marketId);
         burned = _trimSupply(m, account, marketId);
@@ -157,19 +195,164 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         uint256 amount,
         address recipient
     ) external override nonReentrant {
+        _borrow(msg.sender, marketId, reserveId, amount, recipient);
+    }
+
+    /// @inheritdoc IAaveAdapter
+    function loop(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        ILoopExecutor.Step[] calldata steps,
+        ILoopExecutor.Limits calldata limits
+    ) external override nonReentrant returns (ILoopExecutor.Totals memory totals) {
+        address executor = _authorizeLoop(positionKey, expectedHook, expectedMarket, reserveId, LOOP_CALL);
+        totals = ILoopExecutor(executor).loop(msg.sender, positionKey, expectedMarket, reserveId, steps, limits);
+        LOOP_AUTHORIZATION.asBytes32().tstore(bytes32(0));
+    }
+
+    /// @inheritdoc IAaveAdapter
+    function deleverage(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        ILoopExecutor.Unwind calldata params
+    ) external override nonReentrant returns (ILoopExecutor.UnwindTotals memory totals) {
+        return _unwind(positionKey, expectedHook, expectedMarket, reserveId, params, false);
+    }
+
+    /// @inheritdoc IAaveAdapter
+    function close(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        ILoopExecutor.Unwind calldata params
+    ) external override nonReentrant returns (ILoopExecutor.UnwindTotals memory totals) {
+        return _unwind(positionKey, expectedHook, expectedMarket, reserveId, params, true);
+    }
+
+    function _unwind(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        ILoopExecutor.Unwind calldata params,
+        bool closing
+    ) private returns (ILoopExecutor.UnwindTotals memory totals) {
+        address executor = _authorizeLoop(
+            positionKey, expectedHook, expectedMarket, reserveId, closing ? CLOSE_CALL : DELEVERAGE_CALL
+        );
+        totals = ILoopExecutor(executor).unwind(msg.sender, positionKey, expectedMarket, reserveId, params, closing);
+        LOOP_AUTHORIZATION.asBytes32().tstore(bytes32(0));
+    }
+
+    /// @dev Opens the transient authorization of a loop (`LOOP_CALL`, active market only), a deleverage or a close for the
+    /// executor the pool's approved hook names, the caller, the position and the reserve; returns that executor.
+    function _authorizeLoop(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        uint8 kind
+    ) private returns (address executor) {
+        (, uint256 marketId) = _ownedPosition(positionKey);
+        if (marketId != expectedMarket) revert UnexpectedLoopMarket(expectedMarket, marketId);
+        IRiskModule.Market memory market = IRiskModule(RISK_MODULE).getMarket(marketId);
+        if (kind == LOOP_CALL && !market.active) revert MarketNotActive(marketId);
+        address hook = IUniswapV4Integration(LP_VAULT).poolKey(market.pool).hooks;
+        if (hook == address(0) || hook != expectedHook || !IUniswapV4Integration(LP_VAULT).isApprovedHook(hook)) {
+            revert NotApprovedLoopHook(market.pool, expectedHook);
+        }
+        executor = ILoopHook(hook).EXECUTOR();
+        // The executor must be the one built for this adapter and this hook.
+        if (ILoopExecutor(executor).ADAPTER() != address(this) || ILoopExecutor(executor).HOOK() != hook) {
+            revert NotApprovedLoopHook(market.pool, expectedHook);
+        }
+        LOOP_AUTHORIZATION.asBytes32().tstore(_loopAuthorization(executor, msg.sender, positionKey, reserveId, kind));
+    }
+
+    /// @inheritdoc IAaveAdapter
+    function borrowForLoop(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint256 amount
+    ) external override returns (uint256 drawn) {
+        if (_openKind(wallet, positionKey, reserveId) != LOOP_CALL) revert NoLoopAuthorization(msg.sender);
+        (, uint256 marketId) = _ownedPositionFor(wallet, positionKey);
+        return _borrow(wallet, marketId, reserveId, amount, msg.sender);
+    }
+
+    /// @inheritdoc IAaveAdapter
+    function addForLoop(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint256 amount0,
+        uint256 amount1
+    ) external override returns (uint128 liquidity) {
+        if (_openKind(wallet, positionKey, reserveId) != LOOP_CALL) revert NoLoopAuthorization(msg.sender);
+        uint256[4] memory amounts = [amount0, amount1, uint256(0), uint256(0)];
+        // The liquidity is what the hook checks; the credit is supplied here and the amounts are measured by the hook.
+        // forge-lint: disable-next-line(unused-return)
+        (liquidity,,,) = _addLiquidity(wallet, msg.sender, positionKey, amounts);
+    }
+
+    /// @inheritdoc IAaveAdapter
+    function repayForLoop(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint256 amount
+    ) external override returns (uint256 repaid) {
+        if (_openKind(wallet, positionKey, reserveId) == 0) revert NoLoopAuthorization(msg.sender);
+        (, uint256 marketId) = _ownedPositionFor(wallet, positionKey);
+        return _repay(marketId, reserveId, amount, wallet);
+    }
+
+    /// @inheritdoc IAaveAdapter
+    function withdrawForLoop(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint128 liquidity,
+        uint256 amount0Min,
+        uint256 amount1Min
+    ) external override returns (uint256 burned) {
+        uint8 kind = _openKind(wallet, positionKey, reserveId);
+        // Only a close releases the NFT; a deleverage or a close removes part of it.
+        if (liquidity == 0 ? kind != CLOSE_CALL : kind != DELEVERAGE_CALL && kind != CLOSE_CALL) {
+            revert NoLoopAuthorization(msg.sender);
+        }
+        (address account, uint256 marketId) = _ownedPositionFor(wallet, positionKey);
+        address recipient = liquidity == 0 ? wallet : msg.sender;
+        return
+            _withdraw(wallet, account, marketId, positionKey, [uint256(liquidity), amount0Min, amount1Min], recipient);
+    }
+
+    function _borrow(
+        address wallet,
+        uint256 marketId,
+        uint256 reserveId,
+        uint256 amount,
+        address recipient
+    ) private returns (uint256 drawn) {
         if (amount == 0) revert InvalidAmount();
         if (recipient == address(0) || recipient == address(this)) revert InvalidAddress(recipient);
-        address account = _existing(msg.sender, marketId);
+        address account = _existing(wallet, marketId);
         address spoke = IRiskModule(RISK_MODULE).getMarket(marketId).spoke;
         IRiskModule(RISK_MODULE).checkBorrow(spoke, reserveId);
         IRiskModule(RISK_MODULE).checkCollateralConfig(marketId);
         // The drawn amount is what is forwarded; the drawn shares are Aave's own accounting.
         // forge-lint: disable-next-line(unused-return)
-        (, uint256 drawn) = IAaveV4Spoke(spoke).borrow(reserveId, amount, account);
+        (, drawn) = IAaveV4Spoke(spoke).borrow(reserveId, amount, account);
         IERC20(IAaveV4Spoke(spoke).getReserve(reserveId).underlying).safeTransfer(recipient, drawn);
         // nonReentrant holds the lock across the calls before this event, so no reentrant call can reorder or forge it.
         // forge-lint: disable-next-line(reentrancy-events)
-        emit Borrowed(msg.sender, marketId, reserveId, drawn, recipient);
+        emit Borrowed(wallet, marketId, reserveId, drawn, recipient);
     }
 
     /// @inheritdoc IAaveAdapter
@@ -179,6 +362,15 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         uint256 amount,
         address wallet
     ) external override nonReentrant returns (uint256 repaid) {
+        return _repay(marketId, reserveId, amount, wallet);
+    }
+
+    function _repay(
+        uint256 marketId,
+        uint256 reserveId,
+        uint256 amount,
+        address wallet
+    ) private returns (uint256 repaid) {
         if (amount == 0) revert InvalidAmount();
         address account = _existing(wallet, marketId);
         IAaveV4Spoke spoke = IAaveV4Spoke(IRiskModule(RISK_MODULE).getMarket(marketId).spoke);
@@ -280,12 +472,42 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
     function _ownedPosition(
         bytes32 positionKey
     ) internal view returns (address account, uint256 marketId) {
+        return _ownedPositionFor(msg.sender, positionKey);
+    }
+
+    function _ownedPositionFor(
+        address wallet,
+        bytes32 positionKey
+    ) private view returns (address account, uint256 marketId) {
         ILPVault.Position memory p = ILPVault(LP_VAULT).getPosition(positionKey);
         account = p.account;
         marketId = p.marketId;
-        if (account == address(0) || _accounts[msg.sender][marketId] != account) {
-            revert NotPositionOwner(positionKey, msg.sender);
+        if (account == address(0) || _accounts[wallet][marketId] != account) {
+            revert NotPositionOwner(positionKey, wallet);
         }
+    }
+
+    /// @dev The kind of the wallet's open call for this position and reserve whose executor is the caller; 0 when none.
+    function _openKind(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId
+    ) private view returns (uint8) {
+        bytes32 open = LOOP_AUTHORIZATION.asBytes32().tload();
+        for (uint8 kind = LOOP_CALL; kind <= CLOSE_CALL; ++kind) {
+            if (open == _loopAuthorization(msg.sender, wallet, positionKey, reserveId, kind)) return kind;
+        }
+        return 0;
+    }
+
+    function _loopAuthorization(
+        address executor,
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint8 kind
+    ) private pure returns (bytes32) {
+        return keccak256(abi.encode(executor, wallet, positionKey, reserveId, kind));
     }
 
     /// @dev Who may withdraw `liquidity` of the position: its wallet, or the operator of the open allowance for a part

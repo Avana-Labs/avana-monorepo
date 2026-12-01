@@ -150,6 +150,12 @@ git = "https://github.com/Uniswap/v4-core.git"
 rev = "e50237c43811bd9b526eff40f26772152a42daba"
 
 [[dependencies]]
+name = "uniswap-v4-hooks-public"
+version = "d75a8bf"
+git = "https://github.com/Uniswap/v4-hooks-public.git"
+rev = "d75a8bf5d69c5568741c1ae7973d0bc3dd27580e"
+
+[[dependencies]]
 name = "uniswap-v4-periphery"
 version = "ea2bf2e"
 git = "https://github.com/Uniswap/v4-periphery.git"

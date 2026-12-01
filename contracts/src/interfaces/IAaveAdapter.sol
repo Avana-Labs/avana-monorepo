@@ -3,6 +3,8 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {ILoopExecutor} from "./ILoopExecutor.sol";
+
 /// @title IAaveAdapter
 /// @notice The only door for users. It pledges NFT positions to the band market they fit, adds liquidity, withdraws a
 /// whole NFT or part of one, borrows, repays and collects fees. Each wallet gets one account per market: a thin proxy
@@ -34,6 +36,13 @@ interface IAaveAdapter {
     error HealthFactorDecreased(uint256 before, uint256 afterCall);
     /// @notice Aave lets liquidators keep seized units as supply on the market's reserve, which Avana's markets rule out.
     error ReceiveSharesEnabled(uint256 marketId);
+    /// @notice The pledged pool's hook is not the quote's, not on the LPVault's approved-hook list, or names an executor
+    /// built for another adapter or hook.
+    error NotApprovedLoopHook(bytes32 pool, address hook);
+    /// @notice The caller is not the executor of the wallet's open loop, deleverage or close, or asks outside its scope.
+    error NoLoopAuthorization(address caller);
+    /// @notice The pledged position belongs to a different market than the one in the quote.
+    error UnexpectedLoopMarket(uint256 expectedMarket, uint256 actualMarket);
 
     /// @notice A wallet's account in a market was deployed.
     event AccountCreated(address indexed wallet, uint256 indexed marketId, address account);
@@ -134,6 +143,97 @@ interface IAaveAdapter {
         uint256 amount,
         address recipient
     ) external;
+
+    /// @notice Runs a quoted loop on the caller's pledged Uniswap v4 NFT through its pool's approved hook: each step
+    /// borrows, swaps part of the loan into the other pool token and adds both to the same NFT.
+    /// @dev Checks that the caller's account holds the position, that it is in `expectedMarket`, that the market is
+    /// active and that its pool's hook is `expectedHook` and approved on the LPVault; then opens a transient
+    /// authorization for the executor that hook names (`ILoopHook.EXECUTOR`), the wallet, the position and the debt
+    /// reserve, and calls `ILoopExecutor.loop`. Any failed check of
+    /// the quote reverts every step.
+    /// @return totals What the loop did, as `ILoopExecutor.LoopExecuted` reports it.
+    function loop(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        ILoopExecutor.Step[] calldata steps,
+        ILoopExecutor.Limits calldata limits
+    ) external returns (ILoopExecutor.Totals memory totals);
+
+    /// @notice Lowers the debt of the caller's pledged Uniswap v4 NFT in one call: repays with an Aave V3 flash loan,
+    /// removes `params.liquidity`, swaps the other token into the debt token and pays the loan back.
+    /// @dev The same checks and transient authorization as `loop`, except that the market need not be active. Reverts
+    /// unless the final debt and health factor meet the quote.
+    /// @return totals What the deleverage did.
+    function deleverage(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        ILoopExecutor.Unwind calldata params
+    ) external returns (ILoopExecutor.UnwindTotals memory totals);
+
+    /// @notice Closes the caller's pledged Uniswap v4 NFT in one call: repays `params.repayAmount` of the reserve's debt
+    /// (`type(uint256).max` for all of it), funds it from part of the NFT, and sends the NFT with its remaining liquidity
+    /// and every leftover token to the caller.
+    /// @dev As `deleverage`, but the proceeds repay no more than the quote, so the account's other NFTs keep backing the
+    /// rest of the debt; Aave checks the release against it, and the final debt and health factor must meet the quote.
+    /// @return totals What the close did.
+    function close(
+        bytes32 positionKey,
+        address expectedHook,
+        uint256 expectedMarket,
+        uint256 reserveId,
+        ILoopExecutor.Unwind calldata params
+    ) external returns (ILoopExecutor.UnwindTotals memory totals);
+
+    /// @notice Borrows `amount` of the reserve on the wallet's account and sends it to the calling executor.
+    /// @dev Only the executor of the wallet's open `loop`, for its position and reserve.
+    /// @return drawn The amount drawn.
+    function borrowForLoop(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint256 amount
+    ) external returns (uint256 drawn);
+
+    /// @notice Adds liquidity to the wallet's position, paid by the calling executor, and supplies the new credit.
+    /// @dev Only the executor of the wallet's open `loop`, for its position and reserve; what the pool does not take is
+    /// refunded to the executor.
+    /// @return liquidity Liquidity added.
+    function addForLoop(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint256 amount0,
+        uint256 amount1
+    ) external returns (uint128 liquidity);
+
+    /// @notice Repays up to `amount` of the wallet's debt of the reserve, paid by the calling executor.
+    /// @dev Only the executor of the wallet's open `loop`, `deleverage` or `close`, for its position and reserve.
+    /// @return repaid The amount repaid.
+    function repayForLoop(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint256 amount
+    ) external returns (uint256 repaid);
+
+    /// @notice Removes `liquidity` of the wallet's position and sends both tokens to the calling executor, or with zero
+    /// releases the whole NFT to the wallet.
+    /// @dev Only the executor of the wallet's open `deleverage` or `close`, for its position and reserve; the release only in a
+    /// `close`. The account's
+    /// supply drops to its remaining credit and Aave reverts below a health factor of one, as in `withdraw`.
+    /// @return burned Vault tokens withdrawn from Aave and burned.
+    function withdrawForLoop(
+        address wallet,
+        bytes32 positionKey,
+        uint256 reserveId,
+        uint128 liquidity,
+        uint256 amount0Min,
+        uint256 amount1Min
+    ) external returns (uint256 burned);
 
     /// @notice Repays up to `amount` of `wallet`'s debt in the market, paid by the caller.
     /// @dev Anyone may repay for anyone. Pulls only what is owed, so `type(uint256).max` repays all.
