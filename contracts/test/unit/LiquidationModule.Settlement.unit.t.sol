@@ -5,6 +5,7 @@ pragma solidity 0.8.28;
 
 import {ILiquidationModule} from "../../src/interfaces/ILiquidationModule.sol";
 import {LiquidationModuleTestBase} from "../utils/LiquidationModuleTestBase.sol";
+import {LPVaultTestToken} from "../utils/mocks/LPVaultMocks.sol";
 import {DeficitTestHub, DeficitTestSettler} from "../utils/mocks/LiquidationTestMocks.sol";
 
 /// @notice The LiquidationModule asks the debt reserve's Umbrella to settle a deficit in the liquidation that records
@@ -31,6 +32,29 @@ contract LiquidationModuleSettlementTest is LiquidationModuleTestBase {
         assertEq(settler.lastAssetId(), DEBT_RESERVE);
         assertEq(settler.lastSpoke(), address(spoke));
         assertApproxEqAbs(settler.gasReceived(), module.SETTLEMENT_GAS(), 5000, "the full gas budget");
+    }
+
+    function test_settlesTheDeficitOfEveryBorrowedReserve() public {
+        uint256 otherReserve = DEBT_RESERVE + 1;
+        LPVaultTestToken usdt = new LPVaultTestToken("USDT");
+        spoke.setReserve(otherReserve, address(usdt), 0, 0);
+        usdt.mint(address(hub), 1e30);
+        _useSettler();
+        rm.setDeficitSettler(address(spoke), otherReserve, address(settler), address(deficitHub), otherReserve);
+        (uint256 marketId, uint128 credit) = _pledge(alice, _mint(alice, FULL_LOWER, FULL_UPPER, 1000e18));
+        uint256 power = uint256(credit) * CF_BPS / 10_000;
+        _borrow(alice, marketId, power * 7000 / 10_000);
+        vm.prank(alice);
+        adapter.borrow(marketId, otherReserve, power * 2500 / 10_000, alice);
+        spoke.setCf(marketId, 1000);
+        spoke.setBonus(20_000);
+
+        _liquidate(marketId, _account(alice, marketId), 10_000e18);
+
+        assertGt(spoke.deficit(DEBT_RESERVE), 0, "the repaid reserve's deficit");
+        assertEq(spoke.deficit(otherReserve), power * 2500 / 10_000, "the other reserve's deficit");
+        assertEq(settler.calls(), 2, "one settlement per borrowed reserve");
+        assertEq(settler.lastAssetId(), otherReserve);
     }
 
     function test_noSettlerMeansNoCall() public {

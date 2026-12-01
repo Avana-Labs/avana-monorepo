@@ -193,7 +193,8 @@ interface IAvanaUmbrella is IUmbrellaConfigurationV4, IUmbrellaBase {
         address spoke
     ) external returns (uint256 newDeficitOffset);
 
-    /// @notice Eliminates up to `amount` of a Spoke's offset deficit from the escrow.
+    /// @notice Eliminates up to `amount` of a covered Spoke's offset deficit from the escrow. The escrow backs only
+    /// covered Spokes' offsets.
     function coverDeficitOffsetFromEscrow(
         address hub,
         uint256 assetId,

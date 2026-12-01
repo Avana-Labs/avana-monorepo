@@ -51,7 +51,7 @@ INTERFACE_OF = {
 }
 
 # Contracts that inherit OpenZeppelin AccessControl (v5.1.0) and so expose IAccessControl (PROP-034, PROP-070).
-ACCESS_CONTROL: set[str] = set()
+ACCESS_CONTROL: set[str] = {"AvanaUmbrella"}
 
 # Verified contracts that are test harnesses with no interface: their specs call the harness's functions directly and
 # have no methods block, so there is nothing to check against an ABI (the fast tier builds src/ only).
@@ -65,6 +65,7 @@ OVER_APPROXIMATION = "over-approximation"
 UNRESOLVED_NONDET = {
     "AaveAdapterAccounts.spec": "unresolved external in _._ => DISPATCH [] default NONDET",
     "PlatformFlow.spec": "unresolved external in _._ => DISPATCH [] default NONDET",
+    "AvanaUmbrella.spec": "unresolved external in _._ => DISPATCH [] default NONDET",
 }
 
 # Internal library functions a spec summarises, each with the spec that proves the summary against the library

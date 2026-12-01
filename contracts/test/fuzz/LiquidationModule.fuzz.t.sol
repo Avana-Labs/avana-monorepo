@@ -82,17 +82,22 @@ contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
         // Seized units are burned and leave the account's supply.
         assertEq(b.supply - a.supply, r.seized, "seized burned");
         // No value leaks: everything that left the position (the mock AMM pays one of each token per unit of
-        // liquidity) reached the liquidator or the fee recipient.
+        // liquidity) reached the liquidator or the fee recipient, which also takes a deficit's remainder.
         uint256 out = b.liquidity - a.liquidity;
-        assertEq(out, r.amount0 + r.fee0, "token0 conserved");
-        assertEq(out, r.amount1 + r.fee1, "token1 conserved");
+        uint256 paid = r.amount0 + r.fee0;
+        assertEq(paid, r.amount1 + r.fee1, "both tokens in proportion");
         assertEq(token0.balanceOf(liquidator) + token0.balanceOf(feeRecipient), out);
         // The fee is Avana's share of the bonus, in the same proportion of both tokens.
         assertEq(r.feeUnits, LiquidationMath.feeUnits(r.seized, c.bonusBps, FEE_SHARE_BPS), "fee units");
-        assertEq(r.fee0, out * r.feeUnits / r.seized, "fee0 share");
+        assertEq(r.fee0, paid * r.feeUnits / r.seized, "fee0 share");
         assertLe(r.feeUnits * 10_000, r.seized * FEE_SHARE_BPS, "fee within its share");
-        // The borrower loses no more credit than was seized, plus the rounding dust an emptied account gives up.
-        assertLe(b.credit - a.credit, r.seized + b.credit / 1e9 + 2, "credit loss stays within seized plus dust");
+        if (spoke.deficit(DEBT_RESERVE) == 0) {
+            assertEq(out, paid, "everything unwound is paid out");
+            // The borrower loses no more credit than was seized, plus the rounding dust an emptied account gives up.
+            assertLe(b.credit - a.credit, r.seized + b.credit / 1e9 + 2, "credit loss stays within seized plus dust");
+        } else {
+            assertEq(a.credit, 0, "the rest of the account covers the deficit");
+        }
         _assertModuleEmpty();
     }
 

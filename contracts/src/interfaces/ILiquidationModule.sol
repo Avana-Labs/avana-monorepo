@@ -35,7 +35,7 @@ interface ILiquidationModule {
     /// @param debtRepaid Debt Aave took from the caller.
     /// @param seized Vault-token units Aave seized and this module burned.
     /// @param feeUnits The part of `seized` used to calculate the fee, or zero when neither fee transfer succeeds.
-    /// @param creditUnwound Credit the LPVault removed from the account's positions.
+    /// @param creditUnwound Credit the LPVault removed from the account's positions, including a deficit's remainder.
     /// @param amount0 Token0 sent to the receiver.
     /// @param amount1 Token1 sent to the receiver.
     /// @param fee0 Token0 sent to the fee recipient.
@@ -93,7 +93,18 @@ interface ILiquidationModule {
         uint256 amount0,
         uint256 amount1
     );
-    /// @notice The debt reserve's Umbrella could not settle the deficit this liquidation recorded. Anyone can retry with
+    /// @notice The rest of an emptied account's liquidity, whose debt Aave reported as a deficit, was unwound and paid to
+    /// the debt reserve's fee recipient to cover it, or to the receiver when there is none.
+    event RemainderPaid(
+        address indexed account,
+        uint256 indexed marketId,
+        address indexed recipient,
+        uint256 credit,
+        uint256 amount0,
+        uint256 amount1
+    );
+
+    /// @notice A debt reserve's Umbrella could not settle the deficit this liquidation recorded. Anyone can retry with
     /// its permissionless `settle`.
     event DeficitSettlementFailed(address indexed spoke, uint256 indexed debtReserveId, address indexed settler);
     /// @notice Avana's share of a liquidation's bonus was paid in the pool's tokens.

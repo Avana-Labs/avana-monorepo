@@ -343,14 +343,15 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         return getDeficitOffset(hub, assetId, spoke).min(open);
     }
 
-    /// @dev Eliminates up to `amount` of the offset deficit with escrow shares only. Returns zero when there is nothing
-    /// to cover or no escrow.
+    /// @dev Eliminates up to `amount` of the offset deficit with escrow shares only. Returns zero when the Spoke is not
+    /// covered (the escrow backs only covered Spokes' offsets), there is nothing to cover or no escrow.
     function _coverOffsetFromEscrow(
         address hub,
         uint256 assetId,
         address spoke,
         uint256 amount
     ) internal returns (uint256 covered) {
+        if (!isSpokeCovered(hub, assetId, spoke)) return 0;
         amount = amount.min(_coverableOffset(hub, assetId, spoke)).min(_escrowAssets(hub, assetId));
         if (amount == 0) return 0;
         uint256 burned;

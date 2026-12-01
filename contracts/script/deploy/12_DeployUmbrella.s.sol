@@ -185,9 +185,12 @@ contract DeployUmbrella is AaveCalls, AccessOperations {
         if (input.initialOffset != 0) {
             IERC20(debt.asset).approve(address(umbrella), input.initialOffset);
             umbrella.fundDeficitOffset(debt.hub, debt.assetId, input.initialOffset);
+            // The escrow is priced down, so it can be a wei short of the amount funded.
+            uint256 escrow = umbrella.getEscrowAssets(debt.hub, debt.assetId);
+            uint256 offset = input.initialOffset < escrow ? input.initialOffset : escrow;
             // An older deficit already set a larger offset when the Spoke was covered; it stays.
-            if (input.initialOffset > umbrella.getDeficitOffset(debt.hub, debt.assetId, input.spoke)) {
-                umbrella.setDeficitOffset(debt.hub, debt.assetId, input.spoke, input.initialOffset);
+            if (offset > umbrella.getDeficitOffset(debt.hub, debt.assetId, input.spoke)) {
+                umbrella.setDeficitOffset(debt.hub, debt.assetId, input.spoke, offset);
             }
         }
         vm.stopBroadcast();

@@ -221,21 +221,25 @@ for (const symbol of ["GHO", "USDC", "USDT"]) {
     if (available < amount) await env.mint(asset, staker, amount - available);
     // Supplied to Aave V4 through the TokenizationSpoke, then the shares are staked.
     await env.approve(staker, asset, shares, amount);
+    const sharesBefore = (await env.read(shares, sharesAbi, "balanceOf", [staker])) as bigint;
     await env.must(`supply ${symbol} for stake`, staker, shares, sharesAbi, "deposit", [amount, staker]);
-    const minted = (await env.read(shares, sharesAbi, "balanceOf", [staker])) as bigint;
+    const minted = ((await env.read(shares, sharesAbi, "balanceOf", [staker])) as bigint) - sharesBefore;
     await env.approve(staker, shares, stakeToken, minted);
     await env.must(`seed ${symbol} stake`, staker, stakeToken, stakeAbi, "deposit", [minted, staker]);
   }
   // Avana's first loss is held by the Umbrella itself as Hub supply; offsets can never exceed it.
-  const offset = 25_000n * unit;
+  const budget = 25_000n * unit;
   const escrow = (await env.read(base.umbrella, umbrellaAbi, "getEscrowAssets", [hub, assetId])) as bigint;
-  if (escrow < offset) {
-    const amount = offset - escrow;
+  if (escrow < budget) {
+    const amount = budget - escrow;
     const held = await env.balance(asset, admin);
     if (held < amount) await env.mint(asset, admin, amount - held);
     await env.approve(admin, asset, base.umbrella, amount);
     await env.must(`fund ${symbol} offset escrow`, admin, base.umbrella, umbrellaAbi, "fundDeficitOffset", [hub, assetId, amount]);
   }
+  // The escrow is priced down, so it can be a wei short of the amount funded.
+  const funded = (await env.read(base.umbrella, umbrellaAbi, "getEscrowAssets", [hub, assetId])) as bigint;
+  const offset = funded < budget ? funded : budget;
   for (const [index, reserve] of reserves.entries()) {
     const spoke = reserve.spoke;
     const riskModule = riskFor(spoke);

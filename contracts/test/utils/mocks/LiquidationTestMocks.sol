@@ -16,8 +16,7 @@ contract LiquidationTestRiskModule is AdapterTestRiskModule {
     address public feeRecipient;
     mapping(address spoke => mapping(uint256 reserveId => address)) internal _feeRecipients;
     mapping(address spoke => mapping(uint256 reserveId => address)) internal _settlers;
-    address internal _deficitHub;
-    uint256 internal _deficitAssetId;
+    mapping(address spoke => mapping(uint256 reserveId => IRiskModule.DebtReserve)) internal _settled;
 
     constructor(
         address lpVault
@@ -57,7 +56,7 @@ contract LiquidationTestRiskModule is AdapterTestRiskModule {
         uint256 assetId
     ) external {
         _settlers[spoke][reserveId] = settler;
-        (_deficitHub, _deficitAssetId) = (deficitHub, assetId);
+        (_settled[spoke][reserveId].hub, _settled[spoke][reserveId].assetId) = (deficitHub, assetId);
     }
 
     function deficitSettler(
@@ -69,10 +68,10 @@ contract LiquidationTestRiskModule is AdapterTestRiskModule {
 
     /// @dev The debt reserve as the LiquidationModule's settlement reads it: the Hub and asset ID the test set.
     function getDebtReserve(
-        address,
-        uint256
-    ) external view returns (IRiskModule.DebtReserve memory d) {
-        (d.hub, d.assetId) = (_deficitHub, _deficitAssetId);
+        address spoke,
+        uint256 reserveId
+    ) external view returns (IRiskModule.DebtReserve memory) {
+        return _settled[spoke][reserveId];
     }
 
     function liquidationFeeRecipient(
@@ -86,7 +85,8 @@ contract LiquidationTestRiskModule is AdapterTestRiskModule {
 
 /// @notice The adapter's small Spoke plus Aave's liquidation: below health factor 1 the caller repays up to
 /// `debtToCover` (at most `closeBps` of the debt, like Aave's sizing toward the target), and receives
-/// `repaid · bonusBps / 10,000 / price` collateral units from the Hub. Debt left with no collateral becomes a deficit.
+/// `repaid · bonusBps / 10,000 / price` collateral units from the Hub. Debt left with no collateral becomes a deficit in
+/// every borrowed reserve.
 contract LiquidationTestSpoke is AdapterTestSpoke {
     error Healthy();
 
@@ -154,9 +154,12 @@ contract LiquidationTestSpoke is AdapterTestSpoke {
         debt[user][debtReserveId] = owed - repaid;
         supplied[user][collateralReserveId] = have - seized;
         if (seized != 0) HUB.pay(underlyingOf[collateralReserveId], msg.sender, seized);
-        if (have == seized && owed > repaid) {
-            deficit[debtReserveId] += owed - repaid;
-            debt[user][debtReserveId] = 0;
+        if (have == seized) {
+            for (uint256 i; i < _debtReserves.length; ++i) {
+                uint256 id = _debtReserves[i];
+                deficit[id] += debt[user][id];
+                debt[user][id] = 0;
+            }
         }
     }
 }

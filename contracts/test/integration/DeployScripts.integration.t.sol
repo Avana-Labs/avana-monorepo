@@ -317,6 +317,11 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
             AvanaRoles.GOVERNANCE_ROLE,
             "listPool takes the governance role"
         );
+        assertEq(
+            manager.getTargetFunctionRole(address(rm), IRiskModule.setDeficitSettler.selector),
+            AvanaRoles.GOVERNANCE_ROLE,
+            "setDeficitSettler takes the governance role"
+        );
         (bool steward,) = manager.canCall(riskSteward, address(rm), IRiskModule.listPool.selector);
         assertFalse(steward, "the risk steward cannot list");
     }

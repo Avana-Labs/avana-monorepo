@@ -115,6 +115,7 @@ contract AdapterTestSpoke {
     mapping(address user => mapping(uint256 reserveId => bool on)) public usingAsCollateral;
     mapping(address user => uint256[] reserveIds) internal _collaterals;
     uint256[] internal _debtReserves;
+    uint256 public getReserveCount;
     uint256 public supplyCap = type(uint256).max;
     mapping(uint256 reserveId => bool on) public receiveSharesEnabled;
     /// @dev Units lost on each supply, like share rounding.
@@ -138,6 +139,7 @@ contract AdapterTestSpoke {
         collateralPrice[reserveId] = price;
         cfBps[reserveId] = cf;
         if (price == 0) _debtReserves.push(reserveId);
+        if (reserveId >= getReserveCount) getReserveCount = reserveId + 1;
     }
 
     function setManagerActive(
@@ -291,12 +293,23 @@ contract AdapterTestSpoke {
         return debt[user][reserveId];
     }
 
-    /// @notice The health factor (18 decimals): borrowing power over debt; the largest value with no debt.
+    function getUserReserveStatus(
+        uint256 reserveId,
+        address user
+    ) external view returns (bool, bool) {
+        return (usingAsCollateral[user][reserveId], debt[user][reserveId] != 0);
+    }
+
+    /// @notice The health factor (18 decimals): borrowing power over debt, the largest value with no debt; and the
+    /// number of reserves borrowed.
     function getUserAccountData(
         address user
     ) external view returns (IAaveV4Spoke.UserAccountData memory d) {
         (uint256 power, uint256 owed) = headroom(user);
         d.healthFactor = owed == 0 ? type(uint256).max : power * 1e18 / owed;
+        for (uint256 i; i < _debtReserves.length; ++i) {
+            if (debt[user][_debtReserves[i]] != 0) ++d.borrowCount;
+        }
     }
 
     /// @notice Borrowing power left, in debt base units.

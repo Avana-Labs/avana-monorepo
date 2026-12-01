@@ -133,7 +133,7 @@ library AvanaAccess {
 
     /// @notice Every other RiskModule setter, listing and registration. The governance role (4 to 5 days).
     function riskModuleGovernanceSelectors() internal pure returns (bytes4[] memory s) {
-        s = new bytes4[](8);
+        s = new bytes4[](9);
         s[0] = IRiskModule.registerSpoke.selector;
         s[1] = IRiskModule.setSpokeWidth.selector;
         s[2] = IRiskModule.listPool.selector;
@@ -142,6 +142,7 @@ library AvanaAccess {
         s[5] = IRiskModule.setFee.selector;
         s[6] = IRiskModule.addKeeper.selector;
         s[7] = IRiskModule.setLiquidationFeeRecipient.selector;
+        s[8] = IRiskModule.setDeficitSettler.selector;
     }
 
     function _uintToString(

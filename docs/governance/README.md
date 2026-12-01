@@ -18,7 +18,7 @@ The sources are the code: the role ids in [`contracts/src/AvanaRoles.sol`](../..
 |---|---|---|---|
 | `ADMIN_ROLE` (0) | Aave governance executor (`03_DeployAvana`, which then renounces the deployer's admin) | 0 | Every AccessManager admin call: `grantRole`, `revokeRole`, `setTargetFunctionRole`, `setTargetClosed`, `labelRole`. As the default guardian of every role it can `cancel` any scheduled call |
 | `AVANA_TIGHTEN_ROLE` (1) | Governance Safe; Joint Configuration Safe, the risk steward (`03_DeployAvana`) | 12 hours for the governance Safe; 0 for the Joint Configuration Safe | `RiskModule.removeDebtReserve`, `RiskModule.removeKeeper` |
-| `AVANA_GOVERNANCE_ROLE` (2) | Governance Safe (`03_DeployAvana`) | The config's `timelockNormalDelay` when it lies between 4 and 5 days, else 4 days | `RiskModule.registerSpoke`, `setSpokeWidth`, `listPool`, `activateMarket`, `setDebtReserve`, `setFee`, `addKeeper` |
+| `AVANA_GOVERNANCE_ROLE` (2) | Governance Safe (`03_DeployAvana`) | The config's `timelockNormalDelay` when it lies between 4 and 5 days, else 4 days | `RiskModule.registerSpoke`, `setSpokeWidth`, `listPool`, `activateMarket`, `setDebtReserve`, `setFee`, `addKeeper`, `setLiquidationFeeRecipient`, `setDeficitSettler` |
 | Core roles `AVANA_I<n>_*_ROLE` | The integration's RiskModule (`LPVault.listMarket`), AaveAdapter (the LPVault's user flows, vault-token `mint` and `addValidProxy`), LiquidationModule (`LPVault.unwind`), AaveAdapter and LiquidationModule (vault-token `burn`) | 0 | Contract-to-contract calls only |
 
 The deployment AIP (`06_AaveDeploymentPayload`) also moves the SpokeConfigurator's one-way `freezeReserve` and `pauseReserve` to `AVANA_RESERVE_GUARDIAN_ROLE` (config `aavePayload.guardianRole`), held by the Aave Protocol Guardian and by every holder of the SpokeConfigurator Domain Admin role, so the DAO keeps both ([`AaveGuardianRole.sol`](../../contracts/script/deploy/lib/AaveGuardianRole.sol)).
@@ -60,7 +60,7 @@ Every Avana setting is a RiskModule setter ([parameters.md](parameters.md)):
 
 1. **Propose.** Avana Labs or the Aave DAO's risk service providers publish the change and its reason in the forum, with the current and new values.
 2. **Build.** A script writes `operation-<name>.json`: the calls, their role and delay, and the `schedule` calldata.
-3. **Schedule.** The governance Safe schedules it. `setFee`, `setSpokeWidth`, `setDebtReserve`, `registerSpoke` and `addKeeper` wait the governance delay (4 to 5 days); `removeDebtReserve` and `removeKeeper` wait 12 hours.
+3. **Schedule.** The governance Safe schedules it. `setFee`, `setSpokeWidth`, `setDebtReserve`, `registerSpoke`, `addKeeper`, `setLiquidationFeeRecipient` and `setDeficitSettler` wait the governance delay (4 to 5 days); `removeDebtReserve` and `removeKeeper` wait 12 hours.
 4. **Review and execute** as above.
 
 A risk reduction that cannot wait 12 hours goes to the Joint Configuration Safe, which removes a debt reserve or a keeper at once. Aave-side values (collateral factors, caps, bonuses, rate curves, freezes) change only through Aave governance.
@@ -153,7 +153,7 @@ Every authority that can act on Avana, what it can do, with what delay, and who 
 
 **Holds:** `AVANA_GOVERNANCE_ROLE` at the governance delay (4 to 5 days) and `AVANA_TIGHTEN_ROLE` at 12 hours on Avana's AccessManager.
 
-**Can do:** schedule and then execute `registerSpoke`, `setSpokeWidth`, `listPool`, `activateMarket`, `setDebtReserve`, `setFee`, `addKeeper` (governance delay), and `removeDebtReserve`, `removeKeeper` (12 hours); cancel its own scheduled calls.
+**Can do:** schedule and then execute `registerSpoke`, `setSpokeWidth`, `listPool`, `activateMarket`, `setDebtReserve`, `setFee`, `addKeeper`, `setLiquidationFeeRecipient`, `setDeficitSettler` (governance delay), and `removeDebtReserve`, `removeKeeper` (12 hours); cancel its own scheduled calls.
 
 **Cannot do:** act without the delay, grant roles, close a target or touch any Aave setting. It is not the AccessManager's admin.
 

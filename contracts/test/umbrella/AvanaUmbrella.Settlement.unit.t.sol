@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {IAvanaUmbrella} from "../../src/umbrella/interfaces/IAvanaUmbrella.sol";
+import {IUmbrellaBase} from "../../src/umbrella/interfaces/IUmbrellaBase.sol";
 import {IUmbrellaConfigurationV4} from "../../src/umbrella/interfaces/IUmbrellaConfigurationV4.sol";
 import {UmbrellaSpokeBaseTest} from "./utils/AvanaUmbrellaBase.sol";
 import {MockTokenizationSpoke} from "./utils/mocks/MockTokenizationSpoke.sol";
@@ -165,6 +166,24 @@ contract AvanaUmbrellaSettlementTest is UmbrellaSpokeBaseTest {
         assertEq(hub.getSpokeDeficit(ASSET_6_DECIMALS, spokeA), 0);
         assertEq(umbrella.getDeficitOffset(address(hub), ASSET_6_DECIMALS, spokeA), 0);
         assertEq(umbrella.getEscrowShares(address(hub), ASSET_6_DECIMALS), 0);
+    }
+
+    function test_escrowNeverCoversARemovedSpokesOffset() public {
+        _cover(address(assetStake), 0);
+        _fundEscrow(address(hub), ASSET_6_DECIMALS, 1000 * 1e6);
+        vm.startPrank(defaultAdmin);
+        umbrella.setDeficitOffset(address(hub), ASSET_6_DECIMALS, spokeA, 1000 * 1e6);
+        umbrella.removeCoveredSpokes(_coverages(address(hub), ASSET_6_DECIMALS, spokeA));
+        vm.stopPrank();
+        hub.addSpokeDeficit(ASSET_6_DECIMALS, spokeA, 500 * 1e6);
+
+        IAvanaUmbrella.Settlement memory s = umbrella.settle(address(hub), ASSET_6_DECIMALS, spokeA);
+        assertEq(s.offsetCovered + s.slashed + s.pendingCovered, 0, "removed Spoke");
+        vm.expectRevert(IUmbrellaBase.ZeroDeficitToCover.selector);
+        umbrella.coverDeficitOffsetFromEscrow(address(hub), ASSET_6_DECIMALS, spokeA, type(uint256).max);
+
+        assertEq(umbrella.getEscrowAssets(address(hub), ASSET_6_DECIMALS), 1000 * 1e6, "escrow kept");
+        assertEq(hub.getSpokeDeficit(ASSET_6_DECIMALS, spokeA), 500 * 1e6);
     }
 
     // ─── Escrow ───

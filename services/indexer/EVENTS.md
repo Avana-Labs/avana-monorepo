@@ -79,6 +79,7 @@ Vault tokens are followed from the manifest (`VaultTokenListed`) and from every 
 | LiquidationModule | `FeePaid(address account idx, uint256 marketId idx, address recipient idx, uint256 units, uint256 fee0, uint256 fee1)` | the same transaction's `liquidation` row (fee) | C M |
 | FlashLiquidator | `FlashLiquidated(address account idx, uint256 marketId idx, address asset idx, uint256 flashAmount, uint256 premium, uint256 debtRepaid, uint256 topUp, uint256 profit)` | the same transaction's `liquidation` row (flash loan, premium, top-up, profit) | B M |
 | LiquidationModule | `DeficitSettlementFailed(address spoke idx, uint256 debtReserveId idx, address settler idx)` | log | M |
+| LiquidationModule | `RemainderPaid(address account idx, uint256 marketId idx, address recipient idx, uint256 credit, uint256 amount0, uint256 amount1)` | log | M |
 | FlashloanRepay | `RepaidWithCollateral(address wallet idx, bytes32 positionKey idx, address asset idx, uint256 repaid, uint256 premium, uint128 liquidity)` | `collateral_repay` | C |
 
 Liquidation is in kind: the liquidator receives both pool tokens. A `FeePaid` or `FlashLiquidated` without the `Liquidated` before it in the same transaction stops the indexer. Repay with collateral (partial or full) is one `allowWithdraw` to the FlashloanRepay: its log sits beside the Adapter's `WithdrawAllowed`, `Repaid` and `Withdrawn` in one transaction.

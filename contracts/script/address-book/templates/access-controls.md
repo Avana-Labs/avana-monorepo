@@ -36,7 +36,7 @@ Delay is the holder's execution delay: a call by a holder with a delay is schedu
 | Role | Id | Held by | Functions | Delay | Source |
 | --- | --- | --- | --- | --- | --- |
 | `ADMIN_ROLE` | 0 | Aave governance executor | Every admin function of the AccessManager (`grantRole`, `revokeRole`, `setTargetFunctionRole`, `labelRole`, `setRoleGuardian` and the rest); as the default guardian of every role, `cancel` of any scheduled call | None | `AvanaRoles.sol`, `03_DeployAvana.s.sol` `_configureRoles` |
-| `AVANA_GOVERNANCE_ROLE` | 2 | Governance Safe | RiskModule `registerSpoke`, `setSpokeWidth`, `listPool`, `activateMarket`, `setDebtReserve`, `setFee`, `addKeeper` | Governance delay, 4 to 5 days | `AvanaAccess.sol` `riskModuleGovernanceSelectors` |
+| `AVANA_GOVERNANCE_ROLE` | 2 | Governance Safe | RiskModule `registerSpoke`, `setSpokeWidth`, `listPool`, `activateMarket`, `setDebtReserve`, `setFee`, `addKeeper`, `setLiquidationFeeRecipient`, `setDeficitSettler` | Governance delay, 4 to 5 days | `AvanaAccess.sol` `riskModuleGovernanceSelectors` |
 | `AVANA_TIGHTEN_ROLE` | 1 | Governance Safe; Joint Configuration Safe | RiskModule `removeDebtReserve`, `removeKeeper` | 12 hours for the governance Safe; none for the Joint Configuration Safe | `AvanaAccess.sol` `riskModuleTightenSelectors`, `TIGHTEN_DELAY` |
 | `AVANA_I<n>_RISK_MODULE_ROLE` | 100·n + 1 | Integration n's RiskModule | LPVault `listMarket` | None | `AvanaAccess.sol` `coreRole`, `lpVaultRiskSelectors` |
 | `AVANA_I<n>_ADAPTER_ROLE` | 100·n + 2 | Integration n's AaveAdapter | LPVault `pledge`, `addLiquidity`, `removeLiquidity`, `release`, `collectFees`; each of its vault tokens' `mint` and `addValidProxy` | None | `AvanaAccess.sol` `lpVaultAdapterSelectors`, `vaultTokenAdapterSelectors` |
