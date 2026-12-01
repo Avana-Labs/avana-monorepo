@@ -4,13 +4,12 @@
 // queries under the names the app calls; `detailHydration` batches them per page.
 
 import type { QueryCtx } from "./_generated/server";
-import { type Values, combineSources, filledBuckets } from "./lib/charts.ts";
 import { aboutContractRows } from "./lib/aboutContracts.ts";
 import { chainMarketKey, chainSlug, liquidationBonusBps, marketKey } from "./lib/format.ts";
 import { hubAssetKey, interestRateModel, marketAllocation, poolBorrowables, headlineReserve } from "./lib/pages.ts";
-import { assetRiskParameters, atRisk, cashflow, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
+import { assetRiskParameters, atRisk, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
 import type { ChangelogRow, ContractAddressRow, PageScope } from "./lib/uiTypes.ts";
-import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, scopePoints, seriesNow, sliceOf, symbolOf } from "./model.ts";
+import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, seriesNow, sliceOf, symbolOf } from "./model.ts";
 import { liquidationTotals } from "./lib/rollups.ts";
 import { liquidationPricing } from "./rollups.ts";
 import type { HubAssetDoc, MarketDoc, SpokeReserveDoc } from "./model.ts";
@@ -259,25 +258,6 @@ export async function readLiquidationRisk(ctx: QueryCtx, w: World, slug: string)
   const risk = atRisk(positions, m.collateralFactorBps);
   const day = new Date(now).toISOString().slice(0, 10);
   return liquidationRisk(slug, day, { ...window(now - 86_400_000, now), ...risk }, { ...window(now - 2 * 86_400_000, now - 86_400_000), ...risk });
-}
-
-/** Interest cashflow over 12 months: of a Hub asset (Lend), of one Spoke's draw (Borrow asset). */
-export async function readCashflow(ctx: QueryCtx, w: World, scope: "lend" | "asset", slug: string) {
-  const row = bySlug(w, scope, slug);
-  if (!row) return null;
-  const asset = scope === "lend" ? (row as HubAssetDoc) : w.assetsByKey.get(hubAssetKey(row as SpokeReserveDoc));
-  if (!asset) return null;
-  const now = await seriesNow(ctx, asset.chainId);
-  const from = now - 365 * 86_400;
-  const hubDays = filledBuckets("hubAsset", combineSources("hubAsset", await scopePoints(ctx, "hubAsset", hubAssetKey(asset), "day", from - 86_400)), from, now, "day");
-  let owedByDay: Map<number, Values> | null = null;
-  if (scope === "asset") {
-    const r = row as SpokeReserveDoc;
-    const slice = await scopePoints(ctx, "hubAssetSpoke", `${hubAssetKey(asset)}:${r.spoke}`, "day", from - 86_400);
-    owedByDay = new Map(filledBuckets("hubAssetSpoke", combineSources("hubAssetSpoke", slice), from, now, "day").map((d) => [d.t, d.values]));
-  }
-  const days = hubDays.map((d) => ({ t: d.t, hub: d.values, ...(owedByDay ? { owed: owedByDay.get(d.t)?.owed ?? "0" } : {}) }));
-  return cashflow(days, asset.decimals, asset.liquidityFeeBps);
 }
 
 /** The About card's contract slots of a page (lib/aboutContracts.ts), linked to the explorer of the page's chain. */

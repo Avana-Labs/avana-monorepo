@@ -24,7 +24,7 @@ Indexed parameters are marked `idx`. `MarketKind`: FullRange 0, CustomRange 1.
 | `DebtReserveSet(address spoke idx, uint256 reserveId idx, address hub, address asset)` | `debt_reserve` | C M |
 | `DebtReserveRemoved(address spoke idx, uint256 reserveId idx)` | `debt_reserve.listed = false` | C M |
 | `KeeperAdded(address keeper idx)`, `KeeperRemoved(address keeper idx)` | `keeper` | B M |
-| `SpokeRegistered`, `SpokeWidthSet`, `FeeSet` | log | M |
+| `SpokeRegistered`, `SpokeWidthSet`, `FeeSet`, `DeficitSettlerSet`, `LiquidationFeeRecipientSet` | log | M |
 
 Each pool listed gets two markets: **Full range** (exact full-range ticks) and **Custom range** (positions inside the band: Stable ±1 %, Correlated ±5 %, Volatile 0.345x–2.898x). Both have the same LTV, and a band is fixed for life. `MarketListed` is emitted for both markets before their `PoolListed`.
 
@@ -78,6 +78,7 @@ Vault tokens are followed from the manifest (`VaultTokenListed`) and from every 
 | LiquidationModule | `Liquidated(address account idx, uint256 marketId idx, address liquidator idx, uint256 debtReserveId, uint256 debtRepaid, uint256 seized, uint256 creditUnwound, uint256 amount0, uint256 amount1)` | `liquidation` | B C M |
 | LiquidationModule | `FeePaid(address account idx, uint256 marketId idx, address recipient idx, uint256 units, uint256 fee0, uint256 fee1)` | the same transaction's `liquidation` row (fee) | C M |
 | FlashLiquidator | `FlashLiquidated(address account idx, uint256 marketId idx, address asset idx, uint256 flashAmount, uint256 premium, uint256 debtRepaid, uint256 topUp, uint256 profit)` | the same transaction's `liquidation` row (flash loan, premium, top-up, profit) | B M |
+| LiquidationModule | `DeficitSettlementFailed(address spoke idx, uint256 debtReserveId idx, address settler idx)` | log | M |
 | FlashloanRepay | `RepaidWithCollateral(address wallet idx, bytes32 positionKey idx, address asset idx, uint256 repaid, uint256 premium, uint128 liquidity)` | `collateral_repay` | C |
 
 Liquidation is in kind: the liquidator receives both pool tokens. A `FeePaid` or `FlashLiquidated` without the `Liquidated` before it in the same transaction stops the indexer. Repay with collateral (partial or full) is one `allowWithdraw` to the FlashloanRepay: its log sits beside the Adapter's `WithdrawAllowed`, `Repaid` and `Withdrawn` in one transaction.

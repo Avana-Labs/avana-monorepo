@@ -228,12 +228,6 @@ export interface PoolBorrowable {
   readonly moreFrom: string | null;
 }
 
-export interface Cashflow {
-  readonly bars: readonly DaySeries[];
-  readonly periodLabel: string;
-  readonly rows: readonly { readonly label: string; readonly reported: string; readonly highlighted?: boolean }[];
-}
-
 export interface ContractAddressRow {
   readonly slug: string;
   readonly salt: string;

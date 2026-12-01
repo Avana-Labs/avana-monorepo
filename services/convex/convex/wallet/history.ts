@@ -145,7 +145,8 @@ export const older = action({
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     if (before !== undefined && !/^\d+$/.test(before)) throw new Error("before is a decimal block number");
     const w = wallet.toLowerCase();
-    if (!(await ctx.runMutation(internal.wallet.history.hit, { scope: basis && !rows ? "basis" : "history", wallet: w }))) return { status: "rateLimited" };
+    const charge = (scope: "history" | "basis") => ctx.runMutation(internal.wallet.history.hit, { scope, wallet: w });
+    if ((basis && !rows && !(await charge("basis"))) || !(await charge("history"))) return { status: "rateLimited" };
     if (!(await ctx.runQuery(internal.ingest.apply.state, { chainId })).deployment) throw new Error(`chain ${chainId} is not served`);
 
     let page: HistoryPage;

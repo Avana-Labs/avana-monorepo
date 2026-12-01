@@ -6,9 +6,8 @@
 // collateral risk and caps.
 
 import { type HubAssetRow, type HubAssetSpokeRow, type MarketRow, type SpokeReserveRow, MAX_SPOKE_CAP, bpsToPct, capRoom, marketBorrowRateRay, rayToApyPct, rayToAprPct, spokeHeadroom, tokens, usd } from "@avana/services-common/views";
-import { type Values } from "./charts.ts";
 import { compactUsd, liquidationBonusBps, pct } from "./format.ts";
-import type { Cashflow, LiquidationRisk, PageRisk, RiskAssessment, RiskLevel, RiskParameters } from "./uiTypes.ts";
+import type { LiquidationRisk, PageRisk, RiskAssessment, RiskLevel, RiskParameters } from "./uiTypes.ts";
 
 /** The vault-token reserve's state on its Spoke: a depegged Stable or Correlated market is frozen (depeg = freeze). */
 const reserveState = (m: Pick<MarketRow, "paused" | "frozen">) => (m.paused ? "Paused" : m.frozen ? "Frozen" : "Open");
@@ -279,43 +278,6 @@ export function liquidationRisk(slug: string, day: string, last: LiquidationWind
       stat("collateralAtRisk", "Collateral at risk", last.collateralAtRiskUsd, prior.collateralAtRiskUsd, "usd"),
       stat("walletsAtRisk", "Wallets at risk", last.walletsAtRisk, prior.walletsAtRisk, "number"),
       stat("badDebt", "Bad debt", last.badDebtUsd, prior.badDebtUsd, "usd"),
-    ],
-  };
-}
-
-/** Days the cashflow rows total. */
-export const CASHFLOW_ROW_DAYS = 90;
-
-/**
- * Interest paid from daily Hub samples: each day's owed amount × that day's drawn rate / 365, valued at that day's
- * price. Lenders receive it less the reserve factor; the Hub keeps the rest. A Spoke's cashflow uses its own owed
- * amount, so the Spokes' cashflows add up to the Hub's. The bars cover every day given (12 months); the rows are the
- * last 90 days, the period the card's 1D / 30D / 90D columns are scaled from.
- */
-export function cashflow(days: readonly { t: number; hub: Values; owed?: string }[], decimals: number, liquidityFeeBps: number): Cashflow {
-  const monthly = new Map<string, number>();
-  const rowsFrom = (days.at(-1)?.t ?? 0) - CASHFLOW_ROW_DAYS * 86_400;
-  let interest = 0;
-  for (const d of days) {
-    const owed = d.owed ?? d.hub.owed ?? "0";
-    const rateApr = rayToAprPct(d.hub.drawnRateRay ?? "0") / 100;
-    const value = (usd(owed, decimals, d.hub.priceUsd8 ?? "0") * rateApr) / 365;
-    if (d.t > rowsFrom) interest += value;
-    const month = new Date(d.t * 1000).toISOString().slice(0, 7) + "-01";
-    monthly.set(month, (monthly.get(month) ?? 0) + value);
-  }
-  const fee = liquidityFeeBps / 10_000;
-  const months = [...monthly.keys()].sort();
-  return {
-    bars: [
-      { id: "interest", label: "Interest", points: months.map((t) => ({ t, v: monthly.get(t)! })) },
-      { id: "rewards", label: "Rewards", points: months.map((t) => ({ t, v: 0 })) },
-    ],
-    periodLabel: "Last 12 months",
-    rows: [
-      { label: "Interest paid by borrowers", reported: compactUsd(interest) },
-      { label: "Net to suppliers", reported: compactUsd(interest * (1 - fee)), highlighted: true },
-      { label: "Reserve (to the Hub)", reported: compactUsd(interest * fee) },
     ],
   };
 }

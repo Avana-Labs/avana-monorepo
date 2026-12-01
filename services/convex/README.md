@@ -106,10 +106,10 @@ The app builds the transfer with the same function (`lib/fees.ts`), so the amoun
 | Screen | Queries |
 |---|---|
 | Lend list | `markets.listLendMarketSnapshots`, `prices.getPriceSnapshot` |
-| Lend page | `detailHydration.getLendDetail`, `markets.getQuickStats`, `markets.getLendHeroSeries`, `lend.cashflow.getBreakdown`, `markets.getRecentTransactions`, `hubAssets.allocation` |
+| Lend page | `detailHydration.getLendDetail`, `markets.getQuickStats`, `markets.getLendHeroSeries`, `markets.getRecentTransactions`, `hubAssets.allocation` |
 | Borrow list | `markets.listBorrowMarketSnapshots` (pool rows: markets; asset rows: CDP debt reserves) |
 | Borrow pool page | `detailHydration.getBorrowPoolDetail`, `markets.getQuickStats`, `markets.getPoolHeroSeries`, `borrow.liquidationRisk.getLiquidationRisk` |
-| Borrow asset page | `detailHydration.getBorrowAssetDetail`, `markets.getQuickStats`, `markets.getAssetHeroSeries`, `borrow.cashflow.getBreakdownForAsset`, `spokeReserves.byMarket` |
+| Borrow asset page | `detailHydration.getBorrowAssetDetail`, `markets.getQuickStats`, `markets.getAssetHeroSeries`, `spokeReserves.byMarket` |
 | Action pages | `frontendFee.quote`, `frontendFee.getConfig` |
 | Dashboard | `wallet.positions.listForWallet` (accounts and last samples); balances are read live |
 

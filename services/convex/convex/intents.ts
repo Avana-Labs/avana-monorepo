@@ -144,11 +144,6 @@ function indexedEvent(ctx: QueryCtx, chainId: number, txHash: string, wallet: st
   ).first();
 }
 
-export const isIndexed = internalQuery({
-  args: { chainId: v.number(), txHash: v.string(), wallet: v.string() },
-  handler: async (ctx, { chainId, txHash, wallet }) => (await indexedEvent(ctx, chainId, txHash, wallet)) !== null,
-});
-
 export const apply = internalMutation({
   args: {
     id: v.id("intents"),

@@ -72,17 +72,6 @@ describe("intents", () => {
     expect(await t.run((ctx) => ctx.db.query("rewardEvents").collect())).toEqual([]);
   });
 
-  test("indexed attribution requires the same wallet and chain", async () => {
-    const t = convexTest(schema, modules);
-    await t.run((ctx) => ctx.db.insert("ingestedLogs", {
-      key: "own-log", chainId: 1, kind: "AaveAdapter.Borrowed", blockNumber: "123",
-      blockHash: TX, txHash: TX, logIndex: 0, address: OTHER, at: Date.now(), args: {}, wallet: WALLET,
-    }));
-    expect(await t.query(internal.intents.isIndexed, { chainId: 1, txHash: TX, wallet: WALLET })).toBe(true);
-    expect(await t.query(internal.intents.isIndexed, { chainId: 1, txHash: TX, wallet: OTHER })).toBe(false);
-    expect(await t.query(internal.intents.isIndexed, { chainId: 8453, txHash: TX, wallet: WALLET })).toBe(false);
-  });
-
   test("a finalized activity event settles the Dashboard status before the receipt tracker runs", async () => {
     const t = convexTest(schema, modules);
     await served(t);
@@ -158,6 +147,19 @@ describe("wallet read limits", () => {
     await expect(me.action(api.wallet.history.older, { chainId: 1, wallet: WALLET })).rejects.toThrow(/not served/);
     expect(await me.action(api.wallet.backfill.run, { wallet: WALLET })).toEqual({ status: "done" });
     expect(await me.action(api.wallet.backfill.run, { wallet: WALLET })).toEqual({ status: "rateLimited" });
+    await expect(me.action(api.wallet.history.older, { chainId: 1, wallet: WALLET })).rejects.toThrow(/not served/);
+  });
+
+  test("a basis read is charged to the history budget as well as its own", async () => {
+    const t = convexTest(schema, modules);
+    await t.run((ctx) => ctx.db.insert("rateLimitBuckets", { key: `wallet-read:history:${WALLET}`, count: 1_000, resetAt: Date.now() + 60_000 }));
+    const me = t.withIdentity({ subject: WALLET });
+    expect(await me.action(api.wallet.history.older, { chainId: 1, wallet: WALLET, basis: true })).toEqual({ status: "rateLimited" });
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("rateLimitBuckets").collect()) await ctx.db.delete(row._id);
+      await ctx.db.insert("rateLimitBuckets", { key: `wallet-read:basis:${WALLET}`, count: 1_000, resetAt: Date.now() + 60_000 });
+    });
+    expect(await me.action(api.wallet.history.older, { chainId: 1, wallet: WALLET, basis: true })).toEqual({ status: "rateLimited" });
     await expect(me.action(api.wallet.history.older, { chainId: 1, wallet: WALLET })).rejects.toThrow(/not served/);
   });
 });

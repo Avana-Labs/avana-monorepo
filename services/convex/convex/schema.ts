@@ -765,7 +765,6 @@ export default defineSchema({
     checkedAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_tx", ["chainId", "txHash"])
     .index("by_wallet_tx", ["wallet", "chainId", "txHash"])
     .index("by_wallet", ["wallet", "submittedAt"])
     .index("by_open", ["chainId", "open", "checkedAt"]),

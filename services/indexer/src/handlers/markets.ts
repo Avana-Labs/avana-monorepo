@@ -104,4 +104,4 @@ for (const [name, active] of [["KeeperAdded", true], ["KeeperRemoved", false]] a
   });
 }
 
-logOnly("RiskModule", ["SpokeRegistered", "SpokeWidthSet", "FeeSet"]);
+logOnly("RiskModule", ["SpokeRegistered", "SpokeWidthSet", "FeeSet", "DeficitSettlerSet", "LiquidationFeeRecipientSet"]);
