@@ -36,17 +36,6 @@ function loopCategoryLabel(t: Translate, category: LoopCategory) {
   }
 }
 
-function loopCategoryDescription(t: Translate, category: LoopCategory) {
-  switch (category) {
-    case "stable":
-      return t("A stable-pair LP as collateral, borrowing GHO.")
-    case "blue-chip":
-      return t("An ETH or BTC pair LP as collateral, borrowing GHO.")
-    default:
-      return t("A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.")
-  }
-}
-
 export function isNegativeLoopApy(apy?: string) {
   if (!apy) return false
   const value = Number.parseFloat(apy.replace(/[^0-9.-]/g, ""))
@@ -65,16 +54,16 @@ function searchTextOf(row: LoopRow) {
 
 type ExploreLoopsMarketsTableProps = {
   rows: LoopPageData["rows"]
-  /** Not shown: the category tabs replace the Trending carousel. */
-  trendingSnapshots?: LoopPageData["trendingSnapshots"]
   pageSize: LoopPageData["pageSize"]
+  /** The Featured carousel above carries "How it works"; the table shows it only without one. */
+  showHowItWorks?: boolean
 }
 
 /**
  * The Loop markets: one table under category tabs (All, Stable, Blue-chip, Smart), with search and a chain filter on
  * the right. Each row links to the market's page, where the user loops.
  */
-export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarketsTableProps) {
+export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true }: ExploreLoopsMarketsTableProps) {
   const { t } = useTranslation()
   const searchParams = useSearchParams()
   // Deep links can preselect a tab via ?category=.
@@ -192,7 +181,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
           ))}
         </div>
         <div className="flex items-center gap-2">
-          <HowItWorks topic="loop" className="hidden md:inline-flex" />
+          {showHowItWorks ? <HowItWorks topic="loop" className="hidden md:inline-flex" /> : null}
           <label className="relative flex h-9 items-center">
             <span className="sr-only">{t("Search loops")}</span>
             <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
@@ -224,10 +213,6 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
           ) : null}
         </div>
       </div>
-
-      {tab !== "all" ? (
-        <p className="mt-3 text-[14px] text-muted-foreground">{loopCategoryDescription(t, tab)}</p>
-      ) : null}
 
       <div className="mt-5 min-h-[60svh]">
         {sortedRows.length === 0 ? (

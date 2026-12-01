@@ -18,8 +18,10 @@
 // Example: 10,000 USDC borrowed, 2,000 repaid, current debt 8,040 → interest 40. At a 5 % drawn rate and a 20 %
 // risk premium, 8,040 of debt projects 8,040 × 0.05 × 1.2 = 482.4 a year.
 
-import { RAY, marketBorrowRateRay, rayToApyPct } from "@avana/services-common/views";
+import { RAY, marketBorrowRateRay, rayToAprPct, rayToApyPct } from "@avana/services-common/views";
+import type { Values } from "./charts.ts";
 import type { PoolBands } from "./poolBands.ts";
+import { type PoolPricing, lpFeeAprPct } from "./windows.ts";
 
 export const YEAR_SECONDS = 365n * 86_400n;
 
@@ -242,4 +244,68 @@ export function foldNftSeries(buckets: Iterable<Readonly<Record<string, string>>
 /** USD value of a pair of base-unit amounts. */
 export function pairUsd(amounts: readonly [bigint, bigint], decimals: readonly [number, number], priceUsd: readonly [number, number]): number {
   return (Number(amounts[0]) / 10 ** decimals[0]) * priceUsd[0] + (Number(amounts[1]) / 10 ** decimals[1]) * priceUsd[1];
+}
+
+// ---- Rate history ----------------------------------------------------------------------------------------------
+
+/**
+ * One point of a Loop market's rate history: the band's swap-fee APR over the 24 h before `t` (the same window and
+ * formula as the list row's `swapFeeAprPct`) and the market's borrow APR on the debt reserve at `t` (the Hub's drawn
+ * rate with the market's collateral risk, as the Borrow page shows it). The web app combines them into net APY.
+ */
+export interface LoopRatePoint {
+  readonly t: number;
+  readonly swapFeeAprPct: number;
+  readonly borrowAprPct: number;
+}
+
+/** One market's rate history, keyed by its band slug and debt reserve. */
+export interface LoopRateHistory {
+  readonly slug: string;
+  readonly reserveId: string;
+  readonly points: readonly LoopRatePoint[];
+}
+
+const FEE_WINDOW = 86_400;
+
+/** The latest bucket strictly before `t` that carries `metric`. */
+function lastBefore(buckets: ReadonlyMap<number, Values>, t: number, metric: string): Values | undefined {
+  let best: number | undefined;
+  for (const [start, v] of buckets) if (start < t && v[metric] !== undefined && (best === undefined || start > best)) best = start;
+  return best === undefined ? undefined : buckets.get(best);
+}
+
+/**
+ * Rate points every `step` seconds from `from` up to (not including) `now`, read from the stored hourly series of the
+ * pool (`pool`) and of the debt's Hub asset (`debt`). A point is emitted only where both series are known: the pool has
+ * a swap state and buckets back to the start of its 24 h window, and the Hub asset has a drawn rate. Nothing is filled
+ * in where the series are missing. Prices are the current ones (`pricing`).
+ */
+export function loopRateHistory(input: {
+  readonly pool: ReadonlyMap<number, Values>;
+  readonly debt: ReadonlyMap<number, Values>;
+  readonly band: { readonly tickLower: number; readonly tickUpper: number };
+  readonly pricing: PoolPricing | null;
+  readonly collateralRiskBps: number;
+  readonly from: number;
+  readonly now: number;
+  readonly step: number;
+}): LoopRatePoint[] {
+  const { pool, debt, band, pricing, collateralRiskBps, from, now, step } = input;
+  if (!pricing || step <= 0) return [];
+  const firstPool = Math.min(...pool.keys());
+  const out: LoopRatePoint[] = [];
+  for (let t = from; t < now; t += step) {
+    if (!(firstPool <= t - FEE_WINDOW)) continue;
+    const state = lastBefore(pool, t, "sqrtPriceX96");
+    const rate = lastBefore(debt, t, "drawnRateRay");
+    if (!state?.sqrtPriceX96 || rate?.drawnRateRay === undefined) continue;
+    const inWindow = [...pool.entries()].filter(([start]) => start >= t - FEE_WINDOW && start < t).map(([, v]) => v);
+    out.push({
+      t,
+      swapFeeAprPct: lpFeeAprPct(inWindow, 1, { sqrtPriceX96: state.sqrtPriceX96, tickLower: band.tickLower, tickUpper: band.tickUpper }, pricing),
+      borrowAprPct: rayToAprPct(marketBorrowRateRay(rate.drawnRateRay, collateralRiskBps)),
+    });
+  }
+  return out;
 }

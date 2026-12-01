@@ -8,8 +8,15 @@ import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { loopMarketsFromRows, parseLoopMarketSlug, type LoopBorrowData } from "./data"
 import { buildLoopMarketDetail, type LoopMarketDetail } from "./detail"
-import { buildLoopPageData, EMPTY_LOOP_PAGE } from "./read-model"
-import type { LoopPageData } from "./types"
+import type { LoopRateHistory } from "@/convex/lib/loop"
+import {
+  buildLoopPageData,
+  EMPTY_LOOP_PAGE,
+  loopQuoteBand,
+  loopRateHistoryKey,
+  selectLoopFeatured,
+} from "./read-model"
+import type { LoopMarket, LoopPageData } from "./types"
 
 /**
  * The Loop list page: one row per (LP market with an approved LoopHook, debt reserve that is one of the pool's tokens).
@@ -22,10 +29,33 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
   try {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     reportServerFetchSuccess("fetchLoopPage", { product: "loop", query: "loop.markets" }, Date.now() - startedAt)
-    return buildLoopPageData(loopMarketsFromRows(rows, borrowFigures(borrow)))
+    const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
+    return buildLoopPageData(markets, await fetchFeaturedRates(client, markets), Math.floor(Date.now() / 1000))
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE
+  }
+}
+
+/**
+ * The stored rate history (`loop.rateHistory`) of the Featured markets, by `loopRateHistoryKey`. Empty when the query
+ * fails; the cards then hold their current Net APY flat (see `loopNetApySeries`).
+ */
+async function fetchFeaturedRates(
+  client: NonNullable<ReturnType<typeof publicConvexClient>>,
+  markets: readonly LoopMarket[],
+): Promise<Map<string, LoopRateHistory["points"]>> {
+  const keys = selectLoopFeatured(markets).flatMap((market) => {
+    const band = loopQuoteBand(market)
+    return band ? [{ slug: band.slug, reserveId: market.debt.reserveId }] : []
+  })
+  if (keys.length === 0) return new Map()
+  try {
+    const history = await client.query(api.loop.rateHistory, { markets: keys })
+    return new Map(history.map((entry) => [loopRateHistoryKey(entry.slug, entry.reserveId), entry.points] as const))
+  } catch (error) {
+    reportServerFetchFailure("fetchLoopFeaturedRates", error, { product: "loop", query: "loop.rateHistory" })
+    return new Map()
   }
 }
 

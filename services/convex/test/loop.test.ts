@@ -7,7 +7,8 @@
 import { describe, expect, it } from "vitest";
 import { RAY } from "@avana/services-common/views";
 import { LOOP_EXECUTION_KINDS, LOOP_POOL_KINDS } from "../convex/lib/loopIngest.ts";
-import { type LoopLedger, accountRateRay, accruedInterest, foldDebt, foldNftSeries, loopCashflow, projectedInterest, swapFeesEarned } from "../convex/lib/loop.ts";
+import { type LoopLedger, accountRateRay, accruedInterest, foldDebt, foldNftSeries, loopCashflow, loopRateHistory, projectedInterest, swapFeesEarned } from "../convex/lib/loop.ts";
+import { lpFeeAprPct } from "../convex/lib/windows.ts";
 
 const USDC = 10n ** 6n;
 const pct = (p: number) => (BigInt(Math.round(p * 1e6)) * RAY) / 100_000_000n; // p % a year as RAY
@@ -105,5 +106,35 @@ describe("event decoding", () => {
     // A hooked pool without a dynamic fee cannot register on chain, and a hookless pool is not a Loop pool.
     expect(registered({ fee: 500, hooks: "0xc0" }, null, "0x1")).toBeNull();
     expect(registered({ fee: 8_388_608, hooks: `0x${"0".repeat(40)}` }, null, "0x1")).toBeNull();
+  });
+});
+
+describe("rate history", () => {
+  const HOUR = 3_600;
+  const Q96 = (2n ** 96n).toString();
+  const stable = { decimals: [6, 6] as const, priceUsd: [1, 1] as const };
+  const band = { tickLower: -10, tickUpper: 10 };
+  const now = 10 * 86_400;
+  const swap = { fees0: "1000000", liquidity: "1000000000000", sqrtPriceX96: Q96 };
+
+  it("reads the 24 h swap-fee APR and the market's borrow APR at each step, from the stored series only", () => {
+    // Hourly pool buckets for the last 4 days; the Hub's drawn rate is 4 % until day 8, then 6 %.
+    const pool = new Map<number, Record<string, string>>();
+    for (let t = now - 4 * 86_400; t < now; t += HOUR) pool.set(t, swap);
+    const debt = new Map([[now - 5 * 86_400, { drawnRateRay: pct(4).toString() }], [8 * 86_400, { drawnRateRay: pct(6).toString() }]]);
+    const points = loopRateHistory({ pool, debt, band, pricing: stable, collateralRiskBps: 2_500, from: now - 7 * 86_400, now, step: 86_400 });
+    // Points start once the pool has 24 h behind them: day 7 (pool from day 6) through day 9.
+    expect(points.map((p) => p.t / 86_400)).toEqual([7, 8, 9]);
+    const dayApr = lpFeeAprPct(Array.from({ length: 24 }, () => swap), 1, { sqrtPriceX96: Q96, ...band }, stable);
+    for (const p of points) expect(p.swapFeeAprPct).toBeCloseTo(dayApr, 9);
+    // 4 % drawn × 1.25 = 5 % before the change; the bucket at day 8 is only seen after it.
+    expect(points.map((p) => Number(p.borrowAprPct.toFixed(6)))).toEqual([5, 5, 7.5]);
+  });
+
+  it("emits nothing without the series", () => {
+    expect(loopRateHistory({ pool: new Map(), debt: new Map(), band, pricing: stable, collateralRiskBps: 0, from: 0, now, step: HOUR })).toEqual([]);
+    const pool = new Map([[now - 3 * 86_400, swap]]);
+    expect(loopRateHistory({ pool, debt: new Map(), band, pricing: stable, collateralRiskBps: 0, from: now - 86_400, now, step: HOUR })).toEqual([]);
+    expect(loopRateHistory({ pool, debt: new Map([[0, { drawnRateRay: "0" }]]), band, pricing: null, collateralRiskBps: 0, from: now - 86_400, now, step: HOUR })).toEqual([]);
   });
 });

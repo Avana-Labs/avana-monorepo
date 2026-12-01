@@ -1,6 +1,15 @@
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
-import type { LoopHeroMetrics, LoopMarket, LoopMarketRow, LoopPageData, LoopTrendingSnapshot } from "./types"
+import type { LoopRateHistory } from "@/convex/lib/loop"
+import { LOOP_CATEGORIES } from "./categories"
+import type {
+  LoopFeaturedMarket,
+  LoopHeroMetrics,
+  LoopMarket,
+  LoopMarketRow,
+  LoopNetApySeries,
+  LoopPageData,
+} from "./types"
 
 export const LOOP_PAGE_SIZE = 12
 
@@ -53,26 +62,74 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
   }
 }
 
-export function buildLoopTrendingSnapshots(markets: readonly LoopMarket[]): LoopTrendingSnapshot[] {
-  return [...markets]
-    .filter((market) => market.status === "active")
-    .sort((a, b) => b.netApyAtMax - a.netApyAtMax)
-    .map((market) => {
-      const maxLeverage = resolveLoopMarketDisplayMaxLeverage(market.maxLeverage)
-      return {
-        marketId: market.id,
-        label: market.pairLabel,
-        href: loopMarketHref(market),
-        maxLeverageLabel: `${maxLeverage.toFixed(2)}x`,
-        apyLabel: pct(market.netApyAtMax),
-        apyPct: market.netApyAtMax * 100,
-        availableLabel: market.availableLiquidityUsd != null ? compactUsd(market.availableLiquidityUsd) : "—",
-        availableUsd: market.availableLiquidityUsd ?? 0,
-        collateralSymbol: market.pairLabel,
-        collateralIconSymbol: loopCollateralIconSymbol(market),
-        borrowSymbol: market.debt.symbol,
-      }
-    })
+export const LOOP_FEATURED_MAX = 6
+
+/** The Featured carousel's markets: the active market with the best Net APY of each category, then the rest by it. */
+export function selectLoopFeatured(markets: readonly LoopMarket[], max = LOOP_FEATURED_MAX): LoopMarket[] {
+  const ranked = markets.filter((market) => market.status === "active").sort((a, b) => b.netApyAtMax - a.netApyAtMax)
+  const leaders = LOOP_CATEGORIES.flatMap(({ id }) => ranked.find((market) => market.category === id) ?? [])
+  return [...leaders, ...ranked.filter((market) => !leaders.includes(market))].slice(0, max)
+}
+
+/** The band a market's row quotes (its leverage and swap-fee APR); the first band when none matches. */
+export function loopQuoteBand(market: Pick<LoopMarket, "bands" | "maxLeverage" | "swapFeeApr">) {
+  return (
+    market.bands.find((band) => band.maxLeverage === market.maxLeverage && band.swapFeeApr === market.swapFeeApr) ??
+    market.bands[0]
+  )
+}
+
+/** Key of a market's rate history: its quoted band's slug and its debt reserve. */
+export const loopRateHistoryKey = (slug: string, reserveId: string) => `${slug}|${reserveId}`
+
+const SEED_DAYS = 7
+const DAY_SECONDS = 86_400
+
+/**
+ * A market's Net APY series (percent): each stored rate point combined with `loopNetApy` at the market's max
+ * leverage, then the current value at `now`. With fewer than two points the current value is held flat over the last
+ * 7 days and the series is marked seeded, so real points replace it as they arrive.
+ */
+export function loopNetApySeries(
+  market: Pick<LoopMarket, "maxLeverage" | "netApyAtMax">,
+  history: LoopRateHistory["points"] | undefined,
+  now: number,
+): LoopNetApySeries {
+  const current = market.netApyAtMax * 100
+  const points = (history ?? [])
+    .filter((point) => point.t < now)
+    .map((point) => ({
+      t: point.t,
+      value: loopNetApy(point.swapFeeAprPct / 100, point.borrowAprPct / 100, market.maxLeverage) * 100,
+    }))
+  points.push({ t: now, value: current })
+  if (points.length >= 2) {
+    return { values: points.map((point) => point.value), timestamps: points.map((point) => point.t), seeded: false }
+  }
+  const timestamps = Array.from({ length: SEED_DAYS + 1 }, (_, index) => now - (SEED_DAYS - index) * DAY_SECONDS)
+  return { values: timestamps.map(() => current), timestamps, seeded: true }
+}
+
+/** The Featured cards, with each market's Net APY series from `rates` (keyed by `loopRateHistoryKey`). */
+export function buildLoopFeatured(
+  markets: readonly LoopMarket[],
+  rates: ReadonlyMap<string, LoopRateHistory["points"]> = new Map(),
+  now = Math.floor(Date.now() / 1000),
+): LoopFeaturedMarket[] {
+  return selectLoopFeatured(markets).map((market) => {
+    const band = loopQuoteBand(market)
+    return {
+      marketId: market.id,
+      href: loopMarketHref(market),
+      category: market.category ?? null,
+      pairLabel: market.pairLabel,
+      token0Symbol: market.token0.symbol,
+      token1Symbol: market.token1.symbol,
+      debtSymbol: market.debt.symbol,
+      netApyPct: market.netApyAtMax * 100,
+      series: loopNetApySeries(market, band ? rates.get(loopRateHistoryKey(band.slug, market.debt.reserveId)) : [], now),
+    }
+  })
 }
 
 export function buildLoopHeroMetrics(markets: readonly LoopMarket[]): LoopHeroMetrics {
@@ -87,12 +144,16 @@ export function buildLoopHeroMetrics(markets: readonly LoopMarket[]): LoopHeroMe
   }
 }
 
-export function buildLoopPageData(markets: readonly LoopMarket[]): LoopPageData {
+export function buildLoopPageData(
+  markets: readonly LoopMarket[],
+  rates?: ReadonlyMap<string, LoopRateHistory["points"]>,
+  now?: number,
+): LoopPageData {
   return {
     markets,
     heroMetrics: buildLoopHeroMetrics(markets),
     rows: markets.map(loopMarketToRow),
-    trendingSnapshots: buildLoopTrendingSnapshots(markets),
+    featured: buildLoopFeatured(markets, rates, now),
     pageSize: LOOP_PAGE_SIZE,
   }
 }

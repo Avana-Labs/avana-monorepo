@@ -152,25 +152,39 @@ export type LoopMarketRow = {
   chainId?: number
 }
 
-export type LoopTrendingSnapshot = {
+/** A Loop market's Net APY at max leverage over time (percent, oldest first), ending at the current value. */
+export type LoopNetApySeries = {
+  values: number[]
+  /** Unix seconds of each value. */
+  timestamps: number[]
+  /**
+   * True while the market has fewer than two points: the line is the current Net APY held flat over the last 7 days,
+   * replaced by the real series as the stored rates arrive.
+   */
+  seeded: boolean
+}
+
+/** A card of the Loop page's Featured carousel. */
+export type LoopFeaturedMarket = {
+  /** The Loop market's id (its page slug). */
   marketId: string
-  label: string
   href: string
-  maxLeverageLabel: string
-  apyLabel: string
-  apyPct: number
-  availableLabel: string
-  availableUsd: number
-  collateralSymbol: string
-  collateralIconSymbol: string
-  borrowSymbol: string
+  category: LoopCategory | null
+  pairLabel: string
+  token0Symbol: string
+  token1Symbol: string
+  debtSymbol: string
+  /** Net APY at max leverage, percent: the table's figure. */
+  netApyPct: number
+  series: LoopNetApySeries
 }
 
 export type LoopPageData = {
   markets: readonly LoopMarket[]
   heroMetrics: LoopHeroMetrics
   rows: readonly LoopMarketRow[]
-  trendingSnapshots: readonly LoopTrendingSnapshot[]
+  /** The Featured carousel: the best market of each category, then the rest by Net APY (at most 6). */
+  featured: readonly LoopFeaturedMarket[]
   pageSize: number
 }
 

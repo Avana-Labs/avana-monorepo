@@ -5,6 +5,7 @@ import { getActiveCurrency, withCurrencySymbol } from "@/app/lib/currency/active
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { lpTokenPriceUsd, type WeightedConstituent } from "@/app/lib/prices/lp-token-price"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
+import { compareBorrowSections } from "@/app/lib/borrow-system/section-order"
 
 /** A DEX (AMM protocol) whose LP positions a CDP Spoke accepts, keyed by its listing slug. */
 export type BorrowDexId = string
@@ -288,7 +289,10 @@ export function spokeForRow(row: Pick<BorrowPoolRow, "spoke" | "spokeLabel" | "d
   }
 }
 
-/** Group rows by DEX, then Spoke, in the order they first appear. */
+/**
+ * Group rows by DEX, then Spoke, in the Borrow section order (`compareBorrowSections`: newest protocol first per DEX,
+ * Stable before Volatile); ties keep the order they first appear.
+ */
 export function groupByDex(rows: BorrowPoolRow[]): DexGroup[] {
   const groups = new Map<string, DexGroup>()
   for (const row of rows) {
@@ -304,7 +308,12 @@ export function groupByDex(rows: BorrowPoolRow[]): DexGroup[] {
     }
     entry.rows.push(row)
   }
-  return [...groups.values()]
+  const ordered = [...groups.values()].map((group) => ({
+    ...group,
+    spokes: [...group.spokes].sort((a, b) => compareBorrowSections(a.spoke.label, b.spoke.label)),
+  }))
+  // A DEX lists where its first (highest-ranked) section does.
+  return ordered.sort((a, b) => compareBorrowSections(a.spokes[0]!.spoke.label, b.spokes[0]!.spoke.label))
 }
 
 /**

@@ -7,7 +7,7 @@
 
 import { convexTest } from "convex-test"
 import { describe, expect, test } from "vitest"
-import { fixtureMarkets } from "@avana/services-common/fixtures"
+import { fixtureHubAsset, fixtureMarkets, fixtureSpokeReserves } from "@avana/services-common/fixtures"
 import { SERIES_SCHEMA_VERSION } from "@avana/services-common/series"
 import schema from "../../convex/schema"
 import { api, internal } from "../../convex/_generated/api"
@@ -143,6 +143,35 @@ describe("loop queries", () => {
     const rewound = await t.query(api.loop.position, { chainId: CHAIN, lpVault: LP_VAULT, positionKey: KEY })
     expect(rewound?.ledger).toMatchObject({ collected: ["0", "0"], debt: [{ reserveId: "1", borrowed: "10000000000", repaid: "0" }] })
     expect(rewound?.cashflow).toBeNull()
+  })
+})
+
+describe("loop rate history", () => {
+  test("read each market's swap-fee and borrow APRs from the stored series, and nothing without them", async () => {
+    const { t } = await setup()
+    await t.mutation(internal.ingest.apply.applySnapshot, { snapshot: { chainId: CHAIN, blockNumber: base.blockNumber, timestamp: 0, hubs: [], hubAssets: [fixtureHubAsset], slices: [], spokeReserves: fixtureSpokeReserves, markets: [{ ...market, tokenPricesUsd8: ["100000000", "100000000"] }] } })
+    const [row] = await t.query(api.loop.markets, {})
+    const reserveId = fixtureSpokeReserves.find((r) => r.spoke === market.spoke)!.reserveId
+    // An unlisted market is left out; a listed one without series has no points (the app then seeds its line).
+    expect(await t.query(api.loop.rateHistory, { markets: [{ slug: "nope", reserveId }, { slug: row!.slug, reserveId }] })).toEqual([{ slug: row!.slug, reserveId, points: [] }])
+
+    const HOUR = 3_600
+    const now = Math.floor(Date.now() / 1000 / HOUR) * HOUR
+    const hubKey = `${CHAIN}:${fixtureHubAsset.hub}:${fixtureHubAsset.assetId}`
+    await t.run(async (ctx) => {
+      for (let at = now - 3 * 86_400; at <= now; at += HOUR) {
+        await ctx.db.insert("series", { chainId: CHAIN, scopeKind: "pool", scopeKey: `${CHAIN}:${POOL_ID}`, resolution: "hour", bucketStart: at, source: "live", blockNumber: "20", values: { sqrtPriceX96: "79228162514264337593543950336", tick: "0", liquidity: "1000000000000", fees0: "1000", fees1: "1000" } })
+      }
+      await ctx.db.insert("series", { chainId: CHAIN, scopeKind: "hubAsset", scopeKey: hubKey, resolution: "day", bucketStart: Math.floor(now / 86_400) * 86_400 - 10 * 86_400, source: "live", blockNumber: "20", values: { drawnRateRay: "40000000000000000000000000" } })
+    })
+    const [history] = await t.query(api.loop.rateHistory, { markets: [{ slug: row!.slug, reserveId }] })
+    // Points start once the pool has a full 24 h behind them, every 6 h; the drawn 4 % carries the market's collateral risk.
+    expect(history!.points.length).toBeGreaterThanOrEqual(7)
+    for (const p of history!.points) {
+      expect(p.t % (6 * HOUR)).toBe(0)
+      expect(p.borrowAprPct).toBeCloseTo(4 * (1 + market.collateralRiskBps / 10_000), 4)
+      expect(p.swapFeeAprPct).toBeGreaterThanOrEqual(0)
+    }
   })
 })
 

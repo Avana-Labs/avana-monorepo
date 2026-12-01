@@ -11,15 +11,11 @@ export type LoopCategory = "stable" | "blue-chip" | "smart"
 /** The debt Loop borrows outside the pool's own tokens; the executor routes it into both tokens. */
 export const LOOP_ROUTED_DEBT_SYMBOL = "GHO"
 
-/** The categories in table order, with their English titles and one-line descriptions (translated at render). */
-export const LOOP_CATEGORIES: ReadonlyArray<{ id: LoopCategory; title: string; description: string }> = [
-  { id: "stable", title: "Stable Loops", description: "A stable-pair LP as collateral, borrowing GHO." },
-  { id: "blue-chip", title: "Blue-chip Loops", description: "An ETH or BTC pair LP as collateral, borrowing GHO." },
-  {
-    id: "smart",
-    title: "Smart Loops",
-    description: "A correlated pair borrowing one of its own tokens, so the debt keeps the collateral's price.",
-  },
+/** The categories in table order, with their English titles (translated at render). */
+export const LOOP_CATEGORIES: ReadonlyArray<{ id: LoopCategory; title: string }> = [
+  { id: "stable", title: "Stable Loops" },
+  { id: "blue-chip", title: "Blue-chip Loops" },
+  { id: "smart", title: "Smart Loops" },
 ]
 
 const family = (symbol: string) => categorizeMarket(symbol)

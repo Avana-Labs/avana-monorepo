@@ -3,6 +3,7 @@
 import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { LoopHero } from "./components/loop-hero"
 import { ExploreLoopsMarketsTable } from "./components/explore-loops-markets-table"
+import { LoopFeatured } from "./components/loop-featured"
 
 export function LoopClient({ pageData }: { pageData: LoopPageData }) {
   // Render the server-provided page data as-is: it already carries the live Convex markets, so the first paint is
@@ -12,10 +13,11 @@ export function LoopClient({ pageData }: { pageData: LoopPageData }) {
       <h1 className="sr-only">Loop markets</h1>
       <div className="mx-auto max-w-[1152px]">
         <LoopHero metrics={pageData.heroMetrics} />
+        <LoopFeatured markets={pageData.featured} />
         <ExploreLoopsMarketsTable
           rows={pageData.rows}
-          trendingSnapshots={pageData.trendingSnapshots}
           pageSize={pageData.pageSize}
+          showHowItWorks={pageData.featured.length === 0}
         />
       </div>
     </main>

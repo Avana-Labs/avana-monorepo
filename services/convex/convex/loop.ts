@@ -9,6 +9,9 @@
 //   loop.positionsForWallet({ wallet })                       → LoopPositionRef[]  the wallet's NFTs in Loop markets.
 //   loop.position({ chainId, lpVault, positionKey, live? })   → LoopPositionView | null  ledger, history, executions,
 //                                                                and the cashflow when the app passes its live reads.
+//   loop.rateHistory({ markets: [{ slug, reserveId }] })      → LoopRateHistory[]  each market's swap-fee APR and
+//                                                                borrow APR over the last 7 days, every 6 h, from the
+//                                                                stored pool and Hub asset series (lib/loop.ts).
 //
 // Swap-fee APRs read the pool series' `fees*`, which hold swap fees only; donations and execution costs are reported
 // beside them as one-off figures and never enter an APR.
@@ -25,9 +28,11 @@ import {
   type LoopLedger,
   type LoopMarketDetail,
   type LoopMarketRow,
+  type LoopRateHistory,
   foldDebt,
   foldNftSeries,
   loopCashflow,
+  loopRateHistory,
   pairUsd,
 } from "./lib/loop.ts";
 import { hubAssetKey } from "./lib/pages.ts";
@@ -35,7 +40,7 @@ import { readPoolBands } from "./lib/poolBands.ts";
 import { lpFeeAprPct } from "./lib/windows.ts";
 import { type MarketDoc, type World, lastPoolState, loadWorld, pool24h, poolPricing, scopePoints, seriesNow, symbolOf } from "./model.ts";
 
-export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow } from "./lib/loop.ts";
+export type { LoopCashflow, LoopExecution, LoopLedger, LoopMarketDetail, LoopMarketRow, LoopRateHistory, LoopRatePoint } from "./lib/loop.ts";
 export type { PoolBand, PoolBands } from "./lib/poolBands.ts";
 
 /** A wallet's NFT in a Loop market. */
@@ -207,6 +212,59 @@ export const market = query({
       recentExecutions: executions.map(executionOf),
       bands,
     };
+  },
+});
+
+const HISTORY_DAYS = 7;
+const HISTORY_STEP = 6 * HOUR;
+
+/**
+ * The Hub asset's hourly buckets from two days before `from`, with its day buckets before that as a fallback for a rate
+ * that has not changed in a while. A day bucket is keyed at its last second, so it never stands for a time inside it.
+ */
+async function debtRateBuckets(ctx: QueryCtx, key: string, from: number): Promise<Map<number, Values>> {
+  const [hourly, daily] = await Promise.all([
+    scopePoints(ctx, "hubAsset", key, "hour", from - 2 * DAY),
+    scopePoints(ctx, "hubAsset", key, "day", from - 90 * DAY),
+  ]);
+  const merged = combineSources("hubAsset", hourly);
+  for (const [start, values] of combineSources("hubAsset", daily)) if (!merged.has(start + DAY - 1)) merged.set(start + DAY - 1, values);
+  return merged;
+}
+
+/**
+ * Rate history of up to 12 Loop markets (band slug + debt reserve) for the Loop page's Featured cards. Markets that are
+ * not listed, or whose reserve is not on the market's Spoke, are left out; a market without stored series has no points.
+ */
+export const rateHistory = query({
+  args: { markets: v.array(v.object({ slug: v.string(), reserveId: v.string() })) },
+  handler: async (ctx, { markets }): Promise<LoopRateHistory[]> => {
+    const w = await loadWorld(ctx);
+    const listed = await loopMarkets(ctx, w);
+    const out: LoopRateHistory[] = [];
+    for (const { slug, reserveId } of markets.slice(0, 12)) {
+      const m = listed.find((entry) => entry.m.slug === slug)?.m;
+      const reserve = m && w.reserves.find((r) => r.chainId === m.chainId && r.spoke === m.spoke && r.reserveId === reserveId);
+      if (!m || !reserve) continue;
+      const now = await seriesNow(ctx, m.chainId);
+      const from = Math.floor(now / HISTORY_STEP) * HISTORY_STEP - HISTORY_DAYS * DAY;
+      const [pool, debt] = await Promise.all([
+        poolBuckets(ctx, m, "hour", from - DAY),
+        debtRateBuckets(ctx, hubAssetKey(reserve), from),
+      ]);
+      const points = loopRateHistory({
+        pool,
+        debt,
+        band: { tickLower: m.bandLower, tickUpper: m.bandUpper },
+        pricing: poolPricing(w, m),
+        collateralRiskBps: m.collateralRiskBps,
+        from,
+        now,
+        step: HISTORY_STEP,
+      });
+      out.push({ slug, reserveId, points });
+    }
+    return out;
   },
 });
 
