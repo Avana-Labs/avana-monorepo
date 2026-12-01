@@ -5,6 +5,8 @@
  * sessions; this hook gives the wallet's tokens and unpledged LP NFTs.
  */
 
+import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { useSandboxWalletBalances } from "@/app/lib/sandbox-mode/wallet-balances"
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
 import { useQuery } from "convex/react"
 import { isAddress, type Address } from "viem"
@@ -78,6 +80,8 @@ export function useConvexProductWalletBalances(
   // `hasConvexClient` is a build-time constant and `guest` is fixed for the caller's lifetime, so every
   // render takes the same branch.
   if (!hasConvexClient || guest) return NO_BALANCES
+  // A Sandbox page is Sandbox for its whole life (switches navigate), so the branch is stable.
+  if (isSandboxPage()) return useSandboxWalletBalances(walletId)
   return useChainWalletBalances(walletId)
 }
 
@@ -98,7 +102,8 @@ const NO_LP_POSITIONS: WalletLpPosition[] = []
  * which cannot be pledged. Undefined while loading; empty for a guest id, without Convex or without an RPC.
  */
 export function useWalletLpPositions(walletId: string | null | undefined): WalletLpPosition[] | undefined {
-  if (!hasConvexClient) return NO_LP_POSITIONS
+  // The Sandbox wallet holds no on-chain LP NFTs.
+  if (!hasConvexClient || isSandboxPage()) return NO_LP_POSITIONS
   // `hasConvexClient` is a build-time constant, so every render takes the same branch.
   const read = useChainWalletRead(walletId)
   return read === null ? NO_LP_POSITIONS : read?.lpPositions

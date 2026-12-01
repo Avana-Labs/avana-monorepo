@@ -38,6 +38,11 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { RewardsPromoContent, RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
 import { MerklRewardsSection } from "@/app/dashboard/_rewards-components/merkl-rewards-section"
+import { useTransactAccess } from "@/app/lib/transact-access"
+import { useReportDashboardReady } from "@/app/lib/network-mode/dashboard-ready"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
+import { DashboardAccessNotice } from "./dashboard-access-notice"
 
 type DashboardPromoTabId = Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow" | "referrals">
 type DashboardAccountTabId = Extract<RewardsPromoTabId, "lend" | "borrow">
@@ -102,6 +107,15 @@ export function DashboardPageClient() {
   const avana = useAvanaSessions()
   const walletId = avana.walletId
   const [activeDashboardTab, setActiveDashboardTab] = useState<DashboardTabId>(() => resolveDashboardTab(searchTab))
+  // A network switch waits on this Dashboard: ready once the wallet's positions are in, or at once
+  // when there is no wallet to read (a guest, or a network this build has no deployment of).
+  const networkMode = useNetworkMode()
+  const access = useTransactAccess()
+  useReportDashboardReady(
+    (avana.borrow.positionsLoaded && avana.lend.positionsLoaded) ||
+      access === "guest" ||
+      (networkMode !== null && !isNetworkModeDeployed(networkMode)),
+  )
 
   useEffect(() => {
     setActiveDashboardTab(resolveDashboardTab(searchTab))
@@ -176,6 +190,7 @@ export function DashboardPageClient() {
 
   return (
     <>
+      <DashboardAccessNotice />
       <div className={detailSectionStackClass}>
         <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
           <div className="min-w-0 pb-8 lg:col-span-2">

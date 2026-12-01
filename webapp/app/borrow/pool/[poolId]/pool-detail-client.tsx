@@ -1,5 +1,6 @@
 "use client"
 
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import * as React from "react"
@@ -72,6 +73,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail, bandSlugs)
+  const sandbox = useIsSandbox()
   const band = usePoolBand(detail, bandSlugs)
   const [increaseOpen, setIncreaseOpen] = React.useState(false)
   const canIncrease = Boolean(authedWallet && (pledgedPositions.length || increaseOpen))
@@ -108,7 +110,8 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
 
               <div className="min-w-0 lg:col-start-1 lg:row-start-2">
                 <PoolHero detail={detail} hideIdentity className="mb-12" />
-                {authedWallet ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
+                {/* Wraps and unwraps real Uniswap v2 LP on chain: not part of the Sandbox. */}
+                {authedWallet && !sandbox ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
 
                 <AboutNewsSection
                   about={about}

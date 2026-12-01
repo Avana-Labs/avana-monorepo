@@ -24,6 +24,7 @@ import {
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
@@ -410,7 +411,7 @@ export function LoopActionPageClient({
     try {
       const reviewedUi = previewUi
       const result = await runActionSubmitFlow({
-        simulated: false,
+        simulated: isSandboxPage(),
         needsAllowance: false,
         timeoutMs: 0,
         onStage: setStage,

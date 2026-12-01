@@ -7,6 +7,8 @@ import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { useWalletSlotRef } from "@/app/lib/web3/wallet-slots"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import {
   walletButtonClasses,
   walletGradient,
@@ -35,6 +37,7 @@ function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
  */
 export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }) {
   const { active } = useWalletGate()
+  const sandbox = useIsSandbox()
   // Reserve the desktop footprint even between registering the portal and mounting
   // its content. Button widths alone cannot prevent that empty-slot layout shift.
   return (
@@ -42,7 +45,9 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
       data-wallet-control={size}
       className={size === "desktop" ? "inline-flex h-10 w-[152px] shrink-0 items-center justify-center" : "contents"}
     >
-      {IS_DEV_SHORTCUT_MODE ? (
+      {sandbox ? (
+        <SandboxWalletControl size={size} />
+      ) : IS_DEV_SHORTCUT_MODE ? (
         <DevWalletControl size={size} />
       ) : active ? (
         <ConnectedWalletSlot size={size} />
@@ -69,6 +74,25 @@ function DevWalletControl({ size }: { size: WalletControlSize }) {
         style={{ background: walletGradient(address) }}
       />
       <span className="max-w-[110px] truncate font-data tabular-nums">{truncateAddress(address)}</span>
+    </div>
+  )
+}
+
+/**
+ * Sandbox: the tab's simulated wallet, labelled so the active mode stays visible. No wallet SDK,
+ * connection or signature.
+ */
+function SandboxWalletControl({ size }: { size: WalletControlSize }) {
+  const { t } = useTranslation()
+  const { pill } = walletButtonClasses(size)
+  return (
+    <div className={pill} title={t("Simulated wallet. All activity is simulated.")} data-testid="sandbox-wallet">
+      <span
+        aria-hidden
+        className="size-5 shrink-0 rounded-full ring-1 ring-border"
+        style={{ background: walletGradient(SANDBOX_WALLET_ADDRESS) }}
+      />
+      <span className="max-w-[110px] truncate">{t("Sandbox")}</span>
     </div>
   )
 }

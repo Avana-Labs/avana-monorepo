@@ -52,7 +52,7 @@ export type LoopMarketDetail = {
   bands: CollateralBand[]
 }
 
-function visual(symbol: string): LoopTokenVisual {
+export function visual(symbol: string): LoopTokenVisual {
   return {
     symbol,
     shortLabel: formatTokenDisplaySymbol(symbol).slice(0, 4),

@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react"
 import { enabledChainKeys, defaultChainKey, type ChainKey } from "@/app/lib/chains"
+import { currentNetworkMode } from "@/app/lib/network-mode/client"
+import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 /**
  * The chain picked in the Network preference (header Preferences, mobile menu): the chain actions run on and the
@@ -21,7 +23,16 @@ function stored(): ChainKey | null {
   }
 }
 
+/** With network modes on, a chain mode decides the chain view (Sandbox keeps the default view). */
+function modeChainKey(): ChainKey | null {
+  const mode = currentNetworkMode()
+  const key = mode ? networkModeFor(mode).chainKey : undefined
+  return key && enabledChainKeys().includes(key) ? key : null
+}
+
 export function activeChainKey(): ChainKey {
+  const fromMode = modeChainKey()
+  if (fromMode) return fromMode
   if (current && enabledChainKeys().includes(current)) return current
   current = (typeof window !== "undefined" ? stored() : null) ?? defaultChainKey()
   return current

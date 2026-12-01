@@ -28,22 +28,13 @@ import { CurrencyFlag } from "./currency-flag"
 import { CURRENCY_OPTIONS, LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "./display-preferences"
 import { useTheme } from "./theme-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { enabledChainKeys, walletChainName } from "@/app/lib/chains"
-import { setActiveChainKey, useActiveChainKey } from "@/app/lib/web3/active-chain"
+import { networkMenuLabel, useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { useEffect, useState } from "react"
 
 import { AVANA_EXTERNAL_LINKS } from "./external-links"
 import { preferencesTriggerClassName } from "./desktop-preference-trigger"
 
 type PreferencesView = "root" | "language" | "currency" | "network"
-
-const NETWORK_OPTIONS = [
-  { code: "Ethereum", label: "Ethereum", unavailable: false },
-  { code: "Avalanche", label: "Avalanche", unavailable: true },
-  { code: "Base", label: "Base", unavailable: false },
-  { code: "Arbitrum", label: "Arbitrum", unavailable: true },
-  { code: "Robinhood", label: "Robinhood", unavailable: true },
-] as const
 
 const HELP_LINKS = [
   { href: AVANA_EXTERNAL_LINKS.terms, label: "Terms of Service", icon: FileText, external: true },
@@ -67,12 +58,9 @@ export function DesktopPreferenceMenu({ initialOpen = false }: { initialOpen?: b
 
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]
-  const activeChain = useActiveChainKey()
-  const currentNetwork = walletChainName(activeChain)
-  const liveNetworks = enabledChainKeys().map(walletChainName)
-  const networkOptions = enabledChainKeys().length === 1
-    ? liveNetworks.map((name) => ({ code: name, label: name, unavailable: false }))
-    : NETWORK_OPTIONS
+  const network = useNetworkMenu()
+  const networkOptions = network.options
+  const currentNetwork = networkMenuLabel(networkOptions, network.current)
 
   return (
     <DropdownMenu
@@ -294,16 +282,21 @@ export function DesktopPreferenceMenu({ initialOpen = false }: { initialOpen?: b
                   className="flex cursor-pointer items-center justify-between rounded-[16px] px-3 py-2.5 text-[14px] text-foreground outline-none hover:bg-hover focus:bg-hover dark:text-white"
                   onSelect={(event) => {
                     event.preventDefault()
-                    if (option.unavailable) return
-                    const key = enabledChainKeys().find((k) => walletChainName(k) === option.code)
-                    if (key) setActiveChainKey(key)
+                    if (option.unavailable || network.switching) return
+                    network.select(option.code)
                     setView("root")
+                    if (option.code !== network.current) setOpen(false)
                   }}
-                  disabled={option.unavailable}
+                  disabled={option.unavailable || network.switching}
                 >
-                  <span>{option.label}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span>{option.label}</span>
+                    {option.hint ? (
+                      <span className="text-[12px] text-muted-foreground dark:text-white/56">{t(option.hint)}</span>
+                    ) : null}
+                  </span>
                   <span className="flex items-center gap-2">
-                    {option.code === currentNetwork ? <Check className="h-4 w-4 text-brand" /> : null}
+                    {option.code === network.current ? <Check className="h-4 w-4 text-brand" /> : null}
                     {option.unavailable ? (
                       <span className="text-[12px] text-muted-foreground/80 dark:text-white/48">
                         {t("Unavailable")}

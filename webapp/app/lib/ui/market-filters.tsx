@@ -24,6 +24,8 @@ import {
   type MarketFilterState,
 } from "@/app/lib/markets/filters"
 import { enabledChainKeys, walletChainName } from "@/app/lib/chains"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 // ----- Icons (inline so they stay crisp at 16–18px and inherit currentColor) ------------------
 
@@ -527,9 +529,14 @@ export function MarketFiltersBar({
     [items, value],
   )
 
-  const enabled = enabledChainKeys()
+  // Each network mode lists its own chain: a chain mode its network (Ethereum Sepolia, Base Sepolia,
+  // Anvil); Sandbox its catalog's chain (Ethereum).
+  const networkMode = useNetworkMode()
+  const modeChain = networkMode ? (networkModeFor(networkMode).chainKey ?? "ethereum") : null
+  const enabled = modeChain ? [modeChain] : enabledChainKeys()
   const chainOptions = CHAIN_OPTIONS.filter((chain) => enabled.includes(chain.id)).map((chain) => ({
-    ...chain, label: walletChainName(chain.id),
+    ...chain,
+    label: networkMode && networkMode !== "sandbox" ? networkModeFor(networkMode).label : networkMode === "sandbox" ? chain.label : walletChainName(chain.id),
   }))
   const selectedChains = chainOptions.filter((chain) => value.chains.includes(chain.id))
   const pillLabel = (facet: Exclude<FacetId, "chains">) => {

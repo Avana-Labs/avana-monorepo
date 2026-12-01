@@ -1,4 +1,15 @@
+"use client"
+
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import styles from "./network-badge.module.css"
+
+const MODE_BADGE: Record<NetworkModeId, string> = {
+  anvil: "Local",
+  sandbox: "Sandbox",
+  "ethereum-sepolia": "Sepolia",
+  "base-sepolia": "Base Sepolia",
+}
 
 /**
  * The network the app runs on ("Local", "Sepolia"), from NEXT_PUBLIC_AVANA_NETWORK_LABEL.
@@ -9,17 +20,25 @@ export function networkBadgeLabel(): string | null {
   return label ? label : null
 }
 
+/** The badge text of this page: the selected network mode's, or the build's label with modes off. */
+export function useNetworkBadgeLabel(): string | null {
+  const mode = useNetworkMode()
+  return mode ? MODE_BADGE[mode] : networkBadgeLabel()
+}
+
 /**
  * Small indicator of the network: its icon (a fixed w64 WebP variant so this stays import-free)
  * plus the label. Renders nothing when no network label is set.
  */
 export function NetworkBadge({
-  label = networkBadgeLabel(),
+  label: labelOverride,
   size = "default",
 }: {
   label?: string | null
   size?: "default" | "compact"
 }) {
+  const modeLabel = useNetworkBadgeLabel()
+  const label = labelOverride === undefined ? modeLabel : labelOverride
   if (!label) return null
   return (
     <span className={size === "compact" ? `${styles.badge} ${styles.compact}` : styles.badge}>

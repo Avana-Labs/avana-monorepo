@@ -13,6 +13,7 @@ import { ActionSuccessStage } from "@/app/components/action-page/action-success-
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage } from "@/app/lib/action-system/stage-machine"
 import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
@@ -114,7 +115,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
     try {
       const done = await runActionSubmitFlow({
         // A redemption moves nothing on chain: no wallet signature, so none of the simulated pacing.
-        simulated: false,
+        simulated: isSandboxPage(),
         onStage: setStage,
         execute: async () => {
           const result = await redeemPoints(reviewQuote.steps)

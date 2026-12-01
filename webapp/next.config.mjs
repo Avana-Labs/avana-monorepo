@@ -57,6 +57,8 @@ const nextConfig = {
   // Inlined for server, edge and client: Sentry reports only from a Vercel deployment.
   env: {
     NEXT_PUBLIC_AVANA_SENTRY_DEPLOYED: sentryDeploymentFlag(process.env),
+    // Hosted (Vercel) builds list Ethereum Sepolia, Base Sepolia and Sandbox; developer builds add Anvil.
+    NEXT_PUBLIC_AVANA_HOSTED_BUILD: process.env.VERCEL ? "1" : "",
   },
   typescript: {
     // Same duplication for `tsc`, but a type error CAN change behaviour, so this is only
@@ -120,8 +122,9 @@ const nextConfig = {
     ],
   },
   // The monorepo root: webapp/ imports the Convex API and Ask AI library from services/convex.
+  // A git worktree whose node_modules links to another checkout sets AVANA_TURBOPACK_ROOT to a folder holding both.
   turbopack: {
-    root: path.resolve(process.cwd(), ".."),
+    root: process.env.AVANA_TURBOPACK_ROOT ? path.resolve(process.env.AVANA_TURBOPACK_ROOT) : path.resolve(process.cwd(), ".."),
   },
 }
 

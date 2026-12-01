@@ -11,6 +11,7 @@ import { TransactAccessContext } from "@/app/lib/transact-access"
 import { clearGetStartedIntent, hasGetStartedIntent } from "@/app/lib/web3/get-started-intent"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { GuestOnboardingFlow } from "./guest-onboarding-flow"
 import styles from "./onboarding-flow.module.css"
 
@@ -85,6 +86,11 @@ export function OnboardingGate({
 }) {
   const pathname = usePathname()
   const { authedWallet, isSignedIn } = useSiweAuth()
+  const networkMode = useNetworkMode()
+  // Sandbox: the simulated wallet is funded and may transact on every route.
+  if (networkMode === "sandbox") {
+    return <TransactAccessContext.Provider value="ready">{children}</TransactAccessContext.Provider>
+  }
   // Ask AI is public for guests (knowledge / markets without a wallet). Signed-in
   // users keep the normal gate mounted so closing Ask doesn't tear down the
   // product shell and flash a blank screen while Convex/session rehydrate.

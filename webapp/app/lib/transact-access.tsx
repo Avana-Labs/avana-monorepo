@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type MouseEvent } from "react"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
+import { onboardingPath } from "@/app/lib/route-access"
 
 /**
  * Whether the viewer may submit a transaction. The onboarding gate provides it: guests browse open
@@ -16,8 +17,8 @@ export function useTransactAccess() {
   return useContext(TransactAccessContext)
 }
 
-/** Where a blocked primary CTA sends a signed-in wallet: the dashboard's onboarding flow. */
-export const TRANSACT_ACCESS_HREF = "/dashboard"
+/** Where a blocked primary CTA sends a signed-in wallet: the onboarding flow. */
+export const TRANSACT_ACCESS_HREF = onboardingPath()
 
 /** Primary CTA label for a viewer who cannot transact yet, or null when they can. */
 export function transactAccessCtaLabel(access: TransactAccess) {

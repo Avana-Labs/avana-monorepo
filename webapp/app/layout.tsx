@@ -26,6 +26,10 @@ import { isLighthouseAuditMode } from "./lib/test-mode"
 import { SITE_URL } from "./lib/site-url"
 import { SchemaMarkup, buildOrganizationSchema, buildWebSiteSchema } from "./components/seo/schema"
 import { loadServerTokenPrices } from "./lib/prices/server-hydrate"
+import { readNetworkMode } from "./lib/network-mode/server"
+import { networkModeBootstrapScript } from "./lib/network-mode/bootstrap-script"
+import { NetworkModeProvider } from "./lib/network-mode/client"
+import { NetworkSwitchOverlay } from "./components/network-mode/network-switch-overlay"
 // Only load Vercel Analytics / Speed Insights when actually running on Vercel — their
 // scripts are served by Vercel's edge (/_vercel/*), so a local `next start` build 404s
 // on them and logs console errors (a Lighthouse best-practices failure). On Vercel the
@@ -159,6 +163,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // while the server always renders USD. A root-level FX request only delayed every route.
   // Awaited here rather than behind a Suspense boundary: streaming the page body after the shell
   // turns notFound()/redirect() into soft 200s. The seed's 250ms cold-cache cap bounds the wait.
+  // The tab's network mode (session cookie kept by the head bootstrap); null with the rollout flag off.
+  const networkMode = await readNetworkMode()
   const initialTokenPrices = await loadServerTokenPrices()
   // Per-request CSP nonce (set by middleware) for the inline theme-bootstrap script below.
   const nonce = (await headers()).get("x-nonce") ?? undefined
@@ -178,6 +184,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       lang="en"
       className={`${diatypeSans.variable} ${diatypeVariable.variable}`}
       data-lighthouse-audit={isAuditMode ? "true" : undefined}
+      data-network-mode={networkMode ?? undefined}
       suppressHydrationWarning
     >
       <head>
@@ -194,12 +201,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Inline so theme/color-scheme apply before first paint — external src added a
             network hop and could shift scrollbar-gutter when overlays open. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} suppressHydrationWarning />
+        {networkMode ? (
+          <script
+            nonce={nonce}
+            dangerouslySetInnerHTML={{ __html: networkModeBootstrapScript() }}
+            suppressHydrationWarning
+          />
+        ) : null}
         {/* Site-wide JSON-LD in <head> so it lands in the served HTML shell (static/AI crawlers
             read it) on every route, independent of the wallet gate that intercepts page bodies. */}
         <SchemaMarkup data={[buildWebSiteSchema(), buildOrganizationSchema()]} />
       </head>
       <body className="min-h-screen bg-background">
         <ReferralCapture />
+        <NetworkModeProvider mode={networkMode}>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <DisplayPreferencesProvider>
             <SiweServerSessionProvider session={serverSession}>
@@ -224,7 +239,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </WalletGateProvider>
             </SiweServerSessionProvider>
           </DisplayPreferencesProvider>
+          {networkMode ? <NetworkSwitchOverlay /> : null}
         </ThemeProvider>
+        </NetworkModeProvider>
         {/* In production, don't load or call the custom collector unless it is explicitly enabled. */}
         {enableInpReporter ? <InpReporter enableBeacon={enableWebVitalsBeacon} /> : null}
         {enableProductionAnalytics ? <AnalyticsErrorSuppressor /> : null}
