@@ -25,7 +25,7 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
     <section className="mb-4">
       <div className="flex w-full items-start justify-between gap-4 pb-4">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[13px] text-muted-foreground">{t("Lend TVL")}</p>
+          <p className="text-[13px] text-muted-foreground">{t("Earn")}</p>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-data text-[17px] font-medium leading-none tracking-normal tabular-nums text-foreground md:text-[18px]">
             {showDollarAmounts ? fc.compact(metrics.totalTvl) : "••••••••"}
             <NetworkBadge />

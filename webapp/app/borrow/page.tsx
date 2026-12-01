@@ -28,7 +28,7 @@ export default async function BorrowPage() {
             url: `${SITE_URL}/borrow`,
           })}
         />
-        <LighthouseAuditSurface title="Borrow TVL">Borrow markets and available liquidity.</LighthouseAuditSurface>
+        <LighthouseAuditSurface title="Borrow">Borrow markets and available liquidity.</LighthouseAuditSurface>
       </>
     )
   }

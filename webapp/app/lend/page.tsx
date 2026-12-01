@@ -26,7 +26,7 @@ export default async function LendPage() {
             url: `${SITE_URL}/lend`,
           })}
         />
-        <LighthouseAuditSurface title="Lend TVL">Lend assets and supply markets.</LighthouseAuditSurface>
+        <LighthouseAuditSurface title="Earn">Lend assets and supply markets.</LighthouseAuditSurface>
       </>
     )
   }

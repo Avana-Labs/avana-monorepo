@@ -24,7 +24,7 @@ export default async function LoopPage() {
     return (
       <>
         {schema}
-        <LighthouseAuditSurface title="Loop TVL">{DESCRIPTION}</LighthouseAuditSurface>
+        <LighthouseAuditSurface title="Loop">{DESCRIPTION}</LighthouseAuditSurface>
       </>
     )
   }
