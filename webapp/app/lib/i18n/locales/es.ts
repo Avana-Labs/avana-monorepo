@@ -2177,6 +2177,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "Cuándo cambió por última vez el precio del oráculo.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "El oráculo LP no tiene ajustes que nadie pueda cambiar. Los feeds de tokens que lee los establece la gobernanza de Aave.",
   "Only Aave governance can change which feed prices this asset.": "Solo la gobernanza de Aave puede cambiar qué feed fija el precio de este activo.",
+  "Loop Balance": "Saldo de Loop",
+  "My Loops": "Mis loops",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "No hay loops activos. Haz un loop con una posición LP pignorada para multiplicar su rendimiento.",
+  "Explore Loop markets": "Explorar mercados Loop",
+  "The LP pair you pledged and the asset your loop borrows.": "El par LP que pignoraste y el activo que toma prestado tu loop.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "Valor del colateral de la posición pignorada. Debajo, la deuda que lleva.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "Colateral dividido por el capital propio. Debajo, el factor de salud: por debajo de 1 la posición puede liquidarse.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "Comisiones de swap sobre el valor apalancado menos los intereses del préstamo, sobre tu capital, a las tasas actuales.",
+  "Loop more": "Hacer más loop",
+  "Borrows {asset}": "Toma prestado {asset}",
+  "Pledged LP positions your loops run on": "Posiciones LP pignoradas sobre las que funcionan tus loops",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "APY neto ponderado por capital: comisiones de swap sobre el valor apalancado menos los intereses del préstamo",
+  "Your collateral divided by your equity across every loop": "Tu colateral dividido por tu capital propio en todos tus loops",
 }
 
 export default dict

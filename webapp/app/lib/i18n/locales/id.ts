@@ -2075,6 +2075,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "Kapan harga oracle terakhir berubah.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "Oracle LP tidak memiliki pengaturan yang dapat diubah siapa pun. Feed token yang dibacanya ditetapkan oleh tata kelola Aave.",
   "Only Aave governance can change which feed prices this asset.": "Hanya tata kelola Aave yang dapat mengubah feed mana yang menentukan harga aset ini.",
+  "Loop Balance": "Saldo Loop",
+  "My Loops": "Loop saya",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "Tidak ada loop aktif. Loop posisi LP yang dijaminkan untuk melipatgandakan hasilnya.",
+  "Explore Loop markets": "Jelajahi pasar Loop",
+  "The LP pair you pledged and the asset your loop borrows.": "Pasangan LP yang Anda jaminkan dan aset yang dipinjam loop Anda.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "Nilai jaminan posisi yang dijaminkan. Di bawahnya, utang yang ditanggungnya.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "Jaminan dibagi ekuitas. Di bawahnya, health factor: di bawah 1 posisi dapat dilikuidasi.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "Biaya swap atas nilai yang di-loop dikurangi bunga pinjaman, atas ekuitas Anda, pada suku saat ini.",
+  "Loop more": "Tambah loop",
+  "Borrows {asset}": "Meminjam {asset}",
+  "Pledged LP positions your loops run on": "Posisi LP yang dijaminkan tempat loop Anda berjalan",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "APY bersih tertimbang ekuitas: biaya swap atas nilai yang di-loop dikurangi bunga pinjaman",
+  "Your collateral divided by your equity across every loop": "Jaminan Anda dibagi ekuitas Anda di semua loop",
 }
 
 export default dict

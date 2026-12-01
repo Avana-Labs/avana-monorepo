@@ -2036,6 +2036,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "오라클 가격이 마지막으로 변경된 시점입니다.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "LP 오라클에는 누구도 변경할 수 있는 설정이 없습니다. 읽는 토큰 피드는 Aave 거버넌스가 설정합니다.",
   "Only Aave governance can change which feed prices this asset.": "이 자산의 가격을 제공하는 피드는 Aave 거버넌스만 변경할 수 있습니다.",
+  "Loop Balance": "Loop 잔액",
+  "My Loops": "내 루프",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "활성 루프가 없습니다. 담보로 맡긴 LP 포지션으로 루프하여 수익률을 높이세요.",
+  "Explore Loop markets": "Loop 마켓 살펴보기",
+  "The LP pair you pledged and the asset your loop borrows.": "담보로 맡긴 LP 페어와 루프가 차입하는 자산입니다.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "담보로 맡긴 포지션의 담보 가치. 그 아래는 포지션의 부채입니다.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "담보를 자기자본으로 나눈 값. 그 아래는 건전성 지수: 1 미만이면 포지션이 청산될 수 있습니다.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "레버리지 가치에 대한 스왑 수수료에서 차입 이자를 뺀 값으로, 현재 금리 기준 자기자본 대비 수익입니다.",
+  "Loop more": "루프 늘리기",
+  "Borrows {asset}": "{asset} 차입",
+  "Pledged LP positions your loops run on": "루프가 실행되는 담보 LP 포지션",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "자기자본 가중 순 APY: 레버리지 가치에 대한 스왑 수수료에서 차입 이자를 뺀 값",
+  "Your collateral divided by your equity across every loop": "모든 루프에 걸친 담보를 자기자본으로 나눈 값",
 }
 
 export default dict

@@ -2129,6 +2129,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "Quando o preço do oráculo mudou pela última vez.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "O oráculo LP não tem configurações que alguém possa alterar. Os feeds de tokens que ele lê são definidos pela governança da Aave.",
   "Only Aave governance can change which feed prices this asset.": "Somente a governança da Aave pode mudar qual feed define o preço deste ativo.",
+  "Loop Balance": "Saldo de Loop",
+  "My Loops": "Meus loops",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "Nenhum loop ativo. Faça loop de uma posição LP empenhada para multiplicar o rendimento.",
+  "Explore Loop markets": "Explorar mercados Loop",
+  "The LP pair you pledged and the asset your loop borrows.": "O par LP que você empenhou e o ativo que seu loop toma emprestado.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "Valor da garantia da posição empenhada. Abaixo, a dívida que ela carrega.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "Garantia dividida pelo patrimônio. Abaixo, o fator de saúde: abaixo de 1 a posição pode ser liquidada.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "Taxas de swap sobre o valor alavancado menos os juros do empréstimo, sobre seu patrimônio, às taxas atuais.",
+  "Loop more": "Fazer mais loop",
+  "Borrows {asset}": "Toma emprestado {asset}",
+  "Pledged LP positions your loops run on": "Posições LP empenhadas sobre as quais seus loops funcionam",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "APY líquido ponderado pelo patrimônio: taxas de swap sobre o valor alavancado menos os juros do empréstimo",
+  "Your collateral divided by your equity across every loop": "Sua garantia dividida pelo seu patrimônio em todos os loops",
 }
 
 export default dict

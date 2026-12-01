@@ -283,3 +283,53 @@ export function buildLendBalanceMetrics(data: PortfolioLendTabData): LendBalance
     accrualSinceMs,
   }
 }
+
+/** Wallet-level Loop Balance across every active loop. */
+export type LoopBalanceMetrics = {
+  netValueUsd: number
+  collateralValueUsd: number
+  totalBorrowedUsd: number
+  /** Collateral ÷ equity; null without equity. */
+  leverage: number | null
+  /** The lowest health factor across the loops; null without debt. */
+  healthFactor: number | null
+  /** Equity-weighted net APY (percent); null without equity. */
+  netApyPct: number | null
+}
+
+export function buildLoopBalanceMetrics(
+  rows: ReadonlyArray<{
+    /** Groups NFTs of one account: they all report the account's debt and health factor. */
+    accountKey: string
+    collateralValueUsd: number
+    debtValueUsd: number
+    healthFactor: number | null
+    netApyPct: number
+  }>,
+): LoopBalanceMetrics {
+  const collateralValueUsd = rows.reduce((sum, row) => sum + row.collateralValueUsd, 0)
+  // NFTs pledged in one account share its debt, so it is counted once per account.
+  const debtByAccount = new Map<string, number>()
+  for (const row of rows) {
+    debtByAccount.set(row.accountKey, Math.max(debtByAccount.get(row.accountKey) ?? 0, row.debtValueUsd))
+  }
+  const totalBorrowedUsd = [...debtByAccount.values()].reduce((sum, value) => sum + value, 0)
+  const netValueUsd = collateralValueUsd - totalBorrowedUsd
+  // The riskiest loop is the one that gets liquidated first, so the summary shows the lowest.
+  const healthFactors = rows.flatMap((row) =>
+    row.debtValueUsd > 0 && row.healthFactor != null ? [row.healthFactor] : [],
+  )
+  const equityWeights = rows.map((row) => Math.max(0, row.collateralValueUsd - row.debtValueUsd))
+  const equityTotal = equityWeights.reduce((sum, value) => sum + value, 0)
+  return {
+    netValueUsd,
+    collateralValueUsd,
+    totalBorrowedUsd,
+    leverage: netValueUsd > 0 ? collateralValueUsd / netValueUsd : null,
+    healthFactor: healthFactors.length > 0 ? Math.min(...healthFactors) : null,
+    netApyPct:
+      equityTotal > 0
+        ? rows.reduce((sum, row, index) => sum + row.netApyPct * equityWeights[index], 0) / equityTotal
+        : null,
+  }
+}

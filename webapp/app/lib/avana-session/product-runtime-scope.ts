@@ -86,6 +86,8 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
       // Lend markets too: the wallet's lend positions (read from the chain) are valued at their market's price.
       hydrateLendMarkets: true,
       rewards: true,
+      // The Loop tab: the wallet's pledged NFTs are only read once the Loop markets name their pools.
+      loopMarkets: true,
     }
   }
 

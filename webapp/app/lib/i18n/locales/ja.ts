@@ -2100,6 +2100,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "オラクル価格が最後に変更された日時です。",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "LP オラクルには、誰かが変更できる設定はありません。読み取るトークンフィードは Aave ガバナンスが設定します。",
   "Only Aave governance can change which feed prices this asset.": "この資産の価格を提供するフィードを変更できるのは Aave ガバナンスのみです。",
+  "Loop Balance": "Loop 残高",
+  "My Loops": "マイループ",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "アクティブなループはありません。担保に入れた LP ポジションをループして利回りを増やしましょう。",
+  "Explore Loop markets": "Loop マーケットを見る",
+  "The LP pair you pledged and the asset your loop borrows.": "担保に入れた LP ペアと、ループが借りる資産。",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "担保に入れたポジションの担保価値。その下は、ポジションが抱える負債。",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "担保を自己資本で割った値。その下はヘルスファクター：1 を下回るとポジションは清算される可能性があります。",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "レバレッジをかけた価値に対するスワップ手数料から借入利息を差し引いたもの。自己資本に対する、現在のレートでの値です。",
+  "Loop more": "さらにループ",
+  "Borrows {asset}": "{asset} を借入",
+  "Pledged LP positions your loops run on": "ループが稼働する担保 LP ポジション",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "自己資本加重のネットAPY：レバレッジをかけた価値に対するスワップ手数料から借入利息を差し引いたもの",
+  "Your collateral divided by your equity across every loop": "すべてのループにおける担保を自己資本で割った値",
 }
 
 export default dict

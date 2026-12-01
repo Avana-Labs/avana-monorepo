@@ -2065,6 +2065,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "ऑरेकल मूल्य आख़िरी बार कब बदला।",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "LP ऑरेकल में ऐसी कोई सेटिंग नहीं है जिसे कोई बदल सके। यह जिन टोकन फ़ीड को पढ़ता है, वे Aave गवर्नेंस तय करता है।",
   "Only Aave governance can change which feed prices this asset.": "केवल Aave गवर्नेंस ही बदल सकता है कि कौन-सा फ़ीड इस एसेट का मूल्य तय करे।",
+  "Loop Balance": "Loop बैलेंस",
+  "My Loops": "मेरे Loop",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "कोई सक्रिय loop नहीं। किसी गिरवी रखी LP पोज़िशन पर loop करके उसकी यील्ड कई गुना करें।",
+  "Explore Loop markets": "Loop बाज़ार देखें",
+  "The LP pair you pledged and the asset your loop borrows.": "आपके द्वारा गिरवी रखा LP पेयर और वह एसेट जिसे आपका loop उधार लेता है।",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "गिरवी रखी पोज़िशन का कोलैटरल मूल्य। उसके नीचे, उस पर ऋण।",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "कोलैटरल को इक्विटी से भाग दिया गया। उसके नीचे हेल्थ फैक्टर: 1 से नीचे पोज़िशन लिक्विडेट हो सकती है।",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "लेवरेज्ड मूल्य पर स्वैप शुल्क घटा उधार ब्याज, आपकी इक्विटी पर, मौजूदा दरों पर।",
+  "Loop more": "और loop करें",
+  "Borrows {asset}": "{asset} उधार लेता है",
+  "Pledged LP positions your loops run on": "गिरवी रखी LP पोज़िशन जिन पर आपके loop चलते हैं",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "इक्विटी-भारित शुद्ध APY: लेवरेज्ड मूल्य पर स्वैप शुल्क घटा उधार ब्याज",
+  "Your collateral divided by your equity across every loop": "सभी loop में आपका कोलैटरल आपकी इक्विटी से भाग दिया गया",
 }
 
 export default dict

@@ -8,7 +8,7 @@ import { useAmountDisplayPreferences } from "@/app/components/display-preference
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import type { BorrowBalanceMetrics, LendBalanceMetrics } from "./dashboard-tab-metrics"
+import type { BorrowBalanceMetrics, LendBalanceMetrics, LoopBalanceMetrics } from "./dashboard-tab-metrics"
 import { formatPercent } from "@/app/lib/format"
 
 const MASK = "••••"
@@ -243,6 +243,53 @@ export function DashboardLendPerformanceSection({
       {hideHeading ? null : (
         <h2 className="text-[20px] font-medium tracking-[-0.01em] text-foreground md:text-[20px]">{title}</h2>
       )}
+      <MetricGrid labelOnTop metrics={items} />
+    </section>
+  )
+}
+
+/** Wallet-level Loop Balance across every active loop. */
+export function DashboardLoopBalanceSection({ title, metrics }: { title: string; metrics: LoopBalanceMetrics }) {
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { t } = useTranslation()
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+
+  const items: MetricItem[] = [
+    {
+      label: t("Net Value"),
+      value: m(formatUsdExact(metrics.netValueUsd)),
+      description: t("Your collateral value minus what you owe — the equity this tab adds to your portfolio"),
+    },
+    {
+      label: t("Collateral"),
+      value: m(formatUsdExact(metrics.collateralValueUsd)),
+      description: t("Pledged LP positions your loops run on"),
+    },
+    {
+      label: t("Total Borrowed"),
+      value: m(formatUsdExact(metrics.totalBorrowedUsd)),
+      description: t("Current outstanding loan balance"),
+    },
+    {
+      label: t("Net APY"),
+      value: showDollarAmounts ? (metrics.netApyPct == null ? "—" : formatPercent(metrics.netApyPct)) : MASK,
+      description: t("Equity-weighted net APY: swap fees on the looped value minus borrow interest"),
+    },
+    {
+      label: t("Leverage"),
+      value: showDollarAmounts ? (metrics.leverage == null ? "—" : `${metrics.leverage.toFixed(2)}x`) : MASK,
+      description: t("Your collateral divided by your equity across every loop"),
+    },
+    {
+      label: t("Health Factor"),
+      value: showDollarAmounts ? formatHealthFactor(metrics.healthFactor) : MASK,
+      description: t("If the health factor falls below 1, the position can be liquidated."),
+    },
+  ]
+
+  return (
+    <section className="space-y-4 pb-3">
+      <h2 className="text-[20px] font-medium tracking-[-0.01em] text-foreground md:text-[20px]">{title}</h2>
       <MetricGrid labelOnTop metrics={items} />
     </section>
   )

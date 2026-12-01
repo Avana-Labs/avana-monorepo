@@ -2041,6 +2041,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "وقت آخر تغيّر في سعر الأوراكل.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "لا يحتوي أوراكل LP على إعدادات يمكن لأحد تغييرها. تحدّد حوكمة Aave تغذيات الرموز التي يقرؤها.",
   "Only Aave governance can change which feed prices this asset.": "حوكمة Aave وحدها يمكنها تغيير التغذية التي تحدّد سعر هذا الأصل.",
+  "Loop Balance": "رصيد Loop",
+  "My Loops": "عمليات Loop الخاصة بي",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "لا توجد عمليات loop نشطة. نفّذ loop على مركز LP مرهون لمضاعفة عائده.",
+  "Explore Loop markets": "استكشف أسواق Loop",
+  "The LP pair you pledged and the asset your loop borrows.": "زوج LP الذي رهنته والأصل الذي يقترضه الـ loop الخاص بك.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "قيمة الضمان للمركز المرهون. وتحتها الدين الذي يحمله.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "الضمان مقسومًا على حقوق الملكية. وتحته عامل السلامة: دون 1 يمكن تصفية المركز.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "رسوم المبادلة على القيمة المرفوعة ناقص فائدة الاقتراض، على حقوق ملكيتك، بالمعدلات الحالية.",
+  "Loop more": "زيادة الـ loop",
+  "Borrows {asset}": "يقترض {asset}",
+  "Pledged LP positions your loops run on": "مراكز LP المرهونة التي تعمل عليها عمليات loop الخاصة بك",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "صافي العائد السنوي المرجّح بحقوق الملكية: رسوم المبادلة على القيمة المرفوعة ناقص فائدة الاقتراض",
+  "Your collateral divided by your equity across every loop": "ضمانك مقسومًا على حقوق ملكيتك عبر جميع عمليات loop",
 }
 
 export default dict

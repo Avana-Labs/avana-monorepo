@@ -27,6 +27,7 @@ import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provide
 import { PortfolioStatCards } from "@/app/dashboard/portfolio-stat-cards"
 import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { DashboardWalletTab } from "./dashboard-wallet-tab"
+import { DashboardLoopTab } from "./dashboard-loop-tab"
 import { LearnSection } from "@/app/dashboard/_rewards-components/learn-section"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { mapSwapTransactionHistoryToActivityRows } from "@/app/dashboard/swap-activity"
@@ -51,12 +52,13 @@ const SANDBOX_ONBOARDING_STATE = makeFunctionReference<"query">("sandbox/onboard
 
 type DashboardPromoTabId = Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow" | "referrals">
 type DashboardAccountTabId = Extract<RewardsPromoTabId, "lend" | "borrow">
-type DashboardTabId = "wallet" | DashboardAccountTabId | "rewards"
+type DashboardTabId = "wallet" | DashboardAccountTabId | "loop" | "rewards"
 
 const DASHBOARD_TABS: readonly { id: DashboardTabId; label: string }[] = [
   { id: "wallet", label: "Wallet" },
   { id: "lend", label: "Lend" },
   { id: "borrow", label: "Borrow" },
+  { id: "loop", label: "Loop" },
   { id: "rewards", label: "Rewards" },
 ]
 
@@ -65,8 +67,12 @@ function resolveDashboardTab(tab: string | null): DashboardTabId {
     case "wallet":
     case "lend":
     case "borrow":
+    case "loop":
     case "rewards":
       return tab
+    // The Sandbox's former Multiply tab.
+    case "multiply":
+      return "loop"
     case "referrals":
       return "rewards"
     // Former All Transactions tab / activity aliases → default wallet tab.
@@ -256,6 +262,8 @@ export function DashboardPageClient() {
                   <DashboardWalletTab walletId={walletId} />
                 ) : activeDashboardTab === "rewards" ? (
                   <DashboardRewardsTab questsByTab={questsByTab} onTaskAction={openQuest} />
+                ) : activeDashboardTab === "loop" ? (
+                  <DashboardLoopTab returnHref="/dashboard?tab=loop" />
                 ) : (
                   <RewardsPromoContent
                     activePromoTab={activeDashboardTab}

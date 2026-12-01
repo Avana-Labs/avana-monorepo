@@ -2073,6 +2073,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "Oracle fiyatının en son ne zaman değiştiği.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "LP oracle'ının kimsenin değiştirebileceği bir ayarı yoktur. Okuduğu token beslemeleri Aave yönetişimi tarafından belirlenir.",
   "Only Aave governance can change which feed prices this asset.": "Bu varlığın fiyatını hangi beslemenin belirleyeceğini yalnızca Aave yönetişimi değiştirebilir.",
+  "Loop Balance": "Loop bakiyesi",
+  "My Loops": "Loop'larım",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "Aktif loop yok. Getirisini katlamak için rehin verilmiş bir LP pozisyonunu loop'layın.",
+  "Explore Loop markets": "Loop piyasalarını keşfet",
+  "The LP pair you pledged and the asset your loop borrows.": "Rehin verdiğiniz LP çifti ve loop'unuzun borç aldığı varlık.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "Rehin verilen pozisyonun teminat değeri. Altında, taşıdığı borç.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "Teminat bölü özsermaye. Altında sağlık faktörü: 1'in altında pozisyon tasfiye edilebilir.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "Kaldıraçlı değer üzerindeki swap ücretleri eksi borç faizi, özsermayeniz üzerinden, güncel oranlarla.",
+  "Loop more": "Daha fazla loop",
+  "Borrows {asset}": "{asset} borç alır",
+  "Pledged LP positions your loops run on": "Loop'larınızın üzerinde çalıştığı rehinli LP pozisyonları",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "Özsermaye ağırlıklı net getiri: kaldıraçlı değer üzerindeki swap ücretleri eksi borç faizi",
+  "Your collateral divided by your equity across every loop": "Tüm loop'larınızda teminatınız bölü özsermayeniz",
 }
 
 export default dict

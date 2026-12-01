@@ -17,6 +17,7 @@ import { liquidationThresholdPctFromMaxLtvPct } from "@sandbox/app/lib/borrow-sy
 import { buildSeriesFamily, prngFromString } from "./prng"
 import { formatBpsAsPct, formatPct } from "./allocation"
 import { formatPairRate } from "./formatters"
+import { formatTokenAmount as formatSharedTokenAmount } from "@/app/lib/format"
 import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baseline-prices"
 import { buildPoolRiskAssessment } from "./risk-model"
 import { buildPoolFaqs } from "./content-model"
@@ -691,11 +692,9 @@ function formatRelativeAge(ageMs: number) {
   return `${totalMinutes}m`
 }
 
+/** Token amounts read the same as on the chains (the app's shared formatter). */
 function formatTokenAmount(value: number) {
-  if (value >= 1_000) return value.toLocaleString(undefined, { maximumFractionDigits: 2 })
-  if (value >= 1) return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 5 })
-  if (value >= 0.01) return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 5 })
-  return value.toLocaleString(undefined, { minimumFractionDigits: 4, maximumFractionDigits: 6 })
+  return formatSharedTokenAmount(value)
 }
 
 // -------------------------------------------------------------------------

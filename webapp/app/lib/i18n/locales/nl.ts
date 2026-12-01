@@ -2080,6 +2080,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "Wanneer de oracle-prijs voor het laatst is gewijzigd.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "De LP-oracle heeft geen instellingen die iemand kan wijzigen. De tokenfeeds die hij leest, worden ingesteld door Aave-governance.",
   "Only Aave governance can change which feed prices this asset.": "Alleen Aave-governance kan wijzigen welke feed de prijs van dit asset levert.",
+  "Loop Balance": "Loop-saldo",
+  "My Loops": "Mijn loops",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "Geen actieve loops. Loop een verpande LP-positie om het rendement te vermenigvuldigen.",
+  "Explore Loop markets": "Loop-markten verkennen",
+  "The LP pair you pledged and the asset your loop borrows.": "Het LP-paar dat je hebt verpand en het asset dat je loop leent.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "Onderpandwaarde van de verpande positie. Daaronder de schuld die erop rust.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "Onderpand gedeeld door eigen vermogen. Daaronder de health factor: onder 1 kan de positie worden geliquideerd.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "Swap-vergoedingen over de hefboomwaarde min leenrente, over je eigen vermogen, tegen de huidige tarieven.",
+  "Loop more": "Verder loopen",
+  "Borrows {asset}": "Leent {asset}",
+  "Pledged LP positions your loops run on": "Verpande LP-posities waarop je loops draaien",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "Netto APY gewogen naar eigen vermogen: swap-vergoedingen over de hefboomwaarde min leenrente",
+  "Your collateral divided by your equity across every loop": "Je onderpand gedeeld door je eigen vermogen over al je loops",
 }
 
 export default dict

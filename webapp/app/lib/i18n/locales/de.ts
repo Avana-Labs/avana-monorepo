@@ -2132,6 +2132,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "Wann sich der Oracle-Preis zuletzt geändert hat.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "Das LP-Oracle hat keine Einstellungen, die jemand ändern kann. Die gelesenen Token-Feeds werden von der Aave-Governance festgelegt.",
   "Only Aave governance can change which feed prices this asset.": "Nur die Aave-Governance kann ändern, welcher Feed den Preis dieses Assets liefert.",
+  "Loop Balance": "Loop-Saldo",
+  "My Loops": "Meine Loops",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "Keine aktiven Loops. Starten Sie einen Loop mit einer hinterlegten LP-Position, um ihre Rendite zu vervielfachen.",
+  "Explore Loop markets": "Loop-Märkte entdecken",
+  "The LP pair you pledged and the asset your loop borrows.": "Das hinterlegte LP-Paar und das Asset, das Ihr Loop leiht.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "Sicherheitenwert der hinterlegten Position. Darunter die Schulden, die sie trägt.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "Sicherheiten geteilt durch Eigenkapital. Darunter der Health Factor: Unter 1 kann die Position liquidiert werden.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "Swap-Gebühren auf den gehebelten Wert abzüglich Kreditzinsen, auf Ihr Eigenkapital, zu aktuellen Sätzen.",
+  "Loop more": "Weiter loopen",
+  "Borrows {asset}": "Leiht {asset}",
+  "Pledged LP positions your loops run on": "Hinterlegte LP-Positionen, auf denen Ihre Loops laufen",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "Nach Eigenkapital gewichtete Netto-APY: Swap-Gebühren auf den gehebelten Wert abzüglich Kreditzinsen",
+  "Your collateral divided by your equity across every loop": "Ihre Sicherheiten geteilt durch Ihr Eigenkapital über alle Loops",
 }
 
 export default dict

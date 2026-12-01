@@ -2086,6 +2086,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "预言机价格最近一次变动的时间。",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "LP 预言机没有任何人可以更改的设置。它读取的代币喂价由 Aave 治理设定。",
   "Only Aave governance can change which feed prices this asset.": "只有 Aave 治理可以更改为该资产定价的喂价。",
+  "Loop Balance": "Loop 余额",
+  "My Loops": "我的循环",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "没有活跃的循环。用已质押的 LP 仓位进行循环，成倍提升收益。",
+  "Explore Loop markets": "探索 Loop 市场",
+  "The LP pair you pledged and the asset your loop borrows.": "你质押的 LP 交易对以及循环借入的资产。",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "已质押仓位的抵押品价值。下方为其承担的债务。",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "抵押品除以权益。下方为健康因子：低于 1 时仓位可能被清算。",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "杠杆价值上的兑换手续费减去借款利息，按你的权益、以当前利率计算。",
+  "Loop more": "继续循环",
+  "Borrows {asset}": "借入 {asset}",
+  "Pledged LP positions your loops run on": "你的循环所依托的已质押 LP 仓位",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "按权益加权的净 APY：杠杆价值上的兑换手续费减去借款利息",
+  "Your collateral divided by your equity across every loop": "所有循环中抵押品除以权益",
 }
 
 export default dict

@@ -2080,6 +2080,19 @@ const dict: TranslationDictionary = {
   "When the oracle price last changed.": "Когда цена оракула последний раз менялась.",
   "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.": "У LP-оракула нет настроек, которые кто-либо может изменить. Фиды токенов, которые он считывает, задаёт управление Aave.",
   "Only Aave governance can change which feed prices this asset.": "Только управление Aave может изменить, какой фид задаёт цену этого актива.",
+  "Loop Balance": "Баланс Loop",
+  "My Loops": "Мои loop",
+  "No active loops. Loop a pledged LP position to multiply its yield.": "Нет активных loop. Запустите loop на заложенной LP-позиции, чтобы умножить её доходность.",
+  "Explore Loop markets": "Обзор рынков Loop",
+  "The LP pair you pledged and the asset your loop borrows.": "Заложенная вами LP-пара и актив, который занимает ваш loop.",
+  "Collateral value of the pledged position. Below it, the debt it carries.": "Стоимость обеспечения заложенной позиции. Ниже — долг по ней.",
+  "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.": "Обеспечение, делённое на собственный капитал. Ниже — фактор здоровья: ниже 1 позиция может быть ликвидирована.",
+  "Swap fees on the looped value minus borrow interest, on your equity, at current rates.": "Комиссии за свопы с плечевой стоимости за вычетом процентов по займу, на ваш капитал, по текущим ставкам.",
+  "Loop more": "Увеличить loop",
+  "Borrows {asset}": "Занимает {asset}",
+  "Pledged LP positions your loops run on": "Заложенные LP-позиции, на которых работают ваши loop",
+  "Equity-weighted net APY: swap fees on the looped value minus borrow interest": "Чистый APY, взвешенный по капиталу: комиссии за свопы с плечевой стоимости за вычетом процентов по займу",
+  "Your collateral divided by your equity across every loop": "Ваше обеспечение, делённое на ваш капитал, по всем loop",
 }
 
 export default dict
