@@ -23,6 +23,8 @@ import { buildLendPageData, buildLendWalletSnapshot, buildPortfolioLendData } fr
 
 export { emptyLendSystemState }
 
+const NO_UNREAD_MARKETS: readonly string[] = []
+
 /**
  * Lend state of one wallet: the Hub assets services/convex reports, and the wallet's supplies and token balances read
  * from the chain (Lend Spoke `getUserSuppliedAssets`, ERC-20 `balanceOf`, through `hydratePositions`). Actions answer
@@ -41,7 +43,7 @@ export function useLendSession({
   const [transactionHistory] = useState<LendTransactionHistoryItem[]>([])
   const [transactionReceipts] = useState<LendTransactionResult[]>([])
   const [isPending, setIsPending] = useState(false)
-  const [loadedPositionsWallet, setLoadedPositionsWallet] = useState<string | null>(null)
+  const [loadedPositions, setLoadedPositions] = useState<{ wallet: string; unread: readonly string[] } | null>(null)
   // The latest state, for the adapters' builders without re-creating them on every change.
   const stateRef = useRef(state)
   stateRef.current = state
@@ -77,11 +79,11 @@ export function useLendSession({
   const hydrateMarketData = useCallback((snapshots: readonly LendConvexSnapshot[]) => {
     setState((prev) => mergeConvexLendSnapshots(prev, snapshots))
   }, [])
-  /** The wallet's supplies and token balances, read from the chain (`chain-lend-positions.ts`). */
+  /** The wallet's supplies and token balances, read from the chain (`chain-lend-positions.ts`); `unread` names the markets the read could not show. */
   const hydratePositions = useCallback(
-    (read: ChainLendRead, complete = true) => {
+    (read: ChainLendRead, unread: readonly string[] = []) => {
       setState((prev) => mergeChainLendPositions(prev, walletId, read))
-      if (complete) setLoadedPositionsWallet(walletId)
+      setLoadedPositions({ wallet: walletId, unread })
     },
     [walletId],
   )
@@ -111,7 +113,7 @@ export function useLendSession({
   }, [executeTransaction, transactionAdapter, walletId])
 
   const reset = useCallback(() => {
-    setLoadedPositionsWallet(null)
+    setLoadedPositions(null)
     setState((current) => ({ ...emptyLendSystemState(walletId), markets: current.markets }))
   }, [walletId])
 
@@ -126,7 +128,8 @@ export function useLendSession({
       transactionReceipts,
       hydrateMarketData,
       hydratePositions,
-      positionsLoaded: Boolean(injectedReadAdapter) || loadedPositionsWallet === walletId,
+      positionsLoaded: Boolean(injectedReadAdapter) || loadedPositions?.wallet === walletId,
+      unreadMarkets: loadedPositions?.wallet === walletId ? loadedPositions.unread : NO_UNREAD_MARKETS,
       createIntent,
       previewTransaction,
       executeTransaction,
@@ -144,7 +147,7 @@ export function useLendSession({
       hydrateMarketData,
       hydratePositions,
       injectedReadAdapter,
-      loadedPositionsWallet,
+      loadedPositions,
       createIntent,
       previewTransaction,
       executeTransaction,

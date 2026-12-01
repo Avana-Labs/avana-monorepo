@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   }
 
   const nonce = crypto.randomBytes(16).toString("hex")
-  const stored = await issueSiweNonce(nonce, Date.now() + 600_000)
+  const stored = await issueSiweNonce(nonce, Date.now() + 600_000).catch(() => false)
   if (!stored && process.env.NODE_ENV === "production") {
     return Response.json({ error: "session store unavailable" }, { status: 503 })
   }

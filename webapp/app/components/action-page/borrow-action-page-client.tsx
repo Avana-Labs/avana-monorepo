@@ -94,7 +94,7 @@ export function BorrowActionPageClient({
   useFrontendFeeRules()
   const router = useRouter()
   const { walletId } = useAvanaIdentity()
-  useWarmActionWallet(true)
+  useWarmActionWallet(!embedded)
   const session = useBorrowSessionContext()
   // The home Swap card starts every action from an unselected ("0") state so the user
   // picks the collateral/position first, rather than auto-picking the first pool.

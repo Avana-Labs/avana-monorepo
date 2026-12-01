@@ -125,9 +125,11 @@ export function useChainLendPositions(walletId: string) {
   // trigger an extra chain read; a change of markets (marketsKey) does.
   const latestHubAssets = useRef(hubAssets)
   latestHubAssets.current = hubAssets
-  const loaded = hubAssets !== undefined && hubAssets.every((asset) =>
-    !chainPublicClient(asset.chainId) || state.markets[asset.slug] !== undefined,
-  )
+  const latestMarkets = useRef(state.markets)
+  latestMarkets.current = state.markets
+  // Read once the market snapshot has landed; a Hub asset it lacks is reported unread rather than awaited.
+  const readable = hubAssets?.filter((asset) => chainPublicClient(asset.chainId))
+  const loaded = readable !== undefined && (readable.length === 0 || readable.some((asset) => state.markets[asset.slug] !== undefined))
 
   useEffect(() => {
     if (!wallet || !loaded) return
@@ -153,8 +155,10 @@ export function useChainLendPositions(walletId: string) {
             })
             return matches ? [[asset.slug, basis.units[asset.slug]]] : []
           }))
-          const complete = hubAssets.every((asset) => !chainPublicClient(asset.chainId) || asset.slug in next.supplied)
-          if (!cancelled) hydratePositions({ ...next, principal: p }, complete)
+          const unread = hubAssets
+            .filter((asset) => chainPublicClient(asset.chainId) && (next.supplied[asset.slug] === undefined || (next.supplied[asset.slug] > 0 && !latestMarkets.current[asset.slug])))
+            .map((asset) => asset.slug)
+          if (!cancelled) hydratePositions({ ...next, principal: p }, unread)
         })
         .catch(() => {
           // Unreadable now; the next read tries again.

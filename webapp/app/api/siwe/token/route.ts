@@ -21,7 +21,13 @@ export async function POST(req: Request) {
     const token = mintDevConvexJwt(verified.wallet, issuer)
     return Response.json({ token, wallet: verified.wallet }, { headers: { "cache-control": "no-store" } })
   }
-  if (!sid || !(await sessionIsActive(sid))) {
+  let active = false
+  try {
+    if (sid) active = await sessionIsActive(sid)
+  } catch {
+    return Response.json({ error: "session store unavailable" }, { status: 503, headers: { "cache-control": "no-store" } })
+  }
+  if (!sid || !active) {
     return Response.json({ error: "session ended" }, { status: 401, headers: { "cache-control": "no-store" } })
   }
   const token = mintConvexJwt(verified.wallet, issuer, sid)

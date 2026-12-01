@@ -7,6 +7,7 @@ const fixture = vi.hoisted(() => {
   const pending: ((value: unknown) => void)[] = []
   return {
     pending,
+    warmActionWallet: vi.fn(),
     session: {
       state: { markets: { usdc: market }, positions: {}, walletBalances: { alice: { usdc: 100 } } },
       transactionHistory: [],
@@ -21,6 +22,10 @@ vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   useLendSessionContext: () => fixture.session,
 }))
 vi.mock("@/app/lib/fees/front-end-fee-sync", () => ({ useFrontendFeeRules: () => undefined }))
+vi.mock("@/app/lib/web3/wallet-gate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/web3/wallet-gate")>()),
+  useWarmActionWallet: fixture.warmActionWallet,
+}))
 vi.mock("@/app/lib/web3/use-action-network-guard", () => ({ useActionNetworkGuard: () => ({ isWrongNetwork: false }) }))
 vi.mock("@/app/lib/lend-system/resolve-lend-context", () => ({
   lendDepositSelectItems: () => [],
@@ -64,6 +69,14 @@ afterEach(() => {
   cleanup()
   fixture.pending.length = 0
   vi.clearAllMocks()
+})
+
+describe("embedded deposit form", () => {
+  it("leaves the wallet SDK to load on idle instead of warming it on a detail page", () => {
+    render(<LendActionPageClient kind="deposit" embedded initialMarketId="usdc" />)
+    expect(fixture.warmActionWallet).toHaveBeenCalledWith(false)
+    expect(fixture.warmActionWallet).not.toHaveBeenCalledWith(true)
+  })
 })
 
 describe("deposit preview attribution", () => {

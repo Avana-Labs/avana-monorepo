@@ -101,7 +101,7 @@ export function LendActionPageClient({
   const { exact } = useCurrency()
   const { t } = useTranslation()
   const { walletId } = useAvanaIdentity()
-  useWarmActionWallet(true)
+  useWarmActionWallet(!embedded)
   const session = useLendSessionContext()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(

@@ -165,6 +165,14 @@ export async function decodeRecord(r: ExportRecord, at: number, res: Resolver): 
       }
       return { log: { ...base, ...(market ? { marketKey: market } : {}) }, changes };
     }
+    case "RiskModule.PoolListed": {
+      if (integrationId !== null) {
+        for (const marketId of [args.fullRange, args.customRange]) {
+          await change("pool", `${res.chainId}:${integrationId}:${String(marketId)}`, "Max LTV", `${Number(args.ltvBps) / 100}%`);
+        }
+      }
+      return { log: base, changes };
+    }
     default:
       return { log: base, changes };
   }

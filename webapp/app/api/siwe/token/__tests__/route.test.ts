@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const WALLET = "0x1111111111111111111111111111111111111111"
 const state = vi.hoisted(() => ({
   session: undefined as { wallet: string; exp: number; jti?: string } | undefined,
-  active: true,
+  active: true as boolean | "throws",
   storeless: false,
 }))
 
@@ -19,7 +19,10 @@ vi.mock("@/app/lib/siwe/jwt", () => ({
 vi.mock("@/app/lib/siwe/session-store", () => ({
   allowsStorelessSession: () => state.storeless,
   sessionIdOf: (jti: string) => `sid-${jti}`,
-  sessionIsActive: async () => state.active,
+  sessionIsActive: async () => {
+    if (state.active === "throws") throw new Error("store down")
+    return state.active
+  },
 }))
 vi.mock("../../../_lib/request-guards", () => ({ assertSameOrigin: () => true }))
 
@@ -55,6 +58,14 @@ describe("SIWE token route", () => {
     const res = await post()
     expect(res.status).toBe(401)
     expect((await res.json()).error).toBe("session ended")
+  })
+
+  it("answers 503 when the session store is unreachable", async () => {
+    setEnv("production")
+    state.active = "throws"
+    const res = await post()
+    expect(res.status).toBe(503)
+    expect((await res.json()).error).toBe("session store unavailable")
   })
 
   it("refuses a session cookie without a JWT ID in production, since logout could not revoke it", async () => {
