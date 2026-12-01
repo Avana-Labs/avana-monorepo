@@ -665,7 +665,6 @@ export function LoopActionPageClient({
           amount={openingNew ? openAmount : ""}
           displayAmount={openingNew ? undefined : collateralValue}
           amountUsdLabel={openingNew ? openUsdLabel : collateralUsdLabel}
-          amountUnitLabel={openingNew ? openSymbol : "USD"}
           onAmountChange={(value) => {
             if (!openingNew) return
             setHasUserInput(true)
@@ -673,9 +672,11 @@ export function LoopActionPageClient({
           }}
           onMax={openingNew && openBalance > 0 ? () => setOpenAmount(String(openBalance)) : undefined}
           preview={previewUi}
-          assetSymbol={market?.token0.symbol}
-          borrowSymbol={market?.debt.symbol}
-          assetLabel={market?.pairLabel}
+          // The pill names what the field holds, with its icons: the token being deposited when
+          // opening, else the pledged LP pair (both tokens' icons), as the position picker lists it.
+          assetSymbol={openingNew ? openSymbol : market?.token0.symbol}
+          borrowSymbol={openingNew ? undefined : market?.token1.symbol}
+          assetLabel={openingNew ? openSymbol : market?.pairLabel}
           assetOptions={openingNew ? undefined : positionOptions}
           selectedAssetId={position?.id}
           onAssetSelect={(id) => {
@@ -713,7 +714,7 @@ export function LoopActionPageClient({
             openingNew
               ? `${openBalance.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${openSymbol}`
               : position
-                ? `${position.leverage.toFixed(2)}x`
+                ? formatActionUsd(position.collateralValueUsd)
                 : undefined
           }
           amountReadOnly={!openingNew}
