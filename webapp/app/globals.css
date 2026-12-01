@@ -446,43 +446,19 @@
     color: hsl(var(--section-foreground));
   }
 
-  html {
-    scrollbar-color: hsl(var(--scrollbar-thumb)) hsl(var(--scrollbar-track));
-    scrollbar-width: thin;
+  /*
+   * No visible scrollbars anywhere (page, dialogs, popovers, lists): every area still scrolls by wheel, touch and
+   * keyboard, but no bar draws over the design. With no bar, the reserved gutter above takes no width.
+   */
+  *,
+  *::before,
+  *::after {
+    scrollbar-width: none;
   }
-
-  html::-webkit-scrollbar,
-  body::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
-  }
-
-  html::-webkit-scrollbar-track,
-  body::-webkit-scrollbar-track {
-    background: hsl(var(--scrollbar-track));
-  }
-
-  html::-webkit-scrollbar-thumb,
-  body::-webkit-scrollbar-thumb {
-    background: hsl(var(--scrollbar-thumb) / 0.9);
-    border: 0;
-    border-radius: 9999px;
-    box-shadow: none;
-  }
-
-  html::-webkit-scrollbar-thumb:hover,
-  body::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--scrollbar-thumb-hover) / 0.95);
-  }
-
-  html::-webkit-scrollbar-thumb:active,
-  body::-webkit-scrollbar-thumb:active {
-    background: hsl(var(--scrollbar-thumb-active));
-  }
-
-  html::-webkit-scrollbar-corner,
-  body::-webkit-scrollbar-corner {
-    background: hsl(var(--scrollbar-track));
+  *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
   /* Tighter default spacing */
   h1,

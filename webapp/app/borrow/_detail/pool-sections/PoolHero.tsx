@@ -13,7 +13,14 @@ import { openExternal } from "@/app/lib/safe-links"
 import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useDashboardBorrowLive } from "@/app/dashboard/use-dashboard-borrow-live"
 import { currentCollateralValueUsd6 } from "@/app/lib/borrow-system/model"
-import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
+import {
+  buildWalletPositionFeed,
+  hasWalletPosition,
+  indexedPositionEvents,
+  mergePositionEvents,
+} from "@/app/lib/chart-feeds/wallet-position-feed"
+import { useWalletMarketActivity } from "@/app/lib/chart-feeds/use-wallet-market-activity"
+import { emptyHeroFeed } from "@/app/lib/chart-feeds"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
 type PoolHeroProps = {
@@ -101,33 +108,41 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
+  const positionTabOpen = activeMetricTab === metricTabs[3]
+  const indexedActivity = useWalletMarketActivity(walletId, positionTabOpen)
+  const position = React.useMemo(() => {
+    if (!positionTabOpen) return null
+    const account = session?.state.accounts[walletId]
+    const sessionValueUsd = (account?.collateralPositions ?? [])
+      .filter((position) => position.marketId === detail.id)
+      .reduce((sum, position) => {
+        const market = session?.state.markets[position.marketId]
+        return sum + (market ? Number(currentCollateralValueUsd6(position, market)) / 1_000_000 : 0)
+      }, 0)
+    const convexValueUsd = (portfolioBorrow?.collateralPositions ?? [])
+      .filter((row) => row.pool.id === detail.id)
+      .reduce((sum, row) => sum + row.pool.collateralUsd, 0)
+    const currentValueUsd = convexValueUsd > 0 ? convexValueUsd : sessionValueUsd
+    // History: the pool's indexed pledges, loops, unwinds and liquidations, plus this session's confirmed
+    // deposits and withdrawals not indexed yet.
+    const events = mergePositionEvents(
+      indexedPositionEvents(indexedActivity, "pool", detail.id),
+      (session?.transactionHistory ?? [])
+        .filter((item) => item.marketId === detail.id && item.status === "success")
+        .filter((item) => item.kind === "deposit" || item.kind === "withdraw")
+        .map((item) => ({
+          timestamp: item.timestamp,
+          deltaUsd: (item.kind === "deposit" ? 1 : -1) * (Number(item.executedAmountUsd6) / 1_000_000),
+          hash: item.hash,
+        })),
+    )
+    return hasWalletPosition(currentValueUsd, events) ? buildWalletPositionFeed(currentValueUsd, events) : null
+  }, [detail.id, indexedActivity, portfolioBorrow, positionTabOpen, session?.state, session?.transactionHistory, walletId])
   // Prefer Convex-backed feeds for every hero tab. Borrowed/Utilization used to
   // read mock series seeded from spoke.liquidityUsd (~$1.25B), which disagreed
   // with Convex Supplied (~$63M) on the same page.
   const feed = React.useMemo(() => {
-    if (activeMetricTab === metricTabs[3]) {
-      const account = session?.state.accounts[walletId]
-      const sessionValueUsd = (account?.collateralPositions ?? [])
-        .filter((position) => position.marketId === detail.id)
-        .reduce((sum, position) => {
-          const market = session?.state.markets[position.marketId]
-          return sum + (market ? Number(currentCollateralValueUsd6(position, market)) / 1_000_000 : 0)
-        }, 0)
-      const convexValueUsd = (portfolioBorrow?.collateralPositions ?? [])
-        .filter((row) => row.pool.id === detail.id)
-        .reduce((sum, row) => sum + row.pool.collateralUsd, 0)
-      const currentValueUsd = convexValueUsd > 0 ? convexValueUsd : sessionValueUsd
-      return buildWalletPositionFeed(
-        currentValueUsd,
-        (session?.transactionHistory ?? [])
-          .filter((item) => item.marketId === detail.id && item.status === "success")
-          .filter((item) => item.kind === "deposit" || item.kind === "withdraw")
-          .map((item) => ({
-            timestamp: item.timestamp,
-            deltaUsd: (item.kind === "deposit" ? 1 : -1) * (Number(item.executedAmountUsd6) / 1_000_000),
-          })),
-      )
-    }
+    if (positionTabOpen) return position ?? emptyHeroFeed()
     if (activeMetricTab === metricTabs[1]) {
       return (
         detail.heroBorrowedFeed ??
@@ -160,10 +175,8 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
     detail.heroUtilizationFeed,
     detail.id,
     metricTabs,
-    portfolioBorrow,
-    session?.state,
-    session?.transactionHistory,
-    walletId,
+    position,
+    positionTabOpen,
   ])
 
   return (
@@ -181,6 +194,7 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
           metricTabs={metricTabs}
           activeMetricTab={activeMetricTab}
           onMetricTabChange={setActiveMetricTab}
+          emptyMessage={positionTabOpen && !position ? t("No position in this market") : undefined}
           balanceVariant="strong"
           balanceClassName="absolute left-0 top-0 z-10 -translate-y-0.5"
         />

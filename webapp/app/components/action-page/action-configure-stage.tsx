@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionOutcomeBanner, ActionRiskBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
-import { ActionCard, ActionInfoRow, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
+import { ActionCard, ActionInfoRow, ActionMetricsBlock, hasCostsRow } from "@/app/components/action-page/action-metrics"
 import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -97,6 +97,8 @@ type ActionConfigureStageProps = {
   assetPickerDisabled?: boolean
   assetPickerHint?: string
   onAssetPickerBlocked?: () => void
+  /** Shown under the amount when the wallet holds nothing this card can act on (already translated). */
+  assetEmptyHint?: string
   /** Product-specific detail content that replaces the generic rate/market/metrics
    *  block. The risk banner + network fee row
    *  still render around it. */
@@ -136,6 +138,7 @@ export function ActionConfigureAmountSection({
   assetPickerDisabled,
   assetPickerHint,
   onAssetPickerBlocked,
+  assetEmptyHint,
   amountFooter,
   showBalance = false,
   onMax,
@@ -172,6 +175,7 @@ export function ActionConfigureAmountSection({
   | "assetPickerDisabled"
   | "assetPickerHint"
   | "onAssetPickerBlocked"
+  | "assetEmptyHint"
   | "amountFooter"
   | "showBalance"
   | "onMax"
@@ -212,6 +216,7 @@ export function ActionConfigureAmountSection({
       assetPickerDisabled={assetPickerDisabled}
       assetPickerHint={assetPickerHint}
       onAssetPickerBlocked={onAssetPickerBlocked}
+      assetEmptyHint={assetEmptyHint}
       allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
     />
   )
@@ -270,6 +275,7 @@ export function ActionConfigureStage({
   animateDetails = true,
   allowAssetSwitchWhenReadOnly = false,
   emptyReason,
+  assetEmptyHint,
 }: ActionConfigureStageProps) {
   const { t } = useTranslation()
   const configureStage = stage === "error" ? "configure" : stage
@@ -375,6 +381,7 @@ export function ActionConfigureStage({
           amountUsdLabel={amountUsdLabel}
           displayAmount={displayAmount}
           allowAssetSwitchWhenReadOnly={allowAssetSwitchWhenReadOnly}
+          assetEmptyHint={assetEmptyHint}
         />
       ) : null}
 
@@ -459,7 +466,8 @@ export function ActionConfigureStage({
         </div>
       ) : null}
 
-      {preview && showHomeDetails && showDeferredDetails ? (
+      {/* A "Costs" metric row already states the platform fee in its breakdown. */}
+      {preview && showHomeDetails && showDeferredDetails && !hasCostsRow(preview.metrics) ? (
         <ActionCard>
           <ActionInfoRow label="Avana Platform Fee" value={preview.platformFeeLabel} tooltip="fee" />
         </ActionCard>

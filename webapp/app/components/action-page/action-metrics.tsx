@@ -1,7 +1,7 @@
 "use client"
 
-import type { ComponentPropsWithoutRef, ReactNode } from "react"
-import { Heart } from "@/app/components/icons"
+import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react"
+import { ChevronDown, Heart } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -200,12 +200,47 @@ export function ActionMetricRow({
   )
 }
 
+/** True when the rows carry a "Costs" row, which includes the platform fee: the stages then drop their fee card. */
+export function hasCostsRow(rows: ActionMetricRow[] | undefined) {
+  return rows?.some((row) => row.id === "costs") ?? false
+}
+
+function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
+  return (
+    <div className="divide-y divide-border/80">
+      {rows.map((row) => (
+        <ActionMetricRow
+          key={row.id ?? row.label}
+          id={row.id}
+          label={row.label}
+          value={row.value}
+          before={row.before}
+          after={row.after}
+          tone={row.tone}
+          tokenSymbols={row.tokenSymbols}
+          tooltip={row.tooltip}
+          liveUsd={row.liveUsd}
+        />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The summary rows of an action: the health-factor bar, the primary rows (the few facts the user decides on), then a
+ * closed "Details" toggle holding the rows marked `priority: "detail"`.
+ */
 export function ActionMetricsBlock({ rows }: { rows: ActionMetricRow[] }) {
+  const { t } = useTranslation()
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const detailsId = useId()
   if (rows.length === 0) return null
 
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
   const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
-  const detailRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
+  const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
+  const primaryRows = listedRows.filter((row) => row.priority !== "detail")
+  const detailRows = listedRows.filter((row) => row.priority === "detail")
 
   return (
     <div className="space-y-3" data-testid="action-metrics-block">
@@ -215,24 +250,31 @@ export function ActionMetricsBlock({ rows }: { rows: ActionMetricRow[] }) {
         </ActionCard>
       ) : null}
 
-      {detailRows.length > 0 ? (
+      {listedRows.length > 0 ? (
         <ActionCard className="overflow-hidden">
-          <div className="divide-y divide-border/80">
-            {detailRows.map((row) => (
-              <ActionMetricRow
-                key={row.id ?? row.label}
-                id={row.id}
-                label={row.label}
-                value={row.value}
-                before={row.before}
-                after={row.after}
-                tone={row.tone}
-                tokenSymbols={row.tokenSymbols}
-                tooltip={row.tooltip}
-                liveUsd={row.liveUsd}
-              />
-            ))}
-          </div>
+          {primaryRows.length > 0 ? <MetricRows rows={primaryRows} /> : null}
+          {detailRows.length > 0 ? (
+            <div className={cn(primaryRows.length > 0 && "border-t border-border/80")}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-4 px-4 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                aria-expanded={detailsOpen}
+                aria-controls={detailsId}
+                aria-label={detailsOpen ? t("Hide details") : t("Show details")}
+                onClick={() => setDetailsOpen((open) => !open)}
+                data-testid="action-metrics-details-toggle"
+              >
+                <span>{t("Details")}</span>
+                <ChevronDown
+                  className={cn("size-4 transition-transform duration-200", detailsOpen && "rotate-180")}
+                  aria-hidden
+                />
+              </button>
+              <div id={detailsId} hidden={!detailsOpen} className="border-t border-border/80">
+                {detailsOpen ? <MetricRows rows={detailRows} /> : null}
+              </div>
+            </div>
+          ) : null}
         </ActionCard>
       ) : null}
     </div>

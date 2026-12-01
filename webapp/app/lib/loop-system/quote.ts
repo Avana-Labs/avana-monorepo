@@ -564,18 +564,18 @@ export function healthFactorWad(value: number) {
 
 /**
  * A routed step's legs signed: each leg's estimate scaled down to what the chain's legs returned in all (when below the
- * estimate), less slippage; a leg that swaps keeps a minimum of at least one unit.
+ * estimate), less `bps`; a leg that swaps keeps a minimum of at least one unit.
  */
 function tightenLegs(
   legs: [LoopRouteLeg, LoopRouteLeg],
   estTotals: readonly [bigint, bigint],
   routedOut: readonly [bigint, bigint] | undefined,
-  slippageBps: number,
+  bps: number,
 ): [LoopRouteLeg, LoopRouteLeg] {
   const one = (leg: LoopRouteLeg): LoopRouteLeg => {
     if (leg.amountIn <= 0n) return { ...leg, minAmountOut: 0n }
     const out = routedOut ? scale(leg.estAmountOut, routedOut[leg.token], estTotals[leg.token]) : leg.estAmountOut
-    const min = applyBps(out, slippageBps)
+    const min = applyBps(out, bps)
     return { ...leg, minAmountOut: min > 0n ? min : 1n }
   }
   return [one(legs[0]), one(legs[1])]
@@ -598,12 +598,16 @@ export function tightenLoopQuote(
     (sum, step) => [sum[0] + (step.legs?.[0].estAmountOut ?? 0n), sum[1] + (step.legs?.[1].estAmountOut ?? 0n)],
     [0n, 0n],
   )
+  // A step's minimums scale its estimate by the whole loop's simulated ratio. Each step's swaps move the pools the
+  // next step trades in, so later steps return less than that average: per-step minimums allow slippage once per
+  // step (as the legs' price limits do), and the totals below hold the loop to a single slippage.
+  const stepBps = Math.min(9_000, slippageBps * Math.max(1, quote.steps.length))
   const steps = quote.steps.map((step) => {
     const minSwapOut =
-      step.swapAmount > 0n ? applyBps(scale(step.estSwapOut, swappedOut, quote.totals.estSwappedOut), slippageBps) : 0n
+      step.swapAmount > 0n ? applyBps(scale(step.estSwapOut, swappedOut, quote.totals.estSwappedOut), stepBps) : 0n
     const minLiquidityAdded = applyBps(
       scale(step.estLiquidityAdded, simulated.liquidityAdded, quote.totals.estLiquidityAdded),
-      slippageBps,
+      stepBps,
     )
     return {
       borrowAmount: step.borrowAmount,
@@ -611,7 +615,7 @@ export function tightenLoopQuote(
       minSwapOut: step.swapAmount > 0n && minSwapOut <= 0n ? 1n : minSwapOut,
       sqrtPriceLimitX96: step.sqrtPriceLimitX96,
       minLiquidityAdded: minLiquidityAdded > 0n ? minLiquidityAdded : 1n,
-      ...(step.legs ? { legs: tightenLegs(step.legs, legTotals, simulated.routedOut, slippageBps) } : {}),
+      ...(step.legs ? { legs: tightenLegs(step.legs, legTotals, simulated.routedOut, stepBps) } : {}),
     }
   })
   const floor = healthFactorWad(options.minHealthFactor)

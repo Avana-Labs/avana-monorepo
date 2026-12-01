@@ -47,7 +47,7 @@ export function DetailTransactionTable({
   preset = "standard",
   kindConfig,
   context = {},
-  title = "Transactions",
+  title = "Activity History",
   reconcileTokenToLiveUsd = false,
 }: Props) {
   const { t, language } = useTranslation()

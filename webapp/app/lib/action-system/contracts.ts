@@ -1,4 +1,5 @@
 import { safeInternalHref } from "@/app/lib/safe-links"
+import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 
 export type ActionProduct = "borrow" | "lend" | "loop" | "rewards"
 
@@ -44,7 +45,14 @@ export type ActionMetricRow = {
   tooltip?: string
   tokenSymbols?: string[]
   liveUsd?: ActionMetricLiveUsd
+  /**
+   * Where the row shows. "primary" rows (the default) are always visible: the few facts the user decides on.
+   * "detail" rows sit behind the closed "Details" toggle of `ActionMetricsBlock`.
+   */
+  priority?: ActionMetricPriority
 }
+
+export type ActionMetricPriority = "primary" | "detail"
 
 export type ActionRiskLevel = "safe" | "warning" | "danger"
 
@@ -85,6 +93,8 @@ export type ActionPreviewUi = {
   blockedCta?: string | null
   validationErrors: string[]
   warnings: string[]
+  /** The wallet prompts sending it asks for, in order; the review lists them when there is more than the transaction. */
+  walletSteps?: WalletStep[]
 }
 
 export type ActionSuccessUi = {

@@ -75,7 +75,14 @@ async function getSearchResults(
     title: formatBorrowPairLabel(pool),
     // Label the pool's swap fee TIER explicitly ("0.30% pool fee") so it reads
     // distinctly from the annualized borrow "Fees" APR shown on borrow tables / Explore.
-    subtitle: `${pool.venue} / ${pool.feeTier.includes("%") ? `${pool.feeTier} ${t("pool fee")}` : pool.feeTier} / ${formatCompactCurrency(pool.availableUsd)} ${t("available")}`,
+    // Parts that are empty (a pool with no fee tier) are left out, so the line never shows "/ /".
+    subtitle: [
+      pool.venue,
+      pool.feeTier.includes("%") ? `${pool.feeTier} ${t("pool fee")}` : pool.feeTier,
+      `${formatCompactCurrency(pool.availableUsd)} ${t("available")}`,
+    ]
+      .filter((part) => part && part.trim())
+      .join(" / "),
     eyebrow: "Collateral pool",
     metric: `${formatLtvPct(pool.ltv)} LTV`,
     href: `/borrow/markets/${pool.id}`,
@@ -89,7 +96,9 @@ async function getSearchResults(
     id: `borrow-${asset.id}`,
     tab: "borrow" as const,
     title: asset.name,
-    subtitle: `${asset.symbol} / ${asset.subtitle} / ${formatCompactCurrency(asset.availableUsd)} ${t("available")}`,
+    subtitle: [asset.symbol, asset.subtitle, `${formatCompactCurrency(asset.availableUsd)} ${t("available")}`]
+      .filter((part) => part && part.trim())
+      .join(" / "),
     eyebrow: "Borrow asset",
     metric: `${asset.borrowApr.toFixed(1)}% APR`,
     href: borrowAssetDetailPath(asset.id),

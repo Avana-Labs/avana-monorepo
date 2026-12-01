@@ -177,8 +177,31 @@ export function resolveBorrowTokenSelection(
   return null
 }
 
-export function supplySelectItemsForWallet(session: BorrowContextSession, walletId: string) {
+const sameLabel = (a: string | undefined, b: string | undefined) =>
+  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase()
+
+/**
+ * Whether the wallet's LP in `candidateId` can be pledged on the pinned market's page: same integration (the CDP
+ * Spoke and chain the market lists under) and same venue. A v4 market never offers v3 or Slipstream LP.
+ */
+function matchesPinnedMarket(state: BorrowSystemState, pinnedMarketId: string, candidateId: string) {
+  const pinned = state.markets[pinnedMarketId]
+  const candidate = state.markets[candidateId]
+  if (!pinned || !candidate) return false
+  return (
+    sameLabel(candidate.spokeId, pinned.spokeId) &&
+    sameLabel(candidate.display.chain, pinned.display.chain) &&
+    sameLabel(candidate.display.venue, pinned.display.venue)
+  )
+}
+
+/**
+ * The markets the wallet holds LP in, one item per market. With `pinnedMarketId` (a page opened on one market), only
+ * markets of the same integration and venue are kept.
+ */
+export function supplySelectItemsForWallet(session: BorrowContextSession, walletId: string, pinnedMarketId?: string) {
   return session.marketSummaries
+    .filter((pool) => !pinnedMarketId || matchesPinnedMarket(session.state, pinnedMarketId, pool.id))
     .map((pool) => {
       const market = session.state.markets[pool.id]
       const walletLpUsd = getWalletLpBalanceUsd(session.state, walletId, pool.id)

@@ -39,6 +39,49 @@ function metricValue(id: string, label: string, value: string, tone?: ActionMetr
   return { id, label, value, tone }
 }
 
+/** Moves a row behind the "Details" toggle. */
+function detail(row: ActionMetricRow): ActionMetricRow {
+  return { ...row, priority: "detail" }
+}
+
+const exactUsd = (value: number) => formatActionUsd(value, { exact: true })
+
+/** The one-time cost of the execution: the loop's own swap fees plus, for a routed debt, the routes' cost. */
+function executionCostUsd(preview: LoopTransactionPreview) {
+  return preview.executionCostUsd + (preview.routeCostUsd ?? 0)
+}
+
+/**
+ * One "Costs" row: the platform fee the batch sends plus the one-time execution cost (and the route cost of a routed
+ * debt), with the breakdown in its tooltip. It replaces the separate platform fee card on the configure and review
+ * stages.
+ */
+export function loopCostsRow(
+  preview: LoopTransactionPreview,
+  t: Translate,
+  executionLabel = t("Execution cost (one-time)"),
+): ActionMetricRow {
+  const parts: Array<[string, number]> = [
+    [t("Avana Platform Fee"), preview.platformFee.usd],
+    [executionLabel, preview.executionCostUsd],
+  ]
+  if (preview.routeCostUsd) parts.push([t("Route swap cost"), preview.routeCostUsd])
+  return {
+    id: "costs",
+    label: t("Costs"),
+    value: exactUsd(parts.reduce((sum, [, usd]) => sum + usd, 0)),
+    tooltip: parts.map(([label, usd]) => `${label}: ${exactUsd(usd)}`).join(" · "),
+  }
+}
+
+/**
+ * The receipt's cost row: only the one-time execution cost. The receipt states the platform fee the batch actually
+ * sent in its own row.
+ */
+export function loopExecutionCostRow(preview: LoopTransactionPreview, t: Translate): ActionMetricRow {
+  return detail(metricValue("execution-cost", t("Execution cost (one-time)"), exactUsd(executionCostUsd(preview))))
+}
+
 const leverageLabel = (value: number) => (Number.isFinite(value) ? `${value.toFixed(2)}x` : "—")
 const fill = (text: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((out, [key, value]) => out.replaceAll(`{${key}}`, String(value)), text)
@@ -69,8 +112,7 @@ function tradeMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetr
           })})`,
         ),
       ),
-      metricValue("route-cost", t("Route swap cost"), formatActionUsd(preview.routeCostUsd ?? 0, { exact: true })),
-    ]
+    ].map(detail)
   }
   const trade = preview.trade
   if (!trade) return []
@@ -89,40 +131,7 @@ function tradeMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetr
       `${trade.priceDifferencePct.toFixed(2)}%`,
       large ? "warning" : "default",
     ),
-  ]
-}
-
-/** Current → after: position APY, net equity, annual projected earnings and borrowing power. */
-function positionMetrics(preview: LoopTransactionPreview, t: Translate): ActionMetricRow[] {
-  const equity = (side: LoopTransactionPreview["before"]) => Math.max(0, side.collateralValueUsd - side.debtValueUsd)
-  const power = (side: LoopTransactionPreview["before"]) =>
-    Math.max(0, side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd)
-  return [
-    metricBeforeAfter(
-      "position-apy",
-      t("Position APY"),
-      formatActionRatioPercent(preview.before.netApy),
-      formatActionRatioPercent(preview.after.netApy),
-    ),
-    metricBeforeAfter(
-      "net-equity",
-      t("Net equity"),
-      formatActionUsd(equity(preview.before)),
-      formatActionUsd(equity(preview.after)),
-    ),
-    metricBeforeAfter(
-      "annual-earnings",
-      t("Annual projected earnings"),
-      formatActionUsd(equity(preview.before) * preview.before.netApy),
-      formatActionUsd(equity(preview.after) * preview.after.netApy),
-    ),
-    metricBeforeAfter(
-      "borrowing-power",
-      t("Borrowing power"),
-      formatActionUsd(power(preview.before)),
-      formatActionUsd(power(preview.after)),
-    ),
-  ]
+  ].map(detail)
 }
 
 /** The "Avana Platform Fee" row: the Q-409 front-end fee the batch sends with the action. */
@@ -140,36 +149,28 @@ function translatedMessages(preview: LoopTransactionPreview, t: Translate) {
 
 /**
  * The position's cash flow so far, each line apart: swap fees earned, donations received (only verified ones, and
- * never inside the APY), borrow interest (separate from the debt principal). Empty without indexed history.
+ * never inside the APY), borrow interest (separate from the debt principal). Detail rows; a line that is still zero
+ * (every line of a new loop) is left out. Empty without indexed history.
  */
 export function loopCashflowMetrics(
   cashflow: LoopPositionCashflow | null | undefined,
   t: Translate,
 ): ActionMetricRow[] {
   if (!cashflow) return []
-  const rows: ActionMetricRow[] = [
-    metricValue(
-      "swap-fees-earned",
-      t("Swap fees earned"),
-      formatActionUsd(cashflow.swapFeesUsd, { exact: true }),
-      "positive",
-    ),
-  ]
-  if (cashflow.donationsUsd > 0) {
-    rows.push(
-      metricValue(
-        "donations-received",
-        t("Donations received"),
-        formatActionUsd(cashflow.donationsUsd, { exact: true }),
-        "positive",
-      ),
-    )
+  const rows: ActionMetricRow[] = []
+  if (cashflow.swapFeesUsd > 0) {
+    rows.push(metricValue("swap-fees-earned", t("Swap fees earned"), exactUsd(cashflow.swapFeesUsd), "positive"))
   }
-  rows.push(
-    metricValue("borrow-interest", t("Borrow interest"), formatActionUsd(cashflow.borrowInterestUsd, { exact: true })),
-    metricValue("debt-principal", t("Debt principal"), formatActionUsd(cashflow.debtPrincipalUsd, { exact: true })),
-  )
-  return rows
+  if (cashflow.donationsUsd > 0) {
+    rows.push(metricValue("donations-received", t("Donations received"), exactUsd(cashflow.donationsUsd), "positive"))
+  }
+  if (cashflow.borrowInterestUsd > 0) {
+    rows.push(metricValue("borrow-interest", t("Borrow interest"), exactUsd(cashflow.borrowInterestUsd)))
+  }
+  if (cashflow.debtPrincipalUsd > 0) {
+    rows.push(metricValue("debt-principal", t("Debt principal"), exactUsd(cashflow.debtPrincipalUsd)))
+  }
+  return rows.map(detail)
 }
 
 function riskOf(
@@ -220,20 +221,17 @@ export function mapLoopPreviewToActionUi(
   const borrowCapacityRatio = maxBorrowUsd > 0 ? borrowCapacityUsd / maxBorrowUsd : 1
   const borrowCapacityTone = borrowCapacityRatio < 0.1 ? "danger" : borrowCapacityRatio < 0.25 ? "warning" : "positive"
   const stepCount = Math.max(0, preview.stepCount)
+  const equity = (side: LoopTransactionPreview["before"]) => Math.max(0, side.collateralValueUsd - side.debtValueUsd)
+  const power = (side: LoopTransactionPreview["before"]) =>
+    Math.max(0, side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd)
+  // Primary: what the LP decides on (leverage, debt, net APY, net equity, health factor, costs). Every other fact
+  // once, behind "Details".
   const metrics: ActionMetricRow[] = [
-    metricValue("collateral-value", t("Collateral value"), formatActionUsd(preview.before.collateralValueUsd)),
-    metricValue("target-leverage", t("Target leverage"), leverageLabel(options.leverage)),
-    metricValue("liquidity-added", t("Liquidity added"), formatActionUsd(preview.amounts.liquidityValueChangeUsd)),
-    metricValue(
-      "borrowed-amount",
-      fill(t("{symbol} borrowed"), { symbol: options.borrowSymbol }),
-      formatActionUsd(preview.amounts.borrowedUsd),
-    ),
     metricBeforeAfter(
-      "position-exposure",
-      t("Position exposure"),
-      formatActionUsd(preview.before.collateralValueUsd),
-      formatActionUsd(preview.after.collateralValueUsd),
+      "position-leverage",
+      t("Position leverage"),
+      leverageLabel(preview.before.leverage),
+      leverageLabel(preview.after.leverage),
     ),
     metricBeforeAfter(
       "position-debt",
@@ -242,30 +240,51 @@ export function mapLoopPreviewToActionUi(
       formatActionUsd(preview.after.debtValueUsd),
     ),
     metricBeforeAfter(
-      "position-leverage",
-      t("Position leverage"),
-      leverageLabel(preview.before.leverage),
-      leverageLabel(preview.after.leverage),
+      "net-apy",
+      t("Net APY"),
+      formatActionRatioPercent(preview.before.netApy),
+      formatActionRatioPercent(preview.after.netApy),
     ),
-    metricValue(
-      "borrow-capacity",
-      t("Borrow capacity remaining"),
-      formatActionUsd(borrowCapacityUsd),
-      borrowCapacityTone,
+    metricBeforeAfter(
+      "net-equity",
+      t("Net equity"),
+      formatActionUsd(equity(preview.before)),
+      formatActionUsd(equity(preview.after)),
     ),
-    metricValue("ltv", t("Projected LTV"), formatActionRatioPercent(preview.after.ltv)),
     metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)),
+    loopCostsRow(preview, t),
+    ...[
+      metricBeforeAfter(
+        "position-exposure",
+        t("Position exposure"),
+        formatActionUsd(preview.before.collateralValueUsd),
+        formatActionUsd(preview.after.collateralValueUsd),
+      ),
+      metricValue("liquidity-added", t("Liquidity added"), formatActionUsd(preview.amounts.liquidityValueChangeUsd)),
+      metricBeforeAfter(
+        "ltv",
+        t("LTV"),
+        formatActionRatioPercent(preview.before.ltv),
+        formatActionRatioPercent(preview.after.ltv),
+      ),
+      // Borrowing power after = the borrow capacity left; the tone warns when little of it remains.
+      metricBeforeAfter(
+        "borrowing-power",
+        t("Borrowing power"),
+        formatActionUsd(power(preview.before)),
+        formatActionUsd(power(preview.after)),
+        borrowCapacityTone,
+      ),
+      metricBeforeAfter(
+        "annual-earnings",
+        t("Annual projected earnings"),
+        formatActionUsd(equity(preview.before) * preview.before.netApy),
+        formatActionUsd(equity(preview.after) * preview.after.netApy),
+      ),
+      metricValue("swap-fee-apr", t("Swap fee APR"), formatActionRatioPercent(preview.rates.swapFeeApr)),
+      metricValue("borrow-apr", t("Borrow APR"), formatActionRatioPercent(preview.rates.borrowApr)),
+    ].map(detail),
     ...tradeMetrics(preview, t),
-    ...positionMetrics(preview, t),
-    metricValue("swap-fee-apr", t("Swap fee APR"), formatActionRatioPercent(preview.rates.swapFeeApr)),
-    metricValue("borrow-apr", t("Borrow APR"), formatActionRatioPercent(preview.rates.borrowApr)),
-    metricValue("net-apy", t("Projected net APY"), formatActionRatioPercent(preview.after.netApy)),
-    metricValue(
-      "execution-cost",
-      t("Execution cost (one-time)"),
-      formatActionUsd(preview.executionCostUsd, { exact: true }),
-      preview.executionCostUsd > 0 ? "warning" : "default",
-    ),
     ...loopCashflowMetrics(options.cashflow, t),
   ]
 
@@ -305,6 +324,7 @@ export function mapLoopPreviewToActionUi(
     blockedReason: preview.allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
     blockedCta: preview.allowed ? null : loopBlockedCta(t, preview.validationErrors[0]),
     validationErrors: messages.validationErrors,
+    ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: messages.warnings,
   }
 }
@@ -347,10 +367,10 @@ export function mapLoopDeleveragePreviewToActionUi(
     maxAmount: preview.before.leverage,
     metrics: [
       metricBeforeAfter(
-        "exposure",
-        t("Exposure"),
-        formatActionUsd(preview.before.collateralValueUsd),
-        formatActionUsd(preview.after.collateralValueUsd),
+        "leverage",
+        t("Leverage"),
+        leverageLabel(preview.before.leverage),
+        leverageLabel(preview.after.leverage),
       ),
       metricBeforeAfter(
         "debt",
@@ -359,10 +379,10 @@ export function mapLoopDeleveragePreviewToActionUi(
         formatActionUsd(preview.after.debtValueUsd),
       ),
       metricBeforeAfter(
-        "ltv",
-        t("LTV"),
-        formatActionRatioPercent(preview.before.ltv),
-        formatActionRatioPercent(preview.after.ltv),
+        "net-apy",
+        t("Net APY"),
+        formatActionRatioPercent(preview.before.netApy),
+        formatActionRatioPercent(preview.after.netApy),
       ),
       metricBeforeAfter(
         "hf",
@@ -371,25 +391,22 @@ export function mapLoopDeleveragePreviewToActionUi(
         formatActionHealthFactor(healthAfter),
         hfTone(healthAfter),
       ),
+      loopCostsRow(preview, t),
+      ...[
+        metricBeforeAfter(
+          "exposure",
+          t("Exposure"),
+          formatActionUsd(preview.before.collateralValueUsd),
+          formatActionUsd(preview.after.collateralValueUsd),
+        ),
+        metricBeforeAfter(
+          "ltv",
+          t("LTV"),
+          formatActionRatioPercent(preview.before.ltv),
+          formatActionRatioPercent(preview.after.ltv),
+        ),
+      ].map(detail),
       ...tradeMetrics(preview, t),
-      metricBeforeAfter(
-        "net-apy",
-        t("Net APY"),
-        formatActionRatioPercent(preview.before.netApy),
-        formatActionRatioPercent(preview.after.netApy),
-      ),
-      metricBeforeAfter(
-        "leverage",
-        t("Leverage"),
-        leverageLabel(preview.before.leverage),
-        leverageLabel(preview.after.leverage),
-      ),
-      metricValue(
-        "execution-cost",
-        t("Execution cost (one-time)"),
-        formatActionUsd(preview.executionCostUsd, { exact: true }),
-        preview.executionCostUsd > 0 ? "warning" : "default",
-      ),
       ...loopCashflowMetrics(options.cashflow, t),
     ],
     platformFeeLabel: platformFeeLabel(preview),
@@ -404,6 +421,7 @@ export function mapLoopDeleveragePreviewToActionUi(
     blockedReason: preview.allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
     blockedCta: preview.allowed ? null : loopBlockedCta(t, preview.validationErrors[0]),
     validationErrors: messages.validationErrors,
+    ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: messages.warnings,
   }
 }
@@ -441,26 +459,18 @@ export function mapLoopClosePreviewToActionUi(
     rateValue: formatActionUsd(minimumReceivedUsd, { exact: true }),
     balanceLabel: t("Remaining dust"),
     balanceValue: formatActionUsd(0, { exact: true }),
+    // The remaining dust is always zero and the balance row already states it: no metric row for it.
     metrics: [
-      metricValue("debt-repaid", t("Debt repaid"), formatActionUsd(preview.amounts.repaidUsd, { exact: true })),
-      metricValue(
-        "collateral-sold",
-        t("Collateral unwound"),
-        formatActionUsd(Math.abs(preview.amounts.liquidityValueChangeUsd), { exact: true }),
+      metricValue("debt-repaid", t("Debt repaid"), exactUsd(preview.amounts.repaidUsd)),
+      metricValue("minimum-received", t("Minimum received"), exactUsd(minimumReceivedUsd), "positive"),
+      loopCostsRow(preview, t, t("Estimated swap loss")),
+      detail(
+        metricValue(
+          "collateral-sold",
+          t("Collateral unwound"),
+          exactUsd(Math.abs(preview.amounts.liquidityValueChangeUsd)),
+        ),
       ),
-      metricValue(
-        "swap-loss",
-        t("Estimated swap loss"),
-        formatActionUsd(preview.executionCostUsd, { exact: true }),
-        preview.executionCostUsd > 0 ? "warning" : "default",
-      ),
-      metricValue(
-        "minimum-received",
-        t("Minimum received"),
-        formatActionUsd(minimumReceivedUsd, { exact: true }),
-        "positive",
-      ),
-      metricValue("remaining-dust", t("Remaining dust"), formatActionUsd(0, { exact: true })),
       ...loopCashflowMetrics(options.cashflow, t),
     ],
     platformFeeLabel: platformFeeLabel(preview),

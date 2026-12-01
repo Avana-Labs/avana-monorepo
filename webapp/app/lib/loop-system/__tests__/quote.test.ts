@@ -159,14 +159,16 @@ describe("tightenLoopQuote", () => {
     const { steps, limits } = tightenLoopQuote(quote, simulated, { minHealthFactor: 1.05, deadline: 1_700_000_600 })
 
     expect(steps).toHaveLength(quote.steps.length)
+    // Per-step minimums allow the 50 bps slippage once per step; the totals allow it once.
+    const stepKeep = BigInt(10_000 - 50 * quote.steps.length)
     steps.forEach((step, index) => {
       const planned = quote.steps[index]!
       expect(step.borrowAmount).toBe(planned.borrowAmount)
       expect(step.swapAmount).toBe(planned.swapAmount)
-      expect(step.minSwapOut).toBe((planned.estSwapOut * 9_950n) / 10_000n)
-      // Scaled to the simulated 99% of the estimate, then slippage.
+      expect(step.minSwapOut).toBe((planned.estSwapOut * stepKeep) / 10_000n)
+      // Scaled to the simulated 99% of the estimate, then the per-step slippage.
       expect(step.minLiquidityAdded).toBe(
-        (((planned.estLiquidityAdded * simulated.liquidityAdded) / quote.totals.estLiquidityAdded) * 9_950n) / 10_000n,
+        (((planned.estLiquidityAdded * simulated.liquidityAdded) / quote.totals.estLiquidityAdded) * stepKeep) / 10_000n,
       )
     })
     expect(limits.minTotalLiquidityAdded).toBe((simulated.liquidityAdded * 9_950n) / 10_000n)
@@ -360,10 +362,29 @@ describe("routed debt (GHO)", () => {
       { slippageBps: 50, minHealthFactor: 1.05, deadline: 1 },
     )
     const leg0 = tight.steps[0]!.legs![0]
-    // Half of the estimate came back on token0's legs: each minimum is scaled to it, less 50 bps.
-    expect(leg0.minAmountOut).toBe((((quote.steps[0]!.legs![0].estAmountOut * (est0 / 2n)) / est0) * 9_950n) / 10_000n)
+    const stepKeep = BigInt(10_000 - 50 * quote.steps.length)
+    // Half of the estimate came back on token0's legs: each minimum is scaled to it, less 50 bps per step.
+    expect(leg0.minAmountOut).toBe((((quote.steps[0]!.legs![0].estAmountOut * (est0 / 2n)) / est0) * stepKeep) / 10_000n)
     // More than the estimate never raises a minimum above the estimate less slippage.
-    expect(tight.steps[0]!.legs![1].minAmountOut).toBe((quote.steps[0]!.legs![1].estAmountOut * 9_950n) / 10_000n)
+    expect(tight.steps[0]!.legs![1].minAmountOut).toBe((quote.steps[0]!.legs![1].estAmountOut * stepKeep) / 10_000n)
+  })
+
+  it("lets a later step's legs return less than the loop's average", () => {
+    // Each step's GHO sale moves the route pool, so the last step gets less than the average the totals show.
+    const quote = quoteLoop({ position, pool: ghoPool, prices, targetLeverage: 3, minHealthFactor: 1.05, maxLeverage: 7, routed })
+    expect(quote.steps.length).toBeGreaterThan(1)
+    const est0 = quote.steps.reduce((sum, step) => sum + step.legs![0].estAmountOut, 0n)
+    const tight = tightenLoopQuote(
+      quote,
+      { liquidityAdded: quote.totals.estLiquidityAdded, finalDebt: 1n, healthFactor: 2n * 10n ** 18n, routedOut: [est0, 10n ** 30n] },
+      { slippageBps: 50, minHealthFactor: 1.05, deadline: 1 },
+    )
+    const last = quote.steps.length - 1
+    // The last leg returning 0.6% under its estimate (more than one slippage) still meets its minimum.
+    const lastOut = (quote.steps[last]!.legs![0].estAmountOut * 9_940n) / 10_000n
+    expect(lastOut).toBeGreaterThanOrEqual(tight.steps[last]!.legs![0].minAmountOut)
+    // The whole loop is still held to one slippage.
+    expect(tight.limits.minTotalLiquidityAdded).toBe((quote.totals.estLiquidityAdded * 9_950n) / 10_000n)
   })
 
   it("unwinds both tokens into the debt by legs, with the removal minimums from what the legs swapped", () => {

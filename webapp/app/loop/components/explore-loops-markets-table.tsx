@@ -235,12 +235,13 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
           <table className="w-full table-fixed border-collapse text-[15px]">
             <colgroup>
               <col className="hidden w-12 sm:table-column" />
+              {/* Collateral and Debt keep fixed widths side by side; the figure columns share the rest. */}
+              <col className="w-[52%] sm:w-[34%] lg:w-[30%]" />
+              <col className="w-[100px] sm:w-[140px]" />
               <col />
-              <col className="w-[110px] sm:w-[150px]" />
-              <col className="w-[84px] sm:w-[110px]" />
-              <col className="w-[84px] sm:w-[110px]" />
-              <col className="hidden w-[110px] md:table-column" />
-              <col className="hidden w-[130px] lg:table-column" />
+              <col />
+              <col className="hidden md:table-column" />
+              <col className="hidden lg:table-column" />
             </colgroup>
             <thead>
               <tr className="rounded-lg bg-muted/50 text-left text-[14px] text-muted-foreground">

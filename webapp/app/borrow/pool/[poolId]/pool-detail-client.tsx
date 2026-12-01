@@ -127,7 +127,11 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                           Key Statistics
                         </h2>
                         <QuickStatsGrid
-                          detail={detail}
+                          detail={
+                            detail.keyStatistics
+                              ? { hero: detail.hero, quickStats: detail.keyStatistics }
+                              : detail
+                          }
                           product="borrow"
                           hideRisk
                           pricePair={[detail.row.visuals[0].symbol, detail.row.visuals[1].symbol]}

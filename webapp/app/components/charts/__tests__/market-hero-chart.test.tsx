@@ -64,3 +64,13 @@ describe("zero-baseline market history", () => {
     expect(queryByText(/\(0\.00%\)/)).toBeNull()
   })
 })
+
+describe("empty state", () => {
+  it("shows the empty message over the chart in place of the series", () => {
+    currencyRef.current = "USD"
+    setActiveCurrency("USD")
+    const { getByText, queryByText } = render(<MarketHeroChart feed={feed} emptyMessage="No position in this market" />)
+    expect(getByText("No position in this market")).toBeInTheDocument()
+    expect(queryByText("Not enough history for this range")).toBeNull()
+  })
+})

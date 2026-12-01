@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 
@@ -91,5 +91,59 @@ describe("ActionAmountCard", () => {
 
     expect(screen.getByText("1.28")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Balance: 1\.28/ })).toBeNull()
+  })
+
+  it("keeps an LP option's pair name on one line with the venue muted underneath", () => {
+    render(
+      <ActionAmountCard
+        {...baseProps}
+        assetLabel="USDC / USDT"
+        assetSymbol="USDC"
+        borrowSymbol="USDT"
+        selectedAssetId="v4"
+        onAssetSelect={() => {}}
+        assetOptions={[
+          { id: "v4", label: "USDC / USDT", symbol: "USDC", borrowSymbol: "USDT", sublabel: "Uniswap v4 · 0.01%" },
+          {
+            id: "aero",
+            label: "WETH / USDC",
+            symbol: "WETH",
+            borrowSymbol: "USDC",
+            sublabel: "Aerodrome Slipstream · Full range",
+          },
+        ]}
+      />,
+    )
+    fireEvent.click(screen.getByRole("button", { name: /change asset/i }))
+    const listbox = screen.getByRole("listbox")
+    expect(listbox.className).toMatch(/min-w-/)
+    const option = within(listbox).getByRole("option", { name: /WETH \/ USDC/ })
+    const label = within(option).getByText("WETH / USDC")
+    const sublabel = within(option).getByText("Aerodrome Slipstream · Full range")
+    expect(label.className).toContain("truncate")
+    expect(label.className).toContain("whitespace-nowrap")
+    expect(label.className).not.toContain("break-words")
+    expect(sublabel.className).toContain("truncate")
+    expect(sublabel.className).not.toContain("shrink-0")
+  })
+
+  it("offers a lone option that differs from the shown asset", () => {
+    const onAssetSelect = vi.fn()
+    render(
+      <ActionAmountCard
+        {...baseProps}
+        selectedAssetId="pinned"
+        onAssetSelect={onAssetSelect}
+        assetOptions={[{ id: "other", label: "WETH / USDC", symbol: "WETH" }]}
+      />,
+    )
+    fireEvent.click(screen.getByRole("button", { name: /change asset/i }))
+    fireEvent.click(screen.getByRole("option", { name: /WETH \/ USDC/ }))
+    expect(onAssetSelect).toHaveBeenCalledWith("other")
+  })
+
+  it("shows the empty-position hint under the amount", () => {
+    render(<ActionAmountCard {...baseProps} assetEmptyHint="No Uniswap v4 USDC / USDT positions in this wallet" />)
+    expect(screen.getByRole("status")).toHaveTextContent("No Uniswap v4 USDC / USDT positions in this wallet")
   })
 })

@@ -2,14 +2,21 @@ import type { Address, Hex } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import type { FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
-import { NO_NFT_PERMIT, lpVaultNftPermit } from "@/app/lib/routers/permits"
-import { buildPull, type RouterChain, type RouterWallet } from "@/app/lib/routers/pull"
+import { NO_NFT_PERMIT, lpVaultNftPermit, planLpVaultNftPermit } from "@/app/lib/routers/permits"
+import { buildPull, planPullSteps, type RouterChain, type RouterReads, type RouterWallet } from "@/app/lib/routers/pull"
+import { TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import type { ChainBorrowRefs, ChainMarketRef, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import type { ActionResult, TransactionActionType, TransactionIntent, TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
-import { borrowRouterLegs, CurrentActionError, encodeBorrowRouterCall, planCurrentBorrowAction } from "./current-actions"
+import {
+  borrowRouterLegs,
+  CurrentActionError,
+  encodeBorrowRouterCall,
+  planCurrentBorrowAction,
+  type BorrowRouterCall,
+} from "./current-actions"
 
 /** How long a sent action and its signatures stay valid on chain. */
 export const ACTION_DEADLINE_SECONDS = 600n
@@ -150,6 +157,38 @@ function result(
     },
     state: deps.state(),
   }
+}
+
+/**
+ * The wallet prompts `executeBorrowOnChain` asks for with `call`, in order, from the same reads and without sending
+ * anything: a pledge's NFT permit or approval, the pull's (`planPullSteps`), then the router transaction. Null when the
+ * chain's routers are unknown. `symbolOf` names the pulled tokens.
+ */
+export async function planBorrowWalletSteps(args: {
+  chain: RouterReads
+  owner: Address
+  chainId: number
+  call: BorrowRouterCall
+  routers?: (chainId: number) => RouterAddresses | null
+  symbolOf?: (token: Address) => string | undefined
+}): Promise<WalletStep[] | null> {
+  const { chain, owner, chainId, call } = args
+  const routers = (args.routers ?? routerAddresses)(chainId)
+  if (!routers) return null
+  const nft =
+    call.kind === "pledge"
+      ? await planLpVaultNftPermit({ chain, owner, chainId, router: routers.borrowRouter, npm: call.npm, tokenId: call.tokenId, lpVault: call.lpVault })
+      : []
+  const pull = await planPullSteps({
+    chain,
+    owner,
+    chainId,
+    spender: routers.borrowRouter,
+    permit2: routers.permit2,
+    legs: borrowRouterLegs(call),
+    ...(args.symbolOf ? { symbolOf: args.symbolOf } : {}),
+  })
+  return [...nft, ...pull, TRANSACTION_STEP]
 }
 
 /**

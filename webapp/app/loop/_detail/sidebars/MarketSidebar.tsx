@@ -4,6 +4,7 @@ import * as React from "react"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { ResponsiveLoopAction } from "@/app/components/action-page/responsive-loop-action"
+import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
@@ -31,6 +32,8 @@ function MarketActionRail({ detail, className, embedActions = false }: Props & {
   const marketId = detail.id
   const closeHref = `/loop/markets/${marketId}`
   const [tab, setTab] = React.useState<SidebarTab>("loop")
+  // The action's own header controls (the settings gear) render on the tabs' line.
+  const [headerSlot, setHeaderSlot] = React.useState<HTMLDivElement | null>(null)
 
   React.useEffect(() => {
     setTab("loop")
@@ -38,27 +41,32 @@ function MarketActionRail({ detail, className, embedActions = false }: Props & {
 
   return (
     <div className={cn("flex w-full flex-col", className)}>
-      <DetailActionTabs items={LOOP_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Loop actions" />
-
-      <div className="mt-3">
-        {(["loop", "deleverage", "close"] as const).map((kind) =>
-          tab === kind ? (
-            embedActions ? (
-              <ResponsiveLoopAction
-                key={kind}
-                kind={kind}
-                market={marketId}
-                initialMarket={detail.market}
-                closeHref={closeHref}
-                sidebar
-                onRequestClose={kind === "deleverage" ? () => setTab("close") : undefined}
-              />
-            ) : (
-              <ActionPageLaunchCta key={kind} product="loop" kind={kind} market={marketId} returnTo={closeHref} />
-            )
-          ) : null,
-        )}
+      <div className="flex items-center justify-between gap-2">
+        <DetailActionTabs items={LOOP_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Loop actions" />
+        <div ref={setHeaderSlot} className="flex shrink-0 items-center" />
       </div>
+
+      <ActionPanelHeaderSlotProvider node={headerSlot}>
+        <div className="mt-3">
+          {(["loop", "deleverage", "close"] as const).map((kind) =>
+            tab === kind ? (
+              embedActions ? (
+                <ResponsiveLoopAction
+                  key={kind}
+                  kind={kind}
+                  market={marketId}
+                  initialMarket={detail.market}
+                  closeHref={closeHref}
+                  sidebar
+                  onRequestClose={kind === "deleverage" ? () => setTab("close") : undefined}
+                />
+              ) : (
+                <ActionPageLaunchCta key={kind} product="loop" kind={kind} market={marketId} returnTo={closeHref} />
+              )
+            ) : null,
+          )}
+        </div>
+      </ActionPanelHeaderSlotProvider>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import "server-only"
 import { api } from "@/convex/_generated/api"
-import { publicConvexClient } from "@/app/lib/convex/server-client"
+import { publicConvexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { getAssetDetailFromConvex, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
@@ -161,6 +161,7 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
       }),
     })
   } catch (error) {
+    if (isNoDeploymentError(error)) return null
     reportServerFetchFailure("fetchLoopMarketDetail", error, { product: "loop", slug, query: "loop.market" })
     throw new Error("Market data is unavailable. Please try again.", { cause: error })
   }

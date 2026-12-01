@@ -14,9 +14,10 @@ import {
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { umbrellaClaimPermit } from "@/app/lib/routers/permits"
-import { buildPull, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
+import { buildPull, hasTokenPermit, planPullSteps, signTokenPermit, type TokenPermit } from "@/app/lib/routers/pull"
 import { ROUTERS_UNAVAILABLE, routerAddresses } from "@/app/lib/routers/router-addresses"
 import { sendRouterCall } from "@/app/lib/routers/send"
+import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { UmbrellaDeployment } from "./deployment"
 import type { UmbrellaAction } from "./fees"
 
@@ -443,9 +444,16 @@ export async function sendUmbrellaAction(
       })
       let permit: TokenPermit = NO_TOKEN_PERMIT
       if (allowance < plan.stakeShares) {
+        reportWalletStep({ kind: "permit", token: config.stakeToken, phase: "waiting" })
         const signed = await signTokenPermit(chain, wallet, config.stakeToken, router, plan.stakeShares, deadline)
-        if (signed) permit = signed
-        else await send(config.stakeToken, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [router, plan.stakeShares] }), "Approval")
+        if (signed) {
+          permit = signed
+          reportWalletStep({ kind: "permit", token: config.stakeToken, phase: "done" })
+        } else {
+          reportWalletStep({ kind: "approve", token: config.stakeToken, phase: "waiting" })
+          await send(config.stakeToken, encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [router, plan.stakeShares] }), "Approval")
+          reportWalletStep({ kind: "approve", token: config.stakeToken, phase: "done" })
+        }
       }
       data = encodeFunctionData({
         abi: avanaActionRouterAbi,
@@ -483,6 +491,55 @@ export async function sendUmbrellaAction(
   const sent = await sendRouterCall({ chain, wallet, call: { to: router, data }, onSubmitted: (hash) => onHash(hash, plan.step) })
   if (sent.status !== "success") throw new Error("The transaction reverted.")
   return sent.hash
+}
+
+/**
+ * The wallet prompts `sendUmbrellaAction` asks for with a stake or an unstake, in order, from the same reads and
+ * without sending anything: a stake's pull (`planPullSteps`), or an unstake's stake-token permit (an approval of the
+ * router when the token has no EIP-2612), then the router transaction. Null for other actions or unreadable chains.
+ */
+export async function planUmbrellaWalletSteps(
+  config: UmbrellaDeployment,
+  account: Address,
+  action: UmbrellaAction,
+  amount: bigint,
+  symbol: string,
+  priceUsd8 = 0n,
+): Promise<WalletStep[] | null> {
+  if (action !== "stake" && action !== "stakeSupply" && action !== "unstake") return null
+  try {
+    const client = readClient(config.chainId)
+    const routers = routerAddresses(config.chainId)
+    if (!routers) return null
+    const { viemRouterChain } = await import("@/app/lib/borrow-system/chain-execution-viem")
+    const chain = viemRouterChain(client as unknown as PublicClient)
+    const router = routers.actionRouter
+    const plan = await umbrellaRouterPlan(client, config, account, action, amount)
+    if (plan.kind === "stake") {
+      const decimals = await client.readContract({ address: config.asset, abi: erc20Abi, functionName: "decimals" })
+      const fee = frontendFeeAmount("stake", plan.feeBasis, decimals, frontendFeeRules(), priceUsd8)
+      const pull = await planPullSteps({
+        chain,
+        owner: account,
+        chainId: config.chainId,
+        spender: router,
+        permit2: routers.permit2,
+        legs: [
+          { token: plan.fromShares ? config.tokenizationSpoke : config.asset, amount: plan.amount },
+          { token: config.asset, amount: fee },
+        ],
+        symbolOf: (token) => (isAddressEqual(token, config.asset) ? symbol : undefined),
+      })
+      return [...pull, TRANSACTION_STEP]
+    }
+    if (plan.kind !== "unstake") return null
+    const allowance = await client.readContract({ address: config.stakeToken, abi: erc20Abi, functionName: "allowance", args: [account, router] })
+    if (allowance >= plan.stakeShares) return [TRANSACTION_STEP]
+    const permit = await hasTokenPermit(chain, config.stakeToken, account, config.chainId)
+    return [{ kind: permit ? "permit" : "approve", token: config.stakeToken }, TRANSACTION_STEP]
+  } catch {
+    return null
+  }
 }
 
 const NO_TOKEN_PERMIT: TokenPermit = { token: zeroAddress, value: 0n, deadline: 0n, v: 0, r: zeroHash, s: zeroHash }

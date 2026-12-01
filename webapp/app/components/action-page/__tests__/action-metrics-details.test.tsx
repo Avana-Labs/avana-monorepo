@@ -1,0 +1,125 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
+import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
+import { ActionSettingsPopover, parseCustomSlippageBps } from "@/app/components/action-page/action-settings-popover"
+import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
+
+afterEach(cleanup)
+
+const rows: ActionMetricRow[] = [
+  { id: "hf", label: "Health factor", value: "1.80", before: "∞", after: "1.80" },
+  { id: "position-debt", label: "Position debt", value: "$0 → $15,000", before: "$0", after: "$15,000" },
+  { id: "ltv", label: "LTV", value: "60%", priority: "detail" },
+  { id: "swap-fee-apr", label: "Swap fee APR", value: "8%", priority: "detail" },
+]
+
+describe("ActionMetricsBlock details", () => {
+  it("shows the primary rows and keeps the detail rows behind a closed toggle", () => {
+    render(<ActionMetricsBlock rows={rows} />)
+    expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-position-debt")).toBeInTheDocument()
+    expect(screen.queryByTestId("metric-ltv")).toBeNull()
+
+    const toggle = screen.getByTestId("action-metrics-details-toggle")
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    expect(toggle).toHaveAccessibleName("Show details")
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    expect(toggle).toHaveAccessibleName("Hide details")
+    expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-swap-fee-apr")).toBeInTheDocument()
+  })
+
+  it("opens from the keyboard", async () => {
+    const user = userEvent.setup()
+    render(<ActionMetricsBlock rows={rows} />)
+    const toggle = screen.getByTestId("action-metrics-details-toggle")
+    toggle.focus()
+    await user.keyboard("{Enter}")
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    await user.keyboard(" ")
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+  })
+
+  it("renders no toggle when every row is primary", () => {
+    render(<ActionMetricsBlock rows={rows.filter((row) => row.priority !== "detail")} />)
+    expect(screen.queryByTestId("action-metrics-details-toggle")).toBeNull()
+  })
+})
+
+function preview(metrics: ActionMetricRow[]): ActionPreviewUi {
+  return {
+    allowed: true,
+    amountLabel: "$10,000",
+    amountValue: "10000",
+    amountUsdLabel: "≈ $10,000",
+    rateLabel: "",
+    rateValue: "",
+    marketLabel: "Market",
+    marketValue: "",
+    balanceLabel: "",
+    balanceValue: "",
+    maxAmount: null,
+    metrics,
+    platformFeeLabel: "~ $15.00",
+    risk: null,
+    blockedReason: null,
+    validationErrors: [],
+    warnings: [],
+  }
+}
+
+describe("Costs row", () => {
+  it("replaces the separate platform fee card on the review", () => {
+    const { rerender } = render(<ActionReviewStage title="Review" preview={preview(rows)} primaryLabel="Loop" />)
+    expect(screen.getByText("Avana Platform Fee")).toBeInTheDocument()
+    rerender(
+      <ActionReviewStage
+        title="Review"
+        preview={preview([...rows, { id: "costs", label: "Costs", value: "$15.75", tooltip: "breakdown" }])}
+        primaryLabel="Loop"
+      />,
+    )
+    expect(screen.queryByText("Avana Platform Fee")).toBeNull()
+    expect(screen.getByTestId("metric-costs")).toBeInTheDocument()
+  })
+})
+
+describe("ActionSettingsPopover", () => {
+  it("validates a custom slippage as the action accepts it", () => {
+    expect(parseCustomSlippageBps("1")).toBe(100)
+    expect(parseCustomSlippageBps("0.25")).toBe(25)
+    expect(parseCustomSlippageBps("5")).toBe(500)
+    expect(parseCustomSlippageBps("5.1")).toBeNull()
+    expect(parseCustomSlippageBps("0")).toBeNull()
+    expect(parseCustomSlippageBps("abc")).toBeNull()
+  })
+
+  it("opens from the gear, sets a custom value or Auto, and closes on Escape", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { rerender } = render(
+      <ActionSettingsPopover slippageBps={null} autoSlippageBps={50} onSlippageChange={onChange} />,
+    )
+    const trigger = screen.getByTestId("action-settings-trigger")
+    expect(trigger).toHaveAccessibleName("Transaction settings")
+    expect(screen.queryByTestId("action-settings-slippage-badge")).toBeNull()
+
+    await user.click(trigger)
+    expect(screen.getByTestId("action-settings-popover")).toBeInTheDocument()
+    expect(screen.getByTestId("action-settings-slippage-auto")).toHaveTextContent("Auto · 0.5%")
+    await user.type(screen.getByLabelText("Custom slippage"), "1")
+    expect(onChange).toHaveBeenLastCalledWith(100)
+    await user.click(screen.getByTestId("action-settings-slippage-auto"))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+
+    await user.keyboard("{Escape}")
+    expect(screen.queryByTestId("action-settings-popover")).toBeNull()
+
+    rerender(<ActionSettingsPopover slippageBps={100} autoSlippageBps={50} onSlippageChange={onChange} />)
+    expect(screen.getByTestId("action-settings-slippage-badge")).toHaveTextContent("1%")
+    expect(trigger).toHaveAccessibleName("Transaction settings, Max slippage 1%")
+  })
+})

@@ -20,6 +20,8 @@ export type {
   RiskBreakdownItem,
   RiskLevel,
   RiskMetric,
+  RiskModuleFactor,
+  RiskModuleFactorId,
   Series,
   Point,
   TimeRangeId,

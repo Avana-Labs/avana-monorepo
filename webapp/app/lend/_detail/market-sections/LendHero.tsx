@@ -12,13 +12,19 @@ import {
   type ChartRangeData,
   type ChartValueFormat,
 } from "@/app/components/charts"
-import { getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
+import { emptyHeroFeed, getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
-import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
-import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
+import { AvanaIdentityContext, useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import {
+  buildWalletPositionFeed,
+  hasWalletPosition,
+  indexedPositionEvents,
+  mergePositionEvents,
+} from "@/app/lib/chart-feeds/wallet-position-feed"
+import { useWalletMarketActivity } from "@/app/lib/chart-feeds/use-wallet-market-activity"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
 type LendHeroProps = {
@@ -97,29 +103,37 @@ export function LendHero(props: LendHeroProps) {
 function LendHeroView({ detail, leading, actions, className, hideIdentity = false }: LendHeroProps) {
   const { t } = useTranslation()
   const session = useLendSessionContextOptional()
+  const { walletId = "" } = React.useContext(AvanaIdentityContext) ?? {}
   const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), t("Your position")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
+  const positionTabOpen = activeMetricTab === metricTabs[3]
+  const indexedActivity = useWalletMarketActivity(walletId, positionTabOpen)
+  const position = React.useMemo(() => {
+    if (!positionTabOpen) return null
+    const assetPriceUsd = session?.state.markets[detail.id]?.assetPriceUsd ?? Number.NaN
+    const currentValueUsd = Object.values(session?.state.positions ?? {})
+      .filter((entry) => entry.marketId === detail.id && entry.status === "active")
+      .reduce((sum, entry) => sum + entry.suppliedValueUsd, 0)
+    // History: the market's indexed supplies and withdrawals, plus this session's confirmed ones not indexed yet.
+    const events = mergePositionEvents(
+      indexedPositionEvents(indexedActivity, "lend", detail.id),
+      (session?.transactionHistory ?? [])
+        .filter((item) => item.marketId === detail.id && item.status === "success" && item.kind !== "claim")
+        .map((item) => ({
+          timestamp: item.timestamp,
+          // The history records token amounts: valued at the market's price, as the positions are.
+          deltaUsd: (item.kind === "deposit" ? item.amount : -item.amount) * assetPriceUsd,
+          hash: item.hash,
+        })),
+    )
+    return hasWalletPosition(currentValueUsd, events) ? buildWalletPositionFeed(currentValueUsd, events) : null
+  }, [detail.id, indexedActivity, positionTabOpen, session?.state.markets, session?.state.positions, session?.transactionHistory])
   const feed = React.useMemo(() => {
     const suppliedFeed = detail.heroFeed ?? getLendMarketHeroFeed(detail.id)
-    if (activeMetricTab === metricTabs[3]) {
-      const assetPriceUsd = session?.state.markets[detail.id]?.assetPriceUsd ?? Number.NaN
-      const currentValueUsd = Object.values(session?.state.positions ?? {})
-        .filter((position) => position.marketId === detail.id && position.status === "active")
-        .reduce((sum, position) => sum + position.suppliedValueUsd, 0)
-      return buildWalletPositionFeed(
-        currentValueUsd,
-        (session?.transactionHistory ?? [])
-          .filter((item) => item.marketId === detail.id && item.status === "success" && item.kind !== "claim")
-          .map((item) => ({
-            timestamp: item.timestamp,
-            // The history records token amounts: valued at the market's price, as the positions are.
-            deltaUsd: (item.kind === "deposit" ? item.amount : -item.amount) * assetPriceUsd,
-          })),
-      )
-    }
+    if (positionTabOpen) return position ?? emptyHeroFeed()
     if (activeMetricTab === metricTabs[1]) {
       return buildLendMetricFeed(detail.supplyBorrow.borrowed, "usdCompact", suppliedFeed)
     }
@@ -137,9 +151,8 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
     detail.supplyBorrow.borrowed,
     detail.supplyBorrow.utilization,
     metricTabs,
-    session?.state.markets,
-    session?.state.positions,
-    session?.transactionHistory,
+    position,
+    positionTabOpen,
   ])
 
   return (
@@ -157,6 +170,7 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
           metricTabs={metricTabs}
           activeMetricTab={activeMetricTab}
           onMetricTabChange={setActiveMetricTab}
+          emptyMessage={positionTabOpen && !position ? t("No position in this market") : undefined}
           balanceVariant="strong"
           balanceClassName="absolute left-0 top-0 z-10 -translate-y-0.5"
         />

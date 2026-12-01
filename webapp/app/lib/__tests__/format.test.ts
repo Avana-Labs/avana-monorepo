@@ -19,6 +19,15 @@ describe("formatPercent", () => {
     expect(formatPercent(0, { sign: true })).toBe("0.00%")
   })
 
+  it("drops the minus sign from values that round to zero", () => {
+    expect(formatPercent(-0)).toBe("0.00%")
+    expect(formatPercent(-0.001)).toBe("0.00%")
+    expect(formatPercent(-0.004, { sign: true })).toBe("0.00%")
+    expect(formatPercent(0.004, { sign: true })).toBe("0.00%")
+    expect(formatPercent(-0.04, { dp: 1 })).toBe("0.0%")
+    expect(formatPercent(-0.006)).toBe("-0.01%")
+  })
+
   it("renders an em dash for non-finite input", () => {
     expect(formatPercent(Number.NaN)).toBe("—")
     expect(formatPercent(Number.POSITIVE_INFINITY)).toBe("—")

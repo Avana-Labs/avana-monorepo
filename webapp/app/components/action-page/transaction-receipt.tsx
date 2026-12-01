@@ -24,7 +24,7 @@ export type TransactionReceiptData = {
   title: string
   /** Optional subheadline, e.g. "$1,000 processed." */
   description?: string | null
-  /** Token symbol driving the icon + fallback glyph. */
+  /** Token symbol driving the icon; empty shows a check mark (an amount in dollars has no token). */
   symbol: string
   /** Label for the amount row (the action verb, e.g. "Borrow"). */
   amountRowLabel?: string
@@ -131,7 +131,13 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
           </div>
 
           <div className="flex flex-col items-center py-6 text-center">
-            <ActionTokenIcon symbol={data.symbol} className="size-14" />
+            {data.symbol ? (
+              <ActionTokenIcon symbol={data.symbol} className="size-14" />
+            ) : (
+              <span className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
+                <CheckCircle2 className="size-7" aria-hidden="true" />
+              </span>
+            )}
             <h2 className="mt-4 text-[1.25rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>
             {data.description ? (
               <p className="mt-1.5 max-w-sm text-[14px] text-muted-foreground">{t(data.description)}</p>
@@ -147,7 +153,10 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {data.amountLabel ? (
               <ActionInfoRow label={data.amountRowLabel ?? "Amount"} value={data.amountLabel} tooltip="amount" />
             ) : null}
-            {typeof data.amountUsd === "number" ? <ActionInfoRow label="Value" value={exact(data.amountUsd)} /> : null}
+            {/* An amount already in dollars needs no separate Value row. */}
+            {typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$") ? (
+              <ActionInfoRow label="Value" value={exact(data.amountUsd)} />
+            ) : null}
             {data.rateLabel && data.rateValue ? (
               <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
             ) : null}

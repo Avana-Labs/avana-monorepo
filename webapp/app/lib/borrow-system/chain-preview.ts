@@ -1,4 +1,4 @@
-import { parseAbi, type Address } from "viem"
+import { isAddress, parseAbi, type Address } from "viem"
 import type { ChainBorrowRefs, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import type { ChainBorrowAccountRef, ChainDebtReserveRef } from "@/app/lib/borrow-system/chain-positions"
 import type {
@@ -12,10 +12,13 @@ import { currentCollateralValueUsd6, currentDebtValueUsd6 } from "@/app/lib/borr
 import {
   ACTION_DEADLINE_SECONDS,
   pickCovering,
+  planBorrowWalletSteps,
   selectPledgeLps,
   type BorrowChain,
 } from "@/app/lib/borrow-system/chain-execution"
 import { lensAccountAbi } from "@/app/lib/borrow-system/lens-account-abi"
+import type { RouterAddresses } from "@/app/lib/routers/router-addresses"
+import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import { CurrentActionError, planCurrentBorrowAction } from "./current-actions"
 
 /**
@@ -49,6 +52,8 @@ export type BorrowPreviewDeps = {
   lps?(wallet: string): readonly PledgeableLp[]
   chain(chainId: number): Pick<BorrowChain, "readContract" | "latestBlockTimestamp"> | null
   state(): BorrowSystemState
+  /** The chain's routers, for the wallet prompts; defaults to the manifest's. */
+  routers?(chainId: number): RouterAddresses | null
 }
 
 export const PREVIEWS_UNAVAILABLE = "Previews are not available yet."
@@ -446,6 +451,36 @@ async function previewWithdraw(deps: BorrowPreviewDeps, intent: TransactionInten
 }
 
 /**
+ * The wallet prompts of a planned action (`planBorrowWalletSteps`), its tokens named by their debt reserve. Best effort:
+ * null when they cannot be read, and the review then lists none.
+ */
+async function previewWalletSteps(
+  deps: BorrowPreviewDeps,
+  refs: ChainBorrowRefs,
+  owner: string,
+  plan: Awaited<ReturnType<typeof planCurrentBorrowAction>>,
+): Promise<WalletStep[] | null> {
+  const chain = deps.chain(plan.chainId)
+  if (!chain || !isAddress(owner)) return null
+  const symbolOf = (token: Address) => {
+    const reserve = refs.debtReserves.find((r) => r.chainId === plan.chainId && r.asset.toLowerCase() === token.toLowerCase())
+    return reserve?.assetSlug ? reserve.assetSlug.toUpperCase() : undefined
+  }
+  try {
+    return await planBorrowWalletSteps({
+      chain,
+      owner,
+      chainId: plan.chainId,
+      call: plan.call,
+      ...(deps.routers ? { routers: deps.routers } : {}),
+      symbolOf,
+    })
+  } catch {
+    return null
+  }
+}
+
+/**
  * The preview of an action at the latest block. Never throws: a Lens revert, a missing reference or an action without
  * a chain preview yet comes back not allowed, with the reason in `validationErrors`.
  */
@@ -457,9 +492,20 @@ export async function previewBorrowOnChain(
   if (!refs) return blocked(intent, "Your positions are still loading.")
   try {
     if (refs.adapters) {
-      const { before, after } = await planCurrentBorrowAction(deps, intent, refs)
+      const plan = await planCurrentBorrowAction(deps, intent, refs)
+      const { before, after } = plan
       const warnings = intent.actionType === "deposit" ? ["This action pledges the entire selected LP position."] : []
-      return { intent, allowed: true, warnings, validationErrors: [], riskLabel: riskLabel(after.healthFactorWad), before, after }
+      const walletSteps = await previewWalletSteps(deps, refs, intent.walletId, plan)
+      return {
+        intent,
+        allowed: true,
+        warnings,
+        validationErrors: [],
+        riskLabel: riskLabel(after.healthFactorWad),
+        before,
+        after,
+        ...(walletSteps ? { walletSteps } : {}),
+      }
     }
     if (intent.actionType === "borrow") return await previewBorrow(deps, intent, refs)
     if (intent.actionType === "repay") return await previewRepay(deps, intent, refs)

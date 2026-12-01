@@ -124,6 +124,39 @@ export type RiskMetric = {
   hint?: string
 }
 
+export type RiskModuleFactorId =
+  | "collateralRiskPremium"
+  | "oraclePrice"
+  | "poolVsOracle"
+  | "bandPosition"
+  | "liquidationDepth"
+  | "debtLiquidity"
+  | "capacityUsed"
+  | "keeperCoverage"
+  | "reportedDeficit"
+
+/**
+ * One row of the Risk Module section: a check Avana's contracts or Aave V4 make on the market.
+ *
+ * @convex-source services/convex `lib/riskModule.ts` (thresholds and sources documented there), served on the
+ *   detail hydration queries as `risk.factors`.
+ */
+export type RiskModuleFactor = {
+  id: RiskModuleFactorId
+  /** English copy key. */
+  label: string
+  /** Low / Moderate / High; null when the input is not measured. */
+  level: "low" | "moderate" | "high" | null
+  /** Formatted value; null when not measured. */
+  value: string | null
+  /** The value is a copy key ("Live", "No cap") shown through t(). */
+  translateValue?: boolean
+  /** Plain-words tooltip, an English copy key. */
+  description: string
+  /** True only for the collateral risk premium, the one row that changes the borrow rate. */
+  ratesBorrow?: boolean
+}
+
 /**
  * Risk rating shown in the `RiskSection` on both detail pages.
  *
@@ -151,6 +184,8 @@ export type RiskAssessment = {
   metrics: RiskMetric[]
   /** Optional last-review date ISO string (when a committee last signed off). */
   lastReviewed?: string
+  /** Risk Module rows; absent when the page's query does not serve them. */
+  factors?: readonly RiskModuleFactor[]
 }
 
 // -------------------------------------------------------------------------
@@ -218,6 +253,10 @@ export type QuickStat = {
   value: string
   delta?: DeltaStat
   tooltip?: string
+  /** 0..100: draws a small progress bar under the value (Capacity Used). */
+  progressPct?: number
+  /** The value is a copy key (e.g. "No cap") shown through t(). */
+  translateValue?: boolean
 }
 
 export type AboutCard = {
@@ -261,6 +300,11 @@ export type PoolDetail = {
     series: Record<ChartMetricId, Record<TimeRangeId, Series>>
   }
   quickStats: QuickStat[]
+  /**
+   * The pool page's Key Statistics grid (pool-key-stats.ts), from `getBorrowPoolDetail.keyStats`. Absent when the
+   * builder did not set it; the page then shows `quickStats`. Loop reads `quickStats`, never this.
+   */
+  keyStatistics?: QuickStat[]
   protocolParameters: ProtocolParameterRow[]
   risk: RiskAssessment
   about: AboutCard

@@ -20,11 +20,13 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
   const tokenRows = Object.entries(options.tokenTotals)
     .filter(([, usd]) => usd > 0)
     .sort((left, right) => right[1] - left[1])
-    .map(([symbol, usd]) => ({
+    .map(([symbol, usd], index) => ({
       id: `claim-${symbol.toLowerCase()}`,
       label: symbol,
       value: formatActionUsd(usd),
       tone: "positive" as const,
+      // The four largest tokens show; any further ones sit behind "Details".
+      ...(index >= 4 ? { priority: "detail" as const } : {}),
     }))
 
   // The claim total sits next to per-token rows that always show cents (each is

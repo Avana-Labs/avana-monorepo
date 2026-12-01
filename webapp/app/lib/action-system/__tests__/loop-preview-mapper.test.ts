@@ -62,7 +62,12 @@ function loopPreviewFixture(overrides: Partial<LoopTransactionPreview> = {}): Lo
         functionName: "loop",
         args: [
           "0x0000000000000000000000000000000000000002",
-          { positionKey: `0x${"0".repeat(64)}`, hook: "0x0000000000000000000000000000000000000003", marketId: 7n, reserveId: 2n },
+          {
+            positionKey: `0x${"0".repeat(64)}`,
+            hook: "0x0000000000000000000000000000000000000003",
+            marketId: 7n,
+            reserveId: 2n,
+          },
           [],
           { maxFinalDebt: 0n, minHealthFactor: 0n, minTotalLiquidityAdded: 0n, deadline: 1_700_000_600 },
         ],
@@ -101,45 +106,48 @@ describe("loop preview mappers", () => {
     expect(ui.marketBreakdown).toBeUndefined()
     expect(ui.marketValue).toBe("")
     expect(ui.rateLabel).toBe("")
-    expect(ui.metrics.map((row) => row.id)).toEqual([
-      "collateral-value",
-      "target-leverage",
-      "liquidity-added",
-      "borrowed-amount",
+    // One row per fact: leverage, debt, net APY, net equity, the health factor and the costs up front; the rest
+    // behind "Details".
+    const primary = ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)
+    const details = ui.metrics.filter((row) => row.priority === "detail").map((row) => row.id)
+    expect(primary).toEqual(["position-leverage", "position-debt", "net-apy", "net-equity", "hf", "costs"])
+    expect(details).toEqual([
       "position-exposure",
-      "position-debt",
-      "position-leverage",
-      "borrow-capacity",
+      "liquidity-added",
       "ltv",
-      "hf",
+      "borrowing-power",
+      "annual-earnings",
+      "swap-fee-apr",
+      "borrow-apr",
       "selling",
       "buying",
       "rate",
       "price-difference",
-      "position-apy",
-      "net-equity",
-      "annual-earnings",
-      "borrowing-power",
-      "swap-fee-apr",
-      "borrow-apr",
-      "net-apy",
-      "execution-cost",
     ])
+    // The duplicates are gone: target leverage, debt borrowed, collateral value, capacity, position APY.
+    for (const id of ["target-leverage", "borrowed-amount", "collateral-value", "borrow-capacity", "position-apy"]) {
+      expect(ui.metrics.map((row) => row.id)).not.toContain(id)
+    }
+    // A new loop has no cash flow yet: no zero rows.
+    expect(ui.metrics.map((row) => row.id)).not.toContain("swap-fees-earned")
     expect(ui.amountUsdLabel).toBe("$10,000")
     expect(ui.balanceLabel).toBe("Selected leverage")
     expect(ui.balanceValue).toBe("2.50x")
     expect(ui.metrics.find((row) => row.id === "liquidity-added")?.value).toBe("$14,998")
-    // Capacity = value × CF − debt = 22,500 − 15,000, a third of the 22,500 ceiling.
-    expect(ui.metrics.find((row) => row.id === "borrow-capacity")?.value).toBe("$7,500")
-    expect(ui.metrics.find((row) => row.id === "borrow-capacity")?.tone).toBe("positive")
-    expect(ui.metrics.find((row) => row.id === "execution-cost")?.value).toBe("$0.75")
+    // Capacity left = value × CF − debt = 22,500 − 15,000, a third of the 22,500 ceiling: borrowing power after.
+    const power = ui.metrics.find((row) => row.id === "borrowing-power")
+    expect(power?.value).toBe("$9,000 → $7,500")
+    expect(power?.tone).toBe("positive")
     expect(ui.metrics.find((row) => row.id === "position-leverage")?.value).toBe("1.00x → 2.50x")
-    // The front-end fee the batch sends with the loop.
+    expect(ui.metrics.find((row) => row.id === "net-apy")?.value).toBe("8.00% → 12.00%")
+    // Costs: the platform fee the batch sends plus the one-time execution cost, broken down in the tooltip.
+    const costs = ui.metrics.find((row) => row.id === "costs")
+    expect(costs?.value).toBe("$15.75")
+    expect(costs?.tooltip).toBe("Avana Platform Fee: $15.00 · Execution cost (one-time): $0.75")
     expect(ui.platformFeeLabel).toBe("~ $15.00")
     expect(ui.metrics.find((row) => row.id === "buying")?.value).toBe("7,499 USDT")
     expect(ui.metrics.find((row) => row.id === "price-difference")?.tone).toBe("default")
     expect(ui.metrics.find((row) => row.id === "net-equity")?.value).toBe("$10,000 → $10,000")
-    expect(ui.metrics.find((row) => row.id === "borrowing-power")?.value).toBe("$9,000 → $7,500")
     expect(ui.risk).toBeNull()
   })
 
@@ -163,11 +171,35 @@ describe("loop preview mappers", () => {
       "Debt principal",
     ])
     expect(tail.map((row) => row.value)).toEqual(["$120.50", "$10.00", "$33.25", "$15,000.00"])
+    expect(tail.every((row) => row.priority === "detail")).toBe(true)
+    // A line that is still zero is left out.
+    expect(
+      loopCashflowMetrics({ ...cashflow, swapFeesUsd: 0, borrowInterestUsd: 0 }, identity).map((row) => row.id),
+    ).toEqual(["donations-received", "debt-principal"])
     // No donation row when none was attributed.
     expect(loopCashflowMetrics({ ...cashflow, donationsUsd: 0 }, identity).map((row) => row.id)).not.toContain(
       "donations-received",
     )
     expect(loopCashflowMetrics(null, identity)).toEqual([])
+  })
+
+  it("folds a routed debt's route cost into the Costs row", () => {
+    const routed = loopPreviewFixture({
+      trade: null,
+      routeLegs: [
+        { sold: 7_500, soldSymbol: "GHO", bought: 7_499, boughtSymbol: "USDC", minBought: 7_460 },
+        { sold: 7_500, soldSymbol: "GHO", bought: 7_498, boughtSymbol: "USDT", minBought: 7_459 },
+      ],
+      routeCostUsd: 4.5,
+    })
+    const ui = mapLoopPreviewToActionUi(routed, options)
+    expect(ui.metrics.map((row) => row.id)).not.toContain("route-cost")
+    const costs = ui.metrics.find((row) => row.id === "costs")
+    expect(costs?.value).toBe("$20.25")
+    expect(costs?.tooltip).toBe(
+      "Avana Platform Fee: $15.00 · Execution cost (one-time): $0.75 · Route swap cost: $4.50",
+    )
+    expect(ui.metrics.find((row) => row.id === "buying-0")?.priority).toBe("detail")
   })
 
   it("flags a health factor in [1.15, 1.2) as danger, aligned with the shared danger band", () => {
@@ -244,18 +276,20 @@ describe("loop preview mappers", () => {
       t: identity,
     })
 
-    expect(ui.metrics.map((row) => row.label)).toEqual([
-      "Exposure",
+    expect(ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.label)).toEqual([
+      "Leverage",
       "Estimated debt",
-      "LTV",
+      "Net APY",
       "Health factor",
+      "Costs",
+    ])
+    expect(ui.metrics.filter((row) => row.priority === "detail").map((row) => row.label)).toEqual([
+      "Exposure",
+      "LTV",
       "Selling",
       "Buying",
       "Rate",
       "Price difference",
-      "Net APY",
-      "Leverage",
-      "Execution cost (one-time)",
     ])
     expect(ui.amountLabel).toBe("1.50x USDC / USDT")
     expect(ui.amountValue).toBe("1.50x")
@@ -285,15 +319,20 @@ describe("loop preview mappers", () => {
     expect(ui.amountLabel).toBe("Full close USDC / USDT")
     expect(ui.rateLabel).toBe("Final withdrawal")
     expect(ui.rateValue).toBe("$9,990.00")
-    expect(ui.metrics.map((row) => row.label)).toEqual([
+    expect(ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.label)).toEqual([
       "Debt repaid",
-      "Collateral unwound",
-      "Estimated swap loss",
       "Minimum received",
-      "Remaining dust",
+      "Costs",
+    ])
+    expect(ui.metrics.filter((row) => row.priority === "detail").map((row) => row.label)).toEqual([
+      "Collateral unwound",
     ])
     expect(ui.metrics.find((row) => row.id === "collateral-sold")?.value).toBe("$25,000.00")
-    expect(ui.metrics.find((row) => row.id === "remaining-dust")?.value).toBe("$0.00")
+    // The always-zero dust has no row; the balance row states it.
+    expect(ui.balanceValue).toBe("$0.00")
+    expect(ui.metrics.find((row) => row.id === "costs")?.tooltip).toBe(
+      "Avana Platform Fee: $15.00 · Estimated swap loss: $1.00",
+    )
   })
 
   it("translates labels, steps and the quote's messages through t()", () => {
@@ -305,7 +344,7 @@ describe("loop preview mappers", () => {
     const ui = mapLoopPreviewToActionUi(blocked, { ...options, t })
     expect(ui.blockedReason).toBe("«This leverage needs more than 8 loop steps. Lower the target.»")
     expect(ui.metrics.find((row) => row.id === "hf")?.label).toBe("«Projected health factor»")
-    expect(ui.metrics.find((row) => row.id === "borrowed-amount")?.label).toBe("«USDC borrowed»")
+    expect(ui.metrics.find((row) => row.id === "costs")?.label).toBe("«Costs»")
     expect(ui.executionSteps?.[0]?.label).toBe("«Loop 1: Borrow USDC»")
   })
 })

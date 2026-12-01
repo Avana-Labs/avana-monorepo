@@ -17,6 +17,10 @@ type QuickStatLike = {
   label: string
   value: string
   tooltip?: string
+  /** 0..100: a small progress bar under the value. */
+  progressPct?: number
+  /** The value is a copy key shown through t() (e.g. "No cap"). */
+  translateValue?: boolean
 }
 
 type Props = {
@@ -71,8 +75,20 @@ function StatsGrid({ stats, columns = 3 }: { stats: QuickStatLike[]; columns?: 3
               {tooltip ? <ActionMetricHelp text={tooltip} topic={stat.label} /> : null}
             </div>
             <div className="mt-1.5 font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
-              {redenominateCompactUsd(stat.value, ctx)}
+              {stat.translateValue ? t(stat.value) : redenominateCompactUsd(stat.value, ctx)}
             </div>
+            {stat.progressPct !== undefined ? (
+              <div
+                role="progressbar"
+                aria-label={t(stat.label)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(stat.progressPct)}
+                className="mt-2 h-1 w-full max-w-[120px] overflow-hidden rounded-full bg-muted"
+              >
+                <div className="h-full rounded-full bg-foreground" style={{ width: `${stat.progressPct}%` }} />
+              </div>
+            ) : null}
           </article>
         )
       })}

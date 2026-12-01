@@ -41,7 +41,7 @@ export function AboutNewsSection({
   newsImageLabel,
   aboutTitle = "About",
   compactAboutTitle = false,
-  newsTitle = "Risk Parameters",
+  newsTitle = "Protocol Parameters",
   governanceUrl,
   afterAbout,
   className,
@@ -124,9 +124,9 @@ export function AboutNewsSection({
             </div>
           </section>
 
-          <section aria-label={t("Parameter changelog")} className="space-y-5">
+          <section aria-label={t("Governance Activity")} className="space-y-5">
             <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-              {t("Parameter changelog")}
+              {t("Governance Activity")}
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] table-fixed border-separate border-spacing-0 text-[13px]">

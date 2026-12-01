@@ -8,6 +8,8 @@ import { formatActivityTokenAmount } from "@/app/lib/currency/format"
  * (`mapTransactionHistoryToActivityRows`, `buildLendActivityHistory`):
  * - Borrow rows come from the pool page's events (the AaveAdapter's), which name the market. The same borrow or repay
  *   also lands on the asset page from the CDP Spoke; that copy is left out.
+ * - A loop, deleverage or close is one row (services/convex `loopActivityRow`): the pool, with the total borrowed or
+ *   repaid over the transaction's steps.
  * - Lend rows are the Lend page's supplies and withdrawals.
  *
  * Swaps are not indexed, so they come only from the swap session's receipts.
@@ -91,6 +93,27 @@ function borrowRow(
   }
 }
 
+const LOOP_KINDS: Record<string, PortfolioActivityRow["kind"]> = { loop: "loop", deleverage: "deleverage", close: "close" }
+
+/** One loop transaction: "WETH / USDC", "Loop · 14,612.5 GHO", with the total borrowed (or repaid) in USD. */
+function loopRow(row: WalletActivityRowLike, slug: string, markets: MarketDisplayLookup): PortfolioActivityRow | null {
+  const kind = LOOP_KINDS[row.kind]
+  if (!kind) return null
+  const symbol = row.tokenSymbol ?? row.tokenAmountLabel?.split(" ").slice(1).join(" ")
+  return {
+    id: row.id,
+    at: row.at,
+    product: "pool",
+    kind,
+    status: "confirmed",
+    ...(withoutUsd(row) ?? { amountUsd: Math.abs(row.amountUsd ?? 0) }),
+    primaryLabel: formatBorrowLpSymbolLabel(markets[slug], slug),
+    secondaryLabel: row.tokenAmountLabel && symbol ? formatActivityTokenAmount(tokenAmount(row.tokenAmountLabel), symbol) : "",
+    marketId: slug,
+    txHash: row.txHash ?? "",
+  }
+}
+
 function lendRow(row: WalletActivityRowLike, slug: string): PortfolioActivityRow | null {
   const kind = LEND_KINDS[row.kind]
   if (!kind) return null
@@ -119,7 +142,7 @@ export function mapWalletActivityRows(
     if (!row.page) continue
     const mapped =
       row.page.scope === "pool"
-        ? borrowRow(row, row.page.slug, borrowMarkets)
+        ? (loopRow(row, row.page.slug, borrowMarkets) ?? borrowRow(row, row.page.slug, borrowMarkets))
         : row.page.scope === "lend"
           ? lendRow(row, row.page.slug)
           : null

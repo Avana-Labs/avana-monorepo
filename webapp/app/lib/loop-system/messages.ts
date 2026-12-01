@@ -56,6 +56,8 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("This target needs a full close. Use Close instead.")
     case "Your accounts are still loading.":
       return t("Your accounts are still loading.")
+    case "This leverage would leave the health factor below the market's minimum at current prices. Lower the target.":
+      return t("This leverage would leave the health factor below the market's minimum at current prices. Lower the target.")
     case "The chain rejected this loop at current prices. Lower the target or try again.":
       return t("The chain rejected this loop at current prices. Lower the target or try again.")
     case "The chain rejected this unwind at current prices. Try again.":
@@ -98,6 +100,7 @@ export function translateLoopMessage(t: Translate, message: string): string {
 export function loopBlockedCta(t: Translate, reason: string | undefined): string {
   const r = (reason ?? "").toLowerCase()
   if (r.includes("no route for gho")) return t("No route available")
+  if (r.includes("health factor below the market")) return t("Leverage too high")
   if (r.includes("rejected this")) return t("Rejected by the chain")
   if (r.includes("could not be read")) return t("Quote unavailable")
   if (r.includes("price") && r.includes("unavailable")) return t("Price unavailable")

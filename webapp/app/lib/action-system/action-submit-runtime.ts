@@ -1,3 +1,5 @@
+import { resetWalletStepProgress } from "@/app/lib/routers/wallet-steps"
+
 type ActionSubmitResult = {
   receipt: {
     status: string
@@ -53,6 +55,8 @@ export async function runActionSubmitFlow<T extends ActionSubmitResult>(options:
   onStage: (stage: import("./contracts").ActionStage) => void
   execute: () => Promise<T>
 }): Promise<T> {
+  // The wallet-step list of the processing stage follows this action's prompts only.
+  resetWalletStepProgress()
   if (options.needsAllowance) {
     options.onStage("approve_allowance")
     if (options.simulated) await delay(ALLOWANCE_SIMULATED_MS)

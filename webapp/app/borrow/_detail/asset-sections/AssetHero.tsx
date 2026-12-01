@@ -5,7 +5,7 @@ import { Globe, MessageSquare } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
-import { getAssetHeroFeed } from "@/app/lib/chart-feeds"
+import { emptyHeroFeed, getAssetHeroFeed } from "@/app/lib/chart-feeds"
 import { useDashboardBorrowLive } from "@/app/dashboard/use-dashboard-borrow-live"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
@@ -13,7 +13,13 @@ import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/l
 import { openExternal } from "@/app/lib/safe-links"
 import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { currentDebtValueUsd6 } from "@/app/lib/borrow-system/model"
-import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
+import {
+  buildWalletPositionFeed,
+  hasWalletPosition,
+  indexedPositionEvents,
+  mergePositionEvents,
+} from "@/app/lib/chart-feeds/wallet-position-feed"
+import { useWalletMarketActivity } from "@/app/lib/chart-feeds/use-wallet-market-activity"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
 type Props = {
@@ -131,37 +137,53 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
+  const positionTabOpen = activeMetricTab === metricTabs[3]
+  const indexedActivity = useWalletMarketActivity(walletId, positionTabOpen)
+  const position = React.useMemo(() => {
+    if (!positionTabOpen) return null
+    // Current value from the Convex-backed portfolio (has the onboarded debt);
+    // fall back to the in-memory session only if the adapter hasn't resolved yet.
+    const symbol = detail.hero.symbol.toLowerCase()
+    const convexValueUsd = (portfolioBorrow?.debtPositions ?? [])
+      .filter((row) => row.debtAssetSymbol.toLowerCase() === symbol)
+      .reduce((sum, row) => sum + row.borrowedUsd, 0)
+    const sessionValueUsd = (session?.state.accounts[walletId]?.debtPositions ?? [])
+      .filter((entry) => entry.baseAssetId === detail.id || entry.assetId.endsWith(`:${detail.id}`))
+      .reduce((sum, entry) => sum + Number(currentDebtValueUsd6(entry)) / 1_000_000, 0)
+    const currentValueUsd = convexValueUsd > 0 ? convexValueUsd : sessionValueUsd
+    // History: the asset's indexed borrows, repays and liquidations, plus this session's confirmed ones not indexed yet.
+    const events = mergePositionEvents(
+      indexedPositionEvents(indexedActivity, "asset", detail.id),
+      (session?.transactionHistory ?? [])
+        .filter(
+          (item) =>
+            item.status === "success" &&
+            (item.assetId === detail.id || item.assetId?.endsWith(`:${detail.id}`)) &&
+            (item.kind === "borrow" || item.kind === "repay"),
+        )
+        .map((item) => ({
+          timestamp: item.timestamp,
+          deltaUsd: (item.kind === "borrow" ? 1 : -1) * (Number(item.executedAmountUsd6) / 1_000_000),
+          hash: item.hash,
+        })),
+    )
+    return hasWalletPosition(currentValueUsd, events) ? buildWalletPositionFeed(currentValueUsd, events) : null
+  }, [
+    detail.hero.symbol,
+    detail.id,
+    indexedActivity,
+    portfolioBorrow,
+    positionTabOpen,
+    session?.state,
+    session?.transactionHistory,
+    walletId,
+  ])
   // Prefer Convex-backed feeds for every hero tab (mirrors PoolHero). Borrowed/Utilization
   // used to read only the PRNG mock series; now they fall back to it only when Convex is
   // unseeded, so all three tabs agree with the live market size.
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? getAssetHeroFeed(detail.id)
-    if (activeMetricTab === metricTabs[3]) {
-      // Current value from the Convex-backed portfolio (has the onboarded debt);
-      // fall back to the in-memory session only if the adapter hasn't resolved yet.
-      const symbol = detail.hero.symbol.toLowerCase()
-      const convexValueUsd = (portfolioBorrow?.debtPositions ?? [])
-        .filter((row) => row.debtAssetSymbol.toLowerCase() === symbol)
-        .reduce((sum, row) => sum + row.borrowedUsd, 0)
-      const sessionValueUsd = (session?.state.accounts[walletId]?.debtPositions ?? [])
-        .filter((position) => position.baseAssetId === detail.id || position.assetId.endsWith(`:${detail.id}`))
-        .reduce((sum, position) => sum + Number(currentDebtValueUsd6(position)) / 1_000_000, 0)
-      const currentValueUsd = convexValueUsd > 0 ? convexValueUsd : sessionValueUsd
-      return buildWalletPositionFeed(
-        currentValueUsd,
-        (session?.transactionHistory ?? [])
-          .filter(
-            (item) =>
-              item.status === "success" &&
-              (item.assetId === detail.id || item.assetId?.endsWith(`:${detail.id}`)) &&
-              (item.kind === "borrow" || item.kind === "repay"),
-          )
-          .map((item) => ({
-            timestamp: item.timestamp,
-            deltaUsd: (item.kind === "borrow" ? 1 : -1) * (Number(item.executedAmountUsd6) / 1_000_000),
-          })),
-      )
-    }
+    if (positionTabOpen) return position ?? emptyHeroFeed()
     if (activeMetricTab === metricTabs[1]) {
       return (
         detail.heroBorrowedFeed ?? buildFeedFromRangeSeries(detail.heroMetric.series.borrow, "usdCompact", fallback)
@@ -183,13 +205,10 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
     detail.heroBorrowedFeed,
     detail.heroUtilizationFeed,
     detail.heroMetric.series,
-    detail.hero.symbol,
     detail.id,
     metricTabs,
-    portfolioBorrow,
-    session?.state,
-    session?.transactionHistory,
-    walletId,
+    position,
+    positionTabOpen,
   ])
 
   return (
@@ -208,6 +227,7 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
           metricTabs={metricTabs}
           activeMetricTab={activeMetricTab}
           onMetricTabChange={setActiveMetricTab}
+          emptyMessage={positionTabOpen && !position ? t("No position in this market") : undefined}
           balanceVariant="strong"
           balanceClassName="absolute left-0 top-0 z-10 -translate-y-0.5"
         />

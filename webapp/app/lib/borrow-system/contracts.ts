@@ -2,6 +2,7 @@ import type { BorrowAction, BorrowMarketRecord, BorrowSystemState } from "@/app/
 import type { AssetDetail, PoolDetail } from "@/app/lib/borrow-detail"
 import type { BorrowPageData } from "@/app/lib/data/providers/borrow"
 import type { PortfolioBorrowTabData } from "@/app/lib/data/providers/portfolio"
+import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 
 export type TransactionActionType = "deposit" | "borrow" | "repay" | "withdraw" | "liquidate" | "claim"
 export type TransactionStatus = "idle" | "pending" | "success" | "failed"
@@ -40,6 +41,8 @@ export type TransactionPreview = {
   riskLabel: TransactionRiskLabel
   before: TransactionMetricsSnapshot
   after: TransactionMetricsSnapshot
+  /** The wallet prompts sending it asks for, in order (`planBorrowWalletSteps`); absent when not predicted. */
+  walletSteps?: WalletStep[]
 }
 
 export type TransactionResult = {

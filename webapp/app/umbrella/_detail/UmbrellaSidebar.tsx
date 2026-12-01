@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { formatUnits, parseUnits } from "viem"
 import { ActionIcon } from "@/app/components/action-icon"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -15,6 +15,8 @@ import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import {
   assetAmount,
   rewardValueUsd,
@@ -69,6 +71,7 @@ export function UmbrellaSidebar({
   const currentTransaction = session.transaction?.marketId === entry?.id ? session.transaction : undefined
   const title = titles[tab]
   const activeTitle = titles[currentTransaction?.action ?? tab]
+  const walletSteps = useUmbrellaWalletSteps(review ? entry : undefined, session.account, tab, input)
 
   function chooseTab(next: UmbrellaActionKind) {
     if (session.busy) return
@@ -176,10 +179,12 @@ export function UmbrellaSidebar({
       tab === "cooldown"
         ? ["Cooldown applies to your full staking balance. Stake remains slashable during cooldown."]
         : [],
+    ...(walletSteps ? { walletSteps } : {}),
   }
 
   async function submit() {
     if (!allowed) return
+    resetWalletStepProgress()
     if (!(await session.act(entry, tab, amount))) setReview(false)
   }
 
@@ -307,6 +312,38 @@ export function UmbrellaSidebar({
       </div>
     </div>
   )
+}
+
+/**
+ * The wallet prompts of the reviewed stake or unstake (`planUmbrellaWalletSteps`), read once per reviewed amount; null
+ * before they are read, on Sandbox pages, and for actions without a router pull.
+ */
+function useUmbrellaWalletSteps(entry: UmbrellaEntry | undefined, account: string | null, tab: UmbrellaActionKind, input: string) {
+  const market = entry?.market
+  const amount = market ? enteredAmount(input, market.decimals) : 0n
+  const key =
+    entry && market && account && (tab === "stake" || tab === "unstake") && amount > 0n && !isSandboxPage()
+      ? `${entry.id}:${account}:${tab}:${amount}`
+      : null
+  const [planned, setPlanned] = useState<{ key: string; steps: WalletStep[] | null } | null>(null)
+  useEffect(() => {
+    if (!key || !entry || !market || !account) return
+    let cancelled = false
+    void import("@/app/lib/umbrella/chain")
+      .then((chain) =>
+        chain.planUmbrellaWalletSteps(entry.deployments[0], account as `0x${string}`, tab, amount, market.symbol, BigInt(market.priceUsd8 ?? 0)),
+      )
+      .then((steps) => {
+        if (!cancelled) setPlanned({ key, steps })
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+    // `key` names the entry, account, action and amount the plan is read for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return planned?.key === key ? planned.steps : null
 }
 
 /** The selected reserve's live cooldown, from the same view as the cooldown card. */

@@ -1,7 +1,7 @@
 import "server-only"
 import { publicMetadataCache, publicMetadataKey } from "@/app/lib/detail-page/public-metadata-cache"
 import { api } from "@/convex/_generated/api"
-import { publicConvexClient as convexClient } from "@/app/lib/convex/server-client"
+import { publicConvexClient as convexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
 import type { ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
@@ -24,6 +24,7 @@ export async function fetchBorrowPoolDetailHydration(slug: string, route?: strin
     )
     return result
   } catch (error) {
+    if (isNoDeploymentError(error)) return null
     reportServerFetchFailure("fetchBorrowPoolDetailHydration", error, {
       product: "borrow",
       route,
@@ -49,6 +50,7 @@ export async function fetchBorrowAssetDetailHydration(slug: string, route?: stri
     )
     return result
   } catch (error) {
+    if (isNoDeploymentError(error)) return null
     reportServerFetchFailure("fetchBorrowAssetDetailHydration", error, {
       product: "borrow",
       route,

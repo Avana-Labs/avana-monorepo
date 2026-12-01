@@ -25,6 +25,11 @@ const liveClient = requestCache((): ConvexHttpClient | null => {
 
 const NO_DEPLOYMENT = "No deployment of this network is configured in this build."
 
+/** True when a read failed only because the tab's network has no deployment in this build (its pages show not found). */
+export function isNoDeploymentError(error: unknown): boolean {
+  return error instanceof Error && error.message === NO_DEPLOYMENT
+}
+
 /** A reader bound to one network mode: Sandbox reads the Sandbox snapshot, a chain mode its deployment. */
 function clientForMode(mode: NetworkModeId, live: ConvexHttpClient | null): PublicReadClient {
   return {

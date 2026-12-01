@@ -3,6 +3,7 @@ import {
   decodeFunctionResult,
   encodeAbiParameters,
   encodeFunctionData,
+  isAddress,
   keccak256,
   maxUint256,
   parseAbi,
@@ -20,7 +21,8 @@ import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { V4_POOL_KEYS, V4_QUOTER_ABI } from "./v4-quoter"
 import { frontendFeeAmount, frontendFeeRules } from "@/app/lib/fees/front-end-fee"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
-import { buildPull, NO_PULL, type RouterChain, type RouterPull, type RouterWallet } from "@/app/lib/routers/pull"
+import { buildPull, NO_PULL, planRouterPull, type RouterChain, type RouterPull, type RouterWallet } from "@/app/lib/routers/pull"
+import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import { AAVE_V3_POOL_PREMIUM_ABI, LOOP_EXECUTOR_ABI, LOOP_HOOK_ABI, POOL_MANAGER_EXTSLOAD_ABI } from "./abi"
@@ -736,7 +738,9 @@ export async function previewLoopOnChain(deps: LoopExecutionDeps, intent: LoopIn
   const market = deps.market(intent.marketSlug)
   try {
     const ctx = await readQuoteContext(deps, intent)
-    return intent.actionType === "loop" ? await previewGrow(deps, intent, ctx) : await previewUnwind(deps, intent, ctx)
+    const preview = intent.actionType === "loop" ? await previewGrow(deps, intent, ctx) : await previewUnwind(deps, intent, ctx)
+    const walletSteps = preview.reviewed ? await planLoopWalletSteps(deps, intent.walletId, preview.reviewed, market?.debt.symbol) : null
+    return walletSteps ? { ...preview, walletSteps } : preview
   } catch (error) {
     const reason =
       error instanceof LoopQuoteError ? error.message : "The quote could not be read from the chain. Try again."
@@ -809,11 +813,7 @@ async function previewGrow(
     legRouting,
   )
   const loose = await simulateLoopCall(ctx, looseCall)
-  if (!loose.ok)
-    return {
-      ...base,
-      validationErrors: ["The chain rejected this loop at current prices. Lower the target or try again."],
-    }
+  if (!loose.ok) return { ...base, validationErrors: [loopRejection(loose.error)] }
   const simulated = decodeFunctionResult({ abi: avanaBorrowRouterAbi, functionName: "loop", data: loose.data })
   const tight = tightenLoopQuote(
     quote,
@@ -828,11 +828,7 @@ async function previewGrow(
   )
   const call = loopRouterCall("loop", ctx.refs.adapter, target, tight, legRouting)
   const check = await simulateLoopCall(ctx, call)
-  if (!check.ok)
-    return {
-      ...base,
-      validationErrors: ["The chain rejected this loop at current prices. Lower the target or try again."],
-    }
+  if (!check.ok) return { ...base, validationErrors: [loopRejection(check.error)] }
 
   const debtUnitUsd = ctx.prices.debtUsd / 10 ** market.debt.decimals
   const finalHf = hfFromWad(simulated.healthFactor)
@@ -878,6 +874,30 @@ function loopTarget(intent: LoopIntent, market: LoopMarket): LoopTarget {
     marketId: BigInt(market.marketId),
     reserveId: BigInt(market.debt.reserveId),
   }
+}
+
+/** `HealthFactorBelowThreshold()`: the loop's swap costs leave the account under the market's minimum health factor. */
+const HEALTH_FACTOR_BELOW_THRESHOLD = "0x851aedc1"
+
+/** Shown when the chain rejects a loop because the target leverage is out of reach at current prices. */
+export const LOOP_LEVERAGE_TOO_HIGH =
+  "This leverage would leave the health factor below the market's minimum at current prices. Lower the target."
+
+/** True when `error` (or one of its causes) carries the revert data of `selector`. */
+function revertedWith(error: unknown, selector: string): boolean {
+  for (let e: unknown = error, depth = 0; e && depth < 8; e = (e as { cause?: unknown }).cause, depth++) {
+    const data = (e as { data?: unknown }).data
+    if (typeof data === "string" && data.toLowerCase().startsWith(selector)) return true
+    if (typeof (e as { message?: unknown }).message === "string" && (e as { message: string }).message.includes(selector)) return true
+  }
+  return false
+}
+
+/** The reason a simulated loop was rejected: an unreachable leverage named as such, anything else generic. */
+function loopRejection(error: unknown): string {
+  return revertedWith(error, HEALTH_FACTOR_BELOW_THRESHOLD)
+    ? LOOP_LEVERAGE_TOO_HIGH
+    : "The chain rejected this loop at current prices. Lower the target or try again."
 }
 
 /** Simulates a Loop router call from the wallet with no fee and no pull (the fee leg is added when sending). */
@@ -1125,6 +1145,34 @@ function result(
   extra: Omit<Partial<LoopTransactionResult>, "id" | "hash" | "status" | "actionType" | "timestamp"> = {},
 ): LoopTransactionResult {
   return { id: intent.id, hash, status, actionType: intent.actionType, timestamp: deps.now?.() ?? Date.now(), ...extra }
+}
+
+/**
+ * The wallet prompts `executeLoopReviewed` asks for with `reviewed`, in order, from the same reads and without sending
+ * anything: the fee's pull (`planRouterPull`), then the router transaction. Null when they cannot be read.
+ */
+export async function planLoopWalletSteps(
+  deps: Pick<LoopExecutionDeps, "chain" | "routers">,
+  owner: string,
+  reviewed: LoopReviewedCall,
+  feeSymbol?: string,
+): Promise<WalletStep[] | null> {
+  const chain = deps.chain(reviewed.chainId)
+  const routers = (deps.routers ?? routerAddresses)(reviewed.chainId)
+  if (!chain || !routers || !isAddress(owner)) return null
+  try {
+    return await planRouterPull({
+      chain,
+      owner,
+      chainId: reviewed.chainId,
+      spender: reviewed.router,
+      permit2: routers.permit2,
+      legs: reviewed.fee ? [{ token: reviewed.fee.token, amount: reviewed.fee.amount }] : [],
+      ...(feeSymbol ? { symbolOf: () => feeSymbol } : {}),
+    })
+  } catch {
+    return null
+  }
 }
 
 /**
