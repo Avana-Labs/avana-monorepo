@@ -48,7 +48,9 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   }
   if (r.includes("supply cap")) return { label: "Supply cap reached" }
   if (r.includes("paused")) return { label: "Market paused" }
-  if (r.includes("price")) return { label: "Price unavailable" }
+  if (r.includes("price") && (r.includes("unavailable") || r.includes("stale") || r.includes("missing"))) {
+    return { label: "Price unavailable" }
+  }
   if (r.includes("not supported") || r.includes("unavailable") || r.includes("disabled")) {
     return { label: "Not available here" }
   }

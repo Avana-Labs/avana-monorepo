@@ -1,5 +1,7 @@
 "use client"
 
+import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
+import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import * as React from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
@@ -16,7 +18,14 @@ import {
 import { PoolHero, PoolHeroIdentity, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/transaction-history"
@@ -40,12 +49,14 @@ const PoolAnalyticsStack = dynamic(() => import("./pool-analytics-stack").then((
   ssr: false,
   loading: () => <DeferredDetailPlaceholder />,
 })
-const UniswapV2PositionActions = dynamic(
-  () => import("@/app/borrow/_detail/sidebars/UniswapV2PositionActions").then((mod) => mod.UniswapV2PositionActions),
+const UniswapV2PositionActions = dynamic(() =>
+  import("@/app/borrow/_detail/sidebars/UniswapV2PositionActions").then((mod) => mod.UniswapV2PositionActions),
 )
 
 type Props = {
   detail: PoolDetail
+  /** The pool's collateral bands (the Collateral bands section). */
+  bands?: readonly CollateralBand[]
 }
 
 /**
@@ -55,7 +66,7 @@ type Props = {
  * CompactBorrowCard reused) sticks on the right. Mobile: sections stack and
  * the sidebar collapses into a bottom sheet triggered by a fixed button.
  */
-export function PoolDetailClient({ detail }: Props) {
+export function PoolDetailClient({ detail, bands = [] }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
@@ -94,9 +105,7 @@ export function PoolDetailClient({ detail }: Props) {
 
               <div className="min-w-0 lg:col-start-1 lg:row-start-2">
                 <PoolHero detail={detail} hideIdentity className="mb-12" />
-                {authedWallet ? (
-                  <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} />
-                ) : null}
+                {authedWallet ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
 
                 <AboutNewsSection
                   about={about}
@@ -118,6 +127,11 @@ export function PoolDetailClient({ detail }: Props) {
                           pricePair={[detail.row.visuals[0].symbol, detail.row.visuals[1].symbol]}
                         />
                       </section>
+                      <CollateralBandsSection
+                        bands={bands}
+                        token0Symbol={detail.row.visuals[0].symbol}
+                        token1Symbol={detail.row.visuals[1].symbol}
+                      />
                       <DeferredDetailContent>
                         <RiskSection detail={detail} />
                       </DeferredDetailContent>
@@ -161,10 +175,7 @@ export function PoolDetailClient({ detail }: Props) {
         {authedWallet && canIncrease ? (
           <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
             <DialogTrigger asChild>
-              <button
-                type="button"
-                className={secondaryCtaClass({ size: "compact", className: "font-normal" })}
-              >
+              <button type="button" className={secondaryCtaClass({ size: "compact", className: "font-normal" })}>
                 {t("Increase")}
               </button>
             </DialogTrigger>
@@ -173,7 +184,12 @@ export function PoolDetailClient({ detail }: Props) {
                 <DialogTitle>{t("Increase liquidity")}</DialogTitle>
                 <DialogDescription>{detail.hero.name}</DialogDescription>
               </DialogHeader>
-              <PledgedLiquidityIncrease key={`${authedWallet}:${detail.id}`} wallet={authedWallet} marketId={detail.id} positions={pledgedPositions} />
+              <PledgedLiquidityIncrease
+                key={`${authedWallet}:${detail.id}`}
+                wallet={authedWallet}
+                marketId={detail.id}
+                positions={pledgedPositions}
+              />
             </DialogContent>
           </Dialog>
         ) : null}

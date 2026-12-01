@@ -4,7 +4,8 @@ import type { AssetDetail, PoolDetail, QuickStat } from "@/app/lib/borrow-detail
 import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
 import { chainName } from "@/app/lib/chains"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { loopMarketsFromRow, type LoopBorrowData, type ServerLoopMarketDetail } from "./data"
+import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
+import { loopMarketsFromRows, type LoopBorrowData, type ServerLoopMarketDetail } from "./data"
 import { resolveLoopTokenLogo } from "./token-logo"
 import { loopMarketToRow } from "./read-model"
 import type { LoopMarket, LoopMarketCashflow, LoopMarketRow, LoopTxHistoryRow } from "./types"
@@ -47,6 +48,8 @@ export type LoopMarketDetail = {
   pool: PoolDetail | null
   /** The Borrow asset detail of the debt reserve (borrow sections); null when it cannot be read. */
   asset: AssetDetail | null
+  /** The pool's collateral bands (the Collateral bands section). */
+  bands: CollateralBand[]
 }
 
 function visual(symbol: string): LoopTokenVisual {
@@ -62,8 +65,15 @@ function visual(symbol: string): LoopTokenVisual {
 const shortHash = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-4)}`
 
 /** The market's recent loops and unwinds, amounts in the debt token at the debt token's decimals. */
-function executionRows(doc: ServerLoopMarketDetail, market: LoopMarket): LoopTxHistoryRow[] {
-  return doc.recentExecutions.map((execution) => {
+function executionRows(docs: readonly ServerLoopMarketDetail[], market: LoopMarket): LoopTxHistoryRow[] {
+  const executions = docs
+    .flatMap((doc) => doc.recentExecutions)
+    .filter(
+      (execution, index, all) =>
+        all.findIndex((other) => other.txHash === execution.txHash && other.kind === execution.kind) === index,
+    )
+    .sort((a, b) => b.at - a.at)
+  return executions.map((execution) => {
     const units = execution.kind === "loop" ? execution.borrowed : execution.repaid
     const amount = Number(units) / 10 ** market.debt.decimals
     const tokenAmountLabel = amount.toLocaleString("en-US", { maximumFractionDigits: amount >= 100 ? 2 : 6 })
@@ -86,14 +96,25 @@ function executionRows(doc: ServerLoopMarketDetail, market: LoopMarket): LoopTxH
  * Null when the debt symbol is not one of the pool's borrowable tokens.
  */
 export function buildLoopMarketDetail(
-  doc: ServerLoopMarketDetail,
+  docs: ServerLoopMarketDetail | readonly ServerLoopMarketDetail[],
   debtSymbol: string,
-  borrow: { pool?: PoolDetail | null; asset?: AssetDetail | null; data?: LoopBorrowData } = {},
+  borrow: {
+    pool?: PoolDetail | null
+    asset?: AssetDetail | null
+    /** The Borrow figures of one band market, by its slug. */
+    data?: LoopBorrowData | ((slug: string) => LoopBorrowData)
+    bands?: CollateralBand[]
+  } = {},
 ): LoopMarketDetail | null {
-  const market = loopMarketsFromRow(doc, borrow.data).find(
+  const bandDocs: readonly ServerLoopMarketDetail[] = Array.isArray(docs) ? docs : [docs as ServerLoopMarketDetail]
+  const data = borrow.data
+  const borrowFor = typeof data === "function" ? data : () => data ?? {}
+  const market = loopMarketsFromRows(bandDocs, borrowFor).find(
     (entry) => entry.debt.symbol.toLowerCase() === debtSymbol.toLowerCase(),
   )
   if (!market) return null
+  // The pool's own figures (swap fees, donations, fee policy) are read once, from the canonical band.
+  const doc = bandDocs.find((entry) => entry.slug === market.poolSlug) ?? bandDocs[0]!
   const pool = borrow.pool ?? null
   return {
     id: market.id,
@@ -114,12 +135,13 @@ export function buildLoopMarketDetail(
       swapFeesUsd30d: null,
       donationsUnverified30d: doc.donatesUnverified30d,
     },
-    transactions: executionRows(doc, market),
+    transactions: executionRows(bandDocs, market),
     swapFeeApr30d: doc.swapFeeApr30dPct / 100,
     feeConfig: doc.feeConfig,
     row: loopMarketToRow(market),
     pool,
     asset: borrow.asset ?? null,
+    bands: borrow.bands ?? [],
   }
 }
 

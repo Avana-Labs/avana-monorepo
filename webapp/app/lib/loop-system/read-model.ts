@@ -34,7 +34,6 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     token0Symbol: market.token0.symbol,
     token1Symbol: market.token1.symbol,
     fee: market.feeMode,
-    range: market.range,
     asset: market.debt.symbol,
     borrowApy: pct(market.debt.borrowApy),
     assetName: formatTokenDisplaySymbol(market.debt.symbol),
@@ -70,7 +69,6 @@ export function buildLoopTrendingSnapshots(markets: readonly LoopMarket[]): Loop
         collateralSymbol: market.pairLabel,
         collateralIconSymbol: loopCollateralIconSymbol(market),
         borrowSymbol: market.debt.symbol,
-        range: market.range,
       }
     })
 }

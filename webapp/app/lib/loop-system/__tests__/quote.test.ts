@@ -30,6 +30,28 @@ const pool = { sqrtPriceX96: Q96, feePips: 100, debtIsToken0: true, debtDecimals
 const prices = { debtUsd: 1, otherUsd: 1 }
 
 describe("quoteLoop", () => {
+  it("splits each borrow at the price its own swap leaves in a thin pool", () => {
+    // The pool's in-range liquidity is barely more than the NFT's: selling USDC moves the price down, so the top-up
+    // needs more USDC and less USDT than at the starting price.
+    const thin = { ...pool, activeLiquidity: 1_600_000_000_000n }
+    const deep = quoteLoop({ position, pool, prices, targetLeverage: 3, minHealthFactor: 1.05, maxLeverage: 7 })
+    const quote = quoteLoop({ position, pool: thin, prices, targetLeverage: 3, minHealthFactor: 1.05, maxLeverage: 7 })
+
+    expect(quote.errors).toEqual([])
+    expect(quote.reachedTarget).toBe(true)
+    const first = quote.steps[0]!
+    expect(Number(first.swapAmount) / Number(first.borrowAmount)).toBeLessThan(0.45)
+    expect(Number(deep.steps[0]!.swapAmount) / Number(deep.steps[0]!.borrowAmount)).toBeCloseTo(0.5, 2)
+    // Each step's price limit sits past the price that step should leave, so later steps are not held to the start.
+    const limits = quote.steps.map((step) => step.sqrtPriceLimitX96)
+    expect(limits[0]!).toBeLessThan(Q96)
+    expect(limits[1]!).toBeLessThan(limits[0]!)
+    // A loan of N USDC still buys about N of liquidity value: the swap output matches what the top-up uses.
+    const creditPerLiquidity = position.collateralValueUsd / Number(position.liquidity)
+    const addedUsd = Number(first.estLiquidityAdded) * creditPerLiquidity
+    expect(addedUsd / (Number(first.borrowAmount) / 1e6)).toBeGreaterThan(0.98)
+  })
+
   it("reaches the target in a few steps, each borrowing what the account can carry", () => {
     const quote = quoteLoop({ position, pool, prices, targetLeverage: 3, minHealthFactor: 1.05, maxLeverage: 7 })
 

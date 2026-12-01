@@ -1,9 +1,9 @@
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { fetchLoopMarketDetail } from "@/app/lib/loop-system/data-server"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
-import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
+import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
 import { LoopMarketDetailClientShell } from "./page-client-shell"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
@@ -17,9 +17,9 @@ type PageProps = {
 
 const FALLBACK_TITLE = "Loop market · Avana"
 
-/** "USDC / USDT · Borrow USDC · Full range": the pool, the debt it borrows and the band (English, for SEO). */
+/** "USDC / USDT · Borrow USDC": the pool and the debt it borrows (English, for SEO). */
 function loopPageTitle(detail: LoopMarketDetail) {
-  return `${translateLoopMarketTitle((key) => key, detail.market.pairLabel, detail.market.debt.symbol)} · ${translateLoopRangeLabel((key) => key, detail.market.range)}`
+  return translateLoopMarketTitle((key) => key, detail.market.pairLabel, detail.market.debt.symbol)
 }
 const FALLBACK_DESCRIPTION = "Explore Loop market details, leverage, swap fees and borrow rates on Avana."
 
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return buildSeoMetadata({
     title: `${loopPageTitle(detail)} · Avana Loop`,
     description: loopAboutDescription(detail.market),
-    path: `/loop/markets/${marketId}`,
+    path: `/loop/markets/${detail.id}`,
     index: true,
     keywords: [detail.market.pairLabel, detail.market.debt.symbol, "leveraged LP", "loop market", "Uniswap v4"],
   })
@@ -50,6 +50,8 @@ export default async function LoopMarketDetailPage({ params }: PageProps) {
 
   const detail = await fetchLoopMarketDetail(marketId)
   if (!detail) notFound()
+  // One page per (pool, debt): a band's slug moves to the pool's canonical one.
+  if (detail.id !== decodeURIComponent(marketId)) permanentRedirect(`/loop/markets/${detail.id}`)
   const canonicalUrl = `${SITE_URL}/loop/markets/${marketId}`
   return (
     <>

@@ -286,6 +286,7 @@ export function ActionConfigureStage({
     stage: configureStage,
     verb,
     blockedReason,
+    blockedCta: preview?.blockedReason ? preview.blockedCta : null,
     isValid,
     amountEntered,
     blockedSymbol: assetSymbol,

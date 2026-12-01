@@ -7,7 +7,7 @@ import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { emptyHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
+import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
@@ -57,9 +57,6 @@ export function MarketHeroIdentity({
               <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
                 {translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)}
               </h1>
-              <span className="shrink-0 text-[15px] text-muted-foreground">
-                {translateLoopRangeLabel(t, detail.market.range)}
-              </span>
             </div>
             <HeroContractLine contextLabel="Market on" chainLabel={detail.hero.chain} contract={contract} />
           </div>

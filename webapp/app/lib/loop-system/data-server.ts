@@ -4,6 +4,7 @@ import { publicConvexClient } from "@/app/lib/convex/server-client"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { getAssetDetailFromConvex, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
+import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { loopMarketsFromRows, parseLoopMarketSlug, type LoopBorrowData } from "./data"
 import { buildLoopMarketDetail, type LoopMarketDetail } from "./detail"
@@ -21,14 +22,7 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
   try {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     reportServerFetchSuccess("fetchLoopPage", { product: "loop", query: "loop.markets" }, Date.now() - startedAt)
-    const borrowFor = (poolSlug: string): LoopBorrowData => {
-      const pool = borrow?.poolCatalog.find((entry) => entry.id === poolSlug)
-      return {
-        pool: pool ? { tvlUsd: pool.tvlUsd, feeTier: pool.feeTier, spoke: pool.spoke } : null,
-        assets: borrow?.borrowableAssets ?? [],
-      }
-    }
-    return buildLoopPageData(loopMarketsFromRows(rows, borrowFor))
+    return buildLoopPageData(loopMarketsFromRows(rows, borrowFigures(borrow)))
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE
@@ -36,9 +30,24 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
 }
 
 /**
- * One Loop market: the LP market's `loop.market` for the debt token in the slug, its Borrow pool detail (pool and
- * collateral sections, hero series) and the debt asset's Borrow detail (borrow sections). Null when the slug names no
- * Loop market (the route 404s); throws when Convex fails.
+ * The Borrow figures of each band market, by slug, from the Borrow page: the band's pool snapshot and the borrowable
+ * assets (the debt reserve's APR, liquidity and utilization).
+ */
+function borrowFigures(borrow: Awaited<ReturnType<typeof fetchBorrowPage>> | null) {
+  return (slug: string): LoopBorrowData => {
+    const pool = borrow?.poolCatalog.find((entry) => entry.id === slug)
+    return {
+      pool: pool ? { tvlUsd: pool.tvlUsd, feeTier: pool.feeTier, spoke: pool.spoke } : null,
+      assets: borrow?.borrowableAssets ?? [],
+    }
+  }
+}
+
+/**
+ * One Loop market: a pool's band markets (`loop.market` each) for the debt token in the slug, read as one market, its
+ * Borrow pool detail (pool and collateral sections, hero series), the debt asset's Borrow detail (borrow sections) and
+ * the pool's collateral bands. Null when the slug names no Loop market (the route 404s); throws when Convex fails. The
+ * detail's `id` is the canonical slug, so a band's slug can redirect to it.
  */
 export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDetail | null> {
   const parsed = parseLoopMarketSlug(slug)
@@ -46,26 +55,48 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
   if (!parsed || !client) return null
   const startedAt = Date.now()
   try {
-    const [doc, poolRaw, feeds] = await Promise.all([
-      client.query(api.loop.market, { slug: parsed.poolSlug }),
-      getPoolDetailFromConvex(parsed.poolSlug).catch(() => null),
-      loadMarketHeroHistory("pool", parsed.poolSlug),
+    const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
+    const named = rows.find((row) => row.slug === parsed.poolSlug)
+    if (!named) return null
+    const bandRows = rows.filter(
+      (row) => row.chainId === named.chainId && row.poolId.toLowerCase() === named.poolId.toLowerCase(),
+    )
+    const figures = borrowFigures(borrow)
+    const canonical = loopMarketsFromRows(bandRows, figures).find(
+      (market) => market.debt.symbol.toLowerCase() === parsed.debtSymbol.toLowerCase(),
+    )
+    if (!canonical) return null
+    const [docs, collateral, poolRaw, feeds] = await Promise.all([
+      Promise.all(bandRows.map((row) => client.query(api.loop.market, { slug: row.slug }))),
+      client.query(api.collateralMarkets.list, { chainId: named.chainId }).catch(() => []),
+      getPoolDetailFromConvex(canonical.poolSlug).catch(() => null),
+      loadMarketHeroHistory("pool", canonical.poolSlug),
     ])
     reportServerFetchSuccess(
       "fetchLoopMarketDetail",
       { product: "loop", slug, query: "loop.market" },
       Date.now() - startedAt,
     )
-    if (!doc) return null
+    const bandDocs = docs.filter((doc): doc is NonNullable<typeof doc> => doc != null)
+    if (bandDocs.length === 0) return null
     const pool = poolRaw ? { ...poolRaw, ...feeds } : null
     const asset = pool
       ? await getAssetDetailFromConvex(`${pool.row.spoke}:${parsed.debtSymbol}`).catch(() => null)
       : null
-    return buildLoopMarketDetail(doc, parsed.debtSymbol, {
+    const bands = buildCollateralBands(collateral as unknown as CollateralMarketDoc[], {
+      chainId: named.chainId,
+      pool: named.poolId,
+      figures: (bandSlug) => {
+        const row = borrow?.poolCatalog.find((entry) => entry.id === bandSlug)
+        return row ? { tvlUsd: row.tvlUsd, capacityFilledPct: row.capacityFilledPct } : null
+      },
+    })
+    return buildLoopMarketDetail(bandDocs, parsed.debtSymbol, {
       pool,
       asset,
-      data: {
-        pool: pool ? { tvlUsd: pool.row.tvlUsd, feeTier: pool.row.feeTier, spoke: pool.row.spoke } : null,
+      bands,
+      data: (bandSlug) => ({
+        ...figures(bandSlug),
         assets: asset
           ? [
               {
@@ -75,8 +106,8 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
                 utilization: asset.row.utilization,
               },
             ]
-          : [],
-      },
+          : (borrow?.borrowableAssets ?? []),
+      }),
     })
   } catch (error) {
     reportServerFetchFailure("fetchLoopMarketDetail", error, { product: "loop", slug, query: "loop.market" })

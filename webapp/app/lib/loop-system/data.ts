@@ -54,6 +54,8 @@ export function loopRangeOf(row: Pick<ServerLoopMarketRow, "kind" | "band">): Lo
 /** The Borrow page's figures a Loop market reuses: its LP pool row and the debt asset's borrow row. */
 export type LoopBorrowData = {
   pool?: { tvlUsd: number; feeTier?: string; spoke?: string } | null
+  /** The band market's own snapshot figures. */
+  band?: { tvlUsd?: number; liquidationThreshold?: number } | null
   /** Borrowable assets of the market's Spoke (`BorrowableAsset`: APR and utilization in percent). */
   assets?: ReadonlyArray<{
     symbol: string
@@ -118,7 +120,23 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         token1: token(1),
         debt: { ...debtToken, reserveId: reserve.reserveId, borrowApy },
         feeMode: loopFeeModeOf(row.feeType),
-        range: loopRangeOf(row),
+        bands: [
+          {
+            slug: row.slug,
+            marketId: row.marketId,
+            integrationId: row.integrationId,
+            range: loopRangeOf(row),
+            tickLower: row.band.lower,
+            tickUpper: row.band.upper,
+            collateralFactor,
+            ...(borrow.band?.liquidationThreshold != null
+              ? { liquidationThreshold: borrow.band.liquidationThreshold }
+              : {}),
+            maxLeverage,
+            swapFeeApr,
+            tvlUsd: borrow.band?.tvlUsd ?? borrow.pool?.tvlUsd ?? row.tvlUsd,
+          },
+        ],
         tickLower: row.band.lower,
         tickUpper: row.band.upper,
         collateralFactor,
@@ -136,11 +154,68 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
   })
 }
 
+/**
+ * One Loop market per (pool, debt token): a pool's band markets (Full range, Custom) are one row, since RiskModule
+ * routes each NFT to its band on chain. The pool reads as its canonical band (Full range when listed); leverage and
+ * collateral factor are up to the best band's, net APY the best band's, TVL the sum over bands. The debt reserve is the
+ * Spoke's, the same for every band.
+ */
 export function loopMarketsFromRows(
   rows: readonly ServerLoopMarketRow[],
-  borrowFor: (poolSlug: string) => LoopBorrowData = () => ({}),
+  borrowFor: (marketSlug: string) => LoopBorrowData = () => ({}),
 ): LoopMarket[] {
-  return rows.flatMap((row) => loopMarketsFromRow(row, borrowFor(row.slug)))
+  const pools = new Map<string, ServerLoopMarketRow[]>()
+  for (const row of rows) {
+    const key = `${row.chainId}:${lower(row.poolId)}`
+    pools.set(key, [...(pools.get(key) ?? []), row])
+  }
+  return [...pools.values()].flatMap((bandRows) => {
+    const ordered = [...bandRows].sort(
+      (a, b) =>
+        Number(b.kind === "full-range") - Number(a.kind === "full-range") || Number(a.marketId) - Number(b.marketId),
+    )
+    const canonical = ordered[0]!
+    const perBand = ordered.map((row) => loopMarketsFromRow(row, borrowFor(row.slug)))
+    // One market per debt token any band lends, read as the canonical band when it lends it too.
+    const debts = [...new Set(perBand.flat().map((entry) => entry.debt.symbol))]
+    return debts.map((symbol): LoopMarket => {
+      const sameDebt = perBand.flatMap((markets) => markets.filter((entry) => entry.debt.symbol === symbol))
+      const base = sameDebt[0]!
+      const bands = sameDebt.flatMap((entry) => entry.bands)
+      const best = sameDebt.reduce((top, entry) => (entry.maxLeverage > top.maxLeverage ? entry : top), base)
+      return {
+        ...base,
+        id: loopMarketSlug(canonical.slug, base.debt.symbol),
+        poolSlug: canonical.slug,
+        bands,
+        collateralFactor: Math.max(...bands.map((band) => band.collateralFactor)),
+        maxLeverage: best.maxLeverage,
+        netApyAtMax: Math.max(...sameDebt.map((entry) => entry.netApyAtMax)),
+        tvlUsd: bands.reduce((sum, band) => sum + band.tvlUsd, 0),
+        availableLiquidityUsd:
+          sameDebt.find((entry) => entry.availableLiquidityUsd != null)?.availableLiquidityUsd ?? null,
+        status: sameDebt.some((entry) => entry.status === "active") ? "active" : "paused",
+      }
+    })
+  })
+}
+
+/** The Loop market as one of its bands: the band's market id, range and collateral factor, for a quote on an NFT. */
+export function loopMarketForBand(market: LoopMarket, marketId: string): LoopMarket | null {
+  const band = market.bands.find((entry) => entry.marketId === marketId)
+  if (!band) return null
+  return {
+    ...market,
+    marketId: band.marketId,
+    integrationId: band.integrationId,
+    tickLower: band.tickLower,
+    tickUpper: band.tickUpper,
+    collateralFactor: band.collateralFactor,
+    ...(band.liquidationThreshold != null ? { liquidationThreshold: band.liquidationThreshold } : {}),
+    maxLeverage: band.maxLeverage,
+    swapFeeApr: band.swapFeeApr,
+    netApyAtMax: loopNetApy(band.swapFeeApr, market.debt.borrowApy, band.maxLeverage),
+  }
 }
 
 /** The other Loop market of the same LP market (the pool's other token as debt), when it is listed. */

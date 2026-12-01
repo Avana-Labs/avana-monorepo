@@ -7,6 +7,7 @@ import {
   maxUint256,
   parseAbi,
   parseEventLogs,
+  toHex,
   type Address,
   type Hex,
   type Log,
@@ -50,7 +51,7 @@ import {
 } from "./quote"
 import { loopNetApy } from "./read-model"
 import type { LoopMarket, LoopPosition } from "./types"
-import type { LoopPositionRef } from "./data"
+import { loopMarketForBand, type LoopPositionRef } from "./data"
 
 /** What the Loop executor reads and sends on a market's chain. */
 export type LoopChain = {
@@ -138,6 +139,20 @@ export async function readV4Slot0(chain: Pick<LoopChain, "readContract">, poolMa
   return { sqrtPriceX96, tick: rawTick >= 0x800000 ? rawTick - 0x1000000 : rawTick }
 }
 
+/** The v4 pool's in-range liquidity through `extsload` (StateLibrary's liquidity slot, 3 after slot0). */
+export async function readV4Liquidity(chain: Pick<LoopChain, "readContract">, poolManager: Address, poolId: Hex) {
+  const base = BigInt(keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "uint256" }], [poolId, POOLS_SLOT])))
+  const word = BigInt(
+    (await chain.readContract({
+      address: poolManager,
+      abi: POOL_MANAGER_EXTSLOAD_ABI,
+      functionName: "extsload",
+      args: [toHex(base + 3n, { size: 32 })],
+    })) as Hex,
+  )
+  return word & ((1n << 128n) - 1n)
+}
+
 type MarketChainRefs = {
   account: ChainBorrowAccountRef
   reserve: ChainDebtReserveRef
@@ -217,9 +232,19 @@ export async function readLoopPositions(
   // A position belongs to the LP market; its Loop markets (one per debt token) share it.
   const byPool = new Map<string, LoopMarket[]>()
   for (const market of markets) byPool.set(market.poolSlug, [...(byPool.get(market.poolSlug) ?? []), market])
+  // Each band (Avana market) of a pool has its own account: the wallet's NFTs in the pool are read across bands.
+  const bandGroups = [...byPool.values()].flatMap((group) =>
+    group[0]!.bands.map((band) =>
+      group.flatMap((entry) => {
+        const inBand = loopMarketForBand(entry, band.marketId)
+        return inBand ? [inBand] : []
+      }),
+    ),
+  )
   const out = await Promise.all(
-    [...byPool.values()].map(async (group) => {
-      const market = group[0]!
+    bandGroups.map(async (group) => {
+      const market = group[0]
+      if (!market) return []
       const chainRefs = marketRefs(refs, market)
       const chain = deps.chain(market.chainId)
       if (!chainRefs || !chain) return []
@@ -299,8 +324,12 @@ type QuoteContext = {
 }
 
 async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Promise<QuoteContext> {
-  const market = deps.market(intent.marketSlug)
-  if (!market) throw new LoopQuoteError("This Loop market is not available.")
+  const poolMarket = deps.market(intent.marketSlug)
+  if (!poolMarket) throw new LoopQuoteError("This Loop market is not available.")
+  // The quote runs in the band market the NFT was routed to at pledge (RiskModule.routeOf), never one the LP picks.
+  const parsed = parseLoopPositionId(intent.positionId)
+  const market = parsed ? loopMarketForBand(poolMarket, parsed.marketId) : null
+  if (!parsed || !market) throw new LoopQuoteError("Choose a pledged position in this market.")
   if (market.status !== "active" && intent.actionType === "loop")
     throw new LoopQuoteError("This market is paused for new loops.")
   const refs = deps.refs(intent.walletId)
@@ -308,9 +337,6 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
   const chain = deps.chain(market.chainId)
   if (!refs) throw new LoopQuoteError("Your accounts are still loading.")
   if (!chainRefs || !chain) throw new LoopQuoteError("Pledge a Uniswap v4 position in this market first.")
-  const parsed = parseLoopPositionId(intent.positionId)
-  if (!parsed || parsed.marketId !== market.marketId)
-    throw new LoopQuoteError("Choose a pledged position in this market.")
 
   const debtIsToken0 = lower(market.token0.address) === lower(market.debt.address)
   const other = debtIsToken0 ? market.token1 : market.token0
@@ -339,8 +365,9 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
   const value = account.collateralUsd * share
   // The loop sells the debt token for the other token (debt token0 → zeroForOne); an unwind sells the other way.
   const swapZeroForOne = intent.actionType === "loop" ? debtIsToken0 : !debtIsToken0
-  const [{ sqrtPriceX96 }, feePips] = await Promise.all([
+  const [{ sqrtPriceX96 }, activeLiquidity, feePips] = await Promise.all([
     readV4Slot0(chain, poolManager, market.poolId),
+    readV4Liquidity(chain, poolManager, market.poolId),
     chain.readContract({
       address: market.hook,
       abi: LOOP_HOOK_ABI,
@@ -373,6 +400,7 @@ async function readQuoteContext(deps: LoopExecutionDeps, intent: LoopIntent): Pr
       sqrtPriceX96,
       feePips: Number(feePips),
       debtIsToken0,
+      activeLiquidity,
       debtDecimals: market.debt.decimals,
       otherDecimals: other.decimals,
     },
@@ -783,8 +811,10 @@ export async function readLoopLive(
   deps: Pick<LoopExecutionDeps, "refs" | "chain">,
   wallet: string,
   market: LoopMarket,
-  position: Pick<LoopPosition, "positionKey">,
+  position: Pick<LoopPosition, "positionKey" | "marketId">,
 ): Promise<LoopLiveReads | null> {
+  // The NFT's own band market holds its account.
+  market = loopMarketForBand(market, position.marketId) ?? market
   const refs = deps.refs(wallet)
   const chainRefs = refs ? marketRefs(refs, market) : null
   const chain = deps.chain(market.chainId)

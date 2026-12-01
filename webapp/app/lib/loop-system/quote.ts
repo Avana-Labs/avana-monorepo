@@ -73,6 +73,11 @@ export type LoopPoolInput = {
   debtIsToken0: boolean
   debtDecimals: number
   otherDecimals: number
+  /**
+   * The pool's in-range liquidity. Swaps move the price along it, which changes the token ratio the top-up needs, so
+   * the quote splits each borrow at the price after its own swap. Without it the quote assumes no price impact.
+   */
+  activeLiquidity?: bigint
 }
 
 export type LoopPricesInput = { debtUsd: number; otherUsd: number }
@@ -214,26 +219,72 @@ const fromUnits = (units: bigint, decimals: number) => Number(units) / 10 ** dec
 const rawPrice = (sqrtPrice: number) => sqrtPrice * sqrtPrice
 
 /**
- * Swap split of one borrowed amount: how much of it (debt base units) goes through the pool so the remainder and the
- * swap output match the NFT's token ratio at the current price. Out of range, the NFT holds one token only, so the
- * split is all or nothing (the contract allows `swapAmount == 0` and `swapAmount == borrowAmount`).
+ * A swap of `swapIn` base units on the pool's in-range liquidity, after the LP fee: its output and the sqrt price it
+ * leaves (no tick crossings). Without liquidity it fills at the current price.
  */
-export function swapShare(sqrtPrice: number, tickLower: number, tickUpper: number, debtIsToken0: boolean) {
-  const { amount0, amount1 } = amountsPerLiquidity(sqrtPrice, tickLower, tickUpper)
-  const value0 = amount0 * rawPrice(sqrtPrice)
-  const total = value0 + amount1
-  if (!(total > 0)) return 0
-  const share0 = value0 / total
-  return debtIsToken0 ? 1 - share0 : share0
+export function swapOnPool(swapIn: number, sqrtPrice: number, feePips: number, zeroForOne: boolean, liquidity = 0) {
+  const net = Math.max(0, swapIn) * (1 - feePips / PIPS)
+  if (!(net > 0)) return { out: 0, sqrtPriceAfter: sqrtPrice }
+  if (!(liquidity > 0)) {
+    const price = rawPrice(sqrtPrice)
+    return { out: zeroForOne ? net * price : net / price, sqrtPriceAfter: sqrtPrice }
+  }
+  const sqrtPriceAfter = zeroForOne
+    ? (liquidity * sqrtPrice) / (liquidity + net * sqrtPrice)
+    : sqrtPrice + net / liquidity
+  // L·(√P − √P') and L·(1/√P − 1/√P'), written without the subtraction so deep pools keep their precision.
+  const out = zeroForOne
+    ? (net * sqrtPrice * sqrtPrice) / (1 + (net * sqrtPrice) / liquidity)
+    : net / (sqrtPrice * sqrtPriceAfter)
+  return { out, sqrtPriceAfter }
 }
 
-/** Expected swap output (base units) of `swapIn` debt units, after the LP fee, at the current price. */
-export function estimateSwapOut(swapIn: bigint, sqrtPrice: number, feePips: number, debtIsToken0: boolean) {
+/** Expected swap output (base units) of `swapIn` units, after the LP fee, moving the price along `liquidity`. */
+export function estimateSwapOut(
+  swapIn: bigint,
+  sqrtPrice: number,
+  feePips: number,
+  zeroForOne: boolean,
+  liquidity = 0,
+) {
   if (swapIn <= 0n) return 0n
-  const price = rawPrice(sqrtPrice)
-  const gross = debtIsToken0 ? Number(swapIn) * price : Number(swapIn) / price
-  const net = gross * (1 - feePips / PIPS)
-  return net > 0 && Number.isFinite(net) ? BigInt(Math.floor(net)) : 0n
+  const { out } = swapOnPool(Number(swapIn), sqrtPrice, feePips, zeroForOne, liquidity)
+  return out > 0 && Number.isFinite(out) ? BigInt(Math.floor(out)) : 0n
+}
+
+/**
+ * The split of one borrow: the share swapped so the kept debt token and the swap output match the NFT's token ratio
+ * at the price the swap leaves. All or nothing when that price is outside the NFT's range.
+ */
+export function splitBorrow(
+  borrow: number,
+  sqrtPrice: number,
+  tickLower: number,
+  tickUpper: number,
+  pool: { feePips: number; debtIsToken0: boolean; liquidity: number },
+) {
+  const at = (share: number) => {
+    const swap = swapOnPool(borrow * share, sqrtPrice, pool.feePips, pool.debtIsToken0, pool.liquidity)
+    const per = amountsPerLiquidity(swap.sqrtPriceAfter, tickLower, tickUpper)
+    const keep = borrow * (1 - share)
+    // Positive once the swap output covers what the kept amount needs of the other token.
+    const gap = pool.debtIsToken0
+      ? swap.out * per.amount0 - keep * per.amount1
+      : swap.out * per.amount1 - keep * per.amount0
+    return { share, gap, ...swap }
+  }
+  const none = at(0)
+  if (none.gap >= 0) return none
+  const all = at(1)
+  if (all.gap <= 0) return all
+  let low = 0
+  let high = 1
+  for (let i = 0; i < 60; i++) {
+    const mid = (low + high) / 2
+    if (at(mid).gap < 0) low = mid
+    else high = mid
+  }
+  return at(low)
 }
 
 type GrowInputs = {
@@ -303,19 +354,30 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
   }
 
   const creditPerLiquidity = position.collateralValueUsd / Number(position.liquidity)
-  const share = swapShare(sqrtPrice, position.tickLower, position.tickUpper, pool.debtIsToken0)
   const debtUnitUsd = prices.debtUsd / 10 ** pool.debtDecimals
   const targetDebtRatio = 1 - 1 / input.targetLeverage
+  const sqrtLower = sqrtAtTick(position.tickLower)
+  const sqrtUpper = sqrtAtTick(position.tickUpper)
+  // The pool as the plan moves it: each step's swap shifts the price and its top-up adds in-range liquidity.
+  let poolSqrtPrice = sqrtPrice
+  let poolLiquidity = Number(pool.activeLiquidity ?? 0n)
+  const topUp = (borrow: number) => {
+    const split = splitBorrow(borrow, poolSqrtPrice, position.tickLower, position.tickUpper, {
+      feePips: pool.feePips,
+      debtIsToken0: pool.debtIsToken0,
+      liquidity: poolLiquidity,
+    })
+    const keep = borrow * (1 - split.share)
+    const added = pool.debtIsToken0
+      ? liquidityForAmounts(split.sqrtPriceAfter, position.tickLower, position.tickUpper, keep, split.out)
+      : liquidityForAmounts(split.sqrtPriceAfter, position.tickLower, position.tickUpper, split.out, keep)
+    return { ...split, added: added > 0 && Number.isFinite(added) ? added : 0 }
+  }
 
-  // Credit retained per USD borrowed, from one probe unit through the same swap and top-up math.
-  const probeUnits = 10n ** BigInt(pool.debtDecimals) * 1_000n
-  const probeSwap = BigInt(Math.floor(Number(probeUnits) * share))
-  const probeOut = estimateSwapOut(probeSwap, sqrtPrice, pool.feePips, pool.debtIsToken0)
-  const probeKeep = Number(probeUnits - probeSwap)
-  const probeLiquidity = pool.debtIsToken0
-    ? liquidityForAmounts(sqrtPrice, position.tickLower, position.tickUpper, probeKeep, Number(probeOut))
-    : liquidityForAmounts(sqrtPrice, position.tickLower, position.tickUpper, Number(probeOut), probeKeep)
-  const retained = (probeLiquidity * creditPerLiquidity) / (Number(probeUnits) * debtUnitUsd)
+  // Credit retained per USD borrowed, from a one-token probe through the same swap and top-up math; each step then
+  // updates it with its own result.
+  const probeUnits = 10 ** pool.debtDecimals
+  let retained = (topUp(probeUnits).added * creditPerLiquidity) / (probeUnits * debtUnitUsd)
   if (!(retained > 0) || !Number.isFinite(retained)) {
     errors.push("This position cannot take a top-up at the current price.")
     return empty
@@ -344,26 +406,32 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
     const stepUsd = Math.min(remainingUsd, capacityUsd)
     const borrowAmount = BigInt(Math.floor(stepUsd / debtUnitUsd))
     if (borrowAmount <= 0n) break
+    const step = topUp(Number(borrowAmount))
     const swapAmount =
-      share >= 1 - 1e-9 ? borrowAmount : share <= 1e-9 ? 0n : BigInt(Math.floor(Number(borrowAmount) * share))
-    const estSwapOut = estimateSwapOut(swapAmount, sqrtPrice, pool.feePips, pool.debtIsToken0)
-    const keep = Number(borrowAmount - swapAmount)
-    const added = pool.debtIsToken0
-      ? liquidityForAmounts(sqrtPrice, position.tickLower, position.tickUpper, keep, Number(estSwapOut))
-      : liquidityForAmounts(sqrtPrice, position.tickLower, position.tickUpper, Number(estSwapOut), keep)
-    const estLiquidityAdded = added > 0 && Number.isFinite(added) ? BigInt(Math.floor(added)) : 0n
+      step.share >= 1 - 1e-9
+        ? borrowAmount
+        : step.share <= 1e-9
+          ? 0n
+          : BigInt(Math.floor(Number(borrowAmount) * step.share))
+    const estSwapOut = step.out > 0 && Number.isFinite(step.out) ? BigInt(Math.floor(step.out)) : 0n
+    const estLiquidityAdded = BigInt(Math.floor(step.added))
     if (estLiquidityAdded <= 0n) break
     swapFeesUsd += Number(swapAmount) * debtUnitUsd * (pool.feePips / PIPS)
-    value += Number(estLiquidityAdded) * creditPerLiquidity
+    const addedUsd = Number(estLiquidityAdded) * creditPerLiquidity
+    retained = addedUsd / (Number(borrowAmount) * debtUnitUsd)
+    value += addedUsd
     debt += Number(borrowAmount) * debtUnitUsd
     liquidity += estLiquidityAdded
+    poolSqrtPrice = step.sqrtPriceAfter
+    if (poolLiquidity > 0 && poolSqrtPrice > sqrtLower && poolSqrtPrice < sqrtUpper) poolLiquidity += step.added
     steps.push({
       borrowAmount,
       swapAmount,
       // Loose until the chain simulates the plan; `tightenLoopQuote` sets the signed minimums.
       minSwapOut: swapAmount > 0n ? 1n : 0n,
-      // The contract takes a price limit exactly when the step swaps.
-      sqrtPriceLimitX96: swapAmount > 0n ? sqrtPriceLimit(pool.sqrtPriceX96, zeroForOne, slippageBps) : 0n,
+      // The contract takes a price limit exactly when the step swaps: slippage past the price this step should leave.
+      sqrtPriceLimitX96:
+        swapAmount > 0n ? sqrtPriceLimit(BigInt(Math.floor(step.sqrtPriceAfter * Q96)), zeroForOne, slippageBps) : 0n,
       minLiquidityAdded: 1n,
       estSwapOut,
       estLiquidityAdded,
@@ -381,7 +449,7 @@ export function quoteLoop(input: GrowInputs): LoopQuote {
   if (after.healthFactor != null && after.healthFactor < input.minHealthFactor) {
     errors.push("This leverage leaves the health factor below the market's minimum.")
   }
-  if (share > 0 && share < 1 && pool.feePips > 3_000) {
+  if (steps.some((step) => step.swapAmount > 0n) && pool.feePips > 3_000) {
     warnings.push("The pool's current swap fee is high. Waiting can lower the loop's cost.")
   }
 
@@ -623,7 +691,13 @@ export function quoteUnwind(input: UnwindInputs): UnwindQuote {
   const estAmount0 = BigInt(Math.floor(per.amount0 * removed))
   const estAmount1 = BigInt(Math.floor(per.amount1 * removed))
   const swapAmount = pool.debtIsToken0 ? estAmount1 : estAmount0
-  const estSwapOut = estimateSwapOut(swapAmount, sqrtPrice, pool.feePips, !pool.debtIsToken0)
+  const estSwapOut = estimateSwapOut(
+    swapAmount,
+    sqrtPrice,
+    pool.feePips,
+    !pool.debtIsToken0,
+    Number(pool.activeLiquidity ?? 0n),
+  )
   const proceeds = Number((pool.debtIsToken0 ? estAmount0 : estAmount1) + estSwapOut)
   const swapFeesUsd =
     (Number(swapAmount) / (pool.debtIsToken0 ? price : 1 / price)) * debtUnitUsd * (pool.feePips / PIPS)

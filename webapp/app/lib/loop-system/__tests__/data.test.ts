@@ -31,8 +31,7 @@ const row: ServerLoopMarketRow = {
   poolId: `0x${"11".repeat(32)}`,
   hook: "0x00000000000000000000000000000000000000f4",
   pair: { tokens: [USDC, USDT], symbols: ["USDC", "USDT"], decimals: [6, 6] },
-  feeType: "dynamic-stable-pair",
-  feePips: null,
+  feeType: "stable",
   tvlUsd: 1_000_000,
   swapFeeAprPct: 8,
   donations24hUsd: 12,
@@ -66,10 +65,38 @@ describe("loop markets from services/convex", () => {
     expect(market.tickLower).toBe(-100)
   })
 
+  it("lists a pool's bands as one market per debt token, read as the Full range band", () => {
+    const full: ServerLoopMarketRow = {
+      ...row,
+      marketId: "8",
+      slug: "v4-usdc-usdt-full",
+      kind: "full-range",
+      maxLtvPct: 50,
+      tvlUsd: 400_000,
+      band: { lower: -887272, upper: 887272 },
+    }
+    const markets = loopMarketsFromRows([row, full])
+    expect(markets.map((entry) => entry.id)).toEqual(["v4-usdc-usdt-full--usdt", "v4-usdc-usdt-full--usdc"])
+    const usdc = markets.find((entry) => entry.debt.symbol === "USDC")!
+    expect(usdc.bands.map((band) => band.marketId)).toEqual(["8", "7"])
+    expect(usdc.marketId).toBe("8")
+    // Up to the best band's leverage; TVL summed over the bands.
+    expect(usdc.maxLeverage).toBeCloseTo(5, 9)
+    expect(usdc.collateralFactor).toBe(0.8)
+    expect(usdc.tvlUsd).toBe(1_400_000)
+  })
+
   it("leaves out a market with no pool-token debt reserve", () => {
-    const noDebt = { ...row, borrow: [{ reserveId: "9", asset: GHO, symbol: "GHO", borrowApyPct: 1 }] }
+    // A second band of the same pool whose Spoke lends no pool token adds no market of its own.
+    const noDebt = {
+      ...row,
+      slug: `${row.slug}-band`,
+      marketId: String(Number(row.marketId) + 1),
+      borrow: [{ reserveId: "9", asset: GHO, symbol: "GHO", borrowApyPct: 1 }],
+    }
     expect(loopMarketsFromRow(noDebt)).toEqual([])
     expect(loopMarketsFromRows([noDebt, row])).toHaveLength(2)
+    expect(loopMarketsFromRows([noDebt, row]).every((market) => market.bands.length === 1)).toBe(true)
   })
 
   it("takes the pool and debt figures from the Borrow data", () => {

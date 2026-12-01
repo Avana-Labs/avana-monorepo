@@ -86,3 +86,31 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t(message)
   }
 }
+
+/**
+ * The CTA's short label for a blocked quote, from its first (English) reason. The full reason shows in the banner
+ * under the form; the button names the cause instead of a generic block.
+ */
+export function loopBlockedCta(t: Translate, reason: string | undefined): string {
+  const r = (reason ?? "").toLowerCase()
+  if (r.includes("rejected this")) return t("Rejected by the chain")
+  if (r.includes("could not be read")) return t("Quote unavailable")
+  if (r.includes("price") && r.includes("unavailable")) return t("Price unavailable")
+  if (r.includes("above the market's maximum")) return t("Above max leverage")
+  if (r.includes("health factor below")) return t("Health factor too low")
+  if (r.includes("more than 8 loop steps")) return t("Too many loop steps")
+  if (r.includes("more than the market can lend")) return t("Insufficient liquidity")
+  if (r.includes("no borrowing room")) return t("No borrowing room")
+  if (r.includes("leverage above the position") || r.includes("leverage below the position"))
+    return t("Choose a new leverage")
+  if (r.includes("full close")) return t("Use Close")
+  if (r.includes("too small to unwind")) return t("Change too small")
+  if (r.includes("no debt to repay")) return t("Nothing to repay")
+  if (r.includes("no liquidity")) return t("No liquidity to use")
+  if (r.includes("at the current price")) return t("Not possible at this price")
+  if (r.includes("paused")) return t("Market paused")
+  if (r.includes("still loading")) return t("Loading accounts")
+  if (r.includes("position") || r.includes("pledge")) return t("Choose a position")
+  if (r.includes("not available")) return t("Not available here")
+  return t("Action unavailable")
+}

@@ -29,6 +29,8 @@ export function primaryCtaLabel(options: {
   stage: ActionStage
   verb: string
   blockedReason: string | null
+  /** The product's own short label for the block, used instead of mapping `blockedReason`. */
+  blockedCta?: string | null
   isValid: boolean
   amountEntered?: boolean
   /** Asset spent by the action, used for "Insufficient {SYMBOL}" labels. */
@@ -41,6 +43,7 @@ export function primaryCtaLabel(options: {
   if (options.stage === "review") return options.verb
   // The button IS the gate: a blocked action shows a short reason in-place
   // instead of a pop-up. See blockedCtaLabel for the full mapping.
+  if (options.blockedReason && options.blockedCta) return options.blockedCta
   if (options.blockedReason) return blockedCtaLabel(options.blockedReason, { symbol: options.blockedSymbol }).label
   if (!options.isValid) {
     if (options.amountEntered) return "Enter a valid amount"

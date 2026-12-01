@@ -10,10 +10,32 @@ import type { Address, Hex } from "viem"
  */
 
 /**
- * The LP market's range: Avana lists each pool twice, a Full range market and a Custom band market. `lowerPct` and
- * `upperPct` are the band's edges from its center price (Custom only).
+ * A band's range: Avana lists each pool as a Full range market and a Custom band market. `lowerPct` and `upperPct`
+ * are the band's edges from its center price (Custom only).
  */
 export type LoopRange = { kind: "full" | "custom"; lowerPct: number; upperPct: number }
+
+/**
+ * One collateral band of a pool: an Avana market. Users never choose it: RiskModule.routeOf places an NFT in the band
+ * its ticks fit when it is pledged, so a loop runs in the band of the NFT it loops.
+ */
+export type LoopBand = {
+  /** The band market's slug (the Borrow market). */
+  slug: string
+  marketId: string
+  integrationId: number
+  range: LoopRange
+  tickLower: number
+  tickUpper: number
+  /** Max LTV (0..1). */
+  collateralFactor: number
+  /** 0..1 when services/convex reports it. */
+  liquidationThreshold?: number
+  maxLeverage: number
+  swapFeeApr: number
+  /** USD of collateral pledged in the band, when reported. */
+  tvlUsd: number
+}
 
 /** `ILoopHook.FeeMode` of a configured pool. */
 export type LoopFeeMode = "stable" | "volatile"
@@ -50,18 +72,18 @@ export type LoopMarket = {
    * `feeMode`). The fee a swap pays is the hook's `quoteFee`.
    */
   feeMode: LoopFeeMode
-  /** Full range or Custom band market of the pool. */
-  range: LoopRange
-  /** Avana's listed collateral band for the pool. */
+  /** The pool's collateral bands (Avana markets); the fields above and below describe the pool across them. */
+  bands: LoopBand[]
+  /** The canonical band's listed range (the Full range band when there is one). */
   tickLower: number
   tickUpper: number
-  /** 0..1. Aave V4 values health with the collateral factor. */
+  /** 0..1, up to the best band's. Aave V4 values health with the collateral factor. */
   collateralFactor: number
   /** 0..1, shown next to CF in the table; services/convex does not report it yet. */
   liquidationThreshold?: number
   /** Lowest health factor a loop step may leave (e.g. 1.05); the signed `minHealthFactor` never goes below it. */
   minHealthFactor: number
-  /** Advertised maximum leverage at the market's minimum health factor. */
+  /** Maximum leverage: up to the best band's. */
   maxLeverage: number
   /** Swap-fee APR of the market's band over the last 24 h (0..1). Donations are one-off and never part of it. */
   swapFeeApr: number
@@ -99,8 +121,6 @@ export type LoopMarketRow = {
   token1Symbol: string
   /** The pool's fee mode (StablePair or VolatilePair). */
   fee: LoopFeeMode
-  /** Full range or Custom band, shown under the pair. */
-  range: LoopRange
   /** Debt asset symbol. */
   asset: string
   /** Debt reserve borrow APY ("5.00%"). */
@@ -135,7 +155,6 @@ export type LoopTrendingSnapshot = {
   collateralSymbol: string
   collateralIconSymbol: string
   borrowSymbol: string
-  range: LoopRange
 }
 
 export type LoopPageData = {

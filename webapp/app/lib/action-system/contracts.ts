@@ -81,6 +81,8 @@ export type ActionPreviewUi = {
     message: string | null
   } | null
   blockedReason: string | null
+  /** Short, already translated CTA label for `blockedReason`, when the product knows the exact cause. */
+  blockedCta?: string | null
   validationErrors: string[]
   warnings: string[]
 }

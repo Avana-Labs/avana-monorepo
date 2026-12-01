@@ -131,13 +131,14 @@ export function LoopSlippageControl({
   const [custom, setCustom] = useState("")
   const chip = (active: boolean) =>
     cn(
-      "rounded-full border px-2.5 py-1 text-[12px] transition-colors",
+      "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] transition-colors",
       active ? "border-foreground text-foreground" : "border-border text-muted-foreground hover:text-foreground",
     )
   return (
-    <div className={ROW_CLASS}>
-      <span className="text-muted-foreground">{t("Max slippage")}</span>
-      <span className="flex items-center gap-1.5">
+    // The chips wrap under the label in a narrow sidebar; each chip stays on one line.
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-[14px]">
+      <span className="whitespace-nowrap text-muted-foreground">{t("Max slippage")}</span>
+      <span className="flex flex-wrap items-center justify-end gap-1.5">
         <button type="button" className={chip(valueBps == null)} onClick={() => onChange(null)}>
           {t(AUTO_LABEL)} · {(LOOP_DEFAULT_SLIPPAGE_BPS / 100).toFixed(1)}%
         </button>
@@ -156,7 +157,7 @@ export function LoopSlippageControl({
             const value = Number.parseFloat(event.target.value)
             if (Number.isFinite(value) && value > 0 && value <= 5) onChange(Math.round(value * 100))
           }}
-          className="w-14 rounded-full border border-border bg-transparent px-2 py-1 text-right text-[12px] outline-none"
+          className="w-14 shrink-0 rounded-full border border-border bg-transparent px-2 py-1 text-right text-[12px] outline-none"
         />
       </span>
     </div>

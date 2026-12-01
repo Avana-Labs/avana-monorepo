@@ -1,6 +1,6 @@
 import type { LoopPositionCashflow } from "@/app/lib/loop-system/types"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
-import { translateLoopMessage } from "@/app/lib/loop-system/messages"
+import { loopBlockedCta, translateLoopMessage } from "@/app/lib/loop-system/messages"
 import type { ActionMetricRow, ActionMetricTone, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import {
   formatActionAmount,
@@ -279,6 +279,7 @@ export function mapLoopPreviewToActionUi(
     platformFeeLabel: platformFeeLabel(preview),
     risk: riskOf(preview, healthAfter, messages, t),
     blockedReason: preview.allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
+    blockedCta: preview.allowed ? null : loopBlockedCta(t, preview.validationErrors[0]),
     validationErrors: messages.validationErrors,
     warnings: messages.warnings,
   }
@@ -377,6 +378,7 @@ export function mapLoopDeleveragePreviewToActionUi(
           }
         : null,
     blockedReason: preview.allowed ? null : (messages.validationErrors[0] ?? t("Action unavailable")),
+    blockedCta: preview.allowed ? null : loopBlockedCta(t, preview.validationErrors[0]),
     validationErrors: messages.validationErrors,
     warnings: messages.warnings,
   }

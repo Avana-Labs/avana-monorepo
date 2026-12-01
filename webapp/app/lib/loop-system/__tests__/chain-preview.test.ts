@@ -43,6 +43,21 @@ const market: LoopMarket = {
   token1: { address: USDT, symbol: "USDT", decimals: 6, priceUsd: 1 },
   debt: { address: USDC, symbol: "USDC", decimals: 6, priceUsd: 1, reserveId: "2", borrowApy: 0.05 },
   feeMode: "stable",
+  bands: [
+    {
+      slug: "v4-usdc-usdt",
+      marketId: "7",
+      integrationId: 4,
+      range: { kind: "custom", lowerPct: 1, upperPct: 1 },
+      tickLower: -100,
+      tickUpper: 100,
+      collateralFactor: 0.9,
+      liquidationThreshold: 0.9,
+      maxLeverage: 7,
+      swapFeeApr: 0.08,
+      tvlUsd: 1_000_000,
+    },
+  ],
   tickLower: -100,
   tickUpper: 100,
   collateralFactor: 0.9,
@@ -53,6 +68,7 @@ const market: LoopMarket = {
   netApyAtMax: 0.26,
   tvlUsd: 1_000_000,
   availableLiquidityUsd: 1_000_000_000,
+  donations24hUsd: 0,
   status: "active",
 }
 

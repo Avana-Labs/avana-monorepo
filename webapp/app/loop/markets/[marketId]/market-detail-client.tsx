@@ -29,7 +29,8 @@ import {
   type LoopMarketDetail,
 } from "@/app/lib/loop-system/detail"
 import { loopAboutDescription } from "@/app/lib/loop-system/content"
-import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
+import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
+import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 
 const RiskSection = dynamic(
@@ -99,8 +100,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
                 ›
               </span>
               <span className="font-normal text-foreground">
-                {translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)} ·{" "}
-                {translateLoopRangeLabel(t, detail.market.range)}
+                {translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)}
               </span>
             </nav>
 
@@ -142,6 +142,11 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
                         </h2>
                         <FlatStatsGrid stats={debtStats} />
                       </section>
+                      <CollateralBandsSection
+                        bands={detail.bands}
+                        token0Symbol={detail.market.token0.symbol}
+                        token1Symbol={detail.market.token1.symbol}
+                      />
                       {detail.pool ? <RiskSection detail={detail.pool} /> : null}
                     </>
                   }

@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
+import { fetchCollateralBands } from "@/app/lib/detail-page/collateral-bands-server"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { BorrowMarketDetailClientShell } from "./page-client-shell"
@@ -46,10 +47,11 @@ export default async function MarketDetailPage({ params }: PageProps) {
   if (isLighthouseAuditMode()) return <LighthouseAuditSurface title="Total supplied" eyebrow={marketId} />
 
   const detailPromise = getPoolDetailFromConvex(marketId)
-  const [feeds, quickStatsPreload, detailRaw] = await Promise.all([
+  const [feeds, quickStatsPreload, detailRaw, bands] = await Promise.all([
     loadMarketHeroHistory("pool", marketId),
     preloadDetailQuickStats("pool", marketId),
     detailPromise,
+    fetchCollateralBands(marketId),
   ])
   if (!detailRaw) notFound()
   const detail = applyPoolPreloadedOverlays(detailRaw, {
@@ -74,7 +76,7 @@ export default async function MarketDetailPage({ params }: PageProps) {
           buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),
         ]}
       />
-      <BorrowMarketDetailClientShell detail={detailWithFeeds} />
+      <BorrowMarketDetailClientShell detail={detailWithFeeds} bands={bands} />
     </>
   )
 }

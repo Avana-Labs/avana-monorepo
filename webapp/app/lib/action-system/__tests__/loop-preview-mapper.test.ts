@@ -6,6 +6,8 @@ import {
   mapLoopPreviewToActionUi,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
+import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
+import { primaryCtaLabel } from "@/app/lib/action-system/stage-machine"
 
 function loopPreviewFixture(overrides: Partial<LoopTransactionPreview> = {}): LoopTransactionPreview {
   return {
@@ -142,6 +144,7 @@ describe("loop preview mappers", () => {
       debtPrincipalUsd: 15_000,
       executionCostsUsd: 1.2,
       since: 1_700_000_000_000,
+      projectedInterestApyPct: null,
     }
     const ui = mapLoopPreviewToActionUi(preview, { ...options, cashflow })
     const tail = ui.metrics.slice(-4)
@@ -184,6 +187,26 @@ describe("loop preview mappers", () => {
     const ui = mapLoopPreviewToActionUi(blocked, options)
     expect(ui.allowed).toBe(false)
     expect(ui.blockedReason).toBe("This leverage needs more than 8 loop steps. Lower the target.")
+    expect(ui.blockedCta).toBe("Too many loop steps")
+  })
+
+  it("names a chain rejection on the CTA instead of a price problem", () => {
+    const rejected = loopPreviewFixture({
+      allowed: false,
+      validationErrors: ["The chain rejected this loop at current prices. Lower the target or try again."],
+    })
+    const ui = mapLoopPreviewToActionUi(rejected, options)
+    expect(ui.blockedCta).toBe("Rejected by the chain")
+    expect(
+      primaryCtaLabel({
+        stage: "configure",
+        verb: "Loop",
+        blockedReason: ui.blockedReason,
+        blockedCta: ui.blockedCta,
+        isValid: false,
+      }),
+    ).toBe("Rejected by the chain")
+    expect(blockedCtaLabel(ui.blockedReason!).label).not.toBe("Price unavailable")
   })
 
   it("maps deleverage unwind metrics", () => {
