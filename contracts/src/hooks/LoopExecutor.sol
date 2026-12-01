@@ -4,19 +4,18 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {IAllowanceTransfer} from "../../dependencies/permit2-cc56ad0/src/interfaces/IAllowanceTransfer.sol";
-import {IV4Router} from "../../dependencies/uniswap-v4-periphery-ea2bf2e/src/interfaces/IV4Router.sol";
 import {PathKey} from "../../dependencies/uniswap-v4-periphery-ea2bf2e/src/libraries/PathKey.sol";
 import {IAaveV3FlashLoanReceiver} from "../dependencies/aave/IAaveV3FlashLoanReceiver.sol";
 import {IAaveV3Pool} from "../dependencies/aave/IAaveV3Pool.sol";
 import {IAaveV4Spoke} from "../dependencies/aave/IAaveV4Spoke.sol";
 import {IUniswapV4PoolManager, UniswapV4PoolKey} from "../dependencies/uniswap-v4/IUniswapV4PoolManager.sol";
-import {IUniversalRouter} from "../dependencies/uniswap-v4/IUniversalRouter.sol";
 import {UniswapV4State} from "../integrations/UniswapV4State.sol";
 import {IAaveAdapter} from "../interfaces/IAaveAdapter.sol";
 import {ILoopExecutor} from "../interfaces/ILoopExecutor.sol";
 import {ILoopHook} from "../interfaces/ILoopHook.sol";
 import {IRiskModule} from "../interfaces/IRiskModule.sol";
 import {IUniswapV4Integration} from "../interfaces/IUniswapV4Integration.sol";
+import {UniversalRouterCalls} from "../libraries/UniversalRouterCalls.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
@@ -40,10 +39,6 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
     uint256 public constant override MAX_STEPS = 8;
     /// @inheritdoc ILoopExecutor
     uint256 public constant override MAX_HOPS = 3;
-    /// @dev Universal Router command `V4_SWAP`.
-    bytes1 private constant V4_SWAP = 0x10;
-    /// @dev The v4 router actions of one swap: `Actions.SWAP_EXACT_IN` (0x07), `SETTLE_ALL` (0x0c), `TAKE_ALL` (0x0f).
-    bytes private constant SWAP_ACTIONS = hex"070c0f";
 
     /// @inheritdoc ILoopExecutor
     address public immutable override HOOK;
@@ -569,8 +564,7 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
         }
     }
 
-    /// @dev One Universal Router `V4_SWAP` (exact input along `path`, settle all, take all), paid through Permit2 with
-    /// an allowance of exactly `amountIn` for this block, cleared afterwards.
+    /// @dev One exact-input swap along `path` through the Universal Router, paid through Permit2 (UniversalRouterCalls).
     function _route(
         address tokenIn,
         address tokenOut,
@@ -579,24 +573,7 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
         uint256 minOut,
         uint256 deadline
     ) private {
-        IERC20(tokenIn).forceApprove(address(PERMIT2), amountIn);
-        PERMIT2.approve(tokenIn, ROUTER, SafeCast.toUint160(amountIn), SafeCast.toUint48(block.timestamp));
-        bytes[] memory params = new bytes[](3);
-        params[0] = abi.encode(
-            IV4Router.ExactInputParams({
-                currencyIn: Currency.wrap(tokenIn),
-                path: path,
-                amountIn: SafeCast.toUint128(amountIn),
-                amountOutMinimum: SafeCast.toUint128(minOut)
-            })
-        );
-        params[1] = abi.encode(tokenIn, amountIn);
-        params[2] = abi.encode(tokenOut, minOut);
-        bytes[] memory inputs = new bytes[](1);
-        inputs[0] = abi.encode(SWAP_ACTIONS, params);
-        IUniversalRouter(ROUTER).execute(abi.encodePacked(V4_SWAP), inputs, deadline);
-        PERMIT2.approve(tokenIn, ROUTER, 0, 0);
-        IERC20(tokenIn).forceApprove(address(PERMIT2), 0);
+        UniversalRouterCalls.exactInput(PERMIT2, ROUTER, tokenIn, tokenOut, path, amountIn, minOut, deadline);
     }
 
     // forge-lint: disable-end(calls-loop, require-revert-in-loop)
