@@ -10,6 +10,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import { MARKET_SNAPSHOT_LOADERS } from "./snapshot/index"
+import { withSandboxRiskModule } from "./risk-module"
 
 export type MarketScope = "asset" | "pool" | "lend" | "multiply"
 type Args = Record<string, any>
@@ -265,8 +266,29 @@ async function resolveRaw(path: string, args: Args = {}): Promise<any> {
 
 /** Resolve a snapshot-backed read. Throws for a path the snapshot does not cover. */
 export async function resolveSnapshotQuery(path: string, args: Args = {}): Promise<any> {
-  const value = await resolveRaw(path, args)
-  return snapshotKey(path) in HERO_FN ? value : reanchor(value, dayOffsetMs())
+  const key = snapshotKey(path)
+  const value = await enrich(key, args, await resolveRaw(path, args))
+  return key in HERO_FN ? value : reanchor(value, dayOffsetMs())
+}
+
+const DETAIL_HYDRATION = new Set([
+  "detailHydration.getBorrowPoolDetail",
+  "detailHydration.getBorrowAssetDetail",
+  "detailHydration.getLendDetail",
+])
+const RISK_READS = new Set(["borrow.riskAssessment.getRisk", "lend.riskAssessment.getRisk"])
+
+/** Fields the chain reads serve that the snapshot predates (Risk Module rows, pool Key Statistics). */
+async function enrich(key: string, args: Args, value: any): Promise<any> {
+  if (DETAIL_HYDRATION.has(key)) return withSandboxRiskModule(key, value, (v) => v?.snapshot)
+  if (RISK_READS.has(key) && value) {
+    const scopes: MarketScope[] = key.startsWith("lend.") ? ["lend"] : ["pool", "asset"]
+    for (const scope of scopes) {
+      const snapshot = (await loadMarket(scope, args.slug))?.["markets.getMarketSnapshot"]
+      if (snapshot?.slug) return withSandboxRiskModule(key, value, () => snapshot)
+    }
+  }
+  return value
 }
 
 /** `ConvexHttpClient`-shaped reader for server code that hydrates detail pages. */

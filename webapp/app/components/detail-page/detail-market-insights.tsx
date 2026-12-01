@@ -3,7 +3,10 @@
 import { useMemo } from "react"
 import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
-import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { useIsSandbox, useNetworkMode } from "@/app/lib/network-mode/client"
+import { networkModeFor } from "@/app/lib/network-mode/modes"
+import { useOracleConfig, useOracleHistory, type OracleScope } from "@/app/lib/detail-page/use-oracle-config"
+import { useTopHolders } from "@/app/lib/detail-page/use-top-holders"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { feedFor, sandboxOracleConfiguration } from "@/app/lib/sandbox-mode/oracle"
 import { sandboxTopHolders } from "@/app/lib/sandbox-mode/top-holders"
@@ -13,7 +16,7 @@ import { TopHoldersSection, type TopHoldersVariant } from "./top-holders"
 /**
  * The Oracle Configuration and top-holders sections of a detail page, with their data: the
  * Sandbox simulates both from the market's figures; a chain mode reads what its deployment
- * records (the oracle contract and price). Each page mounts them with one line.
+ * indexes (`oracle.config`, `oracle.history`, `holders.top`). Each page mounts them with one line.
  */
 
 type Scope = "lend" | "asset" | "pool" | "loop"
@@ -41,6 +44,18 @@ function useChainOracleRows(scope: Scope, slug: string, enabled: boolean) {
   return (lend ?? asset ?? pool) as readonly AddressRow[] | undefined
 }
 
+/** The Convex scope of a page (oracle and holders queries share it). */
+const CHAIN_SCOPE: Record<Scope, OracleScope> = { lend: "lend", asset: "borrowAsset", pool: "borrowPool", loop: "loop" }
+
+/** The chain id of the tab's chain mode; undefined in Sandbox. */
+function useChainId(): number | undefined {
+  const mode = useNetworkMode()
+  return mode && mode !== "sandbox" ? networkModeFor(mode).chainId : undefined
+}
+
+const sameAddress = (a: string | undefined, b: string | null | undefined) =>
+  Boolean(a && b && a.toLowerCase() === b.toLowerCase())
+
 export function DetailOracle({
   scope,
   slug,
@@ -59,9 +74,13 @@ export function DetailOracle({
   priceUsd: number | null | undefined
 }) {
   const sandbox = useIsSandbox()
+  const chainId = useChainId()
   const priceFor = useCanonicalPriceFor()
   const lp = scope === "pool" || scope === "loop"
   const rows = useChainOracleRows(scope, slug, !sandbox)
+  const query = { chainId: sandbox ? undefined : chainId, scope: CHAIN_SCOPE[scope], slug }
+  const config = useOracleConfig(query)
+  const history = useOracleHistory({ ...query, range: "7d" })
   const oracle = useMemo<OracleConfiguration | null>(() => {
     const price = priceUsd ?? priceFor(symbol) ?? null
     if (sandbox) {
@@ -69,21 +88,34 @@ export function DetailOracle({
         ? sandboxOracleConfiguration({ slug: `${scope}:${slug}`, symbol, pairSymbol, priceUsd: price, lp, nowSeconds: nowSeconds() })
         : null
     }
-    // The about card's "oracle" slot: the LPOracle for LP collateral, the Spoke's Aave oracle for an asset.
-    const row = oracleRowOf(rows)
+    const sourceAddress = config ? (config.kind === "lp" ? config.lpOracle : config.aaveOracle) : oracleRowOf(rows)?.address
+    // The about card's oracle slot links the same contract on the chain's explorer.
+    const row = rows?.find((entry) => sameAddress(entry.address, sourceAddress)) ?? oracleRowOf(rows)
+    const feeds =
+      config?.kind === "lp"
+        ? config.tokens.map((token) => ({
+            pair: `${token.symbol ?? "?"} / USD`,
+            provider: token.provider ?? (token.updatedAt == null ? "Fixed price" : "Price feed"),
+          }))
+        : config?.kind === "asset"
+          ? [{ pair: `${symbol} / USD`, provider: config.provider ?? (config.updatedAt == null ? "Fixed price" : "Price feed") }]
+          : []
+    // An LP's price is the LPOracle's answer for one vault token; an asset's, its feed's answer.
+    const lpPrice = config?.kind === "lp" ? config.priceUsd : null
+    const points = (history ?? []).map((point) => ({ t: point.t, v: point.priceUsd }))
     return {
       kind: lp ? "lp" : "asset",
-      symbol,
-      oraclePriceUsd: price,
-      // Not indexed yet: the chart and the update time stay out until the deployment records them.
-      oracleUpdatedAt: null,
+      symbol: lp && lpPrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
+      oraclePriceUsd: lpPrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,
+      oracleUpdatedAt: config?.updatedAt != null ? Math.floor(config.updatedAt / 1000) : null,
       marketPriceUsd: null,
-      priceSource: row?.address
-        ? { label: `${lp ? "LPOracle" : "Aave Oracle"} · ${shortAddress(row.address)}`, href: row.href || null }
+      priceSource: sourceAddress
+        ? { label: `${lp ? "LPOracle" : "Aave Oracle"} · ${shortAddress(sourceAddress)}`, href: row?.href || null }
         : null,
-      feeds: lp && pairSymbol ? [feedFor(symbol), feedFor(pairSymbol)] : [feedFor(symbol)],
+      feeds: feeds.length ? feeds : lp && pairSymbol ? [feedFor(symbol), feedFor(pairSymbol)] : [feedFor(symbol)],
+      history: points.length >= 2 ? points : undefined,
     }
-  }, [lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
+  }, [config, history, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
   if (!oracle) return null
   return <OracleConfigurationSection oracle={oracle} />
 }
@@ -94,6 +126,9 @@ const VARIANT: Record<Scope, TopHoldersVariant> = {
   pool: "collateral",
   loop: "loopers",
 }
+
+/** Holders a chain page lists (the pager shows them ten at a time). */
+const CHAIN_HOLDER_LIMIT = 100
 
 export function DetailTopHolders({
   scope,
@@ -113,21 +148,42 @@ export function DetailTopHolders({
   maxLeverage?: number
 }) {
   const sandbox = useIsSandbox()
-  const holders = useMemo(
-    () =>
-      sandbox && totalUsd
-        ? sandboxTopHolders({
-            slug: `${scope}:${slug}`,
-            totalUsd,
-            priceUsd: priceUsd ?? undefined,
-            nowSeconds: nowSeconds(),
-            ...(scope === "loop" && maxLeverage ? { leverage: { max: maxLeverage } } : {}),
-          })
-        : [],
-    [maxLeverage, priceUsd, sandbox, scope, slug, totalUsd],
+  const chainId = useChainId()
+  const chain = useTopHolders({
+    chainId: sandbox ? undefined : chainId,
+    scope: CHAIN_SCOPE[scope],
+    slug,
+    limit: CHAIN_HOLDER_LIMIT,
+  })
+  const holders = useMemo(() => {
+    if (!sandbox) {
+      return (chain?.rows ?? []).map((row) => ({
+        address: row.address,
+        amount: Number(row.amount),
+        valueUsd: row.amountUsd,
+        lastActivityAt: Math.floor(row.lastActivityAt / 1000),
+        ...(row.leverage != null ? { leverage: row.leverage } : {}),
+      }))
+    }
+    return totalUsd
+      ? sandboxTopHolders({
+          slug: `${scope}:${slug}`,
+          totalUsd,
+          priceUsd: priceUsd ?? undefined,
+          nowSeconds: nowSeconds(),
+          ...(scope === "loop" && maxLeverage ? { leverage: { max: maxLeverage } } : {}),
+        })
+      : []
+  }, [chain, maxLeverage, priceUsd, sandbox, scope, slug, totalUsd])
+  // Chain modes: hidden while loading and when the page has no indexed scope.
+  if (!sandbox && !chain) return null
+  const tokenAmounts = sandbox ? Boolean(priceUsd) : scope === "lend" || scope === "asset"
+  return (
+    <TopHoldersSection
+      variant={VARIANT[scope]}
+      holders={holders}
+      symbol={tokenAmounts ? symbol : undefined}
+      totalUsd={sandbox ? undefined : chain?.totalUsd}
+    />
   )
-  // Chain modes: per-address positions are not indexed yet, so the section is omitted rather
-  // than shown empty.
-  if (!sandbox) return null
-  return <TopHoldersSection variant={VARIANT[scope]} holders={holders} symbol={priceUsd ? symbol : undefined} />
 }

@@ -73,19 +73,25 @@ export function TopHoldersSection({
   variant,
   holders,
   symbol,
+  totalUsd,
   nowMs = Date.now(),
 }: {
   variant: TopHoldersVariant
   holders: readonly TopHolder[]
   /** Token the amounts are in; omitted for USD-only positions. */
   symbol?: string
+  /** The market's whole total when `holders` is a page of it (shares are of this total). */
+  totalUsd?: number
   nowMs?: number
 }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
   const copy = COPY[variant]
   const [ascending, setAscending] = useState(false)
-  const total = useMemo(() => holders.reduce((sum, holder) => sum + Math.max(0, holder.valueUsd), 0), [holders])
+  const total = useMemo(
+    () => totalUsd ?? holders.reduce((sum, holder) => sum + Math.max(0, holder.valueUsd), 0),
+    [holders, totalUsd],
+  )
   const sorted = useMemo(
     () => [...holders].sort((a, b) => (ascending ? a.valueUsd - b.valueUsd : b.valueUsd - a.valueUsd)),
     [ascending, holders],
