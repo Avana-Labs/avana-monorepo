@@ -4,6 +4,8 @@ Avana Labs' decisions on looping a pledged Uniswap v4 NFT on Aave V4: which pool
 
 ## Thesis
 
+One hook carries both of Uniswap Labs' audited dynamic-fee engines, StablePair for pegged pairs and VolatilePair for every other pair, chosen per pool, and on top of them makes every position in the pool Avana collateral that loops, deleverages and closes in one transaction; `quoteFee` returns the exact fee any swap will pay.
+
 [`LoopHook`](../src/hooks/LoopHook.sol) is a Uniswap v4 hook, and [`LoopExecutor`](../src/hooks/LoopExecutor.sol), the contract the hook names as its executor, is the only path by which an LP's pledged v4 NFT borrows into itself. The LP signs one transaction, `AaveAdapter.loop`, and the executor runs up to eight quoted steps on the same NFT: borrow on the LP's Aave V4 account, swap part of the loan into the other pool token through the Universal Router, add both tokens to the NFT and supply the new credit before the next draw. `AaveAdapter.deleverage` and `AaveAdapter.close` run the reverse in one transaction: an Aave V3 flash loan repays first, part of the NFT is removed and swapped into the debt token, and the loan is paid back from the proceeds. Every check of the quote is enforced on chain, and a failed check reverts the whole transaction.
 
 The hook admits liquidity only inside an active Avana market of the exact pool, records the liquidity the PositionManager adds to each NFT for the executor's checks, and prices every swap with Uniswap Labs' dynamic fee for the pool's mode: StablePair for a pegged pair, VolatilePair for any other. Every Loop pool is created by Avana with a dynamic fee and LoopHook.
