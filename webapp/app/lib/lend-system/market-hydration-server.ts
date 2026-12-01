@@ -1,5 +1,5 @@
 import "server-only"
-import { publicConvexClient as convexClient } from "@/app/lib/convex/server-client"
+import { publicConvexClient as convexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
 import { api } from "@/convex/_generated/api"
 import type { LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
@@ -41,6 +41,7 @@ export async function fetchLendDetailHydration(slug: string, route?: string) {
     )
     return result
   } catch (error) {
+    if (isNoDeploymentError(error)) return null
     reportServerFetchFailure("fetchLendDetailHydration", error, {
       product: "lend",
       route,

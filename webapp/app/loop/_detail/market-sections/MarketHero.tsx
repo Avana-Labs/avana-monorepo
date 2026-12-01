@@ -11,8 +11,14 @@ import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
-import { useLoopSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
-import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
+import { AvanaIdentityContext, useLoopSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import {
+  buildWalletPositionFeed,
+  hasWalletPosition,
+  indexedPositionEvents,
+  mergePositionEvents,
+} from "@/app/lib/chart-feeds/wallet-position-feed"
+import { useWalletMarketActivity } from "@/app/lib/chart-feeds/use-wallet-market-activity"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { usePathname } from "next/navigation"
 import { MorphPart, morphKey } from "@/app/components/morph"
@@ -93,28 +99,38 @@ export function MarketHero(props: MarketHeroProps) {
 function MarketHeroView({ detail, leading, actions, className, hideIdentity = false }: MarketHeroProps) {
   const { t } = useTranslation()
   const session = useLoopSessionContextOptional()
+  const { walletId = "" } = React.useContext(AvanaIdentityContext) ?? {}
   const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), t("Your position")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
+  const positionTabOpen = activeMetricTab === metricTabs[3]
+  const indexedActivity = useWalletMarketActivity(walletId, positionTabOpen)
+  const position = React.useMemo(() => {
+    if (!positionTabOpen) return null
+    // A position is a pledged NFT of the market's pool (`LoopPosition.marketSlug` is the Borrow pool's slug, not the
+    // Loop market's), valued from the chain; it backs every Loop market of that pool.
+    const poolSlug = detail.market.poolSlug
+    const currentValueUsd = (session?.positions ?? [])
+      .filter((entry) => entry.marketSlug === poolSlug)
+      .reduce((sum, entry) => sum + entry.collateralValueUsd, 0)
+    // History: the pool's indexed pledges, loop steps and unwinds, plus this session's confirmed loops not indexed yet.
+    const events = mergePositionEvents(
+      indexedPositionEvents(indexedActivity, "loop", poolSlug),
+      (session?.transactionHistory ?? [])
+        .filter((item) => item.marketId === detail.id && item.status === "success")
+        .map((item) => ({
+          timestamp: item.timestamp,
+          deltaUsd: item.kind === "loop" ? item.amountUsd : -item.amountUsd,
+          hash: item.hash,
+        })),
+    )
+    return hasWalletPosition(currentValueUsd, events) ? buildWalletPositionFeed(currentValueUsd, events) : null
+  }, [detail.id, detail.market.poolSlug, indexedActivity, positionTabOpen, session?.positions, session?.transactionHistory])
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? emptyHeroFeed()
-    if (activeMetricTab === metricTabs[3]) {
-      // The wallet's pledged NFTs in this market, valued from the chain, and its confirmed loops this session.
-      const currentValueUsd = (session?.positions ?? [])
-        .filter((position) => position.marketSlug === detail.id)
-        .reduce((sum, position) => sum + position.collateralValueUsd, 0)
-      return buildWalletPositionFeed(
-        currentValueUsd,
-        (session?.transactionHistory ?? [])
-          .filter((item) => item.marketId === detail.id && item.status === "success")
-          .map((item) => ({
-            timestamp: item.timestamp,
-            deltaUsd: item.kind === "loop" ? item.amountUsd : -item.amountUsd,
-          })),
-      )
-    }
+    if (positionTabOpen) return position ?? emptyHeroFeed()
     // The market's pool series, the same reads as the Borrow market page.
     if (activeMetricTab === metricTabs[1]) return detail.heroBorrowedFeed ?? emptyHeroFeed()
     if (activeMetricTab === metricTabs[2]) return detail.heroUtilizationFeed ?? emptyHeroFeed("percent")
@@ -124,10 +140,9 @@ function MarketHeroView({ detail, leading, actions, className, hideIdentity = fa
     detail.heroBorrowedFeed,
     detail.heroFeed,
     detail.heroUtilizationFeed,
-    detail.id,
     metricTabs,
-    session?.positions,
-    session?.transactionHistory,
+    position,
+    positionTabOpen,
   ])
 
   return (
@@ -145,6 +160,7 @@ function MarketHeroView({ detail, leading, actions, className, hideIdentity = fa
           metricTabs={metricTabs}
           activeMetricTab={activeMetricTab}
           onMetricTabChange={setActiveMetricTab}
+          emptyMessage={positionTabOpen && !position ? t("No position in this market") : undefined}
           balanceVariant="strong"
           balanceClassName="absolute left-0 top-0 z-10 -translate-y-0.5"
         />

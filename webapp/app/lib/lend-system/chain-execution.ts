@@ -4,8 +4,9 @@ import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fe
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { ACTION_DEADLINE_SECONDS, type BorrowChain, type BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
-import { spokeManagerApproval } from "@/app/lib/routers/permits"
-import { buildPull } from "@/app/lib/routers/pull"
+import { planSpokeManagerApproval, spokeManagerApproval } from "@/app/lib/routers/permits"
+import { buildPull, planPullSteps } from "@/app/lib/routers/pull"
+import { TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { ROUTERS_UNAVAILABLE, routerAddresses, type RouterAddresses } from "@/app/lib/routers/router-addresses"
 import { RouterCallRejectedError, sendRouterCall } from "@/app/lib/routers/send"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
@@ -94,6 +95,61 @@ async function planWithdraw(chain: BorrowChain, asset: LendHubAssetRef, account:
   }
 }
 
+/** The router call of a supply or a withdrawal and its fee, as `executeLendOnChain` sends it. */
+async function planLendCall(
+  deps: LendExecutionDeps,
+  chain: BorrowChain,
+  asset: LendHubAssetRef,
+  account: Address,
+  actionType: "deposit" | "withdraw",
+  requested: bigint,
+) {
+  const plan = actionType === "deposit" ? planSupply(asset, requested) : await planWithdraw(chain, asset, account, requested)
+  const fee = frontendFeeAmount(plan.feeAction, plan.feeBasis, asset.decimals, deps.rules ?? frontendFeeRules(), BigInt(asset.priceUsd8))
+  return { plan, fee }
+}
+
+/**
+ * The wallet prompts `executeLendOnChain` asks for, in order, from the same reads and without sending anything: the
+ * Spoke's position-manager signature the first time, a supply's pull (`planPullSteps`), then the router transaction.
+ * Null when the chain's routers are unknown or the reads fail.
+ */
+export async function planLendWalletSteps(
+  deps: LendExecutionDeps,
+  chain: BorrowChain,
+  asset: LendHubAssetRef,
+  account: Address,
+  actionType: "deposit" | "withdraw",
+  requested: bigint,
+  symbol?: string,
+): Promise<WalletStep[] | null> {
+  try {
+    const routers = (deps.routers ?? routerAddresses)(asset.chainId)
+    if (!routers) return null
+    const { plan, fee } = await planLendCall(deps, chain, asset, account, actionType, requested)
+    const manager = await planSpokeManagerApproval({ chain, owner: account, spoke: plan.spoke, router: routers.actionRouter })
+    const underlying = asset.underlying as Address
+    const pull =
+      plan.feeAction === "supply"
+        ? await planPullSteps({
+            chain,
+            owner: account,
+            chainId: asset.chainId,
+            spender: routers.actionRouter,
+            permit2: routers.permit2,
+            legs: [
+              { token: underlying, amount: plan.amount },
+              { token: underlying, amount: fee },
+            ],
+            ...(symbol ? { symbolOf: () => symbol } : {}),
+          })
+        : []
+    return [...manager, ...pull, TRANSACTION_STEP]
+  } catch {
+    return null
+  }
+}
+
 const NO_METRICS = {
   suppliedAmount: 0,
   suppliedValueUsd: 0,
@@ -155,7 +211,11 @@ export async function previewLendOnChain(deps: LendExecutionDeps, intent: LendTr
       const remaining = supplied - requested
       after = metrics(remaining, principal * tokens(remaining) / tokens(supplied))
     }
-    return { intent, allowed: validationErrors.length === 0, warnings: [], validationErrors, before, after, maxWithdrawable }
+    const allowed = validationErrors.length === 0
+    const walletSteps = allowed
+      ? await planLendWalletSteps(deps, chain, asset, account, intent.actionType, requested, market?.asset.symbol)
+      : null
+    return { intent, allowed, warnings: [], validationErrors, before, after, maxWithdrawable, ...(walletSteps ? { walletSteps } : {}) }
   } catch (error) {
     return { intent, allowed: false, warnings: [], validationErrors: [error instanceof ActionError ? error.message : "Could not read this market. Try again."], before: NO_METRICS, after: NO_METRICS }
   }
@@ -222,8 +282,7 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
     if (!wallet) throw new ActionError("Connect a wallet on this network.")
     if (wallet.account.toLowerCase() !== intent.walletId.toLowerCase()) throw new ActionError("The connected account changed. Review the action again.")
 
-    const plan = intent.actionType === "deposit" ? planSupply(asset, requested) : await planWithdraw(chain, asset, wallet.account, requested)
-    const fee = frontendFeeAmount(plan.feeAction, plan.feeBasis, asset.decimals, deps.rules ?? frontendFeeRules(), BigInt(asset.priceUsd8))
+    const { plan, fee } = await planLendCall(deps, chain, asset, wallet.account, intent.actionType, requested)
     const recorder = deps.recordIntent ?? recordSubmittedIntent
     const record = (kind: string) => (hash: Hex) => recordSentHashes(recorder, { chainId: asset.chainId, wallet: wallet.account, kind, hashes: [hash] })
     const deadline = (await chain.latestBlockTimestamp()) + ACTION_DEADLINE_SECONDS

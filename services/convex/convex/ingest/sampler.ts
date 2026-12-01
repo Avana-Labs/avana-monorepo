@@ -13,6 +13,8 @@ import { internal } from "../_generated/api";
 import { internalAction, internalMutation } from "../_generated/server";
 import { MULTICALL3_ADDRESS } from "@avana/services-common/chains";
 import { pinnedViews, rpcClient } from "../lib/rpc.ts";
+import { refreshOracles } from "../oracle.ts";
+import { refreshPoolBalances } from "../poolBalances.ts";
 
 const feedAbi = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)", "function decimals() view returns (uint8)"]);
 
@@ -50,6 +52,10 @@ export const refresh = internalAction({
       { blockNumber: block.number, timestamp: Number(block.timestamp) },
     );
     await ctx.runMutation(internal.ingest.apply.applySnapshot, { snapshot });
+    // Oracle details (oracle.ts) and the v3/Slipstream pool balances (poolBalances.ts) at the same block; a failure
+    // there leaves the snapshot and the gas quote untouched.
+    await refreshOracles(ctx, client, deployment, snapshot.hubAssets.flatMap((a) => a.lendReserves.map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }))), block.number).catch((e) => console.error("oracle refresh failed", e));
+    await refreshPoolBalances(ctx, client, deployment, block.number).catch((e) => console.error("pool balance refresh failed", e));
 
     // The feed's answer and decimals in one eth_call.
     const feed = deployment.nativeUsdFeed as `0x${string}`;

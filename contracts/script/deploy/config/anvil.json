@@ -842,6 +842,30 @@
         "fee": 100,
         "tickSpacing": 1,
         "usd": 2000000
+      },
+      {
+        "name": "WETH-USDC-v4-500",
+        "a": "WETH",
+        "b": "USDC",
+        "fee": 500,
+        "tickSpacing": 10,
+        "usd": 4000000
+      },
+      {
+        "name": "WBTC-USDC-v4-500",
+        "a": "WBTC",
+        "b": "USDC",
+        "fee": 500,
+        "tickSpacing": 10,
+        "usd": 4000000
+      },
+      {
+        "name": "cbBTC-USDC-v4-500",
+        "a": "cbBTC",
+        "b": "USDC",
+        "fee": 500,
+        "tickSpacing": 10,
+        "usd": 2000000
       }
     ]
   },

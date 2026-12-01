@@ -3,17 +3,19 @@
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { resolveAvailableRanges, resolveSeriesChange, resolveSeriesTone } from "./chart-data"
+import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone } from "./chart-data"
 import { ChartRangeSelector } from "./chart-range-selector"
 import { formatChartAxis, formatChartValue } from "./format"
 import { HeroBalanceDisplay } from "./hero-balance-display"
 import type { HeroScrubSample } from "./hero-scrub"
-import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartRangeOption, type ChartValueFormat } from "./types"
+import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
 import { HereMorph } from "@/app/components/morph"
 import { ChartSkeleton } from "./chart-skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
 export const HERO_AXIS_MASK = "••"
+
+const NO_POINTS: ChartPoint[] = []
 
 /**
  * Y-axis label formatter. When the privacy toggle hides amounts (`hideValue`), the
@@ -68,6 +70,11 @@ type MarketHeroChartProps = {
    * values that never happened. Longer ranges still slice real history.
    */
   hideIntradayRange?: boolean
+  /**
+   * Shown over an empty chart in place of the series (e.g. "No position in this market"), so a feed with nothing to
+   * draw reads as empty instead of as a flat $0 line.
+   */
+  emptyMessage?: string
 }
 
 /**
@@ -94,6 +101,7 @@ export function MarketHeroChart({
   showRangeSelector = true,
   showEmptyRanges = false,
   hideIntradayRange = false,
+  emptyMessage,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
@@ -104,17 +112,23 @@ export function MarketHeroChart({
     const withoutIntraday = resolved.filter((range) => range !== "1D")
     return withoutIntraday.length > 0 ? withoutIntraday : resolved
   }, [feed.rangeData, hideIntradayRange, showEmptyRanges])
-  const [requestedRange, setRequestedRange] = useState<ChartRangeOption>(defaultRange)
+  // Until the viewer picks a range, open on `defaultRange`, or on 1D/1W when the default would be mostly empty.
+  const [requestedRange, setRequestedRange] = useState<ChartRangeOption | null>(null)
+  const openingRange = useMemo(
+    () => resolveOpeningRange(feed.rangeData, availableRanges, defaultRange),
+    [availableRanges, defaultRange, feed.rangeData],
+  )
+  const wantedRange = requestedRange ?? openingRange
   const activeRange = showRangeSelector
-    ? availableRanges.includes(requestedRange)
-      ? requestedRange
+    ? availableRanges.includes(wantedRange)
+      ? wantedRange
       : availableRanges[0]
     : defaultRange
   const [scrub, setScrub] = useState<HeroScrubSample | null>(null)
   // Subscribe so headline / delta / axis re-render when the active currency changes.
   useCurrency()
 
-  const points = feed.rangeData[activeRange]
+  const points = emptyMessage ? NO_POINTS : feed.rangeData[activeRange]
   const tipValue = points[points.length - 1]?.value ?? feed.rangeData.All.at(-1)?.value ?? 0
 
   // The chart color and the headline delta both follow the active range's
@@ -177,9 +191,9 @@ export function MarketHeroChart({
           formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
           onScrubChange={setScrub}
         />
-        {points.length < 2 ? (
+        {emptyMessage || points.length < 2 ? (
           <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
-            Not enough history for this range
+            {emptyMessage ?? "Not enough history for this range"}
           </p>
         ) : null}
       </div>

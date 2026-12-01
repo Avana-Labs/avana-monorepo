@@ -19,6 +19,23 @@ const row = (over: Partial<WalletActivityRowLike>): WalletActivityRowLike => ({
 })
 
 describe("mapWalletActivityRows", () => {
+  it("maps a loop transaction to one pool row with its total borrowed, and an unwind to deleverage or close", () => {
+    const rows = mapWalletActivityRows(
+      [
+        row({ id: "31337:0xabc:9", kind: "loop", amountUsd: 14_612.5, tokenAmountLabel: "14,612.5 GHO", tokenSymbol: "GHO" }),
+        row({ id: "5", txHash: "0xdef", kind: "deleverage", amountUsd: 500, tokenAmountLabel: "500 GHO", tokenSymbol: "GHO" }),
+        row({ id: "6", txHash: "0x123", kind: "close", amountUsd: 900, tokenAmountLabel: "900 GHO", tokenSymbol: "GHO" }),
+      ],
+      MARKETS,
+    )
+    expect(rows.map((r) => [r.product, r.kind, r.amountUsd, r.primaryLabel, r.marketId])).toEqual([
+      ["pool", "loop", 14_612.5, "WETH / USDC", "weth-usdc"],
+      ["pool", "deleverage", 500, "WETH / USDC", "weth-usdc"],
+      ["pool", "close", 900, "WETH / USDC", "weth-usdc"],
+    ])
+    expect(rows[0]!.secondaryLabel).toContain("GHO")
+  })
+
   it("maps pool-page events to borrow rows with the session mapper's kinds, signs and labels", () => {
     const rows = mapWalletActivityRows(
       [

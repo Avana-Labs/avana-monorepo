@@ -7,6 +7,7 @@ import {
   type RouterReads,
   type RouterWallet,
 } from "./pull"
+import { reportWalletStep, type WalletStep } from "./wallet-steps"
 
 /**
  * The signatures a router call carries besides its token pull, each in the EIP-712 domain of the contract that checks
@@ -51,6 +52,31 @@ const NFT_PERMIT_TYPES = {
 
 const lower = (value: string) => value.toLowerCase()
 
+type NftPermitArgs = {
+  chain: RouterReads
+  owner: Address
+  chainId: number
+  router: Address
+  npm: Address
+  tokenId: bigint
+  lpVault: Address
+}
+
+/** How a pledge's NFT reaches the LPVault: already approved, the manager's permit in `domain`, or an approval. */
+async function nftPermitRoute(args: NftPermitArgs) {
+  const { chain, owner, router, npm, tokenId, lpVault } = args
+  const read = (functionName: string, fnArgs: readonly unknown[]) =>
+    chain.readContract({ address: npm, abi: NFT_ABI, functionName, args: fnArgs })
+  const [approved, forAll] = await Promise.all([
+    (read("getApproved", [tokenId]) as Promise<Address>).catch(() => zeroAddress),
+    (read("isApprovedForAll", [owner, lpVault]) as Promise<boolean>).catch(() => false),
+  ])
+  if (forAll || lower(approved) === lower(lpVault)) return { kind: "none" as const }
+  const kind = Number(await chain.readContract({ address: router, abi: ROUTER_TARGET_ABI, functionName: "targetKind", args: [npm] }))
+  const domain = kind === POSITION_MANAGER_V3 || kind === POSITION_MANAGER_V4 ? await eip712DomainOf(chain, npm, args.chainId) : null
+  return domain ? { kind: "permit" as const, managerKind: kind, domain, read } : { kind: "approve" as const }
+}
+
 /**
  * The NFT permit of a pledge: none when the LPVault may already move the NFT; else the manager's `permit` for the
  * LPVault, signed in the manager's own domain (Uniswap v3 and Slipstream with the position's nonce, Uniswap v4 with an
@@ -67,34 +93,52 @@ export async function lpVaultNftPermit(args: {
   deadline: bigint
   onApproval?: (hash: Hex) => void
 }): Promise<NftPermit> {
-  const { chain, wallet, router, npm, tokenId, lpVault, deadline } = args
-  const read = (functionName: string, fnArgs: readonly unknown[]) =>
-    chain.readContract({ address: npm, abi: NFT_ABI, functionName, args: fnArgs })
-  const [approved, forAll] = await Promise.all([
-    (read("getApproved", [tokenId]) as Promise<Address>).catch(() => zeroAddress),
-    (read("isApprovedForAll", [wallet.account, lpVault]) as Promise<boolean>).catch(() => false),
-  ])
-  if (forAll || lower(approved) === lower(lpVault)) return NO_NFT_PERMIT
-
-  const kind = Number(await chain.readContract({ address: router, abi: ROUTER_TARGET_ABI, functionName: "targetKind", args: [npm] }))
-  const domain = kind === POSITION_MANAGER_V3 || kind === POSITION_MANAGER_V4 ? await eip712DomainOf(chain, npm, wallet.chainId) : null
-  if (!domain) {
+  const { chain, wallet, npm, tokenId, lpVault, deadline } = args
+  const route = await nftPermitRoute({ ...args, owner: wallet.account, chainId: wallet.chainId })
+  if (route.kind === "none") return NO_NFT_PERMIT
+  if (route.kind === "approve") {
+    reportWalletStep({ kind: "approve", token: npm, phase: "waiting" })
     const hash = await wallet.sendTransaction({
       to: npm,
       data: encodeFunctionData({ abi: NFT_ABI, functionName: "approve", args: [lpVault, tokenId] }),
     })
     args.onApproval?.(hash)
     if ((await chain.waitForReceipt(hash)).status !== "success") throw new Error("The approval reverted.")
+    reportWalletStep({ kind: "approve", token: npm, phase: "done" })
     return NO_NFT_PERMIT
   }
-  const nonce = kind === POSITION_MANAGER_V4 ? randomPermit2Nonce() : BigInt((await read("positions", [tokenId])) as bigint)
+  const v4 = route.managerKind === POSITION_MANAGER_V4
+  const nonce = v4 ? randomPermit2Nonce() : BigInt((await route.read("positions", [tokenId])) as bigint)
+  reportWalletStep({ kind: "signature", phase: "waiting" })
   const signature = await wallet.signTypedData({
-    domain,
+    domain: route.domain,
     types: NFT_PERMIT_TYPES,
     primaryType: "Permit",
     message: { spender: lpVault, tokenId, nonce, deadline },
   })
-  return { manager: npm, deadline, nonce: kind === POSITION_MANAGER_V4 ? nonce : 0n, signature }
+  reportWalletStep({ kind: "signature", phase: "done" })
+  return { manager: npm, deadline, nonce: v4 ? nonce : 0n, signature }
+}
+
+/** The wallet prompt `lpVaultNftPermit` would ask for, from the same reads: none, the NFT permit, or its approval. */
+export async function planLpVaultNftPermit(args: NftPermitArgs): Promise<WalletStep[]> {
+  const route = await nftPermitRoute(args)
+  if (route.kind === "none") return []
+  return route.kind === "approve" ? [{ kind: "approve", token: args.npm, purpose: "nft" }] : [{ kind: "signature", purpose: "nft" }]
+}
+
+async function isSpokeManager(chain: RouterReads, owner: Address, spoke: Address, router: Address) {
+  return (await chain.readContract({
+    address: spoke,
+    abi: SPOKE_MANAGER_ABI,
+    functionName: "isPositionManager",
+    args: [owner, router],
+  })) as boolean
+}
+
+/** The wallet prompt `spokeManagerApproval` would ask for: its signature, or none when the Spoke lists the router. */
+export async function planSpokeManagerApproval(args: { chain: RouterReads; owner: Address; spoke: Address; router: Address }): Promise<WalletStep[]> {
+  return (await isSpokeManager(args.chain, args.owner, args.spoke, args.router)) ? [] : [{ kind: "signature", purpose: "manager" }]
 }
 
 /**
@@ -109,17 +153,12 @@ export async function spokeManagerApproval(args: {
   deadline: bigint
 }): Promise<ManagerApproval> {
   const { chain, wallet, spoke, router, deadline } = args
-  const approved = (await chain.readContract({
-    address: spoke,
-    abi: SPOKE_MANAGER_ABI,
-    functionName: "isPositionManager",
-    args: [wallet.account, router],
-  })) as boolean
-  if (approved) return NO_MANAGER_APPROVAL
+  if (await isSpokeManager(chain, wallet.account, spoke, router)) return NO_MANAGER_APPROVAL
   const [nonce, domain] = await Promise.all([
     chain.readContract({ address: spoke, abi: SPOKE_MANAGER_ABI, functionName: "nonces", args: [wallet.account, 0n] }) as Promise<bigint>,
     eip712DomainOf(chain, spoke, wallet.chainId),
   ])
+  reportWalletStep({ kind: "signature", phase: "waiting" })
   const signature = await wallet.signTypedData({
     domain: domain ?? { name: "Spoke", version: "1", chainId: wallet.chainId, verifyingContract: spoke },
     types: {
@@ -137,6 +176,7 @@ export async function spokeManagerApproval(args: {
     primaryType: "SetUserPositionManagers",
     message: { onBehalfOf: wallet.account, updates: [{ positionManager: router, approve: true }], nonce, deadline },
   })
+  reportWalletStep({ kind: "signature", phase: "done" })
   return { nonce, deadline, signature }
 }
 

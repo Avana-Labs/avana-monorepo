@@ -6,7 +6,6 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { LOOP_DEFAULT_SLIPPAGE_BPS } from "@/app/lib/loop-system/quote"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
 
@@ -112,55 +111,6 @@ export function LoopDebtAssetSelector({
         </DialogContent>
       </Dialog>
     </>
-  )
-}
-
-const SLIPPAGE_PRESETS = [10, 50, 100] as const
-/** An existing key whose form is "Auto" in several locales by design; looked up as is. */
-const AUTO_LABEL = "Auto"
-
-/** Max slippage: Auto (the default) or a value; it bounds the swap output, the liquidity and the health factor. */
-export function LoopSlippageControl({
-  valueBps,
-  onChange,
-}: {
-  valueBps: number | null
-  onChange: (bps: number | null) => void
-}) {
-  const { t } = useTranslation()
-  const [custom, setCustom] = useState("")
-  const chip = (active: boolean) =>
-    cn(
-      "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-[12px] transition-colors",
-      active ? "border-foreground text-foreground" : "border-border text-muted-foreground hover:text-foreground",
-    )
-  return (
-    // The chips wrap under the label in a narrow sidebar; each chip stays on one line.
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-[14px]">
-      <span className="whitespace-nowrap text-muted-foreground">{t("Max slippage")}</span>
-      <span className="flex flex-wrap items-center justify-end gap-1.5">
-        <button type="button" className={chip(valueBps == null)} onClick={() => onChange(null)}>
-          {t(AUTO_LABEL)} · {(LOOP_DEFAULT_SLIPPAGE_BPS / 100).toFixed(1)}%
-        </button>
-        {SLIPPAGE_PRESETS.map((bps) => (
-          <button key={bps} type="button" className={chip(valueBps === bps)} onClick={() => onChange(bps)}>
-            {(bps / 100).toFixed(1)}%
-          </button>
-        ))}
-        <input
-          inputMode="decimal"
-          value={custom}
-          placeholder="%"
-          aria-label={t("Custom slippage")}
-          onChange={(event) => {
-            setCustom(event.target.value)
-            const value = Number.parseFloat(event.target.value)
-            if (Number.isFinite(value) && value > 0 && value <= 5) onChange(Math.round(value * 100))
-          }}
-          className="w-14 shrink-0 rounded-full border border-border bg-transparent px-2 py-1 text-right text-[12px] outline-none"
-        />
-      </span>
-    </div>
   )
 }
 

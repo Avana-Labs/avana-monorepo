@@ -1,4 +1,5 @@
-import type { Address } from "viem"
+import type { Address, Hex } from "viem"
+import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { LoopRouterCall } from "./chain"
 
 export type LoopActionType = "loop" | "deleverage" | "close"
@@ -108,6 +109,8 @@ export type LoopTransactionPreview = {
   /** The front-end fee the batch sends (USD, 0 without one) and its fee action. */
   platformFee: { action: string; usd: number }
   reviewed: LoopReviewedCall | null
+  /** The wallet prompts sending the reviewed call asks for, in order (`planLoopWalletSteps`); absent when not predicted. */
+  walletSteps?: WalletStep[]
 }
 
 /** Totals `LoopExecuted` (or the unwind event) reported in the receipt. */

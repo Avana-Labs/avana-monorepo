@@ -100,7 +100,7 @@ describe("MarketFiltersBar", () => {
     popover.wait = new Promise<void>((ready) => { resolve = ready })
     try {
       render(<Harness />)
-      const trigger = screen.getByRole("button", { name: /^Hubs$/ })
+      const trigger = screen.getByRole("button", { name: /^Markets$/ })
       expect(trigger.closest("[data-pill=static]")).not.toBeNull()
       fireEvent.click(trigger)
       await act(async () => {
@@ -108,18 +108,21 @@ describe("MarketFiltersBar", () => {
         await import("@/app/lib/ui/market-filter-popover")
       })
       const panel = await screen.findByRole("dialog", {}, { timeout: 5_000 })
-      expect(within(panel).getByText("Hubs", { selector: "span" })).toBeInTheDocument()
+      expect(within(panel).getByText("Markets", { selector: "span" })).toBeInTheDocument()
+      expect(within(panel).getByRole("checkbox", { name: /Forex Based/ })).toBeInTheDocument()
     } finally {
       resolve()
       popover.wait = undefined
     }
   })
 
-  it("renders the four filter pills and the page search once", () => {
+  it("renders the three filter pills and the page search once", () => {
     render(<Harness />)
-    for (const name of [/All Chains/, /^Hubs$/, /^Markets$/, /^Assets$/]) {
+    for (const name of [/All Chains/, /^Markets$/, /^Assets$/]) {
       expect(screen.getAllByRole("button", { name })).toHaveLength(1)
     }
+    // A chain has one Hub, so the chain filter covers Hubs: no Hubs pill.
+    expect(screen.queryByRole("button", { name: /Hubs/ })).toBeNull()
     expect(screen.getAllByRole("textbox", { name: "Search assets" })).toHaveLength(1)
   })
 
@@ -154,20 +157,23 @@ describe("MarketFiltersBar", () => {
   it("shows the selection count on the pill and clears it from the × and from Clear", async () => {
     const onChange = vi.fn()
     await renderBar(<Harness onChange={onChange} />)
-    const panel = openFacet(/^Hubs$/)
+    const panel = openFacet(/^Markets$/)
     const clear = within(panel).getByRole("button", { name: "Clear" })
     expect(clear).toBeDisabled()
-    fireEvent.click(within(panel).getByRole("checkbox", { name: /Avana Ethereum Hub/ }))
-    fireEvent.click(within(panel).getByRole("checkbox", { name: /Avana Base Hub/ }))
-    expect(screen.getByRole("button", { name: "Hubs (2)" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Clear Markets filter" })).toBeNull()
+    fireEvent.click(within(panel).getByRole("checkbox", { name: /Forex Based/ }))
+    fireEvent.click(within(panel).getByRole("checkbox", { name: /ETH Based/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_MARKET_FILTERS, markets: ["forex", "eth"] })
+    expect(screen.getByRole("button", { name: "Markets (2)" })).toBeInTheDocument()
     expect(clear).toBeEnabled()
     fireEvent.click(clear)
     expect(onChange).toHaveBeenLastCalledWith(EMPTY_MARKET_FILTERS)
 
-    fireEvent.click(within(panel).getByRole("checkbox", { name: /Avana Ethereum Hub/ }))
-    fireEvent.click(screen.getByRole("button", { name: "Clear Hubs filter" }))
+    fireEvent.click(within(panel).getByRole("checkbox", { name: /Forex Based/ }))
+    fireEvent.click(screen.getByRole("button", { name: "Clear Markets filter" }))
     expect(onChange).toHaveBeenLastCalledWith(EMPTY_MARKET_FILTERS)
-    expect(screen.getByRole("button", { name: /^Hubs$/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^Markets$/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Clear Markets filter" })).toBeNull()
   })
 
   it("keeps every option when toggled in quick succession", async () => {
@@ -183,20 +189,27 @@ describe("MarketFiltersBar", () => {
 
   it("shows per-option counts that follow the other active filters", async () => {
     await renderBar(<Harness />)
-    const hubs = openFacet(/^Hubs$/)
-    // USDC, USDT and AAVE on the Ethereum Hub; WETH and WBTC on the Base Hub.
-    expect(within(hubs).getAllByRole("checkbox").map((row) => row.textContent?.replace(/\d+$/, ""))).toEqual([
-      "Avana Base Hub",
-      "Avana Ethereum Hub",
-    ])
-    expect(within(hubs).getByRole("checkbox", { name: /Avana Ethereum Hub/ })).toHaveTextContent("3")
-    expect(within(hubs).getByRole("checkbox", { name: /Avana Base Hub/ })).toHaveTextContent("2")
-    fireEvent.click(within(hubs).getByRole("checkbox", { name: /Avana Ethereum Hub/ }))
-    fireEvent.keyDown(hubs, { key: "Escape" })
+    // USDC and USDT are Forex, WETH is ETH, WBTC is BTC, AAVE is Utility.
+    let markets = openFacet(/^Markets$/)
+    const count = (name: RegExp) => within(markets).getByRole("checkbox", { name }).textContent?.match(/\d+$/)?.[0]
+    expect(count(/Forex Based/)).toBe("2")
+    expect(count(/ETH Based/)).toBe("1")
+    expect(count(/BTC Based/)).toBe("1")
+    expect(count(/Utility Based/)).toBe("1")
+    // A facet's own selection does not narrow its own counts.
+    fireEvent.click(within(markets).getByRole("checkbox", { name: /ETH Based/ }))
+    expect(count(/Forex Based/)).toBe("2")
+    fireEvent.click(within(markets).getByRole("checkbox", { name: /ETH Based/ }))
+    fireEvent.keyDown(markets, { key: "Escape" })
 
-    const markets = openFacet(/^Markets$/)
-    expect(within(markets).getByRole("checkbox", { name: /Forex Based/ })).toHaveTextContent("2")
-    expect(within(markets).getByRole("checkbox", { name: /ETH Based/ })).toHaveTextContent("0")
+    const assets = openFacet(/^Assets$/)
+    fireEvent.click(within(assets).getByRole("checkbox", { name: /USD Coin/ }))
+    fireEvent.keyDown(assets, { key: "Escape" })
+
+    markets = openFacet(/^Markets$/)
+    expect(count(/Forex Based/)).toBe("1")
+    expect(count(/ETH Based/)).toBe("0")
+    expect(count(/Utility Based/)).toBe("0")
   })
 
   it("narrows a panel's options with its search box", async () => {
@@ -229,9 +242,13 @@ describe("MarketFiltersBar", () => {
     const onChange = vi.fn()
     await renderBar(<Harness onChange={onChange} />)
     expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull()
-    const panel = openFacet(/^Hubs$/)
-    fireEvent.click(within(panel).getByRole("checkbox", { name: /Avana Ethereum Hub/ }))
+    const panel = openFacet(/^Markets$/)
+    fireEvent.click(within(panel).getByRole("checkbox", { name: /Forex Based/ }))
     fireEvent.keyDown(panel, { key: "Escape" })
+    const assets = openFacet(/^Assets$/)
+    fireEvent.click(within(assets).getByRole("checkbox", { name: /USD Coin/ }))
+    fireEvent.keyDown(assets, { key: "Escape" })
+    expect(screen.getAllByRole("button", { name: "Clear all" })).toHaveLength(1)
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }))
     expect(onChange).toHaveBeenLastCalledWith(EMPTY_MARKET_FILTERS)
   })
@@ -258,10 +275,14 @@ describe("MarketFiltersBar", () => {
     i18n.language = "DE"
     await renderBar(<Harness />)
     expect(screen.getByRole("button", { name: /Alle Chains/ })).toBeInTheDocument()
-    const panel = openFacet(/^Knotenpunkte$/)
-    // Hub names are proper nouns: shown as Convex names them in every locale.
-    expect(within(panel).getByRole("checkbox", { name: /Avana Ethereum Hub/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Knotenpunkte/ })).toBeNull()
+    const panel = openFacet(/^Märkte$/)
+    expect(within(panel).getByText("Märkte", { selector: "span" })).toBeInTheDocument()
+    expect(within(panel).getByRole("checkbox", { name: /Forex-basiert/ })).toBeInTheDocument()
     expect(within(panel).getByRole("button", { name: "Löschen" })).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole("checkbox", { name: /Forex-basiert/ }))
+    expect(screen.getByRole("button", { name: "Märkte (1)" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Märkte-Filter löschen" })).toBeInTheDocument()
     act(() => {
       fireEvent.keyDown(panel, { key: "Escape" })
     })

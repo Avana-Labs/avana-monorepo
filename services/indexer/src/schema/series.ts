@@ -114,3 +114,22 @@ export const v4PoolTrack = onchainTable(
   }),
   (table) => ({ pk: primaryKey({ columns: [table.chainId, table.poolId] }) }),
 );
+
+/**
+ * Token amounts each Uniswap v4 pool holds (src/lib/v4Tvl.ts), followed from its `Initialize` for a hooked pool, and
+ * from its listing for a listed pool initialized earlier or without a hook (then `complete` is false: its earlier
+ * liquidity is unknown). The listed pools' amounts go to their pool series as `tvl0` and `tvl1`.
+ */
+export const v4PoolTvl = onchainTable(
+  "v4_pool_tvl",
+  (t) => ({
+    chainId: t.integer().notNull(),
+    poolId: t.hex().notNull(),
+    sqrtPriceX96: t.bigint(),
+    amount0: t.bigint().notNull(),
+    amount1: t.bigint().notNull(),
+    complete: t.boolean().notNull(),
+    lastBlock: t.bigint().notNull(),
+  }),
+  (table) => ({ pk: primaryKey({ columns: [table.chainId, table.poolId] }) }),
+);

@@ -41,6 +41,7 @@ import {
   sortAboutContractAddressRows,
 } from "@/app/lib/detail-page/about-contract-addresses"
 import type { AllocationRow, AssetDetail, PoolDetail, QuickStat } from "./types"
+import { buildPoolKeyStatistics } from "./pool-key-stats"
 
 /**
  * Server-only detail builders. The borrow detail pages call these so their numbers come from
@@ -316,6 +317,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
     liquidationRisk,
     siloedMarket,
     contractAddresses = [],
+    keyStats,
   } = hydration ?? {}
   const snap = snapshot?.scope === "pool" ? (snapshot as ConvexMarketSnapshot) : null
   // The page exists only for a market services/convex reports.
@@ -341,6 +343,10 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
     {
       ...detail,
       quickStats: baseQuickStats,
+      keyStatistics: buildPoolKeyStatistics(
+        baseQuickStats.find((stat) => stat.id === "price"),
+        keyStats ?? null,
+      ),
       // heroFeed / heroBorrowedFeed / heroUtilizationFeed are set by the page from the
       // cached hero series loaded by the page.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
@@ -472,9 +478,16 @@ export function applyPoolPreloadedOverlays(
           detail.row.riskPremiumBps,
         )
       : detail.quickStats
+  // The Key Statistics price follows the restated pair rate; its other figures are the pool's own.
+  const price = quickStats.find((stat) => stat.id === "price")
+  const keyStatistics =
+    price && detail.keyStatistics
+      ? detail.keyStatistics.map((stat) => (stat.id === "price" ? price : stat))
+      : detail.keyStatistics
   return {
     ...detail,
     quickStats,
+    ...(keyStatistics ? { keyStatistics } : {}),
   }
 }
 

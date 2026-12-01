@@ -186,6 +186,8 @@ export interface RiskAssessment {
   readonly summary: string;
   readonly breakdown: readonly { readonly id: string; readonly label: string; readonly bps: number; readonly level: RiskLevel; readonly description: string }[];
   readonly metrics: readonly { readonly id: string; readonly label: string; readonly value: string; readonly hint?: string }[];
+  /** The Risk Module rows (lib/riskModule.ts); set by the detail hydration queries. */
+  readonly factors?: readonly import("./riskModule.ts").RiskModuleFactor[];
 }
 
 export interface LiquidationRisk {

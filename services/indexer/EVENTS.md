@@ -124,8 +124,9 @@ A pool of a Uniswap v4 integration is a PoolId in the chain's PoolManager (`Unis
 
 | Contract | Event | Updates | Used by |
 |---|---|---|---|
-| PoolManager | `Swap(bytes32 id idx, ...)` | `series_point` pool; the amounts are the swapper's deltas (negated), the fee is the log's own; `v4_pool_track` tick and active liquidity | C |
-| PoolManager | `ModifyLiquidity(bytes32 id idx, ...)` | `series_point` pool: mints or burns by the sign of `liquidityDelta`; `v4_pool_track` active liquidity when the range holds the tick; `position.poolLiquidity` of the pledged NFT whose key is the salt (same ticks) | C |
+| PoolManager | `Initialize(bytes32 id idx, ..., address hooks, uint160 sqrtPriceX96, int24 tick)` | a hooked pool only: `v4_pool_tvl` (its price; amounts from zero) | C |
+| PoolManager | `Swap(bytes32 id idx, ...)` | `series_point` pool; the amounts are the swapper's deltas (negated), the fee is the log's own; `v4_pool_track` tick and active liquidity; `v4_pool_tvl` amounts and price, `series_point` pool `tvl0`, `tvl1` | C |
+| PoolManager | `ModifyLiquidity(bytes32 id idx, ...)` | `series_point` pool: mints or burns by the sign of `liquidityDelta`; `v4_pool_track` active liquidity when the range holds the tick; `position.poolLiquidity` of the pledged NFT whose key is the salt (same ticks); `v4_pool_tvl` amounts at the current price, `series_point` pool `tvl0`, `tvl1` | C |
 | PoolManager | `Donate(bytes32 id idx, ...)` | `series_point` pool: `donations0`, `donations1`, `donates` (never `fees*`), `donatesUnverified` when some pledged NFT's share cannot be verified; `series_point` nft: each verified share `amount × L_nft / L_active` (src/lib/donations.ts) as `donations0`, `donations1`, or `donatesUnverified` | C |
 
 The Uniswap v4 LPVaults are also followed for their own events (`UniswapV4Integration`), every hook they approve through `HookApprovalSet` (`LoopHookStable` and `LoopHookVolatile`, two factory sources over the same hooks, since Uniswap's two `FeeConfigUpdated` events share a name), and each approved hook's executor (`LoopExecutor`, matched by topic from any address, with transaction receipts; only executors in `loop_executor` are kept). Their ABIs are interim (`src/config/loopAbis.ts`) until packages/protocol exports them.
@@ -168,6 +169,8 @@ Values that change with time, interest or prices and emit no event. Convex, the 
 | Price source rounds | `latestRoundData()` of every Aave V4 price source the manifest records for the markets' tokens (`LPOracle.reserveIds`, `AaveOracle.getReserveSource`) | M |
 | Wallet gas balances | `eth_getBalance` of each keeper wallet and the keeper top-up wallet | M |
 
+`v4_pool_tvl` keeps each pool's token amounts as the Uniswap subgraph keeps `totalValueLocked` (src/lib/v4Tvl.ts): a hooked pool from its `Initialize`, a listed pool initialized earlier or without a hook from its listing, marked incomplete (no `tvl*` exported), since its earlier liquidity is unknown. A `Donate` adds its amounts too. A Uniswap v3 or Slipstream pool holds its own tokens, so Convex reads its `balanceOf` instead (services/convex/convex/poolBalances.ts).
+
 ## Not indexed
 
-`UniswapV4PoolManager.Initialize`: a pool is initialized before any market can list it. `test/coverage.test.ts` fails on any event of a followed contract that has no handler, and on a handler for an event the ABI does not have.
+`test/coverage.test.ts` fails on any event of a followed contract that has no handler, and on a handler for an event the ABI does not have.

@@ -1,6 +1,7 @@
 import type { LendAction, LendMarket, LendSystemState } from "@/app/lib/lend-system/model"
 import type { LendPageData } from "@/app/lib/data/providers/lend/types"
 import type { PortfolioLendTabData } from "@/app/lib/data/providers/portfolio/types"
+import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 
 export type LendTransactionActionType = "deposit" | "withdraw" | "claim"
 export type LendTransactionStatus = "idle" | "pending" | "success" | "failed"
@@ -34,6 +35,8 @@ export type LendTransactionPreview = {
   before: LendPositionMetricsSnapshot
   after: LendPositionMetricsSnapshot
   maxWithdrawable?: number
+  /** The wallet prompts sending it asks for, in order (`planLendWalletSteps`); absent when not predicted. */
+  walletSteps?: WalletStep[]
 }
 
 export type LendTransactionResult = {

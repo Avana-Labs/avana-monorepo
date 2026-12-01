@@ -4,8 +4,9 @@ import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
-import { ActionCard, ActionInfoRow, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
+import { ActionCard, ActionInfoRow, ActionMetricsBlock, hasCostsRow } from "@/app/components/action-page/action-metrics"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
+import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 export function ActionReviewStage({
@@ -122,9 +123,14 @@ export function ActionReviewStage({
         </ActionCard>
       ) : null}
 
-      <ActionCard>
-        <ActionInfoRow label="Avana Platform Fee" value={preview.platformFeeLabel} tooltip="fee" />
-      </ActionCard>
+      {/* A "Costs" metric row already states the platform fee in its breakdown. */}
+      {hasCostsRow(preview.metrics) ? null : (
+        <ActionCard>
+          <ActionInfoRow label="Avana Platform Fee" value={preview.platformFeeLabel} tooltip="fee" />
+        </ActionCard>
+      )}
+
+      <ActionWalletSteps steps={preview.walletSteps} actionLabel={primaryLabel} />
 
       {blockedReason ? <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedReason} /> : null}
 

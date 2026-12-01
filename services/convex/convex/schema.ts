@@ -67,6 +67,8 @@ export default defineSchema({
     external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address, standIn: v.boolean() }))),
     /** The manifest's `routers` (step 13): every app action is one call to one of them, with Permit2 for its pulls. */
     routers: v.optional(v.object({ borrowRouter: address, actionRouter: address, permit2: address })),
+    /** The manifest's Aave governance executor (`roles.aaveGovernanceExecutor`): checked as the price-source role holder (oracle.ts). */
+    aaveGovernanceExecutor: v.optional(address),
   }).index("by_chain", ["chainId"]),
 
   /** One row per (chain, Hub): label, tier, its Lend and CDP Spokes and lend assets. Its totals are its `hubAssets`. */
@@ -418,6 +420,98 @@ export default defineSchema({
   })
     .index("by_account", ["chainId", "spoke", "proxy"])
     .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /**
+   * Spoke share movements, one row per (log, user, side): supplied shares (`Supply`, `Withdraw`, a liquidation's
+   * collateral shares) and drawn shares (`Borrow`, `Repay`, a liquidation's debt shares, `ReportDeficit` as a reset to
+   * zero). Kept per log so `rewind` can delete what lies above a checkpoint and refold `shareBalances` (lib/holders.ts).
+   */
+  shareEvents: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    reserveId: dec,
+    side: v.union(v.literal("supply"), v.literal("debt")),
+    user: address,
+    /** Signed share change. */
+    delta: dec,
+    /** True for a `ReportDeficit`: the user's drawn shares in the reserve go to zero. */
+    reset: v.optional(v.boolean()),
+    blockNumber: dec,
+    logIndex: v.number(),
+    txHash: v.string(),
+    at: v.number(),
+  })
+    .index("by_holder", ["chainId", "spoke", "reserveId", "side", "user"])
+    .index("by_log", ["chainId", "txHash", "logIndex"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /**
+   * Current shares per (Spoke, reserve, side, user), folded from `shareEvents`: the top-holder lists (holders.ts).
+   * `holder` is the wallet behind an announced account proxy, else the user itself (a Lend Spoke supplier).
+   */
+  shareBalances: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    reserveId: dec,
+    side: v.union(v.literal("supply"), v.literal("debt")),
+    user: address,
+    holder: address,
+    shares: dec,
+    /** Time of the latest log that moved these shares, ms. */
+    lastActivityAt: v.number(),
+    blockNumber: dec,
+  })
+    .index("by_reserve", ["chainId", "spoke", "reserveId", "side"])
+    .index("by_holder", ["chainId", "spoke", "reserveId", "side", "user"])
+    .index("by_user", ["chainId", "spoke", "side", "user"]),
+
+  /**
+   * The price source of each Lend and debt reserve: the Spoke's AaveOracle and its `getReserveSource`, with the
+   * governance of the Spoke's price sources. Read by the sampler (oracle.ts).
+   */
+  oracleSources: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    reserveId: dec,
+    aaveOracle: address,
+    source: address,
+    governedBy: v.union(v.null(), v.object({ spoke: address, accessManager: address, roleId: dec, holder: v.union(address, v.null()) })),
+    ...read,
+  }).index("by_key", ["chainId", "spoke", "reserveId"]),
+
+  /**
+   * The latest answer of each price source and LPOracle, read by the sampler (oracle.ts). A feed's `roundUpdatedAt` is
+   * its latest round's time in seconds. An LPOracle row names the AaveOracle and reserves it reads each token's price
+   * from (its reference Spoke's), and that Spoke's price-source governance.
+   */
+  oracleRounds: defineTable({
+    chainId: v.number(),
+    address,
+    kind: v.union(v.literal("feed"), v.literal("lp")),
+    answer: v.union(dec, v.null()),
+    decimals: v.number(),
+    roundUpdatedAt: v.union(v.number(), v.null()),
+    description: v.union(v.string(), v.null()),
+    /** "Chainlink" for an `EACAggregatorProxy` (it answers `aggregator()`), "Fixed price" for a fixed source; null otherwise. */
+    provider: v.union(v.string(), v.null()),
+    aaveOracle: v.optional(address),
+    legs: v.optional(v.array(v.object({ token: address, reserveId: dec, source: address }))),
+    governedBy: v.optional(v.union(v.null(), v.object({ spoke: address, accessManager: address, roleId: dec, holder: v.union(address, v.null()) }))),
+    ...read,
+  }).index("by_key", ["chainId", "address"]),
+
+  /**
+   * Token balances of each concentrated-liquidity pool a market lists on Uniswap v3 or Aerodrome Slipstream: the
+   * pool contract's own `balanceOf` of its two tokens, read by the sampler (poolBalances.ts). A Uniswap
+   * v4 pool shares the PoolManager's balance, so its amounts come from the indexer's pool series (`tvl0`, `tvl1`).
+   */
+  poolBalances: defineTable({
+    chainId: v.number(),
+    pool: address,
+    balance0: dec,
+    balance1: dec,
+    ...read,
+  }).index("by_pool", ["chainId", "pool"]),
 
   /** Each loop and unwind execution of an NFT, with the totals its event carries (lib/loop.ts `LoopExecution`). */
   loopExecutions: defineTable({

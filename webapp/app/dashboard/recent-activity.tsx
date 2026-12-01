@@ -36,6 +36,8 @@ const KIND_LABEL: Record<PortfolioActivityRow["kind"], string> = {
   rebalance: "Rebalance",
   interest: "Interest",
   liquidation: "Liquidation",
+  loop: "Loop",
+  deleverage: "Deleverage",
 }
 
 /** A candidate resolves to a real logo only when the icon registry has an image for it. */
@@ -125,6 +127,9 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   startCooldown: 0,
   rebalance: 0,
   interest: 0,
+  // A loop or deleverage shows its total borrowed or repaid, which never left or reached the wallet.
+  loop: 0,
+  deleverage: 0,
 }
 
 function applyAmountSign(sign: 1 | -1 | 0, body: string) {

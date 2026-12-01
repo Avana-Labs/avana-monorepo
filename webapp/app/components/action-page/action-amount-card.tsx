@@ -109,6 +109,9 @@ type ActionAmountCardProps = {
    *  whose amount is the fixed pending-rewards total, where the user still chooses which
    *  market's rewards to claim). */
   allowAssetSwitchWhenReadOnly?: boolean
+  /** Shown under the amount when the wallet holds nothing to act on here, e.g. "No Uniswap v4 USDC / USDT
+   *  positions in this wallet" (already translated). */
+  assetEmptyHint?: string
 }
 
 export function ActionAmountCard({
@@ -139,6 +142,7 @@ export function ActionAmountCard({
   assetPickerHint,
   onAssetPickerBlocked,
   allowAssetSwitchWhenReadOnly = false,
+  assetEmptyHint,
 }: ActionAmountCardProps) {
   const { t } = useTranslation()
   const symbol = assetSymbol ?? assetLabel.split(" ").slice(-1)[0] ?? "Asset"
@@ -157,7 +161,11 @@ export function ActionAmountCard({
     !hideAssetSelector &&
     onAssetSelect &&
     (!readOnly || allowAssetSwitchWhenReadOnly) &&
-    (useDialogPicker ? pickerTokens!.length > 1 : assetOptions && assetOptions.length > 1),
+    // A lone option is still a switch when it isn't the asset already shown.
+    (useDialogPicker
+      ? pickerTokens!.length > 1
+      : assetOptions &&
+        (assetOptions.length > 1 || (assetOptions.length === 1 && assetOptions[0]!.id !== selectedAssetId))),
   )
   // When gated (no wallet / no collateral), the pill still renders as an interactive
   // control so it can dim and route a click to the blocked handler (e.g. Connect).
@@ -223,7 +231,7 @@ export function ActionAmountCard({
         selectOption(option.id)
       }}
       className={cn(
-        "flex w-full items-start gap-2 rounded-radius-md px-2.5 py-2.5 text-left text-[14px] transition-colors hover:bg-hover",
+        "flex w-full items-center gap-2 rounded-radius-md px-2.5 py-2.5 text-left text-[14px] transition-colors hover:bg-hover",
         option.id === selectedAssetId && "bg-surface-inset",
       )}
     >
@@ -232,8 +240,18 @@ export function ActionAmountCard({
       ) : (
         <ActionTokenIcon symbol={option.symbol} />
       )}
-      <span className="min-w-0 flex-1 break-words leading-snug text-foreground">{option.label}</span>
-      {option.sublabel ? <span className="shrink-0 text-[13px] text-muted-foreground">{option.sublabel}</span> : null}
+      {/* One line per field: the pair name never wraps letter by letter, and a long venue
+          sublabel ("Aerodrome Slipstream · Full range") sits muted underneath, truncated. */}
+      <span className="flex min-w-0 flex-1 flex-col leading-snug">
+        <span className="truncate whitespace-nowrap text-foreground" title={option.label}>
+          {option.label}
+        </span>
+        {option.sublabel ? (
+          <span className="min-w-0 truncate text-[13px] text-muted-foreground" title={option.sublabel}>
+            {option.sublabel}
+          </span>
+        ) : null}
+      </span>
     </button>
   )
 
@@ -378,7 +396,7 @@ export function ActionAmountCard({
             <div
               role="listbox"
               aria-label={t("Select asset")}
-              className="absolute right-0 top-full z-50 mt-2 max-h-56 w-[min(20rem,calc(100vw-2rem))] overflow-auto rounded-radius-lg border border-border bg-popover p-1 shadow-elev-3"
+              className="absolute right-0 top-full z-50 mt-2 max-h-56 w-[min(20rem,calc(100vw-2rem))] min-w-[min(16rem,calc(100vw-2rem))] overflow-auto rounded-radius-lg border border-border bg-popover p-1 shadow-elev-3"
             >
               {assetOptions!.map((option) => renderAssetOption(option))}
             </div>
@@ -400,6 +418,10 @@ export function ActionAmountCard({
   const gatedHintRow =
     gated && assetPickerHint ? (
       <div className="mt-1.5 text-[13px] text-muted-foreground">{t(assetPickerHint)}</div>
+    ) : assetEmptyHint ? (
+      <div role="status" className="mt-1.5 text-[13px] text-muted-foreground">
+        {assetEmptyHint}
+      </div>
     ) : null
 
   const assetPickerDialog =

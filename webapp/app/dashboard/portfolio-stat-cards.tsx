@@ -16,6 +16,7 @@ import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { formatFixedCurrency, type CurrencyContext } from "@/app/lib/currency/format"
+import { formatPercent } from "@/app/lib/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
@@ -75,7 +76,7 @@ function formatValue(value: number, format: ValueFormat, ctx: CurrencyContext): 
     case "usdCents":
       return formatFixedCurrency(value, ctx, 2)
     case "percent":
-      return `${value.toFixed(2)}%`
+      return formatPercent(value)
   }
 }
 

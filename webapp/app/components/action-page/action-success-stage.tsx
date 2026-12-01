@@ -46,7 +46,9 @@ export function ActionSuccessStage({
   const simulated = isSimulatedHash(hash) ? { block: syntheticBlockFromHash(hash), dateMs: simulatedAt } : null
   const metadata = simulated ?? (confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null)
 
-  const symbol = receipt?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
+  // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none.
+  const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
+  const symbol = /^[A-Za-z][A-Za-z0-9.\-]*$/.test(lastWord) ? lastWord : ""
 
   // Transactions have no permalink page yet, so the hash renders as plain text.
   const hashHref: string | null = null

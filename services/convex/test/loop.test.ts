@@ -131,6 +131,20 @@ describe("rate history", () => {
     expect(points.map((p) => Number(p.borrowAprPct.toFixed(6)))).toEqual([5, 5, 7.5]);
   });
 
+  it("charts a short history hourly with partialWindow, annualizing the fee hours each point has", () => {
+    // A pool listed 3 h before `now` with one drawn rate: the strict 24 h window has no point, the partial one has two.
+    const pool = new Map<number, Record<string, string>>();
+    for (let t = now - 3 * HOUR; t < now; t += HOUR) pool.set(t, swap);
+    const debt = new Map([[now - 3 * HOUR, { drawnRateRay: pct(4).toString() }]]);
+    const input = { pool, debt, band, pricing: stable, collateralRiskBps: 0, now, from: now - 23 * HOUR, step: HOUR };
+    expect(loopRateHistory(input)).toEqual([]);
+    const points = loopRateHistory({ ...input, partialWindow: true });
+    expect(points.map((p) => (now - p.t) / HOUR)).toEqual([2, 1]);
+    // Every hour earns the same fees, so one hour annualized equals two hours annualized equals the full-day APR.
+    const dayApr = lpFeeAprPct(Array.from({ length: 24 }, () => swap), 1, { sqrtPriceX96: Q96, ...band }, stable);
+    for (const p of points) expect(p.swapFeeAprPct).toBeCloseTo(dayApr, 9);
+  });
+
   it("emits nothing without the series", () => {
     expect(loopRateHistory({ pool: new Map(), debt: new Map(), band, pricing: stable, collateralRiskBps: 0, from: 0, now, step: HOUR })).toEqual([]);
     const pool = new Map([[now - 3 * 86_400, swap]]);

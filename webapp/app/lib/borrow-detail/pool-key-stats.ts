@@ -1,0 +1,64 @@
+import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
+import { formatPct } from "./allocation"
+import type { QuickStat } from "./types"
+
+/**
+ * The Key Statistics grid of a Borrow pool page, in this order. services/convex `getBorrowPoolDetail.keyStats` serves
+ * the figures over the pool's band markets (lib/poolKeyStats.ts); the price is the pair rate the page already shows.
+ * Only the Borrow pool page reads these: the shared `quickStats` stay as they are for Loop and the other products.
+ */
+export const POOL_KEY_STAT_IDS = ["price", "poolTvl", "feeApr24h", "totalPledged", "totalBorrowed", "capacityUsed"] as const
+export type PoolKeyStatId = (typeof POOL_KEY_STAT_IDS)[number]
+
+/** `getBorrowPoolDetail.keyStats`. */
+export type PoolKeyStatsSource = {
+  poolTvlUsd: number | null
+  feeApr24hPct: number | null
+  pledgedUsd: number
+  borrowedUsd: number
+  capacityUsedPct: number | null
+  uncapped: boolean
+}
+
+const UNAVAILABLE = "—"
+
+export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "price">, string>> = {
+  poolTvl: "Total value of the tokens in the Uniswap or Aerodrome pool, in USD.",
+  feeApr24h:
+    "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.",
+  totalPledged: "USD value of the LP collateral pledged in this market, across its bands.",
+  totalBorrowed: "USD value of the debt drawn against this market's collateral.",
+  capacityUsed: "Pledged collateral as a share of the market's supply cap.",
+}
+
+const usdOrUnavailable = (value: number | null | undefined) =>
+  value != null && Number.isFinite(value) ? formatCompactUsd(value) : UNAVAILABLE
+
+const pctOrUnavailable = (value: number | null | undefined) =>
+  value != null && Number.isFinite(value) ? formatPct(value, 2) : UNAVAILABLE
+
+/** The six Key Statistics; each figure without a source is "—", an uncapped market's capacity "No cap". */
+export function buildPoolKeyStatistics(price: QuickStat | undefined, source: PoolKeyStatsSource | null | undefined): QuickStat[] {
+  const capacity: QuickStat = source?.uncapped
+    ? { id: "capacityUsed", label: "Capacity Used", value: "No cap", translateValue: true }
+    : source?.capacityUsedPct != null && Number.isFinite(source.capacityUsedPct)
+      ? {
+          id: "capacityUsed",
+          label: "Capacity Used",
+          value: formatPct(source.capacityUsedPct, 2),
+          progressPct: Math.min(100, Math.max(0, source.capacityUsedPct)),
+        }
+      : { id: "capacityUsed", label: "Capacity Used", value: UNAVAILABLE }
+  return [
+    price ?? { id: "price", label: "Price", value: UNAVAILABLE },
+    { id: "poolTvl", label: "Pool TVL", value: usdOrUnavailable(source?.poolTvlUsd) },
+    { id: "feeApr24h", label: "Fee APR (24h)", value: pctOrUnavailable(source?.feeApr24hPct) },
+    { id: "totalPledged", label: "Total Pledged", value: usdOrUnavailable(source?.pledgedUsd) },
+    { id: "totalBorrowed", label: "Total Borrowed", value: usdOrUnavailable(source?.borrowedUsd) },
+    { ...capacity, tooltip: POOL_KEY_STAT_TOOLTIPS.capacityUsed },
+  ].map((stat) =>
+    stat.id !== "price" && !stat.tooltip
+      ? { ...stat, tooltip: POOL_KEY_STAT_TOOLTIPS[stat.id as Exclude<PoolKeyStatId, "price">] }
+      : stat,
+  )
+}

@@ -18,6 +18,7 @@ import { activateReferral } from "../lib/referrals.ts";
 import { addSupplyVolume, awardQuestForLog, supplyUsdOfLog } from "../lib/rewards.ts";
 import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSeriesKey } from "../lib/format.ts";
 import { recordLoopLog, rewindLoopRows } from "../lib/loopIngest.ts";
+import { recordShareLog, rewindShareRows } from "../lib/holders.ts";
 
 /** The integration kind as the web app's balance reader names it (`keccak256` of the protocol tag). */
 export function ammProtocolOf(kind: string | undefined): `0x${string}` {
@@ -254,6 +255,7 @@ export const applyPage = internalMutation({
         if (!found) await ctx.db.insert("accounts", { chainId, ...d.account, blockNumber: r.blockNumber });
       }
       await recordLoopLog(ctx, dep, r, d.log.at);
+      await recordShareLog(ctx, chainId, r, d.log.at);
       for (const c of d.changes) await ctx.db.insert("parameterChanges", { chainId, ...c, at: d.log.at, blockNumber: r.blockNumber, txHash: r.txHash, source: r.kind });
       if (d.listing) await listingEvent(ctx, chainId, d.listing, r.blockNumber);
       if (r.kind === "MarketRegistry.MarketRegistered" && !/^0x0{40}$/.test(String(r.args.pool))) {
@@ -439,6 +441,7 @@ export const rewind = internalMutation({
     for (const c of (await ctx.db.query("parameterChanges").collect()).filter((c) => c.chainId === chainId && later(c.blockNumber))) await ctx.db.delete(c._id);
     for (const a of (await ctx.db.query("accounts").collect()).filter((a) => a.chainId === chainId && later(a.blockNumber))) await ctx.db.delete(a._id);
     await rewindLoopRows(ctx, chainId, throughBlock);
+    await rewindShareRows(ctx, chainId, throughBlock);
     for (const h of (await ctx.db.query("ingestCheckpointHistory").withIndex("by_chain_block", (q) => q.eq("chainId", chainId)).collect()).filter((h) => BigInt(h.throughBlock) > BigInt(throughBlock))) await ctx.db.delete(h._id);
     const cp = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
     if (cp) await ctx.db.patch(cp._id, { throughBlock, throughBlockHash, updatedAt: Date.now() });

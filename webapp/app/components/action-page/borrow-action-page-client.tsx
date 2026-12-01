@@ -67,6 +67,7 @@ import {
 import { parseActionPercentBps, parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
 import { NAV_BACK } from "@/app/components/page-transition"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 export function BorrowActionPageClient({
   kind,
@@ -98,6 +99,7 @@ export function BorrowActionPageClient({
   const { walletId } = useAvanaIdentity()
   useWarmActionWallet(!embedded)
   const session = useBorrowSessionContext()
+  const { t } = useTranslation()
   // The home Swap card starts every action from an unselected ("0") state so the user
   // picks the collateral/position first, rather than auto-picking the first pool.
   const isHomeZeroState =
@@ -413,9 +415,17 @@ export function BorrowActionPageClient({
     return [visuals[0]!.symbol, visuals[1]!.symbol] as const
   }, [kind, marketId, session.state.markets])
 
+  // A page opened on one market (?market=) only offers LP of that market's integration and venue: picking a v3 or
+  // Slipstream position on a Uniswap v4 market can't pledge it.
+  const pinnedSupplyMarketId = kind === "supply" && initialMarketId && !hasInvalidInitialMarket ? initialMarketId : undefined
+  const supplyItems = useMemo(
+    () => (kind === "supply" ? supplySelectItemsForWallet(session, walletId, pinnedSupplyMarketId) : []),
+    [kind, pinnedSupplyMarketId, session, walletId],
+  )
+
   const supplyAssetOptions = useMemo(() => {
     if (kind !== "supply") return undefined
-    const options = supplySelectItemsForWallet(session, walletId).map((item) => {
+    const options = supplyItems.map((item) => {
       const market = session.state.markets[item.id]
       const visuals = market?.display.visuals ?? []
       return {
@@ -426,8 +436,36 @@ export function BorrowActionPageClient({
         sublabel: item.sublabel,
       }
     })
-    return options.length > 1 ? options : undefined
-  }, [kind, session, walletId])
+    // One option is still a choice when it isn't the market already shown (the pinned market holds no LP).
+    return options.length > 1 || (options.length === 1 && options[0]!.id !== marketId) ? options : undefined
+  }, [kind, marketId, session.state.markets, supplyItems])
+
+  // The wallet holds no LP in the shown market: say so in the card ("No Uniswap v4 USDC / USDT positions in this
+  // wallet") instead of an empty amount that can never pledge.
+  const supplyEmptyHint = useMemo(() => {
+    if (!pinnedSupplyMarketId || !isAddress(walletId) || !session.positionsLoaded) return undefined
+    if (supplyItems.some((item) => item.id === marketId)) return undefined
+    const market = session.state.markets[marketId]
+    if (!market) return undefined
+    return t("No {venue} {pair} positions in this wallet")
+      .replace("{venue}", market.display.venue)
+      .replace("{pair}", market.display.name)
+      .replace(/\s+/g, " ")
+  }, [marketId, pinnedSupplyMarketId, session.positionsLoaded, session.state.markets, supplyItems, t, walletId])
+
+  // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, floored to
+  // cents so it never exceeds what the wallet holds).
+  const selectSupplyMarket = useCallback(
+    (id: string) => {
+      const item = supplyItems.find((entry) => entry.id === id)
+      if (!item) return
+      setMarketId(id)
+      const lpUsd = usd6ToNumber(session.state.accounts[walletId]?.walletLpBalancesUsd6[id] ?? 0n)
+      setAmount(lpUsd > 0 ? String(Math.floor(lpUsd * 100) / 100) : "")
+      setStage("configure")
+    },
+    [session.state.accounts, supplyItems, walletId],
+  )
 
   const assetSymbol = useMemo(() => {
     if (kind === "remove" || kind === "supply") {
@@ -850,7 +888,7 @@ export function BorrowActionPageClient({
   const canGoBackToSelect = useMemo(() => {
     if (embedded) return false
     if (kind === "borrow" && !resolvedInitialAsset) return true
-    if (kind === "supply" && !initialMarketId && supplySelectItemsForWallet(session, walletId).length > 1) return true
+    if (kind === "supply" && !initialMarketId && supplyItems.length > 1) return true
     if (kind === "repay" && debtPositions.length > 1 && !initialMarketId && !initialDebtId) return true
     if (kind === "remove" && !initialMarketId && !initialPositionId && selectItems.length > 1) return true
     if (
@@ -871,6 +909,7 @@ export function BorrowActionPageClient({
     resolvedInitialAsset,
     selectItems.length,
     session,
+    supplyItems.length,
     walletId,
   ])
 
@@ -1472,6 +1511,7 @@ export function BorrowActionPageClient({
           inputLabel={kind === "remove" ? "Percentage to remove" : undefined}
           preview={previewUi}
           emptyReason={kind === "repay" && !debtPosition ? "Nothing to repay" : undefined}
+          assetEmptyHint={kind === "supply" ? supplyEmptyHint : undefined}
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display
           // name ("WETH / USDC"), which made the left bubble render pair-initials ("WU") instead
           // of the WETH icon on the Pledge/supply amount card. The pill TEXT keeps the pair
@@ -1512,9 +1552,7 @@ export function BorrowActionPageClient({
               return
             }
             if (kind === "supply") {
-              setMarketId(id)
-              setAmount("")
-              setStage("configure")
+              selectSupplyMarket(id)
               return
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)

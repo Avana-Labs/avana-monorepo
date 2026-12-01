@@ -34,7 +34,7 @@ describe("DetailTransactionTable", () => {
 
   it("renders title without filter pills", () => {
     render(<DetailTransactionTable transactions={[]} kindConfig={LEND_KIND_CONFIG} context={{ assetSymbol: "USDC" }} />)
-    expect(screen.getByRole("heading", { name: "Transactions" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Activity History" })).toBeInTheDocument()
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument()
   })
 

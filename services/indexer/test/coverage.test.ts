@@ -13,9 +13,7 @@ import { registered } from "./harness/run.ts";
 import { v2PoolAbi } from "../src/lib/poolSeries.ts";
 
 /** Events deliberately not handled, by `<Source>.<Event>`. */
-const NOT_INDEXED: Readonly<Record<string, string>> = {
-  "UniswapV4PoolManager.Initialize": "a pool is initialized before any market can list it; the market row carries its tokens",
-};
+const NOT_INDEXED: Readonly<Record<string, string>> = {};
 
 const SOURCES: Readonly<Record<string, Abi>> = {
   ...Object.fromEntries(Object.entries(abis).filter(([name]) => name !== "AaveSpoke" && name !== "AaveHub")),

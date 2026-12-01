@@ -15,7 +15,6 @@ import {
   EMPTY_MARKET_FILTERS,
   activeFilterCount,
   facetCounts,
-  hubFilterOptions,
   type AssetOption,
   type AssetTabId,
   type FacetId,
@@ -498,9 +497,10 @@ export type MarketFiltersBarProps = {
 }
 
 /**
- * Lend / Borrow filter row: [All Chains] | [Hubs] [Markets] [Assets] … [search].
+ * Lend / Borrow filter row: [All Chains] | [Markets] [Assets] … [search]. A chain has one Hub, so the chain
+ * filter covers Hubs.
  * Each pill opens a searchable multi-select panel (portaled, so the horizontally scrolling
- * mobile rail can't clip it). A pill with a selection reads "Hubs (2)" and gains an ×.
+ * mobile rail can't clip it). A pill with a selection reads "Markets (2)" and gains an ×.
  */
 export function MarketFiltersBar({
   items,
@@ -518,11 +518,9 @@ export function MarketFiltersBar({
   const set = (facet: FacetId) => (update: (current: readonly string[]) => string[]) =>
     onChange((current) => ({ ...current, [facet]: update(current[facet]) }))
 
-  const hubOptions = useMemo(() => hubFilterOptions(items), [items])
   const counts = useMemo(
     () => ({
       chains: facetCounts(items, value, "chains"),
-      hubs: facetCounts(items, value, "hubs"),
       markets: facetCounts(items, value, "markets"),
       assets: facetCounts(items, value, "assets"),
     }),
@@ -583,16 +581,6 @@ export function MarketFiltersBar({
         trigger={chainTrigger}
       />
       <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border dark:bg-white/10" />
-      <OptionListFacet
-        facet="hubs"
-        heading={t("Hubs")}
-        searchPlaceholder={t("Search hubs")}
-        options={hubOptions}
-        selected={value.hubs}
-        counts={counts.hubs}
-        onChange={set("hubs")}
-        trigger={facetTrigger("hubs")}
-      />
       <OptionListFacet
         facet="markets"
         heading={t("Markets")}

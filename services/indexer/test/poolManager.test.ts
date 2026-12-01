@@ -9,6 +9,7 @@ import schema from "ponder:schema";
 import { type LogSpec, Run, addr } from "./harness/run.ts";
 import { V2, V3, V4 } from "./harness/manifest.ts";
 import { shareOf } from "../src/lib/donations.ts";
+import { liquidityAmounts } from "../src/lib/v4Tvl.ts";
 
 const MANAGER = addr(0x4444);
 const SPOKE = addr(0xb0);
@@ -215,5 +216,36 @@ describe("pools keyed by identifier", () => {
     const run = new Run();
     await run.deliverAll([...listedLogs(POOL_ID, 1n, 10n), ...listedLogs(POOL_ID, 3n, 12n)]);
     expect(run.store.rows(schema.ammPoolId)).toMatchObject([{ poolId: POOL_ID, listedBlock: 10n }]);
+  });
+
+  it("keeps a hooked pool's held amounts from its Initialize and exports them once listed", async () => {
+    const run = new Run();
+    const price = 79228162514264337593543950336n;
+    const init = (id: `0x${string}`, hooks: `0x${string}`): LogSpec => ({
+      source: "UniswapV4PoolManager",
+      event: "Initialize",
+      args: { id, currency0: addr(0xa0), currency1: addr(0xa1), fee: 0x800000, tickSpacing: 60, hooks, sqrtPriceX96: price, tick: 0 },
+      address: MANAGER,
+      block: 5n,
+      logIndex: 0,
+    });
+    await run.deliverAll([
+      init(POOL_ID, addr(0x80c0)),
+      init(OTHER_ID, `0x${"00".repeat(20)}`),
+      modify(POOL_ID, 6n, 0, 10n ** 18n), // before the listing: counted, not exported
+      ...listedLogs(POOL_ID),
+      swap(POOL_ID, 11n, 0, -1_000n, 990n, 0),
+      modify(OTHER_ID, 11n, 1, 10n ** 18n),
+    ]);
+    const [a0, a1] = liquidityAmounts(price, -60, 60, 10n ** 18n);
+    expect(run.store.rows(schema.v4PoolTvl).map((r) => [r.poolId, r.amount0, r.amount1, r.complete])).toEqual([[POOL_ID, a0 + 1_000n, a1 - 990n, true]]);
+    expect(poolPoints(run)).toMatchObject([{ scopeKey: `1:${POOL_ID}`, values: { tvl0: (a0 + 1_000n).toString(), tvl1: (a1 - 990n).toString() } }]);
+  });
+
+  it("marks a listed pool first seen after its Initialize incomplete and exports no amounts", async () => {
+    const run = new Run();
+    await run.deliverAll([...listedLogs(POOL_ID), modify(POOL_ID, 11n, 0, 10n ** 18n), swap(POOL_ID, 11n, 1, -1_000n, 990n, 0)]);
+    expect(run.store.rows(schema.v4PoolTvl).map((r) => r.complete)).toEqual([false]);
+    expect(poolPoints(run).every((p) => (p.values as Record<string, string>).tvl0 === undefined)).toBe(true);
   });
 });

@@ -18,6 +18,8 @@ export type PortfolioActivityKind =
   | "rebalance"
   | "interest"
   | "liquidation"
+  | "loop"
+  | "deleverage"
 
 export type PortfolioActivityStatus = "confirmed" | "pending" | "failed"
 

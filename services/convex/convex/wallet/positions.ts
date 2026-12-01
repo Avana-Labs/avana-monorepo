@@ -132,8 +132,15 @@ export function borrowAccountRefs(w: World, rows: readonly AccountRow[]) {
     tokenDecimals: m.tokenDecimals,
   }));
   // USD prices of the markets' pool tokens, to value the accounts' uncollected LP fees.
-  const tokenPrices = [...new Map(w.markets.flatMap((m) => m.tokens.map((t) => [`${m.chainId}:${t}`, { chainId: m.chainId, token: t, hub: m.hub }] as const))).values()]
-    .map(({ chainId, token, hub }) => ({ chainId, token, priceUsd8: priceAsset(w, chainId, token, hub)?.priceUsd8 ?? null }))
+  // A token the Hub does not list (WETH, cbBTC) takes the market's own oracle price, as poolPricing does.
+  const tokenPrices = [
+    ...new Map(
+      w.markets.flatMap((m) =>
+        m.tokens.map((t, i) => [`${m.chainId}:${t}`, { chainId: m.chainId, token: t, hub: m.hub, fallback: m.tokenPricesUsd8?.[i] ?? null }] as const),
+      ),
+    ).values(),
+  ]
+    .map(({ chainId, token, hub, fallback }) => ({ chainId, token, priceUsd8: priceAsset(w, chainId, token, hub)?.priceUsd8 ?? fallback }))
     .filter((p) => p.priceUsd8 !== null);
   const spokes = new Set([...rows, ...markets].map((a) => `${a.chainId}:${a.spoke}`));
   const debtReserves = w.reserves

@@ -25,7 +25,6 @@ export function Header() {
   const desktopLinks = personalDesktopHeaderLinks
   const [mounted, setMounted] = useState(false)
   const [showDivider, setShowDivider] = useState(false)
-  const [megaMenuOpen, setMegaMenuOpen] = useState(false)
   const headerRef = useRef<HTMLElement | null>(null)
   const renderMobileBrand = () => <MobileHeaderBrand />
   const renderMobileActions = () => (
@@ -125,7 +124,7 @@ export function Header() {
       ref={headerRef}
       className={cn(
         "sticky top-0 z-40 flex h-14 items-center border-b bg-background text-foreground transition-[border-color] duration-200",
-        mounted && (showDivider || megaMenuOpen) ? "border-border" : "border-transparent",
+        mounted && showDivider ? "border-border" : "border-transparent",
       )}
     >
       <div className="hidden h-full min-w-0 flex-1 lg:block">
@@ -146,7 +145,7 @@ export function Header() {
               </span>
             </Link>
 
-            <HeaderDesktopNavigation isSignedIn={isSignedIn} onOpenChange={setMegaMenuOpen} />
+            <HeaderDesktopNavigation isSignedIn={isSignedIn} />
           </div>
 
           <div className="flex min-w-0 justify-center" data-header-search>

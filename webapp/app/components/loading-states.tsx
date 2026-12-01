@@ -345,7 +345,7 @@ function BorrowPageSkeleton() {
         <div aria-hidden className="h-[5px]" />
         <div className="flex items-center justify-between gap-4 py-[29px]" data-testid="borrow-skeleton-filters">
           <div className="flex min-w-0 gap-2 overflow-hidden">
-            {["w-14", "w-24", "w-24", "w-24", "w-24", "w-24"].map((width, index) => (
+            {["w-28", "w-24", "w-24"].map((width, index) => (
               <Skeleton key={`borrow-filter-${index}`} className={cn("h-10 shrink-0 rounded-full", width)} />
             ))}
           </div>
@@ -465,7 +465,7 @@ function MarketFiltersSkeleton({
   return (
     <div className={cn("flex items-center justify-between gap-4", padded && "py-2.5")} data-testid={testId}>
       <div className="flex min-w-0 gap-2 overflow-hidden">
-        {["w-14", "w-24", "w-24", "w-24", "w-24", "w-24"].map((width, index) => (
+        {["w-28", "w-24", "w-24"].map((width, index) => (
           <Skeleton key={`${testId}-${index}`} className={cn("h-10 shrink-0 rounded-full", width)} />
         ))}
       </div>

@@ -11,21 +11,22 @@ type BrandLogoProps = {
 
 const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
-const HEADER_WORDMARK_PATH = "/avana-wordmark-220.png"
+/** The wordmark drawn at 36px tall (92px wide), with 2x and 3x copies so it stays sharp on high-density screens. */
+const HEADER_WORDMARK_PATH = "/avana-wordmark-h36.png"
+const HEADER_WORDMARK_SRCSET = "/avana-wordmark-h36.png 1x, /avana-wordmark-h72.png 2x, /avana-wordmark-h108.png 3x"
 const SITE_NAME = "Avana"
 
 export function BrandLogo({ mobileOnly = false, className, visibleFrom }: BrandLogoProps) {
   const img = (
     <img
       src={HEADER_WORDMARK_PATH}
-      srcSet={`${HEADER_WORDMARK_PATH} 220w, /avana-wordmark-440.png 440w`}
-      sizes="220px"
+      srcSet={HEADER_WORDMARK_SRCSET}
       alt={`${SITE_NAME} logo`}
-      width={220}
-      height={86}
+      width={92}
+      height={36}
       loading="eager"
       fetchPriority="high"
-      className={mobileOnly ? "h-[56px] w-auto scale-[1.08] origin-left" : "h-[36px] w-auto origin-left"}
+      className={mobileOnly ? "h-[60px] w-auto" : "h-[36px] w-auto"}
     />
   )
   return (
@@ -53,13 +54,14 @@ export function BrandIcon({ className }: BrandIconProps) {
     <span className={cn("inline-flex items-center overflow-hidden", className)}>
       {/* Plain img avoids next/image SSR markup drift in the mobile header. */}
       <img
-        src="/avana-icon-64.png"
+        src="/avana-icon-32.png"
+        srcSet="/avana-icon-32.png 1x, /avana-icon-64.png 2x, /avana-icon-96.png 3x"
         alt="Avana logo"
-        width={58}
-        height={64}
+        width={32}
+        height={32}
         loading="eager"
         fetchPriority="high"
-        className="h-8 w-8 object-cover"
+        className="h-8 w-8"
       />
     </span>
   )

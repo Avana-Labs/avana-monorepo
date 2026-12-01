@@ -306,6 +306,17 @@ function PoolRiskPremiumCell({
   return <span className={cn(TABLE_CELL_NUMERIC)}>{mask(bps != null ? formatRiskPremium(bps) : DASH)}</span>
 }
 
+/**
+ * The metric's text size steps down as its value grows ($1,000,000,000.00 and up), as the action pages' amounts do,
+ * so a large balance stays on one line in its quarter-width cell.
+ */
+export function walletMetricSizeClass(value: string): string {
+  const length = value.length
+  if (length >= 17) return "text-[clamp(0.95rem,1.15vw,1.25rem)]"
+  if (length >= 14) return "text-[clamp(1.1rem,1.4vw,1.55rem)]"
+  return "text-[clamp(1.35rem,1.8vw,1.95rem)]"
+}
+
 function WalletMetric({
   label,
   value,
@@ -326,9 +337,11 @@ function WalletMetric({
       </div>
       <div
         className={cn(
-          "font-data text-[clamp(1.35rem,1.8vw,1.95rem)] font-medium leading-none tracking-[-0.02em]",
+          "truncate font-data font-medium leading-none tracking-[-0.02em]",
+          walletMetricSizeClass(value),
           toneClass,
         )}
+        title={value}
       >
         {value}
       </div>

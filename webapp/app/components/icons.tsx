@@ -58,6 +58,7 @@ import {
   Repeat2 as _Repeat2,
   Rocket as _Rocket,
   Search as _Search,
+  Settings02Icon as _Settings,
   Shield as _Shield,
   ShieldCheck as _ShieldCheck,
   Sparkles as _Sparkles,
@@ -157,6 +158,7 @@ export const Repeat: IconComponent = /*#__PURE__*/ makeIcon(_Repeat)
 export const Repeat2: IconComponent = /*#__PURE__*/ makeIcon(_Repeat2)
 export const Rocket: IconComponent = /*#__PURE__*/ makeIcon(_Rocket)
 export const Search: IconComponent = /*#__PURE__*/ makeIcon(_Search)
+export const Settings: IconComponent = /*#__PURE__*/ makeIcon(_Settings)
 export const Shield: IconComponent = /*#__PURE__*/ makeIcon(_Shield)
 export const ShieldCheck: IconComponent = /*#__PURE__*/ makeIcon(_ShieldCheck)
 export const Sparkles: IconComponent = /*#__PURE__*/ makeIcon(_Sparkles)

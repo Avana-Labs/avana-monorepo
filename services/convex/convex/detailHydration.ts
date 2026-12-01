@@ -9,6 +9,8 @@ import { readAddresses, readAllocationForAsset, readContent, readInterestRateMod
 import { readMarketSnapshot, readRecentTransactions, readSupplyBorrow } from "./markets.ts";
 import { loadDetailWorld } from "./detailWorld.ts";
 import { readPoolBands } from "./lib/poolBands.ts";
+import { readPoolKeyStats } from "./lib/poolKeyStats.ts";
+import { readRiskModuleFactors, withRiskModule } from "./lib/riskModule.ts";
 
 const args = { slug: v.string() };
 
@@ -20,7 +22,7 @@ export const getLendDetail = query({
     return {
       snapshot: await readMarketSnapshot(ctx, w, "lend", slug),
       transactions: await readRecentTransactions(ctx, w, "lend", slug),
-      risk: readRisk(w, "lend", slug),
+      risk: withRiskModule(readRisk(w, "lend", slug), await readRiskModuleFactors(ctx, w, "lend", slug)),
       content: await readContent(ctx, w, "lend", slug),
       riskParameters: readRiskParameters(w, "lend", slug),
       interestRateModel: readInterestRateModel(w, "lend", slug),
@@ -37,12 +39,15 @@ export const getBorrowPoolDetail = query({
   handler: async (ctx, { slug }) => {
     const w = await loadDetailWorld(ctx, "pool", slug);
     const market = await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).unique();
+    const keyStats = w.markets[0] ? await readPoolKeyStats(ctx, w, w.markets[0]) : null;
     return {
       snapshot: await readMarketSnapshot(ctx, w, "pool", slug),
       /** The pool's current price and tick, and per band market its pledged positions, TVL and range (lib/poolBands.ts). */
       bands: market ? await readPoolBands(ctx, market) : null,
+      /** The Key Statistics grid over the pool's band markets: pool TVL, 24 h fee APR, pledged, borrowed, cap used (lib/poolKeyStats.ts). */
+      keyStats,
       transactions: await readRecentTransactions(ctx, w, "pool", slug),
-      risk: await readRiskScored(ctx, w, "pool", slug),
+      risk: withRiskModule(await readRiskScored(ctx, w, "pool", slug), await readRiskModuleFactors(ctx, w, "pool", slug, keyStats)),
       content: await readContent(ctx, w, "pool", slug),
       riskParameters: readRiskParameters(w, "pool", slug),
       poolBorrowables: readPoolBorrowables(w, slug),
@@ -65,7 +70,7 @@ export const getBorrowAssetDetail = query({
       transactions: await readRecentTransactions(ctx, w, "asset", slug),
       allocation,
       allocationRiskParameters: allocation.map((a) => readRiskParameters(w, "pool", a.poolSlug)).filter((p) => p !== null),
-      risk: readRisk(w, "asset", slug),
+      risk: withRiskModule(readRisk(w, "asset", slug), await readRiskModuleFactors(ctx, w, "asset", slug)),
       content: await readContent(ctx, w, "asset", slug),
       riskParameters: readRiskParameters(w, "asset", slug),
       interestRateModel: readInterestRateModel(w, "asset", slug),

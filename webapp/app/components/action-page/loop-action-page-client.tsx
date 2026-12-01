@@ -10,6 +10,7 @@ import {
   mapLoopClosePreviewToActionUi,
   mapLoopDeleveragePreviewToActionUi,
   mapLoopPreviewToActionUi,
+  loopExecutionCostRow,
   LOOP_LARGE_PRICE_DIFFERENCE_PCT,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import { translateLoopMarketLabel } from "@/app/lib/loop-system/market-labels"
@@ -40,11 +41,9 @@ import {
 } from "@/app/lib/loop-system/leverage-limits"
 import { formatActionAmount, formatActionHealthFactor, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
-import {
-  LoopDebtAssetSelector,
-  LoopPriceDifferenceNotice,
-  LoopSlippageControl,
-} from "@/app/components/action-page/loop-action-controls"
+import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
+import { LOOP_DEFAULT_SLIPPAGE_BPS } from "@/app/lib/loop-system/quote"
+import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
 import { useLoopPositionCashflow } from "@/app/lib/loop-system/use-loop-cashflow"
@@ -67,6 +66,9 @@ function shortPositionLabel(position: LoopPosition) {
   const key = BigInt(position.positionKey)
   return key < 1_000_000_000_000n ? `#${key.toString()}` : `${position.positionKey.slice(0, 8)}…`
 }
+
+/** Reviewed rows the receipt's on-chain rows replace. */
+const RECEIPT_REPLACED_METRICS = new Set(["hf", "liquidity-added"])
 
 function receiptMetrics(
   t: (key: string) => string,
@@ -92,11 +94,13 @@ function receiptMetrics(
       label: t("NFT liquidity change"),
       value: `${sign}${magnitude.toLocaleString("en-US")}${liquidityUsd > 0 ? ` (${sign}${formatActionUsd(liquidityUsd)})` : ""}`,
       tone: units < 0n ? "default" : "positive",
+      priority: "detail",
     },
     {
       id: "final-debt",
       label: t("Final debt"),
       value: formatActionAmount(Number(totals.finalDebt) / 10 ** market.debt.decimals, market.debt.symbol, 6),
+      priority: "detail",
     },
     { id: "hf", label: t("Health factor"), value: formatActionHealthFactor(healthFactor) },
   ]
@@ -481,7 +485,14 @@ export function LoopActionPageClient({
                 .replace("{leverage}", target.toFixed(2)),
         receiptHash: result.hash || null,
         receiptChainId: result.chainId,
-        metrics: [...receiptMetrics(t, result, market, position), ...reviewedUi.metrics],
+        metrics: [
+          ...receiptMetrics(t, result, market, position),
+          // The on-chain rows replace the reviewed health factor and liquidity added; the receipt states the fee the
+          // batch actually sent in its own row, so the reviewed "Costs" row becomes the execution cost alone.
+          ...reviewedUi.metrics.flatMap((row) =>
+            RECEIPT_REPLACED_METRICS.has(row.id) ? [] : row.id === "costs" ? [loopExecutionCostRow(quote, t)] : [row],
+          ),
+        ],
         href: dashboardHrefForProduct("loop"),
         primaryCtaLabel: successDashboardCtaLabel("loop"),
         preview: reviewedUi,
@@ -578,8 +589,8 @@ export function LoopActionPageClient({
   const collateralValue = position ? position.collateralValueUsd.toFixed(2).replace(/\.?0+$/, "") : ""
   const collateralUsdLabel = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : undefined
   const leverageLabel = kind === "deleverage" ? t("Target leverage") : t("Leverage")
-  // Under the amount: the debt asset (one of the pool's two tokens), the max slippage and, for a large price
-  // difference, the acknowledgement the review needs.
+  // Under the amount: the debt asset (one of the pool's two tokens) and, for a large price difference, the
+  // acknowledgement the review needs. The max slippage sits in the settings gear at the top of the panel.
   const controls =
     market && position ? (
       <div className="mt-3 space-y-3" data-testid="loop-controls">
@@ -592,7 +603,6 @@ export function LoopActionPageClient({
             setHasUserInput(kind !== "deleverage")
           }}
         />
-        {kind !== "close" ? <LoopSlippageControl valueBps={slippageBps} onChange={setSlippageBps} /> : null}
         {largePriceDifference && quote?.trade ? (
           <LoopPriceDifferenceNotice
             differencePct={quote.trade.priceDifferencePct}
@@ -655,6 +665,17 @@ export function LoopActionPageClient({
       ) : null}
 
       {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
+
+      {/* The settings gear (max slippage) on the panel's header line, as Uniswap places it; Close has no setting. */}
+      {kind !== "close" && isConfigureVisibleStage(stage) && market && position ? (
+        <ActionPanelHeaderControls>
+          <ActionSettingsPopover
+            slippageBps={slippageBps}
+            autoSlippageBps={LOOP_DEFAULT_SLIPPAGE_BPS}
+            onSlippageChange={setSlippageBps}
+          />
+        </ActionPanelHeaderControls>
+      ) : null}
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage

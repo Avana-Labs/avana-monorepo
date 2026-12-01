@@ -195,13 +195,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link
           rel="preload"
           as="image"
-          href="/avana-wordmark-220.png"
-          imageSrcSet="/avana-wordmark-220.png 220w, /avana-wordmark-440.png 440w"
-          imageSizes="220px"
+          href="/avana-wordmark-h36.png"
+          imageSrcSet="/avana-wordmark-h36.png 1x, /avana-wordmark-h72.png 2x, /avana-wordmark-h108.png 3x"
           fetchPriority="high"
           media="(min-width: 1280px)"
         />
-        <link rel="preload" as="image" href="/avana-icon-64.png" />
+        <link rel="preload" as="image" href="/avana-icon-32.png" imageSrcSet="/avana-icon-32.png 1x, /avana-icon-64.png 2x, /avana-icon-96.png 3x" />
         {/* Inline so theme/color-scheme apply before first paint — external src added a
             network hop and could shift scrollbar-gutter when overlays open. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} suppressHydrationWarning />
