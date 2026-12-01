@@ -1690,7 +1690,6 @@ const dict: TranslationDictionary = {
   "Your wallet is funded.": "你的钱包已注资。",
   "seats already claimed.": "个席位已被领取。",
   "We can't reach Avana right now.": "我们暂时无法连接到 Avana。",
-  "Featured": "精选",
   "Previous featured": "上一个精选",
   "Next featured": "下一个精选",
   "Earn": "赚取",

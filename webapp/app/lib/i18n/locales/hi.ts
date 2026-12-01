@@ -1667,7 +1667,6 @@ const dict: TranslationDictionary = {
   "Your wallet is funded.": "आपका वॉलेट फ़ंड हो गया है।",
   "seats already claimed.": "सीटें पहले ही क्लेम हो चुकी हैं।",
   "We can't reach Avana right now.": "हम अभी Avana तक नहीं पहुँच पा रहे हैं।",
-  "Featured": "चुनिंदा",
   "Previous featured": "पिछला चुनिंदा",
   "Next featured": "अगला चुनिंदा",
   "Earn": "कमाएं",

@@ -1732,7 +1732,6 @@ const dict: TranslationDictionary = {
   "Your wallet is funded.": "Votre portefeuille est approvisionné.",
   "seats already claimed.": "places déjà réservées.",
   "We can't reach Avana right now.": "Nous ne parvenons pas à joindre Avana pour le moment.",
-  "Featured": "En vedette",
   "Previous featured": "Élément vedette précédent",
   "Next featured": "Élément vedette suivant",
   "Earn": "Gagner",
