@@ -24,6 +24,8 @@ import {
 } from "@/app/lib/settings/app-settings"
 import { useHydrated, useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
+import type { Address } from "viem"
+import { RouterApprovals } from "./router-approvals"
 
 /** Labels picked by lookup, so every key handed to `t()` is a literal. */
 const THEME_LABELS: Record<Theme, string> = { light: "Light", dark: "Dark", system: "System" }
@@ -32,6 +34,12 @@ const MODEL_LABELS: Record<AskAiModel, string> = { auto: "Auto", fast: "Fast", t
 const AUTO_LABEL = MODEL_LABELS.auto
 /** Connectors Ask AI will gain; listed so users can see where it is going, not switches until they exist. */
 const PROPOSED_CONNECTORS = ["My positions", "Uniswap pools", "CoW orders", "Governance"] as const
+
+/** The revoke list of old router approvals, for a signed-in wallet only. */
+function SignedInRouterApprovals() {
+  const { authedWallet, isSignedIn } = useSiweAuth()
+  return isSignedIn && authedWallet ? <RouterApprovals wallet={authedWallet as Address} /> : null
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -348,6 +356,7 @@ export function SettingsSections() {
           checked={settings.oneApprovalPerToken}
           onChange={(oneApprovalPerToken) => setAppSettings({ oneApprovalPerToken })}
         />
+        {settings.oneApprovalPerToken ? null : <SignedInRouterApprovals />}
       </Section>
 
       <Section title={t("Alerts")}>
