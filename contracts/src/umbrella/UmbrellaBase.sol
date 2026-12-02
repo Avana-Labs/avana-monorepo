@@ -22,6 +22,9 @@ abstract contract UmbrellaBase is Initializable, AccessControlUpgradeable, IUmbr
     /// @notice Sets offsets and schedules escrow withdrawals; separate from `DEFAULT_ADMIN_ROLE`, so routine funding
     /// does not need the role that configures slashing.
     bytes32 public constant OFFSET_MANAGER_ROLE = keccak256("OFFSET_MANAGER_ROLE");
+    /// @notice Reserves the deficit a liquidation's cover pays for (`reserveDeficit`): the LiquidationModule only. Not
+    /// granted at initialization.
+    bytes32 public constant DEFICIT_RESERVER_ROLE = keccak256("DEFICIT_RESERVER_ROLE");
 
     /// @notice Notice before stakers' exposure grows: longer than the 20-day cooldown plus 2-day unstake window.
     uint256 public constant COVERAGE_NOTICE = 22 days;

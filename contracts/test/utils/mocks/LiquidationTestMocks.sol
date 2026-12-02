@@ -195,12 +195,14 @@ contract DeficitTestHub {
     }
 }
 
-/// @notice An Umbrella stand-in that records `settle`, or reverts, or burns all the gas it is given.
+/// @notice An Umbrella stand-in that records `reserveDeficit` and `settle` (and their order), or reverts, or burns all
+/// the gas it is given; `RevertReserve` refuses reservations only.
 contract DeficitTestSettler {
     enum Mode {
         Record,
         Revert,
-        BurnGas
+        BurnGas,
+        RevertReserve
     }
 
     Mode public mode;
@@ -209,6 +211,25 @@ contract DeficitTestSettler {
     uint256 public lastAssetId;
     address public lastSpoke;
     uint256 public gasReceived;
+    uint256 public reserveCalls;
+    uint256 public lastReserved;
+    /// @notice Order of the last calls: each records the next sequence number.
+    uint256 public sequence;
+    uint256 public reserveSequence;
+    uint256 public settleSequence;
+
+    function reserveDeficit(
+        address,
+        uint256,
+        address,
+        uint256 amount
+    ) external returns (uint256) {
+        if (mode == Mode.RevertReserve || mode == Mode.Revert) revert("reserve failed");
+        ++reserveCalls;
+        lastReserved = amount;
+        reserveSequence = ++sequence;
+        return amount;
+    }
 
     function setMode(
         Mode m
@@ -227,6 +248,7 @@ contract DeficitTestSettler {
             while (true) {}
         }
         ++calls;
+        settleSequence = ++sequence;
         (lastHub, lastAssetId, lastSpoke) = (hub, assetId, spoke);
     }
 }

@@ -12,6 +12,7 @@ import {ILiquidationModule} from "../../src/interfaces/ILiquidationModule.sol";
 import {INfpmPositions} from "../../src/interfaces/INfpmPositions.sol";
 import {ClTickMath} from "../../src/libraries/ClTickMath.sol";
 import {LiquidationMath} from "../../src/libraries/LiquidationMath.sol";
+import {IAvanaUmbrella} from "../../src/umbrella/interfaces/IAvanaUmbrella.sol";
 import {IUmbrellaConfigurationV4} from "../../src/umbrella/interfaces/IUmbrellaConfigurationV4.sol";
 import {AaveV4MarketTestBase} from "../utils/AaveV4MarketTestBase.sol";
 import {HubSpokeConfig, IHubConfiguratorCalls} from "./VaultToken.AaveV4.integration.t.sol";
@@ -331,6 +332,95 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         assertGt(payout[0], 0);
         assertEq(token.balanceOf(dave), 0);
         assertApproxEqAbs(debt.balanceOf(dave), stake - (loss - offset) + payout[0], 1e15, "principal less the slash");
+    }
+
+    /// @notice Bug hunted (security review S-02): stakers are slashed for a deficit the borrower's leftover liquidity
+    /// already paid the Avana Deficits Offset wallet for. On the real Hub and stake token, a reservation made before
+    /// the settlement must keep that part from stakers (slashed only beyond the escrow and the reservation), and the
+    /// wallet's cover must eliminate it. The LiquidationModule's own reservation call, worth the cover it paid, is
+    /// `LiquidationModule.Settlement.unit.t.sol`'s: this fixture's full-range market leaves no leftover (a full-range
+    /// position is worth exactly its credit at every oracle price).
+    function test_reservedDeficitPaysBeforeStakers() public {
+        Reserved memory l = _reservedDeficit();
+        assertEq(l.umbrella.getPendingDeficit(aave.hub, l.assetId, aave.cdpSpoke), l.amount, "only it waits");
+        assertApproxEqAbs(_deficit(), l.amount, 1, "the reserved deficit is left for the wallet");
+        assertApproxEqAbs(
+            l.stakedBefore - l.shares.convertToAssets(l.token.totalAssets()),
+            l.loss - l.offset - l.amount,
+            3,
+            "stakers pay only beyond the escrow and the reservation"
+        );
+
+        // The wallet covers the reserved deficit within the window.
+        debt.mint(l.collector, 2 * l.amount);
+        vm.startPrank(l.collector);
+        debt.approve(address(l.umbrella), 2 * l.amount);
+        l.umbrella.coverPendingDeficit(aave.hub, l.assetId, aave.cdpSpoke, l.amount);
+        vm.stopPrank();
+        assertEq(l.umbrella.getDeficitReservation(aave.hub, l.assetId, aave.cdpSpoke).amount, 0, "covered");
+        assertEq(l.umbrella.getPendingDeficit(aave.hub, l.assetId, aave.cdpSpoke), 0);
+        assertEq(_deficit(), 0, "nothing left on the Hub");
+    }
+
+    /// @notice Bug hunted: a reservation the wallet never covers shields stakers forever. Once the window has passed it
+    /// lapses, and the next settlement slashes stakers for it and clears the Hub.
+    function test_reservationLapses_thenTheSettlementSlashesForIt() public {
+        Reserved memory l = _reservedDeficit();
+        IAvanaUmbrella.DeficitReservation memory r =
+            l.umbrella.getDeficitReservation(aave.hub, l.assetId, aave.cdpSpoke);
+        vm.warp(r.expiresAt - 1);
+        l.umbrella.settle(aave.hub, l.assetId, aave.cdpSpoke);
+        assertEq(l.umbrella.getDeficitReservation(aave.hub, l.assetId, aave.cdpSpoke).amount, l.amount, "not yet");
+        assertApproxEqAbs(_deficit(), l.amount, 1, "still reserved");
+
+        vm.warp(r.expiresAt);
+        uint256 staked = l.shares.convertToAssets(l.token.totalAssets());
+        l.umbrella.settle(aave.hub, l.assetId, aave.cdpSpoke);
+        assertEq(l.umbrella.getDeficitReservation(aave.hub, l.assetId, aave.cdpSpoke).amount, 0, "lapsed");
+        assertEq(l.umbrella.getPendingDeficit(aave.hub, l.assetId, aave.cdpSpoke), 0, "settled, not pending");
+        assertEq(_deficit(), 0, "nothing left on the Hub");
+        assertApproxEqAbs(
+            staked - l.shares.convertToAssets(l.token.totalAssets()), l.amount, 3, "stakers pay the lapsed reservation"
+        );
+    }
+
+    /// @dev What `_reservedDeficit` leaves for the checks.
+    struct Reserved {
+        IAvanaUmbrella umbrella;
+        UmbrellaStakeToken token;
+        IERC4626 shares;
+        address collector;
+        uint256 assetId;
+        uint256 offset;
+        uint256 stakedBefore;
+        uint256 loss;
+        uint256 amount;
+    }
+
+    /// @dev An Umbrella with a 100 escrowed offset and 10,000 staked; a liquidation that empties an account with a
+    /// deficit (no settler set, so it stays on the Hub); then a third of the deficit beyond the escrow reserved, as the
+    /// LiquidationModule does for a cover worth that much, and the settlement.
+    function _reservedDeficit() internal returns (Reserved memory l) {
+        l.collector = makeAddr("slash collector");
+        l.assetId = _debtAssetId();
+        l.offset = 100e18;
+        UmbrellaDeployment.Stack memory stack;
+        (stack, l.token, l.shares) = _deployUmbrella(l.collector, l.offset, 10_000e18);
+        l.umbrella = IAvanaUmbrella(address(stack.umbrella));
+        stack.umbrella.grantRole(stack.umbrella.DEFICIT_RESERVER_ROLE(), address(this));
+        l.stakedBefore = l.shares.convertToAssets(l.token.totalAssets());
+
+        (, address account) = _unhealthy(SIZE, 1500e18, 0.5e8);
+        uint256 owed = spoke.getUserTotalDebt(debtReserveId, account);
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        assertEq(spoke.getUserTotalDebt(debtReserveId, account), 0, "the rest became a deficit");
+        l.loss = owed - r.debtRepaid;
+        assertGt(l.loss, l.offset, "the loss reaches past the escrow");
+
+        uint256 ask = (l.loss - l.offset) / 3;
+        l.amount = l.umbrella.reserveDeficit(aave.hub, l.assetId, aave.cdpSpoke, ask);
+        assertEq(l.amount, ask, "reserved in full");
+        l.umbrella.settle(aave.hub, l.assetId, aave.cdpSpoke);
     }
 
     function _deployUmbrella(

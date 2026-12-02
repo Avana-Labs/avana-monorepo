@@ -14,6 +14,16 @@ interface IDeficitSettler {
         address spoke
     ) external view returns (bool);
 
+    /// @notice Reserves up to `amount` of the Spoke's deficit that stakers could be slashed for, after the liquidation
+    /// paid the borrower's leftover liquidity worth it to the fee recipient (AvanaUmbrella: `DEFICIT_RESERVER_ROLE`).
+    /// @return reserved The deficit reserved.
+    function reserveDeficit(
+        address hub,
+        uint256 assetId,
+        address spoke,
+        uint256 amount
+    ) external returns (uint256 reserved);
+
     /// @notice Covers the Spoke's offset deficit from escrow, then slashes and settles the rest. Return data ignored.
     function settle(
         address hub,

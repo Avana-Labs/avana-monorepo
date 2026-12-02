@@ -40,7 +40,7 @@ These rules are the same on every network. Bounds are enforced on-chain unless t
 | Parameter | Value | Bounds | Description | Source |
 | --- | --- | --- | --- | --- |
 | `checkBorrow` | — | — | A borrow needs an approved debt reserve and a registered keeper. Aave checks caps, liquidity and account health. | `RiskModule.sol` `checkBorrow` |
-| Liquidation fee recipient override | The default fee recipient | Per CDP Spoke and debt reserve | Governance may direct the existing bonus share to the Avana Deficits Offset. Clearing it restores the default. | `RiskModule.sol` `setLiquidationFeeRecipient` |
+| Liquidation fee recipient override | The default fee recipient | Per CDP Spoke and debt reserve | Governance may direct the existing bonus share to the Avana Deficits Offset. Clearing it restores the default. A reserve with a deficit settler must keep a recipient: the clearing is refused when no default is set, and so is clearing the default while such a reserve relies on it (remove the settler first). | `RiskModule.sol` `setLiquidationFeeRecipient` |
 | `feeShareBps` | Set by governance | 0–5,000 bps (`MAX_FEE_SHARE_BPS`) | Avana's share of each liquidation's bonus, paid to `feeRecipient` in the seized pool tokens. | `RiskModule.sol` `setFee`, `LiquidationMath.sol` `feeUnits` |
 | `feeRecipient` | Avana treasury | Non-zero address | Receives the fee share; set with the share by `setFee`. | `RiskModule.sol` `setFee` |
 | `MAX_KEEPERS` | 16 | — | Most keepers one RiskModule registers. Borrowing stops while none is; liquidation is open to anyone. | `RiskModule.sol` |

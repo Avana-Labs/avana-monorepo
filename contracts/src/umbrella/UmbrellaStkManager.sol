@@ -3,7 +3,6 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
-import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {EnumerableSet} from "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 
 import {
@@ -12,9 +11,9 @@ import {
 
 import {IUmbrellaStkManager} from "./interfaces/IUmbrellaStkManager.sol";
 
-import {UmbrellaBase} from "./UmbrellaBase.sol";
-
 import {IUmbrellaStakeTokenCalls} from "../dependencies/aave-umbrella/IUmbrellaStakeTokenCalls.sol";
+import {UmbrellaBase} from "./UmbrellaBase.sol";
+import {UmbrellaStakeTokenLogic} from "./libraries/UmbrellaStakeTokenLogic.sol";
 
 /**
  * @title UmbrellaStkManager
@@ -188,31 +187,17 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
     }
 
     // Run once per entry of governance's batch (or a view's list); a failed check reverts the whole call. The calls
-    // before the event are to Avana's TransparentProxyFactory and the new stake token, inside a DEFAULT_ADMIN_ROLE call.
-    // forge-lint: disable-start(calls-loop, require-revert-in-loop, reentrancy-events)
+    // before the event are to Avana's TransparentProxyFactory and the new stake token (through UmbrellaStakeTokenLogic),
+    // inside a DEFAULT_ADMIN_ROLE call.
+    // forge-lint: disable-start(calls-loop, reentrancy-events)
     function _createStakeToken(
         StakeTokenSetup calldata stakeSetup
     ) internal returns (address) {
-        require(stakeSetup.underlying != address(0), ZeroAddress());
-
-        (string memory name, string memory symbol) = _getStakeNameAndSymbol(stakeSetup.underlying, stakeSetup.suffix);
-
-        bytes memory creationData =
-            _getCreationData(stakeSetup.underlying, name, symbol, stakeSetup.cooldown, stakeSetup.unstakeWindow);
-
-        address umbrellaStakeToken = TRANSPARENT_PROXY_FACTORY()
-            .predictCreateDeterministic(UMBRELLA_STAKE_TOKEN_IMPL(), SUPER_ADMIN(), creationData, "");
-
-        if (umbrellaStakeToken.code.length == 0) {
-            // name and symbol inside creation data is considered as unique, so using different salts is excess
-            // if for some reason we want to create different tokens with the same name and symbol, then we can use different `cooldown` and `unstakeWindow`
-            // The address was predicted just above; the returned one is the same.
-            // forge-lint: disable-start(unused-return)
-            TRANSPARENT_PROXY_FACTORY()
-                .createDeterministic(UMBRELLA_STAKE_TOKEN_IMPL(), SUPER_ADMIN(), creationData, "");
-            // forge-lint: disable-end(unused-return)
-        }
-
+        (address umbrellaStakeToken, string memory name, string memory symbol) = UmbrellaStakeTokenLogic.deploy(
+            TRANSPARENT_PROXY_FACTORY(), UMBRELLA_STAKE_TOKEN_IMPL(), SUPER_ADMIN(), stakeSetup
+        );
+        // The set is keyed on the token address; adding one already listed changes nothing.
+        // forge-lint: disable-next-line(unused-return)
         _getUmbrellaStkManagerStorage().stakeTokens.add(umbrellaStakeToken);
 
         emit UmbrellaStakeTokenCreated(umbrellaStakeToken, stakeSetup.underlying, name, symbol);
@@ -223,49 +208,12 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
     function _predictStakeTokenAddress(
         StakeTokenSetup calldata stakeSetup
     ) internal view returns (address) {
-        require(stakeSetup.underlying != address(0), ZeroAddress());
-
-        (string memory name, string memory symbol) = _getStakeNameAndSymbol(stakeSetup.underlying, stakeSetup.suffix);
-
-        bytes memory creationData =
-            _getCreationData(stakeSetup.underlying, name, symbol, stakeSetup.cooldown, stakeSetup.unstakeWindow);
-
-        return TRANSPARENT_PROXY_FACTORY()
-            .predictCreateDeterministic(UMBRELLA_STAKE_TOKEN_IMPL(), SUPER_ADMIN(), creationData, "");
-    }
-
-    function _getStakeNameAndSymbol(
-        address underlying,
-        string calldata suffix
-    ) internal view returns (string memory, string memory) {
-        bool isSuffixNotEmpty = bytes(suffix).length > 0;
-
-        // `Umbrella Stake + name + suffix` or `Umbrella Stake + name`
-        string memory name = string.concat(
-            "Umbrella Stake ", IERC20Metadata(underlying).name(), isSuffixNotEmpty ? string.concat(" ", suffix) : ""
-        );
-
-        // `stk+symbol+.+suffix` or `stk+symbol`
-        string memory symbol = string.concat(
-            "stk", IERC20Metadata(underlying).symbol(), isSuffixNotEmpty ? string.concat(".", suffix) : ""
-        );
-
-        return (name, symbol);
-    }
-
-    // forge-lint: disable-end(calls-loop, require-revert-in-loop, reentrancy-events)
-
-    function _getCreationData(
-        address underlying,
-        string memory name,
-        string memory symbol,
-        uint256 cooldown,
-        uint256 unstakeWindow
-    ) internal view returns (bytes memory) {
-        return abi.encodeCall(
-            IUmbrellaStakeTokenCalls.initialize, (underlying, name, symbol, address(this), cooldown, unstakeWindow)
+        return UmbrellaStakeTokenLogic.predict(
+            TRANSPARENT_PROXY_FACTORY(), UMBRELLA_STAKE_TOKEN_IMPL(), SUPER_ADMIN(), stakeSetup
         );
     }
+
+    // forge-lint: disable-end(calls-loop, reentrancy-events)
 
     function _isUmbrellaStkToken(
         address umbrellaStake

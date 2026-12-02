@@ -226,13 +226,38 @@ contract LPVaultUniswapV3IntegrationTest is ClPoolFixture, AmmParityChecks {
     function test_unwind_sendsBothTokensToTheLiquidator() public {
         (bytes32 key,) = _mintPosition(-1200, 1200);
         uint128 c0 = _pledge(key);
+        uint128 l0 = vault.getPosition(key).liquidity;
         vm.prank(liquidator);
         (uint128 liquidity, uint128 creditRemoved, uint256 a0, uint256 a1) = vault.unwind(key, c0 / 2, 0, 0, recipient);
         assertGt(liquidity, 0);
-        assertGe(creditRemoved, c0 / 2);
+        // The liquidity is rounded down and kept back until what is left still backs the rest (security review S-01),
+        // so the unwind never removes more credit than asked.
+        assertLe(creditRemoved, c0 / 2, "never more credit than asked");
+        // It falls short by at most one liquidity unit's worth of credit (the rounding down) plus the floor credit's
+        // rounding of each token amount of what is left (a few units).
+        assertGe(uint256(creditRemoved) + c0 / l0 + 1 + 10, c0 / 2, "short by rounding only");
         assertEq(t0.balanceOf(recipient), a0);
         assertEq(t1.balanceOf(recipient), a1);
         assertGt(a0 + a1, 0);
+    }
+
+    /// @notice The cold cost of a partial unwind on Uniswap v3 (Slipstream runs the same NfpmLPVault path). Bug hunted:
+    /// an unwind that needs more than half of the LiquidationModule's `COVER_GAS` (1,000,000) per deficit-cover step.
+    function test_unwindGas_coldPartial() public {
+        (bytes32 key,) = _mintPosition(-1200, 1200);
+        uint128 c0 = _pledge(key);
+        vm.cool(address(vault));
+        vm.cool(address(nfpm));
+        vm.cool(address(pool));
+        vm.cool(address(t0));
+        vm.cool(address(t1));
+        vm.cool(recipient);
+        uint256 g = gasleft();
+        vm.prank(liquidator);
+        vault.unwind(key, c0 / 3, 0, 0, recipient);
+        uint256 used = g - gasleft();
+        emit log_named_uint("gas: cold partial unwind, Uniswap v3", used);
+        assertLt(used, 400_000);
     }
 
     function test_fees_viewMatchesCollectOnSeveralPositions() public {

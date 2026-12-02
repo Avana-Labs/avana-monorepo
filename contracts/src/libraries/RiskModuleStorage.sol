@@ -29,5 +29,8 @@ abstract contract RiskModuleStorage {
     address internal _feeRecipient;
     mapping(address spoke => mapping(uint256 debtReserveId => address)) internal _liquidationFeeRecipients;
     mapping(address spoke => mapping(uint256 debtReserveId => address)) internal _deficitSettlers;
+    /// @dev Debt reserves with a deficit settler whose fee goes to the default recipient: while any exists, the default
+    /// recipient cannot be cleared.
+    uint256 internal _settledOnDefaultRecipient;
     // forge-lint: disable-end(unused-state-variables)
 }

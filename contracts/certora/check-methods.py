@@ -105,6 +105,9 @@ INTERNAL_SUMMARIES = {
     "LPPriceMath.amounts": OVER_APPROXIMATION,
     "LiquidationMath.value": OVER_APPROXIMATION,
     "LiquidationMath.capacity": OVER_APPROXIMATION,
+    # floor(units · credit / cap), at most the units and the credit when both are at most the cap (LiquidationMath.spec
+    # unwindCreditAtMostSeizedUnits); the model drops cap == 0, where the library's mulDiv reverts.
+    "LiquidationMath.creditFor": "LiquidationMath.spec",
     "LiquidationMath.excessRatio": OVER_APPROXIMATION,
     # The deficit cover's size and its plan's rounding up, NONDET for the same reason (same header).
     "LiquidationMath.debtValue": OVER_APPROXIMATION,

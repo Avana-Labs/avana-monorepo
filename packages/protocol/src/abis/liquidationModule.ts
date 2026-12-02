@@ -5,6 +5,19 @@
 export const liquidationModuleAbi = [
   {
     "type": "function",
+    "name": "COVER_GAS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "LP_VAULT",
     "inputs": [],
     "outputs": [
@@ -268,6 +281,37 @@ export const liquidationModuleAbi = [
   },
   {
     "type": "event",
+    "name": "DeficitReservationFailed",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "debtReserveId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "settler",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "DeficitSettlementFailed",
     "inputs": [
       {
@@ -439,6 +483,43 @@ export const liquidationModuleAbi = [
     "anonymous": false
   },
   {
+    "type": "event",
+    "name": "RemainderRefused",
+    "inputs": [
+      {
+        "name": "account",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "marketId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "recipient",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "positionKey",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "credit",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
     "type": "error",
     "name": "BelowMinimum",
     "inputs": [
@@ -454,6 +535,17 @@ export const liquidationModuleAbi = [
       },
       {
         "name": "minimum",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "InsufficientCoverGas",
+    "inputs": [
+      {
+        "name": "required",
         "type": "uint256",
         "internalType": "uint256"
       }

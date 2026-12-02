@@ -101,4 +101,4 @@ ponder.on("FlashloanRepay:RepaidWithCollateral", async ({ event, context }) => {
     .onConflictDoNothing();
 });
 
-logOnly("LiquidationModule", ["DeficitSettlementFailed", "RemainderPaid"]);
+logOnly("LiquidationModule", ["DeficitSettlementFailed", "DeficitReservationFailed", "RemainderPaid", "RemainderRefused"]);

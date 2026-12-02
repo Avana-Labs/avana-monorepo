@@ -131,6 +131,57 @@ library AvanaUmbrellaLogic {
         eliminated = true;
     }
 
+    /// @notice Checks a scheduled escrow withdrawal of `amount` against the Umbrella's state, read through its own views:
+    /// no covered Spoke still owed part of its offset (`OffsetDeficitOutstanding`), the escrow holds `amount`
+    /// (`InsufficientFunds`), and the offsets left stay within the escrow left (`OffsetExceedsEscrow`).
+    function checkOffsetWithdrawal(
+        address hub,
+        uint256 assetId,
+        uint256 amount
+    ) external view {
+        IAvanaUmbrella umbrella = IAvanaUmbrella(address(this));
+        address[] memory spokes = umbrella.getCoveredSpokes(hub, assetId);
+        // One covered Spoke still owed its offset blocks the whole withdrawal, as intended; the Spokes of one hub
+        // asset are a set governance bounds.
+        // forge-lint: disable-start(calls-loop, require-revert-in-loop)
+        for (uint256 i; i < spokes.length; ++i) {
+            uint256 open = _spokeDeficit(hub, assetId, spokes[i])
+                .zeroFloorSub(umbrella.getPendingDeficit(hub, assetId, spokes[i]));
+            uint256 offset = umbrella.getDeficitOffset(hub, assetId, spokes[i]);
+            uint256 owed = offset < open ? offset : open;
+            require(owed == 0, IAvanaUmbrella.OffsetDeficitOutstanding(spokes[i], owed));
+        }
+        // forge-lint: disable-end(calls-loop, require-revert-in-loop)
+        uint256 escrow = umbrella.getEscrowAssets(hub, assetId);
+        require(amount <= escrow, IAvanaUmbrella.InsufficientFunds(amount, escrow));
+        uint256 total = umbrella.getTotalDeficitOffset(hub, assetId);
+        require(total <= escrow - amount, IAvanaUmbrella.OffsetExceedsEscrow(total, escrow - amount));
+    }
+
+    /// @notice The part of a Spoke's deficit stakers could be slashed for: neither offset nor pending.
+    function openDeficit(
+        address hub,
+        uint256 assetId,
+        address spoke
+    ) external view returns (uint256) {
+        IAvanaUmbrella umbrella = IAvanaUmbrella(address(this));
+        return _spokeDeficit(hub, assetId, spoke)
+            .zeroFloorSub(
+                umbrella.getDeficitOffset(hub, assetId, spoke) + umbrella.getPendingDeficit(hub, assetId, spoke)
+            );
+    }
+
+    /// @dev The Spoke's deficit at the `Hub`, in asset units rounded up (UmbrellaConfigurationV4._getSpokeDeficit).
+    function _spokeDeficit(
+        address hub,
+        uint256 assetId,
+        address spoke
+    ) private view returns (uint256) {
+        // Read once per covered Spoke of one hub asset in checkOffsetWithdrawal, a set governance bounds.
+        // forge-lint: disable-next-line(calls-loop)
+        return IAaveV4Hub(hub).getSpokeDeficitRay(assetId, spoke).fromRayUp();
+    }
+
     /// @notice The underlying the `Hub` must receive so `add()` mints at least the shares eliminating `amount` burns:
     /// `eliminateDeficit` rounds the shares it burns up, `add` rounds the shares it mints down.
     function paymentFor(

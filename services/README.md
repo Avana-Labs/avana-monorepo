@@ -168,6 +168,7 @@ The signal list below is what the keeper and the app are built against. The pagi
 | M-36 | Band edge: a Custom range market's pool tick against its band (fixed for life) | within 10 % of the band's width from an edge | outside the band | risk service providers, guardians | P-03 |
 | M-37 | Depeg above 1 % on a Stable or Correlated pair: the pool price against the LPOracle's fair price, or a Stable token's Chainlink price below $0.99. Response: freeze the market's vault-token reserve | depegged and already frozen | depegged while the reserve is open | Emergency Guardian, guardians, risk service providers | P-03 |
 | M-38 | A LiquidationBot inventory sale (the CoW order selling a direct liquidation's pool tokens back to the debt asset) that could not be placed, expired or was cancelled | every | — | keeper on-call, Avana Labs | P-08 |
+| M-39 | A deficit's cover kept from the Umbrella: `LiquidationModule.RemainderRefused` (the fee recipient refused the borrower's leftover, so stakers cover that deficit and the leftover stays pledged until governance points the reserve's fee recipient elsewhere) or `DeficitReservationFailed` (the Umbrella refused to reserve what the cover paid for) | — | every | governance, Avana Labs | P-09 |
 
 Rules:
 

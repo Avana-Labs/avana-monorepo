@@ -78,6 +78,8 @@ interface ILiquidationModule {
     error NotAccountAdapter(address account, uint256 marketId, address caller);
     /// @notice A liquidation that records a deficit with an Umbrella to settle it must leave it this much gas.
     error InsufficientSettlementGas(uint256 required);
+    /// @notice A liquidation that pays a deficit's cover must leave each cover step this much gas.
+    error InsufficientCoverGas(uint256 required);
     /// @notice Removing credit would use headroom reserved for remints.
     error UnbackedRemintEntitlements(uint256 marketId, uint256 reserved, uint256 headroom);
 
@@ -111,6 +113,21 @@ interface ILiquidationModule {
     /// @notice A debt reserve's Umbrella could not settle the deficit this liquidation recorded. Anyone can retry with
     /// its permissionless `settle`.
     event DeficitSettlementFailed(address indexed spoke, uint256 indexed debtReserveId, address indexed settler);
+    /// @notice The fee recipient refused a deficit's cover: the unwind of `positionKey` to it reverted. The liquidity
+    /// stays pledged to the borrower and stakers cover the deficit; the monitor pages so governance can point the
+    /// reserve's fee recipient elsewhere (design/umbrella.md, Decision 13).
+    event RemainderRefused(
+        address indexed account,
+        uint256 indexed marketId,
+        address indexed recipient,
+        bytes32 positionKey,
+        uint256 credit
+    );
+    /// @notice A debt reserve's Umbrella refused to reserve the deficit this liquidation's cover paid for: its stakers
+    /// may be slashed for it, and the fee recipient holds the cover.
+    event DeficitReservationFailed(
+        address indexed spoke, uint256 indexed debtReserveId, address indexed settler, uint256 amount
+    );
     /// @notice Avana's share of a liquidation's bonus was paid in the pool's tokens.
     event FeePaid(
         address indexed account,
@@ -132,6 +149,15 @@ interface ILiquidationModule {
 
     /// @notice Gas the LiquidationModule gives the Umbrella's `settle` after a liquidation that records a deficit.
     function SETTLEMENT_GAS() external view returns (uint256);
+
+    /// @notice Gas each step of a deficit's cover must have left before its unwind, so a liquidator cannot starve the
+    /// cover and keep the liquidation. 1,000,000 is more than twice the heaviest venue's cold partial unwind: Uniswap
+    /// v4's stays under 400,000 (LPVault.UniswapV4 integration test_unwindGas_coldPartial), and so does Uniswap v3's,
+    /// whose NfpmLPVault path Slipstream shares (LPVault.UniswapV3 integration test_unwindGas_coldPartial); a Uniswap
+    /// v2 burn costs less. The budget is checked before the step rather than after a failure: a nested out-of-gas inside
+    /// the LPVault's token calls leaves this contract more than 1/64 of its gas, so a check on the gas left after a
+    /// failed step could not tell it from a refusal.
+    function COVER_GAS() external view returns (uint256);
 
     /// @notice Vault-token units this account may remint against retained liquidation credit in the market.
     function remintEntitlement(

@@ -32,7 +32,15 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         mapping(address hub => mapping(uint256 assetId => uint256 shares)) escrowShares;
         mapping(address hub => mapping(uint256 assetId => OffsetWithdrawal)) withdrawals;
         mapping(address hub => mapping(uint256 assetId => mapping(address spoke => OffsetReduction))) reductions;
+        mapping(address hub => mapping(uint256 assetId => mapping(address spoke => DeficitReservation))) reservations;
+        uint40 reservationWindow;
     }
+
+    /// @notice How long a reservation lasts when governance has set none: the monitor's 72-hour coverage window.
+    uint256 private constant DEFAULT_RESERVATION_WINDOW = 72 hours;
+    /// @notice The bounds of a reservation window governance sets.
+    uint256 private constant MIN_RESERVATION_WINDOW = 1 hours;
+    uint256 private constant MAX_RESERVATION_WINDOW = 7 days;
 
     // keccak256(abi.encode(uint256(keccak256("avana.storage.AvanaUmbrella")) - 1)) & ~bytes32(uint256(0xff))
     bytes32 private constant AVANA_UMBRELLA_STORAGE =
@@ -138,17 +146,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         require(w.readyAt != 0, NothingScheduled());
         require(block.timestamp >= w.readyAt, NoticeNotElapsed(w.readyAt));
 
-        address[] memory spokes = _coveredSpokes(hub, assetId);
-        for (uint256 i; i < spokes.length; ++i) {
-            uint256 owed = _coverableOffset(hub, assetId, spokes[i]);
-            // One covered Spoke still owed its offset blocks the whole withdrawal, as intended.
-            // forge-lint: disable-next-line(require-revert-in-loop)
-            require(owed == 0, OffsetDeficitOutstanding(spokes[i], owed));
-        }
-        uint256 escrow = _escrowAssets(hub, assetId);
-        require(w.amount <= escrow, InsufficientFunds(w.amount, escrow));
-        uint256 total = _getTotalDeficitOffset(hub, assetId);
-        require(total <= escrow - w.amount, OffsetExceedsEscrow(total, escrow - w.amount));
+        AvanaUmbrellaLogic.checkOffsetWithdrawal(hub, assetId, w.amount);
 
         delete $.withdrawals[hub][assetId];
         // `amount` is at most the escrow's shares priced down, so the shares removed (rounded up) fit in the escrow.
@@ -184,6 +182,13 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         amount = _coverDeficitFromCaller(hub, assetId, spoke, amount, pendingDeficit);
         _setPendingDeficit(hub, assetId, spoke, pendingDeficit - amount);
         emit PendingDeficitCovered(hub, assetId, spoke, amount);
+        // A liquidation's reservation is eliminated first: the coverage manager covers what it was paid for.
+        DeficitReservation storage r = _avana().reservations[hub][assetId][spoke];
+        uint256 reserved = amount.min(r.amount);
+        if (reserved != 0) {
+            r.amount -= reserved;
+            emit ReservedDeficitCovered(hub, assetId, spoke, reserved);
+        }
         return amount;
     }
 
@@ -283,7 +288,58 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         emit Settled(hub, assetId, spoke, s.offsetCovered, s.slashed, s.pendingCovered);
     }
 
+    // ─── DEFICIT_RESERVER_ROLE ───
+
+    /// @inheritdoc IAvanaUmbrella
+    function reserveDeficit(
+        address hub,
+        uint256 assetId,
+        address spoke,
+        uint256 amount
+    ) external override nonReentrant onlyRole(DEFICIT_RESERVER_ROLE) returns (uint256 reserved) {
+        if (!isSpokeCovered(hub, assetId, spoke)) return 0;
+        _expireReservation(hub, assetId, spoke);
+        uint256 pending = getPendingDeficit(hub, assetId, spoke);
+        // Only the deficit stakers could be slashed for: neither offset (the escrow's) nor already pending.
+        reserved = amount.min(AvanaUmbrellaLogic.openDeficit(hub, assetId, spoke));
+        if (reserved == 0) return 0;
+        // A timestamp a reservation window ahead stays below 2^40 (the year 36812).
+        // forge-lint: disable-next-line(unsafe-typecast)
+        uint40 expiresAt = uint40(block.timestamp + getReservationWindow());
+        DeficitReservation storage r = _avana().reservations[hub][assetId][spoke];
+        r.amount += reserved;
+        r.expiresAt = expiresAt;
+        _setPendingDeficit(hub, assetId, spoke, pending + reserved);
+        emit DeficitReserved(hub, assetId, spoke, reserved, expiresAt);
+    }
+
+    /// @inheritdoc IAvanaUmbrella
+    function setReservationWindow(
+        uint256 window
+    ) external override onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(window >= MIN_RESERVATION_WINDOW && window <= MAX_RESERVATION_WINDOW, InvalidReservationWindow(window));
+        // At most MAX_RESERVATION_WINDOW (checked above).
+        // forge-lint: disable-next-line(unsafe-typecast)
+        _avana().reservationWindow = uint40(window);
+        emit ReservationWindowSet(window);
+    }
+
     // ─── Views ───
+
+    /// @inheritdoc IAvanaUmbrella
+    function getDeficitReservation(
+        address hub,
+        uint256 assetId,
+        address spoke
+    ) external view override returns (DeficitReservation memory) {
+        return _avana().reservations[hub][assetId][spoke];
+    }
+
+    /// @inheritdoc IAvanaUmbrella
+    function getReservationWindow() public view override returns (uint256) {
+        uint256 window = _avana().reservationWindow;
+        return window == 0 ? DEFAULT_RESERVATION_WINDOW : window;
+    }
 
     /// @inheritdoc IAvanaUmbrella
     function getEscrowShares(
@@ -337,6 +393,23 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         }
     }
 
+    /// @dev Releases a reservation past its expiry: the deficit still reserved leaves the pending deficit (at most all of
+    /// it), so `slash` can attribute it to stakers again.
+    function _expireReservation(
+        address hub,
+        uint256 assetId,
+        address spoke
+    ) internal {
+        DeficitReservation storage r = _avana().reservations[hub][assetId][spoke];
+        uint256 amount = r.amount;
+        if (amount == 0 || block.timestamp < r.expiresAt) return;
+        delete _avana().reservations[hub][assetId][spoke];
+        uint256 pending = getPendingDeficit(hub, assetId, spoke);
+        amount = amount.min(pending);
+        _setPendingDeficit(hub, assetId, spoke, pending - amount);
+        emit DeficitReservationExpired(hub, assetId, spoke, amount);
+    }
+
     /// @dev The escrow's Hub shares priced down: an amount the `Hub` can remove or eliminate with at most those shares.
     function _escrowAssets(
         address hub,
@@ -383,6 +456,8 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address spoke,
         bool quiet
     ) internal returns (uint256 newCoveredAmount, uint256 pendingCovered) {
+        // A lapsed reservation is released first, so the deficit it held is slashable again.
+        _expireReservation(hub, assetId, spoke);
         (bool isSlashable, uint256 newDeficit) = isSpokeSlashable(hub, assetId, spoke);
         if (!isSlashable) return (0, 0);
         SlashingConfig memory config = getAssetSlashingConfigs(hub, assetId)[0];

@@ -180,6 +180,8 @@ contract DeployUmbrella is AaveCalls, AccessOperations {
         // it had to settle by hand.
         umbrella.grantRole(umbrella.COVERAGE_MANAGER_ROLE(), input.offsetWallet);
         umbrella.grantRole(umbrella.COVERAGE_MANAGER_ROLE(), input.collector);
+        // The LiquidationModule reserves the deficit a liquidation's cover pays the offset wallet for, before it settles.
+        umbrella.grantRole(umbrella.DEFICIT_RESERVER_ROLE(), input.risk.LIQUIDATION_MODULE());
         stack.rewards.configureAssetWithRewards(stakeToken, target, rewards);
         if (emission != 0) IERC20(debt.asset).approve(address(stack.rewards), emission * rewardDuration);
         if (input.initialOffset != 0) {

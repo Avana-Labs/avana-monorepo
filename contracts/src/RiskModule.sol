@@ -183,6 +183,14 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     ) external override restricted {
         if (_debtReserves[spoke][reserveId].hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
         delete _debtReserves[spoke][reserveId];
+        // A removed reserve keeps no settler, so the settler count stays exact.
+        if (_deficitSettlers[spoke][reserveId] != address(0)) {
+            _countSettled(spoke, reserveId, false);
+            delete _deficitSettlers[spoke][reserveId];
+            // Restricted to a governance role: the call before this event is the AccessManager's check.
+            // forge-lint: disable-next-line(reentrancy-events)
+            emit DeficitSettlerSet(spoke, reserveId, address(0));
+        }
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
         emit DebtReserveRemoved(spoke, reserveId);
@@ -198,6 +206,9 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         // A zero recipient is the off switch, and only with a zero share: a share with nowhere to pay it is refused.
         if (shareBps > MAX_FEE_SHARE_BPS || (recipient == address(0) && shareBps != 0)) {
             revert InvalidFee(shareBps, recipient);
+        }
+        if (recipient == address(0) && _settledOnDefaultRecipient != 0) {
+            revert FeeRecipientInUse(_settledOnDefaultRecipient);
         }
         // At most 5,000.
         // forge-lint: disable-next-line(unsafe-typecast)
@@ -215,7 +226,14 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         address recipient
     ) external override restricted {
         if (_spokes[spoke].kind == SpokeKind.None) revert SpokeNotRegistered(spoke);
-        _liquidationFeeRecipients[spoke][reserveId] = recipient;
+        if (_deficitSettlers[spoke][reserveId] != address(0)) {
+            if (recipient == address(0) && _feeRecipient == address(0)) revert MissingFeeRecipient(spoke, reserveId);
+            _countSettled(spoke, reserveId, false);
+            _liquidationFeeRecipients[spoke][reserveId] = recipient;
+            _countSettled(spoke, reserveId, true);
+        } else {
+            _liquidationFeeRecipients[spoke][reserveId] = recipient;
+        }
         // Restricted to a governance role: the call before this event is the AccessManager's check.
         // forge-lint: disable-next-line(reentrancy-events)
         emit LiquidationFeeRecipientSet(spoke, reserveId, recipient);
@@ -232,7 +250,13 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         if (settler != address(0) && !IDeficitSettler(settler).isSpokeCovered(d.hub, d.assetId, spoke)) {
             revert InvalidDeficitSettler(settler);
         }
+        // A deficit's cover goes to the reserve's fee recipient, so a settled reserve always has one.
+        if (settler != address(0) && liquidationFeeRecipient(spoke, reserveId) == address(0)) {
+            revert MissingFeeRecipient(spoke, reserveId);
+        }
+        if (_deficitSettlers[spoke][reserveId] != address(0)) _countSettled(spoke, reserveId, false);
         _deficitSettlers[spoke][reserveId] = settler;
+        if (settler != address(0)) _countSettled(spoke, reserveId, true);
         // Restricted to a governance role: the call before this event is a read of the named Umbrella.
         // forge-lint: disable-next-line(reentrancy-events)
         emit DeficitSettlerSet(spoke, reserveId, settler);
@@ -368,7 +392,7 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     function liquidationFeeRecipient(
         address spoke,
         uint256 reserveId
-    ) external view override returns (address) {
+    ) public view override returns (address) {
         address recipient = _liquidationFeeRecipients[spoke][reserveId];
         return recipient == address(0) ? _feeRecipient : recipient;
     }
@@ -460,6 +484,18 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         if (width.below == 0 || width.above == 0 || width.below > _MAX_WIDTH || width.above > _MAX_WIDTH) {
             revert InvalidWidth(width.below, width.above);
         }
+    }
+
+    /// @dev Adds (`add`) or removes a settled debt reserve from the count of those that rely on the default fee
+    /// recipient; a reserve with its own recipient is not counted.
+    function _countSettled(
+        address spoke,
+        uint256 reserveId,
+        bool add
+    ) internal {
+        if (_liquidationFeeRecipients[spoke][reserveId] != address(0)) return;
+        if (add) ++_settledOnDefaultRecipient;
+        else --_settledOnDefaultRecipient;
     }
 
     function _listed(

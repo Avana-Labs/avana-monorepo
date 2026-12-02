@@ -21,6 +21,8 @@
  *   everyBorrowedReserveIsSettled            on the deficit path, each borrowed reserve with a settler and a Hub
  *                                            deficit gets a settlement call
  *   settlesOnlyOnDeficit                     no settlement call outside the deficit path
+ *   reservesOnlyForACover                    a deficit reservation is asked for only on the deficit path with a fee
+ *                                            recipient (the cover's only path), and never more than one per settlement
  *   payoutIsEverythingUnwound                the payout split is the plan's unwound tokens; every unwound token, plan
  *                                            and deficit cover, goes to the receiver or the fee recipient; every
  *                                            seized unit is burned
@@ -37,8 +39,8 @@
  *                               walked, one borrowed reserve listed or settled)
  *   LiquidationRemainder.conf   remainderOnlyWhenEmptiedWithDeficit, remainderOnlyToFeeRecipient;
  *                               loop_iter 2 (a split unwind, and a deficit through a second borrowed reserve)
- *   LiquidationSettlement.conf  everyBorrowedReserveIsSettled, settlesOnlyOnDeficit; loop_iter 2 (a deficit in two
- *                               reserves)
+ *   LiquidationSettlement.conf  everyBorrowedReserveIsSettled, settlesOnlyOnDeficit, reservesOnlyForACover;
+ *                               loop_iter 2 (a deficit in two reserves)
  *   LiquidationValue.conf       payoutIsEverythingUnwound, noValueLeaks, creditUnwoundWithinSeizedUnlessEmptied;
  *                               loop_iter 2 (a partial and a split unwind)
  * The four confs run without the Prover's storage analysis and storage splitting (`-enableStorageAnalysis false`,
@@ -58,8 +60,8 @@
  * `getUserTotalDebt` (read before the call, once per borrowed reserve) and `getUserSuppliedAssets` (read after it) are
  * ghosts per account;
  * `getReserveCount` and `getUserReserveStatus` are ghosts; `getLiquidationBonus` is a ghost; `getReserve` a ghost
- * underlying per reserve; the Hub's `getSpokeDeficitRay` a ghost per Hub, asset and Spoke; a settler's `settle` records
- * its call. The LPVault's position records are ghosts (market and credit per key): `positionsOf` returns any keys and
+ * underlying per reserve; the Hub's `getSpokeDeficitRay` a ghost per Hub, asset and Spoke; a settler's `settle` and
+ * `reserveDeficit` record their calls (`reserveDeficit` reserves any amount). The LPVault's position records are ghosts (market and credit per key): `positionsOf` returns any keys and
  * counts its calls, `getPosition` reads the record, and `unwind` reverts for zero credit or an empty record, removes at
  * most the credit asked and all of the record's credit when asked for at least that much (LPVault.unwind rounds the
  * liquidity down and keeps the floor credit of what is left at or above the rest, so it never removes more than asked;
@@ -142,6 +144,8 @@ methods {
     // Hub and deficit settler
     function _.getSpokeDeficitRay(uint256 assetId, address spoke) external => deficitRay(calledContract, assetId, spoke) expect uint256;
     function _.settle(address hub, uint256 assetId, address spoke) external => settleModel(hub, assetId, spoke) expect void;
+    function _.reserveDeficit(address hub, uint256 assetId, address spoke, uint256 amount) external
+        => reserveModel(hub, assetId, spoke, amount) expect uint256;
     // LPVault
     function _.unwind(bytes32 key, uint128 credit, uint256, uint256, address recipient) external => vaultUnwind(key, credit, recipient) expect (uint128, uint128, uint256, uint256);
     function _.positionsOf(address) external => positionKeys() expect (bytes32[]);
@@ -217,6 +221,7 @@ persistent ghost mapping(uint256 => mapping(address => bool)) borrowingOf;
 persistent ghost mapping(address => mapping(uint256 => mapping(address => uint256))) deficitRayOf;
 persistent ghost mapping(address => mapping(uint256 => mathint)) settleCount;
 persistent ghost mathint settleCalls;
+persistent ghost mathint reserveCalls;
 // The LPVault's position records: market and credit per key.
 persistent ghost mapping(bytes32 => uint96) recordMarket;
 persistent ghost mapping(bytes32 => uint128) recordCredit;
@@ -267,6 +272,12 @@ function deficitRay(address hub, uint256 assetId, address spoke) returns uint256
 function settleModel(address hub, uint256 assetId, address spoke) {
     settleCount[hub][assetId] = settleCount[hub][assetId] + 1;
     settleCalls = settleCalls + 1;
+}
+
+function reserveModel(address hub, uint256 assetId, address spoke, uint256 amount) returns uint256 {
+    reserveCalls = reserveCalls + 1;
+    uint256 reserved;
+    return reserved;
 }
 
 // Any transfer may be refused: it returns false and moves nothing. A safeTransfer then reverts, a `_trySend` reports it.
@@ -343,6 +354,7 @@ function startLiquidation(env e, ILiquidationModule.LiquidationParams p) {
     liqCalls = 0;
     positionsOfCalls = 0;
     settleCalls = 0;
+    reserveCalls = 0;
     plan0 = 0;
     plan1 = 0;
     rem0 = 0;
@@ -476,6 +488,18 @@ rule settlesOnlyOnDeficit(ILiquidationModule.LiquidationParams p) {
     startLiquidation(e, p);
     ILiquidationModule.LiquidationResult r = liquidate(e, p);
     assert settleCalls > 0 => deficitPath(p.account, r.debtRepaid), "a deficit was settled off the deficit path";
+}
+
+// Security review S-02: the Umbrella reserves the deficit a paid cover is worth, so its stakers are not slashed for it.
+// A reservation off the cover's path would shield stakers from a deficit nobody paid for.
+rule reservesOnlyForACover(ILiquidationModule.LiquidationParams p) {
+    env e;
+    startLiquidation(e, p);
+    address fee = feeRecipientOf(p);
+    ILiquidationModule.LiquidationResult r = liquidate(e, p);
+    assert reserveCalls > 0 => deficitPath(p.account, r.debtRepaid) && fee != 0,
+        "a deficit was reserved off the cover's path";
+    assert reserveCalls <= settleCalls, "a reservation without its settlement";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -1207,6 +1207,17 @@ export const riskModuleAbi = [
   },
   {
     "type": "error",
+    "name": "FeeRecipientInUse",
+    "inputs": [
+      {
+        "name": "settledReserves",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "InvalidAddress",
     "inputs": [
       {
@@ -1331,6 +1342,22 @@ export const riskModuleAbi = [
     "inputs": [
       {
         "name": "marketId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "MissingFeeRecipient",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
         "type": "uint256",
         "internalType": "uint256"
       }

@@ -341,31 +341,10 @@
       "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
     },
     {
-      "fingerprint": "7c4b2bd372e770d6",
-      "check": "require-revert-in-loop",
-      "file": "src/umbrella/AvanaUmbrella.sol",
-      "function": "AvanaUmbrella.executeOffsetWithdrawal",
-      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
-    },
-    {
       "fingerprint": "e98b9161cf002674",
       "check": "require-revert-in-loop",
       "file": "src/umbrella/UmbrellaConfigurationV4.sol",
       "function": "UmbrellaConfigurationV4.updateSlashingConfigs",
-      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
-    },
-    {
-      "fingerprint": "6b1706a7329b6096",
-      "check": "require-revert-in-loop",
-      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
-      "function": "UmbrellaConfigurationV4.addCoveredSpokes",
-      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
-    },
-    {
-      "fingerprint": "6c28f1ff371f33b2",
-      "check": "require-revert-in-loop",
-      "file": "src/umbrella/UmbrellaStkManager.sol",
-      "function": "UmbrellaStkManager.createStakeTokens",
       "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
     },
     {
@@ -422,20 +401,6 @@
       "check": "unchecked-return",
       "file": "src/umbrella/UmbrellaConfigurationV4.sol",
       "function": "UmbrellaConfigurationV4._updateSlashingConfig",
-      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
-    },
-    {
-      "fingerprint": "c3c765cb39592ec7",
-      "check": "unchecked-return",
-      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
-      "function": "UmbrellaConfigurationV4._addCoveredSpoke",
-      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
-    },
-    {
-      "fingerprint": "33c6fb852155cca9",
-      "check": "unchecked-return",
-      "file": "src/umbrella/UmbrellaStkManager.sol",
-      "function": "UmbrellaStkManager._createStakeToken",
       "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
     },
     {
@@ -612,6 +577,34 @@
       "file": "src/LiquidationModule.sol",
       "function": "LiquidationModule._trySend",
       "reason": "The `transfer` is a low-level call on purpose: a failure (revert, false, no code or a short return) is reported and the tokens go to the receiver instead, so a recipient can never block a liquidation. Covered by test_deficitWithoutRecipient_paysTheCoverToTheReceiver and test_deficitAboveTheLeftover_unwindsEverything."
+    },
+    {
+      "fingerprint": "36f6ec23d217e25e",
+      "check": "require-revert-in-loop",
+      "file": "src/LPVault.sol",
+      "function": "LPVault._unwindLiquidity",
+      "reason": "Security review S-01's keep-back loop: a floor-credit read that reverts (FloorCreditMath outside the band, which a pledged position's band never is) reverts the whole unwind, the intended outcome; the loop runs a few times at most. Covered by invariant_unwindRemovesAtMostTheCreditAsked and the LPVaultUnwind Halmos checks."
+    },
+    {
+      "fingerprint": "36f86acddbea74e7",
+      "check": "require-revert-in-loop",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._payRemainder",
+      "reason": "Intended: a cover step without COVER_GAS left reverts the whole liquidation, so a liquidator cannot starve the cover and keep the liquidation (security review S-02). Covered by test_theLiquidatorCannotStarveTheCover and test_theLiquidatorCannotStarveTheCoverOrItsReservation."
+    },
+    {
+      "fingerprint": "abc40a3488add46e",
+      "check": "unchecked-return",
+      "file": "src/umbrella/libraries/UmbrellaConfigLogic.sol",
+      "function": "UmbrellaConfigLogic.checkSpokeCoverage",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "95d14f4d6c6d769b",
+      "check": "unchecked-return",
+      "file": "src/umbrella/libraries/UmbrellaStakeTokenLogic.sol",
+      "function": "UmbrellaStakeTokenLogic.deploy",
+      "reason": "The proxy's address is resolved before the call (`predictCreateDeterministic` in `_resolve`) and returned from there; `createDeterministic` deploys at that same address, so its return value adds nothing (Aave's UmbrellaStkManager, moved here for EIP-170). Covered by the AvanaUmbrella configuration suite's stake token tests."
     }
   ]
 }

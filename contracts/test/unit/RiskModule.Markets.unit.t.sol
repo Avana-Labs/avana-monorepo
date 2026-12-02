@@ -878,6 +878,10 @@ contract RiskModuleMarketsUnitTest is Test {
         rm.setDeficitSettler(address(spoke), reserveId, address(umbrella));
 
         umbrella.setCovered(address(hub), 5, address(spoke));
+        // A deficit's cover goes to the fee recipient, so a settled reserve must have one.
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.MissingFeeRecipient.selector, address(spoke), reserveId));
+        rm.setDeficitSettler(address(spoke), reserveId, address(umbrella));
+        rm.setFee(2000, makeAddr("treasury"));
         vm.expectEmit(address(rm));
         emit IRiskModule.DeficitSettlerSet(address(spoke), reserveId, address(umbrella));
         rm.setDeficitSettler(address(spoke), reserveId, address(umbrella));
@@ -885,6 +889,52 @@ contract RiskModuleMarketsUnitTest is Test {
 
         rm.setDeficitSettler(address(spoke), reserveId, address(0));
         assertEq(rm.deficitSettler(address(spoke), reserveId), address(0), "zero turns it off");
+    }
+
+    /// @dev Security review S-02: a settled reserve never loses its fee recipient. Clearing the default recipient, or a
+    /// reserve's own one with no default behind it, is refused until governance removes the settler.
+    function test_aSettledReserveAlwaysKeepsAFeeRecipient() public {
+        uint256 reserveId = _debtSetup();
+        RiskTestSettler umbrella = new RiskTestSettler();
+        umbrella.setCovered(address(hub), 5, address(spoke));
+        address treasury = makeAddr("treasury");
+        address offset = makeAddr("Avana Deficits Offset");
+
+        // Settled on the default recipient: the default cannot be cleared.
+        rm.setFee(2000, treasury);
+        rm.setDeficitSettler(address(spoke), reserveId, address(umbrella));
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.FeeRecipientInUse.selector, 1));
+        rm.setFee(0, address(0));
+
+        // With its own recipient, the default may go; then the own one cannot be cleared.
+        rm.setLiquidationFeeRecipient(address(spoke), reserveId, offset);
+        rm.setFee(0, address(0));
+        assertEq(rm.liquidationFeeRecipient(address(spoke), reserveId), offset);
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.MissingFeeRecipient.selector, address(spoke), reserveId));
+        rm.setLiquidationFeeRecipient(address(spoke), reserveId, address(0));
+
+        // Back on the default recipient, then the settler removed: the default can be cleared again.
+        rm.setFee(2000, treasury);
+        rm.setLiquidationFeeRecipient(address(spoke), reserveId, address(0));
+        vm.expectRevert(abi.encodeWithSelector(IRiskModule.FeeRecipientInUse.selector, 1));
+        rm.setFee(0, address(0));
+        rm.setDeficitSettler(address(spoke), reserveId, address(0));
+        rm.setFee(0, address(0));
+        assertEq(rm.feeRecipient(), address(0));
+    }
+
+    /// @dev Removing a settled debt reserve removes its settler too, so it no longer holds the default recipient.
+    function test_removingASettledReserveReleasesTheDefaultRecipient() public {
+        uint256 reserveId = _debtSetup();
+        RiskTestSettler umbrella = new RiskTestSettler();
+        umbrella.setCovered(address(hub), 5, address(spoke));
+        rm.setFee(2000, makeAddr("treasury"));
+        rm.setDeficitSettler(address(spoke), reserveId, address(umbrella));
+        vm.expectEmit(address(rm));
+        emit IRiskModule.DeficitSettlerSet(address(spoke), reserveId, address(0));
+        rm.removeDebtReserve(address(spoke), reserveId);
+        assertEq(rm.deficitSettler(address(spoke), reserveId), address(0));
+        rm.setFee(0, address(0));
     }
 
     function test_setDeficitSettler_refusesAnUnlistedReserve() public {

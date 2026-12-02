@@ -151,6 +151,12 @@ interface IRiskModule {
     error TooManyKeepers();
     /// @notice A fee share above `MAX_FEE_SHARE_BPS`, or a zero recipient.
     error InvalidFee(uint256 shareBps, address recipient);
+    /// @notice A debt reserve with a deficit settler would have no liquidation fee recipient: a deficit's cover would
+    /// have nowhere to go. Remove the settler first.
+    error MissingFeeRecipient(address spoke, uint256 reserveId);
+    /// @notice The default fee recipient cannot be cleared while `settledReserves` debt reserves with a deficit settler
+    /// rely on it.
+    error FeeRecipientInUse(uint256 settledReserves);
 
     /// @notice A CDP Spoke was registered or its kind changed.
     event SpokeRegistered(address indexed spoke, address indexed hub, SpokeKind kind, address referenceSpoke);
@@ -249,13 +255,16 @@ interface IRiskModule {
     ) external;
 
     /// @notice Sets Avana's share of the liquidation bonus and its recipient.
-    /// @dev Restricted. At most `MAX_FEE_SHARE_BPS`; the recipient is nonzero.
+    /// @dev Restricted. At most `MAX_FEE_SHARE_BPS`; the recipient is nonzero unless the share is zero. Reverts
+    /// `FeeRecipientInUse` when it clears the recipient while a debt reserve with a deficit settler relies on it.
     function setFee(
         uint256 shareBps,
         address recipient
     ) external;
 
     /// @notice Routes the fee for a Spoke's debt reserve. A zero recipient restores the default.
+    /// @dev Restricted. Reverts `MissingFeeRecipient` when it leaves a reserve with a deficit settler without any
+    /// recipient (no own one and no default).
     function setLiquidationFeeRecipient(
         address spoke,
         uint256 reserveId,
@@ -265,7 +274,8 @@ interface IRiskModule {
     /// @notice Names the Umbrella the LiquidationModule asks to settle a Spoke debt reserve's deficit right after a
     /// liquidation that records one. Zero turns it off.
     /// @dev Restricted. Reverts `DebtReserveNotListed` for an unregistered reserve and `InvalidDeficitSettler` unless
-    /// the Umbrella covers the Spoke for the reserve's Hub asset.
+    /// the Umbrella covers the Spoke for the reserve's Hub asset, and `MissingFeeRecipient` when the reserve has no
+    /// liquidation fee recipient: a deficit's cover goes to it (design/umbrella.md, Decision 12).
     function setDeficitSettler(
         address spoke,
         uint256 reserveId,

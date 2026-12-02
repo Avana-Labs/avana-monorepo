@@ -37,6 +37,15 @@ interface IAvanaUmbrella is IUmbrellaConfigurationV4, IUmbrellaBase {
         uint40 readyAt;
     }
 
+    /// @notice Deficit a liquidation's cover reserved: booked as pending, so it is not slashed, while the fee
+    /// recipient that received the borrower's leftover liquidity eliminates it (`coverPendingDeficit`).
+    /// @param amount Deficit still reserved.
+    /// @param expiresAt When an unused reservation lapses and the deficit can be slashed again.
+    struct DeficitReservation {
+        uint256 amount;
+        uint40 expiresAt;
+    }
+
     /// @notice What one `settle` call did.
     /// @param offsetCovered Deficit eliminated from the offset escrow.
     /// @param slashed Deficit newly attributed to stakers by slashing.
@@ -75,6 +84,18 @@ interface IAvanaUmbrella is IUmbrellaConfigurationV4, IUmbrellaBase {
     event DeficitOffsetReductionCancelled(address indexed hub, uint256 indexed assetId, address indexed spoke);
     /// @notice Slashed shares of a `TokenizationSpoke` could not be redeemed and went to the slashed funds recipient.
     event SlashedSharesForwarded(address indexed hub, uint256 indexed assetId, address indexed spoke, uint256 shares);
+    /// @notice A liquidation's cover reserved `amount` of the Spoke's deficit until `expiresAt`.
+    event DeficitReserved(
+        address indexed hub, uint256 indexed assetId, address indexed spoke, uint256 amount, uint40 expiresAt
+    );
+    /// @notice `amount` of a reservation was eliminated by the coverage manager.
+    event ReservedDeficitCovered(address indexed hub, uint256 indexed assetId, address indexed spoke, uint256 amount);
+    /// @notice A reservation lapsed with `amount` not eliminated: that deficit is slashable again.
+    event DeficitReservationExpired(
+        address indexed hub, uint256 indexed assetId, address indexed spoke, uint256 amount
+    );
+    /// @notice The time a reservation lasts.
+    event ReservationWindowSet(uint256 window);
     event Settled(
         address indexed hub,
         uint256 indexed assetId,
@@ -98,6 +119,8 @@ interface IAvanaUmbrella is IUmbrellaConfigurationV4, IUmbrellaBase {
     error InsufficientFunds(uint256 requested, uint256 available);
     /// @dev A zero amount or receiver.
     error ZeroAmount();
+    /// @dev A reservation window outside `[MIN_RESERVATION_WINDOW, MAX_RESERVATION_WINDOW]`.
+    error InvalidReservationWindow(uint256 window);
 
     /// @notice Initializes the proxy: `governance` gets `DEFAULT_ADMIN_ROLE` and is the stake tokens' proxy admin,
     /// slashed funds go to `slashedFundsRecipient`, and stake tokens are created from `umbrellaStakeTokenImpl` through
@@ -253,6 +276,38 @@ interface IAvanaUmbrella is IUmbrellaConfigurationV4, IUmbrellaBase {
         uint256 assetId,
         address spoke
     ) external view returns (OffsetReduction memory);
+
+    // ─── Liquidation cover (DEFICIT_RESERVER_ROLE: the LiquidationModule) ───
+
+    /// @notice Reserves up to `amount` of a covered Spoke's deficit that is neither offset nor pending, after a
+    /// liquidation paid the borrower's leftover liquidity worth it to the fee recipient: the reserved part is booked as
+    /// pending, so `settle` and `slash` do not slash stakers for it, until `expiresAt`. The coverage manager eliminates
+    /// it with `coverPendingDeficit`; a reservation not used by then lapses on the next `slash` or `settle`, and that
+    /// deficit can be slashed again. Each reservation sets the Spoke's expiry to now plus the reservation window.
+    /// @return reserved The deficit reserved (zero for a Spoke the Umbrella does not cover).
+    function reserveDeficit(
+        address hub,
+        uint256 assetId,
+        address spoke,
+        uint256 amount
+    ) external returns (uint256 reserved);
+
+    /// @notice Sets how long a reservation lasts, within `[MIN_RESERVATION_WINDOW, MAX_RESERVATION_WINDOW]`.
+    /// DEFAULT_ADMIN_ROLE.
+    function setReservationWindow(
+        uint256 window
+    ) external;
+
+    /// @notice The Spoke's open reservation: the deficit still reserved and when it lapses (both zero when none). The
+    /// monitor pages on a reservation close to `expiresAt`.
+    function getDeficitReservation(
+        address hub,
+        uint256 assetId,
+        address spoke
+    ) external view returns (DeficitReservation memory);
+
+    /// @notice How long a reservation lasts: the window governance set, or `DEFAULT_RESERVATION_WINDOW` (72 hours).
+    function getReservationWindow() external view returns (uint256);
 
     /// @notice The token deficits of this hub asset are covered in: its underlying.
     function tokenForDeficitCoverage(

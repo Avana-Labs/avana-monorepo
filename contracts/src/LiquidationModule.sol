@@ -21,6 +21,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /// @title LiquidationModule
 /// @notice Partial liquidation in kind for every band market: Aave's `liquidationCall`, then an unwind of only the
@@ -43,6 +44,9 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
 
     /// @inheritdoc ILiquidationModule
     uint256 public constant override SETTLEMENT_GAS = 1_500_000;
+
+    /// @inheritdoc ILiquidationModule
+    uint256 public constant override COVER_GAS = 1_000_000;
 
     /// @dev One position of the plan, before ordering.
     struct Candidate {
@@ -89,7 +93,8 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         uint256[] memory borrowed;
         address recipient;
         bool deficit;
-        uint256 deficitUnits;
+        // Per borrowed reserve, the deficit the paid cover is worth (empty when no cover was paid).
+        uint256[] memory covered;
         {
             uint256[] memory debts;
             uint256 bonusBps;
@@ -106,21 +111,24 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             // the call.
             bool emptied = IAaveV4Spoke(m.spoke).getUserSuppliedAssets(m.reserveId, p.account) == 0;
             deficit = emptied && (borrowed.length > 1 || r.debtRepaid < debts[0]);
-            if (deficit) deficitUnits = _deficitUnits(m, p.debtReserveId, borrowed, debts, r.debtRepaid);
             (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, r.seized, emptied, false);
             _unwind(steps, r);
+            // A deficit's remainder goes to the fee recipient only, never to the liquidator: without one, or when it
+            // refuses the tokens, the liquidity stays pledged to the borrower.
+            if (deficit && recipient != address(0)) {
+                uint256 deficitUnits = _deficitUnits(m, p.debtReserveId, borrowed, debts, r.debtRepaid);
+                uint256 paid = _payRemainder(p, m, r, recipient, deficitUnits);
+                covered = _coverShares(borrowed, debts, p.debtReserveId, r.debtRepaid, paid, deficitUnits);
+            }
         }
-        // A deficit's remainder goes to the fee recipient only, never to the liquidator: without one, or when it
-        // refuses the tokens, the liquidity stays pledged to the borrower. `deficitUnits` is set whenever `deficit` is.
-        // forge-lint: disable-next-line(uninitialized-local)
-        if (deficit && recipient != address(0)) _payRemainder(p, m, r, recipient, deficitUnits);
         AaveConfigLogic.checkBacking(LP_VAULT, p.marketId, m.vaultToken);
         _settleRemintEntitlement(p.account, p.marketId, m.vaultToken, r.creditUnwound, r.seized, true);
         _payout(p, r, recipient);
-        // Settling the deficits here leaves no block in which stakers can leave between a deficit and the slash.
+        // Settling the deficits here leaves no block in which stakers can leave between a deficit and the slash. The
+        // deficit the paid cover is worth is reserved first, so the Umbrella does not slash stakers for it.
         if (deficit) {
             for (uint256 i; i < borrowed.length; ++i) {
-                _settleDeficit(m.spoke, borrowed[i]);
+                _settleDeficit(m.spoke, borrowed[i], covered.length == 0 ? 0 : covered[i]);
             }
         }
 
@@ -178,7 +186,8 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
     /// `SETTLEMENT_GAS`, so the call cannot be starved; a settlement that still fails never blocks the liquidation.
     function _settleDeficit(
         address spoke,
-        uint256 debtReserveId
+        uint256 debtReserveId,
+        uint256 reserve
     ) internal {
         // liquidate runs this once per borrowed reserve of the account (Aave's own count). A starved settlement reverts
         // the liquidation on purpose, and a failed one only emits; the calls before that event are reads of the
@@ -188,6 +197,16 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         if (settler == address(0)) return;
         IRiskModule.DebtReserve memory d = IRiskModule(RISK_MODULE).getDebtReserve(spoke, debtReserveId);
         if (IAaveV4Hub(d.hub).getSpokeDeficitRay(d.assetId, spoke) == 0) return;
+        if (reserve != 0) {
+            // The deficit the cover paid the fee recipient for is reserved before the settlement can slash for it.
+            if (gasleft() < (SETTLEMENT_GAS * 64) / 63 + 10_000) revert InsufficientSettlementGas(SETTLEMENT_GAS);
+            // The amount reserved is the Umbrella's own record; nothing here depends on it.
+            // forge-lint: disable-next-line(unused-return)
+            try IDeficitSettler(settler).reserveDeficit{gas: SETTLEMENT_GAS}(d.hub, d.assetId, spoke, reserve) {}
+            catch {
+                emit DeficitReservationFailed(spoke, debtReserveId, settler, reserve);
+            }
+        }
         // A call gets at most 63/64 of the gas left.
         if (gasleft() < (SETTLEMENT_GAS * 64) / 63 + 10_000) revert InsufficientSettlementGas(SETTLEMENT_GAS);
         try IDeficitSettler(settler).settle{gas: SETTLEMENT_GAS}(d.hub, d.assetId, spoke) {}
@@ -361,15 +380,20 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         LiquidationResult memory r,
         address recipient,
         uint256 units
-    ) internal {
+    ) internal returns (uint256 paid) {
         (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, units, true, true);
         uint256 credit;
         uint256 amount0;
         uint256 amount1;
         for (uint256 i; i < steps.length; ++i) {
             // Each step pays the recipient directly. A recipient that refuses the tokens reverts that step's unwind,
-            // which leaves its liquidity pledged, and ends the cover there: the rest stays with the borrower, and
-            // nothing ever reaches the liquidator.
+            // which leaves its liquidity pledged, and ends the cover there with `RemainderRefused`: the rest stays with
+            // the borrower until governance points the fee recipient elsewhere, and nothing ever reaches the
+            // liquidator. A step always has COVER_GAS, so a liquidator who passes too little gas
+            // reverts the whole liquidation instead of skipping the cover (a call gets at most 63/64 of the gas left).
+            // Reverting the whole liquidation is the intent here.
+            // forge-lint: disable-next-line(require-revert-in-loop)
+            if (gasleft() < (COVER_GAS * 64) / 63 + 10_000) revert InsufficientCoverGas(COVER_GAS);
             // forge-lint: disable-start(calls-loop, unused-return, uninitialized-local)
             try ILPVault(LP_VAULT).unwind(steps[i].positionKey, steps[i].credit, 0, 0, recipient) returns (
                 uint128, uint128 removed, uint256 a0, uint256 a1
@@ -377,16 +401,41 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
                 credit += removed;
                 amount0 += a0;
                 amount1 += a1;
+                paid += steps[i].units;
             } catch {
+                // A refusing recipient never blocks a bad-debt liquidation; the monitor pages on the event so
+                // governance can point the reserve's fee recipient elsewhere (design/umbrella.md, Decision 13).
+                // forge-lint: disable-next-line(reentrancy-events)
+                emit RemainderRefused(p.account, p.marketId, recipient, steps[i].positionKey, steps[i].credit);
                 break;
             }
             // forge-lint: disable-end(calls-loop, unused-return, uninitialized-local)
         }
-        if (credit == 0) return;
+        if (credit == 0) return 0;
         r.creditUnwound += credit;
         // nonReentrant holds the lock across the calls before this event.
         // forge-lint: disable-next-line(reentrancy-events)
         emit RemainderPaid(p.account, p.marketId, recipient, credit, amount0, amount1);
+    }
+
+    /// @dev Each borrowed reserve's share of the deficit a cover worth `paid` units pays for: the reserve's deficit (the
+    /// debt reserve's debt before the call less the repayment, the whole debt of any other) when the cover is worth the
+    /// whole deficit (`deficitUnits`), else that deficit in proportion, rounded down.
+    function _coverShares(
+        uint256[] memory borrowed,
+        uint256[] memory debts,
+        uint256 debtReserveId,
+        uint256 repaid,
+        uint256 paid,
+        uint256 deficitUnits
+    ) internal pure returns (uint256[] memory shares) {
+        shares = new uint256[](borrowed.length);
+        if (paid == 0) return shares;
+        for (uint256 i; i < borrowed.length; ++i) {
+            uint256 owed = debts[i];
+            if (borrowed[i] == debtReserveId) owed = owed > repaid ? owed - repaid : 0;
+            shares[i] = paid >= deficitUnits ? owed : Math.mulDiv(owed, paid, deficitUnits);
+        }
     }
 
     /// @dev Unwinds each step to this module; the sums land in `r.amount0` and `r.amount1` before the fee split.

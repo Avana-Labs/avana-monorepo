@@ -4,15 +4,10 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {IAaveV4Hub} from "../dependencies/aave/IAaveV4Hub.sol";
-import {IAaveV4Oracle} from "../dependencies/aave/IAaveV4Oracle.sol";
-import {IAaveV4PriceFeed as AggregatorInterface} from "../dependencies/aave/IAaveV4PriceFeed.sol";
-import {IAaveV4Spoke} from "../dependencies/aave/IAaveV4Spoke.sol";
-import {IAaveV4TokenizationSpoke} from "../dependencies/aave/IAaveV4TokenizationSpoke.sol";
+import {UmbrellaConfigLogic} from "./libraries/UmbrellaConfigLogic.sol";
 import {UmbrellaMath} from "./libraries/UmbrellaMath.sol";
 
-import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {EnumerableMap} from "@openzeppelin/contracts/utils/structs/EnumerableMap.sol";
@@ -230,15 +225,7 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         StakeTokenData storage data = _getUmbrellaConfigurationV4Storage().stakesData[umbrellaStake];
         address underlyingOracle = data.underlyingOracle;
         require(underlyingOracle != address(0), ConfigurationHasNotBeenSet());
-
-        int256 answer = AggregatorInterface(underlyingOracle).latestAnswer();
-        if (data.kind != StakeKind.HubShares || answer <= 0) return answer;
-        // The oracle prices the hub asset; one share is worth `convertToAssets(10 ** decimals)` of it
-        IERC4626 shares = IERC4626(IERC4626(umbrellaStake).asset());
-        uint256 unit = 10 ** IERC20Metadata(address(shares)).decimals();
-        // `answer` is positive here.
-        // forge-lint: disable-next-line(unsafe-typecast)
-        return ((uint256(answer) * shares.convertToAssets(unit)) / unit).toInt256();
+        return UmbrellaConfigLogic.underlyingAnswer(umbrellaStake, underlyingOracle, data.kind);
     }
 
     /// @inheritdoc IUmbrellaConfigurationV4
@@ -349,26 +336,9 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
     function _updateSlashingConfig(
         SlashingConfigUpdate calldata slashConfig
     ) internal {
-        require(
-            slashConfig.hub != address(0) && slashConfig.umbrellaStake != address(0)
-                && slashConfig.umbrellaStakeUnderlyingOracle != address(0),
-            ZeroAddress()
-        );
-
-        require(slashConfig.liquidationFee <= UmbrellaMath.PERCENTAGE_FACTOR, InvalidLiquidationFee());
-        require(_isUmbrellaStkToken(slashConfig.umbrellaStake), InvalidStakeToken());
-
-        // one-time safety checks
-        (address underlying, uint8 decimals) =
-            IAaveV4Hub(slashConfig.hub).getAssetUnderlyingAndDecimals(slashConfig.assetId);
-        require(underlying != address(0), InvalidAsset());
-        require(IERC20Metadata(slashConfig.umbrellaStake).decimals() == decimals, InvalidNumberOfDecimals());
-
-        require(AggregatorInterface(slashConfig.umbrellaStakeUnderlyingOracle).latestAnswer() > 0, InvalidOraclePrice());
-        require(
-            AggregatorInterface(slashConfig.umbrellaStakeUnderlyingOracle).decimals() == UmbrellaMath.ORACLE_DECIMALS,
-            OracleDecimalsMismatch()
-        );
+        // Aave's checks and the stake's kind, in UmbrellaConfigLogic so this contract stays within EIP-170.
+        StakeKind kind =
+            UmbrellaConfigLogic.checkSlashingConfig(slashConfig, _isUmbrellaStkToken(slashConfig.umbrellaStake));
 
         UmbrellaConfigurationV4Storage storage $ = _getUmbrellaConfigurationV4Storage();
 
@@ -401,7 +371,7 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         $.stakesData[slashConfig.umbrellaStake] = StakeTokenData({
             underlyingOracle: slashConfig.umbrellaStakeUnderlyingOracle,
             deactivated: false,
-            kind: _stakeKind(slashConfig.umbrellaStake, slashConfig.hub, slashConfig.assetId, underlying),
+            kind: kind,
             hub: slashConfig.hub,
             assetId: slashConfig.assetId.toUint96()
         });
@@ -418,18 +388,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
     function _addCoveredSpoke(
         SpokeCoverage calldata coverage
     ) internal {
-        require(IAaveV4Hub(coverage.hub).isSpokeListed(coverage.assetId, coverage.spoke), InvalidSpoke());
-        // A deficit is eliminated through `Hub.add()` and `Hub.eliminateDeficit()`, so this contract must be
-        // a `spoke` of the hub asset itself, otherwise a slashed deficit could never be eliminated
-        require(IAaveV4Hub(coverage.hub).isSpokeListed(coverage.assetId, address(this)), UmbrellaNotListedOnHub());
-        // The asset is priced by the oracle of the `spoke` when slashing, so it must have a reserve for it: the call is
-        // made for its revert only.
-        // forge-lint: disable-next-line(unused-return)
-        IAaveV4Spoke(coverage.spoke).getReserveId(coverage.hub, coverage.assetId);
-        require(
-            IAaveV4Oracle(IAaveV4Spoke(coverage.spoke).ORACLE()).decimals() == UmbrellaMath.ORACLE_DECIMALS,
-            OracleDecimalsMismatch()
-        );
+        // Aave's checks of the Spoke, in UmbrellaConfigLogic so this contract stays within EIP-170.
+        UmbrellaConfigLogic.checkSpokeCoverage(coverage);
 
         AssetData storage assetData = _getUmbrellaConfigurationV4Storage().assetsData[coverage.hub][coverage.assetId];
         SpokeData storage spokeData = assetData.spokesData[coverage.spoke];
@@ -474,27 +434,6 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         }
         return false;
     }
-
-    /// @dev `Underlying` for a stake of the hub asset, `HubShares` for shares of a `TokenizationSpoke` of the same hub
-    /// asset, else `Priced`.
-    function _stakeKind(
-        address umbrellaStake,
-        address hub,
-        uint256 assetId,
-        address underlying
-    ) private view returns (StakeKind) {
-        address held = IERC4626(umbrellaStake).asset();
-        if (held == underlying) return StakeKind.Underlying;
-        try IAaveV4TokenizationSpoke(held).hub() returns (address shareHub) {
-            if (
-                shareHub == hub && IAaveV4TokenizationSpoke(held).assetId() == assetId
-                    && IERC4626(held).asset() == underlying
-            ) return StakeKind.HubShares;
-        } catch {}
-        return StakeKind.Priced;
-    }
-
-    // forge-lint: disable-end(calls-loop, require-revert-in-loop, reentrancy-events)
 
     function _setDeficitOffset(
         address hub,
