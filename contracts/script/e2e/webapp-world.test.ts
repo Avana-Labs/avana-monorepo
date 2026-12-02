@@ -58,15 +58,16 @@ test("Umbrella: the first GHO debt reserve's Spoke has a market (umbrella.ps1 ta
   assert.ok(gho && markets.some(({ spoke }) => spoke === gho.spoke));
 });
 
-test("the faucet finds its Loop and Borrow markets in this world", () => {
+test("the faucet gives LP on a Borrow market and on the Loop market in this world", () => {
   const token = (s: string) => `0x${s}`;
   const listed = markets.flatMap((m) => ["full-range", "custom-range"].map((kind) => {
     const [a, b] = m.pool.split("-");
     return { name: m.name, kind, integrationKind: kindOf(m.integrationId)!, poolId: m.pool, token0: token(a!), token1: token(b!) };
   }));
-  const { loop, borrow } = chooseLpMarkets(listed, [...loopPools], (t) => t.slice(2));
-  assert.equal(loop?.name, "univ4-loop-USDC-USDT");
-  assert.equal(borrow?.name, "uni-USDC-USDT-100");
+  const { venues, loop } = chooseLpMarkets(listed, [...loopPools], (t) => t.slice(2));
+  // A free and a pledged position on each venue's market: Uniswap v3 Borrow and the v4 Loop market; no extra Loop one.
+  assert.deepEqual(venues.map((m) => m.name), ["uni-USDC-USDT-100", "univ4-loop-USDC-USDT"]);
+  assert.equal(loop, undefined);
 });
 
 test("the world is small: four tokens, four Uniswap pools, no Slipstream or v2 pool, two integrations", () => {

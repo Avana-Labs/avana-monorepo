@@ -3,17 +3,19 @@
 // The faucet of the small local Anvil stack (avana-ops local-anvil/faucet.ps1, `--network umbrella-local`). Each first
 // grant gives the wallet:
 // - gas and the world's test tokens;
-// - the Lend positions;
-// - two LP positions, left unpledged in the wallet so the user pledges them in the app (faucet-lp.ts): one LoopHook
-//   Uniswap v4 position for a Loop market, and one collateral position for a Borrow market.
+// - per AMM venue of the deployment, a free and a pledged LP position (faucet-lp.ts chooses the market);
+// - one free LoopHook position when no venue's market is a Loop market;
+// - two starter loans against the pledged positions;
+// - the Lend positions.
 // The faucet core (grant store, server, token strategy, Lend positions) is the local-anvil tier's own copy in
 // avana-ops (local-anvil/faucet/src; AVANA_OPS_ROOT names another avana-ops folder).
 
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseAbi, type Address, type Hex } from "viem";
-import { LP_USD_EACH, chooseLpMarkets } from "./faucet-lp.ts";
+import { parseAbi, parseEventLogs, toHex, type Address, type Hex } from "viem";
+import { aaveAdapterAbi } from "../../../packages/protocol/src/abis/index.ts";
+import { chooseLpMarkets } from "./faucet-lp.ts";
 import { CONTRACTS, ctx, rpc } from "./scenarios/context.ts";
 import { Env, type Market } from "./scenarios/market.ts";
 
@@ -95,29 +97,104 @@ async function ensureLendFixtureCapacity() {
   }
 }
 
-// The Loop and Borrow markets of this deployment: Loop on a LoopHook pool of loop-hook.json, Borrow on any other.
+// The markets of this deployment: one per AMM venue, and a Loop market when no venue pick is one (faucet-lp.ts).
 const loopHook = ctx.file("loop-hook.json") as { pools?: Record<string, { poolId: string }> } | undefined;
-const loopPoolIds = Object.values(loopHook?.pools ?? {}).map((p) => p.poolId);
-const chosen = chooseLpMarkets(env.markets, loopPoolIds, (token) => env.sym(token as Address));
+const chosen = chooseLpMarkets(env.markets, Object.values(loopHook?.pools ?? {}).map((p) => p.poolId), (token) => env.sym(token as Address));
+
+const pairAbi = parseAbi([
+  "function getReserves() view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast)",
+  "function mint(address to) returns (uint256 liquidity)",
+  "function transfer(address to, uint256 amount) returns (bool)",
+]);
+const wrapperAbi = parseAbi([
+  "function wrap(address pair, uint256 amount, address to) returns (uint256 tokenId)",
+  "function approve(address to, uint256 tokenId)",
+  "event Wrapped(uint256 indexed tokenId,address indexed pair,address indexed to,uint256 lpAmount)",
+]);
+// A Uniswap v2 market needs the position wrapper; a deployment without v2 (the small world) has neither.
+const wrapper = external.find((entry: { group: string; name: string }) =>
+  entry.group === "uniswap-v2" && entry.name === "UniswapV2Positions")?.address as Address | undefined;
+if (chosen.venues.some((m) => m.integrationKind === "uniswap-v2") && (!wrapper || !await ctx.client.getCode({ address: wrapper }))) {
+  throw new Error("The v2 position wrapper is missing from the rehearsal.");
+}
+
+async function v2Lp(market: Market, wallet: Address) {
+  const [reserve0, reserve1] = await env.read(market.pool, pairAbi, "getReserves") as readonly [bigint, bigint, number];
+  if (reserve0 === 0n || reserve1 === 0n) throw new Error("The v2 fixture pair has no reserves.");
+  const amount0 = env.amountForUsd(market.token0, 65_625n);
+  const amount1 = amount0 * reserve1 / reserve0;
+  const before = await env.balance(market.pool, wallet);
+  for (const [token, amount] of [[market.token0, amount0], [market.token1, amount1]] as const) {
+    await env.mint(token, wallet, amount);
+    await env.must("Transfer fixture tokens to v2 pair", wallet, token, pairAbi, "transfer", [market.pool, amount]);
+  }
+  await env.must("Mint v2 LP tokens", wallet, market.pool, pairAbi, "mint", [wallet]);
+  return (await env.balance(market.pool, wallet)) - before;
+}
+
+async function wrapV2(market: Market, wallet: Address, amount: bigint) {
+  await env.approve(wallet, market.pool, wrapper!, amount);
+  const result = await env.must("Wrap v2 fixture LP", wallet, wrapper!, wrapperAbi, "wrap", [market.pool, amount, wallet]);
+  const token = parseEventLogs({ abi: wrapperAbi, eventName: "Wrapped", logs: result.receipt!.logs })[0];
+  if (!token || token.args.lpAmount !== amount) throw new Error("The v2 fixture wrapper receipt did not match the LP amount.");
+  await env.must("Approve v2 vault", wallet, wrapper!, wrapperAbi, "approve", [market.lpVault, token.args.tokenId]);
+  return { tokenId: token.args.tokenId, key: toHex(token.args.tokenId, { size: 32 }) };
+}
 
 type Step = { step: string; detail: string; txHash?: Hex; failed?: true };
 
-/** Mints the Loop and the Borrow position to the wallet, unpledged. Each line fails on its own. */
-async function openLpPositions(wallet: Address): Promise<Step[]> {
+async function openLpFixtures(wallet: Address) {
   const steps: Step[] = [];
+  const pledged: Market[] = [];
   await env.rpc("anvil_impersonateAccount", [wallet]);
   try {
-    for (const [role, market] of [["Loop", chosen.loop], ["Borrow", chosen.borrow]] as const) {
+    for (const market of chosen.venues as Market[]) {
+      const name = market.integrationKind;
       try {
-        if (!market) throw new Error(`no ${role} market in this deployment`);
-        const p = await env.mintPosition(market as Market, wallet, LP_USD_EACH);
+        const v2Units = name === "uniswap-v2" ? await v2Lp(market, wallet) / 3n : null;
+        const mint = () => v2Units === null
+          ? env.mintPosition(market, wallet, 21_875n)
+          : wrapV2(market, wallet, v2Units);
+        const available = await mint();
+        const collateral = await mint();
+        const pledge = await env.must("Pledge faucet LP", wallet, market.adapter, aaveAdapterAbi, "pledge", [collateral.key]);
+        const [marketId, credit] = pledge.result as readonly [bigint, bigint];
+        if (marketId !== market.marketId || credit === 0n) throw new Error("Faucet collateral did not receive credit in its listed market.");
+        pledged.push(market);
         steps.push({
-          step: `${role} LP`,
-          detail: `${market.name} (${market.kind}, market ${market.key}): token ${p.tokenId} in the wallet, unpledged, ` +
-            `${p.amounts[0]} ${env.sym(market.token0)} + ${p.amounts[1]} ${env.sym(market.token1)}`,
+          step: `LP fixture ${name}`,
+          detail: `Market ${market.key}: token ${available.tokenId} available, token ${collateral.tokenId} pledged`,
+          txHash: pledge.receipt!.transactionHash,
         });
       } catch (error) {
-        steps.push({ step: `${role} LP`, detail: error instanceof Error ? error.message : String(error), failed: true });
+        steps.push({ step: `LP fixture ${name}`, detail: error instanceof Error ? error.message : String(error), failed: true });
+      }
+    }
+    if (chosen.loop) {
+      // The full world's v4 pick is a hookless pool: one free LoopHook position so the wallet can try Loop.
+      const market = chosen.loop as Market;
+      try {
+        const position = await env.mintPosition(market, wallet, 21_875n);
+        steps.push({ step: "LP fixture Loop", detail: `Market ${market.key}: token ${position.tokenId} available` });
+      } catch (error) {
+        steps.push({ step: "LP fixture Loop", detail: error instanceof Error ? error.message : String(error), failed: true });
+      }
+    }
+    for (const [symbol, usd] of [["USDC", 1_200n], ["USDT", 800n]] as const) {
+      const asset = env.token(symbol);
+      const reserve = pledged.flatMap((m) => ctx.manifest.debtReserves
+        .filter((r: { spoke: string; asset: string }) => r.spoke.toLowerCase() === m.spoke.toLowerCase() &&
+          r.asset.toLowerCase() === asset.toLowerCase())
+        .map((r: { debtReserveId: string }) => ({ market: m, id: BigInt(r.debtReserveId) })))[0];
+      try {
+        if (!reserve) throw new Error("No pledged market offers the starter loan.");
+        const { market } = reserve;
+        const result = await env.must("Open starter loan", wallet, market.adapter, aaveAdapterAbi, "borrow", [
+          market.marketId, reserve.id, env.amountForUsd(asset, usd), wallet,
+        ]);
+        steps.push({ step: `borrow ${symbol}`, detail: `$${usd} ${symbol} against market ${market.key}`, txHash: result.receipt!.transactionHash });
+      } catch (error) {
+        steps.push({ step: `borrow ${symbol}`, detail: error instanceof Error ? error.message : String(error), failed: true });
       }
     }
   } finally {
@@ -136,12 +213,12 @@ const strategy = {
         (entry: { group: string; name: string }) => entry.group === "token" && entry.name === line.symbol,
       )),
     });
-    const lp = await openLpPositions(wallet);
-    // The operator's Lend positions; its LP and loan lines are replaced by the unpledged positions above.
+    const lp = await openLpFixtures(wallet);
+    // Reuse the operator's Lend fixtures. LP and borrow setup are handled above.
     const lend = await openStartingPositions(ctx.client, wallet, { ...ctx.manifest, markets: [] }, external) as Step[];
     return [...tokens, ...lp, ...lend.filter(({ step }) => step.startsWith("lend "))];
   },
 };
 const server = faucetServer(new Faucet({ ethereum: strategy }, new GrantStore(resolve(dataDir))));
 server.listen(Number(process.env.FAUCET_PORT ?? "42080"), "127.0.0.1", () =>
-  console.log(`faucet ready: Loop LP ${chosen.loop?.name ?? "none"}, Borrow LP ${chosen.borrow?.name ?? "none"}`));
+  console.log(`faucet ready: LP on ${chosen.venues.map((m) => m.name).join(", ")}${chosen.loop ? `, Loop ${chosen.loop.name}` : ""}`));
