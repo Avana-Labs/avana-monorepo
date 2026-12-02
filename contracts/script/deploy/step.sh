@@ -134,8 +134,12 @@ read -r -a extra <<< "${AVANA_FORGE_FLAGS:-}"
 # Off anvil the scripts check that HEAD is the AVANA_RELEASE tag with git (DeployInputs._requireReleaseCheckout).
 ffi=()
 [ $local_net -eq 0 ] && ffi=(--ffi)
+# Off anvil each transaction waits for the previous one's receipt (--slow), so a dropped or reordered transaction
+# cannot run ahead of the one it depends on. Anvil mines every transaction at once, in order, so it sends without waiting.
+slow=(--slow)
+[ $local_net -eq 1 ] && slow=()
 run() {
-  env FOUNDRY_GAS_LIMIT=30000000000 ${envs[@]+"${envs[@]}"} forge script "script/deploy/$script" --rpc-url avana_step "${signer[@]}" --slow \
+  env FOUNDRY_GAS_LIMIT=30000000000 ${envs[@]+"${envs[@]}"} forge script "script/deploy/$script" --rpc-url avana_step "${signer[@]}" ${slow[@]+"${slow[@]}"} \
     --non-interactive --disable-block-gas-limit --memory-limit 1073741824 "$@"
 }
 run --broadcast ${extra[@]+"${extra[@]}"} ${ffi[@]+"${ffi[@]}"}
