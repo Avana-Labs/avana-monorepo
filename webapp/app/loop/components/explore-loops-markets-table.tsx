@@ -262,7 +262,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
                   figure runs into the other. */}
               {/* Collateral is sized to its pair name and icons (about 220px), so no empty band opens before Debt. */}
               <col className="sm:w-[34%] md:w-[30%] lg:w-[220px]" />
-              <col className="hidden sm:table-column sm:w-[128px]" />
+              {/* Debt: icon, ticker and the token's name ("Wrapped Bitcoin") or price, whole from lg up. */}
+              <col className="hidden sm:table-column sm:w-[148px] lg:w-[184px]" />
               <col className="w-[80px] sm:w-auto" />
               <col className="w-[92px] sm:w-auto" />
               <col className="hidden md:table-column" />

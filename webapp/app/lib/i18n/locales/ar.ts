@@ -1125,7 +1125,6 @@ const dict: TranslationDictionary = {
     "ابدأ التبريد قبل السحب. خلال التبريد يستمر المركز في كسب الحوافز ويبقى عرضة للخصم.",
   Target: "هدف",
   "Total coverage": "إجمالي التغطية",
-  "Total position value": "إجمالي قيمة المركز",
   "Total user-staked capital available to absorb losses for this asset.":
     "إجمالي رأس المال المُودَع من المستخدمين والمتاح لاستيعاب خسائر هذا الأصل.",
   Unstake: "فك",
@@ -2003,8 +2002,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "إجمالي المرهون كنسبة من سعة الإيداع في السوق (حد العرض).",
   pledged: "مرهون",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "المكافأة التي يحصل عليها المُصفّي. يمتد النطاق من المكافأة قرب عامل صحة 1.00 حتى أقصى مكافأة تحددها الحوكمة.",
-  "Avg APY (deposit-weighted)": "متوسط العائد السنوي (مرجّح بالودائع)",
-  "Avg Utilization (deposit-weighted)": "متوسط الاستخدام (مرجّح بالودائع)",
+  "Avg APY": "متوسط العائد السنوي",
+  "Avg Utilization": "متوسط الاستخدام",
   "Avg Net APY at max leverage": "متوسط صافي العائد السنوي عند أقصى رافعة",
   "Total Pledged": "إجمالي المرهون",
   "Capacity Used": "السعة المستخدمة",

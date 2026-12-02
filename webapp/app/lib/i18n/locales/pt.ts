@@ -1202,7 +1202,6 @@ const dict: TranslationDictionary = {
     "Inicie o cooldown antes de sacar. Durante o cooldown, a posição continua ganhando incentivos e permanece sujeita a slashing.",
   Target: "Meta",
   "Total coverage": "Cobertura total",
-  "Total position value": "Valor total da posição",
   "Total user-staked capital available to absorb losses for this asset.":
     "Capital total em stake pelos usuários disponível para absorver perdas deste ativo.",
   Unstake: "Sacar",
@@ -2091,8 +2090,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Total empenhado como parcela da capacidade de depósito do mercado (seu limite de fornecimento).",
   pledged: "empenhado",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "O bônus que um liquidante recebe. Um intervalo vai do bônus perto de um fator de saúde de 1,00 até o bônus máximo definido pela governança.",
-  "Avg APY (deposit-weighted)": "APY médio (ponderado por depósitos)",
-  "Avg Utilization (deposit-weighted)": "Utilização média (ponderada por depósitos)",
+  "Avg APY": "APY médio",
+  "Avg Utilization": "Utilização média",
   "Avg Net APY at max leverage": "APY líquido médio com alavancagem máxima",
   "Total Pledged": "Total empenhado",
   "Capacity Used": "Capacidade utilizada",

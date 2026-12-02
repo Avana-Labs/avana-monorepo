@@ -110,7 +110,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
         </div>
       </nav>
 
-      <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1">
+      <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1" data-header-end>
         <LazySearchCommandIconOnly tone="header" />
         <NotificationsButton />
         <ThemeToggleButton />

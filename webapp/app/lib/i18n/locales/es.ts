@@ -1265,7 +1265,6 @@ const dict: TranslationDictionary = {
     "Inicia el enfriamiento antes de retirar. Durante el enfriamiento, la posición sigue ganando incentivos y sigue expuesta a slashing.",
   Target: "Meta",
   "Total coverage": "Cobertura total",
-  "Total position value": "Valor total de la posición",
   "Total user-staked capital available to absorb losses for this asset.":
     "Capital total en stake por los usuarios disponible para absorber pérdidas de este activo.",
   Unstake: "Retirar",
@@ -2139,8 +2138,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Total pignorado como porcentaje de la capacidad de depósito del mercado (su límite de suministro).",
   pledged: "pignorado",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "El bono que recibe un liquidador. Un rango va desde el bono cerca de un factor de salud de 1,00 hasta el bono máximo fijado por la gobernanza.",
-  "Avg APY (deposit-weighted)": "APY promedio (ponderado por depósitos)",
-  "Avg Utilization (deposit-weighted)": "Utilización promedio (ponderada por depósitos)",
+  "Avg APY": "APY promedio",
+  "Avg Utilization": "Utilización promedio",
   "Avg Net APY at max leverage": "APY neto promedio con apalancamiento máximo",
   "Total Pledged": "Total pignorado",
   "Capacity Used": "Capacidad utilizada",

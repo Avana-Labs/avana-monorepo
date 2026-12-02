@@ -1199,7 +1199,6 @@ const dict: TranslationDictionary = {
     "Starte den Cooldown vor der Auszahlung. Während des Cooldowns verdient die Position weiter Anreize und bleibt slashbar.",
   Target: "Ziel",
   "Total coverage": "Gesamte Absicherung",
-  "Total position value": "Gesamter Positionswert",
   "Total user-staked capital available to absorb losses for this asset.":
     "Gesamtes von Nutzern gestaktes Kapital, das Verluste für dieses Asset absorbieren kann.",
   Unstake: "Unstake",
@@ -2094,8 +2093,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Gesamt verpfändet als Anteil an der Einzahlungskapazität des Markts (seinem Supply-Cap).",
   pledged: "verpfändet",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "Der Bonus, den ein Liquidator erhält. Eine Spanne reicht vom Bonus nahe einem Health Factor von 1,00 bis zum von der Governance festgelegten Maximalbonus.",
-  "Avg APY (deposit-weighted)": "Durchschn. APY (einlagengewichtet)",
-  "Avg Utilization (deposit-weighted)": "Durchschn. Auslastung (einlagengewichtet)",
+  "Avg APY": "Durchschn. APY",
+  "Avg Utilization": "Durchschn. Auslastung",
   "Avg Net APY at max leverage": "Durchschn. Netto-APY bei maximalem Hebel",
   "Total Pledged": "Gesamt verpfändet",
   "Capacity Used": "Genutzte Kapazität",

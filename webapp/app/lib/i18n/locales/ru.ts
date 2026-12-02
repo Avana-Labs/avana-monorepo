@@ -1155,7 +1155,6 @@ const dict: TranslationDictionary = {
     "Запустите кулдаун перед выводом. Во время кулдауна позиция продолжает получать поощрения и остаётся подверженной слэшингу.",
   Target: "Цель",
   "Total coverage": "Общее покрытие",
-  "Total position value": "Общая стоимость позиции",
   "Total user-staked capital available to absorb losses for this asset.":
     "Общий капитал, застейканный пользователями и доступный для поглощения убытков этого актива.",
   Unstake: "Анстейк",
@@ -2042,8 +2041,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Всего в залоге как доля лимита депозитов рынка (его лимита предложения).",
   pledged: "в залоге",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "Бонус, который получает ликвидатор. Диапазон идёт от бонуса около фактора здоровья 1,00 до максимального бонуса, установленного управлением.",
-  "Avg APY (deposit-weighted)": "Средн. APY (взвеш. по депозитам)",
-  "Avg Utilization (deposit-weighted)": "Средн. использование (взвеш. по депозитам)",
+  "Avg APY": "Средн. APY",
+  "Avg Utilization": "Средн. использование",
   "Avg Net APY at max leverage": "Средн. чистый APY при максимальном плече",
   "Total Pledged": "Всего в залоге",
   "Capacity Used": "Использовано лимита",

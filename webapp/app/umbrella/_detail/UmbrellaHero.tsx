@@ -56,7 +56,7 @@ export function UmbrellaHero() {
       : null
   const tiles = [
     {
-      label: "Total position value",
+      label: "Net Value",
       hint: "Includes your stake during cooldown.",
       value: formatUsd(unavailable || !loaded ? null : value),
     },
@@ -79,7 +79,8 @@ export function UmbrellaHero() {
 
   return (
     <div>
-      <div className={cn("mb-6 flex flex-wrap items-center gap-x-3 gap-y-2", notice && "mt-10 md:mt-6")}>
+      {/* As tall as the action card's tab row beside it, so the two rows share one line. */}
+      <div className={cn("mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2", notice && "mt-10 md:mt-6")}>
         <div className="flex items-center gap-2.5">
           <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
             {t("Your Umbrella")}

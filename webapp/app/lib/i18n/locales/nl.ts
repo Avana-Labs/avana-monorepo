@@ -1151,7 +1151,6 @@ const dict: TranslationDictionary = {
     "Start de cooldown voordat je opneemt. Tijdens de cooldown blijft de positie incentives verdienen en blijft ze onderworpen aan slashing.",
   Target: "Doel",
   "Total coverage": "Totale dekking",
-  "Total position value": "Totale positiewaarde",
   "Total user-staked capital available to absorb losses for this asset.":
     "Totaal door gebruikers gestaket kapitaal beschikbaar om verliezen op dit asset op te vangen.",
   Unstake: "Unstake",
@@ -2042,8 +2041,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Totaal verpand als aandeel van de stortingscapaciteit van de markt (de supply-cap).",
   pledged: "verpand",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "De bonus die een liquidator ontvangt. Een bereik loopt van de bonus bij een health factor van ongeveer 1,00 tot de maximale bonus die governance instelt.",
-  "Avg APY (deposit-weighted)": "Gem. APY (gewogen naar stortingen)",
-  "Avg Utilization (deposit-weighted)": "Gem. benutting (gewogen naar stortingen)",
+  "Avg APY": "Gem. APY",
+  "Avg Utilization": "Gem. benutting",
   "Avg Net APY at max leverage": "Gem. netto APY bij maximale hefboom",
   "Total Pledged": "Totaal verpand",
   "Capacity Used": "Gebruikte capaciteit",

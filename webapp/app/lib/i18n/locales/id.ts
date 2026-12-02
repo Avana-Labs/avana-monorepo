@@ -1151,7 +1151,6 @@ const dict: TranslationDictionary = {
     "Mulai cooldown sebelum menarik. Selama cooldown, posisi tetap memperoleh insentif dan masih dapat di-slashing.",
   Target: "Target",
   "Total coverage": "Total cakupan",
-  "Total position value": "Nilai posisi total",
   "Total user-staked capital available to absorb losses for this asset.":
     "Total modal yang di-stake pengguna yang tersedia untuk menyerap kerugian aset ini.",
   Unstake: "Unstake",
@@ -2037,8 +2036,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Total dijaminkan sebagai bagian dari kapasitas deposit pasar (batas pasokannya).",
   pledged: "dijaminkan",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "Bonus yang diterima likuidator. Rentangnya berjalan dari bonus di dekat faktor kesehatan 1,00 hingga bonus maksimum yang ditetapkan tata kelola.",
-  "Avg APY (deposit-weighted)": "Rata-rata APY (berbobot deposit)",
-  "Avg Utilization (deposit-weighted)": "Rata-rata utilisasi (berbobot deposit)",
+  "Avg APY": "Rata-rata APY",
+  "Avg Utilization": "Rata-rata utilisasi",
   "Avg Net APY at max leverage": "Rata-rata APY bersih pada leverage maksimum",
   "Total Pledged": "Total dijaminkan",
   "Capacity Used": "Kapasitas terpakai",

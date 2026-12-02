@@ -1190,7 +1190,6 @@ const dict: TranslationDictionary = {
     "引き出す前にクールダウンを開始してください。クールダウン中もポジションはインセンティブを獲得し続け、スラッシングの対象となります。",
   Target: "目標",
   "Total coverage": "総カバレッジ",
-  "Total position value": "ポジション合計価値",
   "Total user-staked capital available to absorb losses for this asset.":
     "このアセットの損失を吸収するために利用可能な、ユーザーがステークした資本の合計。",
   Unstake: "解除",
@@ -2062,8 +2061,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "担保総額が市場の預入上限（供給上限）に占める割合。",
   pledged: "担保",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "清算人が受け取るボーナス。範囲はヘルスファクター1.00付近のボーナスから、ガバナンスが定める最大ボーナスまでです。",
-  "Avg APY (deposit-weighted)": "平均APY（預入額加重）",
-  "Avg Utilization (deposit-weighted)": "平均利用率（預入額加重）",
+  "Avg APY": "平均APY",
+  "Avg Utilization": "平均利用率",
   "Avg Net APY at max leverage": "最大レバレッジ時の平均純APY",
   "Total Pledged": "担保総額",
   "Capacity Used": "使用済み容量",

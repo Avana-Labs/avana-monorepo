@@ -9,6 +9,8 @@ import {
   MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { networkNoticeText } from "@/app/components/network-mode/network-notice"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import { cn } from "@/lib/utils"
 import { UmbrellaHero } from "./_detail/UmbrellaHero"
@@ -21,6 +23,9 @@ import { UmbrellaMobileSidebarSheet } from "./_detail/UmbrellaMobileSidebarSheet
 /** The sandbox Umbrella page layout, with live coverage and per-wallet positions. */
 export function UmbrellaWorkspace() {
   const { t } = useTranslation()
+  // The hero's title row starts below the network notice; the action card starts on the same line.
+  const mode = useNetworkMode()
+  const notice = !!mode && networkNoticeText(mode, t) !== null
   const { entries, loaded, busy, clearTransaction } = useUmbrella()
   const [selected, setSelected] = useState("")
   const [surface, setSurface] = useState("")
@@ -75,7 +80,10 @@ export function UmbrellaWorkspace() {
                 </DeferredDetailContent>
               ) : null}
             </div>
-            <aside className="hidden lg:block lg:self-start" aria-label={t("Umbrella actions")}>
+            <aside
+              className={cn("hidden lg:block lg:self-start", notice && "lg:mt-6")}
+              aria-label={t("Umbrella actions")}
+            >
               <div className="sticky top-20 space-y-8">
                 <UmbrellaSidebar
                   key={actionKey}

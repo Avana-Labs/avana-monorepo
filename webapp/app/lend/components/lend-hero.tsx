@@ -9,10 +9,10 @@ import { aggregateLendHeroFromMarkets } from "@/app/lib/lend-system/lend-hero-ag
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 // Every figure is over the rows of the table below (all its sections); the averages weigh each market by its
-// Total Deposits, and the labels say so.
+// Total Deposits.
 const LEND_METRICS = [
-  { key: "averageApy", label: "Avg APY (deposit-weighted)" },
-  { key: "avgUtilization", label: "Avg Utilization (deposit-weighted)" },
+  { key: "averageApy", label: "Avg APY" },
+  { key: "avgUtilization", label: "Avg Utilization" },
 ] as const
 
 export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["markets"][number]> }) {

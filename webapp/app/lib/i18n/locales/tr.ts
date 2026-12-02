@@ -1144,7 +1144,6 @@ const dict: TranslationDictionary = {
     "Çekimden önce cooldown'ı başlat. Cooldown sırasında pozisyon teşvik kazanmaya devam eder ve slashing'e açık kalır.",
   Target: "Hedef",
   "Total coverage": "Toplam teminat",
-  "Total position value": "Toplam pozisyon değeri",
   "Total user-staked capital available to absorb losses for this asset.":
     "Bu varlığın zararını karşılamak üzere kullanılabilir toplam kullanıcı stake sermayesi.",
   Unstake: "Unstake",
@@ -2035,8 +2034,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Toplam rehinin, piyasanın mevduat kapasitesine (arz tavanına) oranı.",
   pledged: "rehinli",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "Bir tasfiyecinin aldığı bonus. Aralık, 1,00 sağlık faktörü yakınındaki bonustan yönetişimin belirlediği azami bonusa kadar uzanır.",
-  "Avg APY (deposit-weighted)": "Ort. APY (mevduat ağırlıklı)",
-  "Avg Utilization (deposit-weighted)": "Ort. kullanım (mevduat ağırlıklı)",
+  "Avg APY": "Ort. APY",
+  "Avg Utilization": "Ort. kullanım",
   "Avg Net APY at max leverage": "Maksimum kaldıraçta ort. net getiri",
   "Total Pledged": "Toplam rehin",
   "Capacity Used": "Kullanılan kapasite",

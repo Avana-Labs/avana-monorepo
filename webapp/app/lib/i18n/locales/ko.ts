@@ -1130,7 +1130,6 @@ const dict: TranslationDictionary = {
     "출금 전에 쿨다운을 시작하세요. 쿨다운 중에도 포지션은 인센티브를 계속 받으며 슬래싱 대상이 됩니다.",
   Target: "목표",
   "Total coverage": "전체 커버리지",
-  "Total position value": "총 포지션 가치",
   "Total user-staked capital available to absorb losses for this asset.":
     "이 자산의 손실을 흡수할 수 있는 사용자 스테이킹 자본 총액.",
   Unstake: "해제",
@@ -1998,8 +1997,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "총 담보 예치액이 마켓 예치 한도(공급 한도)에서 차지하는 비율.",
   pledged: "담보",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "청산인이 받는 보너스입니다. 범위는 건전성 지수 1.00 부근의 보너스부터 거버넌스가 정한 최대 보너스까지입니다.",
-  "Avg APY (deposit-weighted)": "평균 APY (예치액 가중)",
-  "Avg Utilization (deposit-weighted)": "평균 사용률 (예치액 가중)",
+  "Avg APY": "평균 APY",
+  "Avg Utilization": "평균 사용률",
   "Avg Net APY at max leverage": "최대 레버리지에서의 평균 순 APY",
   "Total Pledged": "총 담보 예치액",
   "Capacity Used": "사용된 한도",

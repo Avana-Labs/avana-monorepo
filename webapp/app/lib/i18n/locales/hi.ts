@@ -1135,7 +1135,6 @@ const dict: TranslationDictionary = {
     "विदड्रॉ करने से पहले कूलडाउन शुरू करें। कूलडाउन के दौरान पोज़िशन प्रोत्साहन कमाना जारी रखती है और स्लैश की जा सकती है।",
   Target: "लक्ष्य",
   "Total coverage": "कुल कवरेज",
-  "Total position value": "कुल पोज़िशन मूल्य",
   "Total user-staked capital available to absorb losses for this asset.":
     "इस एसेट के नुकसान अवशोषित करने के लिए उपलब्ध कुल उपयोगकर्ता-स्टेक्ड पूंजी।",
   Unstake: "अनस्टेक",
@@ -2027,8 +2026,8 @@ const dict: TranslationDictionary = {
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "कुल गिरवी, मार्केट की जमा क्षमता (उसकी सप्लाई कैप) के हिस्से के रूप में।",
   pledged: "गिरवी",
   "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.": "लिक्विडेटर को मिलने वाला बोनस। रेंज 1.00 के हेल्थ फ़ैक्टर के पास के बोनस से गवर्नेंस द्वारा तय अधिकतम बोनस तक जाती है।",
-  "Avg APY (deposit-weighted)": "औसत APY (जमा-भारित)",
-  "Avg Utilization (deposit-weighted)": "औसत उपयोग (जमा-भारित)",
+  "Avg APY": "औसत APY",
+  "Avg Utilization": "औसत उपयोग",
   "Avg Net APY at max leverage": "अधिकतम लेवरेज पर औसत शुद्ध APY",
   "Total Pledged": "कुल गिरवी",
   "Capacity Used": "उपयोग की गई क्षमता",
