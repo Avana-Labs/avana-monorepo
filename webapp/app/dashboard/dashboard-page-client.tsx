@@ -117,7 +117,7 @@ export function DashboardPageClient() {
     <>
       <DashboardAccessNotice />
       <div className={detailSectionStackClass}>
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
           <div className="min-w-0 pb-8 lg:col-span-2">
             <PortfolioStatCards activeTab={activeDashboardTab} />
           </div>

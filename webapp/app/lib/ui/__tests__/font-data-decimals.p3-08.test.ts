@@ -1,13 +1,16 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
 
 describe("font-data decimal tracking", () => {
-  it("P3-08: summary metrics use normal tracking to avoid spaced decimals", () => {
+  it("P3-08: summary metrics use the shared stat value style, without the tight tracking that spaced decimals", () => {
     const tableTokens = readFileSync(resolve(__dirname, "../../ui/table-row-hover.ts"), "utf8")
     const metrics = readFileSync(resolve(__dirname, "../../../dashboard/dashboard-metric-section.tsx"), "utf8")
     expect(tableTokens).toMatch(/TABLE_CELL_NUMERIC[^\n]*tabular-nums/)
-    expect(metrics).toMatch(/tracking-normal tabular-nums/)
+    expect(metrics).toMatch(/STAT_VALUE_CLASS/)
+    expect(STAT_VALUE_CLASS).toMatch(/tabular-nums/)
+    expect(STAT_VALUE_CLASS).not.toMatch(/tracking-\[-0\.04em\]/)
     expect(metrics).not.toMatch(/tracking-\[-0\.04em\]/)
   })
 

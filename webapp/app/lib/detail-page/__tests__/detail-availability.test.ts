@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }))
-vi.mock("@/app/lib/convex/server-client", () => ({ publicConvexClient: () => ({ query }) }))
+vi.mock("@/app/lib/convex/server-client", () => ({
+  publicConvexClient: () => ({ query }),
+  isNoDeploymentError: () => false,
+  readScopeKey: async () => "test",
+}))
 vi.mock("@/app/lib/detail-page/report-server-fetch-failure", () => ({
   reportServerFetchFailure: vi.fn(),
   reportServerFetchSuccess: vi.fn(),

@@ -164,7 +164,7 @@ export function HomeWorkspaceSkeleton() {
 function DashboardPageSkeleton() {
   return (
     <div className={detailSectionStackClass}>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
         {/* Greeting row + portfolio stat cards (full-width, matches PortfolioStatCards). */}
         <div className="min-w-0 pb-8 lg:col-span-2">
           <div className="mb-5 flex items-center justify-between gap-3">

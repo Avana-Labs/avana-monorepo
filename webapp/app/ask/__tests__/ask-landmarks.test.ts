@@ -6,7 +6,7 @@ const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf
 
 it("keeps a main landmark when the guest session fails to start", () => {
   const boundary = read("ask-ai-convex-boundary.tsx")
-  const errorBranch = boundary.split("if (error) {")[1]?.split("}\n")[0] ?? ""
+  const errorBranch = boundary.split("if (shownError) {")[1]?.split("}\n")[0] ?? ""
   expect(errorBranch).toMatch(/<main\b/)
 })
 

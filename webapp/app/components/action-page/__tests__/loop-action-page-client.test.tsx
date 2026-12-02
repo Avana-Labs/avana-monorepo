@@ -26,7 +26,7 @@ vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
 }))
-vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null }))
+vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 
 import { LoopActionPageClient } from "@/app/components/action-page/loop-action-page-client"
 

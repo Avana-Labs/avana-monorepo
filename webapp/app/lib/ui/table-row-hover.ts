@@ -159,8 +159,11 @@ const ANCHOR_FLOOR_PX: Partial<Record<TableColumnKind, number>> = {
 /** Market pages' content column (`max-w-[1120px]`). */
 export const MARKET_TABLE_REFERENCE_PX = 1120
 
-/** Dashboard main column beside the activity rail at the 1120px page width. */
-export const DASHBOARD_TABLE_REFERENCE_PX = 680
+/**
+ * Dashboard main column beside the activity rail at the 1120px page width: 1120 - 360 (rail) - 48 (gap). The Dashboard's
+ * gap is 48px rather than the detail pages' 80px so its widest tables (wallet tokens, LP supplies) fit without scrolling.
+ */
+export const DASHBOARD_TABLE_REFERENCE_PX = 712
 
 export type TableColumnLayout = {
   /** Column kinds, in order (drives the phone widths in `TABLE_COLUMN_PHONE_CLASS`). */

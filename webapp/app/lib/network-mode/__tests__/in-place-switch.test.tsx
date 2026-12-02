@@ -109,14 +109,14 @@ describe("in-place network switch", () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
-  it("opens the Dashboard with a client navigation from a page of one deployment", () => {
+  it("opens the product's list with a client navigation from a market of one deployment", () => {
     nav.pathname = "/borrow/pool/raydium-sol-usdc"
     const { result } = renderHook(() => useSwitchNetworkMode(), {
       wrapper: ({ children }) => <NetworkModeProvider mode="sandbox">{children}</NetworkModeProvider>,
     })
     act(() => result.current.switchTo("ethereum-sepolia"))
 
-    expect(nav.router.push).toHaveBeenCalledWith("/dashboard")
+    expect(nav.router.push).toHaveBeenCalledWith("/borrow")
     expect(nav.router.refresh).toHaveBeenCalledTimes(1)
     expect(assign).not.toHaveBeenCalled()
   })
@@ -159,7 +159,7 @@ describe("in-place network switch", () => {
     expect(currentNetworkMode()).toBe("base-sepolia")
   })
 
-  it("shows the switch status while it loads and the mode's notice once it lands", () => {
+  it("shows the switch status and the target mode's notice while it loads, and keeps that notice once it lands", () => {
     const view = render(<App mode="ethereum-sepolia" />)
     expect(screen.getByTestId("network-notice")).toBeTruthy()
 
@@ -167,7 +167,10 @@ describe("in-place network switch", () => {
       beginNetworkSwitch("base-sepolia", "ethereum-sepolia")
     })
     expect(screen.getByTestId("network-switch-status").textContent).toContain("Switching to Base Sepolia…")
-    expect(screen.queryByTestId("network-notice")).toBeNull()
+    // The notice stays through the switch and already names the target mode.
+    expect(screen.getByTestId("network-notice").textContent).toBe(
+      "You're on {network}. Testnet tokens have no real value.".replace("{network}", "Base Sepolia"),
+    )
 
     view.rerender(<App mode="base-sepolia" />)
     expect(networkSwitchState()).toBeNull()

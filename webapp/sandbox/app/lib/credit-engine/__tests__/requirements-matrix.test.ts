@@ -12,12 +12,17 @@ const requirementSuites = [
   "architecture-final-gate.test.ts",
 ]
 
+// The engine and its Sandbox adapter live under sandbox/; the borrow architecture gate is the app's own.
+const suiteDirs = [
+  __dirname,
+  path.resolve(__dirname, "../../borrow-system/__tests__"),
+  path.resolve(__dirname, "../../../../../app/lib/borrow-system/__tests__"),
+]
+
 describe("borrow requirements matrix", () => {
   it("tracks engine and sandbox coverage through dedicated suites", () => {
     for (const suite of requirementSuites) {
-      const filePath = path.join(process.cwd(), "app/lib/credit-engine/__tests__", suite)
-      const borrowPath = path.join(process.cwd(), "app/lib/borrow-system/__tests__", suite)
-      const resolved = [filePath, borrowPath].find((candidate) => {
+      const resolved = suiteDirs.map((dir) => path.join(dir, suite)).find((candidate) => {
         try {
           readFileSync(candidate)
           return true

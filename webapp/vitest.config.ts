@@ -55,7 +55,7 @@ export default defineConfig({
           name: "jsdom",
           environment: "jsdom",
           setupFiles: ["./vitest.setup.ts"],
-          include: ["app/**/__tests__/**/*.{test,spec}.tsx", ...DOM_TS_TESTS],
+          include: ["app/**/__tests__/**/*.{test,spec}.tsx", "sandbox/**/__tests__/**/*.test.tsx", ...DOM_TS_TESTS],
           exclude: sharedExclude,
         },
       },

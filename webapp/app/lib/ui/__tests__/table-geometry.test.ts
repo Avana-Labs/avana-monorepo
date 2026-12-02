@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
   TABLE_BASE,
@@ -95,12 +97,18 @@ describe("shared column layout", () => {
       ["indexCompact", "identityCompactIndexed", "metric", "compact", "actionPhone2"],
       ["indexCompact", "identityCompactIndexed", "metric", "metricWide", "actionCompact"],
       ["indexCompact", "identityCompactIndexed", "compact", "compact", "metric"],
-      ["indexCompact", "identityCompactIndexed", "metric", "compact", "metric", "arrow"],
+      ["indexCompact", "identityCompactIndexed", "metric", "compact", "metric"],
     ] as const
     for (const kinds of layouts) {
       expect(tableColumnLayout(kinds, { referenceWidth: DASHBOARD_TABLE_REFERENCE_PX }).minWidth).toBeLessThanOrEqual(
         DASHBOARD_TABLE_REFERENCE_PX,
       )
     }
+  })
+
+  it("matches the Dashboard reference width to its grid at the 1120px page width", () => {
+    const page = readFileSync(resolve(__dirname, "../../../dashboard/dashboard-page-client.tsx"), "utf8")
+    expect(page).toContain("lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12")
+    expect(DASHBOARD_TABLE_REFERENCE_PX).toBe(1120 - 360 - 48)
   })
 })
