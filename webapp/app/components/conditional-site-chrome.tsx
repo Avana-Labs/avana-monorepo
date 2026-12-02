@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import { useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
@@ -7,9 +8,18 @@ import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
 import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
-import { SandboxTestnetInvite } from "@/app/components/network-mode/sandbox-testnet-invite"
-import { TestnetFundingToast } from "@/app/components/onboarding/testnet-funding-toast"
 import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
+
+// Out of every page's first-load JS: neither paints anything on first load (the toast follows a grant a click starts,
+// the invitation waits a minute and a half), so both load after hydration.
+const TestnetFundingToast = dynamic(
+  () => import("@/app/components/onboarding/testnet-funding-toast").then((mod) => mod.TestnetFundingToast),
+  { ssr: false },
+)
+const SandboxTestnetInvite = dynamic(
+  () => import("@/app/components/network-mode/sandbox-testnet-invite").then((mod) => mod.SandboxTestnetInvite),
+  { ssr: false },
+)
 import { useNetworkMode, useNetworkModeGeneration, useNetworkSwitch } from "@/app/lib/network-mode/client"
 
 /**
