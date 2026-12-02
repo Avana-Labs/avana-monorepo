@@ -32,6 +32,16 @@ const RiskSection = dynamic(() => import("@/app/borrow/_detail/pool-sections").t
   ssr: false,
   loading: () => <DeferredBlock className="h-[320px]" />,
 })
+const AssetInterestRateModel = dynamic(
+  () =>
+    import("@/app/borrow/_detail/asset-sections/InterestRateModelCard").then(
+      (mod) =>
+        function AssetInterestRateModelCard({ detail }: { detail: AssetDetail }) {
+          return <mod.InterestRateModelCard {...mod.interestRateModelFromAssetDetail(detail)} />
+        },
+    ),
+  { ssr: false },
+)
 const AssetAnalyticsStack = dynamic(() => import("./asset-analytics-stack").then((mod) => mod.AssetAnalyticsStack), {
   ssr: false,
   loading: () => <DeferredDetailPlaceholder />,
@@ -95,6 +105,11 @@ export function AssetDetailClient({ detail }: Props) {
 
               <AboutNewsSection
                 afterParameters={<DetailOracle scope="asset" slug={detail.id} symbol={detail.hero.symbol} priceUsd={null} />}
+                beforeGovernance={
+                  <DeferredDetailContent>
+                    <AssetInterestRateModel detail={detail} />
+                  </DeferredDetailContent>
+                }
                 about={about}
                 aboutLinks={{ websiteUrl: detail.hero.websiteUrl, xUrl: detail.hero.xUrl }}
                 aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
@@ -107,7 +122,7 @@ export function AssetDetailClient({ detail }: Props) {
                   <>
                     <section aria-label={t("Key Statistics")} className="space-y-6">
                       <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-                        Key Statistics
+                        {t("Key Statistics")}
                       </h2>
                       <QuickStatsGrid detail={borrowerDetail} product="borrow" hideRisk />
                     </section>

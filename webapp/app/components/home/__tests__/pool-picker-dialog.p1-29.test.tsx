@@ -43,4 +43,25 @@ describe("PoolPickerDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: /WETH \/ USDC/i }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it("lists only the positions with debt when repaying, largest first", () => {
+    const other = { ...pool, id: "wbtc-usdc", name: "WBTC / USDC" }
+    const idle = { ...pool, id: "dai-usdc", name: "DAI / USDC" }
+    render(
+      <PoolPickerDialog
+        open
+        onOpenChange={() => undefined}
+        selectedPoolId=""
+        onSelect={() => undefined}
+        mode="repay"
+        pools={[pool, idle, other]}
+        debts={{ "eth-usdc": 500, "wbtc-usdc": 900 }}
+      />,
+    )
+    const names = screen.getAllByRole("button", { name: /USDC/ }).map((button) => button.textContent ?? "")
+    expect(names).toHaveLength(2)
+    expect(names[0]).toContain("WBTC / USDC")
+    expect(names[1]).toContain("WETH / USDC")
+    expect(screen.queryByText("DAI / USDC")).toBeNull()
+  })
 })

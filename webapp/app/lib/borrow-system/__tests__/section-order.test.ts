@@ -16,6 +16,7 @@ describe("Borrow section order", () => {
       "Uniswap v2 Volatile LPs",
       "Aerodrome Slipstream Stable LPs",
       "Aerodrome Slipstream Blue-Chip LPs",
+      "Aerodrome Concentrated 10",
       "Aerodrome Basic Stable LPs",
       "Aerodrome Basic Volatile LPs",
       "Balancer v3 Stable LPs",

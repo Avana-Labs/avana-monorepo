@@ -2291,6 +2291,8 @@ const dict: TranslationDictionary = {
   "Positions": "Positionen",
   "System": "System",
   "Governance": "Governance",
+  "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
+    "{name} ({symbol}) ist ein Einlagemarkt auf Avana. Einleger erhalten Zinsen, die Kreditnehmer zahlen, und der Zinssatz richtet sich danach, wie viel des Assets geliehen ist.",
 }
 
 export default dict

@@ -286,7 +286,8 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
   return [
     { id: "borrowApy", label: t("Borrow APY"), value: pct(market.debt.borrowApy) },
     { id: "maxLtv", label: t("Max LTV"), value: pct(market.collateralFactor) },
-    { id: "maxLeverage", label: t("Max leverage"), value: `${market.maxLeverage.toFixed(2)}x` },
+    // The leverage the Net APY beside it is quoted at (the table's Leverage); the slider still reaches the max.
+    { id: "maxLeverage", label: t("Leverage"), value: `${(market.targetLeverage ?? market.maxLeverage).toFixed(2)}x` },
     { id: "netApyAtMax", label: t("Net APY"), value: pct(market.netApyAtMax) },
     {
       id: "feeType",

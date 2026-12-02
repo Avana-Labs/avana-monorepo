@@ -73,3 +73,25 @@ export function buildPoolKeyStatistics(price: QuickStat | undefined, source: Poo
       : stat,
   )
 }
+
+/**
+ * Key Statistics as the Borrow pool page shows them: without the price (Oracle Configuration shows it), Total Pledged
+ * and Total Borrowed at the chart's latest values so the two never disagree, and the market's Borrow capacity last.
+ */
+export function poolPageKeyStatistics(
+  stats: readonly QuickStat[],
+  options: { pledgedUsd?: number | null; borrowedUsd?: number | null; borrowCapacity?: string | null } = {},
+): QuickStat[] {
+  const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value)
+  const shown = stats
+    .filter((stat) => stat.id !== "price" && stat.id !== "borrowCapacity")
+    .map((stat) => {
+      if (stat.id === "totalPledged" && finite(options.pledgedUsd)) return { ...stat, value: formatCompactUsd(options.pledgedUsd) }
+      if (stat.id === "totalBorrowed" && finite(options.borrowedUsd)) return { ...stat, value: formatCompactUsd(options.borrowedUsd) }
+      return stat
+    })
+  const capacity = options.borrowCapacity?.trim()
+  return capacity && capacity !== UNAVAILABLE
+    ? [...shown, { id: "borrowCapacity", label: "Borrow capacity", value: capacity }]
+    : shown
+}

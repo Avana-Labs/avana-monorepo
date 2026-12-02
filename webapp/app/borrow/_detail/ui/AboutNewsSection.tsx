@@ -44,6 +44,8 @@ type Props = {
   afterAbout?: React.ReactNode
   /** Rendered right after the parameters, before the changelog (the Oracle Configuration). */
   afterParameters?: React.ReactNode
+  /** Rendered after `afterParameters` and before Governance Activity (the Interest Rate Model). */
+  beforeGovernance?: React.ReactNode
   /** Leaves out the Protocol Parameters grid (Lend pages show the figures a supplier needs in Key Statistics). */
   hideParameters?: boolean
   /** The token a cap is counted in ("DAI"): a changelog cap of "1000000" reads "1,000,000 DAI". */
@@ -62,6 +64,7 @@ export function AboutNewsSection({
   governanceUrl,
   afterAbout,
   afterParameters,
+  beforeGovernance,
   hideParameters = false,
   capUnit,
   className,
@@ -152,6 +155,8 @@ export function AboutNewsSection({
           )}
 
           {afterParameters}
+
+          {beforeGovernance}
 
           <section aria-label={t("Governance Activity")} className="space-y-5">
             <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">

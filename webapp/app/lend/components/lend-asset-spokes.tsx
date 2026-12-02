@@ -479,7 +479,7 @@ export function LendAssetSpokes({
           search={search}
           onSearchChange={setSearch}
           searchPlaceholder={t("Search assets")}
-          trailing={<HowItWorks topic="lend" className="hidden lg:inline-flex" />}
+          trailing={<HowItWorks topic="lend" />}
         />
       </div>
 

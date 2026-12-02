@@ -5,6 +5,8 @@ import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatDetailTokenAmount } from "@/app/lib/detail-page/transaction-display"
+import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
+import type { LanguageCode } from "@/app/components/display-preferences"
 import { SortHeaderButton } from "@/app/components/market-table-primitives"
 import {
   TABLE_HEADER_ROW,
@@ -60,14 +62,9 @@ function shortAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
 }
 
-function ago(seconds: number, nowMs: number): string {
-  const diff = Math.max(0, Math.round(nowMs / 1000 - seconds))
-  const unit = (value: number, name: string) => `${value} ${name}${value === 1 ? "" : "s"} ago`
-  if (diff < 3600) return unit(Math.max(1, Math.round(diff / 60)), "min")
-  if (diff < 86_400) return unit(Math.round(diff / 3600), "hour")
-  if (diff < 7 * 86_400) return unit(Math.round(diff / 86_400), "day")
-  if (diff < 30 * 86_400) return unit(Math.round(diff / (7 * 86_400)), "week")
-  return unit(Math.round(diff / (30 * 86_400)), "month")
+/** The holder's latest activity as a relative time in the viewer's language ("3d ago"), like the Activity table. */
+function ago(seconds: number, nowMs: number, language: LanguageCode): string {
+  return formatRelativeTime(new Date(seconds * 1000).toISOString(), language, nowMs)
 }
 
 /** The same precision as the Activity table's amounts ("163.10 DAI", "54.13 DAI"). */
@@ -95,7 +92,7 @@ export function TopHoldersSection({
   totalUsd?: number
   nowMs?: number
 }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const { compact } = useCurrency()
   const copy = COPY[variant]
   const [ascending, setAscending] = useState(false)
@@ -179,7 +176,7 @@ export function TopHoldersSection({
                       ) : null}
                     </td>
                     <td className="border-b border-border pr-5 text-muted-foreground" suppressHydrationWarning>
-                      {holder.lastActivityAt != null ? ago(holder.lastActivityAt, nowMs) : "—"}
+                      {holder.lastActivityAt != null ? ago(holder.lastActivityAt, nowMs, language) : "—"}
                     </td>
                   </tr>
                 )

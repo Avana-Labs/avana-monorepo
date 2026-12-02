@@ -2259,6 +2259,8 @@ const dict: TranslationDictionary = {
   "Getting Started": "はじめに",
   "Practice with simulated funds": "シミュレーション資金で練習",
   "Positions": "ポジション",
+  "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
+    "{name}（{symbol}）は Avana の預け入れマーケットです。預け入れた人は借り手が支払う利息を受け取り、金利は資産がどれだけ借りられているかで決まります。",
 }
 
 export default dict

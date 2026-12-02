@@ -13,6 +13,12 @@ describe("About text from listing content", () => {
     expect(applyDetailContentOverlay(detail, content).about.description).toBe("Short.")
   })
 
+  it("keeps the page's own About text when the listing has none", () => {
+    expect(applyDetailContentOverlay(detail, null, { clearWhenMissing: true }).about.description).toBe("Base text.")
+    const empty = { description: "", stats: [], history: [], faqs: [] }
+    expect(applyDetailContentOverlay(detail, empty).about.description).toBe("Base text.")
+  })
+
   it("retains general FAQs until a listing supplies its own questions", () => {
     const base = { ...detail, faqs: [{ question: "How do I repay?", answer: "Open Repay." }] }
     const content = { description: "Short.", stats: [], history: [], faqs: [] }

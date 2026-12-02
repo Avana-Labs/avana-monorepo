@@ -3,12 +3,12 @@
  * Volatile. The ranked list below is the only place the order is set.
  *
  *   Uniswap v4 · Stable, Uniswap v4 · Volatile, Uniswap v3 · …, Uniswap v2 · …,
- *   Aerodrome Slipstream (concentrated) · …, Aerodrome Basic (v2-style) · …,
+ *   Aerodrome Slipstream and Aerodrome Concentrated (concentrated) · …, Aerodrome Basic (v2-style) · …,
  *   then any other DEX, its protocols newest version first.
  */
 export const BORROW_SECTION_RANKING: ReadonlyArray<{ dex: string; protocols: readonly string[] }> = [
   { dex: "Uniswap", protocols: ["Uniswap v4", "Uniswap v3", "Uniswap v2"] },
-  { dex: "Aerodrome", protocols: ["Aerodrome Slipstream", "Aerodrome Basic"] },
+  { dex: "Aerodrome", protocols: ["Aerodrome Slipstream", "Aerodrome Concentrated", "Aerodrome Basic"] },
 ]
 
 /** Pool types within one protocol: stable pairs first, then volatile (blue-chip) pairs, then any other group. */

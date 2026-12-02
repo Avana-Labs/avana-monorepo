@@ -2234,6 +2234,8 @@ const dict: TranslationDictionary = {
   "Practice with simulated funds": "Berlatih dengan dana simulasi",
   "Positions": "Posisi",
   "Referral": "Referral",
+  "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
+    "{name} ({symbol}) adalah pasar setoran di Avana. Penyetor mendapat bunga yang dibayar peminjam, dan sukunya mengikuti seberapa banyak aset yang dipinjam.",
 }
 
 export default dict

@@ -19,7 +19,7 @@ const base: RiskAssessment = {
 }
 
 describe("RiskSection (Risk Module)", () => {
-  it("shows two rows, the premium and the market checks, each opening to its detail", () => {
+  it("shows only the premium and the key checks, each a row that opens to its explanation", () => {
     const { container } = render(
       <RiskSection
         detail={{
@@ -37,27 +37,33 @@ describe("RiskSection (Risk Module)", () => {
               { id: "keeperCoverage", label: "Keeper coverage", level: "moderate", value: "1", description: "Keepers." },
               { id: "liquidationDepth", label: "Liquidation depth", level: null, value: null, description: "Depth." },
               { id: "oraclePrice", label: "Oracle price", level: "low", value: "Live", translateValue: true, description: "Oracle." },
+              { id: "capacityUsed", label: "Capacity used", level: "moderate", value: "84.0%", description: "Cap use." },
+              { id: "debtLiquidity", label: "Debt reserve utilization", level: "low", value: "42.0%", description: "Lent out." },
+              { id: "reportedDeficit", label: "Reported deficit", level: null, value: null, description: "Deficit." },
             ],
           },
         }}
       />,
     )
     expect(screen.getByText("Risk Module")).toBeInTheDocument()
-    expect(container.querySelectorAll("[data-risk-row]")).toHaveLength(2)
-    expect(container.querySelector('[data-risk-row="collateralRiskPremium"]')).not.toBeNull()
-    expect(container.querySelector('[data-risk-row="marketChecks"]')).not.toBeNull()
+    expect([...container.querySelectorAll("[data-risk-row]")].map((row) => row.getAttribute("data-risk-row"))).toEqual([
+      "collateralRiskPremium",
+      "debtLiquidity",
+      "capacityUsed",
+    ])
     expect(screen.getByText("1.50% (150 bps)")).toBeInTheDocument()
-    // The checks stay folded until the row opens; the row says how many there are.
-    expect(screen.getByText("3 checks")).toBeInTheDocument()
+    // The long list of checks is not on the page.
+    expect(screen.queryByText("Keeper coverage")).toBeNull()
+    expect(screen.queryByText("Oracle price")).toBeNull()
+    expect(screen.queryByText("Market checks")).toBeNull()
+    expect(screen.queryByText(/Only the collateral risk premium changes the borrow rate/)).toBeNull()
     // The premium row carries the premium's name, so the headline does not repeat it.
     expect(screen.getAllByText("Collateral risk premium")).toHaveLength(1)
     // A "moderate" check lifts the headline level above the premium's "low".
     expect(screen.getAllByText("Moderate")).toHaveLength(2)
-    expect(screen.queryByText("Live")).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: /Market checks/ }))
-    expect(screen.getByText("Keeper coverage")).toBeInTheDocument()
-    expect(screen.getByText("Not measured")).toBeInTheDocument()
-    expect(screen.getByText("Live")).toBeInTheDocument()
+    expect(screen.queryByText("Cap use.")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: /Capacity used/ }))
+    expect(screen.getByText("Cap use.")).toBeInTheDocument()
     // The old premium accordion row is gone: the premium is a Risk Module row now.
     expect(screen.queryByText("Collateral risk (% of base rate)")).toBeNull()
   })
@@ -103,7 +109,9 @@ describe("RiskSection (Risk Module)", () => {
       />,
     )
     expect(screen.queryByText("0.00%")).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: /Market checks/ }))
     expect(screen.getByText("Reported deficit")).toBeInTheDocument()
+    expect(screen.queryByText("Deficit.")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: /Reported deficit/ }))
+    expect(screen.getByText("Deficit.")).toBeInTheDocument()
   })
 })

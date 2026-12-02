@@ -47,10 +47,10 @@ describe("humanBandRange", () => {
 })
 
 describe("CollateralBandsSection", () => {
-  it("shows the price range with its ticks in a tooltip, not as a row", () => {
-    render(<CollateralBandsSection bands={[band({})]} token0Symbol="WETH" token1Symbol="USDC" />)
-    expect(screen.queryByText("-206900 → -185610")).toBeNull()
-    expect(screen.getByText("1,035–8,699 USDC per WETH")).toHaveAttribute("title", "Tick range: -206900 → -185610")
+  it("shows the price range in prices, with no raw ticks", () => {
+    const { container } = render(<CollateralBandsSection bands={[band({})]} token0Symbol="WETH" token1Symbol="USDC" />)
+    expect(screen.getByText("1,035–8,699 USDC per WETH")).not.toHaveAttribute("title")
+    expect(container.innerHTML).not.toContain("206900")
   })
 
   it("places the price from the oracle prices when the pool's tick is not reported", () => {

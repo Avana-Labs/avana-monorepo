@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { POOL_KEY_STAT_IDS, buildPoolKeyStatistics } from "../pool-key-stats"
+import { POOL_KEY_STAT_IDS, buildPoolKeyStatistics, poolPageKeyStatistics } from "../pool-key-stats"
 
 const source = {
   poolTvlUsd: 2_400_000,
@@ -49,5 +49,26 @@ describe("Borrow pool Key Statistics", () => {
 
   it("caps the progress bar at 100 %", () => {
     expect(buildPoolKeyStatistics(undefined, { ...source, capacityUsedPct: 130 })[5].progressPct).toBe(100)
+  })
+
+  it("on the page: no price, Total Pledged and Borrowed at the chart's latest values, Borrow capacity last", () => {
+    const stats = poolPageKeyStatistics(buildPoolKeyStatistics(undefined, source), {
+      pledgedUsd: 900_000,
+      borrowedUsd: 320_000,
+      borrowCapacity: "$5.0M",
+    })
+    expect(stats.map((s) => s.id)).toEqual([
+      "poolTvl",
+      "feeApr24h",
+      "totalPledged",
+      "totalBorrowed",
+      "capacityUsed",
+      "borrowCapacity",
+    ])
+    expect(stats.find((s) => s.id === "totalPledged")?.value).toBe("$900.0K")
+    expect(stats.find((s) => s.id === "totalBorrowed")?.value).toBe("$320.0K")
+    expect(poolPageKeyStatistics(buildPoolKeyStatistics(undefined, source), { borrowCapacity: "—" }).map((s) => s.id)).not.toContain(
+      "borrowCapacity",
+    )
   })
 })

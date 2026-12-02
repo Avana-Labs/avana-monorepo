@@ -38,8 +38,7 @@ export function humanBandRange(
 const pct = (value: number) => `${(value * 100).toFixed(value * 100 >= 10 ? 0 : 1)}%`
 
 /**
- * The pool's collateral bands, shared by the Borrow and Loop detail pages: each band's price range (its ticks in the
- * range's tooltip), TVL, LTV, liquidation threshold and bonus, borrowing capacity used and left, whether the price is
+ * The pool's collateral bands, shared by the Borrow and Loop detail pages: each band's price range, TVL, LTV, liquidation threshold and bonus, borrowing capacity used and left, whether the price is
  * inside, positions and the pool on its venue. A position lands in the band its range fits.
  */
 export function CollateralBandsSection({
@@ -79,10 +78,9 @@ export function CollateralBandsSection({
         : null)
     return isInside == null ? UNAVAILABLE : isInside ? t("Inside") : t("Outside")
   }
-  // The ticks are the contract's view of the range: kept in the price range's tooltip, not as a row of raw numbers.
-  const tickTitle = (band: CollateralBand) => `${t("Tick range")}: ${band.tickLower} → ${band.tickUpper}`
+  // The range reads in prices only; the contract's raw ticks are not shown.
   const rows = (band: CollateralBand): [string, string, string?][] => [
-    [t("Price range"), priceRange(band), tickTitle(band)],
+    [t("Price range"), priceRange(band)],
     [t("Band TVL"), money(band.tvlUsd)],
     [t("Max LTV"), pct(band.ltv)],
     [t("Liquidation threshold"), pct(band.liquidationThreshold)],

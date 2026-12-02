@@ -33,15 +33,15 @@ describe("OracleConfigurationSection", () => {
     expect(within(section).getByTestId("oracle-live-dot")).toHaveAttribute("data-pulse", "0")
   })
 
-  it("lists the oracle contract, provider and administration, and no chart", () => {
+  it("lists only the oracle contract and provider, and no chart", () => {
     render(<OracleConfigurationSection oracle={asset} nowMs={NOW_MS} />)
     const link = screen.getByRole("link", { name: /0x1234…5678/ })
     expect(link).toHaveAttribute("href", `https://etherscan.io/address/${ADDRESS}`)
     expect(screen.getByText("Oracle Contract")).toBeInTheDocument()
     expect(screen.getByText("Provider")).toBeInTheDocument()
     expect(screen.getByText("Chainlink")).toBeInTheDocument()
-    expect(screen.getByText("Administration")).toBeInTheDocument()
-    expect(screen.getByText("Aave governance")).toBeInTheDocument()
+    expect(screen.queryByText("Administration")).toBeNull()
+    expect(screen.queryByText("Aave governance")).toBeNull()
     expect(screen.queryByTestId("oracle-price-chart")).toBeNull()
   })
 

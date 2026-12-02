@@ -32,6 +32,10 @@ const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
   { ssr: false },
 )
+const InterestRateModelCard = dynamic(
+  () => import("@/app/borrow/_detail/asset-sections/InterestRateModelCard").then((mod) => mod.InterestRateModelCard),
+  { ssr: false },
+)
 const LendAnalyticsStack = dynamic(() => import("./lend-analytics-stack").then((mod) => mod.LendAnalyticsStack), {
   ssr: false,
   loading: () => <DeferredDetailPlaceholder />,
@@ -116,6 +120,17 @@ export function LendMarketDetailClient({ detail }: Props) {
 
               <AboutNewsSection
                 afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} />}
+                beforeGovernance={
+                  <DeferredDetailContent>
+                    <InterestRateModelCard
+                      utilizationPct={detail.utilizationPct}
+                      borrowAprPct={detail.borrowAprPct}
+                      protocolParameters={detail.protocolParameters}
+                      borrowedUsd={detail.supplyBorrow.borrowed.aggregate ?? detail.supplyBorrow.borrowed.points.at(-1)?.v}
+                      suppliedUsd={detail.supplyBorrow.supplied.aggregate ?? detail.supplyBorrow.supplied.points.at(-1)?.v}
+                    />
+                  </DeferredDetailContent>
+                }
                 about={detail.about}
                 aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
                 compactAboutTitle
@@ -127,7 +142,7 @@ export function LendMarketDetailClient({ detail }: Props) {
                   <>
                     <section aria-label={t("Key Statistics")} className="space-y-6">
                       <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-                        Key Statistics
+                        {t("Key Statistics")}
                       </h2>
                       <QuickStatsGrid detail={supplierDetail} product="lend" />
                     </section>

@@ -49,6 +49,19 @@ function translateAboutDescription(description: string, t: (key: string) => stri
       .replace("{marketType}", marketType)
   }
 
+  // The Earn page's own text when the listing has none (lend-detail/detail-base.ts).
+  const lendBaseMatch = description.match(
+    /^(.*?) \((.*?)\) is a supply market on Avana\. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed\.$/,
+  )
+  if (lendBaseMatch) {
+    const [, name, symbol] = lendBaseMatch
+    return t(
+      "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.",
+    )
+      .replace("{name}", name)
+      .replace("{symbol}", symbol)
+  }
+
   const borrowMatch = description.match(
     /^(.*?) \((.*?)\) is a Hub asset you can borrow on Avana against approved LP collateral\. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime\.$/,
   )
@@ -65,6 +78,10 @@ function translateAboutDescription(description: string, t: (key: string) => stri
   // "Full range … liquidity on … can be pledged …") reads as one plain description of what the user can do.
   const poolMatch =
     description.match(/^(.+?) on (.+?) is treated as LP collateral inside the .+?\. The pool's depth, fee tier, and pair composition/s) ??
+    // The page's own text when the listing has none (borrow-detail/detail-base.ts).
+    description.match(
+      /^(.+?) liquidity on (.+?) can be pledged as collateral on Avana\. You borrow Hub assets against your position up to the market's max LTV, and the position keeps earning its share of the pool's swap fees\.$/,
+    ) ??
     description.match(
       /^(?:Full range|Custom range) (.+?) liquidity on (.+?) can be pledged as collateral in the .+?\. Borrowing capacity depends on the credited value of your position and this market's lending parameters\.$/,
     )
@@ -314,27 +331,7 @@ function AboutLinkChips({
           testId="about-contract-chip"
         />,
       )
-      continue
     }
-    // A row without an address keeps its label and value, as a plain chip.
-    const content = (
-      <>
-        <span className="text-muted-foreground">{t(stat.label)}</span>
-        <span className="font-data tabular-nums">{t(stat.value)}</span>
-        {href ? <ArrowUpRight className={cn(CHIP_ARROW_CLASS, "text-muted-foreground")} aria-hidden /> : null}
-      </>
-    )
-    chips.push(
-      href ? (
-        <a key={stat.label} href={href} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
-          {content}
-        </a>
-      ) : (
-        <span key={stat.label} className={CHIP_CLASS.replace(" hover:bg-hover", "")}>
-          {content}
-        </span>
-      ),
-    )
   }
   if (websiteUrl) {
     chips.push(
@@ -373,8 +370,14 @@ export function AboutCard({ about, title = "About", compact = false, plain = fal
   const isLong = typeof description === "string" && description.length > DESCRIPTION_CLAMP
   const shownDescription = !isLong || expanded ? description : `${description.slice(0, DESCRIPTION_CLAMP).trimEnd()}… `
   const tokenStat = about.stats.find((stat) => stat.label === TOKEN_ROW_LABEL)
+  // Only contract rows (an address the chip can show and copy): figures such as a price, the source DEX, the Spoke or
+  // an LTV belong to Key Statistics and the other sections, not to the About links.
   const visibleStats = about.stats.filter(
-    (stat) => stat.label !== "Deployed On" && stat.label !== TOKEN_ROW_LABEL && stat.label !== ORACLE_ROW_LABEL,
+    (stat) =>
+      stat.label !== "Deployed On" &&
+      stat.label !== TOKEN_ROW_LABEL &&
+      stat.label !== ORACLE_ROW_LABEL &&
+      statAddress(stat) != null,
   )
   const showLinks = hasAboutLinks(tokenStat, visibleStats, links)
   const hasBody =

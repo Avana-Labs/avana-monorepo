@@ -2,7 +2,6 @@
 
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { HowItWorks } from "@/app/components/how-it-works"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
@@ -52,7 +51,6 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
           ))}
         </div>
 
-        <HowItWorks topic="lend" className="self-center lg:hidden" />
       </div>
     </section>
   )

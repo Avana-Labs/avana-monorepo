@@ -2245,6 +2245,8 @@ const dict: TranslationDictionary = {
   "Getting Started": "新手入门",
   "Practice with simulated funds": "使用模拟资金练习",
 
+  "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
+    "{name}（{symbol}）是 Avana 上的存款市场。存款人赚取借款人支付的利息，利率随该资产被借出的比例变化。",
 }
 
 export default dict

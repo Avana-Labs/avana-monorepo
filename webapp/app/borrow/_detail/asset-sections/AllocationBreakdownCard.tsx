@@ -111,7 +111,12 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
         return {
           ...row,
           poolName: readablePoolName(row.poolName),
-          visuals: symbols ? ([tokenVisual(symbols[0]), tokenVisual(symbols[1])] as typeof row.visuals) : row.visuals,
+          // A row's own visuals without an icon take the token's icon by symbol, so no pair shows bare letters.
+          visuals: symbols
+            ? ([tokenVisual(symbols[0]), tokenVisual(symbols[1])] as typeof row.visuals)
+            : (row.visuals.map((visual) =>
+                visual.iconUrl || !visual.symbol ? visual : { ...visual, ...tokenVisual(visual.symbol) },
+              ) as typeof row.visuals),
           poolId,
           href: marketHrefForAllocationRow(detail.row.id, row.id),
           collateralFactorPct: collateralFactorByPoolId.get(poolId) ?? 0,

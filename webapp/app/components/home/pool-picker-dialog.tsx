@@ -40,6 +40,11 @@ export function PoolPickerDialog({
       : mode === "remove"
         ? t("Select collateral position")
         : t("Choose collateral")
+  // Repay picks a debt: only the positions that owe something, largest debt first.
+  const shown =
+    mode === "repay"
+      ? pools.filter((pool) => (debts[pool.id] ?? 0) > 0).sort((a, b) => (debts[b.id] ?? 0) - (debts[a.id] ?? 0))
+      : pools
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -49,7 +54,10 @@ export function PoolPickerDialog({
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto py-1.5">
-          {pools.map((pool) => {
+          {shown.length === 0 ? (
+            <p className="px-5 py-6 text-center text-[13px] text-muted-foreground">{t("No debt")}</p>
+          ) : null}
+          {shown.map((pool) => {
             const isSelected = pool.id === selectedPoolId
             const debtUsd = debts[pool.id] ?? 0
             const hf = computeHealthFactor(pool, debtUsd)

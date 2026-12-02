@@ -22,6 +22,13 @@ type Props = { detail: { risk: RiskAssessment } }
 const PREMIUM_ROW_IDS = new Set(["collateralRisk"])
 
 /**
+ * The few market checks the Risk Module lists, in order, each as its own row: how much of the debt reserve is lent
+ * out, how full the market's cap is, and any reported deficit. The other checks (oracle, band, depth, keepers) stay
+ * off the page; a check without a reading is left out.
+ */
+export const KEY_RISK_CHECK_IDS = ["debtLiquidity", "capacityUsed", "reportedDeficit"] as const
+
+/**
  * One Risk Module row: name, level pill and value; pressing it opens the row's explanation. The market
  * checks and the premium components share it, since any row's level can change as the asset matures.
  */
@@ -160,7 +167,9 @@ export function RiskSection({ detail }: Props) {
   const factors = risk.factors ?? []
   const hasFactors = factors.length > 0
   const premiumFactor = factors.find((factor) => factor.ratesBorrow) ?? null
-  const checks = factors.filter((factor) => !factor.ratesBorrow)
+  const checks = KEY_RISK_CHECK_IDS.map((id) => factors.find((factor) => factor.id === id && !factor.ratesBorrow)).filter(
+    (factor): factor is RiskModuleFactor => factor != null && (factor.level != null || factor.value != null),
+  )
   const checksLevel = worstLevel(checks)
   const factorValue = (factor: RiskModuleFactor) =>
     factor.value == null ? "—" : factor.translateValue ? t(factor.value) : factor.value
@@ -227,8 +236,8 @@ export function RiskSection({ detail }: Props) {
 
 
         {hasFactors ? (
-          // Two rows: the premium (what sets the borrow rate), opening to its components, and the market
-          // checks, summarised by their worst level and opening to each check.
+          // A few rows, each opening to its explanation: the premium (what sets the borrow rate, with its
+          // components), then the key market checks.
           <ul className="space-y-2" aria-label={t("Risk Module checks")}>
             {premiumFactor ? (
               <RiskRow
@@ -259,41 +268,18 @@ export function RiskSection({ detail }: Props) {
                 }
               />
             ) : null}
-            {checks.length > 0 ? (
+            {checks.map((factor) => (
               <RiskRow
-                id="marketChecks"
-                label={t("Market checks")}
-                description={t("Checks on the market's oracle, liquidity, capacity and keepers. They do not change the borrow rate.")}
-                pill={checksLevel ? <RiskLevelPill level={checksLevel} size="sm" /> : null}
-                value={
-                  <span className="text-[13px] text-muted-foreground">
-                    {checks.length === 1 ? t("1 check") : t("{count} checks").replace("{count}", String(checks.length))}
-                  </span>
-                }
-                open={expanded.has("marketChecks")}
-                onToggle={() => toggle("marketChecks")}
-                details={
-                  <ul aria-label={t("Market checks")}>
-                    {checks.map((factor) => (
-                      <RiskSubRow
-                        key={factor.id}
-                        label={t(factor.label)}
-                        level={
-                          factor.level ? (
-                            <RiskLevelPill level={factor.level} size="sm" />
-                          ) : (
-                            <span className="inline-flex h-5 items-center rounded-xs bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
-                              {t("Not measured")}
-                            </span>
-                          )
-                        }
-                        value={factorValue(factor)}
-                      />
-                    ))}
-                  </ul>
-                }
+                key={factor.id}
+                id={factor.id}
+                label={t(factor.label)}
+                description={t(factor.description)}
+                pill={factor.level ? <RiskLevelPill level={factor.level} size="sm" /> : null}
+                value={<span className="font-data text-[13px] tabular-nums text-foreground">{factorValue(factor)}</span>}
+                open={expanded.has(factor.id)}
+                onToggle={() => toggle(factor.id)}
               />
-            ) : null}
+            ))}
           </ul>
         ) : breakdown.length > 0 ? (
           <ul className="space-y-2">

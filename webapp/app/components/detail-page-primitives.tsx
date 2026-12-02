@@ -14,9 +14,12 @@ const DETAIL_PAGE_MAX_W = "max-w-[1120px]"
 export const detailSectionStackClass =
   "flex flex-col [&>*:not(:last-child)]:pb-10 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-10"
 
-/** Larger spacing variant for deferred analytics blocks below the fold. */
+/**
+ * Larger spacing variant for deferred analytics blocks below the fold. The risk disclosures (the closing note) sit
+ * close under the FAQ, with a smaller gap on each side of the divider.
+ */
 export const detailAnalyticsStackClass =
-  "flex flex-col [&>*:not(:last-child)]:pb-10 md:[&>*:not(:last-child)]:pb-12 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-10 md:[&>*+*]:pt-12"
+  "flex flex-col [&>*:not(:last-child)]:pb-10 md:[&>*:not(:last-child)]:pb-12 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-10 md:[&>*+*]:pt-12 [&>*:has(+[role=note])]:!pb-6 [&>[role=note]]:!pt-6"
 
 /** Top divider centered between the about block and analytics sections. */
 export const detailAnalyticsSectionClass = "mt-10 border-t border-border pt-10 md:mt-12 md:pt-12"

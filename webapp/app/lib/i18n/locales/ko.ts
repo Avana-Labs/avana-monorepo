@@ -2195,6 +2195,8 @@ const dict: TranslationDictionary = {
   "Getting Started": "시작하기",
   "Practice with simulated funds": "모의 자금으로 연습",
   "Positions": "포지션",
+  "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
+    "{name}({symbol})은(는) Avana의 예치 마켓입니다. 예치자는 차입자가 내는 이자를 받으며, 금리는 자산이 얼마나 대출되었는지에 따라 정해집니다.",
 }
 
 export default dict

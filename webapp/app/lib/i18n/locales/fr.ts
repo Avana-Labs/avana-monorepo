@@ -2290,6 +2290,8 @@ const dict: TranslationDictionary = {
   "Practice with simulated funds": "Entraînez-vous avec des fonds simulés",
 
   "Positions": "Positions",
+  "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
+    "{name} ({symbol}) est un marché de dépôt sur Avana. Les déposants perçoivent des intérêts payés par les emprunteurs, et le taux suit la part de l'actif empruntée.",
 }
 
 export default dict

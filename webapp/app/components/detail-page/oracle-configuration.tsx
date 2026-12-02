@@ -60,9 +60,6 @@ const HELP = {
     "Avana's LP oracle. It prices the LP collateral at a fair value from its two token prices, so trading in the pool cannot move it. The contract is immutable: no one can change how it prices.",
   assetSource: "Aave V4's oracle. The protocol reads this asset's price from it.",
   provider: "Who runs the price feed Aave's oracle reads for this asset.",
-  lpGoverned:
-    "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.",
-  assetGoverned: "Only Aave governance can change which feed prices this asset.",
 } as const
 
 /** Providers with a logo in the asset icons. */
@@ -158,8 +155,8 @@ function LiveDot({ pulse }: { pulse: number }) {
 
 /**
  * Oracle Configuration: the oracle price with the age of its latest read and the market price,
- * then how that price reaches the protocol (oracle contract, provider or token feeds, method,
- * who administers it).
+ * then the contract the protocol reads it from and the feed providers behind it. Only fields
+ * read from the deployed contracts and their feeds are shown.
  */
 export function OracleConfigurationSection({
   oracle,
@@ -229,6 +226,7 @@ export function OracleConfigurationSection({
           ) : null}
         </div>
 
+        {oracle.oracleContract || providers.length > 0 ? (
         <div className="grid min-w-0 grid-cols-2 content-start gap-x-4 gap-y-6 rounded-radius-md border border-border bg-card p-5 sm:gap-x-8">
           {oracle.oracleContract ? (
             <Field label="Oracle Contract" help={lp ? HELP.lpSource : HELP.assetSource}>
@@ -247,10 +245,8 @@ export function OracleConfigurationSection({
               </span>
             </Field>
           ) : null}
-          <Field label="Administration" help={lp ? HELP.lpGoverned : HELP.assetGoverned}>
-            {lp ? t("Immutable contract · token feeds by Aave governance") : t("Aave governance")}
-          </Field>
         </div>
+        ) : null}
       </div>
     </section>
   )

@@ -82,7 +82,12 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
     quickStats,
     protocolParameters: [],
     risk: EMPTY_RISK_ASSESSMENT,
-    about: emptyAbout(""),
+    // The About text when the listing has none (the About card translates it).
+    about: emptyAbout(
+      row.venue
+        ? `${row.name} liquidity on ${row.venue} can be pledged as collateral on Avana. You borrow Hub assets against your position up to the market's max LTV, and the position keeps earning its share of the pool's swap fees.`
+        : "",
+    ),
     faqs: buildPoolFaqs(row.name),
     transactions: [],
     row,

@@ -10,7 +10,8 @@ import { ActionIcon } from "@/app/components/action-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { secondaryCtaClass } from "@/app/components/action-page/action-cta"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
-import type { PoolDetail } from "@/app/lib/borrow-detail"
+import type { AboutCard, PoolDetail } from "@/app/lib/borrow-detail"
+import { poolPageKeyStatistics } from "@/app/lib/borrow-detail/pool-key-stats"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import {
   withGovernanceParameterView,
@@ -55,6 +56,15 @@ const UniswapV2PositionActions = dynamic(() =>
   import("@/app/borrow/_detail/sidebars/UniswapV2PositionActions").then((mod) => mod.UniswapV2PositionActions),
 )
 
+/** Key Statistics at the chart's latest Total Pledged and Total Borrowed, with the market's Borrow capacity. */
+function poolKeyStatistics(detail: PoolDetail, about: AboutCard) {
+  return poolPageKeyStatistics(detail.keyStatistics ?? detail.quickStats, {
+    pledgedUsd: detail.heroFeed?.rangeData.All.at(-1)?.value,
+    borrowedUsd: detail.heroBorrowedFeed?.rangeData.All.at(-1)?.value,
+    borrowCapacity: about.governanceParameters?.parameters.find((parameter) => parameter.id === "borrowCapacity")?.value,
+  })
+}
+
 /** A mobile action-bar button: icon from `sm` up, and a label that may wrap rather than overflow its cell. */
 const MOBILE_ACTION_CLASS =
   "min-w-0 gap-2.5 whitespace-normal px-2 text-center font-normal leading-tight max-sm:[&_svg]:hidden [&_svg]:size-5"
@@ -84,6 +94,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const canIncrease = Boolean(authedWallet && (pledgedPositions.length || increaseOpen))
   const session = useBorrowSessionContextOptional()
   const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
+  const keyStatistics = React.useMemo(() => poolKeyStatistics(detail, about), [about, detail])
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
   const sessionRows = React.useMemo(
     () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, undefined, "pool", walletAddress),
@@ -131,14 +142,10 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                   <>
                     <section aria-label={t("Key Statistics")} className="space-y-6">
                       <h2 className="text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
-                        Key Statistics
+                        {t("Key Statistics")}
                       </h2>
                       <QuickStatsGrid
-                        // The price lives in Oracle Configuration below, so Key Statistics leaves it out.
-                        detail={{
-                          hero: detail.hero,
-                          quickStats: (detail.keyStatistics ?? detail.quickStats).filter((stat) => stat.id !== "price"),
-                        }}
+                        detail={{ hero: detail.hero, quickStats: keyStatistics }}
                         product="borrow"
                         hideRisk
                         pricePair={[detail.row.visuals[0].symbol, detail.row.visuals[1].symbol]}

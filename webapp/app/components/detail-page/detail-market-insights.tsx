@@ -102,12 +102,12 @@ function OracleSection({
   const config = useOracleConfig(query)
   const oracle = useMemo<OracleConfiguration | null>(() => {
     const price = priceUsd ?? priceFor(symbol) ?? null
+    // LP collateral is priced per vault token, as LPOracle answers on a chain: the fair value of one
+    // unit of liquidity from the two token prices (2·√(p0·p1)).
+    const pairPrice = lp && pairSymbol ? priceFor(pairSymbol) : null
+    const lpPrice = price != null && price > 0 && pairPrice != null && pairPrice > 0 ? 2 * Math.sqrt(price * pairPrice) : null
     if (sandbox) {
       if (!(price != null && price > 0)) return null
-      // LP collateral is priced per vault token, as LPOracle answers on a chain: the fair value of one
-      // unit of liquidity from the two token prices (2·√(p0·p1)).
-      const pairPrice = lp && pairSymbol ? priceFor(pairSymbol) : null
-      const lpPrice = pairPrice != null && pairPrice > 0 ? 2 * Math.sqrt(price * pairPrice) : null
       return sandboxOracleConfiguration({
         slug: `${scope}:${slug}`,
         symbol,
@@ -131,13 +131,23 @@ function OracleSection({
           ? [{ pair: `${symbol} / USD`, provider: config.provider ?? (config.updatedAt == null ? "Fixed price" : "Price feed") }]
           : []
     // An LP's price is the LPOracle's answer for one vault token; an asset's, its feed's answer.
-    const lpPrice = config?.kind === "lp" ? config.priceUsd : null
+    const lpOraclePrice = config?.kind === "lp" ? config.priceUsd : null
+    // The market price beside it is the live token price the page shows (for an LP, the fair value of one vault token
+    // from the two token prices), in the same unit as the oracle price.
+    // Shown only next to a price the oracle itself answered.
+    const marketPriceUsd = lp
+      ? lpOraclePrice != null
+        ? lpPrice
+        : null
+      : config?.kind === "asset" && config.priceUsd != null
+        ? price
+        : null
     return {
       kind: lp ? "lp" : "asset",
-      symbol: lp && lpPrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
-      oraclePriceUsd: lpPrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,
+      symbol: lp && lpOraclePrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
+      oraclePriceUsd: lpOraclePrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,
       oracleUpdatedAt: config?.updatedAt != null ? Math.floor(config.updatedAt / 1000) : null,
-      marketPriceUsd: null,
+      marketPriceUsd: marketPriceUsd != null && marketPriceUsd > 0 ? marketPriceUsd : null,
       oracleContract: sourceAddress ? { address: sourceAddress, href: row?.href || null } : null,
       feeds: feeds.length ? feeds : lp && pairSymbol ? [feedFor(symbol), feedFor(pairSymbol)] : [feedFor(symbol)],
     }
@@ -177,6 +187,9 @@ function TopHolders({
   const sandbox = useIsSandbox()
   const chainId = useChainId()
   const nowMs = useChainNowMs()
+  const priceFor = useCanonicalPriceFor()
+  // Deposits and borrows are token positions: the Sandbox lists them in the token at its live price, as a chain does.
+  const tokenPrice = priceUsd ?? (symbol && (scope === "lend" || scope === "asset") ? priceFor(symbol) : undefined)
   const chain = useTopHolders({
     chainId: sandbox ? undefined : chainId,
     scope: CHAIN_SCOPE[scope],
@@ -197,15 +210,15 @@ function TopHolders({
       ? sandboxTopHolders({
           slug: `${scope}:${slug}`,
           totalUsd,
-          priceUsd: priceUsd ?? undefined,
+          priceUsd: tokenPrice ?? undefined,
           nowSeconds: nowSeconds(),
           ...(scope === "loop" && maxLeverage ? { leverage: { max: maxLeverage } } : {}),
         })
       : []
-  }, [chain, maxLeverage, priceUsd, sandbox, scope, slug, totalUsd])
+  }, [chain, maxLeverage, tokenPrice, sandbox, scope, slug, totalUsd])
   // Chain modes: hidden while loading and when the page has no indexed scope.
   if (!sandbox && !chain) return null
-  const tokenAmounts = sandbox ? Boolean(priceUsd) : scope === "lend" || scope === "asset"
+  const tokenAmounts = sandbox ? Boolean(tokenPrice) : scope === "lend" || scope === "asset"
   // Shares are of the market's whole total, the figure the page shows (Total Deposits, borrows, collateral, loop
   // TVL), not of the listed holders: the ledger lists the Spoke's own accounts only, and the market can hold more.
   const pageTotal = totalUsd != null && Number.isFinite(totalUsd) && totalUsd > 0 ? totalUsd : null
