@@ -944,6 +944,7 @@ export default defineSchema({
   })
     .index("by_wallet_created", ["wallet", "createdAt"])
     .index("by_wallet_dedupe", ["wallet", "dedupeKey"])
+    .index("by_created", ["createdAt"])
     .index("by_wallet_read", ["wallet", "readAt"]),
 
   /** Web Push subscriptions of a wallet's browsers (wallet/push.ts): the endpoint and its RFC 8291 keys. */

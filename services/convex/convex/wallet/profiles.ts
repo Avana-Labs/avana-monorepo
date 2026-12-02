@@ -7,6 +7,7 @@ import { getAuthSubject, getSessionWallet } from "../walletAuth"
 import { noteFirstSeen } from "../lib/membership.ts"
 import { type StoredPreferences, savedPreferenceFields, sanitizeStoredPreferences } from "../lib/preferences.ts"
 import { normalizeWallet } from "../lib/wallet.ts"
+import { consumeWriteBudget } from "../writeRateLimit"
 
 export { alertSettingsFor, askAiSettingsFor, slippageBpsFor } from "../lib/preferences.ts"
 
@@ -65,6 +66,17 @@ function withoutClearedFields<T extends { slippageBps?: number; askAiLastThreadI
   return out
 }
 
+/** Deep equality for plain JSON values; object key order does not matter. */
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const ak = Object.keys(a).filter((k) => (a as Record<string, unknown>)[k] !== undefined)
+  const bk = Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined)
+  if (ak.length !== bk.length) return false
+  return ak.every((k) => sameJson((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+}
+
 /** The newer of the stored and the incoming client time; a missing, non-finite or negative incoming time changes nothing. */
 function newerClientTime(existing: number | undefined, incoming: number | undefined): number | undefined {
   if (incoming === undefined || !Number.isFinite(incoming) || incoming < 0) return existing
@@ -112,15 +124,22 @@ export const savePreferences = mutation({
     const preferencesUpdatedAt = newerClientTime(existing?.preferencesUpdatedAt, args.clientUpdatedAt)
 
     if (existing) {
+      const merged = withoutClearedFields({ ...existing.preferences, ...incoming })
+      // An unchanged save writes nothing, so it does not rerun every open getMine subscription.
+      if (sameJson(merged, existing.preferences ?? {}) && (existing.authSubject || !authSubject)) {
+        return { status: "updated" as const, preferencesUpdatedAt: existing.preferencesUpdatedAt ?? null }
+      }
+      await consumeWriteBudget(ctx, `wallet:${wallet}`)
       await ctx.db.patch(existing._id, {
         authSubject: existing.authSubject ?? authSubject ?? undefined,
-        preferences: withoutClearedFields({ ...existing.preferences, ...incoming }),
+        preferences: merged,
         ...(preferencesUpdatedAt === undefined ? {} : { preferencesUpdatedAt }),
         updatedAt: now,
       })
       return { status: "updated" as const, preferencesUpdatedAt: preferencesUpdatedAt ?? null }
     }
 
+    await consumeWriteBudget(ctx, `wallet:${wallet}`)
     await ctx.db.insert("walletProfiles", {
       wallet,
       authSubject: authSubject ?? undefined,

@@ -59,6 +59,33 @@ describe("health sink", () => {
     expect(calls).toHaveLength(2);
   });
 
+  it("skips an unchanged report until the heartbeat", async () => {
+    let posts = 0;
+    let t = 1_700_000_000_000;
+    const poster = healthPoster(
+      { url: "https://example.convex.site/keeper/v1/health", secret: "s" },
+      {
+        fetch: (async () => {
+          posts++;
+          return new Response("{}", { status: 200 });
+        }) as unknown as typeof fetch,
+        log: () => {},
+        now: () => t,
+      },
+    );
+    const reading = [{ spoke: SPOKE, proxy: P1, healthFactor: WAD }];
+    await poster.post(1, 1n, reading);
+    t += 60_000;
+    await poster.post(1, 2n, reading);
+    expect(posts).toBe(1);
+    t += 60_000;
+    await poster.post(1, 3n, [{ spoke: SPOKE, proxy: P1, healthFactor: WAD / 2n }]);
+    expect(posts).toBe(2);
+    t += 10 * 60_000;
+    await poster.post(1, 4n, [{ spoke: SPOKE, proxy: P1, healthFactor: WAD / 2n }]);
+    expect(posts).toBe(3);
+  });
+
   it("logs a failed or refused post and resolves", async () => {
     const logs: Record<string, unknown>[] = [];
     let n = 0;

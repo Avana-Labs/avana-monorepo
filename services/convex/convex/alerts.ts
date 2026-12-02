@@ -127,11 +127,14 @@ export const applyHealth = internalMutation({
   },
 });
 
+/** Writes the account's alert state. A row whose flags and wallet are unchanged is left as it is, so a keeper report
+ *  that changes nothing writes nothing; its `healthFactor` and `block` are those of the last change. */
 async function saveHealthRow(ctx: MutationCtx, row: Doc<"healthWatch"> | null, next: Omit<Doc<"healthWatch">, "_id" | "_creationTime">): Promise<void> {
   if (!next.healthNotified && !next.riskNotified) {
     if (row) await ctx.db.delete(row._id);
     return;
   }
+  if (row && row.healthNotified === next.healthNotified && row.riskNotified === next.riskNotified && row.wallet === next.wallet) return;
   if (row) await ctx.db.patch(row._id, next);
   else await ctx.db.insert("healthWatch", next);
 }
@@ -144,6 +147,29 @@ export const RATE_MOVE_RELATIVE = 0.2;
 export const RATE_NOTIFY_EVERY_MS = 6 * 60 * 60 * 1000;
 /** Holders one asset side notifies at most per run. */
 const MAX_RATE_HOLDERS = 2_000;
+/** Wallets one scheduled notification batch writes, to stay well inside a mutation's read and write limits. */
+export const RATE_NOTIFY_BATCH = 200;
+
+const rateNotice = v.object({
+  category: v.union(v.literal("earn"), v.literal("borrow")),
+  title: v.string(),
+  body: v.string(),
+  href: v.string(),
+  dedupeKey: v.string(),
+  at: v.number(),
+});
+
+/** One batch of a rate-change notification (scheduled by `scanRates`). */
+export const notifyRateBatch = internalMutation({
+  args: { wallets: v.array(v.string()), notice: rateNotice },
+  handler: async (ctx, { wallets, notice }): Promise<{ notified: number }> => {
+    let notified = 0;
+    for (const wallet of wallets.slice(0, RATE_NOTIFY_BATCH)) {
+      if (await notify(ctx, { wallet, kind: "rate-change", ...notice })) notified++;
+    }
+    return { notified };
+  },
+});
 
 /** A RAY rate as a percentage. */
 export function ratePctOf(ray: string): number | null {
@@ -176,13 +202,14 @@ async function holdersOf(ctx: MutationCtx, a: Doc<"hubAssets">, side: "supply" |
   return holders;
 }
 
-/** Every 10 minutes: compares each Hub asset's rates with the last notified ones and notifies the holders of a moved side. */
+/** Every 10 minutes: compares each Hub asset's rates with the last notified ones and schedules notifications to the
+ *  holders of a moved side, `RATE_NOTIFY_BATCH` wallets per scheduled mutation. */
 export const scanRates = internalMutation({
   args: {},
-  handler: async (ctx): Promise<{ moved: number; notified: number }> => {
+  handler: async (ctx): Promise<{ moved: number; scheduled: number }> => {
     const now = Date.now();
     let moved = 0;
-    let notified = 0;
+    let scheduled = 0;
     for (const a of await ctx.db.query("hubAssets").collect()) {
       for (const side of ["supply", "debt"] as const) {
         const current = ratePctOf(side === "supply" ? a.supplyRateRay : a.drawnRateRay);
@@ -198,23 +225,23 @@ export const scanRates = internalMutation({
         const symbol = (await ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token").eq("chainId", a.chainId).eq("key", a.underlying)).unique())?.symbol ?? "Asset";
         const what = side === "supply" ? "supply rate" : "borrow rate";
         const direction = current > row.ratePct ? "rose" : "fell";
-        for (const wallet of await holdersOf(ctx, a, side)) {
-          const id = await notify(ctx, {
-            wallet,
-            category: side === "supply" ? "earn" : "borrow",
-            kind: "rate-change",
-            title: `${symbol} ${what} ${direction}`,
-            body: `${symbol} ${what} ${direction} from ${row.ratePct.toFixed(2)}% to ${current.toFixed(2)}%.`,
-            href: side === "supply" ? `/lend/markets/${a.slug}` : "/dashboard",
-            dedupeKey: `rate:${key}:${now}`,
-            at: now,
-          });
-          if (id) notified++;
+        const notice = {
+          category: side === "supply" ? ("earn" as const) : ("borrow" as const),
+          title: `${symbol} ${what} ${direction}`,
+          body: `${symbol} ${what} ${direction} from ${row.ratePct.toFixed(2)}% to ${current.toFixed(2)}%.`,
+          href: side === "supply" ? `/lend/markets/${a.slug}` : "/dashboard",
+          dedupeKey: `rate:${key}:${now}`,
+          at: now,
+        };
+        const wallets = [...(await holdersOf(ctx, a, side))];
+        for (let i = 0; i < wallets.length; i += RATE_NOTIFY_BATCH) {
+          await ctx.scheduler.runAfter(0, internal.alerts.notifyRateBatch, { wallets: wallets.slice(i, i + RATE_NOTIFY_BATCH), notice });
         }
+        scheduled += wallets.length;
         await ctx.db.patch(row._id, { ratePct: current, notifiedAt: now, updatedAt: now });
       }
     }
-    return { moved, notified };
+    return { moved, scheduled };
   },
 });
 

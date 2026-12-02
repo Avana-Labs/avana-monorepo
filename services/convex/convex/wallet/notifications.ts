@@ -5,7 +5,8 @@
 
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
-import { mutation, query } from "../_generated/server";
+import { internal } from "../_generated/api";
+import { internalMutation, mutation, query } from "../_generated/server";
 import { consumeWriteBudget } from "../writeRateLimit";
 import { requireWalletSession } from "../walletAuth";
 
@@ -13,6 +14,10 @@ const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 /** Rows a search reads at most; older notifications are not searched. */
 const SCAN_LIMIT = 500;
+/** The unread count stops here; the app shows more as "99+". */
+const UNREAD_CAP = 100;
+/** Notifications older than this are deleted by the daily prune. */
+export const NOTIFICATION_RETENTION_MS = 90 * 86_400_000;
 /** Rows one mark or clear call changes; a larger backlog takes another call. */
 const WRITE_BATCH = 500;
 
@@ -64,7 +69,7 @@ export const unreadCount = query({
   args: { wallet: v.string() },
   handler: async (ctx, { wallet }): Promise<number> => {
     const w = await requireWalletSession(ctx, wallet);
-    return (await ctx.db.query("notifications").withIndex("by_wallet_read", (q) => q.eq("wallet", w).eq("readAt", undefined)).take(SCAN_LIMIT)).length;
+    return (await ctx.db.query("notifications").withIndex("by_wallet_read", (q) => q.eq("wallet", w).eq("readAt", undefined)).take(UNREAD_CAP)).length;
   },
 });
 
@@ -90,5 +95,16 @@ export const clearAll = mutation({
     const rows = await ctx.db.query("notifications").withIndex("by_wallet_created", (q) => q.eq("wallet", w)).take(WRITE_BATCH);
     for (const n of rows) await ctx.db.delete(n._id);
     return { deleted: rows.length };
+  },
+});
+
+/** Daily: deletes notifications older than 90 days, a batch per run, rescheduling itself until none are left. */
+export const prune = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<{ deleted: number }> => {
+    const old = await ctx.db.query("notifications").withIndex("by_created", (q) => q.lt("createdAt", Date.now() - NOTIFICATION_RETENTION_MS)).take(WRITE_BATCH);
+    for (const n of old) await ctx.db.delete(n._id);
+    if (old.length === WRITE_BATCH) await ctx.scheduler.runAfter(0, internal.wallet.notifications.prune, {});
+    return { deleted: old.length };
   },
 });

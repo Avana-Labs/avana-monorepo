@@ -37,6 +37,7 @@ if (chains.length > 0) {
 
   crons.interval("notify rate changes", { minutes: 10 }, internal.alerts.scanRates, {});
   crons.daily("notify rewards ready", { hourUTC: 9, minuteUTC: 15 }, internal.alerts.sweepRewardsReady, {});
+  crons.daily("prune notifications older than 90 days", { hourUTC: 3, minuteUTC: 40 }, internal.wallet.notifications.prune, {});
 }
 
 export default crons;

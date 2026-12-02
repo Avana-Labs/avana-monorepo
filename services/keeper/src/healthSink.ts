@@ -15,6 +15,8 @@ import type { Chain, ReadCall } from "@avana/liquidator/bot";
 export const HEALTH_REPORT_BELOW_WAD = 2n * 10n ** 18n;
 /** At most one report per this interval; the passes between are not reported. */
 export const HEALTH_REPORT_MIN_INTERVAL_MS = 30_000;
+/** A report that would repeat the last one is sent only this often, so Convex still re-arms accounts that left. */
+export const HEALTH_REPORT_HEARTBEAT_MS = 10 * 60_000;
 
 export interface HealthTarget {
   readonly url: string;
@@ -72,11 +74,21 @@ export function signHealthReport(secret: string, timestamp: string, body: string
   return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
 }
 
+/** What a report says, to two decimals of health factor: equal fingerprints notify nothing new. */
+export function healthReportFingerprint(readings: readonly { spoke: string; proxy: string; healthFactor: bigint }[]): string {
+  return readings
+    .filter((r) => r.healthFactor < HEALTH_REPORT_BELOW_WAD)
+    .map((r) => `${r.spoke.toLowerCase()}:${r.proxy.toLowerCase()}:${r.healthFactor / 10n ** 16n}`)
+    .sort()
+    .join(",");
+}
+
 export interface HealthPosterDeps {
   readonly fetch?: typeof fetch;
   readonly log: (record: Record<string, unknown>) => void;
   readonly now?: () => number;
   readonly minIntervalMs?: number;
+  readonly heartbeatMs?: number;
 }
 
 export interface HealthPoster {
@@ -88,12 +100,18 @@ export function healthPoster(target: HealthTarget, deps: HealthPosterDeps): Heal
   const doFetch = deps.fetch ?? fetch;
   const now = deps.now ?? Date.now;
   const minInterval = deps.minIntervalMs ?? HEALTH_REPORT_MIN_INTERVAL_MS;
+  const heartbeat = deps.heartbeatMs ?? HEALTH_REPORT_HEARTBEAT_MS;
   let last = -Infinity;
   let busy = false;
+  /** The fingerprint Convex last accepted, per chain. */
+  const sent = new Map<number, string>();
   return {
     async post(chainId, block, readings) {
       const at = now();
       if (busy || at - last < minInterval) return;
+      // An unchanged report only re-sends on the heartbeat: each post is two Convex calls and a write per account.
+      const fingerprint = healthReportFingerprint(readings);
+      if (sent.get(chainId) === fingerprint && at - last < heartbeat) return;
       busy = true;
       last = at;
       try {
@@ -105,7 +123,8 @@ export function healthPoster(target: HealthTarget, deps: HealthPosterDeps): Heal
           body,
           signal: AbortSignal.timeout(5_000),
         });
-        if (res.status !== 200) deps.log({ type: "keeper.healthSink", event: "refused", status: res.status, body: (await res.text()).slice(0, 200) });
+        if (res.status === 200) sent.set(chainId, fingerprint);
+        else deps.log({ type: "keeper.healthSink", event: "refused", status: res.status, body: (await res.text()).slice(0, 200) });
       } catch (err) {
         deps.log({ type: "keeper.healthSink", event: "failed", error: String(err) });
       } finally {

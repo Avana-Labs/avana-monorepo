@@ -6,7 +6,7 @@
 // step), plus the referral leaderboard, the rewards history and the Ask AI turn choices.
 
 import { convexTest } from "convex-test"
-import { afterEach, describe, expect, test } from "vitest"
+import { afterEach, describe, expect, test, vi } from "vitest"
 import { fixtureHubAsset } from "@avana/services-common/fixtures"
 import { api, internal } from "../../convex/_generated/api"
 import schema from "../../convex/schema"
@@ -163,12 +163,30 @@ describe("rate changes", () => {
     await t.mutation(internal.alerts.scanRates, {})
     expect(await notes(t)).toHaveLength(0)
     await t.run((ctx) => ctx.db.patch(assetId, { supplyRateRay: (30n * 10n ** 24n).toString() }))
-    expect(await t.mutation(internal.alerts.scanRates, {})).toMatchObject({ moved: 1, notified: 1 })
+    vi.useFakeTimers()
+    // Both holders are scheduled; the batch writes only for the wallet with rate alerts on.
+    expect(await t.mutation(internal.alerts.scanRates, {})).toMatchObject({ moved: 1, scheduled: 2 })
+    await t.finishAllScheduledFunctions(vi.runAllTimers)
+    vi.useRealTimers()
     const [row] = await notes(t)
     expect(row).toMatchObject({ category: "earn", kind: "rate-change", body: "Asset supply rate rose from 1.62% to 3.00%." })
     expect(await notes(t, OTHER)).toHaveLength(0)
     await t.run((ctx) => ctx.db.patch(assetId, { supplyRateRay: (60n * 10n ** 24n).toString() }))
     expect(await t.mutation(internal.alerts.scanRates, {})).toMatchObject({ moved: 0 })
+  })
+})
+
+describe("notification retention", () => {
+  test("the daily prune deletes notifications older than 90 days and keeps newer ones", async () => {
+    const t = convexTest(schema, modules)
+    const now = Date.now()
+    await t.run(async (ctx) => {
+      for (const [key, at] of [["old", now - 91 * 86_400_000], ["new", now - 89 * 86_400_000]] as const) {
+        await ctx.db.insert("notifications", { wallet: WALLET, category: "earn", kind: "tx", title: key, body: key, dedupeKey: key, createdAt: at })
+      }
+    })
+    expect(await t.mutation(internal.wallet.notifications.prune, {})).toEqual({ deleted: 1 })
+    expect((await notes(t)).map((r) => r.title)).toEqual(["new"])
   })
 })
 
