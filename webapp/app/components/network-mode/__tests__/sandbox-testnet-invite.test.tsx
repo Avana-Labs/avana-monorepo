@@ -6,6 +6,7 @@ const nav = vi.hoisted(() => ({
 }))
 const wallet = vi.hoisted(() => ({ token: null as { wallet: string } | null, modalOpen: false }))
 const getStarted = vi.hoisted(() => vi.fn())
+const markGetStartedIntent = vi.hoisted(() => vi.fn())
 
 vi.mock("next/navigation", () => ({
   useRouter: () => nav.router,
@@ -13,7 +14,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
-vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => getStarted }))
+vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => getStarted, markGetStartedIntent }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => wallet.token }))
 vi.mock("@/app/lib/web3/wallet-gate", () => ({ useOptionalWalletGate: () => ({ modalOpen: wallet.modalOpen }) }))
 
@@ -54,6 +55,7 @@ beforeEach(() => {
   wallet.token = null
   wallet.modalOpen = false
   getStarted.mockReset()
+  markGetStartedIntent.mockReset()
   nav.router.refresh.mockReset()
   nav.router.push.mockReset()
   resetTryTestnetForTests()
@@ -83,6 +85,18 @@ describe("Sandbox notice: try the real testnet", () => {
     // Connect opens once, not on every later render.
     view.rerender(<Chrome mode="ethereum-sepolia" />)
     expect(getStarted).toHaveBeenCalledTimes(1)
+  })
+
+  it("switches a wallet already signed in without opening connect; the gate opens onboarding if needed", () => {
+    wallet.token = { wallet: "0xabc0000000000000000000000000000000000001" }
+    const view = render(<Chrome mode="sandbox" />)
+    fireEvent.click(screen.getByRole("button", { name: /Try the real testnet on Ethereum Sepolia/ }))
+    expect(networkSwitchState()).toMatchObject({ target: "ethereum-sepolia" })
+    expect(markGetStartedIntent).toHaveBeenCalledTimes(1)
+
+    view.rerender(<Chrome mode="ethereum-sepolia" />)
+    act(() => finishNetworkSwitch())
+    expect(getStarted).not.toHaveBeenCalled()
   })
 
   it("is not offered on a chain network", () => {

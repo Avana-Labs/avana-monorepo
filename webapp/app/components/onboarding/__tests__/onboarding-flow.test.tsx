@@ -47,6 +47,11 @@ vi.mock("@/convex/_generated/api", () => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s, language: "en" }) }))
 vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => mode }))
 vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => getStarted }))
+const tryRealTestnet = vi.fn()
+vi.mock("@/app/lib/network-mode/try-testnet", () => ({
+  TESTNET_INVITE_MODE: "ethereum-sepolia",
+  useTryRealTestnet: () => tryRealTestnet,
+}))
 // The balance refreshes after a grant read the chain; they are not under test here.
 vi.mock("@/app/lib/borrow-system/chain-refs", () => ({ refreshBorrowAccountsAfterFunding: vi.fn() }))
 vi.mock("@/app/lib/lend-system/use-chain-lend-positions", () => ({ requestLendPositionsRefresh: vi.fn() }))
@@ -180,6 +185,19 @@ describe("testnet onboarding: one click", () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("analyzing")} />)
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
     expect(calls).toEqual(["startAnalysis", "finishSetup"])
+  })
+})
+
+describe("testnet onboarding opened in Sandbox", () => {
+  it("is Ethereum Sepolia's page and its button switches the tab there first", () => {
+    mode = "sandbox"
+    render(<GuestOnboardingFlow />)
+    expect(screen.getByText("Ethereum Sepolia")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    expect(tryRealTestnet).toHaveBeenCalledTimes(1)
+    expect(getStarted).not.toHaveBeenCalled()
+    // The click carries through the switch and the sign-in.
+    expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()
   })
 })
 

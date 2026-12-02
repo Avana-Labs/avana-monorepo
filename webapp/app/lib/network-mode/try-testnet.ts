@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useSyncExternalStore } from "react"
-import { useGetStarted } from "@/app/lib/web3/get-started-intent"
+import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
+import { markGetStartedIntent, useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { useNetworkMode, useNetworkSwitch } from "./client"
 import { parseNetworkMode, type NetworkModeId } from "./modes"
 import { useSwitchNetworkMode } from "./use-switch-network-mode"
@@ -100,15 +101,18 @@ export function isTestnetInviteAvailable(): boolean {
 
 /**
  * Switch to Ethereum Sepolia and open the wallet's connect when it has landed; null when this build does not list
- * Ethereum Sepolia.
+ * Ethereum Sepolia. A wallet already signed in skips the connect: the signed-in gate opens the onboarding page when
+ * this wallet has not entered the testnet yet (the Get Started intent), and keeps the page otherwise.
  */
 export function useTryRealTestnet(): (() => void) | null {
   const { switchTo } = useSwitchNetworkMode()
+  const signedIn = useSiweToken() !== null
   const go = useCallback(() => {
     markTestnetInviteSeen("accepted")
-    requestConnectAfterSwitch(TESTNET_INVITE_MODE)
+    if (signedIn) markGetStartedIntent()
+    else requestConnectAfterSwitch(TESTNET_INVITE_MODE)
     switchTo(TESTNET_INVITE_MODE)
-  }, [switchTo])
+  }, [signedIn, switchTo])
   return isTestnetInviteAvailable() ? go : null
 }
 
