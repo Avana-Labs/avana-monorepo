@@ -51,6 +51,22 @@ export const UNCHANGED_REWRITE_MS = 10 * 60_000;
 // Keep the observed price time inside the public price freshness window while sampling is healthy.
 const PRICE_REWRITE_MS = 4 * 60_000;
 
+/**
+ * Significant digits a large integer value (an amount, an index, a rate, a price) is compared at. Interest accrual moves
+ * every total and index a little each block; a move below one part in 10^6 is not a change until the row's rewrite
+ * time, so an idle market is written every few minutes instead of every sample. Small integers compare exactly.
+ */
+export const COMPARE_DIGITS = 6;
+const LARGE_INTEGER = /^-?\d{7,}$/;
+
+/** A large decimal integer cut to COMPARE_DIGITS significant digits, for comparison only (the row keeps the exact value). */
+function comparable(s: string): string {
+  if (!LARGE_INTEGER.test(s)) return s;
+  const sign = s.startsWith("-") ? "-" : "";
+  const digits = sign ? s.slice(1) : s;
+  return `${sign}${digits.slice(0, COMPARE_DIGITS)}e${digits.length}`;
+}
+
 /** Fields that say when a row was read, not what it holds. */
 const READ_FIELDS: ReadonlySet<string> = new Set(["_id", "_creationTime", "updatedAt", "blockNumber", "timestamp"]);
 
@@ -58,6 +74,7 @@ const READ_FIELDS: ReadonlySet<string> = new Set(["_id", "_creationTime", "updat
 function valuesOf(row: object, top = true): string {
   const canon = (x: unknown, outer: boolean): unknown => {
     if (Array.isArray(x)) return x.map((y) => canon(y, false));
+    if (typeof x === "string") return comparable(x);
     if (x === null || typeof x !== "object") return x;
     return Object.fromEntries(
       Object.keys(x)
@@ -69,7 +86,8 @@ function valuesOf(row: object, top = true): string {
   return JSON.stringify(canon(row, top));
 }
 
-/** True when `row` must be written over `existing`: a value changed, or the stored read is UNCHANGED_REWRITE_MS old. */
+/** True when `row` must be written over `existing`: a value changed (large integers at COMPARE_DIGITS significant
+ *  digits), or the stored read is `rewriteMs` (UNCHANGED_REWRITE_MS by default) old. */
 export function needsWrite(existing: { readonly updatedAt: number }, row: { readonly updatedAt: number }, rewriteMs = UNCHANGED_REWRITE_MS): boolean {
   return valuesOf(existing) !== valuesOf(row) || row.updatedAt - existing.updatedAt >= rewriteMs;
 }

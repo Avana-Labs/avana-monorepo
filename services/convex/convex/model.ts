@@ -234,11 +234,14 @@ export function bySlug(w: World, scope: PageScope, slug: string): HubAssetDoc | 
  * "Now" for one chain's charts, in seconds: the wall clock, or the chain's own clock when its series already run past
  * it. The indexer buckets series by block time, and a local chain whose time was advanced (the deploy's timelock steps)
  * runs ahead of the wall clock: windowing its charts by the wall clock would cut off everything it recorded since.
- * On a live network the chain's clock trails the wall clock, so this is the wall clock.
+ * On a live network the chain's clock trails the wall clock, so this is the wall clock, and the checkpoint is not read:
+ * the ingest rewrites it every page, and reading it would rerun every chart query each minute for nothing.
  */
+const LOCAL_CHAINS: ReadonlySet<number> = new Set([31337, 31338]);
+
 export async function seriesNow(ctx: QueryCtx, chainId: number | undefined): Promise<number> {
   const wall = Math.floor(Date.now() / 1000);
-  if (chainId === undefined || !Number.isFinite(chainId)) return wall;
+  if (chainId === undefined || !LOCAL_CHAINS.has(chainId)) return wall;
   const checkpoint = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).first();
   return Math.max(wall, checkpoint?.seriesThroughTime ?? 0);
 }
