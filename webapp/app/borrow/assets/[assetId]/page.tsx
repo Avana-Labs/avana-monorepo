@@ -8,6 +8,7 @@ import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
 import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { AssetDetailClient } from "@/app/borrow/assets/[assetId]/asset-detail-client"
+import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
@@ -83,7 +84,10 @@ export default async function BorrowAssetPage({ params }: PageProps) {
             buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),
           ]}
         />
-        <AssetDetailClient detail={detailWithFeeds} />
+        {/* Signed out, the public price tree mounts no Convex provider; the page reads Convex directly. */}
+        <SiweConvexProvider>
+          <AssetDetailClient detail={detailWithFeeds} />
+        </SiweConvexProvider>
       </>
     </PageTransition>
   )

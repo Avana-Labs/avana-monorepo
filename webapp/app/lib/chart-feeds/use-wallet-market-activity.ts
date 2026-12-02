@@ -1,6 +1,6 @@
 "use client"
 
-import { usePaginatedQuery } from "convex/react"
+import { useConvex, usePaginatedQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import type { IndexedWalletActivityRow } from "./wallet-position-feed"
@@ -21,6 +21,17 @@ const isAddress = (value: string): boolean => /^0x[0-9a-fA-F]{40}$/.test(value)
 export function useWalletMarketActivity(walletId: string | null | undefined, enabled: boolean): readonly IndexedWalletActivityRow[] {
   // `hasConvexClient` is a build-time constant, so every render takes the same branch.
   if (!hasConvexClient) return NONE
+  return useActivityUnderProvider(walletId, enabled)
+}
+
+/**
+ * A guest on a Borrow or Lend page has no Convex provider (the public market tree, product-runtime-providers.tsx), and
+ * `usePaginatedQuery` throws without one even when skipped. A component keeps its provider for its whole life (signing
+ * in swaps the tree above it), so the branch below is the same on every render of one instance.
+ */
+function useActivityUnderProvider(walletId: string | null | undefined, enabled: boolean): readonly IndexedWalletActivityRow[] {
+  const client = useConvex()
+  if (!client) return NONE
   return useLiveWalletMarketActivity(walletId, enabled)
 }
 

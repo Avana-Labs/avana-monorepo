@@ -673,7 +673,7 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
   const { key, hero } = useHereArmedMorph()
   return (
     <Page mainClassName="px-4 pb-24 pt-12 md:pb-12 md:pt-14">
-      <MorphHandoff>
+      <MorphHandoff morphKey={key}>
       <div data-testid={testId}>
         <div className="mb-4 flex items-center gap-2">
           <Skeleton className="h-4 w-16 rounded-xs" />

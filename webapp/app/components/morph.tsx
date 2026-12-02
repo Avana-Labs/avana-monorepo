@@ -163,8 +163,33 @@ const PART_CLASS: Record<MorphPartName, string> = {
   panel: "morph-panel",
 }
 
-/** True inside a loading state whose arrival morph has finished: its parts give up their names. */
-const MorphReleasedContext = React.createContext(false)
+/** Inside a hero-first loading state: `released` once its arrival morph has finished and its parts gave up their names. */
+const MorphHandoffContext = React.createContext<{ inHandoff: boolean; released: boolean }>({ inHandoff: false, released: false })
+
+/** Keys a loading state still holds (mounted, not released): the real hero leaves those names to it until then. */
+const held = new Map<string, number>()
+
+/**
+ * Records that a loading state holds `key`, during its render, so a hero rendered after it in the same pass already
+ * sees it (an effect would run too late: both would commit under one name). Returns the release, which is idempotent
+ * and also runs by itself after `ms`, so a render React throws away cannot hold the names for good. Releasing tells
+ * the heroes to take their names back.
+ */
+function holdDuringRender(key: string, ms: number): () => void {
+  held.set(key, (held.get(key) ?? 0) + 1)
+  let done = false
+  const release = () => {
+    if (done) return
+    done = true
+    window.clearTimeout(timer)
+    const left = (held.get(key) ?? 1) - 1
+    if (left > 0) held.set(key, left)
+    else held.delete(key)
+    notify()
+  }
+  const timer = typeof window === "undefined" ? 0 : window.setTimeout(release, ms)
+  return release
+}
 
 /** Slightly longer than the arrival morph (`--morph-duration`, 420ms), so it never cuts the flight short. */
 const MORPH_HANDOFF_MS = 480
@@ -174,13 +199,23 @@ const MORPH_HANDOFF_MS = 480
  * state's parts drop their names. Otherwise the page's real hero, mounting under the same names when its data
  * arrives, would pair with the loading hero and run a second morph (the title fading out and back in at the end).
  */
-export function MorphHandoff({ children }: { children: ReactNode }) {
+export function MorphHandoff({ morphKey: key, children }: { morphKey: string; children: ReactNode }) {
   const [released, setReleased] = React.useState(false)
   React.useEffect(() => {
     const id = window.setTimeout(() => setReleased(true), MORPH_HANDOFF_MS)
     return () => window.clearTimeout(id)
   }, [])
-  return <MorphReleasedContext.Provider value={released}>{children}</MorphReleasedContext.Provider>
+  // While this state holds the names, a real hero mounting beside it (in the same commit, as a segment streams in) must
+  // not take them too: two mounted transitions under one name make the browser abort the view transition.
+  const release = React.useRef<(() => void) | null>(null)
+  if (typeof window !== "undefined" && key && !released && !release.current) release.current = holdDuringRender(key, MORPH_HANDOFF_MS + 120)
+  React.useEffect(() => {
+    if (!released) return
+    release.current?.()
+  }, [released])
+  React.useEffect(() => () => release.current?.(), [])
+  const value = React.useMemo(() => ({ inHandoff: true, released }), [released])
+  return <MorphHandoffContext.Provider value={value}>{children}</MorphHandoffContext.Provider>
 }
 
 /**
@@ -198,10 +233,12 @@ export function MorphPart({
   on?: boolean
   children: ReactNode
 }) {
-  const released = React.useContext(MorphReleasedContext)
+  const handoff = React.useContext(MorphHandoffContext)
+  React.useSyncExternalStore(subscribe, snapshot, () => 0)
+  const yielded = handoff.inHandoff ? handoff.released : held.has(key)
   return (
     <ViewTransition
-      name={on && key && !released ? `morph-${part}-${key}` : undefined}
+      name={on && key && !yielded ? `morph-${part}-${key}` : undefined}
       share={PART_CLASS[part]}
       default="none"
     >
