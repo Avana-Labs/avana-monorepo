@@ -53,7 +53,8 @@ describe("ThemeProvider", () => {
     document.documentElement.classList.remove("dark")
   })
 
-  it("removes the global animation guard immediately after applying each theme", async () => {
+  it("switches with transitions off until the new theme has painted, then lifts the guard", async () => {
+    const guard = () => document.head.querySelector('[data-avana-theme-transition="true"]')
     render(
       <ThemeProvider defaultTheme="dark" storageKey={STORAGE_KEY}>
         <ThemeToggle />
@@ -61,12 +62,15 @@ describe("ThemeProvider", () => {
     )
 
     await waitFor(() => expect(document.documentElement).toHaveClass("dark"))
-    expect(document.head.querySelector('[data-avana-theme-transition="true"]')).toBeNull()
+    await waitFor(() => expect(guard()).toBeNull())
 
     fireEvent.click(screen.getByRole("button", { name: "Light" }))
 
-    await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"))
-    expect(document.head.querySelector('[data-avana-theme-transition="true"]')).toBeNull()
+    // The switch applies at once, with every transition off for it (as next-themes' disableTransitionOnChange)...
+    expect(document.documentElement).not.toHaveClass("dark")
+    expect(guard()).not.toBeNull()
+    // ...and the guard goes once a frame has painted, so animations (the skeleton shimmer) keep running.
+    await waitFor(() => expect(guard()).toBeNull())
   })
 
   it("applies a theme change written by another tab", async () => {
