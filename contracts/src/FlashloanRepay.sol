@@ -164,6 +164,8 @@ contract FlashloanRepay is IFlashloanRepay, IWithdrawReceiver, IAaveV3FlashLoanR
         address token,
         address to
     ) internal {
+        // Run once per token of the caller's own route at most.
+        // forge-lint: disable-next-line(calls-loop)
         uint256 amount = IERC20(token).balanceOf(address(this));
         if (amount != 0) IERC20(token).safeTransfer(to, amount);
     }

@@ -183,10 +183,10 @@ contract UniswapV4Integration is LPVault, IUniswapV4Integration {
 
     function _poolInfo(
         bytes32 pool
-    ) internal view override returns (address token0, address token1, int24 tickSpacing) {
+    ) internal view override returns (address token0, address token1, int24 spacing) {
         UniswapV4PoolKey storage key = _poolKeys[pool];
-        tickSpacing = key.tickSpacing;
-        if (tickSpacing == 0) revert InvalidPool(pool);
+        spacing = key.tickSpacing;
+        if (spacing == 0) revert InvalidPool(pool);
         token0 = key.currency0 == address(0) ? _WETH : key.currency0;
         token1 = key.currency1;
     }

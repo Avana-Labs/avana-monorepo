@@ -303,7 +303,7 @@ abstract contract LPVault is ILPVault, LPVaultStorage, AccessManaged, Reentrancy
     /// @dev The tokens and tick spacing of a canonical, usable pool; reverts `InvalidPool` otherwise.
     function _poolInfo(
         bytes32 pool
-    ) internal view virtual returns (address token0, address token1, int24 tickSpacing);
+    ) internal view virtual returns (address token0, address token1, int24 spacing);
 
     /// @dev AMM-specific pledge checks that move nothing.
     function _checkPledgeable(

@@ -3,7 +3,6 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {EnumerableSet} from "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 
@@ -15,7 +14,7 @@ import {IUmbrellaStkManager} from "./interfaces/IUmbrellaStkManager.sol";
 
 import {UmbrellaBase} from "./UmbrellaBase.sol";
 
-import {UmbrellaStakeToken} from "aave-umbrella-v4/stakeToken/UmbrellaStakeToken.sol";
+import {IUmbrellaStakeTokenCalls} from "../dependencies/aave-umbrella/IUmbrellaStakeTokenCalls.sol";
 
 /**
  * @title UmbrellaStkManager
@@ -89,7 +88,7 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         for (uint256 i; i < cooldownConfigs.length; ++i) {
             require(_isUmbrellaStkToken(cooldownConfigs[i].umbrellaStake), InvalidStakeToken());
 
-            UmbrellaStakeToken(cooldownConfigs[i].umbrellaStake).setCooldown(cooldownConfigs[i].newCooldown);
+            IUmbrellaStakeTokenCalls(cooldownConfigs[i].umbrellaStake).setCooldown(cooldownConfigs[i].newCooldown);
         }
     }
 
@@ -100,7 +99,7 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         for (uint256 i; i < unstakeWindowConfigs.length; ++i) {
             require(_isUmbrellaStkToken(unstakeWindowConfigs[i].umbrellaStake), InvalidStakeToken());
 
-            UmbrellaStakeToken(unstakeWindowConfigs[i].umbrellaStake)
+            IUmbrellaStakeTokenCalls(unstakeWindowConfigs[i].umbrellaStake)
                 .setUnstakeWindow(unstakeWindowConfigs[i].newUnstakeWindow);
         }
     }
@@ -116,7 +115,7 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
     ) external onlyRole(RESCUE_GUARDIAN_ROLE) {
         require(_isUmbrellaStkToken(umbrellaStake), InvalidStakeToken());
 
-        UmbrellaStakeToken(umbrellaStake).emergencyTokenTransfer(erc20Token, to, amount);
+        IUmbrellaStakeTokenCalls(umbrellaStake).emergencyTokenTransfer(erc20Token, to, amount);
     }
 
     /// @inheritdoc IUmbrellaStkManager
@@ -127,7 +126,7 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
     ) external onlyRole(RESCUE_GUARDIAN_ROLE) {
         require(_isUmbrellaStkToken(umbrellaStake), InvalidStakeToken());
 
-        UmbrellaStakeToken(umbrellaStake).emergencyEtherTransfer(to, amount);
+        IUmbrellaStakeTokenCalls(umbrellaStake).emergencyEtherTransfer(to, amount);
     }
 
     /// @inheritdoc IUmbrellaStkManager
@@ -136,7 +135,7 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
     ) external onlyRole(PAUSE_GUARDIAN_ROLE) {
         require(_isUmbrellaStkToken(umbrellaStake), InvalidStakeToken());
 
-        UmbrellaStakeToken(umbrellaStake).pause();
+        IUmbrellaStakeTokenCalls(umbrellaStake).pause();
     }
 
     /// @inheritdoc IUmbrellaStkManager
@@ -145,7 +144,7 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
     ) external onlyRole(PAUSE_GUARDIAN_ROLE) {
         require(_isUmbrellaStkToken(umbrellaStake), InvalidStakeToken());
 
-        UmbrellaStakeToken(umbrellaStake).unpause();
+        IUmbrellaStakeTokenCalls(umbrellaStake).unpause();
     }
 
     /// @inheritdoc IUmbrellaStkManager
@@ -264,7 +263,7 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         uint256 unstakeWindow
     ) internal view returns (bytes memory) {
         return abi.encodeCall(
-            UmbrellaStakeToken.initialize, (IERC20(underlying), name, symbol, address(this), cooldown, unstakeWindow)
+            IUmbrellaStakeTokenCalls.initialize, (underlying, name, symbol, address(this), cooldown, unstakeWindow)
         );
     }
 

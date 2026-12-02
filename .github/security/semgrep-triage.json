@@ -2,12 +2,6 @@
   "excluded_detectors": [],
   "accepted": [
     {
-      "fingerprint": "7b6b15fa63186dfa",
-      "check": "basic-arithmetic-underflow",
-      "file": "src/AaveAdapter.sol",
-      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block; a guard on the same line or the record's own invariant keeps it from underflowing, and a violation reverts."
-    },
-    {
       "fingerprint": "6bbc82643685df9b",
       "check": "basic-arithmetic-underflow",
       "file": "src/integrations/UniswapV2Positions.sol",
@@ -24,12 +18,6 @@
       "check": "exact-balance-check",
       "file": "src/LiquidationModule.sol",
       "reason": "A check that a computed amount (LP received, vault tokens seized) is nonzero, not an equality on a raw balance."
-    },
-    {
-      "fingerprint": "69d72d6372666726",
-      "check": "basic-arithmetic-underflow",
-      "file": "src/RiskModule.sol",
-      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block; a guard on the same line or the record's own invariant keeps it from underflowing, and a violation reverts."
     },
     {
       "fingerprint": "9aeedc741489a4df",
@@ -146,6 +134,34 @@
       "file": "src/routers/AvanaBorrowRouter.sol",
       "function": "AvanaBorrowRouter.repayWithCollateral",
       "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "b5d75d049677547a",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.consumeRemintEntitlement",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the supply sync mints at most the borrower's entitlement (`minted <= entitlement`, and the market's reserved remints include it) before the LiquidationModule subtracts it, `credit - supplied` follows `credit > supplied`, and `backed - total` is taken only when `backed > total`. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "737c5515229b57db",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.consumeRemintEntitlement",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the supply sync mints at most the borrower's entitlement (`minted <= entitlement`, and the market's reserved remints include it) before the LiquidationModule subtracts it, `credit - supplied` follows `credit > supplied`, and `backed - total` is taken only when `backed > total`. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "79b9dbaca3ba315b",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/libraries/AaveAdapterLogic.sol",
+      "function": "AaveAdapterLogic.syncAmount",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the supply sync mints at most the borrower's entitlement (`minted <= entitlement`, and the market's reserved remints include it) before the LiquidationModule subtracts it, `credit - supplied` follows `credit > supplied`, and `backed - total` is taken only when `backed > total`. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "dbd72bd314cecdce",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/libraries/AaveAdapterLogic.sol",
+      "function": "AaveAdapterLogic.syncAmount",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the supply sync mints at most the borrower's entitlement (`minted <= entitlement`, and the market's reserved remints include it) before the LiquidationModule subtracts it, `credit - supplied` follows `credit > supplied`, and `backed - total` is taken only when `backed > total`. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
     }
   ]
 }

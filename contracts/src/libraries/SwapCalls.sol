@@ -72,7 +72,8 @@ library SwapCalls {
         address target,
         address[] memory forbidden
     ) private view {
-        // forge-lint: disable-start(require-revert-in-loop)
+        // Run once per swap of the caller's route; a forbidden target reverts the whole route, as intended.
+        // forge-lint: disable-start(require-revert-in-loop, calls-loop)
         if (target == address(this) || target.code.length == 0) revert ForbiddenTarget(target);
         for (uint256 j; j < forbidden.length; ++j) {
             if (target == forbidden[j]) revert ForbiddenTarget(target);
@@ -81,6 +82,6 @@ library SwapCalls {
         // `balanceOf` is refused, so a route reaches pools through routers, not LP-token contracts such as v2 pairs.
         (bool isToken, bytes memory ret) = target.staticcall(abi.encodeCall(IERC20.balanceOf, (address(this))));
         if (isToken && ret.length >= 32) revert ForbiddenTarget(target);
-        // forge-lint: disable-end(require-revert-in-loop)
+        // forge-lint: disable-end(require-revert-in-loop, calls-loop)
     }
 }

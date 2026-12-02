@@ -61,6 +61,8 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
     /// (no router).
     constructor(
         address riskModule,
+        // `router` may be zero (no router), as documented above.
+        // forge-lint: disable-next-line(missing-zero-check)
         address router
     ) {
         if (riskModule == address(0)) revert InvalidAddress(riskModule);

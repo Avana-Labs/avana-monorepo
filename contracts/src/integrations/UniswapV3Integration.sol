@@ -60,11 +60,11 @@ contract UniswapV3Integration is NfpmLPVault, IUniswapV3Integration {
     /// @dev The pool must be the factory's pool of its own tokens and fee.
     function _poolInfo(
         bytes32 pool
-    ) internal view override returns (address token0, address token1, int24 tickSpacing) {
+    ) internal view override returns (address token0, address token1, int24 spacing) {
         address p = address(uint160(uint256(pool)));
         if (uint256(pool) >> 160 != 0 || p.code.length == 0) revert InvalidPool(pool);
         IUniswapV3Pool v3 = IUniswapV3Pool(p);
-        (token0, token1, tickSpacing) = (v3.token0(), v3.token1(), v3.tickSpacing());
+        (token0, token1, spacing) = (v3.token0(), v3.token1(), v3.tickSpacing());
         if (v3.factory() != _FACTORY || IUniswapV3Factory(_FACTORY).getPool(token0, token1, v3.fee()) != p) {
             revert InvalidPool(pool);
         }

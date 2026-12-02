@@ -100,7 +100,7 @@ contract SlipstreamIntegration is NfpmLPVault, ISlipstreamIntegration {
     /// @dev The pool's code hash is checked as its factory's clone before any call to the pool.
     function _poolInfo(
         bytes32 pool
-    ) internal view override returns (address token0, address token1, int24 tickSpacing) {
+    ) internal view override returns (address token0, address token1, int24 spacing) {
         address p = address(uint160(uint256(pool)));
         if (uint256(pool) >> 160 != 0 || p.code.length == 0) revert InvalidPool(pool);
         // Generations can share a clone implementation. The pool's factory identifies the generation to validate.
@@ -110,11 +110,11 @@ contract SlipstreamIntegration is NfpmLPVault, ISlipstreamIntegration {
             if (p.codehash != _cloneCodeHash(ICLFactory(factory).poolImplementation())) continue;
             ICLPool cl = ICLPool(p);
             if (cl.factory() != factory) continue;
-            (token0, token1, tickSpacing) = (cl.token0(), cl.token1(), cl.tickSpacing());
-            if (cl.nft() != npm || ICLFactory(factory).getPool(token0, token1, tickSpacing) != p) {
+            (token0, token1, spacing) = (cl.token0(), cl.token1(), cl.tickSpacing());
+            if (cl.nft() != npm || ICLFactory(factory).getPool(token0, token1, spacing) != p) {
                 revert InvalidPool(pool);
             }
-            return (token0, token1, tickSpacing);
+            return (token0, token1, spacing);
         }
         // forge-lint: disable-end(calls-loop,require-revert-in-loop)
         revert InvalidPool(pool);

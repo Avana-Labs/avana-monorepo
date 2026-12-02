@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {IUmbrellaStakeTokenCalls} from "../dependencies/aave-umbrella/IUmbrellaStakeTokenCalls.sol";
 import {IAaveV4Hub} from "../dependencies/aave/IAaveV4Hub.sol";
 import {UmbrellaConfigurationV4} from "./UmbrellaConfigurationV4.sol";
 import {UmbrellaStkManager} from "./UmbrellaStkManager.sol";
@@ -11,7 +12,6 @@ import {AvanaUmbrellaLogic} from "./libraries/AvanaUmbrellaLogic.sol";
 import {UmbrellaMath} from "./libraries/UmbrellaMath.sol";
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
-import {IUmbrellaStakeToken} from "aave-umbrella-v4/stakeToken/interfaces/IUmbrellaStakeToken.sol";
 
 /// @title AvanaUmbrella
 /// @notice Avana's deficit coverage for Aave V4 Spokes: an escrowed Avana Deficits Offset takes the first loss, then an
@@ -399,13 +399,13 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address destination = kind == StakeKind.Priced ? SLASHED_FUNDS_RECIPIENT() : address(this);
         uint256 realSlashed;
         if (quiet) {
-            try IUmbrellaStakeToken(config.umbrellaStake).slash(destination, amountToSlash) returns (uint256 r) {
+            try IUmbrellaStakeTokenCalls(config.umbrellaStake).slash(destination, amountToSlash) returns (uint256 r) {
                 realSlashed = r;
             } catch {
                 return (0, 0);
             }
         } else {
-            realSlashed = IUmbrellaStakeToken(config.umbrellaStake).slash(destination, amountToSlash);
+            realSlashed = IUmbrellaStakeTokenCalls(config.umbrellaStake).slash(destination, amountToSlash);
         }
 
         // `realSlashed` is at most `amountToSlash`. It is set by the slash on both branches; the quiet branch returns

@@ -110,6 +110,8 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, r.seized, emptied, false);
             _unwind(steps, r);
         }
+        // `deficitUnits` is set whenever `deficit` is.
+        // forge-lint: disable-next-line(uninitialized-local)
         if (deficit) _payRemainder(p, m, r, recipient, deficitUnits);
         AaveConfigLogic.checkBacking(LP_VAULT, p.marketId, m.vaultToken);
         _settleRemintEntitlement(p.account, p.marketId, m.vaultToken, r.creditUnwound, r.seized, true);
@@ -177,6 +179,10 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         address spoke,
         uint256 debtReserveId
     ) internal {
+        // liquidate runs this once per borrowed reserve of the account (Aave's own count). A starved settlement reverts
+        // the liquidation on purpose, and a failed one only emits; the calls before that event are reads of the
+        // RiskModule and the Hub and the settler's own call.
+        // forge-lint: disable-start(calls-loop, require-revert-in-loop, reentrancy-events)
         address settler = IRiskModule(RISK_MODULE).deficitSettler(spoke, debtReserveId);
         if (settler == address(0)) return;
         IRiskModule.DebtReserve memory d = IRiskModule(RISK_MODULE).getDebtReserve(spoke, debtReserveId);
@@ -187,6 +193,7 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         catch {
             emit DeficitSettlementFailed(spoke, debtReserveId, settler);
         }
+        // forge-lint: disable-end(calls-loop, require-revert-in-loop, reentrancy-events)
     }
 
     function _checkAccountAdapter(
@@ -302,10 +309,10 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             uint256 owed = debts[i];
             if (borrowed[i] == debtReserveId) owed = owed > repaid ? owed - repaid : 0;
             if (owed == 0) continue;
-            // forge-lint: disable-start(calls-loop)
+            // forge-lint: disable-start(calls-loop, uninitialized-local)
             uint256 price = oracle.getReservePrice(borrowed[i]);
             usdValue += LiquidationMath.debtValue(owed, price, spoke.getReserve(borrowed[i]).decimals, priceDecimals);
-            // forge-lint: disable-end(calls-loop)
+            // forge-lint: disable-end(calls-loop, uninitialized-local)
         }
         Pricing memory pr = _pricing(ILPOracle(m.lpOracle));
         // A rounding margin: one raw unit of each pool token, the most that rounding token amounts down (the pool's
@@ -329,10 +336,14 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         ids = new uint256[](borrowCount);
         uint256 reserveCount = spoke.getReserveCount();
         uint256 n = 0;
+        // The reserve ids count from zero.
+        // forge-lint: disable-next-line(uninitialized-local)
         for (uint256 id; id < reserveCount && n < borrowCount; ++id) {
-            // forge-lint: disable-next-line(calls-loop)
+            // Only the borrowing flag is needed; `n` counts the borrowed reserves found, from zero.
+            // forge-lint: disable-start(calls-loop, unused-return, uninitialized-local)
             (, bool borrowing) = spoke.getUserReserveStatus(id, account);
             if (borrowing) ids[n++] = id;
+            // forge-lint: disable-end(calls-loop, unused-return, uninitialized-local)
         }
     }
 
@@ -360,9 +371,12 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             (, uint128 removed, uint256 a0, uint256 a1) =
                 vault.unwind(steps[i].positionKey, steps[i].credit, 0, 0, address(this));
             // forge-lint: disable-end(calls-loop, unused-return)
+            // Sums starting at zero.
+            // forge-lint: disable-start(uninitialized-local)
             credit += removed;
             amount0 += a0;
             amount1 += a1;
+            // forge-lint: disable-end(uninitialized-local)
         }
         if (credit == 0) return;
         r.creditUnwound += credit;

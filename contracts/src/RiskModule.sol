@@ -111,12 +111,15 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         // that market is activated, so pledges are not pointed at an inactive id.
         fullRange = _poolMarkets[p.pool].fullRange;
         bool first = fullRange == 0;
+        // Restricted to a governance role, and the calls go to Avana's own LPVault, which calls back into nothing.
+        // forge-lint: disable-start(reentrancy-no-eth)
         if (first) {
             fullRange = _nextMarketId++;
             ILPVault(LP_VAULT).listMarket(fullRange, p.pool, b[0], b[1]);
         }
         customRange = _nextMarketId++;
         ILPVault(LP_VAULT).listMarket(customRange, p.pool, b[2], b[3]);
+        // forge-lint: disable-end(reentrancy-no-eth)
         ListingPrice memory px = _listingPrice(p, sc.referenceSpoke, customRange);
         int24 tick = ClTickMath.getTickAtSqrtPrice(px.sqrtPriceX96);
         if (tick < b[2] || tick >= b[3]) revert PriceOutsideBand(tick, b[2], b[3]);
@@ -188,6 +191,8 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     /// @inheritdoc IRiskModule
     function setFee(
         uint256 shareBps,
+        // A zero recipient is the off switch, checked below.
+        // forge-lint: disable-next-line(missing-zero-check)
         address recipient
     ) external override restricted {
         // A zero recipient is the off switch, and only with a zero share: a share with nowhere to pay it is refused.
@@ -211,6 +216,8 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     ) external override restricted {
         if (_spokes[spoke].kind == SpokeKind.None) revert SpokeNotRegistered(spoke);
         _liquidationFeeRecipients[spoke][reserveId] = recipient;
+        // Restricted to a governance role: the call before this event is the AccessManager's check.
+        // forge-lint: disable-next-line(reentrancy-events)
         emit LiquidationFeeRecipientSet(spoke, reserveId, recipient);
     }
 
