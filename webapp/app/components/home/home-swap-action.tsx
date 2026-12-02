@@ -19,7 +19,7 @@ import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-a
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
 import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
-import type { SwapQuote } from "@/app/lib/swap-system/quote-types"
+import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -59,7 +59,8 @@ export function HomeSwapAction() {
   const [outputAssetId, setOutputAssetId] = useState("")
   const [amount, setAmount] = useState("")
   const slippageBps = effectiveSlippageBps(useAppSettings())
-  const [quote, setQuote] = useState<SwapQuote | null>(null)
+  /** The latest quote, the key of the request it answers, and whether it is the local estimate shown first. */
+  const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote; indicative: boolean } | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
@@ -77,8 +78,6 @@ export function HomeSwapAction() {
   const priceFor = useCanonicalPriceFor()
   const inputPriceUsd = inputAsset ? (priceFor(inputAsset.symbol) ?? Number.NaN) : Number.NaN
   const outputPriceUsd = outputAsset ? (priceFor(outputAsset.symbol) ?? Number.NaN) : Number.NaN
-  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
-  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const inputBalance = swap?.walletBalances.find(
     (balance) => balance.assetId === inputAsset?.id && balance.sourceType === "wallet",
   )
@@ -94,6 +93,23 @@ export function HomeSwapAction() {
         : ({ valid: false, reason: "unsupported_asset", amount: null, maxAmount: 0 } as const),
     [amount, inputAsset, inputBalance, outputAsset, outputAssetId],
   )
+  // The quote the inputs on screen ask for. A quote for another amount, pair or slippage is never shown or sent, and
+  // the local estimate shown first is never reviewed: Review waits for the server quote of the same request.
+  const requestKey =
+    inputAsset && outputAsset && validation.valid
+      ? swapQuoteKey({
+          chainId: SWAP_CHAIN_ID,
+          inputAssetId,
+          outputAssetId,
+          inputAmount: validation.amount,
+          slippageBps,
+        })
+      : null
+  const current = quoted && quoted.key === requestKey ? quoted : null
+  const quote = current?.quote ?? null
+  const quoteReviewable = Boolean(current && !current.indicative)
+  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
+  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const getQuote = swap?.getQuote
   const getIndicativeQuote = swap?.getIndicativeQuote
 
@@ -101,7 +117,7 @@ export function HomeSwapAction() {
     // A fresh quote invalidates any prior high-impact acknowledgement.
     setAcceptedPriceImpact(false)
     if (!getQuote || !getIndicativeQuote || !validation.valid || !inputAsset || !outputAsset) {
-      setQuote(null)
+      setQuoted(null)
       setQuoteState("idle")
       return
     }
@@ -114,20 +130,25 @@ export function HomeSwapAction() {
       inputAmount: validation.amount,
       slippageBps,
     }
-    setQuote(null)
+    const key = swapQuoteKey(request)
+    setQuoted(null)
     setQuoteState("loading")
 
     // Update the Buy card from the local shared swap engine immediately. Convex remains
-    // authoritative: review stays disabled until the server quote replaces this estimate.
+    // authoritative: review stays disabled until the server quote replaces this estimate, and an
+    // estimate that lands after the server quote never replaces it.
     void getIndicativeQuote(request).then((indicativeQuote) => {
-      if (!cancelled && indicativeQuote.status === "valid") setQuote(indicativeQuote)
+      if (cancelled || indicativeQuote.status !== "valid") return
+      setQuoted((latest) =>
+        latest && latest.key === key && !latest.indicative ? latest : { key, quote: indicativeQuote, indicative: true },
+      )
     })
 
     const timeout = window.setTimeout(() => {
       void getQuote(request)
         .then((nextQuote) => {
           if (cancelled) return
-          if (nextQuote.status === "valid") setQuote(nextQuote)
+          if (nextQuote.status === "valid") setQuoted({ key, quote: nextQuote, indicative: false })
           setQuoteState(nextQuote.status === "valid" ? "valid" : "error")
         })
         .catch(() => {
@@ -213,7 +234,24 @@ export function HomeSwapAction() {
   }, [amount, exact, inputAsset, inputPriceUsd, networkGuard.blockedReason, outputAsset, priceImpactPct, quote, swap, t, validation])
 
   const submitSwap = useCallback(async () => {
-    if (!swap || !quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
+    if (
+      !swap ||
+      !quote ||
+      !quoteReviewable ||
+      !previewUi ||
+      !validation.valid ||
+      !inputAsset ||
+      !outputAsset ||
+      isPending
+    )
+      return
+    // Right before signing: the quote sent must be the one reviewed. A quote refreshed meanwhile goes back to review.
+    if (reviewPreviewUi && reviewPreviewUi.quoteId !== quote.id) {
+      setReviewPreviewUi(null)
+      setOutcome({ tone: "error", message: t("The quote changed. Review the updated amount before continuing.") })
+      setStage("configure")
+      return
+    }
     // Safety parity with /swap: never submit on the wrong network, and require an
     // explicit acknowledgement for a high price-impact swap. (#24)
     if (networkGuard.isWrongNetwork) return
@@ -292,6 +330,8 @@ export function HomeSwapAction() {
     previewUi,
     priceImpactPct,
     quote,
+    quoteReviewable,
+    reviewPreviewUi,
     swap,
     t,
     validation,
@@ -301,7 +341,7 @@ export function HomeSwapAction() {
     setInputAssetId("")
     setOutputAssetId("")
     setAmount("")
-    setQuote(null)
+    setQuoted(null)
     setReviewPreviewUi(null)
     setSuccessUi(null)
     setOutcome(null)
@@ -442,7 +482,7 @@ export function HomeSwapAction() {
                 swap?.swapsAvailable === false ||
                 !validation.valid ||
                 quoteState === "loading" ||
-                (!quote && quoteState !== "error") ||
+                (!quoteReviewable && quoteState !== "error") ||
                 isPending
               }
               onClick={() => {
@@ -460,7 +500,7 @@ export function HomeSwapAction() {
                   swap?.swapsAvailable === false ||
                   !validation.valid ||
                   quoteState === "loading" ||
-                  (!quote && quoteState !== "error"),
+                  (!quoteReviewable && quoteState !== "error"),
                 pending: isPending,
                 className: "mt-1",
               })}

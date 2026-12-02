@@ -32,6 +32,7 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
+import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
 import { formatTokenAmount } from "@/app/lib/format"
 
 const ActionReviewStage = dynamic(
@@ -114,7 +115,8 @@ export function SwapPageClient({
   const settingsSlippageBps = effectiveSlippageBps(useAppSettings())
   const [customSlippageBps, setCustomSlippageBps] = useState<number | null>(null)
   const slippageBps = customSlippageBps ?? settingsSlippageBps
-  const [quote, setQuote] = useState<SwapQuote | null>(null)
+  /** The latest quote and the key of the request it answers (`swapQuoteKey`). */
+  const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote } | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [stage, setStage] = useState<ActionStage>("configure")
@@ -129,8 +131,6 @@ export function SwapPageClient({
   // No live price: unpriced (NaN, which the currency formatters show as "—"), never the catalog's placeholder 0.
   const inputPriceUsd = inputAsset ? (canonicalPriceFor(inputAsset.symbol) ?? Number.NaN) : Number.NaN
   const outputPriceUsd = outputAsset ? (canonicalPriceFor(outputAsset.symbol) ?? Number.NaN) : Number.NaN
-  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
-  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const inputBalance = inputAsset
     ? swap.walletBalances.find((balance) => balance.assetId === inputAsset.id && balance.sourceType === "wallet")
     : undefined
@@ -150,12 +150,26 @@ export function SwapPageClient({
         : ({ valid: false, reason: "insufficient_balance", amount: null, maxAmount: 0 } as const),
     [amount, inputBalance, outputAssetId],
   )
+  // The quote the inputs on screen ask for: a quote for another amount, pair or slippage is never shown or sent.
+  const requestKey =
+    inputAssetId && outputAssetId && validation.valid
+      ? swapQuoteKey({
+          chainId: SWAP_CHAIN_ID,
+          inputAssetId,
+          outputAssetId,
+          inputAmount: validation.amount,
+          slippageBps,
+        })
+      : null
+  const quote = quoted && quoted.key === requestKey ? quoted.quote : null
+  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
+  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
   const getQuote = swap.getQuote
   useEffect(() => {
     if (!inputAssetId || !outputAssetId || !validation.valid) {
-      setQuote(null)
+      setQuoted(null)
       setQuoteState("idle")
       return
     }
@@ -168,14 +182,14 @@ export function SwapPageClient({
       inputAmount: validation.amount,
       slippageBps,
     }
-    setQuote(null)
+    setQuoted(null)
     setQuoteState("loading")
 
     const timeout = window.setTimeout(() => {
       void getQuote(request)
         .then((nextQuote) => {
           if (cancelled) return
-          if (nextQuote.status === "valid") setQuote(nextQuote)
+          if (nextQuote.status === "valid") setQuoted({ key: swapQuoteKey(request), quote: nextQuote })
           setQuoteState(nextQuote.status === "valid" ? "valid" : "error")
         })
         .catch(() => {
@@ -277,19 +291,20 @@ export function SwapPageClient({
     try {
       let executionQuote = quote
       if (Date.now() >= quote.expiresAt) {
-        const refreshedQuote = await getQuote({
+        const request = {
           chainId: SWAP_CHAIN_ID,
           inputAssetId,
           outputAssetId,
           inputAmount: validation.amount,
           slippageBps,
-        })
+        }
+        const refreshedQuote = await getQuote(request)
         if (refreshedQuote.status !== "valid") throw new Error(t("Unable to refresh the expired quote."))
         const outputChanged =
           Math.abs(refreshedQuote.estimatedOutputAmount - quote.estimatedOutputAmount) /
             Math.max(quote.estimatedOutputAmount, Number.EPSILON) >
           0.005
-        setQuote(refreshedQuote)
+        setQuoted({ key: swapQuoteKey(request), quote: refreshedQuote })
         executionQuote = refreshedQuote
         if (outputChanged) {
           setOutcome({ tone: "error", message: t("The quote changed. Review the updated amount before continuing.") })
@@ -375,7 +390,7 @@ export function SwapPageClient({
 
   const resetSwap = useCallback(() => {
     setAmount("")
-    setQuote(null)
+    setQuoted(null)
     setSuccessUi(null)
     setOutcome(null)
     setStage("configure")

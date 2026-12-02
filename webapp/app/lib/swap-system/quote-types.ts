@@ -15,6 +15,18 @@ export type SwapQuoteRequest = {
   requestedAt?: number
 }
 
+/**
+ * The key a quote is kept under: its chain, pair, input amount and max slippage. A swap form shows, reviews and sends
+ * a quote only while its inputs make the same key, so a quote for an amount the user has since changed is never sent.
+ */
+export function swapQuoteKey(
+  request: Pick<SwapQuoteRequest, "chainId" | "inputAssetId" | "outputAssetId" | "inputAmount" | "slippageBps">,
+): string {
+  return [request.chainId, request.inputAssetId, request.outputAssetId, request.inputAmount, request.slippageBps].join(
+    "|",
+  )
+}
+
 export type SwapQuote = {
   id: string
   status: SwapQuoteStatus

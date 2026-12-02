@@ -67,6 +67,11 @@ type ActionConfigureStageProps = {
    *  cannot make an empty, invalid form look filled in. No current caller passes it. */
   displayAmount?: string
   preview: ActionPreviewUi | null
+  /**
+   * The preview answers inputs the user has changed since: it stays on screen while the fresh quote loads, and the
+   * primary waits for that quote.
+   */
+  previewOutdated?: boolean
   assetSymbol?: string
   borrowSymbol?: string
   onPrimary?: () => void
@@ -272,6 +277,7 @@ export function ActionConfigureStage({
   amount,
   onAmountChange,
   preview,
+  previewOutdated = false,
   assetSymbol,
   borrowSymbol,
   onPrimary,
@@ -343,7 +349,7 @@ export function ActionConfigureStage({
   const shownPreview = preview ?? (amountEntered ? heldPreview : null)
   // The label follows the held preview; the button stays disabled until the quote for the typed amount lands.
   const isValid = Boolean(shownPreview?.allowed)
-  const quotePending = amountEntered && !preview && Boolean(heldPreview)
+  const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
   // Progressive disclosure (opt-in): keep the risk banner + network-fee row hidden
   // until an amount is entered, so the empty state stays clean.
   const showDeferredDetails = !deferDetailsUntilAmount || parsePositiveActionAmount(amount) != null

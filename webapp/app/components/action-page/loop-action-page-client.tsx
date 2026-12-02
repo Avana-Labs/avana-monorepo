@@ -1,7 +1,7 @@
 "use client"
 
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react"
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -43,6 +43,7 @@ import { formatActionAmount, formatActionHealthFactor, formatActionUsd } from "@
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
 import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
 import { LOOP_DEFAULT_SLIPPAGE_BPS } from "@/app/lib/loop-system/quote"
+import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
 import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
@@ -60,9 +61,6 @@ import {
   deleverageTargetForRepayUsd,
   deleverageRepayUsdForTarget,
 } from "@/app/lib/loop-system/deleverage-repay"
-
-/** Below the current leverage by more than this, the leverage screen reduces leverage. */
-const LEVERAGE_EPSILON = 0.005
 
 /** Deleverage's target-leverage ruler moves in this step, fine enough for a position just above 1x. */
 const DELEVERAGE_STEP = 0.01
@@ -277,7 +275,9 @@ export function LoopActionPageClient({
   const [hasUserInput, setHasUserInput] = useState(() => Boolean(initialLeverage))
   /** Deleverage: the debt to repay, in the debt token (USD when the token has no price). */
   const [repayInput, setRepayInput] = useState("")
-  const [quote, setQuote] = useState<LoopTransactionPreview | null>(null)
+  /** The latest quote and the key of the inputs it answers (`loopQuoteKey`). */
+  const [quoted, setQuoted] = useState<{ key: string; preview: LoopTransactionPreview } | null>(null)
+  const quote = quoted?.preview ?? null
   /** The review shown while an expired quote is refreshed. */
   const [expiredUi, setExpiredUi] = useState<ActionPreviewUi | null>(null)
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
@@ -286,6 +286,18 @@ export function LoopActionPageClient({
   const [quoteExpired, setQuoteExpired] = useState(false)
   const [quoteNonce, setQuoteNonce] = useState(0)
   const cashflow = useLoopPositionCashflow(market, position)
+  // The quote the inputs on screen ask for. A quote is reviewed and signed only while it answers them: a changed
+  // amount or target keeps Review disabled until its own quote lands (a stale quote once repaid 10x the typed debt).
+  const requested = useMemo(
+    () => loopQuoteRequest({ kind, market, position, leverage, hasUserInput, openingNew, slippageBps }),
+    [hasUserInput, kind, leverage, market, openingNew, position, slippageBps],
+  )
+  const requestedKey = requested ? loopQuoteKey(requested) : null
+  const quoteCurrent = quoted != null && quoted.key === requestedKey
+  const requestedKeyRef = useRef(requestedKey)
+  useEffect(() => {
+    requestedKeyRef.current = requestedKey
+  }, [requestedKey])
 
   useEffect(() => {
     if (kind !== "loop" || hasUserInput || !defaultLoopLeverage) return
@@ -390,45 +402,39 @@ export function LoopActionPageClient({
 
   const largePriceDifference = Boolean(quote?.trade && quote.trade.priceDifferencePct > LOOP_LARGE_PRICE_DIFFERENCE_PCT)
   // Moving the ruler under the current leverage turns Loop into Reduce leverage (a deleverage).
-  const reducing = kind === "loop" && quote?.intent.actionType === "deleverage"
+  const reducing = kind === "loop" && requested?.actionType === "deleverage"
   const primaryVerb = reducing ? t("Reduce leverage") : descriptor.primaryVerb
 
   useEffect(() => {
     // Do not re-quote while the reviewed call is being signed or sent: the review is what gets sent.
     if (stage !== "configure" && stage !== "review" && stage !== "error") return undefined
-    if (!market || !position) {
-      setQuote(null)
+    const request = loopQuoteRequest({
+      kind,
+      market,
+      position,
+      leverage: deferredLeverage,
+      hasUserInput,
+      openingNew,
+      slippageBps,
+    })
+    if (!request) {
+      setQuoted(null)
       return undefined
     }
-    const parsed = parsePositiveActionAmount(kind === "close" ? "1" : deferredLeverage)
-    // Nothing is quoted until the user acts: a Loop on an existing position waits for the ruler, Deleverage for the
-    // debt to repay. Opening the page never shows a ready-made action.
-    if (parsed == null || ((kind === "deleverage" || (kind === "loop" && !openingNew)) && !hasUserInput)) {
-      setQuote(null)
-      return undefined
-    }
-    // On the leverage screen, a target below the current leverage reduces it: a deleverage quote.
-    const action = kind === "loop" && parsed < position.leverage - LEVERAGE_EPSILON ? "deleverage" : kind
-    // Leaving review for a new target drops the old quote; staying in review keeps it until the fresh one lands.
+    // The last quote stays on screen until this one lands; it is kept under its own inputs' key, so Review waits.
+    const key = loopQuoteKey(request)
     let cancelled = false
     const timer = setTimeout(() => {
-      const intent = session.createIntent({
-        actionType: action,
-        marketSlug: market.id,
-        positionId: position.id,
-        ...(action === "close" ? {} : { targetLeverage: parsed }),
-        ...(slippageBps != null ? { slippageBps } : {}),
-      })
       void session
-        .previewTransaction(intent)
+        .previewTransaction(session.createIntent(request))
         .then((preview) => {
           if (cancelled) return
-          setQuote(preview)
+          setQuoted({ key, preview })
           setExpiredUi(null)
           setPriceAck(false)
         })
         .catch(() => {
-          if (!cancelled) setQuote(null)
+          if (!cancelled) setQuoted(null)
         })
     }, QUOTE_DEBOUNCE_MS)
     return () => {
@@ -471,7 +477,7 @@ export function LoopActionPageClient({
       return
     }
     if (stage === "configure") {
-      if (!market || !previewUi?.allowed || !quote?.reviewed) return
+      if (!market || !previewUi?.allowed || !quote?.reviewed || !quoteCurrent) return
       if (largePriceDifference && !priceAck) {
         setOutcome({
           tone: "error",
@@ -485,9 +491,11 @@ export function LoopActionPageClient({
       return
     }
     if (stage !== "review" && stage !== "error") return
-    // Send exactly what the review shows. A re-quote here would sign arguments the LP never reviewed.
+    // Send exactly what the review shows. A re-quote here would sign arguments the LP never reviewed, and a quote
+    // for other inputs than those on screen is never sent.
     const reviewed = quote?.reviewed
-    if (!market || !quote || !reviewed || !previewUi?.allowed) return
+    if (!market || !quote || !reviewed || !previewUi?.allowed || !quoted || !quoteCurrent) return
+    const executedKey = quoted.key
     if (largePriceDifference && !priceAck) return
     if (isPending) return
 
@@ -500,18 +508,33 @@ export function LoopActionPageClient({
         needsAllowance: false,
         timeoutMs: 0,
         onStage: setStage,
-        execute: () =>
-          session.executeTransaction(quote.intent, reviewed, quote).then((receipt) => ({
+        execute: () => {
+          // Right before signing, the inputs must still be the ones this quote answers; if not, back to review.
+          const changed: LoopTransactionResult = {
+            id: quote.intent.id,
+            hash: "",
+            status: "failed",
+            actionType: quote.intent.actionType,
+            timestamp: Date.now(),
+            expired: true,
+          }
+          const sent =
+            requestedKeyRef.current === executedKey
+              ? session.executeTransaction(quote.intent, reviewed, quote)
+              : Promise.resolve(changed)
+          return sent.then((receipt) => ({
             ...receipt,
             receipt: { status: receipt.status, error: receipt.error ?? null, hash: receipt.hash },
-          })),
+          }))
+        },
       })
 
       if (result.expired) {
-        // The deadline passed or the reviewed call no longer simulates: back to review with a fresh quote.
+        // The deadline passed, the reviewed call no longer simulates, or the inputs changed: back to review with a
+        // fresh quote.
         setQuoteExpired(true)
         setExpiredUi(reviewedUi)
-        setQuote(null)
+        setQuoted(null)
         setStage("review")
         setQuoteNonce((nonce) => nonce + 1)
         return
@@ -519,7 +542,11 @@ export function LoopActionPageClient({
       if (result.status !== "success")
         throw new Error(translateLoopMessage(t, result.error ?? "The transaction failed."))
 
-      const target = parsePositiveActionAmount(leverage) ?? 1
+      // The receipt states what was executed: the signed quote's leverage, never the field's.
+      const target =
+        Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
+          ? quote.after.leverage
+          : (quote.intent.targetLeverage ?? 1)
       const success = mapBorrowSuccessToActionUi({
         title: kind === "close" ? t("Position closed") : t(`${primaryVerb} successful`),
         description:
@@ -576,11 +603,12 @@ export function LoopActionPageClient({
     primaryVerb,
     isPending,
     kind,
-    leverage,
     market,
     position,
     previewUi,
     quote,
+    quoted,
+    quoteCurrent,
     router,
     session,
     stage,
@@ -883,7 +911,13 @@ export function LoopActionPageClient({
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}
           primaryPending={isPending}
-          blockedReason={quoteExpired && !quote ? t("Quote expired") : null}
+          blockedReason={
+            quoteCurrent
+              ? null
+              : quoteExpired || !quote
+                ? t("Quote expired")
+                : t("The quote changed. Review the updated amount before continuing.")
+          }
           confirmationGate={
             largePriceDifference
               ? {
@@ -927,7 +961,9 @@ export function LoopActionPageClient({
             setOpenAmount(value)
           }}
           onMax={openingNew && openBudgetUsd > 0 ? () => setOpenAmount(maxFillAmount(openBudgetUsd, 2)) : undefined}
-          preview={previewUi}
+          // A quote for inputs the LP has since changed stays on screen, but Review waits for the fresh one.
+          preview={requested ? previewUi : null}
+          previewOutdated={!quoteCurrent}
           // The pill names what the field holds: the LP pair (both tokens' icons), whether the loop is
           // opening (the field takes the pair's USD value) or already pledged, as the position picker lists it.
           assetSymbol={market?.token0.symbol}

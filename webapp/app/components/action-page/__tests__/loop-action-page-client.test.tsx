@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
+import type { LoopIntent, LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/loop-system/contracts"
 
 const state = vi.hoisted(() => ({
   replace: vi.fn(),
@@ -174,5 +175,146 @@ describe("Loop action page", () => {
     // Josue, 2 Dec 2026: the action stays alone; the pair's tokens come from the detail page's Swap tab.
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
     expect(screen.queryByRole("link", { name: /Swap for|Add liquidity/ })).toBeNull()
+  })
+})
+
+/** Quotes the test answers one by one, in the order the page asks for them. */
+function controlledQuotes() {
+  const requests: { intent: LoopIntent; resolve: (preview: LoopTransactionPreview) => void }[] = []
+  let taken = 0
+  state.previewTransaction.mockImplementation(
+    (intent: LoopIntent) => new Promise<LoopTransactionPreview>((resolve) => requests.push({ intent, resolve })),
+  )
+  return {
+    async next() {
+      await waitFor(() => expect(requests.length).toBeGreaterThan(taken), { timeout: 2_000 })
+      return requests[taken++]!
+    },
+  }
+}
+
+/** A quote for the intent: the position at the intent's target leverage, the call ready to sign. */
+function quoteFor(intent: LoopIntent, base: LoopPosition): LoopTransactionPreview {
+  const target = intent.targetLeverage ?? 1
+  const debtAfter = base.collateralValueUsd - base.collateralValueUsd / target
+  const snapshot = (debt: number, leverage: number) => ({
+    collateralValueUsd: base.collateralValueUsd,
+    debtValueUsd: debt,
+    leverage,
+    ltv: debt / base.collateralValueUsd,
+    healthFactor: debt > 0 ? (base.collateralValueUsd * 0.9) / debt : ("infinity" as const),
+    netApy: 0,
+  })
+  return {
+    intent,
+    allowed: true,
+    warnings: [],
+    validationErrors: [],
+    riskLabel: "safe",
+    before: snapshot(base.debtValueUsd, base.leverage),
+    after: snapshot(debtAfter, target),
+    stepCount: 1,
+    collateralFactor: 0.9,
+    amounts: {
+      borrowedUsd: Math.max(0, debtAfter - base.debtValueUsd),
+      repaidUsd: Math.max(0, base.debtValueUsd - debtAfter),
+      liquidityValueChangeUsd: 0,
+      returnedUsd: 0,
+    },
+    rates: { swapFeeApr: 0.0079, borrowApr: 0.05 },
+    executionCostUsd: 0.1,
+    otherSymbol: "USDT",
+    trade: null,
+    platformFee: { action: intent.actionType, usd: 0 },
+    reviewed: {
+      chainId: 31337,
+      router: "0x0000000000000000000000000000000000000020",
+      call: {} as never,
+      deadline: 4_102_444_800,
+      fee: null,
+    },
+  }
+}
+
+function executedAs(intent: LoopIntent): LoopTransactionResult {
+  return {
+    id: intent.id,
+    hash: `0x${"ab".repeat(32)}`,
+    status: "success",
+    actionType: intent.actionType,
+    timestamp: 0,
+    chainId: 31337,
+    feeIncluded: false,
+  }
+}
+
+describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
+  it("Deleverage: a changed amount keeps Review disabled until its own quote lands, and signs that quote", async () => {
+    const quotes = controlledQuotes()
+    const execute = vi.fn(async (intent: LoopIntent) => executedAs(intent))
+    state.session = { ...sessionWith([position]), executeTransaction: execute }
+    render(
+      <LoopActionPageClient
+        kind="deleverage"
+        embedded
+        sidebar
+        initialMarketId={market.id}
+        onRequestClose={() => undefined}
+      />,
+    )
+    const field = screen.getByRole("textbox", { name: "Debt to repay amount" })
+    const primary = () => screen.getByTestId("action-footer-primary")
+
+    fireEvent.change(field, { target: { value: "500" } })
+    const first = await quotes.next()
+    await act(async () => first.resolve(quoteFor(first.intent, position)))
+    await waitFor(() => expect(primary()).toBeEnabled())
+
+    // The LP lowers the amount and presses Review before the new amount's quote lands (the QA race: $2,000, then $200).
+    fireEvent.change(field, { target: { value: "50" } })
+    expect(primary()).toBeDisabled()
+    fireEvent.click(primary())
+    expect(screen.queryByTestId("action-review-stage")).toBeNull()
+
+    const second = await quotes.next()
+    expect(second.intent.targetLeverage!).toBeGreaterThan(first.intent.targetLeverage!)
+    expect(primary()).toBeDisabled()
+    const fresh = quoteFor(second.intent, position)
+    await act(async () => second.resolve(fresh))
+    await waitFor(() => expect(primary()).toBeEnabled())
+
+    fireEvent.click(primary())
+    const review = await screen.findByTestId("action-review-stage")
+    fireEvent.click(within(review).getByRole("button", { name: "Deleverage" }))
+
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
+    expect(execute.mock.calls[0]![0]).toMatchObject({ targetLeverage: second.intent.targetLeverage })
+    // The receipt states what was executed: the fresh quote's leverage.
+    expect(
+      await screen.findByText(`Your loop on USDC / USDT now runs at ${fresh.after.leverage.toFixed(2)}x.`),
+    ).toBeInTheDocument()
+  })
+
+  it("Loop: moving the ruler after a quote disables Review until the new target's quote lands", async () => {
+    const quotes = controlledQuotes()
+    const levered: LoopPosition = { ...position, debtValueUsd: 5_000, leverage: 2, healthFactor: 1.8 }
+    state.session = sessionWith([levered])
+    render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+    const ruler = screen.getByRole("slider")
+    const primary = () => screen.getByTestId("action-footer-primary")
+
+    fireEvent.change(ruler, { target: { value: "3" } })
+    const first = await quotes.next()
+    expect(first.intent.targetLeverage).toBe(3)
+    await act(async () => first.resolve(quoteFor(first.intent, levered)))
+    await waitFor(() => expect(primary()).toBeEnabled())
+
+    fireEvent.change(ruler, { target: { value: "4" } })
+    expect(primary()).toBeDisabled()
+
+    const second = await quotes.next()
+    expect(second.intent.targetLeverage).toBe(4)
+    await act(async () => second.resolve(quoteFor(second.intent, levered)))
+    await waitFor(() => expect(primary()).toBeEnabled())
   })
 })
