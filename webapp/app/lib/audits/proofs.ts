@@ -18,14 +18,14 @@ export const CERTORA_PROOFS: readonly ProofRow[] = [
   { conf: "LPOracle", contract: "LPOracleHarness", verifies: "Price steps of `LPPriceMath`", rules: "17" },
   { conf: "LPOracleSummaries", contract: "LPOracleSummariesHarness", verifies: "`mulDiv` and `sqrt` summaries, integer mode", rules: "16" },
   { conf: "LPOracleSummariesPrecise", contract: "LPOracleSummariesHarness", verifies: "`mulDiv` limb facts, word mode", rules: "2 of 16" },
-  { conf: "LiquidationMath", contract: "LiquidationMathHarness", verifies: "Proved 6 of 6 (local run of 1 Dec 2026): unwind bound, fee share of the bonus, fee part, their lemmas", rules: "6" },
-  { conf: "LiquidationAaveCall", contract: "LiquidationModuleHarness", verifies: "Proved 2 of 2 (local run of 1 Dec 2026): one Aave `liquidationCall` with a seizure, the 20% fee in a liquidation", rules: "2 of 8" },
-  { conf: "LiquidationRemainder", contract: "LiquidationModuleHarness", verifies: "Proved 2 of 2 (local run of 1 Dec 2026): remainder of an emptied account only on a deficit, to the fee recipient", rules: "2 of 8" },
-  { conf: "LiquidationSettlement", contract: "LiquidationModuleHarness", verifies: "Proved 2 of 2 (local run of 1 Dec 2026): settlement of every borrowed reserve, only on a deficit", rules: "2 of 8" },
-  { conf: "LiquidationValue", contract: "LiquidationModuleHarness", verifies: "Proved 2 of 2 (local run of 1 Dec 2026): payout split, every unwound token paid out, no value left in the module", rules: "2 of 8" },
+  { conf: "LiquidationMath", contract: "LiquidationMathHarness", verifies: "Proved 6 of 6 (local run of 2 Dec 2026): unwind bound, fee share of the bonus, fee part, their lemmas", rules: "6" },
+  { conf: "LiquidationAaveCall", contract: "LiquidationModuleHarness", verifies: "Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit): one Aave `liquidationCall` with a seizure, the 20% fee in a liquidation", rules: "2 of 8" },
+  { conf: "LiquidationRemainder", contract: "LiquidationModuleHarness", verifies: "Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit): deficit cover of an emptied account only on a deficit, to the fee recipient", rules: "2 of 8" },
+  { conf: "LiquidationSettlement", contract: "LiquidationModuleHarness", verifies: "Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit): settlement of every borrowed reserve, only on a deficit", rules: "2 of 8" },
+  { conf: "LiquidationValue", contract: "LiquidationModuleHarness", verifies: "Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit): payout split, every unwound token paid out, no value left in the module", rules: "2 of 8" },
   { conf: "PlatformFlow", contract: "AaveAdapter", verifies: "Supply backed by credit; pledge, borrow, repay, release; pledge, borrow, liquidate, withdraw", rules: "5" },
   { conf: "AvanaUmbrella", contract: "AvanaUmbrella", verifies: "Escrowed offset paths, offset falls only by coverage or notice, stake-token creation keeps offsets and escrow, increase within the escrow, notice on reductions and withdrawals, offset manager authority", rules: "9" },
-  { conf: "LoopHook", contract: "LoopHookHarness", verifies: "v4 callbacks only from the PoolManager, the swap pays `quoteFee` within `MAX_FEE_E6`, per-block fee state, liquidity only inside an active band, setter authority, fee mode never removed, observed adds only grow", rules: "19" },
+  { conf: "LoopHook", contract: "LoopHookHarness", verifies: "Proved 18 of 18 (local run of 2 Dec 2026): v4 callbacks only from the PoolManager, the swap pays `quoteFee` within `MAX_FEE_E6`, per-block fee state, liquidity only inside an active band, setter authority, fee mode never removed, observed adds only grow", rules: "18" },
 ]
 
 export function proofStatus(row: ProofRow): "proved" | "in-progress" {
