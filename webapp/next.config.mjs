@@ -92,6 +92,10 @@ const nextConfig = {
   // request and leaves client-only session hydration at its server skeleton.
   allowedDevOrigins: isDev ? ["127.0.0.1"] : undefined,
   experimental: {
+    // Every page renders per request (the CSP nonce, app/layout.tsx), so the dev overlay's instant-navigation
+    // insights would flag each `connection()` on a client navigation. Validate only segments that export `instant`.
+    // Development only; the build is unaffected.
+    instantInsights: { validationLevel: "manual-warning" },
     // NOT inlining CSS: with `inlineCss: true` the ~127KB global stylesheet was embedded
     // three times in every HTML document (once as <style>, twice inside the RSC payload),
     // turning a ~20KB page into a 450KB one that the browser must download and parse before

@@ -10,7 +10,7 @@ const route = vi.hoisted(() => ({ pathname: "/" }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => session, useHydrated: () => true }))
 vi.mock("next/navigation", () => ({ usePathname: () => route.pathname, useSearchParams: () => new URLSearchParams() }))
 vi.mock("next/link", () => ({
-  default: ({ prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean }) => (
+  default: ({ prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean | "auto" }) => (
     <a {...props} data-prefetch={String(prefetch)} />
   ),
 }))
@@ -53,7 +53,7 @@ describe.each([false, true])("navigation prefetch with signed-in=%s", (isSignedI
       const links = container.querySelectorAll(`a[href="${href}"]`)
       expect(links.length).toBeGreaterThan(0)
       for (const link of links) {
-        expect(link).toHaveAttribute("data-prefetch", String(shouldPrefetchNavigation(href, isSignedIn)))
+        expect(link).toHaveAttribute("data-prefetch", shouldPrefetchNavigation(href, isSignedIn) ? "auto" : "false")
       }
     }
   })
