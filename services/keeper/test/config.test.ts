@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The bot runner's configuration: the LiquidationBot settings with the manifest's chain, the optional stream, monitor
-// and kill-switch sets (all or none), secrets from files only, and each integration's contracts with the
-// FlashLiquidator this signer operates.
+// and kill-switch sets (all or none), the supply sync mode, secrets from files only, and each integration's contracts
+// with the FlashLiquidator this signer operates.
 
 import { describe, expect, it } from "vitest";
 import type { ServiceManifest } from "@avana/services-common";
@@ -34,6 +34,13 @@ describe("loadRunnerConfig", () => {
     expect(c.monitor).toEqual({ url: "http://monitor", instance: "base-primary", token: "token" });
     expect(c.killSwitch?.port).toBe(9443);
     expect(c.metricsPort).toBe(9464);
+  });
+
+  it("turns the supply sync on by default and reads dry-run and off", () => {
+    expect(load(base).supplySync).toBe("on");
+    expect(load({ ...base, KEEPER_SUPPLY_SYNC: "dry-run" }).supplySync).toBe("dry-run");
+    expect(load({ ...base, KEEPER_SUPPLY_SYNC: "off" }).supplySync).toBe("off");
+    expect(() => load({ ...base, KEEPER_SUPPLY_SYNC: "yes" })).toThrow(/KEEPER_SUPPLY_SYNC/);
   });
 
   it("refuses a partial set, a manifest of another chain and a secret in the environment", () => {

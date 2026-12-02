@@ -9,10 +9,15 @@
 // flash path); M-10 warns for a liquidation that failed, per market; M-09 warns once an account stays liquidatable for
 // 60 s of block time and pages at 300 s; M-38 warns for an inventory sale (the CoW order that sells a direct
 // liquidation's pool tokens back to the debt asset) that could not be placed, expired or was cancelled.
+//
+// Supply sync (supplySync.ts): every account seen liquidated (this runner's confirmed liquidations and the stream's
+// `LiquidationModule.Liquidated` records), and a few known accounts per pass in turn, are checked for a remint
+// entitlement, and `AaveAdapter.syncSupply` is sent when it would mint.
 
 import type { Address, Hash } from "viem";
 import type { Account, Config, InventoryEvent, Outcome } from "@avana/liquidator/bot";
 import type { Alert, AlertSink } from "./alerts.ts";
+import type { SupplySyncEvent } from "./supplySync.ts";
 
 /** What the runner needs of a LiquidationBot. */
 export interface Bot {
@@ -43,10 +48,26 @@ export interface InventoryStep {
   step(halted: boolean): Promise<InventoryEvent[]>;
 }
 
+/** What the runner needs of the supply sync (supplySync.ts). */
+export interface SupplySyncStep {
+  noteLiquidated(liquidationModule: string, account: Address, marketId: bigint): void;
+  noteSent(integrationId: number, account: Address, marketId: bigint): void;
+  sweep(integrationId: number, accounts: readonly Account[]): void;
+  step(head: bigint, halted: boolean): Promise<SupplySyncEvent[]>;
+}
+
+/** One bot stream read: the accounts per AaveAdapter and the liquidations per LiquidationModule (lower-case). */
+export interface StreamRead {
+  readonly ok: boolean;
+  readonly accounts: ReadonlyMap<string, readonly Account[]>;
+  readonly liquidated?: readonly { readonly liquidationModule: string; readonly account: Address; readonly marketId: bigint }[];
+}
+
 export interface PassReport {
   readonly halted: boolean;
   readonly outcomes: readonly (Outcome & { readonly integrationId: number })[];
   readonly inventory: readonly InventoryEvent[];
+  readonly supplySync: readonly SupplySyncEvent[];
   readonly alerts: readonly Alert[];
   readonly source: "stream" | "rpc";
 }
@@ -66,11 +87,13 @@ export class Runner {
     private readonly sink: AlertSink,
     private readonly state: { halted: boolean },
     /** Reads the bot stream; null when the runner discovers over RPC only. */
-    private readonly stream: (() => Promise<{ ok: boolean; accounts: ReadonlyMap<string, readonly Account[]> }>) | null,
+    private readonly stream: (() => Promise<StreamRead>) | null,
     private readonly heartbeat: (block: bigint) => void = () => {},
     private readonly log: (message: string, fields?: Record<string, unknown>) => void = () => {},
     /** The CoW inventory sales; null when they are off. */
     private readonly inventory: InventoryStep | null = null,
+    /** The supply sync; null when it is off. */
+    private readonly supplySync: SupplySyncStep | null = null,
   ) {}
 
   async pass(head: Head): Promise<PassReport> {
@@ -83,13 +106,18 @@ export class Runner {
         for (const a of accounts) set.set(a.account, a.marketId);
         this.streamed.set(adapter, set);
       }
+      for (const l of r.liquidated ?? []) this.supplySync?.noteLiquidated(l.liquidationModule, l.account, l.marketId);
       if (!r.ok) this.log("bot stream failed: discovering over RPC this pass");
     }
     const outcomes: (Outcome & { integrationId: number })[] = [];
     if (!this.state.halted) {
       for (const x of this.instances) {
         const accounts = streamOk ? [...(this.streamed.get(x.adapter) ?? new Map())].map(([account, marketId]) => ({ account, marketId })) : await x.rpcAccounts.refresh();
-        for (const o of await x.bot.pass(accounts)) outcomes.push({ ...o, integrationId: x.integrationId });
+        for (const o of await x.bot.pass(accounts)) {
+          outcomes.push({ ...o, integrationId: x.integrationId });
+          if (o.hash !== undefined) this.supplySync?.noteSent(x.integrationId, o.account, o.marketId);
+        }
+        this.supplySync?.sweep(x.integrationId, accounts);
       }
     } else this.log("halted: no liquidation is sent");
     let inventory: InventoryEvent[] = [];
@@ -101,10 +129,19 @@ export class Runner {
       }
       for (const e of inventory) this.log("CoW inventory sale", { ...e });
     }
+    let supplySync: SupplySyncEvent[] = [];
+    if (this.supplySync) {
+      try {
+        supplySync = await this.supplySync.step(head.number, this.state.halted);
+      } catch (e) {
+        this.log("supply sync step failed", { message: e instanceof Error ? e.message : String(e) });
+      }
+      for (const e of supplySync) this.log("supply sync", { ...e });
+    }
     const alerts = [...this.alerts(head, outcomes), ...this.inventoryAlerts(head, inventory)];
     for (const a of alerts) await this.sink.send(a);
     this.heartbeat(head.number);
-    return { halted: this.state.halted, outcomes, inventory, alerts, source: streamOk ? "stream" : "rpc" };
+    return { halted: this.state.halted, outcomes, inventory, supplySync, alerts, source: streamOk ? "stream" : "rpc" };
   }
 
   private inventoryAlerts(head: Head, events: readonly InventoryEvent[]): Alert[] {

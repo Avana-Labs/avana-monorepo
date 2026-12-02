@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createHmac, randomBytes } from "node:crypto";
 import { KEEPER_STREAM_VERSION, type ExportRecord } from "@avana/services-common";
-import { IndexerStream, accountsFromRecords, readStreamKey, signedHeaders } from "../src/stream.ts";
+import { IndexerStream, accountsFromRecords, liquidationsFromRecords, readStreamKey, signedHeaders } from "../src/stream.ts";
 
 const key = { id: "bots", secret: randomBytes(32) };
 const H = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as const;
@@ -80,5 +80,16 @@ describe("accountsFromRecords", () => {
       record("AaveAdapter.Borrowed", "0xaa01", { wallet: "0x1" }),
     ]);
     expect([...m]).toEqual([["0xaa01", [{ account: "0xc1", marketId: 7n }, { account: "0xc2", marketId: 8n }]]]);
+  });
+});
+
+describe("liquidationsFromRecords", () => {
+  it("keeps the liquidations that seized more than they unwound, by LiquidationModule", () => {
+    const l = liquidationsFromRecords([
+      record("LiquidationModule.Liquidated", "0xBB02", { account: "0xc1", marketId: "7", seized: "100", creditUnwound: "60" }),
+      record("LiquidationModule.Liquidated", "0xbb02", { account: "0xc2", marketId: "7", seized: "60", creditUnwound: "60" }),
+      record("AaveAdapter.AccountCreated", "0xaa01", { wallet: "0x1", marketId: "7", account: "0xc3" }),
+    ]);
+    expect(l).toEqual([{ liquidationModule: "0xbb02", account: "0xc1", marketId: 7n }]);
   });
 });

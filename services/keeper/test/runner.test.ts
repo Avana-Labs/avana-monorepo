@@ -2,12 +2,14 @@
 // Copyright (c) 2026 Avana Labs
 // The bot runner's pass: accounts from the bot stream or, while it fails, the bot's own RPC scan; one LiquidationBot
 // per integration; nothing sent while halted; M-16, M-10 and M-09 from the outcomes; M-38 from the CoW inventory sales;
-// the heartbeat every pass; and each integration's LiquidationBot configuration from the manifest.
+// the supply sync fed from the stream's liquidations and the confirmed ones; the heartbeat every pass; and each
+// integration's LiquidationBot configuration from the manifest.
 
 import { describe, expect, it } from "vitest";
 import type { Account, InventoryEvent, Outcome } from "@avana/liquidator/bot";
 import type { Address } from "viem";
 import type { Alert } from "../src/alerts.ts";
+import type { SupplySyncEvent } from "../src/supplySync.ts";
 import { type Instance, Runner, instanceConfig } from "../src/runner.ts";
 
 const A = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as Address;
@@ -154,5 +156,43 @@ describe("CoW inventory", () => {
     const r = await runner.pass({ number: 3n, timestamp: 10 });
     expect(r.inventory).toEqual([]);
     expect(lines).toContain("CoW inventory step failed");
+  });
+});
+
+describe("supply sync", () => {
+  const fakeSync = (events: SupplySyncEvent[] = []) => {
+    const calls: string[] = [];
+    return {
+      calls,
+      noteLiquidated: (m: string, a: Address, id: bigint) => void calls.push(`liquidated ${m} ${a} ${id}`),
+      noteSent: (i: number, a: Address, id: bigint) => void calls.push(`sent ${i} ${a} ${id}`),
+      sweep: (i: number, accounts: readonly Account[]) => void calls.push(`sweep ${i} ${accounts.length}`),
+      step: async (head: bigint, halted: boolean) => (calls.push(`step ${head} ${halted}`), events),
+    };
+  };
+
+  it("queues the stream's liquidations and this runner's confirmed ones, sweeps each integration, then steps", async () => {
+    const sync = fakeSync([{ kind: "sent", integrationId: 1, account: A(1), wallet: A(0xe1), marketId: 7n, minted: 5n, hash: `0x${"cd".repeat(32)}` }]);
+    const stream = { ok: true, accounts: new Map([[ADAPTER_1, [{ account: A(1), marketId: 7n }]]]), liquidated: [{ liquidationModule: A(0x102).toLowerCase(), account: A(2), marketId: 7n }] };
+    const bot1 = new FakeBot(unhealthy(`0x${"ab".repeat(32)}`));
+    const lines: string[] = [];
+    const runner = new Runner(1, [{ integrationId: 1, adapter: ADAPTER_1, bot: bot1, rpcAccounts: { refresh: async () => [] } }], { send: async () => {} }, { halted: false }, async () => stream, () => {}, (m) => lines.push(m), null, sync);
+    const r = await runner.pass({ number: 10n, timestamp: 1_000 });
+    expect(sync.calls).toEqual([`liquidated ${A(0x102).toLowerCase()} ${A(2)} 7`, `sent 1 ${A(1)} 7`, "sweep 1 1", "step 10 false"]);
+    expect(r.supplySync).toHaveLength(1);
+    expect(lines).toContain("supply sync");
+  });
+
+  it("steps while halted (receipts only) without sweeping, and keeps the pass going when the step throws", async () => {
+    const sync = fakeSync();
+    const halted = new Runner(1, [{ integrationId: 1, adapter: ADAPTER_1, bot: new FakeBot(() => undefined), rpcAccounts: { refresh: async () => [] } }], { send: async () => {} }, { halted: true }, null, () => {}, () => {}, null, sync);
+    await halted.pass({ number: 4n, timestamp: 10 });
+    expect(sync.calls).toEqual(["step 4 true"]);
+    const lines: string[] = [];
+    const broken = { ...fakeSync(), step: async () => { throw new Error("rpc down"); } };
+    const runner = new Runner(1, [], { send: async () => {} }, { halted: false }, null, () => {}, (m) => lines.push(m), null, broken);
+    const r = await runner.pass({ number: 5n, timestamp: 22 });
+    expect(r.supplySync).toEqual([]);
+    expect(lines).toContain("supply sync step failed");
   });
 });

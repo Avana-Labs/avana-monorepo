@@ -11,7 +11,7 @@
 
 `src/main.ts` starts in this order, and any step that fails stops the process before it can sign:
 
-1. Configuration (`config.ts`): the release manifest (`AVANA_MANIFEST`, ABI hash checked), the LiquidationBot's shared settings (`loadSettings`; its chain must be the manifest's), and the optional bot stream, monitor and kill-switch sets, each all or nothing. Secrets come from files only: the encrypted Foundry keystore and its password file, the stream key file, the monitor token file.
+1. Configuration (`config.ts`): the release manifest (`AVANA_MANIFEST`, ABI hash checked), the LiquidationBot's shared settings (`loadSettings`; its chain must be the manifest's), the optional bot stream, monitor and kill-switch sets, each all or nothing, and the supply sync mode (`KEEPER_SUPPLY_SYNC`). Secrets come from files only: the encrypted Foundry keystore and its password file, the stream key file, the monitor token file.
 2. The signer (`loadSigner`), then one LiquidationBot per integration: that integration's AaveAdapter and LiquidationModule, the debt reserves of each CDP Spoke from the manifest, and the integration's `FlashLiquidator` only when its `OPERATOR` is this signer. A signer missing from the manifest's keeper registry is logged.
 3. The halt flag from `KEEPER_HALT_STATE_PATH` (an unreadable file counts as halted), the mutual-TLS kill switch (`killSwitch.ts`) and the metrics endpoint.
 4. One pass per `LIQUIDATION_BOT_POLL_MS`.
@@ -22,11 +22,21 @@
 
 1. **Accounts.** The indexer's bot stream (`stream.ts`, `/keeper/v1/events`): `AaveAdapter.AccountCreated` adds an account (one proxy per wallet and market) to its AaveAdapter's set, kept across passes. While the stream fails or after a reorg answer, the pass uses each bot's own RPC scan of `AccountCreated` instead (`AccountSet`).
 2. **Bots.** Unless halted, each LiquidationBot runs its pass over its accounts: health factor on the market's Spoke, the debt reserve with the largest debt, the funding decision, a simulation, then the transaction. Liquidation is in kind: the bot receives both pool tokens (or, through the FlashLiquidator, sells them to repay the loan).
-3. **Inventory.** With `LIQUIDATION_BOT_COW_ENABLED`, the CoW inventory that every bot of the runner shares (one wallet) follows its open orders and places new ones for the pool tokens of confirmed direct liquidations (see below).
-4. **Alerts** to the monitor (`monitorSink.ts`) and the log: `M-16` pages for a liquidatable account no bot can fund; `M-10` warns for a liquidation that failed, per market; `M-09` warns once an account stays liquidatable for 60 s of block time and pages at 300 s; `M-38` warns for an inventory sale that could not be placed, expired or was cancelled.
-5. **Heartbeat**: the head is reported processed; the monitor pages when an instance falls 3 blocks behind.
+3. **Supply sync** (see below): accounts seen liquidated, and a few known accounts in turn, are checked for a remint entitlement, and `AaveAdapter.syncSupply` is sent when it would mint.
+4. **Inventory.** With `LIQUIDATION_BOT_COW_ENABLED`, the CoW inventory that every bot of the runner shares (one wallet) follows its open orders and places new ones for the pool tokens of confirmed direct liquidations (see below).
+5. **Alerts** to the monitor (`monitorSink.ts`) and the log: `M-16` pages for a liquidatable account no bot can fund; `M-10` warns for a liquidation that failed, per market; `M-09` warns once an account stays liquidatable for 60 s of block time and pages at 300 s; `M-38` warns for an inventory sale that could not be placed, expired or was cancelled.
+6. **Heartbeat**: the head is reported processed; the monitor pages when an instance falls 3 blocks behind.
 
-Halted, the runner keeps discovering, alerting, following open CoW orders and posting its heartbeat, and sends and places nothing.
+Halted, the runner keeps discovering, alerting, following open CoW orders and sent supply syncs, and posting its heartbeat, and sends and places nothing.
+
+## Supply sync
+
+A liquidation that seizes more vault tokens than the credit it unwinds (a narrow LP position) leaves the account a remint entitlement in the LiquidationModule. Until `AaveAdapter.syncSupply(wallet, marketId)` re-mints and re-supplies those vault tokens, Aave counts less collateral than the account's retained credit backs, so its next liquidation comes sooner and Aave's dust rule can empty it earlier. `syncSupply` is permissionless, and the runner calls it (`supplySync.ts`):
+
+- **Trigger.** An account is queued when this runner's liquidation of it is confirmed, and when the stream serves a `LiquidationModule.Liquidated` record whose `seized` exceeds its `creditUnwound` (only such a liquidation adds entitlement), whoever liquidated. Each pass also queues the next 8 known accounts of each integration in turn while the queue is short, so a liquidation the runner did not see (RPC discovery, a restart) is synced too.
+- **Check.** The account's `remintEntitlement` is read; with one, `syncSupply` is simulated from the runner's signer with the wallet from the account's `AccountProxy.OWNER`. The transaction is sent only when the simulation mints more than zero, so a sync that was already done sends nothing. After a confirmed sync the account is checked once more, since a mint capped by the market's backing headroom can leave entitlement behind.
+- **Bounds.** At most 16 checks or receipt reads and 4 sends per pass; accounts seen liquidated go before the sweep's. The transactions go out after the bots' in the same pass, one at a time, from the same wallet. A failed check, a reverted transaction or one with no receipt after 64 blocks waits 2, 4, 8 … up to 256 blocks and is dropped after 8 failures in a row.
+- **Modes.** `KEEPER_SUPPLY_SYNC=on` (the default) sends; `dry-run` simulates and logs what it would send; `off` turns it off. Each event is logged (`supply sync`), and `/metrics` counts confirmed syncs, failures and the queue.
 
 ## Flash-path sales
 
