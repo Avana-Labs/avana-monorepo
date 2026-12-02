@@ -1,5 +1,6 @@
 import path from "node:path"
 import process from "node:process"
+import { URL } from "node:url"
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import bundleAnalyzer from "@next/bundle-analyzer"

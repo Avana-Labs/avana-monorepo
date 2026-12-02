@@ -389,6 +389,5 @@ export function useSandboxLoopAdapter(
       },
     }
     // Rebuilt when the Sandbox positions, prices or wallet budget change, so the Loop session re-reads them.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positionsKey, pricesKey, budgetKey, Boolean(multiply)])
 }

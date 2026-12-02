@@ -42,7 +42,7 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { NAV_FORWARD } from "@/app/components/page-transition"
-import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
+import { MorphPart, useMorphSource } from "@/app/components/morph"
 
 type BorrowableAssetsTableProps = {
   rows: BorrowableAsset[]

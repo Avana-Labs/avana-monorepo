@@ -366,7 +366,6 @@ function useUmbrellaWalletSteps(
       cancelled = true
     }
     // `key` names the entry, account, action and amount the plan is read for.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return planned?.key === key ? planned.steps : null
 }

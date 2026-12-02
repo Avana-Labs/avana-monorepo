@@ -48,9 +48,9 @@ export function ActionSuccessStage({
 
   // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none. An LP pair
   // ("… WETH / USDC") shows both tokens.
-  const pairMatch = receipt?.amountLabel.match(/([A-Za-z][A-Za-z0-9.\-]*)\s\/\s([A-Za-z][A-Za-z0-9.\-]*)$/)
+  const pairMatch = receipt?.amountLabel.match(/([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/)
   const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
-  const symbol = pairMatch ? pairMatch[1]! : /^[A-Za-z][A-Za-z0-9.\-]*$/.test(lastWord) ? lastWord : ""
+  const symbol = pairMatch ? pairMatch[1]! : /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : ""
 
   // Transactions have no permalink page yet, so the hash renders as plain text.
   const hashHref: string | null = null

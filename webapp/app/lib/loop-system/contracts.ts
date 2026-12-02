@@ -1,4 +1,4 @@
-import type { Address, Hex } from "viem"
+import type { Address } from "viem"
 import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 import type { LoopRouterCall } from "./chain"
 

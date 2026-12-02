@@ -2,7 +2,7 @@
 // Pushes carry only a title, a body and an app path; nothing else runs here.
 
 self.addEventListener("push", (event) => {
-  let payload = {}
+  let payload
   try {
     payload = event.data ? event.data.json() : {}
   } catch {

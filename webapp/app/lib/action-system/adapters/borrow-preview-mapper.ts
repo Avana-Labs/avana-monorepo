@@ -502,7 +502,7 @@ export function mapBorrowRemovePreviewToActionUi(
 function processedDescription(description: string, amountLabel: string | undefined) {
   if (!amountLabel || !description.endsWith(" processed.")) return description
   const unit = amountLabel.trim().split(" ").at(-1) ?? ""
-  return /^[A-Za-z][A-Za-z0-9.\-]*$/.test(unit) ? `${amountLabel.trim()} processed.` : description
+  return /^[A-Za-z][A-Za-z0-9.-]*$/.test(unit) ? `${amountLabel.trim()} processed.` : description
 }
 
 export function mapBorrowSuccessToActionUi(options: {
