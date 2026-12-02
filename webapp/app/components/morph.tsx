@@ -223,9 +223,17 @@ export function MorphPart({
   const here = Boolean(key) && key === morphKey(usePathname() ?? "")
   const settled = useSettled(here && !handoff.inHandoff, HERO_SETTLE_MS)
   const yielded = handoff.inHandoff ? handoff.released : !settled
+  // A page Next keeps hidden behind another (the list behind its detail page, the detail page after going back) stays
+  // mounted; React runs its layout-effect cleanups when it hides it and the effects again when it shows it. A part
+  // holds its name only while shown, so a hidden row never shares a name with the page in front of it.
+  const [shown, setShown] = React.useState(true)
+  React.useLayoutEffect(() => {
+    setShown(true)
+    return () => setShown(false)
+  }, [])
   return (
     <ViewTransition
-      name={on && key && !yielded ? `morph-${part}-${key}` : undefined}
+      name={on && key && !yielded && shown ? `morph-${part}-${key}` : undefined}
       share={PART_CLASS[part]}
       default="none"
     >
