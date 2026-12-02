@@ -32,7 +32,7 @@ describe("onboarding", () => {
     await me.mutation(api.onboarding.claim, { wallet: WALLET })
     const other = t.withIdentity({ subject: "0x00000000000000000000000000000000000000b0" })
     const seats = await other.query(api.onboarding.getOnboardingGateState, { wallet: "0x00000000000000000000000000000000000000b0" })
-    expect(seats.economy).toMatchObject({ status: "open", userCount: 1 })
+    expect(seats.economy).toEqual({ userCount: 1, perUserTargetUsd: 1_000_000 })
   })
 
   test("refuses another wallet or no sign-in", async () => {
@@ -41,5 +41,50 @@ describe("onboarding", () => {
     const other = t.withIdentity({ subject: "0x00000000000000000000000000000000000000b0" })
     await expect(other.mutation(api.onboarding.beginAnalysis, { wallet: WALLET })).rejects.toThrow(/UNAUTHENTICATED/)
     await expect(other.mutation(api.onboarding.claim, { wallet: "0x00000000000000000000000000000000000000b0" })).rejects.toThrow(/NO_PROFILE/)
+  })
+
+  test("lets wallets in beyond the old 10,000-wallet cap and reopens a counter it closed", async () => {
+    const t = convexTest(schema, modules)
+    await t.run(async (ctx) => {
+      await ctx.db.insert("onboardingEconomy", { userCount: 10_000, totalGrantedUsd: 10_000_000_000, status: "closed" })
+    })
+    const me = t.withIdentity({ subject: WALLET })
+    await me.mutation(api.onboarding.beginAnalysis, { wallet: WALLET })
+    await me.mutation(api.onboarding.startAnalysis, { wallet: WALLET })
+    expect(await me.mutation(api.onboarding.claim, { wallet: WALLET, useExistingFunds: true })).toEqual({ status: "done", allocatedUsd: 0 })
+
+    // The legacy starter grant is no longer capped either.
+    const next = "0x00000000000000000000000000000000000000b1"
+    const them = t.withIdentity({ subject: next })
+    await them.mutation(api.onboarding.beginAnalysis, { wallet: next })
+    await them.mutation(api.onboarding.startAnalysis, { wallet: next })
+    expect(await them.mutation(api.onboarding.claim, { wallet: next })).toEqual({ status: "done", allocatedUsd: 1_000_000 })
+
+    const economy = await t.run((ctx) => ctx.db.query("onboardingEconomy").first())
+    expect(economy).toMatchObject({ userCount: 10_002, status: "open" })
+  })
+
+  test("lets a wallet waitlisted under the old cap enter, directly or through the whole setup again", async () => {
+    const t = convexTest(schema, modules)
+    const again = "0x00000000000000000000000000000000000000b2"
+    await t.run(async (ctx) => {
+      for (const wallet of [WALLET, again]) {
+        await ctx.db.insert("onboardingProfiles", { wallet, createdAt: 1, seedVersion: 1, onboardingStep: "waitlisted", eligibilityTier: 1 })
+      }
+    })
+    const me = t.withIdentity({ subject: WALLET })
+    expect(await me.mutation(api.onboarding.claim, { wallet: WALLET, useExistingFunds: true })).toEqual({ status: "done", allocatedUsd: 0 })
+
+    const them = t.withIdentity({ subject: again })
+    expect(await them.mutation(api.onboarding.beginAnalysis, { wallet: again })).toBe("analyzing")
+    expect(await them.mutation(api.onboarding.startAnalysis, { wallet: again })).toBe("eligible")
+    expect(await them.mutation(api.onboarding.claim, { wallet: again, useExistingFunds: true })).toEqual({ status: "done", allocatedUsd: 0 })
+  })
+
+  test("names a skipped wallet check instead of failing with a bare server error", async () => {
+    const t = convexTest(schema, modules)
+    const me = t.withIdentity({ subject: WALLET })
+    await me.mutation(api.onboarding.beginAnalysis, { wallet: WALLET })
+    await expect(me.mutation(api.onboarding.claim, { wallet: WALLET, useExistingFunds: true })).rejects.toThrow(/SETUP_INCOMPLETE/)
   })
 })

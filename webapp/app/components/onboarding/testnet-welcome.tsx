@@ -15,6 +15,9 @@ export function enterTestnetLabel(mode: NetworkModeId | null, t: (key: string) =
     : t("Enter the testnet")
 }
 
+/** Why entering failed, as the page states it, and whether signing in again (not Retry) is what fixes it. */
+export type SetupFailure = { reason: string; signIn: boolean }
+
 /**
  * The testnet's one onboarding page: a welcome, what the testnet is (real transactions, test tokens of no value, the
  * whole product) and one button that does the rest (connect and sign in when needed, finish setup, send the test
@@ -24,12 +27,15 @@ export function TestnetWelcome({
   mode,
   onEnter,
   busy = false,
-  failed = false,
+  failure = null,
+  onSignIn,
 }: {
   mode: NetworkModeId | null
   onEnter: () => void
   busy?: boolean
-  failed?: boolean
+  /** The last click's failure: its real reason, with Retry (or Sign in when the session expired). */
+  failure?: SetupFailure | null
+  onSignIn?: () => void
 }) {
   const { t } = useTranslation()
   const network = mode && mode !== "sandbox" ? networkModeFor(mode).label : null
@@ -55,12 +61,18 @@ export function TestnetWelcome({
       <p className="mt-3 max-w-[520px] text-[13px] leading-5 text-muted-foreground">
         {t("Test tokens, gas and LP positions arrive in your wallet in the background.")}
       </p>
-      {failed ? (
-        <div role="alert" className="mt-5 flex items-center gap-3 text-sm text-destructive">
-          <span>{t("Something went wrong.")}</span>
-          <button className="underline underline-offset-4" onClick={onEnter} type="button">
-            {t("Retry")}
-          </button>
+      {failure ? (
+        <div role="alert" className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-destructive">
+          <span>{t(failure.reason)}</span>
+          {failure.signIn && onSignIn ? (
+            <button className="underline underline-offset-4" onClick={onSignIn} type="button">
+              {t("Sign in")}
+            </button>
+          ) : (
+            <button className="underline underline-offset-4" onClick={onEnter} type="button">
+              {t("Retry")}
+            </button>
+          )}
         </div>
       ) : null}
       <p className="mt-8 max-w-[430px] text-[13px] leading-5 text-muted-foreground">

@@ -67,7 +67,7 @@ function stateAt(step: OnboardingGateState["onboardingStep"]): OnboardingGateSta
     onboardingStep: step,
     profile: null,
     config: { basket: [], tweetTemplate: "", xHandle: "", resourcesLinks: [] },
-    economy: { status: "open", userCount: 1, userCap: 10_000, perUserTargetUsd: 1_000_000 },
+    economy: { userCount: 1, perUserTargetUsd: 1_000_000 },
   }
 }
 
@@ -138,29 +138,66 @@ describe("testnet onboarding: one click", () => {
     await waitFor(() => expect(testnetFundingState()).toEqual({ status: "funded", wallet: WALLET }))
   })
 
-  it("skips the setup steps the wallet already passed", async () => {
+  it("runs the whole setup again on every click, so a step read before a reset never blocks it", async () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
-    expect(calls).toEqual(["finishSetup"])
+    expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
   })
 
-  it("shows an error and Retry when the setup does not finish, and Retry tries again", async () => {
-    claim.mockRejectedValueOnce(new Error("Convex unavailable"))
+  it("shows the real reason with Retry, and Retry runs the setup again", async () => {
+    claim.mockRejectedValueOnce(new Error("Connection lost while the request was in flight"))
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong.")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost while the request was in flight")
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(2))
+    // The first entry failed at its last step; Retry ran every step again.
+    expect(calls).toEqual(["beginAnalysis", "startAnalysis", "beginAnalysis", "startAnalysis", "finishSetup"])
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
   })
 
-  it("treats a setup that did not reach done as a failure", async () => {
+  it("names a coded server reason instead of a bare server error", async () => {
+    claim.mockRejectedValueOnce(
+      Object.assign(new Error("[CONVEX M(onboarding:claim)] [Request ID: 1] Server Error"), {
+        data: { code: "SETUP_INCOMPLETE", message: "SETUP_INCOMPLETE: run the wallet check before entering." },
+      }),
+    )
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
+    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your wallet's setup did not finish. Retry to run it again.",
+    )
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument()
+  })
+
+  it("asks an expired session to sign in again instead of retrying the same failure", async () => {
+    claim.mockRejectedValueOnce(
+      Object.assign(new Error("[CONVEX M(onboarding:claim)] Server Error"), {
+        data: { code: "UNAUTHENTICATED", message: "UNAUTHENTICATED: connect this wallet and sign in to continue." },
+      }),
+    )
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
+    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your session has expired. Reconnect your wallet and sign in to continue.",
+    )
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }))
+    expect(getStarted).toHaveBeenCalledTimes(1)
+    // Signed in again, the wallet enters without a second click.
+    expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()
+  })
+
+  it("treats a setup that did not reach done as a failure, without waitlist wording", async () => {
     claim.mockResolvedValueOnce({ status: "waitlisted", allocatedUsd: 0 })
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
     fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
-    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("Your wallet's setup did not finish. Retry to run it again.")
+    for (const word of FORBIDDEN) expect(alert.textContent).not.toMatch(word)
   })
 
   it("enters at once after sign-in when the click was made before it, once", async () => {
@@ -184,7 +221,7 @@ describe("testnet onboarding: one click", () => {
   it("resumes a click that a reload interrupted", async () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("analyzing")} />)
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
-    expect(calls).toEqual(["startAnalysis", "finishSetup"])
+    expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
   })
 })
 

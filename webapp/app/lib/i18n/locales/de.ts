@@ -2306,6 +2306,7 @@ const dict: TranslationDictionary = {
   "You've spent some time in Sandbox.": "Du hast schon etwas Zeit in der Sandbox verbracht.",
   "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "Teste das echte Testnet auf Ethereum Sepolia: Jede Aktion ist eine echte Transaktion.",
   "Enter the real experience": "Zum echten Erlebnis",
+  "Your wallet's setup did not finish. Retry to run it again.": "Die Einrichtung deiner Wallet wurde nicht abgeschlossen. Versuche es erneut, um sie neu zu starten.",
 }
 
 export default dict

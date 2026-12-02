@@ -2254,6 +2254,7 @@ const dict: TranslationDictionary = {
   "You've spent some time in Sandbox.": "Вы провели немного времени в песочнице.",
   "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "Попробуйте настоящую тестовую сеть Ethereum Sepolia: каждое действие — настоящая транзакция.",
   "Enter the real experience": "Попробовать по-настоящему",
+  "Your wallet's setup did not finish. Retry to run it again.": "Настройка кошелька не завершилась. Повторите попытку, чтобы запустить её снова.",
 }
 
 export default dict

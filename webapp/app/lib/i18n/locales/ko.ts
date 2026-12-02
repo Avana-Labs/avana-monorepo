@@ -2210,6 +2210,7 @@ const dict: TranslationDictionary = {
   "You've spent some time in Sandbox.": "샌드박스에서 시간을 좀 보내셨네요.",
   "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "Ethereum Sepolia에서 실제 테스트넷을 사용해 보세요. 모든 작업이 실제 트랜잭션입니다.",
   "Enter the real experience": "실제 체험 시작하기",
+  "Your wallet's setup did not finish. Retry to run it again.": "지갑 설정이 완료되지 않았습니다. 다시 시도하면 처음부터 다시 실행됩니다.",
 }
 
 export default dict

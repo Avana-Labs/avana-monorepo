@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
+import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
-import { consumeEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
+import { consumeEnterTestnetIntent, markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
 import { fundTestnetWallet } from "@/app/lib/onboarding/testnet-funding"
-import { TestnetWelcome } from "./testnet-welcome"
+import { useGetStarted } from "@/app/lib/web3/get-started-intent"
+import { TestnetWelcome, type SetupFailure } from "./testnet-welcome"
 import styles from "./onboarding-flow.module.css"
 
 type BasketSlot = { tokenId: string; weight: number }
@@ -40,7 +42,8 @@ export type OnboardingGateState = {
     xHandle: string
     resourcesLinks: Array<{ label: string; href: string }>
   }
-  economy: { status: "open" | "closed"; userCount: number; userCap: number; perUserTargetUsd: number }
+  /** How many wallets entered: a counter, never a limit (every wallet can enter). */
+  economy: { userCount: number; perUserTargetUsd: number }
 }
 
 const PRIMARY =
@@ -78,6 +81,24 @@ export function OnboardingUnavailable({
 /** Steps a click on "Enter the testnet" had started before the page was reloaded. */
 const STARTED_STEPS = new Set<OnboardingGateState["onboardingStep"]>(["analyzing", "claimPending"])
 
+/** A setup that ran but did not finish: Retry runs every step again. */
+const SETUP_NOT_FINISHED = "Your wallet's setup did not finish. Retry to run it again."
+
+/**
+ * Why the setup failed, in the user's words: the server's coded reason when it gave one (an expired sign-in asks to sign
+ * in again rather than retry), else the error's own message.
+ */
+export function setupFailure(error: unknown): SetupFailure {
+  const data = (error as { data?: unknown } | null | undefined)?.data
+  const code = data && typeof data === "object" ? (data as { code?: unknown }).code : undefined
+  const text = [typeof code === "string" ? code : "", error instanceof Error ? error.message : ""].join(" ")
+  if (/\b(SETUP_INCOMPLETE|NO_PROFILE)\b/.test(text)) return { reason: SETUP_NOT_FINISHED, signIn: false }
+  return {
+    reason: actionErrorMessage(error, "Something went wrong."),
+    signIn: /\b(UNAUTHENTICATED|WALLET_MISMATCH)\b/.test(text),
+  }
+}
+
 /**
  * The signed-in wallet's onboarding: one page (`TestnetWelcome`) and one click. The click asks the faucet for the
  * wallet's test funds on every network it serves (in the background; the toast follows it), finishes the wallet's setup
@@ -88,8 +109,9 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
   const beginAnalysis = useMutation(api.onboarding.beginAnalysis)
   const completeAnalysis = useMutation(api.onboarding.startAnalysis)
   const finishSetup = useMutation(api.onboarding.claim)
+  const getStarted = useGetStarted()
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<SetupFailure | null>(null)
   const running = useRef(false)
   const step = state?.onboardingStep ?? "wallet"
 
@@ -97,23 +119,27 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
     if (!wallet || running.current) return
     running.current = true
     setBusy(true)
-    setFailed(false)
+    setFailure(null)
     // The grant does not wait for the setup: the faucet answers for the session's wallet and is safe to repeat.
     void fundTestnetWallet(wallet)
     try {
-      // services/convex records the setup only from a started profile (its eligibility step first).
-      if (step === "wallet") await beginAnalysis({ wallet })
-      if (step === "wallet" || step === "analyzing") await completeAnalysis({ wallet })
+      // Every click runs the whole setup again (services/convex records the entry only after the wallet check). Each
+      // step is safe to repeat, so a step read before a reload or a reset never makes Retry fail the same way again.
+      await beginAnalysis({ wallet })
+      await completeAnalysis({ wallet })
       const result = (await finishSetup({ wallet, useExistingFunds: true })) as { status?: string } | null
-      if (result?.status !== "done") throw new Error("setup not finished")
+      if (result?.status !== "done") {
+        setFailure({ reason: SETUP_NOT_FINISHED, signIn: false })
+        return
+      }
       trackEvent("onboarding_completed")
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      setFailure(setupFailure(error))
     } finally {
       running.current = false
       setBusy(false)
     }
-  }, [beginAnalysis, completeAnalysis, finishSetup, step, wallet])
+  }, [beginAnalysis, completeAnalysis, finishSetup, wallet])
 
   // Enter at once after sign-in when the click was made before it, or when a reload interrupted a started click.
   const autoEntered = useRef(false)
@@ -127,7 +153,17 @@ export function OnboardingFlow({ wallet, state }: { wallet: string | null; state
 
   return (
     <div data-onboarding-step={step} data-testid="onboarding-canvas">
-      <TestnetWelcome mode={mode} onEnter={() => void enter()} busy={busy} failed={failed} />
+      <TestnetWelcome
+        mode={mode}
+        onEnter={() => void enter()}
+        busy={busy}
+        failure={failure}
+        onSignIn={() => {
+          // Signed in again, the wallet enters without a second click.
+          markEnterTestnetIntent()
+          getStarted()
+        }}
+      />
     </div>
   )
 }
