@@ -228,6 +228,8 @@ step_layout() {
   #   state-variable-immutable  per-chain addresses fixed in the implementation (REQ-ARCH-048), read by the proxy
   #   delegatecall              the router's calls into its immutable logic contracts and OpenZeppelin's
   #                             upgradeToAndCall; the logic contracts share the proxy's namespace (checked above)
+  # One contract-scoped allowance: AvanaUmbrella's `@custom:oz-upgrades-unsafe-allow external-library-linking` for
+  # AvanaUmbrellaLogic, linked to fit EIP-170 (the reason is on the contract).
   "$oz" validate "$BUILD/build-info" --unsafeAllow constructor,state-variable-immutable,delegatecall \
     >"$OUT/oz-upgrades-validate.txt" 2>&1 || status=1
   grep -E '✔|✘|SUCCESS|FAILED|Error' "$OUT/oz-upgrades-validate.txt" || cat "$OUT/oz-upgrades-validate.txt"

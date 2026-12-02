@@ -43,6 +43,7 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         0xd011775bc1b3856f5856f18e492250d014048d48314b150d415c75e06d3c4200;
 
     function _getUmbrellaStkManagerStorage() private pure returns (UmbrellaStkManagerStorage storage $) {
+        // solhint-disable-next-line no-inline-assembly
         assembly {
             $.slot := UmbrellaStkManagerStorageLocation
         }

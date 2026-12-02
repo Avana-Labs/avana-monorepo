@@ -1,3 +1,10 @@
 {
-  "accepted": []
+  "accepted": [
+    {
+      "fingerprint": "2e51e84eb71dc1b6",
+      "check": "initialize-target",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "reason": "Not a defect: initialize-target only names the function a deployment must call (Slither documents it as informative; the gate rates it high because upgradeability results carry no impact). AvanaUmbrella.initialize is `initializer`-guarded, the implementation's constructor calls `_disableInitializers`, and script/deploy/lib/UmbrellaDeployment.sol deploys the proxy with TransparentProxyFactory.create and the initialize call as its init data, so the proxy is initialized in the transaction that deploys it. initialize's zero-address checks are covered by test/umbrella/AvanaUmbrella.Configuration.unit.t.sol (test_invalidInit)."
+    }
+  ]
 }

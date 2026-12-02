@@ -99,6 +99,16 @@ interface IAvanaUmbrella is IUmbrellaConfigurationV4, IUmbrellaBase {
     /// @dev A zero amount or receiver.
     error ZeroAmount();
 
+    /// @notice Initializes the proxy: `governance` gets `DEFAULT_ADMIN_ROLE` and is the stake tokens' proxy admin,
+    /// slashed funds go to `slashedFundsRecipient`, and stake tokens are created from `umbrellaStakeTokenImpl` through
+    /// `transparentProxyFactory`.
+    function initialize(
+        address governance,
+        address slashedFundsRecipient,
+        address umbrellaStakeTokenImpl,
+        address transparentProxyFactory
+    ) external;
+
     // ─── OFFSET_MANAGER_ROLE ───
 
     /// @notice Raises a Spoke's offset at once, within the escrow, or schedules a reduction after `COVERAGE_NOTICE`.

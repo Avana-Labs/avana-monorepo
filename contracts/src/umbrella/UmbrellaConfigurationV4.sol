@@ -52,6 +52,7 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         0x79ae8116f23f55540731e4e4a7167ee397486dbd01fb916cafa204d8e498b900;
 
     function _getUmbrellaConfigurationV4Storage() private pure returns (UmbrellaConfigurationV4Storage storage $) {
+        // solhint-disable-next-line no-inline-assembly
         assembly {
             $.slot := UmbrellaConfigurationV4StorageLocation
         }
@@ -529,6 +530,7 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         }
 
         // shrink the array to the `spoke`s that are still covered, the deactivated ones are moved past its end
+        // solhint-disable-next-line no-inline-assembly
         assembly ("memory-safe") {
             mstore(spokes, coveredNumber)
         }

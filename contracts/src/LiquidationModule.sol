@@ -533,6 +533,7 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
     ) internal returns (bool) {
         if (amount == 0) return true;
         if (to == address(0)) return false;
+        // solhint-disable-next-line avoid-low-level-calls
         (bool ok, bytes memory ret) = token.call(abi.encodeCall(IERC20.transfer, (to, amount)));
         if (!ok || (ret.length == 0 && token.code.length == 0) || (ret.length != 0 && ret.length < 32)) return false;
         return ret.length == 0 || abi.decode(ret, (bool));

@@ -19,8 +19,11 @@ import {IUmbrellaStakeToken} from "aave-umbrella-v4/stakeToken/interfaces/IUmbre
 /// @dev Covers deficits by adding liquidity to the `Hub` and removing the resulting shares through `eliminateDeficit`, so
 /// it must be a listed, active Spoke of every covered hub asset and hold the Hub's deficit eliminator role. Its own Hub
 /// position holds the offset escrow (tracked in `escrowShares`) and rounding remainders; every path that burns shares
-/// burns at most the shares it is entitled to, so no path spends the escrow except offset coverage.
+/// burns at most the shares it is entitled to, so no path spends the escrow except offset coverage. AvanaUmbrellaLogic
+/// is a linked library, to fit EIP-170: it has no storage, delegatecall, selfdestruct or assembly, and is deployed and
+/// reviewed with each implementation, hence the OpenZeppelin upgrades allowance below.
 /// @author BGD labs; forked and extended by Avana Labs
+/// @custom:oz-upgrades-unsafe-allow external-library-linking
 contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, ReentrancyGuardTransient, IAvanaUmbrella {
     using Math for uint256;
     using UmbrellaMath for uint256;
@@ -45,7 +48,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address slashedFundsRecipient,
         address umbrellaStakeTokenImpl,
         address transparentProxyFactory
-    ) external virtual initializer {
+    ) external virtual override initializer {
         __UmbrellaStkManager_init(governance, umbrellaStakeTokenImpl, transparentProxyFactory);
         __UmbrellaConfigurationV4_init(slashedFundsRecipient);
     }
@@ -58,7 +61,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         address spoke,
         uint256 newDeficitOffset
-    ) external onlyRole(OFFSET_MANAGER_ROLE) {
+    ) external override onlyRole(OFFSET_MANAGER_ROLE) {
         require(_getAssetSlashingConfigsCount(hub, assetId) != 0, AssetCoverageNotSetup());
         require(isSpokeCovered(hub, assetId, spoke), SpokeNotCovered());
         uint256 current = getDeficitOffset(hub, assetId, spoke);
@@ -86,7 +89,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId,
         address spoke
-    ) external onlyRole(OFFSET_MANAGER_ROLE) {
+    ) external override onlyRole(OFFSET_MANAGER_ROLE) {
         AvanaUmbrellaStorage storage $ = _avana();
         require($.reductions[hub][assetId][spoke].readyAt != 0, NothingScheduled());
         delete $.reductions[hub][assetId][spoke];
@@ -99,7 +102,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         uint256 amount,
         address to
-    ) external onlyRole(OFFSET_MANAGER_ROLE) {
+    ) external override onlyRole(OFFSET_MANAGER_ROLE) {
         require(amount != 0 && to != address(0), ZeroAmount());
         uint40 readyAt = uint40(block.timestamp + COVERAGE_NOTICE);
         _avana().withdrawals[hub][assetId] = OffsetWithdrawal(amount, to, readyAt);
@@ -110,7 +113,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     function cancelOffsetWithdrawal(
         address hub,
         uint256 assetId
-    ) external onlyRole(OFFSET_MANAGER_ROLE) {
+    ) external override onlyRole(OFFSET_MANAGER_ROLE) {
         AvanaUmbrellaStorage storage $ = _avana();
         require($.withdrawals[hub][assetId].readyAt != 0, NothingScheduled());
         delete $.withdrawals[hub][assetId];
@@ -121,7 +124,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     function executeOffsetWithdrawal(
         address hub,
         uint256 assetId
-    ) external onlyRole(OFFSET_MANAGER_ROLE) nonReentrant returns (uint256 shares) {
+    ) external override onlyRole(OFFSET_MANAGER_ROLE) nonReentrant returns (uint256 shares) {
         AvanaUmbrellaStorage storage $ = _avana();
         OffsetWithdrawal memory w = $.withdrawals[hub][assetId];
         require(w.readyAt != 0, NothingScheduled());
@@ -151,7 +154,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId,
         uint256 amount
-    ) external onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant returns (uint256 shares) {
+    ) external override onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant returns (uint256 shares) {
         uint256 stranded = IAaveV4Hub(hub)
             .getSpokeAddedShares(assetId, address(this))
             .zeroFloorSub(_avana().escrowShares[hub][assetId]);
@@ -169,7 +172,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         address spoke,
         uint256 amount
-    ) external onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
+    ) external override onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
         uint256 pendingDeficit = getPendingDeficit(hub, assetId, spoke);
         amount = _coverDeficitFromCaller(hub, assetId, spoke, amount, pendingDeficit);
         _setPendingDeficit(hub, assetId, spoke, pendingDeficit - amount);
@@ -183,7 +186,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         address spoke,
         uint256 amount
-    ) external onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
+    ) external override onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
         uint256 offset = getDeficitOffset(hub, assetId, spoke);
         amount = _coverDeficitFromCaller(hub, assetId, spoke, amount, _coverableOffset(hub, assetId, spoke));
         _setDeficitOffset(hub, assetId, spoke, offset - amount);
@@ -197,7 +200,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         address spoke,
         uint256 amount
-    ) external onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
+    ) external override onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
         require(
             getPendingDeficit(hub, assetId, spoke) == 0 && getDeficitOffset(hub, assetId, spoke) == 0
                 && !isSpokeCovered(hub, assetId, spoke),
@@ -215,7 +218,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId,
         uint256 amount
-    ) external nonReentrant returns (uint256 shares) {
+    ) external override nonReentrant returns (uint256 shares) {
         require(amount != 0, ZeroAmount());
         shares = AvanaUmbrellaLogic.addFunding(hub, assetId, amount, msg.sender);
         _avana().escrowShares[hub][assetId] += shares;
@@ -227,7 +230,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId,
         address spoke
-    ) external nonReentrant returns (uint256 newDeficitOffset) {
+    ) external override nonReentrant returns (uint256 newDeficitOffset) {
         AvanaUmbrellaStorage storage $ = _avana();
         OffsetReduction memory r = $.reductions[hub][assetId][spoke];
         require(r.readyAt != 0, NothingScheduled());
@@ -247,7 +250,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         address spoke,
         uint256 amount
-    ) external nonReentrant returns (uint256 covered) {
+    ) external override nonReentrant returns (uint256 covered) {
         covered = _coverOffsetFromEscrow(hub, assetId, spoke, amount);
         require(covered != 0, ZeroDeficitToCover());
     }
@@ -257,7 +260,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId,
         address spoke
-    ) external nonReentrant returns (uint256 newCoveredAmount) {
+    ) external override nonReentrant returns (uint256 newCoveredAmount) {
         (newCoveredAmount,) = _slash(hub, assetId, spoke, false);
         require(newCoveredAmount != 0, CannotSlash());
     }
@@ -267,7 +270,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId,
         address spoke
-    ) external nonReentrant returns (Settlement memory s) {
+    ) external override nonReentrant returns (Settlement memory s) {
         s.offsetCovered = _coverOffsetFromEscrow(hub, assetId, spoke, type(uint256).max);
         (s.slashed, s.pendingCovered) = _slash(hub, assetId, spoke, true);
         emit Settled(hub, assetId, spoke, s.offsetCovered, s.slashed, s.pendingCovered);
@@ -279,7 +282,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     function getEscrowShares(
         address hub,
         uint256 assetId
-    ) external view returns (uint256) {
+    ) external view override returns (uint256) {
         return _avana().escrowShares[hub][assetId];
     }
 
@@ -287,7 +290,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     function getEscrowAssets(
         address hub,
         uint256 assetId
-    ) external view returns (uint256) {
+    ) external view override returns (uint256) {
         return _escrowAssets(hub, assetId);
     }
 
@@ -295,7 +298,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     function getOffsetWithdrawal(
         address hub,
         uint256 assetId
-    ) external view returns (OffsetWithdrawal memory) {
+    ) external view override returns (OffsetWithdrawal memory) {
         return _avana().withdrawals[hub][assetId];
     }
 
@@ -304,7 +307,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId,
         address spoke
-    ) external view returns (OffsetReduction memory) {
+    ) external view override returns (OffsetReduction memory) {
         return _avana().reductions[hub][assetId][spoke];
     }
 
@@ -312,13 +315,14 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     function tokenForDeficitCoverage(
         address hub,
         uint256 assetId
-    ) external view returns (address underlying) {
+    ) external view override returns (address underlying) {
         (underlying,) = IAaveV4Hub(hub).getAssetUnderlyingAndDecimals(assetId);
     }
 
     // ─── Internals ───
 
     function _avana() private pure returns (AvanaUmbrellaStorage storage $) {
+        // solhint-disable-next-line no-inline-assembly
         assembly {
             $.slot := AVANA_UMBRELLA_STORAGE
         }
