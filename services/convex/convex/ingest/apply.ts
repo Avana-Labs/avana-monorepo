@@ -20,6 +20,7 @@ import { addSupplyVolume, awardQuestForLog, supplyUsdOfLog } from "../lib/reward
 import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSeriesKey } from "../lib/format.ts";
 import { recordLoopLog, rewindLoopRows } from "../lib/loopIngest.ts";
 import { recordShareLog, rewindShareRows } from "../lib/holders.ts";
+import { walletField } from "../lib/wallet.ts";
 
 /** The integration kind as the web app's balance reader names it (`keccak256` of the protocol tag). */
 export function ammProtocolOf(kind: string | undefined): `0x${string}` {
@@ -383,7 +384,7 @@ export const applySeriesPage = internalMutation({
           chainId,
           spoke,
           proxy,
-          ...(account ? { wallet: account.wallet } : {}),
+          ...walletField(account?.wallet),
           integrationId: Number(r.values.integrationId ?? account?.integrationId ?? 0),
           marketId: r.values.marketId ?? "0",
           collateralUnits: r.values.collateralUnits ?? "0",

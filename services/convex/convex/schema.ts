@@ -11,7 +11,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { storedPreferenceFields } from "./lib/preferences.ts";
 
-/** Lower-case hex address. */
+/** Lower-case hex address; per-wallet writers store wallets through `normalizeWallet` (lib/wallet.ts). */
 const address = v.string();
 const hex = v.string();
 const dec = v.string();
@@ -247,6 +247,7 @@ export default defineSchema({
     chainId: v.number(),
     spoke: address,
     proxy: address,
+    /** The account's wallet (`accounts`), set at write; absent only on rows written before the account was known. */
     wallet: v.optional(address),
     integrationId: v.number(),
     marketId: dec,
@@ -391,6 +392,7 @@ export default defineSchema({
     integrationId: v.optional(v.number()),
     marketId: v.optional(dec),
     account: v.optional(address),
+    /** The position's wallet on every row once known: the `wallet` log's own, else the pledging account's (`accounts`). */
     wallet: v.optional(address),
     amount0: v.optional(dec),
     amount1: v.optional(dec),
@@ -401,7 +403,7 @@ export default defineSchema({
   })
     .index("by_position", ["chainId", "lpVault", "positionKey"])
     .index("by_market", ["chainId", "integrationId", "marketId"])
-    .index("by_wallet", ["wallet"])
+    .index("by_wallet", ["wallet", "at"])
     .index("by_chain_block", ["chainId", "blockNumber"]),
 
   /**
@@ -416,12 +418,15 @@ export default defineSchema({
     reserveId: v.optional(dec),
     amount: v.optional(dec),
     riskPremiumBps: v.optional(v.number()),
+    /** The account's wallet (`accounts`), set at import; absent on rows imported before it was stored. */
+    wallet: v.optional(address),
     blockNumber: dec,
     logIndex: v.number(),
     txHash: v.string(),
     at: v.number(),
   })
     .index("by_account", ["chainId", "spoke", "proxy"])
+    .index("by_wallet_at", ["wallet", "at"])
     .index("by_chain_block", ["chainId", "blockNumber"]),
 
   /**
@@ -465,7 +470,8 @@ export default defineSchema({
     blockNumber: dec,
   })
     .index("by_reserve", ["chainId", "spoke", "reserveId", "side"])
-    .index("by_holder", ["chainId", "spoke", "reserveId", "side", "user"])
+    .index("by_key", ["chainId", "spoke", "reserveId", "side", "user"])
+    .index("by_holder", ["holder"])
     .index("by_user", ["chainId", "spoke", "side", "user"]),
 
   /**
@@ -523,7 +529,7 @@ export default defineSchema({
     integrationId: v.optional(v.number()),
     marketId: v.optional(dec),
     kind: v.union(v.literal("loop"), v.literal("deleverage"), v.literal("close")),
-    /** The wallet the executor ran for (the event's `wallet`); absent on rows imported before it was stored. */
+    /** The wallet the executor ran for (the event's `wallet`); absent on rows imported before it was stored (`migrations/perWallet`). */
     wallet: v.optional(address),
     /** The debt reserve on the market's Spoke the execution borrowed or repaid (the event's `reserveId`); absent on rows imported before it was stored. */
     reserveId: v.optional(dec),
@@ -545,6 +551,7 @@ export default defineSchema({
   })
     .index("by_position", ["chainId", "positionKey", "at"])
     .index("by_market", ["chainId", "integrationId", "marketId", "at"])
+    .index("by_wallet_at", ["wallet", "at"])
     .index("by_chain_block", ["chainId", "blockNumber"]),
 
   /**
@@ -803,7 +810,7 @@ export default defineSchema({
   walletProfiles: defineTable({
     /** Lowercased, derived from the authenticated identity. */
     wallet: v.string(),
-    /** Privy user id or SIWE-JWT subject. */
+    /** The SIWE-JWT subject that saved the profile: the same lower-cased wallet. */
     authSubject: v.optional(v.string()),
     preferences: v.optional(
       v.object({
@@ -816,6 +823,8 @@ export default defineSchema({
         ...storedPreferenceFields,
       }),
     ),
+    /** The newest client time a preferences save carried (the max ever seen), so a client can ignore a stale echo. */
+    preferencesUpdatedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -965,6 +974,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_account", ["chainId", "spoke", "proxy"])
+    .index("by_wallet", ["wallet"])
     .index("by_chain", ["chainId"]),
 
   /** The rate of each Hub asset side at its last rate-change notification (alerts.ts); `key` is `chainId:hub:assetId:side`. */
@@ -1173,7 +1183,8 @@ export default defineSchema({
     threadId: v.string(),
     ownerSubject: v.string(),
     clientRequestId: v.optional(v.string()),
-    wallet: v.optional(v.string()),
+    /** The signed-in wallet that asked; absent for a guest turn until `askAI.claimGuestThreads` moves it to a wallet. */
+    wallet: v.optional(address),
     promptMessageId: v.string(),
     prompt: v.string(),
     /** The wallet's model choice for this turn: fast or thorough pin the tier, auto (or absent) routes by the prompt. */
@@ -1194,7 +1205,8 @@ export default defineSchema({
     .index("by_prompt_message", ["promptMessageId"])
     .index("by_thread_status_created", ["threadId", "status", "createdAt"])
     .index("by_status_created", ["status", "createdAt"])
-    .index("by_owner_status_created", ["ownerSubject", "status", "createdAt"]),
+    .index("by_owner_status_created", ["ownerSubject", "status", "createdAt"])
+    .index("by_wallet", ["wallet", "createdAt"]),
 
   askAIFeedback: defineTable({
     ownerSubject: v.string(),

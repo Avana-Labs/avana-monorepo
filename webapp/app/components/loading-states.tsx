@@ -10,7 +10,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspace-tabs"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { HOME_MODE_ITEMS } from "@/app/components/home/home-workspace-card"
-import { MorphPart, MorphSparkline, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
+import { MorphHandoff, MorphPart, MorphSparkline, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { ChartSkeleton } from "@/app/components/charts/chart-skeleton"
 import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
@@ -88,7 +88,7 @@ export function HomeWorkspaceSkeleton() {
     >
       <span className="sr-only">{t("Loading…")}</span>
       <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-20 lg:min-h-[calc(100dvh-5rem)] lg:pt-[184px]">
-        <div className="w-full max-w-[480px]">
+        <div className="w-full max-w-[480px] lg:max-w-[460px]">
           {/* Same ActionWorkspaceTabs as the real card so it reveals with zero shift.
               Non-interactive — the root status region already announces the load. */}
           <div className="pointer-events-none flex items-center justify-between gap-2" aria-hidden>
@@ -673,6 +673,7 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
   const { key, hero } = useHereArmedMorph()
   return (
     <Page mainClassName="px-4 pb-24 pt-12 md:pb-12 md:pt-14">
+      <MorphHandoff>
       <div data-testid={testId}>
         <div className="mb-4 flex items-center gap-2">
           <Skeleton className="h-4 w-16 rounded-xs" />
@@ -750,6 +751,7 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
         </div>
         </MorphPart>
       </div>
+      </MorphHandoff>
     </Page>
   )
 }

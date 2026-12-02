@@ -13,7 +13,7 @@ type LlamaCoins = { coins: Record<string, { price: number; confidence?: number }
  * Live token prices from DefiLlama — the same source and validation the in-browser engine uses —
  * so server-rendered values match what the browser shows once it is running.
  */
-async function fetchLiveTokenPrices(): Promise<Record<string, number> | null> {
+export async function fetchLiveTokenPrices(): Promise<Record<string, number> | null> {
   const entries = Object.entries(TOKEN_LLAMA_IDS)
   const ids = entries.map(([, id]) => id).join(",")
   const res = await fetch(`https://coins.llama.fi/prices/current/${encodeURIComponent(ids)}`, {

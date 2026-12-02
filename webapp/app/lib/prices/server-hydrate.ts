@@ -37,12 +37,29 @@ export async function loadServerTokenPrices(): Promise<Record<string, number>> {
   if (recent && recent.expiresAt > Date.now()) return recent.prices
   let pending = pendingPriceSeed.get(scopeKey)
   if (!pending) {
-    pending = readServerTokenPrices(scopeKey, () => fetchTokenPrices(client)).finally(() => {
+    pending = readServerTokenPrices(scopeKey, () =>
+      scopeKey === "sandbox" ? readSandboxTokenPrices(() => fetchTokenPrices(client)) : fetchTokenPrices(client),
+    ).finally(() => {
       pendingPriceSeed.delete(scopeKey)
     })
     pendingPriceSeed.set(scopeKey, pending)
   }
   return pending
+}
+
+/**
+ * Sandbox mode: the live prices the in-browser engine also uses (DefiLlama, 1.5s timeout), so the server render
+ * matches what the engine shows once it runs; the captured snapshot only when the provider is unreachable.
+ */
+async function readSandboxTokenPrices(snapshot: () => Promise<Record<string, number> | null>) {
+  try {
+    const { fetchLiveTokenPrices } = await import("@sandbox/app/lib/prices/server-snapshot")
+    const live = await fetchLiveTokenPrices()
+    if (live) return live
+  } catch (error) {
+    reportServerFetchFailure("readSandboxTokenPrices", error)
+  }
+  return snapshot()
 }
 
 async function readServerTokenPrices(

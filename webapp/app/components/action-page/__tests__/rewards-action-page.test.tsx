@@ -28,7 +28,7 @@ vi.mock("@/app/lib/rewards/redeem-points", async (importOriginal) => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
 }))
-vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null }))
+vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 vi.mock("@/app/components/action-page/processing-narration", () => ({ ProcessingNarration: () => null }))
 
 import { RewardsActionPageClient } from "@/app/components/action-page/rewards-action-page-client"

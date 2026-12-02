@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { MoonStar, Sparkles, SunMedium } from "@/app/components/icons"
+import { MoonStar, SunMedium } from "@/app/components/icons"
 import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
 import { LazySearchCommandIconOnly } from "@/app/components/lazy-search-command"
 import { useTheme } from "@/app/components/theme-provider"
@@ -22,7 +22,7 @@ import {
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
 const NAV_LINK_CLASS =
-  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-2 text-[14px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-2.5"
+  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1.5 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-2.5 xl:text-[14px]"
 
 function ThemeToggleButton() {
   const { t } = useTranslation()
@@ -54,7 +54,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
   const prefetchNavigation = useNavigationPrefetch(isSignedIn)
 
   return (
-    <div className="hidden h-full min-w-0 flex-1 items-stretch gap-0 ps-4 pe-3 lg:flex xl:ps-5">
+    <div className="hidden h-full min-w-0 flex-1 items-stretch gap-0 ps-3 pe-2 lg:flex xl:ps-5 xl:pe-3">
       <Link
         href="/"
         prefetch={prefetchNavigation("/")}
@@ -70,15 +70,17 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
       <DeferredNetworkPicker />
       <span aria-hidden className={HEADER_DIVIDER_CLASS} />
 
-      <nav aria-label={t("Primary")} className="flex min-w-0 items-stretch ps-2 xl:ps-3">
+      <nav aria-label={t("Primary")} className="flex min-w-0 items-stretch ps-1 xl:ps-3">
         {HEADER_NAV_LINKS.map((link) => {
           const active = isNavLinkActive(pathname, link)
+          const CompactIcon = link.compactIcon
           return (
             <Link
               key={link.href}
               href={link.href}
               prefetch={prefetchNavigation(link.href)}
               aria-current={active ? "page" : undefined}
+              title={CompactIcon ? t(link.label) : undefined}
               className={cn(
                 NAV_LINK_CLASS,
                 link.tone === "brand"
@@ -88,24 +90,33 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
                     : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {link.tone === "brand" ? <Sparkles className="size-4" aria-hidden /> : null}
-              {t(link.label)}
+              {CompactIcon ? (
+                <CompactIcon
+                  className={cn("size-[18px] xl:size-4", link.tone === "brand" ? "" : "xl:hidden")}
+                  aria-hidden
+                />
+              ) : null}
+              {/* Below xl a link with a compact icon shows the icon alone; the label stays for screen readers. */}
+              <span className={CompactIcon ? "sr-only xl:not-sr-only" : undefined}>{t(link.label)}</span>
               {active ? (
-                <span aria-hidden className="absolute inset-x-2 -bottom-px h-0.5 bg-brand xl:inset-x-2.5" />
+                <span aria-hidden className="absolute inset-x-1.5 -bottom-px h-0.5 bg-brand xl:inset-x-2.5" />
               ) : null}
             </Link>
           )
         })}
-        <DeferredMoreMenu linkClassName={cn(NAV_LINK_CLASS, "text-muted-foreground hover:text-foreground")} />
+        {/* More leaves the menu below xl: its links are reference pages, and the footer keeps Docs and Audits. */}
+        <div className="hidden xl:flex">
+          <DeferredMoreMenu linkClassName={cn(NAV_LINK_CLASS, "text-muted-foreground hover:text-foreground")} />
+        </div>
       </nav>
 
-      <div className="ms-auto flex shrink-0 items-center gap-1">
+      <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1">
         <LazySearchCommandIconOnly tone="header" />
         <NotificationsButton />
         <ThemeToggleButton />
         <DeferredLanguageMenu />
         <DeferredSettingsMenu />
-        <div className="ms-2 flex shrink-0">
+        <div className="ms-1.5 flex shrink-0 xl:ms-2">
           <WalletControl size="desktop" />
         </div>
       </div>

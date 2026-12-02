@@ -4,6 +4,7 @@ import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
+import { setCanonicalPrices } from "@/app/lib/prices/canonical"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 
@@ -15,6 +16,20 @@ const PublicMarketPrices = dynamic(() =>
 )
 
 const PRODUCT_RUNTIME_ROUTES = ["/actions", "/borrow", "/lend", "/loop", "/swap", "/dashboard", "/rewards", "/ask"]
+
+/** Whether this tab's canonical store already took the server's prices. */
+let canonicalSeeded = false
+
+/**
+ * Puts the server's prices in the shared canonical store on the first client render, before anything values a
+ * position. Until the realtime feed loads, non-reactive readers would otherwise read the bundled fixture prices
+ * (in Sandbox mode a position showed at a months-old price on first paint).
+ */
+function seedCanonicalPrices(prices: Record<string, number> | undefined) {
+  if (canonicalSeeded || typeof window === "undefined" || !prices || Object.keys(prices).length === 0) return
+  canonicalSeeded = true
+  setCanonicalPrices(prices)
+}
 
 function needsProductRuntime(pathname: string) {
   // The guest home workspace starts with an oracle preview. Signed-in visitors
@@ -29,6 +44,7 @@ export function ProductRuntimeProviders({
   children: ReactNode
   initialTokenPrices?: Record<string, number>
 }) {
+  seedCanonicalPrices(initialTokenPrices)
   const pathname = usePathname()
   const { isSignedIn } = useSiweAuth()
   const isMarketRoute = ["/borrow", "/lend"].some((route) => pathname === route || pathname.startsWith(`${route}/`))

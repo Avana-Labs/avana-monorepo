@@ -163,6 +163,26 @@ const PART_CLASS: Record<MorphPartName, string> = {
   panel: "morph-panel",
 }
 
+/** True inside a loading state whose arrival morph has finished: its parts give up their names. */
+const MorphReleasedContext = React.createContext(false)
+
+/** Slightly longer than the arrival morph (`--morph-duration`, 420ms), so it never cuts the flight short. */
+const MORPH_HANDOFF_MS = 480
+
+/**
+ * Wraps a hero-first loading state. The pressed row flies into it on navigation; once that flight has landed, the
+ * state's parts drop their names. Otherwise the page's real hero, mounting under the same names when its data
+ * arrives, would pair with the loading hero and run a second morph (the title fading out and back in at the end).
+ */
+export function MorphHandoff({ children }: { children: ReactNode }) {
+  const [released, setReleased] = React.useState(false)
+  React.useEffect(() => {
+    const id = window.setTimeout(() => setReleased(true), MORPH_HANDOFF_MS)
+    return () => window.clearTimeout(id)
+  }, [])
+  return <MorphReleasedContext.Provider value={released}>{children}</MorphReleasedContext.Provider>
+}
+
 /**
  * One morphing part. The row and the detail page wrap their matching pieces in the same part; a
  * part with no partner on the other side simply appears or disappears with its page.
@@ -178,8 +198,13 @@ export function MorphPart({
   on?: boolean
   children: ReactNode
 }) {
+  const released = React.useContext(MorphReleasedContext)
   return (
-    <ViewTransition name={on && key ? `morph-${part}-${key}` : undefined} share={PART_CLASS[part]} default="none">
+    <ViewTransition
+      name={on && key && !released ? `morph-${part}-${key}` : undefined}
+      share={PART_CLASS[part]}
+      default="none"
+    >
       {children}
     </ViewTransition>
   )

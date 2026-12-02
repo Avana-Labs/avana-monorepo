@@ -9,6 +9,7 @@
 import { RAY } from "@avana/services-common/views";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { tryNormalizeWallet } from "./wallet.ts";
 
 export type ShareSide = "supply" | "debt";
 
@@ -113,14 +114,14 @@ export async function recordShareLog(ctx: MutationCtx, chainId: number, r: Share
 function balanceOf(ctx: MutationCtx, chainId: number, m: { spoke: string; reserveId: string; side: ShareSide; user: string }) {
   return ctx.db
     .query("shareBalances")
-    .withIndex("by_holder", (q) => q.eq("chainId", chainId).eq("spoke", m.spoke).eq("reserveId", m.reserveId).eq("side", m.side).eq("user", m.user))
+    .withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", m.spoke).eq("reserveId", m.reserveId).eq("side", m.side).eq("user", m.user))
     .unique();
 }
 
 /** The wallet behind an account proxy the AaveAdapter announced on this Spoke, else the user itself. */
 async function holderOf(ctx: MutationCtx, chainId: number, spoke: string, user: string): Promise<string> {
   const account = await ctx.db.query("accounts").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("proxy", user)).unique();
-  return account?.wallet ?? user;
+  return tryNormalizeWallet(account?.wallet) ?? user;
 }
 
 /** Deletes the share rows above `throughBlock` of one chain and refolds the balances they moved (ingest/apply.ts `rewind`). */

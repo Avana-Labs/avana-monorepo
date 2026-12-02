@@ -13,7 +13,8 @@ import { cn } from "@/lib/utils"
 import { useNavigationPrefetch } from "./navigation-prefetch"
 import { DesktopHeader } from "./site-chrome/desktop-header"
 
-export function Header() {
+/** `desktopOnly`: a focused route (Ask AI, swap, an action page) that keeps its own header on phones. */
+export function Header({ desktopOnly = false }: { desktopOnly?: boolean } = {}) {
   const { t } = useTranslation()
   // Warm eligible routes only after the current page loads and the connection allows it.
   const { isSignedIn } = useSiweAuth()
@@ -95,6 +96,7 @@ export function Header() {
       ref={headerRef}
       className={cn(
         "sticky top-0 z-40 flex h-14 items-center border-b bg-background text-foreground transition-[border-color] duration-200 lg:h-12 lg:border-border",
+        desktopOnly && "hidden lg:flex",
         mounted && showDivider ? "border-border" : "border-transparent",
       )}
     >

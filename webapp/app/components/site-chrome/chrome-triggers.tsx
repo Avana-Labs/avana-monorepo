@@ -50,13 +50,14 @@ export const NetworkTrigger = forwardRef<HTMLButtonElement, TriggerProps & { cod
         type="button"
         aria-label={ariaLabel}
         className={cn(
-          "group inline-flex h-full shrink-0 items-center gap-2 px-3 text-[14px] font-medium text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40",
+          "group inline-flex h-full shrink-0 items-center gap-1.5 px-2 text-[14px] font-medium text-foreground outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:gap-2 xl:px-3",
           className,
         )}
         {...props}
       >
         <NetworkIcon code={code} />
-        <span className="whitespace-nowrap">{label}</span>
+        {/* Below xl the icon names the network; the list shows the full names. */}
+        <span className="hidden whitespace-nowrap xl:inline">{label}</span>
         <ChevronDown className="size-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden />
       </button>
     )

@@ -10,6 +10,7 @@
     { "route": "/lend/markets/usdc", "heroText": "Supply APY", "marker": "Supply APY" },
     { "route": "/loop", "heroText": "Loop TVL", "marker": "Loop | Avana" },
     { "route": "/dashboard", "heroText": "Borrow", "heroRole": "tab", "marker": "Dashboard" },
+    { "route": "/rewards", "heroText": "Rewards", "heroRole": "heading", "marker": "Rewards | Avana" },
     { "route": "/support-center", "heroText": "How can we help?", "heroRole": "heading", "marker": "Support Center" }
   ],
   "actionRoutes": [
@@ -32,6 +33,7 @@
       "marker": "Remove"
     },
     { "name": "borrow-claim", "path": "/actions/borrow/claim?market=uni-v3-bluechip-weth-usdc", "marker": "Claim" },
+    { "name": "rewards-claim", "path": "/actions/rewards/claim", "marker": "Redeem points" },
     { "name": "lend-deposit", "path": "/actions/lend/deposit?amount=10&market=usdc", "marker": "Deposit" },
     { "name": "lend-withdraw-select", "path": "/actions/lend/withdraw", "marker": "Withdraw" },
     { "name": "lend-withdraw-configure", "path": "/actions/lend/withdraw?market=gho&amount=1", "marker": "Withdraw" },

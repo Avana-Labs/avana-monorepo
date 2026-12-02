@@ -128,6 +128,15 @@ describe("loop queries", () => {
     expect(view?.executions).toEqual([expect.objectContaining({ kind: "loop", liquidityDelta: "700", borrowed: "1000", finalDebt: "999", healthFactorWad: "1500000000000000000" })])
     const detail = await t.query(api.loop.market, { slug: view!.market!.slug })
     expect(detail?.recentExecutions.map((e) => e.kind)).toEqual(["loop"])
+    // Every imported row of the account carries the wallet, so each is one wallet-first indexed read.
+    await t.run(async (ctx) => {
+      const positionRows = await ctx.db.query("positionEvents").withIndex("by_wallet", (q) => q.eq("wallet", WALLET)).collect()
+      expect(positionRows.map((r) => r.kind).sort()).toEqual(["collected", "pledged", "wallet"])
+      const debtRows = await ctx.db.query("accountDebtEvents").withIndex("by_wallet_at", (q) => q.eq("wallet", WALLET)).collect()
+      expect(debtRows.map((r) => r.kind).sort()).toEqual(["borrow", "premium", "repay"])
+      const executions = await ctx.db.query("loopExecutions").withIndex("by_wallet_at", (q) => q.eq("wallet", WALLET)).collect()
+      expect(executions).toHaveLength(1)
+    })
     // The band holds the one pledged NFT; no swap yet, so no price and no range.
     expect(detail?.bands).toMatchObject({ pool: POOL_ID, tick: null, asOf: null, bands: [{ marketId: market.marketId, positions: 1, tickLower: market.bandLower, tickUpper: market.bandUpper, inRange: null }] })
     await t.run(async (ctx) => {

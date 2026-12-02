@@ -49,7 +49,7 @@ function Row({ label, hint, htmlFor, children }: { label: string; hint?: string;
         <label htmlFor={htmlFor} className="block text-[13px] text-muted-foreground">
           {label}
         </label>
-        {hint ? <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground/80">{hint}</p> : null}
+        {hint ? <p className="mb-0 mt-0.5 text-[11px] leading-snug text-muted-foreground/80">{hint}</p> : null}
       </div>
       <div className="flex shrink-0 items-center">{children}</div>
     </div>
@@ -285,7 +285,7 @@ function VersionLine() {
   const version = process.env.NEXT_PUBLIC_AVANA_APP_VERSION
   const commit = process.env.NEXT_PUBLIC_AVANA_COMMIT
   const parts = ["Avana", networkMenuLabel(network.options, network.current), version ? `v${version}` : "", commit ?? ""]
-  return <p className="px-3 pb-2 pt-3 text-[11px] text-muted-foreground">{parts.filter(Boolean).join(" · ")}</p>
+  return <p className="mb-0 px-3 pb-2 pt-3 text-[11px] text-muted-foreground">{parts.filter(Boolean).join(" · ")}</p>
 }
 
 /**

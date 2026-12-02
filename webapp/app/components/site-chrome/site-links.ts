@@ -2,6 +2,8 @@ import type { IconComponent } from "@/app/components/icons"
 import {
   CircleHelp,
   Code2,
+  Sparkles,
+  Umbrella,
   Github,
   Landmark,
   Newspaper,
@@ -18,6 +20,8 @@ export type HeaderNavLink = {
   /** Other paths that make this link current. */
   alsoActiveOn?: readonly string[]
   tone?: "brand"
+  /** Shown instead of the label below xl, so the menu stays one calm line on smaller laptops. */
+  compactIcon?: IconComponent
 }
 
 /** The desktop header's menu, left to right (More follows). */
@@ -28,8 +32,8 @@ export const HEADER_NAV_LINKS: readonly HeaderNavLink[] = [
   { href: "/loop", label: "Loop" },
   { href: "/dashboard", label: "Portfolio" },
   { href: "/rewards", label: "Rewards" },
-  { href: "/umbrella", label: "Umbrella" },
-  { href: "/ask", label: "Ask AI", tone: "brand" },
+  { href: "/umbrella", label: "Umbrella", compactIcon: Umbrella },
+  { href: "/ask", label: "Ask AI", tone: "brand", compactIcon: Sparkles },
 ]
 
 export function isNavLinkActive(pathname: string, link: Pick<HeaderNavLink, "href" | "alsoActiveOn">): boolean {

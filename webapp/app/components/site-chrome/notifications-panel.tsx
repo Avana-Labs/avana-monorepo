@@ -184,13 +184,13 @@ export function NotificationsPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {!wallet ? (
-          <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">
+          <p className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">
             {t("Connect a wallet to get notifications.")}
           </p>
         ) : rows === undefined ? (
-          <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("Loading…")}</p>
+          <p className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">{t("Loading…")}</p>
         ) : visible.length === 0 ? (
-          <p className="px-4 py-10 text-center text-[13px] text-muted-foreground">{t("No notifications yet.")}</p>
+          <p className="mb-0 px-4 py-10 text-center text-[13px] text-muted-foreground">{t("No notifications yet.")}</p>
         ) : (
           <ul>
             {visible.map((row) => {
@@ -201,13 +201,13 @@ export function NotificationsPanel({
                     <Icon className={cn("size-4", tone)} aria-hidden />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                    <p className="mb-0 flex items-center gap-1.5 text-[13px] font-medium text-foreground">
                       <span className="truncate">{row.title}</span>
                       {!row.read ? (
                         <span aria-label={t("Unread")} className="size-1.5 shrink-0 rounded-full bg-brand" />
                       ) : null}
                     </p>
-                    <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{row.body}</p>
+                    <p className="mb-0 mt-0.5 text-[12px] leading-snug text-muted-foreground">{row.body}</p>
                   </div>
                   <time dateTime={new Date(row.createdAt).toISOString()} className="shrink-0 text-[11px] text-muted-foreground">
                     {relativeTime(row.createdAt, now) === "now" ? t("Just now") : relativeTime(row.createdAt, now)}

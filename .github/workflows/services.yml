@@ -250,6 +250,9 @@ jobs:
         working-directory: .
         run: npm ci --no-audit --no-fund --ignore-scripts
 
+      - name: Security check (no tracked env files, secret patterns or test-mode flags in a deploy build)
+        run: npm run security:check
+
       - name: Lint
         run: npm run lint
 
@@ -261,6 +264,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Bundle budgets (home and every budgeted route, from the build above)
+        run: npm run perf:bundle-budget
 
   gate:
     # Passes only when the changes job and every due package and image job passed; a job with nothing to check

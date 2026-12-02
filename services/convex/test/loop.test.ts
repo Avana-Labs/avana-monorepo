@@ -97,7 +97,7 @@ describe("event decoding", () => {
 
   it("keeps the wallet and the debt reserve each execution names", () => {
     const totals = { borrowed: "40000000", swappedIn: "1", swappedOut: "1", repaid: "2", refundedDebt: "0", refundedOther: "0", liquidityAdded: "3", finalDebt: "38", healthFactor: "2" };
-    expect(LOOP_EXECUTION_KINDS["LoopExecutor.LoopExecuted"]!({ positionKey: "0x01", wallet: "0xABC", reserveId: "1", totals })).toMatchObject({ kind: "loop", wallet: "0xabc", reserveId: "1", borrowed: "40000000" });
+    expect(LOOP_EXECUTION_KINDS["LoopExecutor.LoopExecuted"]!({ positionKey: "0x01", wallet: "0xABC0000000000000000000000000000000000001", reserveId: "1", totals })).toMatchObject({ kind: "loop", wallet: "0xabc0000000000000000000000000000000000001", reserveId: "1", borrowed: "40000000" });
     expect(LOOP_EXECUTION_KINDS["LoopExecutor.LoopExecuted"]!({ positionKey: "0x01", totals })).not.toHaveProperty("wallet");
   });
 

@@ -1,5 +1,6 @@
 "use client"
 
+import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { useMemo, useRef, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -94,7 +95,8 @@ function FeaturedLoopCard({
   const stroke = market.netApyPct < 0 ? "#f87171" : "#58d89a"
   const morph = useMorphSource({
     href: market.href,
-    title: market.pairLabel,
+    // The detail hero's own title, so the hero-first loading state already shows the final text.
+    title: translateLoopMarketTitle(t, market.pairLabel, market.debtSymbol),
     icons: [morphIcon(market.token0Symbol), morphIcon(market.token1Symbol)],
     series: market.series.values,
   })

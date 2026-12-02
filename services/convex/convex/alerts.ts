@@ -19,6 +19,7 @@ import { internalMutation, type MutationCtx } from "./_generated/server";
 import { notify } from "./lib/notifications.ts";
 import { checkRewardsReady } from "./lib/redemption.ts";
 import { alertSettingsFor } from "./lib/preferences.ts";
+import { tryNormalizeWallet } from "./lib/wallet.ts";
 
 /** Below this health factor a liquidation is near. */
 export const LIQUIDATION_RISK_HF = 1.05;
@@ -86,16 +87,17 @@ export const applyHealth = internalMutation({
       if (!ADDRESS.test(spoke) || !ADDRESS.test(proxy) || hf === null) continue;
       reported.add(`${spoke}:${proxy}`);
       const account = await ctx.db.query("accounts").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("proxy", proxy)).unique();
-      if (!account) continue;
+      const wallet = account ? tryNormalizeWallet(account.wallet) : null;
+      if (!account || !wallet) continue;
       const row = await ctx.db.query("healthWatch").withIndex("by_account", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("proxy", proxy)).unique();
-      const next = nextHealthState(row ?? { healthNotified: false, riskNotified: false }, hf, await thresholdOf(account.wallet));
+      const next = nextHealthState(row ?? { healthNotified: false, riskNotified: false }, hf, await thresholdOf(wallet));
       if (next.notifyHealth) {
         const id = await notify(ctx, {
-          wallet: account.wallet,
+          wallet,
           category: "positions",
           kind: "health",
           title: "Health factor is low",
-          body: `A borrow position's health factor fell to ${fmt(hf)}, below your alert level of ${fmt(await thresholdOf(account.wallet))}. Repay or add collateral to lower the risk of liquidation.`,
+          body: `A borrow position's health factor fell to ${fmt(hf)}, below your alert level of ${fmt(await thresholdOf(wallet))}. Repay or add collateral to lower the risk of liquidation.`,
           href: "/dashboard",
           dedupeKey: `health:${chainId}:${spoke}:${proxy}:${block}`,
           at: now,
@@ -104,7 +106,7 @@ export const applyHealth = internalMutation({
       }
       if (next.notifyRisk) {
         const id = await notify(ctx, {
-          wallet: account.wallet,
+          wallet,
           category: "positions",
           kind: "liquidation-risk",
           title: "Liquidation risk",
@@ -115,7 +117,7 @@ export const applyHealth = internalMutation({
         });
         if (id) notified++;
       }
-      await saveHealthRow(ctx, row, { chainId, spoke, proxy, wallet: account.wallet, healthFactor: hf, healthNotified: next.healthNotified, riskNotified: next.riskNotified, block, updatedAt: now });
+      await saveHealthRow(ctx, row, { chainId, spoke, proxy, wallet, healthFactor: hf, healthNotified: next.healthNotified, riskNotified: next.riskNotified, block, updatedAt: now });
     }
     // Accounts left out of the report are at a health factor of 2 or more: both alerts re-arm.
     for (const row of await ctx.db.query("healthWatch").withIndex("by_chain", (q) => q.eq("chainId", chainId)).collect()) {

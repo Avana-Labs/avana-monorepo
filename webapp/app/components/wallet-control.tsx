@@ -10,6 +10,7 @@ import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import {
+  WALLET_CTA_LABEL,
   walletButtonClasses,
   walletGradient,
   truncateAddress,
@@ -43,7 +44,7 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   return (
     <span
       data-wallet-control={size}
-      className={size === "desktop" ? "inline-flex h-8 w-[136px] shrink-0 items-center justify-center" : "contents"}
+      className={size === "desktop" ? "inline-flex h-8 w-[112px] shrink-0 items-center justify-center xl:w-[136px]" : "contents"}
     >
       {sandbox ? (
         <SandboxWalletControl size={size} />
@@ -119,7 +120,7 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
   if (!mounted) {
     return (
       <span className={brand} aria-hidden>
-        {t("Get Started")}
+        {t(WALLET_CTA_LABEL[size])}
       </span>
     )
   }
@@ -139,8 +140,8 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
   }
 
   return (
-    <button type="button" onClick={getStarted} className={brand} aria-label={t("Get Started")}>
-      {t("Get Started")}
+    <button type="button" onClick={getStarted} className={brand} aria-label={t(WALLET_CTA_LABEL[size])}>
+      {t(WALLET_CTA_LABEL[size])}
     </button>
   )
 }

@@ -35,10 +35,17 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
   const { language, setLanguage, currency, setCurrency, showDollarAmounts, setShowDollarAmounts } =
     useDisplayPreferences()
   const profile = useQuery(api.wallet.profiles.getMine, isAuthenticated ? {} : "skip") as
-    { preferences?: StoredPreferences & Record<string, unknown> } | null | undefined
+    { preferences?: StoredPreferences & Record<string, unknown>; preferencesUpdatedAt?: number } | null | undefined
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
   const bootstrappedWalletRef = useRef<string | null>(null)
   const lastSavedKeyRef = useRef<string | null>(null)
+  // When this browser last changed a preference. A remote row older than that is the echo of an earlier push
+  // (two quick changes): applying it would undo the newer change, so it is skipped until the newer push lands.
+  const lastLocalChangeAtRef = useRef(0)
+  // Only for a few seconds after a local change: device clocks differ, so an older stamp from another device later on
+  // is a real change, not an echo.
+  const remoteIsStale = (updatedAt: number | undefined) =>
+    Date.now() - lastLocalChangeAtRef.current < 5_000 && (updatedAt ?? 0) < lastLocalChangeAtRef.current
 
   // Pull: bootstrap + live remote updates for the active wallet.
   useEffect(() => {
@@ -72,6 +79,7 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
     if (!remote) return
     const remoteKey = serializePreferences(remote)
     if (remoteKey === lastSavedKeyRef.current) return
+    if (remoteIsStale(profile?.preferencesUpdatedAt)) return
 
     lastSavedKeyRef.current = remoteKey
     applyRemotePreferences(remote, local, setters)
@@ -96,9 +104,12 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
     const nextPreferences = snapshotLocalPreferences({ theme, language, currency, showDollarAmounts })
     const nextKey = serializePreferences(nextPreferences)
     if (nextKey === lastSavedKeyRef.current) return
+    // Stamped at the local change, not the push, so an echo arriving during the debounce is already stale.
+    const changedAt = Date.now()
+    lastLocalChangeAtRef.current = changedAt
     const timeoutId = window.setTimeout(() => {
       lastSavedKeyRef.current = nextKey
-      void savePreferences({ preferences: nextPreferences }).catch((error: unknown) => {
+      void savePreferences({ preferences: nextPreferences, clientUpdatedAt: changedAt }).catch((error: unknown) => {
         lastSavedKeyRef.current = null
         if (process.env.NODE_ENV !== "production") {
           console.warn("[preferences-sync] failed to persist display preferences to Convex:", error)
@@ -129,6 +140,7 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
     if (!remote) return
     const remoteKey = serializeAppSettings(remote)
     if (remoteKey === lastSettingsKeyRef.current) return
+    if (remoteIsStale(profile?.preferencesUpdatedAt)) return
     lastSettingsKeyRef.current = remoteKey
     setAppSettings(remote)
   }, [isAuthenticated, profile, wallet])
@@ -137,9 +149,12 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
     if (!isAuthenticated || settingsBootstrappedRef.current !== wallet) return
     const nextKey = serializeAppSettings(settings)
     if (nextKey === lastSettingsKeyRef.current) return
+    // Stamped at the local change, not the push, so an echo arriving during the debounce is already stale.
+    const changedAt = Date.now()
+    lastLocalChangeAtRef.current = changedAt
     const timeoutId = window.setTimeout(() => {
       lastSettingsKeyRef.current = nextKey
-      void savePreferences({ preferences: toRemoteAppSettings(settings) }).catch((error: unknown) => {
+      void savePreferences({ preferences: toRemoteAppSettings(settings), clientUpdatedAt: changedAt }).catch((error: unknown) => {
         lastSettingsKeyRef.current = null
         if (process.env.NODE_ENV !== "production") {
           console.warn("[preferences-sync] failed to persist settings to Convex:", error)

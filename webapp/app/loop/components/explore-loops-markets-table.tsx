@@ -1,5 +1,6 @@
 "use client"
 
+import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import * as React from "react"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -291,7 +292,8 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
   const subline = row.category ? loopCategoryLabel(t, row.category) : loopFeeModeLabel(row.fee, t)
   const morph = useMorphSource({
     href: row.href,
-    title: row.protocol,
+    // The detail hero's own title, so the hero-first loading state already shows the final text.
+    title: translateLoopMarketTitle(t, row.protocol, row.asset),
     icons: [morphIcon(row.token0Symbol), morphIcon(row.token1Symbol)],
   })
   const cell = (children: React.ReactNode, className?: string, label?: string) => (

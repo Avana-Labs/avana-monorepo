@@ -6,6 +6,7 @@ import { internalMutation, mutation, query } from "../_generated/server"
 import { getAuthSubject, getSessionWallet } from "../walletAuth"
 import { noteFirstSeen } from "../lib/membership.ts"
 import { type StoredPreferences, savedPreferenceFields, sanitizeStoredPreferences } from "../lib/preferences.ts"
+import { normalizeWallet } from "../lib/wallet.ts"
 
 export { alertSettingsFor, askAiSettingsFor, slippageBpsFor } from "../lib/preferences.ts"
 
@@ -56,12 +57,24 @@ function sanitizePreferences(preferences: Preferences): Preferences {
   return sanitized
 }
 
-/** Slippage 0 is Auto: the stored preferences leave it out, the same as never set. */
-function withoutAutoSlippage<T extends { slippageBps?: number }>(p: T): Omit<T, "slippageBps"> & { slippageBps?: number } {
-  const { slippageBps, ...rest } = p
-  return slippageBps === undefined || slippageBps <= 0 ? rest : { ...rest, slippageBps }
+/** Slippage 0 is Auto and an empty last-open thread is none: the stored preferences leave both out, the same as never set. */
+function withoutClearedFields<T extends { slippageBps?: number; askAiLastThreadId?: string }>(p: T): T {
+  const out = { ...p }
+  if (out.slippageBps !== undefined && out.slippageBps <= 0) delete out.slippageBps
+  if (out.askAiLastThreadId !== undefined && !out.askAiLastThreadId) delete out.askAiLastThreadId
+  return out
 }
 
+/** The newer of the stored and the incoming client time; a missing, non-finite or negative incoming time changes nothing. */
+function newerClientTime(existing: number | undefined, incoming: number | undefined): number | undefined {
+  if (incoming === undefined || !Number.isFinite(incoming) || incoming < 0) return existing
+  return existing === undefined ? Math.floor(incoming) : Math.max(existing, Math.floor(incoming))
+}
+
+/**
+ * The signed-in wallet's profile, or null before its first save. `preferencesUpdatedAt` is the newest `clientUpdatedAt`
+ * a save carried: a client that saved later than it ignores this echo.
+ */
 export const getMine = query({
   args: {},
   handler: async (ctx) => {
@@ -74,11 +87,17 @@ export const getMine = query({
   },
 })
 
+/**
+ * Merges the given fields into the signed-in wallet's preferences (fields left out keep their value). `clientUpdatedAt`
+ * is the client's time of the change, in ms; the profile keeps the largest one seen as `preferencesUpdatedAt` and
+ * returns it.
+ */
 export const savePreferences = mutation({
-  args: { preferences: preferencesValidator },
-  handler: async (ctx, args) => {
-    const wallet = await getSessionWallet(ctx)
-    if (!wallet) throw codedError("UNAUTHENTICATED: connect a wallet and sign in to update your profile.")
+  args: { preferences: preferencesValidator, clientUpdatedAt: v.optional(v.number()) },
+  handler: async (ctx, args): Promise<{ status: "created" | "updated"; preferencesUpdatedAt: number | null }> => {
+    const session = await getSessionWallet(ctx)
+    if (!session) throw codedError("UNAUTHENTICATED: connect a wallet and sign in to update your profile.")
+    const wallet = normalizeWallet(session)
 
     const [existing, authSubject] = await Promise.all([
       ctx.db
@@ -90,23 +109,27 @@ export const savePreferences = mutation({
     const now = Date.now()
     const incoming = sanitizePreferences(args.preferences)
 
+    const preferencesUpdatedAt = newerClientTime(existing?.preferencesUpdatedAt, args.clientUpdatedAt)
+
     if (existing) {
       await ctx.db.patch(existing._id, {
         authSubject: existing.authSubject ?? authSubject ?? undefined,
-        preferences: withoutAutoSlippage({ ...existing.preferences, ...incoming }),
+        preferences: withoutClearedFields({ ...existing.preferences, ...incoming }),
+        ...(preferencesUpdatedAt === undefined ? {} : { preferencesUpdatedAt }),
         updatedAt: now,
       })
-      return "updated" as const
+      return { status: "updated" as const, preferencesUpdatedAt: preferencesUpdatedAt ?? null }
     }
 
     await ctx.db.insert("walletProfiles", {
       wallet,
       authSubject: authSubject ?? undefined,
-      preferences: withoutAutoSlippage(incoming),
+      preferences: withoutClearedFields(incoming),
+      ...(preferencesUpdatedAt === undefined ? {} : { preferencesUpdatedAt }),
       createdAt: now,
       updatedAt: now,
     })
     await noteFirstSeen(ctx, wallet, now, "profile")
-    return "created" as const
+    return { status: "created" as const, preferencesUpdatedAt: preferencesUpdatedAt ?? null }
   },
 })

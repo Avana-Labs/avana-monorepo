@@ -42,6 +42,8 @@ export const storedPreferenceFields = {
   alerts: v.optional(alertSettingsValidator),
   askAiModel: v.optional(askAiModelValidator),
   askAiAaveData: v.optional(v.boolean()),
+  /** The Ask AI thread the wallet had open last, so another device reopens it; at most 100 characters. */
+  askAiLastThreadId: v.optional(v.string()),
 };
 
 /** The same fields as a save accepts them: `slippageBps: 0` returns the wallet to Auto. */
@@ -55,6 +57,7 @@ export interface StoredPreferences {
   alerts?: AlertSettings;
   askAiModel?: AskAiModel;
   askAiAaveData?: boolean;
+  askAiLastThreadId?: string;
 }
 
 const clampInt = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
@@ -65,9 +68,21 @@ export function healthThreshold(n: number): number {
   return HEALTH_ALERT_THRESHOLDS.reduce((best, t) => (Math.abs(t - n) < Math.abs(best - n) ? t : best), HEALTH_ALERT_THRESHOLDS[0] as number);
 }
 
-/** Brings the numeric fields within their bounds; a non-finite slippage or deadline is dropped. Slippage 0 (Auto) is kept so a save can reset it. */
-export function sanitizeStoredPreferences<T extends { slippageBps?: number; deadlineMinutes?: number; alerts?: AlertSettings }>(p: T): T {
+/** Longest Ask AI thread id kept as the last-open thread. */
+export const ASK_AI_LAST_THREAD_ID_MAX = 100;
+
+/**
+ * Brings the numeric fields within their bounds; a non-finite slippage or deadline is dropped. Slippage 0 (Auto) is kept
+ * so a save can reset it. The last-open Ask AI thread id is trimmed and an over-long one dropped; an empty one stays so
+ * a save can clear it (the profile merge then leaves the field out).
+ */
+export function sanitizeStoredPreferences<T extends { slippageBps?: number; deadlineMinutes?: number; alerts?: AlertSettings; askAiLastThreadId?: string }>(p: T): T {
   const out = { ...p };
+  if (typeof out.askAiLastThreadId === "string") {
+    const id = out.askAiLastThreadId.trim();
+    if (id.length <= ASK_AI_LAST_THREAD_ID_MAX) out.askAiLastThreadId = id;
+    else delete out.askAiLastThreadId;
+  }
   if (typeof out.slippageBps === "number") {
     if (Number.isFinite(out.slippageBps)) out.slippageBps = clampInt(out.slippageBps, SLIPPAGE_BPS_RANGE.min, SLIPPAGE_BPS_RANGE.max);
     else delete out.slippageBps;
