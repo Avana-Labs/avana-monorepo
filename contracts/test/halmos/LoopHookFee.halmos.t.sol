@@ -3,7 +3,9 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
-import {StableFeeConfig} from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/stable/interfaces/IStableFeeConfiguration.sol";
+import {
+    StableFeeConfig
+} from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/stable/interfaces/IStableFeeConfiguration.sol";
 import {
     StableFeeCalculation
 } from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/stable/libraries/StableFeeCalculation.sol";
@@ -75,13 +77,17 @@ contract LoopHookFeeHalmosTest is Test {
         LoopHookAdapterMock adapter = new LoopHookAdapterMock(address(0xA11CE), address(vault));
         LoopHookExecutorMock executor = new LoopHookExecutorMock(address(adapter));
         LoopHookAuthorityMock authority = new LoopHookAuthorityMock();
-        hook = new LoopHookHarness(IPoolManager(address(manager)), address(adapter), address(executor), 1, address(authority));
+        hook = new LoopHookHarness(
+            IPoolManager(address(manager)), address(adapter), address(executor), 1, address(authority)
+        );
 
         stableKey = _poolKey(address(0x1000), address(0x2000));
         volatileKey = _poolKey(address(0x3000), address(0x4000));
         hook.setStableFeeConfig(
             _integrationKey(stableKey),
-            StableFeeConfig({k: uint24(K_FAST), optimalFeeE6: 7, targetMultiplier: 100, referenceSqrtPriceX96: uint160(Q96)})
+            StableFeeConfig({
+                k: uint24(K_FAST), optimalFeeE6: 7, targetMultiplier: 100, referenceSqrtPriceX96: uint160(Q96)
+            })
         );
         hook.setVolatileFeeConfig(
             _integrationKey(volatileKey),
@@ -202,7 +208,8 @@ contract LoopHookFeeHalmosTest is Test {
     ) public pure {
         // maxSkewStepE6 <= 2 * maxSkewE6 - restingSpreadE6 <= maxSkewE6 (VolatileFeeConfiguration's checks).
         vm.assume(oldPerm <= maxSkew && maxSkew <= MAX_FEE_E6 && maxStep <= maxSkew && n < Q96);
-        uint24 newPerm = VolatileFeeCalculation.newPermanentFee(oldPerm, _move(n, increased), skewRate, maxStep, maxSkew);
+        uint24 newPerm =
+            VolatileFeeCalculation.newPermanentFee(oldPerm, _move(n, increased), skewRate, maxStep, maxSkew);
         assert(oldPerm <= newPerm && newPerm <= maxSkew);
         assert(uint256(newPerm) <= uint256(oldPerm) + maxStep);
     }

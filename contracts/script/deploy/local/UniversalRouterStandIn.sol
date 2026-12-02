@@ -114,7 +114,9 @@ contract UniversalRouterStandIn is IUniversalRouter, IUnlockCallback {
             } else if (command == V3_SWAP_EXACT_IN) {
                 (address recipient, uint256 amountIn, uint256 amountOutMin, bytes memory path, bool payerIsUser) =
                     abi.decode(inputs[i], (address, uint256, uint256, bytes, bool));
-                _v3SwapExactIn(_recipient(recipient), amountIn, amountOutMin, path, payerIsUser ? msg.sender : address(this));
+                _v3SwapExactIn(
+                    _recipient(recipient), amountIn, amountOutMin, path, payerIsUser ? msg.sender : address(this)
+                );
             } else {
                 revert InvalidCommandType(command);
             }
@@ -144,13 +146,14 @@ contract UniversalRouterStandIn is IUniversalRouter, IUnlockCallback {
             bool zeroForOne = tokenIn < tokenOut;
             address pool = V3_FACTORY.getPool(tokenIn, tokenOut, fee);
             if (pool == address(0)) revert InvalidPath();
-            (int256 amount0, int256 amount1) = IUniswapV3PoolSwap(pool).swap(
-                i + 1 == hops ? recipient : address(this),
-                zeroForOne,
-                SafeCast.toInt256(amountIn),
-                zeroForOne ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1,
-                abi.encode(tokenIn, tokenOut, fee, i == 0 ? payer : address(this))
-            );
+            (int256 amount0, int256 amount1) = IUniswapV3PoolSwap(pool)
+                .swap(
+                    i + 1 == hops ? recipient : address(this),
+                    zeroForOne,
+                    SafeCast.toInt256(amountIn),
+                    zeroForOne ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1,
+                    abi.encode(tokenIn, tokenOut, fee, i == 0 ? payer : address(this))
+                );
             amountIn = SafeCast.toUint256(-(zeroForOne ? amount1 : amount0));
         }
         if (amountIn < amountOutMin) revert V3TooLittleReceived();
@@ -244,7 +247,9 @@ contract UniversalRouterStandIn is IUniversalRouter, IUnlockCallback {
     ) private {
         Currency currencyIn = p.currencyIn;
         uint256 amountIn = p.amountIn;
-        if (amountIn == OPEN_DELTA) amountIn = SafeCast.toUint256(POOL_MANAGER.currencyDelta(address(this), currencyIn));
+        if (amountIn == OPEN_DELTA) {
+            amountIn = SafeCast.toUint256(POOL_MANAGER.currencyDelta(address(this), currencyIn));
+        }
         for (uint256 i; i < p.path.length; ++i) {
             PathKey memory hop = p.path[i];
             Currency currencyOut = hop.intermediateCurrency;

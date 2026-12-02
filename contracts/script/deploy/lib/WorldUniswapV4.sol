@@ -78,7 +78,8 @@ abstract contract WorldUniswapV4 is DeployBase {
             bytes.concat(_artifactIn(UNIV4_OUT, "StateView.sol", "StateView"), abi.encode(v4PoolManager))
         );
         v4Quoter = _deploy(
-            "UniswapV4Quoter", bytes.concat(_artifactIn(UNIV4_OUT, "V4Quoter.sol", "V4Quoter"), abi.encode(v4PoolManager))
+            "UniswapV4Quoter",
+            bytes.concat(_artifactIn(UNIV4_OUT, "V4Quoter.sol", "V4Quoter"), abi.encode(v4PoolManager))
         );
         v4PoolActor = address(new UniswapV4PoolActor(v4PoolManager));
     }
