@@ -1,0 +1,352 @@
+// SPDX-License-Identifier: BUSL-1.1
+pragma solidity 0.8.28;
+
+// Copyright (c) 2026 Avana Labs
+
+import {StableFeeConfig} from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/stable/interfaces/IStableFeeConfiguration.sol";
+import {
+    StableFeeCalculation
+} from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/stable/libraries/StableFeeCalculation.sol";
+import {
+    VolatileFeeConfig,
+    VolatileFeeState
+} from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/volatile/interfaces/IVolatileFeeConfiguration.sol";
+import {
+    RelativeMove,
+    RelativeMoveLibrary
+} from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/volatile/libraries/RelativeMoveLibrary.sol";
+import {
+    VolatileFeeCalculation
+} from "../../dependencies/uniswap-v4-hooks-public-d75a8bf/src/volatile/libraries/VolatileFeeCalculation.sol";
+import {UniswapV4PoolKey} from "../../src/dependencies/uniswap-v4/IUniswapV4PoolManager.sol";
+import {
+    LoopHookAdapterMock,
+    LoopHookAuthorityMock,
+    LoopHookExecutorMock,
+    LoopHookManagerMock,
+    LoopHookVaultMock
+} from "../utils/harness/LoopHookDepsMock.sol";
+import {LoopHookHarness} from "../utils/harness/LoopHookHarness.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {LPFeeLibrary} from "@uniswap/v4-core/src/libraries/LPFeeLibrary.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {Test} from "forge-std/Test.sol";
+
+/// @title LoopHookFeeHalmosTest
+/// @notice Bounded symbolic checks of LoopHook's fee path (contracts/design/loop-hook.md decisions 9-11): Uniswap's fee
+/// functions stay within `[floor, MAX_FEE_E6]` and move in the direction their design states, and the fee `beforeSwap`
+/// returns is `quoteFee` with the override flag, for StablePair and VolatilePair pools.
+/// @dev Library checks call Uniswap's libraries (v4-hooks-public `d75a8bf`) directly. Hook checks deploy
+/// `LoopHookHarness` against the mocks of `LoopHookDepsMock.sol` with Uniswap Labs' Ethereum parameters (the suite's
+/// `_stableConfig` and `_volatileConfig`) and a symbolic pool price.
+/// Bounds, each to keep every division by a constant or a power of two:
+///  - A RelativeMove's denominator is `Q96`, the denominator of every down move; an up move's denominator is the
+///    symbolic `ratioX96` and is left to the fuzz and unit suites.
+///  - Decay factors use Uniswap's two published `k` (0.7 and 0.99 in Q24) and 0 to 6 blocks, so both the fast path
+///    (0 to 4) and the `expWad` path (5 and 6) run on concrete exponents.
+///  - StablePair hook checks keep the reference at `2^96`; the price below it divides by the reference (a shift), the
+///    price above it divides by the symbolic price (the slow check of the file).
+///  - The VolatilePair hook check opens one block at `2^96` and the next at a symbolic lower price within the
+///    temporary-fee gap, so the top-of-block skew and temporary fee run; a later in-block move divides by the symbolic
+///    open and is left to the fuzz and unit suites.
+/// There are no loops on these paths.
+contract LoopHookFeeHalmosTest is Test {
+    uint256 internal constant MAX_FEE_E6 = 999_998;
+    uint256 internal constant Q96 = 2 ** 96;
+    uint24 internal constant OVERRIDE = LPFeeLibrary.OVERRIDE_FEE_FLAG;
+    /// @dev Uniswap's USDC/USDT `k` (0.7) and a slow decay (0.99), Q24.
+    uint256 internal constant K_FAST = 11_744_051;
+    uint256 internal constant K_SLOW = 16_609_443;
+    uint256 internal constant CONFIG_BLOCK = 1000;
+    address internal constant SWAPPER = address(0xBEEF);
+
+    LoopHookManagerMock internal manager;
+    LoopHookHarness internal hook;
+    PoolKey internal stableKey;
+    PoolKey internal volatileKey;
+
+    function setUp() public {
+        vm.roll(CONFIG_BLOCK);
+        manager = new LoopHookManagerMock();
+        LoopHookVaultMock vault = new LoopHookVaultMock(address(manager), address(0xB0B));
+        LoopHookAdapterMock adapter = new LoopHookAdapterMock(address(0xA11CE), address(vault));
+        LoopHookExecutorMock executor = new LoopHookExecutorMock(address(adapter));
+        LoopHookAuthorityMock authority = new LoopHookAuthorityMock();
+        hook = new LoopHookHarness(IPoolManager(address(manager)), address(adapter), address(executor), 1, address(authority));
+
+        stableKey = _poolKey(address(0x1000), address(0x2000));
+        volatileKey = _poolKey(address(0x3000), address(0x4000));
+        hook.setStableFeeConfig(
+            _integrationKey(stableKey),
+            StableFeeConfig({k: uint24(K_FAST), optimalFeeE6: 7, targetMultiplier: 100, referenceSqrtPriceX96: uint160(Q96)})
+        );
+        hook.setVolatileFeeConfig(
+            _integrationKey(volatileKey),
+            VolatileFeeConfig({
+                restingSpreadE6: 800,
+                backrunCaptureFractionE6: 500_000,
+                midFadeRateE6: 4_000_000,
+                maxMidFadeE6: 200,
+                skewRateE6: 1_000_000,
+                maxSkewStepE6: 300,
+                maxSkewE6: 800,
+                backrunThresholdE6: 500,
+                restoreFractionE6: 1_000_000,
+                restoreThresholdE6: 500
+            })
+        );
+    }
+
+    // ─── Library: StablePair ───
+
+    /// @notice `toFeeE6` rounds up, never exceeds MAX_FEE_E6, is zero only for a zero fee and never falls as the fee
+    /// rises.
+    function check_toFeeE6BoundedAndMonotone(
+        uint64 a,
+        uint64 b
+    ) public pure {
+        vm.assume(a <= b);
+        uint24 feeA = StableFeeCalculation.toFeeE6(a);
+        uint24 feeB = StableFeeCalculation.toFeeE6(b);
+        assert(feeA <= feeB);
+        assert(feeB <= MAX_FEE_E6);
+        assert((feeA == 0) == (a == 0));
+    }
+
+    /// @notice The decaying fee stays between the target and the start fee and never rises with the blocks passed,
+    /// across the fast path's switch to `expWad` at five blocks (StableFeeCalculation.deriveLogK).
+    function check_decayingFeeBetweenTargetAndStartAndFallsWithBlocks(
+        uint40 target,
+        uint40 start,
+        uint8 i1,
+        uint8 i2,
+        bool slowK
+    ) public pure {
+        vm.assume(target <= start && start <= StableFeeCalculation.ONE_E12);
+        vm.assume(i1 <= i2 && i2 <= 6);
+        uint256 k = slowK ? K_SLOW : K_FAST;
+        uint256 fee1 = StableFeeCalculation.calculateDecayingFee(target, start, k, _blocks(i1));
+        uint256 fee2 = StableFeeCalculation.calculateDecayingFee(target, start, k, _blocks(i2));
+        assert(target <= fee2 && fee2 <= fee1 && fee1 <= start);
+    }
+
+    // ─── Library: VolatilePair ───
+
+    /// @notice A side's baseline is its permanent fee, plus the temporary fee on the backrun side, and never exceeds
+    /// MAX_FEE_E6 for a state the configuration allows (both permanent fees at most maxSkewE6 <= MAX_FEE_E6).
+    function check_baselineFeeBounded(
+        uint24 restingSpread,
+        uint24 maxSkew,
+        uint24 askPerm,
+        uint24 temp,
+        bool tempOnBid,
+        bool zeroForOne
+    ) public pure {
+        vm.assume(maxSkew <= MAX_FEE_E6 && maxSkew <= restingSpread && 2 * uint256(maxSkew) >= restingSpread);
+        vm.assume(askPerm <= maxSkew && restingSpread - askPerm <= maxSkew);
+        VolatileFeeState memory state = VolatileFeeState({
+            blockNumber: 0, sqrtPriceTopX96: 0, askPermFeeE6: askPerm, tempFeeE6: temp, tempOnBid: tempOnBid
+        });
+        uint24 perm = zeroForOne ? restingSpread - askPerm : askPerm;
+        uint24 baseline = VolatileFeeCalculation.baselineFee(state, restingSpread, zeroForOne);
+        assert(perm <= baseline && baseline <= MAX_FEE_E6);
+        if (zeroForOne != tempOnBid) assert(baseline == perm);
+    }
+
+    /// @notice A backrun pays at least its baseline and at most MAX_FEE_E6, and more for a larger displacement.
+    function check_backrunFeeBoundedAndMonotone(
+        uint24 baseline,
+        uint128 n1,
+        uint128 n2,
+        uint24 captureFraction,
+        bool increased
+    ) public pure {
+        vm.assume(baseline <= MAX_FEE_E6 && captureFraction <= 1e6);
+        vm.assume(n1 <= n2 && n2 < Q96);
+        uint24 fee1 = VolatileFeeCalculation.displacementBackrunFee(baseline, _move(n1, increased), captureFraction);
+        uint24 fee2 = VolatileFeeCalculation.displacementBackrunFee(baseline, _move(n2, increased), captureFraction);
+        assert(baseline <= fee1 && fee1 <= fee2 && fee2 <= MAX_FEE_E6);
+    }
+
+    /// @notice A continuation pays at least its baseline, at most the baseline plus maxMidFadeE6 and MAX_FEE_E6, and more
+    /// for a larger displacement.
+    function check_continuingFeeBoundedAndMonotone(
+        uint24 baseline,
+        uint128 n1,
+        uint128 n2,
+        uint24 midFadeRate,
+        uint24 maxMidFade,
+        bool increased
+    ) public pure {
+        vm.assume(baseline <= MAX_FEE_E6 && maxMidFade <= MAX_FEE_E6);
+        vm.assume(n1 <= n2 && n2 < Q96);
+        uint24 fee1 =
+            VolatileFeeCalculation.displacementContinuingFee(baseline, _move(n1, increased), midFadeRate, maxMidFade);
+        uint24 fee2 =
+            VolatileFeeCalculation.displacementContinuingFee(baseline, _move(n2, increased), midFadeRate, maxMidFade);
+        assert(baseline <= fee1 && fee1 <= fee2 && fee2 <= MAX_FEE_E6);
+        assert(uint256(fee2) <= uint256(baseline) + maxMidFade);
+    }
+
+    /// @notice The leaning side's permanent fee never falls in a block and never exceeds maxSkewE6.
+    function check_newPermanentFeeWithinMaxSkew(
+        uint24 oldPerm,
+        uint128 n,
+        uint24 skewRate,
+        uint24 maxStep,
+        uint24 maxSkew,
+        bool increased
+    ) public pure {
+        // maxSkewStepE6 <= 2 * maxSkewE6 - restingSpreadE6 <= maxSkewE6 (VolatileFeeConfiguration's checks).
+        vm.assume(oldPerm <= maxSkew && maxSkew <= MAX_FEE_E6 && maxStep <= maxSkew && n < Q96);
+        uint24 newPerm = VolatileFeeCalculation.newPermanentFee(oldPerm, _move(n, increased), skewRate, maxStep, maxSkew);
+        assert(oldPerm <= newPerm && newPerm <= maxSkew);
+        assert(uint256(newPerm) <= uint256(oldPerm) + maxStep);
+    }
+
+    // ─── Hook: StablePair ───
+
+    /// @notice The first swap after configuration, at a price at or below the reference and 0 to 4 blocks later, returns
+    /// `quoteFee` with the override flag, within MAX_FEE_E6.
+    function check_stableSwapPaysTheQuotedFeeBelowReference(
+        uint160 price,
+        uint8 i,
+        bool zeroForOne
+    ) public {
+        vm.assume(price >= TickMath.MIN_SQRT_PRICE && price <= Q96 && i <= 4);
+        _stableQuoteIsSwapFee(price, i, zeroForOne);
+    }
+
+    /// @notice The same above the reference (divides by the symbolic price).
+    function check_stableSwapPaysTheQuotedFeeAboveReference(
+        uint160 price,
+        uint8 i,
+        bool zeroForOne
+    ) public {
+        vm.assume(price > Q96 && price < TickMath.MAX_SQRT_PRICE && i <= 4);
+        _stableQuoteIsSwapFee(price, i, zeroForOne);
+    }
+
+    /// @notice A second swap in the same block and direction pays the first swap's fee whatever the pool price moved to,
+    /// and the quote then is that fee (decision 9: the block's first price is cached).
+    function check_stableSameBlockSwapsPayTheSameFee(
+        uint160 price1,
+        uint160 price2,
+        bool zeroForOne
+    ) public {
+        vm.assume(price1 >= TickMath.MIN_SQRT_PRICE && price1 <= Q96);
+        vm.roll(CONFIG_BLOCK + 1);
+        manager.setPrice(price1);
+        uint24 fee1 = _swap(stableKey, zeroForOne);
+        manager.setPrice(price2);
+        uint24 quoted = hook.quoteFee(_id(stableKey), zeroForOne);
+        uint24 fee2 = _swap(stableKey, zeroForOne);
+        assert(fee2 == fee1);
+        assert(fee2 == (quoted | OVERRIDE));
+    }
+
+    // ─── Hook: VolatilePair ───
+
+    /// @notice At the open of a block after a down move from the previous open, within the temporary-fee gap, the swap
+    /// returns `quoteFee` with the override flag, within MAX_FEE_E6.
+    function check_volatileSwapPaysTheQuotedFeeAfterAMove(
+        uint160 price,
+        bool zeroForOne
+    ) public {
+        vm.assume(price >= TickMath.MIN_SQRT_PRICE && price <= Q96);
+        // Block one opens at 2^96 (concrete).
+        vm.roll(CONFIG_BLOCK + 1);
+        manager.setPrice(uint160(Q96));
+        _swap(volatileKey, zeroForOne);
+        // Block two opens at the symbolic price.
+        vm.roll(CONFIG_BLOCK + 2);
+        manager.setPrice(price);
+        uint24 quoted = hook.quoteFee(_id(volatileKey), zeroForOne);
+        uint24 returned = _swap(volatileKey, zeroForOne);
+        assert(quoted <= MAX_FEE_E6);
+        assert(returned == (quoted | OVERRIDE));
+    }
+
+    // ─── Helpers ───
+
+    function _stableQuoteIsSwapFee(
+        uint160 price,
+        uint8 i,
+        bool zeroForOne
+    ) internal {
+        vm.roll(CONFIG_BLOCK + _blocks(i));
+        manager.setPrice(price);
+        uint24 quoted = hook.quoteFee(_id(stableKey), zeroForOne);
+        uint24 returned = _swap(stableKey, zeroForOne);
+        assert(quoted <= MAX_FEE_E6);
+        assert(returned == (quoted | OVERRIDE));
+    }
+
+    function _swap(
+        PoolKey memory key,
+        bool zeroForOne
+    ) internal returns (uint24 lpFeeOverride) {
+        vm.prank(address(manager));
+        (,, lpFeeOverride) = hook.beforeSwap(
+            SWAPPER,
+            key,
+            IPoolManager.SwapParams({zeroForOne: zeroForOne, amountSpecified: -1e18, sqrtPriceLimitX96: 0}),
+            ""
+        );
+    }
+
+    /// @dev A concrete block count for each index, so `fastPow`'s switch and `expWad` see constants.
+    function _blocks(
+        uint256 i
+    ) internal pure returns (uint256) {
+        if (i == 0) return 0;
+        if (i == 1) return 1;
+        if (i == 2) return 2;
+        if (i == 3) return 3;
+        if (i == 4) return 4;
+        if (i == 5) return 5;
+        return 6;
+    }
+
+    /// @dev A move of `n / Q96` (a down move's shape; see the contract's `@dev`).
+    function _move(
+        uint256 n,
+        bool increased
+    ) internal pure returns (RelativeMove) {
+        return RelativeMoveLibrary.pack(n, Q96, increased);
+    }
+
+    function _poolKey(
+        address currency0,
+        address currency1
+    ) internal view returns (PoolKey memory) {
+        return PoolKey({
+            currency0: Currency.wrap(currency0),
+            currency1: Currency.wrap(currency1),
+            fee: LPFeeLibrary.DYNAMIC_FEE_FLAG,
+            tickSpacing: 1,
+            hooks: IHooks(address(hook))
+        });
+    }
+
+    function _integrationKey(
+        PoolKey memory key
+    ) internal pure returns (UniswapV4PoolKey memory) {
+        return UniswapV4PoolKey({
+            currency0: Currency.unwrap(key.currency0),
+            currency1: Currency.unwrap(key.currency1),
+            fee: key.fee,
+            tickSpacing: key.tickSpacing,
+            hooks: address(key.hooks)
+        });
+    }
+
+    function _id(
+        PoolKey memory key
+    ) internal pure returns (bytes32) {
+        return keccak256(abi.encode(key));
+    }
+}

@@ -34,6 +34,12 @@
  *   LiquidationSettlement.conf  everyBorrowedReserveIsSettled, settlesOnlyOnDeficit; loop_iter 2 (a deficit in two
  *                               reserves)
  *   LiquidationValue.conf       payoutIsEverythingUnwound, noValueLeaks; loop_iter 2 (a partial and a split unwind)
+ * The four confs run without the Prover's storage analysis and storage splitting (`-enableStorageAnalysis false`,
+ * `-enableStorageSplitting false`). That analysis runs on every method of the verified contract before any rule or
+ * summary applies, and on this harness it did not finish in 80 minutes (the 1-Dec runs; a timing log showed every
+ * per-method transform done and the contract-level storage analysis still running). It only annotates storage access
+ * paths for hooks, splitting and direct storage reads; without it each contract's storage is one map over its slots,
+ * with the same semantics. No rule here hooks storage or reads storage directly.
  * No assertion here multiplies symbolic integers: each mulDiv result is compared only with a mulDiv of the same terms
  * or carried as a value, so the confs run without nonlinear solving.
  *
@@ -51,7 +57,10 @@
  * then), lowers the record, and pays some amounts of the market's two tokens to its recipient. The unwinds made after
  * the second `positionsOf` call are the remainder's, the others the plan's. Oracle reads, `positionInfo` and
  * `accountCredit` are NONDET. The RiskModule reads (`getMarket`, fee settings, debt reserves, settlers) and the LPVault
- * `getMarket` read are the storage mocks of the confs. OpenZeppelin `Math.mulDiv` is floor(x * y / den) (an assumption,
+ * `getMarket` read are the storage mocks of the confs. The rules read the mocks through their own getters, never their
+ * storage: the mocks have no setters, so a getter called by a rule returns what the module reads in the liquidation.
+ * The market's vault token and pool tokens are read once, at the start of a liquidation, into ghosts the token models
+ * use. OpenZeppelin `Math.mulDiv` is floor(x * y / den) (an assumption,
  * as in Aave's V4 library verification, checked by test/differential/MathSummaries.differential.t.sol): without it the
  * Prover's model of the 512-bit code returned wrong quotients, the false counterexamples of the 19-Nov run.
  *
@@ -82,6 +91,14 @@ using LiquidationLPVaultMock as lpMock;
 
 methods {
     function liquidate(ILiquidationModule.LiquidationParams) external returns (ILiquidationModule.LiquidationResult);
+
+    // The storage mocks' getters, read by the rules (the module's own calls run the mocks' code).
+    function riskMock.getMarket(uint256) external returns (IRiskModule.Market) envfree;
+    function riskMock.feeShareBps() external returns (uint256) envfree;
+    function riskMock.liquidationFeeRecipient(address, uint256) external returns (address) envfree;
+    function riskMock.getDebtReserve(address, uint256) external returns (IRiskModule.DebtReserve) envfree;
+    function riskMock.deficitSettler(address, uint256) external returns (address) envfree;
+    function lpMock.getMarket(uint256) external returns (ILPVault.Market) envfree;
 
     // Tokens
     function _.balanceOf(address a) external => erc20BalanceOf(calledContract, a) expect uint256;
@@ -141,8 +158,10 @@ function mulDivFloor(uint256 x, uint256 y, uint256 den) returns uint256 {
 
 persistent ghost uint256 liquidationBonus;
 persistent ghost mapping(uint256 => address) reserveUnderlying;
-// The market of the liquidation under check; the unwind and seizure models pay that market's tokens.
-persistent ghost uint256 liqMarket;
+// The vault token and pool tokens of the liquidation's market; the seizure and unwind models pay these tokens.
+persistent ghost address liqVaultToken;
+persistent ghost address liqToken0;
+persistent ghost address liqToken1;
 // Each account's health factor and borrow count on the Spoke, as getUserAccountData reports them.
 persistent ghost mapping(address => uint256) healthFactorOf;
 persistent ghost mapping(address => uint256) borrowCountOf;
@@ -232,7 +251,7 @@ function aaveLiquidation(address spoke, address caller, uint256 c, uint256 d, ad
     require repaid <= debtToCover;
     erc20Move(reserveUnderlying[d], caller, spoke, repaid);
     uint256 seized;
-    erc20Credit(riskMock._markets[liqMarket].vaultToken, caller, seized);
+    erc20Credit(liqVaultToken, caller, seized);
 }
 
 function positionKeys() returns bytes32[] {
@@ -258,8 +277,8 @@ function vaultUnwind(bytes32 key, uint128 credit, address recipient) returns (ui
     require removed <= recordCredit[key];
     require credit >= recordCredit[key] => removed == recordCredit[key];
     recordCredit[key] = require_uint128(recordCredit[key] - removed);
-    erc20Credit(lpMock._markets[liqMarket].token0, recipient, a0);
-    erc20Credit(lpMock._markets[liqMarket].token1, recipient, a1);
+    erc20Credit(liqToken0, recipient, a0);
+    erc20Credit(liqToken1, recipient, a1);
     if (positionsOfCalls > 1) {
         rem0 = rem0 + a0;
         rem1 = rem1 + a1;
@@ -271,7 +290,11 @@ function vaultUnwind(bytes32 key, uint128 credit, address recipient) returns (ui
 }
 
 function startLiquidation(env e, ILiquidationModule.LiquidationParams p) {
-    liqMarket = p.marketId;
+    IRiskModule.Market m = riskMock.getMarket(p.marketId);
+    ILPVault.Market pool = lpMock.getMarket(p.marketId);
+    liqVaultToken = m.vaultToken;
+    liqToken0 = pool.token0;
+    liqToken1 = pool.token1;
     liqCalls = 0;
     positionsOfCalls = 0;
     settleCalls = 0;
@@ -282,14 +305,20 @@ function startLiquidation(env e, ILiquidationModule.LiquidationParams p) {
     require e.msg.sender != currentContract;
 }
 
-// The four tokens a liquidation moves are distinct, and no party is the module itself.
+// The fee recipient the module asks the RiskModule for: the market's Spoke and the debt reserve.
+function feeRecipientOf(ILiquidationModule.LiquidationParams p) returns address {
+    IRiskModule.Market m = riskMock.getMarket(p.marketId);
+    return riskMock.liquidationFeeRecipient(m.spoke, p.debtReserveId);
+}
+
+// The four tokens a liquidation moves are distinct, and no party is the module itself. After startLiquidation.
 function requireDistinctParties(env e, ILiquidationModule.LiquidationParams p) {
-    address vt = riskMock._markets[p.marketId].vaultToken;
+    address vt = liqVaultToken;
     address debt = reserveUnderlying[p.debtReserveId];
-    address t0 = lpMock._markets[p.marketId].token0;
-    address t1 = lpMock._markets[p.marketId].token1;
+    address t0 = liqToken0;
+    address t1 = liqToken1;
     require vt != debt && vt != t0 && vt != t1 && debt != t0 && debt != t1 && t0 != t1;
-    require riskMock.feeRecipient != currentContract;
+    require feeRecipientOf(p) != currentContract;
 }
 
 // The path `liquidate` takes when Aave emptied the account and left debt: `deficit` in `liquidate`.
@@ -304,9 +333,10 @@ function deficitPath(address account, uint256 debtRepaid) returns bool {
 rule liquidateGoesThroughAaveLiquidationCall(ILiquidationModule.LiquidationParams p) {
     env e;
     startLiquidation(e, p);
+    IRiskModule.Market m = riskMock.getMarket(p.marketId);
     ILiquidationModule.LiquidationResult r = liquidate(e, p);
     assert liqCalls == 1 && liqUser == p.account, "the liquidation did not go through one Aave liquidationCall";
-    assert liqCollateralReserve == riskMock._markets[p.marketId].reserveId && !liqReceiveShares,
+    assert liqCollateralReserve == m.reserveId && !liqReceiveShares,
         "the liquidationCall named another collateral reserve or received shares";
     assert r.seized > 0, "a liquidation completed without a seizure";
 }
@@ -320,7 +350,7 @@ rule liquidateGoesThroughAaveLiquidationCall(ILiquidationModule.LiquidationParam
 rule liquidationFeeIsTwentyPercentOfBonus(ILiquidationModule.LiquidationParams p) {
     env e;
     startLiquidation(e, p);
-    require riskMock.feeShareBps == 2000 && riskMock.feeRecipient != 0;
+    require riskMock.feeShareBps() == 2000 && feeRecipientOf(p) != 0;
     ILiquidationModule.LiquidationResult r = liquidate(e, p);
     assert r.feeUnits == feeUnits(e, r.seized, liquidationBonus, 2000) || (r.feeUnits == 0 && r.fee0 == 0 && r.fee1 == 0),
         "the fee is not 20% of Aave's bonus";
@@ -346,10 +376,10 @@ rule remainderGoesToFeeRecipientUnlessRefused(ILiquidationModule.LiquidationPara
     env e;
     startLiquidation(e, p);
     requireDistinctParties(e, p);
-    address fee = riskMock.feeRecipient;
+    address fee = feeRecipientOf(p);
     address recv = p.receiver;
-    address t0 = lpMock._markets[p.marketId].token0;
-    address t1 = lpMock._markets[p.marketId].token1;
+    address t0 = liqToken0;
+    address t1 = liqToken1;
     require fee != recv;
     require !transferAttempted[t0][fee] && !transferAttempted[t1][fee];
     mathint fee0Before = erc20Bal[t0][fee];
@@ -383,17 +413,20 @@ rule remainderGoesToFeeRecipientUnlessRefused(ILiquidationModule.LiquidationPara
 rule everyBorrowedReserveIsSettled(ILiquidationModule.LiquidationParams p, uint256 i) {
     env e;
     startLiquidation(e, p);
-    address spoke = riskMock._markets[p.marketId].spoke;
+    IRiskModule.Market m = riskMock.getMarket(p.marketId);
+    address spoke = m.spoke;
     uint256[] ids = borrowedReserves(e, spoke, p.account, p.debtReserveId, borrowCountOf[p.account]);
     require i < ids.length;
     uint256 rid = ids[i];
-    address hub = riskMock._debtReserves[spoke][rid].hub;
-    uint256 assetId = riskMock._debtReserves[spoke][rid].assetId;
+    IRiskModule.DebtReserve d = riskMock.getDebtReserve(spoke, rid);
+    address hub = d.hub;
+    uint256 assetId = d.assetId;
+    address settler = riskMock.deficitSettler(spoke, rid);
     mathint before = settleCount[hub][assetId];
 
     ILiquidationModule.LiquidationResult r = liquidate(e, p);
 
-    bool owed = riskMock._settlers[spoke][rid] != 0 && deficitRayOf[hub][assetId][spoke] != 0;
+    bool owed = settler != 0 && deficitRayOf[hub][assetId][spoke] != 0;
     assert deficitPath(p.account, r.debtRepaid) && owed => settleCount[hub][assetId] > before,
         "a borrowed reserve's deficit was not settled";
 }
@@ -413,11 +446,11 @@ rule payoutIsEverythingUnwound(ILiquidationModule.LiquidationParams p) {
     env e;
     startLiquidation(e, p);
     requireDistinctParties(e, p);
-    address vt = riskMock._markets[p.marketId].vaultToken;
-    address fee = riskMock.feeRecipient;
+    address vt = liqVaultToken;
+    address fee = feeRecipientOf(p);
     address recv = p.receiver;
-    address t0 = lpMock._markets[p.marketId].token0;
-    address t1 = lpMock._markets[p.marketId].token1;
+    address t0 = liqToken0;
+    address t1 = liqToken1;
     mathint burnedBefore = vtBurnedFrom[vt][currentContract];
     mathint fee0Before = erc20Bal[t0][fee];
     mathint fee1Before = erc20Bal[t1][fee];

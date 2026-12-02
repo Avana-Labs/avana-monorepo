@@ -45,6 +45,10 @@ INTERFACE_OF = {
     "LPOracleHarness": ["ILPOracle"],
     "RiskModuleHarness": ["IRiskModule", "IAccessManaged"],
     "LiquidationModuleHarness": ["ILiquidationModule"],
+    "LoopHookHarness": ["ILoopHook", "IAccessManaged"],
+    # Storage mocks of the Liquidation confs: their getters are the RiskModule and LPVault reads the module makes.
+    "LiquidationRiskModuleMock": ["IRiskModule"],
+    "LiquidationLPVaultMock": ["ILPVault"],
     # The LPVault specs verify an AMM part: its own interface, the shared LPVault's and AccessManaged's.
     "UniswapV2Integration": ["IUniswapV2Integration", "ILPVault", "IAccessManaged"],
     "UniswapV3Integration": ["IUniswapV3Integration", "ILPVault", "IAccessManaged"],
@@ -75,6 +79,9 @@ UNRESOLVED_NONDET = {
 # Internal library functions a spec summarises, each with the spec that proves the summary against the library
 # bytecode.
 INTERNAL_SUMMARIES = {
+    # Uniswap's StablePair decaying fee, uninterpreted and bounded by 1e12 (LoopHook.spec header; the bound is the
+    # Halmos check test/halmos/LoopHookFee.halmos.t.sol).
+    "StableFeeCalculation.calculateDecayingFee": OVER_APPROXIMATION,
     "Math.mulDiv": "LPOracleSummaries.spec",
     "FullMath.mulDiv": "LPOracleSummaries.spec",
     "Math.sqrt": "LPOracleSummaries.spec",
