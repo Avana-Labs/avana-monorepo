@@ -42,7 +42,7 @@ function Page({ children, className, mainClassName }: BlockProps & { mainClassNa
     <div className="bg-background" role="status" aria-busy="true" aria-live="polite" aria-label={t("Loading")}>
       <span className="sr-only">{t("Loading…")}</span>
       <main className={cn("container mx-auto", mainClassName ?? "px-4 py-8")}>
-        <div className={cn("mx-auto max-w-[1152px]", className)}>{children}</div>
+        <div className={cn("mx-auto max-w-[1120px]", className)}>{children}</div>
       </main>
     </div>
   )
@@ -160,7 +160,7 @@ export function HomeWorkspaceSkeleton() {
 
 // Mirrors `dashboard-page-client.tsx` so the real page reveals in place. Rendered BARE
 // (no Page wrapper): the route already wraps content in `main.container >
-// div.max-w-[1152px]`, and double-wrapping shifts the skeleton down.
+// div.max-w-[1120px]`, and double-wrapping shifts the skeleton down.
 function DashboardPageSkeleton() {
   return (
     <div className={detailSectionStackClass}>
@@ -530,10 +530,10 @@ function MarketGroupSkeleton({
 /** One hero token icon, sized and drawn like the detail heroes' own avatars. */
 function HeroTokenIcon({ icon }: { icon: MorphIcon }) {
   return (
-    <span role="img" aria-label={icon.label} className={cn("inline-flex size-16 items-center justify-center", icon.textClass)}>
+    <span role="img" aria-label={icon.label} className={cn("inline-flex size-12 items-center justify-center", icon.textClass)}>
       {icon.url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={sizedLocalIconSrc(icon.url, 64)} alt="" className="size-16 object-contain" width={64} height={64} />
+        <img src={sizedLocalIconSrc(icon.url, 64)} alt="" className="size-12 object-contain" width={48} height={48} />
       ) : (
         <span className="text-[12px] font-medium">{icon.label}</span>
       )}
@@ -565,21 +565,21 @@ function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
             </div>
           </div>
         ) : (
-          <div className={cn("relative shrink-0", paired ? "h-16 w-[86px]" : "size-16")}>
-            <Skeleton className="absolute left-0 top-0 size-16 rounded-full" />
-            {paired ? <Skeleton className="absolute left-[22px] top-0 size-16 rounded-full" /> : null}
+          <div className={cn("relative shrink-0", paired ? "h-12 w-[86px]" : "size-12")}>
+            <Skeleton className="absolute left-0 top-0 size-12 rounded-full" />
+            {paired ? <Skeleton className="absolute left-[38px] top-0 size-12 rounded-full" /> : null}
           </div>
         )}
         <div className="min-w-0 space-y-2.5">
           {hero ? (
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
               <MorphPart morphKey={key} part="title">
-                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
                   {hero.title}
                 </h1>
               </MorphPart>
               {hero.subtitle ? (
-                <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
+                <span className="shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
                   {hero.subtitle}
                 </span>
               ) : null}

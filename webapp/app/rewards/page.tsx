@@ -19,7 +19,7 @@ export default async function RewardsPage() {
     <PageTransition>
       <div className="bg-background">
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
-          <div className="mx-auto max-w-[1152px]">
+          <div className="mx-auto max-w-[1120px]">
             <Suspense fallback={null}>
               <RewardsPageClient />
             </Suspense>

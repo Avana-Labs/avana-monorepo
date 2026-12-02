@@ -8,17 +8,26 @@ import { isEvmAddress, shortContractAddress } from "@/app/lib/detail-page/contra
 
 const ADDRESS_TEXT = "text-[15px] font-medium leading-none text-foreground/75"
 
+/** The dot between meta items. */
+function MetaDot() {
+  return <span aria-hidden className="text-foreground/35">·</span>
+}
+
 /**
- * Detail-hero network line: "Asset on Ethereum | ⧉ 0x7573 ↗". The address comes only from
- * services/convex (the release manifest), checksummed; without one the line shows the chain only.
+ * Detail-hero network line: "Asset on Ethereum | ⧉ 0x7573 ↗", or with `meta` a market's facts in a row:
+ * "Ethereum · Uniswap v4 · 0.30% · ⧉ 0x52e6...71Ca ↗". The address comes only from services/convex (the release
+ * manifest), checksummed; without one the line shows the chain (and meta) only.
  */
 export function HeroContractLine({
   contextLabel,
   chainLabel,
   contract,
+  meta,
 }: {
-  /** Untranslated lead-in, e.g. "Asset on" or "Market on". */
-  contextLabel: string
+  /** Untranslated lead-in, e.g. "Asset on"; left out when `meta` is given. */
+  contextLabel?: string
+  /** A market's facts after the chain, e.g. ["Uniswap v4", "0.30%"]; the address is shortened at both ends. */
+  meta?: readonly string[]
   /** Chain name shown after the lead-in, e.g. "Ethereum". */
   chainLabel: string
   /** The real contract, or null when services/convex has none. */
@@ -28,14 +37,20 @@ export function HeroContractLine({
   const badgeLabel = useNetworkBadgeLabel()
 
   return (
-    <div className="mt-0 flex flex-wrap items-center gap-3 text-[15px] font-medium text-foreground/75">
+    <div className={`mt-0 flex flex-wrap items-center text-[15px] font-medium text-foreground/75 ${meta ? "gap-2" : "gap-3"}`}>
       <span className="inline-flex items-center gap-2">
-        <span className="leading-none">{t(contextLabel)}</span>
+        {meta || !contextLabel ? null : <span className="leading-none">{t(contextLabel)}</span>}
         {badgeLabel ? <NetworkBadge label={badgeLabel} /> : <span className="leading-none text-foreground">{t(chainLabel)}</span>}
       </span>
+      {meta?.filter(Boolean).map((item) => (
+        <span key={item} className="inline-flex items-center gap-2">
+          <MetaDot />
+          <span className="leading-none">{item}</span>
+        </span>
+      ))}
       {contract ? (
         <>
-          <span aria-hidden className="h-5 w-px bg-border" />
+          {meta ? <MetaDot /> : <span aria-hidden className="h-5 w-px bg-border" />}
           <span className="inline-flex min-h-8 items-center gap-1.5">
             <button
               type="button"
@@ -48,7 +63,7 @@ export function HeroContractLine({
             >
               <Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               {/* EVM keeps its first six characters ("0x7573"); a Solana address reads "7xKX…9fQa". */}
-              <span>{isEvmAddress(contract.address) ? contract.address.slice(0, 6) : shortContractAddress(contract.address)}</span>
+              <span>{isEvmAddress(contract.address) && !meta ? contract.address.slice(0, 6) : shortContractAddress(contract.address)}</span>
             </button>
             {contract.explorerHref ? (
               <a

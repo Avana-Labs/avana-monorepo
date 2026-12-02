@@ -68,12 +68,12 @@ export function MarketHeroIdentity({
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
               <MorphPart morphKey={heroMorphKey} part="title">
-                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
                   {translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)}
                 </h1>
               </MorphPart>
             </div>
-            <HeroContractLine contextLabel="Market on" chainLabel={detail.hero.chain} contract={contract} />
+            <HeroContractLine chainLabel={detail.hero.chain} meta={[detail.hero.venue ?? "", detail.hero.feeTier ?? ""].filter(Boolean)} contract={contract} />
           </div>
         </div>
 
@@ -173,7 +173,7 @@ function TokenAvatar({ visual }: { visual: LoopMarketDetail["hero"]["visuals"][n
   return (
     <span
       role="img"
-      className={cn("inline-flex size-16 items-center justify-center", visual.textClass)}
+      className={cn("inline-flex size-12 items-center justify-center", visual.textClass)}
       aria-label={visual.symbol}
     >
       {visual.iconUrl ? (
@@ -181,9 +181,9 @@ function TokenAvatar({ visual }: { visual: LoopMarketDetail["hero"]["visuals"][n
         <img
           src={sizedLocalIconSrc(visual.iconUrl, 64)}
           alt=""
-          className="size-16 object-contain"
-          width={64}
-          height={64}
+          className="size-12 object-contain"
+          width={48}
+          height={48}
           fetchPriority="high"
         />
       ) : (

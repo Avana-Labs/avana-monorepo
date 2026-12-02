@@ -40,7 +40,7 @@ export default async function DashboardPage() {
         <div className="bg-background">
           <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
             <h1 className="sr-only">Home</h1>
-            <div className="mx-auto max-w-[1152px]">
+            <div className="mx-auto max-w-[1120px]">
               <DashboardContent />
             </div>
           </main>

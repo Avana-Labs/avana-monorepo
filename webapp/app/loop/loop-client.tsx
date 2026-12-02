@@ -11,7 +11,7 @@ export function LoopClient({ pageData }: { pageData: LoopPageData }) {
   return (
     <main className="container mx-auto px-4 py-8">
       <h1 className="sr-only">Loop markets</h1>
-      <div className="mx-auto max-w-[1152px]">
+      <div className="mx-auto max-w-[1120px]">
         <LoopHero metrics={pageData.heroMetrics} />
         <LoopFeatured markets={pageData.featured} />
         <ExploreLoopsMarketsTable

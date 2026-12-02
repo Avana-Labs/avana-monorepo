@@ -123,11 +123,11 @@ const ANCHOR_FLOOR_PX: Partial<Record<TableColumnKind, number>> = {
   arrow: 56,
 }
 
-/** Market pages' content column (`max-w-[1152px]`). */
-export const MARKET_TABLE_REFERENCE_PX = 1152
+/** Market pages' content column (`max-w-[1120px]`). */
+export const MARKET_TABLE_REFERENCE_PX = 1120
 
-/** Dashboard main column beside the activity rail at the 1152px page width. */
-export const DASHBOARD_TABLE_REFERENCE_PX = 712
+/** Dashboard main column beside the activity rail at the 1120px page width. */
+export const DASHBOARD_TABLE_REFERENCE_PX = 680
 
 export type TableColumnLayout = {
   /** Column kinds, in order (drives the phone widths in `TABLE_COLUMN_PHONE_CLASS`). */
@@ -172,7 +172,7 @@ export function tableColumnLayout(
 
 /**
  * Phone (< md) column widths. Phones show the same tables as desktop, so the percentages above
- * (tuned for a 1152px row) would leave a ~240px pinned column on a 351px screen. Below md each
+ * (tuned for a 1120px row) would leave a ~240px pinned column on a 351px screen. Below md each
  * column takes a fixed px width instead (`!` beats the inline percentage), the identity column
  * narrows so a column and a half of data stays visible beside it, and the `#` column is hidden.
  * Literal class names so Tailwind can see them.
