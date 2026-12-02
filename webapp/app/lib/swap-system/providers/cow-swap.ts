@@ -1,3 +1,4 @@
+import { deadlineSeconds } from "@/app/lib/settings/app-settings"
 import { formatUnits, parseUnits, zeroAddress, type Address, type Hex } from "viem"
 import type { QuoteResults } from "@cowprotocol/cow-sdk"
 import type { SwapQuote, SwapQuoteRequest } from "../quote-types"
@@ -273,6 +274,7 @@ export function cowQuoteClient(): CowQuoteClient {
           buyToken: params.buy.address,
           buyTokenDecimals: params.buy.decimals,
           amount: params.amount.toString(),
+          validFor: deadlineSeconds(),
           ...(params.slippageBps !== undefined ? { slippageBps: params.slippageBps } : {}),
           ...(partnerFee ? { partnerFee } : {}),
         },

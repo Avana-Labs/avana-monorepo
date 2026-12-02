@@ -249,7 +249,7 @@ const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   borrow: "/borrow",
   lend: "/lend",
   loop: "/loop",
-  rewards: "/dashboard?tab=rewards",
+  rewards: "/rewards",
 }
 
 function normalizeReturnHref(returnHref: string) {

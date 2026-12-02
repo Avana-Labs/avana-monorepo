@@ -44,6 +44,7 @@ import { formatTokenAmount } from "@/app/lib/format"
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
 import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
 import { LOOP_DEFAULT_SLIPPAGE_BPS } from "@/app/lib/loop-system/quote"
+import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
@@ -241,6 +242,11 @@ export function LoopActionPageClient({
       )
     : LOOP_ACTION_SLIDER_MAX
   const [slippageBps, setSlippageBps] = useState<number | null>(null)
+  // Settings → Max slippage is where this action starts; the gear below still changes it for this action only.
+  useEffect(() => {
+    const preferred = getAppSettings().slippageBps
+    if (preferred != null) setSlippageBps(preferred)
+  }, [])
   const [priceAck, setPriceAck] = useState(false)
   const defaultLoopLeverage = useMemo(() => {
     if (kind !== "loop") return ""

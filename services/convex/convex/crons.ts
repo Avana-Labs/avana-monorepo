@@ -6,6 +6,7 @@
 // (the tracker itself runs about once a block only while intents are open, intents.ts). Chains are those with a
 // `deployments` row; a chain without one is skipped. The app features add: off-protocol token prices every 10 minutes
 // (and a daily close), FX hourly, and the Ask AI market cache (DefiLlama pools hourly, Aave markets twice an hour).
+// Notifications add the rate-change scan every 10 minutes and a daily rewards-ready sweep (alerts.ts).
 // The per-chain jobs run on the chains of AVANA_CHAIN_IDS (lib/cronChains.ts). A deployment without AVANA_CHAIN_IDS (a
 // development deployment) schedules no cron at all.
 
@@ -33,6 +34,9 @@ if (chains.length > 0) {
   crons.interval("refresh fx rates", { hours: 1 }, internal.fx.refreshFxRates, {});
   crons.cron("ask ai ingest defillama pools", "3 * * * *", internal.askAIIngestion.ingest, { source: "defillama" });
   crons.cron("ask ai ingest aave markets", "9,39 * * * *", internal.askAIIngestion.ingest, { source: "aave" });
+
+  crons.interval("notify rate changes", { minutes: 10 }, internal.alerts.scanRates, {});
+  crons.daily("notify rewards ready", { hourUTC: 9, minuteUTC: 15 }, internal.alerts.sweepRewardsReady, {});
 }
 
 export default crons;

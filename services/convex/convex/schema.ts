@@ -9,6 +9,7 @@
 
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { storedPreferenceFields } from "./lib/preferences.ts";
 
 /** Lower-case hex address. */
 const address = v.string();
@@ -812,6 +813,7 @@ export default defineSchema({
         showDollarAmounts: v.optional(v.boolean()),
         name: v.optional(v.string()),
         dexSources: v.optional(v.array(v.string())),
+        ...storedPreferenceFields,
       }),
     ),
     createdAt: v.number(),
@@ -843,7 +845,9 @@ export default defineSchema({
     key: v.string(),
     points: v.number(),
     at: v.number(),
-  }).index("by_wallet_key", ["wallet", "key"]),
+  })
+    .index("by_wallet_key", ["wallet", "key"])
+    .index("by_wallet_at", ["wallet", "at"]),
 
   /** Markets a wallet pinned to its watchlist (`wallet/pinnedMarkets.ts`); one row per wallet and market page. */
   pinnedMarkets: defineTable({
@@ -887,7 +891,9 @@ export default defineSchema({
     bps: v.number(),
     startsAt: v.number(),
     endsAt: v.number(),
-  }).index("by_wallet_ends", ["wallet", "endsAt"]),
+  })
+    .index("by_wallet_ends", ["wallet", "endsAt"])
+    .index("by_wallet_starts", ["wallet", "startsAt"]),
 
   /** Running sums of a wallet's `rewardEvents`, so a read never scans the ledger; `questIds` are the completed quests. */
   rewardTotals: defineTable({
@@ -899,6 +905,80 @@ export default defineSchema({
     /** Points spent on redemptions so far. */
     redeemedPoints: v.optional(v.number()),
     questIds: v.array(v.string()),
+    updatedAt: v.number(),
+  }).index("by_wallet", ["wallet"]),
+
+  /** Per invite-code owner, the wallets it invited and how many of them are active (lib/referrals.ts): the leaderboard. */
+  referralTotals: defineTable({
+    owner: address,
+    invited: v.number(),
+    active: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["owner"])
+    .index("by_active", ["active", "invited"]),
+
+  /**
+   * A wallet's notifications (lib/notifications.ts): plain text the app shows as data. `dedupeKey` makes each write
+   * idempotent per wallet; `readAt` is set when the wallet marks them read.
+   */
+  notifications: defineTable({
+    wallet: address,
+    category: v.union(v.literal("earn"), v.literal("borrow"), v.literal("loop"), v.literal("rewards"), v.literal("positions")),
+    kind: v.string(),
+    title: v.string(),
+    body: v.string(),
+    href: v.optional(v.string()),
+    dedupeKey: v.string(),
+    createdAt: v.number(),
+    readAt: v.optional(v.number()),
+  })
+    .index("by_wallet_created", ["wallet", "createdAt"])
+    .index("by_wallet_dedupe", ["wallet", "dedupeKey"])
+    .index("by_wallet_read", ["wallet", "readAt"]),
+
+  /** Web Push subscriptions of a wallet's browsers (wallet/push.ts): the endpoint and its RFC 8291 keys. */
+  pushSubscriptions: defineTable({
+    wallet: address,
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_wallet", ["wallet"])
+    .index("by_endpoint", ["endpoint"]),
+
+  /**
+   * Health alert state of an account the keeper reported below a health factor of 2 (alerts.ts). `healthNotified` and
+   * `riskNotified` are set once the alert was sent and cleared once the account recovered 0.1 above the threshold; a row
+   * with neither set is removed.
+   */
+  healthWatch: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    proxy: address,
+    wallet: address,
+    healthFactor: v.number(),
+    healthNotified: v.boolean(),
+    riskNotified: v.boolean(),
+    block: dec,
+    updatedAt: v.number(),
+  })
+    .index("by_account", ["chainId", "spoke", "proxy"])
+    .index("by_chain", ["chainId"]),
+
+  /** The rate of each Hub asset side at its last rate-change notification (alerts.ts); `key` is `chainId:hub:assetId:side`. */
+  rateWatch: defineTable({
+    key: v.string(),
+    ratePct: v.number(),
+    notifiedAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  /** Whether a wallet was told its points reach a redemption step; cleared once its points fall below one (alerts.ts). */
+  rewardAlerts: defineTable({
+    wallet: address,
+    notified: v.boolean(),
     updatedAt: v.number(),
   }).index("by_wallet", ["wallet"]),
 
@@ -1096,6 +1176,10 @@ export default defineSchema({
     wallet: v.optional(v.string()),
     promptMessageId: v.string(),
     prompt: v.string(),
+    /** The wallet's model choice for this turn: fast or thorough pin the tier, auto (or absent) routes by the prompt. */
+    model: v.optional(v.union(v.literal("auto"), v.literal("fast"), v.literal("thorough"))),
+    /** False when the wallet turned Aave data off: the turn runs without the Aave tools. */
+    aaveData: v.optional(v.boolean()),
     status: v.union(
       v.literal("queued"),
       v.literal("running"),

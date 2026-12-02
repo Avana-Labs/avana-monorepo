@@ -61,3 +61,18 @@ export function withCurrencySymbol(value: number, formattedAbs: string): string 
   const negative = value < 0 && Number(formattedAbs) !== 0
   return `${negative ? "-" : ""}${active.symbol}${formattedAbs}`
 }
+
+/**
+ * Module-level "compact numbers" setting (Settings → Account): on, summaries read 1.2M; off, the
+ * compact formatters show the exact grouped value. Same SSR contract as the active currency: only
+ * the client provider changes it, so server renders and the first client render stay compact.
+ */
+let compactNumbers = true
+
+export function setCompactNumbers(value: boolean): void {
+  compactNumbers = value
+}
+
+export function getCompactNumbers(): boolean {
+  return compactNumbers
+}

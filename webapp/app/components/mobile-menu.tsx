@@ -11,12 +11,14 @@ import {
   ChevronRight,
   CircleHelp,
   Coins,
+  Bell,
   Globe2,
+  Settings,
   Shield,
   SunMedium,
 } from "@/app/components/icons"
 import type { ReactNode } from "react"
-import { useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { Switch } from "@/components/ui/switch"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
@@ -28,8 +30,17 @@ import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
 import { useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
 import { networkMenuLabel, useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
+import { useUnreadNotifications } from "./site-chrome/unread-notifications"
 
-type MobileMenuView = "root" | "language" | "currency" | "network"
+// The Notifications and Settings sheets share the desktop panels' content, loaded when a sheet opens.
+const NotificationsPanel = lazy(() =>
+  import("./site-chrome/notifications-panel").then((mod) => ({ default: mod.NotificationsPanel })),
+)
+const SettingsSections = lazy(() =>
+  import("./site-chrome/settings-sections").then((mod) => ({ default: mod.SettingsSections })),
+)
+
+type MobileMenuView = "root" | "language" | "currency" | "network" | "notifications" | "settings"
 
 type MobileMenuProps = {
   initialOpen?: boolean
@@ -167,6 +178,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]
   const network = useNetworkMenu()
+  const unreadNotifications = useUnreadNotifications()
   const currentNetwork = networkMenuLabel(network.options, network.current)
   const lightModeEnabled = mounted ? resolvedTheme === "light" : false
   const isVisible = open && isShown
@@ -297,6 +309,29 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
         <ul className="mt-8 space-y-5">
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length)}>
+            <button type="button" onClick={() => setView("notifications")} className={rootSettingsClass}>
+              <span className={rootSettingsLabelClass}>
+                <Bell className={rootSettingsIconClass} />
+                <span>{t("Notifications")}</span>
+              </span>
+              <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
+                {unreadNotifications > 0 ? (
+                  <span className="rounded-full bg-brand px-2 text-[0.8rem] text-brand-foreground">{unreadNotifications}</span>
+                ) : null}
+                <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
+              </span>
+            </button>
+          </li>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 1)}>
+            <button type="button" onClick={() => setView("settings")} className={rootSettingsClass}>
+              <span className={rootSettingsLabelClass}>
+                <Settings className={rootSettingsIconClass} />
+                <span>{t("Settings")}</span>
+              </span>
+              <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
+            </button>
+          </li>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 2)}>
             <button type="button" onClick={() => setView("language")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 <Globe2 className={rootSettingsIconClass} />
@@ -308,7 +343,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               </span>
             </button>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 1)}>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 3)}>
             <button type="button" onClick={() => setView("currency")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 <Coins className={rootSettingsIconClass} />
@@ -320,7 +355,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               </span>
             </button>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 2)}>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 4)}>
             <button type="button" onClick={() => setView("network")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 <Globe2 className={rootSettingsIconClass} />
@@ -332,7 +367,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               </span>
             </button>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 3)}>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 5)}>
             <div className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 <SunMedium className={rootSettingsIconClass} />
@@ -346,7 +381,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               />
             </div>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 4)}>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 6)}>
             <Link href="/support-center" prefetch={false} onClick={onClose} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 <CircleHelp className={rootSettingsIconClass} />
@@ -355,7 +390,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               <ArrowUpRight className="h-[1.1rem] w-[1.1rem] text-[#01AACF]" />
             </Link>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 5)}>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 7)}>
             <a
               href={AVANA_EXTERNAL_LINKS.privacy}
               target="_blank"
@@ -582,6 +617,26 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           {view === "language" ? renderLanguageList() : null}
           {view === "currency" ? renderCurrencyList() : null}
           {view === "network" ? renderNetworkList() : null}
+          {view === "notifications"
+            ? renderSelectorSheet(
+                "Notifications",
+                "root",
+                <div className="h-[min(64dvh,560px)]">
+                  <Suspense fallback={null}>
+                    <NotificationsPanel onClose={onClose} showHeader={false} />
+                  </Suspense>
+                </div>,
+              )
+            : null}
+          {view === "settings"
+            ? renderSelectorSheet(
+                "Settings",
+                "root",
+                <Suspense fallback={null}>
+                  <SettingsSections />
+                </Suspense>,
+              )
+            : null}
         </div>
       ) : null}
     </>

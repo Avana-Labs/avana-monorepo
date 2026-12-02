@@ -3,7 +3,7 @@ import { encodeFunctionData, formatUnits, isAddress, maxUint256, parseAbi, parse
 import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
-import { ACTION_DEADLINE_SECONDS, type BorrowChain, type BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
+import { actionDeadlineSeconds, type BorrowChain, type BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
 import { planSpokeManagerApproval, spokeManagerApproval } from "@/app/lib/routers/permits"
 import { buildPull, planPullSteps } from "@/app/lib/routers/pull"
 import { TRANSACTION_STEP, type WalletStep } from "@/app/lib/routers/wallet-steps"
@@ -285,7 +285,7 @@ export async function executeLendOnChain(deps: LendExecutionDeps, intent: LendTr
     const { plan, fee } = await planLendCall(deps, chain, asset, wallet.account, intent.actionType, requested)
     const recorder = deps.recordIntent ?? recordSubmittedIntent
     const record = (kind: string) => (hash: Hex) => recordSentHashes(recorder, { chainId: asset.chainId, wallet: wallet.account, kind, hashes: [hash] })
-    const deadline = (await chain.latestBlockTimestamp()) + ACTION_DEADLINE_SECONDS
+    const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
     const approval = await spokeManagerApproval({ chain, wallet, spoke: plan.spoke, router: routers.actionRouter, deadline })
     const underlying = asset.underlying as Address
     const data =

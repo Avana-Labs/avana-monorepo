@@ -14,6 +14,7 @@ import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from
 import { type Resolver, decodeRecord } from "../lib/activity.ts";
 import { blockTimes } from "../lib/exportPage.ts";
 import { noteFirstSeen } from "../lib/membership.ts";
+import { notifyForLog } from "../lib/notifications.ts";
 import { activateReferral } from "../lib/referrals.ts";
 import { addSupplyVolume, awardQuestForLog, supplyUsdOfLog } from "../lib/rewards.ts";
 import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSeriesKey } from "../lib/format.ts";
@@ -250,6 +251,7 @@ export const applyPage = internalMutation({
         await activateReferral(ctx, d.log.wallet, { log: d.log.kind }, d.log.at);
         await addSupplyVolume(ctx, d.log.wallet, await supplyUsdOfLog(ctx, d.log), d.log.at);
       }
+      await notifyForLog(ctx, d.log);
       if (d.account) {
         const found = await ctx.db.query("accounts").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", d.account!.spoke).eq("proxy", d.account!.proxy)).unique();
         if (!found) await ctx.db.insert("accounts", { chainId, ...d.account, blockNumber: r.blockNumber });

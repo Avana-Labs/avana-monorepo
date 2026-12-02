@@ -34,10 +34,13 @@ describe("loadRunnerConfig", () => {
     expect(c.monitor).toEqual({ url: "http://monitor", instance: "base-primary", token: "token" });
     expect(c.killSwitch?.port).toBe(9443);
     expect(c.metricsPort).toBe(9464);
+    expect(c.health).toBeNull();
+    expect(load({ ...base, KEEPER_HEALTH_URL: "https://x.convex.site/keeper/v1/health", KEEPER_HEALTH_SECRET_FILE: "/k/health" }).health).toEqual({ url: "https://x.convex.site/keeper/v1/health", secret: "token" });
   });
 
   it("refuses a partial set, a manifest of another chain and a secret in the environment", () => {
     expect(() => load({ ...base, KEEPER_INDEXER_URL: "http://indexer" })).toThrow(/KEEPER_INDEXER_KEY_FILE/);
+    expect(() => load({ ...base, KEEPER_HEALTH_URL: "https://x.convex.site/keeper/v1/health" })).toThrow(/KEEPER_HEALTH_SECRET_FILE/);
     expect(() => load({ ...base, LIQUIDATION_BOT_CHAIN_ID: "1" })).toThrow(/chain 8453/);
     expect(() => load({ ...base, LIQUIDATION_BOT_PRIVATE_KEY: "x" })).toThrow(/secret-bearing/);
   });

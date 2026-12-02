@@ -1,5 +1,6 @@
 "use client"
 
+import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import {
   AssistantRuntimeProvider,
@@ -611,7 +612,9 @@ export function AskAIPageClient({
           setActiveThreadId(threadId)
           setDraftThread(false)
         }
-        const queued = await enqueueTurn({ threadId, prompt, clientRequestId })
+        // Settings → Ask AI: the model tier and whether the Aave data tools join this turn.
+        const { askAiModel, askAiAaveData } = getAppSettings()
+        const queued = await enqueueTurn({ threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData })
         trackEvent("ask_ai_question")
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId

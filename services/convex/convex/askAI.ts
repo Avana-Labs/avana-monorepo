@@ -19,6 +19,7 @@ import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { ASK_AI_CONFIG } from "./lib/askAI/config"
 import { getAuthedWallet, getSessionIdentity } from "./walletAuth"
+import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
 import { recordTurnOutcome } from "./askAITelemetry"
 
 type AskAICtx = QueryCtx | MutationCtx
@@ -455,8 +456,12 @@ export const enqueueTurn = mutation({
     threadId: v.string(),
     prompt: v.string(),
     clientRequestId: v.string(),
+    /** The model choice for this turn; absent uses the wallet's saved choice (default "auto"). */
+    model: v.optional(askAiModelValidator),
+    /** False runs the turn without the Aave tools; absent uses the wallet's saved choice (default true). */
+    aaveData: v.optional(v.boolean()),
   },
-  handler: async (ctx, { threadId, prompt, clientRequestId }) => {
+  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData }) => {
     const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
     if (thread.status !== "active") throw new Error("Thread is archived")
     const text = prompt.trim()
@@ -501,6 +506,11 @@ export const enqueueTurn = mutation({
     const saved = await saveMessage(ctx, components.agent, { threadId, userId: ownerSubject, prompt: text })
     const now = Date.now()
     const wallet = await getAuthedWallet(ctx)
+    const savedChoice = wallet
+      ? askAiSettingsFor(await ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).unique())
+      : { model: "auto" as const, aaveData: true }
+    const turnModel = model ?? savedChoice.model
+    const turnAaveData = aaveData ?? savedChoice.aaveData
     const turnId = await ctx.db.insert("askAITurns", {
       threadId,
       ownerSubject,
@@ -509,6 +519,8 @@ export const enqueueTurn = mutation({
       ...(wallet ? { wallet } : {}),
       promptMessageId: saved.messageId,
       prompt: text,
+      ...(turnModel !== "auto" ? { model: turnModel } : {}),
+      ...(turnAaveData ? {} : { aaveData: false }),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
@@ -570,6 +582,8 @@ export const claimQueuedTurn = internalMutation({
       budgetReservationId: turn.budgetReservationId,
       prompt: turn.prompt,
       wallet: turn.wallet,
+      ...(turn.model ? { model: turn.model } : {}),
+      ...(turn.aaveData === false ? { aaveData: false } : {}),
     }
   },
 })

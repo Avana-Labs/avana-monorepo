@@ -12,6 +12,13 @@ import {
   snapshotLocalPreferences,
   type StoredPreferences,
 } from "@/app/components/preferences-sync"
+import {
+  fromRemoteAppSettings,
+  serializeAppSettings,
+  setAppSettings,
+  toRemoteAppSettings,
+  useAppSettings,
+} from "@/app/lib/settings/app-settings"
 
 /**
  * Keeps signed-in display preferences (theme / language / currency / show-$) aligned
@@ -28,7 +35,7 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
   const { language, setLanguage, currency, setCurrency, showDollarAmounts, setShowDollarAmounts } =
     useDisplayPreferences()
   const profile = useQuery(api.wallet.profiles.getMine, isAuthenticated ? {} : "skip") as
-    { preferences?: StoredPreferences } | null | undefined
+    { preferences?: StoredPreferences & Record<string, unknown> } | null | undefined
   const savePreferences = useMutation(api.wallet.profiles.savePreferences)
   const bootstrappedWalletRef = useRef<string | null>(null)
   const lastSavedKeyRef = useRef<string | null>(null)
@@ -100,6 +107,47 @@ export function PreferencesProfileSyncConnected({ wallet }: { wallet: string }) 
     }, 250)
     return () => window.clearTimeout(timeoutId)
   }, [currency, isAuthenticated, language, savePreferences, showDollarAmounts, theme, wallet])
+
+  // The Settings panel's other values (compact numbers, slippage, deadline, approvals, alerts, Ask AI): the same
+  // bootstrap / live pull / debounced push, keyed separately so either side can change without echoing the other.
+  const settings = useAppSettings()
+  const settingsBootstrappedRef = useRef<string | null>(null)
+  const lastSettingsKeyRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!isAuthenticated || profile === undefined) return
+    const remote = fromRemoteAppSettings(profile?.preferences)
+    if (settingsBootstrappedRef.current !== wallet) {
+      settingsBootstrappedRef.current = wallet
+      if (remote) {
+        lastSettingsKeyRef.current = serializeAppSettings(remote)
+        setAppSettings(remote)
+      }
+      // No remote settings yet: the push below seeds them from this browser.
+      return
+    }
+    if (!remote) return
+    const remoteKey = serializeAppSettings(remote)
+    if (remoteKey === lastSettingsKeyRef.current) return
+    lastSettingsKeyRef.current = remoteKey
+    setAppSettings(remote)
+  }, [isAuthenticated, profile, wallet])
+
+  useEffect(() => {
+    if (!isAuthenticated || settingsBootstrappedRef.current !== wallet) return
+    const nextKey = serializeAppSettings(settings)
+    if (nextKey === lastSettingsKeyRef.current) return
+    const timeoutId = window.setTimeout(() => {
+      lastSettingsKeyRef.current = nextKey
+      void savePreferences({ preferences: toRemoteAppSettings(settings) }).catch((error: unknown) => {
+        lastSettingsKeyRef.current = null
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("[preferences-sync] failed to persist settings to Convex:", error)
+        }
+      })
+    }, 400)
+    return () => window.clearTimeout(timeoutId)
+  }, [isAuthenticated, savePreferences, settings, wallet])
 
   return null
 }

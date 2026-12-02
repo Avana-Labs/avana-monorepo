@@ -80,6 +80,8 @@ export function buildContentSecurityPolicy({ nonce, isDev = false } = {}) {
     "font-src 'self' data:",
     `connect-src ${connectSrc}`,
     "media-src 'self'",
+    // The notifications service worker (/sw.js): strict-dynamic ignores 'self' in script-src, so name it here.
+    "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

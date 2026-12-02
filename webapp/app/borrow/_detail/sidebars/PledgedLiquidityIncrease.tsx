@@ -1,5 +1,6 @@
 "use client"
 
+import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
 import { useRef, useState, type FormEvent } from "react"
 import { decodeFunctionResult, encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address, type Hex } from "viem"
 import { aaveAdapterAbi, avanaBorrowRouterAbi } from "@avana/protocol/abis"
@@ -31,7 +32,6 @@ function tokenScale(decimals: number): bigint {
 }
 
 /** How long the increase's signature stays valid on chain. */
-const DEADLINE_SECONDS = 600n
 
 /** A reviewed increase: the `AvanaBorrowRouter.addLiquidity` arguments, its fee and what the review showed. */
 type Quote = {
@@ -105,7 +105,7 @@ export function PledgedLiquidityIncrease({
         if (signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect this wallet on the position's network."))
         // One router transaction: both tokens and the fee pulled with one signature, the fee inside the same call.
         const chain = viemRouterChain(client)
-        const deadline = (await chain.latestBlockTimestamp()) + DEADLINE_SECONDS
+        const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
         const pull = await buildPull({
           chain,
           wallet: signer,

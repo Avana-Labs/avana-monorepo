@@ -43,7 +43,7 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   return (
     <span
       data-wallet-control={size}
-      className={size === "desktop" ? "inline-flex h-10 w-[152px] shrink-0 items-center justify-center" : "contents"}
+      className={size === "desktop" ? "inline-flex h-8 w-[136px] shrink-0 items-center justify-center" : "contents"}
     >
       {sandbox ? (
         <SandboxWalletControl size={size} />

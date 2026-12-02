@@ -74,6 +74,18 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
+  if (pathPrefix(pathname, "/rewards") || pathPrefix(pathname, "/actions/rewards")) {
+    // Points, quests, referrals and the leaderboard; the markets name the pools the pin quest offers.
+    return {
+      ...IDLE,
+      walletSession: true,
+      marketSnapshots: true,
+      hydrateBorrowMarkets: true,
+      hydrateLendMarkets: true,
+      rewards: true,
+    }
+  }
+
   if (pathPrefix(pathname, "/dashboard")) {
     // Consolidated portfolio surface: hydrate the Borrow/Lend sessions plus the rewards remote.
     // Borrow markets too: without the live LP price the Borrow tab valued collateral at the

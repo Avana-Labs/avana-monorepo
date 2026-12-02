@@ -14,7 +14,7 @@ const PublicMarketPrices = dynamic(() =>
   import("@/app/components/public-market-prices").then((mod) => mod.PublicMarketPrices),
 )
 
-const PRODUCT_RUNTIME_ROUTES = ["/actions", "/borrow", "/lend", "/loop", "/swap", "/dashboard", "/ask"]
+const PRODUCT_RUNTIME_ROUTES = ["/actions", "/borrow", "/lend", "/loop", "/swap", "/dashboard", "/rewards", "/ask"]
 
 function needsProductRuntime(pathname: string) {
   // The guest home workspace starts with an oracle preview. Signed-in visitors

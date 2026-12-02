@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
 
 import { SearchTrigger } from "@/app/components/search-trigger"
-import { preferencesTriggerClassName } from "@/app/components/desktop-preference-trigger"
+import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
 
 // WCAG 2.4.7: keyboard focus on the primary header controls must be visible. These used
 // `focus-visible:ring-0`, which renders no indicator for keyboard users.
@@ -16,8 +16,8 @@ describe("header controls have a visible focus ring", () => {
     expect(html).not.toMatch(/focus-visible:ring-0(?![0-9.])/)
   })
 
-  it("preferences trigger className carries a visible focus ring", () => {
-    expect(preferencesTriggerClassName).toMatch(/focus-visible:ring-2/)
-    expect(preferencesTriggerClassName).not.toMatch(/focus-visible:ring-0(?![0-9.])/)
+  it("header icon buttons carry a visible focus ring", () => {
+    expect(HEADER_ICON_BUTTON_CLASS).toMatch(/focus-visible:ring-2/)
+    expect(HEADER_ICON_BUTTON_CLASS).not.toMatch(/focus-visible:ring-0(?![0-9.])/)
   })
 })

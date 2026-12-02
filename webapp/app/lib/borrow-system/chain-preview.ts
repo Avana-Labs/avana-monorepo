@@ -10,7 +10,7 @@ import type {
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { currentCollateralValueUsd6, currentDebtValueUsd6 } from "@/app/lib/borrow-system/model"
 import {
-  ACTION_DEADLINE_SECONDS,
+  actionDeadlineSeconds,
   pickCovering,
   planBorrowWalletSteps,
   selectPledgeLps,
@@ -215,7 +215,7 @@ async function previewBorrow(deps: BorrowPreviewDeps, intent: TransactionIntent,
       address: r.lens,
       abi: LENS_PREVIEW_ABI,
       functionName: "previewBorrowMax",
-      args: [...args, latest + ACTION_DEADLINE_SECONDS],
+      args: [...args, latest + actionDeadlineSeconds()],
     }) as Promise<bigint>,
   ])
   const cf = collateralFactorWad(deps, intent.marketId)

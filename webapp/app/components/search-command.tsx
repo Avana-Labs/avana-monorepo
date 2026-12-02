@@ -232,7 +232,7 @@ export function SearchCommand({
   iconOnly = false,
   tone = "nav",
   initialOpen = false,
-}: { iconOnly?: boolean; tone?: "nav" | "brand"; initialOpen?: boolean } = {}) {
+}: { iconOnly?: boolean; tone?: "nav" | "brand" | "header"; initialOpen?: boolean } = {}) {
   const router = useRouter()
   const { t } = useTranslation()
   const { compact } = useCurrency()

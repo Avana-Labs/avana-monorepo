@@ -1,3 +1,4 @@
+import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
 import type { Address, Hex } from "viem"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import type { FeeRules } from "@/app/lib/fees/front-end-fee"
@@ -18,8 +19,8 @@ import {
   type BorrowRouterCall,
 } from "./current-actions"
 
-/** How long a sent action and its signatures stay valid on chain. */
-export const ACTION_DEADLINE_SECONDS = 600n
+/** How long a sent action and its signatures stay valid on chain (Settings → Transaction deadline). */
+export { actionDeadlineSeconds }
 /** A pledge may take every LP NFT of the market when they fall short of the amount by at most this much (bps), for a value that moved since it was shown. */
 const PLEDGE_SHORTFALL_BPS = 100n
 
@@ -217,7 +218,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     const record = (kind: string) => (hash: Hex) =>
       recordSentHashes(recorder, { chainId: plan.chainId, wallet: wallet.account, kind, hashes: [hash] })
 
-    const deadline = (await chain.latestBlockTimestamp()) + ACTION_DEADLINE_SECONDS
+    const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
     const call = plan.call
     const nft =
       call.kind === "pledge"

@@ -1,5 +1,6 @@
 "use client"
 
+import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState } from "react"
@@ -56,7 +57,7 @@ export function HomeSwapAction() {
   const [inputAssetId, setInputAssetId] = useState(DEFAULT_SELL_ASSET_ID)
   const [outputAssetId, setOutputAssetId] = useState("")
   const [amount, setAmount] = useState("")
-  const slippageBps = 50
+  const slippageBps = effectiveSlippageBps(useAppSettings())
   const [quote, setQuote] = useState<SwapQuote | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
   const [quoteRetry, setQuoteRetry] = useState(0)

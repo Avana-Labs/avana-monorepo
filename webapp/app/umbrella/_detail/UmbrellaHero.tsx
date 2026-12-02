@@ -3,7 +3,6 @@
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { HowItWorks } from "@/app/components/how-it-works"
-import { Eye, EyeOff } from "@/app/components/icons"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cooldownStatus } from "./cooldown"
@@ -12,7 +11,7 @@ import { formatPct, formatUsd } from "./format"
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
   const { t } = useTranslation()
-  const { showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
+  const { showDollarAmounts } = useDisplayPreferences()
   const { entries, account, loaded } = useUmbrella()
   const readable = entries.filter((entry) => entry.market && entry.position)
   const unavailable =
@@ -76,14 +75,6 @@ export function UmbrellaHero() {
           <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
             {t("Your Umbrella")}
           </h2>
-          <button
-            type="button"
-            onClick={() => setShowDollarAmounts(!showDollarAmounts)}
-            aria-label={t(showDollarAmounts ? "Hide Numbers" : "Show Numbers")}
-            className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            {showDollarAmounts ? <Eye className="size-[22px]" /> : <EyeOff className="size-[22px]" />}
-          </button>
         </div>
         <HowItWorks topic="umbrella" />
       </div>

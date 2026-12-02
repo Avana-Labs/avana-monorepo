@@ -16,6 +16,7 @@ import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentS
 import { explorerLinks } from "./lib/explorer.ts";
 import { awardFeePoints, feeTransfers, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
+import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
 import { consumeWriteBudget } from "./writeRateLimit";
 import { requireWalletSession } from "./walletAuth";
@@ -166,6 +167,11 @@ export const apply = internalMutation({
     const history = row.observations ?? [observation(row, row.updatedAt)];
     const observations = [...history, observation({ ...next, status }, now)].slice(-MAX_OBSERVATIONS);
     await ctx.db.replace(id, { ...rest, ...next, status, observations, open: !isFinal(status, next.finalizedAt), checkedAt: now, updatedAt: now });
+    // A move into confirmed (or indexed), failed or dropped notifies the wallet once per outcome.
+    if (status !== row.status) {
+      const notice = intentNotice(row, status);
+      if (notice) await notify(ctx, notice);
+    }
     // Finalized protocol logs award quests and activate referrals in ingest/apply.
     // A client-supplied action label is never evidence of a protocol action.
   },

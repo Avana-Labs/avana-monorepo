@@ -7,7 +7,7 @@ import { shouldPrefetchNavigation } from "../navigation-prefetch"
 
 const session = vi.hoisted(() => ({ isSignedIn: false }))
 const route = vi.hoisted(() => ({ pathname: "/" }))
-vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => session }))
+vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => session, useHydrated: () => true }))
 vi.mock("next/navigation", () => ({ usePathname: () => route.pathname, useSearchParams: () => new URLSearchParams() }))
 vi.mock("next/link", () => ({
   default: ({ prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean }) => (
@@ -19,7 +19,13 @@ vi.mock("../ask-assistant-trigger", () => ({ AskAssistantTrigger: () => null }))
 vi.mock("../lazy-mobile-menu", () => ({ LazyMobileMenu: () => null }))
 vi.mock("../lazy-search-command", () => ({ LazySearchCommand: () => null, LazySearchCommandIconOnly: () => null }))
 vi.mock("../wallet-control", () => ({ WalletControl: () => null }))
-vi.mock("../desktop-preference-trigger", () => ({ DesktopPreferenceControls: () => null }))
+vi.mock("../site-chrome/deferred-panels", () => ({
+  DeferredLanguageMenu: () => null,
+  DeferredMoreMenu: () => null,
+  DeferredNetworkPicker: () => null,
+  DeferredSettingsMenu: () => null,
+  NotificationsButton: () => null,
+}))
 vi.mock("../theme-provider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }))
 vi.mock("../display-preferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../display-preferences")>()),

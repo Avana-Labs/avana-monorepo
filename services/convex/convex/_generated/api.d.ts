@@ -10,6 +10,7 @@
  * @module
  */
 
+import type * as alerts from "../alerts.js";
 import type * as allocation from "../allocation.js";
 import type * as askAI from "../askAI.js";
 import type * as askAIAgent from "../askAIAgent.js";
@@ -38,6 +39,7 @@ import type * as frontendFee from "../frontendFee.js";
 import type * as fx from "../fx.js";
 import type * as hubAssets from "../hubAssets.js";
 import type * as holders from "../holders.js";
+import type * as http from "../http.js";
 import type * as hubs from "../hubs.js";
 import type * as incentives from "../incentives.js";
 import type * as ingest_apply from "../ingest/apply.js";
@@ -87,12 +89,15 @@ import type * as lib_holders from "../lib/holders.js";
 import type * as lib_hubViews from "../lib/hubViews.js";
 import type * as lib_incentives from "../lib/incentives.js";
 import type * as lib_intents from "../lib/intents.js";
+import type * as lib_keeperHealth from "../lib/keeperHealth.js";
 import type * as lib_loop from "../lib/loop.js";
 import type * as lib_loopIngest from "../lib/loopIngest.js";
 import type * as lib_membership from "../lib/membership.js";
 import type * as lib_metadata from "../lib/metadata.js";
+import type * as lib_notifications from "../lib/notifications.js";
 import type * as lib_pages from "../lib/pages.js";
 import type * as lib_poolBands from "../lib/poolBands.js";
+import type * as lib_preferences from "../lib/preferences.js";
 import type * as lib_redemption from "../lib/redemption.js";
 import type * as lib_redemptionRules from "../lib/redemptionRules.js";
 import type * as lib_referrals from "../lib/referrals.js";
@@ -103,6 +108,7 @@ import type * as lib_rollups from "../lib/rollups.js";
 import type * as lib_rpc from "../lib/rpc.js";
 import type * as lib_swapContracts from "../lib/swapContracts.js";
 import type * as lib_uiTypes from "../lib/uiTypes.js";
+import type * as lib_webPush from "../lib/webPush.js";
 import type * as lib_windows from "../lib/windows.js";
 import type * as liquidity from "../liquidity.js";
 import type * as listing_load from "../listing/load.js";
@@ -130,10 +136,12 @@ import type * as wallet_clientQuests from "../wallet/clientQuests.js";
 import type * as wallet_history from "../wallet/history.js";
 import type * as wallet_live from "../wallet/live.js";
 import type * as wallet_membership from "../wallet/membership.js";
+import type * as wallet_notifications from "../wallet/notifications.js";
 import type * as wallet_pinnedMarkets from "../wallet/pinnedMarkets.js";
 import type * as wallet_positions from "../wallet/positions.js";
 import type * as wallet_productBalances from "../wallet/productBalances.js";
 import type * as wallet_profiles from "../wallet/profiles.js";
+import type * as wallet_push from "../wallet/push.js";
 import type * as wallet_redemptions from "../wallet/redemptions.js";
 import type * as wallet_referrals from "../wallet/referrals.js";
 import type * as wallet_rewards from "../wallet/rewards.js";
@@ -144,6 +152,7 @@ import type * as writeRateLimit from "../writeRateLimit.js";
 import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  alerts: typeof alerts;
   allocation: typeof allocation;
   askAI: typeof askAI;
   askAIAgent: typeof askAIAgent;
@@ -172,6 +181,7 @@ declare const fullApi: ApiFromModules<{
   fx: typeof fx;
   hubAssets: typeof hubAssets;
   holders: typeof holders;
+  http: typeof http;
   hubs: typeof hubs;
   incentives: typeof incentives;
   "ingest/apply": typeof ingest_apply;
@@ -221,12 +231,15 @@ declare const fullApi: ApiFromModules<{
   "lib/hubViews": typeof lib_hubViews;
   "lib/incentives": typeof lib_incentives;
   "lib/intents": typeof lib_intents;
+  "lib/keeperHealth": typeof lib_keeperHealth;
   "lib/loop": typeof lib_loop;
   "lib/loopIngest": typeof lib_loopIngest;
   "lib/membership": typeof lib_membership;
   "lib/metadata": typeof lib_metadata;
+  "lib/notifications": typeof lib_notifications;
   "lib/pages": typeof lib_pages;
   "lib/poolBands": typeof lib_poolBands;
+  "lib/preferences": typeof lib_preferences;
   "lib/redemption": typeof lib_redemption;
   "lib/redemptionRules": typeof lib_redemptionRules;
   "lib/referrals": typeof lib_referrals;
@@ -237,6 +250,7 @@ declare const fullApi: ApiFromModules<{
   "lib/rpc": typeof lib_rpc;
   "lib/swapContracts": typeof lib_swapContracts;
   "lib/uiTypes": typeof lib_uiTypes;
+  "lib/webPush": typeof lib_webPush;
   "lib/windows": typeof lib_windows;
   liquidity: typeof liquidity;
   "listing/load": typeof listing_load;
@@ -264,10 +278,12 @@ declare const fullApi: ApiFromModules<{
   "wallet/history": typeof wallet_history;
   "wallet/live": typeof wallet_live;
   "wallet/membership": typeof wallet_membership;
+  "wallet/notifications": typeof wallet_notifications;
   "wallet/pinnedMarkets": typeof wallet_pinnedMarkets;
   "wallet/positions": typeof wallet_positions;
   "wallet/productBalances": typeof wallet_productBalances;
   "wallet/profiles": typeof wallet_profiles;
+  "wallet/push": typeof wallet_push;
   "wallet/redemptions": typeof wallet_redemptions;
   "wallet/referrals": typeof wallet_referrals;
   "wallet/rewards": typeof wallet_rewards;

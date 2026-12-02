@@ -276,13 +276,13 @@ test.describe("Dashboard", () => {
 test.describe("Rewards", () => {
   test("browse rewards tabs and quests", async ({ page }, testInfo) => {
     const viewport = testInfo.project.name
-    const route = "/dashboard?tab=rewards"
+    const route = "/rewards"
     trackConsole(page, viewport, route)
     const token = process.env.PLAYWRIGHT_AUTH_TOKEN
     if (token) await installSiweSession(page, token)
     else await onboardLocalWallet(page)
     await browseRoute(page, viewport, route)
-    await expect(page).toHaveURL(/\/dashboard\?tab=rewards/)
+    await expect(page).toHaveURL(/\/rewards/)
     await expect(page.getByRole("tab", { name: "Rewards", exact: true })).toHaveAttribute("aria-selected", "true")
     await expect(page.getByRole("heading", { name: "Getting Started", exact: true })).toBeVisible()
     const readPrimer = page.getByRole("button", { name: "Read", exact: true })

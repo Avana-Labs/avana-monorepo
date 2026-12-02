@@ -5,6 +5,9 @@ import { v } from "convex/values"
 import { internalMutation, mutation, query } from "../_generated/server"
 import { getAuthSubject, getSessionWallet } from "../walletAuth"
 import { noteFirstSeen } from "../lib/membership.ts"
+import { type StoredPreferences, savedPreferenceFields, sanitizeStoredPreferences } from "../lib/preferences.ts"
+
+export { alertSettingsFor, askAiSettingsFor, slippageBpsFor } from "../lib/preferences.ts"
 
 const preferencesValidator = v.object({
   theme: v.optional(v.union(v.literal("light"), v.literal("dark"), v.literal("system"))),
@@ -13,9 +16,10 @@ const preferencesValidator = v.object({
   showDollarAmounts: v.optional(v.boolean()),
   name: v.optional(v.string()),
   dexSources: v.optional(v.array(v.string())),
+  ...savedPreferenceFields,
 })
 
-type Preferences = {
+type Preferences = StoredPreferences & {
   theme?: "light" | "dark" | "system"
   language?: string
   currency?: string
@@ -25,7 +29,7 @@ type Preferences = {
 }
 
 function sanitizePreferences(preferences: Preferences): Preferences {
-  const sanitized = { ...preferences }
+  const sanitized = sanitizeStoredPreferences({ ...preferences })
 
   if (typeof sanitized.name === "string") {
     const name = sanitized.name.trim().slice(0, 10)
@@ -50,6 +54,12 @@ function sanitizePreferences(preferences: Preferences): Preferences {
   }
 
   return sanitized
+}
+
+/** Slippage 0 is Auto: the stored preferences leave it out, the same as never set. */
+function withoutAutoSlippage<T extends { slippageBps?: number }>(p: T): Omit<T, "slippageBps"> & { slippageBps?: number } {
+  const { slippageBps, ...rest } = p
+  return slippageBps === undefined || slippageBps <= 0 ? rest : { ...rest, slippageBps }
 }
 
 export const getMine = query({
@@ -83,7 +93,7 @@ export const savePreferences = mutation({
     if (existing) {
       await ctx.db.patch(existing._id, {
         authSubject: existing.authSubject ?? authSubject ?? undefined,
-        preferences: { ...existing.preferences, ...incoming },
+        preferences: withoutAutoSlippage({ ...existing.preferences, ...incoming }),
         updatedAt: now,
       })
       return "updated" as const
@@ -92,7 +102,7 @@ export const savePreferences = mutation({
     await ctx.db.insert("walletProfiles", {
       wallet,
       authSubject: authSubject ?? undefined,
-      preferences: incoming,
+      preferences: withoutAutoSlippage(incoming),
       createdAt: now,
       updatedAt: now,
     })

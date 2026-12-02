@@ -13,6 +13,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createPublicClient, http } from "viem";
 import { AccountSet, CowInventory, LiquidationBot, loadSigner, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
+import { HealthBook, healthPoster, recordingChain } from "./healthSink.ts";
 import { integrationsOf, loadRunnerConfig, spokeDebtReservesOf } from "./config.ts";
 import { readHalt, startKillSwitch } from "./killSwitch.ts";
 import { type Instance, Runner, instanceConfig } from "./runner.ts";
@@ -37,12 +38,16 @@ async function main(): Promise<void> {
   const signer = await loadSigner(settings.keystore, settings.passwordFile);
   const chain = viemChain(settings.rpcUrl, settings.chainId, signer);
   const reserves = spokeDebtReservesOf(manifest);
+  // The bots' health reads are noted for the health reports to Convex when those are configured.
+  const healthBook = config.health ? new HealthBook() : null;
+  const botChain = healthBook ? recordingChain(chain, healthBook) : chain;
+  const health = config.health ? healthPoster(config.health, { log: (r) => log("healthSink", r) }) : null;
   // One inventory for the signer's wallet, shared by every integration's bot.
   const inventory = settings.cow ? new CowInventory(settings.cow, settings.chainId, chain, signer, undefined, log) : null;
   const instances: Instance[] = integrationsOf(manifest, signer.address).map((x) => ({
     integrationId: x.integrationId,
     adapter: x.aaveAdapter.toLowerCase(),
-    bot: new LiquidationBot(chain, instanceConfig(settings, x, reserves), signer.address, (m, f) => log(m, { integrationId: x.integrationId, ...f }), inventory ?? undefined),
+    bot: new LiquidationBot(botChain, instanceConfig(settings, x, reserves), signer.address, (m, f) => log(m, { integrationId: x.integrationId, ...f }), inventory ?? undefined),
     rpcAccounts: new AccountSet(chain, x.aaveAdapter, BigInt(Math.min(...manifest.avana.integrations.map((i) => i.aaveAdapter.startBlock)))),
   }));
   if (!manifest.roles.keepers.some((k) => k.toLowerCase() === signer.address.toLowerCase())) {
@@ -85,13 +90,15 @@ async function main(): Promise<void> {
   }
 
   const client = createPublicClient({ transport: http(settings.rpcUrl) });
-  log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, cow: settings.cow?.apiUrl ?? null });
+  log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, health: config.health !== null, cow: settings.cow?.apiUrl ?? null });
   for (;;) {
     try {
       const block = await client.getBlock();
       const report = await runner.pass({ number: block.number, timestamp: Number(block.timestamp) });
       counters.passes++;
       counters.lastBlock = block.number;
+      // Not awaited: a slow or failing report never holds up the next pass.
+      if (health && healthBook) void health.post(settings.chainId, block.number, healthBook.take());
       for (const o of report.outcomes) {
         if ((o as { hash?: string }).hash) counters.liquidations++;
         if (o.decision.kind === "error") counters.failures++;

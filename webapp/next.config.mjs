@@ -1,11 +1,25 @@
 import path from "node:path"
 import process from "node:process"
+import { execFileSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import bundleAnalyzer from "@next/bundle-analyzer"
 import { withSentryConfig } from "@sentry/nextjs"
 import { sentryDeploymentFlag } from "./app/lib/monitoring/sentry-deployment-flag.mjs"
 import { assertBrowserRpc } from "./app/lib/web3/browser-rpc-guard.mjs"
 
 const isDev = process.env.NODE_ENV === "development"
+
+// Settings shows "v{version} · {commit}": the package version, and the deployment's commit (Vercel) or the
+// checkout's (a local build); empty when neither is known.
+const appVersion = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version ?? ""
+function buildCommit() {
+  if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)
+  try {
+    return execFileSync("git", ["rev-parse", "--short=7", "HEAD"], { encoding: "utf8" }).trim()
+  } catch {
+    return ""
+  }
+}
 
 // NEXT_PUBLIC_RPC_* ship in the page code: a browser URL that carries the services' provider key stops the build.
 assertBrowserRpc(process.env)
@@ -63,6 +77,8 @@ const nextConfig = {
     NEXT_PUBLIC_AVANA_SENTRY_DEPLOYED: sentryDeploymentFlag(process.env),
     // Hosted (Vercel) builds list Ethereum Sepolia, Base Sepolia and Sandbox; developer builds add Anvil.
     NEXT_PUBLIC_AVANA_HOSTED_BUILD: process.env.VERCEL ? "1" : "",
+    NEXT_PUBLIC_AVANA_APP_VERSION: appVersion,
+    NEXT_PUBLIC_AVANA_COMMIT: buildCommit(),
   },
   typescript: {
     // Same duplication for `tsc`, but a type error CAN change behaviour, so this is only
@@ -88,11 +104,10 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      // The old Portfolio and Rewards pages were folded into the dashboard, which is now the
-      // only account entry point. Redirect the retired routes (and any old bookmarks) there at
-      // the edge rather than dead-ending on a 404. Guarded by the portfolio-routing e2e smoke.
+      // The old Portfolio page was folded into the dashboard, the account entry point. Redirect
+      // the retired route (and any old bookmarks) there at the edge rather than dead-ending on a
+      // 404. Guarded by the portfolio-routing e2e smoke. /rewards is a page again.
       { source: "/portfolio", destination: "/dashboard", permanent: true },
-      { source: "/rewards", destination: "/dashboard", permanent: true },
     ]
   },
   async rewrites() {
