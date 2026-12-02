@@ -91,7 +91,7 @@ export function HeroBalanceDisplay({
             variant === "strong"
               ? "text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
               : variant === "quiet"
-                ? "font-data text-[clamp(1.35rem,1.8vw,1.95rem)] font-normal tracking-[-0.02em]"
+                ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"
                 : "text-[26px] font-normal tracking-[-0.015em] sm:text-[28px] md:text-[30px]",
           )}
         >

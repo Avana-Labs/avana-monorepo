@@ -8,10 +8,11 @@ import { getTokenIconMeta } from "@/app/lib/token-icons"
 /**
  * Shared-element morphs between a list and a detail page.
  *
- * The row (or card) a user presses "arms" itself: its token icons and title take a view-transition
- * name tied to the destination path. The detail page's hero, and the hero-first loading state that
- * paints before it, carry the same names. On navigation the browser flies the small icons and
- * title up into the hero; on the way back the hero shrinks into the same row.
+ * The row (or card) a user presses "arms" itself: its token icons, title and headline figure take a
+ * view-transition name tied to the destination path. The detail page's hero, and the hero-first
+ * loading state that paints before it, carry the same names. On navigation the browser flies them
+ * up into the hero; on the way back the hero shrinks into the same row. Nothing else morphs: the
+ * chart and the action panel stay put and simply appear (the Uniswap pattern).
  *
  * Only the pressed instance carries the names, so an asset that appears twice on a page (a featured
  * card and a table row, a desktop and a phone layout) never puts two elements under one name.
@@ -51,8 +52,6 @@ export type MorphTarget = {
   icons: MorphIcon[]
   /** The row's headline figure (TVL / deposits), shown in the hero's balance line. */
   figure?: string
-  /** A sparkline the card draws, stretched into the hero chart frame while the chart loads. */
-  series?: readonly number[]
 }
 
 type Armed = MorphTarget & { key: string; instance: string }
@@ -150,17 +149,14 @@ export function useMorphSource(target: MorphTarget) {
   return { on, morphKey: key, handlers }
 }
 
-export type MorphPartName = "surface" | "icon" | "icon-2" | "title" | "figure" | "chart" | "panel"
+export type MorphPartName = "icon" | "icon-2" | "title" | "figure"
 
-/** The CSS class each part animates with (globals.css): images scale, text swaps crisp, boxes stretch. */
+/** The CSS class each part animates with (globals.css): images scale, text swaps crisp. */
 const PART_CLASS: Record<MorphPartName, string> = {
-  surface: "morph-surface",
   icon: "morph",
   "icon-2": "morph",
   title: "morph-text",
   figure: "morph-figure",
-  chart: "morph-chart",
-  panel: "morph-panel",
 }
 
 /**
@@ -188,23 +184,6 @@ export function MorphPart({
 /** The detail page's own morph key: its path. */
 export function useHereMorphKey(): string {
   return morphKey(usePathname() ?? "")
-}
-
-/** A sparkline drawn edge to edge in its box (featured cards and the hero-first chart frame). */
-export function MorphSparkline({ values, className }: { values: readonly number[]; className?: string }) {
-  const finite = values.filter((value) => Number.isFinite(value))
-  if (finite.length < 2) return null
-  const min = Math.min(...finite)
-  const span = Math.max(...finite) - min || 1
-  const step = 100 / (finite.length - 1)
-  const d = finite
-    .map((value, index) => `${index === 0 ? "M" : "L"}${(index * step).toFixed(2)},${(100 - ((value - min) / span) * 90 - 5).toFixed(2)}`)
-    .join(" ")
-  return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={className} aria-hidden>
-      <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinecap="round" />
-    </svg>
-  )
 }
 
 /** `useMorphSource` for rows rendered inline in a list's `map`. */

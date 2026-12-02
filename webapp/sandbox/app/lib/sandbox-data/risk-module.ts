@@ -4,8 +4,9 @@
  *
  * Labels, descriptions, value formats and Low / Moderate / High thresholds follow
  * services/convex `lib/riskModule.ts` (that module reads Convex tables, so it is not bundled here).
- * Figures the snapshot does not carry (pool TVL, band headroom, keepers, cap use) are simulated
- * deterministically per market.
+ * Capacity used is Total Pledged over the market's Deposit capacity, and the pool TVL is the pool whose 24h fees
+ * earn the market's one fee APR. Figures the snapshot does not carry (price gap, band headroom, keepers) are
+ * simulated deterministically per market.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -101,9 +102,39 @@ function debtLiquidity(snapshot: any): Factor {
   return factor("debtLiquidity", "Debt reserve utilization", up(u, THRESHOLDS.debtLiquidity), pctShort(u))
 }
 
-function capacity(slug: string): { pct: number; factor: Factor } {
-  const used = 28 + unit(slug, "cap") * 46
-  return { pct: used, factor: factor("capacityUsed", "Capacity used", up(used, THRESHOLDS.capacityUsed), pctShort(used)) }
+/** A capacity label ("$781.0M", "$25K", "1,200,000") in USD; null when it is not a figure. */
+export function parseUsdLabel(label: unknown): number | null {
+  if (typeof label !== "string") return null
+  const match = label.replace(/[$,\s]/g, "").match(/^(-?\d+(?:\.\d+)?)([KMB])?$/i)
+  if (!match) return null
+  const scale = { K: 1e3, M: 1e6, B: 1e9 }[(match[2] ?? "").toUpperCase() as "K" | "M" | "B"] ?? 1
+  const value = Number(match[1]) * scale
+  return Number.isFinite(value) ? value : null
+}
+
+/** The market's Deposit capacity in USD, from its Protocol Parameters; null when not listed. */
+export function depositCapacityUsd(riskParameters: any): number | null {
+  const rows: any[] = Array.isArray(riskParameters) ? riskParameters : (riskParameters?.parameters ?? [])
+  const row = rows.find((parameter) => parameter?.id === "depositCapacity" || parameter?.id === "supplyCap")
+  const value = parseUsdLabel(row?.value)
+  return value != null && value > 0 ? value : null
+}
+
+/** Deposit capacity used: Total Pledged (supplied) over the market's Deposit capacity. */
+function capacityUsedPct(snapshot: any, capacityUsd: number | null): number | null {
+  if (capacityUsd == null) return null
+  return (num(snapshot.suppliedUsd ?? snapshot.tvlUsd) / capacityUsd) * 100
+}
+
+function capacity(snapshot: any, capacityUsd: number | null): { pct: number | null; factor: Factor } {
+  const used = capacityUsedPct(snapshot, capacityUsd)
+  return {
+    pct: used,
+    factor:
+      used == null
+        ? factor("capacityUsed", "Capacity used", null, null)
+        : factor("capacityUsed", "Capacity used", up(used, THRESHOLDS.capacityUsed), pctShort(used)),
+  }
 }
 
 function keepers(slug: string): Factor {
@@ -113,16 +144,28 @@ function keepers(slug: string): Factor {
 
 const deficit = () => factor("reportedDeficit", "Reported deficit", "low", "None", { translateValue: true })
 
-/** The venue pool's TVL: the pledged LP is a share of the pool. */
-function poolTvlUsd(snapshot: any): number {
-  return num(snapshot.tvlUsd) * (2.2 + unit(snapshot.slug, "poolTvl") * 2.6)
+/** The market's one fee APR (24h): the figure the Borrow table and the Trending cards show. */
+export function sandboxFeeApr24hPct(snapshot: any): number {
+  return num(snapshot.supplyApyPct)
 }
 
-export function sandboxPoolFactors(snapshot: any): Factor[] {
+/**
+ * The venue pool's TVL: the pool whose 24h swap fees, annualized, earn the market's fee APR. The pledged LP is a
+ * share of that pool, so the TVL never reads below Total Pledged.
+ */
+export function sandboxPoolTvlUsd(snapshot: any): number {
+  const pledged = num(snapshot.suppliedUsd ?? snapshot.tvlUsd)
+  const fees = num(snapshot.feesUsd)
+  const apr = sandboxFeeApr24hPct(snapshot)
+  const fromFees = fees > 0 && apr > 0 ? (fees * 365) / (apr / 100) : 0
+  return Math.max(pledged, fromFees)
+}
+
+export function sandboxPoolFactors(snapshot: any, capacityUsd: number | null = null): Factor[] {
   const slug = String(snapshot.slug)
   const gap = (unit(slug, "gap") - 0.5) * 0.8
   const room = 6 + unit(slug, "band") * 34
-  const tvl = poolTvlUsd(snapshot)
+  const tvl = sandboxPoolTvlUsd(snapshot)
   const debt = num(snapshot.borrowedUsd)
   const ratio = debt > 0 ? tvl / debt : 0
   return [
@@ -141,49 +184,62 @@ export function sandboxPoolFactors(snapshot: any): Factor[] {
         )
       : factor("liquidationDepth", "Liquidation depth", "low", "No debt", { translateValue: true }),
     debtLiquidity(snapshot),
-    capacity(slug).factor,
+    capacity(snapshot, capacityUsd).factor,
     keepers(slug),
     deficit(),
   ]
 }
 
-export function sandboxAssetFactors(snapshot: any): Factor[] {
+export function sandboxAssetFactors(snapshot: any, capacityUsd: number | null = null): Factor[] {
   const slug = String(snapshot.slug)
-  return [premium(snapshot), debtLiquidity(snapshot), capacity(slug).factor, keepers(slug), deficit()]
+  return [premium(snapshot), debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, keepers(slug), deficit()]
 }
 
-export function sandboxLendFactors(snapshot: any): Factor[] {
-  return [debtLiquidity(snapshot), capacity(String(snapshot.slug)).factor, deficit()]
+export function sandboxLendFactors(snapshot: any, capacityUsd: number | null = null): Factor[] {
+  return [debtLiquidity(snapshot), capacity(snapshot, capacityUsd).factor, deficit()]
 }
 
 /** `getBorrowPoolDetail.keyStats` (webapp `PoolKeyStatsSource`). */
-export function sandboxPoolKeyStats(snapshot: any) {
-  const tvl = poolTvlUsd(snapshot)
-  const fees = num(snapshot.feesUsd)
+export function sandboxPoolKeyStats(snapshot: any, capacityUsd: number | null = null) {
   return {
-    poolTvlUsd: tvl,
-    feeApr24hPct: fees > 0 && tvl > 0 ? ((fees * 365) / tvl) * 100 : num(snapshot.supplyApyPct),
+    poolTvlUsd: sandboxPoolTvlUsd(snapshot),
+    feeApr24hPct: sandboxFeeApr24hPct(snapshot),
     pledgedUsd: num(snapshot.suppliedUsd ?? snapshot.tvlUsd),
     borrowedUsd: num(snapshot.borrowedUsd),
-    capacityUsedPct: capacity(String(snapshot.slug)).pct,
+    capacityUsedPct: capacityUsedPct(snapshot, capacityUsd),
     uncapped: false,
   }
 }
 
-/** Adds the Risk Module rows (and a pool's Key Statistics) to a snapshot detail read. */
-export function withSandboxRiskModule(key: string, value: any, snapshotOf: (value: any) => any): any {
+/**
+ * Adds the Risk Module rows (and a pool's Key Statistics) to a snapshot detail read. `riskParametersOf` gives the
+ * market's Protocol Parameters, whose Deposit capacity the capacity figures divide by.
+ */
+export function withSandboxRiskModule(
+  key: string,
+  value: any,
+  snapshotOf: (value: any) => any,
+  riskParametersOf: (value: any) => any = (v) => v?.riskParameters,
+): any {
   if (!value || typeof value !== "object") return value
   const snapshot = snapshotOf(value)
   if (!snapshot?.slug) return value
   const scope = snapshot.scope as string
+  const capacityUsd = depositCapacityUsd(riskParametersOf(value))
   const factors =
-    scope === "pool" ? sandboxPoolFactors(snapshot) : scope === "asset" ? sandboxAssetFactors(snapshot) : scope === "lend" ? sandboxLendFactors(snapshot) : null
+    scope === "pool"
+      ? sandboxPoolFactors(snapshot, capacityUsd)
+      : scope === "asset"
+        ? sandboxAssetFactors(snapshot, capacityUsd)
+        : scope === "lend"
+          ? sandboxLendFactors(snapshot, capacityUsd)
+          : null
   if (!factors) return value
   if (key.startsWith("detailHydration.")) {
     return {
       ...value,
       ...(value.risk ? { risk: { ...value.risk, factors } } : {}),
-      ...(scope === "pool" ? { keyStats: sandboxPoolKeyStats(snapshot) } : {}),
+      ...(scope === "pool" ? { keyStats: sandboxPoolKeyStats(snapshot, capacityUsd) } : {}),
     }
   }
   return { ...value, factors }

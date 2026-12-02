@@ -26,10 +26,14 @@ export function UmbrellaOverview() {
   const display = (value: string) => (showAmounts ? value : "••••")
   return (
     <section>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-6">
         <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] md:text-[24px]">
           {t("Umbrella Overview")}
         </h2>
+        {/* The overview sums every reserve; the reserve card below shows one reserve at a time. */}
+        <p className="mt-2 text-[14px] text-muted-foreground">
+          {t("Totals across all {count} reserves").replace("{count}", String(available.length))}
+        </p>
       </div>
       <div className="rounded-radius-md bg-card px-4 py-4">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -60,7 +64,7 @@ export function UmbrellaOverview() {
                       "{pct}",
                       formatPercent((staked / target) * 100).replace(/%$/, ""),
                     )
-                  : "–",
+                  : "—",
               )}
             </div>
             <div className="mt-2 text-[14px] font-medium leading-5 text-muted-foreground">
@@ -70,8 +74,20 @@ export function UmbrellaOverview() {
             </div>
           </div>
           <div className="text-left sm:text-right">
-            <div className="text-[18px] font-semibold tracking-[-0.04em] text-warning">
-              {display(formatCompactUsd(deficit))} {t("recorded deficit")}
+            <div className="text-[13px] text-muted-foreground">{t("Recorded deficit, all reserves")}</div>
+            <div
+              className={cn(
+                "mt-1 text-[18px] font-semibold tracking-[-0.04em]",
+                deficit > 0 ? "text-warning" : "text-foreground",
+              )}
+            >
+              {display(formatCompactUsd(deficit))}
+            </div>
+            {/* The total is the sum of each reserve's recorded deficit, listed here so it can be checked. */}
+            <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
+              {available
+                .map((entry) => `${entry.market!.symbol} ${display(formatCompactUsd(usd(entry, entry.market!.deficit)))}`)
+                .join(" · ")}
             </div>
             <div className="mt-2 text-[14px] font-medium leading-5 text-muted-foreground">
               {display(formatCompactUsd(pending))} {t("pending settlement")}
@@ -106,7 +122,7 @@ export function UmbrellaRiskMetrics({ entry }: { entry: UmbrellaEntry }) {
           "Amount paid first for the eligible Spokes from the funded escrow, in the liquidation that records a loss.",
         ],
         [
-          "Recorded deficit",
+          t("{symbol} reserve deficit").replace("{symbol}", market.symbol),
           formatCompactUsd(usd(entry, market.deficit)),
           "Unpaid debt recorded on Aave's Hub for the eligible Spokes.",
         ],
@@ -163,10 +179,10 @@ export function UmbrellaSurfaceDetails({
       "",
     ],
     [
-      "Recorded deficit",
+      t("{symbol} reserve deficit").replace("{symbol}", market.symbol),
       formatCompactUsd(usd(entry, market.deficit)),
       "Deficit recorded on Aave's Hub for the eligible Spokes.",
-      "text-danger",
+      market.deficit > 0n ? "text-danger" : "",
     ],
     [
       "Pending settlement",
@@ -224,9 +240,11 @@ export function UmbrellaSurfaceDetails({
       <div className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4 lg:gap-x-8">
         {metrics.map(([label, value, help, tone]) => (
           <article key={label} className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[14px] leading-snug text-muted-foreground">
+            <span className="block text-[14px] leading-snug text-muted-foreground">
               {t(label)}
-              <ActionMetricHelp text={t(help)} topic={t(label)} />
+              <span className="ml-1.5 inline-flex align-[-2px]">
+                <ActionMetricHelp text={t(help)} topic={t(label)} />
+              </span>
             </span>
             <span
               className={cn(
@@ -239,25 +257,6 @@ export function UmbrellaSurfaceDetails({
           </article>
         ))}
       </div>
-      <details className="mt-6 text-[13px] text-muted-foreground">
-        <summary className="cursor-pointer">{t("Covered contracts")}</summary>
-        <dl className="mt-3 space-y-3 break-all">
-          <div>
-            <dt>Hub</dt>
-            <dd className="mt-1 font-mono text-xs">{entry.deployments[0].hub}</dd>
-          </div>
-          {entry.deployments.map((deployment) => (
-            <div key={deployment.spoke}>
-              <dt>{t("Eligible Spoke")}</dt>
-              <dd className="mt-1 font-mono text-xs">{deployment.spoke}</dd>
-            </div>
-          ))}
-          <div>
-            <dt>{t("Stake token")}</dt>
-            <dd className="mt-1 font-mono text-xs">{entry.deployments[0].stakeToken}</dd>
-          </div>
-        </dl>
-      </details>
     </section>
   )
 }

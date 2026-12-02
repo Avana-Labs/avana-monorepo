@@ -169,34 +169,23 @@ export async function fetchLoopMarketDetail(slug: string): Promise<LoopMarketDet
   }
 }
 
-const SANDBOX_FEATURED_DAYS = 30
-
 /**
- * Sandbox: each Featured card's line from the Sandbox's own daily APY history for that market (its last
- * 30 days), scaled so the line ends at the card's Net APY. A market without history keeps its flat seed.
+ * Sandbox: each Featured card draws one of the Lend Featured cards' reference lines (in turn), ending at the card's
+ * Net APY, over the last 24 hours, as the Lend Featured carousel did.
  */
 async function withSandboxFeaturedHistory(featured: LoopPageData["featured"]): Promise<LoopPageData["featured"]> {
-  const { sandboxServerQuery } = await import("@/app/lib/sandbox-mode/server-reads")
-  return Promise.all(
-    featured.map(async (card) => {
-      const poolSlug = card.marketId.slice(0, Math.max(0, card.marketId.lastIndexOf("--")))
-      const series = (await sandboxServerQuery("markets:getMultiplyHeroSeries", {
-        slug: poolSlug,
-        metric: "apy",
-        range: "ALL",
-      }).catch(() => null)) as { points?: { t: string; v: number }[] } | null
-      const points = (series?.points ?? []).filter((point) => Number.isFinite(point.v)).slice(-SANDBOX_FEATURED_DAYS)
-      const last = points[points.length - 1]?.v
-      if (points.length < 2 || !last) return card
-      const scale = card.netApyPct / last
-      return {
-        ...card,
-        series: {
-          values: points.map((point) => point.v * scale),
-          timestamps: points.map((point) => Math.floor(Date.parse(point.t) / 1000)),
-          seeded: false,
-        },
-      }
-    }),
-  )
+  const { sandboxFeaturedReferenceSeries } = await import("@/app/lib/sandbox-mode/featured-reference-paths")
+  const end = Math.floor(Date.now() / 1000)
+  return featured.map((card, index) => {
+    const values = sandboxFeaturedReferenceSeries(index, card.netApyPct)
+    const step = 86_400 / Math.max(1, values.length - 1)
+    return {
+      ...card,
+      series: {
+        values,
+        timestamps: values.map((_, point) => Math.round(end - (values.length - 1 - point) * step)),
+        seeded: false,
+      },
+    }
+  })
 }

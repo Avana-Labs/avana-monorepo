@@ -74,6 +74,11 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
+  if (pathPrefix(pathname, "/sandbox/transactions")) {
+    // A Sandbox receipt: the swap session's own records back the engine's stored transactions.
+    return { ...IDLE, walletSession: true, swapTransactions: true }
+  }
+
   if (pathPrefix(pathname, "/dashboard")) {
     // Consolidated portfolio surface: hydrate the Borrow/Lend sessions plus the rewards remote.
     // Borrow markets too: without the live LP price the Borrow tab valued collateral at the

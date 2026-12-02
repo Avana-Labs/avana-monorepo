@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { UmbrellaEntry } from "@/app/lib/umbrella/session"
-import { cooldownStatus, cooldownView } from "../cooldown"
+import { cooldownStatus, cooldownView, withdrawableAssets } from "../cooldown"
 
 type Position = NonNullable<UmbrellaEntry["position"]>
 
@@ -9,9 +9,10 @@ const market = { cooldown: 20n * DAY, window: 2n * DAY }
 const end = 1_000n * DAY
 const t = (key: string) => key
 
-function position(chainTime: bigint, cooldownAssets = 50n): Position {
+function position(chainTime: bigint, cooldownAssets = 50n, maxWithdraw = cooldownAssets): Position {
   return {
     cooldownAssets,
+    maxWithdraw,
     chainTime,
     cooldown: { amount: cooldownAssets, endOfCooldown: Number(end), withdrawalWindow: Number(2n * DAY) },
   } as Position
@@ -28,12 +29,24 @@ describe("cooldownStatus", () => {
   })
 })
 
+describe("withdrawableAssets", () => {
+  it("counts only stake inside an open unstake window", () => {
+    expect(withdrawableAssets(undefined)).toBe(0n)
+    expect(withdrawableAssets(position(end - 9n * DAY, 50n, 200n))).toBe(0n)
+    expect(withdrawableAssets(position(end + DAY, 50n, 200n))).toBe(50n)
+    expect(withdrawableAssets(position(end + DAY, 50n, 20n))).toBe(20n)
+    expect(withdrawableAssets(position(end + 3n * DAY, 50n, 200n))).toBe(0n)
+  })
+})
+
 describe("cooldownView", () => {
   it("shows the configured durations and offers a cooldown before one starts", () => {
     expect(cooldownView(t, market)).toMatchObject({
       status: "idle",
       label: "Not started",
+      cooldownLabel: "Cooldown period",
       cooldown: "20d 0h",
+      windowLabel: "Unstake window",
       window: "2d 0h",
       action: "cooldown",
       actionLabel: "Start cooldown",
@@ -44,7 +57,9 @@ describe("cooldownView", () => {
     expect(cooldownView(t, market, position(end - 3n * DAY - 3_600n))).toMatchObject({
       status: "cooling",
       label: "In cooldown",
+      cooldownLabel: "Cooldown ends in",
       cooldown: "3d 1h",
+      windowLabel: "Unstake window",
       window: "2d 0h",
       actionLabel: "Unstake",
     })
@@ -53,8 +68,9 @@ describe("cooldownView", () => {
   it("counts down the open unstake window", () => {
     expect(cooldownView(t, market, position(end + DAY))).toMatchObject({
       status: "ready",
-      label: "Withdrawal ready",
+      label: "Ready to unstake",
       cooldown: "Ready",
+      windowLabel: "Window closes in",
       window: "1d 0h",
       action: "unstake",
       actionLabel: "Unstake",

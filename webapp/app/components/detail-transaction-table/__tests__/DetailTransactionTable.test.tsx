@@ -59,7 +59,7 @@ describe("DetailTransactionTable", () => {
     )
     expect(screen.getByText("For")).toBeInTheDocument()
     expect(screen.getByText("USD")).toBeInTheDocument()
-    expect(screen.getByText("1,200 USDC")).toBeInTheDocument()
+    expect(screen.getByText("1,200.00 USDC")).toBeInTheDocument()
     expect(screen.getByText("$1.2K")).toBeInTheDocument()
     expect(screen.getAllByRole("img", { name: "USDC" }).length).toBeGreaterThanOrEqual(1)
   })
@@ -110,23 +110,23 @@ describe("DetailTransactionTable", () => {
 
     // Page 1: first 10 rows.
     expect(screen.getByLabelText("Transactions pagination")).toBeInTheDocument()
-    expect(screen.getByText("0 USDC")).toBeInTheDocument()
-    expect(screen.queryByText("10 USDC")).not.toBeInTheDocument()
+    expect(screen.getByText("0.00 USDC")).toBeInTheDocument()
+    expect(screen.queryByText("10.00 USDC")).not.toBeInTheDocument()
     expect(screen.getByLabelText("Previous page")).toBeDisabled()
 
     // Page 2.
     fireEvent.click(screen.getByLabelText("Next page"))
-    expect(screen.getByText("10 USDC")).toBeInTheDocument()
-    expect(screen.queryByText("0 USDC")).not.toBeInTheDocument()
+    expect(screen.getByText("10.00 USDC")).toBeInTheDocument()
+    expect(screen.queryByText("0.00 USDC")).not.toBeInTheDocument()
     expect(screen.getByLabelText("Previous page")).not.toBeDisabled()
 
     // Page 3: last 3 rows, Next disabled.
     fireEvent.click(screen.getByLabelText("Next page"))
-    expect(screen.getByText("22 USDC")).toBeInTheDocument()
+    expect(screen.getByText("22.00 USDC")).toBeInTheDocument()
     expect(screen.getByLabelText("Next page")).toBeDisabled()
 
     // Back to page 2.
     fireEvent.click(screen.getByLabelText("Previous page"))
-    expect(screen.getByText("10 USDC")).toBeInTheDocument()
+    expect(screen.getByText("10.00 USDC")).toBeInTheDocument()
   })
 })

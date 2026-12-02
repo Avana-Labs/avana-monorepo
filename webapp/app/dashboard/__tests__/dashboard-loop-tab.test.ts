@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
-import { buildLoopBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
+import { buildDashboardLoopRows, loopBalanceRow } from "@/app/dashboard/dashboard-loop-tab"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 
 function market(id: string, debtSymbol: string, reserveId: string): LoopMarket {
@@ -54,23 +53,12 @@ describe("Dashboard Loop tab rows", () => {
     )
     expect(rows.map((row) => row.market.id)).toEqual(["usdc-usdt-gho"])
   })
-})
 
-describe("Loop Balance metrics", () => {
-  it("counts a shared account's debt once and shows the lowest health factor", () => {
-    const metrics = buildLoopBalanceMetrics([
-      { accountKey: "1:1", collateralValueUsd: 2000, debtValueUsd: 1000, healthFactor: 1.5, netApyPct: 10 },
-      { accountKey: "1:1", collateralValueUsd: 1000, debtValueUsd: 1000, healthFactor: 1.5, netApyPct: 10 },
-      { accountKey: "x", collateralValueUsd: 1000, debtValueUsd: 500, healthFactor: 1.2, netApyPct: 20 },
-    ])
-    expect(metrics.collateralValueUsd).toBe(4000)
-    expect(metrics.totalBorrowedUsd).toBe(1500)
-    expect(metrics.netValueUsd).toBe(2500)
-    expect(metrics.leverage).toBeCloseTo(1.6)
-    expect(metrics.healthFactor).toBe(1.2)
-  })
-
-  it("has no leverage, health factor or APY without positions", () => {
-    expect(buildLoopBalanceMetrics([])).toMatchObject({ leverage: null, healthFactor: null, netApyPct: null })
+  it("groups NFTs of a shared account and carries the Sandbox opening time into the balance row", () => {
+    const [shared] = buildDashboardLoopRows([position({ sharesAccount: true })], markets)
+    expect(loopBalanceRow(shared).accountKey).toBe("1:1")
+    const [sandbox] = buildDashboardLoopRows([position({ openedAtMs: 1_000 })], markets)
+    expect(loopBalanceRow(sandbox)).toMatchObject({ accountKey: "loop:1:1:a", openedAtMs: 1_000 })
+    expect(loopBalanceRow(shared)).not.toHaveProperty("openedAtMs")
   })
 })

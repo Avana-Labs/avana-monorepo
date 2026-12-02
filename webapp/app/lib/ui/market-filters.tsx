@@ -13,10 +13,12 @@ import {
   ASSET_TABS,
   CHAIN_OPTIONS,
   EMPTY_MARKET_FILTERS,
+  SANDBOX_CHAINS,
   activeFilterCount,
   facetCounts,
   type AssetOption,
   type AssetTabId,
+  type ChainId,
   type FacetId,
   type FilterOption,
   type FilterableItem,
@@ -493,6 +495,8 @@ export type MarketFiltersBarProps = {
   search: string
   onSearchChange: (value: string) => void
   searchPlaceholder: string
+  /** Shown beside the search on wide screens (the page's "How it works"). */
+  trailing?: ReactNode
   className?: string
 }
 
@@ -511,6 +515,7 @@ export function MarketFiltersBar({
   search,
   onSearchChange,
   searchPlaceholder,
+  trailing,
   className,
 }: MarketFiltersBarProps) {
   const { t } = useTranslation()
@@ -528,13 +533,19 @@ export function MarketFiltersBar({
   )
 
   // Each network mode lists its own chain: a chain mode its network (Ethereum Sepolia, Base Sepolia,
-  // Anvil); Sandbox its catalog's chain (Ethereum).
+  // Anvil); Sandbox its catalog's chains (Ethereum, Base and Solana).
   const networkMode = useNetworkMode()
   const modeChain = networkMode ? (networkModeFor(networkMode).chainKey ?? "ethereum") : null
-  const enabled = modeChain ? [modeChain] : enabledChainKeys()
+  const enabled: readonly ChainId[] =
+    networkMode === "sandbox" ? SANDBOX_CHAINS : modeChain ? [modeChain] : enabledChainKeys()
   const chainOptions = CHAIN_OPTIONS.filter((chain) => enabled.includes(chain.id)).map((chain) => ({
     ...chain,
-    label: networkMode && networkMode !== "sandbox" ? networkModeFor(networkMode).label : networkMode === "sandbox" ? chain.label : walletChainName(chain.id),
+    label:
+      networkMode && networkMode !== "sandbox"
+        ? networkModeFor(networkMode).label
+        : networkMode === "sandbox" || chain.id === "solana"
+          ? chain.label
+          : walletChainName(chain.id),
   }))
   const selectedChains = chainOptions.filter((chain) => value.chains.includes(chain.id))
   const pillLabel = (facet: Exclude<FacetId, "chains">) => {
@@ -626,12 +637,15 @@ export function MarketFiltersBar({
       >
         {pills}
       </div>
-      <PageSearch
-        value={search}
-        onChange={onSearchChange}
-        placeholder={searchPlaceholder}
-        className="order-first w-full lg:order-none lg:w-[260px] lg:shrink-0 xl:w-[300px]"
-      />
+      <div className="order-first flex w-full items-center gap-2 lg:order-none lg:w-auto lg:shrink-0">
+        {trailing}
+        <PageSearch
+          value={search}
+          onChange={onSearchChange}
+          placeholder={searchPlaceholder}
+          className="w-full lg:w-[260px] xl:w-[300px]"
+        />
+      </div>
     </div>
   )
 }

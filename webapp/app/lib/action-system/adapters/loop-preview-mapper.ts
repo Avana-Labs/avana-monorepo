@@ -195,7 +195,24 @@ function riskOf(
   if (messages.warnings.length > 0) {
     return { level: "warning", title: t("Review leverage carefully"), message: messages.warnings[0]! }
   }
+  if (loopLowersNetApy(preview)) {
+    return {
+      level: "warning",
+      title: t("Looping lowers your Net APY"),
+      message: t("Borrow cost exceeds yield — leverage is reducing your return, not increasing it."),
+    }
+  }
   return null
+}
+
+/**
+ * True when the projected Net APY is below the unlevered one (1x earns the swap-fee APR alone): the borrow APR is
+ * above the fee APR, so every step of leverage lowers the return.
+ */
+export function loopLowersNetApy(preview: LoopTransactionPreview) {
+  if (!(preview.after.debtValueUsd > 0)) return false
+  const unlevered = preview.rates.swapFeeApr
+  return Number.isFinite(preview.after.netApy) && Number.isFinite(unlevered) && preview.after.netApy < unlevered - 1e-9
 }
 
 /**

@@ -123,7 +123,17 @@ function PoolNftPicker({
   )
 }
 
+/** The sidebar's state when the wallet has nothing in this pool for the tab's action. */
+function PoolEmptyAction({ label }: { label: string }) {
+  return (
+    <div className="flex h-14 w-full items-center justify-center rounded-radius-xl bg-field-bottom text-[16px] text-muted-foreground">
+      {label}
+    </div>
+  )
+}
+
 function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: Props & { embedActions?: boolean }) {
+  const { t } = useTranslation()
   const [tab, setTab] = React.useState<SidebarTab>("pledge")
   const session = useBorrowSessionContextOptional()
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail, bandSlugs)
@@ -138,6 +148,10 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
       ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }]
       : POOL_TAB_ITEMS
   const closeHref = `/borrow/markets/${detail.id}`
+  // Remove and Claim act on this pool's pledged collateral only: without one, say so instead of opening another
+  // pool's position.
+  const account = authedWallet ? session?.state.accounts[authedWallet] : null
+  const hasPledge = (account?.collateralPositions ?? []).some((position) => band.bands.includes(position.marketId))
 
   const pool = React.useMemo(
     () =>
@@ -174,7 +188,9 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
         ) : null}
 
         {tab === "remove" ? (
-          embedActions ? (
+          !hasPledge ? (
+            <PoolEmptyAction label={t("Nothing to withdraw")} />
+          ) : embedActions ? (
             <ResponsiveBorrowAction key={pool.id} kind="remove" market={pool.id} closeHref={closeHref} sidebar lpPairSymbols={lpPairSymbols} />
           ) : (
             <ActionPageLaunchCta product="borrow" kind="remove" market={pool.id} returnTo={closeHref} />
@@ -182,7 +198,9 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
         ) : null}
 
         {tab === "claim" ? (
-          embedActions ? (
+          !hasPledge ? (
+            <PoolEmptyAction label={t("Nothing to claim")} />
+          ) : embedActions ? (
             <ResponsiveBorrowAction key={pool.id} kind="claim" market={pool.id} closeHref={closeHref} sidebar />
           ) : (
             <ActionPageLaunchCta product="borrow" kind="claim" market={pool.id} returnTo={closeHref} />

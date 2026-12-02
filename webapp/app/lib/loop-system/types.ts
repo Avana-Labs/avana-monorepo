@@ -94,8 +94,13 @@ export type LoopMarket = {
   swapFeeApr: number
   /** Donations to the pool over the last 24 h (USD): one-off, shown apart. */
   donations24hUsd: number
-  /** Net recurring APY at the maximum leverage: swap fees on the looped value minus borrow interest (0..1). */
+  /**
+   * The headline Net APY (0..1): swap fees on the looped value minus borrow interest, at `targetLeverage`
+   * (`loopHeadline`). Never below the swap-fee APR.
+   */
   netApyAtMax: number
+  /** The leverage `netApyAtMax` is quoted at: the target health factor's, or 1 when levering does not pay. */
+  targetLeverage?: number
   tvlUsd: number
   /** What the debt reserve can still lend (USD); null while services/convex does not report it. */
   availableLiquidityUsd: number | null
@@ -214,6 +219,10 @@ export type LoopPosition = {
   debtReserveIds: string[]
   /** Whether the account holds other NFTs in the market (its debt is then shared). */
   sharesAccount: boolean
+  /** When the loop was opened (ms); only the Sandbox engine records it. */
+  openedAtMs?: number
+  /** Collateral-token price (USD) at which the loop is liquidated; only the Sandbox engine computes it. */
+  liquidationPriceUsd?: number | null
 }
 
 /** Market-level cash flow on the detail page, recurring rates only plus one-off events listed apart. */

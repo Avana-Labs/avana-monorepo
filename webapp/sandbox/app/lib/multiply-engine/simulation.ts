@@ -238,6 +238,50 @@ export function simulateMultiply(params: {
   }
 }
 
+/**
+ * Raise an open position's multiplier on its own equity: the equity (in collateral tokens) is looped
+ * afresh to the target and replaces the position, so nothing new is deposited. The target must be
+ * above the position's current multiplier; every other check is the multiply simulation's own.
+ */
+export function simulateReleverage(params: {
+  market: MultiplyMarketRecord
+  position: MultiplyPosition
+  selectedMultiplier: number
+  collateralPriceOverrideUsd?: number
+  collateralPriceStale?: boolean
+}): MultiplySimulation {
+  const { market, position, selectedMultiplier, collateralPriceOverrideUsd, collateralPriceStale } = params
+  const collateralPriceUsd =
+    collateralPriceOverrideUsd != null && Number.isFinite(collateralPriceOverrideUsd) && collateralPriceOverrideUsd > 0
+      ? collateralPriceOverrideUsd
+      : market.collateralAsset.priceUsd
+  const repriced = revalueMultiplyPosition(position, market, collateralPriceUsd)
+  const equityUsd = Math.max(0, repriced.collateralValueUsd - repriced.debtValueUsd)
+  const simulation = simulateMultiply({
+    market,
+    collateralAmount: equityUsd / collateralPriceUsd,
+    selectedMultiplier,
+    collateralPriceOverrideUsd: collateralPriceUsd,
+    collateralPriceStale,
+  })
+  const errors =
+    selectedMultiplier > repriced.multiplier + 1e-9
+      ? simulation.validation.errors
+      : ["Multiplier must be above the current multiplier.", ...simulation.validation.errors]
+  return {
+    ...simulation,
+    before: {
+      collateralValueUsd: repriced.collateralValueUsd,
+      debtValueUsd: repriced.debtValueUsd,
+      ltv: repriced.ltv,
+      healthFactor: repriced.healthFactor,
+      multiplier: repriced.multiplier,
+      liquidationPrice: repriced.liquidationPrice,
+    },
+    validation: { ...simulation.validation, allowed: errors.length === 0, errors },
+  }
+}
+
 export function simulateDeleverage(params: {
   market: MultiplyMarketRecord
   position: MultiplyPosition

@@ -29,9 +29,9 @@ describe("resolveLoopMarketMaxLeverage", () => {
     expect(resolveLoopMarketMaxLeverage(Number.NaN)).toBe(LOOP_ACTION_MAX_LEVERAGE)
   })
 
-  it("documents that the loop slider ceiling is 9.99 with 0.01 steps, not the per-market public max", () => {
+  it("documents that the loop slider ceiling is the 10x maximum with 0.01 steps, not the per-market public max", () => {
     expect(LOOP_ACTION_MAX_LEVERAGE).toBe(10)
-    expect(LOOP_ACTION_SLIDER_MAX).toBe(9.99)
+    expect(LOOP_ACTION_SLIDER_MAX).toBe(10)
     expect(LOOP_ACTION_SLIDER_STEP).toBe(0.01)
     expect(resolveLoopMarketMaxLeverage(1.8)).toBeLessThan(LOOP_ACTION_SLIDER_MAX)
   })

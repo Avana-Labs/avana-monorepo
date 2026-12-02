@@ -20,7 +20,8 @@ export function useTablePagination<T>(items: T[], pageSize: number = TABLE_PAGE_
   }, [page, pageCount])
   const start = safePage * pageSize
   const pageItems = React.useMemo(() => items.slice(start, start + pageSize), [items, start, pageSize])
-  return { page: safePage, pageCount, pageItems, setPage }
+  // pageStart: the 0-based list position of the page's first item (for a `#` column).
+  return { page: safePage, pageCount, pageItems, pageStart: start, setPage }
 }
 
 const BUTTON_CLASS =

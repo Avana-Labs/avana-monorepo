@@ -8,13 +8,13 @@
  *   amountUsd   = inputAmount × inputPriceUsd
  *   gross       = amountUsd / outputPriceUsd
  *   fee         = gross × feeBps/10_000
- *   impact      = tiered by amountUsd (0.08 / 0.35 / 1.5 / 5 %) × multiplier
+ *   impact      = tiered by amountUsd (0.02 / 0.05 / 0.15 / 0.5 %) × multiplier, about a deep CoW batch
  *   estOutput   = max(0, gross − fee − gross×impact/100)
  *   minOutput   = estOutput × (1 − slippageBps/10_000)
  */
 
 export const SWAP_FEE_BPS = 30
-export const SWAP_PROVIDER = "Avana mock router"
+export const SWAP_PROVIDER = "CoW Protocol"
 export const SWAP_CHAIN_ID = 1
 export const SWAP_QUOTE_TTL_MS = 120_000
 export const SWAP_NETWORK_FEE_USD = 0.24
@@ -61,10 +61,10 @@ export function isSwapPairRoutable(inputAssetId: string, outputAssetId: string):
 }
 
 export function swapPriceImpactPct(amountUsd: number, multiplier = 1): number {
-  if (amountUsd <= 100) return 0.08 * multiplier
-  if (amountUsd <= 1_000) return 0.35 * multiplier
-  if (amountUsd <= 10_000) return 1.5 * multiplier
-  return 5 * multiplier
+  if (amountUsd <= 1_000) return 0.02 * multiplier
+  if (amountUsd <= 10_000) return 0.05 * multiplier
+  if (amountUsd <= 100_000) return 0.15 * multiplier
+  return 0.5 * multiplier
 }
 
 export type SwapQuoteMathInput = {

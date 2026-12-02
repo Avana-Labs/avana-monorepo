@@ -15,7 +15,7 @@ import type { UmbrellaDeployment } from "@/app/lib/umbrella/deployment"
 import { SANDBOX_WALLET_ADDRESS } from "./identity"
 
 /**
- * Umbrella on Sandbox pages: the Sandbox's Umbrella markets (GHO, USDC, USDT, WETH) and the
+ * Umbrella on Sandbox pages: the Sandbox's Umbrella markets (GHO, USDC, USDT) and the
  * simulated wallet's stakes, cooldowns and rewards, handed to the app's Umbrella screens in the
  * shape they read from the chain. Stake, cooldown, unstake and claim run on the Sandbox engine.
  */
@@ -64,6 +64,12 @@ function entryOf(session: any, marketId: string, index: number, nowSeconds: bigi
   const end = tranche ? BigInt(Math.floor(tranche.endsAt / 1000)) : 0n
   const walletTokens = session.walletBalances?.[marketId] ?? 0
   const staked = position?.amount ?? 0
+  // Like the stake token's `maxWithdraw`: only stake in a tranche whose unstake window is open can be withdrawn.
+  const nowMs = Number(nowSeconds) * 1000
+  const withdrawableUsd = (position?.tranches ?? [])
+    .filter((entry: any) => nowMs >= entry.endsAt && nowMs < entry.windowEndsAt)
+    .reduce((sum: number, entry: any) => sum + (entry.amountUsd ?? 0), 0)
+  const withdrawable = Math.min(staked, price > 0 ? withdrawableUsd / price : withdrawableUsd)
   return {
     id: marketId,
     deployments: [deployment],
@@ -90,7 +96,7 @@ function entryOf(session: any, marketId: string, index: number, nowSeconds: bigi
       balance: units(walletTokens),
       shares: units(staked),
       maxDeposit: units(walletTokens),
-      maxWithdraw: units(staked),
+      maxWithdraw: units(withdrawable),
       staked: units(staked),
       cooldownAssets: units(position?.cooldownAmount ?? 0),
       idle: 0n,

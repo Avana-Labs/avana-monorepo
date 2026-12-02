@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 import { enabledChainKeys, defaultChainKey, type ChainKey } from "@/app/lib/chains"
-import { currentNetworkMode } from "@/app/lib/network-mode/client"
+import { currentNetworkMode, onNetworkModeChange } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 /**
@@ -51,7 +51,12 @@ export function setActiveChainKey(key: ChainKey) {
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  return () => listeners.delete(listener)
+  // A network switch lands in place: a chain mode's chain view changes with it.
+  const offMode = onNetworkModeChange(listener)
+  return () => {
+    listeners.delete(listener)
+    offMode()
+  }
 }
 
 export function useActiveChainKey(): ChainKey {

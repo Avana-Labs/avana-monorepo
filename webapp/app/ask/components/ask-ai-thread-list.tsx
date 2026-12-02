@@ -241,7 +241,11 @@ export function AskAIThreadList({
             used={quota.used}
             limit={quota.limit}
             unit="messages"
-            resetsIn={new Date(quota.resetsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+            resetsIn={new Date(quota.resetsAt).toLocaleTimeString([], {
+              hour: "numeric",
+              minute: "2-digit",
+              timeZoneName: "short",
+            })}
             upgradeLabel="Need Help?"
             onUpgrade={() => {
               triggerPageLoading()

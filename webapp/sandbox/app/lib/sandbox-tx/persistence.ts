@@ -16,6 +16,8 @@ type RecordTransactionArgs = {
   intentId: string
   product: "borrow" | "lend" | "multiply"
   kind: string
+  /** Omitted for a success (the server's default). */
+  status?: "failed" | "pending"
   marketSlug?: string
   assetId?: string
   requestedAmountUsd6: string
@@ -127,6 +129,9 @@ export function multiplyResultToRecordArgs(result: MultiplySandboxActionResult, 
     intentId: item.intentId,
     product: "multiply",
     kind: item.kind,
+    // A rejected action is recorded as failed: without the status the server books it as a success
+    // and the receipt reports a loop that never opened.
+    ...(item.status === "failed" || item.status === "pending" ? { status: item.status } : {}),
     marketSlug,
     requestedAmountUsd6: Math.round(amountUsd * 1_000_000).toString(),
     executedAmountUsd6: Math.round(amountUsd * 1_000_000).toString(),

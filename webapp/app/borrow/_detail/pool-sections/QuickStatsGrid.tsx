@@ -9,7 +9,7 @@ import type { QuickStatsProduct } from "@/app/lib/detail-page/live-quick-stats"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatTokenPrice } from "@/app/lib/prices/format"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { formatPairRate } from "@/app/lib/borrow-detail/formatters"
+import { humanPairRate } from "@/app/lib/borrow-detail/formatters"
 import { cn } from "@/lib/utils"
 
 type QuickStatLike = {
@@ -144,14 +144,20 @@ export function QuickStatsGrid(props: Props) {
   const [baseSymbol, quoteSymbol] = props.pricePair ?? []
   const basePrice = baseSymbol ? priceFor(baseSymbol) : undefined
   const quotePrice = quoteSymbol ? priceFor(quoteSymbol) : undefined
-  const pairRate =
-    basePrice !== undefined && quotePrice !== undefined && quotePrice > 0 ? basePrice / quotePrice : undefined
+  // The pair price as people quote it: one unit of the dearer token in the cheaper one ("1 WBTC = 89,000.00 USDC").
+  const pair = React.useMemo(
+    () =>
+      baseSymbol && quoteSymbol && basePrice !== undefined && quotePrice !== undefined
+        ? humanPairRate(basePrice, quotePrice, baseSymbol, quoteSymbol)
+        : null,
+    [basePrice, baseSymbol, quotePrice, quoteSymbol],
+  )
   const quickStats = React.useMemo(() => {
-    if (baseSymbol && quoteSymbol && pairRate !== undefined && basePrice !== undefined) {
-      const value = `${formatPairRate(pairRate)} ${quoteSymbol}`
+    if (pair) {
+      const value = pair.label
       const tooltip =
-        `1 ${baseSymbol} = ${formatPairRate(pairRate)} ${quoteSymbol} (${formatPrice(basePrice)}) — the pair spot rate, ` +
-        `P(${baseSymbol}) ÷ P(${quoteSymbol}) from the oracle, with the USD value of ${baseSymbol} shown in parentheses.`
+        `${pair.label} (${formatPrice(pair.baseUsd)}) — the pair spot rate, ` +
+        `P(${pair.base}) ÷ P(${pair.quote}) from the oracle, with the USD value of ${pair.base} shown in parentheses.`
       return props.detail.quickStats.map((stat) =>
         stat.id === "price" || stat.id === "oraclePrice" ? { ...stat, value, tooltip } : stat,
       )
@@ -160,7 +166,7 @@ export function QuickStatsGrid(props: Props) {
     return props.detail.quickStats.map((stat) =>
       stat.id === "price" ? { ...stat, value: formatTokenPrice(price) } : stat,
     )
-  }, [basePrice, baseSymbol, formatPrice, pairRate, price, props.detail.quickStats, quoteSymbol])
+  }, [pair, formatPrice, price, props.detail.quickStats])
   const detail = quickStats === props.detail.quickStats ? props.detail : { ...props.detail, quickStats }
 
   // The shared reactive price source keeps detail-page stats aligned with market tables as oracle

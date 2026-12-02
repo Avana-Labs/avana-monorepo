@@ -24,8 +24,8 @@ import { DetailSidebarSession } from "@/app/components/action-page/detail-sideba
 import {
   buildLoopDebtStats,
   buildLoopMarketRates,
+  buildLoopPoolStats,
   buildLoopQuickStats,
-  DEBT_STAT_IDS,
   type LoopMarketDetail,
 } from "@/app/lib/loop-system/detail"
 import { loopAboutDescription } from "@/app/lib/loop-system/content"
@@ -33,7 +33,6 @@ import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { NAV_BACK } from "@/app/components/page-transition"
-import { HereMorph } from "@/app/components/morph"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 
 const RiskSection = dynamic(
@@ -44,6 +43,10 @@ const LoopAnalyticsStack = dynamic(() => import("./loop-analytics-stack").then((
   ssr: false,
   loading: () => <DeferredDetailPlaceholder />,
 })
+
+/** A mobile action-bar button: icon from `sm` up, and a label that may wrap rather than overflow its cell. */
+const MOBILE_ACTION_CLASS =
+  "min-w-0 gap-2.5 whitespace-normal px-2 text-center font-normal leading-tight max-sm:[&_svg]:hidden [&_svg]:size-5"
 
 export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
   const session = useLoopSessionContextOptional()
@@ -62,11 +65,9 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
   )
   const quickStats = React.useMemo(() => buildLoopQuickStats(detail, t, compact), [compact, detail, t])
   const marketRates = React.useMemo(() => buildLoopMarketRates(detail, t), [detail, t])
-  // The pool block keeps the pool's own stats; borrow APR and reserve factor are the debt reserve's.
-  const poolStats = React.useMemo(
-    () => (detail.pool?.quickStats ?? []).filter((stat) => !DEBT_STAT_IDS.has(stat.id)),
-    [detail.pool?.quickStats],
-  )
+  // The pool block keeps the pool's own stats: fee APRs are in Key Statistics, borrowed and utilization in the debt
+  // asset block.
+  const poolStats = React.useMemo(() => buildLoopPoolStats(detail.pool?.quickStats ?? []), [detail.pool?.quickStats])
   const debtStats = React.useMemo(() => buildLoopDebtStats(detail, t, compact), [compact, detail, t])
 
   React.useEffect(() => {
@@ -107,94 +108,100 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
               </span>
             </nav>
 
-            <HereMorph part="surface">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
-              <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
-                <MarketHeroIdentity detail={detail} className="pb-0" />
-              </div>
-
-              <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-                <MarketHero detail={detail} hideIdentity className="mb-8" />
-
-                <section aria-label={t("Loop")} className="mb-12 space-y-4" data-testid="loop-strip">
-                  <FlatStatsGrid stats={[...marketRates, ...quickStats]} columns={3} />
-                </section>
-
-                <AboutNewsSection
-                  afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={detail.market.token0.priceUsd} />}
-                  about={about}
-                  aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
-                  compactAboutTitle
-                  newsImageUrl={detail.hero.visuals[0]?.iconUrl ?? detail.hero.visuals[1]?.iconUrl ?? undefined}
-                  newsImageLabel={detail.hero.name}
-                  afterAbout={
-                    <>
-                      {detail.pool ? (
-                        <section aria-label={t("Collateral pool")} className="space-y-6">
-                          <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-                            {t("Collateral pool")}
-                          </h2>
-                          <QuickStatsGrid
-                            detail={{ hero: detail.pool.hero, quickStats: poolStats }}
-                            product="borrow"
-                            pricePair={[detail.market.token0.symbol, detail.market.token1.symbol]}
-                          />
-                        </section>
-                      ) : null}
-                      <section aria-label={t("Debt asset")} className="space-y-6">
-                        <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-                          {t("Debt asset")} · {detail.market.debt.symbol}
-                        </h2>
-                        <FlatStatsGrid stats={debtStats} />
-                      </section>
-                      <CollateralBandsSection
-                        bands={detail.bands}
-                        token0Symbol={detail.market.token0.symbol}
-                        token1Symbol={detail.market.token1.symbol}
-                      />
-                      {detail.pool ? <RiskSection detail={detail.pool} /> : null}
-                    </>
-                  }
-                  className="pt-0"
-                />
-
-                <section aria-label={t("Loop market analytics")} className={detailAnalyticsSectionClass}>
-                  <DeferredDetailContent className={detailAnalyticsStackClass}>
-                    <LoopAnalyticsStack detail={detail} seedRows={seedRows} sessionRows={sessionRows} />
-                  </DeferredDetailContent>
-                </section>
-              </div>
-
-              <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
-                <HereMorph part="panel">
-                  <div>
-                {/* Guests browse on public data: the embedded actions mount their own session, as on Borrow. */}
-                <DetailSidebarSession>
-                  <MarketSidebar detail={detail} />
-                </DetailSidebarSession>
-                  </div>
-                </HereMorph>
-              </aside>
+            <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
+              <MarketHeroIdentity detail={detail} className="pb-0" />
             </div>
-            </HereMorph>
+
+            <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+              <MarketHero detail={detail} hideIdentity className="mb-8" />
+
+              <section aria-label={t("Loop")} className="mb-12 space-y-4" data-testid="loop-strip">
+                <FlatStatsGrid stats={[...marketRates, ...quickStats]} columns={3} />
+              </section>
+
+              <AboutNewsSection
+                afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={detail.market.token0.priceUsd} />}
+                about={about}
+                aboutLinks={{ xUrl: detail.pool?.hero.xUrl }}
+                aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
+                compactAboutTitle
+                newsImageUrl={detail.hero.visuals[0]?.iconUrl ?? detail.hero.visuals[1]?.iconUrl ?? undefined}
+                newsImageLabel={detail.hero.name}
+                afterAbout={
+                  <>
+                    {detail.pool ? (
+                      <section aria-label={t("Collateral pool")} className="space-y-6">
+                        <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+                          {t("Collateral pool")}
+                        </h2>
+                        <QuickStatsGrid
+                          detail={{ hero: detail.pool.hero, quickStats: poolStats }}
+                          product="borrow"
+                          pricePair={[detail.market.token0.symbol, detail.market.token1.symbol]}
+                        />
+                      </section>
+                    ) : null}
+                    <section aria-label={t("Debt asset")} className="space-y-6">
+                      <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+                        {t("Debt asset")} · {detail.market.debt.symbol}
+                      </h2>
+                      <FlatStatsGrid stats={debtStats} />
+                    </section>
+                    <CollateralBandsSection
+                      bands={detail.bands}
+                      token0Symbol={detail.market.token0.symbol}
+                      token1Symbol={detail.market.token1.symbol}
+                    />
+                    {detail.pool ? <RiskSection detail={detail.pool} /> : null}
+                  </>
+                }
+                className="pt-0"
+              />
+
+              <section aria-label={t("Loop market analytics")} className={detailAnalyticsSectionClass}>
+                <DeferredDetailContent className={detailAnalyticsStackClass}>
+                  <LoopAnalyticsStack detail={detail} seedRows={seedRows} sessionRows={sessionRows} />
+                </DeferredDetailContent>
+              </section>
+            </div>
+
+            <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
+              <div>
+              {/* Guests browse on public data: the embedded actions mount their own session, as on Borrow. */}
+              <DetailSidebarSession>
+              <MarketSidebar detail={detail} />
+              </DetailSidebarSession>
+              </div>
+            </aside>
+            </div>
           </DetailPageWidth>
         </div>
       </main>
 
-      <MobileDetailActionBar className="grid grid-cols-2 gap-3">
+      {/* The same three actions as the desktop sidebar (Loop, Deleverage, Close). Phones drop the icons so
+          three labels fit side by side. */}
+      <MobileDetailActionBar className="grid grid-cols-3 gap-2 sm:gap-3">
         <Link
           href={actionPagePath("loop", "loop", { market: marketId, return: `/loop/markets/${marketId}` })}
-          className={primaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
+          className={primaryCtaClass({ size: "compact", className: MOBILE_ACTION_CLASS })}
         >
           <ActionIcon label="Loop" />
           {t("Loop")}
         </Link>
         <Link
           href={actionPagePath("loop", "deleverage", { market: marketId, return: `/loop/markets/${marketId}` })}
-          className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
+          className={secondaryCtaClass({ size: "compact", className: MOBILE_ACTION_CLASS })}
         >
           <ActionIcon label="Deleverage" />
           {t("Deleverage")}
+        </Link>
+        <Link
+          href={actionPagePath("loop", "close", { market: marketId, return: `/loop/markets/${marketId}` })}
+          className={secondaryCtaClass({ size: "compact", className: MOBILE_ACTION_CLASS })}
+        >
+          <ActionIcon label="Close" />
+          {t("Close")}
         </Link>
       </MobileDetailActionBar>
     </div>

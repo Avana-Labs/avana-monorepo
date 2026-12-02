@@ -284,8 +284,10 @@ async function enrich(key: string, args: Args, value: any): Promise<any> {
   if (RISK_READS.has(key) && value) {
     const scopes: MarketScope[] = key.startsWith("lend.") ? ["lend"] : ["pool", "asset"]
     for (const scope of scopes) {
-      const snapshot = (await loadMarket(scope, args.slug))?.["markets.getMarketSnapshot"]
-      if (snapshot?.slug) return withSandboxRiskModule(key, value, () => snapshot)
+      const market = await loadMarket(scope, args.slug)
+      const snapshot = market?.["markets.getMarketSnapshot"]
+      const riskParameters = market?.[scope === "lend" ? "lend.riskParameters.getRiskParameters" : "borrow.riskParameters.getRiskParameters"]
+      if (snapshot?.slug) return withSandboxRiskModule(key, value, () => snapshot, () => riskParameters)
     }
   }
   return value

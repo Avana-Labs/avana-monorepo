@@ -41,7 +41,7 @@ export function DetailActionTabs<T extends string>({ items, value, onChange, ari
             // Uniswap's Swap/Limit/Buy/Sell: plain text, the active tab on a neutral gray pill. One padding for
             // both states so switching tabs never shifts the row.
             className={cn(
-              "shrink-0 rounded-full px-3 py-2 text-[15px] font-normal leading-5 text-muted-foreground transition-colors hover:text-foreground sm:px-3.5 sm:text-[16px]",
+              "shrink-0 rounded-full px-3 py-2 text-[15px] font-normal leading-5 text-muted-foreground transition-[color] hover:text-foreground sm:px-3.5 sm:text-[16px]",
               active && "bg-field-bottom text-foreground",
             )}
           >

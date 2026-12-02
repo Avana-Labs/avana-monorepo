@@ -13,7 +13,6 @@ import { DetailSidebarSession } from "@/app/components/action-page/detail-sideba
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import {
-  withEngineLiquidationThreshold,
   withGovernanceParameterView,
 } from "@/app/borrow/_detail/lib/governance-parameters"
 import { PoolHero, PoolHeroIdentity, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
@@ -39,7 +38,6 @@ import {
   MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
 import { NAV_BACK } from "@/app/components/page-transition"
-import { HereMorph } from "@/app/components/morph"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 
 const PledgedLiquidityIncrease = dynamic(() =>
@@ -56,6 +54,10 @@ const PoolAnalyticsStack = dynamic(() => import("./pool-analytics-stack").then((
 const UniswapV2PositionActions = dynamic(() =>
   import("@/app/borrow/_detail/sidebars/UniswapV2PositionActions").then((mod) => mod.UniswapV2PositionActions),
 )
+
+/** A mobile action-bar button: icon from `sm` up, and a label that may wrap rather than overflow its cell. */
+const MOBILE_ACTION_CLASS =
+  "min-w-0 gap-2.5 whitespace-normal px-2 text-center font-normal leading-tight max-sm:[&_svg]:hidden [&_svg]:size-5"
 
 type Props = {
   detail: PoolDetail
@@ -81,7 +83,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const [increaseOpen, setIncreaseOpen] = React.useState(false)
   const canIncrease = Boolean(authedWallet && (pledgedPositions.length || increaseOpen))
   const session = useBorrowSessionContextOptional()
-  const about = withEngineLiquidationThreshold(withGovernanceParameterView(detail.about, detail.protocolParameters))
+  const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
   const sessionRows = React.useMemo(
     () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, undefined, "pool", walletAddress),
@@ -106,95 +108,103 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
               <span className="font-normal text-foreground">{detail.hero.name}</span>
             </nav>
 
-            <HereMorph part="surface">
             <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
-              <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
-                <PoolHeroIdentity detail={detail} className="pb-0" />
-              </div>
-
-              <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-                <PoolHero detail={detail} hideIdentity className="mb-12" />
-                {/* Wraps and unwraps real Uniswap v2 LP on chain: not part of the Sandbox. */}
-                {authedWallet && !sandbox ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
-
-                <AboutNewsSection
-                  afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} />}
-                  about={about}
-                  aboutLinks={{ xUrl: detail.hero.xUrl }}
-                  aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
-                  compactAboutTitle
-                  newsImageUrl={detail.hero.visuals[0].iconUrl ?? detail.hero.visuals[1].iconUrl ?? undefined}
-                  newsImageLabel={detail.hero.name}
-                  mediaVariant="icon"
-                  afterAbout={
-                    <>
-                      <section aria-label={t("Key Statistics")} className="space-y-6">
-                        <h2 className="text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
-                          Key Statistics
-                        </h2>
-                        <QuickStatsGrid
-                          detail={
-                            detail.keyStatistics
-                              ? { hero: detail.hero, quickStats: detail.keyStatistics }
-                              : detail
-                          }
-                          product="borrow"
-                          hideRisk
-                          pricePair={[detail.row.visuals[0].symbol, detail.row.visuals[1].symbol]}
-                        />
-                      </section>
-                      <CollateralBandsSection
-                        bands={bands}
-                        token0Symbol={detail.row.visuals[0].symbol}
-                        token1Symbol={detail.row.visuals[1].symbol}
-                      />
-                      <DeferredDetailContent>
-                        <RiskSection detail={detail} />
-                      </DeferredDetailContent>
-                    </>
-                  }
-                  className="pt-0"
-                />
-
-                <section aria-label={t("Pool analytics")} className={detailAnalyticsSectionClass}>
-                  <DeferredDetailContent className={detailAnalyticsStackClass}>
-                    <PoolAnalyticsStack detail={detail} seedRows={seedRows} sessionRows={sessionRows} />
-                  </DeferredDetailContent>
-                </section>
-              </div>
-
-              <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
-                <HereMorph part="panel">
-                  <div>
-                <DetailSidebarSession>
-                  <PoolBorrowSidebar detail={detail} bandSlugs={bandSlugs} />
-                </DetailSidebarSession>
-                  </div>
-                </HereMorph>
-              </aside>
+            <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
+              <PoolHeroIdentity detail={detail} className="pb-0" />
             </div>
-            </HereMorph>
+
+            <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+              <PoolHero detail={detail} hideIdentity className="mb-12" />
+              {/* Wraps and unwraps real Uniswap v2 LP on chain: not part of the Sandbox. */}
+              {authedWallet && !sandbox ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
+
+              <AboutNewsSection
+                afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} />}
+                about={about}
+                aboutLinks={{ xUrl: detail.hero.xUrl }}
+                aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
+                compactAboutTitle
+                newsImageUrl={detail.hero.visuals[0].iconUrl ?? detail.hero.visuals[1].iconUrl ?? undefined}
+                newsImageLabel={detail.hero.name}
+                mediaVariant="icon"
+                afterAbout={
+                  <>
+                    <section aria-label={t("Key Statistics")} className="space-y-6">
+                      <h2 className="text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
+                        Key Statistics
+                      </h2>
+                      <QuickStatsGrid
+                        // The price lives in Oracle Configuration below, so Key Statistics leaves it out.
+                        detail={{
+                          hero: detail.hero,
+                          quickStats: (detail.keyStatistics ?? detail.quickStats).filter((stat) => stat.id !== "price"),
+                        }}
+                        product="borrow"
+                        hideRisk
+                        pricePair={[detail.row.visuals[0].symbol, detail.row.visuals[1].symbol]}
+                      />
+                    </section>
+                    <CollateralBandsSection
+                      bands={bands}
+                      token0Symbol={detail.row.visuals[0].symbol}
+                      token1Symbol={detail.row.visuals[1].symbol}
+                    />
+                    <DeferredDetailContent>
+                      <RiskSection detail={detail} />
+                    </DeferredDetailContent>
+                  </>
+                }
+                className="pt-0"
+              />
+
+              <section aria-label={t("Pool analytics")} className={detailAnalyticsSectionClass}>
+                <DeferredDetailContent className={detailAnalyticsStackClass}>
+                  <PoolAnalyticsStack detail={detail} seedRows={seedRows} sessionRows={sessionRows} />
+                </DeferredDetailContent>
+              </section>
+            </div>
+
+            <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
+              <div>
+              <DetailSidebarSession>
+              <PoolBorrowSidebar detail={detail} bandSlugs={bandSlugs} />
+              </DetailSidebarSession>
+              </div>
+            </aside>
+            </div>
           </DetailPageWidth>
         </div>
       </main>
 
-      <MobileDetailActionBar className={`grid gap-3 ${canIncrease ? "grid-cols-3" : "grid-cols-2"}`}>
+      {/* The same actions as the desktop sidebar (Pledge, Remove, Claim, and Increase when the wallet has a
+          pledged position). Phones drop the icons so three or four labels fit side by side. */}
+      <MobileDetailActionBar className={`grid gap-2 sm:gap-3 ${canIncrease ? "grid-cols-4" : "grid-cols-3"}`}>
         <Link
           href={actionPagePath("borrow", "supply", {
             market: band.bandFor("supply") || detail.id,
             return: `/borrow/markets/${detail.id}`,
           })}
-          className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
+          className={secondaryCtaClass({ size: "compact", className: MOBILE_ACTION_CLASS })}
         >
           <ActionIcon label="Pledge" />
           {t("Pledge")}
+        </Link>
+        <Link
+          href={actionPagePath("borrow", "remove", {
+            market: band.bandFor("remove") || detail.id,
+            return: `/borrow/markets/${detail.id}`,
+          })}
+          className={secondaryCtaClass({ size: "compact", className: MOBILE_ACTION_CLASS })}
+        >
+          <ActionIcon label="Remove" />
+          {t("Remove")}
         </Link>
         <Link
           href={actionPagePath("borrow", "claim", {
             market: band.bandFor("claim") || detail.id,
             return: `/borrow/markets/${detail.id}`,
           })}
-          className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
+          className={secondaryCtaClass({ size: "compact", className: MOBILE_ACTION_CLASS })}
         >
           <ActionIcon label="Claim" />
           {t("Claim")}
@@ -202,7 +212,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
         {authedWallet && canIncrease ? (
           <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
             <DialogTrigger asChild>
-              <button type="button" className={secondaryCtaClass({ size: "compact", className: "font-normal" })}>
+              <button type="button" className={secondaryCtaClass({ size: "compact", className: MOBILE_ACTION_CLASS })}>
                 {t("Increase")}
               </button>
             </DialogTrigger>

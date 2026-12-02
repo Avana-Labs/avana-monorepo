@@ -1,13 +1,12 @@
 "use client"
 
 import { X } from "@/app/components/icons"
-import { useRouter } from "next/navigation"
 import { useEffect, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
-import { NAV_BACK } from "@/app/components/page-transition"
+import { useActionClose } from "@/app/components/action-page/action-close"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { MorphScope } from "@/app/components/morph"
 
@@ -45,8 +44,8 @@ export function ActionPageShell({
   footer,
   className,
 }: ActionPageShellProps) {
-  const router = useRouter()
   const { t } = useTranslation()
+  const closeAction = useActionClose(closeHref, mode === "embedded")
   const showChrome = true
   const showTitleBlock = showChrome && !hideTitle
   const showFlowHeader = showChrome && !hideClose && flowHeaderStage != null
@@ -68,9 +67,7 @@ export function ActionPageShell({
       onClose()
       return
     }
-    if (closeHref) {
-      router.push(closeHref, { transitionTypes: [NAV_BACK] })
-    }
+    closeAction()
   }
 
   return (
@@ -81,7 +78,7 @@ export function ActionPageShell({
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
         mode === "embedded" && density === "sidebar" && "rounded-none border-0 bg-transparent shadow-none",
         mode === "embedded" && density === "home" && "rounded-none border-0 bg-transparent shadow-none",
-        mode === "embedded" && density === "default" && "rounded-radius-md",
+        mode === "embedded" && density === "default" && "rounded-radius-xl",
         className,
       )}
       data-testid="action-page-shell"

@@ -20,7 +20,7 @@ describe("Borrow pool Key Statistics", () => {
       "Fee APR (24h)",
       "Total Pledged",
       "Total Borrowed",
-      "Capacity Used",
+      "Deposit capacity used",
     ])
     expect(stats.slice(1).every((s) => Boolean(s.tooltip))).toBe(true)
     expect(stats.map((s) => s.value)).toEqual(["1.0001 USDC", "$2.4M", "12.35%", "$850.0K", "$310.0K", "42.50%"])
@@ -40,6 +40,11 @@ describe("Borrow pool Key Statistics", () => {
     expect(stats[2].value).toBe("0.00%")
     expect(stats[5].value).toBe("—")
     expect(buildPoolKeyStatistics(undefined, null).slice(1).map((s) => s.value)).toEqual(["—", "—", "—", "—", "—"])
+  })
+
+  it("shows a pledge far below a large cap as <0.01%, not 0.00%", () => {
+    expect(buildPoolKeyStatistics(undefined, { ...source, capacityUsedPct: 0.0009 })[5].value).toBe("<0.01%")
+    expect(buildPoolKeyStatistics(undefined, { ...source, capacityUsedPct: 0 })[5].value).toBe("0.00%")
   })
 
   it("caps the progress bar at 100 %", () => {

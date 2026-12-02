@@ -1,5 +1,6 @@
 "use client"
 
+import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 import { useEffect, useState } from "react"
 import { formatUnits, parseUnits } from "viem"
 import { ActionIcon } from "@/app/components/action-icon"
@@ -132,11 +133,11 @@ export function UmbrellaSidebar({
           ? formatTokenAmount(
               assetAmount(position?.rewards.reduce((sum, reward) => sum + reward.amount, 0n) ?? 0n, decimals),
             )
-          : "–"
+          : "—"
         : input
   const amountLabel =
     tab === "claim"
-      ? position?.rewards.map((reward) => tokenAmount(reward.amount, reward.decimals, reward.symbol)).join(", ") || "–"
+      ? position?.rewards.map((reward) => tokenAmount(reward.amount, reward.decimals, reward.symbol)).join(", ") || "—"
       : tokenAmount(amount, decimals, market.symbol)
   const preview: ActionPreviewUi = {
     allowed,
@@ -153,17 +154,17 @@ export function UmbrellaSidebar({
     balanceLabel: tab === "stake" ? "Wallet balance" : "Staked balance",
     balanceValue: position
       ? tokenAmount(tab === "stake" ? position.balance : position.staked, decimals, market.symbol)
-      : "–",
+      : "—",
     maxAmount: assetAmount(limit, decimals),
     metrics:
       tab === "cooldown" || tab === "unstake"
         ? [
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
-            { id: "cooldown", label: "Cooldown", value: cooldown.cooldown },
-            { id: "withdrawal-window", label: "Unstake window", value: cooldown.window },
+            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown },
+            { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window },
           ]
         : [
-            { id: "cooldown", label: "Cooldown", value: duration(market.cooldown) },
+            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) },
             { id: "withdrawal-window", label: "Unstake window", value: duration(market.window) },
           ],
     // Q-409: 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
@@ -290,7 +291,7 @@ export function UmbrellaSidebar({
               showBalance
               balanceLabel={preview.balanceLabel}
               balanceValue={preview.balanceValue}
-              onMax={() => setInput(formatUnits(limit, decimals))}
+              onMax={() => setInput(maxFillAmount(formatUnits(limit, decimals)))}
               detailsSlot={
                 tab === "cooldown" || tab === "unstake" ? (
                   <div className="space-y-3">
@@ -357,8 +358,8 @@ function CooldownState({ entry }: { entry: UmbrellaEntry }) {
     <div className="space-y-3 rounded-radius-xl bg-field-bottom px-4 py-4" data-testid="umbrella-cooldown-state">
       {[
         [t("Cooldown status"), view.label],
-        [t("Cooldown"), view.cooldown],
-        [t("Unstake window"), view.window],
+        [view.cooldownLabel, view.cooldown],
+        [view.windowLabel, view.window],
       ].map(([label, value]) => (
         <div className="flex items-center justify-between gap-3" key={label}>
           <span className="text-[14px] text-muted-foreground">{label}</span>

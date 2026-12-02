@@ -14,16 +14,18 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
   const fc = useCurrency()
   const { t } = useTranslation()
 
+  // Simple means over every market in the table below (all of it, not only the rows revealed so far): the Net APY
+  // column and the Leverage column.
   const stats = [
-    { label: t("Avg APY at max leverage"), value: `${(metrics.averageMaxApy * 100).toFixed(2)}%`, sensitive: false },
-    { label: t("Avg Max Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false },
+    { label: t("Avg Net APY"), value: `${(metrics.averageMaxApy * 100).toFixed(2)}%`, sensitive: false },
+    { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false },
   ]
 
   return (
     <section className="mb-4">
       <div className="flex w-full items-start justify-between gap-4 pb-4">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[13px] text-muted-foreground">{t("Loop")}</p>
+          <p className="text-[13px] text-muted-foreground">{t("Loop TVL")}</p>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-data text-[17px] font-medium leading-none tracking-normal tabular-nums text-foreground md:text-[18px]">
             {showDollarAmounts ? fc.compact(metrics.totalLiquidityUsd) : HIDDEN}
             <NetworkBadge />

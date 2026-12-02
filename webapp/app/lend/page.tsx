@@ -10,7 +10,7 @@ import { LendClient } from "./lend-client"
 import { PageTransition } from "@/app/components/page-transition"
 
 export const metadata: Metadata = buildSeoMetadata({
-  title: "Lend",
+  title: "Earn",
   description: "Supply assets to the protocol and earn yield.",
   path: "/lend",
   index: true,
@@ -25,7 +25,7 @@ export default async function LendPage() {
       <>
         <SchemaMarkup
           data={buildWebPageSchema({
-            name: "Lend",
+            name: "Earn",
             description: "Supply assets to the protocol and earn yield.",
             url: `${SITE_URL}/lend`,
           })}
@@ -42,7 +42,7 @@ export default async function LendPage() {
       <>
         <SchemaMarkup
           data={buildWebPageSchema({
-            name: "Lend",
+            name: "Earn",
             description: "Supply assets to the protocol and earn yield.",
             url: `${SITE_URL}/lend`,
           })}

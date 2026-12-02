@@ -1,0 +1,113 @@
+"use client"
+
+import { useEffect, useSyncExternalStore } from "react"
+import { X } from "@/app/components/icons"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
+import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
+
+/** The notice's text for a mode, or null for a mode that needs none (the local Anvil chain). */
+export function networkNoticeText(mode: NetworkModeId, t: (key: string) => string): string | null {
+  if (mode === "sandbox") return t("You're in Sandbox. All activity is simulated.")
+  if (mode === "ethereum-sepolia" || mode === "base-sepolia") {
+    return t("You're on {network}. Testnet tokens have no real value.").replace("{network}", networkModeFor(mode).label)
+  }
+  return null
+}
+
+// Whether the notice is showing. It starts shown, so every page load (and the server render) carries it;
+// a network switch that lands shows it again, and its close button or Escape hides it. Only the browser
+// changes this value, so the server always renders the page-load state.
+let noticeVisible = true
+const noticeListeners = new Set<() => void>()
+
+function setNoticeVisible(next: boolean) {
+  if (noticeVisible === next) return
+  noticeVisible = next
+  for (const listener of noticeListeners) listener()
+}
+
+function subscribeNotice(listener: () => void) {
+  noticeListeners.add(listener)
+  return () => {
+    noticeListeners.delete(listener)
+  }
+}
+
+/** Shows the current mode's notice again (a network switch that landed). */
+export function showNetworkNotice() {
+  setNoticeVisible(true)
+}
+
+/** Hides the notice until the next page load or network switch. */
+export function dismissNetworkNotice() {
+  setNoticeVisible(false)
+}
+
+function useNetworkNoticeVisible(): boolean {
+  return useSyncExternalStore(
+    subscribeNotice,
+    () => noticeVisible,
+    () => true,
+  )
+}
+
+/**
+ * "You're in Sandbox. All activity is simulated." / "You're on Ethereum Sepolia. Testnet tokens have
+ * no real value." A slim strip in the page flow under the header, so it takes its own space and never
+ * covers a heading, breadcrumb or button. Its close button (or Escape) dismisses it; a tap elsewhere
+ * does not, since the strip leaving would move the page under that tap.
+ */
+export function NetworkNotice({ mode, onDismiss }: { mode: NetworkModeId; onDismiss: () => void }) {
+  const { t } = useTranslation()
+  const text = networkNoticeText(mode, t)
+
+  useEffect(() => {
+    if (!text) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onDismiss()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onDismiss, text])
+
+  if (!text) return null
+  return (
+    <div
+      data-testid="network-notice"
+      className="border-b border-border bg-muted/50 px-4 py-1.5 sm:px-6 dark:border-white/12"
+    >
+      <div className="mx-auto flex max-w-[1152px] items-center justify-center gap-2">
+        <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
+          {text}
+        </span>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label={t("Dismiss")}
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Where the notice sits: in the site chrome, right under the header. It shows on each page load and stays through a
+ * switch: the strip keeps its place and its text changes to the destination's at once (a short fade), so the page
+ * under it never jumps while the new mode loads.
+ */
+export function NetworkNoticeSlot() {
+  const mode = useNetworkMode()
+  const pending = useNetworkSwitch()
+  const visible = useNetworkNoticeVisible()
+  const shown = pending?.target ?? mode
+  if (!shown || (!visible && !pending)) return null
+  return (
+    <div key={shown} className="network-notice-swap">
+      <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} />
+    </div>
+  )
+}

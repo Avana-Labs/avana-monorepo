@@ -21,32 +21,119 @@ type Props = { detail: { risk: RiskAssessment } }
 /** Breakdown rows the Risk Module rows replace: the premium itself is the `collateralRiskPremium` row. */
 const PREMIUM_ROW_IDS = new Set(["collateralRisk"])
 
-function FactorRow({ factor }: { factor: RiskModuleFactor }) {
-  const { t } = useTranslation()
-  const value = factor.value == null ? "—" : factor.translateValue ? t(factor.value) : factor.value
+/**
+ * One Risk Module row: name, level pill and value; pressing it opens the row's explanation. The market
+ * checks and the premium components share it, since any row's level can change as the asset matures.
+ */
+function RiskRow({
+  id,
+  label,
+  description,
+  pill,
+  badge,
+  value,
+  open,
+  onToggle,
+  details,
+}: {
+  id: string
+  label: string
+  description: string
+  /** Extra content shown under the explanation when the row is open (the premium's components, the checks). */
+  details?: React.ReactNode
+  pill: React.ReactNode
+  badge?: React.ReactNode
+  value: React.ReactNode
+  open: boolean
+  onToggle: () => void
+}) {
   return (
     <li
-      data-factor={factor.id}
-      className="flex items-center justify-between gap-4 rounded-radius-md border border-border/70 bg-background/45 px-4 py-3"
+      data-risk-row={id}
+      className="rounded-radius-md border border-border/70 bg-background/45 transition-colors hover:border-border hover:bg-hover/40"
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="inline-flex min-w-0 items-center gap-1 text-[15px] font-normal tracking-[-0.02em] text-muted-foreground">
-          <span className="truncate">{t(factor.label)}</span>
-          <ActionMetricHelp text={factor.description} topic={factor.label} />
-        </span>
-        {factor.level ? (
-          <RiskLevelPill level={factor.level} size="sm" />
-        ) : (
-          <span className="inline-flex h-5 items-center rounded-xs bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
-            {t("Not measured")}
-          </span>
-        )}
-        {factor.ratesBorrow ? (
-          <span className="inline-flex h-5 items-center rounded-xs border border-border px-1.5 text-[11px] text-muted-foreground">
-            {t("Sets borrow rate")}
-          </span>
-        ) : null}
-      </div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex w-full items-start justify-between gap-4 px-4 py-3 text-left"
+      >
+        <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "truncate text-[15px] font-normal tracking-[-0.02em] transition-colors",
+                open ? "text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {label}
+            </span>
+            {pill}
+            {badge}
+          </div>
+          {open && description ? (
+            <SectionCardCopy className="mt-2 max-w-[560px] text-[13px] leading-5">{description}</SectionCardCopy>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {value}
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 14 14"
+            aria-hidden
+            className={cn("text-muted-foreground transition-transform", open && "rotate-180")}
+          >
+            <path d="M3 5 L7 9 L11 5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+      </button>
+      {open && details ? <div className="px-4 pb-3">{details}</div> : null}
+    </li>
+  )
+}
+
+const LEVEL_RANK: Record<string, number> = { low: 0, moderate: 1, elevated: 2, high: 3 }
+
+/** The highest level among rows (unmeasured rows ignored); null when none is measured. */
+function worstLevel<T extends { level: RiskModuleFactor["level"] }>(rows: readonly T[]) {
+  let worst: NonNullable<RiskModuleFactor["level"]> | null = null
+  for (const row of rows) {
+    if (row.level && (worst == null || (LEVEL_RANK[row.level] ?? 0) > (LEVEL_RANK[worst] ?? 0))) worst = row.level
+  }
+  return worst
+}
+
+const PREMIUM_HELP =
+  "The extra borrow rate this collateral adds. 100 bps (basis points) = 1%. The components below add up to it."
+const SCORE_HELP =
+  "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate."
+
+/**
+ * The premium's components restated to add up to the headline premium: rounding the components one by one can
+ * leave them a few bps off (+0.50% listed under a +0.52% headline). The difference goes to the largest component.
+ * Unchanged without a total, or when the gap is larger than rounding could explain.
+ */
+export function reconcileBreakdown<T extends { bps: number }>(items: readonly T[], totalBps: number | null): T[] {
+  if (totalBps == null || items.length === 0 || !Number.isFinite(totalBps)) return [...items]
+  const sum = items.reduce((acc, item) => acc + item.bps, 0)
+  const gap = Math.round((totalBps - sum) * 100) / 100
+  if (gap === 0 || Math.abs(gap) > items.length) return [...items]
+  let largest = 0
+  items.forEach((item, index) => {
+    if (Math.abs(item.bps) > Math.abs(items[largest]!.bps)) largest = index
+  })
+  return items.map((item, index) => (index === largest ? { ...item, bps: item.bps + gap } : item))
+}
+
+/** A compact sub-row inside an open Risk Module row: name, level and value on one line. */
+function RiskSubRow({ label, level, value }: { label: string; level: React.ReactNode; value: React.ReactNode }) {
+  return (
+    <li className="flex items-center justify-between gap-3 border-t border-border/60 py-2 first:border-t-0">
+      <span className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+        <span className="truncate">{label}</span>
+        {level}
+      </span>
       <span className="shrink-0 font-data text-[13px] tabular-nums text-foreground">{value}</span>
     </li>
   )
@@ -72,15 +159,27 @@ export function RiskSection({ detail }: Props) {
 
   const factors = risk.factors ?? []
   const hasFactors = factors.length > 0
-  // Listed risk text stays as accordion rows; the premium row is replaced by the Risk Module's premium row.
-  const breakdown = hasFactors ? risk.breakdown.filter((item) => !PREMIUM_ROW_IDS.has(item.id)) : risk.breakdown
+  const premiumFactor = factors.find((factor) => factor.ratesBorrow) ?? null
+  const checks = factors.filter((factor) => !factor.ratesBorrow)
+  const checksLevel = worstLevel(checks)
+  const factorValue = (factor: RiskModuleFactor) =>
+    factor.value == null ? "—" : factor.translateValue ? t(factor.value) : factor.value
+  // Listed risk text stays as accordion rows; the premium row is replaced by the Risk Module's premium row. Without
+  // factors the rows are the premium's components, restated so they add up to the headline premium.
+  const breakdown = hasFactors
+    ? risk.breakdown.filter((item) => !PREMIUM_ROW_IDS.has(item.id))
+    : reconcileBreakdown(risk.breakdown, risk.premiumMaxBps == null ? risk.premiumBps : null)
   // A card made only to carry the Risk Module rows has no headline and no premium to show.
   const showPremium = !hasFactors || risk.headline !== ""
+  // The headline level is the worst of the premium's and the market checks', so a "Low" premium never sits next to a
+  // "High" check unexplained; the gauge keeps scoring the premium alone and says so.
+  const headlineLevel =
+    checksLevel && (LEVEL_RANK[checksLevel] ?? 0) > (LEVEL_RANK[risk.level] ?? 0) ? checksLevel : risk.level
 
   return (
     <SectionCard
       title={t("Risk Module")}
-      rightSlot={showPremium ? <RiskLevelPill level={risk.level} size="md" /> : null}
+      rightSlot={showPremium ? <RiskLevelPill level={headlineLevel} size="md" /> : null}
       chrome="plain"
       bodyClassName="p-0"
     >
@@ -98,20 +197,25 @@ export function RiskSection({ detail }: Props) {
                   ({risk.premiumMaxBps != null ? `${risk.premiumBps}–${risk.premiumMaxBps}` : risk.premiumBps} bps
                   {risk.premiumBasis === "baseRate" ? ` ${t("of the base rate")}` : ""})
                 </SectionCardSupportingLabel>
+                <ActionMetricHelp text={PREMIUM_HELP} topic="Collateral risk premium" />
               </div>
-              {risk.premiumBasis === "baseRate" ? (
+              {/* The premium row below already carries the name; the headline only names it when there is no row. */}
+              {risk.premiumBasis === "baseRate" && !premiumFactor ? (
                 <SectionCardSupportingLabel className="mt-1 block text-[12px]">
                   {t("Collateral risk premium")}
                 </SectionCardSupportingLabel>
               ) : null}
             </div>
             <div className="flex flex-col items-center">
-              <RiskGauge
-                score={risk.score}
-                level={risk.level}
-                label={t("{level} risk").replace("{level}", t(riskLevelLabel(risk.level)))}
-                size={140}
-              />
+              <div className="flex items-start gap-1">
+                <RiskGauge
+                  score={risk.score}
+                  level={risk.level}
+                  label={t("{level} risk").replace("{level}", t(riskLevelLabel(risk.level)))}
+                  size={140}
+                />
+                <ActionMetricHelp text={SCORE_HELP} topic="Risk score" />
+              </div>
               {risk.lastReviewed ? (
                 <SectionCardSupportingLabel className="mt-1 text-[11px]">
                   {t("Last reviewed {date}").replace("{date}", risk.lastReviewed)}
@@ -121,99 +225,103 @@ export function RiskSection({ detail }: Props) {
           </div>
         ) : null}
 
-        {risk.metrics.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-            {risk.metrics.map((metric) => (
-              <div key={metric.id} className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{t(metric.label)}</dt>
-                <dd className="mt-0.5 text-sm tabular-nums">{metric.value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
 
         {hasFactors ? (
-          <div className="space-y-2">
-            <ul className="space-y-2" aria-label={t("Risk Module checks")}>
-              {factors.map((factor) => (
-                <FactorRow key={factor.id} factor={factor} />
-              ))}
-            </ul>
-            <SectionCardCopy className="text-[12px] leading-5">
-              {t("Only the collateral risk premium changes the borrow rate. The other rows are checks on the market.")}
-            </SectionCardCopy>
-          </div>
-        ) : null}
-
-        {breakdown.length > 0 ? (
-          <div>
-            <ul className="space-y-2">
-              {breakdown.map((item) => {
-                const open = expanded.has(item.id)
-                const relatedMetric = metricByLabel[item.label.toLowerCase()]
-                return (
-                  <li
-                    key={item.id}
-                    className="rounded-radius-md border border-border/70 bg-background/45 transition-colors hover:border-border hover:bg-hover/40"
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => toggle(item.id)}
-                      className="flex w-full items-start justify-between gap-4 px-4 py-3 text-left"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span
-                            className={cn(
-                              "truncate text-[15px] font-normal tracking-[-0.02em] transition-colors",
-                              open ? "text-foreground" : "text-muted-foreground",
-                            )}
-                          >
-                            {t(item.label)}
-                          </span>
-                          <RiskLevelPill level={item.level} size="sm" />
-                        </div>
-                        {open ? (
-                          <SectionCardCopy className="mt-2 max-w-[560px] text-[13px] leading-5">
-                            {t(item.description)}
-                          </SectionCardCopy>
-                        ) : null}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {relatedMetric ? (
-                          <span className="hidden font-data text-[12px] tabular-nums text-muted-foreground sm:inline">
-                            {relatedMetric}
-                          </span>
-                        ) : null}
-                        <DeltaPill value={item.bps / 100} format="percent" digits={2} hideZero={false} />
-                        <svg
-                          width="12"
-                          height="12"
-                          viewBox="0 0 14 14"
-                          aria-hidden
-                          className={
-                            open
-                              ? "rotate-180 text-muted-foreground transition-transform"
-                              : "text-muted-foreground transition-transform"
-                          }
-                        >
-                          <path
-                            d="M3 5 L7 9 L11 5"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth={1.5}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      </div>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
+          // Two rows: the premium (what sets the borrow rate), opening to its components, and the market
+          // checks, summarised by their worst level and opening to each check.
+          <ul className="space-y-2" aria-label={t("Risk Module checks")}>
+            {premiumFactor ? (
+              <RiskRow
+                id={premiumFactor.id}
+                label={t(premiumFactor.label)}
+                description={t(premiumFactor.description)}
+                pill={premiumFactor.level ? <RiskLevelPill level={premiumFactor.level} size="sm" /> : null}
+                value={
+                  <span className="font-data text-[13px] tabular-nums text-foreground">
+                    {factorValue(premiumFactor)}
+                  </span>
+                }
+                open={expanded.has(premiumFactor.id)}
+                onToggle={() => toggle(premiumFactor.id)}
+                details={
+                  breakdown.length > 0 ? (
+                    <ul aria-label={t("Premium components")}>
+                      {breakdown.map((item) => (
+                        <RiskSubRow
+                          key={item.id}
+                          label={t(item.label)}
+                          level={<RiskLevelPill level={item.level} size="sm" />}
+                          value={<DeltaPill value={item.bps / 100} format="percent" digits={2} hideZero={false} />}
+                        />
+                      ))}
+                    </ul>
+                  ) : null
+                }
+              />
+            ) : null}
+            {checks.length > 0 ? (
+              <RiskRow
+                id="marketChecks"
+                label={t("Market checks")}
+                description={t("Checks on the market's oracle, liquidity, capacity and keepers. They do not change the borrow rate.")}
+                pill={checksLevel ? <RiskLevelPill level={checksLevel} size="sm" /> : null}
+                value={
+                  <span className="text-[13px] text-muted-foreground">
+                    {checks.length === 1 ? t("1 check") : t("{count} checks").replace("{count}", String(checks.length))}
+                  </span>
+                }
+                open={expanded.has("marketChecks")}
+                onToggle={() => toggle("marketChecks")}
+                details={
+                  <ul aria-label={t("Market checks")}>
+                    {checks.map((factor) => (
+                      <RiskSubRow
+                        key={factor.id}
+                        label={t(factor.label)}
+                        level={
+                          factor.level ? (
+                            <RiskLevelPill level={factor.level} size="sm" />
+                          ) : (
+                            <span className="inline-flex h-5 items-center rounded-xs bg-muted px-1.5 text-[11px] font-medium text-muted-foreground">
+                              {t("Not measured")}
+                            </span>
+                          )
+                        }
+                        value={factorValue(factor)}
+                      />
+                    ))}
+                  </ul>
+                }
+              />
+            ) : null}
+          </ul>
+        ) : breakdown.length > 0 ? (
+          <ul className="space-y-2">
+            {breakdown.map((item) => {
+              const relatedMetric = metricByLabel[item.label.toLowerCase()]
+              return (
+                <RiskRow
+                  key={item.id}
+                  id={item.id}
+                  label={t(item.label)}
+                  description={t(item.description)}
+                  pill={<RiskLevelPill level={item.level} size="sm" />}
+                  value={
+                    <>
+                      {relatedMetric ? (
+                        <span className="hidden font-data text-[12px] tabular-nums text-muted-foreground sm:inline">
+                          {relatedMetric}
+                        </span>
+                      ) : null}
+                      <DeltaPill value={item.bps / 100} format="percent" digits={2} hideZero={false} />
+                    </>
+                  }
+                  open={expanded.has(item.id)}
+                  onToggle={() => toggle(item.id)}
+                />
+              )
+            })}
+          </ul>
         ) : null}
       </div>
     </SectionCard>

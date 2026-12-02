@@ -64,7 +64,7 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
       subtitle: `${market.asset.name} (${market.asset.symbol}) is a single-asset supply market on Avana.`,
       chain: chainLabel(market.chainId || undefined),
       category: isStable ? "stable" : "crypto",
-      venue: "Avana Lend",
+      venue: "Avana Earn",
     },
     quickStats,
     utilizationPct: ref.utilizationPct,

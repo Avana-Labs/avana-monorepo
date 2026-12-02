@@ -4,8 +4,16 @@ import { useMemo, useState } from "react"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { formatTokenAmount } from "@/app/lib/format"
-import { TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
+import { formatDetailTokenAmount } from "@/app/lib/detail-page/transaction-display"
+import { SortHeaderButton } from "@/app/components/market-table-primitives"
+import {
+  TABLE_HEADER_ROW,
+  TABLE_INDEX_BODY,
+  TABLE_INDEX_COL,
+  TABLE_INDEX_HEADER,
+  tableAriaSort,
+} from "@/app/lib/ui/table-row-hover"
+import { cn } from "@/lib/utils"
 
 /** One holder in a market: an address and its aggregated position. */
 export type TopHolder = {
@@ -62,8 +70,10 @@ function ago(seconds: number, nowMs: number): string {
   return unit(Math.round(diff / (30 * 86_400)), "month")
 }
 
-function amountLabel(amount: number): string {
-  return formatTokenAmount(amount)
+/** The same precision as the Activity table's amounts ("163.10 DAI", "54.13 DAI"). */
+function amountLabel(amount: number, valueUsd: number): string {
+  // The holder's own value gives the token's price, so every row of the token shows the same decimals.
+  return formatDetailTokenAmount(amount, amount > 0 ? valueUsd / amount : undefined)
 }
 
 /**
@@ -97,7 +107,7 @@ export function TopHoldersSection({
     () => [...holders].sort((a, b) => (ascending ? a.valueUsd - b.valueUsd : b.valueUsd - a.valueUsd)),
     [ascending, holders],
   )
-  const { page, pageCount, pageItems: rows, setPage } = useTablePagination(sorted)
+  const { page, pageCount, pageItems: rows, pageStart, setPage } = useTablePagination(sorted)
 
   return (
     <section aria-label={t(copy.title)} className="space-y-6" data-testid={`top-holders-${variant}`}>
@@ -113,36 +123,38 @@ export function TopHoldersSection({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-0 text-[14px]">
             <colgroup>
-              <col className="w-[22%]" />
-              <col className="w-[30%]" />
-              <col className="w-[28%]" />
+              <col className={TABLE_INDEX_COL} />
+              <col className="w-[18%]" />
+              <col className="w-[27%]" />
+              <col className="w-[27%]" />
               <col className="w-[20%]" />
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
-                <th className="pl-5 text-left">{t("Holder")}</th>
-                <th className="text-left" aria-sort={ascending ? "ascending" : "descending"}>
-                  <button
-                    type="button"
+                <th className={TABLE_INDEX_HEADER}>#</th>
+                <th className="px-3 max-sm:rounded-l-lg max-sm:pl-5">{t("Holder")}</th>
+                <th aria-sort={tableAriaSort(true, ascending ? "asc" : "desc")}>
+                  <SortHeaderButton
+                    label={t(copy.share)}
+                    active
+                    direction={ascending ? "asc" : "desc"}
                     onClick={() => setAscending((value) => !value)}
-                    className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
-                  >
-                    {t(copy.share)}
-                    <span aria-hidden className="text-[11px]">
-                      {ascending ? "↑" : "↓"}
-                    </span>
-                  </button>
+                  />
                 </th>
-                <th className="text-left">{t(copy.amount)}</th>
-                <th className="pr-5 text-left">{t("Latest activity")}</th>
+                <th>{t(copy.amount)}</th>
+                <th className="pr-5">{t("Latest activity")}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((holder) => {
+              {rows.map((holder, index) => {
                 const share = total > 0 ? (holder.valueUsd / total) * 100 : 0
                 return (
                   <tr key={holder.address} className="h-12 border-b border-border">
-                    <td className="border-b border-border pl-5 font-data text-foreground" title={holder.address}>
+                    <td className={cn(TABLE_INDEX_BODY, "border-b border-border text-[14px]")}>{pageStart + index + 1}</td>
+                    <td
+                      className="border-b border-border px-3 font-data text-foreground max-sm:pl-5"
+                      title={holder.address}
+                    >
                       {shortAddress(holder.address)}
                     </td>
                     <td className="border-b border-border">
@@ -155,7 +167,7 @@ export function TopHoldersSection({
                     </td>
                     <td className="border-b border-border">
                       <span className="font-data tabular-nums text-foreground">
-                        {holder.amount != null && symbol ? `${amountLabel(holder.amount)} ${symbol}` : compact(holder.valueUsd)}
+                        {holder.amount != null && symbol ? `${amountLabel(holder.amount, holder.valueUsd)} ${symbol}` : compact(holder.valueUsd)}
                       </span>
                       {holder.amount != null && symbol ? (
                         <span className="ml-2 font-data tabular-nums text-muted-foreground">{compact(holder.valueUsd)}</span>

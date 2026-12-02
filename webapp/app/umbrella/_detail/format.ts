@@ -6,12 +6,12 @@ import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 
 /** Exact amounts with the active currency's fixed decimals, so neighbouring values align ("$8.40", "$7.88"). */
 export function formatUsd(value: number | null) {
-  if (value === null) return "–"
+  if (value === null) return "—"
   const { currency, rate } = getActiveCurrency()
   return formatExactCurrency(value, currencyContext(currency, rate))
 }
-export const formatCompactUsd = (value: number | null) => (value === null ? "–" : compact(value))
-export const formatPct = (value: number | null) => (value === null ? "–" : formatPercent(value))
+export const formatCompactUsd = (value: number | null) => (value === null ? "—" : compact(value))
+export const formatPct = (value: number | null) => (value === null ? "—" : formatPercent(value))
 export function tokenAmount(value: bigint, decimals: number, symbol: string) {
   return formatTokenAmount(Number(formatUnits(value, decimals)), symbol)
 }

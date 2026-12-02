@@ -62,7 +62,7 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
     { id: "price", label: "Price", value: UNAVAILABLE },
     { id: "available", label: "Available Liquidity", value: formatCompactUsd(row.availableUsd) },
     // The LP's trading-fee APR needs pool-wide in-range liquidity, which no source serves yet.
-    { id: "supplyApy", label: "LP APR", value: pctOrUnavailable(row.aprMin) },
+    { id: "supplyApy", label: "Fee APR (24h)", value: pctOrUnavailable(row.aprMin) },
     { id: "rewardsApy", label: "Rewards APY", value: UNAVAILABLE },
     { id: "borrowApy", label: "Borrow APR", value: UNAVAILABLE },
     { id: "reserveFactor", label: "Reserve Factor", value: UNAVAILABLE },
@@ -144,7 +144,7 @@ export function buildAssetDetail(asset: SpokeBorrowableRecord, chain?: string): 
     historicalUtilization: emptySeries(`${asset.id}:historical-utilization`, "Utilization"),
     allocation: [],
     risk: EMPTY_RISK_ASSESSMENT,
-    about: emptyAbout(""),
+    about: emptyAbout(`${asset.name} (${asset.symbol}) is a Hub asset you can borrow on Avana against approved LP collateral. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime.`),
     faqs: buildAssetFaqs(asset.symbol, asset.name),
     transactions: [],
     row: asset,

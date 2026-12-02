@@ -6,7 +6,8 @@ import type { ReactNode } from "react"
  *
  * Every page wraps its content in this boundary. A navigation that carries the `nav-forward` or
  * `nav-back` type (list → detail, detail → list) slides; every other navigation, including the
- * reveal after a `loading.tsx` skeleton, fades. `default="none"` keeps in-page updates still.
+ * reveal after a `loading.tsx` skeleton, swaps at once, so real data replaces the skeleton in a
+ * single frame (the Uniswap pattern). `default="none"` keeps in-page updates still.
  * Browsers without View Transitions, and reduced motion (globals.css), swap the page at once.
  *
  * `ViewTransition` comes from the React that the App Router bundles. The workspace's own React
@@ -33,8 +34,8 @@ const ViewTransition =
 export const NAV_FORWARD = "nav-forward"
 export const NAV_BACK = "nav-back"
 
-const ENTER = { [NAV_FORWARD]: "nav-forward", [NAV_BACK]: "nav-back", default: "page-fade-in" }
-const EXIT = { [NAV_FORWARD]: "nav-forward", [NAV_BACK]: "nav-back", default: "page-fade-out" }
+const ENTER = { [NAV_FORWARD]: "nav-forward", [NAV_BACK]: "nav-back", default: "none" }
+const EXIT = { [NAV_FORWARD]: "nav-forward", [NAV_BACK]: "nav-back", default: "none" }
 
 export function PageTransition({ children }: { children: ReactNode }) {
   return (

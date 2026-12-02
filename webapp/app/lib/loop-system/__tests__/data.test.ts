@@ -13,7 +13,13 @@ import {
   type ServerLoopMarketDetail,
   type ServerLoopMarketRow,
 } from "@/app/lib/loop-system/data"
-import { buildLoopMarketDetail, buildLoopMarketRates, buildLoopQuickStats } from "@/app/lib/loop-system/detail"
+import {
+  buildLoopMarketDetail,
+  buildLoopMarketRates,
+  buildLoopPoolStats,
+  buildLoopQuickStats,
+  loopFeeModeLabel,
+} from "@/app/lib/loop-system/detail"
 import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
 import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
 
@@ -66,8 +72,10 @@ describe("loop markets from services/convex", () => {
     expect(market.collateralFactor).toBe(0.8)
     expect(market.maxLeverage).toBeCloseTo(5, 9)
     expect(market.minHealthFactor).toBe(LOOP_PROTOCOL_MIN_HEALTH_FACTOR)
-    // Swap fees on 5x the equity minus interest on 4x: 0.08 × 5 − 0.05 × 4.
-    expect(market.netApyAtMax).toBeCloseTo(0.2, 9)
+    // Quoted at the Smart Loop's target health factor 1.10: L = 1 / (1 − 0.8 / 1.1) = 3.667, so swap fees on 3.667x
+    // the equity minus interest on 2.667x: 0.08 × 3.667 − 0.05 × 2.667 = 0.16, above the pool's own 8%.
+    expect(market.targetLeverage).toBeCloseTo(1 / (1 - 0.8 / 1.1), 9)
+    expect(market.netApyAtMax).toBeCloseTo(0.16, 9)
     expect(market.availableLiquidityUsd).toBeNull()
     expect(market.liquidationThreshold).toBeUndefined()
     expect(market.tickLower).toBe(-100)
@@ -280,12 +288,47 @@ describe("loop market detail", () => {
       "7.50%",
       "$12",
     ])
-    expect(buildLoopMarketRates(detail, t).find((stat) => stat.id === "feeType")?.value).toBe("Stable fee (StablePair)")
+    // The fee mode reads as words; without a reported fee the mode stands alone.
+    expect(buildLoopMarketRates(detail, t).find((stat) => stat.id === "feeType")?.value).toBe("Stable fee")
+    expect(loopFeeModeLabel("stable", t, { optimalFeeE6: "100" })).toBe("Stable fee 0.01%")
+    expect(loopFeeModeLabel("volatile", t, { restingSpreadE6: "6000" })).toBe("Volatile fee 0.30%")
+    expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).find((stat) => stat.id === "donations24h")?.label).toBe(
+      "Donations (24h)",
+    )
+  })
+
+  it("keeps the Collateral pool block to the pool's own figures", () => {
+    const stats = buildLoopPoolStats([
+      { id: "price", label: "Price", value: "1.00 GHO" },
+      { id: "available", label: "Available Liquidity", value: "$2.78M" },
+      { id: "totalSupplied", label: "Total Supplied", value: "$9.77M" },
+      { id: "totalBorrowed", label: "Total Borrowed", value: "$6.99M" },
+      { id: "utilization", label: "Utilization", value: "71.55%" },
+      { id: "supplyApy", label: "Supply APY", value: "5.30%" },
+      { id: "rewardsApy", label: "Rewards APY", value: "—" },
+      { id: "borrowApy", label: "Borrow APR", value: "—" },
+    ])
+    expect(stats.map((stat) => stat.id)).toEqual(["price", "available", "totalSupplied"])
+    expect(stats[1]).toMatchObject({ label: "Available to borrow", tooltip: expect.stringContaining("Spoke lends") })
   })
 
   it("fills the static copy with the market", () => {
     const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
     expect(loopAboutDescription(market)).toContain("Loop USDC / USDT levers")
     expect(loopFaqs(market)[0]!.answer).toContain("borrows USDC against your pledged USDC / USDT position")
+  })
+})
+
+describe("loopHeadline", () => {
+  it("never quotes a Loop below the pool's own fee APR", async () => {
+    const { loopHeadline } = await import("../read-model")
+    // Blue-chip at 80% CF and HF 1.20 is 3x: 34.8% fees against GHO 5.31% is 93.8% (design record, worked example).
+    const blue = loopHeadline(0.348, 0.0531, 0.8, "blue-chip", 5)
+    expect(blue.targetLeverage).toBeCloseTo(3, 9)
+    expect(blue.netApy).toBeCloseTo(0.9378, 4)
+    // Fees below the borrow rate: the loop still offers its safe leverage, and its Net APY never reads below the fee APR.
+    const thin = loopHeadline(0.03, 0.0531, 0.85, "blue-chip", 6.67)
+    expect(thin.targetLeverage).toBeCloseTo(1 / (1 - 0.85 / 1.2), 9)
+    expect(thin.netApy).toBe(0.03)
   })
 })

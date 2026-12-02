@@ -65,10 +65,7 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Explorer",
   "Exposure",
   "Exposure · Net APY",
-  // Gross Exposure tile + worst-position "Lowest Position Health" card awaiting the locale backfill.
-  "Gross Exposure",
   "Health Factor",
-  "Lowest Position Health",
   "Help",
   "HF",
   "In cooldown",
@@ -81,7 +78,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Loop",
   "LOOP APY",
   "Loop Positions",
-  "LP APR",
   "LT",
   "LTV",
   "Manage",

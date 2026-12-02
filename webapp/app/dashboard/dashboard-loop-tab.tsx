@@ -1,73 +1,33 @@
 "use client"
 
-import { Fragment, useMemo } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import { TableHeaderHint } from "@/app/components/table-header-hint"
-import { TokenIcon } from "@/app/components/token-icon"
-import { DesktopTableSurface, ScrollableTable } from "@/app/components/market-table-primitives"
+import { useMemo } from "react"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { NAV_FORWARD } from "@/app/components/page-transition"
 import { useAvanaIdentity, useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { formatActionHealthFactor } from "@/app/lib/action-system/formatters"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
-import { useCurrency } from "@/app/lib/currency/use-currency"
-import { formatPercent } from "@/app/lib/format"
-import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
+import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
-import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
-import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { formatSectionCount } from "@/app/lib/ui/section-count"
+import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-balances"
+import { SuppliesHealthFactorCard } from "./borrow-tab/supplies-table"
+import { CurrentLtvCard } from "./borrow-tab/debts-table"
 import {
-  DASHBOARD_TABLE_REFERENCE_PX,
-  TABLE_ACTION_BUTTON,
-  TABLE_BODY_ROW,
-  TABLE_CELL_NUMERIC,
-  TABLE_CELL_PADDING,
-  TABLE_CELL_PADDING_TRAILING,
-  TABLE_CELL_PRIMARY,
-  TABLE_CELL_SECONDARY,
-  TABLE_HEADER_CELL,
-  TABLE_HEADER_ROW,
-  TABLE_ROW_HOVER_BG,
-  TABLE_ROW_HOVER_RIGHT,
-  formatTableHeaderLabel,
-  tableColumnLayout,
-  tableStickyCell,
-} from "@/app/lib/ui/table-row-hover"
-import { cn } from "@/lib/utils"
-import { AccountPositionsLoading } from "./_rewards-components/account-sections-shared"
+  AccountModuleBoundary,
+  AccountPositionsLoading,
+  LoopAvailableMarketsCard,
+  buildLoopAvailableMarketRows,
+} from "./_rewards-components/account-sections-shared"
 import { DashboardLoopBalanceSection } from "./dashboard-metric-section"
-import { buildLoopBalanceMetrics } from "./dashboard-tab-metrics"
+import { buildLoopBalanceMetrics, buildLoopPositionLiveApy, type LoopBalanceRow } from "./dashboard-tab-metrics"
+import { HealthRiskBanner } from "./health-risk-banner"
+import { LoopCollateralTable, type DashboardLoopRow } from "./loop-collateral-table"
 
-const MASK = "••••"
-
-// Four data columns fit the dashboard column; each loop's three actions sit on their own row under
-// it, so nothing scrolls sideways on desktop.
-const LOOP_POSITIONS_LAYOUT = tableColumnLayout(
-  [
-    "identityCompact", // Pair + debt asset
-    "compact", // Collateral + debt
-    "compact", // Leverage + health factor
-    "compact", // Net APY
-  ],
-  { referenceWidth: DASHBOARD_TABLE_REFERENCE_PX },
-)
-const LOOP_COLUMNS = 4
-
-export type DashboardLoopRow = {
-  position: LoopPosition
-  market: LoopMarket
-  /** Net APY at the position's own leverage (percent). */
-  netApyPct: number
-}
+export type { DashboardLoopRow } from "./loop-collateral-table"
 
 /**
  * The wallet's active loops: pledged NFTs in a Loop pool that carry debt, each shown in the Loop market of the debt
@@ -91,31 +51,74 @@ export function buildDashboardLoopRows(
   })
 }
 
-/** The Dashboard's Loop tab: the wallet's Loop Balance and its loops, read from the Loop session. */
+/** The Loop Balance input of a Dashboard loop row. */
+export function loopBalanceRow({ position, netApyPct }: DashboardLoopRow): LoopBalanceRow {
+  return {
+    // NFTs that share an account all report that account's debt.
+    accountKey: position.sharesAccount ? `${position.chainId}:${position.marketId}` : position.id,
+    collateralValueUsd: position.collateralValueUsd,
+    debtValueUsd: position.debtValueUsd,
+    healthFactor: position.healthFactor,
+    netApyPct,
+    ...(position.openedAtMs != null ? { openedAtMs: position.openedAtMs } : {}),
+  }
+}
+
+const NO_SANDBOX_BALANCES: never[] = []
+
+/** The Sandbox engine's Loop-available buckets; empty in the chain modes, which have none. */
+function useLoopAvailableBalances(walletId: string | null | undefined) {
+  // Both are fixed for the page's life (a mode switch navigates), so every render takes the same branch.
+  if (!hasConvexClient || !isSandboxPage()) return NO_SANDBOX_BALANCES
+  return useSandboxLoopAvailableBalances(walletId)
+}
+
+/**
+ * The Dashboard's Loop tab: Loop Balance, Loop Health (lowest position health and LTV), the wallet's loops and what
+ * it can loop, read from the Loop session in every network mode.
+ */
 export function DashboardLoopTab({ returnHref = "/dashboard?tab=loop" }: { returnHref?: string }) {
   const { t } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
   const { walletId } = useAvanaIdentity()
   const session = useLoopSessionContext()
   const undeployed = useNetworkModeUndeployed()
+  const priceFor = useCanonicalPriceFor()
+  const sandboxBalances = useLoopAvailableBalances(walletId)
+
   const rows = useMemo(
-    () =>
-      buildDashboardLoopRows(session.positions, session.markets).sort(
-        (left, right) => right.position.collateralValueUsd - left.position.collateralValueUsd,
-      ),
+    () => buildDashboardLoopRows(session.positions, session.markets),
     [session.markets, session.positions],
   )
-  const metrics = useMemo(
+  const metrics = useMemo(() => buildLoopBalanceMetrics(rows.map(loopBalanceRow)), [rows])
+  const netApyByPosition = useMemo(
+    () => new Map(rows.map((row) => [row.position.id, buildLoopPositionLiveApy(loopBalanceRow(row))])),
+    [rows],
+  )
+  const availableRows = useMemo(
     () =>
-      buildLoopBalanceMetrics(
-        rows.map(({ position, netApyPct }) => ({
-          // NFTs that share an account all report that account's debt.
-          accountKey: position.sharesAccount ? `${position.chainId}:${position.marketId}` : position.id,
-          collateralValueUsd: position.collateralValueUsd,
-          debtValueUsd: position.debtValueUsd,
-          healthFactor: position.healthFactor,
-          netApyPct,
-        })),
-      ),
+      sandboxBalances === undefined
+        ? undefined
+        : buildLoopAvailableMarketRows({
+            sandboxBalances,
+            positions: session.positions,
+            markets: session.markets,
+            priceFor,
+          }),
+    [priceFor, sandboxBalances, session.markets, session.positions],
+  )
+  // The banner's Deleverage opens the loop closest to liquidation.
+  const riskiest = useMemo(
+    () =>
+      rows
+        .filter((row) => row.position.healthFactor != null)
+        .reduce<DashboardLoopRow | null>(
+          (lowest, row) =>
+            lowest == null || (row.position.healthFactor as number) < (lowest.position.healthFactor as number)
+              ? row
+              : lowest,
+          null,
+        ),
     [rows],
   )
 
@@ -129,155 +132,41 @@ export function DashboardLoopTab({ returnHref = "/dashboard?tab=loop" }: { retur
   return (
     <section id="dashboard-loop-account" className={`scroll-mt-24 ${detailSectionStackClass}`}>
       <DashboardLoopBalanceSection title={t("Loop Balance")} metrics={metrics} />
-      <LoopPositionsTable rows={rows} returnHref={returnHref} />
-    </section>
-  )
-}
-
-function LoopMetricHeader({ label, help }: { label: string; help: string }) {
-  return (
-    <TableHeaderHint hint={help} className="inline-flex items-center gap-1">
-      {formatTableHeaderLabel(label)}
-    </TableHeaderHint>
-  )
-}
-
-export function LoopPositionsTable({ rows, returnHref }: { rows: DashboardLoopRow[]; returnHref: string }) {
-  const { t } = useTranslation()
-  const router = useRouter()
-  const { compact } = useCurrency()
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const m = (value: string) => (showDollarAmounts ? value : MASK)
-
-  return (
-    <section>
-      <div className="mb-3">
-        <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{t("My Loops")}</h3>
-        <p className="mt-1 text-[13px] text-muted-foreground">{formatSectionCount(rows.length, "loop", "loops")}</p>
-      </div>
-      {rows.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-radius-md border border-dashed border-border px-6 py-10 text-center text-[13px] text-muted-foreground">
-          <p>{t("No active loops. Loop a pledged LP position to multiply its yield.")}</p>
-          <Link href="/loop" className={primaryCtaClass({ size: "compact" })}>
-            {t("Explore Loop markets")}
-          </Link>
+      <div className="space-y-4">
+        <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{t("Loop Health")}</h3>
+        <HealthRiskBanner
+          healthFactor={metrics.lowestHealthFactor}
+          product="loop"
+          href={
+            riskiest
+              ? actionPagePath("loop", "deleverage", {
+                  market: riskiest.market.id,
+                  position: riskiest.position.id,
+                  return: returnHref,
+                })
+              : undefined
+          }
+        />
+        <div className="grid gap-4 xl:grid-cols-2">
+          <SuppliesHealthFactorCard
+            averageHealthFactor={metrics.lowestHealthFactor}
+            showBalance={showDollarAmounts}
+            title={t("Lowest Position Health")}
+            helpText={t(
+              "The health factor of your closest-to-liquidation Loop position — the lowest across your open loops, not the portfolio blend. Below 1.0 triggers liquidation.",
+            )}
+          />
+          <CurrentLtvCard
+            borrowedUsd={metrics.totalBorrowedUsd}
+            collateralUsd={metrics.positionValueUsd}
+            showBalance={showDollarAmounts}
+          />
         </div>
-      ) : (
-        <DesktopTableSurface className="!rounded-none">
-          <ScrollableTable layout={LOOP_POSITIONS_LAYOUT}>
-            <thead>
-              <tr className={TABLE_HEADER_ROW}>
-                <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
-                  <LoopMetricHeader
-                    label={t("Market")}
-                    help={t("The LP pair you pledged and the asset your loop borrows.")}
-                  />
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  <LoopMetricHeader
-                    label={t("Position")}
-                    help={t("Collateral value of the pledged position. Below it, the debt it carries.")}
-                  />
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  <LoopMetricHeader
-                    label={t("Leverage")}
-                    help={t(
-                      "Collateral divided by equity. Below it, the health factor: under 1 the position can be liquidated.",
-                    )}
-                  />
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5")}>
-                  <LoopMetricHeader
-                    label={t("Net APY")}
-                    help={t("Swap fees on the looped value minus borrow interest, on your equity, at current rates.")}
-                  />
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ position, market, netApyPct }) => {
-                const detailHref = `/loop/markets/${market.id}`
-                const params = { market: market.id, position: position.id, return: returnHref }
-                const actions = [
-                  { id: "loop", label: t("Loop more"), href: actionPagePath("loop", "loop", params) },
-                  { id: "deleverage", label: t("Deleverage"), href: actionPagePath("loop", "deleverage", params) },
-                  { id: "close", label: t("Close"), href: actionPagePath("loop", "close", params) },
-                ]
-                const debtSymbol = formatTokenDisplaySymbol(market.debt.symbol)
-                const healthBand = healthFactorBand(position.healthFactor)
-                return (
-                  <Fragment key={position.id}>
-                    <tr
-                      className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
-                    >
-                      <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="flex shrink-0 items-center">
-                            <TokenIcon symbol={market.token0.symbol} size="md" />
-                            <TokenIcon
-                              symbol={market.token1.symbol}
-                              size="md"
-                              className="-ml-2 ring-2 ring-background"
-                            />
-                          </span>
-                          <div className="min-w-0">
-                            <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{market.pairLabel}</div>
-                            <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
-                              {t("Borrows {asset}").replace("{asset}", debtSymbol)}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{m(compact(position.collateralValueUsd))}</div>
-                        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-                          {t("Debt")} {m(compact(position.debtValueUsd))}
-                        </div>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                        <div className={TABLE_CELL_NUMERIC}>{`${position.leverage.toFixed(2)}x`}</div>
-                        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums", healthBand.textClass)}>
-                          {t("HF")} {formatActionHealthFactor(position.healthFactor)}
-                        </div>
-                      </td>
-                      <td className={cn(TABLE_CELL_PADDING_TRAILING, TABLE_ROW_HOVER_BG, TABLE_ROW_HOVER_RIGHT)}>
-                        <div className={cn(TABLE_CELL_NUMERIC, netApyPct < 0 ? "text-danger" : "text-success")}>
-                          {formatPercent(netApyPct, { sign: true })}
-                        </div>
-                      </td>
-                    </tr>
-                    <tr className="border-b border-border dark:border-white/6">
-                      <td colSpan={LOOP_COLUMNS} className="px-6 pb-4 pt-0">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          {actions.map((action) => (
-                            <Button
-                              key={action.id}
-                              asChild
-                              size="table"
-                              variant={action.id === "loop" ? "table-primary" : "table-secondary"}
-                              className={TABLE_ACTION_BUTTON}
-                            >
-                              <Link
-                                href={action.href}
-                                transitionTypes={[NAV_FORWARD]}
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                {action.label}
-                              </Link>
-                            </Button>
-                          ))}
-                        </div>
-                      </td>
-                    </tr>
-                  </Fragment>
-                )
-              })}
-            </tbody>
-          </ScrollableTable>
-        </DesktopTableSurface>
-      )}
+      </div>
+      <AccountModuleBoundary product="loop">
+        <LoopCollateralTable rows={rows} netApyByPosition={netApyByPosition} />
+      </AccountModuleBoundary>
+      <LoopAvailableMarketsCard rows={availableRows} title={t("Available to loop")} returnHref={returnHref} />
     </section>
   )
 }

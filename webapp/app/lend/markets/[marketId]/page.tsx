@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // initial <head> for Lighthouse instead of streaming in late.
   if (isLighthouseAuditMode())
     return buildSeoMetadata({
-      title: "Lend market · Avana",
+      title: "Earn market · Avana",
       description: "Explore lend market details, supply APY, and available liquidity on Avana.",
       path: `/lend/markets/${marketId}`,
       keywords: ["supply yield", "DeFi lend market"],
@@ -33,11 +33,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const detail = await getLendMarketDetailFromConvex(marketId)
   if (!detail)
     return {
-      title: "Lend market · Avana",
+      title: "Earn market · Avana",
       description: "Explore lend market details, supply APY, and available liquidity on Avana.",
     }
   return buildSeoMetadata({
-    title: `${detail.hero.name} · Avana Lend`,
+    title: `${detail.hero.name} · Avana Earn`,
     description: detail.about.description,
     path: `/lend/markets/${marketId}`,
     index: true,
@@ -69,13 +69,13 @@ export default async function LendMarketDetailPage({ params }: PageProps) {
         <SchemaMarkup
           data={[
             buildWebPageSchema({
-              name: `${detail.hero.name} · Avana Lend`,
+              name: `${detail.hero.name} · Avana Earn`,
               description: detail.about.description,
               url: canonicalUrl,
             }),
             buildBreadcrumbSchema([
               { name: "Home", url: SITE_URL },
-              { name: "Lend", url: `${SITE_URL}/lend` },
+              { name: "Earn", url: `${SITE_URL}/lend` },
               { name: detail.hero.name, url: canonicalUrl },
             ]),
             buildFaqSchema(detail.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))),

@@ -15,6 +15,13 @@ import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
+import {
+  changelogDate,
+  formatPlainAmount,
+  isCapParameter,
+  reserveStatusKeys,
+} from "@/app/lib/detail-page/governance-display"
+import { TABLE_HEADER_ROW, TABLE_INDEX_BODY, TABLE_INDEX_COL, TABLE_INDEX_HEADER } from "@/app/lib/ui/table-row-hover"
 
 /** Trim role suffixes ("executor"/"multisig") so the changelog second line fits on one line. */
 function shortExecutor(executor: string): string {
@@ -37,6 +44,10 @@ type Props = {
   afterAbout?: React.ReactNode
   /** Rendered right after the parameters, before the changelog (the Oracle Configuration). */
   afterParameters?: React.ReactNode
+  /** Leaves out the Protocol Parameters grid (Lend pages show the figures a supplier needs in Key Statistics). */
+  hideParameters?: boolean
+  /** The token a cap is counted in ("DAI"): a changelog cap of "1000000" reads "1,000,000 DAI". */
+  capUnit?: string
   className?: string
 }
 
@@ -51,14 +62,21 @@ export function AboutNewsSection({
   governanceUrl,
   afterAbout,
   afterParameters,
+  hideParameters = false,
+  capUnit,
   className,
 }: Props) {
   const { t } = useTranslation()
   const { ctx } = useCurrency()
-  // Money parameters arrive as compact USD ("$350.00K"): show them in the display currency; other values translate.
-  const shownValue = (value: string) => {
+  // Money parameters arrive as compact USD ("$350.00K"): show them in the display currency; a reserve status reads as
+  // words ("Borrowable"); a plain cap amount is grouped ("1,000,000 DAI"); other values translate.
+  const shownValue = (value: string, parameter?: string) => {
     const money = redenominateCompactUsd(value, ctx)
-    return money !== value ? money : t(value)
+    if (money !== value) return money
+    const status = reserveStatusKeys(value)
+    if (status) return status.map((key) => t(key)).join(", ")
+    const amount = formatPlainAmount(value, parameter && isCapParameter(parameter) ? capUnit : undefined)
+    return amount !== value ? amount : t(value)
   }
   const newsItems = buildNewsItems(about, newsImageUrl, newsImageLabel)
   const governanceParameters = normalizeGovernanceParameters(about)
@@ -70,66 +88,68 @@ export function AboutNewsSection({
       {afterAbout}
       {governanceParameters ? (
         <>
-          <section aria-label={t(newsTitle)} className="space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-                {t(newsTitle)}
-              </h2>
-              {governanceUrl ? (
-                <a
-                  href={governanceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 text-[13px] font-medium text-sky-500 transition-colors hover:text-sky-400"
-                >
-                  {t("View all")}
-                </a>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4 lg:gap-x-8">
-              {governanceParameters.parameters.map((parameter) => {
-                const parameterContent = (
-                  <>
-                    <div className="flex min-w-0 items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1 text-[14px] font-normal leading-snug text-muted-foreground">
-                          {t(parameter.label)}
-                          {parameter.description ? (
-                            <ActionMetricHelp text={parameter.description} topic={parameter.label} />
-                          ) : null}
-                        </div>
-                      </div>
-                      {parameter.status ? (
-                        <span className="shrink-0 rounded-full bg-surface-inset px-2.5 py-1 text-[12px] font-medium leading-none text-muted-foreground">
-                          {t(parameter.status)}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="mt-2 font-data text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground">
-                      {shownValue(parameter.value)}
-                    </div>
-                  </>
-                )
-
-                return parameter.href ? (
+          {hideParameters ? null : (
+            <section aria-label={t(newsTitle)} className="space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+                  {t(newsTitle)}
+                </h2>
+                {governanceUrl ? (
                   <a
-                    key={parameter.id}
-                    href={parameter.href}
+                    href={governanceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group min-w-0 transition-colors"
+                    className="shrink-0 text-[13px] font-medium text-sky-500 transition-colors hover:text-sky-400"
                   >
-                    {parameterContent}
+                    {t("View all")}
                   </a>
-                ) : (
-                  <article key={parameter.id} className="min-w-0">
-                    {parameterContent}
-                  </article>
-                )
-              })}
-            </div>
-          </section>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4 lg:gap-x-8">
+                {governanceParameters.parameters.filter((parameter) => parameter.value && parameter.value !== "—").map((parameter) => {
+                  const parameterContent = (
+                    <>
+                      <div className="flex min-w-0 items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 text-[14px] font-normal leading-snug text-muted-foreground">
+                            {t(parameter.label)}
+                            {parameter.description ? (
+                              <ActionMetricHelp text={parameter.description} topic={parameter.label} />
+                            ) : null}
+                          </div>
+                        </div>
+                        {parameter.status ? (
+                          <span className="shrink-0 rounded-full bg-surface-inset px-2.5 py-1 text-[12px] font-medium leading-none text-muted-foreground">
+                            {t(parameter.status)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="mt-2 font-data text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground">
+                        {shownValue(parameter.value)}
+                      </div>
+                    </>
+                  )
+
+                  return parameter.href ? (
+                    <a
+                      key={parameter.id}
+                      href={parameter.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group min-w-0 transition-colors"
+                    >
+                      {parameterContent}
+                    </a>
+                  ) : (
+                    <article key={parameter.id} className="min-w-0">
+                      {parameterContent}
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
+          )}
 
           {afterParameters}
 
@@ -137,48 +157,60 @@ export function AboutNewsSection({
             <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
               {t("Governance Activity")}
             </h2>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] table-fixed border-separate border-spacing-0 text-[13px]">
+            {/* Phones fit the table to the screen: the Date column folds under the parameter name, so
+                Previous and Current are never cut off. From `sm` up it keeps its four columns. */}
+            <div className="relative overflow-x-auto">
+              <table className="w-full table-fixed border-separate border-spacing-0 text-[13px] sm:min-w-[560px]">
                 <colgroup>
-                  <col className="w-[42%]" />
-                  <col className="w-[17%]" />
-                  <col className="w-[21%]" />
-                  <col className="w-[20%]" />
+                  <col className={TABLE_INDEX_COL} />
+                  <col className="w-[44%] sm:w-[38%]" />
+                  <col className="w-[24%] sm:w-[16%]" />
+                  <col className="w-[32%] sm:w-[20%]" />
+                  <col className="hidden sm:table-column sm:w-[18%]" />
                 </colgroup>
                 <thead>
-                  <tr className="bg-table-header text-left text-muted-foreground">
-                    <th className="bg-table-header h-11 pl-5 pr-4 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg">
-                      {t("Parameter")}
-                    </th>
-                    <th className="bg-table-header h-11 px-4 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg">
-                      {t("Previous")}
-                    </th>
-                    <th className="bg-table-header h-11 px-4 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg">
-                      {t("Current")}
-                    </th>
-                    <th className="bg-table-header h-11 px-4 pr-5 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg">
-                      {t("Date")}
-                    </th>
+                  <tr className={TABLE_HEADER_ROW}>
+                    <th className={TABLE_INDEX_HEADER}>#</th>
+                    <th className="px-4 max-sm:rounded-l-lg max-sm:pl-4 max-sm:pr-2">{t("Parameter")}</th>
+                    <th className="px-4 max-sm:px-2">{t("Previous")}</th>
+                    <th className="px-4 max-sm:rounded-r-lg max-sm:pl-2 max-sm:pr-4">{t("Current")}</th>
+                    <th className="hidden px-4 pr-5 sm:table-cell">{t("Date")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border dark:divide-white/6">
-                  {changelog.pageItems.map((entry) => (
+                  {changelog.pageItems.map((entry, index) => (
                     <tr key={entry.id} className="transition-colors hover:bg-hover">
-                      <th scope="row" className="py-3 pl-5 pr-4 text-left align-top">
+                      <td className={cn(TABLE_INDEX_BODY, "py-3 align-top text-[13px]")}>{changelog.pageStart + index + 1}</td>
+                      <th scope="row" className="px-4 py-3 text-left align-top max-sm:pl-4 max-sm:pr-2">
                         <span className="block text-[13px] font-medium text-foreground">{t(entry.parameter)}</span>
                         <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground">
                           {t(entry.source)} · {shortExecutor(t(entry.executor))}
                         </span>
+                        {/* Phones: the date (and its transaction link) under the parameter, in place of the Date column. */}
+                        <span className="mt-0.5 inline-flex items-center gap-1.5 text-[12px] font-normal leading-snug text-muted-foreground sm:hidden">
+                          {t(changelogDate(entry.date))}
+                          {entry.href ? (
+                            <a
+                              href={entry.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={t("View transaction")}
+                              className="text-muted-foreground transition-colors hover:text-foreground"
+                            >
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                            </a>
+                          ) : null}
+                        </span>
                       </th>
-                      <td className="px-4 py-3 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground">
-                        {shownValue(entry.previous)}
+                      <td className="px-4 py-3 align-top font-data text-[13px] font-medium tabular-nums text-muted-foreground max-sm:px-2 [overflow-wrap:anywhere]">
+                        {shownValue(entry.previous, entry.parameter)}
                       </td>
-                      <td className="px-4 py-3 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal [overflow-wrap:anywhere]">
-                        {shownValue(entry.current)}
+                      <td className="px-4 py-3 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal max-sm:pl-2 max-sm:pr-4 [overflow-wrap:anywhere]">
+                        {shownValue(entry.current, entry.parameter)}
                       </td>
-                      <td className="px-4 py-3 pr-5 align-top text-[13px] text-muted-foreground">
+                      <td className="hidden px-4 py-3 pr-5 align-top text-[13px] text-muted-foreground sm:table-cell">
                         <span className="inline-flex items-center gap-1.5">
-                          {t(entry.date)}
+                          {t(changelogDate(entry.date))}
                           {entry.href ? (
                             <a
                               href={entry.href}

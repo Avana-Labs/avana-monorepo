@@ -177,7 +177,7 @@ export const HOME_COLLATERAL_POOLS: HomeCollateralPool[] = [
 export const HOME_BORROW_TOKENS: HomeBorrowToken[] = [
   {
     id: "eth",
-    name: "Ethereum",
+    name: "Ether",
     symbol: "ETH",
     subtitle: "Native asset",
     borrowApr: 4.1,

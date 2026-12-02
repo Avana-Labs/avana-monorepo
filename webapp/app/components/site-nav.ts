@@ -20,7 +20,7 @@ export const personalDesktopHeaderLinks: DesktopHeaderLink[] = [
 ]
 
 export const mobileHeaderLinks: DesktopHeaderLink[] = [
-  { href: "/dashboard", label: "Home" },
+  { href: "/dashboard", label: "Dashboard" },
   { href: "/lend", label: "Earn" },
   { href: "/borrow", label: "Borrow" },
   { href: "/swap", label: "Swap" },

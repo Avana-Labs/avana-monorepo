@@ -40,17 +40,22 @@ export function ActionBorrowContextBar({
   const { t } = useTranslation()
   const [poolDialogOpen, setPoolDialogOpen] = useState(false)
   const poolDialogMode = poolDialogModeForKind(kind)
+  // The card names one pool, so it shows that pool's own pledge (as Repay does), not the total across its Spoke.
+  // A pool with no pledge of its own whose borrowing rests on the rest of its Spoke shows that shared credit, named so.
+  const ownCollateralUsd = pool?.ownCollateralUsd
+  const sharedCreditOnly = ownCollateralUsd === 0 && (pool?.collateralUsd ?? 0) > 0
+  const shownPool = pool && ownCollateralUsd != null && ownCollateralUsd > 0 ? { ...pool, collateralUsd: ownCollateralUsd } : pool
 
   // One collateral card in every state (pool selected or not) so the input does
   // not visibly switch between two different card layouts. HomeActionContextBar
   // handles the null-pool placeholder itself.
   const poolField = (
     <HomeActionContextBar
-      pool={pool}
+      pool={shownPool}
       onOpenPool={() => setPoolDialogOpen(true)}
       variant={variant}
       workspace={workspace}
-      label={t("Collateral")}
+      label={sharedCreditOnly ? t("Shared credit") : t("Collateral")}
       switchable={switchable}
     />
   )

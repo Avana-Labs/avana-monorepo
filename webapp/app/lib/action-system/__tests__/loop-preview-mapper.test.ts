@@ -91,6 +91,23 @@ const options = {
 describe("loop preview mappers", () => {
   const preview = loopPreviewFixture()
 
+  it("warns when looping lowers Net APY below the unlevered fee APR", () => {
+    // USDC / USDT at 1.1x: 0.79% at 1x falls to 0.34% because the borrow APR is above the fee APR.
+    const lowering = loopPreviewFixture({
+      rates: { swapFeeApr: 0.0079, borrowApr: 0.0529 },
+      before: { ...preview.before, netApy: 0.0079 },
+      after: { ...preview.after, collateralValueUsd: 11_000, debtValueUsd: 1_000, leverage: 1.1, netApy: 0.0034 },
+    })
+    const ui = mapLoopPreviewToActionUi(lowering, { ...options, leverage: 1.1, t: (key: string) => key })
+    expect(ui.risk).toEqual({
+      level: "warning",
+      title: "Looping lowers your Net APY",
+      message: "Borrow cost exceeds yield — leverage is reducing your return, not increasing it.",
+    })
+    // A loop that raises Net APY carries no such warning.
+    expect(mapLoopPreviewToActionUi(preview, { ...options, t: (key: string) => key }).risk).toBeNull()
+  })
+
   it("maps loop metrics with fees, interest and one-time costs apart", () => {
     const ui = mapLoopPreviewToActionUi(preview, options)
 

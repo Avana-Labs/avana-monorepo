@@ -177,7 +177,10 @@ export function buildCollateralBands(
         capacityUsedUsd,
         capacityRemainingUsd:
           tvlUsd != null && capacityUsedUsd != null ? Math.max(0, tvlUsd * ltv - capacityUsedUsd) : null,
-        priceInside: reported?.inRange ?? (tick == null ? null : tick >= doc.bandLower && tick < doc.bandUpper),
+        // A full range holds every price, so it is inside whether or not the pool's tick is reported.
+        priceInside:
+          reported?.inRange ??
+          (doc.kind === "full-range" ? true : tick == null ? null : tick >= doc.bandLower && tick < doc.bandUpper),
         positions: reported?.positions ?? doc.positionCount ?? null,
         status: doc.frozen ? "frozen" : doc.paused ? "paused" : doc.active ? "active" : "inactive",
         venueHref: venuePoolHref(doc.integrationKind, doc.chainId, doc.pool),

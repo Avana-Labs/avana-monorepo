@@ -86,7 +86,8 @@ type BorrowContextSession = {
   }>
 }
 
-function assetAvailableUsd(state: BorrowSystemState, assetId: string) {
+/** A borrow asset's available market liquidity in USD: the picker's "liquidity" figure and the cap on Max borrow. */
+export function assetAvailableUsd(state: BorrowSystemState, assetId: string) {
   const asset = state.assets[assetId]
   if (!asset) return null
   return Number.parseFloat(formatFixed(asset.snapshot.availableLiquidityUsd6, 6))

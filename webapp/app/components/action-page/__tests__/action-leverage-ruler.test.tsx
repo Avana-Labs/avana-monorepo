@@ -15,8 +15,10 @@ describe("ActionLeverageRuler", () => {
     expect(ticks).toHaveTextContent("1x")
     expect(ticks).toHaveTextContent("3.25x")
     expect(ticks).toHaveTextContent("5.5x")
-    expect(ticks).toHaveTextContent("7.74x")
-    expect(ticks).toHaveTextContent("9.99x")
+    expect(ticks).toHaveTextContent("7.75x")
+    // The last tick is the 10x ceiling, the same figure a market's max leverage shows.
+    expect(ticks).toHaveTextContent("10x")
+    expect(ticks).not.toHaveTextContent("9.99x")
   })
 
   it("updates the pill when the slider moves through 0.01 steps", () => {

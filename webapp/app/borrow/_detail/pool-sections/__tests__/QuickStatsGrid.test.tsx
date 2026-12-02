@@ -118,7 +118,7 @@ describe("QuickStatsGrid currency conversion", () => {
       </TokenPricesContext.Provider>,
     )
 
-    expect(screen.getByText("33.76 WETH")).toBeInTheDocument()
+    expect(screen.getByText("1 WBTC = 33.76 WETH")).toBeInTheDocument()
   })
 
   it("draws a progress bar for a stat with progressPct and translates a copy value", () => {

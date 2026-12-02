@@ -12,7 +12,7 @@ const BUTTON =
   "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
 
 /**
- * The read-only Dashboard's call to action on a chain network: Connect wallet for a guest, Finish
+ * The read-only Dashboard's call to action on a chain network: Get Started (the header's connect flow) for a guest, Finish
  * setup for a wallet still onboarding, and a note when this build has no deployment of the
  * selected network. Nothing for a ready wallet or in Sandbox.
  */
@@ -32,7 +32,7 @@ export function DashboardAccessNotice() {
     return (
       <Notice text={t("Connect a wallet to see your balances and positions.")}>
         <button type="button" className={BUTTON} onClick={() => getStarted()}>
-          {t("Connect wallet")}
+          {t("Get Started")}
         </button>
       </Notice>
     )

@@ -28,8 +28,15 @@ export const POOL_KEY_STAT_TOOLTIPS: Readonly<Record<Exclude<PoolKeyStatId, "pri
     "Annualized swap fees a full-range position in this pool earned over the last 24 hours, from the pool's indexed swaps.",
   totalPledged: "USD value of the LP collateral pledged in this market, across its bands.",
   totalBorrowed: "USD value of the debt drawn against this market's collateral.",
-  capacityUsed: "Pledged collateral as a share of the market's supply cap.",
+  capacityUsed: "Total Pledged as a share of the market's Deposit capacity (its supply cap).",
 }
+
+/**
+ * The one capacity figure on Borrow pages: pledged collateral over the deposit capacity (services/convex
+ * lib/poolKeyStats.ts). The tables' ring is the market's utilization and the bands show their debt and borrow
+ * room, each under its own name.
+ */
+const CAPACITY_LABEL = "Deposit capacity used"
 
 const usdOrUnavailable = (value: number | null | undefined) =>
   value != null && Number.isFinite(value) ? formatCompactUsd(value) : UNAVAILABLE
@@ -40,15 +47,19 @@ const pctOrUnavailable = (value: number | null | undefined) =>
 /** The six Key Statistics; each figure without a source is "—", an uncapped market's capacity "No cap". */
 export function buildPoolKeyStatistics(price: QuickStat | undefined, source: PoolKeyStatsSource | null | undefined): QuickStat[] {
   const capacity: QuickStat = source?.uncapped
-    ? { id: "capacityUsed", label: "Capacity Used", value: "No cap", translateValue: true }
+    ? { id: "capacityUsed", label: CAPACITY_LABEL, value: "No cap", translateValue: true }
     : source?.capacityUsedPct != null && Number.isFinite(source.capacityUsedPct)
       ? {
           id: "capacityUsed",
-          label: "Capacity Used",
-          value: formatPct(source.capacityUsedPct, 2),
+          label: CAPACITY_LABEL,
+          // A pledge far below a large cap is not "0.00%".
+          value:
+            source.capacityUsedPct > 0 && source.capacityUsedPct < 0.005
+              ? "<0.01%"
+              : formatPct(source.capacityUsedPct, 2),
           progressPct: Math.min(100, Math.max(0, source.capacityUsedPct)),
         }
-      : { id: "capacityUsed", label: "Capacity Used", value: UNAVAILABLE }
+      : { id: "capacityUsed", label: CAPACITY_LABEL, value: UNAVAILABLE }
   return [
     price ?? { id: "price", label: "Price", value: UNAVAILABLE },
     { id: "poolTvl", label: "Pool TVL", value: usdOrUnavailable(source?.poolTvlUsd) },

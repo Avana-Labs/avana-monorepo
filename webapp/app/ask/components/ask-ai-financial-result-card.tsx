@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { TABLE_HEADER_ROW } from "@/app/lib/ui/table-row-hover"
 
 export type AskAIFinancialResult = {
   kind: "portfolio" | "borrow_capacity" | "position_risk" | "market" | "pool"
@@ -73,11 +74,11 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
       </dl>
       {result.columns?.length && result.rows?.length ? (
         <div className="mt-3 overflow-x-auto rounded-xl border border-border/50">
-          <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
-            <thead className="bg-muted/40 text-xs text-muted-foreground">
-              <tr>
+          <table className="w-full min-w-[32rem] border-separate border-spacing-0 text-left text-sm">
+            <thead>
+              <tr className={TABLE_HEADER_ROW}>
                 {result.columns.map((column) => (
-                  <th key={column} scope="col" className="px-3 py-2 font-medium">
+                  <th key={column} scope="col" className="px-3">
                     {column}
                   </th>
                 ))}
@@ -85,7 +86,7 @@ export function AskAIFinancialResultCard({ result }: { result: AskAIFinancialRes
             </thead>
             <tbody>
               {result.rows.map((row) => (
-                <tr key={row.id} className="border-t border-border/50">
+                <tr key={row.id} className="[&>td]:border-t [&>td]:border-border/50">
                   {row.cells.map((cell, index) => (
                     <td key={`${row.id}-${index}`} className="px-3 py-2 tabular-nums text-foreground">
                       {cell}

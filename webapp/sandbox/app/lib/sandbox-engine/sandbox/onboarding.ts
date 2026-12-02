@@ -112,6 +112,14 @@ const DAY_MS = 24 * HOUR_MS
  * dated over the previous weeks (tokens first, then pledges, deposits and loops, a few hours
  * apart), so the Activity feed shows a history like a chain wallet's instead of one burst.
  */
+/**
+ * The starter collateral leg seeded as an unpledged LP in the wallet (the last one), so a new wallet has an LP to
+ * Pledge; -1 when there are fewer than two legs, so at least one LP is pledged and Borrow works from the start.
+ */
+export function starterUnpledgedLpIndex(collateralLegCount: number): number {
+  return collateralLegCount >= 2 ? collateralLegCount - 1 : -1
+}
+
 function starterHistoryAt(now: number, bucket: "asset" | "pool" | "lend" | "multiply", index: number): number {
   const startDaysAgo = { asset: 21, pool: 16, lend: 10, multiply: 5 }[bucket]
   return now - startDaysAgo * DAY_MS + index * (DAY_MS + 5 * HOUR_MS) + (index % 3) * 47 * 60_000
@@ -632,20 +640,34 @@ export const claim = mutation({
       })
     }
 
+    const unpledgedIndex = starterUnpledgedLpIndex(allocation.collateral.length)
     for (const [index, leg] of allocation.collateral.entries()) {
       const amountUsd6 = Math.round(leg.amountUsd * 1_000_000).toString()
       const hash = `${syntheticTxHash}-pool-${index}`
       const market = marketBySlug.get(leg.marketSlug)
       const priceUsd = await liveLegPriceUsd("pool", leg.marketSlug, market?.symbol)
+      const unpledged = index === unpledgedIndex
       productBorrowRows.push({
         marketId: leg.marketSlug,
         poolId: leg.marketSlug,
         symbol: market?.symbol ?? leg.marketSlug.toUpperCase(),
         amount: priceUsd > 0 ? leg.amountUsd / priceUsd : leg.amountUsd,
         valueUsd: leg.amountUsd,
-        state: "collateral",
+        state: unpledged ? "poolAvailable" : "collateral",
       })
       receiptHashes.push(hash)
+      if (unpledged) {
+        // A starter LP held in the wallet, not pledged, so a new wallet can try Pledge (and then Borrow) on it.
+        await ctx.db.insert("sandboxActivity", {
+          wallet,
+          kind: "starterAssetGrant",
+          amountUsd: leg.amountUsd,
+          marketSlug: leg.marketSlug,
+          syntheticTxHash: hash,
+          at: starterHistoryAt(now, "pool", index),
+        })
+        continue
+      }
       const positionId = await ctx.db.insert("positions", {
         wallet,
         product: "borrow",
@@ -858,7 +880,9 @@ export const claim = mutation({
       receiptHashes.push(...seedResult.receiptHashes)
     }
     const liquidValueUsd = allocation.liquid.reduce((sum, leg) => sum + leg.amountUsd, 0)
-    const collateralValueUsd = allocation.collateral.reduce((sum, leg) => sum + leg.amountUsd, 0)
+    const pledgedLegs = allocation.collateral.filter((_, index) => index !== unpledgedIndex)
+    const unpledgedLpUsd = allocation.collateral[unpledgedIndex]?.amountUsd ?? 0
+    const collateralValueUsd = pledgedLegs.reduce((sum, leg) => sum + leg.amountUsd, 0)
     const lendValueUsd = allocation.lend.reduce((sum, leg) => sum + leg.amountUsd, 0)
     const multiplyEquityUsd = allocation.multiply.reduce((sum, leg) => sum + leg.amountUsd, 0)
     const multiplyExposureUsd = multiplyEquityUsd * STARTER_MULTIPLY_MULTIPLIER
@@ -872,13 +896,15 @@ export const claim = mutation({
       ),
     )
     const availableToBorrowUsd = allocation.collateral.reduce((sum, leg, index) => {
+      if (index === unpledgedIndex) return sum
       const cfPct = collateralPools[index]?.maxLtvPct ?? 70
       return sum + leg.amountUsd * (cfPct / 100)
     }, 0)
     const initialPortfolio = {
       wallet,
       at: now,
-      totalValueUsd: liquidValueUsd + collateralValueUsd + lendValueUsd + multiplyExposureUsd - multiplyDebtUsd,
+      totalValueUsd:
+        liquidValueUsd + unpledgedLpUsd + collateralValueUsd + lendValueUsd + multiplyExposureUsd - multiplyDebtUsd,
       totalSuppliedUsd: collateralValueUsd + lendValueUsd + multiplyExposureUsd,
       totalBorrowedUsd: multiplyDebtUsd,
       availableToBorrowUsd,

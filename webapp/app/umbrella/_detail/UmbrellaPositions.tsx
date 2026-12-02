@@ -23,6 +23,9 @@ import {
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
+  TABLE_INDEX_BODY,
+  TABLE_INDEX_COL,
+  TABLE_INDEX_HEADER,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_LEFT,
   TABLE_ROW_HOVER_RIGHT,
@@ -45,12 +48,12 @@ export function UmbrellaPositions({
   const { entries, account, loaded } = useUmbrella()
   const showAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const masked = (value: string) => (showAmounts ? value : "••••")
+  // Only reserves the wallet has a stake, unstaked supply or rewards in; a wallet balance alone is not a position.
   const rows = entries.filter(
     (entry) =>
       entry.market &&
       entry.position &&
       (entry.position.staked > 0n ||
-        entry.position.balance > 0n ||
         entry.position.idle > 0n ||
         entry.position.rewards.some((reward) => reward.amount > 0n)),
   )
@@ -92,7 +95,8 @@ export function UmbrellaPositions({
         <DesktopTableSurface className="!rounded-none">
           <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-0 text-[13px]">
             <colgroup>
-              <col className="w-[34%]" />
+              <col className={TABLE_INDEX_COL} />
+              <col className="w-[30%]" />
               <col className="w-[18%]" />
               <col className="w-[15%]" />
               <col className="w-[15%]" />
@@ -100,30 +104,31 @@ export function UmbrellaPositions({
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
-                <th className={cn(TABLE_HEADER_CELL, "pl-5")}>
+                <th className={TABLE_INDEX_HEADER}>#</th>
+                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
                   {header("Covered reserve", "The Hub asset and eligible Spokes this stake protects.")}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL, "px-4 text-right")}>
                   {header("Deposited", "Your deposited assets, including any stake in cooldown.")}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL, "px-4 text-right")}>
-                  {header("Cooling", "Your stake in an active cooldown or withdrawal window. It remains slashable.")}
+                  {header("In cooldown", "Your stake in an active cooldown or unstake window. It remains slashable.")}
                 </th>
                 <th className={cn(TABLE_HEADER_CELL, "px-4 text-right")}>
                   {header("Rewards", "Current reward APR and the claimable rewards read from the contracts.")}
                 </th>
-                <SilentActionHeader className="!rounded-none pr-5" />
+                <SilentActionHeader className="pr-5" />
               </tr>
             </thead>
             <tbody>
               {!rows.length ? (
                 <tr>
-                  <td colSpan={5} className="py-8 pl-5 pr-5 text-center">
+                  <td colSpan={6} className="py-8 pl-5 pr-5 text-center">
                     {emptyContent}
                   </td>
                 </tr>
               ) : (
-                rows.map((entry) => {
+                rows.map((entry, index) => {
                   const market = entry.market!
                   const position = entry.position!
                   const price = Number(market.priceUsd8) / 1e8
@@ -135,7 +140,8 @@ export function UmbrellaPositions({
                       className="group cursor-pointer transition-colors"
                       onClick={() => onSelectMarket(entry.id)}
                     >
-                      <td className={cn("py-3.5 pl-5", TABLE_ROW_HOVER_LEFT)}>
+                      <td className={cn(TABLE_INDEX_BODY, TABLE_ROW_HOVER_LEFT)}>{index + 1}</td>
+                      <td className={cn("px-4 py-3.5", TABLE_ROW_HOVER_BG)}>
                         <button
                           type="button"
                           className="flex min-w-0 items-center gap-2.5 text-left"
@@ -144,11 +150,13 @@ export function UmbrellaPositions({
                           <TokenIcon symbol={market.symbol} size="table" />
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate text-[15px] font-medium tracking-[-0.03em]">
-                              {t("Stake")} {market.symbol}
-                            </span>
-                            <span className="mt-0.5 truncate text-[13px] text-muted-foreground">
                               {market.symbol} {t("reserve")}
                             </span>
+                            {market.assetName && market.assetName !== market.symbol ? (
+                              <span className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                                {market.assetName}
+                              </span>
+                            ) : null}
                           </span>
                         </button>
                       </td>
@@ -222,8 +230,8 @@ export function UmbrellaPositions({
                     <div className="flex items-center gap-2.5">
                       <TokenIcon symbol={market.symbol} size="table" />
                       <MarketMobileIdentityText
-                        title={`${t("Stake")} ${market.symbol}`}
-                        subtitle={`${market.symbol} ${t("reserve")}`}
+                        title={`${market.symbol} ${t("reserve")}`}
+                        subtitle={market.assetName && market.assetName !== market.symbol ? market.assetName : undefined}
                       />
                     </div>
                   }

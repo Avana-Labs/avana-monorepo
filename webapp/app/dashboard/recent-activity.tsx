@@ -13,6 +13,8 @@ import { openExternal } from "@/app/lib/safe-links"
 import { useWalletActivity } from "@/app/lib/activity/use-wallet-activity"
 import { withoutIndexedSessionRows } from "@/app/lib/activity/indexed-session-rows"
 import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { activityReceiptLink, useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { cn } from "@/lib/utils"
 
 const MASK = "••••"
@@ -109,7 +111,8 @@ export function inferActivityTokenSymbols(row: PortfolioActivityRow): [string, s
   return slugSymbols.length >= 2 ? [slugSymbols[slugSymbols.length - 2]!, slugSymbols[slugSymbols.length - 1]!] : null
 }
 
-// Amount-column sign convention: user CASH FLOW, read like a bank statement.
+// Amount-column direction: user CASH FLOW. 1 = into the wallet, -1 = out of it, 0 = neither. The feed shows it as an
+// arrow beside an unsigned amount, so a supply or repay does not read as a loss.
 export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 0> = {
   borrow: 1,
   withdraw: 1,
@@ -133,35 +136,40 @@ export const AMOUNT_SIGN_BY_KIND: Record<PortfolioActivityRow["kind"], 1 | -1 | 
   deleverage: 0,
 }
 
-function applyAmountSign(sign: 1 | -1 | 0, body: string) {
-  return sign > 0 ? `+${body}` : sign < 0 ? `-${body}` : body
-}
-
 /** The smallest USD amount the feed prints; a smaller non-zero amount shows as "<$0.01". */
 const SMALLEST_SHOWN_USD = 0.01
 
+/** The row's amount without a sign; its direction is the arrow beside it. */
 function formatRowAmount(row: PortfolioActivityRow) {
-  const sign = AMOUNT_SIGN_BY_KIND[row.kind]
   // Activity older than the indexed window has no USD value: the cell shows the token amount instead.
-  if (row.amountUsd === undefined) return row.tokenAmountLabel ? applyAmountSign(sign, row.tokenAmountLabel) : "—"
+  if (row.amountUsd === undefined) return row.tokenAmountLabel ?? "—"
   const magnitude = Math.abs(row.amountUsd)
-  if (row.product === "rewards") return applyAmountSign(sign, `${magnitude.toLocaleString()} AVA`)
-  // A non-zero amount worth less than a cent rounded to "-$0": it reads as a bound instead, without a sign.
+  if (row.product === "rewards") return `${magnitude.toLocaleString()} AVA`
+  // A non-zero amount worth less than a cent would round to "$0": it reads as a bound instead.
   if (magnitude > 0 && magnitude < SMALLEST_SHOWN_USD) return `<${formatCompactUsd(SMALLEST_SHOWN_USD)}`
-  return applyAmountSign(sign, formatCompactUsd(magnitude))
+  return formatCompactUsd(magnitude)
 }
 
 function amountToneClass(row: PortfolioActivityRow) {
-  const sign = AMOUNT_SIGN_BY_KIND[row.kind]
-  if (sign > 0) return "text-success"
-  if (sign < 0) return "text-foreground"
-  return "text-muted-foreground"
+  return AMOUNT_SIGN_BY_KIND[row.kind] === 0 ? "text-muted-foreground" : "text-foreground"
 }
 
-const REAL_TX_HASH = /^0x[0-9a-fA-F]{64}$/
-
-function getTxnHref(txHash: string) {
-  return REAL_TX_HASH.test(txHash) ? `https://etherscan.io/tx/${txHash}` : null
+/** Arrow for a row's cash flow: up and out of the wallet, or down and into it. Nothing for a neutral row. */
+function AmountDirection({ row, t }: { row: PortfolioActivityRow; t: (key: string) => string }) {
+  const sign = AMOUNT_SIGN_BY_KIND[row.kind]
+  if (sign === 0) return null
+  const label = sign > 0 ? t("Into your wallet") : t("Out of your wallet")
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-direction={sign > 0 ? "in" : "out"}
+      className="text-[12px] leading-none text-muted-foreground"
+    >
+      {sign > 0 ? "↓" : "↑"}
+    </span>
+  )
 }
 
 function logicalActivityKey(row: PortfolioActivityRow) {
@@ -243,13 +251,21 @@ export function RecentActivity({
 
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
 
+  // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
+  const sandbox = useIsSandbox()
+  const explorerBase = useActiveChainExplorerBase()
+  const receiptLink = React.useCallback(
+    (txHash: string) => activityReceiptLink(txHash, { sandbox, explorerBase }),
+    [explorerBase, sandbox],
+  )
   const openReceipt = React.useCallback(
     (txHash: string) => {
-      if (!txHash) return
-      const href = getTxnHref(txHash)
-      openExternal(href)
+      const link = receiptLink(txHash)
+      if (!link) return
+      if (link.external) openExternal(link.href)
+      else router.push(link.href)
     },
-    [router],
+    [receiptLink, router],
   )
 
   return (
@@ -268,7 +284,7 @@ export function RecentActivity({
         >
           <div className="divide-y divide-border">
             {sortedRows.slice(0, limit).map((row) => {
-              const interactive = Boolean(row.txHash)
+              const interactive = receiptLink(row.txHash) !== null
               return (
                 <div
                   key={row.id}
@@ -321,6 +337,7 @@ export function RecentActivity({
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
+                    {showDollarAmounts ? <AmountDirection row={row} t={t} /> : null}
                     <span
                       className={cn(
                         "shrink-0 font-data text-[14px] font-medium tabular-nums tracking-normal",

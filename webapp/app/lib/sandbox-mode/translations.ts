@@ -85,8 +85,14 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
     return { ...none, earnedPoints: summary.totalEarnedAmount, availablePoints: summary.totalClaimableAmount }
   },
 
-  // Fee membership and LP markets of the on-chain app: the Sandbox has neither.
-  "wallet/membership:get": () => null,
+  // "Member since": the Sandbox wallet's first visit (its rewards state's first login). No fee discount in the Sandbox.
+  "wallet/membership:get": async ({ wallet }, ctx) => {
+    if (!ctx.hasEngine) return null
+    const row = await ctx.read("sandbox/rewards:getState", { wallet }).catch(() => null)
+    const firstLoginAt = row?.stateJson ? Number(JSON.parse(row.stateJson).firstLoginAt) : NaN
+    return Number.isFinite(firstLoginAt) && firstLoginAt > 0 ? { sinceMs: firstLoginAt, discountBps: null } : null
+  },
+  // LP markets of the on-chain app: the Sandbox has none.
   "collateralMarkets:list": () => [],
   // The default front-end fee rules apply (the module's own defaults).
   "frontendFee:getConfig": () => null,

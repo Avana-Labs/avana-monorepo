@@ -30,6 +30,12 @@ export function translateLoopMessage(t: Translate, message: string): string {
       return t("This deleverage leaves the health factor below the market's minimum.")
     case "This leverage is above the market's maximum.":
       return t("This leverage is above the market's maximum.")
+    case "This position is already at the market's maximum leverage.":
+      return t("This position is already at the market's maximum leverage.")
+    case "The price impact of this change is too high. Lower the target.":
+      return t("The price impact of this change is too high. Lower the target.")
+    case "Amount exceeds the available balance.":
+      return t("Amount exceeds the available balance.")
     case "This leverage leaves the health factor below the market's minimum.":
       return t("This leverage leaves the health factor below the market's minimum.")
     case "This leverage needs more than 8 loop steps. Lower the target.":
@@ -104,7 +110,10 @@ export function loopBlockedCta(t: Translate, reason: string | undefined): string
   if (r.includes("rejected this")) return t("Rejected by the chain")
   if (r.includes("could not be read")) return t("Quote unavailable")
   if (r.includes("price") && r.includes("unavailable")) return t("Price unavailable")
+  if (r.includes("already at the market's maximum")) return t("At max leverage")
   if (r.includes("above the market's maximum")) return t("Above max leverage")
+  if (r.includes("price impact")) return t("Leverage too high")
+  if (r.includes("exceeds the available balance")) return t("Insufficient balance")
   if (r.includes("health factor below")) return t("Health factor too low")
   if (r.includes("more than 8 loop steps")) return t("Too many loop steps")
   if (r.includes("more than the market can lend")) return t("Insufficient liquidity")

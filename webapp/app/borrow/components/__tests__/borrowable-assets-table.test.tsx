@@ -36,7 +36,7 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(container.textContent).not.toMatch(/4\.2M\s+WBTC/)
 
     const capacityHeading = [...container.querySelectorAll("thead th button")].find((button) =>
-      button.textContent?.includes("Capacity Filled"),
+      button.textContent?.includes("Utilization"),
     )
     expect(capacityHeading).toBeDefined()
     // Shared SortHeaderButton: sentence case like the Loop header strip, never wraps.
@@ -48,14 +48,14 @@ describe("BorrowableAssetsPanel loan variant", () => {
     const cells = within(borrowableRow as HTMLElement).getAllByRole("cell")
     expect(cells[3]).toHaveTextContent("$9.6M")
     expect(within(cells[3]).queryByRole("img")).not.toBeInTheDocument()
-    expect(within(cells[4]).getByRole("img", { name: "Capacity filled 62%" })).toBeInTheDocument()
+    expect(within(cells[4]).getByRole("img", { name: "Utilization 62%" })).toBeInTheDocument()
   })
 
   it("renders capacity filled as the rounded utilization gauge with the Borrow row action", () => {
     const raw: BorrowableAsset = { ...wbtc, utilization: 69.68000215736105 }
     const { getAllByRole, queryAllByRole } = render(<BorrowableAssetsPanel rows={[raw]} onBorrow={vi.fn()} />)
 
-    expect(getAllByRole("img", { name: "Capacity filled 70%" }).length).toBeGreaterThan(0)
+    expect(getAllByRole("img", { name: "Utilization 70%" }).length).toBeGreaterThan(0)
     expect(queryAllByRole("button", { name: "Deposit" })).toHaveLength(0)
     expect(getAllByRole("button", { name: "Borrow" }).length).toBeGreaterThan(0)
   })

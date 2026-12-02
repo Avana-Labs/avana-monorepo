@@ -1,11 +1,12 @@
 "use client"
 
+import { HowItWorks } from "@/app/components/how-it-works"
 import Image from "next/image"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   DesktopTableSurface,
@@ -28,6 +29,7 @@ import {
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
+  tableAriaSort,
   TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
@@ -147,89 +149,85 @@ function AssetRowView({
     figure: depositsUsd,
   })
   return (
-    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <tr
-      className={`${TABLE_BODY_ROW} asset-swap group cursor-pointer transition-colors`}
-      style={{ animationDelay: `${delay}ms` }}
-      {...morph.handlers}
-      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
+    className={`${TABLE_BODY_ROW} asset-swap group cursor-pointer transition-colors`}
+    style={{ animationDelay: `${delay}ms` }}
+    {...morph.handlers}
+    onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
     >
-      <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
-        {index + 1}
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
-        <div className="flex min-w-0 items-center gap-3">
-          <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
-            <AssetIcon row={row} eager={index < 2} />
-          </MorphPart>
-          <div className="min-w-0">
-            <MarketDetailLink
-              href={detailHref}
-              onClick={(event) => event.stopPropagation()}
-              className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}
-            >
-              <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-                <span className="block truncate">{row.name}</span>
-              </MorphPart>
-            </MarketDetailLink>
-            <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
-              <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />
-            </div>
+    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
+      {index + 1}
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
+      <div className="flex min-w-0 items-center gap-3">
+        <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+          <AssetIcon row={row} eager={index < 2} />
+        </MorphPart>
+        <div className="min-w-0">
+          <MarketDetailLink
+            href={detailHref}
+            onClick={(event) => event.stopPropagation()}
+            className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}
+          >
+            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+              <span className="block truncate">{row.name}</span>
+            </MorphPart>
+          </MarketDetailLink>
+          <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
+            <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />
           </div>
         </div>
-      </td>
+      </div>
+    </td>
 
-      <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
-        {row.supplyApyLabel ?? row.apy}
-      </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+      {row.supplyApyLabel ?? row.apy}
+    </td>
 
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <div className={TABLE_CELL_NUMERIC}>{row.totalDepositsLabel ?? row.totalDepositsPrimary}</div>
-        <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
-          <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{depositsUsd}</div>
-        </MorphPart>
-      </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+      <div className={TABLE_CELL_NUMERIC}>{row.totalDepositsLabel ?? row.totalDepositsPrimary}</div>
+      <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
+        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{depositsUsd}</div>
+      </MorphPart>
+    </td>
 
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CapacityFilled
-          value={row.utilizationValue === undefined ? undefined : row.utilizationValue * 100}
-          metricLabel={t("Utilization")}
-        />
-      </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+      <CapacityFilled
+        value={row.utilizationValue === undefined ? undefined : row.utilizationValue * 100}
+        metricLabel={t("Utilization")}
+      />
+    </td>
 
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <div className={TABLE_CELL_NUMERIC}>{row.availableLiquidityLabel ?? row.availableLiquidityPrimary}</div>
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
-          {redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
-        </div>
-      </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+      <div className={TABLE_CELL_NUMERIC}>{row.availableLiquidityLabel ?? row.availableLiquidityPrimary}</div>
+      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
+        {redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
+      </div>
+    </td>
 
-      <td
-        className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}
-        onClick={(event) => event.stopPropagation()}
-      >
-        {onDeposit ? (
-          <MorphPart morphKey={morph.morphKey} part="panel" on={morph.on}>
-          <HoverActionGroup className="gap-2">
-            <Button
-              type="button"
-              size="table"
-              variant="table-primary"
-              className={TABLE_ACTION_BUTTON}
-              onClick={(e) => {
-                e.stopPropagation()
-                onDeposit(marketId)
-              }}
-            >
-              <ActionIcon label="Deposit" />
-              {t("Deposit")}
-            </Button>
-          </HoverActionGroup>
-          </MorphPart>
-        ) : null}
-      </td>
+    <td
+      className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {onDeposit ? (
+        <HoverActionGroup className="gap-2">
+        <Button
+          type="button"
+          size="table"
+          variant="table-primary"
+          className={TABLE_ACTION_BUTTON}
+          onClick={(e) => {
+            e.stopPropagation()
+            onDeposit(marketId)
+          }}
+        >
+          <ActionIcon label="Deposit" />
+          {t("Deposit")}
+        </Button>
+        </HoverActionGroup>
+      ) : null}
+    </td>
     </tr>
-    </MorphPart>
   )
 }
 
@@ -248,17 +246,13 @@ function AssetSection({
   subtitle,
   rows,
   onDeposit,
-  deferContent,
 }: {
   title: string
   subtitle?: string
   rows: AssetRow[]
   onDeposit?: (marketId: string) => void
-  deferContent: boolean
 }) {
   const { t } = useTranslation()
-  const sectionRef = useRef<HTMLElement | null>(null)
-  const [contentMounted, setContentMounted] = useState(!deferContent || process.env.NODE_ENV === "test")
   const [sortKey, setSortKey] = useState<
     "asset" | "supplyApy" | "totalDeposits" | "utilization" | "availableLiquidity"
   >("asset")
@@ -303,30 +297,19 @@ function AssetSection({
   }, [rows, sortDirection, sortKey])
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string) => (
-    <SortHeaderButton label={label} hint={hint} active={sortKey === key} onClick={() => toggleSort(key)} />
+    <SortHeaderButton
+      label={label}
+      hint={hint}
+      active={sortKey === key}
+      direction={sortDirection}
+      onClick={() => toggleSort(key)}
+    />
   )
 
-  useEffect(() => {
-    if (contentMounted) return
-    const section = sectionRef.current
-    if (!section || typeof IntersectionObserver === "undefined") {
-      setContentMounted(true)
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return
-        setContentMounted(true)
-        observer.disconnect()
-      },
-      { rootMargin: "400px 0px", threshold: 0 },
-    )
-    observer.observe(section)
-    return () => observer.disconnect()
-  }, [contentMounted])
-
+  // Every group renders its rows right away: the page reveal already limits how many rows mount, and
+  // a lazily mounted group showed only its heading over a tall blank placeholder until scrolled to.
   return (
-    <section ref={sectionRef} className="space-y-5">
+    <section className="space-y-5">
       {/* Sticky like the Borrow spoke headers: each asset-group title hangs under the
           site header while its own table scrolls, then the next group's title takes over. */}
       <div className="sticky top-16 z-20 flex flex-col gap-3 bg-background py-2 md:flex-row md:items-end md:justify-between">
@@ -343,68 +326,79 @@ function AssetSection({
         </div>
       </div>
 
-      {!contentMounted ? (
-        <div aria-hidden className="min-h-[640px] rounded-radius-md bg-table-row" />
-      ) : (
-        <DesktopTableSurface className="!rounded-none [contain-intrinsic-size:auto_640px] [content-visibility:auto]">
-          <ScrollableTable layout={LEND_TABLE_LAYOUT}>
-            <thead>
-              <tr className={TABLE_HEADER_ROW}>
-                <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
-                  {sortHeader("asset", t("Asset"), t("The token you can supply to earn yield."))}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader("supplyApy", t("APY"), t("Annual percentage yield you earn by supplying this asset."))}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader(
-                    "totalDeposits",
-                    t("Total Deposits"),
-                    t("Total amount supplied to this market by all users."),
-                  )}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader(
-                    "utilization",
-                    t("Utilization"),
-                    t(
-                      "Share of supplied funds currently borrowed. Higher usage raises rates and can delay withdrawals.",
-                    ),
-                  )}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-                  {sortHeader(
-                    "availableLiquidity",
-                    t("Available"),
-                    t("Funds not currently borrowed, available to withdraw or borrow."),
-                  )}
-                </th>
-                <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
-                  {/* Names the action column for screen readers (an empty <th> isn't a header). */}
-                  <span className="sr-only">{t("Quick actions")}</span>
-                </th>
+      <DesktopTableSurface className="!rounded-none">
+        <ScrollableTable layout={LEND_TABLE_LAYOUT}>
+          <thead>
+            <tr className={TABLE_HEADER_ROW}>
+              <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
+              <th
+                className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}
+                aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
+              >
+                {sortHeader("asset", t("Asset"), t("The token you can supply to earn yield."))}
+              </th>
+              <th
+                className={cn(TABLE_HEADER_CELL, "px-4")}
+                aria-sort={tableAriaSort(sortKey === "supplyApy", sortDirection)}
+              >
+                {sortHeader("supplyApy", t("APY"), t("Annual percentage yield you earn by supplying this asset."))}
+              </th>
+              <th
+                className={cn(TABLE_HEADER_CELL, "px-4")}
+                aria-sort={tableAriaSort(sortKey === "totalDeposits", sortDirection)}
+              >
+                {sortHeader(
+                  "totalDeposits",
+                  t("Total Deposits"),
+                  t("Total amount supplied to this market by all users."),
+                )}
+              </th>
+              <th
+                className={cn(TABLE_HEADER_CELL, "px-4")}
+                aria-sort={tableAriaSort(sortKey === "utilization", sortDirection)}
+              >
+                {sortHeader(
+                  "utilization",
+                  t("Utilization"),
+                  t(
+                    "Share of supplied funds currently borrowed. Higher usage raises rates and can delay withdrawals.",
+                  ),
+                )}
+              </th>
+              <th
+                className={cn(TABLE_HEADER_CELL, "px-4")}
+                aria-sort={tableAriaSort(sortKey === "availableLiquidity", sortDirection)}
+              >
+                {sortHeader(
+                  "availableLiquidity",
+                  t("Available"),
+                  t("Funds not currently borrowed, available to withdraw or borrow."),
+                )}
+              </th>
+              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+                {/* Names the action column for screen readers (an empty <th> isn't a header). */}
+                <span className="sr-only">{t("Quick actions")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody key={`${title}-${sortKey}-${sortDirection}`} className="divide-y divide-border dark:divide-white/6">
+            {sortedRows.length > 0 ? (
+              sortedRows.map((row, index) => (
+                <AssetRowView key={row.market} row={row} index={index} delay={index * 40} onDeposit={onDeposit} />
+              ))
+            ) : (
+              <tr>
+                <td
+                  className="px-6 py-10 text-[12px] text-muted-foreground dark:text-white/60"
+                  colSpan={LEND_TABLE_LAYOUT.widths.length}
+                >
+                  {t("No assets match these filters.")}
+                </td>
               </tr>
-            </thead>
-            <tbody key={`${title}-${sortKey}-${sortDirection}`} className="divide-y divide-border dark:divide-white/6">
-              {sortedRows.length > 0 ? (
-                sortedRows.map((row, index) => (
-                  <AssetRowView key={row.market} row={row} index={index} delay={index * 40} onDeposit={onDeposit} />
-                ))
-              ) : (
-                <tr>
-                  <td
-                    className="px-6 py-10 text-[12px] text-muted-foreground dark:text-white/60"
-                    colSpan={LEND_TABLE_LAYOUT.widths.length}
-                  >
-                    {t("No assets match these filters.")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </ScrollableTable>
-        </DesktopTableSurface>
-      )}
+            )}
+          </tbody>
+        </ScrollableTable>
+      </DesktopTableSurface>
     </section>
   )
 }
@@ -485,6 +479,7 @@ export function LendAssetSpokes({
           search={search}
           onSearchChange={setSearch}
           searchPlaceholder={t("Search assets")}
+          trailing={<HowItWorks topic="lend" className="hidden lg:inline-flex" />}
         />
       </div>
 
@@ -492,14 +487,13 @@ export function LendAssetSpokes({
           force the browser to pull the scroll position back. */}
       <div className="min-h-[100svh] space-y-14">
         {revealedGroups.length > 0 ? (
-          revealedGroups.map((group, index) => (
+          revealedGroups.map((group) => (
             <div key={group.title} className="space-y-8">
               <AssetSection
                 title={group.title}
                 subtitle={group.subtitle}
                 rows={group.rows}
                 onDeposit={onDeposit}
-                deferContent={index > 0}
               />
               {group.title === "Ethereum-Based" ? (
                 <div className="flex justify-center">
@@ -508,6 +502,11 @@ export function LendAssetSpokes({
               ) : null}
             </div>
           ))
+        ) : allRows.length === 0 ? (
+          // Nothing listed on this network yet, not a filter that hid every asset.
+          <div role="status" className="py-16 text-center text-[14px] text-muted-foreground">
+            {t("No data available yet.")}
+          </div>
         ) : (
           <MarketFiltersEmptyState
             message={t("No assets match these filters.")}

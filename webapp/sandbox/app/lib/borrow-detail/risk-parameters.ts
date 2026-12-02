@@ -6,6 +6,26 @@ type ParameterInput = Pick<ProtocolParameterRow, "id" | "label" | "value"> | Pic
 type GovernanceParameters = NonNullable<AboutCard["governanceParameters"]>
 type GovernanceParameter = GovernanceParameters["parameters"][number]
 
+const LIQUIDATION_BONUS_LABEL = "Liquidation bonus"
+const LIQUIDATION_BONUS_DESCRIPTION =
+  "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance."
+
+/**
+ * Aave V4 `liquidationBonusFactor`: the share of the max liquidation bonus paid near a health factor of 1.00
+ * (Avana's sample Spoke config, 50%). The bonus rises from that share to the full max bonus at the max-bonus
+ * health factor.
+ */
+export const LIQUIDATION_BONUS_FACTOR = 0.5
+
+/**
+ * The liquidation bonus range for a max bonus governance sets (in %): from `max × bonus factor` up to `max`,
+ * as services/convex `liquidationPenaltyRange` formats it.
+ */
+export function liquidationBonusRange(maxBonusPct: number): string {
+  const min = Math.floor(maxBonusPct * LIQUIDATION_BONUS_FACTOR * 100) / 100
+  return min === maxBonusPct ? formatPctValue(maxBonusPct) : `${formatPctValue(min)} – ${formatPctValue(maxBonusPct)}`
+}
+
 /**
  * Canonical Risk Parameters grid (2×4 on desktop, 2-col on mobile).
  * Morpho-aligned set without Hub/Market.
@@ -34,10 +54,10 @@ const LEND_RISK_PARAMETERS = [
   },
   {
     id: "liquidationPenalty",
-    label: "Liquidation penalty",
-    aliases: ["liquidation penalty", "liquidation bonus"],
-    description: "The penalty range applied when this position is liquidated",
-    fallback: "5.00% - 5.55%",
+    label: LIQUIDATION_BONUS_LABEL,
+    aliases: ["liquidation bonus", "liquidation penalty", "max liquidation bonus"],
+    description: LIQUIDATION_BONUS_DESCRIPTION,
+    fallback: "2.50% – 5.00%",
   },
   {
     id: "borrowCapacity",
@@ -91,12 +111,12 @@ function formatPctValue(value: number, digits = 2) {
   return `${value.toFixed(digits)}%`
 }
 
+/** A single Governance value is the max bonus; a range is shown as given. */
 function formatPenaltyRange(value: string) {
-  if (value.includes("-")) return value
+  if (/\d\s*[-–]\s*\d/.test(value)) return value
   const pct = parsePct(value)
   if (pct == null) return value
-  const high = Math.round(pct * 1.11 * 100) / 100
-  return `${formatPctValue(pct)} - ${formatPctValue(high)}`
+  return liquidationBonusRange(pct)
 }
 
 function sourceFor(title: string, index: number) {
@@ -251,7 +271,6 @@ export function buildRiskParameterSet(input: {
   const lt = input.liquidationThresholdPct ?? Math.round(liquidationThresholdPctFromMaxLtvPct(cf) * 10) / 10
   const collateralRisk = Math.max(0, Math.round((lt - cf) * 100) / 100)
   const targetHf = Math.max(1.1, Math.round((1 / Math.max(0.5, cf / 100)) * 100) / 100)
-  const penaltyHigh = Math.round(input.liquidationPenaltyPct * 1.11 * 100) / 100
 
   return [
     {
@@ -275,9 +294,10 @@ export function buildRiskParameterSet(input: {
     },
     {
       id: "liquidationPenalty",
-      label: "Liquidation penalty",
-      value: `${formatPctValue(input.liquidationPenaltyPct)} - ${formatPctValue(penaltyHigh)}`,
-      description: "The penalty range applied when this position is liquidated",
+      label: LIQUIDATION_BONUS_LABEL,
+      // The Governance value is the max bonus, the top of the range.
+      value: liquidationBonusRange(input.liquidationPenaltyPct),
+      description: LIQUIDATION_BONUS_DESCRIPTION,
     },
     {
       id: "borrowCapacity",

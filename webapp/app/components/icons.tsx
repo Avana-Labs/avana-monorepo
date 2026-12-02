@@ -38,6 +38,7 @@ import {
   GraduationCap as _GraduationCap,
   Heart as _Heart,
   HelpCircleIcon as _HelpCircleIcon,
+  HourglassIcon as _Hourglass,
   Info as _Info,
   LayerSendBackwardIcon as _LayerSendBackward,
   Layers as _Layers,
@@ -138,6 +139,7 @@ export const Globe: IconComponent = /*#__PURE__*/ makeIcon(_Globe)
 export const Globe2: IconComponent = /*#__PURE__*/ makeIcon(_Globe)
 export const GraduationCap: IconComponent = /*#__PURE__*/ makeIcon(_GraduationCap)
 export const Heart: IconComponent = /*#__PURE__*/ makeIcon(_Heart)
+export const Hourglass: IconComponent = /*#__PURE__*/ makeIcon(_Hourglass)
 export const Info: IconComponent = /*#__PURE__*/ makeIcon(_Info)
 export const LayerSendBackward: IconComponent = /*#__PURE__*/ makeIcon(_LayerSendBackward)
 export const Layers3: IconComponent = /*#__PURE__*/ makeIcon(_Layers)

@@ -3,13 +3,12 @@
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone } from "./chart-data"
+import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone, distinctPointCount } from "./chart-data"
 import { ChartRangeSelector } from "./chart-range-selector"
 import { formatChartAxis, formatChartValue } from "./format"
 import { HeroBalanceDisplay } from "./hero-balance-display"
 import type { HeroScrubSample } from "./hero-scrub"
 import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
-import { HereMorph } from "@/app/components/morph"
 import { ChartSkeleton } from "./chart-skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
@@ -110,7 +109,10 @@ export function MarketHeroChart({
     const resolved = showEmptyRanges ? [...CHART_RANGE_OPTIONS] : resolveAvailableRanges(feed.rangeData)
     if (!hideIntradayRange) return resolved
     const withoutIntraday = resolved.filter((range) => range !== "1D")
-    return withoutIntraday.length > 0 ? withoutIntraday : resolved
+    // Keep 1D when it is the only range with a real line (a market with about a day of history), so the chart
+    // shows that day instead of "Not enough history".
+    const longerHasLine = withoutIntraday.some((range) => distinctPointCount(feed.rangeData[range] ?? []) >= 2)
+    return withoutIntraday.length > 0 && longerHasLine ? withoutIntraday : resolved
   }, [feed.rangeData, hideIntradayRange, showEmptyRanges])
   // Until the viewer picks a range, open on `defaultRange`, or on 1D/1W when the default would be mostly empty.
   const [requestedRange, setRequestedRange] = useState<ChartRangeOption | null>(null)
@@ -179,25 +181,23 @@ export function MarketHeroChart({
       />
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
-      <HereMorph part="chart">
       <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
-        <HeroAreaChart
-          data={points}
-          activeRange={activeRange}
-          height={height}
-          gradientId={gradientId}
-          tone={chartTone ?? (scrub ? tone : rangeTone)}
-          formatValue={formatValue}
-          formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
-          onScrubChange={setScrub}
-        />
-        {emptyMessage || points.length < 2 ? (
-          <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
-            {emptyMessage ?? "Not enough history for this range"}
-          </p>
-        ) : null}
+      <HeroAreaChart
+        data={points}
+        activeRange={activeRange}
+        height={height}
+        gradientId={gradientId}
+        tone={chartTone ?? (scrub ? tone : rangeTone)}
+        formatValue={formatValue}
+        formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
+        onScrubChange={setScrub}
+      />
+      {emptyMessage || points.length < 2 ? (
+        <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+          {emptyMessage ?? "Not enough history for this range"}
+        </p>
+      ) : null}
       </div>
-      </HereMorph>
       {showFooter ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           {showRangeSelector ? (
@@ -237,7 +237,7 @@ function ChartMetricSelector({
             type="button"
             onClick={() => onTabChange?.(tab)}
             className={[
-              "flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[10px] font-semibold transition-colors sm:text-[10.5px]",
+              "flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[10px] font-semibold transition-[color] sm:text-[10.5px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             ].join(" ")}
           >

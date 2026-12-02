@@ -4,9 +4,12 @@ import { ActionMetricHelp } from "@/app/components/action-page/action-metric-hel
 import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { Eye, EyeOff } from "@/app/components/icons"
+import { networkNoticeText } from "@/app/components/network-mode/network-notice"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { cooldownStatus } from "./cooldown"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { cn } from "@/lib/utils"
+import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
@@ -14,6 +17,9 @@ export function UmbrellaHero() {
   const { t } = useTranslation()
   const { showDollarAmounts, setShowDollarAmounts } = useDisplayPreferences()
   const { entries, account, loaded } = useUmbrella()
+  // Sandbox and testnet pages open with a notice pill below the header; the title row starts below it.
+  const mode = useNetworkMode()
+  const notice = !!mode && networkNoticeText(mode, t) !== null
   const readable = entries.filter((entry) => entry.market && entry.position)
   const unavailable =
     !!account && entries.some((entry) => !entry.market || !entry.position || entry.marketError || entry.walletError)
@@ -32,7 +38,9 @@ export function UmbrellaHero() {
     )
   const ready = readable.reduce(
     (sum, entry) =>
-      sum + (assetAmount(entry.position!.maxWithdraw, entry.market!.decimals) * Number(entry.market!.priceUsd8)) / 1e8,
+      sum +
+      (assetAmount(withdrawableAssets(entry.position), entry.market!.decimals) * Number(entry.market!.priceUsd8)) /
+        1e8,
     0,
   )
   const rateKnown = readable.every((entry) => !entry.position!.staked || entry.market!.rewardApr !== null)
@@ -63,15 +71,15 @@ export function UmbrellaHero() {
       value: formatUsd(unavailable || !loaded ? null : cooling),
     },
     {
-      label: "Withdrawal ready",
-      hint: "The amount the contracts currently allow you to withdraw during the open withdrawal window.",
+      label: "Ready to unstake",
+      hint: "Stake inside an open unstake window. You can unstake it now.",
       value: formatUsd(unavailable || !loaded ? null : ready),
     },
   ]
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className={cn("mb-6 flex flex-wrap items-center gap-x-3 gap-y-2", notice && "mt-10 md:mt-6")}>
         <div className="flex items-center gap-2.5">
           <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
             {t("Your Umbrella")}
@@ -100,7 +108,7 @@ export function UmbrellaHero() {
                 <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
               </div>
               <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="font-data text-[clamp(1.35rem,1.8vw,1.95rem)] font-medium leading-none tracking-[-0.04em] text-foreground">
+                <span className="font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-medium leading-none tracking-[-0.04em] text-foreground">
                   {showDollarAmounts ? item.value : "••••"}
                 </span>
               </div>

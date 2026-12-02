@@ -29,6 +29,11 @@ export type LoopSessionAdapter = {
   ): Promise<LoopPosition[]>
   /** The chain reads `loop.position` takes for a position's cash flow, and the position's LPVault. */
   readLive(walletId: string, market: LoopMarket, position: LoopPosition): Promise<LoopLiveReads | null>
+  /**
+   * Sandbox only: the USD value the wallet can pledge to open a loop in a market where it has no position. Chain
+   * loops run on an NFT already pledged in Borrow and have no such budget.
+   */
+  openingBudgetUsd?(walletId: string, market: LoopMarket): number | null
 }
 
 let intentCounter = 0
@@ -163,6 +168,10 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
     (market: LoopMarket, position: LoopPosition) => adapter.readLive(walletId, market, position),
     [adapter, walletId],
   )
+  const openingBudgetUsd = useCallback(
+    (market: LoopMarket) => adapter.openingBudgetUsd?.(walletId, market) ?? null,
+    [adapter, walletId],
+  )
 
   const executeTransaction = useCallback(
     async (
@@ -220,6 +229,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       createIntent,
       previewTransaction,
       readLive,
+      openingBudgetUsd,
       executeTransaction,
     }),
     [
@@ -235,6 +245,7 @@ export function useLoopSession({ walletId, adapter: injected }: { walletId: stri
       createIntent,
       previewTransaction,
       readLive,
+      openingBudgetUsd,
       executeTransaction,
     ],
   )

@@ -66,7 +66,7 @@ describe("SwapPageClient", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
     fireEvent.change(await screen.findByLabelText("Find an asset"), { target: { value: "chain" } })
-    fireEvent.click(screen.getByText("ChainLink Token").closest("button")!)
+    fireEvent.click(screen.getByText("Chainlink").closest("button")!)
 
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("LINK")
   })

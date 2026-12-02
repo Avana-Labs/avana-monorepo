@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { AskAIUsage } from "@/convex/lib/askAI/chatProtocol"
 import { api } from "@/convex/_generated/api"
 import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import {
   ASK_AI_SUGGESTIONS,
   AskAIThread,
@@ -462,6 +463,9 @@ export function AskAIPageClient({
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
     { preferences?: { name?: string } } | null | undefined
   const displayName = walletProfile?.preferences?.name ?? null
+  // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
+  const sandbox = useIsSandbox()
+  const guest = !sandbox && !siwe?.wallet
   const createThread = useMutation(api.askAI.create)
   const renameThread = useMutation(api.askAI.rename)
   const archiveThread = useMutation(api.askAI.archive)
@@ -817,6 +821,7 @@ export function AskAIPageClient({
           onToggleThreads={() => setThreadsOpen((open) => !open)}
           threadId={resolvedActiveThreadId}
           displayName={displayName}
+          guest={guest}
           messagesRemaining={quota ? Math.max(0, quota.limit - quota.used) : null}
           loading={
             threadPageStatus === "LoadingFirstPage" ||

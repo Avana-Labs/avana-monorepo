@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import * as amountInput from "@/app/lib/action-system/amount-input"
 import {
   parseActionPercentBps,
   parsePositiveActionAmount,
@@ -55,5 +56,28 @@ describe("action amount parsing", () => {
     const fixed = value!.toFixed(6)
     expect(fixed).not.toMatch(/e/i)
     expect(() => parseFixed(fixed, 6)).not.toThrow()
+  })
+})
+
+describe("maxFillAmount", () => {
+  it("rounds a Max fill down to 6 decimals and drops trailing zeros", () => {
+    const { maxFillAmount } = amountInput
+    expect(maxFillAmount(19980.01998001998)).toBe("19980.01998")
+    expect(maxFillAmount(1.23456789)).toBe("1.234567")
+    expect(maxFillAmount("19980.019980019980019980")).toBe("19980.01998")
+    expect(maxFillAmount(20000)).toBe("20000")
+    expect(maxFillAmount(0.1 + 0.2)).toBe("0.3")
+    expect(maxFillAmount(-1)).toBe("0")
+  })
+})
+
+describe("grouped amount field", () => {
+  it("groups the whole part and reads a typed comma as the decimal key", () => {
+    const { groupDecimalInput, readGroupedDecimalInput } = amountInput
+    expect(groupDecimalInput("22232.5")).toBe("22,232.5")
+    expect(groupDecimalInput("1234567.")).toBe("1,234,567.")
+    expect(readGroupedDecimalInput("22,2325", "22,232")).toBe("222325")
+    expect(readGroupedDecimalInput("1,", "1")).toBe("1.")
+    expect(readGroupedDecimalInput("1,234,", "1,234")).toBe("1234.")
   })
 })

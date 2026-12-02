@@ -188,6 +188,14 @@ describe("multiplyResultToRecordArgs — close persistence (regression: C-1)", (
     expect(args.position).toBeUndefined()
   })
 
+  it("records a rejected action as failed, so its receipt never reads as a success", () => {
+    const failed = closeResult({ positions: {} })
+    failed.historyItem.status = "failed"
+    expect(multiplyResultToRecordArgs(failed, WALLET).status).toBe("failed")
+    // A success leaves the status to the server's default.
+    expect(multiplyResultToRecordArgs(closeResult(), WALLET).status).toBeUndefined()
+  })
+
   it("persists a fully-deleveraged 1x position as OPEN, matching local state (regression: M-6)", () => {
     // The engine keeps a 1x/$0 position after a full deleverage; persisting it as "closed"
     // (the old multiplier<=1 heuristic) made the dashboard and server disagree.

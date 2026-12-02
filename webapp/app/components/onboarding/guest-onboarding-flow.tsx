@@ -47,7 +47,7 @@ export function GuestOnboardingFlow() {
               ))}
             </ul>
             <button className={`${PRIMARY} mt-9`} onClick={() => setHasStarted(true)} type="button">
-              {t("Get started")}
+              {t("Get Started")}
             </button>
           </>
         ) : (

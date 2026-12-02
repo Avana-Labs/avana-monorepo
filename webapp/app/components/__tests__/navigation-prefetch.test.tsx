@@ -8,7 +8,11 @@ import { shouldPrefetchNavigation } from "../navigation-prefetch"
 const session = vi.hoisted(() => ({ isSignedIn: false }))
 const route = vi.hoisted(() => ({ pathname: "/" }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => session }))
-vi.mock("next/navigation", () => ({ usePathname: () => route.pathname, useSearchParams: () => new URLSearchParams() }))
+vi.mock("next/navigation", () => ({
+  usePathname: () => route.pathname,
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}))
 vi.mock("next/link", () => ({
   default: ({ prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean }) => (
     <a {...props} data-prefetch={String(prefetch)} />

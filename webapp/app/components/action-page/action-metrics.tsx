@@ -12,7 +12,7 @@ import { ActionMetricHelp } from "@/app/components/action-page/action-metric-hel
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import { LiveInterestEarnedUsd } from "@/app/dashboard/live-accrual"
-import type { ActionMetricRow, ActionMetricTone } from "@/app/lib/action-system/contracts"
+import type { ActionMetricRow, ActionMetricTone, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ACTION_INFO_TOOLTIPS, resolveMetricTooltip } from "@/app/lib/action-system/metric-tooltips"
 import {
@@ -119,8 +119,10 @@ function MetricValue({
 
   const resolvedTone = resolveMetricTone(label, tone, after, id)
   const showHeart = isHealthFactorMetric(label, id)
+  // A figure the action leaves unchanged reads once ("$1,000"), not "$1,000 → $1,000".
+  const unchanged = Boolean(before && after && before === after && !liveUsd)
 
-  if (before && after) {
+  if (before && after && !unchanged) {
     return (
       <div className={cn("inline-flex items-center gap-1.5 font-medium tabular-nums", toneClassName(resolvedTone))}>
         <span className="text-muted-foreground">
@@ -160,7 +162,7 @@ function MetricValue({
       {showHeart ? (
         <Heart className={cn("size-3.5", resolvedTone === "positive" && "fill-emerald-500")} aria-hidden />
       ) : null}
-      <AnimatedTextValue text={value} animateOnMount />
+      <AnimatedTextValue text={unchanged && after ? after : value} animateOnMount />
     </div>
   )
 }
@@ -205,6 +207,73 @@ export function ActionMetricRow({
 /** True when the rows carry a "Costs" row, which includes the platform fee: the stages then drop their fee card. */
 export function hasCostsRow(rows: ActionMetricRow[] | undefined) {
   return rows?.some((row) => row.id === "costs") ?? false
+}
+
+/**
+ * One summary card for an action instead of a stack of boxes: the rate (unless it repeats the amount, as Repay's
+ * "Repay amount" does), the market's APYs, the preview's metrics, then the front-end fee, which every action states
+ * and which stays visible. The market name is context the panel already shows, so it sits behind "Details".
+ */
+export function actionSummaryRows(
+  preview: ActionPreviewUi,
+  options: { showMetrics?: boolean; showFee?: boolean } = {},
+): ActionMetricRow[] {
+  const showMetrics = options.showMetrics ?? true
+  const showFee = options.showFee ?? true
+  const rows: ActionMetricRow[] = []
+  // A rate row that only repeats a figure shown elsewhere (the amount, or a metric's result such as Withdraw's
+  // "Remaining supply") is left out.
+  const rateValue = preview.rateValue?.trim()
+  const rateRepeats =
+    rateValue === preview.amountLabel?.trim() ||
+    (showMetrics && preview.metrics.some((row) => (row.after ?? row.value)?.trim() === rateValue))
+  if (preview.rateLabel && preview.rateValue && !rateRepeats) {
+    rows.push({
+      id: "summary-rate",
+      label: preview.rateLabel,
+      value: preview.rateValue,
+      tooltip:
+        /rate/i.test(preview.rateLabel) && /=/.test(preview.rateValue)
+          ? ACTION_INFO_TOOLTIPS.fxRate
+          : ACTION_INFO_TOOLTIPS.rate,
+    })
+  }
+  if (preview.marketBreakdown) {
+    rows.push(
+      {
+        id: "summary-collateral-apy",
+        label: "Collateral APY",
+        value: `${preview.marketBreakdown.collateral.symbol} · ${preview.marketBreakdown.collateral.apy}`,
+        tooltip: ACTION_INFO_TOOLTIPS.collateralApy,
+      },
+      {
+        id: "summary-borrow-apy",
+        label: "Borrow APY",
+        value: `${preview.marketBreakdown.borrow.symbol} · ${preview.marketBreakdown.borrow.apy}`,
+        tooltip: ACTION_INFO_TOOLTIPS.borrowApy,
+      },
+    )
+  }
+  if (showMetrics) rows.push(...preview.metrics)
+  // A "Costs" metric row already states the platform fee in its breakdown.
+  if (showFee && !(showMetrics && hasCostsRow(preview.metrics)) && preview.platformFeeLabel) {
+    rows.push({
+      id: "summary-fee",
+      label: "Avana Platform Fee",
+      value: preview.platformFeeLabel,
+      tooltip: ACTION_INFO_TOOLTIPS.fee,
+    })
+  }
+  if (!preview.marketBreakdown && preview.marketValue) {
+    rows.push({
+      id: "summary-market",
+      label: "Market",
+      value: preview.marketValue,
+      tooltip: ACTION_INFO_TOOLTIPS.market,
+      priority: "detail",
+    })
+  }
+  return rows
 }
 
 function MetricRows({ rows }: { rows: ActionMetricRow[] }) {

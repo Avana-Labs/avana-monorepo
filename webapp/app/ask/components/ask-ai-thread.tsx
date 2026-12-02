@@ -443,6 +443,7 @@ export function AskAIThread({
   onCancelQueued,
   loading = false,
   displayName = null,
+  guest = false,
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
@@ -461,6 +462,8 @@ export function AskAIThread({
   loading?: boolean
   /** Onboarding `preferences.name` when signed in; guests pass null. */
   displayName?: string | null
+  /** No wallet connected: the greeting uses neutral copy instead of "Welcome back". */
+  guest?: boolean
 }) {
   const isEmpty = messages.length === 0
   const [draft, setDraft] = useState("")
@@ -468,7 +471,10 @@ export function AskAIThread({
   const composerValue = hoveredPrompt ?? draft
   // Freeze the clock on mount; recompute only when the display name arrives from Convex.
   const [greetingNow] = useState(() => new Date())
-  const greeting = useMemo(() => formatAskAIGreeting(displayName, greetingNow), [displayName, greetingNow])
+  const greeting = useMemo(
+    () => formatAskAIGreeting(displayName, greetingNow, { guest }),
+    [displayName, greetingNow, guest],
+  )
   const scrollSignature = (() => {
     const last = messages.at(-1)
     const content = last?.content

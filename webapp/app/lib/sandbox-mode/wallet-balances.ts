@@ -70,3 +70,36 @@ export function useSandboxWalletBalances(walletId: string | null | undefined): U
     [buckets, mounted, walletId],
   )
 }
+
+/** Equity the Sandbox engine set aside for a Loop market when a loop was reduced or closed. */
+export type SandboxLoopAvailableBalance = {
+  /** The Sandbox Multiply market's slug (the Loop market's pool slug). */
+  marketId: string | null
+  assetId: string
+  /** Collateral-token quantity. */
+  amount: number
+  valueUsd: number
+}
+
+/**
+ * The Sandbox wallet's Loop-available buckets (the engine's Multiply rows in the "available" state), read from the
+ * same query as its balances; undefined while the engine answers.
+ */
+export function useSandboxLoopAvailableBalances(
+  walletId: string | null | undefined,
+): SandboxLoopAvailableBalance[] | undefined {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const buckets = useQuery(productBalancesRef, walletId ? { wallet: walletId } : "skip") as Buckets | null | undefined
+  return useMemo(() => {
+    if (!mounted || buckets === undefined) return undefined
+    return (buckets?.multiply ?? [])
+      .filter((row) => row.state === "available")
+      .map((row) => ({
+        marketId: typeof row.marketId === "string" ? row.marketId : null,
+        assetId: String(row.assetId),
+        amount: Number(row.amount) || 0,
+        valueUsd: Number(row.valueUsd) || 0,
+      }))
+  }, [buckets, mounted])
+}

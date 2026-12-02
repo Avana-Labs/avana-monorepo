@@ -1,6 +1,7 @@
 "use client"
 
 import { ActionIcon } from "@/app/components/action-icon"
+import { Hourglass } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { Button } from "@/components/ui/button"
 import { useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
@@ -23,65 +24,61 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
           </h2>
           {cooling.length === 1 ? (
             <p className="mt-2 text-[13px] text-muted-foreground">
-              {t("Cooldown")}: {duration(cooling[0].market!.cooldown)} · {t("Unstake window")}:{" "}
+              {t("Cooldown period")}: {duration(cooling[0].market!.cooldown)} · {t("Unstake window")}:{" "}
               {duration(cooling[0].market!.window)}
             </p>
           ) : null}
         </div>
       </div>
-      <div className="overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <ul className="flex w-full gap-3">
-          {cooling.map((entry) => {
-            const market = entry.market!
-            const view = cooldownView(t, market, entry.position)
-            return (
-              <li
-                key={entry.id}
-                className="w-[min(280px,85%)] shrink-0 sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]"
-              >
-                <div className="rounded-radius-md bg-card px-4 py-4">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <TokenIcon symbol={market.symbol} size="table" />
-                    <div className="min-w-0">
-                      <div className="truncate text-[15px] font-semibold tracking-[-0.03em]">
-                        {t("Stake")} {market.symbol}
-                      </div>
-                      <div className="truncate text-[13px] text-muted-foreground">
-                        {market.symbol} {t("reserve")}
-                      </div>
+      <ul className="space-y-3">
+        {cooling.map((entry) => {
+          const market = entry.market!
+          const view = cooldownView(t, market, entry.position)
+          // Before and after a cooldown the button starts one; during it the button unstakes.
+          const startsCooldown = view.status === "idle" || view.status === "expired"
+          return (
+            <li key={entry.id}>
+              <div className="grid gap-4 rounded-radius-md bg-card px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <TokenIcon symbol={market.symbol} size="table" />
+                  <div className="min-w-0">
+                    <div className="truncate text-[15px] font-semibold tracking-[-0.03em]">
+                      {market.symbol} {t("reserve")}
+                    </div>
+                    <div className="mt-0.5 truncate text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {view.label}
                     </div>
                   </div>
-                  <div className="mt-3 text-[12px] font-semibold uppercase tracking-wide">{view.label}</div>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <div>
-                      <div className="text-[13px] text-muted-foreground">{t("Cooldown")}</div>
-                      <div className="mt-1 text-[20px] font-semibold tracking-[-0.04em] tabular-nums">
-                        {view.cooldown}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[13px] text-muted-foreground">{t("Unstake window")}</div>
-                      <div className="mt-1 text-[20px] font-semibold tracking-[-0.04em] tabular-nums">
-                        {view.window}
-                      </div>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="brand"
-                    className="mt-4 h-10 w-full gap-2"
-                    disabled={view.status === "cooling"}
-                    onClick={() => onAction(entry.id, view.action)}
-                  >
-                    <ActionIcon label={view.action} />
-                    {view.actionLabel}
-                  </Button>
                 </div>
-              </li>
-            )
-          })}
-        </ul>
-      </div>
+                <div className="grid grid-cols-2 gap-2 sm:contents">
+                  <div>
+                    <div className="text-[13px] text-muted-foreground">{view.cooldownLabel}</div>
+                    <div className="mt-1 text-[20px] font-semibold tracking-[-0.04em] tabular-nums">
+                      {view.cooldown}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[13px] text-muted-foreground">{view.windowLabel}</div>
+                    <div className="mt-1 text-[20px] font-semibold tracking-[-0.04em] tabular-nums">
+                      {view.window}
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="brand"
+                  className="h-10 w-full gap-2 sm:w-auto sm:min-w-[140px]"
+                  disabled={view.status === "cooling"}
+                  onClick={() => onAction(entry.id, view.action)}
+                >
+                  {startsCooldown ? <Hourglass aria-hidden="true" strokeWidth={2.1} /> : <ActionIcon label="unstake" />}
+                  {view.actionLabel}
+                </Button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }

@@ -584,21 +584,24 @@ function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
                   </p>
                 ) : null}
                 <div className="mt-7 flex max-w-[560px] items-center justify-between gap-3 border-t border-border pt-5 sm:mt-9">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={handleBack}
-                    disabled={sendStatus === "sending"}
-                    className="h-10 px-0 text-[14px] font-medium text-brand hover:bg-transparent hover:text-brand/80 sm:h-9"
-                  >
-                    {t("Back")}
-                  </Button>
+                  {/* Step 1 has nothing to go back to. */}
+                  {stage > 1 ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={handleBack}
+                      disabled={sendStatus === "sending"}
+                      className="h-10 px-0 text-[14px] font-medium text-brand hover:bg-transparent hover:text-brand/80 sm:h-9"
+                    >
+                      {t("Back")}
+                    </Button>
+                  ) : null}
 
                   <Button
                     type="button"
                     onClick={stage === 3 ? handleSend : handleContinue}
                     disabled={stage !== 3 ? !canContinue : !canSend}
-                    className="h-10 rounded-xs bg-brand px-5 text-[14px] font-medium text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-surface-inset disabled:text-muted-foreground sm:h-9"
+                    className="ms-auto h-10 rounded-xs bg-brand px-5 text-[14px] font-medium text-white hover:bg-brand/90 disabled:cursor-not-allowed disabled:bg-surface-inset disabled:text-muted-foreground sm:h-9"
                   >
                     {footerLabel}
                   </Button>

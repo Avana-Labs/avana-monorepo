@@ -8,6 +8,7 @@ import { getActionDescriptor } from "@/app/lib/action-system/contracts"
 import { mapRewardsRedeemPreviewToActionUi } from "@/app/lib/action-system/adapters/rewards-preview-mapper"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
+import { useActionClose } from "@/app/components/action-page/action-close"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
@@ -19,8 +20,7 @@ import { isConfigureVisibleStage, isSubmittingStage } from "@/app/lib/action-sys
 import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
-import { NAV_BACK } from "@/app/components/page-transition"
+import { ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
 
 const DAY_MS = 86_400_000
 
@@ -33,6 +33,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
   const descriptor = getActionDescriptor("rewards", "claim")
   const { t, language } = useTranslation()
   const router = useRouter()
+  const closeAction = useActionClose(closeHref)
   const { walletId } = useAvanaSessions()
   const rewards = useWalletRewards(walletId)
   const [stage, setStage] = useState<ActionStage>("configure")
@@ -94,8 +95,8 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
       setOutcome(null)
       return
     }
-    router.push(closeHref, { transitionTypes: [NAV_BACK] })
-  }, [closeHref, router, stage])
+    closeAction()
+  }, [closeAction, stage])
 
   const handlePrimary = useCallback(async () => {
     if (stage === "success") {
@@ -150,7 +151,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
   if (!quote || !previewUi) {
     return (
       <ActionPageShell title={descriptor.title} subtitle={descriptor.subtitle} closeHref={closeHref}>
-        <ActionSessionLoading />
+        <ActionLoadingPanel label={descriptor.primaryVerb} />
       </ActionPageShell>
     )
   }
@@ -177,6 +178,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
       {stage === "review" ? (
         <ActionReviewStage
           title="Review redemption"
+          amountLabel={descriptor.primaryVerb}
           subtitle="Review and confirm your redemption."
           preview={reviewQuote?.preview ?? previewUi}
           primaryLabel={descriptor.primaryVerb}

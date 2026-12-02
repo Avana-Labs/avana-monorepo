@@ -25,13 +25,16 @@ import {
   DASHBOARD_TABLE_REFERENCE_PX,
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
+  TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
   TABLE_CELL_PADDING,
   TABLE_CELL_PADDING_TRAILING,
   TABLE_CELL_PRIMARY,
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
+  TABLE_DASHBOARD_INDEX_PADDING,
   TABLE_HEADER_ROW,
+  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableColumnLayout,
@@ -94,7 +97,8 @@ const TICK_COUNT = 28
 
 const DEBTS_LAYOUT = tableColumnLayout(
   [
-    "identityCompact", // Debt asset + collateral pool
+    "indexCompact",
+    "identityCompactIndexed", // Debt asset + collateral pool
     "metric", // Borrowed
     "metric", // Borrow APR + owed
     "actionCompact", // Repay
@@ -143,6 +147,7 @@ export function DebtsPanel({
             <ScrollableTable layout={DEBTS_LAYOUT}>
               <thead>
                 <tr className={TABLE_HEADER_ROW}>
+                  <th className={cn(TABLE_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
                   <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
                     <DebtsMetricHeader
                       label={t("Debt")}
@@ -169,7 +174,7 @@ export function DebtsPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border dark:divide-white/6">
-                {rows.map((row) => {
+                {rows.map((row, index) => {
                   // A debt row is the borrowed asset, so it opens the asset detail page (not the
                   // collateral pool market); fall back to the pool only when the asset id is absent.
                   const detailHref = row.debtAssetId
@@ -188,64 +193,72 @@ export function DebtsPanel({
                       target={{ href: detailHref, title: debtSymbol, icons: [morphIcon(debtSymbol)] }}
                     >
                       {(morph) => (
-                      <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
                       <tr
-                        className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                        onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
-                        {...morph.handlers}
+                      className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
+                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
+                      {...morph.handlers}
                       >
-                        <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
-                          {/* Debt is a single borrowed token, not the collateral LP pool — show the
-                              borrowed asset, with the collateral market as context. */}
-                          <div className="flex min-w-0 items-center gap-3">
-                            <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
-                              <TokenIcon symbol={debtSymbol} size="table" />
+                      <td
+                        className={cn(
+                          TABLE_DASHBOARD_INDEX_PADDING,
+                          TABLE_CELL_INDEX,
+                          TABLE_INDEX_PHONE_HIDDEN,
+                          TABLE_ROW_HOVER_BG,
+                        )}
+                      >
+                        {index + 1}
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
+                        {/* Debt is a single borrowed token, not the collateral LP pool — show the
+                            borrowed asset, with the collateral market as context. */}
+                        <div className="flex min-w-0 items-center gap-3">
+                          <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+                            <TokenIcon symbol={debtSymbol} size="table" />
+                          </MorphPart>
+                          <div className="min-w-0">
+                            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+                              <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{debtSymbol}</div>
                             </MorphPart>
-                            <div className="min-w-0">
-                              <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-                                <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{debtSymbol}</div>
-                              </MorphPart>
-                              <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
-                                {t("against {pool}").replace("{pool}", row.pool.name)}
-                              </div>
+                            <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
+                              {t("against {pool}").replace("{pool}", row.pool.name)}
                             </div>
                           </div>
-                        </td>
-                        <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                          <div className={TABLE_CELL_NUMERIC}>
-                            {showBalance
-                              ? debtTokenQty != null
-                                ? formatTokenQuantity(debtTokenQty, debtSymbol)
-                                : exact(row.borrowedUsd)
-                              : MASK}
-                          </div>
-                          <div className={TABLE_CELL_SECONDARY}>
-                            {debtTokenQty != null ? m(exact(row.borrowedUsd)) : null}
-                          </div>
-                        </td>
-                        <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-                          <div className={TABLE_CELL_NUMERIC}>{row.borrowApr.toFixed(2)}%</div>
-                          <OwedCell row={row} show={showBalance} className={cn(TABLE_CELL_SECONDARY, "text-rose-500")} />
-                        </td>
-                        <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-                          <HoverActionGroup className="gap-2">
-                            <Button
-                              type="button"
-                              size="table"
-                              variant="table-primary"
-                              className={TABLE_ACTION_BUTTON}
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                onRepay(row)
-                              }}
-                            >
-                              <ActionIcon label="Repay" />
-                              {t("Repay")}
-                            </Button>
-                          </HoverActionGroup>
-                        </td>
+                        </div>
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                        <div className={TABLE_CELL_NUMERIC}>
+                          {showBalance
+                            ? debtTokenQty != null
+                              ? formatTokenQuantity(debtTokenQty, debtSymbol)
+                              : exact(row.borrowedUsd)
+                            : MASK}
+                        </div>
+                        <div className={TABLE_CELL_SECONDARY}>
+                          {debtTokenQty != null ? m(exact(row.borrowedUsd)) : null}
+                        </div>
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                        <div className={TABLE_CELL_NUMERIC}>{row.borrowApr.toFixed(2)}%</div>
+                        <OwedCell row={row} show={showBalance} className={cn(TABLE_CELL_SECONDARY, "text-rose-500")} />
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                        <HoverActionGroup className="gap-2">
+                          <Button
+                            type="button"
+                            size="table"
+                            variant="table-primary"
+                            className={TABLE_ACTION_BUTTON}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              onRepay(row)
+                            }}
+                          >
+                            <ActionIcon label="Repay" />
+                            {t("Repay")}
+                          </Button>
+                        </HoverActionGroup>
+                      </td>
                       </tr>
-                      </MorphPart>
                       )}
                     </MorphSource>
                   )

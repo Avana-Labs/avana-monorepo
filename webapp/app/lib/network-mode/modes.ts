@@ -22,10 +22,6 @@ export type NetworkMode = {
 
 export const NETWORK_MODE_STORAGE_KEY = "avana.network-mode"
 export const NETWORK_MODE_COOKIE = "avana_network_mode"
-/** The switch in progress (target, from), kept in the tab across the switch's navigation. */
-export const PENDING_SWITCH_KEY = "avana.network-switch"
-/** Set on <html> before first paint while a switch is arriving, so the page never flashes. */
-export const SWITCH_ARRIVING_ATTRIBUTE = "data-network-switching"
 export const DEFAULT_NETWORK_MODE: NetworkModeId = "ethereum-sepolia"
 
 export const ETHEREUM_SEPOLIA_CHAIN_ID = 11155111
@@ -96,7 +92,25 @@ export function isSandboxMode(id: NetworkModeId): boolean {
   return id === "sandbox"
 }
 
-/** The headline the switch shows while the destination's Dashboard loads. */
-export function switchHeadline(id: NetworkModeId): string {
-  return id === "sandbox" ? "Opening Sandbox…" : `Switching to ${networkModeFor(id).label}…`
+/**
+ * Market detail and action routes name a market of one deployment, and Sandbox receipts exist only
+ * in Sandbox: a switch from one of these opens the Dashboard instead of staying on the page.
+ */
+const MODE_SCOPED_ROUTES = [
+  "/actions/",
+  "/borrow/asset/",
+  "/borrow/assets/",
+  "/borrow/markets/",
+  "/borrow/pool/",
+  "/lend/markets/",
+  "/loop/markets/",
+]
+
+/** Where a switch to `target` leaves the user: the current page when it exists in that mode, else the Dashboard. */
+export function networkSwitchDestination(pathname: string, target: NetworkModeId): string {
+  if (pathname.startsWith("/sandbox/")) return target === "sandbox" ? pathname : "/dashboard"
+  if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
+  // A market of one deployment opens its product's list in the new mode, so the user stays where they were.
+  const product = pathname.match(/^\/(?:actions\/)?(lend|borrow|loop|umbrella|swap)\b/)?.[1]
+  return product ? `/${product}` : "/dashboard"
 }

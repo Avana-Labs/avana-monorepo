@@ -1,7 +1,7 @@
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
-import { resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
+import { maxLeverageAtHealthFactor, resolveLoopMarketDisplayMaxLeverage } from "./leverage-limits"
 import type { LoopRateHistory } from "@/convex/lib/loop"
-import { LOOP_CATEGORIES } from "./categories"
+import { LOOP_CATEGORIES, type LoopCategory } from "./categories"
 import type {
   LoopFeaturedMarket,
   LoopHeroMetrics,
@@ -50,8 +50,9 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     assetName: formatTokenDisplaySymbol(market.debt.symbol),
     kind: "Loop",
     apy: pct(market.netApyAtMax),
-    apyLabel: "Net APY at max leverage",
-    partnerRewards: `${maxLeverage.toFixed(2)}x`,
+    apyLabel: "Net APY",
+    // The leverage the Net APY is quoted at (the target health factor's), not the liquidation edge.
+    partnerRewards: `${(market.targetLeverage ?? maxLeverage).toFixed(2)}x`,
     ...(market.availableLiquidityUsd != null ? { points: compactUsd(market.availableLiquidityUsd) } : {}),
     collateralFactor: market.collateralFactor,
     ...(market.liquidationThreshold != null ? { liquidationThreshold: market.liquidationThreshold } : {}),
@@ -86,27 +87,48 @@ const SEED_DAYS = 7
 const DAY_SECONDS = 86_400
 
 /**
- * A market's Net APY series (percent): each stored rate point combined with `loopNetApy` at the market's max
- * leverage, then the current value at `now`. With fewer than two points the current value is held flat over the last
+ * A market's Net APY series (percent): each stored rate point combined with `loopNetApy` at the headline's
+ * leverage, averaged per day (stamped at the day's last point) so sampling noise does not read as rate moves,
+ * then the current value at `now`. With fewer than two points the current value is held flat over the last
  * 7 days and the series is marked seeded, so real points replace it as they arrive.
  */
 export function loopNetApySeries(
-  market: Pick<LoopMarket, "maxLeverage" | "netApyAtMax">,
+  market: Pick<LoopMarket, "maxLeverage" | "netApyAtMax" | "targetLeverage">,
   history: LoopRateHistory["points"] | undefined,
   now: number,
 ): LoopNetApySeries {
   const current = market.netApyAtMax * 100
-  const points = (history ?? [])
-    .filter((point) => point.t < now)
-    .map((point) => ({
-      t: point.t,
-      value: loopNetApy(point.swapFeeAprPct / 100, point.borrowAprPct / 100, market.maxLeverage) * 100,
-    }))
-  points.push({ t: now, value: current })
+  // Stored points carry the chain's time, which can run ahead of this machine's clock (a local chain moved
+  // forward by its seeder); the series ends at whichever is later, so no stored point is dropped as "future".
+  const history_ = history ?? []
+  const lastStored = history_.reduce((latest, point) => Math.max(latest, point.t), 0)
+  const end = Math.max(now, lastStored + 1)
+  const points: { t: number; value: number }[] = []
+  let day: { key: number; t: number; sum: number; count: number } | null = null
+  const flush = () => {
+    if (day) points.push({ t: day.t, value: day.sum / day.count })
+  }
+  for (const point of [...history_].sort((a, b) => a.t - b.t)) {
+    // At the headline's leverage, and never below the point's own fee APR, as the headline is (`loopHeadline`).
+    const fee = point.swapFeeAprPct / 100
+    const leverage = market.targetLeverage ?? market.maxLeverage
+    const value = Math.max(fee, loopNetApy(fee, point.borrowAprPct / 100, leverage)) * 100
+    const key = Math.floor(point.t / DAY_SECONDS)
+    if (day && day.key === key) {
+      day.t = point.t
+      day.sum += value
+      day.count += 1
+    } else {
+      flush()
+      day = { key, t: point.t, sum: value, count: 1 }
+    }
+  }
+  flush()
+  points.push({ t: end, value: current })
   if (points.length >= 2) {
     return { values: points.map((point) => point.value), timestamps: points.map((point) => point.t), seeded: false }
   }
-  const timestamps = Array.from({ length: SEED_DAYS + 1 }, (_, index) => now - (SEED_DAYS - index) * DAY_SECONDS)
+  const timestamps = Array.from({ length: SEED_DAYS + 1 }, (_, index) => end - (SEED_DAYS - index) * DAY_SECONDS)
   return { values: timestamps.map(() => current), timestamps, seeded: true }
 }
 
@@ -135,12 +157,21 @@ export function buildLoopFeatured(
 export function buildLoopHeroMetrics(markets: readonly LoopMarket[]): LoopHeroMetrics {
   const count = markets.length
   if (count === 0) return { totalLiquidityUsd: 0, marketCount: 0, averageMaxApy: 0, averageMaxLeverage: 0 }
+  // A pool lends several debt tokens, one Loop market each, all over the same pledged NFTs: its TVL counts once.
+  const poolTvl = new Map<string, number>()
+  for (const market of markets) {
+    const key = `${market.chainId}:${market.poolSlug}`
+    poolTvl.set(key, Math.max(poolTvl.get(key) ?? 0, market.tvlUsd > 0 ? market.tvlUsd : 0))
+  }
   return {
-    totalLiquidityUsd: markets.reduce((sum, market) => sum + (market.tvlUsd > 0 ? market.tvlUsd : 0), 0),
+    totalLiquidityUsd: [...poolTvl.values()].reduce((sum, tvl) => sum + tvl, 0),
     marketCount: count,
     averageMaxApy: markets.reduce((sum, market) => sum + market.netApyAtMax, 0) / count,
     averageMaxLeverage:
-      markets.reduce((sum, market) => sum + resolveLoopMarketDisplayMaxLeverage(market.maxLeverage), 0) / count,
+      markets.reduce(
+        (sum, market) => sum + (market.targetLeverage ?? resolveLoopMarketDisplayMaxLeverage(market.maxLeverage)),
+        0,
+      ) / count,
   }
 }
 
@@ -167,4 +198,33 @@ export const EMPTY_LOOP_PAGE: LoopPageData = buildLoopPageData([])
 export function loopNetApy(swapFeeApr: number, borrowApr: number, leverage: number) {
   if (!Number.isFinite(leverage) || leverage < 1) return swapFeeApr
   return swapFeeApr * leverage - borrowApr * (leverage - 1)
+}
+
+/**
+ * The health factor a Loop is quoted at (design record loop-hook.md, worked example): 1.10 for Stable and Smart Loops,
+ * whose debt keeps the collateral's price, and 1.20 for Blue-chip Loops, whose collateral moves against the debt.
+ */
+export const LOOP_TARGET_HEALTH_FACTOR: Record<LoopCategory, number> = { stable: 1.1, smart: 1.1, "blue-chip": 1.2 }
+
+/**
+ * What an Avana band earns against its pool's average fee APR (design record loop-hook.md): a Stable or Smart band
+ * sits near the price and earns twice the pool's spread-out liquidity; a Blue-chip loop earns the pool's own APR.
+ */
+export const LOOP_BAND_FEE_MULTIPLIER: Record<LoopCategory, number> = { stable: 2, smart: 2, "blue-chip": 1 }
+
+/**
+ * The headline of a Loop market: the leverage at its target health factor (capped by the market's max) and the Net APY
+ * there, fee APR × L − borrow APR × (L − 1). The leverage is always the target's (what the loop offers); the Net APY is
+ * never below the band's own fee APR, so a Loop never reads as losing money.
+ */
+export function loopHeadline(
+  swapFeeApr: number,
+  borrowApr: number,
+  collateralFactor: number,
+  category: LoopCategory | null | undefined,
+  maxLeverage: number,
+): { targetLeverage: number; netApy: number } {
+  const healthFactor = LOOP_TARGET_HEALTH_FACTOR[category ?? "blue-chip"]
+  const target = Math.min(maxLeverageAtHealthFactor(collateralFactor, healthFactor), Math.max(1, maxLeverage))
+  return { targetLeverage: target, netApy: Math.max(swapFeeApr, loopNetApy(swapFeeApr, borrowApr, target)) }
 }

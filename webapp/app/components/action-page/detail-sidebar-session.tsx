@@ -1,13 +1,14 @@
 "use client"
 
-import dynamic from "next/dynamic"
-import { useContext, type ReactNode } from "react"
+import { lazy, Suspense, useContext, type ReactNode } from "react"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 
-const ProductSessionRuntime = dynamic(() =>
-  import("@/app/components/avana-session-providers").then((mod) => mod.ProductSessionRuntime),
+// React.lazy, not next/dynamic: the module is also imported statically elsewhere, and Turbopack's loadable manifest
+// for next/dynamic listed chunks it never emitted, so every detail page preloaded missing files (404s).
+const ProductSessionRuntime = lazy(() =>
+  import("@/app/components/avana-session-providers").then((mod) => ({ default: mod.ProductSessionRuntime })),
 )
 
 /**
@@ -19,5 +20,9 @@ export function DetailSidebarSession({ children }: { children: ReactNode }) {
   const prices = useContext(TokenPricesContext)
   const isDesktop = useMediaQuery("(min-width: 1024px)", false, true)
   if (session || !isDesktop) return <>{children}</>
-  return <ProductSessionRuntime initialTokenPrices={prices}>{children}</ProductSessionRuntime>
+  return (
+    <Suspense fallback={null}>
+      <ProductSessionRuntime initialTokenPrices={prices}>{children}</ProductSessionRuntime>
+    </Suspense>
+  )
 }

@@ -69,7 +69,7 @@ export async function subscribeToSandboxChanges(listener: () => void): Promise<(
 export type { SandboxReadContext }
 export { getSandboxEngine }
 
-/** Starts the engine early (the switch overlay waits on the Dashboard, which reads it). */
+/** Starts the engine early: a switch to Sandbox boots it while the server render refreshes. */
 export function warmSandboxEngine() {
   void getSandboxEngine().catch(reportSandboxFailure)
 }

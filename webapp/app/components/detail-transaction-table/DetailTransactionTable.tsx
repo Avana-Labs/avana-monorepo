@@ -5,7 +5,15 @@ import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-his
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TABLE_ROW_HOVER_BG, TABLE_ROW_HOVER_LEFT, TABLE_ROW_HOVER_RIGHT } from "@/app/lib/ui/table-row-hover"
+import {
+  TABLE_HEADER_ROW,
+  TABLE_INDEX_BODY,
+  TABLE_INDEX_COL,
+  TABLE_INDEX_HEADER,
+  TABLE_ROW_HOVER_BG,
+  TABLE_ROW_HOVER_LEFT,
+  TABLE_ROW_HOVER_RIGHT,
+} from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 import {
   PRESET_COLUMNS,
@@ -39,9 +47,10 @@ type Props = {
   nowMs?: number
 }
 
+/** Data column widths; with the 48px `#` column they fill the table from about 600px up. */
 const COLUMN_WIDTHS: Record<DetailTransactionPreset, string[]> = {
-  standard: ["13%", "14%", "28%", "18%", "27%"],
-  pool: ["12%", "12%", "16%", "20%", "20%", "20%"],
+  standard: ["12%", "13%", "26%", "16%", "25%"],
+  pool: ["11%", "11%", "15%", "18%", "18%", "19%"],
 }
 
 export function DetailTransactionTable({
@@ -62,7 +71,7 @@ export function DetailTransactionTable({
   const poolSymbols =
     preset === "pool" && token0Symbol && token1Symbol ? { token0: token0Symbol, token1: token1Symbol } : undefined
 
-  const { page, pageCount, pageItems: pageRows, setPage } = useTablePagination(transactions)
+  const { page, pageCount, pageItems: pageRows, pageStart, setPage } = useTablePagination(transactions)
 
   return (
     <section className="min-w-0">
@@ -86,19 +95,21 @@ export function DetailTransactionTable({
           >
             <table className="w-full min-w-[40rem] table-fixed border-separate border-spacing-0 text-[13px] md:min-w-0">
               <colgroup>
+                <col className={TABLE_INDEX_COL} />
                 {COLUMN_WIDTHS[preset].map((width, index) => (
                   <col key={columns[index]?.id ?? index} style={{ width }} />
                 ))}
               </colgroup>
               <thead>
-                <tr className="bg-table-header text-left text-[14px] font-normal text-muted-foreground [&>th]:h-11 [&>th:first-child]:rounded-l-lg [&>th:last-child]:rounded-r-lg">
+                <tr className={TABLE_HEADER_ROW}>
+                  <th className={TABLE_INDEX_HEADER}>#</th>
                   {columns.map((column, index) => (
                     <th
                       key={column.id}
                       className={cn(
-                        "overflow-hidden bg-table-header px-2 text-[14px] font-normal text-muted-foreground",
-                        index === 0 && "rounded-l-radius-lg pl-4",
-                        index === columns.length - 1 && "rounded-r-radius-lg pr-4",
+                        "overflow-hidden px-2",
+                        index === 0 && "max-sm:rounded-l-lg max-sm:pl-4",
+                        index === columns.length - 1 && "pr-4",
                       )}
                     >
                       {t(resolveColumnLabel(column, context, ctx.currency))}
@@ -107,16 +118,25 @@ export function DetailTransactionTable({
                 </tr>
               </thead>
               <tbody>
-                {pageRows.map((row) => (
+                {pageRows.map((row, rowIndex) => (
                   <tr key={row.id} className="group transition-colors">
+                    <td
+                      className={cn(
+                        TABLE_INDEX_BODY,
+                        TABLE_ROW_HOVER_LEFT,
+                        "py-2.5 text-[13px] group-hover:rounded-l-radius-lg",
+                      )}
+                    >
+                      {pageStart + rowIndex + 1}
+                    </td>
                     {columns.map((column, index) => {
                       const hoverClass =
                         index === 0
-                          ? `${TABLE_ROW_HOVER_LEFT} group-hover:rounded-l-radius-lg`
+                          ? `${TABLE_ROW_HOVER_BG} max-sm:group-hover:rounded-l-radius-lg`
                           : index === columns.length - 1
                             ? `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-r-radius-lg`
                             : TABLE_ROW_HOVER_BG
-                      const padX = index === 0 ? "pl-4 pr-2" : index === columns.length - 1 ? "pl-2 pr-4" : "px-2"
+                      const padX = index === 0 ? "px-2 max-sm:pl-4" : index === columns.length - 1 ? "pl-2 pr-4" : "px-2"
                       const cellClass = cn("overflow-hidden py-2.5 align-middle", padX, hoverClass)
 
                       if (column.id === "time") {

@@ -1510,7 +1510,7 @@ export const BORROWABLE_ASSETS: BorrowableAsset[] = [
   {
     id: "eth",
     symbol: "ETH",
-    name: "Ethereum",
+    name: "Ether",
     subtitle: "Native asset",
     borrowApr: 4.0,
     totalBorrowedUsd: 6_100_000,

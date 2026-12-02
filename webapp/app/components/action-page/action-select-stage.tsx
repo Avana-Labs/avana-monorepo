@@ -8,6 +8,7 @@ import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-pa
 import Link from "next/link"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
+import { ActionEmptyLinkButton, type ActionEmptyLink } from "@/app/components/action-page/action-configure-stage"
 
 type ActionSelectItem = {
   id: string
@@ -25,6 +26,7 @@ export function ActionSelectStage({
   searchPlaceholder = "Find an asset",
   emptyTitle = "No assets found",
   emptyDescription = "Try adjusting your search",
+  emptyAction,
 }: {
   items: ActionSelectItem[]
   onSelect: (id: string) => void
@@ -32,6 +34,8 @@ export function ActionSelectStage({
   searchPlaceholder?: string
   emptyTitle?: string
   emptyDescription?: string
+  /** The next step out of an empty list (e.g. get an LP to pledge), shown when nothing is searched. */
+  emptyAction?: ActionEmptyLink
 }) {
   const { t } = useTranslation()
   // A guest's empty list (no wallet, so no assets) was a dead end; offer the same CTA as the
@@ -79,6 +83,8 @@ export function ActionSelectStage({
               >
                 {t(accessLabel)}
               </Link>
+            ) : emptyAction && !query.trim() ? (
+              <ActionEmptyLinkButton link={emptyAction} className="mt-4 inline-block w-auto max-w-full px-6" />
             ) : null}
           </div>
         ) : (

@@ -3,6 +3,7 @@ import {
   BORROW_MARKET_OPTIONS,
   CHAIN_OPTIONS,
   EMPTY_MARKET_FILTERS,
+  SANDBOX_CHAINS,
   activeFilterCount,
   assetTabFor,
   borrowMarketForSpoke,
@@ -18,9 +19,15 @@ import {
 
 describe("market filter model", () => {
   it("offers the chains of the deployments", () => {
-    expect(CHAIN_OPTIONS.map((chain) => chain.label)).toEqual(["Ethereum", "Base"])
+    expect(CHAIN_OPTIONS.map((chain) => chain.label)).toEqual(["Ethereum", "Base", "Solana"])
+    expect(SANDBOX_CHAINS).toEqual(["ethereum", "base", "solana"])
     expect(chainFilterId(1)).toBe("ethereum")
     expect(chainFilterId(8453)).toBe("base")
+    // The Sandbox's Solana markets carry the Solana sentinel.
+    expect(chainFilterId(101)).toBe("solana")
+    expect(borrowPoolFilterItem({ spoke: "raydium-clmm", chain: "Solana", visuals: [{ symbol: "SOL" }] }).chains).toEqual([
+      "solana",
+    ])
     expect(chainFilterId(31337)).toBeNull()
     expect(chainFilterId(10)).toBeNull()
   })

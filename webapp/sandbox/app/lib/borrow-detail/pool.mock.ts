@@ -415,7 +415,10 @@ function buildHero(row: BorrowPoolRow, fixture: FixtureOverride | undefined): Po
 
 /** Solana pools link their real pool account on Solscan (none when the pool has no verified address). */
 function heroExplorerUrl(row: BorrowPoolRow): string | undefined {
-  if (!isSolanaSpoke(row.spoke)) return `https://etherscan.io/address/${resolveHeroContractAddress(row.id)}`
+  if (!isSolanaSpoke(row.spoke)) {
+    const explorer = pickChain(row) === "Base" ? "https://basescan.org" : "https://etherscan.io"
+    return `${explorer}/address/${resolveHeroContractAddress(row.id)}`
+  }
   const address = SOLANA_POOL_ADDRESSES[row.id]
   return address ? solscanAccountUrl(address) : undefined
 }
@@ -714,7 +717,9 @@ function buildCollateralHistory(row: BorrowPoolRow): TxHistoryRow[] {
         kind === "rewards" ? undefined : `${formatTokenAmount(token0Amount)} / ${formatTokenAmount(token1Amount)}`,
       counterpartyLabel: undefined,
       walletLabel,
-      walletHref: solanaWallet ? solscanAccountUrl(solanaWallet) : `https://etherscan.io/address/${walletAddress}`,
+      walletHref: solanaWallet
+        ? solscanAccountUrl(solanaWallet)
+        : `${pickChain(row) === "Base" ? "https://basescan.org" : "https://etherscan.io"}/address/${walletAddress}`,
       txHashShort: solanaTxShort(
         solana,
         `${row.id}:tx:${i}`,

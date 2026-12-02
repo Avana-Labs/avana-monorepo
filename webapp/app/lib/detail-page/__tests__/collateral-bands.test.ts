@@ -69,6 +69,15 @@ describe("collateral bands", () => {
     expect(band).toMatchObject({ positions: 3, tvlUsd: 42, priceInside: false })
   })
 
+  it("puts the price inside a full range even when the pool's tick is not reported", () => {
+    const [full, custom] = buildCollateralBands(
+      [doc({ marketId: "8", kind: "full-range", bandLower: -887272, bandUpper: 887272 }), doc({})],
+      { chainId: 1, pool: POOL },
+    )
+    expect(full!.priceInside).toBe(true)
+    expect(custom!.priceInside).toBeNull()
+  })
+
   it("prices ticks with the tokens' decimals", () => {
     // WETH (18) / USDC (6) at tick -200000: about 2,063 USDC per WETH.
     expect(priceAtTick(-200_000, 18, 6)).toBeCloseTo(2063.22, 1)

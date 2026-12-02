@@ -53,6 +53,7 @@ type BorrowWorkspaceProps = {
 }
 
 export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWorkspaceProps) {
+  const { t } = useTranslation()
   const router = useRouter()
   const isDesktop = useMediaQuery("(min-width: 768px)", initialIsDesktop, true)
   const { pendingRows } = pageData
@@ -210,7 +211,12 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
       <div className="min-h-[100svh] pt-3 pb-6">
         {/* Prices come from the global seeded TokenPricesProvider (ProductRuntimeProviders); a
             local provider here would shadow that seed with an empty context → fixture prices. */}
-        {visiblePools.length === 0 ? (
+        {pageData.poolCatalog.length === 0 ? (
+          // Nothing listed on this network yet, not a filter that hid every market.
+          <div role="status" className="py-16 text-center text-[14px] text-muted-foreground">
+            {t("No liquidity pools are listed yet.")}
+          </div>
+        ) : visiblePools.length === 0 ? (
           <NoMarketsState query={search.trim()} hasFilters={hasActiveFilters} onClear={clearFilters} />
         ) : (
           <CollateralPoolsTable

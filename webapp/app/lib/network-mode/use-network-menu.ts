@@ -2,8 +2,9 @@
 
 import { enabledChainKeys, walletChainName } from "@/app/lib/chains"
 import { setActiveChainKey, useActiveChainKey } from "@/app/lib/web3/active-chain"
-import { switchNetworkMode, useNetworkMode, useSwitchInFlight } from "./client"
+import { useNetworkMode, useNetworkSwitch } from "./client"
 import { availableNetworkModes, type NetworkModeId } from "./modes"
+import { useSwitchNetworkMode } from "./use-switch-network-mode"
 
 export type NetworkMenuOption = {
   code: string
@@ -23,8 +24,9 @@ const LEGACY_OPTIONS: readonly NetworkMenuOption[] = [
 
 /**
  * The Network list both menus render (desktop Preferences and the mobile menu), and the one
- * handler they call. With the rollout flag on it lists this build's modes and switches through
- * `switchNetworkMode`; off, it keeps the build's chain list.
+ * handler they call. With the rollout flag on it lists this build's modes and switches in place
+ * through `useSwitchNetworkMode`; off, it keeps the build's chain list. A pick shows as current at
+ * once, and the list waits while that switch loads.
  */
 export function useNetworkMenu(): {
   options: readonly NetworkMenuOption[]
@@ -33,7 +35,8 @@ export function useNetworkMenu(): {
   select: (code: string) => void
 } {
   const mode = useNetworkMode()
-  const inFlight = useSwitchInFlight()
+  const pending = useNetworkSwitch()
+  const { switchTo } = useSwitchNetworkMode()
   const activeChain = useActiveChainKey()
 
   if (mode) {
@@ -45,9 +48,9 @@ export function useNetworkMenu(): {
     }))
     return {
       options,
-      current: inFlight ?? mode,
-      switching: inFlight !== null,
-      select: (code) => switchNetworkMode(code as NetworkModeId),
+      current: pending?.target ?? mode,
+      switching: pending?.phase === "loading",
+      select: (code) => switchTo(code as NetworkModeId),
     }
   }
 

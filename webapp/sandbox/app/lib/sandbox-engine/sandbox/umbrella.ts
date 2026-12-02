@@ -861,14 +861,7 @@ const UMBRELLA_TEST_FIXTURE = {
     },
     { marketId: "usdc" as const, suppliedUsd: 8_000, earnedUsd: 18.25, cooldownUsd: 0, cooldownOffsetMs: null },
     { marketId: "usdt" as const, suppliedUsd: 0, earnedUsd: 0, cooldownUsd: 0, cooldownOffsetMs: null },
-    // Ledger units (reference price): 3 WETH, the amount the original $6,720 at $2,240 staked.
-    {
-      marketId: "weth" as const,
-      suppliedUsd: 3 * UMBRELLA_MARKETS.weth.priceUsd,
-      earnedUsd: 9.1,
-      cooldownUsd: 0,
-      cooldownOffsetMs: null,
-    },
+    // No WETH stake: the Umbrella lists the Hub's debt reserves (GHO, USDC, USDT) only.
   ],
 } as const
 

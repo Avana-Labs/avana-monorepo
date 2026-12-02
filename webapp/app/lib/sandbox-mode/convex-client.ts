@@ -186,3 +186,9 @@ export function getSandboxConvexClient(): ConvexReactClient {
   sharedClient ??= new SandboxConvexClient()
   return sharedClient as unknown as ConvexReactClient
 }
+
+/** Drops the tab's Sandbox client (Retry after a failed start): the next mount reads afresh. */
+export function resetSandboxConvexClient() {
+  void sharedClient?.close()
+  sharedClient = null
+}

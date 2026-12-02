@@ -95,7 +95,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
       },
       {
         symbol: "GHO",
-        name: "Gho Token",
+        name: "GHO",
         apy: "0.21% - 2.99%",
         apyValue: 2.99,
         totalDepositsPrimary: "1.27M GHO",
@@ -151,7 +151,7 @@ export const LEND_ASSET_GROUPS: LendAssetGroup[] = [
     rows: [
       {
         symbol: "ETH",
-        name: "Ethereum",
+        name: "Ether",
         apy: "3.82%",
         apyValue: 3.82,
         totalDepositsPrimary: "31.50M ETH",

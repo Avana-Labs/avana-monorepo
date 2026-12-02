@@ -33,6 +33,8 @@ export function primaryCtaLabel(options: {
   blockedCta?: string | null
   isValid: boolean
   amountEntered?: boolean
+  /** The action takes a typed amount: with none typed, an amount-size block reads "Enter an amount". */
+  amountExpected?: boolean
   /** Asset spent by the action, used for "Insufficient {SYMBOL}" labels. */
   blockedSymbol?: string
 }) {
@@ -43,8 +45,13 @@ export function primaryCtaLabel(options: {
   if (options.stage === "review") return options.verb
   // The button IS the gate: a blocked action shows a short reason in-place
   // instead of a pop-up. See blockedCtaLabel for the full mapping.
-  if (options.blockedReason && options.blockedCta) return options.blockedCta
-  if (options.blockedReason) return blockedCtaLabel(options.blockedReason, { symbol: options.blockedSymbol }).label
+  if (options.blockedReason) {
+    const label =
+      options.blockedCta ?? blockedCtaLabel(options.blockedReason, { symbol: options.blockedSymbol }).label
+    // "Try a smaller amount" before anything is typed reads like a bug: ask for the amount instead.
+    if (label === "Try a smaller amount" && options.amountExpected && !options.amountEntered) return "Enter an amount"
+    return label
+  }
   if (!options.isValid) {
     if (options.amountEntered) return "Enter a valid amount"
     return "Enter an amount"

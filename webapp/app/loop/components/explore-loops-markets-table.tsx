@@ -9,6 +9,10 @@ import { HowItWorks } from "@/app/components/how-it-works"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { CHAIN_OPTIONS, chainFilterId } from "@/app/lib/markets/filters"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { tokenDisplayName } from "@/app/lib/markets/token-names"
+import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { useCurrency } from "@/app/lib/currency/use-currency"
 import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopPageData } from "@/app/lib/loop-system/types"
@@ -18,6 +22,14 @@ import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { SortHeaderButton } from "@/app/components/market-table-primitives"
+import {
+  TABLE_CELL_INDEX,
+  TABLE_HEADER_ROW,
+  TABLE_INDEX_COL,
+  TABLE_INDEX_HEADER,
+  tableAriaSort,
+} from "@/app/lib/ui/table-row-hover"
 
 type LoopRow = LoopPageData["rows"][number]
 type LoopTab = "all" | LoopCategory
@@ -146,32 +158,25 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
     setSortDirection(key === "protocol" || key === "asset" ? "asc" : "desc")
   }
   const header = (key: LoopSortKey, label: string, className?: string) => (
-    <th
-      className={cn("h-11 px-3 font-normal", className)}
-      aria-sort={sortKey === key ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
-    >
-      <button
-        type="button"
+    <th className={cn("px-3", className)} aria-sort={tableAriaSort(sortKey === key, sortDirection)}>
+      <SortHeaderButton
+        label={label}
+        active={sortKey === key}
+        direction={sortDirection}
         onClick={() => toggleSort(key)}
-        className={cn(
-          "inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
-          sortKey === key && "text-foreground",
-        )}
-      >
-        {label}
-        {sortKey === key ? (
-          <span aria-hidden className="text-[11px]">
-            {sortDirection === "asc" ? "↑" : "↓"}
-          </span>
-        ) : null}
-      </button>
+      />
     </th>
   )
 
   return (
     <section id="markets" className="mt-10 scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("Loop categories")}>
+        {/* Phones: the tabs stay on one line and scroll sideways instead of wrapping. */}
+        <div
+          className="flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          aria-label={t("Loop categories")}
+        >
           {tabs.map((id) => (
             <button
               key={id}
@@ -180,7 +185,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={cn(
-                "whitespace-nowrap rounded-full px-3.5 py-1.5 text-[15px] transition-colors",
+                "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[14px] transition-[color] sm:px-3.5 sm:text-[15px]",
                 tab === id ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -223,7 +228,12 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
       </div>
 
       <div className="mt-5 min-h-[60svh]">
-        {sortedRows.length === 0 ? (
+        {rows.length === 0 ? (
+          // Nothing listed on this network (a deployment without Loop pools yet), not a filter that hid every row.
+          <div className="flex flex-col items-center gap-3 py-16 text-[14px] text-muted-foreground">
+            {t("No liquidity pools are listed yet.")}
+          </div>
+        ) : sortedRows.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-[14px] text-muted-foreground">
             {t("No loops match these filters.")}
             <button
@@ -239,30 +249,34 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
             </button>
           </div>
         ) : (
-          <table className="w-full table-fixed border-collapse text-[15px]">
+          <table className="w-full table-fixed border-separate border-spacing-0 text-[15px]">
+            {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
             <colgroup>
-              <col className="hidden w-12 sm:table-column" />
-              {/* Collateral and Debt keep fixed widths side by side; the figure columns share the rest. */}
-              <col className="w-[52%] sm:w-[34%] lg:w-[30%]" />
-              <col className="w-[100px] sm:w-[140px]" />
-              <col />
-              <col />
+              <col className={TABLE_INDEX_COL} />
+              {/* Collateral and Debt keep fixed widths side by side; the figure columns share the rest, and
+                  Capacity Filled gets room for its label and ring. Phones drop the Debt column (the debt
+                  token moves under the pair name) and give Leverage and Net APY fixed widths, so neither
+                  figure runs into the other. */}
+              <col className="sm:w-[34%] lg:w-[26%] xl:w-[22%]" />
+              <col className="hidden sm:table-column sm:w-[128px]" />
+              <col className="w-[80px] sm:w-auto" />
+              <col className="w-[92px] sm:w-auto" />
               <col className="hidden md:table-column" />
               <col className="hidden lg:table-column" />
               <col className="hidden xl:table-column" />
-              <col className="hidden xl:table-column" />
+              <col className="hidden xl:table-column xl:w-[156px]" />
             </colgroup>
             <thead>
-              <tr className="rounded-lg bg-table-header text-left text-[14px] text-muted-foreground">
-                <th className="hidden h-11 rounded-l-lg pl-4 pr-2 font-normal sm:table-cell">#</th>
+              <tr className={TABLE_HEADER_ROW}>
+                <th className={TABLE_INDEX_HEADER}>#</th>
                 {header("protocol", t("Collateral"), "rounded-l-lg sm:rounded-none")}
-                {header("asset", t("Debt"))}
-                {header("leverage", t("Leverage"), "text-right")}
-                {header("apy", t("Net APY"), "text-right max-md:rounded-r-lg")}
+                {header("asset", t("Debt"), "hidden sm:table-cell")}
+                {header("leverage", t("Leverage"), "text-right max-sm:overflow-hidden max-sm:px-2")}
+                {header("apy", t("Net APY"), "text-right max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2")}
                 {header("borrowApy", t("Borrow APY"), "hidden text-right md:table-cell max-lg:rounded-r-lg")}
-                {header("swapFeeApr", t("Swap fee APR"), "hidden pr-4 text-right lg:table-cell lg:rounded-r-lg xl:rounded-none")}
+                {header("swapFeeApr", t("Fee APR (24h)"), "hidden text-right lg:table-cell lg:rounded-r-lg lg:pr-4 xl:rounded-none xl:pr-3")}
                 {header("collateralFactor", t("CF"), "hidden text-right xl:table-cell")}
-                {header("capacityFilled", t("Capacity Filled"), "hidden rounded-r-lg pr-4 xl:table-cell")}
+                {header("capacityFilled", t("Utilization"), "hidden rounded-r-lg pr-4 xl:table-cell")}
               </tr>
             </thead>
             <tbody>
@@ -309,62 +323,82 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
   )
   const negative = isNegativeLoopApy(row.apy)
   return (
-    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <tr className="group cursor-pointer transition-colors hover:bg-muted/40">
-      <td className="hidden p-0 text-muted-foreground sm:table-cell">{cell(index + 1, "pl-4 pr-2")}</td>
-      <td className="p-0">
-        {cell(
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="flex shrink-0 items-center">
-              <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
-                <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
-              </MorphPart>
-              <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
-                <TokenIcon
-                  symbol={row.token1Symbol}
-                  size="md"
-                  eager={index < 4}
-                  className="-ml-2 ring-2 ring-background"
-                />
-              </MorphPart>
+    <td className={cn("hidden p-0 sm:table-cell", TABLE_CELL_INDEX)}>{cell(index + 1, "pl-4 pr-2")}</td>
+    <td className="p-0">
+      {cell(
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="flex shrink-0 items-center">
+            <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+              <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
+            </MorphPart>
+            <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
+              <TokenIcon
+                symbol={row.token1Symbol}
+                size="md"
+                eager={index < 4}
+                className="-ml-2 ring-2 ring-background"
+              />
+            </MorphPart>
+          </span>
+          <span className="min-w-0">
+            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+              <span className="block truncate text-foreground">{row.protocol}</span>
+            </MorphPart>
+            <span className="hidden truncate text-[13px] text-muted-foreground sm:block">{subline}</span>
+            {/* Phones have no Debt column: the debt token takes the sub-line. */}
+            <span className="block truncate text-[13px] text-muted-foreground sm:hidden">
+              {t("Debt")} · {formatTokenDisplaySymbol(row.asset)}
             </span>
-            <span className="min-w-0">
-              <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-                <span className="block truncate text-foreground">{row.protocol}</span>
-              </MorphPart>
-              <span className="block truncate text-[13px] text-muted-foreground">{subline}</span>
+          </span>
+        </span>,
+        undefined,
+        `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
+      )}
+    </td>
+    <td className="hidden p-0 sm:table-cell">
+      {cell(
+        // The ticker, and under it the token's name flipping to the live price on hover, as on the Earn table (the
+        // column is too narrow for the name on top).
+        <span className="flex min-w-0 items-center gap-2">
+          <TokenIcon symbol={row.asset} size="md" eager={index < 4} />
+          <span className="min-w-0">
+            <span className="block truncate text-foreground">{formatTokenDisplaySymbol(row.asset)}</span>
+            <span className="block truncate text-[13px] text-muted-foreground">
+              <DebtPriceLine symbol={row.asset} />
             </span>
-          </span>,
-          undefined,
-          `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
-        )}
-      </td>
-      <td className="p-0">
-        {cell(
-          <span className="flex min-w-0 items-center gap-2">
-            <TokenIcon symbol={row.asset} size="md" eager={index < 4} />
-            <span className="truncate text-foreground">{formatTokenDisplaySymbol(row.asset)}</span>
-          </span>,
-        )}
-      </td>
-      <td className="p-0 text-right tabular-nums">{cell(row.partnerRewards ?? "—", "justify-end")}</td>
-      <td className="p-0 text-right tabular-nums">
-        {cell(
-          <span className={negative ? "text-destructive" : "text-foreground"}>{row.apy ?? "—"}</span>,
-          "justify-end",
-        )}
-      </td>
-      <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
-      <td className="hidden p-0 text-right tabular-nums lg:table-cell">
-        {cell(row.swapFeeApr ?? "—", "justify-end pr-4")}
-      </td>
-      <td className="hidden p-0 text-right tabular-nums xl:table-cell">
-        {cell(row.collateralFactor != null ? formatLtvPct(row.collateralFactor * 100) : "—", "justify-end")}
-      </td>
-      <td className="hidden p-0 xl:table-cell">
-        {cell(<CapacityFilled value={row.capacityFilledPct} />, "pr-4")}
-      </td>
+          </span>
+        </span>,
+      )}
+    </td>
+    <td className="p-0 text-right tabular-nums">{cell(row.partnerRewards ?? "—", "justify-end max-sm:px-2")}</td>
+    <td className="p-0 text-right tabular-nums">
+      {cell(
+        <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
+          {row.apy ?? "—"}
+        </span>,
+        "justify-end max-sm:px-2",
+      )}
+    </td>
+    <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
+    <td className="hidden p-0 text-right tabular-nums lg:table-cell">
+      {cell(row.swapFeeApr ?? "—", "justify-end lg:pr-4 xl:pr-3")}
+    </td>
+    <td className="hidden p-0 text-right tabular-nums xl:table-cell">
+      {cell(row.collateralFactor != null ? formatLtvPct(row.collateralFactor * 100) : "—", "justify-end")}
+    </td>
+    <td className="hidden p-0 xl:table-cell">
+      {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />, "pr-4")}
+    </td>
     </tr>
-    </MorphPart>
   )
 })
+
+/** The debt token's name, flipping to its live canonical price on row hover; the name alone without a price. */
+function DebtPriceLine({ symbol }: { symbol: string }) {
+  const priceFor = useCanonicalPriceFor()
+  const { price: formatPrice } = useCurrency()
+  const name = tokenDisplayName(symbol) ?? formatTokenDisplaySymbol(symbol)
+  const price = priceFor(symbol)
+  return price === undefined ? <>{name}</> : <HoverFlip front={name} back={formatPrice(price)} />
+}

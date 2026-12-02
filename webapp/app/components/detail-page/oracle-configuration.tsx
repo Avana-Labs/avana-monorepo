@@ -1,10 +1,12 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { ArrowUpRight } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
+import { TokenIcon } from "@/app/components/token-icon"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 
 /**
  * How a market's price reaches the protocol, as the contracts do it:
@@ -24,38 +26,50 @@ export type OracleConfiguration = {
   /** Spot price, to compare with the oracle. */
   marketPriceUsd: number | null
   /** The contract the protocol reads the price from (LPOracle, or Aave V4's oracle). */
-  priceSource: OracleLink | null
+  oracleContract: OracleContract | null
   /** The feeds behind the price: both tokens' feeds for LP collateral, the reserve's feed for an asset. */
   feeds: readonly OracleFeed[]
-  /** Recorded oracle prices (oldest first) for the chart. */
-  history?: readonly { t: number; v: number }[]
+  /** The feed's heartbeat in seconds, when known: a price older than this is stale. */
+  heartbeatSeconds?: number | null
 }
 
-export type OracleLink = { label: string; href?: string | null }
-export type OracleFeed = { pair: string; provider: string; href?: string | null }
+/**
+ * The heartbeat assumed when the feed's own is unknown: a day, the longest Chainlink heartbeat on the listed feeds, so
+ * a price is only called stale once every such feed would have updated.
+ */
+export const DEFAULT_FEED_HEARTBEAT_SECONDS = 24 * 60 * 60
+
+/** True when the price at `updatedAt` (Unix seconds) is older than the feed's heartbeat at `nowMs`. */
+export function isOraclePriceStale(
+  updatedAt: number | null,
+  nowMs: number,
+  heartbeatSeconds: number | null | undefined = DEFAULT_FEED_HEARTBEAT_SECONDS,
+): boolean {
+  if (updatedAt == null || !Number.isFinite(nowMs)) return false
+  const heartbeat = heartbeatSeconds != null && heartbeatSeconds > 0 ? heartbeatSeconds : DEFAULT_FEED_HEARTBEAT_SECONDS
+  return nowMs / 1000 - updatedAt > heartbeat
+}
+
+export type OracleContract = { address: string; href?: string | null }
+export type OracleFeed = { pair: string; provider: string }
 
 const HELP = {
   oraclePrice: "The price the protocol uses for this market: collateral value, borrow limits and liquidations.",
   marketPrice: "The current market price, to compare with the oracle price.",
   lpSource:
-    "Avana's LP oracle. It prices the LP collateral from the two token prices below. The contract is immutable: no one can change how it prices.",
+    "Avana's LP oracle. It prices the LP collateral at a fair value from its two token prices, so trading in the pool cannot move it. The contract is immutable: no one can change how it prices.",
   assetSource: "Aave V4's oracle. The protocol reads this asset's price from it.",
-  lpFeeds: "Where the two token prices come from. Aave V4's oracle serves them from these feeds.",
-  assetFeed: "The price feed Aave's oracle reads for this asset.",
-  method:
-    "The LP is valued at a fair price computed from the two token prices, not from the pool's own price, so trading in the pool cannot move it. The price is held within the market's band.",
-  updated: "When the oracle price last changed.",
+  provider: "Who runs the price feed Aave's oracle reads for this asset.",
   lpGoverned:
     "The LP oracle has no settings anyone can change. The token feeds it reads are set by Aave governance.",
   assetGoverned: "Only Aave governance can change which feed prices this asset.",
 } as const
 
-function ago(seconds: number, nowMs: number): string {
-  const diff = Math.max(0, Math.round(nowMs / 1000 - seconds))
-  if (diff < 60) return "just now"
-  if (diff < 3600) return `${Math.round(diff / 60)} mins ago`
-  if (diff < 86_400) return `${Math.round(diff / 3600)} hours ago`
-  return `${Math.round(diff / 86_400)} days ago`
+/** Providers with a logo in the asset icons. */
+const PROVIDER_ICON: Record<string, string> = { Chainlink: "CHAINLINK" }
+
+function shortAddress(address: string): string {
+  return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
 }
 
 function Label({ text, help }: { text: string; help: string }) {
@@ -63,23 +77,8 @@ function Label({ text, help }: { text: string; help: string }) {
   return (
     <div className="flex items-center gap-1 text-[14px] font-normal text-muted-foreground">
       {t(text)}
-      <ActionMetricHelp text={t(help)} topic={text} />
+      <ActionMetricHelp text={help} topic={text} />
     </div>
-  )
-}
-
-function LinkValue({ link }: { link: OracleLink }) {
-  if (!link.href) return <span className="text-foreground">{link.label}</span>
-  return (
-    <a
-      href={link.href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
-    >
-      {link.label}
-      <ArrowUpRight className="size-3.5" aria-hidden />
-    </a>
   )
 }
 
@@ -87,74 +86,100 @@ function Field({ label, help, children }: { label: string; help: string; childre
   return (
     <div className="min-w-0 space-y-1.5">
       <Label text={label} help={help} />
-      <div className="text-[15px] text-foreground">{children}</div>
+      <div className="break-words text-[15px] text-foreground">{children}</div>
     </div>
   )
 }
 
-const CHART_W = 320
-const CHART_H = 96
-
-/** The recorded oracle prices as a line, with the range's high, low and dates. */
-function OraclePriceChart({ points, format }: { points: readonly { t: number; v: number }[]; format: (v: number) => string }) {
-  const { t } = useTranslation()
-  const values = points.map((point) => point.v)
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = max - min || Math.abs(max) * 0.001 || 1
-  const t0 = points[0].t
-  const t1 = points[points.length - 1].t
-  const x = (time: number) => (t1 === t0 ? 0 : ((time - t0) / (t1 - t0)) * CHART_W)
-  const y = (value: number) => 6 + (1 - (value - min) / span) * (CHART_H - 12)
-  const line = points.map((point, i) => `${i ? "L" : "M"}${x(point.t).toFixed(1)},${y(point.v).toFixed(1)}`).join(" ")
-  const area = `${line} L${CHART_W},${CHART_H} L0,${CHART_H} Z`
-  const date = (seconds: number) =>
-    new Date(seconds * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric" })
+function AddressValue({ contract }: { contract: OracleContract }) {
+  const short = <span className="font-data">{shortAddress(contract.address)}</span>
+  if (!contract.href) return <span title={contract.address}>{short}</span>
   return (
-    <figure className="mt-4" aria-label={t("Recorded oracle prices")} data-testid="oracle-price-chart">
-      <div className="flex justify-between font-data text-[12px] text-muted-foreground">
-        <span>{format(max)}</span>
-      </div>
-      <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none" className="mt-1 h-24 w-full text-brand">
-        <defs>
-          <linearGradient id="oracle-area" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={area} fill="url(#oracle-area)" />
-        <path d={line} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {/* A flat series has one price: the low would repeat the high's label. */}
-      {format(min) !== format(max) ? (
-        <div className="mt-1 flex justify-between font-data text-[12px] text-muted-foreground" suppressHydrationWarning>
-          <span>{format(min)}</span>
-        </div>
+    <a
+      href={contract.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={contract.address}
+      className="inline-flex items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+    >
+      {short}
+      <ArrowUpRight className="size-3.5" aria-hidden />
+    </a>
+  )
+}
+
+function ProviderValue({ provider }: { provider: string }) {
+  const { t } = useTranslation()
+  const icon = PROVIDER_ICON[provider]
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {icon ? (
+        <span aria-hidden className="inline-flex">
+          <TokenIcon symbol={icon} size="xs" />
+        </span>
       ) : null}
-      <div className="mt-1 flex justify-between text-[12px] text-muted-foreground" suppressHydrationWarning>
-        <span>{date(t0)}</span>
-        <span>{date(t1)}</span>
-      </div>
-    </figure>
+      {t(provider)}
+    </span>
   )
 }
 
 /**
- * Oracle Configuration: the oracle price with its recorded history and the market price, then how
- * that price reaches the protocol (source contract, feeds, method, last update, who governs it).
+ * Counts how often `signal` changed since mount (the "previous value" pattern: state set during
+ * render, no effect), so a new oracle read can replay the dot's pulse.
+ */
+function useChangeCount(signal: string): number {
+  const [seen, setSeen] = useState(signal)
+  const [count, setCount] = useState(0)
+  if (seen !== signal) {
+    setSeen(signal)
+    setCount(count + 1)
+  }
+  return count
+}
+
+/**
+ * The live dot: a soft ring pings while the oracle price is read live, and a stronger ring
+ * plays once each time a new price arrives. No animation under prefers-reduced-motion.
+ */
+function LiveDot({ pulse }: { pulse: number }) {
+  return (
+    <span className="relative flex size-2 shrink-0" aria-hidden data-testid="oracle-live-dot" data-pulse={pulse}>
+      <span className="absolute inline-flex size-full rounded-full bg-success/40 motion-safe:animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] motion-reduce:hidden" />
+      {pulse > 0 ? (
+        <span
+          key={pulse}
+          className="absolute inline-flex size-full rounded-full bg-success/70 motion-safe:animate-[ping_0.9s_cubic-bezier(0,0,0.2,1)_1_forwards] motion-reduce:hidden"
+        />
+      ) : null}
+      <span className="relative inline-flex size-2 rounded-full bg-success" />
+    </span>
+  )
+}
+
+/**
+ * Oracle Configuration: the oracle price with the age of its latest read and the market price,
+ * then how that price reaches the protocol (oracle contract, provider or token feeds, method,
+ * who administers it).
  */
 export function OracleConfigurationSection({
   oracle,
   nowMs = Date.now(),
 }: {
   oracle: OracleConfiguration
-  /** Injected for deterministic rendering in tests. */
+  /** "Now" the age is measured from (the chain's clock: `useChainNowMs`); injected in tests. */
   nowMs?: number
 }) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const { price } = useCurrency()
   const lp = oracle.kind === "lp"
-  const history = oracle.history ?? []
+  const pulse = useChangeCount(`${oracle.oraclePriceUsd ?? ""}:${oracle.oracleUpdatedAt ?? ""}`)
+  // An LP's price comes from its two token feeds: the Provider field lists their sources, one per line.
+  const providers = [...new Set(oracle.feeds.map((feed) => feed.provider))]
+  const stale = isOraclePriceStale(oracle.oracleUpdatedAt, nowMs, oracle.heartbeatSeconds)
+  const age =
+    oracle.oracleUpdatedAt != null
+      ? formatRelativeTime(new Date(oracle.oracleUpdatedAt * 1000).toISOString(), language, nowMs)
+      : ""
 
   return (
     <section aria-label={t("Oracle Configuration")} className="space-y-6" data-testid="oracle-configuration">
@@ -162,61 +187,67 @@ export function OracleConfigurationSection({
         {t("Oracle Configuration")}
       </h2>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-8">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8">
         <div className="min-w-0">
           <Label text="Oracle Price" help={HELP.oraclePrice} />
-          <div className="mt-2 flex flex-wrap items-baseline gap-2 text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground">
-            <span>1 {oracle.symbol}</span>
-            <span className="text-muted-foreground">=</span>
-            <span className="font-data">{oracle.oraclePriceUsd != null ? price(oracle.oraclePriceUsd) : "—"}</span>
+          {/* The pair label wraps only between words ("1 WETH / USDC LP"), and "= $2.00" stays together. */}
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[24px] font-normal leading-tight tracking-[-0.01em] text-foreground md:text-[28px]">
+            <span className="min-w-0">1 {oracle.symbol}</span>
+            <span className="whitespace-nowrap">
+              <span className="text-muted-foreground">=</span>{" "}
+              <span className="font-data">{oracle.oraclePriceUsd != null ? price(oracle.oraclePriceUsd) : "—"}</span>
+            </span>
           </div>
-          {history.length >= 2 ? <OraclePriceChart points={history} format={price} /> : null}
+          {oracle.oracleUpdatedAt != null ? (
+            <div
+              className={`mt-2 flex items-center gap-2 text-[13px] ${stale ? "text-warning" : "text-muted-foreground"}`}
+              data-stale={stale || undefined}
+            >
+              {stale ? (
+                <span className="inline-flex size-2 shrink-0 rounded-full bg-warning" aria-hidden />
+              ) : (
+                <LiveDot pulse={pulse} />
+              )}
+              <span suppressHydrationWarning>
+                {(stale ? t("Stale price · last updated {age}") : t("Last price {age}")).replace("{age}", age)}
+              </span>
+            </div>
+          ) : null}
 
           {oracle.marketPriceUsd != null ? (
             <>
               <div className="my-5 border-t border-border" />
               <Label text="Market Price" help={HELP.marketPrice} />
-              <div className="mt-2 flex items-baseline gap-2 text-[15px] text-foreground">
-                <span>1 {oracle.symbol}</span>
-                <span className="text-muted-foreground">=</span>
-                <span className="font-data">{price(oracle.marketPriceUsd)}</span>
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-[15px] text-foreground">
+                <span className="min-w-0">1 {oracle.symbol}</span>
+                <span className="whitespace-nowrap">
+                  <span className="text-muted-foreground">=</span>{" "}
+                  <span className="font-data">{price(oracle.marketPriceUsd)}</span>
+                </span>
               </div>
             </>
           ) : null}
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 content-start gap-x-8 gap-y-6 rounded-radius-md border border-border bg-card p-5 sm:grid-cols-2">
-          {oracle.priceSource ? (
-            <Field label="Price source" help={lp ? HELP.lpSource : HELP.assetSource}>
-              <LinkValue link={oracle.priceSource} />
+        <div className="grid min-w-0 grid-cols-2 content-start gap-x-4 gap-y-6 rounded-radius-md border border-border bg-card p-5 sm:gap-x-8">
+          {oracle.oracleContract ? (
+            <Field label="Oracle Contract" help={lp ? HELP.lpSource : HELP.assetSource}>
+              <AddressValue contract={oracle.oracleContract} />
             </Field>
           ) : null}
-          {oracle.feeds.length > 0 ? (
-            <Field label={lp ? "Token prices" : "Price feed"} help={lp ? HELP.lpFeeds : HELP.assetFeed}>
-              <ul className="space-y-1">
-                {oracle.feeds.map((feed) => (
-                  <li key={feed.pair}>
-                    {feed.href ? <LinkValue link={{ label: feed.pair, href: feed.href }} /> : feed.pair}
-                    <span className="text-muted-foreground"> · {t(feed.provider)}</span>
-                  </li>
+          {providers.length > 0 ? (
+            <Field label="Provider" help={HELP.provider}>
+              {/* One source per line, so two never wrap into "Fixed $1 price / · Chainlink". */}
+              <span className="flex flex-col items-start gap-1">
+                {providers.map((provider) => (
+                  <span key={provider} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <ProviderValue provider={provider} />
+                  </span>
                 ))}
-              </ul>
-            </Field>
-          ) : null}
-          {lp ? (
-            <Field label="Pricing method" help={HELP.method}>
-              {t("Fair value from both token prices, held within the market's band")}
-            </Field>
-          ) : null}
-          {oracle.oracleUpdatedAt != null ? (
-            <Field label="Last update" help={HELP.updated}>
-              <span className="inline-flex items-center gap-2" suppressHydrationWarning>
-                <span aria-hidden className="size-2 rounded-full bg-success ring-4 ring-success/15" />
-                {t(ago(oracle.oracleUpdatedAt, nowMs))}
               </span>
             </Field>
           ) : null}
-          <Field label="Governed by" help={lp ? HELP.lpGoverned : HELP.assetGoverned}>
+          <Field label="Administration" help={lp ? HELP.lpGoverned : HELP.assetGoverned}>
             {lp ? t("Immutable contract · token feeds by Aave governance") : t("Aave governance")}
           </Field>
         </div>

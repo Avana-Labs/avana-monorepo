@@ -3,8 +3,8 @@ import {
   availableNetworkModes,
   DEFAULT_NETWORK_MODE,
   isNetworkModeDeployed,
+  networkSwitchDestination,
   parseNetworkMode,
-  switchHeadline,
 } from "../modes"
 
 afterEach(() => {
@@ -53,8 +53,14 @@ describe("network modes", () => {
     expect(isNetworkModeDeployed("anvil")).toBe(false)
   })
 
-  it("names the switch by its destination", () => {
-    expect(switchHeadline("sandbox")).toBe("Opening Sandbox…")
-    expect(switchHeadline("ethereum-sepolia")).toBe("Switching to Ethereum Sepolia…")
+  it("keeps a switch on pages every mode has, and opens the product list from a market of one deployment", () => {
+    expect(networkSwitchDestination("/borrow", "sandbox")).toBe("/borrow")
+    expect(networkSwitchDestination("/dashboard", "base-sepolia")).toBe("/dashboard")
+    expect(networkSwitchDestination("/umbrella", "ethereum-sepolia")).toBe("/umbrella")
+    expect(networkSwitchDestination("/borrow/pool/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
+    expect(networkSwitchDestination("/lend/markets/usdc", "sandbox")).toBe("/lend")
+    expect(networkSwitchDestination("/actions/borrow/supply", "sandbox")).toBe("/borrow")
+    expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "base-sepolia")).toBe("/loop")
+    expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/dashboard")
   })
 })

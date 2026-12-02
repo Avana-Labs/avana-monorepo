@@ -3,6 +3,7 @@ import {
   revalueMultiplyPosition,
   simulateDeleverage,
   simulateMultiply,
+  simulateReleverage,
   type MultiplyAction,
   type MultiplySystemState,
 } from "@sandbox/app/lib/multiply-engine"
@@ -50,14 +51,19 @@ function netApyForPositionState(
 
 /**
  * The USD amount recorded on an activity row for a multiply action.
- *  - multiply: the collateral added to the position (position growth).
+ *  - multiply: the collateral added to the position (position growth); a re-leverage, the debt added.
  *  - close: the equity returned to the user (collateral withdrawn minus debt repaid).
  *  - deleverage: the size of the unwind, i.e. the debt repaid. A reduce sells
  *    collateral to repay debt without returning cash, so its equity delta is ~0 —
  *    recording that would show a bogus "$0"/"-$0.01" row. The debt repaid is the
  *    real, nonzero magnitude of the transaction.
  */
-function recordedAmountUsd(actionType: MultiplyAction["type"], preview: MultiplyTransactionPreview): number {
+function recordedAmountUsd(action: MultiplyAction, preview: MultiplyTransactionPreview): number {
+  const actionType = action.type
+  if (actionType === "multiply" && action.releverage) {
+    // A re-leverage puts no equity in; its size is the debt it adds.
+    return Math.max(0, preview.after.debtValueUsd - preview.before.debtValueUsd)
+  }
   if (actionType === "multiply") {
     // The equity the wallet puts in (what the activity feed shows leaving the wallet), matching
     // close, which records the equity returned. The exposure added read -$207 for $138 paid.
@@ -107,14 +113,24 @@ function toPreview(
     const existing = Object.values(state.positions).find(
       (position) => position.walletId === action.walletId && position.marketId === action.marketId,
     )
-    const simulation = simulateMultiply({
-      market,
-      collateralAmount: action.collateralAmount,
-      selectedMultiplier: action.selectedMultiplier,
-      existingPosition: existing,
-      collateralPriceOverrideUsd: action.collateralPriceUsd,
-      collateralPriceStale: action.collateralPriceStale,
-    })
+    if (action.releverage && !existing) throw new Error(`No open position in ${action.marketId} to re-leverage`)
+    const simulation =
+      action.releverage && existing
+        ? simulateReleverage({
+            market,
+            position: existing,
+            selectedMultiplier: action.selectedMultiplier,
+            collateralPriceOverrideUsd: action.collateralPriceUsd,
+            collateralPriceStale: action.collateralPriceStale,
+          })
+        : simulateMultiply({
+            market,
+            collateralAmount: action.collateralAmount,
+            selectedMultiplier: action.selectedMultiplier,
+            existingPosition: existing,
+            collateralPriceOverrideUsd: action.collateralPriceUsd,
+            collateralPriceStale: action.collateralPriceStale,
+          })
 
     return {
       intent,
@@ -289,7 +305,7 @@ export class SandboxMultiplyTransactionAdapter implements MultiplyTransactionAda
         positionId: intent.positionId,
         kind: intent.actionType,
         status: "failed",
-        amountUsd: recordedAmountUsd(action.type, preview),
+        amountUsd: recordedAmountUsd(action, preview),
         multiplierBefore: preview.before.multiplier,
         multiplierAfter: preview.after.multiplier,
         simulated: true,
@@ -331,7 +347,7 @@ export class SandboxMultiplyTransactionAdapter implements MultiplyTransactionAda
       positionId: intent.positionId,
       kind: intent.actionType,
       status: "success",
-      amountUsd: recordedAmountUsd(action.type, preview),
+      amountUsd: recordedAmountUsd(action, preview),
       multiplierBefore: preview.before.multiplier,
       multiplierAfter: preview.after.multiplier,
       simulated: true,

@@ -67,18 +67,21 @@ function FeeCard({
 }
 
 /**
- * The rewards cards (Total Rewards earned / Claimable Rewards + Claim Rewards).
+ * The rewards cards (Total Rewards Earned / Claimable Rewards + Claim Rewards).
  * Rendered as the hero's right column on desktop and inline near the bottom of
  * the page on mobile, so it's reachable on small screens too.
  */
 export function PortfolioRewardsCards({
   claimHref,
+  redeemMinPoints,
   earnedAmount = 0,
   claimableAmount = 0,
   activeTab,
   showQuickActions = false,
 }: {
   claimHref?: string
+  /** Points one redemption step needs: the disabled button says how many unlock it. */
+  redeemMinPoints?: number
   /** Total points earned: tenure, quests and fees. */
   earnedAmount?: number
   /** Points available to redeem for a fee discount. */
@@ -101,7 +104,7 @@ export function PortfolioRewardsCards({
       ) : null}
       <div className="space-y-3">
         <FeeCard
-          label={t("Total Rewards earned")}
+          label={t("Total Rewards Earned")}
           value={formatPoints(earnedAmount, t("{points} pts"))}
           hidden={!showDollarAmounts}
           help={t("Total points you've earned from quests, membership time and fees paid.")}
@@ -122,7 +125,9 @@ export function PortfolioRewardsCards({
             ) : (
               <Button type="button" size="sm" disabled className="shrink-0 gap-2 font-normal [&_svg]:size-4">
                 <CircleDollarSign className="size-4" />
-                {t("Claim Rewards")}
+                {redeemMinPoints && claimableAmount < redeemMinPoints
+                  ? formatPoints(redeemMinPoints, t("Redeem at {points} pts"))
+                  : t("Claim Rewards")}
               </Button>
             )
           }

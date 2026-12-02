@@ -161,7 +161,14 @@ export const pendingUmbrellaPersistAction: PersistUmbrellaAction = async () => {
 
 const UMBRELLA_STATE_PREFIX = `avana.umbrella.session.${SESSION_CACHE_VERSION}`
 
-export const UMBRELLA_MARKET_ORDER: UmbrellaMarketId[] = ["gho", "usdc", "usdt", "weth"]
+/**
+ * Every market the engine stores. WETH stays readable for stakes made before the Umbrella listed only the
+ * Hub's debt reserves.
+ */
+const UMBRELLA_MARKET_IDS: UmbrellaMarketId[] = ["gho", "usdc", "usdt", "weth"]
+
+/** The listed Umbrella reserves: the Hub's debt reserves GHO, USDC and USDT, as on the deployed Umbrella. */
+export const UMBRELLA_MARKET_ORDER: UmbrellaMarketId[] = ["gho", "usdc", "usdt"]
 
 function stateKey(walletId: string) {
   return `${UMBRELLA_STATE_PREFIX}:${walletId}`
@@ -479,7 +486,7 @@ function stateFromConvex(walletId: string, remote: ConvexUmbrellaSessionState): 
   // independently, so merge each remote row over the local catalog: new surface metadata stays
   // available and Convex still owns every live wallet/risk value.
   const markets = Object.fromEntries(
-    UMBRELLA_MARKET_ORDER.map((marketId) => [
+    UMBRELLA_MARKET_IDS.map((marketId) => [
       marketId,
       { ...fallback.markets[marketId], ...remote.markets?.[marketId] },
     ]),

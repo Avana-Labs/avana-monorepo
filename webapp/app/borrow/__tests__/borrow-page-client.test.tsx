@@ -72,14 +72,14 @@ describe("BorrowPageHero", () => {
   it("renders fetched hero metrics and market rows without recomputing them locally", () => {
     renderWithPrefs(<BorrowPageHero pageData={basePageData} />)
 
-    expect(screen.getByText("Borrow", { selector: "p" })).toBeInTheDocument()
+    expect(screen.getByText("Total Pledged", { selector: "p" })).toBeInTheDocument()
     expect(screen.getByText("$327.4M")).toBeInTheDocument()
     // "Total Collateral" ($315.7M) was dropped in the one-stat-per-page hero refactor.
     // Available Credit / Outstanding Loans render twice (desktop inline + mobile condensed row).
     expect(screen.getAllByText("$92.7M").length).toBeGreaterThan(0)
     expect(screen.getAllByText("$159.8M").length).toBeGreaterThan(0)
     expect(screen.getByText("WETH / USDC")).toBeInTheDocument()
-    expect(screen.getByText("5.30% LP APR")).toBeInTheDocument()
+    expect(screen.getByText("5.30% Fee APR (24h)")).toBeInTheDocument()
     expect(screen.getByText("78% LTV")).toBeInTheDocument()
   })
 

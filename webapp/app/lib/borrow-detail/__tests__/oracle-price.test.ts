@@ -11,7 +11,7 @@ describe("injectPoolOraclePrice", () => {
   it("shows the pair spot rate priced in the quote leg (base ÷ quote, with the quote symbol)", () => {
     // WETH at $3,102.55, USDC at $1 → 3,102.55 WETH-per-USDC, quoted in USDC (≈ WETH's USD price).
     const out = injectPoolOraclePrice(stats("$3,450.00"), { weth: 3102.55, usdc: 1 }, "WETH", "USDC")
-    expect(out.find((s) => s.id === "price")?.value).toBe("3,102.55 USDC")
+    expect(out.find((s) => s.id === "price")?.value).toBe("1 WETH = 3,102.55 USDC")
     // Other stats are untouched.
     expect(out.find((s) => s.id === "available")?.value).toBe("$1.0M")
   })
@@ -19,7 +19,7 @@ describe("injectPoolOraclePrice", () => {
   it("prices a NON-USD-quoted pool in its quote token, not a mislabeled '$'", () => {
     // cbBTC / WETH: the rate is ~33.7 WETH per cbBTC. It must read "33.71 WETH", never "$33.75".
     const out = injectPoolOraclePrice(stats("$33.60"), { cbbtc: 64251.57, weth: 1905.92 }, "cbBTC", "WETH")
-    expect(out.find((s) => s.id === "price")?.value).toBe("33.71 WETH")
+    expect(out.find((s) => s.id === "price")?.value).toBe("1 cbBTC = 33.71 WETH")
     // The Uniswap-style tooltip carries the USD value of the base leg.
     expect(out.find((s) => s.id === "price")?.tooltip).toContain("1 cbBTC = 33.71 WETH ($64,251.57)")
   })
@@ -29,8 +29,14 @@ describe("injectPoolOraclePrice", () => {
     // base-price version made WBTC/USDC and WBTC/WETH identical).
     const usdc = injectPoolOraclePrice(stats("x"), { wbtc: 64426.09, usdc: 1, weth: 1911.27 }, "WBTC", "USDC")
     const weth = injectPoolOraclePrice(stats("x"), { wbtc: 64426.09, usdc: 1, weth: 1911.27 }, "WBTC", "WETH")
-    expect(usdc.find((s) => s.id === "price")?.value).toBe("64,426.09 USDC")
-    expect(weth.find((s) => s.id === "price")?.value).toBe("33.71 WETH")
+    expect(usdc.find((s) => s.id === "price")?.value).toBe("1 WBTC = 64,426.09 USDC")
+    expect(weth.find((s) => s.id === "price")?.value).toBe("1 WBTC = 33.71 WETH")
+  })
+
+  it("prices the dearer token in the cheaper one, never as a tiny inverted rate", () => {
+    // USDC / WBTC: "1 WBTC = 89,000.00 USDC", not "0.000011 WBTC".
+    const out = injectPoolOraclePrice(stats("x"), { usdc: 1, wbtc: 89000 }, "USDC", "WBTC")
+    expect(out.find((s) => s.id === "price")?.value).toBe("1 WBTC = 89,000.00 USDC")
   })
 
   it("uses the same real rate regardless of the hardcoded fixture value", () => {

@@ -14,15 +14,17 @@ function cookieMode() {
 
 describe("network mode bootstrap", () => {
   const replace = vi.fn()
+  const reload = vi.fn()
 
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
     sessionStorage.clear()
     document.cookie = "avana_network_mode=; max-age=0; path=/"
     replace.mockReset()
+    reload.mockReset()
     Object.defineProperty(window, "location", {
       configurable: true,
-      value: { ...window.location, replace, reload: vi.fn(), href: "http://localhost/dashboard" },
+      value: { ...window.location, replace, reload, href: "http://localhost/dashboard" },
     })
   })
 
@@ -52,5 +54,19 @@ describe("network mode bootstrap", () => {
     // The reloaded render still disagrees (cookies blocked): no reload loop.
     run("sandbox")
     expect(replace).toHaveBeenCalledTimes(1)
+  })
+
+  it("restores a back-forward cached page without a reload after an in-place switch", () => {
+    run("ethereum-sepolia")
+    // The switch lands in place: the tab, the cookie and the page all move to Sandbox.
+    sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "sandbox")
+    document.documentElement.setAttribute("data-network-mode", "sandbox")
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+    expect(reload).not.toHaveBeenCalled()
+
+    // The tab switched again on a later page: the restored page reloads into the tab's mode.
+    sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "base-sepolia")
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+    expect(reload).toHaveBeenCalled()
   })
 })

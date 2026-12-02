@@ -4,7 +4,12 @@ import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
-import { ActionCard, ActionInfoRow, ActionMetricsBlock, hasCostsRow } from "@/app/components/action-page/action-metrics"
+import {
+  ActionCard,
+  ActionInfoRow,
+  ActionMetricsBlock,
+  actionSummaryRows,
+} from "@/app/components/action-page/action-metrics"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -23,6 +28,7 @@ export function ActionReviewStage({
   blockedReason = null,
   confirmationGate,
   amountVariant = "raised",
+  amountLabel,
 }: {
   title: string
   subtitle?: string
@@ -42,6 +48,8 @@ export function ActionReviewStage({
     label: string
   }
   amountVariant?: "card" | "inset" | "raised"
+  /** The amount card's label on the configure screen ("Borrow", "Deposit"), so the card keeps its name on Review. */
+  amountLabel?: string
 }) {
   const { t } = useTranslation()
   const amountDisplay = resolveActionAmountCardProps(preview)
@@ -68,7 +76,7 @@ export function ActionReviewStage({
         </ActionCard>
       ) : (
         <ActionAmountCard
-          label={preview.amountTitle ?? "Amount"}
+          label={amountLabel ?? preview.amountTitle ?? "Amount"}
           amount={amountDisplay.amount}
           onAmountChange={() => undefined}
           approxUsdLabel={preview.amountUsdLabel}
@@ -81,37 +89,14 @@ export function ActionReviewStage({
         />
       )}
 
-      {isClaimReview ? null : (preview.rateLabel && preview.rateValue) ||
-        preview.marketBreakdown ||
-        preview.marketValue ? (
-        <ActionCard>
-          {preview.rateLabel && preview.rateValue ? (
-            <ActionInfoRow
-              label={preview.rateLabel}
-              value={preview.rateValue}
-              tooltip={/rate/i.test(preview.rateLabel) && /=/.test(preview.rateValue) ? "fxRate" : "rate"}
-            />
-          ) : null}
-          {preview.marketBreakdown ? (
-            <>
-              <ActionInfoRow
-                label="Collateral APY"
-                value={`${preview.marketBreakdown.collateral.symbol} · ${preview.marketBreakdown.collateral.apy}`}
-                tooltip="collateralApy"
-              />
-              <ActionInfoRow
-                label="Borrow APY"
-                value={`${preview.marketBreakdown.borrow.symbol} · ${preview.marketBreakdown.borrow.apy}`}
-                tooltip="borrowApy"
-              />
-            </>
-          ) : preview.marketValue ? (
-            <ActionInfoRow label="Market" value={preview.marketValue} tooltip="market" />
-          ) : null}
-        </ActionCard>
-      ) : null}
-
-      {preview.metrics.length > 0 ? <ActionMetricsBlock rows={preview.metrics} /> : null}
+      {/* One summary card, as on the configure screen: rate, APYs, metrics and the fee; the market behind Details. */}
+      {isClaimReview ? (
+        preview.metrics.length > 0 ? (
+          <ActionMetricsBlock rows={preview.metrics} />
+        ) : null
+      ) : (
+        <ActionMetricsBlock rows={actionSummaryRows(preview)} />
+      )}
 
       {riskShown ? (
         <ActionRiskBanner level={preview.risk!.level} title={preview.risk!.title!} message={preview.risk!.message!} />
@@ -123,12 +108,11 @@ export function ActionReviewStage({
         </ActionCard>
       ) : null}
 
-      {/* A "Costs" metric row already states the platform fee in its breakdown. */}
-      {hasCostsRow(preview.metrics) ? null : (
+      {isClaimReview ? (
         <ActionCard>
           <ActionInfoRow label="Avana Platform Fee" value={preview.platformFeeLabel} tooltip="fee" />
         </ActionCard>
-      )}
+      ) : null}
 
       <ActionWalletSteps steps={preview.walletSteps} actionLabel={primaryLabel} />
 

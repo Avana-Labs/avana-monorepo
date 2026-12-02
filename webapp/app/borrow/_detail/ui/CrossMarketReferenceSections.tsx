@@ -5,42 +5,27 @@ import { useRouter } from "next/navigation"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ArrowUpRight } from "@/app/components/icons"
-import { DesktopTableSurface, HoverActionGroup, SilentActionHeader } from "@/app/components/market-table-primitives"
+import {
+  DesktopTableSurface,
+  HoverActionGroup,
+  SilentActionHeader,
+  SortHeaderButton,
+} from "@/app/components/market-table-primitives"
 import { Button } from "@/components/ui/button"
 import type { BorrowableAssetRef } from "@/app/lib/borrow-detail/cross-market"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { TABLE_ROW_HOVER_BG, TABLE_ROW_HOVER_LEFT, TABLE_ROW_HOVER_RIGHT } from "@/app/lib/ui/table-row-hover"
-import { cn } from "@/lib/utils"
-
-function SortIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 12 16"
-      fill="none"
-      className="size-[14px] text-muted-foreground/70 dark:text-white/60"
-    >
-      <path d="M4 5 6 3l2 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M4 11 6 13l2-2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function headerButtonClass(active: boolean) {
-  return cn(
-    "flex items-center gap-2 transition-colors",
-    active ? "text-foreground dark:text-white" : "text-muted-foreground dark:text-white/42",
-  )
-}
-
-function headerCellClass(extra?: string) {
-  return cn(
-    "bg-table-header h-11 px-4 text-[14px] font-normal text-muted-foreground first:rounded-l-lg last:rounded-r-lg",
-    extra,
-  )
-}
+import {
+  TABLE_HEADER_ROW,
+  TABLE_INDEX_BODY,
+  TABLE_INDEX_COL,
+  TABLE_INDEX_HEADER,
+  TABLE_ROW_HOVER_BG,
+  TABLE_ROW_HOVER_LEFT,
+  TABLE_ROW_HOVER_RIGHT,
+  tableAriaSort,
+} from "@/app/lib/ui/table-row-hover"
 
 function ViewDetailButton({ href, label }: { href: string; label: string }) {
   const router = useRouter()
@@ -110,33 +95,32 @@ export function AssetsYouCanBorrowSection({
         <div className="overflow-x-auto">
           <table className="w-full table-fixed border-separate border-spacing-0 text-[12px]">
             <colgroup>
-              <col className="w-[6%]" />
-              <col className="w-[46%]" />
+              <col className={TABLE_INDEX_COL} />
+              <col className="w-[44%]" />
               <col className="w-[22%]" />
               <col className="w-[26%]" />
             </colgroup>
             <thead>
-              <tr className="bg-table-header text-left text-muted-foreground">
-                <th className={headerCellClass("pl-6 pr-3")}>#</th>
-                <th className={headerCellClass()}>
-                  <button
-                    type="button"
+              <tr className={TABLE_HEADER_ROW}>
+                <th className={TABLE_INDEX_HEADER}>#</th>
+                <th
+                  className="px-4 max-sm:rounded-l-lg"
+                  aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
+                >
+                  <SortHeaderButton
+                    label={t("Asset")}
+                    active={sortKey === "asset"}
+                    direction={sortDirection}
                     onClick={() => toggleSort("asset")}
-                    className={headerButtonClass(sortKey === "asset")}
-                  >
-                    <span>{t("ASSET")}</span>
-                    <SortIcon />
-                  </button>
+                  />
                 </th>
-                <th className={headerCellClass()}>
-                  <button
-                    type="button"
+                <th className="px-4" aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}>
+                  <SortHeaderButton
+                    label={t("APY")}
+                    active={sortKey === "apy"}
+                    direction={sortDirection}
                     onClick={() => toggleSort("apy")}
-                    className={headerButtonClass(sortKey === "apy")}
-                  >
-                    <span>{t("APY")}</span>
-                    <SortIcon />
-                  </button>
+                  />
                 </th>
                 <SilentActionHeader className="pr-6" />
               </tr>
@@ -148,11 +132,7 @@ export function AssetsYouCanBorrowSection({
                   className="group cursor-pointer transition-colors"
                   onClick={() => router.push(asset.href)}
                 >
-                  <td
-                    className={`py-2.5 pl-6 pr-3 align-middle font-data text-[14px] font-medium tabular-nums text-muted-foreground dark:text-white/52 ${TABLE_ROW_HOVER_LEFT}`}
-                  >
-                    {index + 1}
-                  </td>
+                  <td className={`py-2.5 ${TABLE_INDEX_BODY} ${TABLE_ROW_HOVER_LEFT}`}>{index + 1}</td>
                   <td className={`py-2.5 px-4 ${TABLE_ROW_HOVER_BG}`}>
                     <div className="flex min-w-0 items-center gap-4">
                       <TokenBubble visual={asset.visual} size="table" ring={false} className="bg-transparent" />

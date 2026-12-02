@@ -14,7 +14,17 @@ const PublicMarketPrices = dynamic(() =>
   import("@/app/components/public-market-prices").then((mod) => mod.PublicMarketPrices),
 )
 
-const PRODUCT_RUNTIME_ROUTES = ["/actions", "/borrow", "/lend", "/loop", "/swap", "/dashboard", "/ask"]
+// `/sandbox/transactions`: the Sandbox receipt page reads the Sandbox engine and the swap session.
+const PRODUCT_RUNTIME_ROUTES = [
+  "/actions",
+  "/borrow",
+  "/lend",
+  "/loop",
+  "/swap",
+  "/dashboard",
+  "/ask",
+  "/sandbox/transactions",
+]
 
 function needsProductRuntime(pathname: string) {
   // The guest home workspace starts with an oracle preview. Signed-in visitors

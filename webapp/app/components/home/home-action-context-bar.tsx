@@ -45,7 +45,7 @@ export function HomeActionContextBar({
           {/* Size off the card width (cqi) so long pair names fit narrow layouts. */}
           <div
             className={cn(
-              "min-w-0 flex-1 break-words text-[clamp(0.95rem,7cqi,2rem)] font-normal leading-none tracking-[-0.02em] min-[361px]:truncate",
+              "min-w-0 flex-1 break-words text-[clamp(0.95rem,6cqi,1.5rem)] font-normal leading-none tracking-[-0.02em] min-[361px]:truncate",
               pool ? "text-foreground" : "text-muted-foreground/60",
             )}
           >

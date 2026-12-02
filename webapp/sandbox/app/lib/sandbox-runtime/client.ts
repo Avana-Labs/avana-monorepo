@@ -103,7 +103,8 @@ export function resetSandboxSession() {
 
 export function getSandboxEngine(): Promise<SandboxEngine> {
   if (typeof window === "undefined") return Promise.reject(new Error("The sandbox engine runs in the browser"))
-  enginePromise ??= (async () => {
+  if (enginePromise) return enginePromise
+  const booting = (async () => {
     purgeLegacyLocalSessionCaches()
     const stored = readPersisted()
     const loadSeed = () =>
@@ -135,7 +136,12 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
     return engine
   })()
-  return enginePromise
+  enginePromise = booting
+  // A failed start is not kept: the next call (Retry) boots again.
+  booting.catch(() => {
+    if (enginePromise === booting) enginePromise = null
+  })
+  return booting
 }
 
 /** Market reads whose rows carry `lpPriceUsd`; the engine keeps those prices live. */

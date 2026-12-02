@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { TokenIcon } from "@/app/components/token-icon"
-import { HowItWorks } from "@/app/components/how-it-works"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -36,7 +35,6 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
         <span className="flex size-12 items-center justify-center rounded-full bg-muted">
           <TokenIcon symbol="GHO" size="md" eager />
         </span>
-        <HowItWorks topic="lend" className="hidden md:inline-flex" />
       </div>
 
       <div className="relative mt-4 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
@@ -45,7 +43,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             {t("GHO Savings")}
           </h2>
           <p className="mt-1 max-w-[560px] text-[14px] leading-relaxed text-muted-foreground">
-            {t("Earn interest from LP-backed GHO borrowing on Aave V4, aligned with Aave.")}
+            {t("Earn yield on GHO, paid by LP borrowers.")}
           </p>
           <dl className="mt-4 flex gap-8">
             <div>

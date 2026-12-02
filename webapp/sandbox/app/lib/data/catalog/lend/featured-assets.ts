@@ -17,7 +17,7 @@ export const LEND_FEATURED_ASSETS: Record<LendFeaturedAssetId, LendFeaturedAsset
   gho: {
     id: "gho",
     symbol: "GHO",
-    displayName: "Gho Token",
+    displayName: "GHO",
     eyebrow: "Bluechip • Prime",
     apy: 1.99,
     tone: "green",

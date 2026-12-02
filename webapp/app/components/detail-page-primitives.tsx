@@ -71,7 +71,6 @@ export function MobileDetailActionBar({ children, className }: { children: React
   const accessLabel = accessCta.label
   return (
     <div
-      data-mobile-bottom-bar
       className={cn(
         "fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:hidden",
         !accessLabel && className,
@@ -109,7 +108,7 @@ export function DetailPageNotice({
   product?: DetailPageNoticeProduct
 }) {
   return (
-    <section role="note" aria-labelledby="risk-disclosures-heading" className={cn("mt-12", className)}>
+    <section role="note" aria-labelledby="risk-disclosures-heading" className={className}>
       <h2
         id="risk-disclosures-heading"
         className="text-[18px] font-medium tracking-[-0.02em] text-foreground md:text-[20px]"

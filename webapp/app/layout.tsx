@@ -29,7 +29,7 @@ import { loadServerTokenPrices } from "./lib/prices/server-hydrate"
 import { readNetworkMode } from "./lib/network-mode/server"
 import { networkModeBootstrapScript } from "./lib/network-mode/bootstrap-script"
 import { NetworkModeProvider } from "./lib/network-mode/client"
-import { NetworkSwitchOverlay } from "./components/network-mode/network-switch-overlay"
+import { NetworkSwitchStatus } from "./components/network-mode/network-switch-status"
 // Only load Vercel Analytics / Speed Insights when actually running on Vercel — their
 // scripts are served by Vercel's edge (/_vercel/*), so a local `next start` build 404s
 // on them and logs console errors (a Lighthouse best-practices failure). On Vercel the
@@ -242,7 +242,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </WalletGateProvider>
             </SiweServerSessionProvider>
           </DisplayPreferencesProvider>
-          {networkMode ? <NetworkSwitchOverlay /> : null}
+          {networkMode ? <NetworkSwitchStatus /> : null}
         </ThemeProvider>
         </NetworkModeProvider>
         {/* In production, don't load or call the custom collector unless it is explicitly enabled. */}

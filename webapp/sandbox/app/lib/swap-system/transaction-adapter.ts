@@ -221,7 +221,7 @@ export class SandboxSwapTransactionAdapter {
       slippageBps: quote.slippageBps,
       networkFeeUsd: quote.networkFeeUsd,
       route: [...quote.route],
-      swapTransactionHash: `0xswap${now.toString(16)}`,
+      swapTransactionHash: sandboxTxHash(),
       status: "confirmed",
       createdAt: now,
       confirmedAt: now,
@@ -234,4 +234,11 @@ export class SandboxSwapTransactionAdapter {
     })
     return record
   }
+}
+
+/** A transaction hash in the chain's form (0x and 64 hex digits) for a simulated swap. */
+function sandboxTxHash(): string {
+  const bytes = new Uint8Array(32)
+  globalThis.crypto.getRandomValues(bytes)
+  return `0x${Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`
 }

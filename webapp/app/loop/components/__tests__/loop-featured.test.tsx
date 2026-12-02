@@ -41,3 +41,13 @@ describe("Loop Featured carousel", () => {
     expect(container.innerHTML).toBe("")
   })
 })
+
+describe("sandboxFeaturedReferenceSeries", () => {
+  it("draws a Lend Featured reference line that ends at the card's figure", async () => {
+    const { sandboxFeaturedReferenceSeries } = await import("@/app/lib/sandbox-mode/featured-reference-paths")
+    const values = sandboxFeaturedReferenceSeries(0, 11.6)
+    expect(values).toHaveLength(85)
+    expect(values[values.length - 1]).toBeCloseTo(11.6, 10)
+    expect(Math.max(...values) - Math.min(...values)).toBeLessThan(0.5)
+  })
+})

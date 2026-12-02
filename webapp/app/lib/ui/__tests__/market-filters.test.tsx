@@ -134,9 +134,11 @@ describe("MarketFiltersBar", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true")
     const panel = screen.getByRole("dialog")
     expect(within(panel).getByText("Filter by")).toBeInTheDocument()
-    for (const chain of CHAIN_OPTIONS) {
+    for (const chain of CHAIN_OPTIONS.filter((option) => option.id !== "solana")) {
       expect(within(panel).getByRole("checkbox", { name: new RegExp(chain.label) })).toBeInTheDocument()
     }
+    // Solana is listed only in Sandbox.
+    expect(within(panel).queryByRole("checkbox", { name: /Solana/ })).toBeNull()
     fireEvent.keyDown(panel, { key: "Escape" })
     expect(screen.queryByRole("dialog")).toBeNull()
     expect(trigger).toHaveAttribute("aria-expanded", "false")

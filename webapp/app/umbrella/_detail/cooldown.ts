@@ -13,7 +13,16 @@ export function cooldownStatus(position?: Position): CooldownStatus {
   return position.chainTime <= end + BigInt(position.cooldown.withdrawalWindow) ? "ready" : "expired"
 }
 
-/** The cooldown state shown by the cooldown card and the sidebar: both timers on the chain clock and the next action. */
+/** Stake the wallet can unstake now: only stake inside an open unstake window, capped by the contract's limit. */
+export function withdrawableAssets(position?: Position): bigint {
+  if (!position || cooldownStatus(position) !== "ready") return 0n
+  return position.maxWithdraw < position.cooldownAssets ? position.maxWithdraw : position.cooldownAssets
+}
+
+/**
+ * The cooldown state shown by the cooldown card and the sidebar: the time left in the current phase on the chain
+ * clock, the configured periods otherwise, and the next action.
+ */
 export function cooldownView(
   t: (key: string) => string,
   market: Pick<Market, "cooldown" | "window">,
@@ -28,9 +37,10 @@ export function cooldownView(
     label: {
       idle: t("Not started"),
       cooling: t("In cooldown"),
-      ready: t("Withdrawal ready"),
+      ready: t("Ready to unstake"),
       expired: t("Cooldown expired"),
     }[status],
+    cooldownLabel: status === "cooling" ? t("Cooldown ends in") : t("Cooldown period"),
     cooldown:
       status === "cooling"
         ? left(end)
@@ -39,6 +49,7 @@ export function cooldownView(
           : status === "expired"
             ? t("Expired")
             : duration(market.cooldown),
+    windowLabel: status === "ready" ? t("Window closes in") : t("Unstake window"),
     window: status === "ready" ? left(end + window) : status === "expired" ? t("Closed") : duration(window),
     action: status === "ready" ? ("unstake" as const) : ("cooldown" as const),
     actionLabel: status === "expired" ? t("Restart cooldown") : status === "idle" ? t("Start cooldown") : t("Unstake"),

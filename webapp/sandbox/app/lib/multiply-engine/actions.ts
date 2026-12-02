@@ -1,4 +1,4 @@
-import { revalueMultiplyPosition, simulateDeleverage, simulateMultiply } from "./simulation"
+import { revalueMultiplyPosition, simulateDeleverage, simulateMultiply, simulateReleverage } from "./simulation"
 import type { MultiplyAction, MultiplyPosition, MultiplySystemState, MultiplyTransaction } from "./types"
 
 function cloneState(state: MultiplySystemState): MultiplySystemState {
@@ -103,6 +103,41 @@ export function applyMultiplyAction(state: MultiplySystemState, action: Multiply
     if (!market) throw new Error(`Unknown market ${action.marketId}`)
 
     const existing = findWalletMarketPosition(next, action.walletId, action.marketId)
+    if (action.releverage) {
+      if (!existing) throw new Error(`No open position in ${action.marketId} to re-leverage`)
+      const simulation = simulateReleverage({
+        market,
+        position: existing,
+        selectedMultiplier: action.selectedMultiplier,
+        collateralPriceOverrideUsd: action.collateralPriceUsd,
+        collateralPriceStale: action.collateralPriceStale,
+      })
+      if (!simulation.validation.allowed) {
+        throw new Error(simulation.validation.errors[0] ?? "Multiply action blocked")
+      }
+      // The position is rebuilt on its own equity: only the debt (and the collateral it buys) changes.
+      next.positions[existing.id] = buildPosition({
+        id: existing.id,
+        walletId: action.walletId,
+        marketId: action.marketId,
+        simulation,
+        now: at,
+        openedAt: existing.openedAt,
+      })
+      applyBorrowLiquidityDelta(next, action.marketId, simulation.after.debtValueUsd - simulation.before.debtValueUsd)
+      next.transactions.push({
+        id: `tx-${next.transactions.length + 1}`,
+        walletId: action.walletId,
+        marketId: action.marketId,
+        kind: "multiply",
+        collateralAmountUsd: simulation.after.collateralValueUsd,
+        debtDeltaUsd: simulation.after.debtValueUsd - simulation.before.debtValueUsd,
+        multiplierBefore: simulation.before.multiplier,
+        multiplierAfter: simulation.after.multiplier,
+        at,
+      } satisfies MultiplyTransaction)
+      return next
+    }
     const simulation = simulateMultiply({
       market,
       collateralAmount: action.collateralAmount,

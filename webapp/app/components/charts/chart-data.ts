@@ -117,7 +117,7 @@ export function resolveSeriesChange(points: ChartPoint[]): { changeAbs: number; 
 }
 
 /** Distinct sample points in a series (by time+value), ignoring repeated stamps. */
-function distinctPointCount(points: ChartPoint[]): number {
+export function distinctPointCount(points: ChartPoint[]): number {
   const seen = new Set<string>()
   for (const point of points) seen.add(`${point.time}:${point.value}`)
   return seen.size

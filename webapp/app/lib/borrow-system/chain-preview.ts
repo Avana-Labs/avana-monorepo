@@ -463,8 +463,18 @@ async function previewWalletSteps(
   const chain = deps.chain(plan.chainId)
   if (!chain || !isAddress(owner)) return null
   const symbolOf = (token: Address) => {
-    const reserve = refs.debtReserves.find((r) => r.chainId === plan.chainId && r.asset.toLowerCase() === token.toLowerCase())
-    return reserve?.assetSlug ? reserve.assetSlug.toUpperCase() : undefined
+    const lower = token.toLowerCase()
+    // A listed pool token carries its own symbol ("USDC").
+    for (const market of refs.markets ?? []) {
+      if (market.chainId !== plan.chainId) continue
+      const index = market.tokens?.findIndex((entry) => entry.toLowerCase() === lower) ?? -1
+      const symbol = index >= 0 ? market.tokenSymbols?.[index] : undefined
+      if (symbol) return symbol
+    }
+    // A debt reserve's slug is Spoke-scoped and ends with its token ("chain-31337-uni-v3-stable-usdc"): name the token.
+    const reserve = refs.debtReserves.find((r) => r.chainId === plan.chainId && r.asset.toLowerCase() === lower)
+    const tail = reserve?.assetSlug.split("-").at(-1)
+    return tail ? tail.toUpperCase() : undefined
   }
   try {
     return await planBorrowWalletSteps({

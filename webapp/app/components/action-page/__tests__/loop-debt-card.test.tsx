@@ -1,0 +1,114 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
+import { LoopDebtCard, loopDebtFieldAmount } from "@/app/components/action-page/loop-debt-card"
+import { loopBlockedCta } from "@/app/lib/loop-system/messages"
+
+const identity = (key: string) => key
+
+describe("LoopDebtCard", () => {
+  afterEach(() => cleanup())
+
+  it("shows the debt in the market's debt token with its USD value and the position's leverage", () => {
+    render(<LoopDebtCard debtSymbol="ETH" debtUsd={8_000} debtPriceUsd={2_000} leverage={5} />)
+    const card = screen.getByTestId("loop-debt-card")
+    expect(within(card).getByText("Debt")).toBeInTheDocument()
+    expect(within(card).getByTitle("4")).toBeInTheDocument()
+    expect(within(card).getByText(/5\.00x/)).toBeInTheDocument()
+    // The secondary (gray) surface, under the white collateral card.
+    expect(within(card).getByTestId("action-amount-card")).toHaveAttribute("data-tone", "inset")
+    // Locked to the market's debt: a fixed pill, no picker.
+    expect(within(card).queryByRole("button", { name: /Change asset/ })).not.toBeInTheDocument()
+  })
+
+  it("reads zero without a position", () => {
+    render(<LoopDebtCard debtSymbol="GHO" debtUsd={0} debtPriceUsd={1} />)
+    expect(within(screen.getByTestId("loop-debt-card")).getByTitle("0")).toBeInTheDocument()
+  })
+
+  it("names the USD figure instead of a token quantity of 0 when the debt token has no price", () => {
+    render(<LoopDebtCard debtSymbol="GHO" debtUsd={570.67} debtPriceUsd={null} leverage={1.06} currentDebt />)
+    const card = screen.getByTestId("loop-debt-card")
+    expect(within(card).queryByTitle("0")).not.toBeInTheDocument()
+    expect(within(card).getByTitle("—")).toBeInTheDocument()
+    expect(within(card).getByText("Current debt: $570.67")).toBeInTheDocument()
+  })
+
+  it("takes the debt to repay on Deleverage, with the current debt as its Max", () => {
+    const onAmountChange = vi.fn()
+    const onMax = vi.fn()
+    render(
+      <LoopDebtCard
+        debtSymbol="ETH"
+        debtUsd={8_000}
+        debtPriceUsd={2_000}
+        leverage={5}
+        repay={{ amount: "", amountUsd: 0, onAmountChange, onMax }}
+      />,
+    )
+    const card = screen.getByTestId("loop-debt-card")
+    const input = within(card).getByRole("textbox", { name: "Debt to repay amount" })
+    fireEvent.change(input, { target: { value: "1.5" } })
+    expect(onAmountChange).toHaveBeenCalledWith("1.5")
+    fireEvent.click(within(card).getByRole("button", { name: /Current debt: 4/ }))
+    expect(onMax).toHaveBeenCalledTimes(1)
+  })
+
+  it("takes USD on Deleverage when the debt token has no price", () => {
+    render(
+      <LoopDebtCard
+        debtSymbol="GHO"
+        debtUsd={570.67}
+        debtPriceUsd={null}
+        repay={{ amount: "", amountUsd: 0, onAmountChange: () => undefined, onMax: () => undefined }}
+      />,
+    )
+    const card = screen.getByTestId("loop-debt-card")
+    expect(within(card).getByText("USD")).toBeInTheDocument()
+    expect(within(card).getByRole("button", { name: /Current debt: 570\.67/ })).toBeInTheDocument()
+  })
+
+  it("formats token quantities for a read-only field", () => {
+    expect(loopDebtFieldAmount(1234.5678)).toBe("1234.57")
+    expect(loopDebtFieldAmount(0.12345678)).toBe("0.123457")
+    expect(loopDebtFieldAmount(Number.NaN)).toBe("0")
+  })
+
+  it("sits between the collateral card and the leverage ruler, as on the Borrow asset sidebar", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Deleverage"
+        amount=""
+        displayAmount="10000"
+        onAmountChange={() => undefined}
+        preview={null}
+        inputLabel="Collateral"
+        assetSymbol="cbETH"
+        borrowSymbol="ETH"
+        assetLabel="cbETH / ETH"
+        amountReadOnly
+        multiplier="3"
+        onMultiplierChange={() => undefined}
+        multiplierLabel="Target leverage"
+        belowAmountSlot={<LoopDebtCard debtSymbol="ETH" debtUsd={8_000} debtPriceUsd={2_000} leverage={5} />}
+        singlePrimaryCta
+      />,
+    )
+    const [collateralCard, debtField] = screen.getAllByTestId("action-amount-card")
+    expect(collateralCard).toHaveAttribute("data-tone", "raised")
+    expect(within(collateralCard!).getByText("Collateral")).toBeInTheDocument()
+    expect(within(collateralCard!).getByText("LP")).toBeInTheDocument()
+    expect(debtField).toHaveAttribute("data-tone", "inset")
+    const ruler = screen.getByText("Target leverage")
+    expect(debtField!.compareDocumentPosition(ruler) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe("loopBlockedCta", () => {
+  it("names a position already at the market's maximum leverage", () => {
+    expect(loopBlockedCta(identity, "This position is already at the market's maximum leverage.")).toBe(
+      "At max leverage",
+    )
+  })
+})

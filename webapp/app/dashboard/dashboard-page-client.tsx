@@ -12,7 +12,6 @@ import {
 } from "@/app/lib/data/rewards/quests"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
-import { SignOutEverywhereButton } from "./sign-out-everywhere-button"
 import { PendingTransactions } from "./pending-transactions"
 import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
 import {
@@ -28,7 +27,6 @@ import { PortfolioStatCards } from "@/app/dashboard/portfolio-stat-cards"
 import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { DashboardWalletTab } from "./dashboard-wallet-tab"
 import { DashboardLoopTab } from "./dashboard-loop-tab"
-import { LearnSection } from "@/app/dashboard/_rewards-components/learn-section"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { mapSwapTransactionHistoryToActivityRows } from "@/app/dashboard/swap-activity"
 import { mapTransactionHistoryToActivityRows } from "@/app/lib/borrow-system/read-model"
@@ -39,10 +37,6 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { RewardsPromoContent, RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
 import { MerklRewardsSection } from "@/app/dashboard/_rewards-components/merkl-rewards-section"
-import { useTransactAccess } from "@/app/lib/transact-access"
-import { useReportDashboardReady } from "@/app/lib/network-mode/dashboard-ready"
-import { useNetworkMode } from "@/app/lib/network-mode/client"
-import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { DashboardAccessNotice } from "./dashboard-access-notice"
 
 type DashboardPromoTabId = Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow" | "referrals">
@@ -51,7 +45,8 @@ type DashboardTabId = "wallet" | DashboardAccountTabId | "loop" | "rewards"
 
 const DASHBOARD_TABS: readonly { id: DashboardTabId; label: string }[] = [
   { id: "wallet", label: "Wallet" },
-  { id: "lend", label: "Lend" },
+  // The section is "Earn" in the nav; the tab id stays "lend" so existing ?tab=lend links keep working.
+  { id: "lend", label: "Earn" },
   { id: "borrow", label: "Borrow" },
   { id: "loop", label: "Loop" },
   { id: "rewards", label: "Rewards" },
@@ -113,15 +108,6 @@ export function DashboardPageClient() {
   const avana = useAvanaSessions()
   const walletId = avana.walletId
   const [activeDashboardTab, setActiveDashboardTab] = useState<DashboardTabId>(() => resolveDashboardTab(searchTab))
-  // A network switch waits on this Dashboard: ready once the wallet's positions are in, or at once
-  // when there is no wallet to read (a guest, or a network this build has no deployment of).
-  const networkMode = useNetworkMode()
-  const access = useTransactAccess()
-  useReportDashboardReady(
-    (avana.borrow.positionsLoaded && avana.lend.positionsLoaded) ||
-      access === "guest" ||
-      (networkMode !== null && !isNetworkModeDeployed(networkMode)),
-  )
 
   useEffect(() => {
     setActiveDashboardTab(resolveDashboardTab(searchTab))
@@ -208,10 +194,10 @@ export function DashboardPageClient() {
               earnedAmount={rewards?.earnedPoints ?? 0}
               claimableAmount={rewards?.availablePoints ?? 0}
               claimHref={redeemHref}
+              redeemMinPoints={rewards?.redemption.pointsPerStep}
               activeTab={activeDashboardTab}
               showQuickActions
             />
-            <SignOutEverywhereButton />
             <PendingTransactions walletId={walletId} />
             {/* Desktop sidebar — Activity stays beside rewards. */}
             <section
@@ -260,17 +246,15 @@ export function DashboardPageClient() {
                 )}
               </div>
 
-              {/* Mobile — Activity sits above Learn Avana. */}
-              <section className="mt-10 border-t border-border pt-10 md:mt-12 md:pt-12 lg:hidden">
+              {/* Mobile: Activity sits under the tabs (desktop shows it in the side column). The bottom padding
+                  keeps it clear of the mobile action bar. */}
+              <section className="mt-10 border-t border-border pb-24 pt-10 md:mt-12 md:pt-12 lg:hidden">
                 <h2 className="mb-5 text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground">
                   {t("Activity")}
                 </h2>
                 <RecentActivity rows={allActivityRows} walletId={walletId} />
               </section>
 
-              <div className="mt-10 border-t border-border pt-10 pb-24 md:mt-12 md:pt-12 lg:pb-0">
-                <LearnSection />
-              </div>
             </section>
           </div>
         </div>

@@ -186,12 +186,68 @@ export function buildLoopDebtStats(
       ? [{ id: "utilization", label: t("Utilization"), value: `${market.utilizationPct.toFixed(2)}%` }]
       : []),
   ]
-  return [...reserve, ...fromAsset]
+  // The reserve's liquidity is the Hub's, for this one asset: one name and an explanation, so it never reads as the
+  // pool block's "Available to borrow".
+  return [...reserve, ...fromAsset].map((stat) =>
+    stat.id === "available"
+      ? { ...stat, label: t("Liquidity"), tooltip: "How much of this asset the Hub can lend right now." }
+      : stat,
+  )
 }
 
-/** "Stable fee (StablePair)" or "Volatile fee (VolatilePair)". */
-export function loopFeeModeLabel(mode: LoopMarket["feeMode"], t: Translate) {
-  return mode === "stable" ? t("Stable fee (StablePair)") : t("Volatile fee (VolatilePair)")
+/** Stats of a Borrow pool block that other Loop blocks already show, by id or name. */
+const POOL_STATS_SHOWN_ELSEWHERE = /\b(apr|apy|borrowed|utili[sz]ation)\b/i
+
+/**
+ * The Collateral pool block: the pool's own figures only. Fee APRs are in Key Statistics, and borrowed and utilization
+ * belong to the debt asset block, so they are left out here; so are unreported ("—") values. The pool's liquidity is
+ * what its collateral can borrow now, so it is named and explained that way.
+ */
+export function buildLoopPoolStats(stats: readonly QuickStat[]): QuickStat[] {
+  return stats
+    .filter(
+      (stat) =>
+        !DEBT_STAT_IDS.has(stat.id) &&
+        !["supplyApy", "rewardsApy", "totalBorrowed"].includes(stat.id) &&
+        !POOL_STATS_SHOWN_ELSEWHERE.test(stat.id) &&
+        !POOL_STATS_SHOWN_ELSEWHERE.test(stat.label) &&
+        stat.value !== UNAVAILABLE,
+    )
+    .map((stat) =>
+      stat.id === "available"
+        ? {
+            ...stat,
+            label: "Available to borrow",
+            tooltip: "What this pool's collateral can borrow right now, across every asset its Spoke lends.",
+          }
+        : stat,
+    )
+}
+
+/**
+ * The pool's base swap fee from the hook's configuration (a fraction): StablePair's optimal fee, or one side of
+ * VolatilePair's resting spread. Null when `loop.market` does not report it.
+ */
+export function loopBaseFee(
+  mode: LoopMarket["feeMode"],
+  feeConfig: Readonly<Record<string, string>> | null | undefined,
+): number | null {
+  const raw = mode === "stable" ? feeConfig?.optimalFeeE6 : feeConfig?.restingSpreadE6
+  const e6 = raw == null ? Number.NaN : Number(raw)
+  if (!Number.isFinite(e6) || e6 <= 0) return null
+  return (mode === "stable" ? e6 : e6 / 2) / 1e6
+}
+
+/** "Stable fee 0.01%" or "Volatile fee 0.30%"; the mode alone when the fee is not reported. */
+export function loopFeeModeLabel(
+  mode: LoopMarket["feeMode"],
+  t: Translate,
+  feeConfig?: Readonly<Record<string, string>> | null,
+) {
+  const fee = loopBaseFee(mode, feeConfig)
+  if (fee == null) return mode === "stable" ? t("Stable fee") : t("Volatile fee")
+  const shown = `${(fee * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`
+  return (mode === "stable" ? t("Stable fee {fee}") : t("Volatile fee {fee}")).replace("{fee}", shown)
 }
 
 const pct = (fraction: number) => (Number.isFinite(fraction) ? `${(fraction * 100).toFixed(2)}%` : "—")
@@ -205,9 +261,16 @@ export function buildLoopQuickStats(
   const { market } = detail
   return [
     { id: "tvl", label: t("Loop TVL"), value: formatUsd(market.tvlUsd) },
-    { id: "swapFeeApr", label: t("Swap fee APR (24h)"), value: pct(market.swapFeeApr) },
-    { id: "swapFeeApr30d", label: t("Swap fee APR (30d)"), value: pct(detail.swapFeeApr30d) },
-    { id: "donations24h", label: t("Donations (24h, one-off)"), value: formatUsd(market.donations24hUsd) },
+    // "Fee APR": the one name of the LP fee APR on Borrow, Lend and Loop pages; the window is in the label. The 24 h
+    // figure is the one the Loop table and Net APY quote.
+    { id: "swapFeeApr", label: t("Fee APR (24h)"), value: pct(market.swapFeeApr) },
+    { id: "swapFeeApr30d", label: t("Fee APR (30d)"), value: pct(detail.swapFeeApr30d) },
+    {
+      id: "donations24h",
+      label: t("Donations (24h)"),
+      value: formatUsd(market.donations24hUsd),
+      tooltip: "One-off donations to the pool in the last 24 hours. They are not part of the Fee APR.",
+    },
   ]
 }
 
@@ -218,11 +281,11 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
     { id: "borrowApy", label: t("Borrow APY"), value: pct(market.debt.borrowApy) },
     { id: "maxLtv", label: t("Max LTV"), value: pct(market.collateralFactor) },
     { id: "maxLeverage", label: t("Max leverage"), value: `${market.maxLeverage.toFixed(2)}x` },
-    { id: "netApyAtMax", label: t("Net APY at max leverage"), value: pct(market.netApyAtMax) },
+    { id: "netApyAtMax", label: t("Net APY"), value: pct(market.netApyAtMax) },
     {
       id: "feeType",
       label: t("Swap fee"),
-      value: loopFeeModeLabel(market.feeMode, t),
+      value: loopFeeModeLabel(market.feeMode, t, detail.feeConfig),
     },
   ]
 }

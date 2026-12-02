@@ -25,3 +25,14 @@ describe("Loop runtime scope", () => {
     expect(resolveProductRuntimeScope("/loopy").loopMarkets).toBe(false)
   })
 })
+
+describe("Sandbox receipt runtime scope", () => {
+  it("opens the wallet session and the swap records on the Sandbox receipt page", async () => {
+    const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
+    expect(resolveProductRuntimeScope("/sandbox/transactions/sim-abc")).toMatchObject({
+      walletSession: true,
+      swapTransactions: true,
+      loopMarkets: false,
+    })
+  })
+})

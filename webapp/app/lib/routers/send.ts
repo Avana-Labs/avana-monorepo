@@ -10,6 +10,9 @@ export class RouterCallRejectedError extends Error {
   }
 }
 
+/** Gas sent as a share of the estimate. */
+const GAS_HEADROOM_PCT = 125n
+
 export type SentRouterCall = {
   hash: Hex
   status: "success" | "reverted"
@@ -28,9 +31,14 @@ export async function sendRouterCall(args: {
   call: RouterCall
   onSubmitted?: (hash: Hex) => void
 }): Promise<SentRouterCall> {
-  const { chain, wallet, call } = args
+  const { chain, wallet } = args
+  let { call } = args
   const simulated = await chain.call({ account: wallet.account, ...call })
   if (!simulated.ok) throw new RouterCallRejectedError(simulated.error)
+  // A wallet that sends at its exact estimate can run out of gas when the state moves a little between the estimate
+  // and the block (interest accrual, a first transfer to a new holder). Send with headroom; the unused gas is refunded.
+  const estimated = call.gas === undefined ? await chain.estimateGas?.({ account: wallet.account, ...call }) : null
+  if (estimated) call = { ...call, gas: (estimated * GAS_HEADROOM_PCT) / 100n }
   reportWalletStep({ kind: "transaction", phase: "waiting" })
   const hash = await wallet.sendTransaction(call)
   reportWalletStep({ kind: "transaction", phase: "done" })

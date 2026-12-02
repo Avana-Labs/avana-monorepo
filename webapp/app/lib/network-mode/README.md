@@ -15,8 +15,15 @@ Development builds list Anvil, Sandbox, Ethereum Sepolia and Base Sepolia; produ
 
 ## How it works
 
-- **Per-tab state.** The mode lives in `sessionStorage` (`avana.network-mode`), so a refresh keeps it, a new tab starts on the default, and closing the tab ends the Sandbox portfolio. A session cookie (`avana_network_mode`) mirrors it for server renders (`readNetworkMode`); an inline head script (`networkModeBootstrapScript`) keeps the cookie in step with the tab before first paint.
-- **One switch handler.** `switchNetworkMode` stores the mode and opens the Dashboard with a full navigation, so every client, cache and unsubmitted review is rebuilt for the new mode. Submitted transactions keep tracking on their own chain. An overlay covers the switch and offers Retry after 20 seconds; it respects reduced motion.
+- **Per-tab state.** The mode lives in `sessionStorage` (`avana.network-mode`), so a refresh keeps it, a new tab starts on the default, and closing the tab ends the Sandbox portfolio. A session cookie (`avana_network_mode`) mirrors it for server renders (`readNetworkMode`); an inline head script (`networkModeBootstrapScript`) keeps the cookie in step with the tab before first paint, reloads once a page whose server render used another tab's mode, and reloads a page restored from the back-forward cache in another mode.
+- **One switch handler, in place.** `useSwitchNetworkMode` (Network menu, mobile menu, switch banner) keeps the user on the current page:
+  1. it saves the mode to `sessionStorage` and the cookie, and the switch store (`useNetworkSwitch`) shows the destination in the header and menu at once;
+  2. `router.refresh()` renders the server components (and the root layout's `NetworkModeProvider`) for the new cookie;
+  3. when that render arrives, `ConditionalSiteChrome` mounts the page's client tree again under a key of the mode, so Convex clients and subscriptions, product sessions, the Sandbox session providers and unsubmitted reviews start fresh; the header stays mounted.
+
+  A page that names a market of one deployment (market details, action flows) or a Sandbox receipt opens the Dashboard instead. Submitted transactions keep tracking on their own chain.
+- **Switch progress.** A slim brand line runs along the top of the viewport and a short status sits under the wallet pill ("Switching to Base Sepolia…", or "Funding your Sandbox…" when a tab first opens Sandbox and funds its $1M portfolio). Sections show their own loading states, and the new tree fades in. The switch lands once the new server render is on screen and, in Sandbox, the tab's engine is up. After 20 seconds, or when the Sandbox engine fails to start, an inline banner offers Retry (the tree mounts again, with a fresh Sandbox engine) and a way back to the previous mode.
+- **Module-level readers.** `currentNetworkMode()` reads `<html data-network-mode>`, which `NetworkModeProvider` keeps equal to the mode being rendered. A store derived from the mode subscribes with `onNetworkModeChange` (the active chain view does).
 - **One screen per product.** The Sandbox engine, catalog and product engines live in `webapp/sandbox/` (alias `@sandbox/`). Screens are shared:
   - browser reads go through a Sandbox Convex client (`sandbox-mode/convex-client.ts`) that answers `useQuery(api.…)` from the tab's engine;
   - server reads use the Sandbox snapshot, and long-lived caches are keyed by mode;
@@ -24,4 +31,4 @@ Development builds list Anvil, Sandbox, Ethereum Sepolia and Base Sepolia; produ
   - reads whose name or shape differs are mapped in `sandbox-mode/translations.ts`.
 
   A change to a shared screen therefore applies to every mode.
-- **Notice.** Each Sandbox page load shows "You're in Sandbox. All activity is simulated." Any click, tap or Escape dismisses it, and the header keeps the active mode visible.
+- **Notice.** Each page load, and each switch as it lands, shows the mode's notice: "You're in Sandbox. All activity is simulated." in Sandbox, "You're on Ethereum Sepolia. Testnet tokens have no real value." on a testnet (Anvil has none). Any click, tap or Escape dismisses it, and the header keeps the active mode visible.

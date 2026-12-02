@@ -102,6 +102,9 @@ export function mapBorrowTransactionPreviewToActionUi(
     creditScopeLabel?: string
     liquidationThresholdPct?: number
     maxBorrowUsd?: number
+    /** The borrow asset's available market liquidity (USD). Max, "Available to borrow" and the blocked message use
+     * the smaller of this and the borrowing power. */
+    availableLiquidityUsd?: number | null
     /** Live oracle price of the borrow asset. The amount the user types is a TOKEN
      * quantity, so the pill/review label and the Max amount are in tokens while the
      * engine (and amountUsd) stay in USD. Omitted -> falls back to USD-denominated. */
@@ -119,22 +122,32 @@ export function mapBorrowTransactionPreviewToActionUi(
   const beforeLtvPct = fixedToNumber(preview.before.currentLtvWad, 18) * 100
   const afterLtvPct = fixedToNumber(preview.after.currentLtvWad, 18) * 100
   // Max borrow is capped by the COLLATERAL FACTOR (available credit), never the
-  // liquidation threshold — mirror the credit engine so Max lands at the safe cap.
-  const maxBorrowUsd = options.maxBorrowUsd ?? borrowingPowerUsd(preview, "before")
+  // liquidation threshold — mirror the credit engine so Max lands at the safe cap —
+  // and by the asset's available market liquidity, whichever is smaller.
+  const borrowPowerCapUsd = options.maxBorrowUsd ?? borrowingPowerUsd(preview, "before")
+  const liquidityUsd =
+    options.availableLiquidityUsd != null && Number.isFinite(options.availableLiquidityUsd)
+      ? Math.max(0, options.availableLiquidityUsd)
+      : null
+  const liquidityLimited = liquidityUsd != null && liquidityUsd < borrowPowerCapUsd
+  const maxBorrowUsd = liquidityUsd != null ? Math.min(liquidityUsd, borrowPowerCapUsd) : borrowPowerCapUsd
+  // Half a cent of slack so a Max that rounds up by a fraction of a cent still passes.
+  const exceedsLiquidity = liquidityUsd != null && options.amountUsd > liquidityUsd + 0.005
+  const allowed = preview.allowed && !exceedsLiquidity
   const rawBlockedReason = preview.validationErrors[0] ?? ""
-  const limitingCondition = /liquidity/i.test(rawBlockedReason)
+  const limitingCondition = (liquidityUsd != null ? liquidityLimited : /liquidity/i.test(rawBlockedReason))
     ? "available market liquidity"
     : options.creditScopeLabel
       ? `borrowing power in ${options.creditScopeLabel}`
       : "available borrowing power"
   const blockedReason =
-    !preview.allowed && options.amountUsd > maxBorrowUsd
+    !allowed && options.amountUsd > maxBorrowUsd
       ? `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}, limited by ${limitingCondition}.`
       : (humanizeBlockedReason(rawBlockedReason) ?? "Action unavailable")
 
   return {
     quoteId: preview.intent.id,
-    allowed: preview.allowed,
+    allowed,
     amountLabel: formatActionAmount(amountTokens, options.symbol),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
@@ -145,7 +158,8 @@ export function mapBorrowTransactionPreviewToActionUi(
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: options.balanceLabel,
-    balanceValue: formatActionUsd(options.balanceUsd),
+    // "Available to borrow" is capped by the market liquidity like Max.
+    balanceValue: formatActionUsd(liquidityUsd != null ? Math.min(options.balanceUsd, liquidityUsd) : options.balanceUsd),
     // Max is the borrow capacity expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
     // Primary: the debt after and the health factor (the amount and the borrow APR have their own rows). The borrow
@@ -209,7 +223,7 @@ export function mapBorrowTransactionPreviewToActionUi(
     ],
     platformFeeLabel: formatActionFeeSummary("borrow", options.amountUsd),
     risk: riskFromPreview(preview, healthAfter),
-    blockedReason: preview.allowed ? null : blockedReason,
+    blockedReason: allowed ? null : blockedReason,
     validationErrors: preview.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
@@ -380,7 +394,8 @@ export function mapBorrowSupplyPreviewToActionUi(
         },
       ]),
     ],
-    platformFeeLabel: formatActionFeeSummary("pledge", options.amountUsd),
+    // The fee is taken on the LP's dollar value (what the router charges), not on the typed amount.
+    platformFeeLabel: formatActionFeeSummary("pledge", pledgeUsd),
     risk: null,
     blockedReason,
     validationErrors: preview.validationErrors,
@@ -480,6 +495,16 @@ export function mapBorrowRemovePreviewToActionUi(
   }
 }
 
+/**
+ * One receipt wording for every action: "<token amount> processed.", with the USD value on its own receipt row.
+ * Amounts that are not in a token (a pledge in dollars, a removal in percent) keep the caller's line.
+ */
+function processedDescription(description: string, amountLabel: string | undefined) {
+  if (!amountLabel || !description.endsWith(" processed.")) return description
+  const unit = amountLabel.trim().split(" ").at(-1) ?? ""
+  return /^[A-Za-z][A-Za-z0-9.\-]*$/.test(unit) ? `${amountLabel.trim()} processed.` : description
+}
+
 export function mapBorrowSuccessToActionUi(options: {
   title: string
   description: string
@@ -500,7 +525,7 @@ export function mapBorrowSuccessToActionUi(options: {
   return {
     quoteId: options.preview?.quoteId,
     title: options.title,
-    description: options.description,
+    description: processedDescription(options.description, options.preview?.amountLabel),
     receiptHash: options.receiptHash,
     receiptChainId: options.receiptChainId,
     metrics: options.metrics,

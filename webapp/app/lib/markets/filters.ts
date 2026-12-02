@@ -8,11 +8,12 @@
 
 import { categorizeMarket, CATEGORY_CHIPS, type MarketCategory } from "@/app/lib/markets/category"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
-import { chainKey, type ChainKey } from "@/app/lib/chains"
+import { chainKey, SOLANA_CHAIN_ID, type ChainKey } from "@/app/lib/chains"
 
 // ----- Chains ----------------------------------------------------------------
 
-export type ChainId = ChainKey
+/** The app's EVM chains, plus Solana for the Sandbox catalog's Solana DEX Spokes. */
+export type ChainId = ChainKey | "solana"
 
 export type FilterOption<Id extends string = string> = {
   id: Id
@@ -28,7 +29,12 @@ export type FilterOption<Id extends string = string> = {
 export const CHAIN_OPTIONS: ReadonlyArray<FilterOption<ChainId>> = [
   { id: "ethereum", label: "Ethereum", brand: true, iconSrc: "/asset-icons/eth.png" },
   { id: "base", label: "Base", brand: true, iconSrc: "/asset-icons/base.png" },
+  // Listed only in Sandbox (SANDBOX_CHAINS): no network mode or deployment enables it.
+  { id: "solana", label: "Solana", brand: true, iconSrc: "/asset-icons/sol.png" },
 ]
+
+/** The chains the Sandbox catalog lists markets on: Ethereum and Base, and Solana for its Solana DEX Spokes. */
+export const SANDBOX_CHAINS: readonly ChainId[] = ["ethereum", "base", "solana"]
 
 /**
  * List rows do not carry their chain yet, so every row matches every chain option. Derive the
@@ -36,8 +42,12 @@ export const CHAIN_OPTIONS: ReadonlyArray<FilterOption<ChainId>> = [
  */
 export const MARKET_CHAINS: readonly ChainId[] = ["ethereum", "base"]
 
-/** The chain filter id of an EVM chain id (chain ids per network from env, `app/lib/chains.ts`). */
+/**
+ * The chain filter id of an EVM chain id (chain ids per network from env, `app/lib/chains.ts`), or "solana" for the
+ * Solana sentinel the Sandbox's Solana markets carry.
+ */
 export function chainFilterId(chainId: number | undefined): ChainId | null {
+  if (chainId === SOLANA_CHAIN_ID) return "solana"
   return chainKey(chainId)
 }
 

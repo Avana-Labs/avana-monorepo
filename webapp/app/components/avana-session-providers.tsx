@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react"
 import { AvanaSessionsProvider } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -30,12 +30,21 @@ import { SandboxSessionProviders } from "@/app/lib/sandbox-mode/sandbox-session-
 // Dev open-gate / Playwright: a Convex client is always mounted so queries resolve to "loading"
 // instead of throwing when no deployment URL is configured (CI, Lighthouse).
 const OFFLINE_CONVEX_URL = "http://127.0.0.1:0"
-const openGateConvexClient = getSiweConvexClient() ?? new ConvexReactClient(OFFLINE_CONVEX_URL)
+let offlineOpenGateClient: ConvexReactClient | null = null
+
+/** The page mode's client (read per mount: a network switch mounts this tree again for its mode). */
+function openGateConvexClient(): ConvexReactClient {
+  const client = getSiweConvexClient()
+  if (client) return client
+  offlineOpenGateClient ??= new ConvexReactClient(OFFLINE_CONVEX_URL)
+  return offlineOpenGateClient
+}
 
 function OpenGateConvexProvider({ children }: { children: ReactNode }) {
   useOpenGateAuthBootstrap()
+  const [client] = useState(openGateConvexClient)
   return (
-    <ConvexProviderWithAuth client={openGateConvexClient} useAuth={useConvexSiweAuth}>
+    <ConvexProviderWithAuth client={client} useAuth={useConvexSiweAuth}>
       {children}
     </ConvexProviderWithAuth>
   )

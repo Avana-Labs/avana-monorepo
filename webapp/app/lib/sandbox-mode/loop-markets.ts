@@ -3,7 +3,7 @@ import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalo
 import type { MultiplyMarketRecord } from "@sandbox/app/lib/multiply-engine/types"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { loopMarketSlug } from "@/app/lib/loop-system/data"
-import { loopNetApy } from "@/app/lib/loop-system/read-model"
+import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline } from "@/app/lib/loop-system/read-model"
 import type { LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopMarket, LoopToken } from "@/app/lib/loop-system/types"
 
@@ -61,13 +61,15 @@ function finite(value: number | undefined, fallback: number) {
 export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMultiplySnapshotRow): LoopMarket {
   const collateral = record.collateralAsset.symbol
   const debtSymbol = record.borrowAsset.symbol
-  const supplyApy = row?.supplyApyPct != null ? row.supplyApyPct / 100 : record.economics.supplyApy
+  const poolFeeApr = row?.supplyApyPct != null ? row.supplyApyPct / 100 : record.economics.supplyApy
   const borrowApy = row?.borrowAprPct != null ? row.borrowAprPct / 100 : record.economics.borrowApy
   const collateralFactor = row?.maxLtvPct != null ? row.maxLtvPct / 100 : record.risk.maxLtv
   const maxLeverage = record.risk.publicMaxMultiplier
   const tvlUsd = finite(row?.tvlUsd ?? row?.suppliedUsd, record.economics.availableLiquidityUsd)
   const available = finite(row?.availableUsd, record.economics.availableLiquidityUsd)
   const category = sandboxLoopCategory(collateral, debtSymbol)
+  // The Avana band's fee APR: the Sandbox records the pool's average (`LOOP_BAND_FEE_MULTIPLIER`).
+  const supplyApy = poolFeeApr * LOOP_BAND_FEE_MULTIPLIER[category ?? "blue-chip"]
   return {
     id: loopMarketSlug(record.id, debtSymbol),
     chainId: 1,
@@ -106,7 +108,9 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
     maxLeverage,
     swapFeeApr: supplyApy,
     donations24hUsd: 0,
-    netApyAtMax: loopNetApy(supplyApy, borrowApy, maxLeverage),
+    ...(({ targetLeverage, netApy }) => ({ netApyAtMax: netApy, targetLeverage }))(
+      loopHeadline(supplyApy, borrowApy, collateralFactor, category, maxLeverage),
+    ),
     tvlUsd,
     availableLiquidityUsd: available,
     ...(row?.utilizationPct != null ? { utilizationPct: row.utilizationPct } : {}),

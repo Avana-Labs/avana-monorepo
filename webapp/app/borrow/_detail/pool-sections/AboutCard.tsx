@@ -13,6 +13,7 @@ import {
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isSafeExternalUrl } from "@/app/lib/safe-links"
+import { cn } from "@/lib/utils"
 import { SectionCardCopy } from "../ui"
 
 /** The token's own links, shown as chips only when its metadata has them. */
@@ -46,6 +47,48 @@ function translateAboutDescription(description: string, t: (key: string) => stri
       .replace("{symbol}", symbol)
       .replace("{rewardsClause}", rewardsClause)
       .replace("{marketType}", marketType)
+  }
+
+  const borrowMatch = description.match(
+    /^(.*?) \((.*?)\) is a Hub asset you can borrow on Avana against approved LP collateral\. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime\.$/,
+  )
+  if (borrowMatch) {
+    const [, name, symbol] = borrowMatch
+    return t(
+      "{name} ({symbol}) is a Hub asset you can borrow on Avana against approved LP collateral. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime.",
+    )
+      .replace("{name}", name)
+      .replace("{symbol}", symbol)
+  }
+
+  // LP collateral pools: the listing's generic copy ("… is treated as LP collateral inside the …", or the indexer's
+  // "Full range … liquidity on … can be pledged …") reads as one plain description of what the user can do.
+  const poolMatch =
+    description.match(/^(.+?) on (.+?) is treated as LP collateral inside the .+?\. The pool's depth, fee tier, and pair composition/s) ??
+    description.match(
+      /^(?:Full range|Custom range) (.+?) liquidity on (.+?) can be pledged as collateral in the .+?\. Borrowing capacity depends on the credited value of your position and this market's lending parameters\.$/,
+    )
+  if (poolMatch) {
+    const [, pair, venue] = poolMatch
+    return t(
+      "{pair} liquidity on {venue} can be pledged as collateral on Avana. You borrow Hub assets against your position up to the market's max LTV, and the position keeps earning its share of the pool's swap fees.",
+    )
+      .replace("{pair}", pair)
+      .replace("{venue}", venue)
+  }
+
+  const stockMatch = description.match(
+    /^(.+?) is a tokenized-equity LP position posted as collateral inside the .+? spoke on Avana\. It pairs (.+?) with tokenized (.+?) \((.+?)\) exposure/s,
+  )
+  if (stockMatch) {
+    const [, pair, stable, stock, symbol] = stockMatch
+    return t(
+      "{pair} pairs {stable} with tokenized {stock} ({symbol}) shares, so its value moves with the {stock} share price. You can pledge it as collateral on Avana and borrow Hub assets against it up to the market's max LTV.",
+    )
+      .replace("{pair}", pair)
+      .replace("{stable}", stable)
+      .replaceAll("{stock}", stock)
+      .replace("{symbol}", symbol)
   }
 
   return t(description)
@@ -91,8 +134,15 @@ function chainIconSrc(explorerHref: string | null, mode: string | null, address?
   return "/asset-icons/w64/network.webp"
 }
 
+/** Chip hover: the explorer arrow slides up-right and the copy icon pops, a small cue that the chip acts. */
+const CHIP_ARROW_CLASS = "size-3.5 transition-transform duration-200 group-hover/chip:-translate-y-0.5 group-hover/chip:translate-x-0.5 motion-reduce:transition-none"
+const CHIP_COPY_CLASS = "size-3.5 text-muted-foreground transition-transform duration-200 group-hover/chip:scale-110 motion-reduce:transition-none"
+
 const CHIP_CLASS =
-  "inline-flex h-9 items-center gap-2 rounded-full border border-border bg-background px-3 text-[14px] font-medium leading-none text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  "group/chip inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-2.5 text-[13px] font-medium leading-none text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+
+/** The About card shows at most this many link chips, on one line. */
+const MAX_ABOUT_CHIPS = 4
 
 function XGlyph() {
   return (
@@ -172,7 +222,7 @@ function AddressChip({
       {copied ? (
         <Check className="size-3.5 text-muted-foreground" aria-hidden />
       ) : (
-        <Copy className="size-3.5 text-muted-foreground" aria-hidden />
+        <Copy className={CHIP_COPY_CLASS} aria-hidden />
       )}
       <span className="sr-only" role="status">
         {copied ? t("Copied") : ""}
@@ -190,16 +240,18 @@ function AddressChip({
         className="inline-flex items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`${t("View on explorer")}${label ? ` ${label}` : ""}`}
       >
-        <ArrowUpRight className="size-3.5" aria-hidden />
+        <ArrowUpRight className={CHIP_ARROW_CLASS} aria-hidden />
       </a>
     </span>
   )
 }
 
 /**
- * Uniswap's token links under the About text: the token address chip (chain icon, short address, copy), the explorer,
- * the website and X, then the market's other contracts as labelled address chips ("Vault 0x23e6...4020"). Only links
- * the page really has render: no explorer on a local chain, and the website and X only from the token's metadata.
+ * Uniswap's token links under the About text, on one line: the token address chip (chain icon, short address,
+ * copy), the explorer, then the market's contracts as labelled address chips ("Vault 0x23e6...4020"). At most
+ * four show, in that order (the website and X only fill a free slot: the hero already links them); on a narrow
+ * screen the line scrolls sideways instead of wrapping. Only links the page really has render: no explorer on a
+ * local chain, and the website and X only from the token's metadata.
  */
 function AboutLinkChips({
   token,
@@ -218,74 +270,97 @@ function AboutLinkChips({
   const websiteUrl = isSafeExternalUrl(links?.websiteUrl) ? links.websiteUrl : null
   const xUrl = isSafeExternalUrl(links?.xUrl) ? links.xUrl : null
 
-  return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="about-link-chips">
-      {address ? (
+  const chips: React.ReactNode[] = []
+  if (address) {
+    chips.push(
+      <AddressChip
+        key="token"
+        address={address}
+        iconSrc={chainIconSrc(explorerHref, mode, address)}
+        help={ABOUT_CONTRACT_ADDRESS_HELP[TOKEN_ROW_LABEL]}
+        testId="about-address-chip"
+      />,
+    )
+  }
+  if (explorerHref) {
+    chips.push(
+      <a
+        key="explorer"
+        href={explorerHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={CHIP_CLASS}
+        aria-label={t("View on explorer")}
+        data-testid="about-explorer-chip"
+      >
+        <span>{explorerName(explorerHref) ?? t("Explorer")}</span>
+        <ArrowUpRight className={cn(CHIP_ARROW_CLASS, "text-muted-foreground")} aria-hidden />
+      </a>,
+    )
+  }
+  for (const stat of others) {
+    const statAddr = statAddress(stat)
+    const href = isSafeExternalUrl(stat.href) ? stat.href : null
+    if (statAddr) {
+      chips.push(
         <AddressChip
-          address={address}
-          iconSrc={chainIconSrc(explorerHref, mode, address)}
-          help={ABOUT_CONTRACT_ADDRESS_HELP[TOKEN_ROW_LABEL]}
-          testId="about-address-chip"
-        />
-      ) : null}
-      {explorerHref ? (
-        <a
-          href={explorerHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={CHIP_CLASS}
-          aria-label={t("View on explorer")}
-          data-testid="about-explorer-chip"
-        >
-          <span>{explorerName(explorerHref) ?? t("Explorer")}</span>
-          <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden />
+          key={stat.label}
+          address={statAddr}
+          // The same chain icon as the token's chip, so every contract chip reads the same way.
+          iconSrc={chainIconSrc(href ?? explorerHref, mode, statAddr)}
+          label={contractChipLabel(stat.label, t)}
+          explorerHref={href}
+          help={ABOUT_CONTRACT_ADDRESS_HELP[stat.label]}
+          testId="about-contract-chip"
+        />,
+      )
+      continue
+    }
+    // A row without an address keeps its label and value, as a plain chip.
+    const content = (
+      <>
+        <span className="text-muted-foreground">{t(stat.label)}</span>
+        <span className="font-data tabular-nums">{t(stat.value)}</span>
+        {href ? <ArrowUpRight className={cn(CHIP_ARROW_CLASS, "text-muted-foreground")} aria-hidden /> : null}
+      </>
+    )
+    chips.push(
+      href ? (
+        <a key={stat.label} href={href} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
+          {content}
         </a>
-      ) : null}
-      {websiteUrl ? (
-        <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
-          <Globe className="size-3.5 text-muted-foreground" aria-hidden />
-          <span>{t("Website")}</span>
-        </a>
-      ) : null}
-      {xUrl ? (
-        <a href={xUrl} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
-          <XGlyph />
-          <span>X</span>
-        </a>
-      ) : null}
-      {others.map((stat) => {
-        const statAddr = statAddress(stat)
-        const href = isSafeExternalUrl(stat.href) ? stat.href : null
-        if (statAddr) {
-          return (
-            <AddressChip
-              key={stat.label}
-              address={statAddr}
-              label={contractChipLabel(stat.label, t)}
-              explorerHref={href}
-              help={ABOUT_CONTRACT_ADDRESS_HELP[stat.label]}
-              testId="about-contract-chip"
-            />
-          )
-        }
-        // A row without an address keeps its label and value, as a plain chip.
-        const content = (
-          <>
-            <span className="text-muted-foreground">{t(stat.label)}</span>
-            <span className="font-data tabular-nums">{t(stat.value)}</span>
-            {href ? <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden /> : null}
-          </>
-        )
-        return href ? (
-          <a key={stat.label} href={href} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
-            {content}
-          </a>
-        ) : (
-          <span key={stat.label} className={CHIP_CLASS.replace(" hover:bg-hover", "")}>
-            {content}
-          </span>
-        )
-      })}
+      ) : (
+        <span key={stat.label} className={CHIP_CLASS.replace(" hover:bg-hover", "")}>
+          {content}
+        </span>
+      ),
+    )
+  }
+  if (websiteUrl) {
+    chips.push(
+      <a key="website" href={websiteUrl} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
+        <Globe className="size-3.5 text-muted-foreground" aria-hidden />
+        <span>{t("Website")}</span>
+      </a>,
+    )
+  }
+  if (xUrl) {
+    chips.push(
+      <a key="x" href={xUrl} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
+        <XGlyph />
+        <span>X</span>
+      </a>,
+    )
+  }
+
+  return (
+    <div
+      // `relative` makes the row the containing block of each chip's sr-only status text, so that absolutely
+      // positioned text is clipped by the row instead of widening the page on a narrow screen.
+      className="relative -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      data-testid="about-link-chips"
+    >
+      {chips.slice(0, MAX_ABOUT_CHIPS)}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
 import dynamic from "next/dynamic"
@@ -7,6 +8,7 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
+import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
@@ -86,6 +88,9 @@ function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWA
   }
 }
 
+/** The swap's automatic max slippage (0.5%), used until the settings gear sets another. */
+const SWAP_AUTO_SLIPPAGE_BPS = 50
+
 export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", returnHref = "/" }: SwapPageClientProps) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
@@ -99,7 +104,9 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
     initialTo && initialTo !== initialFrom ? initialTo : initialFrom ? fallbackOutput(initialFrom) : "",
   )
   const [amount, setAmount] = useState("")
-  const slippageBps = 50
+  // Max slippage: Auto (the default) or the value set in the settings gear, as on Uniswap.
+  const [customSlippageBps, setCustomSlippageBps] = useState<number | null>(null)
+  const slippageBps = customSlippageBps ?? SWAP_AUTO_SLIPPAGE_BPS
   const [quote, setQuote] = useState<SwapQuote | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
   const [quoteRetry, setQuoteRetry] = useState(0)
@@ -123,6 +130,8 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
   const maxAmount = inputBalance
     ? getMaxSwapInputAmount(inputBalance, { originProduct: "wallet", chainId: SWAP_CHAIN_ID, outputAssetId })
     : 0
+  // "Balance" is what the wallet holds (the figure Home shows); only Max keeps the ETH gas reserve back.
+  const walletBalanceAmount = inputBalance?.amount ?? 0
   const validation = useMemo(
     () =>
       inputBalance
@@ -199,7 +208,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
       marketLabel: t("Buy"),
       marketValue: receiveLabel,
       balanceLabel: t("Balance"),
-      balanceValue: `${formatAmount(maxAmount)} ${inputAsset.symbol}`,
+      balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
       metrics: [
         {
@@ -249,6 +258,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
     quote,
     t,
     validation,
+    walletBalanceAmount,
   ])
 
   const submitSwap = useCallback(async () => {
@@ -431,18 +441,17 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
       ) : null}
 
       {stage === "configure" || stage === "error" ? (
+        <ActionPanelHeaderControls>
+          <ActionSettingsPopover
+            slippageBps={customSlippageBps}
+            autoSlippageBps={SWAP_AUTO_SLIPPAGE_BPS}
+            onSlippageChange={setCustomSlippageBps}
+          />
+        </ActionPanelHeaderControls>
+      ) : null}
+
+      {stage === "configure" || stage === "error" ? (
         <div className="space-y-4">
-          {!swap.swapsAvailable ? (
-            <div
-              className="rounded-radius-xl bg-field-bottom p-4 text-[14px] text-foreground"
-              data-testid="swap-unavailable-network"
-            >
-              <p className="font-medium">{t("Swaps are not available on this network.")}</p>
-              <p className="mt-1 text-muted-foreground">
-                {t("Swaps are filled by CoW Protocol, which does not serve this network. Switch to a supported network to swap.")}
-              </p>
-            </div>
-          ) : null}
           <div className="flex flex-col gap-1">
             <SwapAssetField
               label={t("Sell")}
@@ -451,8 +460,8 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
               assetId={inputAssetId}
               onOpenAssetPicker={() => setPickerSide("input")}
               fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
-              balanceLabel={formatAmount(maxAmount)}
-              onBalanceClick={() => setAmount(String(Math.floor(maxAmount * 1e6) / 1e6))}
+              balanceLabel={formatAmount(walletBalanceAmount)}
+              onBalanceClick={() => setAmount(maxFillAmount(maxAmount))}
               tone="raised"
             />
 
@@ -468,7 +477,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
           </div>
           {amount.trim() && inputAsset && !validation.valid && validation.reason ? (
             <div
-              className="rounded-radius-lg border border-danger/30 bg-danger/10 px-4 py-3 text-[14px] text-foreground"
+              className="rounded-radius-xl border border-danger/30 bg-danger/10 px-4 py-3 text-[14px] text-foreground"
               data-testid="swap-validation-message"
             >
               {swapValidationMessage(validation.reason, inputAsset)}

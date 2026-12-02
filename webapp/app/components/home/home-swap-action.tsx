@@ -1,5 +1,6 @@
 "use client"
 
+import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { useCallback, useContext, useEffect, useMemo, useState } from "react"
@@ -395,7 +396,7 @@ export function HomeSwapAction() {
               onBalanceClick={
                 inputBalance
                   ? () => {
-                      setAmount(String(Math.floor(inputBalance.amount * 1e6) / 1e6))
+                      setAmount(maxFillAmount(inputBalance.amount))
                     }
                   : undefined
               }
@@ -416,15 +417,6 @@ export function HomeSwapAction() {
               ) : null}
             </div>
           </div>
-
-          {swap && !swap.swapsAvailable ? (
-            <div
-              className="rounded-radius-xl bg-field-bottom p-4 text-[14px] text-foreground"
-              data-testid="swap-unavailable-network"
-            >
-              {t("Swaps are not available on this network.")}
-            </div>
-          ) : null}
 
           {outcome ? (
             <div className="rounded-radius-xl border border-danger/30 bg-danger/10 p-4 text-[14px] text-foreground">

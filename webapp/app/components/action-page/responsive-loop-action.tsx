@@ -38,6 +38,7 @@ export function ResponsiveLoopAction({
       closeHref={closeHref}
       label={label}
       sidebar={sidebar}
+      loadingLabel="Collateral"
     >
       <LoopActionPageClient
         kind={kind}

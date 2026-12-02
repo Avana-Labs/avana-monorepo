@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -14,7 +14,7 @@ import { primaryCtaClass, SECONDARY_CTA_CLASS } from "@/app/components/action-pa
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import { TokenPickerDialog } from "@/app/components/home/token-picker-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { sanitizeDecimalInput } from "@/app/lib/action-system/amount-input"
+import { groupDecimalInput, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
@@ -24,7 +24,7 @@ import { ScopedMorphIcon } from "@/app/components/morph"
 // visible (Uniswap-style), rather than clipping under the asset pill. A hidden
 // mirror measures the value's natural width at max size; the visible element
 // scales to fit the available column width, down to a legible floor.
-const MAX_AMOUNT_FONT_PX = 32
+const MAX_AMOUNT_FONT_PX = 28
 const MIN_AMOUNT_FONT_PX = 15
 
 // Fixed-HEIGHT asset-selector pill: a size-8 icon fits inside the stable h-11
@@ -149,7 +149,23 @@ export function ActionAmountCard({
 }: ActionAmountCardProps) {
   const { t } = useTranslation()
   const symbol = assetSymbol ?? assetLabel.split(" ").slice(-1)[0] ?? "Asset"
-  const fit = useFitAmountFontSize(amount || "0")
+  // The field shows the amount grouped with commas, like every amount in the app; the value handed
+  // back stays plain ("22232.5"). The caret keeps its place among the digits as commas come and go.
+  const displayAmount = groupDecimalInput(amount)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const caretDigits = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    const digits = caretDigits.current
+    if (!input || digits == null || document.activeElement !== input) return
+    caretDigits.current = null
+    let position = 0
+    for (let seen = 0; position < displayAmount.length && seen < digits; position += 1) {
+      if (displayAmount[position] !== ",") seen += 1
+    }
+    input.setSelectionRange(position, position)
+  }, [displayAmount])
+  const fit = useFitAmountFontSize(displayAmount || "0")
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
   // "Select Asset" call-to-action (and drop the neutral "?" glyph) instead.
   const isAssetPlaceholder = /^asset$/i.test(assetLabel.trim())
@@ -286,14 +302,14 @@ export function ActionAmountCard({
       {readOnly ? (
         <div ref={fit.containerRef} className="relative min-w-0 flex-1 overflow-hidden">
           <div
-            title={amount || "0"}
+            title={displayAmount || "0"}
             style={{ fontSize: `${fit.fontPx}px` }}
             className={cn(
               "truncate font-medium leading-none tracking-[-0.04em]",
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/60",
             )}
           >
-            {amount || "0"}
+            {displayAmount || "0"}
           </div>
           <span
             ref={fit.mirrorRef}
@@ -301,7 +317,7 @@ export function ActionAmountCard({
             className={AMOUNT_MIRROR_CLASS}
             style={{ fontSize: `${MAX_AMOUNT_FONT_PX}px` }}
           >
-            {amount || "0"}
+            {displayAmount || "0"}
           </span>
         </div>
       ) : (
@@ -314,13 +330,19 @@ export function ActionAmountCard({
             aria-label={t("{label} amount").replace("{label}", t(label))}
             // Numbers-only: numeric keypad on mobile (never the alphabet), and no
             // OS autofill/spellcheck that could inject letters. Any non-digit is
-            // stripped on change (covers typing AND paste) by sanitizeDecimalInput.
+            // stripped on change (covers typing AND paste) by readGroupedDecimalInput.
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            value={amount}
-            onChange={(event) => onAmountChange(sanitizeDecimalInput(event.target.value))}
+            ref={inputRef}
+            value={displayAmount}
+            onChange={(event) => {
+              const { value, selectionStart } = event.target
+              const beforeCaret = value.slice(0, selectionStart ?? value.length)
+              caretDigits.current = beforeCaret.replace(/,/g, "").length
+              onAmountChange(readGroupedDecimalInput(value, displayAmount))
+            }}
             style={{ fontSize: `${fit.fontPx}px` }}
             className={cn(
               "w-full border-0 bg-transparent p-0 font-medium leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/60",
@@ -334,7 +356,7 @@ export function ActionAmountCard({
             className={AMOUNT_MIRROR_CLASS}
             style={{ fontSize: `${MAX_AMOUNT_FONT_PX}px` }}
           >
-            {amount || "0"}
+            {displayAmount || "0"}
           </span>
         </div>
       )}
@@ -464,7 +486,7 @@ export function ActionAmountCard({
         <SwapStyleField
           label={t(label)}
           tone={variant === "raised" ? "raised" : "inset"}
-          className={cn(showReceiveWethToggle || footer ? "rounded-b-none" : undefined)}
+          // The toggle and footer sit inside the field, so it keeps its one radius on every corner.
           data-testid="action-amount-card"
         >
           {amountRow}
@@ -507,7 +529,11 @@ export function ActionAmountCard({
   return (
     <>
       <div
-        className={cn(ACTION_FIELD_RADIUS_CLASS, ACTION_SECONDARY_SURFACE_CLASS, "text-card-foreground")}
+        className={cn(
+          ACTION_FIELD_RADIUS_CLASS,
+          ACTION_SECONDARY_SURFACE_CLASS,
+          "relative text-card-foreground has-[[role=listbox]]:z-30",
+        )}
         data-testid="action-amount-card"
       >
         <div className="px-4 pb-4 pt-4">
@@ -592,7 +618,6 @@ export function ActionFooter({
 
   return (
     <div
-      data-mobile-bottom-bar={sticky || undefined}
       className={cn(
         "grid gap-3",
         secondaryLabel === null ? "grid-cols-1" : "grid-cols-2",

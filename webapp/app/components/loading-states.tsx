@@ -10,7 +10,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspace-tabs"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { HOME_MODE_ITEMS } from "@/app/components/home/home-workspace-card"
-import { MorphPart, MorphSparkline, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
+import { MorphPart, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { ChartSkeleton } from "@/app/components/charts/chart-skeleton"
 import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
@@ -184,7 +184,8 @@ function DashboardPageSkeleton() {
                 key={`dashboard-stat-${index}`}
                 className="w-[min(320px,88%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]"
               >
-                <Skeleton className="h-[176px] w-full rounded-radius-md" shimmer />
+                {/* The stat cards size to their label and number (no sparkline without history). */}
+                <Skeleton className="h-[92px] w-full rounded-radius-md" shimmer />
               </li>
             ))}
           </ul>
@@ -678,77 +679,67 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
           <Skeleton className="h-4 w-16 rounded-xs" />
           <Skeleton className="h-4 w-28 rounded-xs" />
         </div>
-        <MorphPart morphKey={key} part="surface" on={Boolean(hero)}>
         <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
-          <div className="min-w-0 lg:col-span-2">
-            <DetailIdentitySkeleton paired={paired} />
-          </div>
-          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-            <section className="mb-12 pt-9">
-              {hero?.figure ? (
-                <div className="flex items-center gap-2">
-                  <MorphPart morphKey={key} part="figure">
-                    <span className="text-[29px] font-normal leading-none tracking-[-0.015em] text-foreground sm:text-[32px] md:text-[34px]">
-                      {hero.figure}
-                    </span>
-                  </MorphPart>
-                </div>
-              ) : (
-                <Skeleton className="h-8 w-36 rounded-xs" />
-              )}
-              <MorphPart morphKey={key} part="chart" on={Boolean(hero)}>
-                <div className="relative mt-5 h-[260px] w-full">
-                  {hero?.series ? (
-                    <MorphSparkline values={hero.series} className="absolute inset-0 h-full w-full text-success/70" />
-                  ) : (
-                    <ChartSkeleton />
-                  )}
-                </div>
-              </MorphPart>
-              <div className="mt-4 flex gap-5">
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <Skeleton key={`detail-range-${index}`} className="h-4 w-8 rounded-xs" />
-                ))}
-              </div>
-              <div className="mt-5 flex gap-5 border-t border-border pt-4">
-                {Array.from({ length: 4 }).map((_, index) => (
-                  <Skeleton key={`detail-metric-tab-${index}`} className="h-4 w-20 rounded-xs" />
-                ))}
-              </div>
-            </section>
-            <section className="space-y-10">
-              <div className="space-y-3">
-                <Skeleton className="h-7 w-44 rounded-xs" />
-                <Skeleton className="h-4 w-full rounded-xs" />
-                <Skeleton className="h-4 w-11/12 rounded-xs" />
-                <Skeleton className="h-4 w-4/5 rounded-xs" />
-              </div>
-              <div className="space-y-6">
-                <Skeleton className="h-7 w-36 rounded-xs" />
-                <div className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3">
-                  {Array.from({ length: 6 }).map((_, index) => (
-                    <div key={`detail-stat-${index}`} className="space-y-2">
-                      <Skeleton className="h-3 w-24 rounded-xs" />
-                      <Skeleton className="h-5 w-20 rounded-xs" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <Surface className="h-[280px] w-full p-5">
-                <Skeleton className="h-7 w-40 rounded-xs" />
-                <Skeleton className="mt-6 h-[190px] w-full rounded-xs" />
-              </Surface>
-            </section>
-          </div>
-          <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
-            <MorphPart morphKey={key} part="panel" on={Boolean(hero)}>
-              <div>
-                <DetailActionPanelShell pathname={pathname} hero={hero} />
-              </div>
-            </MorphPart>
-          </aside>
+        <div className="min-w-0 lg:col-span-2">
+          <DetailIdentitySkeleton paired={paired} />
         </div>
-        </MorphPart>
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <section className="mb-12 pt-9">
+            {hero?.figure ? (
+              <div className="flex items-center gap-2">
+                <MorphPart morphKey={key} part="figure">
+                  <span className="text-[29px] font-normal leading-none tracking-[-0.015em] text-foreground sm:text-[32px] md:text-[34px]">
+                    {hero.figure}
+                  </span>
+                </MorphPart>
+              </div>
+            ) : (
+              <Skeleton className="h-8 w-36 rounded-xs" />
+            )}
+            <div className="relative mt-5 h-[260px] w-full">
+              <ChartSkeleton />
+            </div>
+            <div className="mt-4 flex gap-5">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <Skeleton key={`detail-range-${index}`} className="h-4 w-8 rounded-xs" />
+              ))}
+            </div>
+            <div className="mt-5 flex gap-5 border-t border-border pt-4">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={`detail-metric-tab-${index}`} className="h-4 w-20 rounded-xs" />
+              ))}
+            </div>
+          </section>
+          <section className="space-y-10">
+            <div className="space-y-3">
+              <Skeleton className="h-7 w-44 rounded-xs" />
+              <Skeleton className="h-4 w-full rounded-xs" />
+              <Skeleton className="h-4 w-11/12 rounded-xs" />
+              <Skeleton className="h-4 w-4/5 rounded-xs" />
+            </div>
+            <div className="space-y-6">
+              <Skeleton className="h-7 w-36 rounded-xs" />
+              <div className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div key={`detail-stat-${index}`} className="space-y-2">
+                    <Skeleton className="h-3 w-24 rounded-xs" />
+                    <Skeleton className="h-5 w-20 rounded-xs" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <Surface className="h-[280px] w-full p-5">
+              <Skeleton className="h-7 w-40 rounded-xs" />
+              <Skeleton className="mt-6 h-[190px] w-full rounded-xs" />
+            </Surface>
+          </section>
+        </div>
+        <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
+          <div>
+            <DetailActionPanelShell pathname={pathname} hero={hero} />
+          </div>
+        </aside>
+        </div>
       </div>
     </Page>
   )

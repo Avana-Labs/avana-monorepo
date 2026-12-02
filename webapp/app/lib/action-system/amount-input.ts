@@ -30,6 +30,51 @@ export function sanitizeDecimalInput(value: string): string {
   return result
 }
 
+/**
+ * The amount field's text for a sanitized amount: the whole part grouped with commas (en-US, as every
+ * amount in the app reads), the decimals exactly as typed, a trailing "." kept. "22232.5" → "22,232.5".
+ */
+export function groupDecimalInput(value: string): string {
+  if (!value) return ""
+  const [whole = "", ...rest] = value.split(".")
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+  return rest.length > 0 ? `${grouped}.${rest.join("")}` : grouped
+}
+
+/**
+ * Reads the grouped field back into a sanitized amount. Commas in the field are its grouping and are
+ * dropped, except a comma the user just typed: that is the decimal key of a comma-decimal keyboard
+ * (de, fr, es…), so "1" + "," reads "1.".
+ */
+export function readGroupedDecimalInput(next: string, previous: string): string {
+  let text = next
+  if (next.length === previous.length + 1) {
+    let index = 0
+    while (index < previous.length && next[index] === previous[index]) index += 1
+    if (next[index] === "," && !previous.includes(".")) text = `${next.slice(0, index)}.${next.slice(index + 1)}`
+  }
+  return sanitizeDecimalInput(text.replace(/,/g, ""))
+}
+
+/**
+ * The amount a Max button fills in: rounded DOWN to at most `maxDecimals` places (so it never exceeds the
+ * balance it came from) with trailing zeros dropped. 19980.01998001998 → "19980.01998"; an 18-decimal unit
+ * string ("19980.019980019980019980") → "19980.01998".
+ */
+export function maxFillAmount(value: number | string, maxDecimals = 6): string {
+  let text: string
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value <= 0) return "0"
+    const scale = 10 ** maxDecimals
+    text = (Math.floor(value * scale) / scale).toFixed(maxDecimals)
+  } else {
+    text = value.trim()
+  }
+  const [whole = "0", fraction = ""] = text.split(".")
+  const kept = fraction.slice(0, maxDecimals).replace(/0+$/, "")
+  return kept ? `${whole}.${kept}` : whole
+}
+
 export function parsePositiveActionAmount(value: string): number | null {
   const trimmed = value.trim()
   if (!DECIMAL_INPUT_PATTERN.test(trimmed)) return null

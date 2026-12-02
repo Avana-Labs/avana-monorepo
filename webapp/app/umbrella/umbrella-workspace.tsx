@@ -15,7 +15,6 @@ import { UmbrellaHero } from "./_detail/UmbrellaHero"
 import { UmbrellaPositions } from "./_detail/UmbrellaPositions"
 import { UmbrellaCooldown } from "./_detail/UmbrellaCooldown"
 import { UmbrellaOverview, UmbrellaSurfaceDetails } from "./_detail/UmbrellaCoverage"
-import { UmbrellaLearn } from "./_detail/UmbrellaLearn"
 import { UmbrellaSidebar } from "./_detail/UmbrellaSidebar"
 import { UmbrellaMobileSidebarSheet } from "./_detail/UmbrellaMobileSidebarSheet"
 
@@ -72,7 +71,6 @@ export function UmbrellaWorkspace() {
                   <div className={detailSectionStackClass}>
                     <UmbrellaOverview />
                     <UmbrellaSurfaceDetails selectedId={surface || selectedId} onSelect={setSurface} />
-                    <UmbrellaLearn />
                   </div>
                 </DeferredDetailContent>
               ) : null}

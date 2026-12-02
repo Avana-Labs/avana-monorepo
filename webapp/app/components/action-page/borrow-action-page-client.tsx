@@ -30,6 +30,7 @@ import {
 import { mapBorrowRewardsClaimPreviewToActionUi } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 import { ActionBorrowContextBar } from "@/app/components/action-page/action-borrow-context-bar"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
+import { actionReturnParams, useActionClose } from "@/app/components/action-page/action-close"
 import { ActionConfigureStage, ActionConfigureAmountSection } from "@/app/components/action-page/action-configure-stage"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionSelectStage } from "@/app/components/action-page/action-select-stage"
@@ -37,7 +38,7 @@ import { ActionSuccessStage } from "@/app/components/action-page/action-success-
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import {
-  ActionSessionLoading,
+  ActionLoadingPanel,
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
@@ -48,6 +49,7 @@ import { actionErrorMessage, humanizeBlockedReason } from "@/app/lib/action-syst
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { formatBorrowLpSymbolLabel, formatBorrowMarketLabel } from "@/app/lib/borrow-system/market-labels"
 import {
+  assetAvailableUsd,
   borrowSelectItemsForMarket,
   claimSelectItemsForWallet,
   repaySelectItemsForWallet,
@@ -64,9 +66,8 @@ import {
   isSubmittingStage,
   reviewStageTitle,
 } from "@/app/lib/action-system/stage-machine"
-import { parseActionPercentBps, parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
+import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount } from "@/app/lib/action-system/amount-input"
 import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
-import { NAV_BACK } from "@/app/components/page-transition"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 export function BorrowActionPageClient({
@@ -99,6 +100,7 @@ export function BorrowActionPageClient({
   // Re-render the fee rows when the front-end fee rules load from Convex.
   useFrontendFeeRules()
   const router = useRouter()
+  const closeAction = useActionClose(closeHref, embedded)
   const { walletId } = useAvanaIdentity()
   useWarmActionWallet(!embedded)
   const session = useBorrowSessionContext()
@@ -125,9 +127,30 @@ export function BorrowActionPageClient({
   // (same spoke / marketIds). The home Swap card keeps the full catalog for discovery.
   const scopeCollateralToAsset = Boolean(sidebar && initialAssetId && (kind === "borrow" || kind === "repay"))
   const collateralPoolOptions = useMemo(() => {
-    if (!scopeCollateralToAsset || !initialAssetId) return unscopedCollateralPoolOptions
-    return filterPoolsForSpokeAsset(session.state.assets[initialAssetId]?.marketIds, unscopedCollateralPoolOptions)
-  }, [initialAssetId, scopeCollateralToAsset, unscopedCollateralPoolOptions])
+    // Claim lists only the pledged pools with fees to claim, the largest first: a pool with nothing
+    // accrued has nothing to pick.
+    if (kind === "claim") {
+      const claimableByMarket = new Map<string, number>()
+      for (const item of claimSelectItemsForWallet(session, walletId)) {
+        claimableByMarket.set(item.marketId, (claimableByMarket.get(item.marketId) ?? 0) + item.claimableUsd)
+      }
+      return unscopedCollateralPoolOptions
+        .filter((pool) => (claimableByMarket.get(pool.id) ?? 0) > 0)
+        .sort((a, b) => (claimableByMarket.get(b.id) ?? 0) - (claimableByMarket.get(a.id) ?? 0))
+    }
+    // Repay lists only the pools that carry a debt (matched by market, or by the market's spoke).
+    const repayable =
+      kind === "repay"
+        ? unscopedCollateralPoolOptions.filter((pool) => {
+            const spokeId = session.state.markets[pool.id]?.spokeId
+            return (session.state.accounts[walletId]?.debtPositions ?? []).some(
+              (debt) => debt.marketId === pool.id || (spokeId != null && debt.spokeId === spokeId),
+            )
+          })
+        : unscopedCollateralPoolOptions
+    if (!scopeCollateralToAsset || !initialAssetId) return repayable
+    return filterPoolsForSpokeAsset(session.state.assets[initialAssetId]?.marketIds, repayable)
+  }, [initialAssetId, kind, scopeCollateralToAsset, session, unscopedCollateralPoolOptions, walletId])
   const hasInvalidInitialMarket = Boolean(
     initialMarketId &&
     !initialAssetId &&
@@ -208,6 +231,13 @@ export function BorrowActionPageClient({
       return debtPositions.find((position) => position.id === debtPositionId) ?? null
     }
     if (kind !== "repay") return null
+    // An asset page repays that asset: its debt comes first (the sidebar's pill is fixed to it).
+    if (initialAssetId) {
+      const assetIds = new Set([initialAssetId, resolvedInitialAsset].filter(Boolean))
+      const ofAsset = debtPositions.filter((position) => assetIds.has(position.assetId))
+      const inMarket = initialMarketId ? ofAsset.find((position) => position.marketId === initialMarketId) : undefined
+      if (inMarket ?? ofAsset[0]) return inMarket ?? ofAsset[0]!
+    }
     if (initialMarketId) {
       return (
         debtPositions.find((position) => position.marketId === initialMarketId) ??
@@ -227,7 +257,17 @@ export function BorrowActionPageClient({
     // defaulted the repay asset to the market's first collateral token (e.g. WETH)
     // instead of the asset actually owed (e.g. USDC).
     return debtPositions.find((position) => position.marketId === marketId) ?? debtPositions[0] ?? null
-  }, [debtPositionId, debtPositions, initialMarketId, isHomeZeroState, kind, marketId, session.state.markets])
+  }, [
+    debtPositionId,
+    debtPositions,
+    initialAssetId,
+    initialMarketId,
+    isHomeZeroState,
+    kind,
+    marketId,
+    resolvedInitialAsset,
+    session.state.markets,
+  ])
 
   const activeMarketId = hasInvalidInitialMarket
     ? ""
@@ -444,17 +484,13 @@ export function BorrowActionPageClient({
     return options.length > 1 || (options.length === 1 && options[0]!.id !== marketId) ? options : undefined
   }, [kind, marketId, session.state.markets, supplyItems])
 
-  // The wallet holds no LP in the shown market: say so in the card ("No Uniswap v4 USDC / USDT positions in this
-  // wallet") instead of an empty amount that can never pledge.
+  // The wallet holds no LP in the shown market: say so in the card ("No LP to pledge", the same words as the
+  // button) instead of an empty amount that can never pledge.
   const supplyEmptyHint = useMemo(() => {
     if (!pinnedSupplyMarketId || !isAddress(walletId) || !session.positionsLoaded) return undefined
     if (supplyItems.some((item) => item.id === marketId)) return undefined
-    const market = session.state.markets[marketId]
-    if (!market) return undefined
-    return t("No {venue} {pair} positions in this wallet")
-      .replace("{venue}", market.display.venue)
-      .replace("{pair}", market.display.name)
-      .replace(/\s+/g, " ")
+    if (!session.state.markets[marketId]) return undefined
+    return t("No LP to pledge")
   }, [marketId, pinnedSupplyMarketId, session.positionsLoaded, session.state.markets, supplyItems, t, walletId])
 
   // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, floored to
@@ -700,6 +736,7 @@ export function BorrowActionPageClient({
               balanceUsd: maxBorrowUsd,
               liquidationThresholdPct,
               maxBorrowUsd,
+              availableLiquidityUsd: assetAvailableUsd(session.state, resolvedAssetId),
               creditScopeLabel: creditScopeLabel ?? undefined,
             }),
           )
@@ -857,7 +894,11 @@ export function BorrowActionPageClient({
           claimUsd: claimPreview.effectiveClaimUsd,
           marketLabel,
           tokenTotals: claimPreview.tokenTotals,
-          blockedReason: claimPreview.hasSelection ? null : "Select rewards to claim",
+          blockedReason: claimPreview.hasSelection
+            ? null
+            : collateralPoolOptions.length === 0
+              ? "Nothing to claim"
+              : "Select rewards to claim",
         }),
       )
     }
@@ -988,11 +1029,11 @@ export function BorrowActionPageClient({
       return
     }
     if (stage === "configure" && canGoBackToSelect) {
-      router.replace(actionPagePath("borrow", kind))
+      router.replace(actionPagePath("borrow", kind, actionReturnParams()))
       return
     }
-    router.push(closeHref, { transitionTypes: [NAV_BACK] })
-  }, [canGoBackToSelect, closeHref, kind, router, stage])
+    closeAction()
+  }, [canGoBackToSelect, closeAction, kind, router, stage])
 
   const handlePrimary = useCallback(async () => {
     const submittedPreviewUi = reviewPreviewUi ?? previewUi
@@ -1101,6 +1142,7 @@ export function BorrowActionPageClient({
             ? wadToPercent(borrowMarket.riskConfig.liquidationThresholdWad)
             : undefined,
           maxBorrowUsd,
+          availableLiquidityUsd: resolvedBorrowAssetId ? assetAvailableUsd(session.state, resolvedBorrowAssetId) : null,
           creditScopeLabel: creditScopeLabel ?? undefined,
         })
       } else if (kind === "supply") {
@@ -1232,8 +1274,7 @@ export function BorrowActionPageClient({
     // Borrow's max is a TOKEN quantity (capacity ÷ price) and repay's is the exact
     // debt; floor both to 6 dp so the fill never rounds above the available
     // capacity/debt and trips "insufficient".
-    const next = Math.floor(max * 1e6) / 1e6
-    setAmount(String(next))
+    setAmount(maxFillAmount(max))
   }, [previewUi?.maxAmount, repayDebtHint?.maxTokens])
 
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
@@ -1249,7 +1290,7 @@ export function BorrowActionPageClient({
         hideClose={embedded}
         flowHeaderStage={!embedded ? stage : undefined}
       >
-        <ActionSessionLoading />
+        <ActionLoadingPanel label={descriptor.primaryVerb} />
       </ActionPageShell>
     )
   }
@@ -1287,6 +1328,30 @@ export function BorrowActionPageClient({
           : kind === "supply"
             ? marketId
             : assetId
+  // A detail page's sidebar acts on that page's asset or pool only: its picker is fixed there. Claim keeps a choice
+  // between the rewards of this pool alone.
+  const lockAssetToPage = sidebar
+  const claimOptionsForPage =
+    lockAssetToPage && claimAssetOptions
+      ? (() => {
+          const forPool = claimSelectItemsForWallet(session, walletId)
+            .filter((item) => resolveClaimMarketId(item.marketId) === activeMarketId)
+            .map((item) => item.id)
+          const options = claimAssetOptions.filter((option) => forPool.includes(option.id))
+          return options.length > 1 ? options : undefined
+        })()
+      : claimAssetOptions
+  // A wallet with no collateral behind this borrow: the button says so and links to pledging, instead of asking
+  // for an amount it can never borrow.
+  const borrowWithoutCollateral =
+    kind === "borrow" &&
+    isAddress(walletId) &&
+    session.positionsLoaded &&
+    activePool != null &&
+    (activePool.collateralUsd ?? 0) <= 0 &&
+    (activePool.borrowPowerUsd ?? 0) <= 0
+  // Uniswap's two boxes: the collateral card is the first (bordered) box, so the amount under it is the gray one.
+  const amountVariantUnderCollateral = showCollateralContextBar ? "inset" : "raised"
   const useSupplyWorkspace =
     embedded && isHomeLayout && kind === "supply" && activePool != null && isConfigureVisibleStage(stage)
   const useWorkspaceFields =
@@ -1381,8 +1446,10 @@ export function BorrowActionPageClient({
           workspace={useWorkspaceFields}
           amountField={stackedAmountField}
           // Locked from Review on: the quote was built for this collateral, and switching it there
-          // left Review showing a quote for the old pool.
-          switchable={!(sidebar && kind === "claim") && (stage === "configure" || stage === "error")}
+          // left Review showing a quote for the old pool. A pool page's sidebar acts on that pool only.
+          switchable={
+            !(sidebar && (kind === "claim" || kind === "remove")) && (stage === "configure" || stage === "error")
+          }
         />
       ) : null}
 
@@ -1415,6 +1482,15 @@ export function BorrowActionPageClient({
                     ? "No unpledged LP collateral is available in this wallet."
                     : "Try adjusting your search"
           }
+          // A wallet with no LP to pledge gets the next step instead of a dead end: the pool tokens on Swap.
+          emptyAction={
+            kind === "supply"
+              ? {
+                  label: t("Swap for pool tokens"),
+                  href: `/swap?${new URLSearchParams({ return: closeHref }).toString()}`,
+                }
+              : undefined
+          }
           onSelect={(id) => {
             if (kind === "repay") {
               const position = debtPositions.find((entry) => entry.id === id)
@@ -1426,6 +1502,7 @@ export function BorrowActionPageClient({
                 actionPagePath("borrow", "repay", {
                   debt: id,
                   ...(position.marketId ? { market: position.marketId } : {}),
+                  ...actionReturnParams(),
                 }),
               )
               return
@@ -1440,6 +1517,7 @@ export function BorrowActionPageClient({
                 actionPagePath("borrow", "claim", {
                   position: id,
                   market: resolveClaimMarketId(claimItem.marketId),
+                  ...actionReturnParams(),
                 }),
               )
               return
@@ -1447,7 +1525,7 @@ export function BorrowActionPageClient({
             if (kind === "supply") {
               setMarketId(id)
               setStage("configure")
-              router.replace(actionPagePath("borrow", "supply", { market: id }))
+              router.replace(actionPagePath("borrow", "supply", { market: id, ...actionReturnParams() }))
               return
             }
             if (kind === "remove") {
@@ -1455,12 +1533,13 @@ export function BorrowActionPageClient({
               const selectedMarket = position?.marketId ?? id
               if (position) setRemovePositionId(position.id)
               setMarketId(selectedMarket)
-              setPercent(position?.positionKey ? "100" : "25")
+              setPercent(position?.positionKey ? "100" : "")
               setStage("configure")
               router.replace(
                 actionPagePath("borrow", "remove", {
                   market: selectedMarket,
                   ...(position ? { position: position.id } : {}),
+                  ...actionReturnParams(),
                 }),
               )
               return
@@ -1475,6 +1554,7 @@ export function BorrowActionPageClient({
               actionPagePath("borrow", "borrow", {
                 asset: selection?.assetId ?? id,
                 ...(selection?.marketId ? { market: selection.marketId } : {}),
+                ...actionReturnParams(),
               }),
             )
           }}
@@ -1494,6 +1574,9 @@ export function BorrowActionPageClient({
         <ActionReviewStage
           title={reviewStageTitle(descriptor.primaryVerb)}
           subtitle="Confirm the details below before signing."
+          // The same card as on the configure screen: same name, same surface.
+          amountLabel={kind === "remove" ? undefined : descriptor.primaryVerb}
+          amountVariant={useWorkspaceFields ? "inset" : amountVariantUnderCollateral}
           hideHeader={embedded}
           preview={reviewPreviewUi}
           primaryLabel={descriptor.primaryVerb}
@@ -1514,7 +1597,29 @@ export function BorrowActionPageClient({
           onAmountChange={kind === "remove" ? setPercent : setAmount}
           inputLabel={kind === "remove" ? "Percentage to remove" : undefined}
           preview={previewUi}
-          emptyReason={kind === "repay" && !debtPosition ? "Nothing to repay" : undefined}
+          // The button agrees with the card: no LP in this market means nothing to pledge, not "Enter an amount".
+          emptyReason={
+            kind === "repay" && !debtPosition
+              ? "Nothing to repay"
+              : kind === "supply" && supplyEmptyHint
+                ? "No LP to pledge"
+                : borrowWithoutCollateral
+                  ? "No collateral"
+                  : undefined
+          }
+          emptyAction={
+            kind === "supply" && supplyEmptyHint
+              ? {
+                  label: t("Swap for pool tokens"),
+                  href: `/swap?${new URLSearchParams({ return: closeHref }).toString()}`,
+                }
+              : borrowWithoutCollateral && activePool
+                ? {
+                    label: t("Pledge collateral first"),
+                    href: actionPagePath("borrow", "supply", { market: activePool.id, return: closeHref }),
+                  }
+                : undefined
+          }
           assetEmptyHint={kind === "supply" ? supplyEmptyHint : undefined}
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display
           // name ("WETH / USDC"), which made the left bubble render pair-initials ("WU") instead
@@ -1524,15 +1629,17 @@ export function BorrowActionPageClient({
           assetLabel={kind === "supply" ? assetSymbol : undefined}
           borrowSymbol={supplyPairSymbols?.[1]}
           assetOptions={
-            kind === "borrow"
-              ? borrowAssetOptions
-              : kind === "repay"
-                ? repayAssetOptions
-                : kind === "claim"
-                  ? claimAssetOptions
-                  : kind === "supply"
-                    ? supplyAssetOptions
-                    : undefined
+            kind === "claim"
+              ? claimOptionsForPage
+              : lockAssetToPage
+                ? undefined
+                : kind === "borrow"
+                  ? borrowAssetOptions
+                  : kind === "repay"
+                    ? repayAssetOptions
+                    : kind === "supply"
+                      ? supplyAssetOptions
+                      : undefined
           }
           selectedAssetId={pickerSelectedTokenId}
           onAssetSelect={(id) => {
@@ -1588,11 +1695,12 @@ export function BorrowActionPageClient({
           balanceValue={previewUi ? undefined : repayDebtHint?.valueLabel}
           onMax={showActionMax ? handleActionMax : undefined}
           amountUnitLabel={kind === "remove" ? "%" : undefined}
+          amountVariant={amountVariantUnderCollateral}
           homeLayout={isHomeLayout}
           singlePrimaryCta={sidebar}
           claimSummary={kind === "claim"}
           assetPickerVariant={useDialogAssetPicker ? "dialog" : "menu"}
-          pickerTokens={useDialogAssetPicker ? pickerTokens : undefined}
+          pickerTokens={useDialogAssetPicker && !lockAssetToPage ? pickerTokens : undefined}
         />
       ) : null}
     </ActionPageShell>

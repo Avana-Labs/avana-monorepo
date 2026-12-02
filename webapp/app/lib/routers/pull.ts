@@ -46,7 +46,7 @@ export type TypedDataRequest = {
   message: Record<string, unknown>
 }
 
-export type RouterCall = { to: Address; data: Hex; value?: bigint }
+export type RouterCall = { to: Address; data: Hex; value?: bigint; gas?: bigint }
 
 /** What a router call reads from its chain. */
 export type RouterReads = {
@@ -64,6 +64,8 @@ export type RouterChain = RouterReads & {
   latestBlockTimestamp(): Promise<bigint>
   /** `eth_call` from `account`: the return data, or the revert. */
   call(args: { account: Address } & RouterCall): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown }>
+  /** `eth_estimateGas` from `account`; null when the node cannot estimate. */
+  estimateGas?(args: { account: Address } & RouterCall): Promise<bigint | null>
   waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[] }>
 }
 

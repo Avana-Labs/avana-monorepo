@@ -8,6 +8,8 @@ import {
   useOptionalAvanaSessions as useSandboxSessions,
 } from "@sandbox/app/lib/avana-session/avana-sessions-provider"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
+import { useQuery } from "@sandbox/app/lib/sandbox-runtime/react"
+import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import {
   AvanaIdentityContext,
   AvanaSessionsContext,
@@ -24,7 +26,7 @@ import type {
   SwapSession,
 } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
-import { useSandboxLoopAdapter } from "./loop-adapter"
+import { useSandboxLoopAdapter, type SandboxPriceRow } from "./loop-adapter"
 import { SandboxLoopMarketsHydrator } from "./loop-markets-hydrator"
 
 const noop = () => undefined
@@ -55,7 +57,9 @@ export function SandboxSessionProviders({ children }: { children: ReactNode }) {
 
 function SandboxContextBridge({ children }: { children: ReactNode }) {
   const sandbox = useSandboxSessions()
-  const loopAdapter = useSandboxLoopAdapter((sandbox?.multiply as any) ?? null)
+  // Loop values positions and actions at the engine's oracle price, the price its ledger checks them against.
+  const prices = useQuery(api.prices.getPrices, {}) as SandboxPriceRow[] | undefined
+  const loopAdapter = useSandboxLoopAdapter((sandbox?.multiply as any) ?? null, prices)
   const loop = useLoopSession({ walletId: SANDBOX_WALLET, adapter: loopAdapter })
 
   const lend = useMemo(() => {
@@ -95,6 +99,8 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
         : quote
     return {
       ...session,
+      // The Sandbox fills every swap itself, on every network.
+      swapsAvailable: true,
       getQuote: async (request: any) => toApp(await session.getQuote(request)),
       getIndicativeQuote: async (request: any) => toApp(await session.getIndicativeQuote(request)),
       executeSwap: (quote: any, options?: any) => session.executeSwap(toSandbox(quote), options),

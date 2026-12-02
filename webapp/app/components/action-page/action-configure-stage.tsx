@@ -9,7 +9,12 @@ import { cn } from "@/lib/utils"
 import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionOutcomeBanner, ActionRiskBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
-import { ActionCard, ActionInfoRow, ActionMetricsBlock, hasCostsRow } from "@/app/components/action-page/action-metrics"
+import {
+  ActionCard,
+  ActionInfoRow,
+  ActionMetricsBlock,
+  actionSummaryRows,
+} from "@/app/components/action-page/action-metrics"
 import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -33,6 +38,19 @@ function formatBlockedOutcomeMessage(blockedReason: string, balanceValue?: strin
   }
   return blockedReason
 }
+
+/**
+ * A plain insufficient-balance block is already stated by the button ("Insufficient USDC"): the banner only shows
+ * when it adds something, such as how to fund the wallet.
+ */
+function bannerRepeatsCta(blockedReason: string | null, message: string) {
+  return (
+    Boolean(blockedReason) && message === blockedReason && /insufficient/i.test(message) && /balance/i.test(message)
+  )
+}
+
+/** How long the last preview stays on screen while the next amount is quoted. */
+const HELD_PREVIEW_MS = 1200
 
 type ActionConfigureStageProps = {
   stage: ActionStage
@@ -115,6 +133,32 @@ type ActionConfigureStageProps = {
   /** Reason shown on the CTA when there is no position to act on and the preview is therefore
    *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
+  /** The next step when the wallet lacks what the action needs (e.g. get the LP to loop), under the CTA. */
+  emptyAction?: ActionEmptyLink | null
+  /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
+  amountRequired?: boolean
+  /** A secondary card right under the amount card (e.g. the position an exit acts on). */
+  belowAmountSlot?: ReactNode
+}
+
+/** A link to the next step out of an empty state (already translated). External links open a new tab. */
+export type ActionEmptyLink = { label: string; href: string; external?: boolean }
+
+/** The empty state's next-step link, styled as a secondary button. */
+export function ActionEmptyLinkButton({ link, className }: { link: ActionEmptyLink; className?: string }) {
+  const classes = cn(
+    "block w-full rounded-radius-xl border border-border/70 px-4 py-3 text-center text-[15px] font-semibold text-foreground transition-colors hover:bg-hover",
+    className,
+  )
+  return link.external ? (
+    <a href={link.href} target="_blank" rel="noopener noreferrer" className={classes} data-testid="action-empty-link">
+      {link.label} ↗
+    </a>
+  ) : (
+    <Link href={link.href} className={classes} data-testid="action-empty-link">
+      {link.label}
+    </Link>
+  )
 }
 
 export function ActionConfigureAmountSection({
@@ -275,34 +319,58 @@ export function ActionConfigureStage({
   animateDetails = true,
   allowAssetSwitchWhenReadOnly = false,
   emptyReason,
+  emptyAction,
+  amountRequired,
   assetEmptyHint,
+  belowAmountSlot,
 }: ActionConfigureStageProps) {
   const { t } = useTranslation()
   const configureStage = stage === "error" ? "configure" : stage
-  const isValid = Boolean(preview?.allowed)
+  const amountEntered = parsePositiveActionAmount(amount) != null
+  // While a new amount is being quoted the preview is briefly empty. Every block below (the USD line, the health
+  // factor, the summary, the button's label) reads the last preview until the new one lands, so a keystroke never
+  // unmounts and remounts them and the health-factor bar moves from its last value instead of jumping.
+  // An amount that never gets a preview drops the held one after a moment, so stale figures never linger.
+  const [heldPreview, setHeldPreview] = useState(preview)
+  useEffect(() => {
+    if (preview || !amountEntered) {
+      setHeldPreview(preview)
+      return undefined
+    }
+    const timer = window.setTimeout(() => setHeldPreview(null), HELD_PREVIEW_MS)
+    return () => window.clearTimeout(timer)
+  }, [amount, amountEntered, preview])
+  const shownPreview = preview ?? (amountEntered ? heldPreview : null)
+  // The label follows the held preview; the button stays disabled until the quote for the typed amount lands.
+  const isValid = Boolean(shownPreview?.allowed)
+  const quotePending = amountEntered && !preview && Boolean(heldPreview)
   // Progressive disclosure (opt-in): keep the risk banner + network-fee row hidden
   // until an amount is entered, so the empty state stays clean.
   const showDeferredDetails = !deferDetailsUntilAmount || parsePositiveActionAmount(amount) != null
   // When there is no position to reduce (e.g. repay with no debt, withdraw with nothing
   // supplied), the preview is null — surface the caller's reason ("Nothing to repay") on the
   // CTA instead of the generic "Enter a valid amount", which reads like a bug.
-  const blockedReason = preview?.blockedReason ?? emptyReason ?? null
-  const amountEntered = parsePositiveActionAmount(amount) != null
+  const blockedReason = shownPreview?.blockedReason ?? emptyReason ?? null
+  // The caller's empty reason is already a short, button-sized label ("No USDC to deposit", "Nothing to repay"):
+  // the CTA states it as is, so it says what is missing instead of a mapped guess.
   const primaryLabel = primaryCtaLabel({
     stage: configureStage,
     verb,
     blockedReason,
-    blockedCta: preview?.blockedReason ? preview.blockedCta : null,
+    blockedCta: shownPreview?.blockedReason ? shownPreview.blockedCta : (emptyReason ?? null),
     isValid,
     amountEntered,
+    amountExpected: amountRequired ?? (!hideAmountInput && !amountReadOnly),
     blockedSymbol: assetSymbol,
   })
-  const primaryDisabled = shouldDisablePrimaryCta({
-    stage: configureStage,
-    isValid,
-    isPending,
-    blockedReason,
-  })
+  const primaryDisabled =
+    quotePending ||
+    shouldDisablePrimaryCta({
+      stage: configureStage,
+      isValid,
+      isPending,
+      blockedReason,
+    })
   const handlePrimary = () => {
     onPrimary?.()
   }
@@ -310,7 +378,9 @@ export function ActionConfigureStage({
   // them to the dashboard onboarding instead of submitting.
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
-  const secondaryLabel = secondaryCtaLabel(stage, { canGoBack })
+  // The full page is the sidebar's panel at a larger size: one primary button. "Cancel" only repeated the page's
+  // close button, so the footer keeps a second button only for a real step back (to the picker).
+  const secondaryLabel = canGoBack ? secondaryCtaLabel(stage, { canGoBack }) : null
   const walletStage = stage === "approve_allowance" || stage === "wallet_sign" ? stage : null
   const showStackedAmount = amountPlacement === "stacked"
   const showInlineAmount = !hideAmountInput && !showStackedAmount
@@ -319,19 +389,22 @@ export function ActionConfigureStage({
   // A blocked/invalid action has no valid projection — the engine returns
   // after === before, so showing the metrics would misrepresent a SAFE, unchanged
   // position. Hide the projected metrics and let the block reason speak instead.
-  const previewBlocked = Boolean(preview && !preview.allowed && preview.blockedReason)
+  const previewBlocked = Boolean(shownPreview && !shownPreview.allowed && shownPreview.blockedReason)
   // Match reference UX: keep the amount card clean until the user types, then
   // surface the inline Action unavailable banner (also show for amount-less actions).
   const showBlockedBanner = previewBlocked && Boolean(blockedReason) && (hideAmountInput || amountEntered)
+  const blockedMessage = blockedReason
+    ? formatBlockedOutcomeMessage(blockedReason, balanceValue ?? shownPreview?.balanceLabel)
+    : null
   const healthFactorRow = previewBlocked
     ? undefined
-    : preview?.metrics.find((row) => isHealthFactorMetric(row.label, row.id))
+    : shownPreview?.metrics.find((row) => isHealthFactorMetric(row.label, row.id))
   const healthFactorValue = parseHealthFactorValue(healthFactorRow?.after ?? healthFactorRow?.value)
   const showConfigureHealthFactor = homeLayout && isConfigureVisibleStage(configureStage) && healthFactorRow != null
   const [previewMounted, setPreviewMounted] = useState(false)
 
   useEffect(() => {
-    if (!preview) {
+    if (!shownPreview) {
       setPreviewMounted(false)
       return undefined
     }
@@ -342,11 +415,13 @@ export function ActionConfigureStage({
     })
 
     return () => window.cancelAnimationFrame(frame)
-  }, [preview, previewMounted])
+  }, [shownPreview, previewMounted])
 
+  // The details slide in only as the answer to a typed amount. A preview that is there without typing (a tab just
+  // opened, a claim, a ruler) shows at once, so switching tabs never flashes the panel.
   const previewMotionClassName = cn(
     "transition-all duration-500 ease-out",
-    previewMounted ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
+    previewMounted || !amountEntered ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
   )
 
   return (
@@ -356,7 +431,7 @@ export function ActionConfigureStage({
           verb={verb}
           amount={amount}
           onAmountChange={onAmountChange}
-          preview={preview}
+          preview={shownPreview}
           assetSymbol={assetSymbol}
           borrowSymbol={borrowSymbol}
           showReceiveWethToggle={showReceiveWethToggle}
@@ -385,6 +460,8 @@ export function ActionConfigureStage({
         />
       ) : null}
 
+      {belowAmountSlot}
+
       {showStandaloneLeverage ? (
         <div>
           <ActionLeverageRuler
@@ -410,77 +487,58 @@ export function ActionConfigureStage({
 
       {/* Claim: the compact home/sidebar layout hides the generic preview cards, so
           surface the claim total + market + per-token breakdown here directly. */}
-      {homeLayout && claimSummary && preview ? (
+      {homeLayout && claimSummary && shownPreview ? (
         <div className={cn(previewMotionClassName, "space-y-3")} data-testid="action-claim-summary">
           <ActionCard>
-            {preview.rateLabel ? (
-              <ActionInfoRow label={preview.rateLabel} value={preview.rateValue} tooltip="fee" />
+            {shownPreview.rateLabel ? (
+              <ActionInfoRow label={shownPreview.rateLabel} value={shownPreview.rateValue} tooltip="fee" />
             ) : null}
-            {preview.marketValue ? <ActionInfoRow label="Market" value={preview.marketValue} tooltip="market" /> : null}
+            {shownPreview.marketValue ? (
+              <ActionInfoRow label="Market" value={shownPreview.marketValue} tooltip="market" />
+            ) : null}
           </ActionCard>
-          {preview.metrics.length > 0 ? <ActionMetricsBlock rows={preview.metrics} /> : null}
+          {shownPreview.metrics.length > 0 ? <ActionMetricsBlock rows={shownPreview.metrics} /> : null}
         </div>
       ) : null}
 
-      {preview && showHomeDetails ? (
+      {shownPreview && showHomeDetails ? (
         <div className={cn(animateDetails ? previewMotionClassName : undefined, "space-y-3")}>
           {detailsSlot ? (
-            detailsSlot
-          ) : (
             <>
-              {preview.rateLabel || preview.marketValue || preview.marketBreakdown ? (
+              {detailsSlot}
+              {showDeferredDetails ? (
                 <ActionCard>
-                  {preview.rateLabel ? (
-                    <ActionInfoRow
-                      label={preview.rateLabel}
-                      value={preview.rateValue}
-                      tooltip={/rate/i.test(preview.rateLabel) && /=/.test(preview.rateValue) ? "fxRate" : "rate"}
-                    />
-                  ) : null}
-                  {preview.marketBreakdown ? (
-                    <>
-                      <ActionInfoRow
-                        label="Collateral APY"
-                        value={`${preview.marketBreakdown.collateral.symbol} · ${preview.marketBreakdown.collateral.apy}`}
-                        tooltip="collateralApy"
-                      />
-                      <ActionInfoRow
-                        label="Borrow APY"
-                        value={`${preview.marketBreakdown.borrow.symbol} · ${preview.marketBreakdown.borrow.apy}`}
-                        tooltip="borrowApy"
-                      />
-                    </>
-                  ) : preview.marketValue ? (
-                    <ActionInfoRow label="Market" value={preview.marketValue} tooltip="market" />
-                  ) : null}
+                  <ActionInfoRow label="Avana Platform Fee" value={shownPreview.platformFeeLabel} tooltip="fee" />
                 </ActionCard>
               ) : null}
-
-              {!previewBlocked && preview.metrics.length > 0 ? <ActionMetricsBlock rows={preview.metrics} /> : null}
             </>
+          ) : previewBlocked ? (
+            // A blocked action has no projection to show: the rate and the fee only, no metrics.
+            <ActionMetricsSummaryCard
+              rows={actionSummaryRows(shownPreview, { showMetrics: false, showFee: showDeferredDetails })}
+            />
+          ) : (
+            <ActionMetricsBlock rows={actionSummaryRows(shownPreview, { showFee: showDeferredDetails })} />
           )}
 
-          {showDeferredDetails && preview?.risk?.title && preview.risk.message ? (
-            <ActionRiskBanner level={preview.risk.level} title={preview.risk.title} message={preview.risk.message} />
+          {showDeferredDetails && shownPreview.risk?.title && shownPreview.risk.message ? (
+            <ActionRiskBanner
+              level={shownPreview.risk.level}
+              title={shownPreview.risk.title}
+              message={shownPreview.risk.message}
+            />
           ) : null}
         </div>
       ) : null}
 
-      {/* A "Costs" metric row already states the platform fee in its breakdown. */}
-      {preview && showHomeDetails && showDeferredDetails && !hasCostsRow(preview.metrics) ? (
-        <ActionCard>
-          <ActionInfoRow label="Avana Platform Fee" value={preview.platformFeeLabel} tooltip="fee" />
-        </ActionCard>
-      ) : null}
-
       {outcome ? <ActionOutcomeBanner tone={outcome.tone} title={outcome.title} message={outcome.message} /> : null}
 
-      {!outcome && showBlockedBanner && blockedReason ? (
-        <ActionOutcomeBanner
-          tone="error"
-          title="Action unavailable"
-          message={formatBlockedOutcomeMessage(blockedReason, balanceValue ?? preview?.balanceLabel)}
-        />
+      {!outcome && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
+        <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedMessage} />
+      ) : null}
+
+      {emptyAction && !accessLabel && isConfigureVisibleStage(stage) && !(homeLayout || singlePrimaryCta) ? (
+        <ActionEmptyLinkButton link={emptyAction} />
       ) : null}
 
       {isConfigureVisibleStage(stage) ? (
@@ -532,9 +590,27 @@ export function ActionConfigureStage({
         )
       ) : null}
 
+      {/* The sticky footer stays last on a full page, so there the link sits above it. */}
+      {emptyAction && !accessLabel && isConfigureVisibleStage(stage) && (homeLayout || singlePrimaryCta) ? (
+        <ActionEmptyLinkButton link={emptyAction} className="mt-3" />
+      ) : null}
+
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (
         <ActionWalletToast message={walletToastMessage(walletStage, preview.amountLabel)} />
       ) : null}
     </>
+  )
+}
+
+/** The summary rows of a blocked action (rate, fee), as plain rows: no health factor or Details toggle. */
+function ActionMetricsSummaryCard({ rows }: { rows: ReturnType<typeof actionSummaryRows> }) {
+  const visible = rows.filter((row) => row.priority !== "detail")
+  if (visible.length === 0) return null
+  return (
+    <ActionCard className="overflow-hidden">
+      {visible.map((row) => (
+        <ActionInfoRow key={row.id} label={row.label} value={row.value} tooltip={row.tooltip} />
+      ))}
+    </ActionCard>
   )
 }

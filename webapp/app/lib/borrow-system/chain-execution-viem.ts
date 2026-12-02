@@ -15,6 +15,13 @@ export function viemRouterChain(client: PublicClient): RouterChain {
         return { ok: false, error }
       }
     },
+    async estimateGas({ account, to, data, value }) {
+      try {
+        return await client.estimateGas({ account, to, data, ...(value ? { value } : {}) })
+      } catch {
+        return null
+      }
+    },
     async waitForReceipt(hash) {
       const receipt = await client.waitForTransactionReceipt({ hash })
       return { status: receipt.status, logs: receipt.logs }
@@ -33,8 +40,8 @@ export function viemRouterWallet(client: WalletClient<Transport, Chain, Account>
   return {
     account: client.account.address,
     chainId,
-    sendTransaction: ({ to, data, value }) =>
-      client.sendTransaction({ account: client.account, chain: client.chain, to, data, ...(value ? { value } : {}) }),
+    sendTransaction: ({ to, data, value, gas }) =>
+      client.sendTransaction({ account: client.account, chain: client.chain, to, data, ...(value ? { value } : {}), ...(gas ? { gas } : {}) }),
     signTypedData: (request) =>
       client.signTypedData({ account: client.account, ...request } as Parameters<typeof client.signTypedData>[0]),
   }

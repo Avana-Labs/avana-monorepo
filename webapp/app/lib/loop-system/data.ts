@@ -7,7 +7,7 @@ import type {
 } from "@/convex/lib/loop"
 import type { LoopPositionRef, LoopPositionView } from "@/convex/loop"
 import { LOOP_ACTION_MAX_LEVERAGE } from "./leverage-limits"
-import { loopNetApy } from "./read-model"
+import { loopHeadline } from "./read-model"
 import type { LoopFeeMode, LoopMarket, LoopPositionCashflow, LoopRange } from "./types"
 
 /**
@@ -87,6 +87,12 @@ export function parseLoopMarketSlug(slug: string): { poolSlug: string; debtSymbo
 /** GHO's decimals (the reserve row names the asset and symbol only). */
 const LOOP_ROUTED_DEBT_DECIMALS = 18
 
+/** The market's headline Net APY and the leverage it is quoted at (`loopHeadline`). */
+function headlineOf(...args: Parameters<typeof loopHeadline>) {
+  const { targetLeverage, netApy } = loopHeadline(...args)
+  return { netApyAtMax: netApy, targetLeverage }
+}
+
 export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowData = {}): LoopMarket[] {
   const tokens = row.pair.tokens.map(lower)
   const token = (index: 0 | 1) => ({
@@ -163,7 +169,7 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         maxLeverage,
         swapFeeApr,
         donations24hUsd: row.donations24hUsd,
-        netApyAtMax: loopNetApy(swapFeeApr, borrowApy, maxLeverage),
+        ...headlineOf(swapFeeApr, borrowApy, collateralFactor, category, maxLeverage),
         tvlUsd: borrow.pool?.tvlUsd ?? row.tvlUsd,
         availableLiquidityUsd: asset ? asset.availableUsd : null,
         ...(asset ? { utilizationPct: asset.utilization } : {}),
@@ -212,6 +218,7 @@ export function loopMarketsFromRows(
         maxLeverage: best.maxLeverage,
         swapFeeApr: best.swapFeeApr,
         netApyAtMax: best.netApyAtMax,
+        ...(best.targetLeverage != null ? { targetLeverage: best.targetLeverage } : {}),
         tvlUsd: bands.reduce((sum, band) => sum + band.tvlUsd, 0),
         availableLiquidityUsd:
           sameDebt.find((entry) => entry.availableLiquidityUsd != null)?.availableLiquidityUsd ?? null,
@@ -235,7 +242,7 @@ export function loopMarketForBand(market: LoopMarket, marketId: string): LoopMar
     ...(band.liquidationThreshold != null ? { liquidationThreshold: band.liquidationThreshold } : {}),
     maxLeverage: band.maxLeverage,
     swapFeeApr: band.swapFeeApr,
-    netApyAtMax: loopNetApy(band.swapFeeApr, market.debt.borrowApy, band.maxLeverage),
+    ...headlineOf(band.swapFeeApr, market.debt.borrowApy, band.collateralFactor, market.category, band.maxLeverage),
   }
 }
 

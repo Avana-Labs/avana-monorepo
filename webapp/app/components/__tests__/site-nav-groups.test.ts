@@ -16,6 +16,6 @@ describe("desktop header links", () => {
   })
 
   it("keeps the mobile menu order", () => {
-    expect(mobileHeaderLinks.map((link) => link.label)).toEqual(["Home", "Earn", "Borrow", "Swap", "Umbrella"])
+    expect(mobileHeaderLinks.map((link) => link.label)).toEqual(["Dashboard", "Earn", "Borrow", "Swap", "Umbrella"])
   })
 })

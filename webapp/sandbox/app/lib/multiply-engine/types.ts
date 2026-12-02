@@ -93,6 +93,12 @@ export type MultiplyAction =
       collateralPriceUsd?: number
       /** Fail closed when the validated Convex quote is missing or stale. */
       collateralPriceStale?: boolean
+      /**
+       * Raise the wallet's open position in this market to `selectedMultiplier` on its own equity:
+       * `collateralAmount` is that equity in collateral tokens and nothing leaves the wallet. The
+       * target must be above the position's current multiplier.
+       */
+      releverage?: boolean
       at?: number
     }
   | {

@@ -12,6 +12,8 @@ import {
   type AskAIGuestToken,
 } from "@/app/lib/ask-ai/guest-auth-store"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
 import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 
 // Guest-session failures in plain words; the route's 429 is a real per-network budget, 503 means
@@ -44,7 +46,12 @@ function useAskAIAuth() {
 export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
   const guest = useAskAIGuestToken()
   const siwe = useLiveSiweToken()
-  const hasValidSiwe = Boolean(siwe)
+  const mode = useNetworkMode()
+  // Ask AI's conversations live on the Avana backend whatever the network: the page's own Convex
+  // client is reused only on a deployed chain. In Sandbox (the tab's simulated engine) or on a chain
+  // without a deployment in this build, Ask opens its own connection, signed in or as a guest.
+  const pageClientServesAsk = mode !== null && mode !== "sandbox" && isNetworkModeDeployed(mode)
+  const hasValidSiwe = Boolean(siwe) && pageClientServesAsk
   const [loading, setLoading] = useState(() => Boolean(askAIConvexClient && !getSiweSession() && !guest))
   const { t } = useTranslation()
   const [error, setError] = useState<GuestSessionError | null>(null)

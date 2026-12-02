@@ -2,11 +2,9 @@ import type { OracleConfiguration, OracleFeed } from "@/app/components/detail-pa
 
 /**
  * Sandbox: a market's oracle as the contracts would serve it (LPOracle over Aave V4's oracle for LP
- * collateral, Aave V4's oracle for an asset), with a recorded price history that ends at the price
- * the Sandbox shows. Deterministic per slug; the latest update follows the clock.
+ * collateral, Aave V4's oracle for an asset) at the price the Sandbox shows. Deterministic per slug;
+ * the latest update follows the clock.
  */
-
-const HOUR = 3_600
 
 function hash(text: string): number {
   let h = 2166136261
@@ -65,18 +63,10 @@ export function sandboxOracleConfiguration({
 }): OracleConfiguration {
   const seed = hash(`${slug}:${symbol}`)
   const next = sequence(seed)
-  const fixed = symbol.toUpperCase() === "GHO"
   const stable = STABLES.has(symbol.toUpperCase()) && (!pairSymbol || STABLES.has(pairSymbol.toUpperCase()))
-  // Stables barely move; other tokens drift by a fraction of a percent per hour.
-  const step = fixed ? 0 : stable ? 0.0004 : 0.006
-  const updatedAt = nowSeconds - (120 + Math.floor(next() * 40 * 60))
-  // 7 days of hourly answers ending at the shown price.
-  const history: { t: number; v: number }[] = []
-  let value = priceUsd
-  for (let i = 0; i < 7 * 24; i += 1) {
-    history.unshift({ t: updatedAt - i * HOUR, v: value })
-    value = value * (1 + (next() - 0.5) * 2 * step)
-  }
+  // The simulated oracle is kept current: its last update lands 15 s to 2 min before the clock.
+  const updatedAt = nowSeconds - (15 + Math.floor(next() * 105))
+  // The spot price sits a fraction of a percent from the oracle's (stables closer).
   const marketPriceUsd = priceUsd * (1 + (next() - 0.5) * (stable ? 0.0008 : 0.004))
   const address = `0x${hex(seed, 40)}`
   return {
@@ -85,8 +75,7 @@ export function sandboxOracleConfiguration({
     oraclePriceUsd: priceUsd,
     oracleUpdatedAt: updatedAt,
     marketPriceUsd,
-    priceSource: { label: `${lp ? "LPOracle" : "Aave Oracle"} · ${address.slice(0, 6)}…${address.slice(-4)}` },
+    oracleContract: { address },
     feeds: lp && pairSymbol ? [feedFor(symbol), feedFor(pairSymbol)] : [feedFor(symbol)],
-    history,
   }
 }

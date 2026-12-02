@@ -5,9 +5,10 @@ import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { useIsSandbox, useNetworkMode } from "@/app/lib/network-mode/client"
 import { networkModeFor } from "@/app/lib/network-mode/modes"
-import { useOracleConfig, useOracleHistory, type OracleScope } from "@/app/lib/detail-page/use-oracle-config"
+import { useOracleConfig, type OracleScope } from "@/app/lib/detail-page/use-oracle-config"
 import { useTopHolders } from "@/app/lib/detail-page/use-top-holders"
 import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
+import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { feedFor, sandboxOracleConfiguration } from "@/app/lib/sandbox-mode/oracle"
 import { sandboxTopHolders } from "@/app/lib/sandbox-mode/top-holders"
@@ -17,16 +18,12 @@ import { TopHoldersSection, type TopHoldersVariant } from "./top-holders"
 /**
  * The Oracle Configuration and top-holders sections of a detail page, with their data: the
  * Sandbox simulates both from the market's figures; a chain mode reads what its deployment
- * indexes (`oracle.config`, `oracle.history`, `holders.top`). Each page mounts them with one line.
+ * indexes (`oracle.config`, `holders.top`). Each page mounts them with one line.
  */
 
 type Scope = "lend" | "asset" | "pool" | "loop"
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
-
-function shortAddress(address: string): string {
-  return `${address.slice(0, 6)}…${address.slice(-4)}`
-}
 
 type AddressRow = { salt?: string; label?: string; address?: string; href?: string }
 
@@ -57,7 +54,28 @@ function useChainId(): number | undefined {
 const sameAddress = (a: string | undefined, b: string | null | undefined) =>
   Boolean(a && b && a.toLowerCase() === b.toLowerCase())
 
-export function DetailOracle({
+type DetailOracleProps = Parameters<typeof OracleSection>[0]
+type DetailTopHoldersProps = Parameters<typeof TopHolders>[0]
+
+// Both read services/convex; a guest page tree has no Convex provider above them, so each mounts
+// the shared one (a no-op when an ancestor already provides it).
+export function DetailOracle(props: DetailOracleProps) {
+  return (
+    <SiweConvexProvider>
+      <OracleSection {...props} />
+    </SiweConvexProvider>
+  )
+}
+
+export function DetailTopHolders(props: DetailTopHoldersProps) {
+  return (
+    <SiweConvexProvider>
+      <TopHolders {...props} />
+    </SiweConvexProvider>
+  )
+}
+
+function OracleSection({
   scope,
   slug,
   symbol,
@@ -82,7 +100,6 @@ export function DetailOracle({
   const rows = useChainOracleRows(scope, slug, !sandbox)
   const query = { chainId: sandbox ? undefined : chainId, scope: CHAIN_SCOPE[scope], slug }
   const config = useOracleConfig(query)
-  const history = useOracleHistory({ ...query, range: "7d" })
   const oracle = useMemo<OracleConfiguration | null>(() => {
     const price = priceUsd ?? priceFor(symbol) ?? null
     if (sandbox) {
@@ -115,20 +132,16 @@ export function DetailOracle({
           : []
     // An LP's price is the LPOracle's answer for one vault token; an asset's, its feed's answer.
     const lpPrice = config?.kind === "lp" ? config.priceUsd : null
-    const points = (history ?? []).map((point) => ({ t: point.t, v: point.priceUsd }))
     return {
       kind: lp ? "lp" : "asset",
       symbol: lp && lpPrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
       oraclePriceUsd: lpPrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,
       oracleUpdatedAt: config?.updatedAt != null ? Math.floor(config.updatedAt / 1000) : null,
       marketPriceUsd: null,
-      priceSource: sourceAddress
-        ? { label: `${lp ? "LPOracle" : "Aave Oracle"} · ${shortAddress(sourceAddress)}`, href: row?.href || null }
-        : null,
+      oracleContract: sourceAddress ? { address: sourceAddress, href: row?.href || null } : null,
       feeds: feeds.length ? feeds : lp && pairSymbol ? [feedFor(symbol), feedFor(pairSymbol)] : [feedFor(symbol)],
-      history: points.length >= 2 ? points : undefined,
     }
-  }, [config, history, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
+  }, [config, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
   if (!oracle) return null
   // The feed's round time is a block time: its age runs on the chain's clock.
   return <OracleConfigurationSection oracle={oracle} nowMs={nowMs} />
@@ -144,7 +157,7 @@ const VARIANT: Record<Scope, TopHoldersVariant> = {
 /** Holders a chain page lists (the pager shows them ten at a time). */
 const CHAIN_HOLDER_LIMIT = 100
 
-export function DetailTopHolders({
+function TopHolders({
   scope,
   slug,
   symbol,
@@ -193,6 +206,11 @@ export function DetailTopHolders({
   // Chain modes: hidden while loading and when the page has no indexed scope.
   if (!sandbox && !chain) return null
   const tokenAmounts = sandbox ? Boolean(priceUsd) : scope === "lend" || scope === "asset"
+  // Shares are of the market's whole total, the figure the page shows (Total Deposits, borrows, collateral, loop
+  // TVL), not of the listed holders: the ledger lists the Spoke's own accounts only, and the market can hold more.
+  const pageTotal = totalUsd != null && Number.isFinite(totalUsd) && totalUsd > 0 ? totalUsd : null
+  const chainTotal = chain?.totalUsd ?? null
+  const shareTotal = pageTotal != null ? Math.max(pageTotal, chainTotal ?? 0) : (chainTotal ?? undefined)
   return (
     <TopHoldersSection
       // Last activity is a block time: its age runs on the chain's clock.
@@ -200,7 +218,7 @@ export function DetailTopHolders({
       variant={VARIANT[scope]}
       holders={holders}
       symbol={tokenAmounts ? symbol : undefined}
-      totalUsd={sandbox ? undefined : chain?.totalUsd}
+      totalUsd={sandbox ? undefined : shareTotal}
     />
   )
 }

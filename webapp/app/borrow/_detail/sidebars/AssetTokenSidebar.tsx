@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
-import { ActionSessionLoading, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
+import { ActionLoadingPanel, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -66,7 +66,13 @@ function TokenRail({
     return (
       <div className={cn("flex w-full flex-col", className)}>
         <DetailActionTabs items={ASSET_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Asset actions" />
-        <div className="mt-3">{sessionLoad === "failed" ? <ActionSessionUnavailable /> : <ActionSessionLoading />}</div>
+        <div className="mt-3">
+          {sessionLoad === "failed" ? (
+            <ActionSessionUnavailable />
+          ) : (
+            <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
+          )}
+        </div>
       </div>
     )
   }

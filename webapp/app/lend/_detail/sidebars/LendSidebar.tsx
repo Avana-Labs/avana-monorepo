@@ -41,7 +41,7 @@ function LendActionRail({ detail, className }: Props) {
     <div className={cn("flex w-full flex-col", className)}>
       <DetailActionTabs items={LEND_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Lend actions" />
 
-      <div className="mt-2">
+      <div className="mt-3">
         {/* Keyed per tab so each form mounts fresh. Unkeyed, React reused one instance: after a
             failed deposit the Withdraw tab inherited the amount and the "error" stage, whose
             in-place retry submitted the withdraw without a review step. */}

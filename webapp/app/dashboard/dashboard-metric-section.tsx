@@ -34,7 +34,7 @@ function MetricGrid({ metrics, labelOnTop = false }: { metrics: MetricItem[]; la
         const value = (
           <div
             className={cn(
-              "font-data text-[clamp(1.35rem,1.8vw,1.95rem)] font-medium leading-none tracking-normal tabular-nums",
+              "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-medium leading-none tracking-normal tabular-nums",
               toneClass,
             )}
           >
@@ -248,22 +248,36 @@ export function DashboardLendPerformanceSection({
   )
 }
 
-/** Wallet-level Loop Balance across every active loop. */
-export function DashboardLoopBalanceSection({ title, metrics }: { title: string; metrics: LoopBalanceMetrics }) {
+function formatLeverage(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return "—"
+  return `${value.toFixed(2)}x`
+}
+
+/** Wallet-level Loop Balance, aggregated across every loop on the wallet. */
+export function DashboardLoopBalanceSection({
+  title,
+  metrics,
+  hideHeading = false,
+}: {
+  title: string
+  metrics: LoopBalanceMetrics
+  hideHeading?: boolean
+}) {
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
   const m = (value: string) => (showDollarAmounts ? value : MASK)
+  const interestEarnedUsd = metrics.interestEarnedUsd
 
   const items: MetricItem[] = [
     {
       label: t("Net Value"),
       value: m(formatUsdExact(metrics.netValueUsd)),
-      description: t("Your collateral value minus what you owe — the equity this tab adds to your portfolio"),
+      description: t("Total value of your positions minus outstanding loans"),
     },
     {
-      label: t("Collateral"),
-      value: m(formatUsdExact(metrics.collateralValueUsd)),
-      description: t("Pledged LP positions your loops run on"),
+      label: t("Gross Exposure"),
+      value: m(formatUsdExact(metrics.positionValueUsd)),
+      description: t("Gross Loop exposure after looping across all positions"),
     },
     {
       label: t("Total Borrowed"),
@@ -271,25 +285,51 @@ export function DashboardLoopBalanceSection({ title, metrics }: { title: string;
       description: t("Current outstanding loan balance"),
     },
     {
-      label: t("Net APY"),
-      value: showDollarAmounts ? (metrics.netApyPct == null ? "—" : formatPercent(metrics.netApyPct)) : MASK,
-      description: t("Equity-weighted net APY: swap fees on the looped value minus borrow interest"),
-    },
-    {
       label: t("Leverage"),
-      value: showDollarAmounts ? (metrics.leverage == null ? "—" : `${metrics.leverage.toFixed(2)}x`) : MASK,
-      description: t("Your collateral divided by your equity across every loop"),
+      value: showDollarAmounts ? formatLeverage(metrics.leverageX) : MASK,
+      description: t("Portfolio leverage as position value divided by equity"),
     },
     {
       label: t("Health Factor"),
       value: showDollarAmounts ? formatHealthFactor(metrics.healthFactor) : MASK,
-      description: t("If the health factor falls below 1, the position can be liquidated."),
+      description: t(
+        "Combined liquidation value divided by total Loop debt. Higher is safer; below 1 risks liquidation.",
+      ),
+    },
+    {
+      label: t("Liquidation Buffer"),
+      value: m(formatUsdExact(metrics.liquidationBufferUsd)),
+      description: t("Distance from liquidation based on current collateral value"),
+    },
+    {
+      label: t("Net APY"),
+      value: showDollarAmounts ? formatPercent(metrics.netApyPct) : MASK,
+      description: t("Equity-weighted net APY: swap fees on the looped value minus borrow interest"),
+    },
+    {
+      label: t("Interest Earned"),
+      tone: interestEarnedUsd == null ? undefined : interestEarnedUsd < 0 ? "down" : "up",
+      value: !showDollarAmounts ? (
+        MASK
+      ) : interestEarnedUsd == null ? (
+        "—"
+      ) : (
+        <LiveInterestEarnedUsd
+          anchorMs={metrics.accrualSinceMs}
+          ratePerYearUsd={metrics.interestPerYearUsd}
+          baseUsd={interestEarnedUsd}
+          fractionDigits={2}
+        />
+      ),
+      description: t("Net carry earned across your loops, accruing in real time (swap fees minus borrow interest)"),
     },
   ]
 
   return (
     <section className="space-y-4 pb-3">
-      <h2 className="text-[20px] font-medium tracking-[-0.01em] text-foreground md:text-[20px]">{title}</h2>
+      {hideHeading ? null : (
+        <h2 className="text-[20px] font-medium tracking-[-0.01em] text-foreground md:text-[20px]">{title}</h2>
+      )}
       <MetricGrid labelOnTop metrics={items} />
     </section>
   )

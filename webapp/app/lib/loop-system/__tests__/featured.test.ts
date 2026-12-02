@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   buildLoopFeatured,
+  buildLoopHeroMetrics,
   loopNetApy,
   loopNetApySeries,
   loopRateHistoryKey,
@@ -44,6 +45,21 @@ describe("Loop Featured selection", () => {
   })
 })
 
+describe("Loop hero metrics", () => {
+  it("counts a pool's TVL once over its debt markets and averages the table's Net APY and leverage columns", () => {
+    const row = (id: string, poolSlug: string, tvlUsd: number, netApyAtMax: number, maxLeverage: number) =>
+      ({ ...market(id, "stable", netApyAtMax), chainId: 1, poolSlug, tvlUsd, maxLeverage }) as unknown as LoopMarket
+    const metrics = buildLoopHeroMetrics([
+      row("a--gho", "a", 30_000, 0.1, 5),
+      row("a--usdc", "a", 30_000, 0.02, 5),
+      row("b--gho", "b", 10_000, 0.06, 2),
+    ])
+    expect(metrics.totalLiquidityUsd).toBe(40_000)
+    expect(metrics.averageMaxApy).toBeCloseTo(0.06, 9)
+    expect(metrics.averageMaxLeverage).toBeCloseTo(4, 9)
+  })
+})
+
 describe("Loop Net APY series", () => {
   it("combines each stored rate point with the table's formula at max leverage, ending at the current value", () => {
     const points = [
@@ -58,14 +74,34 @@ describe("Loop Net APY series", () => {
     expect(series.values[2]).toBeCloseTo(31, 9)
   })
 
+  it("averages each day's points into one, stamped at the day's last point", () => {
+    const dayStart = Math.floor((NOW - 2 * DAY) / DAY) * DAY
+    const points = [
+      { t: dayStart + 3600, swapFeeAprPct: 10, borrowAprPct: 4 },
+      { t: dayStart + 7200, swapFeeAprPct: 12, borrowAprPct: 5 },
+    ]
+    const series = loopNetApySeries({ maxLeverage: 5, netApyAtMax: 0.31 }, points, NOW)
+    expect(series.timestamps).toEqual([dayStart + 7200, NOW])
+    expect(series.values[0]).toBeCloseTo((34 + 40) / 2, 9)
+  })
+
   it("holds the current value flat over the last 7 days, marked seeded, until a stored point exists", () => {
     const series = loopNetApySeries({ maxLeverage: 5, netApyAtMax: 0.12 }, [], NOW)
     expect(series.seeded).toBe(true)
     expect(series.timestamps[0]).toBe(NOW - 7 * DAY)
     expect(series.timestamps.at(-1)).toBe(NOW)
     expect(new Set(series.values)).toEqual(new Set([12]))
-    // A point at or after `now` is not history.
-    expect(loopNetApySeries({ maxLeverage: 5, netApyAtMax: 0.12 }, [{ t: NOW, swapFeeAprPct: 1, borrowAprPct: 1 }], NOW).seeded).toBe(true)
+  })
+
+  it("keeps points stamped on a chain clock that runs ahead of this machine's", () => {
+    const ahead = NOW + 33 * DAY
+    const points = [
+      { t: ahead - 2 * DAY, swapFeeAprPct: 10, borrowAprPct: 4 },
+      { t: ahead - DAY, swapFeeAprPct: 12, borrowAprPct: 5 },
+    ]
+    const series = loopNetApySeries({ maxLeverage: 5, netApyAtMax: 0.31 }, points, NOW)
+    expect(series.seeded).toBe(false)
+    expect(series.timestamps).toEqual([ahead - 2 * DAY, ahead - DAY, ahead - DAY + 1])
   })
 
   it("reads each featured market's history by its quoted band and debt reserve", () => {

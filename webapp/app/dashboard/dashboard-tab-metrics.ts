@@ -284,52 +284,129 @@ export function buildLendBalanceMetrics(data: PortfolioLendTabData): LendBalance
   }
 }
 
-/** Wallet-level Loop Balance across every active loop. */
-export type LoopBalanceMetrics = {
-  netValueUsd: number
+/** One active loop, as the Loop Balance and the My Loops table read it. */
+export type LoopBalanceRow = {
+  /** Groups NFTs of one account: they all report the account's debt and health factor. */
+  accountKey: string
   collateralValueUsd: number
-  totalBorrowedUsd: number
-  /** Collateral ÷ equity; null without equity. */
-  leverage: number | null
-  /** The lowest health factor across the loops; null without debt. */
+  debtValueUsd: number
+  /** Account health factor; null without debt. */
   healthFactor: number | null
-  /** Equity-weighted net APY (percent); null without equity. */
-  netApyPct: number | null
+  /** Net APY at the loop's own leverage (percent). */
+  netApyPct: number
+  /** When the loop was opened (ms); absent where the chain read does not record it. */
+  openedAtMs?: number
 }
 
-export function buildLoopBalanceMetrics(
-  rows: ReadonlyArray<{
-    /** Groups NFTs of one account: they all report the account's debt and health factor. */
-    accountKey: string
-    collateralValueUsd: number
-    debtValueUsd: number
-    healthFactor: number | null
-    netApyPct: number
-  }>,
-): LoopBalanceMetrics {
-  const collateralValueUsd = rows.reduce((sum, row) => sum + row.collateralValueUsd, 0)
-  // NFTs pledged in one account share its debt, so it is counted once per account.
-  const debtByAccount = new Map<string, number>()
+/** Wallet-level Loop Balance across every active loop (8 product metrics). */
+export type LoopBalanceMetrics = {
+  netValueUsd: number
+  /** Gross exposure: Σ collateral of the loops. */
+  positionValueUsd: number
+  totalBorrowedUsd: number
+  /** Position value ÷ net value; 1 when only equity, 0 without loops. */
+  leverageX: number
+  /** Equity-weighted net APY (percent); 0 without equity. */
+  netApyPct: number
+  /** Combined health factor: Σ liquidation value ÷ Σ debt; null without debt. */
+  healthFactor: number | null
+  /** The lowest health factor across the loops (the one liquidated first); null without debt. */
+  lowestHealthFactor: number | null
+  /** Σ liquidation value − Σ debt, never below 0. */
+  liquidationBufferUsd: number
+  /**
+   * Net carry earned so far (Σ equity × net APY × time since opened), its yearly rate and the moment it is accrued
+   * to, for the live Interest Earned counter. Null when a loop's opening time is unknown.
+   */
+  interestEarnedUsd: number | null
+  interestPerYearUsd: number
+  accrualSinceMs: number
+}
+
+function accountTotals(rows: readonly LoopBalanceRow[]) {
+  // NFTs pledged in one account share its debt and health factor, so each account is counted once.
+  const accounts = new Map<string, { debtValueUsd: number; healthFactor: number | null }>()
   for (const row of rows) {
-    debtByAccount.set(row.accountKey, Math.max(debtByAccount.get(row.accountKey) ?? 0, row.debtValueUsd))
+    const previous = accounts.get(row.accountKey)
+    if (!previous || row.debtValueUsd > previous.debtValueUsd) {
+      accounts.set(row.accountKey, { debtValueUsd: row.debtValueUsd, healthFactor: row.healthFactor })
+    }
   }
-  const totalBorrowedUsd = [...debtByAccount.values()].reduce((sum, value) => sum + value, 0)
-  const netValueUsd = collateralValueUsd - totalBorrowedUsd
-  // The riskiest loop is the one that gets liquidated first, so the summary shows the lowest.
-  const healthFactors = rows.flatMap((row) =>
-    row.debtValueUsd > 0 && row.healthFactor != null ? [row.healthFactor] : [],
+  return [...accounts.values()]
+}
+
+/**
+ * Single aggregation pass for the Loop Balance.
+ * Position Value = gross loop collateral; Leverage = Position Value / Net Value (1× when equity ≤ 0).
+ * Health Factor = combined liquidation value / debt (each account's health factor × its debt), not the min or
+ * average of the position health factors; the lowest one is reported apart for Lowest Position Health.
+ */
+export function buildLoopBalanceMetrics(rows: readonly LoopBalanceRow[], now: number = Date.now()): LoopBalanceMetrics {
+  const positionValueUsd = rows.reduce((sum, row) => sum + row.collateralValueUsd, 0)
+  const accounts = accountTotals(rows)
+  const totalBorrowedUsd = accounts.reduce((sum, account) => sum + account.debtValueUsd, 0)
+  const netValueUsd = positionValueUsd - totalBorrowedUsd
+  const indebted = accounts.filter((account) => account.debtValueUsd > 0 && account.healthFactor != null)
+  const liquidationValueUsd = indebted.reduce(
+    (sum, account) => sum + account.debtValueUsd * (account.healthFactor as number),
+    0,
   )
-  const equityWeights = rows.map((row) => Math.max(0, row.collateralValueUsd - row.debtValueUsd))
-  const equityTotal = equityWeights.reduce((sum, value) => sum + value, 0)
+  const indebtedDebtUsd = indebted.reduce((sum, account) => sum + account.debtValueUsd, 0)
+  const healthFactor = totalBorrowedUsd > 0 && indebtedDebtUsd > 0 ? liquidationValueUsd / indebtedDebtUsd : null
+  const lowestHealthFactor = indebted.length > 0 ? Math.min(...indebted.map((account) => account.healthFactor as number)) : null
+
+  const equities = rows.map((row) => Math.max(0, row.collateralValueUsd - row.debtValueUsd))
+  const equityTotal = equities.reduce((sum, value) => sum + value, 0)
+  const interestPerYearUsd = rows.reduce((sum, row, index) => sum + equities[index] * (row.netApyPct / 100), 0)
+  const carryKnown = rows.every((row) => row.openedAtMs != null)
+  const interestEarnedUsd = carryKnown
+    ? rows.reduce(
+        (sum, row, index) =>
+          sum + equities[index] * (row.netApyPct / 100) * (Math.max(0, now - (row.openedAtMs ?? now)) / YEAR_MS),
+        0,
+      )
+    : null
+
   return {
     netValueUsd,
-    collateralValueUsd,
+    positionValueUsd,
     totalBorrowedUsd,
-    leverage: netValueUsd > 0 ? collateralValueUsd / netValueUsd : null,
-    healthFactor: healthFactors.length > 0 ? Math.min(...healthFactors) : null,
-    netApyPct:
-      equityTotal > 0
-        ? rows.reduce((sum, row, index) => sum + row.netApyPct * equityWeights[index], 0) / equityTotal
-        : null,
+    leverageX: netValueUsd > 0 ? positionValueUsd / netValueUsd : rows.length > 0 ? 1 : 0,
+    netApyPct: equityTotal > 0 ? (interestPerYearUsd / equityTotal) * 100 : 0,
+    healthFactor,
+    lowestHealthFactor,
+    liquidationBufferUsd: healthFactor == null ? 0 : Math.max(0, liquidationValueUsd - indebtedDebtUsd),
+    interestEarnedUsd,
+    interestPerYearUsd,
+    accrualSinceMs: now,
+  }
+}
+
+/** One loop's Net APY plus the terms that drive its live carry counter (null when its opening time is unknown). */
+export type LoopPositionLiveApy = {
+  netApyPct: number
+  carry: { ratePerYearUsd: number; baseUsd: number; accrualSinceMs: number } | null
+}
+
+/**
+ * Per-loop Net APY and live carry, from the same rows as the Loop Balance so a row of My Loops never disagrees with
+ * the headline. `baseUsd` is the carry accrued to `accrualSinceMs` (now); the row's counter ticks up from there.
+ */
+export function buildLoopPositionLiveApy(
+  row: Pick<LoopBalanceRow, "collateralValueUsd" | "debtValueUsd" | "netApyPct" | "openedAtMs">,
+  now: number = Date.now(),
+): LoopPositionLiveApy {
+  const equityUsd = Math.max(0, row.collateralValueUsd - row.debtValueUsd)
+  const ratePerYearUsd = equityUsd * (row.netApyPct / 100)
+  return {
+    netApyPct: row.netApyPct,
+    carry:
+      row.openedAtMs == null
+        ? null
+        : {
+            ratePerYearUsd,
+            baseUsd: ratePerYearUsd * (Math.max(0, now - row.openedAtMs) / YEAR_MS),
+            accrualSinceMs: now,
+          },
   }
 }

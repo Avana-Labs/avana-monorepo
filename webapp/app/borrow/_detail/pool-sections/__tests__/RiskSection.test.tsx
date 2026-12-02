@@ -1,7 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import type { RiskAssessment } from "@/app/lib/borrow-detail"
-import { RiskSection } from "../RiskSection"
+import { reconcileBreakdown, RiskSection } from "../RiskSection"
 
 afterEach(cleanup)
 
@@ -19,7 +19,7 @@ const base: RiskAssessment = {
 }
 
 describe("RiskSection (Risk Module)", () => {
-  it("renders the Risk Module rows with tags, values and help, replacing the premium breakdown row", () => {
+  it("shows two rows, the premium and the market checks, each opening to its detail", () => {
     const { container } = render(
       <RiskSection
         detail={{
@@ -43,15 +43,40 @@ describe("RiskSection (Risk Module)", () => {
       />,
     )
     expect(screen.getByText("Risk Module")).toBeInTheDocument()
-    expect(container.querySelectorAll("[data-factor]")).toHaveLength(4)
+    expect(container.querySelectorAll("[data-risk-row]")).toHaveLength(2)
+    expect(container.querySelector('[data-risk-row="collateralRiskPremium"]')).not.toBeNull()
+    expect(container.querySelector('[data-risk-row="marketChecks"]')).not.toBeNull()
     expect(screen.getByText("1.50% (150 bps)")).toBeInTheDocument()
-    expect(screen.getByText("Sets borrow rate")).toBeInTheDocument()
-    expect(screen.getAllByText("Sets borrow rate")).toHaveLength(1)
+    // The checks stay folded until the row opens; the row says how many there are.
+    expect(screen.getByText("3 checks")).toBeInTheDocument()
+    // The premium row carries the premium's name, so the headline does not repeat it.
+    expect(screen.getAllByText("Collateral risk premium")).toHaveLength(1)
+    // A "moderate" check lifts the headline level above the premium's "low".
+    expect(screen.getAllByText("Moderate")).toHaveLength(2)
+    expect(screen.queryByText("Live")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: /Market checks/ }))
+    expect(screen.getByText("Keeper coverage")).toBeInTheDocument()
     expect(screen.getByText("Not measured")).toBeInTheDocument()
     expect(screen.getByText("Live")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "More information about Keeper coverage" })).toBeInTheDocument()
     // The old premium accordion row is gone: the premium is a Risk Module row now.
     expect(screen.queryByText("Collateral risk (% of base rate)")).toBeNull()
+  })
+
+  it("restates the premium's components so they add up to the headline", () => {
+    expect(
+      reconcileBreakdown(
+        [
+          { id: "a", bps: 20 },
+          { id: "b", bps: 10 },
+          { id: "c", bps: 10 },
+          { id: "d", bps: 6 },
+          { id: "e", bps: 4 },
+        ],
+        52,
+      ).map((item) => item.bps),
+    ).toEqual([22, 10, 10, 6, 4])
+    // A gap rounding cannot explain is left alone.
+    expect(reconcileBreakdown([{ id: "a", bps: 10 }], 40).map((item) => item.bps)).toEqual([10])
   })
 
   it("keeps the premium card without factors", () => {
@@ -78,6 +103,7 @@ describe("RiskSection (Risk Module)", () => {
       />,
     )
     expect(screen.queryByText("0.00%")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: /Market checks/ }))
     expect(screen.getByText("Reported deficit")).toBeInTheDocument()
   })
 })

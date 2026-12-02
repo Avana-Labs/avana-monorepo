@@ -1,7 +1,7 @@
 /** Storage key of the tab's Sandbox session (the engine's tables), written by the sandbox runtime. */
 export const SANDBOX_SESSION_STORAGE_KEY = "avana.sandbox.session.v1"
 
-/** Dispatched on window when the Sandbox engine fails to boot; the switch overlay offers Retry. */
+/** Dispatched on window when the Sandbox engine fails to boot; the switch banner offers Retry. */
 export const SANDBOX_FAILURE_EVENT = "avana:sandbox-failed"
 
 /** Whether this tab already holds a Sandbox portfolio (refresh or a return from another mode). */

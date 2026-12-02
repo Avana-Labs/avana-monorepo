@@ -27,7 +27,8 @@ export function SwapStyleField({
     <div
       className={cn(
         ACTION_FIELD_SURFACE_CLASS,
-        "transition-[border-color] duration-200",
+        // An open asset menu (a listbox inside the field) lifts the field above the boxes and buttons below it.
+        "relative transition-[border-color] duration-200 has-[[role=listbox]]:z-30",
         // Uniswap's swap panel: the field being typed in is a page-colored card with a hairline, the other a
         // neutral fill with no border. Focus only darkens the hairline; no colored glow.
         tone === "raised" &&

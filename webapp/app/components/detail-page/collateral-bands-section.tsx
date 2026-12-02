@@ -2,22 +2,45 @@
 
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 
 const UNAVAILABLE = "—"
 
+/** Both ends of a range at the same precision, four significant digits ("0.99–1.01", "1,035–8,699"). */
 function formatPrice(value: number | null) {
-  if (value == null) return null
-  const digits = value >= 1000 ? 0 : value >= 1 ? 4 : 6
-  return value.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: Math.min(2, digits) })
+  if (value == null || !Number.isFinite(value) || value <= 0) return null
+  return value.toLocaleString("en-US", { maximumSignificantDigits: 4 })
+}
+
+/**
+ * A band's price range the way people quote it: in the cheaper token per unit of the dearer one. Band prices are
+ * token1 per token0; a range below 1 on both ends ("0.000004–0.000031 WBTC per USDC") is turned around
+ * ("32,260–250,000 USDC per WBTC").
+ */
+export function humanBandRange(
+  priceLower: number | null,
+  priceUpper: number | null,
+  token0Symbol: string,
+  token1Symbol: string,
+): { lower: string; upper: string; quote: string; base: string } | null {
+  if (priceLower == null || priceUpper == null || !(priceLower > 0) || !(priceUpper > 0)) return null
+  const flip = priceUpper < 1
+  const [low, high] = flip ? [1 / priceUpper, 1 / priceLower] : [priceLower, priceUpper]
+  const lower = formatPrice(low)
+  const upper = formatPrice(high)
+  if (!lower || !upper) return null
+  return flip
+    ? { lower, upper, quote: token0Symbol, base: token1Symbol }
+    : { lower, upper, quote: token1Symbol, base: token0Symbol }
 }
 
 const pct = (value: number) => `${(value * 100).toFixed(value * 100 >= 10 ? 0 : 1)}%`
 
 /**
- * The pool's collateral bands, shared by the Borrow and Loop detail pages: each band's range (ticks and price), TVL,
- * LTV, liquidation threshold and bonus, borrowing capacity used and left, whether the price is inside, positions and
- * the pool on its venue. A position lands in the band its range fits.
+ * The pool's collateral bands, shared by the Borrow and Loop detail pages: each band's price range (its ticks in the
+ * range's tooltip), TVL, LTV, liquidation threshold and bonus, borrowing capacity used and left, whether the price is
+ * inside, positions and the pool on its venue. A position lands in the band its range fits.
  */
 export function CollateralBandsSection({
   bands,
@@ -30,31 +53,44 @@ export function CollateralBandsSection({
 }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
+  const priceFor = useCanonicalPriceFor()
   if (bands.length === 0) return null
   const venueHref = bands.find((band) => band.venueHref)?.venueHref ?? null
   const money = (value: number | null) => (value == null ? UNAVAILABLE : compact(value))
   const priceRange = (band: CollateralBand) => {
     if (band.kind === "full") return t("Any price")
-    const lower = formatPrice(band.priceLower)
-    const upper = formatPrice(band.priceUpper)
-    if (!lower || !upper) return UNAVAILABLE
+    const range = humanBandRange(band.priceLower, band.priceUpper, token0Symbol, token1Symbol)
+    if (!range) return UNAVAILABLE
     return t("{lower}–{upper} {quote} per {base}")
-      .replace("{lower}", lower)
-      .replace("{upper}", upper)
-      .replace("{quote}", token1Symbol)
-      .replace("{base}", token0Symbol)
+      .replace("{lower}", range.lower)
+      .replace("{upper}", range.upper)
+      .replace("{quote}", range.quote)
+      .replace("{base}", range.base)
   }
-  const inside = (band: CollateralBand) =>
-    band.priceInside == null ? UNAVAILABLE : band.priceInside ? t("Inside") : t("Outside")
-  const rows = (band: CollateralBand): [string, string][] => [
-    [t("Tick range"), `${band.tickLower} → ${band.tickUpper}`],
-    [t("Price range"), priceRange(band)],
+  // Without the pool's tick, the tokens' oracle prices place the price in or out of the band (token1 per token0).
+  const price0 = priceFor(token0Symbol)
+  const price1 = priceFor(token1Symbol)
+  const spot = price0 !== undefined && price1 !== undefined && price1 > 0 ? price0 / price1 : null
+  const inside = (band: CollateralBand) => {
+    const isInside =
+      band.priceInside ??
+      (spot != null && band.priceLower != null && band.priceUpper != null
+        ? spot >= band.priceLower && spot < band.priceUpper
+        : null)
+    return isInside == null ? UNAVAILABLE : isInside ? t("Inside") : t("Outside")
+  }
+  // The ticks are the contract's view of the range: kept in the price range's tooltip, not as a row of raw numbers.
+  const tickTitle = (band: CollateralBand) => `${t("Tick range")}: ${band.tickLower} → ${band.tickUpper}`
+  const rows = (band: CollateralBand): [string, string, string?][] => [
+    [t("Price range"), priceRange(band), tickTitle(band)],
     [t("Band TVL"), money(band.tvlUsd)],
     [t("Max LTV"), pct(band.ltv)],
     [t("Liquidation threshold"), pct(band.liquidationThreshold)],
     [t("Liquidation bonus"), pct(band.liquidationBonus)],
-    [t("Capacity used"), money(band.capacityUsedUsd)],
-    [t("Capacity left"), money(band.capacityRemainingUsd)],
+    // The band's debt and its borrow room (TVL × max LTV − debt). "Capacity" names one figure only: pledged
+    // collateral over the deposit capacity (Key Statistics).
+    [t("Borrowed"), money(band.capacityUsedUsd)],
+    [t("Available to borrow"), money(band.capacityRemainingUsd)],
     [t("Current price"), inside(band)],
     [t("Pledged positions"), band.positions == null ? UNAVAILABLE : String(band.positions)],
   ]
@@ -76,9 +112,6 @@ export function CollateralBandsSection({
           </a>
         ) : null}
       </div>
-      <p className="text-[13px] leading-relaxed text-muted-foreground">
-        {t("A position is placed in the band its range fits when it is pledged.")}
-      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {bands.map((band) => (
           <div
@@ -97,10 +130,12 @@ export function CollateralBandsSection({
               ) : null}
             </div>
             <dl className="space-y-1.5 text-[13px]">
-              {rows(band).map(([label, value]) => (
+              {rows(band).map(([label, value, title]) => (
                 <div key={label} className="flex items-baseline justify-between gap-3">
                   <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="text-right tabular-nums text-foreground">{value}</dd>
+                  <dd className="text-right tabular-nums text-foreground" title={title}>
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>

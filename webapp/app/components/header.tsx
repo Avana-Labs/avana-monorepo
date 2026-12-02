@@ -124,7 +124,8 @@ export function Header() {
       ref={headerRef}
       className={cn(
         "sticky top-0 z-40 flex h-14 items-center border-b bg-background text-foreground transition-[border-color] duration-200",
-        mounted && showDivider ? "border-border" : "border-transparent",
+        // Desktop keeps a clean header with no line (the Uniswap pattern); narrow screens show it once scrolled.
+        mounted && showDivider ? "border-border lg:border-transparent" : "border-transparent",
       )}
     >
       <div className="hidden h-full min-w-0 flex-1 lg:block">

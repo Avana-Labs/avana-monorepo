@@ -22,7 +22,7 @@ describe("AskAIPageClient", () => {
     render(<AskAIPageClient />)
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Good morning!|Good afternoon!|Good evening!|Welcome back!|Hey!/,
+      /Good morning!|Good afternoon!|Good evening!|Welcome back!|Hey!|Hello!/,
     )
     expect(screen.getByRole("button", { name: /Positions: Analyze my positions/i })).toBeInTheDocument()
     expect(screen.queryByText(/GPT-5.6 Luna/i)).not.toBeInTheDocument()
@@ -71,7 +71,7 @@ describe("AskAIPageClient", () => {
     await user.click(screen.getByRole("button", { name: "New Thread" }))
     expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Good morning!|Good afternoon!|Good evening!|Welcome back!|Hey!/,
+      /Good morning!|Good afternoon!|Good evening!|Welcome back!|Hey!|Hello!/,
     )
   })
 

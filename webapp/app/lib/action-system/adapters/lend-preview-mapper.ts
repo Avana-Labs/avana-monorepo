@@ -114,13 +114,18 @@ export function mapLendDepositPreviewToActionUi(
         before: formatActionUsd(beforeSupplied),
         after: formatActionUsd(afterSupplied),
       },
-      {
-        id: "apy",
-        label: "APY",
-        value: formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy)),
-        before: formatActionRatioPercent(beforeApy),
-        after: formatActionRatioPercent(afterApy),
-      },
+      // The "Deposit APY" row already states the rate: only a deposit that moves it gets its own before -> after row.
+      ...(formatActionRatioPercent(beforeApy) !== formatActionRatioPercent(afterApy)
+        ? [
+            {
+              id: "apy",
+              label: "APY",
+              value: formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy)),
+              before: formatActionRatioPercent(beforeApy),
+              after: formatActionRatioPercent(afterApy),
+            },
+          ]
+        : []),
       ...details([
         ...(options.rewardsApy > 0
           ? [{ id: "rewards", label: "Rewards APY", value: formatActionRatioPercent(options.rewardsApy) }]
@@ -203,13 +208,16 @@ export function mapLendWithdrawPreviewToActionUi(
         before: formatActionUsd(beforeSupplied),
         after: formatActionUsd(afterSupplied),
       },
-      {
-        id: "apy-impact",
-        label: "APY impact",
-        value: formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy)),
-        before: formatActionRatioPercent(beforeApy),
-        after: formatActionRatioPercent(afterApy),
-      },
+      // An unchanged APY reads once ("APY 4.58%"), not "4.58% -> 4.58%".
+      formatActionRatioPercent(beforeApy) === formatActionRatioPercent(afterApy)
+        ? { id: "apy-impact", label: "APY", value: formatActionRatioPercent(afterApy) }
+        : {
+            id: "apy-impact",
+            label: "APY impact",
+            value: formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy)),
+            before: formatActionRatioPercent(beforeApy),
+            after: formatActionRatioPercent(afterApy),
+          },
       ...details([
         {
           id: "earnings",

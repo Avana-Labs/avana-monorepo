@@ -64,6 +64,8 @@ export type BorrowPoolRow = {
   name: string
   venue: string
   feeTier: string
+  /** The pool is a LoopHook pool (its Loop markets borrow against it); tells it apart from a plain pool of the same pair. */
+  loopPool?: boolean
   tvlUsd: number
   change24hPct?: number
   spoke: BorrowSpokeId

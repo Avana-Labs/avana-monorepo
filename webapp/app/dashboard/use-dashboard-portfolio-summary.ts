@@ -16,6 +16,8 @@ type DashboardPortfolioSummary = {
   netValueUsd: number
   /** Value-weighted blended Net APY. */
   netApyPct: number
+  /** False without a Lend or Borrow position: there is no Net APY to show, so the card shows a dash. */
+  hasNetApy: boolean
   /** Wallet-accessible funds, including returned available product balances (same scope as the Wallet tab). */
   walletBalanceUsd: number
 }
@@ -41,7 +43,7 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
   const walletBalanceUsd = sumWalletValueUsd(walletRows)
 
   const clientMetrics = useMemo(() => {
-    if (!hasMounted || !walletId) return { netApyPct: null as number | null, positionEquityUsd: 0 }
+    if (!hasMounted || !walletId) return { netApyPct: null as number | null, positionEquityUsd: 0, legCount: 0 }
 
     const legs: Array<{ equityUsd: number; netApyPct: number }> = []
     let positionEquityUsd = 0
@@ -69,7 +71,7 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
       // ignore
     }
 
-    return { netApyPct: blendEquityWeightedNetApyPct(legs), positionEquityUsd }
+    return { netApyPct: blendEquityWeightedNetApyPct(legs), positionEquityUsd, legCount: legs.length }
   }, [borrowSession.state, hasMounted, lendSession.state, walletId])
 
   return {
@@ -78,5 +80,6 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
     // balances already include accrued interest, so include each product's equity once.
     netValueUsd: walletBalanceUsd + clientMetrics.positionEquityUsd,
     netApyPct: resolveDashboardNetApyPct(clientMetrics.netApyPct, undefined),
+    hasNetApy: clientMetrics.legCount > 0,
   }
 }

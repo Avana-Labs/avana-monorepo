@@ -3,7 +3,7 @@ import { notFound, permanentRedirect } from "next/navigation"
 import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyPoolPreloadedOverlays, getPoolDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
-import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
+import { loadPoolBandsHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { fetchCollateralBands, fetchCollateralMarketDocs } from "@/app/lib/detail-page/collateral-bands-server"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import { canonicalBandSlug, groupBorrowPoolRows, poolBandSlugs } from "@/app/lib/borrow-system/pool-groups"
@@ -63,7 +63,8 @@ export default async function MarketDetailPage({ params }: PageProps) {
 
   const detailPromise = getPoolDetailFromConvex(marketId)
   const [feeds, quickStatsPreload, detailRaw, borrow] = await Promise.all([
-    loadMarketHeroHistory("pool", marketId),
+    // The chart covers every band of the pool, as Key Statistics does (Total Pledged sums the bands).
+    loadPoolBandsHeroHistory([slug, ...bandSlugs.filter((band) => band !== slug)]),
     preloadDetailQuickStats("pool", marketId),
     detailPromise,
     fetchBorrowPage().catch(() => null),

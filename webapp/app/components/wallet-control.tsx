@@ -7,7 +7,7 @@ import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { useWalletSlotRef } from "@/app/lib/web3/wallet-slots"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
-import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import {
   walletButtonClasses,
@@ -37,7 +37,8 @@ function ConnectedWalletSlot({ size }: { size: WalletControlSize }) {
  */
 export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }) {
   const { active } = useWalletGate()
-  const sandbox = useIsSandbox()
+  // A switch shows its destination's control as soon as it is picked.
+  const sandbox = useDisplayedNetworkMode() === "sandbox"
   // Reserve the desktop footprint even between registering the portal and mounting
   // its content. Button widths alone cannot prevent that empty-slot layout shift.
   return (

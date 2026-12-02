@@ -29,7 +29,7 @@ const WALLET_LEND_ASSETS: WalletLendAssetRecord[] = [
   {
     walletProfileId: "demo-wallet",
     symbol: "ETH",
-    name: "Ethereum",
+    name: "Ether",
     balance: 1.28,
     price: 3281.25,
     color: "text-[#627EEA]",

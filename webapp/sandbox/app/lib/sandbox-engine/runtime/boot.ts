@@ -19,7 +19,10 @@ export type EngineSeed = {
 export type PersistedState = ReturnType<MemoryDatabase["dumpTables"]> & { version: number }
 
 // 4: five Spokes became Solana DEX Spokes (new market slugs); sessions saved before then reset.
-export const PERSIST_VERSION = 4
+// 5: the starter wallet holds an unpledged LP, the Umbrella lists GHO, USDC and USDT only, and GHO, ETH and AAVE
+//    carry the app's token names; sessions saved before then reset.
+// 6: the Aerodrome markets moved to Base (chain id 8453); sessions saved before then reset.
+export const PERSIST_VERSION = 6
 
 function indexMap(): IndexMap {
   const out: IndexMap = {}

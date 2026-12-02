@@ -15,6 +15,6 @@ describe("formatUsd", () => {
   it("drops decimals for a zero-decimal currency and shows a dash without a value", () => {
     setActiveCurrency("JPY")
     expect(formatUsd(10)).not.toMatch(/\./)
-    expect(formatUsd(null)).toBe("–")
+    expect(formatUsd(null)).toBe("—")
   })
 })

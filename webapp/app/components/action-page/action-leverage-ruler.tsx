@@ -12,7 +12,7 @@ import {
 
 const SCALE_TICK_COUNT = 5
 
-/** Pill / live value — up to 2 decimals, trim trailing zeros (1x, 6.7x, 9.99x). */
+/** Pill / live value — up to 2 decimals, trim trailing zeros (1x, 6.7x, 10x). */
 function formatMultiplier(value: number) {
   if (!Number.isFinite(value)) return "—x"
   const rounded = Math.round(value * 100) / 100
@@ -30,7 +30,7 @@ function formatRulerValue(value: number, suffix?: string) {
   return `${formatted}${suffix}`
 }
 
-/** Scale labels — same rounding as the mock (3.25x, 5.5x, 7.74x, 9.99x). */
+/** Scale labels — same rounding as the mock (3.25x, 5.5x, 7.75x, 10x). */
 function formatTickLabel(value: number) {
   if (!Number.isFinite(value)) return "—"
   const rounded = Math.round(value * 100) / 100

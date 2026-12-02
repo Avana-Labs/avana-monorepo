@@ -241,6 +241,83 @@ describe("ActionConfigureStage", () => {
 
     expect(screen.getByText(/Fund your wallet or switch accounts to continue\./)).toBeInTheDocument()
   })
+
+  it("states a plain insufficient balance once, on the button", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Deposit"
+        amount="30000"
+        onAmountChange={() => undefined}
+        preview={{ ...preview, allowed: false, blockedReason: "Insufficient wallet balance" }}
+        balanceValue="25,000 USDC"
+        assetSymbol="USDC"
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Insufficient USDC" })).toBeDisabled()
+    expect(screen.queryByText("Action unavailable")).not.toBeInTheDocument()
+    expect(screen.queryByText("Insufficient wallet balance")).not.toBeInTheDocument()
+  })
+
+  it("states what the wallet lacks on the CTA and offers the next step", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Deposit"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={null}
+        emptyReason="No USDC to deposit"
+        emptyAction={{ label: "Swap for USDC", href: "/swap?to=usdc" }}
+        assetSymbol="USDC"
+        singlePrimaryCta
+      />,
+    )
+
+    // Not the catch-all "Try a smaller amount": the button says what is missing.
+    const cta = screen.getByTestId("action-footer-primary")
+    expect(cta).toHaveTextContent("No USDC to deposit")
+    expect(cta).toBeDisabled()
+    expect(screen.getByRole("link", { name: "Swap for USDC" })).toHaveAttribute("href", "/swap?to=usdc")
+  })
+
+  it("asks for an amount when a typed-amount action has a size block but nothing is typed", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Deposit"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={{ ...preview, allowed: false, blockedReason: "This action can't be completed right now." }}
+        assetSymbol="USDC"
+        singlePrimaryCta
+      />,
+    )
+
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter an amount")
+    expect(screen.queryByText("Try a smaller amount")).not.toBeInTheDocument()
+  })
+
+  it("opens an external next step in a new tab", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Loop"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={null}
+        emptyReason="No USDC / USDT LP in this wallet"
+        emptyAction={{ label: "Add liquidity on Uniswap", href: "https://app.uniswap.org/explore/pools/base/0x1", external: true }}
+        amountReadOnly
+      />,
+    )
+
+    const link = screen.getByTestId("action-empty-link")
+    expect(link).toHaveAttribute("target", "_blank")
+    expect(link).toHaveTextContent("Add liquidity on Uniswap")
+    expect(screen.getByRole("button", { name: "No USDC / USDT LP in this wallet" })).toBeDisabled()
+  })
 })
 
 describe("ActionConfigureStage without a transacting wallet", () => {

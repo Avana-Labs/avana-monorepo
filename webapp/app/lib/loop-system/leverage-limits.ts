@@ -5,8 +5,8 @@ export const LOOP_MARKET_LEVERAGE_SCALE = 1
 export const LOOP_ACTION_MIN_LEVERAGE = 1
 /** Validation hard ceiling. */
 export const LOOP_ACTION_MAX_LEVERAGE = 10
-/** Slider right end: just under the ceiling so ticks land evenly at step 0.01. */
-export const LOOP_ACTION_SLIDER_MAX = 9.99
+/** Slider right end: the ceiling itself, so the last tick reads the same 10x the market's max leverage shows. */
+export const LOOP_ACTION_SLIDER_MAX = LOOP_ACTION_MAX_LEVERAGE
 export const LOOP_ACTION_SLIDER_STEP = 0.01
 const LOOP_DEFAULT_LEVERAGE = 1.1
 
@@ -107,4 +107,36 @@ export function maxLeverageAtHealthFactor(collateralFactor: number, minHealthFac
   if (!(collateralFactor > 0) || !(minHealthFactor > 0)) return LOOP_ACTION_MIN_LEVERAGE
   const ratio = collateralFactor / minHealthFactor
   return ratio >= 1 ? LOOP_ACTION_MAX_LEVERAGE : Math.min(LOOP_ACTION_MAX_LEVERAGE, 1 / (1 - ratio))
+}
+
+/**
+ * The highest leverage a loop on a market can reach, which the Loop ruler and its quote stop at: the market's public
+ * maximum, the leverage its collateral factor allows (debt up to CF × value), and the leverage that keeps the health
+ * factor at the market's minimum (health valued with the liquidation threshold where the market states one). Floored to
+ * the ruler's step, never at the exact edge.
+ */
+export function loopLeverageCap(market: {
+  maxLeverage: number
+  collateralFactor: number
+  liquidationThreshold?: number
+  minHealthFactor: number
+}) {
+  const derived: number[] = []
+  if (market.collateralFactor > 0 && market.collateralFactor < 1) derived.push(1 / (1 - market.collateralFactor))
+  if (market.minHealthFactor > 0) {
+    derived.push(
+      maxLeverageAtHealthFactor(market.liquidationThreshold ?? market.collateralFactor, market.minHealthFactor),
+    )
+  }
+  const caps = [LOOP_ACTION_MAX_LEVERAGE]
+  if (Number.isFinite(market.maxLeverage) && market.maxLeverage >= LOOP_ACTION_MIN_LEVERAGE)
+    caps.push(market.maxLeverage)
+  const publicMax = Math.min(...caps)
+  for (const cap of derived) {
+    // A limit the risk rules derive below the public maximum sits a step inside its exact edge, where the quote
+    // would reject it; one at or above the public maximum leaves that maximum as stated.
+    if (!Number.isFinite(cap) || cap <= 0 || cap >= publicMax - 1e-9) continue
+    caps.push(Math.floor((cap - 1e-6) / LOOP_ACTION_SLIDER_STEP) * LOOP_ACTION_SLIDER_STEP)
+  }
+  return Number(Math.max(LOOP_ACTION_MIN_LEVERAGE, Math.min(...caps)).toFixed(2))
 }
