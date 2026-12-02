@@ -15,13 +15,18 @@ import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {AdapterTestHub} from "./mocks/AaveAdapterTestMocks.sol";
 import {BandTestFeed, BandTestReferenceSpoke} from "./mocks/BandOracleMocks.sol";
 import {LPVaultTestToken, MockLPVault, MockPositionManager} from "./mocks/LPVaultMocks.sol";
-import {LiquidationTestRiskModule, LiquidationTestSpoke} from "./mocks/LiquidationTestMocks.sol";
+import {
+    LiquidationTestAaveOracle,
+    LiquidationTestRiskModule,
+    LiquidationTestSpoke
+} from "./mocks/LiquidationTestMocks.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";
 import {Test} from "forge-std/Test.sol";
 
 /// @notice Shared setup: the real LPVault (mock AMM), VaultTokens, LPOracles (both tokens at $1), AaveAdapter and
-/// LiquidationModule; a RiskModule stand-in with a 20% fee share; a small Spoke with Aave's liquidation. One pool is
-/// listed as Full range (market 1) and Custom range `[-1000, 1000]` (market 2).
+/// LiquidationModule; a RiskModule stand-in with a 20% fee share; a small Spoke with Aave's liquidation and an
+/// AaveOracle pricing the debt at $1. One pool is listed as Full range (market 1) and Custom range `[-1000, 1000]`
+/// (market 2).
 abstract contract LiquidationModuleTestBase is Test {
     uint64 internal constant ADAPTER_ROLE = 11;
     uint64 internal constant LIQUIDATION_ROLE = 12;
@@ -47,6 +52,7 @@ abstract contract LiquidationModuleTestBase is Test {
     LiquidationTestRiskModule internal rm;
     AdapterTestHub internal hub;
     LiquidationTestSpoke internal spoke;
+    LiquidationTestAaveOracle internal debtOracle;
     VaultToken internal vtFull;
     VaultToken internal vtCustom;
     BandTestFeed internal feed0;
@@ -81,6 +87,8 @@ abstract contract LiquidationModuleTestBase is Test {
         hub = new AdapterTestHub();
         spoke = new LiquidationTestSpoke(hub);
         hub.setSpoke(address(spoke));
+        debtOracle = new LiquidationTestAaveOracle();
+        spoke.setOracle(address(debtOracle));
         rm = new LiquidationTestRiskModule(address(vault));
         module = new LiquidationModule(address(rm));
         rm.setLiquidationModule(address(module));

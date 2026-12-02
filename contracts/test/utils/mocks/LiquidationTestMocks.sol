@@ -164,6 +164,27 @@ contract LiquidationTestSpoke is AdapterTestSpoke {
     }
 }
 
+/// @notice The Spoke's AaveOracle as the LiquidationModule reads it to value a deficit: 8 decimals, and each reserve's
+/// price as a test sets it, $1 until then.
+contract LiquidationTestAaveOracle {
+    uint8 public constant decimals = 8;
+    mapping(uint256 reserveId => uint256 price) internal _prices;
+
+    function setPrice(
+        uint256 reserveId,
+        uint256 price
+    ) external {
+        _prices[reserveId] = price;
+    }
+
+    function getReservePrice(
+        uint256 reserveId
+    ) external view returns (uint256) {
+        uint256 price = _prices[reserveId];
+        return price == 0 ? 1e8 : price;
+    }
+}
+
 /// @notice The Hub's deficit read the settlement makes, answered from the test Spoke's deficit of the debt reserve.
 contract DeficitTestHub {
     function getSpokeDeficitRay(

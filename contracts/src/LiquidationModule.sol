@@ -5,6 +5,7 @@ pragma solidity 0.8.28;
 
 import {AccountProxy} from "./AccountProxy.sol";
 import {IAaveV4Hub} from "./dependencies/aave/IAaveV4Hub.sol";
+import {IAaveV4Oracle} from "./dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "./dependencies/aave/IAaveV4Spoke.sol";
 import {IDeficitSettler} from "./interfaces/IDeficitSettler.sol";
 import {ILPOracle} from "./interfaces/ILPOracle.sol";
@@ -88,10 +89,11 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         uint256[] memory borrowed;
         address recipient;
         bool deficit;
+        uint256 deficitUnits;
         {
-            uint256 debtBefore = IAaveV4Spoke(m.spoke).getUserTotalDebt(p.debtReserveId, p.account);
+            uint256[] memory debts;
             uint256 bonusBps;
-            (r.debtRepaid, r.seized, bonusBps, borrowed) = _liquidationCall(m, p);
+            (r.debtRepaid, r.seized, bonusBps, borrowed, debts) = _liquidationCall(m, p);
             IVaultToken(m.vaultToken).burn(address(this), r.seized);
 
             recipient = IRiskModule(RISK_MODULE).liquidationFeeRecipient(m.spoke, p.debtReserveId);
@@ -99,13 +101,16 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
                 r.feeUnits = LiquidationMath.feeUnits(r.seized, bonusBps, IRiskModule(RISK_MODULE).feeShareBps());
             }
             // An account Aave emptied also gives up its rounding dust. When debt is left, Aave reports it in every
-            // borrowed reserve as a Hub deficit (`_evaluateDeficit`), and the rest of the account's liquidity covers it.
+            // borrowed reserve as a Hub deficit (`_evaluateDeficit`), and the rest of the account's liquidity covers
+            // it, up to the deficit's worth. With one reserve borrowed, `debts[0]` is the debt reserve's debt before
+            // the call.
             bool emptied = IAaveV4Spoke(m.spoke).getUserSuppliedAssets(m.reserveId, p.account) == 0;
-            deficit = emptied && (borrowed.length > 1 || r.debtRepaid < debtBefore);
-            (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, r.seized, emptied);
+            deficit = emptied && (borrowed.length > 1 || r.debtRepaid < debts[0]);
+            if (deficit) deficitUnits = _deficitUnits(m, p.debtReserveId, borrowed, debts, r.debtRepaid);
+            (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, r.seized, emptied, false);
             _unwind(steps, r);
         }
-        if (deficit) _payRemainder(p, r, recipient);
+        if (deficit) _payRemainder(p, m, r, recipient, deficitUnits);
         AaveConfigLogic.checkBacking(LP_VAULT, p.marketId, m.vaultToken);
         _settleRemintEntitlement(p.account, p.marketId, m.vaultToken, r.creditUnwound, r.seized, true);
         _payout(p, r, recipient);
@@ -161,7 +166,7 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         uint256 marketId,
         uint256 units
     ) external view override returns (UnwindStep[] memory steps, uint256 shortfall) {
-        return _plan(account, marketId, IRiskModule(RISK_MODULE).getMarket(marketId), units, false);
+        return _plan(account, marketId, IRiskModule(RISK_MODULE).getMarket(marketId), units, false, false);
     }
 
     // ─── Internals ───
@@ -230,20 +235,17 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
     }
 
     /// @dev Pulls `debtToCover`, runs Aave's liquidation for this module, refunds what Aave did not take, and returns
-    /// the debt repaid, the units seized, Aave's bonus at the account's health factor before the call and the reserves
-    /// the account borrowed before the call.
+    /// the debt repaid, the units seized, Aave's bonus at the account's health factor before the call, the reserves
+    /// the account borrowed before the call and its debt in each of them before the call.
     function _liquidationCall(
         IRiskModule.Market memory m,
         LiquidationParams calldata p
-    ) internal returns (uint256 repaid, uint256 seized, uint256 bonusBps, uint256[] memory borrowed) {
+    )
+        internal
+        returns (uint256 repaid, uint256 seized, uint256 bonusBps, uint256[] memory borrowed, uint256[] memory debts)
+    {
         IAaveV4Spoke spoke = IAaveV4Spoke(m.spoke);
-        IAaveV4Spoke.UserAccountData memory account = spoke.getUserAccountData(p.account);
-        // Aave's bonus curve underflows at or above 1; such an account is refused by `liquidationCall` itself, with
-        // Aave's own error.
-        if (account.healthFactor < LiquidationMath.HEALTH_FACTOR_ONE) {
-            bonusBps = spoke.getLiquidationBonus(m.reserveId, p.account, account.healthFactor);
-        }
-        borrowed = _borrowedReserves(spoke, p.account, p.debtReserveId, account.borrowCount);
+        (bonusBps, borrowed, debts) = _accountBefore(spoke, m.reserveId, p.account, p.debtReserveId);
         IERC20 debt = IERC20(spoke.getReserve(p.debtReserveId).underlying);
         IERC20 vt = IERC20(m.vaultToken);
         uint256 debtBefore = debt.balanceOf(address(this));
@@ -257,6 +259,59 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         if (left != 0) debt.safeTransfer(msg.sender, left);
         seized = vt.balanceOf(address(this)) - vtBefore;
         if (seized == 0) revert NothingSeized(p.account);
+    }
+
+    /// @dev Before the call: Aave's bonus at the account's health factor, the reserves it borrows and its debt in each.
+    function _accountBefore(
+        IAaveV4Spoke spoke,
+        uint256 reserveId,
+        address account,
+        uint256 debtReserveId
+    ) internal view returns (uint256 bonusBps, uint256[] memory borrowed, uint256[] memory debts) {
+        IAaveV4Spoke.UserAccountData memory data = spoke.getUserAccountData(account);
+        // Aave's bonus curve underflows at or above 1; such an account is refused by `liquidationCall` itself, with
+        // Aave's own error.
+        if (data.healthFactor < LiquidationMath.HEALTH_FACTOR_ONE) {
+            bonusBps = spoke.getLiquidationBonus(reserveId, account, data.healthFactor);
+        }
+        borrowed = _borrowedReserves(spoke, account, debtReserveId, data.borrowCount);
+        debts = new uint256[](borrowed.length);
+        for (uint256 i; i < borrowed.length; ++i) {
+            // forge-lint: disable-next-line(calls-loop)
+            debts[i] = spoke.getUserTotalDebt(borrowed[i], account);
+        }
+    }
+
+    /// @dev The deficit Aave reported when it emptied the account, in vault-token units at the market's oracle,
+    /// rounded up and with a rounding margin so the units cover it in full. Each borrowed reserve's deficit is the debt
+    /// the call did not repay: the debt reserve's debt before the call less the repayment, and the whole debt of any
+    /// other reserve. Each is valued at the Spoke's own `AaveOracle`, the price Aave valued that debt at, in the
+    /// 18-decimal USD of `_pricing`.
+    function _deficitUnits(
+        IRiskModule.Market memory m,
+        uint256 debtReserveId,
+        uint256[] memory borrowed,
+        uint256[] memory debts,
+        uint256 repaid
+    ) internal view returns (uint256) {
+        IAaveV4Spoke spoke = IAaveV4Spoke(m.spoke);
+        IAaveV4Oracle oracle = IAaveV4Oracle(spoke.ORACLE());
+        uint8 priceDecimals = oracle.decimals();
+        uint256 usdValue;
+        for (uint256 i; i < borrowed.length; ++i) {
+            uint256 owed = debts[i];
+            if (borrowed[i] == debtReserveId) owed = owed > repaid ? owed - repaid : 0;
+            if (owed == 0) continue;
+            // forge-lint: disable-start(calls-loop)
+            uint256 price = oracle.getReservePrice(borrowed[i]);
+            usdValue += LiquidationMath.debtValue(owed, price, spoke.getReserve(borrowed[i]).decimals, priceDecimals);
+            // forge-lint: disable-end(calls-loop)
+        }
+        Pricing memory pr = _pricing(ILPOracle(m.lpOracle));
+        // A rounding margin: one raw unit of each pool token, the most that rounding token amounts down (the pool's
+        // payout, the valuation's amounts) can take from the cover, and one for each of the valuation's two floors.
+        usdValue += LiquidationMath.value(1, 1, pr.p0, pr.p1, pr.d0, pr.d1) + 2;
+        return LiquidationMath.unitsFor(usdValue, pr.unitValue, pr.unitScale);
     }
 
     /// @dev The reserves `account` borrows on `spoke`, in reserve order: the debt reserve alone unless Aave counts more.
@@ -279,26 +334,39 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             (, bool borrowing) = spoke.getUserReserveStatus(id, account);
             if (borrowing) ids[n++] = id;
         }
+        // Only the reserves found: a count above the flags must not leave zero ids that would read reserve 0 again.
+        if (n < borrowCount) {
+            uint256[] memory found = new uint256[](n);
+            for (uint256 i; i < n; ++i) {
+                found[i] = ids[i];
+            }
+            ids = found;
+        }
     }
 
-    /// @dev Unwinds the rest of an emptied account's positions in the market, whose debt Aave reported as a deficit, and
-    /// sends the tokens to `recipient`, which covers that deficit, or to the receiver when there is none or a transfer to
-    /// it fails, so the recipient can never block a liquidation. The credit removed is added to `r.creditUnwound`.
+    /// @dev Unwinds the liquidity of an emptied account's positions in the market worth `units` at the oracle price,
+    /// the deficit Aave reported (`_deficitUnits`), or all of it when it is worth less, and sends the tokens to
+    /// `recipient`, which covers that deficit, or to the receiver when there is none or a transfer to it fails, so
+    /// the recipient can never block a liquidation. The plan is the seizure's with each partial step's credit rounded
+    /// up, so the tokens are worth at least the deficit. The rest of the account's credit stays pledged to the
+    /// borrower without vault-token supply, and `_settleRemintEntitlement` lets it be re-supplied. The credit removed
+    /// is added to `r.creditUnwound`.
     function _payRemainder(
         LiquidationParams calldata p,
+        IRiskModule.Market memory m,
         LiquidationResult memory r,
-        address recipient
+        address recipient,
+        uint256 units
     ) internal {
+        (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, units, true, true);
         ILPVault vault = ILPVault(LP_VAULT);
-        bytes32[] memory keys = vault.positionsOf(p.account);
         uint256 credit;
         uint256 amount0;
         uint256 amount1;
-        for (uint256 i; i < keys.length; ++i) {
+        for (uint256 i; i < steps.length; ++i) {
             // forge-lint: disable-start(calls-loop, unused-return)
-            ILPVault.Position memory pos = vault.getPosition(keys[i]);
-            if (pos.marketId != p.marketId || pos.credit == 0) continue;
-            (, uint128 removed, uint256 a0, uint256 a1) = vault.unwind(keys[i], pos.credit, 0, 0, address(this));
+            (, uint128 removed, uint256 a0, uint256 a1) =
+                vault.unwind(steps[i].positionKey, steps[i].credit, 0, 0, address(this));
             // forge-lint: disable-end(calls-loop, unused-return)
             credit += removed;
             amount0 += a0;
@@ -354,13 +422,15 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
 
     /// @dev The unwind plan: the account's positions in the market ordered by excess per credit unit, least first, each
     /// covering at most its worth at the oracle price. With `sweepDust`, a position left with only rounding dust of its
-    /// worth is unwound whole.
+    /// worth is unwound whole. A partial step's credit is rounded down (the liquidator's payout), or up with `roundUp`
+    /// (a deficit's cover, which must be worth at least the units).
     function _plan(
         address account,
         uint256 marketId,
         IRiskModule.Market memory m,
         uint256 units,
-        bool sweepDust
+        bool sweepDust,
+        bool roundUp
     ) internal view returns (UnwindStep[] memory steps, uint256 shortfall) {
         Candidate[] memory c = _candidates(account, marketId, m);
         _sort(c);
@@ -372,7 +442,11 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             // Rounding dust: at most one part in 10^9 of the position's worth, plus two units.
             if (sweepDust && c[i].cap - take <= c[i].cap / DUST_DIVISOR + 2) take = c[i].cap;
             // A position whose whole worth is taken is unwound whole, with no rounding dust left behind.
-            uint256 credit = take == c[i].cap ? c[i].credit : LiquidationMath.creditFor(take, c[i].credit, c[i].cap);
+            uint256 credit = take == c[i].cap
+                ? c[i].credit
+                : roundUp
+                    ? LiquidationMath.creditForUp(take, c[i].credit, c[i].cap)
+                    : LiquidationMath.creditFor(take, c[i].credit, c[i].cap);
             // Below one credit unit of this position: dust the liquidator forgoes.
             if (credit == 0) continue;
             // At most the record's uint128 credit (take <= cap).

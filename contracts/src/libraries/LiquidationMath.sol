@@ -75,6 +75,40 @@ library LiquidationMath {
         return Math.mulDiv(units, credit, cap);
     }
 
+    /// @notice `creditFor` rounded up: the credit whose liquidity is worth at least `units`, for a deficit's cover.
+    /// @dev `ceil(units · credit / cap)`, at most `credit` because `units <= cap`.
+    function creditForUp(
+        uint256 units,
+        uint256 credit,
+        uint256 cap
+    ) internal pure returns (uint256) {
+        return Math.mulDiv(units, credit, cap, Math.Rounding.Ceil);
+    }
+
+    /// @notice 18-decimal USD value of `amount` of a reserve with `decimals` decimals at an Aave oracle price with
+    /// `priceDecimals` decimals, rounded up: the USD units of `value`.
+    /// @dev `ceil(amount · price · 10^18 / 10^(decimals + priceDecimals))`. Aave V4 caps reserve decimals at 18.
+    function debtValue(
+        uint256 amount,
+        uint256 price,
+        uint8 decimals,
+        uint8 priceDecimals
+    ) internal pure returns (uint256) {
+        return Math.mulDiv(amount, price * 1e18, 10 ** (uint256(decimals) + priceDecimals), Math.Rounding.Ceil);
+    }
+
+    /// @notice Vault-token units worth at least `usdValue` at the oracle: `ceil(usdValue · unitScale / unitValue)`.
+    /// @param usdValue 18-decimal USD value.
+    /// @param unitValue 18-decimal USD value of one whole vault token, never zero.
+    /// @param unitScale Units in one whole vault token, `10^unitDecimals`.
+    function unitsFor(
+        uint256 usdValue,
+        uint256 unitValue,
+        uint256 unitScale
+    ) internal pure returns (uint256) {
+        return Math.mulDiv(usdValue, unitScale, unitValue, Math.Rounding.Ceil);
+    }
+
     /// @notice Excess per unit of credit, 1e18 meaning none: the order key of the unwind.
     function excessRatio(
         uint256 cap,

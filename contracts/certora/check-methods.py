@@ -106,6 +106,10 @@ INTERNAL_SUMMARIES = {
     "LiquidationMath.value": OVER_APPROXIMATION,
     "LiquidationMath.capacity": OVER_APPROXIMATION,
     "LiquidationMath.excessRatio": OVER_APPROXIMATION,
+    # The deficit cover's size and its plan's rounding up, NONDET for the same reason (same header).
+    "LiquidationMath.debtValue": OVER_APPROXIMATION,
+    "LiquidationMath.unitsFor": OVER_APPROXIMATION,
+    "LiquidationMath.creditForUp": OVER_APPROXIMATION,
     # The plan's insertion sort as a no-op: sound because the positionsOf model returns the keys in any order (argued
     # in the spec header).
     "LiquidationModule._sort": "LiquidationModule.spec",

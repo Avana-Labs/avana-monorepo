@@ -11,16 +11,19 @@
  *   liquidationFeeIsTwentyPercentOfBonus     in a liquidation with the RiskModule's share at 2,000 bps and a fee
  *                                            recipient, the fee units are that formula at Aave's bonus, or none when
  *                                            no fee token was paid
- *   remainderOnlyWhenEmptiedWithDeficit      the rest of the account's positions is unwound exactly when Aave emptied
- *                                            the account and left debt (another borrowed reserve, or debt not repaid)
- *   remainderGoesToFeeRecipientUnlessRefused the remainder of each token goes to the fee recipient, or to the receiver
- *                                            when there is no fee recipient or the token refused that transfer
+ *   remainderOnlyWhenEmptiedWithDeficit      the deficit's cover (liquidity worth the deficit Aave reported, or all
+ *                                            the account's remaining liquidity when that is worth less; the rest stays
+ *                                            with the borrower) is planned and unwound exactly when Aave emptied the
+ *                                            account and left debt (another borrowed reserve, or debt not repaid)
+ *   remainderGoesToFeeRecipientUnlessRefused the deficit's cover of each token goes to the fee recipient, or to the
+ *                                            receiver when there is no fee recipient or the token refused that
+ *                                            transfer
  *   everyBorrowedReserveIsSettled            on the deficit path, each borrowed reserve with a settler and a Hub
  *                                            deficit gets a settlement call
  *   settlesOnlyOnDeficit                     no settlement call outside the deficit path
  *   payoutIsEverythingUnwound                the payout split is the plan's unwound tokens; every unwound token, plan
- *                                            and remainder, goes to the receiver or the fee recipient; every seized
- *                                            unit is burned
+ *                                            and deficit cover, goes to the receiver or the fee recipient; every
+ *                                            seized unit is burned
  *   noValueLeaks                             the module ends a liquidation holding exactly what it started with, for
  *                                            every token
  *
@@ -48,14 +51,16 @@
  * `debtToCover` of the debt reserve's underlying from the module and credits it some seized vault-token units, and
  * records its arguments, and is refused (the path dropped) when the account's health factor is 1 or more, as Aave's
  * HealthFactorNotBelowThreshold does; `getUserAccountData` reports a ghost health factor and borrow count per account;
- * `getUserTotalDebt` (read before the call) and `getUserSuppliedAssets` (read after it) are ghosts per account;
+ * `getUserTotalDebt` (read before the call, once per borrowed reserve) and `getUserSuppliedAssets` (read after it) are
+ * ghosts per account;
  * `getReserveCount` and `getUserReserveStatus` are ghosts; `getLiquidationBonus` is a ghost; `getReserve` a ghost
  * underlying per reserve; the Hub's `getSpokeDeficitRay` a ghost per Hub, asset and Spoke; a settler's `settle` records
  * its call. The LPVault's position records are ghosts (market and credit per key): `positionsOf` returns any keys and
  * counts its calls, `getPosition` reads the record, and `unwind` reverts for zero credit or an empty record, removes at
  * most the record's credit and all of it when asked for at least that much (LPVault.unwind takes the whole liquidity
  * then), lowers the record, and pays some amounts of the market's two tokens to its recipient. The unwinds made after
- * the second `positionsOf` call are the remainder's, the others the plan's. Oracle reads, `positionInfo` and
+ * the second `positionsOf` call (the deficit cover's own plan) are the cover's, the others the seizure plan's. Oracle
+ * reads (the LPOracle, and the Spoke's `ORACLE` and its `getReservePrice` that value a deficit), `positionInfo` and
  * `accountCredit` are NONDET. The RiskModule reads (`getMarket`, fee settings, debt reserves, settlers) and the LPVault
  * `getMarket` read are the storage mocks of the confs. The rules read the mocks through their own getters, never their
  * storage: the mocks have no setters, so a getter called by a rule returns what the module reads in the liquidation.
@@ -77,6 +82,11 @@
  *     every real result is among the summarized ones, and dropping a revert only adds executions. The ticks they read
  *     come from the NONDET `positionInfo` already. Without `capacity`'s floor at the credit a cap may be below the
  *     credit or zero; the plan step then asks for any credit, which the `unwind` model still bounds by the record.
+ *   - The deficit's size and the cover plan's rounding, `LiquidationMath.debtValue`, `LiquidationMath.unitsFor` and
+ *     `LiquidationMath.creditForUp`, are NONDET for the same reason: each is pure, and its result feeds only the units
+ *     the cover plan is asked for or the credit a cover step asks for, which the `unwind` model bounds by the record.
+ *     So the rules here hold for any deficit size; that the cover is worth at least the deficit and no more than it
+ *     plus rounding is checked by the forge tests (test/unit/LiquidationModule.Regression.unit.t.sol), not here.
  *   - `LiquidationModule._sort` is NONDET: a no-op, so the plan takes the candidates in the LPVault's order. Sorting
  *     only permutes the candidates, and each candidate's data is a function of its key (the record ghosts) and of
  *     NONDET reads (`positionInfo` and the valuation above). The `positionsOf` model returns any keys in any order, so
@@ -117,6 +127,9 @@ methods {
     function _.getUserSuppliedAssets(uint256, address user) external => suppliedAssets(user) expect uint256;
     function _.getReserveCount() external => spokeReserveCount expect uint256;
     function _.getUserReserveStatus(uint256 id, address user) external => reserveStatus(id, user) expect (bool, bool);
+    // The Spoke's AaveOracle, read only to value a deficit
+    function _.ORACLE() external => NONDET;
+    function _.getReservePrice(uint256) external => NONDET;
     // Hub and deficit settler
     function _.getSpokeDeficitRay(uint256 assetId, address spoke) external => deficitRay(calledContract, assetId, spoke) expect uint256;
     function _.settle(address hub, uint256 assetId, address spoke) external => settleModel(hub, assetId, spoke) expect void;
@@ -141,6 +154,9 @@ methods {
     function LiquidationMath.value(uint256, uint256, uint256, uint256, uint8, uint8) internal returns (uint256) => NONDET;
     function LiquidationMath.capacity(uint256, uint256, uint256, uint256) internal returns (uint256) => NONDET;
     function LiquidationMath.excessRatio(uint256, uint256) internal returns (uint256) => NONDET;
+    function LiquidationMath.debtValue(uint256, uint256, uint8, uint8) internal returns (uint256) => NONDET;
+    function LiquidationMath.unitsFor(uint256, uint256, uint256) internal returns (uint256) => NONDET;
+    function LiquidationMath.creditForUp(uint256, uint256, uint256) internal returns (uint256) => NONDET;
     function LiquidationModule._sort(LiquidationModule.Candidate[] memory) internal => NONDET;
 }
 
@@ -187,7 +203,7 @@ persistent ghost mathint liqCalls;
 persistent ghost address liqUser;
 persistent ghost uint256 liqCollateralReserve;
 persistent ghost bool liqReceiveShares;
-// Token amounts unwound by the plan and by the remainder.
+// Token amounts unwound by the seizure plan and by the deficit cover.
 persistent ghost mathint plan0;
 persistent ghost mathint plan1;
 persistent ghost mathint rem0;
@@ -321,7 +337,8 @@ function requireDistinctParties(env e, ILiquidationModule.LiquidationParams p) {
     require feeRecipientOf(p) != currentContract;
 }
 
-// The path `liquidate` takes when Aave emptied the account and left debt: `deficit` in `liquidate`.
+// The path `liquidate` takes when Aave emptied the account and left debt: `deficit` in `liquidate`, whose `debts[0]` is
+// the one debt read when a single reserve is borrowed.
 function deficitPath(address account, uint256 debtRepaid) returns bool {
     return suppliedOf[account] == 0 && (borrowCountOf[account] > 1 || debtRepaid < totalDebtOf[account]);
 }
@@ -357,20 +374,22 @@ rule liquidationFeeIsTwentyPercentOfBonus(ILiquidationModule.LiquidationParams p
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The remainder of an emptied account with a deficit
+// The deficit's cover from an emptied account: liquidity worth the deficit, the borrower keeping the rest
 // ---------------------------------------------------------------------------------------------------------------------
 
-// `_plan` reads positionsOf once; `_payRemainder` reads it a second time.
+// The seizure's `_plan` reads positionsOf once; `_payRemainder` plans the cover with `_plan` too and reads it a second
+// time. The cover's size is the deficit in units (`_deficitUnits`), so this rule covers the path on which the cover
+// runs, whatever its size.
 rule remainderOnlyWhenEmptiedWithDeficit(ILiquidationModule.LiquidationParams p) {
     env e;
     startLiquidation(e, p);
     ILiquidationModule.LiquidationResult r = liquidate(e, p);
     bool deficit = deficitPath(p.account, r.debtRepaid);
-    assert (positionsOfCalls == 2) == deficit, "the remainder ran off the deficit path, or not on it";
-    assert !deficit => rem0 == 0 && rem1 == 0, "a remainder was unwound off the deficit path";
+    assert (positionsOfCalls == 2) == deficit, "the deficit cover ran off the deficit path, or not on it";
+    assert !deficit => rem0 == 0 && rem1 == 0, "a deficit cover was unwound off the deficit path";
 }
 
-// When the remainder pays a token, its transfer to the fee recipient is the first of that token to it: the payout's
+// When the deficit cover pays a token, its transfer to the fee recipient is the first of that token to it: the payout's
 // fee transfer comes later.
 rule remainderGoesToFeeRecipientUnlessRefused(ILiquidationModule.LiquidationParams p) {
     env e;
@@ -396,13 +415,13 @@ rule remainderGoesToFeeRecipientUnlessRefused(ILiquidationModule.LiquidationPara
     mathint recvGain0 = erc20Bal[t0][recv] - recv0Before;
     mathint recvGain1 = erc20Bal[t1][recv] - recv1Before;
     assert !refused0 => feeGain0 == r.fee0 + rem0 && recvGain0 == to_mathint(r.amount0),
-        "token0's remainder did not go to the fee recipient";
+        "token0's deficit cover did not go to the fee recipient";
     assert refused0 => feeGain0 == to_mathint(r.fee0) && recvGain0 == r.amount0 + rem0,
-        "token0's remainder did not fall back to the receiver";
+        "token0's deficit cover did not fall back to the receiver";
     assert !refused1 => feeGain1 == r.fee1 + rem1 && recvGain1 == to_mathint(r.amount1),
-        "token1's remainder did not go to the fee recipient";
+        "token1's deficit cover did not go to the fee recipient";
     assert refused1 => feeGain1 == to_mathint(r.fee1) && recvGain1 == r.amount1 + rem1,
-        "token1's remainder did not fall back to the receiver";
+        "token1's deficit cover did not fall back to the receiver";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

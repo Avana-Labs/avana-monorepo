@@ -9,7 +9,8 @@ import {LiquidationModuleTestBase} from "../utils/LiquidationModuleTestBase.sol"
 
 /// @notice Partial liquidation over random positions, debts, price falls, repayments and bonuses: health improves, the
 /// seized units are burned, the unwound tokens all reach the liquidator and the fee recipient in the fee share, the
-/// borrower loses no more credit than was seized, and the module keeps nothing.
+/// borrower loses no more credit than was seized (with a deficit, the credit it keeps is open to a remint), and the
+/// module keeps nothing.
 contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
     struct Snap {
         uint256 hf;
@@ -96,7 +97,10 @@ contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
             // The borrower loses no more credit than was seized, plus the rounding dust an emptied account gives up.
             assertLe(b.credit - a.credit, r.seized + b.credit / 1e9 + 2, "credit loss stays within seized plus dust");
         } else {
-            assertEq(a.credit, 0, "the rest of the account covers the deficit");
+            // Liquidity worth the deficit covers it; the credit left stays pledged, all of it open to a remint.
+            assertEq(module.remintEntitlement(c.account, c.marketId), a.credit, "the kept credit can be resupplied");
+            assertLe(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit, "full range backed");
+            assertLe(vtCustom.totalSupply(), vault.getMarket(CUSTOM).totalCredit, "custom range backed");
         }
         _assertModuleEmpty();
     }
