@@ -334,14 +334,6 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             (, bool borrowing) = spoke.getUserReserveStatus(id, account);
             if (borrowing) ids[n++] = id;
         }
-        // Only the reserves found: a count above the flags must not leave zero ids that would read reserve 0 again.
-        if (n < borrowCount) {
-            uint256[] memory found = new uint256[](n);
-            for (uint256 i; i < n; ++i) {
-                found[i] = ids[i];
-            }
-            ids = found;
-        }
     }
 
     /// @dev Unwinds the liquidity of an emptied account's positions in the market worth `units` at the oracle price,

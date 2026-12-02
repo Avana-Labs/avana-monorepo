@@ -292,6 +292,9 @@ function vaultUnwind(bytes32 key, uint128 credit, address recipient) returns (ui
     // At most the record's credit; all of it when asked for at least that much (the whole liquidity is removed).
     require removed <= recordCredit[key];
     require credit >= recordCredit[key] => removed == recordCredit[key];
+    // Some credit, always: unwind removes ceil(credit · L / C) >= 1 liquidity, so the credit left,
+    // floor(C · (L - liquidity) / L), is below C (LPVault.unwind and _debit).
+    require removed > 0;
     recordCredit[key] = require_uint128(recordCredit[key] - removed);
     erc20Credit(liqToken0, recipient, a0);
     erc20Credit(liqToken1, recipient, a1);
