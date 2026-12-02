@@ -48,13 +48,13 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
     }
 
     // keccak256(abi.encode(uint256(keccak256("umbrella.storage.UmbrellaConfigurationV4")) - 1)) & ~bytes32(uint256(0xff))
-    bytes32 private constant UmbrellaConfigurationV4StorageLocation =
+    bytes32 private constant UMBRELLA_CONFIGURATION_V4_STORAGE =
         0x79ae8116f23f55540731e4e4a7167ee397486dbd01fb916cafa204d8e498b900;
 
     function _getUmbrellaConfigurationV4Storage() private pure returns (UmbrellaConfigurationV4Storage storage $) {
         // solhint-disable-next-line no-inline-assembly
         assembly {
-            $.slot := UmbrellaConfigurationV4StorageLocation
+            $.slot := UMBRELLA_CONFIGURATION_V4_STORAGE
         }
     }
 
@@ -91,9 +91,13 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
                 // This oracle should not be the only source of price and should not be used after removing the config, however, for the full functionality of `UmbrellaStakeToken`, we will leave it
                 $.stakesData[removalPairs[i].umbrellaStake].deactivated = true;
 
+                // DEFAULT_ADMIN_ROLE only, and nothing in this setter calls out of the contract; the event reports the
+                // flag just written.
+                // forge-lint: disable-start(reentrancy-events)
                 emit SlashingConfigurationRemoved(
                     removalPairs[i].hub, removalPairs[i].assetId, removalPairs[i].umbrellaStake
                 );
+                // forge-lint: disable-end(reentrancy-events)
             }
         }
     }
@@ -122,6 +126,9 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
             if (assetData.listedSpokes.contains(spokes[i].spoke) && !spokeData.deactivated) {
                 spokeData.deactivated = true;
 
+                // DEFAULT_ADMIN_ROLE only, and nothing in this setter calls out of the contract; the event reports the
+                // flag just written.
+                // forge-lint: disable-next-line(reentrancy-events)
                 emit SpokeCoverageRemoved(spokes[i].hub, spokes[i].assetId, spokes[i].spoke);
             }
         }
@@ -177,6 +184,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         uint256 totalPendingDeficit;
 
         for (uint256 i; i < coveredSpokes.length; ++i) {
+            // A sum starting at zero.
+            // forge-lint: disable-next-line(uninitialized-local)
             totalPendingDeficit += assetData.spokesData[coveredSpokes[i]].pendingDeficit;
         }
 
@@ -197,6 +206,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         uint256 totalSlashableDeficit;
 
         for (uint256 i; i < coveredSpokes.length; ++i) {
+            // A sum starting at zero.
+            // forge-lint: disable-next-line(uninitialized-local)
             totalSlashableDeficit += _getSlashableSpokeDeficit(
                 assetData.spokesData[coveredSpokes[i]], hub, assetId, coveredSpokes[i]
             );
@@ -225,7 +236,9 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         // The oracle prices the hub asset; one share is worth `convertToAssets(10 ** decimals)` of it
         IERC4626 shares = IERC4626(IERC4626(umbrellaStake).asset());
         uint256 unit = 10 ** IERC20Metadata(address(shares)).decimals();
-        return int256((uint256(answer) * shares.convertToAssets(unit)) / unit);
+        // `answer` is positive here.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return ((uint256(answer) * shares.convertToAssets(unit)) / unit).toInt256();
     }
 
     /// @inheritdoc IUmbrellaConfigurationV4
@@ -329,6 +342,10 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         return _getUmbrellaConfigurationV4Storage().assetsData[hub][assetId].configurationMap.length();
     }
 
+    // Governance's batch setters run these once per entry of the batch it submits, and a failed check reverts the whole
+    // batch, as intended. The calls before each event are to the Hub, Spokes, oracles and stake tokens governance names,
+    // inside a DEFAULT_ADMIN_ROLE call; the events report the state written after them.
+    // forge-lint: disable-start(calls-loop, require-revert-in-loop, reentrancy-events)
     function _updateSlashingConfig(
         SlashingConfigUpdate calldata slashConfig
     ) internal {
@@ -405,7 +422,9 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         // A deficit is eliminated through `Hub.add()` and `Hub.eliminateDeficit()`, so this contract must be
         // a `spoke` of the hub asset itself, otherwise a slashed deficit could never be eliminated
         require(IAaveV4Hub(coverage.hub).isSpokeListed(coverage.assetId, address(this)), UmbrellaNotListedOnHub());
-        // The asset is priced by the oracle of the `spoke` when slashing, so it must have a reserve for it
+        // The asset is priced by the oracle of the `spoke` when slashing, so it must have a reserve for it: the call is
+        // made for its revert only.
+        // forge-lint: disable-next-line(unused-return)
         IAaveV4Spoke(coverage.spoke).getReserveId(coverage.hub, coverage.assetId);
         require(
             IAaveV4Oracle(IAaveV4Spoke(coverage.spoke).ORACLE()).decimals() == UmbrellaMath.ORACLE_DECIMALS,
@@ -418,6 +437,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         if (assetData.listedSpokes.add(coverage.spoke) || spokeData.deactivated) {
             delete spokeData.deactivated;
             // Stakers who are already in get `COVERAGE_NOTICE` to leave before a new `spoke` can be slashed
+            // A timestamp a notice period ahead stays below 2^40 (the year 36812).
+            // forge-lint: disable-next-line(unsafe-typecast)
             spokeData.slashableFrom = _hasStakers(assetData) ? uint40(block.timestamp + COVERAGE_NOTICE) : 0;
 
             // The deficit already reported by the `spoke` becomes its `deficitOffset`, as otherwise an immediate slashing could be triggered.
@@ -473,6 +494,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         return StakeKind.Priced;
     }
 
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop, reentrancy-events)
+
     function _setDeficitOffset(
         address hub,
         uint256 assetId,
@@ -481,6 +504,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
     ) internal {
         _getUmbrellaConfigurationV4Storage().assetsData[hub][assetId].spokesData[spoke].deficitOffset = newSpokeDeficit;
 
+        // Reached from nonReentrant or role-gated paths after Hub reads; the event reports the value just written.
+        // forge-lint: disable-next-line(reentrancy-events)
         emit DeficitOffsetChanged(hub, assetId, spoke, newSpokeDeficit);
     }
 
@@ -492,6 +517,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
     ) internal {
         _getUmbrellaConfigurationV4Storage().assetsData[hub][assetId].spokesData[spoke].pendingDeficit = newSpokeDeficit;
 
+        // Reached from nonReentrant or role-gated paths after Hub calls; the event reports the value just written.
+        // forge-lint: disable-next-line(reentrancy-events)
         emit PendingDeficitChanged(hub, assetId, spoke, newSpokeDeficit);
     }
 
@@ -502,6 +529,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
         uint256 assetId,
         address spoke
     ) internal view returns (uint256) {
+        // A view of the Hub, read once per covered Spoke of one hub asset, a set governance bounds.
+        // forge-lint: disable-next-line(calls-loop)
         return IAaveV4Hub(hub).getSpokeDeficitRay(assetId, spoke).fromRayUp();
     }
 
@@ -525,6 +554,8 @@ abstract contract UmbrellaConfigurationV4 is UmbrellaBase, IUmbrellaConfiguratio
 
         for (uint256 i; i < spokes.length; ++i) {
             if (!assetData.spokesData[spokes[i]].deactivated) {
+                // A count starting at zero.
+                // forge-lint: disable-next-line(uninitialized-local)
                 spokes[coveredNumber++] = spokes[i];
             }
         }

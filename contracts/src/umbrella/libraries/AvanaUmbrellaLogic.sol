@@ -46,9 +46,11 @@ library AvanaUmbrellaLogic {
         int256 answer = IAaveV4PriceFeed(config.umbrellaStakeUnderlyingOracle).latestAnswer();
         require(answer > 0, IUmbrellaConfigurationBase.InvalidOraclePrice());
         uint256 reserveId = IAaveV4Spoke(spoke).getReserveId(hub, assetId);
-        // forge-lint: disable-next-line(unsafe-typecast)
+        // `answer` is positive (checked above).
+        // forge-lint: disable-start(unsafe-typecast)
         amount = (IAaveV4Oracle(IAaveV4Spoke(spoke).ORACLE()).getReservePrice(reserveId) * (newDeficit + fee))
             / uint256(answer);
+        // forge-lint: disable-end(unsafe-typecast)
     }
 
     /// @notice The underlying the `Hub` must receive so `add()` mints at least the shares eliminating `amount` burns:
@@ -75,6 +77,8 @@ library AvanaUmbrellaLogic {
         uint256 covered,
         address recipient
     ) external returns (uint256 minted, bool forwarded) {
+        // Only the underlying is asked for; the decimals are not.
+        // forge-lint: disable-next-line(unused-return)
         (address underlying,) = IAaveV4Hub(hub).getAssetUnderlyingAndDecimals(assetId);
         uint256 assets = received;
         if (kind == IUmbrellaConfigurationV4.StakeKind.HubShares) {
@@ -95,30 +99,36 @@ library AvanaUmbrellaLogic {
         minted = IAaveV4Hub(hub).add(assetId, toAdd);
     }
 
-    /// @notice Pulls `amount` of underlying from `payer` into the `Hub` as the Umbrella's supply.
+    /// @notice Pulls `amount` of underlying from the Umbrella's caller (`msg.sender`, kept by the delegatecall) into the
+    /// `Hub` as the Umbrella's supply.
     function addFunding(
         address hub,
         uint256 assetId,
-        uint256 amount,
-        address payer
+        uint256 amount
     ) external returns (uint256 shares) {
+        // Only the underlying is asked for; the decimals are not.
+        // forge-lint: disable-next-line(unused-return)
         (address underlying,) = IAaveV4Hub(hub).getAssetUnderlyingAndDecimals(assetId);
         // `Hub` expects the underlying to be transferred before the `add()` call
-        IERC20(underlying).safeTransferFrom(payer, hub, amount);
+        IERC20(underlying).safeTransferFrom(msg.sender, hub, amount);
         shares = IAaveV4Hub(hub).add(assetId, amount);
     }
 
-    /// @notice Pulls from `payer` the underlying worth the shares eliminating `amount` burns (rounded up) and adds it to
-    /// the `Hub`, so `add()` mints at least the shares the elimination burns. The payer can pay a few wei above `amount`.
+    /// @notice Pulls from the Umbrella's caller (`msg.sender`, kept by the delegatecall) the underlying worth the shares
+    /// eliminating `amount` burns (rounded up) and adds it to the `Hub`, so `add()` mints at least the shares the
+    /// elimination burns. The caller can pay a few wei above `amount`.
     function addPayment(
         address hub,
         uint256 assetId,
-        uint256 amount,
-        address payer
+        uint256 amount
     ) external {
+        // Only the underlying is asked for; the decimals are not.
+        // forge-lint: disable-next-line(unused-return)
         (address underlying,) = IAaveV4Hub(hub).getAssetUnderlyingAndDecimals(assetId);
         uint256 assetsToAdd = paymentFor(hub, assetId, amount);
-        IERC20(underlying).safeTransferFrom(payer, hub, assetsToAdd);
+        IERC20(underlying).safeTransferFrom(msg.sender, hub, assetsToAdd);
+        // The shares minted are the Umbrella's; the elimination that follows burns them.
+        // forge-lint: disable-next-line(unused-return)
         IAaveV4Hub(hub).add(assetId, assetsToAdd);
     }
 }

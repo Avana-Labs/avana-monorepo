@@ -62,6 +62,55 @@
       "file": "src/hooks/LoopHook.sol",
       "function": "LoopHook.setVolatileFeeConfig",
       "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, after the guard on the lines above (`2 * maxSkewE6 >= restingSpreadE6`, else MaxSkewTooSmall), so it cannot underflow. Covered by test_fee_settersCheckUniswapsRulesAndAccess."
+    },
+    {
+      "fingerprint": "aeba96b883d3886b",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.setDeficitOffset",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "0684b3b193872e9f",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.executeOffsetWithdrawal",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "7d088cd2af834388",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.executeOffsetWithdrawal",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "4edeceb6b2d18d50",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.coverPendingDeficit",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "a4cef9a70731cb23",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.coverDeficitOffset",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "8e1a9532f7b03b5f",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.amountToSlash",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "c2360f5644560812",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addSlashedFunds",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
     }
   ]
 }

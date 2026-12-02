@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {EnumerableSet} from "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 
@@ -39,13 +40,13 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
     }
 
     // keccak256(abi.encode(uint256(keccak256("umbrella.storage.UmbrellaStkManager")) - 1)) & ~bytes32(uint256(0xff))
-    bytes32 private constant UmbrellaStkManagerStorageLocation =
+    bytes32 private constant UMBRELLA_STK_MANAGER_STORAGE =
         0xd011775bc1b3856f5856f18e492250d014048d48314b150d415c75e06d3c4200;
 
     function _getUmbrellaStkManagerStorage() private pure returns (UmbrellaStkManagerStorage storage $) {
         // solhint-disable-next-line no-inline-assembly
         assembly {
-            $.slot := UmbrellaStkManagerStorageLocation
+            $.slot := UMBRELLA_STK_MANAGER_STORAGE
         }
     }
 
@@ -63,6 +64,10 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         $.umbrellaStakeTokenImpl = umbrellaStakeTokenImpl;
         $.superAdmin = superAdmin;
     }
+
+    // Governance's batches run one stake token call per entry of the batch it submits, and a failed check reverts the
+    // whole batch, as intended.
+    // forge-lint: disable-start(calls-loop, require-revert-in-loop)
 
     /// @inheritdoc IUmbrellaStkManager
     function createStakeTokens(
@@ -99,6 +104,8 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
                 .setUnstakeWindow(unstakeWindowConfigs[i].newUnstakeWindow);
         }
     }
+
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop)
 
     /// @inheritdoc IUmbrellaStkManager
     function emergencyTokenTransferStk(
@@ -181,6 +188,9 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         return _getUmbrellaStkManagerStorage().superAdmin;
     }
 
+    // Run once per entry of governance's batch (or a view's list); a failed check reverts the whole call. The calls
+    // before the event are to Avana's TransparentProxyFactory and the new stake token, inside a DEFAULT_ADMIN_ROLE call.
+    // forge-lint: disable-start(calls-loop, require-revert-in-loop, reentrancy-events)
     function _createStakeToken(
         StakeTokenSetup calldata stakeSetup
     ) internal returns (address) {
@@ -197,8 +207,11 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         if (umbrellaStakeToken.code.length == 0) {
             // name and symbol inside creation data is considered as unique, so using different salts is excess
             // if for some reason we want to create different tokens with the same name and symbol, then we can use different `cooldown` and `unstakeWindow`
+            // The address was predicted just above; the returned one is the same.
+            // forge-lint: disable-start(unused-return)
             TRANSPARENT_PROXY_FACTORY()
                 .createDeterministic(UMBRELLA_STAKE_TOKEN_IMPL(), SUPER_ADMIN(), creationData, "");
+            // forge-lint: disable-end(unused-return)
         }
 
         _getUmbrellaStkManagerStorage().stakeTokens.add(umbrellaStakeToken);
@@ -229,25 +242,19 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         bool isSuffixNotEmpty = bytes(suffix).length > 0;
 
         // `Umbrella Stake + name + suffix` or `Umbrella Stake + name`
-        string memory name = string(
-            abi.encodePacked(
-                "Umbrella Stake ",
-                IERC20Metadata(underlying).name(),
-                isSuffixNotEmpty ? string(abi.encodePacked(" ", suffix)) : ""
-            )
+        string memory name = string.concat(
+            "Umbrella Stake ", IERC20Metadata(underlying).name(), isSuffixNotEmpty ? string.concat(" ", suffix) : ""
         );
 
         // `stk+symbol+.+suffix` or `stk+symbol`
-        string memory symbol = string(
-            abi.encodePacked(
-                "stk",
-                IERC20Metadata(underlying).symbol(),
-                isSuffixNotEmpty ? string(abi.encodePacked(".", suffix)) : ""
-            )
+        string memory symbol = string.concat(
+            "stk", IERC20Metadata(underlying).symbol(), isSuffixNotEmpty ? string.concat(".", suffix) : ""
         );
 
         return (name, symbol);
     }
+
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop, reentrancy-events)
 
     function _getCreationData(
         address underlying,
@@ -256,8 +263,8 @@ abstract contract UmbrellaStkManager is UmbrellaBase, IUmbrellaStkManager {
         uint256 cooldown,
         uint256 unstakeWindow
     ) internal view returns (bytes memory) {
-        return abi.encodeWithSelector(
-            UmbrellaStakeToken.initialize.selector, underlying, name, symbol, address(this), cooldown, unstakeWindow
+        return abi.encodeCall(
+            UmbrellaStakeToken.initialize, (IERC20(underlying), name, symbol, address(this), cooldown, unstakeWindow)
         );
     }
 

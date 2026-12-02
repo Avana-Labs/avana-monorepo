@@ -53,6 +53,11 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         __UmbrellaConfigurationV4_init(slashedFundsRecipient);
     }
 
+    // Every external call before an event below goes to a Hub, a covered Spoke, a configured stake token or
+    // AvanaUmbrellaLogic, from an entry point that is nonReentrant or restricted to a governance role; each event reports
+    // the state the call produced.
+    // forge-lint: disable-start(reentrancy-events)
+
     // ─── OFFSET_MANAGER_ROLE ───
 
     /// @inheritdoc IAvanaUmbrella
@@ -79,8 +84,10 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
             newDeficitOffset + getPendingDeficit(hub, assetId, spoke) >= _getSpokeDeficit(hub, assetId, spoke),
             TooMuchDeficitOffsetReduction()
         );
+        // A timestamp a notice period ahead stays below 2^40 (the year 36812).
+        // forge-lint: disable-next-line(unsafe-typecast)
         uint40 readyAt = uint40(block.timestamp + COVERAGE_NOTICE);
-        $.reductions[hub][assetId][spoke] = OffsetReduction(newDeficitOffset, readyAt);
+        $.reductions[hub][assetId][spoke] = OffsetReduction({newDeficitOffset: newDeficitOffset, readyAt: readyAt});
         emit DeficitOffsetReductionScheduled(hub, assetId, spoke, newDeficitOffset, readyAt);
     }
 
@@ -104,8 +111,10 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address to
     ) external override onlyRole(OFFSET_MANAGER_ROLE) {
         require(amount != 0 && to != address(0), ZeroAmount());
+        // A timestamp a notice period ahead stays below 2^40 (the year 36812).
+        // forge-lint: disable-next-line(unsafe-typecast)
         uint40 readyAt = uint40(block.timestamp + COVERAGE_NOTICE);
-        _avana().withdrawals[hub][assetId] = OffsetWithdrawal(amount, to, readyAt);
+        _avana().withdrawals[hub][assetId] = OffsetWithdrawal({amount: amount, to: to, readyAt: readyAt});
         emit OffsetWithdrawalRequested(hub, assetId, amount, to, readyAt);
     }
 
@@ -124,7 +133,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     function executeOffsetWithdrawal(
         address hub,
         uint256 assetId
-    ) external override onlyRole(OFFSET_MANAGER_ROLE) nonReentrant returns (uint256 shares) {
+    ) external override nonReentrant onlyRole(OFFSET_MANAGER_ROLE) returns (uint256 shares) {
         AvanaUmbrellaStorage storage $ = _avana();
         OffsetWithdrawal memory w = $.withdrawals[hub][assetId];
         require(w.readyAt != 0, NothingScheduled());
@@ -133,6 +142,8 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address[] memory spokes = _coveredSpokes(hub, assetId);
         for (uint256 i; i < spokes.length; ++i) {
             uint256 owed = _coverableOffset(hub, assetId, spokes[i]);
+            // One covered Spoke still owed its offset blocks the whole withdrawal, as intended.
+            // forge-lint: disable-next-line(require-revert-in-loop)
             require(owed == 0, OffsetDeficitOutstanding(spokes[i], owed));
         }
         uint256 escrow = _escrowAssets(hub, assetId);
@@ -154,7 +165,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId,
         uint256 amount
-    ) external override onlyRole(DEFAULT_ADMIN_ROLE) nonReentrant returns (uint256 shares) {
+    ) external override nonReentrant onlyRole(DEFAULT_ADMIN_ROLE) returns (uint256 shares) {
         uint256 stranded = IAaveV4Hub(hub)
             .getSpokeAddedShares(assetId, address(this))
             .zeroFloorSub(_avana().escrowShares[hub][assetId]);
@@ -172,7 +183,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         address spoke,
         uint256 amount
-    ) external override onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
+    ) external override nonReentrant onlyRole(COVERAGE_MANAGER_ROLE) returns (uint256) {
         uint256 pendingDeficit = getPendingDeficit(hub, assetId, spoke);
         amount = _coverDeficitFromCaller(hub, assetId, spoke, amount, pendingDeficit);
         _setPendingDeficit(hub, assetId, spoke, pendingDeficit - amount);
@@ -186,7 +197,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         address spoke,
         uint256 amount
-    ) external override onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
+    ) external override nonReentrant onlyRole(COVERAGE_MANAGER_ROLE) returns (uint256) {
         uint256 offset = getDeficitOffset(hub, assetId, spoke);
         amount = _coverDeficitFromCaller(hub, assetId, spoke, amount, _coverableOffset(hub, assetId, spoke));
         _setDeficitOffset(hub, assetId, spoke, offset - amount);
@@ -200,7 +211,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         address spoke,
         uint256 amount
-    ) external override onlyRole(COVERAGE_MANAGER_ROLE) nonReentrant returns (uint256) {
+    ) external override nonReentrant onlyRole(COVERAGE_MANAGER_ROLE) returns (uint256) {
         require(
             getPendingDeficit(hub, assetId, spoke) == 0 && getDeficitOffset(hub, assetId, spoke) == 0
                 && !isSpokeCovered(hub, assetId, spoke),
@@ -220,7 +231,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 amount
     ) external override nonReentrant returns (uint256 shares) {
         require(amount != 0, ZeroAmount());
-        shares = AvanaUmbrellaLogic.addFunding(hub, assetId, amount, msg.sender);
+        shares = AvanaUmbrellaLogic.addFunding(hub, assetId, amount);
         _avana().escrowShares[hub][assetId] += shares;
         emit DeficitOffsetFunded(hub, assetId, msg.sender, amount, shares);
     }
@@ -316,6 +327,8 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         address hub,
         uint256 assetId
     ) external view override returns (address underlying) {
+        // Only the underlying is asked for; the decimals are not.
+        // forge-lint: disable-next-line(unused-return)
         (underlying,) = IAaveV4Hub(hub).getAssetUnderlyingAndDecimals(assetId);
     }
 
@@ -395,7 +408,9 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
             realSlashed = IUmbrellaStakeToken(config.umbrellaStake).slash(destination, amountToSlash);
         }
 
-        // `realSlashed` is at most `amountToSlash`
+        // `realSlashed` is at most `amountToSlash`. It is set by the slash on both branches; the quiet branch returns
+        // early if the slash reverts.
+        // forge-lint: disable-next-line(uninitialized-local)
         if (realSlashed == amountToSlash) {
             newCoveredAmount = newDeficit;
         } else {
@@ -430,6 +445,8 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         // Priced down, so the shares the `Hub` burns (rounded up) are at most the ones just minted
         uint256 amount = pending.min(IAaveV4Hub(hub).previewRemoveByShares(assetId, minted));
         if (amount == 0) return 0;
+        // The shares burned come out of the ones just minted; only the deficit covered is recorded.
+        // forge-lint: disable-next-line(unused-return)
         (, covered) = IAaveV4Hub(hub).eliminateDeficit(assetId, amount, spoke);
         _setPendingDeficit(hub, assetId, spoke, pending - covered);
         emit PendingDeficitCovered(hub, assetId, spoke, covered);
@@ -446,7 +463,11 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     ) internal returns (uint256 eliminatedAmount) {
         amount = amount.min(deficitToCover);
         require(amount != 0, ZeroDeficitToCover());
-        AvanaUmbrellaLogic.addPayment(hub, assetId, amount, _msgSender());
+        AvanaUmbrellaLogic.addPayment(hub, assetId, amount);
+        // The shares burned come out of the ones the payment just minted; only the deficit eliminated is returned.
+        // forge-lint: disable-next-line(unused-return)
         (, eliminatedAmount) = IAaveV4Hub(hub).eliminateDeficit(assetId, amount, spoke);
     }
+
+    // forge-lint: disable-end(reentrancy-events)
 }

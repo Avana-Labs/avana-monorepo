@@ -358,6 +358,174 @@
       "file": "src/libraries/UniversalRouterCalls.sol",
       "function": "UniversalRouterCalls.exactInput",
       "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`: it returns nothing and reverts on failure. The ERC-20 allowance to Permit2 goes through SafeERC20.forceApprove. Covered by invariant_hookHoldsNothingAndOwesNoAllowance and test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind."
+    },
+    {
+      "fingerprint": "be909f72d7157d88",
+      "check": "reentrancy-state-change",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.executeOffsetWithdrawal",
+      "reason": "nonReentrant entry point; the write after the Hub call subtracts the shares the Hub reports burned, known only after the call. Covered by test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_strandedFundsNeverIncludeTheEscrow and the AvanaUmbrella Certora rule escrowMovesOnlyThroughItsPaths."
+    },
+    {
+      "fingerprint": "b01683d7371b46cd",
+      "check": "reused-contract-name",
+      "file": "src/umbrella/interfaces/IUmbrellaConfigurationBase.sol",
+      "function": "IUmbrellaConfigurationBase",
+      "reason": "The fork's interface keeps the name of the Aave Umbrella interface it extends (dependencies/aave-umbrella-v4-b973d4f), so the fork reads as Aave's; no source imports both, and the build refers to each by its path. Covered by the cvl step (certora/check-methods.py), which checks every spec's methods against the build's interface ABIs."
+    },
+    {
+      "fingerprint": "6660cacb710cc79f",
+      "check": "costly-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.updateSlashingConfigs",
+      "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
+    },
+    {
+      "fingerprint": "29482f008eb7d879",
+      "check": "costly-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.removeSlashingConfigs",
+      "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
+    },
+    {
+      "fingerprint": "f7f99528d71e749f",
+      "check": "costly-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.addCoveredSpokes",
+      "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
+    },
+    {
+      "fingerprint": "a5e4eefef29a1a51",
+      "check": "costly-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.createStakeTokens",
+      "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
+    },
+    {
+      "fingerprint": "7c4b2bd372e770d6",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.executeOffsetWithdrawal",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "e98b9161cf002674",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.updateSlashingConfigs",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "6b1706a7329b6096",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.addCoveredSpokes",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "6c28f1ff371f33b2",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.createStakeTokens",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "68b64f44802cdfcb",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.setCooldownStk",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "8f3ce379b3e5b603",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.setUnstakeWindowStk",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "213f8a85609e81b5",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "16640ae792f1bce8",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "3f0a75e40e653aeb",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "d4dc716e80ff4a48",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "96659d30ca689ec6",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "dd0869d19c94bb6e",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._updateSlashingConfig",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "c3c765cb39592ec7",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._addCoveredSpoke",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "33c6fb852155cca9",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._createStakeToken",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "bcddf9cb9dd0113b",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._createStakeToken",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "d01248e5875d2fb4",
+      "check": "unchecked-return",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addPayment",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "4b2e14861e6bf0d6",
+      "check": "unused-error",
+      "file": "src/umbrella/interfaces/IUmbrellaBase.sol",
+      "function": "IUmbrellaBase",
+      "reason": "Kept from Aave's IUmbrellaBase for interface parity (\"Unreachable error in the current version\"), so ABIs built against Aave's Umbrella decode the same errors."
+    },
+    {
+      "fingerprint": "b0853be27864e325",
+      "check": "unused-state-variable",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella",
+      "reason": "The ERC-7201 slot constant, read by the assembly in _avana(); script/storage-layout.js checks its value against erc7201(\"avana.storage.AvanaUmbrella\"). Covered by the storage-layout snapshot check and every AvanaUmbrella test that writes the escrow (test_offsetIncreaseMustFitTheEscrow)."
     }
   ]
 }

@@ -559,6 +559,349 @@
       "file": "src/hooks/LoopExecutor.sol",
       "function": "LoopExecutor._unwindSwap(LoopExecutor.LoopContext,uint256,uint256,uint256,uint160,PathKey[])",
       "reason": "Transient storage writes, once per leg of an unwind (at most two), read back by `unwind` in the same call. Covered by test_routedDeleverage_swapsBothTokensBackToGho."
+    },
+    {
+      "fingerprint": "1181dcc267b56c28",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._createStakeToken(IUmbrellaStkManager.StakeTokenSetup)",
+      "reason": "DEFAULT_ADMIN_ROLE only (Aave's UmbrellaStkManager as written): the calls go to the TransparentProxyFactory governance set at initialization and to stake tokens this contract created, and the write after them registers the token just created. Covered by test_setup, test_InvalidRoles and the AvanaUmbrella Certora rule stakeTokenCreationKeepsOffsetAndEscrow."
+    },
+    {
+      "fingerprint": "bd2e2c9cd49ad97f",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.setUnstakeWindowStk(IUmbrellaStkManager.UnstakeWindowConfig[])",
+      "reason": "DEFAULT_ADMIN_ROLE only (Aave's UmbrellaStkManager as written): the calls go to the TransparentProxyFactory governance set at initialization and to stake tokens this contract created, and the write after them registers the token just created. Covered by test_setup, test_InvalidRoles and the AvanaUmbrella Certora rule stakeTokenCreationKeepsOffsetAndEscrow."
+    },
+    {
+      "fingerprint": "64887d6f9c14feb2",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.setCooldownStk(IUmbrellaStkManager.CooldownConfig[])",
+      "reason": "DEFAULT_ADMIN_ROLE only (Aave's UmbrellaStkManager as written): the calls go to the TransparentProxyFactory governance set at initialization and to stake tokens this contract created, and the write after them registers the token just created. Covered by test_setup, test_InvalidRoles and the AvanaUmbrella Certora rule stakeTokenCreationKeepsOffsetAndEscrow."
+    },
+    {
+      "fingerprint": "b843a3ad096eef49",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._slash(address,uint256,address,bool)",
+      "reason": "Every entry point that reaches these calls (slash, settle, coverDeficitOffsetFromEscrow and the COVERAGE_MANAGER_ROLE cover functions) is nonReentrant (ReentrancyGuardTransient), and the calls go to the Hub and the stake token governance configured. The writes after them record what those calls returned (shares burned, deficit covered, amount slashed). Covered by test_slash, test_settleTakesTheOffsetFromEscrowThenSlashesTheRest, test_slashOfSupplySharesRedeemsAndSettlesInTheSameCall, test_coverPendingDeficit and the AvanaUmbrella Certora rules escrowMovesOnlyThroughItsPaths and offsetFallsOnlyByCoverageOrNotice."
+    },
+    {
+      "fingerprint": "c4239c59da906624",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._settleSlashed(address,uint256,address,IUmbrellaConfigurationV4.StakeKind,address,uint256,uint256)",
+      "reason": "Every entry point that reaches these calls (slash, settle, coverDeficitOffsetFromEscrow and the COVERAGE_MANAGER_ROLE cover functions) is nonReentrant (ReentrancyGuardTransient), and the calls go to the Hub and the stake token governance configured. The writes after them record what those calls returned (shares burned, deficit covered, amount slashed). Covered by test_slash, test_settleTakesTheOffsetFromEscrowThenSlashesTheRest, test_slashOfSupplySharesRedeemsAndSettlesInTheSameCall, test_coverPendingDeficit and the AvanaUmbrella Certora rules escrowMovesOnlyThroughItsPaths and offsetFallsOnlyByCoverageOrNotice."
+    },
+    {
+      "fingerprint": "901c9ce626d694c5",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.settle(address,uint256,address)",
+      "reason": "Every entry point that reaches these calls (slash, settle, coverDeficitOffsetFromEscrow and the COVERAGE_MANAGER_ROLE cover functions) is nonReentrant (ReentrancyGuardTransient), and the calls go to the Hub and the stake token governance configured. The writes after them record what those calls returned (shares burned, deficit covered, amount slashed). Covered by test_slash, test_settleTakesTheOffsetFromEscrowThenSlashesTheRest, test_slashOfSupplySharesRedeemsAndSettlesInTheSameCall, test_coverPendingDeficit and the AvanaUmbrella Certora rules escrowMovesOnlyThroughItsPaths and offsetFallsOnlyByCoverageOrNotice."
+    },
+    {
+      "fingerprint": "0f31e73063274ea3",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.coverDeficitOffset(address,uint256,address,uint256)",
+      "reason": "Every entry point that reaches these calls (slash, settle, coverDeficitOffsetFromEscrow and the COVERAGE_MANAGER_ROLE cover functions) is nonReentrant (ReentrancyGuardTransient), and the calls go to the Hub and the stake token governance configured. The writes after them record what those calls returned (shares burned, deficit covered, amount slashed). Covered by test_slash, test_settleTakesTheOffsetFromEscrowThenSlashesTheRest, test_slashOfSupplySharesRedeemsAndSettlesInTheSameCall, test_coverPendingDeficit and the AvanaUmbrella Certora rules escrowMovesOnlyThroughItsPaths and offsetFallsOnlyByCoverageOrNotice."
+    },
+    {
+      "fingerprint": "cf426e5793b0be9d",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.coverPendingDeficit(address,uint256,address,uint256)",
+      "reason": "Every entry point that reaches these calls (slash, settle, coverDeficitOffsetFromEscrow and the COVERAGE_MANAGER_ROLE cover functions) is nonReentrant (ReentrancyGuardTransient), and the calls go to the Hub and the stake token governance configured. The writes after them record what those calls returned (shares burned, deficit covered, amount slashed). Covered by test_slash, test_settleTakesTheOffsetFromEscrowThenSlashesTheRest, test_slashOfSupplySharesRedeemsAndSettlesInTheSameCall, test_coverPendingDeficit and the AvanaUmbrella Certora rules escrowMovesOnlyThroughItsPaths and offsetFallsOnlyByCoverageOrNotice."
+    },
+    {
+      "fingerprint": "a8ff5706c43e2e9a",
+      "check": "reentrancy-no-eth",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._coverOffsetFromEscrow(address,uint256,address,uint256)",
+      "reason": "Every entry point that reaches these calls (slash, settle, coverDeficitOffsetFromEscrow and the COVERAGE_MANAGER_ROLE cover functions) is nonReentrant (ReentrancyGuardTransient), and the calls go to the Hub and the stake token governance configured. The writes after them record what those calls returned (shares burned, deficit covered, amount slashed). Covered by test_slash, test_settleTakesTheOffsetFromEscrowThenSlashesTheRest, test_slashOfSupplySharesRedeemsAndSettlesInTheSameCall, test_coverPendingDeficit and the AvanaUmbrella Certora rules escrowMovesOnlyThroughItsPaths and offsetFallsOnlyByCoverageOrNotice."
+    },
+    {
+      "fingerprint": "3d613554f8b43a4f",
+      "check": "uninitialized-local",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.getTotalSlashableDeficit(address,uint256)",
+      "reason": "A sum or a value set on every branch before it is read: the totals start at zero on purpose, and `realSlashed` is set by the slash on both branches (the quiet branch returns early if the slash reverts). Covered by test_getTotalsAcrossSpokes, test_getTotalsSkipDeactivatedSpokes, test_slash and test_settleWithoutWorkReturnsZeros."
+    },
+    {
+      "fingerprint": "cfc1a2c3a7353473",
+      "check": "uninitialized-local",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.getTotalPendingDeficit(address,uint256)",
+      "reason": "A sum or a value set on every branch before it is read: the totals start at zero on purpose, and `realSlashed` is set by the slash on both branches (the quiet branch returns early if the slash reverts). Covered by test_getTotalsAcrossSpokes, test_getTotalsSkipDeactivatedSpokes, test_slash and test_settleWithoutWorkReturnsZeros."
+    },
+    {
+      "fingerprint": "360f64ace2d63d6e",
+      "check": "uninitialized-local",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._slash(address,uint256,address,bool)",
+      "reason": "A sum or a value set on every branch before it is read: the totals start at zero on purpose, and `realSlashed` is set by the slash on both branches (the quiet branch returns early if the slash reverts). Covered by test_getTotalsAcrossSpokes, test_getTotalsSkipDeactivatedSpokes, test_slash and test_settleWithoutWorkReturnsZeros."
+    },
+    {
+      "fingerprint": "11e5ab96b175067e",
+      "check": "unused-return",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._createStakeToken(IUmbrellaStkManager.StakeTokenSetup)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "2def2a7295132d9d",
+      "check": "unused-return",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addSlashedFunds(address,uint256,IUmbrellaConfigurationV4.StakeKind,address,uint256,uint256,address)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "1fdd8e70de215256",
+      "check": "unused-return",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._updateSlashingConfig(IUmbrellaConfigurationV4.SlashingConfigUpdate)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "0ce55468761105af",
+      "check": "unused-return",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addPayment(address,uint256,uint256)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "ae21108d9b11d733",
+      "check": "unused-return",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addFunding(address,uint256,uint256)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "31c13e84c788b0dc",
+      "check": "unused-return",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._addCoveredSpoke(IUmbrellaConfigurationV4.SpokeCoverage)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "d7607fd2c486c983",
+      "check": "unused-return",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._hasStakers(IUmbrellaConfigurationV4.AssetData)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "bc8ed43b0320b8b8",
+      "check": "unused-return",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._coverDeficitFromCaller(address,uint256,address,uint256,uint256)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "4cb52f5b3666ac8e",
+      "check": "unused-return",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._settleSlashed(address,uint256,address,IUmbrellaConfigurationV4.StakeKind,address,uint256,uint256)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "371fa812a4c9eee7",
+      "check": "unused-return",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.tokenForDeficitCoverage(address,uint256)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "cd3269b207b7ae29",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._createStakeToken(IUmbrellaStkManager.StakeTokenSetup)",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "32ee2f6c104922e8",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._updateSlashingConfig(IUmbrellaConfigurationV4.SlashingConfigUpdate)",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "0d5f67efee0daccc",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._getStakeNameAndSymbol(address,string)",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "fb0991d0dd500983",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._addCoveredSpoke(IUmbrellaConfigurationV4.SpokeCoverage)",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "3ad5e6f8a81fab7b",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._getSpokeDeficit(address,uint256,address)",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "4e2792897dcf0be8",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.setCooldownStk(IUmbrellaStkManager.CooldownConfig[])",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "7923ef5e0e9c1969",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._hasStakers(IUmbrellaConfigurationV4.AssetData)",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "b0d9ffcf68064f72",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.setUnstakeWindowStk(IUmbrellaStkManager.UnstakeWindowConfig[])",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "f4f6c2d5e73435e8",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._stakeKind(address,address,uint256,address)",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "69c7f64a4d6f0519",
+      "check": "calls-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._predictStakeTokenAddress(IUmbrellaStkManager.StakeTokenSetup)",
+      "reason": "Bounded loop: governance's own batches (DEFAULT_ADMIN_ROLE setters, stake token creation and window updates) or the covered Spokes and configured stakes of one hub asset, sets governance bounds; a failed call reverts the whole call, as intended. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_addCoveredSpokes, test_getTotalsAcrossSpokes and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "6539f1b7461600b7",
+      "check": "reentrancy-benign",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.fundDeficitOffset(address,uint256,uint256)",
+      "reason": "nonReentrant; the escrow records the Hub shares the funding just minted, known only after the call. Covered by test_offsetIncreaseMustFitTheEscrow, test_strandedFundsNeverIncludeTheEscrow and the AvanaUmbrella Certora rule escrowMovesOnlyThroughItsPaths."
+    },
+    {
+      "fingerprint": "be30bdc7d8b7b094",
+      "check": "reentrancy-events",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._createStakeToken(IUmbrellaStkManager.StakeTokenSetup)",
+      "reason": "DEFAULT_ADMIN_ROLE only: the calls before the event are to the TransparentProxyFactory governance set and the stake token it just created, and the event reports that token. Covered by test_setup."
+    },
+    {
+      "fingerprint": "52787e50c3da8d7a",
+      "check": "timestamp",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._getSlashableSpokeDeficit(IUmbrellaConfigurationV4.SpokeData,address,uint256,address)",
+      "reason": "block.timestamp is compared only with notice periods of days (COVERAGE_NOTICE): a validator's few seconds of skew cannot shorten one in practice. Covered by test_offsetReductionWaitsForTheNoticeAndCanBeCancelled, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded and test_newSpokeIsNotSlashableUntilTheNoticeEnds, and the Certora rules reductionWaitsForTheNotice and withdrawalWaitsForTheNotice."
+    },
+    {
+      "fingerprint": "019cc43a39c0d213",
+      "check": "timestamp",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.executeOffsetWithdrawal(address,uint256)",
+      "reason": "block.timestamp is compared only with notice periods of days (COVERAGE_NOTICE): a validator's few seconds of skew cannot shorten one in practice. Covered by test_offsetReductionWaitsForTheNoticeAndCanBeCancelled, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded and test_newSpokeIsNotSlashableUntilTheNoticeEnds, and the Certora rules reductionWaitsForTheNotice and withdrawalWaitsForTheNotice."
+    },
+    {
+      "fingerprint": "82b68bd20d51deca",
+      "check": "timestamp",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.executeDeficitOffsetReduction(address,uint256,address)",
+      "reason": "block.timestamp is compared only with notice periods of days (COVERAGE_NOTICE): a validator's few seconds of skew cannot shorten one in practice. Covered by test_offsetReductionWaitsForTheNoticeAndCanBeCancelled, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded and test_newSpokeIsNotSlashableUntilTheNoticeEnds, and the Certora rules reductionWaitsForTheNotice and withdrawalWaitsForTheNotice."
+    },
+    {
+      "fingerprint": "2db873260acf7648",
+      "check": "assembly",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._getCoveredSpokes(IUmbrellaConfigurationV4.AssetData)",
+      "reason": "The ERC-7201 storage pointer of each namespace (one `$.slot :=` of a constant that script/storage-layout.js checks against erc7201(id)), and one reviewed memory write shrinking an array to its length. Covered by the storage-layout snapshot check (.github/security/storage-layout/AvanaUmbrella.json) and test_getTotalsSkipDeactivatedSpokes."
+    },
+    {
+      "fingerprint": "1dcfe3d477cbd230",
+      "check": "assembly",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._getUmbrellaConfigurationV4Storage()",
+      "reason": "The ERC-7201 storage pointer of each namespace (one `$.slot :=` of a constant that script/storage-layout.js checks against erc7201(id)), and one reviewed memory write shrinking an array to its length. Covered by the storage-layout snapshot check (.github/security/storage-layout/AvanaUmbrella.json) and test_getTotalsSkipDeactivatedSpokes."
+    },
+    {
+      "fingerprint": "b0e131a6d378eb59",
+      "check": "assembly",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._getUmbrellaStkManagerStorage()",
+      "reason": "The ERC-7201 storage pointer of each namespace (one `$.slot :=` of a constant that script/storage-layout.js checks against erc7201(id)), and one reviewed memory write shrinking an array to its length. Covered by the storage-layout snapshot check (.github/security/storage-layout/AvanaUmbrella.json) and test_getTotalsSkipDeactivatedSpokes."
+    },
+    {
+      "fingerprint": "2657425e3d05139e",
+      "check": "assembly",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._avana()",
+      "reason": "The ERC-7201 storage pointer of each namespace (one `$.slot :=` of a constant that script/storage-layout.js checks against erc7201(id)), and one reviewed memory write shrinking an array to its length. Covered by the storage-layout snapshot check (.github/security/storage-layout/AvanaUmbrella.json) and test_getTotalsSkipDeactivatedSpokes."
+    },
+    {
+      "fingerprint": "def5af87ce9385c3",
+      "check": "dead-code",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.__UmbrellaConfigurationV4_init(address)",
+      "reason": "Used by AvanaUmbrella (initialize calls the init functions; setDeficitOffset, _slash and coverPendingDeficit call the helpers). AvanaUmbrella compiles under its own via-IR profile, so Slither reads the abstract bases in a compilation unit where nothing derives from them. Covered by test_setup, test_setDeficitOffsetNotSetup, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "f9e6a10050fb3d25",
+      "check": "dead-code",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init(address)",
+      "reason": "Used by AvanaUmbrella (initialize calls the init functions; setDeficitOffset, _slash and coverPendingDeficit call the helpers). AvanaUmbrella compiles under its own via-IR profile, so Slither reads the abstract bases in a compilation unit where nothing derives from them. Covered by test_setup, test_setDeficitOffsetNotSetup, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "b7c8800603e6f1a0",
+      "check": "dead-code",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._getAssetSlashingConfigsCount(address,uint256)",
+      "reason": "Used by AvanaUmbrella (initialize calls the init functions; setDeficitOffset, _slash and coverPendingDeficit call the helpers). AvanaUmbrella compiles under its own via-IR profile, so Slither reads the abstract bases in a compilation unit where nothing derives from them. Covered by test_setup, test_setDeficitOffsetNotSetup, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "8f8b629703c63de5",
+      "check": "dead-code",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._setPendingDeficit(address,uint256,address,uint256)",
+      "reason": "Used by AvanaUmbrella (initialize calls the init functions; setDeficitOffset, _slash and coverPendingDeficit call the helpers). AvanaUmbrella compiles under its own via-IR profile, so Slither reads the abstract bases in a compilation unit where nothing derives from them. Covered by test_setup, test_setDeficitOffsetNotSetup, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "73df0f760cb6bb61",
+      "check": "dead-code",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._getStakeKind(address)",
+      "reason": "Used by AvanaUmbrella (initialize calls the init functions; setDeficitOffset, _slash and coverPendingDeficit call the helpers). AvanaUmbrella compiles under its own via-IR profile, so Slither reads the abstract bases in a compilation unit where nothing derives from them. Covered by test_setup, test_setDeficitOffsetNotSetup, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "37b881ab5f52b07e",
+      "check": "dead-code",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.__UmbrellaStkManager_init(address,address,address)",
+      "reason": "Used by AvanaUmbrella (initialize calls the init functions; setDeficitOffset, _slash and coverPendingDeficit call the helpers). AvanaUmbrella compiles under its own via-IR profile, so Slither reads the abstract bases in a compilation unit where nothing derives from them. Covered by test_setup, test_setDeficitOffsetNotSetup, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "73e609e85a81c668",
+      "check": "unimplemented-functions",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaBase._isUmbrellaStkToken(address)",
+      "reason": "Abstract bases of AvanaUmbrella, which implements the missing functions through its other base (UmbrellaStkManager._isUmbrellaStkToken, UmbrellaConfigurationV4.SLASHED_FUNDS_RECIPIENT); only AvanaUmbrella is deployed. Covered by test_updateSlashingConfigsInvalidStake and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "2bf9f26ad45b88de",
+      "check": "unimplemented-functions",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "IUmbrellaConfigurationBase.SLASHED_FUNDS_RECIPIENT()",
+      "reason": "Abstract bases of AvanaUmbrella, which implements the missing functions through its other base (UmbrellaStkManager._isUmbrellaStkToken, UmbrellaConfigurationV4.SLASHED_FUNDS_RECIPIENT); only AvanaUmbrella is deployed. Covered by test_updateSlashingConfigsInvalidStake and test_slashFeeGoesToTheSlashedFundsRecipient."
     }
   ]
 }
