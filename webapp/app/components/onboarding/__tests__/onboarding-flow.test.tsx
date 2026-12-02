@@ -1,175 +1,194 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { NetworkModeId } from "@/app/lib/network-mode/modes"
+import {
+  markEnterTestnetIntent,
+  resetTestnetFundingForTests,
+  testnetFundingState,
+} from "@/app/lib/onboarding/testnet-funding"
 import { OnboardingFlow, type OnboardingGateState } from "../onboarding-flow"
+import { GuestOnboardingFlow } from "../guest-onboarding-flow"
 
-// The onboarding mutations, keyed by the api reference `useMutation` is called with. Each
-// test inspects these spies to assert which advance mutation the flow (auto-)invoked.
-const startAnalysis = vi.fn().mockResolvedValue("eligible")
-const beginAnalysis = vi.fn().mockResolvedValue("analyzing")
-const beginClaim = vi.fn().mockResolvedValue("claimPending")
-const claim = vi.fn().mockResolvedValue({ status: "done", allocatedUsd: 1_000_000 })
-const noop = vi.fn().mockResolvedValue(undefined)
-let walletProfile: { preferences?: { name?: string; dexSources?: string[] } } | null = null
+// The onboarding mutations, keyed by the api reference `useMutation` is called with.
+const calls: string[] = []
+const beginAnalysis = vi.fn(async () => {
+  calls.push("beginAnalysis")
+  return "analyzing"
+})
+const startAnalysis = vi.fn(async () => {
+  calls.push("startAnalysis")
+  return "eligible"
+})
+const claim = vi.fn(async (_args: { wallet: string; useExistingFunds?: boolean }) => {
+  calls.push("finishSetup")
+  return { status: "done", allocatedUsd: 0 }
+})
+const getStarted = vi.fn()
+let mode: NetworkModeId | null = "ethereum-sepolia"
 
 vi.mock("convex/react", () => ({
-  useQuery: () => walletProfile,
   useMutation: (ref: { fn: () => unknown }) => {
-    const name = String(ref?.fn ?? "")
-    if (name.includes("startAnalysis")) return startAnalysis
-    if (name.includes("beginAnalysis")) return beginAnalysis
-    if (name.includes("beginClaim")) return beginClaim
-    if (name.includes("claim")) return claim
-    return noop
+    const name = String(ref?.fn?.() ?? "")
+    if (name === "startAnalysis") return startAnalysis
+    if (name === "beginAnalysis") return beginAnalysis
+    if (name === "claim") return claim
+    return vi.fn()
   },
 }))
-
-// Identify each mutation by a stable stringifiable marker, so the useMutation mock above
-// can route to the right spy (convex's real api objects aren't stringifiable in jsdom).
 vi.mock("@/convex/_generated/api", () => ({
   api: {
     onboarding: {
       beginAnalysis: { fn: () => "beginAnalysis" },
       startAnalysis: { fn: () => "startAnalysis" },
-      startTweet: { fn: () => "startTweet" },
-      confirmTweet: { fn: () => "confirmTweet" },
-      skipTweet: { fn: () => "skipTweet" },
-      beginClaim: { fn: () => "beginClaim" },
       claim: { fn: () => "claim" },
     },
-    wallet: { profiles: { getMine: { fn: () => "getMine" }, savePreferences: { fn: () => "savePreferences" } } },
   },
 }))
-
-vi.mock("@/app/lib/i18n/use-translation", () => ({
-  useTranslation: () => ({ t: (s: string) => s, language: "en" }),
-}))
-
-vi.mock("@/app/components/wallet-control", () => ({
-  WalletControl: () => <div data-testid="wallet-control" />,
-}))
+vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s, language: "en" }) }))
+vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => mode }))
+vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => getStarted }))
+// The balance refreshes after a grant read the chain; they are not under test here.
+vi.mock("@/app/lib/borrow-system/chain-refs", () => ({ refreshBorrowAccountsAfterFunding: vi.fn() }))
+vi.mock("@/app/lib/lend-system/use-chain-lend-positions", () => ({ requestLendPositionsRefresh: vi.fn() }))
+vi.mock("@/app/lib/swap-system/use-convex-wallet-balances", () => ({ refreshWalletBalances: vi.fn() }))
 
 const WALLET = "0xabc0000000000000000000000000000000000001"
+const grant = vi.fn(
+  async () => new Response(JSON.stringify({ wallet: WALLET, grants: [], failed: [] }), { status: 201 }),
+)
 
-function stateWithStep(
-  step: OnboardingGateState["onboardingStep"],
-  config?: Partial<OnboardingGateState["config"]>,
-): OnboardingGateState {
+function stateAt(step: OnboardingGateState["onboardingStep"]): OnboardingGateState {
   return {
     onboardingStep: step,
-    profile: { eligibilityTier: 1 },
-    config: { basket: [], tweetTemplate: "", xHandle: "", resourcesLinks: [], ...config },
-    economy: { status: "open", userCount: 1, userCap: 10, perUserTargetUsd: 1_000_000 },
+    profile: null,
+    config: { basket: [], tweetTemplate: "", xHandle: "", resourcesLinks: [] },
+    economy: { status: "open", userCount: 1, userCap: 10_000, perUserTargetUsd: 1_000_000 },
   }
 }
+
+beforeEach(() => {
+  mode = "ethereum-sepolia"
+  calls.length = 0
+  resetTestnetFundingForTests()
+  sessionStorage.clear()
+  localStorage.clear()
+  vi.stubGlobal("fetch", grant)
+})
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
   vi.unstubAllGlobals()
-  walletProfile = null
 })
 
-describe("OnboardingFlow — stranded loading recovery (issue #83)", () => {
-  it("auto-resumes when reloaded stranded in 'analyzing' (no active task)", async () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateWithStep("analyzing")} />)
-    // The persisted loading step has no client task driving it, so the flow must re-invoke
-    // the advance mutation itself rather than spin forever.
-    await waitFor(() => expect(startAnalysis).toHaveBeenCalledWith({ wallet: WALLET }))
+/** The words the testnet's onboarding must never show (Josue, 2 Dec 2026). */
+const FORBIDDEN = [/claim/i, /allocation/i, /\bseats?\b/i, /share on x/i, /waitlist/i, /\bspot\b/i]
+
+describe("testnet onboarding: one page", () => {
+  it("welcomes the wallet, says the testnet is real, and offers one button", () => {
+    const { container } = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome to the testnet")
+    expect(
+      screen.getByText(/Every action sends a real transaction, paid with test tokens that have no value/),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Lend, Borrow, Loop and Umbrella/)).toBeInTheDocument()
+    expect(screen.getByText("Ethereum Sepolia")).toBeInTheDocument()
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Enter the Sepolia experience"])
+    // No name, language, currency, appearance or DEX question.
+    expect(container.querySelectorAll("input, select, [role='combobox'], [aria-pressed]")).toHaveLength(0)
   })
 
-  it("auto-resumes when reloaded stranded in 'claimPending' (no active task)", async () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateWithStep("claimPending")} />)
-    await waitFor(() => expect(beginClaim).toHaveBeenCalledWith({ wallet: WALLET }))
+  it.each([
+    ["ethereum-sepolia", "Enter the Sepolia experience"],
+    ["base-sepolia", "Enter the Sepolia experience"],
+    ["anvil", "Enter the testnet"],
+    [null, "Enter the testnet"],
+  ] as const)("labels the button for %s", (current, label) => {
+    mode = current
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    expect(screen.getByRole("button", { name: label })).toBeInTheDocument()
   })
 
-  it("always shows a manual continue control on a loading screen (not gated on an error)", () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateWithStep("analyzing")} />)
-    // A recovery affordance is present even though no error has occurred — so a stuck
-    // spinner is never a dead end. (AnimatePresence may keep an exiting copy mounted, so
-    // assert at least one is present rather than exactly one.)
-    expect(screen.getAllByText(/Taking longer than expected/i).length).toBeGreaterThan(0)
+  it("never shows claim, allocation, seats, waitlist or share wording, signed in or not", () => {
+    for (const current of ["ethereum-sepolia", "base-sepolia", "anvil"] as const) {
+      mode = current
+      const signedIn = render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
+      const guest = render(<GuestOnboardingFlow />)
+      for (const text of [signedIn.container.textContent ?? "", guest.container.textContent ?? ""]) {
+        for (const word of FORBIDDEN) expect(text).not.toMatch(word)
+      }
+      cleanup()
+    }
   })
+})
 
-  it("does not offer resume on a non-loading step", () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateWithStep("eligible")} />)
-    expect(screen.queryByText(/Taking longer than expected/i)).not.toBeInTheDocument()
-    expect(startAnalysis).not.toHaveBeenCalled()
-  })
-
-  it("can continue from the allocation screen without a faucet request", async () => {
-    const fetch = vi.fn()
-    vi.stubGlobal("fetch", fetch)
-    render(<OnboardingFlow wallet={WALLET} state={stateWithStep("xConfirmed")} />)
-
-    expect(screen.queryByText("Leverage loops")).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Continue with my wallet" }))
+describe("testnet onboarding: one click", () => {
+  it("finishes a new wallet's setup and asks the faucet for every network, with no chain named", async () => {
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
 
     await waitFor(() => expect(claim).toHaveBeenCalledWith({ wallet: WALLET, useExistingFunds: true }))
-    expect(fetch).not.toHaveBeenCalled()
+    expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
+    expect(grant).toHaveBeenCalledWith("/api/faucet/grant", expect.objectContaining({ method: "POST", body: "{}" }))
+    await waitFor(() => expect(testnetFundingState()).toEqual({ status: "funded", wallet: WALLET }))
+  })
+
+  it("skips the setup steps the wallet already passed", async () => {
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
+    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
+    expect(calls).toEqual(["finishSetup"])
+  })
+
+  it("shows an error and Retry when the setup does not finish, and Retry tries again", async () => {
+    claim.mockRejectedValueOnce(new Error("Convex unavailable"))
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
+    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong.")
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull())
+  })
+
+  it("treats a setup that did not reach done as a failure", async () => {
+    claim.mockResolvedValueOnce({ status: "waitlisted", allocatedUsd: 0 })
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
+    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+  })
+
+  it("enters at once after sign-in when the click was made before it, once", async () => {
+    markEnterTestnetIntent()
+    const first = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
+    first.unmount()
+
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    await act(async () => undefined)
+    expect(claim).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not enter by itself on a plain visit", async () => {
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    await act(async () => undefined)
+    expect(claim).not.toHaveBeenCalled()
+    expect(grant).not.toHaveBeenCalled()
+  })
+
+  it("resumes a click that a reload interrupted", async () => {
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("analyzing")} />)
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
+    expect(calls).toEqual(["startAnalysis", "finishSetup"])
   })
 })
 
-describe("OnboardingFlow — Convex config drives the UI (issue #139)", () => {
-  it("renders the Convex tweetTemplate in the share sub-flow and its X intent href", () => {
-    render(
-      <OnboardingFlow
-        wallet={WALLET}
-        state={stateWithStep("xPending", { tweetTemplate: "Practicing DeFi on Avana", xHandle: "AvanaFinance" })}
-      />,
-    )
-    // The fetched template (not the hardcoded launch copy) is what the user sees + posts.
-    expect(screen.getByText(/Practicing DeFi on Avana/)).toBeInTheDocument()
-    expect(screen.getByText(/@AvanaFinance/)).toBeInTheDocument()
-    const openX = screen.getByRole("link", { name: /Open X/i }) as HTMLAnchorElement
-    expect(decodeURIComponent(openX.href)).toContain("Practicing DeFi on Avana")
-    expect(decodeURIComponent(openX.href)).toContain("@AvanaFinance")
-  })
-
-  it("falls back to the launch copy when the config carries no tweetTemplate", () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateWithStep("xPending")} />)
-    expect(screen.getByText(/Just claimed my spot at Avana/)).toBeInTheDocument()
-  })
-})
-
-describe("OnboardingFlow — personalize + liquidity-source steps", () => {
-  it("runs personalize → liquidity → funding, capping the name and saving DEX sources", async () => {
-    render(<OnboardingFlow wallet={WALLET} state={stateWithStep("wallet")} />)
-
-    // A fresh wallet lands on the personalize step first (not the funding card).
-    expect(screen.getByText(/Now let's make Avana yours/i)).toBeInTheDocument()
-    const nameInput = screen.getByPlaceholderText(/Your name/i)
-    expect(nameInput).toHaveAttribute("maxLength", "10")
-    expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled()
-    fireEvent.change(nameInput, { target: { value: "ElizabethAlexandra" } })
-    expect(screen.getByRole("button", { name: /^Continue$/i })).toBeEnabled()
-    fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }))
-
-    // The save is capped at 10 chars regardless of the raw input length.
-    await waitFor(() =>
-      expect(noop).toHaveBeenCalledWith(
-        expect.objectContaining({ preferences: expect.objectContaining({ name: "ElizabethA" }) }),
-      ),
-    )
-
-    // Advances to the liquidity-source multi-select.
-    await screen.findByText(/Which DEXs do you use the most/i)
-    fireEvent.click(screen.getByRole("button", { name: /Uniswap/i }))
-    fireEvent.click(screen.getByRole("button", { name: /^Continue$/i }))
-
-    await waitFor(() =>
-      expect(noop).toHaveBeenCalledWith(expect.objectContaining({ preferences: { dexSources: ["uniswap"] } })),
-    )
-
-    // Then the original funding card.
-    await screen.findByText(/Let's fund your wallet/i)
-  })
-
-  it("skips both steps for a wallet that has already saved preferences", () => {
-    const state = stateWithStep("wallet")
-    walletProfile = { preferences: { name: "Sam", dexSources: ["uniswap"] } }
-    render(<OnboardingFlow wallet={WALLET} state={state} />)
-
-    expect(screen.getByText(/Let's fund your wallet/i)).toBeInTheDocument()
-    expect(screen.queryByText(/make Avana yours/i)).not.toBeInTheDocument()
+describe("testnet onboarding before sign-in", () => {
+  it("opens the wallet's connect and sign-in and remembers the click", () => {
+    render(<GuestOnboardingFlow />)
+    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    expect(getStarted).toHaveBeenCalledTimes(1)
+    expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()
+    expect(grant).not.toHaveBeenCalled()
   })
 })

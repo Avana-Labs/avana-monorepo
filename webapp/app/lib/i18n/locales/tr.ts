@@ -2236,6 +2236,20 @@ const dict: TranslationDictionary = {
   "Positions": "Pozisyonlar",
   "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
     "{name} ({symbol}), Avana'da bir yatırma piyasasıdır. Yatıranlar borç alanların ödediği faizi kazanır ve oran, varlığın ne kadarının borç alındığına göre değişir.",
+  "Welcome to the testnet": "Testnet'e hoş geldiniz",
+  "This is a real testnet. Every action sends a real transaction, paid with test tokens that have no value.": "Bu gerçek bir testnet. Her eylem, değeri olmayan test tokenlarıyla ödenen gerçek bir işlem gönderir.",
+  "You get the full Avana experience: Lend, Borrow, Loop and Umbrella.": "Avana'nın tamamını deneyimlersin: Borç ver, Borçlan, Loop ve Umbrella.",
+  "Enter the Sepolia experience": "Sepolia deneyimine gir",
+  "Enter the testnet": "Testnet'e gir",
+  "Test tokens, gas and LP positions arrive in your wallet in the background.": "Test tokenları, gas ve LP pozisyonları arka planda cüzdanına gelir.",
+  "Sending test funds to your wallet…": "Test fonları cüzdanına gönderiliyor…",
+  "Your test funds are in your wallet.": "Test fonların cüzdanında.",
+  "Test funds could not be sent.": "Test fonları gönderilemedi.",
+  "This network has no faucet yet.": "Bu ağda henüz faucet yok.",
+  "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia'da gerçek testnet'i dene",
+  "You've spent some time in Sandbox.": "Sandbox'ta biraz zaman geçirdin.",
+  "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "Ethereum Sepolia'da gerçek testnet'i dene: her eylem gerçek bir işlemdir.",
+  "Enter the real experience": "Gerçek deneyime gir",
 }
 
 export default dict

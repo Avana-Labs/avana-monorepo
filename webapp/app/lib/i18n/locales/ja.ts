@@ -2263,6 +2263,20 @@ const dict: TranslationDictionary = {
   "Positions": "ポジション",
   "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
     "{name}（{symbol}）は Avana の預け入れマーケットです。預け入れた人は借り手が支払う利息を受け取り、金利は資産がどれだけ借りられているかで決まります。",
+  "Welcome to the testnet": "テストネットへようこそ",
+  "This is a real testnet. Every action sends a real transaction, paid with test tokens that have no value.": "これは本物のテストネットです。すべての操作で実際のトランザクションが送信され、価値のないテスト用トークンで支払われます。",
+  "You get the full Avana experience: Lend, Borrow, Loop and Umbrella.": "Avana のすべてを体験できます：貸す、借りる、Loop、Umbrella。",
+  "Enter the Sepolia experience": "Sepolia を体験する",
+  "Enter the testnet": "テストネットに入る",
+  "Test tokens, gas and LP positions arrive in your wallet in the background.": "テスト用トークン、ガス、LP ポジションはバックグラウンドでウォレットに届きます。",
+  "Sending test funds to your wallet…": "テスト用資金をウォレットに送信しています…",
+  "Your test funds are in your wallet.": "テスト用資金がウォレットに届きました。",
+  "Test funds could not be sent.": "テスト用資金を送信できませんでした。",
+  "This network has no faucet yet.": "このネットワークにはまだフォーセットがありません。",
+  "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia で本物のテストネットを試す",
+  "You've spent some time in Sandbox.": "サンドボックスでしばらく過ごしましたね。",
+  "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "Ethereum Sepolia で本物のテストネットを試しましょう。すべての操作が実際のトランザクションです。",
+  "Enter the real experience": "本物の体験へ",
 }
 
 export default dict

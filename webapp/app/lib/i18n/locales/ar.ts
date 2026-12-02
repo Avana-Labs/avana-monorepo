@@ -2204,6 +2204,20 @@ const dict: TranslationDictionary = {
   "Positions": "المراكز",
   "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
     "{name} ({symbol}) سوق إيداع على Avana. يحصل المودعون على فائدة يدفعها المقترضون، ويتبع المعدل حجم ما يُقترض من الأصل.",
+  "Welcome to the testnet": "مرحباً بك في الشبكة التجريبية",
+  "This is a real testnet. Every action sends a real transaction, paid with test tokens that have no value.": "هذه شبكة تجريبية حقيقية. كل إجراء يرسل معاملة حقيقية، تُدفع برموز تجريبية ليس لها أي قيمة.",
+  "You get the full Avana experience: Lend, Borrow, Loop and Umbrella.": "تحصل على تجربة Avana الكاملة: إقراض، اقتراض، Loop وUmbrella.",
+  "Enter the Sepolia experience": "ادخل تجربة Sepolia",
+  "Enter the testnet": "ادخل الشبكة التجريبية",
+  "Test tokens, gas and LP positions arrive in your wallet in the background.": "تصل الرموز التجريبية والغاز ومراكز LP إلى محفظتك في الخلفية.",
+  "Sending test funds to your wallet…": "جارٍ إرسال الأموال التجريبية إلى محفظتك…",
+  "Your test funds are in your wallet.": "أموالك التجريبية في محفظتك.",
+  "Test funds could not be sent.": "تعذّر إرسال الأموال التجريبية.",
+  "This network has no faucet yet.": "لا يوجد صنبور على هذه الشبكة بعد.",
+  "Try the real testnet on Ethereum Sepolia": "جرّب الشبكة التجريبية الحقيقية على Ethereum Sepolia",
+  "You've spent some time in Sandbox.": "لقد قضيت بعض الوقت في بيئة التجربة.",
+  "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "جرّب الشبكة التجريبية الحقيقية على Ethereum Sepolia: كل إجراء هو معاملة حقيقية.",
+  "Enter the real experience": "ادخل التجربة الحقيقية",
 }
 
 export default dict

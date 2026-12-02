@@ -2238,6 +2238,20 @@ const dict: TranslationDictionary = {
   "Referral": "Referral",
   "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
     "{name} ({symbol}) adalah pasar setoran di Avana. Penyetor mendapat bunga yang dibayar peminjam, dan sukunya mengikuti seberapa banyak aset yang dipinjam.",
+  "Welcome to the testnet": "Selamat datang di testnet",
+  "This is a real testnet. Every action sends a real transaction, paid with test tokens that have no value.": "Ini adalah testnet sungguhan. Setiap tindakan mengirim transaksi sungguhan, dibayar dengan token uji yang tidak bernilai.",
+  "You get the full Avana experience: Lend, Borrow, Loop and Umbrella.": "Anda mendapatkan pengalaman Avana yang lengkap: Pinjamkan, Pinjam, Loop, dan Umbrella.",
+  "Enter the Sepolia experience": "Masuk ke pengalaman Sepolia",
+  "Enter the testnet": "Masuk ke testnet",
+  "Test tokens, gas and LP positions arrive in your wallet in the background.": "Token uji, gas, dan posisi LP masuk ke wallet Anda di latar belakang.",
+  "Sending test funds to your wallet…": "Mengirim dana uji ke wallet Anda…",
+  "Your test funds are in your wallet.": "Dana uji Anda sudah ada di wallet Anda.",
+  "Test funds could not be sent.": "Dana uji tidak dapat dikirim.",
+  "This network has no faucet yet.": "Jaringan ini belum memiliki faucet.",
+  "Try the real testnet on Ethereum Sepolia": "Coba testnet sungguhan di Ethereum Sepolia",
+  "You've spent some time in Sandbox.": "Anda sudah menghabiskan waktu di Sandbox.",
+  "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "Coba testnet sungguhan di Ethereum Sepolia: setiap tindakan adalah transaksi sungguhan.",
+  "Enter the real experience": "Masuk ke pengalaman sungguhan",
 }
 
 export default dict

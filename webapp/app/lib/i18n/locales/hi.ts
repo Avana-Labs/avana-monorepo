@@ -2228,6 +2228,20 @@ const dict: TranslationDictionary = {
   "Positions": "पोज़िशन",
   "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
     "{name} ({symbol}) Avana पर एक डिपॉज़िट मार्केट है। जमाकर्ता उधारकर्ताओं द्वारा चुकाया गया ब्याज कमाते हैं, और दर इस पर निर्भर करती है कि एसेट का कितना हिस्सा उधार लिया गया है।",
+  "Welcome to the testnet": "टेस्टनेट में आपका स्वागत है",
+  "This is a real testnet. Every action sends a real transaction, paid with test tokens that have no value.": "यह एक असली टेस्टनेट है। हर कार्रवाई एक असली लेन-देन भेजती है, जिसका भुगतान बिना मूल्य वाले टेस्ट टोकन से होता है।",
+  "You get the full Avana experience: Lend, Borrow, Loop and Umbrella.": "आपको पूरा Avana अनुभव मिलता है: उधार दें, उधार लें, Loop और Umbrella।",
+  "Enter the Sepolia experience": "Sepolia अनुभव में प्रवेश करें",
+  "Enter the testnet": "टेस्टनेट में प्रवेश करें",
+  "Test tokens, gas and LP positions arrive in your wallet in the background.": "टेस्ट टोकन, गैस और LP पोज़िशन बैकग्राउंड में आपके वॉलेट में आ जाती हैं।",
+  "Sending test funds to your wallet…": "आपके वॉलेट में टेस्ट फ़ंड भेजे जा रहे हैं…",
+  "Your test funds are in your wallet.": "आपके टेस्ट फ़ंड आपके वॉलेट में हैं।",
+  "Test funds could not be sent.": "टेस्ट फ़ंड नहीं भेजे जा सके।",
+  "This network has no faucet yet.": "इस नेटवर्क पर अभी कोई फ़ॉसेट नहीं है।",
+  "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia पर असली टेस्टनेट आज़माएँ",
+  "You've spent some time in Sandbox.": "आपने सैंडबॉक्स में कुछ समय बिताया है।",
+  "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "Ethereum Sepolia पर असली टेस्टनेट आज़माएँ: हर कार्रवाई एक असली लेन-देन है।",
+  "Enter the real experience": "असली अनुभव में प्रवेश करें",
 }
 
 export default dict

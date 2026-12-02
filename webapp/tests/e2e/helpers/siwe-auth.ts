@@ -74,14 +74,10 @@ export async function signInLocalWallet(page: Page) {
   return account.address.toLowerCase()
 }
 
-/** Complete the normal onboarding flow using the existing-wallet option. */
+/** Enter the testnet from its one onboarding page; the faucet, where one runs, funds the wallet in the background. */
 export async function onboardLocalWallet(page: Page) {
   await signInLocalWallet(page)
   await page.goto("/dashboard", { waitUntil: "domcontentloaded" })
-  await page.locator("#onboarding-name").fill("Browser QA", { timeout: 30_000 })
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  await page.getByRole("button", { name: "Continue", exact: true }).click()
-  await page.getByRole("button", { name: "Fund my wallet", exact: true }).click()
-  await page.getByRole("button", { name: "Continue with my wallet", exact: true }).click({ timeout: 20_000 })
+  await page.getByRole("button", { name: /^Enter the (testnet|Sepolia experience)$/ }).click({ timeout: 30_000 })
   await expect(page.getByRole("tab", { name: "Wallet", exact: true })).toBeVisible({ timeout: 30_000 })
 }

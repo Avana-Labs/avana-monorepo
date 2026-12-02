@@ -7,6 +7,7 @@ import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
 import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
+import { TestnetFundingToast } from "@/app/components/onboarding/testnet-funding-toast"
 import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
 import { useNetworkMode, useNetworkModeGeneration, useNetworkSwitch } from "@/app/lib/network-mode/client"
 
@@ -57,6 +58,8 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       </div>
       {/* Desktop only, fixed: the wrapper's lg:pb-8 keeps the last row of every page above it. */}
       <DesktopFooter />
+      {/* Outside the page tree, so it outlives the onboarding page and a network switch. */}
+      <TestnetFundingToast />
     </div>
   )
 }

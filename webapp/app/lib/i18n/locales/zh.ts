@@ -2249,6 +2249,20 @@ const dict: TranslationDictionary = {
 
   "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.":
     "{name}（{symbol}）是 Avana 上的存款市场。存款人赚取借款人支付的利息，利率随该资产被借出的比例变化。",
+  "Welcome to the testnet": "欢迎来到测试网",
+  "This is a real testnet. Every action sends a real transaction, paid with test tokens that have no value.": "这是一个真实的测试网。每个操作都会发送一笔真实交易，使用没有价值的测试代币支付。",
+  "You get the full Avana experience: Lend, Borrow, Loop and Umbrella.": "你可以体验完整的 Avana：出借、借款、Loop 和 Umbrella。",
+  "Enter the Sepolia experience": "进入 Sepolia 体验",
+  "Enter the testnet": "进入测试网",
+  "Test tokens, gas and LP positions arrive in your wallet in the background.": "测试代币、Gas 和 LP 头寸会在后台发送到你的钱包。",
+  "Sending test funds to your wallet…": "正在向你的钱包发送测试资金…",
+  "Your test funds are in your wallet.": "测试资金已到你的钱包。",
+  "Test funds could not be sent.": "无法发送测试资金。",
+  "This network has no faucet yet.": "此网络暂无水龙头。",
+  "Try the real testnet on Ethereum Sepolia": "在 Ethereum Sepolia 上体验真实测试网",
+  "You've spent some time in Sandbox.": "你已经在沙盒中体验了一段时间。",
+  "Try the real testnet on Ethereum Sepolia: every action is a real transaction.": "在 Ethereum Sepolia 上体验真实测试网：每个操作都是一笔真实交易。",
+  "Enter the real experience": "进入真实体验",
 }
 
 export default dict
