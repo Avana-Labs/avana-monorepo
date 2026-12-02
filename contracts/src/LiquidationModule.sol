@@ -110,9 +110,10 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
             (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, r.seized, emptied, false);
             _unwind(steps, r);
         }
-        // `deficitUnits` is set whenever `deficit` is.
+        // A deficit's remainder goes to the fee recipient only, never to the liquidator: without one, or when it
+        // refuses the tokens, the liquidity stays pledged to the borrower. `deficitUnits` is set whenever `deficit` is.
         // forge-lint: disable-next-line(uninitialized-local)
-        if (deficit) _payRemainder(p, m, r, recipient, deficitUnits);
+        if (deficit && recipient != address(0)) _payRemainder(p, m, r, recipient, deficitUnits);
         AaveConfigLogic.checkBacking(LP_VAULT, p.marketId, m.vaultToken);
         _settleRemintEntitlement(p.account, p.marketId, m.vaultToken, r.creditUnwound, r.seized, true);
         _payout(p, r, recipient);
@@ -362,30 +363,30 @@ contract LiquidationModule is ILiquidationModule, ReentrancyGuardTransient {
         uint256 units
     ) internal {
         (UnwindStep[] memory steps,) = _plan(p.account, p.marketId, m, units, true, true);
-        ILPVault vault = ILPVault(LP_VAULT);
         uint256 credit;
         uint256 amount0;
         uint256 amount1;
         for (uint256 i; i < steps.length; ++i) {
-            // forge-lint: disable-start(calls-loop, unused-return)
-            (, uint128 removed, uint256 a0, uint256 a1) =
-                vault.unwind(steps[i].positionKey, steps[i].credit, 0, 0, address(this));
-            // forge-lint: disable-end(calls-loop, unused-return)
-            // Sums starting at zero.
-            // forge-lint: disable-start(uninitialized-local)
-            credit += removed;
-            amount0 += a0;
-            amount1 += a1;
-            // forge-lint: disable-end(uninitialized-local)
+            // Each step pays the recipient directly. A recipient that refuses the tokens reverts that step's unwind,
+            // which leaves its liquidity pledged, and ends the cover there: the rest stays with the borrower, and
+            // nothing ever reaches the liquidator.
+            // forge-lint: disable-start(calls-loop, unused-return, uninitialized-local)
+            try ILPVault(LP_VAULT).unwind(steps[i].positionKey, steps[i].credit, 0, 0, recipient) returns (
+                uint128, uint128 removed, uint256 a0, uint256 a1
+            ) {
+                credit += removed;
+                amount0 += a0;
+                amount1 += a1;
+            } catch {
+                break;
+            }
+            // forge-lint: disable-end(calls-loop, unused-return, uninitialized-local)
         }
         if (credit == 0) return;
         r.creditUnwound += credit;
-        address to = recipient == address(0) ? p.receiver : recipient;
-        ILPVault.Market memory pool = vault.getMarket(p.marketId);
-        if (!_trySend(pool.token0, recipient, amount0)) _send(pool.token0, p.receiver, amount0);
-        if (!_trySend(pool.token1, recipient, amount1)) _send(pool.token1, p.receiver, amount1);
+        // nonReentrant holds the lock across the calls before this event.
         // forge-lint: disable-next-line(reentrancy-events)
-        emit RemainderPaid(p.account, p.marketId, to, credit, amount0, amount1);
+        emit RemainderPaid(p.account, p.marketId, recipient, credit, amount0, amount1);
     }
 
     /// @dev Unwinds each step to this module; the sums land in `r.amount0` and `r.amount1` before the fee split.

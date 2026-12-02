@@ -208,8 +208,10 @@ interface ILPVault {
     ) external returns (uint128 credit);
 
     /// @notice Unwinds the liquidity worth `credit` of a position, both tokens to `recipient`. Liquidation only.
-    /// @dev Removes `ceil(credit · liquidity / recordCredit)` liquidity, capped at the record's, and lowers the
-    /// record's credit in proportion, so the credit removed is at least `credit` when the cap does not apply.
+    /// @dev Removes all the liquidity once `credit` reaches the record's credit. Otherwise removes
+    /// `floor(credit · liquidity / recordCredit)` liquidity, less what keeps the floor credit of the liquidity left
+    /// above `recordCredit − credit`, so the credit removed is at most `credit`; a rounding gap comes out of the
+    /// payout, never the market's backing. Less than one liquidity unit's worth returns zeros and changes nothing.
     /// @param positionKey The pledged position.
     /// @param credit Credit to unwind.
     /// @param amount0Min Least token0 to receive.

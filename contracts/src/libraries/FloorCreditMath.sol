@@ -50,6 +50,9 @@ library FloorCreditMath {
         uint128 liquidity
     ) internal pure returns (uint128) {
         if (bandLower > tickLower || tickLower >= tickUpper || tickUpper > bandUpper) {
+            // LPVault's unwind calls this in a loop over one record's liquidity; a record outside its band fails the
+            // whole unwind, as intended.
+            // forge-lint: disable-next-line(require-revert-in-loop)
             revert NotInsideBand(tickLower, tickUpper, bandLower, bandUpper);
         }
         uint160 sqrtLower = ClTickMath.getSqrtPriceAtTick(tickLower);

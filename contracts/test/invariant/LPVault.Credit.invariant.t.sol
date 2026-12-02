@@ -24,6 +24,8 @@ contract LPVaultCreditHandler is Test {
     address[3] public accounts = [address(0xA1), address(0xA2), address(0xA3)];
     bytes32[] public keys;
     uint256 public calls;
+    /// @notice Unwinds that removed more credit than asked (review S-01), or less than all of it when asked for all.
+    uint256 public overRemoved;
 
     constructor(
         MockLPVault vault,
@@ -106,8 +108,10 @@ contract LPVaultCreditHandler is Test {
         if (key == bytes32(0)) return;
         uint128 c = VAULT.getPosition(key).credit;
         if (c == 0) return;
+        uint128 asked = uint128(bound(credit, 1, uint256(c) * 2));
         vm.prank(LIQUIDATOR);
-        VAULT.unwind(key, uint128(bound(credit, 1, uint256(c) * 2)), 0, 0, address(0xD00D));
+        (, uint128 removed,,) = VAULT.unwind(key, asked, 0, 0, address(0xD00D));
+        if (asked < c ? removed > asked : removed != c) ++overRemoved;
         ++calls;
     }
 
@@ -160,6 +164,11 @@ contract LPVaultCreditInvariantTest is LPVaultTestBase {
         vm.prank(user);
         pm.setApprovalForAll(address(vault), true);
         targetContract(address(handler));
+    }
+
+    /// @notice An unwind never removes more credit than asked, and removes it all when asked for at least all of it.
+    function invariant_unwindRemovesAtMostTheCreditAsked() public view {
+        assertEq(handler.overRemoved(), 0);
     }
 
     function invariant_sumOfRecordCreditIsMarketCredit() public view {

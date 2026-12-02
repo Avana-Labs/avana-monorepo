@@ -94,9 +94,11 @@ interface ILiquidationModule {
         uint256 amount1
     );
     /// @notice Liquidity of an emptied account whose debt Aave reported as a deficit was unwound and paid to the debt
-    /// reserve's fee recipient to cover it, or to the receiver when there is none. It is worth the deficit at the
-    /// oracle price, rounded up, or all the account's remaining liquidity in the market when that is worth less;
-    /// `credit` is the credit removed for it, and the rest stays pledged to the borrower.
+    /// reserve's fee recipient to cover it. It is worth the deficit at the oracle price, rounded up, or all the
+    /// account's remaining liquidity in the market when that is worth less; `credit` is the credit removed for it,
+    /// and the rest stays pledged to the borrower. With no recipient, or one that refuses the tokens, nothing is
+    /// unwound for the deficit and all of it stays pledged; a refusal
+    /// part way stops the cover at the step it refused.
     event RemainderPaid(
         address indexed account,
         uint256 indexed marketId,

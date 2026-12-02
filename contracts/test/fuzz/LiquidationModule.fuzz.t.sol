@@ -7,10 +7,11 @@ import {ILiquidationModule} from "../../src/interfaces/ILiquidationModule.sol";
 import {LiquidationMath} from "../../src/libraries/LiquidationMath.sol";
 import {LiquidationModuleTestBase} from "../utils/LiquidationModuleTestBase.sol";
 
-/// @notice Partial liquidation over random positions, debts, price falls, repayments and bonuses: health improves, the
-/// seized units are burned, the unwound tokens all reach the liquidator and the fee recipient in the fee share, the
-/// borrower loses no more credit than was seized (with a deficit, the credit it keeps is open to a remint), and the
-/// module keeps nothing.
+/// @notice Partial liquidation over random positions (centred or not), debts, oracle prices (in band and beyond it),
+/// repayments (down to a few wei) and bonuses: health improves, the seized units are burned, the unwound tokens all
+/// reach the liquidator and the fee recipient in the fee share, an account that keeps supply loses no more credit than
+/// was seized (exactly; only an emptied account gives up rounding dust), every market stays backed, and the module
+/// keeps nothing.
 contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
     struct Snap {
         uint256 hf;
@@ -36,6 +37,9 @@ contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
         uint256 repayBps;
         bool custom;
         int24 narrowHalf;
+        int24 offset;
+        int256 price0;
+        bool dust;
     }
 
     function testFuzz_partialLiquidation(
@@ -56,7 +60,13 @@ contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
         c.bonusBps = bound(input.bonusBps, 10_000, 11_000);
         spoke.setBonus(c.bonusBps);
         int24 half = int24(bound(input.narrowHalf, 1, 100)) * SPACING;
-        c.key = input.custom ? _mint(alice, -half, half, liquidity) : _mint(alice, FULL_LOWER, FULL_UPPER, liquidity);
+        // Off-centre within the Custom band [-1000, 1000]: the price need not sit in the middle of the position.
+        int24 off = int24(
+                bound(input.offset, -int256(BAND_UPPER - half) / SPACING, int256(BAND_UPPER - half) / SPACING)
+            ) * SPACING;
+        c.key = input.custom
+            ? _mint(alice, off - half, off + half, liquidity)
+            : _mint(alice, FULL_LOWER, FULL_UPPER, liquidity);
         uint128 credit;
         (c.marketId, credit) = _pledge(alice, c.key);
         vm.assume(credit > 1e6);
@@ -64,8 +74,10 @@ contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
         c.account = _account(alice, c.marketId);
         // Health below 1; `bonus · borrowBps < 1.25e8`, so each repayment cannot lower it.
         spoke.setCf(c.marketId, bound(input.cfAfter, 2000, (CF_BPS * borrowBps / 10_000) - 1));
+        // token0 from $0.70 to $1.30: about ticks -3,570 to 2,620, so the price can leave the Custom band.
+        feed0.set(int256(bound(input.price0, 0.7e8, 1.3e8)));
         uint256 debt = spoke.debt(c.account, DEBT_RESERVE);
-        c.toCover = bound(input.repayBps, 1, 10_000) * debt / 10_000;
+        c.toCover = input.dust ? bound(input.repayBps, 1, 1e9) : bound(input.repayBps, 1, 10_000) * debt / 10_000;
         vm.assume(c.toCover * c.bonusBps / 10_000 != 0);
     }
 
@@ -89,19 +101,28 @@ contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
         assertEq(paid, r.amount1 + r.fee1, "both tokens in proportion");
         assertEq(token0.balanceOf(liquidator) + token0.balanceOf(feeRecipient), out);
         // The fee is Avana's share of the bonus, in the same proportion of both tokens.
-        assertEq(r.feeUnits, LiquidationMath.feeUnits(r.seized, c.bonusBps, FEE_SHARE_BPS), "fee units");
+        // A fee whose token parts both round to zero (a dust seizure) is reported as none.
+        uint256 feeUnits = LiquidationMath.feeUnits(r.seized, c.bonusBps, FEE_SHARE_BPS);
+        assertEq(r.feeUnits, r.fee0 == 0 && r.fee1 == 0 ? 0 : feeUnits, "fee units");
         assertEq(r.fee0, paid * r.feeUnits / r.seized, "fee0 share");
         assertLe(r.feeUnits * 10_000, r.seized * FEE_SHARE_BPS, "fee within its share");
         if (spoke.deficit(DEBT_RESERVE) == 0) {
             assertEq(out, paid, "everything unwound is paid out");
-            // The borrower loses no more credit than was seized, plus the rounding dust an emptied account gives up.
-            assertLe(b.credit - a.credit, r.seized + b.credit / 1e9 + 2, "credit loss stays within seized plus dust");
+            if (a.supply != 0) {
+                // An account that keeps supply loses no more credit than was seized, with no tolerance (review S-01).
+                assertLe(b.credit - a.credit, r.seized, "credit loss within the seized units");
+                assertLe(r.creditUnwound, r.seized, "credit unwound within the seized units");
+            } else {
+                // An emptied account also gives up rounding dust.
+                assertLe(b.credit - a.credit, r.seized + b.credit / 1e9 + 2, "credit loss within seized plus dust");
+            }
         } else {
             // Liquidity worth the deficit covers it; the credit left stays pledged, all of it open to a remint.
             assertEq(module.remintEntitlement(c.account, c.marketId), a.credit, "the kept credit can be resupplied");
-            assertLe(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit, "full range backed");
-            assertLe(vtCustom.totalSupply(), vault.getMarket(CUSTOM).totalCredit, "custom range backed");
         }
+        // Every market stays backed, after any liquidation.
+        assertLe(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit, "full range backed");
+        assertLe(vtCustom.totalSupply(), vault.getMarket(CUSTOM).totalCredit, "custom range backed");
         _assertModuleEmpty();
     }
 

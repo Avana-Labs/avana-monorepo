@@ -262,25 +262,24 @@ contract LiquidationModuleRegressionTest is LiquidationModuleTestBase {
         assertEq(module.remintEntitlement(account, CUSTOM), 0, "no entitlement left");
     }
 
-    /// @dev Without a fee recipient the deficit's cover, and only that, goes to the liquidator's receiver.
-    function test_deficitWithoutRecipient_paysTheCoverToTheReceiver() public {
+    /// @dev Without a fee recipient no cover is unwound: the liquidator gets the seized worth only (security review
+    /// S-02), and the borrower keeps the rest, all of it open to a remint.
+    function test_deficitWithoutRecipient_keepsTheCoverWithTheBorrower() public {
         rm.setFee(FEE_SHARE_BPS, address(0));
         bytes32 key = _mint(alice, -100, 100, 1000e18);
         (, address account) = _openUnhealthy(alice, key, 9900, 1000);
-        uint256 price = _priceDebtAsTheSpokeDoes(SMALL_DEFICIT);
+        _priceDebtAsTheSpokeDoes(SMALL_DEFICIT);
         spoke.setBonus(13_000);
 
         vm.recordLogs();
         ILiquidationModule.LiquidationResult memory r = _liquidate(CUSTOM, account, 10_000e18);
         Remainder memory rem = _remainder(liquidator, 1);
 
-        uint256 deficitValue = LiquidationMath.debtValue(spoke.deficit(DEBT_RESERVE), price, 18, 8);
-        uint256 worth = _worthAtOracle(rem.liquidity);
-        assertGt(rem.credit, 0, "a cover was paid");
-        assertGe(worth, deficitValue, "worth the deficit");
-        assertApproxEqAbs(worth, deficitValue, 1e6, "and only the deficit");
+        assertGt(spoke.deficit(DEBT_RESERVE), 0, "the rest of the debt is a deficit");
+        assertEq(rem.credit, 0, "no cover paid");
+        assertEq(rem.liquidity, 0, "no cover unwound");
         assertEq(r.fee0, 0, "no fee");
-        assertEq(token0.balanceOf(liquidator), r.amount0 + rem.amount0, "the seized worth and the cover");
+        assertEq(token0.balanceOf(liquidator), r.amount0, "the seized worth only");
         assertGt(vault.getPosition(key).credit, 0, "the borrower keeps the rest");
         assertEq(module.remintEntitlement(account, CUSTOM), vault.getPosition(key).credit, "with its entitlement");
     }

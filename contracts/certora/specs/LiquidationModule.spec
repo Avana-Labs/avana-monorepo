@@ -14,10 +14,10 @@
  *   remainderOnlyWhenEmptiedWithDeficit      the deficit's cover (liquidity worth the deficit Aave reported, or all
  *                                            the account's remaining liquidity when that is worth less; the rest stays
  *                                            with the borrower) is planned and unwound exactly when Aave emptied the
- *                                            account and left debt (another borrowed reserve, or debt not repaid)
- *   remainderGoesToFeeRecipientUnlessRefused the deficit's cover of each token goes to the fee recipient, or to the
- *                                            receiver when there is no fee recipient or the token refused that
- *                                            transfer
+ *                                            account, left debt (another borrowed reserve, or debt not repaid) and
+ *                                            there is a fee recipient
+ *   remainderOnlyToFeeRecipient              the deficit's cover goes to the fee recipient only: the receiver gets
+ *                                            exactly the seizure's payout, never the cover (security review S-02)
  *   everyBorrowedReserveIsSettled            on the deficit path, each borrowed reserve with a settler and a Hub
  *                                            deficit gets a settlement call
  *   settlesOnlyOnDeficit                     no settlement call outside the deficit path
@@ -26,17 +26,21 @@
  *                                            seized unit is burned
  *   noValueLeaks                             the module ends a liquidation holding exactly what it started with, for
  *                                            every token
+ *   creditUnwoundWithinSeizedUnlessEmptied   an account Aave did not empty loses no more credit than the units
+ *                                            seized, with no rounding allowance (security review S-01: a partial
+ *                                            liquidation that removed more broke the market's backing)
  *
  * Confs, each with a `rule` list, so each scene gets through the Prover's preprocessing on its own:
  *   LiquidationAaveCall.conf    liquidateGoesThroughAaveLiquidationCall, liquidationFeeIsTwentyPercentOfBonus;
  *                               loop_iter 1: neither claim depends on the number of positions or borrowed reserves,
  *                               so they are proved on the paths where every loop runs at most once (one position
  *                               walked, one borrowed reserve listed or settled)
- *   LiquidationRemainder.conf   remainderOnlyWhenEmptiedWithDeficit, remainderGoesToFeeRecipientUnlessRefused;
+ *   LiquidationRemainder.conf   remainderOnlyWhenEmptiedWithDeficit, remainderOnlyToFeeRecipient;
  *                               loop_iter 2 (a split unwind, and a deficit through a second borrowed reserve)
  *   LiquidationSettlement.conf  everyBorrowedReserveIsSettled, settlesOnlyOnDeficit; loop_iter 2 (a deficit in two
  *                               reserves)
- *   LiquidationValue.conf       payoutIsEverythingUnwound, noValueLeaks; loop_iter 2 (a partial and a split unwind)
+ *   LiquidationValue.conf       payoutIsEverythingUnwound, noValueLeaks, creditUnwoundWithinSeizedUnlessEmptied;
+ *                               loop_iter 2 (a partial and a split unwind)
  * The four confs run without the Prover's storage analysis and storage splitting (`-enableStorageAnalysis false`,
  * `-enableStorageSplitting false`). That analysis runs on every method of the verified contract before any rule or
  * summary applies, and on this harness it did not finish in 80 minutes (the 1-Dec runs; a timing log showed every
@@ -57,8 +61,13 @@
  * underlying per reserve; the Hub's `getSpokeDeficitRay` a ghost per Hub, asset and Spoke; a settler's `settle` records
  * its call. The LPVault's position records are ghosts (market and credit per key): `positionsOf` returns any keys and
  * counts its calls, `getPosition` reads the record, and `unwind` reverts for zero credit or an empty record, removes at
- * most the record's credit and all of it when asked for at least that much (LPVault.unwind takes the whole liquidity
- * then), lowers the record, and pays some amounts of the market's two tokens to its recipient. The unwinds made after
+ * most the credit asked and all of the record's credit when asked for at least that much (LPVault.unwind rounds the
+ * liquidity down and keeps the floor credit of what is left at or above the rest, so it never removes more than asked;
+ * test/invariant/LPVault.Credit.invariant.t.sol invariant_unwindRemovesAtMostTheCreditAsked and
+ * test/halmos/LPVaultUnwind.halmos.t.sol), removes nothing and pays nothing when the request is worth less than one
+ * liquidity unit, lowers the record, and pays some amounts of the market's two tokens to its recipient. `capacity` is at
+ * least the position's credit (LiquidationMath.capacity floors it there), and `creditFor` at most the units and the
+ * credit when the credit is at most the capacity (LiquidationMath.spec unwindCreditAtMostSeizedUnits). The unwinds made after
  * the second `positionsOf` call (the deficit cover's own plan) are the cover's, the others the seizure plan's. Oracle
  * reads (the LPOracle, and the Spoke's `ORACLE` and its `getReservePrice` that value a deficit), `positionInfo` and
  * `accountCredit` are NONDET. The RiskModule reads (`getMarket`, fee settings, debt reserves, settlers) and the LPVault
@@ -152,12 +161,29 @@ methods {
     function ClTickMath.getSqrtPriceAtTick(int24) internal returns (uint160) => NONDET;
     function LPPriceMath.amounts(uint160, uint160, uint160, uint128) internal returns (uint256, uint256) => NONDET;
     function LiquidationMath.value(uint256, uint256, uint256, uint256, uint8, uint8) internal returns (uint256) => NONDET;
-    function LiquidationMath.capacity(uint256, uint256, uint256, uint256) internal returns (uint256) => NONDET;
+    function LiquidationMath.capacity(uint256, uint256, uint256, uint256 credit) internal returns (uint256) => capacityModel(credit);
+    function LiquidationMath.creditFor(uint256 units, uint256 credit, uint256 cap) internal returns (uint256) => creditForModel(units, credit, cap);
     function LiquidationMath.excessRatio(uint256, uint256) internal returns (uint256) => NONDET;
     function LiquidationMath.debtValue(uint256, uint256, uint8, uint8) internal returns (uint256) => NONDET;
     function LiquidationMath.unitsFor(uint256, uint256, uint256) internal returns (uint256) => NONDET;
     function LiquidationMath.creditForUp(uint256, uint256, uint256) internal returns (uint256) => NONDET;
     function LiquidationModule._sort(LiquidationModule.Candidate[] memory) internal => NONDET;
+}
+
+// LiquidationMath.capacity: the position's worth in units, floored at its credit.
+function capacityModel(uint256 credit) returns uint256 {
+    uint256 cap;
+    require cap >= credit;
+    return cap;
+}
+
+// LiquidationMath.creditFor, floor(units · credit / cap): at most the units and the credit when credit <= cap and
+// units <= cap (LiquidationMath.spec unwindCreditAtMostSeizedUnits proves both on the library).
+function creditForModel(uint256 units, uint256 credit, uint256 cap) returns uint256 {
+    require cap > 0;
+    uint256 c;
+    require (credit <= cap && units <= cap) => (c <= units && c <= credit);
+    return c;
 }
 
 // floor(x * y / den); the library reverts when den is 0 or the quotient is not a word, so those paths are dropped.
@@ -289,12 +315,12 @@ function vaultUnwind(bytes32 key, uint128 credit, address recipient) returns (ui
     uint128 removed;
     uint256 a0;
     uint256 a1;
-    // At most the record's credit; all of it when asked for at least that much (the whole liquidity is removed).
+    // At most the record's credit and at most the credit asked; all of the record's when asked for at least that much
+    // (the whole liquidity is removed). A request worth less than one liquidity unit removes and pays nothing.
     require removed <= recordCredit[key];
     require credit >= recordCredit[key] => removed == recordCredit[key];
-    // Some credit, always: unwind removes ceil(credit · L / C) >= 1 liquidity, so the credit left,
-    // floor(C · (L - liquidity) / L), is below C (LPVault.unwind and _debit).
-    require removed > 0;
+    require credit < recordCredit[key] => removed <= credit;
+    require removed == 0 => (a0 == 0 && a1 == 0);
     recordCredit[key] = require_uint128(recordCredit[key] - removed);
     erc20Credit(liqToken0, recipient, a0);
     erc20Credit(liqToken1, recipient, a1);
@@ -382,19 +408,22 @@ rule liquidationFeeIsTwentyPercentOfBonus(ILiquidationModule.LiquidationParams p
 
 // The seizure's `_plan` reads positionsOf once; `_payRemainder` plans the cover with `_plan` too and reads it a second
 // time. The cover's size is the deficit in units (`_deficitUnits`), so this rule covers the path on which the cover
-// runs, whatever its size.
+// runs, whatever its size. With no fee recipient there is no cover: the liquidity stays with the borrower.
 rule remainderOnlyWhenEmptiedWithDeficit(ILiquidationModule.LiquidationParams p) {
     env e;
     startLiquidation(e, p);
+    address fee = feeRecipientOf(p);
     ILiquidationModule.LiquidationResult r = liquidate(e, p);
-    bool deficit = deficitPath(p.account, r.debtRepaid);
-    assert (positionsOfCalls == 2) == deficit, "the deficit cover ran off the deficit path, or not on it";
-    assert !deficit => rem0 == 0 && rem1 == 0, "a deficit cover was unwound off the deficit path";
+    bool cover = deficitPath(p.account, r.debtRepaid) && fee != 0;
+    assert (positionsOfCalls == 2) == cover, "the deficit cover ran off its path, or not on it";
+    assert !cover => rem0 == 0 && rem1 == 0, "a deficit cover was unwound off its path";
 }
 
-// When the deficit cover pays a token, its transfer to the fee recipient is the first of that token to it: the payout's
-// fee transfer comes later.
-rule remainderGoesToFeeRecipientUnlessRefused(ILiquidationModule.LiquidationParams p) {
+// Security review S-02: the deficit's cover is unwound straight to the fee recipient (LPVault.unwind's recipient), so
+// the receiver's gain is exactly the seizure's payout and the fee recipient's is its fee plus the cover. A recipient
+// that refuses the tokens makes that unwind revert, which the module catches and which leaves the liquidity pledged;
+// the LPVault summary does not revert, so that path is the unit tests' (test_deficitLiquidation_refusedRemainder_*).
+rule remainderOnlyToFeeRecipient(ILiquidationModule.LiquidationParams p) {
     env e;
     startLiquidation(e, p);
     requireDistinctParties(e, p);
@@ -403,7 +432,6 @@ rule remainderGoesToFeeRecipientUnlessRefused(ILiquidationModule.LiquidationPara
     address t0 = liqToken0;
     address t1 = liqToken1;
     require fee != recv;
-    require !transferAttempted[t0][fee] && !transferAttempted[t1][fee];
     mathint fee0Before = erc20Bal[t0][fee];
     mathint fee1Before = erc20Bal[t1][fee];
     mathint recv0Before = erc20Bal[t0][recv];
@@ -411,20 +439,10 @@ rule remainderGoesToFeeRecipientUnlessRefused(ILiquidationModule.LiquidationPara
 
     ILiquidationModule.LiquidationResult r = liquidate(e, p);
 
-    bool refused0 = fee == 0 || firstTransferRefused[t0][fee];
-    bool refused1 = fee == 0 || firstTransferRefused[t1][fee];
-    mathint feeGain0 = erc20Bal[t0][fee] - fee0Before;
-    mathint feeGain1 = erc20Bal[t1][fee] - fee1Before;
-    mathint recvGain0 = erc20Bal[t0][recv] - recv0Before;
-    mathint recvGain1 = erc20Bal[t1][recv] - recv1Before;
-    assert !refused0 => feeGain0 == r.fee0 + rem0 && recvGain0 == to_mathint(r.amount0),
-        "token0's deficit cover did not go to the fee recipient";
-    assert refused0 => feeGain0 == to_mathint(r.fee0) && recvGain0 == r.amount0 + rem0,
-        "token0's deficit cover did not fall back to the receiver";
-    assert !refused1 => feeGain1 == r.fee1 + rem1 && recvGain1 == to_mathint(r.amount1),
-        "token1's deficit cover did not go to the fee recipient";
-    assert refused1 => feeGain1 == to_mathint(r.fee1) && recvGain1 == r.amount1 + rem1,
-        "token1's deficit cover did not fall back to the receiver";
+    assert erc20Bal[t0][recv] - recv0Before == to_mathint(r.amount0), "the receiver got more than the seizure's token0";
+    assert erc20Bal[t1][recv] - recv1Before == to_mathint(r.amount1), "the receiver got more than the seizure's token1";
+    assert fee != 0 => erc20Bal[t0][fee] - fee0Before == r.fee0 + rem0, "token0's cover did not go to the fee recipient";
+    assert fee != 0 => erc20Bal[t1][fee] - fee1Before == r.fee1 + rem1, "token1's cover did not go to the fee recipient";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -497,4 +515,20 @@ rule noValueLeaks(ILiquidationModule.LiquidationParams p, address t) {
     mathint before = erc20Bal[t][currentContract];
     liquidate(e, p);
     assert erc20Bal[t][currentContract] == before, "the module kept or lost tokens in a liquidation";
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Backing (security review S-01)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Off the deficit path no cover runs, and an account Aave did not empty is planned without the dust sweep: each step
+// asks floor(take · credit / cap) <= take of a position (or its whole credit when take is its whole capacity, which is
+// at least its credit), the takes add up to at most the seized units, and the LPVault removes at most the credit asked.
+// So the credit unwound is at most the units seized, which keeps the market's vault-token supply backed by its credit.
+rule creditUnwoundWithinSeizedUnlessEmptied(ILiquidationModule.LiquidationParams p) {
+    env e;
+    startLiquidation(e, p);
+    ILiquidationModule.LiquidationResult r = liquidate(e, p);
+    require suppliedOf[p.account] != 0;
+    assert r.creditUnwound <= r.seized, "a partial liquidation removed more credit than it seized";
 }
