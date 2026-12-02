@@ -6,7 +6,7 @@ import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-la
 import { ResponsiveLoopAction } from "@/app/components/action-page/responsive-loop-action"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
-import { SidebarSwapAction } from "@/app/components/action-page/sidebar-swap-action"
+import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 

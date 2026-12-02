@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { swapAssetIdForSymbol, swapPrefill } from "@/app/components/action-page/sidebar-swap-action"
@@ -62,35 +64,35 @@ const poolDetail = {
 } as never
 
 describe("detail pages: Swap is a tab, the action stays alone", () => {
-  it("Loop: Loop | Deleverage | Close | Swap, the Swap tab prefilled with the pair", () => {
+  it("Loop: Loop | Deleverage | Close | Swap, the Swap tab prefilled with the pair", async () => {
     render(<MarketSidebar detail={loopDetail} />)
     expect(tabLabels()).toEqual(["Loop", "Deleverage", "Close", "Swap"])
     expectActionAlone("loop-loop")
 
     fireEvent.click(screen.getByRole("tab", { name: "Swap" }))
-    const swap = screen.getByTestId("swap-action")
+    const swap = await screen.findByTestId("swap-action")
     expect(swap).toHaveAttribute("data-symbols", "USDC,USDT")
     expect(swap).toHaveAttribute("data-return", "/loop/markets/uni-v4-stable-usdc-usdt")
     expectActionAlone("swap-action")
   })
 
-  it("Lend: Deposit | Withdraw | Swap, the Swap tab buying the market's asset", () => {
+  it("Lend: Deposit | Withdraw | Swap, the Swap tab buying the market's asset", async () => {
     render(<LendSidebar detail={lendDetail} />)
     expect(tabLabels()).toEqual(["Deposit", "Withdraw", "Swap"])
     expectActionAlone("lend-deposit")
 
     fireEvent.click(screen.getByRole("tab", { name: "Swap" }))
-    expect(screen.getByTestId("swap-action")).toHaveAttribute("data-symbols", "GHO")
+    expect(await screen.findByTestId("swap-action")).toHaveAttribute("data-symbols", "GHO")
     expectActionAlone("swap-action")
   })
 
-  it("Borrow pool: Pledge | Remove | Claim | Swap, the Swap tab prefilled with the pool's tokens", () => {
+  it("Borrow pool: Pledge | Remove | Claim | Swap, the Swap tab prefilled with the pool's tokens", async () => {
     render(<PoolBorrowSidebar detail={poolDetail} />)
     expect(tabLabels()).toEqual(["Pledge", "Remove", "Claim", "Swap"])
     expectActionAlone("borrow-supply")
 
     fireEvent.click(screen.getByRole("tab", { name: "Swap" }))
-    expect(screen.getByTestId("swap-action")).toHaveAttribute("data-symbols", "WETH,USDC")
+    expect(await screen.findByTestId("swap-action")).toHaveAttribute("data-symbols", "WETH,USDC")
     expectActionAlone("swap-action")
   })
 })
@@ -106,5 +108,21 @@ describe("Swap tab prefill", () => {
     expect(swapPrefill(["cbBTC"])).toEqual({})
     expect(swapPrefill(["cbBTC", "USDC"])).toEqual({ to: "usdc" })
     expect(swapAssetIdForSymbol("ETH-USDC-LP")).toBeUndefined()
+  })
+})
+
+describe("Swap tab bundle", () => {
+  // Imported directly, the Swap page's form added about 200 KiB gzip to every Lend, Borrow and Loop market page.
+  it("loads the Swap form only when the tab opens", () => {
+    for (const file of [
+      "app/loop/_detail/sidebars/MarketSidebar.tsx",
+      "app/lend/_detail/sidebars/LendSidebar.tsx",
+      "app/borrow/_detail/sidebars/PoolBorrowSidebar.tsx",
+    ]) {
+      const source = readFileSync(resolve(__dirname, "../../../..", file), "utf8")
+      expect(source, file).not.toMatch(/from "@\/app\/components\/action-page\/sidebar-swap-action"/)
+      expect(source, file).not.toMatch(/from "@\/app\/swap\/swap-page-client"/)
+      expect(source, file).toMatch(/lazy-sidebar-swap-action/)
+    }
   })
 })
