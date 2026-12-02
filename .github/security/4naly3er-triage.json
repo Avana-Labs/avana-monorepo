@@ -875,13 +875,6 @@
       "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
     },
     {
-      "fingerprint": "883a8654cba13d84",
-      "check": "Division by zero not prevented",
-      "file": "src/umbrella/AvanaUmbrella.sol",
-      "function": "AvanaUmbrella._slash",
-      "reason": "The divisor cannot be zero: the LoopHook's bound uses a nonzero constant (the square root of 1e6 - MAX_OPTIMAL_FEE_E6, times 1e6), a slash divides by an amount it returned early on when zero, a share unit is 10 ** decimals, and an oracle answer is checked positive first. Covered by the LoopHookFee Halmos checks, test_slashHalfDeficit, test_latestUnderlyingAnswerPricesSupplyShares and test_slashWithDifferentPrices."
-    },
-    {
       "fingerprint": "abe3875cd281068f",
       "check": "Division by zero not prevented",
       "file": "src/umbrella/UmbrellaConfigurationV4.sol",
@@ -894,13 +887,6 @@
       "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
       "function": "AvanaUmbrellaLogic.amountToSlash",
       "reason": "The divisor cannot be zero: the LoopHook's bound uses a nonzero constant (the square root of 1e6 - MAX_OPTIMAL_FEE_E6, times 1e6), a slash divides by an amount it returned early on when zero, a share unit is 10 ** decimals, and an oracle answer is checked positive first. Covered by the LoopHookFee Halmos checks, test_slashHalfDeficit, test_latestUnderlyingAnswerPricesSupplyShares and test_slashWithDifferentPrices."
-    },
-    {
-      "fingerprint": "545236289c8c19a6",
-      "check": "Prevent accidentally burning tokens",
-      "file": "src/umbrella/AvanaUmbrella.sol",
-      "function": "AvanaUmbrella._settleSlashed",
-      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
     },
     {
       "fingerprint": "a04902851d9792f1",
@@ -959,10 +945,52 @@
       "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
     },
     {
-      "fingerprint": "7d9e63493864709b",
+      "fingerprint": "fad5f901913b1b2d",
+      "check": "Division by zero not prevented",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.slash",
+      "reason": "The divisor cannot be zero: the LoopHook's bound uses a nonzero constant (the square root of 1e6 - MAX_OPTIMAL_FEE_E6, times 1e6), a slash divides by an amount it returned early on when zero, a share unit is 10 ** decimals, and an oracle answer is checked positive first. Covered by the LoopHookFee Halmos checks, test_slashHalfDeficit, test_latestUnderlyingAnswerPricesSupplyShares and test_slashWithDifferentPrices."
+    },
+    {
+      "fingerprint": "dd39c7118fca6400",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._settleSlashed",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "031e16d698495062",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.eliminateMinted",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "db730a86c8f256a6",
       "check": "Library function isn't `internal` or `private`",
       "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
-      "function": "AvanaUmbrellaLogic.addPayment",
+      "function": "AvanaUmbrellaLogic.slash",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "994a52aa83fe748d",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.withdrawStranded",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "9128386eaeec6c82",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.eliminateMinted",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "4fa1757a98a8029b",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.coverFromCaller",
       "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
     }
   ]

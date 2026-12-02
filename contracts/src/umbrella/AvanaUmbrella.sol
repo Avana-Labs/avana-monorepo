@@ -3,7 +3,6 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
-import {IUmbrellaStakeTokenCalls} from "../dependencies/aave-umbrella/IUmbrellaStakeTokenCalls.sol";
 import {IAaveV4Hub} from "../dependencies/aave/IAaveV4Hub.sol";
 import {UmbrellaConfigurationV4} from "./UmbrellaConfigurationV4.sol";
 import {UmbrellaStkManager} from "./UmbrellaStkManager.sol";
@@ -166,12 +165,9 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         uint256 assetId,
         uint256 amount
     ) external override nonReentrant onlyRole(DEFAULT_ADMIN_ROLE) returns (uint256 shares) {
-        uint256 stranded = IAaveV4Hub(hub)
-            .getSpokeAddedShares(assetId, address(this))
-            .zeroFloorSub(_avana().escrowShares[hub][assetId]);
-        uint256 available = stranded == 0 ? 0 : IAaveV4Hub(hub).previewRemoveByShares(assetId, stranded);
-        require(amount <= available, InsufficientFunds(amount, available));
-        shares = IAaveV4Hub(hub).remove(assetId, amount, SLASHED_FUNDS_RECIPIENT());
+        shares = AvanaUmbrellaLogic.withdrawStranded(
+            hub, assetId, _avana().escrowShares[hub][assetId], amount, SLASHED_FUNDS_RECIPIENT()
+        );
         emit StrandedFundsWithdrawn(hub, assetId, amount, shares);
     }
 
@@ -392,31 +388,11 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         SlashingConfig memory config = getAssetSlashingConfigs(hub, assetId)[0];
         StakeKind kind = _getStakeKind(config.umbrellaStake);
 
-        (uint256 amountToSlash, uint256 feeAmount) =
-            AvanaUmbrellaLogic.amountToSlash(hub, assetId, spoke, config, kind, newDeficit);
-        if (amountToSlash == 0) return (0, 0);
-
         address destination = kind == StakeKind.Priced ? SLASHED_FUNDS_RECIPIENT() : address(this);
-        uint256 realSlashed;
-        if (quiet) {
-            try IUmbrellaStakeTokenCalls(config.umbrellaStake).slash(destination, amountToSlash) returns (uint256 r) {
-                realSlashed = r;
-            } catch {
-                return (0, 0);
-            }
-        } else {
-            realSlashed = IUmbrellaStakeTokenCalls(config.umbrellaStake).slash(destination, amountToSlash);
-        }
-
-        // `realSlashed` is at most `amountToSlash`. It is set by the slash on both branches; the quiet branch returns
-        // early if the slash reverts.
-        // forge-lint: disable-next-line(uninitialized-local)
-        if (realSlashed == amountToSlash) {
-            newCoveredAmount = newDeficit;
-        } else {
-            newCoveredAmount = (newDeficit * realSlashed) / amountToSlash;
-            feeAmount = (feeAmount * realSlashed) / amountToSlash;
-        }
+        (bool slashed, uint256 realSlashed, uint256 covered, uint256 feeAmount) =
+            AvanaUmbrellaLogic.slash(hub, assetId, spoke, config, kind, newDeficit, destination, quiet);
+        if (!slashed) return (0, 0);
+        newCoveredAmount = covered;
         emit StakeTokenSlashed(hub, assetId, spoke, config.umbrellaStake, newCoveredAmount, feeAmount);
         _setPendingDeficit(hub, assetId, spoke, getPendingDeficit(hub, assetId, spoke) + newCoveredAmount);
 
@@ -442,12 +418,9 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
         if (forwarded) emit SlashedSharesForwarded(hub, assetId, spoke, received);
         if (minted == 0) return 0;
         uint256 pending = getPendingDeficit(hub, assetId, spoke);
-        // Priced down, so the shares the `Hub` burns (rounded up) are at most the ones just minted
-        uint256 amount = pending.min(IAaveV4Hub(hub).previewRemoveByShares(assetId, minted));
-        if (amount == 0) return 0;
-        // The shares burned come out of the ones just minted; only the deficit covered is recorded.
-        // forge-lint: disable-next-line(unused-return)
-        (, covered) = IAaveV4Hub(hub).eliminateDeficit(assetId, amount, spoke);
+        bool eliminated;
+        (eliminated, covered) = AvanaUmbrellaLogic.eliminateMinted(hub, assetId, spoke, minted, pending);
+        if (!eliminated) return 0;
         _setPendingDeficit(hub, assetId, spoke, pending - covered);
         emit PendingDeficitCovered(hub, assetId, spoke, covered);
     }
@@ -463,10 +436,7 @@ contract AvanaUmbrella is UmbrellaConfigurationV4, UmbrellaStkManager, Reentranc
     ) internal returns (uint256 eliminatedAmount) {
         amount = amount.min(deficitToCover);
         require(amount != 0, ZeroDeficitToCover());
-        AvanaUmbrellaLogic.addPayment(hub, assetId, amount);
-        // The shares burned come out of the ones the payment just minted; only the deficit eliminated is returned.
-        // forge-lint: disable-next-line(unused-return)
-        (, eliminatedAmount) = IAaveV4Hub(hub).eliminateDeficit(assetId, amount, spoke);
+        eliminatedAmount = AvanaUmbrellaLogic.coverFromCaller(hub, assetId, spoke, amount);
     }
 
     // forge-lint: disable-end(reentrancy-events)

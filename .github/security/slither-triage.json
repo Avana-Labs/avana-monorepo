@@ -464,13 +464,6 @@
       "reason": "A sum or a value set on every branch before it is read: the totals start at zero on purpose, and `realSlashed` is set by the slash on both branches (the quiet branch returns early if the slash reverts). Covered by test_getTotalsAcrossSpokes, test_getTotalsSkipDeactivatedSpokes, test_slash and test_settleWithoutWorkReturnsZeros."
     },
     {
-      "fingerprint": "360f64ace2d63d6e",
-      "check": "uninitialized-local",
-      "file": "src/umbrella/AvanaUmbrella.sol",
-      "function": "AvanaUmbrella._slash(address,uint256,address,bool)",
-      "reason": "A sum or a value set on every branch before it is read: the totals start at zero on purpose, and `realSlashed` is set by the slash on both branches (the quiet branch returns early if the slash reverts). Covered by test_getTotalsAcrossSpokes, test_getTotalsSkipDeactivatedSpokes, test_slash and test_settleWithoutWorkReturnsZeros."
-    },
-    {
       "fingerprint": "11e5ab96b175067e",
       "check": "unused-return",
       "file": "src/umbrella/UmbrellaStkManager.sol",
@@ -492,13 +485,6 @@
       "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
     },
     {
-      "fingerprint": "0ce55468761105af",
-      "check": "unused-return",
-      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
-      "function": "AvanaUmbrellaLogic.addPayment(address,uint256,uint256)",
-      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
-    },
-    {
       "fingerprint": "ae21108d9b11d733",
       "check": "unused-return",
       "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
@@ -517,20 +503,6 @@
       "check": "unused-return",
       "file": "src/umbrella/UmbrellaConfigurationV4.sol",
       "function": "UmbrellaConfigurationV4._hasStakers(IUmbrellaConfigurationV4.AssetData)",
-      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
-    },
-    {
-      "fingerprint": "bc8ed43b0320b8b8",
-      "check": "unused-return",
-      "file": "src/umbrella/AvanaUmbrella.sol",
-      "function": "AvanaUmbrella._coverDeficitFromCaller(address,uint256,address,uint256,uint256)",
-      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
-    },
-    {
-      "fingerprint": "4cb52f5b3666ac8e",
-      "check": "unused-return",
-      "file": "src/umbrella/AvanaUmbrella.sol",
-      "function": "AvanaUmbrella._settleSlashed(address,uint256,address,IUmbrellaConfigurationV4.StakeKind,address,uint256,uint256)",
       "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
     },
     {
@@ -1099,6 +1071,20 @@
       "file": "src/libraries/SwapCalls.sol",
       "function": "SwapCalls._check(address,address[])",
       "reason": "One reviewed low-level call each, with its solhint suppression: LiquidationModule._trySend's `transfer` that reports a failure instead of reverting, so a recipient can never block a liquidation, and SwapCalls._check's static `balanceOf` probe that refuses token targets. Covered by test_deficitWithoutRecipient_paysTheCoverToTheReceiver and test_swapCannotTargetATokenTheHelperHolds."
+    },
+    {
+      "fingerprint": "865aecead8b20e37",
+      "check": "unused-return",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.coverFromCaller(address,uint256,address,uint256)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "12d88ee0bda7ccf0",
+      "check": "unused-return",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.eliminateMinted(address,uint256,address,uint256,uint256)",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
     }
   ]
 }
