@@ -72,6 +72,16 @@ import {
   Unlock as _Unlock,
   Wallet as _Wallet,
   X as _X,
+  Notification03Icon as _Bell,
+  GithubIcon as _Github,
+  NewsIcon as _Newspaper,
+  PaintBoardIcon as _Palette,
+  BankIcon as _Landmark,
+  Activity01Icon as _Activity,
+  NewTwitterIcon as _XLogo,
+  SearchList01Icon as _SearchList,
+  Delete02Icon as _Trash,
+  Alert02Icon as _AlertCircle,
 } from "@hugeicons/core-free-icons"
 
 /**
@@ -173,3 +183,13 @@ export const Umbrella: IconComponent = /*#__PURE__*/ makeIcon(_Umbrella)
 export const Unlock: IconComponent = /*#__PURE__*/ makeIcon(_Unlock)
 export const Wallet: IconComponent = /*#__PURE__*/ makeIcon(_Wallet)
 export const X: IconComponent = /*#__PURE__*/ makeIcon(_X)
+export const Bell: IconComponent = /*#__PURE__*/ makeIcon(_Bell)
+export const Github: IconComponent = /*#__PURE__*/ makeIcon(_Github)
+export const Newspaper: IconComponent = /*#__PURE__*/ makeIcon(_Newspaper)
+export const Palette: IconComponent = /*#__PURE__*/ makeIcon(_Palette)
+export const Landmark: IconComponent = /*#__PURE__*/ makeIcon(_Landmark)
+export const Activity: IconComponent = /*#__PURE__*/ makeIcon(_Activity)
+export const XLogo: IconComponent = /*#__PURE__*/ makeIcon(_XLogo)
+export const SearchList: IconComponent = /*#__PURE__*/ makeIcon(_SearchList)
+export const Trash: IconComponent = /*#__PURE__*/ makeIcon(_Trash)
+export const AlertCircle: IconComponent = /*#__PURE__*/ makeIcon(_AlertCircle)

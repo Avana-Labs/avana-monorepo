@@ -283,16 +283,23 @@ export const positionsForWallet = query({
   handler: async (ctx, { wallet }): Promise<LoopPositionRef[]> => {
     const owner = wallet.toLowerCase();
     const named = await ctx.db.query("positionEvents").withIndex("by_wallet", (q) => q.eq("wallet", owner)).collect();
-    const w = await loadWorld(ctx);
-    const loop = await loopMarkets(ctx, w);
+    // Most wallets hold no position: answer without reading any market. Otherwise read only the markets the wallet's
+    // positions are in, so a market sample elsewhere does not rerun this per-wallet subscription.
+    if (named.length === 0) return [];
+    const [pools, approved] = await Promise.all([loopPools(ctx), approvedHooks(ctx)]);
+    const marketOf = async (chainId: number, integrationId: number, marketId: string) => {
+      const m = (await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("integrationId", integrationId).eq("marketId", marketId)).unique()) as MarketDoc | null;
+      const pool = m ? pools.get(`${m.chainId}:${m.pool.toLowerCase()}`) : undefined;
+      return m && pool?.lpVault && pool.feeType && approved.has(`${m.chainId}:${pool.lpVault}:${pool.hook}`) ? m : null;
+    };
     const out = new Map<string, LoopPositionRef>();
     for (const e of named) {
       const events = await positionEventsOf(ctx, e.chainId, e.lpVault, e.positionKey);
       const p = positionState(events);
       if (!p || p.wallet !== owner) continue;
-      const hit = loop.find(({ m }) => m.chainId === e.chainId && m.integrationId === p.integrationId && m.marketId === p.marketId);
-      if (!hit) continue;
-      out.set(`${e.chainId}:${e.lpVault}:${e.positionKey}`, { chainId: e.chainId, lpVault: e.lpVault, positionKey: e.positionKey, integrationId: p.integrationId, marketId: p.marketId, marketSlug: hit.m.slug, held: p.held });
+      const m = await marketOf(e.chainId, p.integrationId, p.marketId);
+      if (!m) continue;
+      out.set(`${e.chainId}:${e.lpVault}:${e.positionKey}`, { chainId: e.chainId, lpVault: e.lpVault, positionKey: e.positionKey, integrationId: p.integrationId, marketId: p.marketId, marketSlug: m.slug, held: p.held });
     }
     return [...out.values()];
   },

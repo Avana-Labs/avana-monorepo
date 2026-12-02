@@ -5,6 +5,7 @@
 // redeemable for a temporary fee discount. They are not a token and move no funds.
 
 import type { MutationCtx } from "../_generated/server";
+import { checkRewardsReady } from "./redemption.ts";
 
 /** Points of each quest, by quest id (the ids of the app's Rewards cards). */
 export const QUEST_POINTS: Readonly<Record<string, number>> = {
@@ -73,6 +74,7 @@ export async function awardPoints(
   };
   if (totals) await ctx.db.patch(totals._id, next);
   else await ctx.db.insert("rewardTotals", { wallet, ...next });
+  await checkRewardsReady(ctx, wallet, Date.now());
   return true;
 }
 

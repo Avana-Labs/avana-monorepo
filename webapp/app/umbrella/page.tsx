@@ -42,7 +42,7 @@ export default async function UmbrellaPage() {
         </UmbrellaProvider>
       ) : (
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
-          <div className="mx-auto max-w-[1152px]">
+          <div className="mx-auto max-w-[1120px]">
             <h1 className="text-2xl">Umbrella</h1>
             <p className="mt-8 text-muted-foreground" role="status">
               {message}

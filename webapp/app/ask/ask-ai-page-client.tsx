@@ -1,5 +1,7 @@
 "use client"
 
+import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
+import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import {
   AssistantRuntimeProvider,
@@ -461,7 +463,11 @@ export function AskAIPageClient({
   const quota = useQuery(api.askAI.quota, {})
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
-    { preferences?: { name?: string } } | null | undefined
+    { preferences?: { name?: string; askAiLastThreadId?: string } } | null | undefined
+  const savePreferences = useMutation(api.wallet.profiles.savePreferences)
+  // The thread this wallet last viewed on any device: a new tab or another device reopens it.
+  const lastViewedThreadId = walletProfile?.preferences?.askAiLastThreadId ?? null
+  useClaimGuestThreads(siwe?.wallet ?? null)
   const displayName = walletProfile?.preferences?.name ?? null
   // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
   const sandbox = useIsSandbox()
@@ -533,14 +539,25 @@ export function AskAIPageClient({
     }
     if (draftThread && !activeThreadId) return
     if (activeThreadId && pendingActiveThreadRef.current === activeThreadId) return
-    const fallbackThreadId = threads[0]?.threadId ?? null
+    // Wait for the profile (signed in) so the last-viewed thread wins over the most recent one.
+    if (siwe?.wallet && walletProfile === undefined) return
+    const lastViewed = lastViewedThreadId && threads.some((thread) => thread.threadId === lastViewedThreadId)
+    const fallbackThreadId = lastViewed ? lastViewedThreadId : (threads[0]?.threadId ?? null)
     activeThreadIdRef.current = fallbackThreadId
     setActiveThreadId(fallbackThreadId)
-  }, [activeThreadId, draftThread, resolvedActiveThreadId, threadPageStatus, threads])
+  }, [activeThreadId, draftThread, lastViewedThreadId, resolvedActiveThreadId, siwe?.wallet, threadPageStatus, threads, walletProfile])
   useEffect(() => {
     if (activeThreadId) window.sessionStorage.setItem(ACTIVE_THREAD_STORAGE_KEY, activeThreadId)
     else window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
   }, [activeThreadId])
+  // Remember the viewed thread on the wallet's profile (debounced), so every device reopens it.
+  useEffect(() => {
+    if (!siwe?.wallet || !resolvedActiveThreadId || resolvedActiveThreadId === lastViewedThreadId) return
+    const id = window.setTimeout(() => {
+      void savePreferences({ preferences: { askAiLastThreadId: resolvedActiveThreadId } }).catch(() => undefined)
+    }, 800)
+    return () => window.clearTimeout(id)
+  }, [lastViewedThreadId, resolvedActiveThreadId, savePreferences, siwe?.wallet])
 
   const persistedMessages = useMemo<ThreadMessage[]>(() => {
     // Each answer's cards depend on the question that prompted it (see portfolioCardFor).
@@ -615,7 +632,9 @@ export function AskAIPageClient({
           setActiveThreadId(threadId)
           setDraftThread(false)
         }
-        const queued = await enqueueTurn({ threadId, prompt, clientRequestId })
+        // Settings → Ask AI: the model tier and whether the Aave data tools join this turn.
+        const { askAiModel, askAiAaveData } = getAppSettings()
+        const queued = await enqueueTurn({ threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData })
         trackEvent("ask_ai_question")
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId
@@ -778,7 +797,7 @@ export function AskAIPageClient({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
-      <main className="flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-[calc(100dvh-56px)] [@media(min-height:684px)]:min-h-[620px]">
+      <main className="flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-[calc(100dvh-80px)] [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0">
         <AskAIThreadList
           open={threadsOpen}
           activeThreadId={resolvedActiveThreadId}

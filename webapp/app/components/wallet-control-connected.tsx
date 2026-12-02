@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { useWrongNetwork } from "@/app/lib/web3/use-wrong-network"
 import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { markGetStartedIntent } from "@/app/lib/web3/get-started-intent"
-import { walletButtonClasses, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
+import { WALLET_CTA_LABEL, walletButtonClasses, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
 
 /** How often, and how long, a pending Get Started click waits for ConnectKit's `show` before giving up. */
 const OPEN_POLL_MS = 50
@@ -110,9 +110,9 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
                 show?.()
               }}
               className={brand}
-              aria-label={t("Get Started")}
+              aria-label={t(WALLET_CTA_LABEL[size])}
             >
-              {t("Get Started")}
+              {t(WALLET_CTA_LABEL[size])}
             </button>
           )
         }

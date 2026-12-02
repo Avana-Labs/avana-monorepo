@@ -30,6 +30,10 @@ export const ROUTE_BUDGETS = {
   // Loop: not measured yet (no baseline build yet); set at the Lend/Borrow equivalents, lower after the first build.
   "loop/page": 430 * KiB,
   "loop/markets/[marketId]/page": 490 * KiB,
+  // Not measured yet: set at their nearest equivalents (Umbrella as in the standalone Sandbox build, Rewards as the
+  // Dashboard it came from); lower after the first build.
+  "umbrella/page": 455 * KiB,
+  "rewards/page": 460 * KiB,
 }
 
 /** Runtime chunks + entry chunks of each layout on the route's path + the page's own chunks. */

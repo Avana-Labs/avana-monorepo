@@ -10,7 +10,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspace-tabs"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { HOME_MODE_ITEMS } from "@/app/components/home/home-workspace-card"
-import { MorphPart, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
+import { MorphHandoff, MorphPart, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { ChartSkeleton } from "@/app/components/charts/chart-skeleton"
 import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
@@ -42,7 +42,7 @@ function Page({ children, className, mainClassName }: BlockProps & { mainClassNa
     <div className="bg-background" role="status" aria-busy="true" aria-live="polite" aria-label={t("Loading")}>
       <span className="sr-only">{t("Loading…")}</span>
       <main className={cn("container mx-auto", mainClassName ?? "px-4 py-8")}>
-        <div className={cn("mx-auto max-w-[1152px]", className)}>{children}</div>
+        <div className={cn("mx-auto max-w-[1120px]", className)}>{children}</div>
       </main>
     </div>
   )
@@ -87,8 +87,8 @@ export function HomeWorkspaceSkeleton() {
       data-testid="home-workspace-loading"
     >
       <span className="sr-only">{t("Loading…")}</span>
-      <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-20">
-        <div className="w-full max-w-[480px]">
+      <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-20 lg:min-h-[calc(100dvh-5rem)] lg:pt-[184px]">
+        <div className="w-full max-w-[480px] lg:max-w-[460px]">
           {/* Same ActionWorkspaceTabs as the real card so it reveals with zero shift.
               Non-interactive — the root status region already announces the load. */}
           <div className="pointer-events-none flex items-center justify-between gap-2" aria-hidden>
@@ -160,7 +160,7 @@ export function HomeWorkspaceSkeleton() {
 
 // Mirrors `dashboard-page-client.tsx` so the real page reveals in place. Rendered BARE
 // (no Page wrapper): the route already wraps content in `main.container >
-// div.max-w-[1152px]`, and double-wrapping shifts the skeleton down.
+// div.max-w-[1120px]`, and double-wrapping shifts the skeleton down.
 function DashboardPageSkeleton() {
   return (
     <div className={detailSectionStackClass}>
@@ -531,10 +531,10 @@ function MarketGroupSkeleton({
 /** One hero token icon, sized and drawn like the detail heroes' own avatars. */
 function HeroTokenIcon({ icon }: { icon: MorphIcon }) {
   return (
-    <span role="img" aria-label={icon.label} className={cn("inline-flex size-16 items-center justify-center", icon.textClass)}>
+    <span role="img" aria-label={icon.label} className={cn("inline-flex size-12 items-center justify-center", icon.textClass)}>
       {icon.url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={sizedLocalIconSrc(icon.url, 64)} alt="" className="size-16 object-contain" width={64} height={64} />
+        <img src={sizedLocalIconSrc(icon.url, 64)} alt="" className="size-12 object-contain" width={48} height={48} />
       ) : (
         <span className="text-[12px] font-medium">{icon.label}</span>
       )}
@@ -566,21 +566,21 @@ function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
             </div>
           </div>
         ) : (
-          <div className={cn("relative shrink-0", paired ? "h-16 w-[86px]" : "size-16")}>
-            <Skeleton className="absolute left-0 top-0 size-16 rounded-full" />
-            {paired ? <Skeleton className="absolute left-[22px] top-0 size-16 rounded-full" /> : null}
+          <div className={cn("relative shrink-0", paired ? "h-12 w-[86px]" : "size-12")}>
+            <Skeleton className="absolute left-0 top-0 size-12 rounded-full" />
+            {paired ? <Skeleton className="absolute left-[38px] top-0 size-12 rounded-full" /> : null}
           </div>
         )}
         <div className="min-w-0 space-y-2.5">
           {hero ? (
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
               <MorphPart morphKey={key} part="title">
-                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
                   {hero.title}
                 </h1>
               </MorphPart>
               {hero.subtitle ? (
-                <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
+                <span className="shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
                   {hero.subtitle}
                 </span>
               ) : null}
@@ -674,6 +674,7 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
   const { key, hero } = useHereArmedMorph()
   return (
     <Page mainClassName="px-4 pb-24 pt-12 md:pb-12 md:pt-14">
+      <MorphHandoff>
       <div data-testid={testId}>
         <div className="mb-4 flex items-center gap-2">
           <Skeleton className="h-4 w-16 rounded-xs" />
@@ -741,6 +742,7 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
         </aside>
         </div>
       </div>
+      </MorphHandoff>
     </Page>
   )
 }

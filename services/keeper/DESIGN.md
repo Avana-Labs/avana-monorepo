@@ -26,6 +26,7 @@
 4. **Inventory.** With `LIQUIDATION_BOT_COW_ENABLED`, the CoW inventory that every bot of the runner shares (one wallet) follows its open orders and places new ones for the pool tokens of confirmed direct liquidations (see below).
 5. **Alerts** to the monitor (`monitorSink.ts`) and the log: `M-16` pages for a liquidatable account no bot can fund; `M-10` warns for a liquidation that failed, per market; `M-09` warns once an account stays liquidatable for 60 s of block time and pages at 300 s; `M-38` warns for an inventory sale that could not be placed, expired or was cancelled.
 6. **Heartbeat**: the head is reported processed; the monitor pages when an instance falls 3 blocks behind.
+7. **Health report** (with `KEEPER_HEALTH_URL` and `KEEPER_HEALTH_SECRET_FILE`, `healthSink.ts`): the health factors the bots read this pass, for the accounts below 2, are posted to Convex (`POST /keeper/v1/health`, at most every 30 s), signed with the shared secret as the hex HMAC-SHA256 of `<timestamp>.<body>`. Convex turns them into the wallets' health notifications. The post is not awaited by the pass; a failure is logged and the next pass sends a fresh report.
 
 Halted, the runner keeps discovering, alerting, following open CoW orders and sent supply syncs, and posting its heartbeat, and sends and places nothing.
 

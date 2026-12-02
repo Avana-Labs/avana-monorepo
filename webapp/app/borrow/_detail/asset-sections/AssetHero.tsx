@@ -51,16 +51,16 @@ export function AssetHeroIdentity({
             <span
               role="img"
               aria-label={detail.hero.symbol}
-              className={cn("inline-flex size-16 items-center justify-center", detail.hero.visual.textClass)}
+              className={cn("inline-flex size-12 items-center justify-center", detail.hero.visual.textClass)}
             >
               {detail.hero.visual.iconUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={sizedLocalIconSrc(detail.hero.visual.iconUrl, 64)}
                   alt=""
-                  className="size-16 object-contain"
-                  width={64}
-                  height={64}
+                  className="size-12 object-contain"
+                  width={48}
+                  height={48}
                   fetchPriority="high"
                 />
               ) : (
@@ -73,12 +73,12 @@ export function AssetHeroIdentity({
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
               <MorphPart morphKey={heroMorphKey} part="title">
-                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
                   {detail.hero.name}
                 </h1>
               </MorphPart>
               {showSymbol ? (
-                <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
+                <span className="shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
                   {detail.hero.symbol}
                 </span>
               ) : null}

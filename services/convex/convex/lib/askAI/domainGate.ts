@@ -356,6 +356,22 @@ type AskAITurnRoute = {
   modelTier: AskAIModelTier
 }
 
+/**
+ * Applies the wallet's Ask AI choices to a routed turn: "fast" or "thorough" pin the fast or reasoning tier ("auto"
+ * keeps the router's), and `aaveData: false` removes the Aave tools, leaving the rest of the route as it was.
+ */
+export function applyAskAITurnPreferences(
+  route: AskAITurnRoute,
+  prefs: { model?: "auto" | "fast" | "thorough"; aaveData?: boolean },
+): AskAITurnRoute {
+  const modelTier: AskAIModelTier = prefs.model === "fast" ? "fast" : prefs.model === "thorough" ? "reasoning" : route.modelTier
+  if (prefs.aaveData !== false) return { ...route, modelTier }
+  const tools = route.tools.filter((tool) => !(AAVE_MODEL_TOOLS as readonly string[]).includes(tool))
+  if (tools.length === route.tools.length) return { ...route, modelTier }
+  const toolChoice: AskAITurnRoute["toolChoice"] = tools.length === 1 ? { type: "tool", toolName: tools[0]! } : tools.length > 1 ? "auto" : "none"
+  return { ...route, tools, toolChoice, maxSteps: tools.length === 0 ? 1 : route.maxSteps, modelTier }
+}
+
 export function toolChoiceForAskAIStep(route: AskAITurnRoute, stepNumber: number): AskAITurnRoute["toolChoice"] {
   if (stepNumber === 0) return route.toolChoice
   if (route.tools.some((tool) => (AAVE_MODEL_TOOLS as readonly string[]).includes(tool))) return "none"

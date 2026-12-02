@@ -88,8 +88,9 @@ export function AskPageClient() {
   }, [handleClose])
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-40 flex h-14 items-center border-b border-border bg-background px-4 text-foreground sm:px-6 lg:h-14 lg:px-5 xl:px-6 2xl:px-8">
+    <div className="flex min-h-[100dvh] flex-col bg-background text-foreground lg:min-h-0">
+      {/* Phones only: on desktop the site header is shown above Ask AI. */}
+      <header className="sticky top-0 z-40 flex h-14 items-center border-b border-border bg-background px-4 text-foreground sm:px-6 lg:hidden">
         <Link href="/" aria-label={t("Home")} title={t("Home")} className="inline-flex min-w-0 items-center">
           <BrandIcon className="xl:hidden" />
           <BrandLogo className="hidden xl:inline-flex" visibleFrom="xl" />

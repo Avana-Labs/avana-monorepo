@@ -29,7 +29,7 @@ const DAY_MS = 86_400_000
  * other action: configure, review, processing and the receipt. It redeems as many steps as the wallet's points and the
  * cap on what it may hold at once allow; Convex checks both again.
  */
-export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHref?: string }) {
+export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?: string }) {
   const descriptor = getActionDescriptor("rewards", "claim")
   const { t, language } = useTranslation()
   const router = useRouter()

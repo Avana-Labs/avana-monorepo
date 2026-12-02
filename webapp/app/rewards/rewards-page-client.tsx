@@ -1,0 +1,395 @@
+"use client"
+
+import Link from "next/link"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { usePaginatedQuery, useQuery } from "convex/react"
+import { api } from "@/convex/_generated/api"
+import type { RewardsPromoTabId } from "@/app/lib/data/rewards/catalog"
+import { questDialog, questHref, questsByTab as buildQuestsByTab, type QuestDialog } from "@/app/lib/data/rewards/quests"
+import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
+import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
+import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
+import { useReferralDialogData } from "@/app/lib/rewards/use-referral-dialog-data"
+import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
+import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { UnderlineTabStrip } from "@/app/components/tab-primitives"
+import { detailSectionStackClass, MobileDetailActionBar } from "@/app/components/detail-page-primitives"
+import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
+import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
+import {
+  RewardsEducationDialog,
+  RewardsPinMarketDialog,
+  RewardsReferralDialog,
+} from "@/app/dashboard/_rewards-components/rewards-task-dialogs"
+import { truncateAddress } from "@/app/components/wallet-control-shared"
+import { cn } from "@/lib/utils"
+
+const REWARDS_TABS = ["rewards", "referral", "leaderboard", "history"] as const
+type RewardsTab = (typeof REWARDS_TABS)[number]
+const TAB_LABELS: Record<RewardsTab, string> = {
+  // The quests and points of the current season; the tab id stays "rewards" so /rewards links keep working.
+  rewards: "Season 1",
+  referral: "Referral",
+  leaderboard: "Leaderboard",
+  history: "History",
+}
+
+function resolveTab(value: string | null): RewardsTab {
+  return REWARDS_TABS.find((tab) => tab === value) ?? "rewards"
+}
+
+const QUEST_SECTIONS: ReadonlyArray<{ id: Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow">; title: string }> = [
+  { id: "getting-started", title: "Getting Started" },
+  { id: "lend", title: "Lend Rewards" },
+  { id: "borrow", title: "Borrow Rewards" },
+]
+
+const HISTORY_KIND_LABELS: Record<string, string> = {
+  quest: "Quest",
+  fee: "Fees paid",
+  redemption: "Fee discount",
+}
+
+type LeaderboardRow = { rank: number; owner: string; invited: number; active: number }
+type HistoryRow = { kind: "quest" | "fee" | "redemption"; key: string; points: number; at: number; bps?: number; endsAt?: number }
+
+function formatDate(at: number) {
+  return new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+}
+
+function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: () => Promise<void> }) {
+  const { t } = useTranslation()
+  const referral = useReferralDialogData(Boolean(wallet))
+  const [copied, setCopied] = useState(false)
+
+  if (!wallet) return <p className="text-[14px] text-muted-foreground">{t("Connect a wallet to get your invite link.")}</p>
+
+  return (
+    <div className="space-y-6">
+      <section className="space-y-3">
+        <h2 className="text-[18px] font-normal text-foreground">{t("Invite friends")}</h2>
+        <p className="max-w-[560px] text-[14px] text-muted-foreground">
+          {t("Share your link. You earn points when a friend connects and when three friends open a position.")}
+        </p>
+        <div className="flex max-w-[640px] flex-col gap-2 sm:flex-row">
+          <p className="min-w-0 flex-1 break-all rounded-md border border-border bg-surface-inset px-3 py-2 font-data text-[13px] text-foreground">
+            {referral.link ?? t("Getting your link…")}
+          </p>
+          <button
+            type="button"
+            disabled={!referral.link}
+            onClick={() => {
+              if (!referral.link) return
+              void (async () => {
+                try {
+                  await navigator.clipboard.writeText(referral.link ?? "")
+                  setCopied(true)
+                  await onCopied()
+                } catch {
+                  // Clipboard access can be refused; the link stays on screen to copy by hand.
+                }
+              })()
+            }}
+            className={primaryCtaClass({ size: "compact", disabled: !referral.link, className: "sm:w-32" })}
+          >
+            {copied ? t("Copied") : t("Copy link")}
+          </button>
+        </div>
+      </section>
+      <dl className="grid max-w-[420px] grid-cols-2 gap-3">
+        <div className="rounded-md border border-border p-4">
+          <dt className="text-[13px] text-muted-foreground">{t("Invited")}</dt>
+          <dd className="mt-1 text-[22px] tabular-nums text-foreground">{referral.invited}</dd>
+        </div>
+        <div className="rounded-md border border-border p-4">
+          <dt className="text-[13px] text-muted-foreground">{t("Active")}</dt>
+          <dd className="mt-1 text-[22px] tabular-nums text-foreground">{referral.active}</dd>
+        </div>
+      </dl>
+    </div>
+  )
+}
+
+function LeaderboardPanel({ wallet }: { wallet: string | null }) {
+  const { t } = useTranslation()
+  const board = useQuery(api.wallet.referrals.leaderboard, wallet ? { wallet } : {}) as
+    | { rows: LeaderboardRow[]; me: Omit<LeaderboardRow, "owner"> | null }
+    | null
+    | undefined
+
+  if (board === undefined) return <p className="text-[14px] text-muted-foreground">{t("Loading…")}</p>
+  const rows = board?.rows ?? []
+
+  return (
+    <div className="space-y-4">
+      <p className="text-[14px] text-muted-foreground">{t("Referrers ranked by active invited wallets, then by wallets invited.")}</p>
+      {board?.me ? (
+        <div className="flex items-center justify-between rounded-md border border-brand/40 px-4 py-3 text-[14px]">
+          <span className="text-foreground">
+            {t("Your rank")}: <span className="tabular-nums">#{board.me.rank}</span>
+          </span>
+          <span className="tabular-nums text-muted-foreground">
+            {t("{invited} invited · {active} active")
+              .replace("{invited}", String(board.me.invited))
+              .replace("{active}", String(board.me.active))}
+          </span>
+        </div>
+      ) : null}
+      {rows.length === 0 ? (
+        <p className="text-[14px] text-muted-foreground">{t("No referrals yet. Share your link to lead the board.")}</p>
+      ) : (
+        <table className="w-full text-[14px]">
+          <thead>
+            <tr className="border-b border-border text-start text-[12px] text-muted-foreground">
+              <th className="py-2 text-start font-normal">{t("Rank")}</th>
+              <th className="py-2 text-start font-normal">{t("Wallet")}</th>
+              <th className="py-2 text-end font-normal">{t("Active")}</th>
+              <th className="py-2 text-end font-normal">{t("Invited")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const mine = wallet !== null && row.owner.toLowerCase() === wallet.toLowerCase()
+              return (
+                <tr key={row.owner} className={cn("border-b border-border last:border-b-0", mine && "text-brand")}>
+                  <td className="py-2.5 tabular-nums">#{row.rank}</td>
+                  <td className="py-2.5 font-data">
+                    {truncateAddress(row.owner)}
+                    {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
+                  </td>
+                  <td className="py-2.5 text-end tabular-nums">{row.active}</td>
+                  <td className="py-2.5 text-end tabular-nums">{row.invited}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  )
+}
+
+function HistoryPanel({ wallet }: { wallet: string }) {
+  const { t } = useTranslation()
+  const { results, status, loadMore } = usePaginatedQuery(api.wallet.rewards.history, { wallet }, { initialNumItems: 25 })
+  const rows = results as HistoryRow[]
+
+  if (status === "LoadingFirstPage") return <p className="text-[14px] text-muted-foreground">{t("Loading…")}</p>
+  if (rows.length === 0) return <p className="text-[14px] text-muted-foreground">{t("No points yet.")}</p>
+
+  return (
+    <div className="space-y-4">
+      <table className="w-full text-[14px]">
+        <thead>
+          <tr className="border-b border-border text-[12px] text-muted-foreground">
+            <th className="py-2 text-start font-normal">{t("Date")}</th>
+            <th className="py-2 text-start font-normal">{t("Type")}</th>
+            <th className="py-2 text-end font-normal">{t("Amount")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${row.kind}:${row.key}:${row.at}`} className="border-b border-border last:border-b-0">
+              <td className="py-2.5 text-muted-foreground">{formatDate(row.at)}</td>
+              <td className="py-2.5 text-foreground">
+                {t(HISTORY_KIND_LABELS[row.kind] ?? HISTORY_KIND_LABELS.quest!)}
+                {row.kind === "redemption" && row.bps
+                  ? ` · ${t("{bps} bps off until {date}")
+                      .replace("{bps}", String(row.bps))
+                      .replace("{date}", formatDate(row.endsAt ?? row.at))}`
+                  : null}
+              </td>
+              <td className={cn("py-2.5 text-end tabular-nums", row.kind === "redemption" ? "text-muted-foreground" : "text-foreground")}>
+                {row.kind === "redemption" ? "−" : "+"}
+                {Math.round(row.points).toLocaleString()}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {status === "CanLoadMore" ? (
+        <button
+          type="button"
+          onClick={() => loadMore(25)}
+          className="h-9 rounded-md border border-border px-4 text-[13px] text-foreground hover:bg-hover"
+        >
+          {t("Load more")}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * The Rewards page: points earned and claimable with the claim (a fee discount), then the Rewards (quests),
+ * Referral, Leaderboard and History tabs. Replaces the Dashboard's former Rewards tab.
+ */
+export function RewardsPageClient() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { t } = useTranslation()
+  const avana = useAvanaSessions()
+  const walletId = avana.walletId
+  const session = useSiweToken()
+  const signedWallet = session?.wallet ?? null
+  const [tab, setTab] = useState<RewardsTab>(() => resolveTab(searchParams.get("tab")))
+  useEffect(() => setTab(resolveTab(searchParams.get("tab"))), [searchParams])
+
+  const rewards = useWalletRewards(walletId)
+  useHistoryBackfill(walletId, rewards)
+  const questsByTab = useMemo(
+    () => buildQuestsByTab({ earned: t("Earned") }, rewards?.completedQuests ?? new Set()),
+    [t, rewards],
+  )
+  const heldBps = rewards?.activeRedemptions.reduce((sum, r) => sum + r.bps, 0) ?? 0
+  const canRedeem = rewards ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false
+  // Redeeming is its own action page, like every other action; it comes back here.
+  const redeemHref = canRedeem ? actionPagePath("rewards", "claim", { return: `/rewards?tab=${tab}` }) : undefined
+
+  const [dialog, setDialog] = useState<QuestDialog | null>(null)
+  const openQuest = useCallback(
+    async (questId: string) => {
+      const target = questDialog(questId)
+      if (target) {
+        setDialog(target)
+        return
+      }
+      const href = questHref(questId)
+      if (href) router.push(href)
+    },
+    [router],
+  )
+  const referral = useReferralDialogData(dialog === "referral")
+  const pinOptions = useMemo(
+    () =>
+      dialog === "pin-pool"
+        ? Object.values(avana.borrow.state.markets).map((market) => ({ id: market.id, label: market.display.name }))
+        : dialog === "pin-lend"
+          ? Object.values(avana.lend.state.markets).map((market) => ({ id: market.marketId, label: market.asset.symbol }))
+          : [],
+    [dialog, avana.borrow.state.markets, avana.lend.state.markets],
+  )
+
+  const changeTab = useCallback(
+    (next: RewardsTab) => {
+      setTab(next)
+      router.push(next === "rewards" ? "/rewards" : `/rewards?tab=${next}`, { scroll: false })
+    },
+    [router],
+  )
+
+  return (
+    <>
+      <div className={detailSectionStackClass}>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-20">
+          <div className="min-w-0">
+            <h1 className="mb-6 text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+              {t("Rewards")}
+            </h1>
+            <UnderlineTabStrip
+              items={REWARDS_TABS.map((id) => ({ id, label: t(TAB_LABELS[id]) }))}
+              value={tab}
+              onChange={changeTab}
+              ariaLabel={t("Rewards tabs")}
+              className="mb-6"
+              listClassName="w-max min-w-full gap-6 px-2 sm:gap-9 sm:px-0"
+              tabClassName="text-[18px] font-medium tracking-[-0.01em] md:text-[18px]"
+            />
+            {tab === "rewards" ? (
+              <div className={detailSectionStackClass}>
+                {QUEST_SECTIONS.map(({ id, title }) => {
+                  const quests = questsByTab[id] ?? []
+                  if (quests.length === 0) return null
+                  return <RewardsQuestSection key={id} title={t(title)} quests={quests} onTaskAction={openQuest} />
+                })}
+              </div>
+            ) : null}
+            {tab === "referral" ? (
+              <div className={detailSectionStackClass}>
+                <ReferralPanel wallet={signedWallet} onCopied={() => recordClientQuest("share-referral-link")} />
+                {(questsByTab.referrals ?? []).length > 0 ? (
+                  <RewardsQuestSection title={t("Referral Rewards")} quests={questsByTab.referrals} onTaskAction={openQuest} />
+                ) : null}
+              </div>
+            ) : null}
+            {tab === "leaderboard" ? (
+              hasConvexClient ? (
+                <LeaderboardPanel wallet={signedWallet} />
+              ) : (
+                <p className="text-[14px] text-muted-foreground">{t("The leaderboard is not available on this network.")}</p>
+              )
+            ) : null}
+            {tab === "history" ? (
+              signedWallet && hasConvexClient ? (
+                <HistoryPanel wallet={signedWallet} />
+              ) : (
+                <p className="text-[14px] text-muted-foreground">{t("Connect a wallet to see your points history.")}</p>
+              )
+            ) : null}
+          </div>
+
+          <aside className="min-w-0 space-y-4">
+            <PortfolioRewardsCards
+              earnedAmount={rewards?.earnedPoints ?? 0}
+              claimableAmount={rewards?.availablePoints ?? 0}
+              claimHref={redeemHref}
+              redeemMinPoints={rewards?.redemption.pointsPerStep}
+            />
+            {rewards && rewards.activeRedemptions.length > 0 ? (
+              <section className="rounded-md border border-border p-4">
+                <h2 className="text-[14px] text-foreground">{t("Active fee discounts")}</h2>
+                <ul className="mt-2 space-y-1 text-[13px] text-muted-foreground">
+                  {rewards.activeRedemptions.map((redemption) => (
+                    <li key={`${redemption.bps}:${redemption.endsAt}`}>
+                      {t("{bps} bps off until {date}")
+                        .replace("{bps}", String(redemption.bps))
+                        .replace("{date}", formatDate(redemption.endsAt))}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </aside>
+        </div>
+      </div>
+
+      <RewardsEducationDialog
+        open={dialog === "primer"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        onComplete={() => recordClientQuest("review-risk-basics")}
+      />
+      <RewardsReferralDialog
+        open={dialog === "referral"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        link={referral.link}
+        invited={referral.invited}
+        active={referral.active}
+        onCopy={() => recordClientQuest("share-referral-link")}
+      />
+      <RewardsPinMarketDialog
+        open={dialog === "pin-pool" || dialog === "pin-lend"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        markets={pinOptions}
+        onPin={(slug) => pinMarket(dialog === "pin-lend" ? "lend" : "pool", slug).then(() => undefined)}
+      />
+
+      <MobileDetailActionBar>
+        {redeemHref ? (
+          <Link href={redeemHref} className={primaryCtaClass({ size: "compact", className: "w-full" })}>
+            {t("Claim Rewards")}
+          </Link>
+        ) : (
+          <button type="button" disabled className={primaryCtaClass({ size: "compact", disabled: true, className: "w-full" })}>
+            {t("No rewards ready")}
+          </button>
+        )}
+      </MobileDetailActionBar>
+    </>
+  )
+}

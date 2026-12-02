@@ -12,7 +12,6 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
-import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
 
 /**
@@ -100,92 +99,81 @@ function FeaturedLoopCard({
   const activeIndex = hover?.marketId === market.marketId ? hover.pointIndex : null
   const point = activeIndex == null ? null : graph.points[activeIndex]
   const stroke = strokeOf(index, market.netApyPct)
-  const morph = useMorphSource({
-    href: market.href,
-    title: market.pairLabel,
-    icons: [morphIcon(market.token0Symbol), morphIcon(market.token1Symbol)],
-  })
+  // Featured cards do not morph: only the markets table below flies into the detail hero.
 
   return (
     <MarketDetailLink
-    showPendingUnderline
-    {...morph.handlers}
-    data-carousel-card
-    data-featured-card={market.marketId}
-    data-series-seeded={market.series.seeded ? "true" : undefined}
-    href={market.href}
-    prefetch={false}
-    onMouseLeave={onLeave}
-    onMouseMove={(event) => {
-      if (graph.points.length < 2) return
-      const bounds = event.currentTarget.getBoundingClientRect()
-      const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width))
-      onHover({
-        marketId: market.marketId,
-        pointIndex: Math.round(ratio * (graph.points.length - 1)),
-        tooltipLeft: Math.max(84, Math.min(bounds.width - 84, event.clientX - bounds.left)),
-      })
-    }}
-    className={cn(HIGHLIGHT_CARD_CLASS, "h-[176px] w-[min(372px,calc(100vw-2rem))] snap-start")}
+      showPendingUnderline
+      data-carousel-card
+      data-featured-card={market.marketId}
+      data-series-seeded={market.series.seeded ? "true" : undefined}
+      href={market.href}
+      prefetch={false}
+      onMouseLeave={onLeave}
+      onMouseMove={(event) => {
+        if (graph.points.length < 2) return
+        const bounds = event.currentTarget.getBoundingClientRect()
+        const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width))
+        onHover({
+          marketId: market.marketId,
+          pointIndex: Math.round(ratio * (graph.points.length - 1)),
+          tooltipLeft: Math.max(84, Math.min(bounds.width - 84, event.clientX - bounds.left)),
+        })
+      }}
+      className={cn(HIGHLIGHT_CARD_CLASS, "h-[176px] w-[min(372px,calc(100vw-2rem))] snap-start")}
     >
-    <div className="absolute left-6 right-6 top-6 z-10 flex items-start justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="flex shrink-0 items-center">
-          <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
-            <TokenIcon symbol={market.token0Symbol} size="lg" eager={eager} />
-          </MorphPart>
-          <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
-            <TokenIcon symbol={market.token1Symbol} size="lg" eager={eager} className="-ml-3" />
-          </MorphPart>
-        </span>
-        <div className="min-w-0">
-          <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-            <div className="truncate text-[16px] font-normal tracking-normal">{market.pairLabel}</div>
-          </MorphPart>
-          <div className="truncate text-[13px] text-muted-foreground">
-            {t("Debt")} · {formatTokenDisplaySymbol(market.debtSymbol)}
+      <div className="absolute left-6 right-6 top-6 z-10 flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex shrink-0 items-center">
+              <TokenIcon symbol={market.token0Symbol} size="lg" eager={eager} />
+              <TokenIcon symbol={market.token1Symbol} size="lg" eager={eager} className="-ml-3" />
+          </span>
+          <div className="min-w-0">
+              <div className="truncate text-[16px] font-normal tracking-normal">{market.pairLabel}</div>
+            <div className="truncate text-[13px] text-muted-foreground">
+              {t("Debt")} · {formatTokenDisplaySymbol(market.debtSymbol)}
+            </div>
           </div>
         </div>
-      </div>
-      <div className="shrink-0 text-right">
-        <div className={cn("text-[15px] font-normal tracking-normal", market.netApyPct < 0 && "text-destructive")}>
-          {formatPct(market.netApyPct)}
+        <div className="shrink-0 text-right">
+          <div className={cn("text-[15px] font-normal tracking-normal", market.netApyPct < 0 && "text-destructive")}>
+            {formatPct(market.netApyPct)}
+          </div>
+          <div className="mt-1 text-[13px] text-muted-foreground dark:text-white/48">{t("Net APY")}</div>
         </div>
-        <div className="mt-1 text-[13px] text-muted-foreground dark:text-white/48">{t("Net APY")}</div>
       </div>
-    </div>
 
-    {activeIndex != null ? <HoverTooltip market={market} pointIndex={activeIndex} left={hover!.tooltipLeft} /> : null}
+      {activeIndex != null ? <HoverTooltip market={market} pointIndex={activeIndex} left={hover!.tooltipLeft} /> : null}
 
-    <div className="pointer-events-none absolute inset-x-4 bottom-3 top-[98px]">
-    {point ? (
-      <>
-        <span
-          className="absolute bottom-0 top-0 z-10 w-px bg-card/48"
-          style={{ left: `${(point.x / GRAPH_WIDTH) * 100}%` }}
-        />
-        <span
-          className="absolute z-20 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1c1c1d] ring-1 ring-white/15"
-          style={{ left: `${(point.x / GRAPH_WIDTH) * 100}%`, top: `${(point.y / GRAPH_HEIGHT) * 100}%` }}
-        >
-          <span
-            className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ backgroundColor: stroke }}
+      <div className="pointer-events-none absolute inset-x-4 bottom-3 top-[98px]">
+        {point ? (
+          <>
+            <span
+              className="absolute bottom-0 top-0 z-10 w-px bg-card/48"
+              style={{ left: `${(point.x / GRAPH_WIDTH) * 100}%` }}
+            />
+            <span
+              className="absolute z-20 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1c1c1d] ring-1 ring-white/15"
+              style={{ left: `${(point.x / GRAPH_WIDTH) * 100}%`, top: `${(point.y / GRAPH_HEIGHT) * 100}%` }}
+            >
+              <span
+                className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={{ backgroundColor: stroke }}
+              />
+            </span>
+          </>
+        ) : null}
+        <svg viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`} preserveAspectRatio="none" className="h-full w-full">
+          <path
+            d={graph.path}
+            fill="transparent"
+            stroke={stroke}
+            strokeWidth="1.25"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
           />
-        </span>
-      </>
-    ) : null}
-    <svg viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`} preserveAspectRatio="none" className="h-full w-full">
-      <path
-        d={graph.path}
-        fill="transparent"
-        stroke={stroke}
-        strokeWidth="1.25"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-    </div>
+        </svg>
+      </div>
     </MarketDetailLink>
   )
 }

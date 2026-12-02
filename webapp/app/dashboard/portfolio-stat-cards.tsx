@@ -11,7 +11,6 @@ import { useMemo, useState, type PointerEvent } from "react"
 import { useConvexAuth, useQuery } from "convex/react"
 import { cn } from "@/lib/utils"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
-import { Eye, EyeOff } from "@/app/components/icons"
 import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -230,7 +229,6 @@ function PortfolioStatCardsView({
   walletProfile: { preferences?: { name?: string } } | null | undefined
 }) {
   const { t } = useTranslation()
-  const { showDollarAmounts, setShowDollarAmounts } = useAmountDisplayPreferences()
   const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel()
   const displayName = walletProfile?.preferences?.name ?? null
   // A guest (no wallet connected) gets a neutral greeting, never "Welcome back".
@@ -252,14 +250,6 @@ function PortfolioStatCardsView({
           <h1 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
             {greeting}
           </h1>
-          <button
-            type="button"
-            onClick={() => setShowDollarAmounts(!showDollarAmounts)}
-            aria-label={showDollarAmounts ? t("Hide Numbers") : t("Show Numbers")}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            {showDollarAmounts ? <Eye className="size-[22px]" /> : <EyeOff className="size-[22px]" />}
-          </button>
         </div>
         {/* Desktop-only quick actions — mobile shows them above the rewards summary instead. */}
         <div className="hidden lg:block">

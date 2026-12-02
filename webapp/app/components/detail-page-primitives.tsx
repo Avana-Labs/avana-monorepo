@@ -8,7 +8,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
 import { DeferredRender } from "./deferred-render"
 
-const DETAIL_PAGE_MAX_W = "max-w-[1152px]"
+const DETAIL_PAGE_MAX_W = "max-w-[1120px]"
 
 /** Vertical stack of detail page sections with horizontal dividers centered between siblings. */
 export const detailSectionStackClass =

@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Avana Labs
 // The bot runner's configuration (.env.example lists every name). The LiquidationBot's own settings are its
 // LIQUIDATION_BOT_* names (packages/liquidator/README.md); the runner adds the release manifest the bots' contracts come from,
-// the indexer's bot stream, the monitoring service, the kill switch, the metrics port and the supply sync, under KEEPER_*
-// names. Secrets are read from files, never from the environment: the signer is an encrypted Foundry keystore with its
-// password file, the stream key and the monitor token are files too.
+// the indexer's bot stream, the monitoring service, the kill switch, the metrics port, the supply sync and the health
+// reports to Convex (healthSink.ts), under KEEPER_* names. Secrets are read from files, never from the environment: the
+// signer is an encrypted Foundry keystore with its password file, the stream key, the monitor token and the health secret
+// are files too.
 
 import { readFileSync } from "node:fs";
 import { ABI_HASH } from "@avana/protocol/abis";
@@ -24,6 +25,8 @@ export interface RunnerConfig {
   readonly metricsPort: number | null;
   /** `KEEPER_SUPPLY_SYNC`: `on` (the default), `dry-run` or `off`. */
   readonly supplySync: SupplySyncMode;
+  /** Convex's health report route and its shared secret; null sends no reports. */
+  readonly health: { readonly url: string; readonly secret: string } | null;
 }
 
 const SUPPLY_SYNC_MODES: readonly SupplySyncMode[] = ["on", "dry-run", "off"];
@@ -52,6 +55,10 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
     : null;
   const supplySync = (optionalEnv(e, "KEEPER_SUPPLY_SYNC") ?? "on") as SupplySyncMode;
   if (!SUPPLY_SYNC_MODES.includes(supplySync)) throw new Error(`KEEPER_SUPPLY_SYNC must be one of ${SUPPLY_SYNC_MODES.join(", ")}`);
+  const health = together(env, ["KEEPER_HEALTH_URL", "KEEPER_HEALTH_SECRET_FILE"])
+    ? { url: requireEnv(e, "KEEPER_HEALTH_URL"), secret: readText(requireEnv(e, "KEEPER_HEALTH_SECRET_FILE")).trim() }
+    : null;
+  if (health && !health.secret) throw new Error("KEEPER_HEALTH_SECRET_FILE is empty");
   return {
     manifest,
     settings,
@@ -61,6 +68,7 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
     killSwitch,
     metricsPort: optionalEnv(e, "KEEPER_METRICS_PORT") ? intEnv(e, "KEEPER_METRICS_PORT") : null,
     supplySync,
+    health,
   };
 }
 

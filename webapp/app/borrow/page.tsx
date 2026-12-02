@@ -57,7 +57,7 @@ export default async function BorrowPage() {
         <div className="bg-background">
           <main className="container mx-auto px-4 py-8">
             <h1 className="sr-only">Borrow markets</h1>
-            <div className="mx-auto max-w-[1152px]">
+            <div className="mx-auto max-w-[1120px]">
               <BorrowPageClient
                 pageData={{ walletId, poolCatalog, borrowableAssets, pendingRows, heroMetrics }}
                 initialIsDesktop={initialIsDesktop}

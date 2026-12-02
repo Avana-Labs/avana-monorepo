@@ -1,3 +1,4 @@
+import { getAppSettings } from "@/app/lib/settings/app-settings"
 import {
   domainSeparator,
   encodeFunctionData,
@@ -23,6 +24,9 @@ import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-st
  * 3. every short token has EIP-2612: its own `permit` for the router, for exactly its total;
  * 4. otherwise each token without a Permit2 allowance is approved to Permit2 once (the one extra transaction, never
  *    again for that token on that chain), then 2.
+ *
+ * With Settings → One approval per token on, a short token is instead approved to the router itself once, so this
+ * call and every later one with that token take path 1: one transaction, no signature.
  */
 
 export type PullLeg = { token: Address; amount: bigint }
@@ -229,6 +233,7 @@ type PermitSupport = { domain: TypedDataDomain; nonce: bigint }
  */
 type PullDecision =
   | { kind: "none" }
+  | { kind: "router-approvals"; approvals: { token: Address; reset: boolean }[] }
   | { kind: "permits"; short: { token: Address; total: bigint; support: PermitSupport }[] }
   | {
       kind: "permit2"
@@ -244,6 +249,8 @@ async function decidePull(args: {
   spender: Address
   permit2: Address
   legs: readonly PullLeg[]
+  /** Settings → One approval per token; read from the settings when not given. */
+  oneApprovalPerToken?: boolean
 }): Promise<PullDecision> {
   const { chain, owner, spender, permit2 } = args
   const legs = args.legs.filter((leg) => leg.amount > 0n)
@@ -260,6 +267,13 @@ async function decidePull(args: {
   const routerAllowances = await Promise.all(totals.map((t) => allowance(t.token, spender)))
   const short = totals.filter((t, i) => routerAllowances[i]! < t.total)
   if (short.length === 0) return { kind: "none" }
+  if (args.oneApprovalPerToken ?? getAppSettings().oneApprovalPerToken) {
+    // Tokens such as USDT refuse to change a non-zero allowance.
+    return {
+      kind: "router-approvals",
+      approvals: short.map((t) => ({ token: t.token, reset: routerAllowances[totals.indexOf(t)]! > 0n })),
+    }
+  }
 
   const permit2Allowances = await Promise.all(totals.map((t) => allowance(t.token, permit2)))
   const approvals: { token: Address; reset: boolean }[] = []
@@ -289,10 +303,26 @@ export async function buildPull(args: {
   deadline: bigint
   nonce?: () => bigint
   onApproval?: (hash: Hex) => void
+  oneApprovalPerToken?: boolean
 }): Promise<RouterPull> {
   const { chain, wallet, spender, permit2, deadline } = args
-  const decision = await decidePull({ chain, owner: wallet.account, chainId: wallet.chainId, spender, permit2, legs: args.legs })
+  const decision = await decidePull({
+    chain,
+    owner: wallet.account,
+    chainId: wallet.chainId,
+    spender,
+    permit2,
+    legs: args.legs,
+    oneApprovalPerToken: args.oneApprovalPerToken,
+  })
   if (decision.kind === "none") return NO_PULL
+  if (decision.kind === "router-approvals") {
+    for (const { token, reset } of decision.approvals) {
+      if (reset) await approve(chain, wallet, token, spender, 0n, "reset", args.onApproval)
+      await approve(chain, wallet, token, spender, maxUint256, "approve", args.onApproval)
+    }
+    return NO_PULL
+  }
   if (decision.kind === "permits") {
     const permits: TokenPermit[] = []
     for (const t of decision.short) {
@@ -334,6 +364,7 @@ export async function planPullSteps(args: {
   permit2: Address
   legs: readonly PullLeg[]
   symbolOf?: (token: Address) => string | undefined
+  oneApprovalPerToken?: boolean
 }): Promise<WalletStep[]> {
   const decision = await decidePull(args)
   const named = (token: Address) => {
@@ -343,6 +374,13 @@ export async function planPullSteps(args: {
   if (decision.kind === "none") return []
   if (decision.kind === "permits") return decision.short.map((t) => ({ kind: "permit", ...named(t.token) }))
   const steps: WalletStep[] = []
+  if (decision.kind === "router-approvals") {
+    for (const { token, reset } of decision.approvals) {
+      if (reset) steps.push({ kind: "reset", ...named(token), oneTime: true })
+      steps.push({ kind: "approve", ...named(token), oneTime: true })
+    }
+    return steps
+  }
   for (const { token, reset } of decision.approvals) {
     if (reset) steps.push({ kind: "reset", ...named(token), oneTime: true })
     steps.push({ kind: "approve", ...named(token), oneTime: true })

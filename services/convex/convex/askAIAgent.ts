@@ -11,7 +11,7 @@ import { stepCountIs } from "ai"
 import { ConvexError, v } from "convex/values"
 import { ASK_AI_CONFIG } from "./lib/askAI/config"
 import { ASK_AI_AGENT_INSTRUCTIONS } from "./lib/askAI/agentInstructions"
-import { routeAskAITurn, toolChoiceForAskAIStep, type AskAIModelTier } from "./lib/askAI/domainGate"
+import { applyAskAITurnPreferences, routeAskAITurn, toolChoiceForAskAIStep, type AskAIModelTier } from "./lib/askAI/domainGate"
 import type { AskAiRun } from "./lib/askAI/modeRun"
 import { projectionDaysFromPrompt } from "./lib/askAI/projectionWindow"
 import { api, components, internal } from "./_generated/api"
@@ -81,6 +81,10 @@ type PreparedTurn = {
   ownerSubject: string
   promptMessageId: string
   prompt: string
+  /** The wallet's model choice; absent is "auto". */
+  model?: "auto" | "fast" | "thorough"
+  /** False when the wallet turned Aave data off for the turn. */
+  aaveData?: boolean
 }
 
 type PrefetchedTurnData = {
@@ -306,7 +310,8 @@ export const generateTurn = internalAction({
     // Route to the smallest capable tool subset + model tier + step budget. Classified
     // SERVER-SIDE from the prompt, never a client arg, so a simple price question cannot be
     // coerced into loading every tool.
-    const route = routeAskAITurn(turn.prompt)
+    // The wallet's own choices then pin the tier or drop the Aave tools; they never add tools.
+    const route = applyAskAITurnPreferences(routeAskAITurn(turn.prompt), { model: turn.model, aaveData: turn.aaveData })
     const { model: turnModel } = ASK_AI_AGENTS[route.modelTier]
     let prefetched: PrefetchedTurnData | undefined
     let cacheReadTokens = 0
@@ -327,6 +332,7 @@ export const generateTurn = internalAction({
       web_search: ASK_AI_TOOLS.web_search,
       search_avana_knowledge: ASK_AI_TOOLS.search_avana_knowledge,
       ...createAskAITurnTools(turn.turnId, turn.prompt),
+      // With Aave data off the route carries no Aave tool, so none is active and the MCP is never called.
       ...createAaveModelTools({
         client: new AaveMcpClient(),
         allowedTool: aaveTool,

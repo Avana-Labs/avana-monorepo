@@ -3,7 +3,8 @@
 import type { ReactNode } from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { LANGUAGE_HTML_LANG, isRtlLanguage } from "@/app/lib/i18n/language-html-lang"
-import { setActiveCurrency, setActiveLocale } from "@/app/lib/currency/active-rate"
+import { getCompactNumbers, setActiveCurrency, setActiveLocale, setCompactNumbers } from "@/app/lib/currency/active-rate"
+import { getAppSettings, subscribeAppSettings } from "@/app/lib/settings/app-settings"
 import { applyCachedLiveRates, fetchLiveRates } from "@/app/lib/currency/exchange-rates"
 import { FX_RATES_UPDATED_EVENT } from "@/app/lib/currency/rates"
 
@@ -56,7 +57,7 @@ type DisplayPreferencesContextValue = {
   setLanguage: (value: LanguageCode) => void
   currency: CurrencyCode
   setCurrency: (value: CurrencyCode) => void
-  /** Bumps whenever live FX rates are (re)applied, so consumers re-denominate. */
+  /** Bumps whenever live FX rates are (re)applied or the compact-numbers setting changes, so consumers re-format. */
   ratesVersion: number
 }
 
@@ -138,6 +139,18 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
     }
     window.addEventListener(FX_RATES_UPDATED_EVENT, onFxUpdated)
     return () => window.removeEventListener(FX_RATES_UPDATED_EVENT, onFxUpdated)
+  }, [])
+
+  // Settings → Compact numbers: point the shared formatters at it and re-render their consumers.
+  useEffect(() => {
+    const applyCompact = () => {
+      const next = getAppSettings().compactNumbers
+      if (next === getCompactNumbers()) return
+      setCompactNumbers(next)
+      setRatesVersion((version) => version + 1)
+    }
+    applyCompact()
+    return subscribeAppSettings(applyCompact)
   }, [])
 
   useEffect(() => {

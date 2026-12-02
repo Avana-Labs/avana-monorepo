@@ -49,7 +49,7 @@ describe("SwapPageClient", () => {
     expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveTextContent("ETH")
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("Select asset")
     expect(screen.getByRole("button", { name: "Select assets" })).toBeDisabled()
-    expect(screen.getByText(/Step 1 of 3/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 
   it("renders the canonical swap page", () => {

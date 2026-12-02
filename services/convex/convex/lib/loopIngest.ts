@@ -2,12 +2,14 @@
 // Copyright (c) 2026 Avana Labs
 // The Loop tables the import writes from one export record (ingest/apply.ts `applyPage`): LPVault position logs,
 // the Spoke logs of announced accounts, LoopExecutor executions and the hooked pools with their fee modes. One
-// row per log, so `rewindLoopRows` can delete what lies above a checkpoint.
+// row per log, so `rewindLoopRows` can delete what lies above a checkpoint. Every row carries its wallet once it is
+// known (the account's, from `accounts`, or the event's own), so a wallet's rows are one indexed read.
 
 import type { ExportRecord } from "@avana/services-common/export";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import type { LoopExecutionKind } from "./loop.ts";
+import { tryNormalizeWallet, walletField } from "./wallet.ts";
 
 const lower = (x: unknown) => String(x).toLowerCase();
 const dec = (x: unknown) => (x === undefined || x === null ? "0" : String(x));
@@ -20,15 +22,27 @@ export async function recordLoopLog(ctx: MutationCtx, dep: Doc<"deployments">, r
   const stamp = { blockNumber: r.blockNumber, logIndex: r.logIndex, txHash: r.txHash, at };
   const integration = (dep.integrations ?? []).find((i) => i.lpVault === address || i.aaveAdapter === address);
 
-  const position = async (lpVault: string, kind: Doc<"positionEvents">["kind"], extra: Partial<Omit<Doc<"positionEvents">, "_id" | "_creationTime">>) =>
-    ctx.db.insert("positionEvents", { chainId, lpVault, positionKey: lower(a.positionKey), kind, ...extra, ...stamp });
+  /** Writes one position row with the position's wallet: this log's, else the pledging account's, else an earlier row's. */
+  const position = async (lpVault: string, kind: Doc<"positionEvents">["kind"], extra: Partial<Omit<Doc<"positionEvents">, "_id" | "_creationTime">>) => {
+    const positionKey = lower(a.positionKey);
+    const earlier = await ctx.db
+      .query("positionEvents")
+      .withIndex("by_position", (q) => q.eq("chainId", chainId).eq("lpVault", lpVault).eq("positionKey", positionKey))
+      .take(POSITION_ROWS_MAX);
+    const wallet = tryNormalizeWallet(extra.wallet) ?? (await walletOfAccount(ctx, chainId, extra.account)) ?? earlier.find((e) => e.wallet)?.wallet ?? null;
+    const rest = { ...extra };
+    delete rest.wallet;
+    await ctx.db.insert("positionEvents", { chainId, lpVault, positionKey, kind, ...rest, ...(wallet ? { wallet } : {}), ...stamp });
+    // Rows written before the wallet was known (the pledge and its `wallet` log can arrive in either order) take it now.
+    if (wallet) for (const e of earlier) if (!e.wallet) await ctx.db.patch(e._id, { wallet });
+  };
 
   switch (r.kind) {
     case "LPVault.PositionPledged":
       if (integration) await position(address, "pledged", { integrationId: integration.integrationId, marketId: dec(a.marketId), account: lower(a.account) });
       return;
     case "AaveAdapter.Pledged":
-      if (integration) await position(integration.lpVault, "wallet", { wallet: lower(a.wallet), marketId: dec(a.marketId) });
+      if (integration) await position(integration.lpVault, "wallet", { ...walletField(a.wallet), marketId: dec(a.marketId) });
       return;
     case "LPVault.FeesCollected":
       if (integration) await position(address, "collected", { amount0: dec(a.amount0), amount1: dec(a.amount1) });
@@ -42,7 +56,7 @@ export async function recordLoopLog(ctx: MutationCtx, dep: Doc<"deployments">, r
     const proxy = lower(user);
     // Only accounts the AaveAdapter announced (AccountCreated is applied before the account's first Spoke log).
     const known = await ctx.db.query("accounts").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", address).eq("proxy", proxy)).unique();
-    if (known) await ctx.db.insert("accountDebtEvents", { chainId, spoke: address, proxy, kind, ...extra, ...stamp });
+    if (known) await ctx.db.insert("accountDebtEvents", { chainId, spoke: address, proxy, kind, ...extra, ...walletField(known.wallet), ...stamp });
   };
   switch (r.kind) {
     case "AaveSpoke.Borrow":
@@ -83,6 +97,16 @@ export async function recordLoopLog(ctx: MutationCtx, dep: Doc<"deployments">, r
   }
 }
 
+/** Rows one position has at most read when its wallet is resolved (a pledge, its wallet log, fee collections, the release). */
+const POSITION_ROWS_MAX = 200;
+
+/** The wallet behind an account proxy the AaveAdapter announced on this chain, or null. */
+async function walletOfAccount(ctx: MutationCtx, chainId: number, account: string | undefined): Promise<string | null> {
+  if (!account) return null;
+  const row = await ctx.db.query("accounts").withIndex("by_proxy", (q) => q.eq("chainId", chainId).eq("proxy", account)).first();
+  return tryNormalizeWallet(row?.wallet);
+}
+
 type ExecutionRow = Omit<Doc<"loopExecutions">, "_id" | "_creationTime" | "chainId" | "integrationId" | "marketId" | "blockNumber" | "logIndex" | "txHash" | "at">;
 type PoolRow = Pick<Doc<"loopPools">, "hook" | "lpVault" | "feeType" | "feeConfig">;
 
@@ -96,7 +120,7 @@ const healthFactor = (t: Readonly<Record<string, unknown>>) => (dec(t.healthFact
 
 /** The event's wallet and debt reserve (both events carry them), each left out when the record lacks it. */
 export const walletAndReserve = (a: Readonly<Record<string, unknown>>): { wallet?: string; reserveId?: string } => ({
-  ...(a.wallet === undefined || a.wallet === null ? {} : { wallet: lower(a.wallet) }),
+  ...walletField(a.wallet),
   ...(a.reserveId === undefined || a.reserveId === null ? {} : { reserveId: dec(a.reserveId) }),
 });
 

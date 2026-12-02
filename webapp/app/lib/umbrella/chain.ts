@@ -1,3 +1,4 @@
+import { actionDeadlineSeconds } from "@/app/lib/settings/app-settings"
 import { avanaActionRouterAbi } from "@avana/protocol/abis"
 import {
   encodeFunctionData,
@@ -345,8 +346,6 @@ class UmbrellaWalletUnavailable extends Error {
   }
 }
 
-/** How long an Umbrella action's signatures stay valid on chain. */
-const UMBRELLA_DEADLINE_SECONDS = 600n
 
 /**
  * Sends one Umbrella action as one transaction and waits for the chain before refreshing balances. `amount` is in hub
@@ -405,7 +404,7 @@ export async function sendUmbrellaAction(
   if (!routers) throw new Error(ROUTERS_UNAVAILABLE)
   const router = routers.actionRouter
   const rules = frontendFeeRules()
-  const deadline = (await chain.latestBlockTimestamp()) + UMBRELLA_DEADLINE_SECONDS
+  const deadline = (await chain.latestBlockTimestamp()) + actionDeadlineSeconds()
   const decimals = await client.readContract({ address: config.asset, abi: erc20Abi, functionName: "decimals" })
   const feeOn = (feeAction: "stake" | "unstake", basis: bigint) => frontendFeeAmount(feeAction, basis, decimals, rules, priceUsd8)
   const onApproval = (hash: Hex) => onHash(hash, "Approval")

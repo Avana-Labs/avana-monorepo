@@ -23,11 +23,11 @@ function flowSteps(hasSelectStep: boolean) {
 export function ActionFlowHeader({
   stage,
   onClose,
-  mobileOnly = false,
   hasSelectStep = true,
 }: {
   stage: ActionStage
   onClose: () => void
+  /** Kept for callers; the header is phones-only on every route now. */
   mobileOnly?: boolean
   hasSelectStep?: boolean
 }) {
@@ -43,9 +43,8 @@ export function ActionFlowHeader({
 
   return (
     <header
-      className={`sticky top-0 z-40 flex h-14 items-center border-b border-border bg-background px-4 text-foreground sm:px-6 ${
-        mobileOnly ? "lg:hidden" : "lg:h-14 lg:px-5 xl:px-6 2xl:px-8"
-      }`}
+      // Phones only: on desktop the site header is shown and ActionFlowSteps carries the step and Close.
+      className="sticky top-0 z-40 flex h-14 items-center border-b border-border bg-background px-4 text-foreground sm:px-6 lg:hidden"
     >
       <Link href="/" aria-label={t("Home")} title={t("Home")} className="inline-flex min-w-0 items-center">
         <BrandIcon className="xl:hidden" />
@@ -71,5 +70,44 @@ export function ActionFlowHeader({
         <X className="size-5" />
       </button>
     </header>
+  )
+}
+
+/** Desktop: the flow's step and progress with Close, as the first row of the page under the site header. */
+export function ActionFlowSteps({
+  stage,
+  onClose,
+  hasSelectStep = true,
+}: {
+  stage: ActionStage
+  onClose: () => void
+  hasSelectStep?: boolean
+}) {
+  const { t } = useTranslation()
+  const steps = flowSteps(hasSelectStep)
+  const activeIndex = Math.max(0, actionFlowStepIndex(stage) - (hasSelectStep ? 0 : 1))
+  const progress = ((activeIndex + 1) / steps.length) * 100
+  const stepText = t("Step {current} of {total} · {label}")
+    .replace("{current}", String(activeIndex + 1))
+    .replace("{total}", String(steps.length))
+    .replace("{label}", t(steps[activeIndex]!))
+
+  return (
+    <div className="hidden items-center gap-4 pb-6 pt-8 lg:flex">
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-medium leading-none text-foreground">{stepText}</div>
+        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-brand transition-[width] duration-500 ease-out" style={{ width: `${progress}%` }} />
+        </div>
+      </div>
+      <button
+        type="button"
+        aria-label={t("Close")}
+        onClick={onClose}
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+      >
+        <X className="size-5" />
+      </button>
+    </div>
   )
 }

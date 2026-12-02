@@ -62,7 +62,8 @@ export const getMine = query({
 })
 
 export const savePreferences = mutation({
-  args: { preferences: preferencesValidator },
+  // `clientUpdatedAt` is accepted for the live app's signature (the app sends it); one browser needs no echo time.
+  args: { preferences: preferencesValidator, clientUpdatedAt: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const wallet = await getAuthedWallet(ctx)
     if (!wallet) throw codedError("UNAUTHENTICATED: connect a wallet and sign in to update your profile.")

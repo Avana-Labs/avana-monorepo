@@ -1,6 +1,7 @@
 "use client"
 
 import { maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
 import dynamic from "next/dynamic"
@@ -88,9 +89,6 @@ function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWA
   }
 }
 
-/** The swap's automatic max slippage (0.5%), used until the settings gear sets another. */
-const SWAP_AUTO_SLIPPAGE_BPS = 50
-
 export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", returnHref = "/" }: SwapPageClientProps) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
@@ -104,9 +102,10 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
     initialTo && initialTo !== initialFrom ? initialTo : initialFrom ? fallbackOutput(initialFrom) : "",
   )
   const [amount, setAmount] = useState("")
-  // Max slippage: Auto (the default) or the value set in the settings gear, as on Uniswap.
+  // Max slippage: the Settings value (Auto unless set there), or the value set in this swap's gear, as on Uniswap.
+  const settingsSlippageBps = effectiveSlippageBps(useAppSettings())
   const [customSlippageBps, setCustomSlippageBps] = useState<number | null>(null)
-  const slippageBps = customSlippageBps ?? SWAP_AUTO_SLIPPAGE_BPS
+  const slippageBps = customSlippageBps ?? settingsSlippageBps
   const [quote, setQuote] = useState<SwapQuote | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
   const [quoteRetry, setQuoteRetry] = useState(0)
@@ -444,7 +443,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
         <ActionPanelHeaderControls>
           <ActionSettingsPopover
             slippageBps={customSlippageBps}
-            autoSlippageBps={SWAP_AUTO_SLIPPAGE_BPS}
+            autoSlippageBps={settingsSlippageBps}
             onSlippageChange={setCustomSlippageBps}
           />
         </ActionPanelHeaderControls>

@@ -65,6 +65,23 @@ const pull = (s: ReturnType<typeof setup>, legs: { token: Address; amount: bigin
   buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs, deadline: 1_600n, nonce: () => 9n })
 
 describe("buildPull", () => {
+  it("with one approval per token, approves the router once and sends the call with no signature", async () => {
+    const s = setup({ [USDC]: { router: 0n, permit2: 10n ** 9n }, [USDT]: { router: 3n, permit2: 0n } })
+    const legs = [{ token: USDC, amount: 100n }, { token: USDT, amount: 5n }]
+    const result = await buildPull({ chain: s.chain, wallet: s.wallet, spender: ROUTER, permit2: PERMIT2, legs, deadline: 1_600n, oneApprovalPerToken: true })
+    expect(result).toBe(NO_PULL)
+    expect(s.signed).toEqual([])
+    // USDC: approve(router, max); USDT holds a non-zero router allowance, so it is reset to zero first.
+    const approvals = s.sent.map((call) => ({ to: call.to, args: decodeFunctionData({ abi: ERC20_PERMIT_ABI, data: call.data }).args }))
+    expect(approvals).toEqual([
+      { to: USDC, args: [ROUTER, 2n ** 256n - 1n] },
+      { to: USDT, args: [ROUTER, 0n] },
+      { to: USDT, args: [ROUTER, 2n ** 256n - 1n] },
+    ])
+    const steps = await planRouterPull({ chain: s.chain, owner: OWNER, chainId: 1, spender: ROUTER, permit2: PERMIT2, legs: [{ token: USDC, amount: 100n }], oneApprovalPerToken: true })
+    expect(steps.map((step) => step.kind)).toEqual(["approve", "transaction"])
+  })
+
   it("needs nothing for a call with no non-zero leg, or when the router already has the allowance", async () => {
     const s = setup({ [USDC]: { router: 10n ** 9n, permit2: 0n } })
     expect(await pull(s, [{ token: USDC, amount: 0n }])).toBe(NO_PULL)

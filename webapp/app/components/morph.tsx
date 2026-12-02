@@ -159,6 +159,46 @@ const PART_CLASS: Record<MorphPartName, string> = {
   figure: "morph-figure",
 }
 
+/** Inside a hero-first loading state: `released` once its arrival morph has finished and its parts gave up their names. */
+const MorphHandoffContext = React.createContext<{ inHandoff: boolean; released: boolean }>({ inHandoff: false, released: false })
+
+/**
+ * How long a detail page's own hero waits, after it mounts, before it takes its names. While the page loads, the
+ * hero-first loading state has carried the arrival morph; a hero naming itself at once would pair with that state (a
+ * second morph, the title jumping at the end) or sit beside it under the same names as the page streams in. Once
+ * settled, the hero holds the names, so leaving the page shrinks it back into its row.
+ */
+const HERO_SETTLE_MS = 900
+
+/** False for `ms` after mount while `active`, then true; always true when not active. */
+function useSettled(active: boolean, ms: number): boolean {
+  const [settled, setSettled] = React.useState(false)
+  React.useEffect(() => {
+    if (!active) return
+    const id = window.setTimeout(() => setSettled(true), ms)
+    return () => window.clearTimeout(id)
+  }, [active, ms])
+  return !active || settled
+}
+
+/** Slightly longer than the arrival morph (`--morph-duration`, 420ms), so it never cuts the flight short. */
+const MORPH_HANDOFF_MS = 480
+
+/**
+ * Wraps a hero-first loading state. The pressed row flies into it on navigation; once that flight has landed, the
+ * state's parts drop their names. Otherwise the page's real hero, mounting under the same names when its data
+ * arrives, would pair with the loading hero and run a second morph (the title fading out and back in at the end).
+ */
+export function MorphHandoff({ children }: { children: ReactNode }) {
+  const [released, setReleased] = React.useState(false)
+  React.useEffect(() => {
+    const id = window.setTimeout(() => setReleased(true), MORPH_HANDOFF_MS)
+    return () => window.clearTimeout(id)
+  }, [])
+  const value = React.useMemo(() => ({ inHandoff: true, released }), [released])
+  return <MorphHandoffContext.Provider value={value}>{children}</MorphHandoffContext.Provider>
+}
+
 /**
  * One morphing part. The row and the detail page wrap their matching pieces in the same part; a
  * part with no partner on the other side simply appears or disappears with its page.
@@ -174,8 +214,25 @@ export function MorphPart({
   on?: boolean
   children: ReactNode
 }) {
+  const handoff = React.useContext(MorphHandoffContext)
+  // The page's own hero (its key is this path): named only once settled. Rows and flow chips name other pages.
+  const here = Boolean(key) && key === morphKey(usePathname() ?? "")
+  const settled = useSettled(here && !handoff.inHandoff, HERO_SETTLE_MS)
+  const yielded = handoff.inHandoff ? handoff.released : !settled
+  // A page Next keeps hidden behind another (the list behind its detail page, the detail page after going back) stays
+  // mounted; React runs its layout-effect cleanups when it hides it and the effects again when it shows it. A part
+  // holds its name only while shown, so a hidden row never shares a name with the page in front of it.
+  const [shown, setShown] = React.useState(true)
+  React.useLayoutEffect(() => {
+    setShown(true)
+    return () => setShown(false)
+  }, [])
   return (
-    <ViewTransition name={on && key ? `morph-${part}-${key}` : undefined} share={PART_CLASS[part]} default="none">
+    <ViewTransition
+      name={on && key && !yielded && shown ? `morph-${part}-${key}` : undefined}
+      share={PART_CLASS[part]}
+      default="none"
+    >
       {children}
     </ViewTransition>
   )

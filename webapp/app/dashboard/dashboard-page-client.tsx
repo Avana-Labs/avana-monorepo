@@ -1,47 +1,30 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import type { RewardsPromoTabId, RewardsQuest } from "@/app/lib/data/rewards/catalog"
-import {
-  questDialog,
-  questHref,
-  questsByTab as buildQuestsByTab,
-  type QuestDialog,
-} from "@/app/lib/data/rewards/quests"
+import type { RewardsPromoTabId } from "@/app/lib/data/rewards/catalog"
+import { questsByTab as buildQuestsByTab } from "@/app/lib/data/rewards/quests"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
 import { PendingTransactions } from "./pending-transactions"
-import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
-import {
-  RewardsEducationDialog,
-  RewardsPinMarketDialog,
-  RewardsReferralDialog,
-} from "@/app/dashboard/_rewards-components/rewards-task-dialogs"
-import { useReferralDialogData } from "@/app/lib/rewards/use-referral-dialog-data"
-import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
-import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { recordClientQuest } from "@/app/lib/rewards/record-client-quest"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { PortfolioStatCards } from "@/app/dashboard/portfolio-stat-cards"
-import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
+import { DashboardQuickActions } from "@/app/dashboard/dashboard-quick-actions"
 import { DashboardWalletTab } from "./dashboard-wallet-tab"
 import { DashboardLoopTab } from "./dashboard-loop-tab"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { mapSwapTransactionHistoryToActivityRows } from "@/app/dashboard/swap-activity"
 import { mapTransactionHistoryToActivityRows } from "@/app/lib/borrow-system/read-model"
 import { buildLendActivityHistory } from "@/app/lib/lend-system/read-model"
-import { detailSectionStackClass, MobileDetailActionBar } from "@/app/components/detail-page-primitives"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
-import { RewardsPromoContent, RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
-import { MerklRewardsSection } from "@/app/dashboard/_rewards-components/merkl-rewards-section"
+import { RewardsPromoContent } from "@/app/dashboard/_rewards-components/quests-tab"
 import { DashboardAccessNotice } from "./dashboard-access-notice"
 
-type DashboardPromoTabId = Extract<RewardsPromoTabId, "getting-started" | "lend" | "borrow" | "referrals">
 type DashboardAccountTabId = Extract<RewardsPromoTabId, "lend" | "borrow">
-type DashboardTabId = "wallet" | DashboardAccountTabId | "loop" | "rewards"
+type DashboardTabId = "wallet" | DashboardAccountTabId | "loop"
 
 const DASHBOARD_TABS: readonly { id: DashboardTabId; label: string }[] = [
   { id: "wallet", label: "Wallet" },
@@ -49,8 +32,13 @@ const DASHBOARD_TABS: readonly { id: DashboardTabId; label: string }[] = [
   { id: "lend", label: "Earn" },
   { id: "borrow", label: "Borrow" },
   { id: "loop", label: "Loop" },
-  { id: "rewards", label: "Rewards" },
 ]
+
+/** Rewards moved to its own page: the former Dashboard tabs open it. */
+const REWARDS_PAGE_FOR_TAB: Record<string, string> = {
+  rewards: "/rewards",
+  referrals: "/rewards?tab=referral",
+}
 
 function resolveDashboardTab(tab: string | null): DashboardTabId {
   switch (tab) {
@@ -58,13 +46,10 @@ function resolveDashboardTab(tab: string | null): DashboardTabId {
     case "lend":
     case "borrow":
     case "loop":
-    case "rewards":
       return tab
     // The Sandbox's former Multiply tab.
     case "multiply":
       return "loop"
-    case "referrals":
-      return "rewards"
     // Former All Transactions tab / activity aliases → default wallet tab.
     // Activity now lives in the sidebar feed.
     case "transactions":
@@ -72,32 +57,6 @@ function resolveDashboardTab(tab: string | null): DashboardTabId {
     default:
       return "wallet"
   }
-}
-
-function DashboardRewardsTab({
-  questsByTab,
-  onTaskAction,
-}: {
-  questsByTab: Record<RewardsPromoTabId, RewardsQuest[]>
-  onTaskAction: (questId: string) => Promise<unknown>
-}) {
-  const sections: Array<{ id: DashboardPromoTabId; title: string }> = [
-    { id: "getting-started", title: "Getting Started" },
-    { id: "lend", title: "Lend Rewards" },
-    { id: "borrow", title: "Borrow Rewards" },
-    { id: "referrals", title: "Referral Rewards" },
-  ]
-
-  return (
-    <div className={detailSectionStackClass}>
-      {sections.map(({ id, title }) => {
-        const quests = questsByTab[id] ?? []
-        if (quests.length === 0) return null
-        return <RewardsQuestSection key={id} title={title} quests={quests} onTaskAction={onTaskAction} />
-      })}
-      <MerklRewardsSection />
-    </div>
-  )
 }
 
 export function DashboardPageClient() {
@@ -110,8 +69,13 @@ export function DashboardPageClient() {
   const [activeDashboardTab, setActiveDashboardTab] = useState<DashboardTabId>(() => resolveDashboardTab(searchTab))
 
   useEffect(() => {
+    const rewardsPage = searchTab ? REWARDS_PAGE_FOR_TAB[searchTab] : undefined
+    if (rewardsPage) {
+      router.replace(rewardsPage)
+      return
+    }
     setActiveDashboardTab(resolveDashboardTab(searchTab))
-  }, [searchTab])
+  }, [router, searchTab])
 
   const rewards = useWalletRewards(walletId)
   useHistoryBackfill(walletId, rewards)
@@ -124,39 +88,8 @@ export function DashboardPageClient() {
   useEffect(() => {
     if (rewards && !connectDone) void recordClientQuest("connect-wallet")
   }, [rewards, connectDone])
-  // A quest's button opens the page or the dialog where it is done; quests that are not live have no action.
-  const [dialog, setDialog] = useState<QuestDialog | null>(null)
-  const heldBps = rewards?.activeRedemptions.reduce((sum, r) => sum + r.bps, 0) ?? 0
-  const canRedeem = rewards ? maxRedeemSteps(rewards.availablePoints, heldBps, rewards.redemption) > 0 : false
-  // Redeeming is its own action page, like every other action; it comes back to this tab.
-  const redeemHref = canRedeem
-    ? actionPagePath("rewards", "claim", { return: `/dashboard?tab=${activeDashboardTab}` })
-    : undefined
-  const openQuest = useCallback(
-    async (questId: string) => {
-      const target = questDialog(questId)
-      if (target) {
-        setDialog(target)
-        return
-      }
-      const href = questHref(questId)
-      if (href) router.push(href)
-    },
-    [router],
-  )
-  const referral = useReferralDialogData(dialog === "referral")
-  const pinOptions = useMemo(
-    () =>
-      dialog === "pin-pool"
-        ? Object.values(avana.borrow.state.markets).map((market) => ({ id: market.id, label: market.display.name }))
-        : dialog === "pin-lend"
-          ? Object.values(avana.lend.state.markets).map((market) => ({
-              id: market.marketId,
-              label: market.asset.symbol,
-            }))
-          : [],
-    [dialog, avana.borrow.state.markets, avana.lend.state.markets],
-  )
+  // The account tabs show positions only; their quests live on the Rewards page.
+  const noQuestAction = useCallback(async () => undefined, [])
 
   const handleDashboardTabChange = useCallback(
     (tab: DashboardTabId) => {
@@ -190,16 +123,12 @@ export function DashboardPageClient() {
           </div>
 
           <aside className="min-w-0 lg:col-start-2 lg:row-start-2 lg:pt-8">
-            <PortfolioRewardsCards
-              earnedAmount={rewards?.earnedPoints ?? 0}
-              claimableAmount={rewards?.availablePoints ?? 0}
-              claimHref={redeemHref}
-              redeemMinPoints={rewards?.redemption.pointsPerStep}
-              activeTab={activeDashboardTab}
-              showQuickActions
-            />
+            {/* Mobile only: the desktop rail lives in the portfolio header. */}
+            <div className="mb-6 lg:hidden">
+              <DashboardQuickActions activeTab={activeDashboardTab} />
+            </div>
             <PendingTransactions walletId={walletId} />
-            {/* Desktop sidebar — Activity stays beside rewards. */}
+            {/* Desktop sidebar: Activity beside the positions. */}
             <section
               id="dashboard-activity"
               className="mt-10 hidden scroll-mt-24 border-t border-border pt-10 lg:block"
@@ -231,15 +160,13 @@ export function DashboardPageClient() {
               <div className="min-w-0">
                 {activeDashboardTab === "wallet" ? (
                   <DashboardWalletTab walletId={walletId} />
-                ) : activeDashboardTab === "rewards" ? (
-                  <DashboardRewardsTab questsByTab={questsByTab} onTaskAction={openQuest} />
                 ) : activeDashboardTab === "loop" ? (
                   <DashboardLoopTab returnHref="/dashboard?tab=loop" />
                 ) : (
                   <RewardsPromoContent
                     activePromoTab={activeDashboardTab}
                     questsByTab={questsByTab}
-                    onTaskAction={openQuest}
+                    onTaskAction={noQuestAction}
                     returnHref={`/dashboard?tab=${activeDashboardTab}`}
                     showRewards={false}
                   />
@@ -260,43 +187,6 @@ export function DashboardPageClient() {
         </div>
       </div>
 
-      <RewardsEducationDialog
-        open={dialog === "primer"}
-        onOpenChange={(open) => !open && setDialog(null)}
-        onComplete={() => recordClientQuest("review-risk-basics")}
-      />
-      <RewardsReferralDialog
-        open={dialog === "referral"}
-        onOpenChange={(open) => !open && setDialog(null)}
-        link={referral.link}
-        invited={referral.invited}
-        active={referral.active}
-        onCopy={() => recordClientQuest("share-referral-link")}
-      />
-      <RewardsPinMarketDialog
-        open={dialog === "pin-pool" || dialog === "pin-lend"}
-        onOpenChange={(open) => !open && setDialog(null)}
-        markets={pinOptions}
-        onPin={(slug) => pinMarket(dialog === "pin-lend" ? "lend" : "pool", slug).then(() => undefined)}
-      />
-
-      {activeDashboardTab === "rewards" ? (
-        <MobileDetailActionBar>
-          {redeemHref ? (
-            <Link href={redeemHref} className={primaryCtaClass({ size: "compact", className: "w-full" })}>
-              {t("Claim Rewards")}
-            </Link>
-          ) : (
-            <button
-              type="button"
-              disabled
-              className={primaryCtaClass({ size: "compact", disabled: true, className: "w-full" })}
-            >
-              {t("No rewards ready")}
-            </button>
-          )}
-        </MobileDetailActionBar>
-      ) : null}
     </>
   )
 }

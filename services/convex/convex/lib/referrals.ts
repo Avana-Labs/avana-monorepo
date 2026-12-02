@@ -63,6 +63,7 @@ export async function attribute(ctx: Pick<MutationCtx, "db">, wallet: string, co
   const seen = await firstSeenOf(ctx, w);
   if (seen && seen.sinceMs < now - ATTRIBUTION_WINDOW_MS) return "not_new";
   await ctx.db.insert("referralAttributions", { referred: w, owner: owner.wallet, code, capturedAt: now });
+  await bumpReferralTotals(ctx, owner.wallet, { invited: 1, active: 0 }, now);
   await awardPoints(ctx, { wallet: owner.wallet, kind: "quest", key: "quest:invite-first-wallet", points: REFERRAL_QUEST_POINTS["invite-first-wallet"]!, at: now, questId: "invite-first-wallet" });
   return "attributed";
 }
@@ -77,9 +78,29 @@ export async function activateReferral(ctx: Pick<MutationCtx, "db">, wallet: str
   const row = await ctx.db.query("referralAttributions").withIndex("by_referred", (q) => q.eq("referred", wallet.toLowerCase())).unique();
   if (!row || row.activatedAt !== undefined) return;
   await ctx.db.patch(row._id, { activatedAt: at });
+  await bumpReferralTotals(ctx, row.owner, { invited: 0, active: 1 }, Date.now());
   const invited = await ctx.db.query("referralAttributions").withIndex("by_owner", (q) => q.eq("owner", row.owner)).take(1000);
   const active = invited.filter((r) => r._id === row._id || r.activatedAt !== undefined).length;
   if (active >= ACTIVE_REFERRALS_FOR_QUEST) {
     await awardPoints(ctx, { wallet: row.owner, kind: "quest", key: "quest:bring-3-active-users", points: REFERRAL_QUEST_POINTS["bring-3-active-users"]!, at, questId: "bring-3-active-users" });
   }
+}
+
+/** Moves the owner's leaderboard counts (`referralTotals`) in step with its attributions. */
+export async function bumpReferralTotals(ctx: Pick<MutationCtx, "db">, owner: string, delta: { invited: number; active: number }, now: number): Promise<void> {
+  const o = owner.toLowerCase();
+  const row = await ctx.db.query("referralTotals").withIndex("by_owner", (q) => q.eq("owner", o)).unique();
+  if (row) await ctx.db.patch(row._id, { invited: row.invited + delta.invited, active: row.active + delta.active, updatedAt: now });
+  else await ctx.db.insert("referralTotals", { owner: o, invited: delta.invited, active: delta.active, updatedAt: now });
+}
+
+/** Sets the owner's leaderboard counts from its attributions (the backfill). */
+export async function recountReferralTotals(ctx: Pick<MutationCtx, "db">, owner: string, now: number): Promise<{ invited: number; active: number }> {
+  const o = owner.toLowerCase();
+  const invited = await ctx.db.query("referralAttributions").withIndex("by_owner", (q) => q.eq("owner", o)).take(10_000);
+  const counts = { invited: invited.length, active: invited.filter((r) => r.activatedAt !== undefined).length };
+  const row = await ctx.db.query("referralTotals").withIndex("by_owner", (q) => q.eq("owner", o)).unique();
+  if (row) await ctx.db.patch(row._id, { ...counts, updatedAt: now });
+  else if (counts.invited > 0) await ctx.db.insert("referralTotals", { owner: o, ...counts, updatedAt: now });
+  return counts;
 }

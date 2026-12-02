@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
+import { ActionFlowHeader, ActionFlowSteps } from "@/app/components/action-page/action-flow-header"
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { MorphScope } from "@/app/components/morph"
@@ -74,7 +74,8 @@ export function ActionPageShell({
     <div
       className={cn(
         "group/action flex min-h-0 w-full flex-col bg-background text-foreground",
-        mode === "page" && "min-h-[100dvh]",
+        // Desktop: under the site header and above the footer, so the page fills what is between them.
+        mode === "page" && "min-h-[100dvh] lg:min-h-[calc(100dvh-5rem)]",
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
         mode === "embedded" && density === "sidebar" && "rounded-none border-0 bg-transparent shadow-none",
         mode === "embedded" && density === "home" && "rounded-none border-0 bg-transparent shadow-none",
@@ -114,10 +115,14 @@ export function ActionPageShell({
           density === "home" && "max-w-none gap-2 px-0 pb-0",
           density === "sidebar" && "max-w-none gap-4 px-0 pb-0",
           density === "default" && "max-w-[560px] gap-4 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:px-6",
-          showFlowHeader && density === "default" && "pt-12",
-          showFlowHeader && flowHeaderMobileOnly && density === "default" && "lg:pt-0",
+          // Desktop standalone pages match the home Swap box (460px of content); phones and the sidebar keep theirs.
+          mode === "page" && density === "default" && "lg:max-w-[460px] lg:px-0",
+          showFlowHeader && density === "default" && "pt-12 lg:pt-0",
         )}
       >
+        {showFlowHeader && !flowHeaderMobileOnly && density === "default" && flowHeaderStage != null ? (
+          <ActionFlowSteps stage={flowHeaderStage} onClose={handleClose} hasSelectStep={flowHeaderHasSelectStep} />
+        ) : null}
         {showTitleBlock ? (
           <div className="pb-5">
             <div className="flex items-center justify-between gap-3">

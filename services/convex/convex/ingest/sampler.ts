@@ -15,6 +15,7 @@ import { MULTICALL3_ADDRESS } from "@avana/services-common/chains";
 import { pinnedViews, rpcClient } from "../lib/rpc.ts";
 import { refreshOracles } from "../oracle.ts";
 import { refreshPoolBalances } from "../poolBalances.ts";
+import { needsWrite } from "./apply.ts";
 
 const feedAbi = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)", "function decimals() view returns (uint8)"]);
 
@@ -85,7 +86,7 @@ export const storeGas = internalMutation({
   handler: async (ctx, a) => {
     const row = { ...a, updatedAt: Date.now() };
     const existing = await ctx.db.query("chainGas").withIndex("by_chain", (q) => q.eq("chainId", a.chainId)).unique();
-    if (existing) await ctx.db.replace(existing._id, row);
-    else await ctx.db.insert("chainGas", row);
+    if (!existing) await ctx.db.insert("chainGas", row);
+    else if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
   },
 });

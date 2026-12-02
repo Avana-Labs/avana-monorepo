@@ -9,7 +9,7 @@ describe("the redeem action", () => {
     expect(isValidAction("rewards", "claim")).toBe(true)
     expect(isValidAction("rewards", "deposit")).toBe(false)
     expect(getActionDescriptor("rewards", "claim")).toMatchObject({ title: "Redeem points", primaryVerb: "Redeem" })
-    expect(resolveActionCloseHref("rewards")).toBe("/dashboard?tab=rewards")
+    expect(resolveActionCloseHref("rewards")).toBe("/rewards")
     expect(resolveActionCloseHref("rewards", "/dashboard?tab=wallet")).toBe("/dashboard?tab=wallet")
   })
 

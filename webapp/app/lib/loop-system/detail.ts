@@ -26,6 +26,10 @@ export type LoopMarketHero = {
   visuals: [LoopTokenVisual, LoopTokenVisual]
   name: string
   chain: string
+  /** The DEX and its version, e.g. "Uniswap v4"; absent until the pool's Borrow row is read. */
+  venue?: string
+  /** The pool's fee tier, e.g. "0.30%". */
+  feeTier?: string
   explorerUrl?: string
   /** The pool's LoopHook; no explorer link is published for it yet. */
   contract: HeroContract | null
@@ -138,6 +142,8 @@ export function buildLoopMarketDetail(
       visuals: [visual(market.token0.symbol), visual(market.token1.symbol)],
       name: market.pairLabel,
       chain: chainName(market.chainId) ?? "—",
+      ...(pool?.hero.venue ? { venue: pool.hero.venue.split(" · ")[0]!.trim() } : {}),
+      ...(pool?.hero.feeTier ? { feeTier: pool.hero.feeTier } : {}),
       contract: isAddress(market.hook) ? { address: getAddress(market.hook), explorerHref: null } : null,
     },
     ...(pool?.heroFeed ? { heroFeed: pool.heroFeed } : {}),

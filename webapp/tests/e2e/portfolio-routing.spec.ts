@@ -20,10 +20,10 @@ test("dashboard page renders its product account tabs", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Borrow Balance" })).toBeVisible({ timeout: 30_000 })
 })
 
-test("old portfolio and rewards routes redirect to the dashboard page", async ({ page }) => {
+test("the old portfolio route redirects to the dashboard; the dashboard's Rewards tab opens the Rewards page", async ({ page }) => {
   await page.goto("/portfolio", { waitUntil: "commit", timeout: 60_000 })
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 30_000 })
 
-  await page.goto("/rewards", { waitUntil: "commit", timeout: 60_000 })
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 30_000 })
+  await page.goto("/dashboard?tab=rewards", { waitUntil: "commit", timeout: 60_000 })
+  await expect(page).toHaveURL(/\/rewards$/, { timeout: 30_000 })
 })

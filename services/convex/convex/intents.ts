@@ -16,6 +16,7 @@ import { INTENT_KINDS, type IntentState, type IntentStatus, isFinal, nextIntentS
 import { explorerLinks } from "./lib/explorer.ts";
 import { awardFeePoints, feeTransfers, type ReceiptLog } from "./lib/feePoints.ts";
 import { FEE_ACTIONS } from "./lib/fees.ts";
+import { intentNotice, notify } from "./lib/notifications.ts";
 import { rpcClient } from "./lib/rpc.ts";
 import { consumeWriteBudget } from "./writeRateLimit";
 import { requireWalletSession } from "./walletAuth";
@@ -149,16 +150,20 @@ export const apply = internalMutation({
     id: v.id("intents"),
     expected: v.string(),
     expectedCheckedAt: v.optional(v.number()),
+    /** Whether the run read a full batch: only then does the check time order which intents the next run reads. */
+    fullBatch: v.optional(v.boolean()),
     /** Null when the observation changed nothing: only the check time moves. */
     next: v.union(v.null(), v.object({ status: v.string(), blockNumber: v.optional(v.string()), blockHash: v.optional(v.string()), finalizedAt: v.optional(v.number()) })),
   },
-  handler: async (ctx, { id, expected, expectedCheckedAt, next }) => {
+  handler: async (ctx, { id, expected, expectedCheckedAt, fullBatch, next }) => {
     const row = await ctx.db.get(id);
     // Another run moved it first: its observation is as new as this one.
     if (!row || row.status !== expected || (expectedCheckedAt !== undefined && row.checkedAt !== expectedCheckedAt)) return;
     const now = Date.now();
     if (next === null) {
-      await ctx.db.patch(id, { checkedAt: now });
+      // An unchanged intent is rewritten only on its first check (so a new one no longer reads as a backlog) or when the
+      // open intents fill a batch; otherwise every block would rerun the wallet's transaction subscriptions for nothing.
+      if (row.checkedAt === 0 || fullBatch !== false) await ctx.db.patch(id, { checkedAt: now });
       return;
     }
     const status = next.status as IntentStatus;
@@ -166,6 +171,11 @@ export const apply = internalMutation({
     const history = row.observations ?? [observation(row, row.updatedAt)];
     const observations = [...history, observation({ ...next, status }, now)].slice(-MAX_OBSERVATIONS);
     await ctx.db.replace(id, { ...rest, ...next, status, observations, open: !isFinal(status, next.finalizedAt), checkedAt: now, updatedAt: now });
+    // A move into confirmed (or indexed), failed or dropped notifies the wallet once per outcome.
+    if (status !== row.status) {
+      const notice = intentNotice(row, status);
+      if (notice) await notify(ctx, notice);
+    }
     // Finalized protocol logs award quests and activate referrals in ingest/apply.
     // A client-supplied action label is never evidence of a protocol action.
   },
@@ -261,7 +271,7 @@ async function trackOnce(ctx: ActionCtx, chainId: number): Promise<void> {
     const attributed = sender === i.wallet || indexed;
     const next = nextIntentState(state, { receipt: attributed ? receipt : null, canonicalHash, indexed, finalizedBlock: finalized, now: Date.now() });
     const { submittedAt: _s, ...fields } = next;
-    await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, expectedCheckedAt: i.checkedAt, next: next === state ? null : fields });
+    await ctx.runMutation(internal.intents.apply, { id: i._id, expected: i.status, expectedCheckedAt: i.checkedAt, fullBatch: intents.length >= TRACK_BATCH, next: next === state ? null : fields });
     // The first time the transaction is seen on chain, its fee transfer earns points. A failure here never stops tracking.
     if (receipt?.success && attributed && (next.status === "confirmed" || next.status === "indexed") && (FEE_ACTIONS as readonly string[]).includes(i.kind)) {
       try {

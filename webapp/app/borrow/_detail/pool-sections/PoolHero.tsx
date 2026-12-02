@@ -60,15 +60,22 @@ export function PoolHeroIdentity({
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
               <MorphPart morphKey={heroMorphKey} part="title">
-                <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
+                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
                   {detail.hero.name}
                 </h1>
               </MorphPart>
             </div>
             <HeroContractLine
-              contextLabel="Market on"
-              venueLabel={heroVenueLabel(detail.hero.venue, detail.hero.marketLabel, detail.row.spokeLabel, detail.row.dexLabel)}
               chainLabel={detail.hero.chain}
+              meta={[
+                heroVenueLabel(
+                  detail.hero.venue.split(" · ")[0],
+                  detail.hero.marketLabel,
+                  detail.row.spokeLabel,
+                  detail.row.dexLabel,
+                ) ?? "",
+                detail.hero.feeTier ?? "",
+              ].filter(Boolean)}
               contract={contract}
             />
           </div>
@@ -170,7 +177,7 @@ function TokenAvatar({ visual }: { visual: PoolDetail["hero"]["visuals"][number]
   return (
     <span
       role="img"
-      className={cn("inline-flex size-16 items-center justify-center", visual.textClass)}
+      className={cn("inline-flex size-12 items-center justify-center", visual.textClass)}
       aria-label={visual.symbol}
     >
       {visual.iconUrl ? (
@@ -178,9 +185,9 @@ function TokenAvatar({ visual }: { visual: PoolDetail["hero"]["visuals"][number]
         <img
           src={sizedLocalIconSrc(visual.iconUrl, 64)}
           alt=""
-          className="size-16 object-contain"
-          width={64}
-          height={64}
+          className="size-12 object-contain"
+          width={48}
+          height={48}
           fetchPriority="high"
         />
       ) : (

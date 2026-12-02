@@ -36,4 +36,14 @@ describe("wallet profiles", () => {
     )
   })
 
+  test("a save that changes nothing writes nothing", async () => {
+    const t = convexTest(schema, modules)
+    const asUser = t.withIdentity({ subject: WALLET })
+    await asUser.mutation(api.wallet.profiles.savePreferences, { preferences: { currency: "EUR", dexSources: ["uniswap"] } })
+    const before = await asUser.query(api.wallet.profiles.getMine, {})
+    await asUser.mutation(api.wallet.profiles.savePreferences, { preferences: { dexSources: ["uniswap"], currency: "EUR" } })
+    expect((await asUser.query(api.wallet.profiles.getMine, {}))?.updatedAt).toBe(before?.updatedAt)
+    await asUser.mutation(api.wallet.profiles.savePreferences, { preferences: { currency: "USD" } })
+    expect((await asUser.query(api.wallet.profiles.getMine, {}))?.preferences?.currency).toBe("USD")
+  })
 })

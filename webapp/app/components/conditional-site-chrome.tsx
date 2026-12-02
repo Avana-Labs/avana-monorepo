@@ -7,11 +7,8 @@ import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
 import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
+import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
 import { useNetworkMode, useNetworkModeGeneration, useNetworkSwitch } from "@/app/lib/network-mode/client"
-
-function ConditionalSiteHeader() {
-  return <Header />
-}
 
 /**
  * Key of the page's client tree: the network mode (and Retry's generation). A switch that lands
@@ -26,7 +23,8 @@ export function useNetworkModeTreeKey(): string {
 
 export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname()
-  // Focused, full-screen routes render their own chrome and suppress the site header.
+  // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they
+  // sit under the site header and above the footer like every other page.
   const isActionRoute = pathname.startsWith("/actions/") || pathname === "/swap" || pathname === "/ask"
   const treeKey = useNetworkModeTreeKey()
   // While a switch loads, the old mode's page dims in place (no layout change); the new one fades in when it lands.
@@ -35,8 +33,12 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const [firstTreeKey] = useState(treeKey)
 
   return (
-    <div className={isActionRoute ? "min-h-[100dvh] bg-background" : "flex min-h-screen flex-col"}>
-      {!isActionRoute ? <ConditionalSiteHeader /> : null}
+    <div
+      className={
+        isActionRoute ? "min-h-[100dvh] bg-background lg:flex lg:flex-col lg:pb-8" : "flex min-h-screen flex-col lg:pb-8"
+      }
+    >
+      <Header desktopOnly={isActionRoute} />
       <WrongNetworkBanner />
       <NetworkSwitchBanner />
       {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. */}
@@ -44,7 +46,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       <div
         key={treeKey}
         className={cn(
-          isActionRoute ? "min-h-[100dvh]" : "flex-1",
+          isActionRoute ? "min-h-[100dvh] lg:min-h-0 lg:flex-1" : "flex-1",
           "transition-opacity duration-200 ease-out",
           switching && "pointer-events-none opacity-40",
           treeKey !== firstTreeKey && "network-mode-enter",
@@ -53,6 +55,8 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
+      {/* Desktop only, fixed: the wrapper's lg:pb-8 keeps the last row of every page above it. */}
+      <DesktopFooter />
     </div>
   )
 }

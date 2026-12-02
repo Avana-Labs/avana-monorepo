@@ -1,0 +1,3 @@
+# Node scripts run directly (shebang): a CRLF after the shebang breaks them on Windows checkouts.
+webapp/scripts/*.mjs text eol=lf
+webapp/scripts/*.mts text eol=lf
