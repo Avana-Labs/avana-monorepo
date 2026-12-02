@@ -62,7 +62,7 @@
       "file": "src/libraries/ClTickMath.sol",
       "function": "ClTickMath.getSqrtPriceAtTick",
       "reason": "Division by zero not possible: Uniswap v4-core TickMath.getSqrtPriceAtTick (differential test TEST-037); before the division `price` is the Q128.128 square-root ratio of -|tick|, at least about MIN_SQRT_PRICE * 2^32 > 0 for |tick| <= MAX_TICK (checked on the first line).",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces e8ae241b2aa2f712 (approved by Avana Labs 2026-11-11): the tick math moved from ClPriceMath.sqrtRatioAtTick into the MIT ClTickMath."
     },
     {
@@ -71,7 +71,7 @@
       "file": "src/libraries/ClTickMath.sol",
       "function": "ClTickMath.getSqrtPriceAtTick",
       "reason": "Cannot truncate: Uniswap v4-core TickMath, Q128.128 to Q64.96 rounded up; the result is at most MAX_SQRT_PRICE < 2^160 for every tick in range (checked on the first line); forge-lint unsafe-typecast suppression on the line above states the bound; differential test TEST-037 over every tick bucket.",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces 61d80744e934256e (approved by Avana Labs 2026-11-11): the tick math moved from ClPriceMath into the MIT ClTickMath."
     },
     {
@@ -80,7 +80,7 @@
       "file": "src/libraries/ClTickMath.sol",
       "function": "ClTickMath.getTickAtSqrtPrice",
       "reason": "Cannot truncate: Uniswap v4-core TickMath.getTickAtSqrtPrice; for a sqrt price in [MIN_SQRT_PRICE, MAX_SQRT_PRICE) (checked on the first line) both candidate ticks lie within one tick of the true tick, inside int24; suppression comment on the line above; fuzz TEST-279 inverts sqrtRatioAtTick over every tick.",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces 063afc7243c78431 (approved by Avana Labs 2026-11-11): the tick math moved from ClPriceMath into the MIT ClTickMath."
     },
     {
@@ -89,7 +89,7 @@
       "file": "src/libraries/ClTickMath.sol",
       "function": "ClTickMath.getTickAtSqrtPrice",
       "reason": "Cannot truncate: the second candidate tick of the same TickMath step, within one tick of the true tick (see the line above).",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces f266c56c5d130aad (approved by Avana Labs 2026-11-11): the tick math moved from ClPriceMath into the MIT ClTickMath."
     },
     {
@@ -213,7 +213,7 @@
       "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
       "file": "src/integrations/UniswapV4Integration.sol",
       "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId), an identifier that is never signed.",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces b40473f7103bede2 (approved by Avana Labs 2026-11-23): the PoolId lines changed with the LoopHook change; the code under review is the same."
     },
     {
@@ -221,7 +221,7 @@
       "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
       "file": "src/integrations/UniswapV4Integration.sol",
       "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId), an identifier that is never signed.",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces b40473f7103bede2 (approved by Avana Labs 2026-11-23): the PoolId lines changed with the LoopHook change; the code under review is the same."
     },
     {
@@ -265,7 +265,7 @@
       "check": "`abi.encodePacked()` should not be used with dynamic types when passing the result to a hash function such as `keccak256()`",
       "file": "src/integrations/UniswapV4Integration.sol",
       "reason": "The only abi.encodePacked in this file is _push's abi.encodePacked(b.actions, action), which appends one action byte to the PositionManager's packed action string as v4-periphery expects; the result goes to modifyLiquidities and is never hashed. Re-reviewed against the current file (2026-12-02): unchanged.",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces cd82ede2e9f28020 (approved by Avana Labs 2026-11-23): the LoopHook change moved and reworded the line around _push; the code under review is the same.",
       "reviewedFiles": {
         "src/integrations/UniswapV4Integration.sol": "55ecc81194da8d5640872f5ba97a1240b1404dd915062e5f30b35208a58e09f1"
