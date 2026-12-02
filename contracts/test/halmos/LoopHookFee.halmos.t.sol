@@ -49,6 +49,10 @@ import {Test} from "forge-std/Test.sol";
 ///    symbolic `ratioX96` and is left to the fuzz and unit suites.
 ///  - Decay factors use Uniswap's two published `k` (0.7 and 0.99 in Q24) and 0 to 6 blocks, so both the fast path
 ///    (0 to 4) and the `expWad` path (5 and 6) run on concrete exponents.
+///  - The backrun and continuing fees' monotonicity checks fix the rate (the smallest, Uniswap Labs' Ethereum value and
+///    the largest), so no query multiplies two symbolic values; their bounds checks keep the rate symbolic. For a rate
+///    that is not 1, the check proves the fee equals its ceiling formula for one move, and the formula's monotonicity is
+///    stated in its comment (no query holds two of `mulDivUp`'s divisions by the rate).
 ///  - StablePair hook checks keep the reference at `2^96`; the price below it divides by the reference (a shift), the
 ///    price above it divides by the symbolic price (the slow check of the file).
 ///  - The VolatilePair hook check opens one block at `2^96` and the next at a symbolic lower price within the
@@ -124,19 +128,113 @@ contract LoopHookFeeHalmosTest is Test {
 
     /// @notice The decaying fee stays between the target and the start fee and never rises with the blocks passed,
     /// across the fast path's switch to `expWad` at five blocks (StableFeeCalculation.deriveLogK).
-    function check_decayingFeeBetweenTargetAndStartAndFallsWithBlocks(
+    /// @dev In two checked steps and one stated one. With `k` and the block count `b` fixed, the fee is
+    /// `target + (F_b * (start - target)) >> 24` for a constant factor `F_b` (check_decayFeeIsFactorFormula*, one per
+    /// `k` and `b` from 0 to 6). The factors satisfy `F_6 <= ... <= F_0 <= 2^24` for both `k`
+    /// (check_decayFactorsFallAndStayAtMostOne, concrete). Then, for `D = start - target >= 0`,
+    /// `0 <= (F_b2 * D) >> 24 <= (F_b1 * D) >> 24 <= D` for `b1 <= b2`, so `target <= fee(b2) <= fee(b1) <= start`. That
+    /// last step is stated, not checked: comparing two 256-bit products of `D` did not finish within 5 minutes.
+    function check_decayFactorsFallAndStayAtMostOne() public pure {
+        _decayFactorsFall(K_FAST);
+        _decayFactorsFall(K_SLOW);
+    }
+
+    function check_decayFeeIsFactorFormulaFastK0(
         uint40 target,
-        uint40 start,
-        uint8 i1,
-        uint8 i2,
-        bool slowK
+        uint40 start
     ) public pure {
-        vm.assume(target <= start && start <= StableFeeCalculation.ONE_E12);
-        vm.assume(i1 <= i2 && i2 <= 6);
-        uint256 k = slowK ? K_SLOW : K_FAST;
-        uint256 fee1 = StableFeeCalculation.calculateDecayingFee(target, start, k, _blocks(i1));
-        uint256 fee2 = StableFeeCalculation.calculateDecayingFee(target, start, k, _blocks(i2));
-        assert(target <= fee2 && fee2 <= fee1 && fee1 <= start);
+        _decayIsFactorFormula(target, start, K_FAST, 0);
+    }
+
+    function check_decayFeeIsFactorFormulaFastK1(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_FAST, 1);
+    }
+
+    function check_decayFeeIsFactorFormulaFastK2(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_FAST, 2);
+    }
+
+    function check_decayFeeIsFactorFormulaFastK3(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_FAST, 3);
+    }
+
+    function check_decayFeeIsFactorFormulaFastK4(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_FAST, 4);
+    }
+
+    function check_decayFeeIsFactorFormulaFastK5(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_FAST, 5);
+    }
+
+    function check_decayFeeIsFactorFormulaFastK6(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_FAST, 6);
+    }
+
+    function check_decayFeeIsFactorFormulaSlowK0(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_SLOW, 0);
+    }
+
+    function check_decayFeeIsFactorFormulaSlowK1(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_SLOW, 1);
+    }
+
+    function check_decayFeeIsFactorFormulaSlowK2(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_SLOW, 2);
+    }
+
+    function check_decayFeeIsFactorFormulaSlowK3(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_SLOW, 3);
+    }
+
+    function check_decayFeeIsFactorFormulaSlowK4(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_SLOW, 4);
+    }
+
+    function check_decayFeeIsFactorFormulaSlowK5(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_SLOW, 5);
+    }
+
+    function check_decayFeeIsFactorFormulaSlowK6(
+        uint40 target,
+        uint40 start
+    ) public pure {
+        _decayIsFactorFormula(target, start, K_SLOW, 6);
     }
 
     // ─── Library: VolatilePair ───
@@ -162,39 +260,98 @@ contract LoopHookFeeHalmosTest is Test {
         if (zeroForOne != tempOnBid) assert(baseline == perm);
     }
 
-    /// @notice A backrun pays at least its baseline and at most MAX_FEE_E6, and more for a larger displacement.
-    function check_backrunFeeBoundedAndMonotone(
+    /// @notice A backrun pays at least its baseline and at most MAX_FEE_E6, for any capture fraction.
+    function check_backrunFeeBounded(
         uint24 baseline,
-        uint128 n1,
-        uint128 n2,
+        uint128 n,
         uint24 captureFraction,
         bool increased
     ) public pure {
-        vm.assume(baseline <= MAX_FEE_E6 && captureFraction <= 1e6);
-        vm.assume(n1 <= n2 && n2 < Q96);
-        uint24 fee1 = VolatileFeeCalculation.displacementBackrunFee(baseline, _move(n1, increased), captureFraction);
-        uint24 fee2 = VolatileFeeCalculation.displacementBackrunFee(baseline, _move(n2, increased), captureFraction);
-        assert(baseline <= fee1 && fee1 <= fee2 && fee2 <= MAX_FEE_E6);
+        vm.assume(baseline <= MAX_FEE_E6 && captureFraction <= 1e6 && n < Q96);
+        uint24 fee = VolatileFeeCalculation.displacementBackrunFee(baseline, _move(n, increased), captureFraction);
+        assert(baseline <= fee && fee <= MAX_FEE_E6);
     }
 
-    /// @notice A continuation pays at least its baseline, at most the baseline plus maxMidFadeE6 and MAX_FEE_E6, and more
-    /// for a larger displacement.
-    function check_continuingFeeBoundedAndMonotone(
+    /// @notice A backrun pays more for a larger displacement: one check per capture fraction (the smallest, Uniswap
+    /// Labs' Ethereum value and the largest). A symbolic fraction times two symbolic moves did not finish within the
+    /// 1-hour budget; other fractions are left to the fuzz and unit suites.
+    function check_backrunFeeMonotoneFractionOne(
         uint24 baseline,
         uint128 n1,
         uint128 n2,
+        bool increased
+    ) public pure {
+        _backrunMonotone(baseline, n1, n2, 1, increased);
+    }
+
+    /// @notice For the Uniswap and largest capture fractions, the library's fee is
+    /// `min(baseline + ceil(fraction * n / Q96), MAX_FEE_E6)` for one move. That formula never falls as `n` grows (with
+    /// `fraction >= 0`, `fraction * n` does not fall, and neither do the ceiling, the sum and the minimum), so the fee
+    /// does not fall: `fee(n1) <= fee(n2)` for `n1 <= n2`. The formula's monotonicity is stated, not checked: comparing
+    /// two 256-bit products did not finish within 10 minutes, and the check with fraction 1 above proves it directly.
+    function check_backrunFeeIsCeilingFractionUniswap(
+        uint24 baseline,
+        uint128 n,
+        bool increased
+    ) public pure {
+        _backrunIsCeiling(baseline, n, 500_000, increased);
+    }
+
+    function check_backrunFeeIsCeilingFractionMax(
+        uint24 baseline,
+        uint128 n,
+        bool increased
+    ) public pure {
+        _backrunIsCeiling(baseline, n, 1e6, increased);
+    }
+
+    /// @notice A continuation pays at least its baseline, at most the baseline plus maxMidFadeE6 and MAX_FEE_E6, for
+    /// any fade rate.
+    function check_continuingFeeBounded(
+        uint24 baseline,
+        uint128 n,
         uint24 midFadeRate,
         uint24 maxMidFade,
         bool increased
     ) public pure {
-        vm.assume(baseline <= MAX_FEE_E6 && maxMidFade <= MAX_FEE_E6);
-        vm.assume(n1 <= n2 && n2 < Q96);
-        uint24 fee1 =
-            VolatileFeeCalculation.displacementContinuingFee(baseline, _move(n1, increased), midFadeRate, maxMidFade);
-        uint24 fee2 =
-            VolatileFeeCalculation.displacementContinuingFee(baseline, _move(n2, increased), midFadeRate, maxMidFade);
-        assert(baseline <= fee1 && fee1 <= fee2 && fee2 <= MAX_FEE_E6);
-        assert(uint256(fee2) <= uint256(baseline) + maxMidFade);
+        vm.assume(baseline <= MAX_FEE_E6 && maxMidFade <= MAX_FEE_E6 && n < Q96);
+        uint24 fee =
+            VolatileFeeCalculation.displacementContinuingFee(baseline, _move(n, increased), midFadeRate, maxMidFade);
+        assert(baseline <= fee && fee <= MAX_FEE_E6);
+        assert(uint256(fee) <= uint256(baseline) + maxMidFade);
+    }
+
+    /// @notice A continuation pays more for a larger displacement: one check per fade rate (the smallest, Uniswap Labs'
+    /// Ethereum value and the largest a uint24 holds), for the same reason as the backrun checks.
+    function check_continuingFeeMonotoneRateOne(
+        uint24 baseline,
+        uint128 n1,
+        uint128 n2,
+        uint24 maxMidFade,
+        bool increased
+    ) public pure {
+        _continuingMonotone(baseline, n1, n2, 1, maxMidFade, increased);
+    }
+
+    /// @notice For the Uniswap and largest fade rates, the library's fee is
+    /// `min(baseline + min(ceil(rate * n / Q96), maxMidFade), MAX_FEE_E6)` for one move; that formula never falls as `n`
+    /// grows, for the same reasons as the backrun formula.
+    function check_continuingFeeIsCeilingRateUniswap(
+        uint24 baseline,
+        uint128 n,
+        uint24 maxMidFade,
+        bool increased
+    ) public pure {
+        _continuingIsCeiling(baseline, n, 4_000_000, maxMidFade, increased);
+    }
+
+    function check_continuingFeeIsCeilingRateMax(
+        uint24 baseline,
+        uint128 n,
+        uint24 maxMidFade,
+        bool increased
+    ) public pure {
+        _continuingIsCeiling(baseline, n, type(uint24).max, maxMidFade, increased);
     }
 
     /// @notice The leaning side's permanent fee never falls in a block and never exceeds maxSkewE6.
@@ -303,6 +460,126 @@ contract LoopHookFeeHalmosTest is Test {
             IPoolManager.SwapParams({zeroForOne: zeroForOne, amountSpecified: -1e18, sqrtPriceLimitX96: 0}),
             ""
         );
+    }
+
+    /// @dev The backrun fee as a formula: `min(baseline + ceil(fraction * n / Q96), MAX_FEE_E6)`.
+    function _backrunFormula(
+        uint256 baseline,
+        uint256 n,
+        uint256 fraction
+    ) internal pure returns (uint256) {
+        // Unchecked: fraction * n < 2^24 * 2^96, so nothing wraps, and Solidity's overflow check would add a division by
+        // `fraction` to the query.
+        unchecked {
+            uint256 raw = baseline + (fraction * n + Q96 - 1) / Q96;
+            return raw < MAX_FEE_E6 ? raw : MAX_FEE_E6;
+        }
+    }
+
+    /// @dev The continuing fee as a formula: `min(baseline + min(ceil(rate * n / Q96), maxMidFade), MAX_FEE_E6)`.
+    function _continuingFormula(
+        uint256 baseline,
+        uint256 n,
+        uint256 rate,
+        uint256 maxMidFade
+    ) internal pure returns (uint256) {
+        // Unchecked for the same reason as `_backrunFormula` (rate * n < 2^24 * 2^96).
+        unchecked {
+            uint256 fade = (rate * n + Q96 - 1) / Q96;
+            if (fade > maxMidFade) fade = maxMidFade;
+            uint256 raw = baseline + fade;
+            return raw < MAX_FEE_E6 ? raw : MAX_FEE_E6;
+        }
+    }
+
+    function _backrunIsCeiling(
+        uint24 baseline,
+        uint128 n,
+        uint24 fraction,
+        bool increased
+    ) internal pure {
+        vm.assume(baseline <= MAX_FEE_E6 && n < Q96);
+        uint24 fee = VolatileFeeCalculation.displacementBackrunFee(baseline, _move(n, increased), fraction);
+        assert(fee == _backrunFormula(baseline, n, fraction));
+    }
+
+    function _continuingIsCeiling(
+        uint24 baseline,
+        uint128 n,
+        uint24 rate,
+        uint24 maxMidFade,
+        bool increased
+    ) internal pure {
+        vm.assume(baseline <= MAX_FEE_E6 && maxMidFade <= MAX_FEE_E6 && n < Q96);
+        uint24 fee = VolatileFeeCalculation.displacementContinuingFee(baseline, _move(n, increased), rate, maxMidFade);
+        assert(fee == _continuingFormula(baseline, n, rate, maxMidFade));
+    }
+
+    /// @dev With the capture fraction concrete, `fee(n1) <= fee(n2)` for `n1 <= n2`.
+    function _backrunMonotone(
+        uint24 baseline,
+        uint128 n1,
+        uint128 n2,
+        uint24 captureFraction,
+        bool increased
+    ) internal pure {
+        vm.assume(baseline <= MAX_FEE_E6 && n1 <= n2 && n2 < Q96);
+        uint24 fee1 = VolatileFeeCalculation.displacementBackrunFee(baseline, _move(n1, increased), captureFraction);
+        uint24 fee2 = VolatileFeeCalculation.displacementBackrunFee(baseline, _move(n2, increased), captureFraction);
+        assert(fee1 <= fee2);
+    }
+
+    /// @dev With the fade rate concrete, `fee(n1) <= fee(n2)` for `n1 <= n2`.
+    function _continuingMonotone(
+        uint24 baseline,
+        uint128 n1,
+        uint128 n2,
+        uint24 midFadeRate,
+        uint24 maxMidFade,
+        bool increased
+    ) internal pure {
+        vm.assume(baseline <= MAX_FEE_E6 && maxMidFade <= MAX_FEE_E6 && n1 <= n2 && n2 < Q96);
+        uint24 fee1 =
+            VolatileFeeCalculation.displacementContinuingFee(baseline, _move(n1, increased), midFadeRate, maxMidFade);
+        uint24 fee2 =
+            VolatileFeeCalculation.displacementContinuingFee(baseline, _move(n2, increased), midFadeRate, maxMidFade);
+        assert(fee1 <= fee2);
+    }
+
+    /// @dev The decay factor `F_b` in Q24: the fee from 0 toward 2^24 is exactly `(F_b * 2^24) >> 24`.
+    function _decayFactor(
+        uint256 k,
+        uint256 b
+    ) internal pure returns (uint256) {
+        return StableFeeCalculation.calculateDecayingFee(0, 1 << 24, k, b);
+    }
+
+    function _decayFactorsFall(
+        uint256 k
+    ) internal pure {
+        uint256 previous = _decayFactor(k, 0);
+        assert(previous <= 1 << 24);
+        for (uint256 b = 1; b <= 6; ++b) {
+            uint256 factor = _decayFactor(k, b);
+            assert(factor <= previous);
+            previous = factor;
+        }
+    }
+
+    /// @dev With `k` and `b` concrete, the library's fee is `target + (F_b * (start - target)) >> 24`.
+    function _decayIsFactorFormula(
+        uint40 target,
+        uint40 start,
+        uint256 k,
+        uint256 b
+    ) internal pure {
+        vm.assume(target <= start && start <= StableFeeCalculation.ONE_E12);
+        uint256 factor = _decayFactor(k, b);
+        uint256 fee = StableFeeCalculation.calculateDecayingFee(target, start, k, b);
+        // Unchecked: factor <= 2^24 and start - target <= 1e12, so nothing wraps.
+        unchecked {
+            assert(fee == uint256(target) + ((factor * (uint256(start) - target)) >> 24));
+        }
     }
 
     /// @dev A concrete block count for each index, so `fastPow`'s switch and `expWad` see constants.
