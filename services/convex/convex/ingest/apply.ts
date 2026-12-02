@@ -11,7 +11,7 @@ import type { ChainSnapshot } from "@avana/services-common/views";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../_generated/server";
-import { type Resolver, decodeRecord } from "../lib/activity.ts";
+import { type IngestedLog, type Resolver, decodeRecord } from "../lib/activity.ts";
 import { blockTimes } from "../lib/exportPage.ts";
 import { noteFirstSeen } from "../lib/membership.ts";
 import { notifyForLog } from "../lib/notifications.ts";
@@ -21,6 +21,7 @@ import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSerie
 import { recordLoopLog, rewindLoopRows } from "../lib/loopIngest.ts";
 import { recordShareLog, rewindShareRows } from "../lib/holders.ts";
 import { walletField } from "../lib/wallet.ts";
+import { recordWalletActivity } from "../lib/walletActivity.ts";
 
 /** The integration kind as the web app's balance reader names it (`keccak256` of the protocol tag). */
 export function ammProtocolOf(kind: string | undefined): `0x${string}` {
@@ -249,6 +250,7 @@ export const applyPage = internalMutation({
     const times = blockTimes(page);
     const res = resolver(ctx, dep, await lendSpokesOf(ctx, dep));
     let listingChanged = false;
+    const stored: IngestedLog[] = [];
     for (const r of page.records) {
       const existing = await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.eq("key", r.key)).unique();
       if (existing) {
@@ -257,6 +259,7 @@ export const applyPage = internalMutation({
       }
       const d = await decodeRecord(r, times.get(r.blockNumber) ?? 0, res);
       await ctx.db.insert("ingestedLogs", { ...d.log, args: d.log.args });
+      stored.push(d.log as unknown as IngestedLog);
       if ([
         "RiskModule.MarketListed",
         "RiskModule.PoolListed",
@@ -283,6 +286,8 @@ export const applyPage = internalMutation({
         await ctx.scheduler.runAfter(0, internal.ingest.poolHistory.backfill, { chainId, pool: String(r.args.pool).toLowerCase(), listedBlock: r.blockNumber });
       }
     }
+    // After the page's logs are stored, so a loop step finds its transaction's LoopExecutor event.
+    await recordWalletActivity(ctx, stored);
     if (listingChanged) await ctx.scheduler.runAfter(0, internal.listing.load.revalidate, {});
     const row = {
       chainId,
@@ -456,7 +461,11 @@ export const rewind = internalMutation({
   args: { chainId: v.number(), throughBlock: v.string(), throughBlockHash: v.string(), batch: v.number() },
   handler: async (ctx, { chainId, throughBlock, throughBlockHash, batch }) => {
     const above = (await ctx.db.query("ingestedLogs").withIndex("by_at").order("desc").take(batch * 4)).filter((l) => l.chainId === chainId && BigInt(l.blockNumber) > BigInt(throughBlock)).slice(0, batch);
-    for (const l of above) await ctx.db.delete(l._id);
+    for (const l of above) {
+      // A log's activity row has its key (a loop row has its LoopExecutor log's key, in the same transaction).
+      for (const a of await ctx.db.query("walletActivity").withIndex("by_key", (q) => q.eq("key", l.key)).collect()) await ctx.db.delete(a._id);
+      await ctx.db.delete(l._id);
+    }
     if (above.length > 0) return { done: false };
     const later = (b: string) => BigInt(b) > BigInt(throughBlock);
     for (const c of (await ctx.db.query("parameterChanges").collect()).filter((c) => c.chainId === chainId && later(c.blockNumber))) await ctx.db.delete(c._id);
@@ -474,8 +483,11 @@ export const rewind = internalMutation({
 export const prune = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const old = await ctx.db.query("ingestedLogs").withIndex("by_at", (q) => q.lt("at", Date.now() - 30 * 86_400_000)).take(500);
+    const cutoff = Date.now() - 30 * 86_400_000;
+    const old = await ctx.db.query("ingestedLogs").withIndex("by_at", (q) => q.lt("at", cutoff)).take(500);
     for (const l of old) await ctx.db.delete(l._id);
-    return { deleted: old.length };
+    const activity = await ctx.db.query("walletActivity").withIndex("by_at", (q) => q.lt("at", cutoff)).take(500);
+    for (const a of activity) await ctx.db.delete(a._id);
+    return { deleted: old.length, activityDeleted: activity.length };
   },
 });

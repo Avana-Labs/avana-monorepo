@@ -6,12 +6,15 @@
 // nothing. Pass `chain: true` to schedule the next page until the table is done:
 //   npx convex run migrations/perWallet:accountDebtEvents '{"chain":true}'
 // and likewise `positionEvents`, `loopExecutions` (after `positionEvents`), `positions` and `askAITurns`.
+// `walletActivity` writes the activity feed rows of the logs already stored (the import writes them for new logs).
 
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx } from "../_generated/server";
+import type { IngestedLog } from "../lib/activity.ts";
 import { tryNormalizeWallet } from "../lib/wallet.ts";
+import { recordWalletActivity } from "../lib/walletActivity.ts";
 
 const DEFAULT_PAGE = 200;
 const MAX_PAGE = 500;
@@ -154,6 +157,17 @@ export const askAITurns = internalMutation({
       }
     }
     if (chain && !page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.perWallet.askAITurns, { cursor: page.continueCursor, numItems, chain });
+    return { updated, isDone: page.isDone, continueCursor: page.continueCursor };
+  },
+});
+
+/** Writes the activity feed rows of one page of stored logs; a row already written is skipped. */
+export const walletActivity = internalMutation({
+  args: pageArgs,
+  handler: async (ctx, { cursor, numItems, chain }): Promise<BackfillPage> => {
+    const page = await ctx.db.query("ingestedLogs").paginate({ cursor: cursor ?? null, numItems: pageSize(numItems) });
+    const updated = await recordWalletActivity(ctx, page.page as unknown as IngestedLog[]);
+    if (chain && !page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.perWallet.walletActivity, { cursor: page.continueCursor, numItems, chain });
     return { updated, isDone: page.isDone, continueCursor: page.continueCursor };
   },
 });

@@ -639,6 +639,35 @@ export default defineSchema({
     .index("by_at", ["at"]),
 
   /** Progress of each pool's pre-listing history import; ranges apply in order, each once. */
+  /**
+   * A wallet's activity feed, one row per action as the dashboard shows it (wallet/activity.ts): written when the import
+   * stores the log (lib/walletActivity.ts), with the USD value at that time, so reading the feed is one indexed read.
+   * `key` is the log key, or for a loop transaction its LoopExecutor log's key. Kept as long as `ingestedLogs` (30 days).
+   */
+  walletActivity: defineTable({
+    wallet: address,
+    chainId: v.number(),
+    key: v.string(),
+    txHash: hex,
+    at: v.number(),
+    kind: v.string(),
+    amountLabel: v.string(),
+    amountUsd: v.optional(v.number()),
+    tokenAmountLabel: v.optional(v.string()),
+    token0AmountLabel: v.optional(v.string()),
+    token1AmountLabel: v.optional(v.string()),
+    tokenSymbol: v.optional(v.string()),
+    tokenSymbolSecondary: v.optional(v.string()),
+    walletLabel: v.string(),
+    counterpartyLabel: v.optional(v.string()),
+    txHashShort: v.string(),
+    href: v.optional(v.string()),
+    page: v.optional(v.object({ scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool")), slug: v.string() })),
+  })
+    .index("by_wallet_at", ["wallet", "at"])
+    .index("by_key", ["key"])
+    .index("by_at", ["at"]),
+
   poolBackfills: defineTable({
     chainId: v.number(),
     pool: address,

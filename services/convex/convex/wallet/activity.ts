@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A wallet's recent activity for the dashboard (`wallet.activity.listForWallet`): the logs of the last 30 days that
-// name the wallet or one of its proxies (the import writes the owning wallet on each), newest first, one row per
+// A wallet's recent activity for the dashboard (`wallet.activity.listForWallet`): the `walletActivity` rows of the last
+// 30 days, written by the import for each log that names the wallet or one of its proxies, newest first, one row per
 // event with the page it belongs to and an explorer link. Older activity comes from `wallet/history:older`, whose rows
 // (`olderActivityRow`) carry the token amount and no USD value.
 // A loop, deleverage or close is one router transaction whose steps emit several AaveAdapter events (a `Borrowed` per
@@ -17,7 +17,8 @@ import { explorerLinks } from "../lib/explorer.ts";
 import { chainMarketKey, compactUsd, shortHash, shortWallet } from "../lib/format.ts";
 import type { DetailTxKind, DetailTxRow, PageScope } from "../lib/uiTypes.ts";
 import { pricing } from "../markets.ts";
-import { type World, loadWorld } from "../model.ts";
+import { activityRowOf } from "../lib/walletActivity.ts";
+import type { World } from "../model.ts";
 
 export interface WalletActivityRow extends Omit<DetailTxRow, "kind"> {
   /** A feed kind, or a whole loop transaction: `loop`, `deleverage` or `close`. */
@@ -109,53 +110,21 @@ export function olderActivityRow(w: World, log: IngestedLog, explorerOf: (chainI
 }
 
 /**
- * One page of the wallet's logs in Convex's index order (exact cursor, no skipped or repeated log); events no page
- * shows are dropped, so a page may hold fewer rows than `numItems`. Pass `continueCursor` back until `isDone`.
+ * One page of the wallet's activity, newest first (exact cursor, no skipped or repeated row). Rows are written when the
+ * import stores the log (lib/walletActivity.ts), so this reads one index and no market data. Pass `continueCursor`
+ * back until `isDone`; a page filtered to one chain may hold fewer rows than `numItems`.
  */
 export const listForWallet = query({
   args: { wallet: v.string(), chainId: v.optional(v.number()), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { wallet, chainId, paginationOpts }) => {
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     const numItems = Math.min(Math.max(Math.floor(paginationOpts.numItems), 1), MAX);
-    const w = await loadWorld(ctx);
-    const explorers = new Map((await ctx.db.query("deployments").collect()).map((d) => [d.chainId, d.explorerUrl]));
     const page = await ctx.db
-      .query("ingestedLogs")
-      .withIndex("by_wallet", (q) => q.eq("wallet", wallet.toLowerCase()))
+      .query("walletActivity")
+      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet.toLowerCase()))
       .order("desc")
       .paginate({ ...paginationOpts, numItems });
-    const explorerOf = (c: number) => explorers.get(c);
-    // The LoopExecutor event of each transaction with AaveAdapter step events, read by the log key prefix
-    // `chainId:txHash:` (the executor's event names no market, so it is not filed under the wallet).
-    const loopOf = new Map<string, IngestedLog | null>();
-    const loopLogOf = async (log: IngestedLog) => {
-      const tx = `${log.chainId}:${log.txHash}`;
-      if (!loopOf.has(tx)) {
-        const logs = await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.gte("key", `${tx}:`).lt("key", `${tx};`)).collect();
-        loopOf.set(tx, (logs.find((l) => LOOP_EVENT_KINDS.has(l.kind)) as unknown as IngestedLog | undefined) ?? null);
-      }
-      return loopOf.get(tx)!;
-    };
-    const rows: WalletActivityRow[] = [];
-    const loopsShown = new Set<string>();
-    for (const doc of page.page) {
-      const log = doc as unknown as IngestedLog;
-      if (chainId !== undefined && log.chainId !== chainId) continue;
-      // A loop transaction's step events read as its one LoopExecutor row (once, at its first step on this page).
-      if (LOOP_STEP_KINDS.has(log.kind)) {
-        const loop = await loopLogOf(log);
-        if (loop) {
-          if (!loopsShown.has(loop.key)) {
-            loopsShown.add(loop.key);
-            const r = loopActivityRow(w, loop, log, explorerOf);
-            if (r) rows.push(r);
-          }
-          continue;
-        }
-      }
-      const r = walletActivityRow(w, log, explorerOf);
-      if (r) rows.push(r);
-    }
+    const rows = page.page.filter((d) => chainId === undefined || d.chainId === chainId).map(activityRowOf);
     return { page: rows, isDone: page.isDone, continueCursor: page.continueCursor };
   },
 });

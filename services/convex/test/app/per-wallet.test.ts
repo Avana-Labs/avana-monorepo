@@ -53,7 +53,8 @@ describe("preferences echo time", () => {
 
     await asA.mutation(api.wallet.profiles.savePreferences, { preferences: { askAiLastThreadId: "x".repeat(101) }, clientUpdatedAt: 3_000 })
     profile = await asA.query(api.wallet.profiles.getMine, {})
-    expect(profile).toMatchObject({ preferencesUpdatedAt: 3_000, preferences: { askAiLastThreadId: "thread-1" } })
+    // An over-long id is dropped, so the save changes nothing and writes nothing: the time stays.
+    expect(profile).toMatchObject({ preferencesUpdatedAt: 2_000, preferences: { askAiLastThreadId: "thread-1" } })
     // An empty id clears the last thread.
     await asA.mutation(api.wallet.profiles.savePreferences, { preferences: { askAiLastThreadId: "" } })
     profile = await asA.query(api.wallet.profiles.getMine, {})
