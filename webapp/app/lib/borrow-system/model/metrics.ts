@@ -76,6 +76,18 @@ function scopeAccountBySpoke(
   }
 }
 
+/**
+ * One isolated account: on chain a wallet borrows on each market through its own account (proxy), so only that market's
+ * collateral and the debts borrowed on it make its health factor and limit, even when other markets share its Spoke.
+ */
+function scopeAccountByMarket(account: BorrowAccountState, marketId: string): BorrowAccountState {
+  return {
+    ...account,
+    collateralPositions: account.collateralPositions.filter((position) => position.marketId === marketId),
+    debtPositions: account.debtPositions.filter((position) => position.marketId === marketId),
+  }
+}
+
 function calculateMetricsForAccount(state: BorrowSystemState, account: BorrowAccountState): BorrowCreditMetrics {
   const poolCollateralValueUsd6 = totalCollateralValueUsd6(account, state.markets)
   // Reprices debt to each borrowed asset's spot price, so a depegged debt moves the health factor.
@@ -167,6 +179,17 @@ export function calculateSpokeCreditMetrics(
   const account = state.accounts[walletId]
   if (!account) throw new Error(`Unknown wallet ${walletId}`)
   return calculateMetricsForAccount(state, scopeAccountBySpoke(state, account, spokeId))
+}
+
+/** The credit of the wallet's account on one market: its own collateral and debts, never its Spoke's other accounts. */
+export function calculateMarketCreditMetrics(
+  state: BorrowSystemState,
+  walletId: string,
+  marketId: string,
+): BorrowCreditMetrics {
+  const account = state.accounts[walletId]
+  if (!account) throw new Error(`Unknown wallet ${walletId}`)
+  return calculateMetricsForAccount(state, scopeAccountByMarket(account, marketId))
 }
 
 export function calculateBorrowCapacityUsd6(state: BorrowSystemState, walletId: string, spokeId?: BorrowSpokeId) {

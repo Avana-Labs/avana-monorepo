@@ -1,6 +1,10 @@
 "use client"
 
-import { accountLiquidationThresholdPct } from "@/app/lib/borrow-system/dashboard-selectors"
+import {
+  accountLiquidationThresholdPct,
+  accountSummaryTotals,
+  weakestAccountHealthFactor,
+} from "@/app/lib/borrow-system/dashboard-selectors"
 import { useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
@@ -9,16 +13,6 @@ import { actionPagePath } from "@/app/lib/action-system/contracts"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
 import { CurrentLtvCard, DebtsPanel } from "@/app/dashboard/borrow-tab/debts-table"
 import { SuppliesHealthFactorCard, SuppliesPanel } from "@/app/dashboard/borrow-tab/supplies-table"
-
-// Aggregate wallet-wide health factor: total liquidation value / total debt — the same
-// definition used by the hero (map-portfolio-page / selectWalletBorrowSnapshot), rather
-// than averaging per-row ratios, so the summary cards agree with the hero.
-function aggregateHealthFactor(rows: Array<{ liquidationThresholdUsd: number; borrowedUsd: number }>): number | null {
-  const totalDebt = rows.reduce((sum, row) => sum + row.borrowedUsd, 0)
-  if (totalDebt <= 0) return null
-  const totalLiquidation = rows.reduce((sum, row) => sum + row.liquidationThresholdUsd, 0)
-  return totalLiquidation / totalDebt
-}
 
 function sortByCollateralDesc(rows: SupplyRowContext[]) {
   return [...rows].sort((left, right) => right.pool.collateralUsd - left.pool.collateralUsd)
@@ -55,18 +49,20 @@ export function DashboardBorrowTab({
     const borrowed = supplies.reduce((sum, row) => sum + row.borrowedUsd, 0)
     const available = supplies.reduce((sum, row) => sum + row.remainingBorrowPowerUsd, 0)
     const fees = supplies.reduce((sum, row) => sum + row.feesUsd, 0)
-    const averageHf = aggregateHealthFactor(supplies.filter((row) => row.borrowedUsd > 0))
+    // Each account is liquidated on its own: the summary states the weakest one, as the hero does.
+    const averageHf = weakestAccountHealthFactor(supplies)
     return { collateral, borrowed, available, fees, averageHf }
   }, [supplies])
 
   const debtTotals = useMemo(() => {
     const totalBorrowed = debtsRows.reduce((sum, row) => sum + row.borrowedUsd, 0)
-    const totalCollateral = debtsRows.reduce((sum, row) => sum + row.pool.collateralUsd, 0)
+    // An account with several debts has several rows: its collateral and liquidation value count once.
+    const accounts = accountSummaryTotals(debtsRows)
+    const totalCollateral = accounts.collateralUsd
     const accruedInterest = debtsRows.reduce((sum, row) => sum + row.accruedInterestUsd, 0)
-    const averageHf = aggregateHealthFactor(debtsRows)
+    const averageHf = weakestAccountHealthFactor(debtsRows)
     const dailyInterest = debtsRows.reduce((sum, row) => sum + row.dailyInterestUsd, 0)
-    const liquidationValue = debtsRows.reduce((sum, row) => sum + row.liquidationThresholdUsd, 0)
-    const liquidationThresholdPct = accountLiquidationThresholdPct(liquidationValue, totalCollateral)
+    const liquidationThresholdPct = accountLiquidationThresholdPct(accounts.liquidationValueUsd, totalCollateral)
     return { totalBorrowed, totalCollateral, accruedInterest, averageHf, dailyInterest, liquidationThresholdPct }
   }, [debtsRows])
 
