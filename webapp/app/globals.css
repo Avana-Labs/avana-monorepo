@@ -857,7 +857,8 @@ button,
   animation: network-mode-enter 320ms ease-out;
 }
 
-/* The network notice's text changes in place on a switch. */
+/* The network notice's text changes in place on a switch. Never on page load: the notice is the
+   largest text on a phone, and a fade from opacity 0 delays the Largest Contentful Paint. */
 .network-notice-swap {
   animation: network-mode-enter 200ms ease-out;
 }
@@ -869,7 +870,8 @@ button,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .network-mode-enter {
+  .network-mode-enter,
+  .network-notice-swap {
     animation: none;
   }
 }

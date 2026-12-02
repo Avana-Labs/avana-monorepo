@@ -32,6 +32,10 @@ vi.mock("@/app/lib/sandbox-mode/reads", () => ({
   warmSandboxEngine: vi.fn(),
 }))
 vi.mock("@/app/lib/sandbox-mode/convex-client", () => ({ resetSandboxConvexClient: vi.fn() }))
+// A switch to Sandbox loads the session providers ahead; the real module brings the Sandbox's engines.
+vi.mock("@/app/lib/sandbox-mode/sandbox-session-providers", () => ({
+  SandboxSessionProviders: ({ children }: { children: ReactNode }) => children,
+}))
 
 import { ConditionalSiteChrome } from "@/app/components/conditional-site-chrome"
 import { NetworkSwitchStatus } from "@/app/components/network-mode/network-switch-status"
@@ -178,6 +182,22 @@ describe("in-place network switch", () => {
     expect(screen.getByTestId("network-notice").textContent).toBe(
       "You're on {network}. Testnet tokens have no real value.".replace("{network}", "Base Sepolia"),
     )
+  })
+
+  // QA F-046: a fade from opacity 0 on page load kept the notice, the largest text on a phone, out of the Largest
+  // Contentful Paint until after hydration (mobile LCP 4.2–7.4 s).
+  it("paints the page-load notice at once and fades the notice in only for a switch", () => {
+    const view = render(<App mode="ethereum-sepolia" />)
+    expect(screen.getByTestId("network-notice-slot").className).not.toContain("network-notice-swap")
+
+    act(() => {
+      beginNetworkSwitch("base-sepolia", "ethereum-sepolia")
+    })
+    expect(screen.getByTestId("network-notice-slot").className).toContain("network-notice-swap")
+
+    view.rerender(<App mode="base-sepolia" />)
+    expect(networkSwitchState()).toBeNull()
+    expect(screen.getByTestId("network-notice-slot").className).toContain("network-notice-swap")
   })
 
   it("lands a first Sandbox visit once the engine has funded the portfolio", async () => {
