@@ -10,6 +10,7 @@ import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-st
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { getWalletBalanceForLendMarket } from "@/app/lib/lend-system/wallet-balances"
+import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
@@ -118,11 +119,10 @@ export function LendActionPageClient({
   // A lend market is "available" whenever it exists in the catalog or session. An
   // unknown initial id (stale link) is treated as "no initial market" so the user
   // lands on the picker instead of a "Market unavailable" dead-end.
-  // A lend market is keyed by its asset id, so ?asset=usdc resolves the same as ?market=.
-  // Prefer an explicit market id, then fall back to the asset id from the deep link.
+  // Prefer an explicit market id, then fall back to the asset id from the deep link. Either names the market's slug or
+  // its token symbol: ?market=usdc opens the USDC market when one Hub lends USDC (QA F-036 landed on the picker).
   const requestedMarketId = initialMarketId ?? initialAssetId
-  const validInitialMarketId =
-    requestedMarketId && session.state.markets[requestedMarketId] ? requestedMarketId : undefined
+  const validInitialMarketId = resolveRequestedLendMarketId(session.state.markets, requestedMarketId)
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId
   const [marketId, setMarketId] = useState(() => validInitialMarketId ?? (kind === "deposit" ? "gho" : ""))
   const [stage, setStage] = useState<ActionStage>(() => {
