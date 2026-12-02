@@ -1,6 +1,5 @@
 "use client"
 
-import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { useMemo, useRef, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -13,7 +12,6 @@ import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
-import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
 
 /**
@@ -93,19 +91,11 @@ function FeaturedLoopCard({
   const activeIndex = hover?.marketId === market.marketId ? hover.pointIndex : null
   const point = activeIndex == null ? null : graph.points[activeIndex]
   const stroke = market.netApyPct < 0 ? "#f87171" : "#58d89a"
-  const morph = useMorphSource({
-    href: market.href,
-    // The detail hero's own title, so the hero-first loading state already shows the final text.
-    title: translateLoopMarketTitle(t, market.pairLabel, market.debtSymbol),
-    icons: [morphIcon(market.token0Symbol), morphIcon(market.token1Symbol)],
-    series: market.series.values,
-  })
+  // Featured cards do not morph: only the markets table below flies into the detail hero.
 
   return (
-    <MorphPart morphKey={morph.morphKey} part="surface" on={morph.on}>
     <MarketDetailLink
       showPendingUnderline
-      {...morph.handlers}
       data-carousel-card
       data-featured-card={market.marketId}
       data-series-seeded={market.series.seeded ? "true" : undefined}
@@ -127,17 +117,11 @@ function FeaturedLoopCard({
       <div className="absolute left-6 right-6 top-6 z-10 flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex shrink-0 items-center">
-            <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
               <TokenIcon symbol={market.token0Symbol} size="lg" eager={eager} />
-            </MorphPart>
-            <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
               <TokenIcon symbol={market.token1Symbol} size="lg" eager={eager} className="-ml-3" />
-            </MorphPart>
           </span>
           <div className="min-w-0">
-            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
               <div className="truncate text-[16px] font-normal tracking-normal">{market.pairLabel}</div>
-            </MorphPart>
             <div className="truncate text-[13px] text-muted-foreground">
               {t("Debt")} · {formatTokenDisplaySymbol(market.debtSymbol)}
             </div>
@@ -153,7 +137,6 @@ function FeaturedLoopCard({
 
       {activeIndex != null ? <HoverTooltip market={market} pointIndex={activeIndex} left={hover!.tooltipLeft} /> : null}
 
-      <MorphPart morphKey={morph.morphKey} part="chart" on={morph.on}>
       <div className="pointer-events-none absolute inset-x-4 bottom-3 top-[98px]">
         {point ? (
           <>
@@ -183,9 +166,7 @@ function FeaturedLoopCard({
           />
         </svg>
       </div>
-      </MorphPart>
     </MarketDetailLink>
-    </MorphPart>
   )
 }
 
