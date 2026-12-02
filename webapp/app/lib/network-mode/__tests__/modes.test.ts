@@ -28,8 +28,8 @@ describe("network modes", () => {
     expect(parseNetworkMode("anvil")).toBeNull()
   })
 
-  it("opens on Ethereum Sepolia", () => {
-    expect(DEFAULT_NETWORK_MODE).toBe("ethereum-sepolia")
+  it("opens on Sandbox: new visitors land there (Josue, 2 Dec 2026)", () => {
+    expect(DEFAULT_NETWORK_MODE).toBe("sandbox")
   })
 
   it("parses only listed modes", () => {

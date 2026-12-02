@@ -1,7 +1,8 @@
 "use client"
 
-import { Component, Suspense, useState, type ReactNode } from "react"
+import { Component, Suspense, useEffect, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
+import { rememberChainMode, useNetworkMode } from "@/app/lib/network-mode/client"
 import { RouteContentSkeleton } from "@/app/components/loading-states"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { requiresOnboarding } from "@/app/lib/route-access"
@@ -67,9 +68,15 @@ export function SignedInOnboardingGate({
   children: ReactNode
 }) {
   const pathname = usePathname()
+  const mode = useNetworkMode()
   const [verdict, setVerdict] = useState<GateVerdict>("unknown")
   // Open routes stay mounted whatever the verdict; only onboarding routes wait for "done".
   const showChildren = !requiresOnboarding(pathname) || verdict === "done" || (verdict === "unknown" && optimistic)
+
+  // A wallet that finished onboarding here comes back to this chain mode in a new tab, not to Sandbox.
+  useEffect(() => {
+    if (verdict === "done" && mode) rememberChainMode(mode)
+  }, [mode, verdict])
 
   return (
     <GateErrorBoundary>

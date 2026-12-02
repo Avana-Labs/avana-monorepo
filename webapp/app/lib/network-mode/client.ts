@@ -4,11 +4,25 @@ import { createContext, createElement, useContext, useLayoutEffect, useSyncExter
 import {
   isNetworkModeDeployed,
   isNetworkModeRolloutEnabled,
+  LAST_CHAIN_MODE_STORAGE_KEY,
   NETWORK_MODE_COOKIE,
   NETWORK_MODE_STORAGE_KEY,
   parseNetworkMode,
   type NetworkModeId,
 } from "./modes"
+
+/**
+ * Remembers the chain mode an onboarded wallet uses in this browser, so a new tab opens there instead of Sandbox
+ * (`networkModeBootstrapScript`).
+ */
+export function rememberChainMode(mode: NetworkModeId) {
+  if (mode === "sandbox") return
+  try {
+    window.localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, mode)
+  } catch {
+    // Storage blocked: new tabs open on the default.
+  }
+}
 
 const MODE_ATTRIBUTE = "data-network-mode"
 

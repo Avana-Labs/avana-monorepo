@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { networkModeBootstrapScript } from "../bootstrap-script"
-import { NETWORK_MODE_STORAGE_KEY } from "../modes"
+import { rememberChainMode } from "../client"
+import { LAST_CHAIN_MODE_STORAGE_KEY, NETWORK_MODE_STORAGE_KEY } from "../modes"
 
 function run(rendered: string | null) {
   if (rendered) document.documentElement.setAttribute("data-network-mode", rendered)
@@ -19,6 +20,7 @@ describe("network mode bootstrap", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
     sessionStorage.clear()
+    localStorage.clear()
     document.cookie = "avana_network_mode=; max-age=0; path=/"
     replace.mockReset()
     reload.mockReset()
@@ -32,10 +34,30 @@ describe("network mode bootstrap", () => {
     vi.unstubAllEnvs()
   })
 
-  it("starts a new tab on Ethereum Sepolia and mirrors it into the cookie", () => {
-    run("ethereum-sepolia")
+  it("starts a new tab on Sandbox and mirrors it into the cookie", () => {
+    run("sandbox")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
+    expect(cookieMode()).toBe("sandbox")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it("starts a new tab on the chain mode an onboarded wallet last used in this browser", () => {
+    rememberChainMode("ethereum-sepolia")
+    // The server rendered the default for a request without this tab's cookie: one reload into the chain mode.
+    run("sandbox")
     expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("ethereum-sepolia")
     expect(cookieMode()).toBe("ethereum-sepolia")
+    expect(replace).toHaveBeenCalledTimes(1)
+  })
+
+  it("never remembers Sandbox, and ignores a remembered mode this build does not list", () => {
+    rememberChainMode("sandbox")
+    expect(localStorage.getItem(LAST_CHAIN_MODE_STORAGE_KEY)).toBeNull()
+
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
+    localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, "anvil")
+    run("sandbox")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
     expect(replace).not.toHaveBeenCalled()
   })
 
@@ -46,17 +68,18 @@ describe("network mode bootstrap", () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
-  it("reloads a new tab once when the server rendered another tab's Sandbox mode", () => {
-    run("sandbox")
-    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("ethereum-sepolia")
-    expect(cookieMode()).toBe("ethereum-sepolia")
+  it("reloads a new tab once when the server rendered another tab's mode", () => {
+    run("ethereum-sepolia")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
+    expect(cookieMode()).toBe("sandbox")
     expect(replace).toHaveBeenCalledTimes(1)
     // The reloaded render still disagrees (cookies blocked): no reload loop.
-    run("sandbox")
+    run("ethereum-sepolia")
     expect(replace).toHaveBeenCalledTimes(1)
   })
 
   it("restores a back-forward cached page without a reload after an in-place switch", () => {
+    sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "ethereum-sepolia")
     run("ethereum-sepolia")
     // The switch lands in place: the tab, the cookie and the page all move to Sandbox.
     sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "sandbox")

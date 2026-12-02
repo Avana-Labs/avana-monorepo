@@ -1,10 +1,11 @@
 "use client"
 
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { X } from "@/app/components/icons"
+import { ArrowRight, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
+import { useConnectAfterSwitch, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
 
 /** The notice's text for a mode, or null for a mode that needs none (the local Anvil chain). */
 export function networkNoticeText(mode: NetworkModeId, t: (key: string) => string): string | null {
@@ -58,14 +59,25 @@ function useNetworkNoticeVisible(): boolean {
  * covers a heading, breadcrumb or button. Its close button (or Escape) dismisses it; a tap elsewhere
  * does not, since the strip leaving would move the page under that tap.
  */
-export function NetworkNotice({ mode, onDismiss }: { mode: NetworkModeId; onDismiss: () => void }) {
+export function NetworkNotice({
+  mode,
+  onDismiss,
+  onTryTestnet,
+}: {
+  mode: NetworkModeId
+  onDismiss: () => void
+  /** Sandbox only: switch to Ethereum Sepolia and open the wallet's connect. */
+  onTryTestnet?: (() => void) | null
+}) {
   const { t } = useTranslation()
   const text = networkNoticeText(mode, t)
 
   useEffect(() => {
     if (!text) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onDismiss()
+      // Escape closes an open dialog (search, the Sandbox invitation, a picker), not the strip under it.
+      if (event.key !== "Escape" || document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      onDismiss()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
@@ -77,10 +89,21 @@ export function NetworkNotice({ mode, onDismiss }: { mode: NetworkModeId; onDism
       data-testid="network-notice"
       className="border-b border-border bg-muted/50 px-4 py-1.5 sm:px-6 dark:border-white/12"
     >
-      <div className="mx-auto flex max-w-[1152px] items-center justify-center gap-2">
+      <div className="mx-auto flex max-w-[1152px] flex-wrap items-center justify-center gap-x-3 gap-y-0.5">
         <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
           {text}
         </span>
+        {mode === "sandbox" && onTryTestnet ? (
+          <button
+            type="button"
+            onClick={onTryTestnet}
+            data-testid="network-notice-try-testnet"
+            className="inline-flex min-h-7 items-center gap-1 rounded-full px-1.5 text-[13px] font-semibold leading-5 text-brand underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t("Try the real testnet on Ethereum Sepolia")}
+            <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onDismiss}
@@ -103,6 +126,8 @@ export function NetworkNoticeSlot() {
   const mode = useNetworkMode()
   const pending = useNetworkSwitch()
   const visible = useNetworkNoticeVisible()
+  const tryRealTestnet = useTryRealTestnet()
+  useConnectAfterSwitch()
   const shown = pending?.target ?? mode
   // Only a switch fades the text in. The page-load notice paints with the page: fading it in from opacity 0 kept it
   // out of the Largest Contentful Paint until after hydration, and it is the largest text on a phone (QA F-046,
@@ -112,7 +137,7 @@ export function NetworkNoticeSlot() {
   if (!shown || (!visible && !pending)) return null
   return (
     <div key={shown} className={fade ? "network-notice-swap" : undefined} data-testid="network-notice-slot">
-      <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} />
+      <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />
     </div>
   )
 }

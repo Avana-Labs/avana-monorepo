@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react"
 import { useEffect, type ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -219,7 +219,9 @@ describe("in-place network switch", () => {
       await engine.ready
     })
     expect(networkSwitchState()).toBeNull()
-    expect(screen.getByTestId("network-notice").textContent).toBe("You're in Sandbox. All activity is simulated.")
+    expect(within(screen.getByTestId("network-notice")).getByRole("status").textContent).toBe(
+      "You're in Sandbox. All activity is simulated.",
+    )
   })
 
   it("offers Retry and a way back when the Sandbox fails to start", async () => {

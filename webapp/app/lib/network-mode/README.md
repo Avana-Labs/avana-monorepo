@@ -11,7 +11,7 @@ The Network menu in Preferences (desktop) and the mobile menu switch the app bet
 |---|---|
 | `NEXT_PUBLIC_AVANA_SANDBOX_MODE=1` | Shows the network-mode list, including Sandbox. Unset, the app keeps its plain chain list. |
 
-Development builds list Anvil, Sandbox, Ethereum Sepolia and Base Sepolia; production builds list Ethereum Sepolia, Base Sepolia and Sandbox. Ethereum Sepolia is the default. A chain mode with no deployment configured renders read-only empty states.
+Development builds list Anvil, Sandbox, Ethereum Sepolia and Base Sepolia; production builds list Ethereum Sepolia, Base Sepolia and Sandbox. Sandbox is the default: a new visitor lands there. A new tab opens on the chain mode a wallet last finished onboarding on in this browser (`avana.network-mode.last-chain` in localStorage), else on Sandbox. A chain mode with no deployment configured renders read-only empty states.
 
 ## How it works
 
@@ -31,4 +31,5 @@ Development builds list Anvil, Sandbox, Ethereum Sepolia and Base Sepolia; produ
   - reads whose name or shape differs are mapped in `sandbox-mode/translations.ts`.
 
   A change to a shared screen therefore applies to every mode.
-- **Notice.** Each page load, and each switch as it lands, shows the mode's notice: "You're in Sandbox. All activity is simulated." in Sandbox, "You're on Ethereum Sepolia. Testnet tokens have no real value." on a testnet (Anvil has none). Any click, tap or Escape dismisses it, and the header keeps the active mode visible.
+- **Notice.** Each page load, and each switch as it lands, shows the mode's notice: "You're in Sandbox. All activity is simulated." in Sandbox, "You're on Ethereum Sepolia. Testnet tokens have no real value." on a testnet (Anvil has none). Its close button or Escape dismisses it, and the header keeps the active mode visible. In Sandbox it offers "Try the real testnet on Ethereum Sepolia": the tab switches to Ethereum Sepolia and, once the switch lands, the wallet's connect opens, which leads into the testnet's one onboarding page.
+- **Invitation.** After about a minute and a half in Sandbox with no wallet signed in, a small card invites the visitor once to the real testnet on Ethereum Sepolia ("Enter the real experience", the same action as the notice's). It never shows again in that browser once dismissed or accepted, or after any visit to a Sepolia network, and never while a wallet is signed in, a switch runs or another dialog is open (`sandbox-testnet-invite.tsx`).

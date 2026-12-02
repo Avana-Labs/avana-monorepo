@@ -4,7 +4,8 @@
  * tab against a simulated $1M portfolio, with no wallet, sign-in or signature.
  *
  * The mode is tab-scoped (sessionStorage) and mirrored into a session cookie so server renders
- * read the same mode. A new tab opens on the default, Ethereum Sepolia.
+ * read the same mode. A new tab opens on the default, Sandbox, unless a wallet finished onboarding
+ * on a chain mode in this browser: then it opens on that chain mode (`LAST_CHAIN_MODE_STORAGE_KEY`).
  */
 import { chainIds, type ChainKey } from "@/app/lib/chains"
 
@@ -22,7 +23,10 @@ export type NetworkMode = {
 
 export const NETWORK_MODE_STORAGE_KEY = "avana.network-mode"
 export const NETWORK_MODE_COOKIE = "avana_network_mode"
-export const DEFAULT_NETWORK_MODE: NetworkModeId = "ethereum-sepolia"
+/** New visitors land in Sandbox: every product, no wallet, nothing deployed needed. */
+export const DEFAULT_NETWORK_MODE: NetworkModeId = "sandbox"
+/** localStorage: the chain mode an onboarded wallet last used in this browser; a new tab opens there. */
+export const LAST_CHAIN_MODE_STORAGE_KEY = "avana.network-mode.last-chain"
 
 export const ETHEREUM_SEPOLIA_CHAIN_ID = 11155111
 export const BASE_SEPOLIA_CHAIN_ID = 84532
