@@ -95,7 +95,8 @@ export function fundTestnetWallet(wallet: string, request: typeof fetch = fetch)
   const key = wallet.toLowerCase()
   if (inFlight && inFlight.wallet === key) return inFlight.done
   setState({ status: "funding", wallet: key })
-  const done = (async () => {
+  const entry: { wallet: string; done: Promise<TestnetFunding> } = { wallet: key, done: Promise.resolve(IDLE) }
+  entry.done = (async () => {
     let next: TestnetFunding
     try {
       const response = await request(TESTNET_GRANT_URL, {
@@ -107,14 +108,14 @@ export function fundTestnetWallet(wallet: string, request: typeof fetch = fetch)
     } catch {
       next = { status: "failed", wallet: key }
     }
-    if (inFlight?.done === done) inFlight = null
+    if (inFlight === entry) inFlight = null
     // A grant for another wallet may have started meanwhile; it owns the state now.
     if (state.status === "funding" && state.wallet === key) setState(next)
     if (next.status === "funded") refreshAfterFunding(key)
     return next
   })()
-  inFlight = { wallet: key, done }
-  return done
+  inFlight = entry
+  return entry.done
 }
 
 /** Retry after a failure (Retry on the toast). */

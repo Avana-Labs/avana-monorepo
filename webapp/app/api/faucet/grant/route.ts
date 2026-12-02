@@ -77,7 +77,7 @@ export async function GET(req: Request) {
     return Response.json({ error: "unknown chain" }, { status: 400, headers: NO_STORE })
   }
   try {
-    const query = chain === null ? { wallet } : { chain, wallet }
+    const query: Record<string, string> = chain === null ? { wallet } : { chain, wallet }
     return await relay(await fetch(`${base}/v1/grant?${new URLSearchParams(query)}`))
   } catch {
     return Response.json({ error: "the faucet is not running" }, { status: 502, headers: NO_STORE })
