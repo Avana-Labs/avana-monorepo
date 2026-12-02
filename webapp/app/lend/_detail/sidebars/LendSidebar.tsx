@@ -4,16 +4,19 @@ import * as React from "react"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { ResponsiveLendAction } from "@/app/components/action-page/responsive-lend-action"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
+import { SidebarSwapAction } from "@/app/components/action-page/sidebar-swap-action"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
 type Props = { detail: LendMarketDetail; className?: string }
 
-type SidebarTab = "deposit" | "withdraw"
+type SidebarTab = "deposit" | "withdraw" | "swap"
 
-const LEND_TAB_ITEMS = [
+// The action stays alone in its panel: getting the asset is the Swap tab, never a link under the card.
+export const LEND_TAB_ITEMS = [
   { id: "deposit", label: "Deposit" },
   { id: "withdraw", label: "Withdraw" },
+  { id: "swap", label: "Swap" },
 ] as const
 
 export function LendSidebar({ detail, className }: Props) {
@@ -47,8 +50,10 @@ function LendActionRail({ detail, className }: Props) {
             in-place retry submitted the withdraw without a review step. */}
         {tab === "deposit" ? (
           <ResponsiveLendAction key="deposit" kind="deposit" market={marketId} closeHref={closeHref} sidebar />
-        ) : (
+        ) : tab === "withdraw" ? (
           <ResponsiveLendAction key="withdraw" kind="withdraw" market={marketId} closeHref={closeHref} sidebar />
+        ) : (
+          <SidebarSwapAction key="swap" symbols={[detail.row.asset.symbol]} returnHref={closeHref} />
         )}
       </div>
     </div>

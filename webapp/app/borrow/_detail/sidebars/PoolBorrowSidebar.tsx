@@ -6,6 +6,7 @@ import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
+import { SidebarSwapAction } from "@/app/components/action-page/sidebar-swap-action"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import { cn } from "@/lib/utils"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -25,13 +26,16 @@ type Props = {
   className?: string
 }
 
-type SidebarTab = "pledge" | "remove" | "claim" | "increase"
+type SidebarTab = "pledge" | "remove" | "claim" | "increase" | "swap"
 
 const POOL_TAB_ITEMS = [
   { id: "pledge", label: "Pledge" },
   { id: "remove", label: "Remove" },
   { id: "claim", label: "Claim" },
 ] as const
+
+/** Swap ends the tab row: the action stays alone in its panel, and the pool's tokens come from this tab. */
+const SWAP_TAB = { id: "swap", label: "Swap" } as const
 
 export function PoolBorrowSidebar({ detail, bandSlugs, className }: Props) {
   return (
@@ -138,15 +142,17 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
   const session = useBorrowSessionContextOptional()
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail, bandSlugs)
   const band = usePoolBand(detail, bandSlugs)
-  const actionKind = tab === "pledge" ? "supply" : tab
+  // The Swap tab acts on no NFT: the band and picker stay the Pledge tab's.
+  const actionKind = tab === "pledge" || tab === "swap" ? "supply" : tab
   const bandId = band.bandFor(actionKind)
   // Only the NFTs this tab acts on: unpledged LP to pledge, pledged NFTs otherwise.
   const tabOptions = band.options.filter((option) => (actionKind === "supply") === (option.source === "wallet"))
-  const showPicker = band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
+  const showPicker =
+    tab !== "swap" && band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
   const tabs: readonly { id: SidebarTab; label: string }[] =
     pledgedPositions.length || tab === "increase"
-      ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }]
-      : POOL_TAB_ITEMS
+      ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }, SWAP_TAB]
+      : [...POOL_TAB_ITEMS, SWAP_TAB]
   const closeHref = `/borrow/markets/${detail.id}`
   // Remove and Claim act on this pool's pledged collateral only: without one, say so instead of opening another
   // pool's position.
@@ -212,6 +218,13 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
             wallet={authedWallet}
             marketId={pool.id}
             positions={pledgedPositions}
+          />
+        ) : null}
+        {tab === "swap" ? (
+          <SidebarSwapAction
+            key="swap"
+            symbols={[detail.hero.visuals[0]?.symbol, detail.hero.visuals[1]?.symbol]}
+            returnHref={closeHref}
           />
         ) : null}
       </div>

@@ -55,7 +55,6 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { sandboxOpeningPosition } from "@/app/lib/sandbox-mode/loop-opening"
 import { LoopDebtCard } from "@/app/components/action-page/loop-debt-card"
 import { ActionSelectStage } from "@/app/components/action-page/action-select-stage"
-import { loopLpSourceLink } from "@/app/lib/loop-system/lp-source"
 import {
   deleverageRepayInput,
   deleverageTargetForRepayUsd,
@@ -811,11 +810,8 @@ export function LoopActionPageClient({
       : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
   const rulerValue =
     kind === "deleverage" && parsePositiveActionAmount(leverage) == null ? String(effectiveLeverageMax) : leverage
-  // What the wallet lacks, as the CTA states it, and the next step out of it.
-  const lpSource =
-    kind === "loop" && session.positionsLoaded && position == null && !openingNew && market
-      ? loopLpSourceLink(market, t, closeHref)
-      : null
+  // What the wallet lacks, as the CTA states it. Getting the pair's tokens is the detail page's Swap tab: nothing sits
+  // under the action card (Josue, 2 Dec 2026).
   const emptyReason =
     openingNew
       ? undefined
@@ -832,10 +828,9 @@ export function LoopActionPageClient({
             ? t("No {pair} LP in this wallet").replace("{pair}", market.pairLabel)
             : t("No position")
   const emptyAction =
-    lpSource ??
-    (isExitKind && session.positionsLoaded && position == null && !sidebar
+    isExitKind && session.positionsLoaded && position == null && !sidebar
       ? { label: t("Open a loop"), href: actionPagePath("loop", "loop", market ? { market: market.id } : undefined) }
-      : null)
+      : null
 
   return (
     <ActionPageShell

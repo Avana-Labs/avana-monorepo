@@ -53,6 +53,8 @@ type SwapPageClientProps = {
   initialTo?: string
   origin?: string
   returnHref?: string
+  /** A detail page's Swap tab: the form inside the page's action panel, with no title, step header or second button. */
+  embedded?: boolean
 }
 
 function fallbackOutput(inputAssetId: string) {
@@ -89,7 +91,13 @@ function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWA
   }
 }
 
-export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", returnHref = "/" }: SwapPageClientProps) {
+export function SwapPageClient({
+  initialFrom,
+  initialTo,
+  origin = "wallet",
+  returnHref = "/",
+  embedded = false,
+}: SwapPageClientProps) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
   const swap = useSwapSessionContext()
@@ -406,9 +414,12 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
       title="Swap"
       subtitle={`Choose which assets to swap on Ethereum${origin !== "wallet" ? ` · ${origin}` : ""}`}
       closeHref={returnHref}
-      flowHeaderStage={stage}
+      mode={embedded ? "embedded" : "page"}
+      density={embedded ? "sidebar" : "default"}
+      flowHeaderStage={embedded ? undefined : stage}
       flowHeaderHasSelectStep={false}
-      hideTitle={stage === "review" || stage === "success" || isTransactionStage}
+      hideTitle={embedded || stage === "review" || stage === "success" || isTransactionStage}
+      hideClose={embedded}
     >
       {isTransactionStage ? (
         <ActionProcessingStage verb="Swap" preview={previewUi} closeHref={returnHref} stage={stage} />
@@ -499,13 +510,16 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
               primaryLabel={t(accessLabel)}
               primaryHref={TRANSACT_ACCESS_HREF}
               onPrimary={accessCta.onClick}
+              secondaryLabel={embedded ? null : undefined}
               secondaryHref={returnHref}
-              sticky
+              sticky={!embedded}
             />
           ) : (
             <ActionFooter
               primaryLabel={primaryLabel}
+              secondaryLabel={embedded ? null : undefined}
               secondaryHref={returnHref}
+              sticky={!embedded}
               primaryDisabled={
                 !swap.swapsAvailable ||
                 Boolean(networkGuard.blockedReason) ||
@@ -520,7 +534,6 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
                 }
                 if (previewUi) setStage("review")
               }}
-              sticky
             />
           )}
         </div>

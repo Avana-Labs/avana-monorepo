@@ -166,15 +166,13 @@ describe("Loop action page", () => {
     )
   })
 
-  it("names the missing LP and links to get it when the wallet has none in the market", () => {
+  it("names the missing LP on the CTA, with nothing under the action card", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
 
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("No USDC / USDT LP in this wallet")
-    // A local chain has no Uniswap page: the app's Swap page for the pool's tokens.
-    expect(screen.getByRole("link", { name: "Swap for USDC / USDT" })).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^\/swap\?to=usdc&return=/),
-    )
+    // Josue, 2 Dec 2026: the action stays alone; the pair's tokens come from the detail page's Swap tab.
+    expect(screen.queryByTestId("action-empty-link")).toBeNull()
+    expect(screen.queryByRole("link", { name: /Swap for|Add liquidity/ })).toBeNull()
   })
 })

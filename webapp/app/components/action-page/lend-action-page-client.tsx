@@ -578,15 +578,7 @@ export function LendActionPageClient({
                 ? t("No {symbol} to deposit").replace("{symbol}", market.asset.symbol)
                 : undefined
           }
-          // An empty wallet gets the next step: swap for the asset, then come back to deposit.
-          emptyAction={
-            kind === "deposit" && spendableBalanceAmount <= 0
-              ? {
-                  label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol),
-                  href: `/swap?${new URLSearchParams({ to: market.asset.symbol.toLowerCase(), return: closeHref }).toString()}`,
-                }
-              : undefined
-          }
+          // Nothing sits under the action card: an empty wallet gets the asset from the page's Swap tab.
           assetSymbol={market.asset.symbol}
           // A detail page's sidebar acts on the page's asset only: its pill is fixed there.
           assetOptions={sidebar ? undefined : depositAssetOptions}

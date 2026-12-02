@@ -6,17 +6,20 @@ import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-la
 import { ResponsiveLoopAction } from "@/app/components/action-page/responsive-loop-action"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
+import { SidebarSwapAction } from "@/app/components/action-page/sidebar-swap-action"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
 type Props = { detail: LoopMarketDetail; className?: string; hideActions?: boolean }
 
-type SidebarTab = "loop" | "deleverage" | "close"
+type SidebarTab = "loop" | "deleverage" | "close" | "swap"
 
-const LOOP_TAB_ITEMS = [
+// The action stays alone in its panel: getting the pair's tokens is the Swap tab, never a link under the card.
+export const LOOP_TAB_ITEMS = [
   { id: "loop", label: "Loop" },
   { id: "deleverage", label: "Deleverage" },
   { id: "close", label: "Close" },
+  { id: "swap", label: "Swap" },
 ] as const
 
 export function MarketSidebar({ detail, className, hideActions = false }: Props) {
@@ -65,6 +68,13 @@ function MarketActionRail({ detail, className, embedActions = false }: Props & {
               )
             ) : null,
           )}
+          {tab === "swap" ? (
+            <SidebarSwapAction
+              key="swap"
+              symbols={[detail.market.token0.symbol, detail.market.token1.symbol]}
+              returnHref={closeHref}
+            />
+          ) : null}
         </div>
       </ActionPanelHeaderSlotProvider>
     </div>

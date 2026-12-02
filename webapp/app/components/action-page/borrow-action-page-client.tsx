@@ -1483,15 +1483,6 @@ export function BorrowActionPageClient({
                     ? "No unpledged LP collateral is available in this wallet."
                     : "Try adjusting your search"
           }
-          // A wallet with no LP to pledge gets the next step instead of a dead end: the pool tokens on Swap.
-          emptyAction={
-            kind === "supply"
-              ? {
-                  label: t("Swap for pool tokens"),
-                  href: `/swap?${new URLSearchParams({ return: closeHref }).toString()}`,
-                }
-              : undefined
-          }
           onSelect={(id) => {
             if (kind === "repay") {
               const position = debtPositions.find((entry) => entry.id === id)
@@ -1608,18 +1599,15 @@ export function BorrowActionPageClient({
                   ? "No collateral"
                   : undefined
           }
+          // A full page's next step above its footer; a detail page's panel shows the action alone (the pool tokens are
+          // its Swap tab).
           emptyAction={
-            kind === "supply" && supplyEmptyHint
+            borrowWithoutCollateral && activePool
               ? {
-                  label: t("Swap for pool tokens"),
-                  href: `/swap?${new URLSearchParams({ return: closeHref }).toString()}`,
+                  label: t("Pledge collateral first"),
+                  href: actionPagePath("borrow", "supply", { market: activePool.id, return: closeHref }),
                 }
-              : borrowWithoutCollateral && activePool
-                ? {
-                    label: t("Pledge collateral first"),
-                    href: actionPagePath("borrow", "supply", { market: activePool.id, return: closeHref }),
-                  }
-                : undefined
+              : undefined
           }
           assetEmptyHint={kind === "supply" ? supplyEmptyHint : undefined}
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display

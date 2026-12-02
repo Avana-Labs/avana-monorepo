@@ -590,8 +590,9 @@ export function ActionConfigureStage({
         )
       ) : null}
 
-      {/* The sticky footer stays last on a full page, so there the link sits above it. */}
-      {emptyAction && !accessLabel && isConfigureVisibleStage(stage) && (homeLayout || singlePrimaryCta) ? (
+      {/* The sticky footer stays last on a full page, so there the link sits above it. A detail page's panel
+          (singlePrimaryCta) shows the action alone, with nothing under it (Josue, 2 Dec 2026). */}
+      {emptyAction && !accessLabel && isConfigureVisibleStage(stage) && homeLayout && !singlePrimaryCta ? (
         <ActionEmptyLinkButton link={emptyAction} className="mt-3" />
       ) : null}
 

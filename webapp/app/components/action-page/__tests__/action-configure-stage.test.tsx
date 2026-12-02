@@ -260,8 +260,8 @@ describe("ActionConfigureStage", () => {
     expect(screen.queryByText("Insufficient wallet balance")).not.toBeInTheDocument()
   })
 
-  it("states what the wallet lacks on the CTA and offers the next step", () => {
-    render(
+  it("states what the wallet lacks on a detail page's CTA, with nothing under the action card", () => {
+    const { container } = render(
       <ActionConfigureStage
         stage="configure"
         verb="Deposit"
@@ -269,7 +269,7 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="No USDC to deposit"
-        emptyAction={{ label: "Swap for USDC", href: "/swap?to=usdc" }}
+        emptyAction={{ label: "Pledge collateral first", href: "/actions/borrow/supply" }}
         assetSymbol="USDC"
         singlePrimaryCta
       />,
@@ -279,7 +279,26 @@ describe("ActionConfigureStage", () => {
     const cta = screen.getByTestId("action-footer-primary")
     expect(cta).toHaveTextContent("No USDC to deposit")
     expect(cta).toBeDisabled()
-    expect(screen.getByRole("link", { name: "Swap for USDC" })).toHaveAttribute("href", "/swap?to=usdc")
+    // Josue, 2 Dec 2026: the action stays alone; the detail page's tabs (Swap) carry the next step.
+    expect(screen.queryByTestId("action-empty-link")).toBeNull()
+    expect(container.lastElementChild).toBe(cta)
+  })
+
+  it("keeps a full action page's next step, above its footer", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Borrow"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={null}
+        emptyReason="No collateral"
+        emptyAction={{ label: "Pledge collateral first", href: "/actions/borrow/supply" }}
+      />,
+    )
+    const link = screen.getByTestId("action-empty-link")
+    expect(link).toHaveAttribute("href", "/actions/borrow/supply")
+    expect(link.compareDocumentPosition(screen.getByTestId("action-footer"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it("asks for an amount when a typed-amount action has a size block but nothing is typed", () => {
