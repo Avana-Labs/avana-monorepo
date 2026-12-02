@@ -11,7 +11,8 @@
     { "route": "/loop", "heroText": "Loop TVL", "marker": "Loop | Avana" },
     { "route": "/dashboard", "heroText": "Borrow", "heroRole": "tab", "marker": "Dashboard" },
     { "route": "/rewards", "heroText": "Rewards", "heroRole": "heading", "marker": "Rewards | Avana" },
-    { "route": "/support-center", "heroText": "How can we help?", "heroRole": "heading", "marker": "Support Center" }
+    { "route": "/support-center", "heroText": "How can we help?", "heroRole": "heading", "marker": "Support Center" },
+    { "route": "/audits", "heroText": "Audits & Proofs", "heroRole": "heading", "marker": "Audits & Proofs" }
   ],
   "actionRoutes": [
     { "name": "borrow-select", "path": "/actions/borrow/borrow", "marker": "Borrow" },
