@@ -142,8 +142,8 @@ The signal list below is what the keeper and the app are built against. The pagi
 | M-10 | Liquidation failures the LiquidationBot reports per market; the share of a market's collateral seized (`LiquidationModule.Liquidated`) | 1 failure per market per hour; 10 % seized in 1 hour | 3 per market per hour; 20 % seized in 1 hour | governance, guardians | P-04 |
 | M-11 | Route depth at stress size. Retired: liquidation is in kind, there are no swap routes | — | — | governance | P-04 |
 | M-12 | GSM exposure headroom. Retired with the swap routes | — | — | risk service providers | P-04 |
-| M-13 | Loss-layer balances. Retired: Hub deficits are covered through the Umbrella | — | — | Avana Labs | P-09 |
-| M-14 | Funded balance against draw caps. Retired: borrowing no longer depends on a funded balance | — | — | risk service providers | P-09 |
+| M-13 | Umbrella offset escrow per covered (Hub, asset) against the Avana Deficits Offset it backs | escrow below 150 % of the offset | escrow below 100 % of the offset | Avana Labs | P-09 |
+| M-14 | Umbrella stake coverage: slashable and pending deficit per covered Spoke against the stake token's assets | any slashable or pending deficit | slashable deficit above the stake token's assets | Avana Labs, risk service providers | P-09 |
 | M-15 | Hub deficit per asset | any | uncovered after 24 hours (coverage window 72 hours) | anyone (the Umbrella's `settle` is permissionless), Avana Labs | P-09 |
 | M-16 | A liquidatable account the LiquidationBot cannot fund (no balance of the debt asset and no flash path) | — | every | Avana Labs, keeper on-call | P-09 |
 | M-17 | Keeper gas balance. Retired: M-35, read by the monitor | — | — | Avana Labs | P-08 |
