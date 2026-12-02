@@ -4,7 +4,8 @@
 // the membership, the positions behind the wallet's accounts, its recent transactions and on-chain debt and Loop
 // events, notifications, rewards, referrals, pinned markets, Ask AI threads and support requests. Every table is read
 // through a wallet-first index and every list is bounded, so the read stays small however long the wallet's history.
-// Only the wallet's own signed-in session can read it.
+// Only the wallet's own signed-in session can read it. Read it once (`client.query`, for an export or an account page),
+// never as a live subscription: it reads about fifteen tables, so any change to any of them would rerun it.
 
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
