@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
+import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react"
 import { AvanaSessionsProvider } from "@/app/lib/avana-session/avana-sessions-provider"
@@ -23,9 +24,12 @@ import { RoutersSync } from "@/app/lib/routers/routers-sync"
 import { TokenPricesProvider } from "@/app/lib/prices/token-prices-context"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed } from "@/app/lib/network-mode/modes"
-// Rendered in the same pass as the page (not lazily), so a Sandbox page hydrates with the same
-// empty sessions the server rendered; the engine itself and its data load on demand.
-import { SandboxSessionProviders } from "@/app/lib/sandbox-mode/sandbox-session-providers"
+// Split out of the chain modes' bundle: it brings the Sandbox's sessions and engines (about 75 KiB gzip that a
+// chain-mode page never ran, QA F-046). Server-rendered in the same pass as the page, so a Sandbox page hydrates the
+// same tree in place once the chunk arrives; a switch to Sandbox loads it ahead (`use-switch-network-mode.ts`).
+const SandboxSessionProviders = dynamic(() =>
+  import("@/app/lib/sandbox-mode/sandbox-session-providers").then((mod) => mod.SandboxSessionProviders),
+)
 
 // Dev open-gate / Playwright: a Convex client is always mounted so queries resolve to "loading"
 // instead of throwing when no deployment URL is configured (CI, Lighthouse).

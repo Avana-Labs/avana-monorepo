@@ -4,8 +4,8 @@ import { umbrellaDeployments, type UmbrellaDeployment } from "@/app/lib/umbrella
 import { UmbrellaProvider } from "@/app/lib/umbrella/session"
 import { UmbrellaWorkspace } from "./umbrella-workspace"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
-import { SandboxUmbrellaProvider } from "@/app/lib/sandbox-mode/umbrella-provider"
 import { PageTransition } from "@/app/components/page-transition"
+import { SandboxUmbrellaBoundary } from "./sandbox-umbrella-boundary"
 
 export const metadata: Metadata = {
   title: "Umbrella",
@@ -20,9 +20,9 @@ export default async function UmbrellaPage() {
   if (await isSandboxRequest()) {
     return (
       <PageTransition>
-        <SandboxUmbrellaProvider>
+        <SandboxUmbrellaBoundary>
           <UmbrellaWorkspace />
-        </SandboxUmbrellaProvider>
+        </SandboxUmbrellaBoundary>
       </PageTransition>
     )
   }

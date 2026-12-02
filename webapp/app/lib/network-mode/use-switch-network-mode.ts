@@ -6,9 +6,13 @@ import { hasSavedSandboxSession } from "@/app/lib/sandbox-mode/session-signals"
 import { beginNetworkSwitch, networkSwitchState, restartNetworkSwitch, useNetworkMode } from "./client"
 import { networkSwitchDestination, type NetworkModeId } from "./modes"
 
-/** Boots the tab's Sandbox engine alongside the server refresh, so its first reads find it ready. */
+/**
+ * Boots the tab's Sandbox engine alongside the server refresh, so its first reads find it ready, and loads the
+ * Sandbox session providers, which chain-mode pages leave out of their bundle.
+ */
 function warmSandbox() {
   void import("@/app/lib/sandbox-mode/reads").then((reads) => reads.warmSandboxEngine())
+  void import("@/app/lib/sandbox-mode/sandbox-session-providers").catch(() => undefined)
 }
 
 /**
