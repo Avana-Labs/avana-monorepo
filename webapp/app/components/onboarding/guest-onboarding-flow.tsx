@@ -3,7 +3,7 @@
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { TESTNET_INVITE_MODE, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
-import { markEnterTestnetIntent } from "@/app/lib/onboarding/testnet-funding"
+import { markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
 import { TestnetWelcome } from "./testnet-welcome"
 
 /**
