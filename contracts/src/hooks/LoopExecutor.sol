@@ -363,6 +363,10 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
         emit UnwindExecuted(wallet, positionKey, marketId, reserveId, totals);
     }
 
+    // An unwind carries at most two legs, which bound these loops and each leg's swap; a failed check reverts the whole
+    // unwind, as intended.
+    // forge-lint: disable-start(calls-loop, require-revert-in-loop)
+
     /// @dev A single-pool unwind carries no legs. A routed one carries no single-pool swap and two legs, each swapping
     /// all of its token removed into the debt token (`amountIn` zero, measured) or nothing.
     function _checkUnwind(
@@ -380,6 +384,8 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
             _checkLeg(params.legs[i], params.legs[i].minOut != 0, address(ctx.debtToken));
         }
     }
+
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop)
 
     /// @dev Takes the flash loan; the callback data is bound to this call by its hash in transient storage.
     function _flash(
@@ -467,6 +473,8 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
         return true;
     }
 
+    // forge-lint: disable-start(calls-loop, require-revert-in-loop)
+
     /// @dev Swaps all of pool token `i` the removal returned into the debt token and records it for the totals.
     function _unwindSwap(
         LoopContext memory ctx,
@@ -483,6 +491,8 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
         if (i == 0) (_flashIn0, _flashOut0) = (amountIn, out);
         else (_flashIn1, _flashOut1) = (amountIn, out);
     }
+
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop)
 
     /// @dev After the loan: a deleverage (`repayMore`) repays more debt with the debt token left while any debt remains;
     /// a close repays only what its quote asked, so it never spends this NFT on debt the account's other NFTs back. The
@@ -576,8 +586,6 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
         UniversalRouterCalls.exactInput(PERMIT2, ROUTER, tokenIn, tokenOut, path, amountIn, minOut, deadline);
     }
 
-    // forge-lint: disable-end(calls-loop, require-revert-in-loop)
-
     /// @dev The one-hop path through the Loop pool itself into `tokenOut`: the single-pool swap.
     function _poolPath(
         LoopContext memory ctx,
@@ -603,6 +611,8 @@ contract LoopExecutor is ILoopExecutor, IAaveV3FlashLoanReceiver {
             ctx.token1.balanceOf(address(this))
         ];
     }
+
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop)
 
     /// @dev Pool token `i` (0 or 1).
     function _token(

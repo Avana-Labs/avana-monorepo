@@ -363,6 +363,202 @@
       "check": "uninitialized-state",
       "file": "src/libraries/LPVaultStorage.sol",
       "reason": "A mapping of arrays written by push in the inheriting implementation; Slither reads the never-assigned mapping itself as uninitialized."
+    },
+    {
+      "fingerprint": "fac490469ec3b48d",
+      "check": "reentrancy-balance",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._step(LoopExecutor.LoopContext,ILoopExecutor.Step,ILoopExecutor.Totals)",
+      "reason": "The balance read before `borrowForLoop` is the baseline of a strict delta check: the step reverts unless the debt token gained is exactly the amount drawn. Only the AaveAdapter enters `loop`, inside its own nonReentrant call, and a token sent in between can only make the check fail, never pass a short loan. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, testFuzz_loop_succeedsWholeOrRevertsWhole and invariant_hookHoldsNothingAndOwesNoAllowance."
+    },
+    {
+      "fingerprint": "d4a1c00a42c174be",
+      "check": "incorrect-equality",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._unwindSwap(LoopExecutor.LoopContext,uint256,uint256,uint256,uint160,PathKey[])",
+      "reason": "A zero guard on a computed amount (the pool token the removal returned, measured as a balance delta), not an equality on a balance anyone can steer: a donation only raises it, and the swap then sells the donation into the wallet's refund. Covered by test_unwind_refusesASwapWithNothingToSwap."
+    },
+    {
+      "fingerprint": "e2a9446f42ebf80e",
+      "check": "incorrect-equality",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._stableFee(bytes32,uint256,bool,bool)",
+      "reason": "An equality of two booleans (a swap direction against a price side), as in Uniswap's StablePairHook and VolatilePairHook, not an equality on a balance. Covered by the LoopHookFee Halmos checks (check_stableSwapPaysTheQuotedFeeBelowReference, check_stableSwapPaysTheQuotedFeeAboveReference, check_volatileSwapPaysTheQuotedFeeAfterAMove) and test_quoteFee_equalsTheChargedFee."
+    },
+    {
+      "fingerprint": "c54869250d266567",
+      "check": "incorrect-equality",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._stableDecayingFee(StableFeeConfig,StableFeeState,uint256[4],bool)",
+      "reason": "An equality of two booleans (a swap direction against a price side), as in Uniswap's StablePairHook and VolatilePairHook, not an equality on a balance. Covered by the LoopHookFee Halmos checks (check_stableSwapPaysTheQuotedFeeBelowReference, check_stableSwapPaysTheQuotedFeeAboveReference, check_volatileSwapPaysTheQuotedFeeAfterAMove) and test_quoteFee_equalsTheChargedFee."
+    },
+    {
+      "fingerprint": "793aa78061a9b03d",
+      "check": "incorrect-equality",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._volatileFee(VolatileFeeState,VolatileFeeConfig,uint160,bool)",
+      "reason": "An equality of two booleans (a swap direction against a price side), as in Uniswap's StablePairHook and VolatilePairHook, not an equality on a balance. Covered by the LoopHookFee Halmos checks (check_stableSwapPaysTheQuotedFeeBelowReference, check_stableSwapPaysTheQuotedFeeAboveReference, check_volatileSwapPaysTheQuotedFeeAfterAMove) and test_quoteFee_equalsTheChargedFee."
+    },
+    {
+      "fingerprint": "7288e9a8d988f77b",
+      "check": "uninitialized-local",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._step(LoopExecutor.LoopContext,ILoopExecutor.Step,ILoopExecutor.Totals)",
+      "reason": "A memory array of the two pool-token amounts, starting at zero on purpose and filled by the branch that runs (routed legs or the single-pool swap). Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind and test_routedLoop_borrowsGhoSwapsBothLegsAndTopsUpTheNft."
+    },
+    {
+      "fingerprint": "175273bac0c83865",
+      "check": "uninitialized-local",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeSwap(address,PoolKey,IPoolManager.SwapParams,bytes)",
+      "reason": "The fee is set by the stable or volatile branch; a pool in neither mode reverts before it is returned. Covered by test_fee_poolIsInTheSuiteMode, test_fee_unconfiguredPoolRefusesSwapsAndQuotes and test_quoteFee_equalsTheChargedFee."
+    },
+    {
+      "fingerprint": "8a71e4bbd711be89",
+      "check": "unused-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.executeOperation(address[],uint256[],uint256[],address,bytes)",
+      "reason": "The tokens the removal returns are measured by balance deltas, which cover any rounding of the reported amounts; the minimums are enforced inside the call. Covered by test_deleverage_repaysFirstAndAccountsForEveryToken and test_routedDeleverage_swapsBothTokensBackToGho."
+    },
+    {
+      "fingerprint": "be3b7ff2f5605610",
+      "check": "unused-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.unwind(address,bytes32,uint256,uint256,ILoopExecutor.Unwind,bool)",
+      "reason": "The release burns the remaining supply; the burned count is not part of the totals, and the NFT's release is checked by test_close_repaysAllAndReturnsTheNft and test_routedClose_repaysAllAndReturnsTheNft."
+    },
+    {
+      "fingerprint": "63eaa68001ee727f",
+      "check": "unused-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._swap(LoopExecutor.LoopContext,IERC20,IERC20,uint256,uint256,uint160,PathKey[])",
+      "reason": "Only the values used here are needed: the ignored ones are tuple fields of a pool read (slot0's tick, protocol and LP fees) that the price check does not use. Covered by test_routedLoop_legThroughTheLoopPoolHoldsItsPriceLimit and the LoopHookFee Halmos checks."
+    },
+    {
+      "fingerprint": "9a3a66c34530e506",
+      "check": "unused-return",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._volatileTopOfBlock(bytes32)",
+      "reason": "Only the values used here are needed: the ignored ones are tuple fields of a pool read (slot0's tick, protocol and LP fees) that the price check does not use. Covered by test_routedLoop_legThroughTheLoopPoolHoldsItsPriceLimit and the LoopHookFee Halmos checks."
+    },
+    {
+      "fingerprint": "b0bd106016feae40",
+      "check": "unused-return",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._stableLoadPrice(bytes32)",
+      "reason": "Only the values used here are needed: the ignored ones are tuple fields of a pool read (slot0's tick, protocol and LP fees) that the price check does not use. Covered by test_routedLoop_legThroughTheLoopPoolHoldsItsPriceLimit and the LoopHookFee Halmos checks."
+    },
+    {
+      "fingerprint": "68614914142a5d6e",
+      "check": "events-maths",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.executeOperation(address[],uint256[],uint256[],address,bytes)",
+      "reason": "`_flashPremium` is transient: it carries the callback's premium back to `unwind` in the same call, which reports it in `UnwindExecuted`'s totals. Covered by test_deleverage_repaysFirstAndAccountsForEveryToken."
+    },
+    {
+      "fingerprint": "35685dc4e58cd8ae",
+      "check": "calls-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._topUp(LoopExecutor.LoopContext,uint128,uint256[2])",
+      "reason": "Bounded loop: at most MAX_STEPS (8) steps of two legs of at most MAX_HOPS (3) hops, or the two legs of an unwind; a failed call reverts the whole loop or unwind, as intended. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp, test_routedLoop_enforcesTheHopCap and testFuzz_loop_succeedsWholeOrRevertsWhole."
+    },
+    {
+      "fingerprint": "4eee5d15c7fa0c2a",
+      "check": "calls-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._unwindSwap(LoopExecutor.LoopContext,uint256,uint256,uint256,uint160,PathKey[])",
+      "reason": "Bounded loop: at most MAX_STEPS (8) steps of two legs of at most MAX_HOPS (3) hops, or the two legs of an unwind; a failed call reverts the whole loop or unwind, as intended. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp, test_routedLoop_enforcesTheHopCap and testFuzz_loop_succeedsWholeOrRevertsWhole."
+    },
+    {
+      "fingerprint": "4d6de8f3fa40b2cc",
+      "check": "calls-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._leftovers(LoopExecutor.LoopContext,uint256[3],bool)",
+      "reason": "Bounded loop: at most MAX_STEPS (8) steps of two legs of at most MAX_HOPS (3) hops, or the two legs of an unwind; a failed call reverts the whole loop or unwind, as intended. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp, test_routedLoop_enforcesTheHopCap and testFuzz_loop_succeedsWholeOrRevertsWhole."
+    },
+    {
+      "fingerprint": "d9c832d0f525dad6",
+      "check": "calls-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._swap(LoopExecutor.LoopContext,IERC20,IERC20,uint256,uint256,uint160,PathKey[])",
+      "reason": "Bounded loop: at most MAX_STEPS (8) steps of two legs of at most MAX_HOPS (3) hops, or the two legs of an unwind; a failed call reverts the whole loop or unwind, as intended. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp, test_routedLoop_enforcesTheHopCap and testFuzz_loop_succeedsWholeOrRevertsWhole."
+    },
+    {
+      "fingerprint": "0baf293b132ceea1",
+      "check": "calls-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._repay(LoopExecutor.LoopContext,uint256)",
+      "reason": "Bounded loop: at most MAX_STEPS (8) steps of two legs of at most MAX_HOPS (3) hops, or the two legs of an unwind; a failed call reverts the whole loop or unwind, as intended. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp, test_routedLoop_enforcesTheHopCap and testFuzz_loop_succeedsWholeOrRevertsWhole."
+    },
+    {
+      "fingerprint": "b106a204d4632a85",
+      "check": "calls-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._step(LoopExecutor.LoopContext,ILoopExecutor.Step,ILoopExecutor.Totals)",
+      "reason": "Bounded loop: at most MAX_STEPS (8) steps of two legs of at most MAX_HOPS (3) hops, or the two legs of an unwind; a failed call reverts the whole loop or unwind, as intended. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp, test_routedLoop_enforcesTheHopCap and testFuzz_loop_succeedsWholeOrRevertsWhole."
+    },
+    {
+      "fingerprint": "046419832ab22b82",
+      "check": "calls-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._balances(LoopExecutor.LoopContext)",
+      "reason": "Bounded loop: at most MAX_STEPS (8) steps of two legs of at most MAX_HOPS (3) hops, or the two legs of an unwind; a failed call reverts the whole loop or unwind, as intended. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp, test_routedLoop_enforcesTheHopCap and testFuzz_loop_succeedsWholeOrRevertsWhole."
+    },
+    {
+      "fingerprint": "bc7b801d13fe92c6",
+      "check": "reentrancy-benign",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.executeOperation(address[],uint256[],uint256[],address,bytes)",
+      "reason": "Only the AaveAdapter enters `loop` and `unwind`, inside its nonReentrant call, and the flash callback runs only for the loan whose data hash this call stored in transient storage; the writes after the calls are this call's own transient totals. Covered by test_unwind_flashCallbackRefusesForeignCalls, test_unwind_refusesALoanWithoutItsCallback and test_forLoopCallsNeedTheOpenCallOfTheirKind."
+    },
+    {
+      "fingerprint": "510cd35527ecea59",
+      "check": "reentrancy-benign",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.unwind(address,bytes32,uint256,uint256,ILoopExecutor.Unwind,bool)",
+      "reason": "Only the AaveAdapter enters `loop` and `unwind`, inside its nonReentrant call, and the flash callback runs only for the loan whose data hash this call stored in transient storage; the writes after the calls are this call's own transient totals. Covered by test_unwind_flashCallbackRefusesForeignCalls, test_unwind_refusesALoanWithoutItsCallback and test_forLoopCallsNeedTheOpenCallOfTheirKind."
+    },
+    {
+      "fingerprint": "399f2b203e04e307",
+      "check": "reentrancy-benign",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._unwindSwap(LoopExecutor.LoopContext,uint256,uint256,uint256,uint160,PathKey[])",
+      "reason": "Only the AaveAdapter enters `loop` and `unwind`, inside its nonReentrant call, and the flash callback runs only for the loan whose data hash this call stored in transient storage; the writes after the calls are this call's own transient totals. Covered by test_unwind_flashCallbackRefusesForeignCalls, test_unwind_refusesALoanWithoutItsCallback and test_forLoopCallsNeedTheOpenCallOfTheirKind."
+    },
+    {
+      "fingerprint": "3974f6472ce23337",
+      "check": "reentrancy-events",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.loop(address,bytes32,uint256,uint256,ILoopExecutor.Step[],ILoopExecutor.Limits)",
+      "reason": "Only the AaveAdapter enters `loop` and `unwind`, and it holds its reentrancy lock through the event, so no call can run in between. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind and test_forLoopCallsNeedTheOpenCallOfTheirKind."
+    },
+    {
+      "fingerprint": "c39eb127ce4aea82",
+      "check": "reentrancy-events",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.unwind(address,bytes32,uint256,uint256,ILoopExecutor.Unwind,bool)",
+      "reason": "Only the AaveAdapter enters `loop` and `unwind`, and it holds its reentrancy lock through the event, so no call can run in between. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind and test_forLoopCallsNeedTheOpenCallOfTheirKind."
+    },
+    {
+      "fingerprint": "7a1a78a4a38ebff8",
+      "check": "timestamp",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.unwind(address,bytes32,uint256,uint256,ILoopExecutor.Unwind,bool)",
+      "reason": "block.timestamp is only compared with the wallet's own quote deadline; a validator's few seconds of skew cannot widen any limit. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp and test_unwind_rejectsMalformedQuotes."
+    },
+    {
+      "fingerprint": "35d9d0aebb4e1b96",
+      "check": "timestamp",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.loop(address,bytes32,uint256,uint256,ILoopExecutor.Step[],ILoopExecutor.Limits)",
+      "reason": "block.timestamp is only compared with the wallet's own quote deadline; a validator's few seconds of skew cannot widen any limit. Covered by test_loop_enforcesQuoteExpirationStepCapAndMinimumTopUp and test_unwind_rejectsMalformedQuotes."
+    },
+    {
+      "fingerprint": "57a6541624b20da5",
+      "check": "costly-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._unwindSwap(LoopExecutor.LoopContext,uint256,uint256,uint256,uint160,PathKey[])",
+      "reason": "Transient storage writes, once per leg of an unwind (at most two), read back by `unwind` in the same call. Covered by test_routedDeleverage_swapsBothTokensBackToGho."
     }
   ]
 }

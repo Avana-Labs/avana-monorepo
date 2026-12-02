@@ -23,6 +23,10 @@ library UniversalRouterCalls {
     /// @dev The v4 router actions of one swap: `Actions.SWAP_EXACT_IN` (0x07), `SETTLE_ALL` (0x0c), `TAKE_ALL` (0x0f).
     bytes private constant SWAP_ACTIONS = hex"070c0f";
 
+    // The LoopExecutor swaps once per leg or step, bounded by its MAX_STEPS and two legs; a failed swap reverts the whole
+    // loop or unwind, as intended.
+    // forge-lint: disable-start(calls-loop)
+
     /// @notice One Universal Router `V4_SWAP` (exact input along `path`, settle all, take all), paid through Permit2
     /// with an allowance of exactly `amountIn` for this block, cleared afterwards.
     function exactInput(
@@ -54,4 +58,6 @@ library UniversalRouterCalls {
         permit2.approve(tokenIn, router, 0, 0);
         IERC20(tokenIn).forceApprove(address(permit2), 0);
     }
+
+    // forge-lint: disable-end(calls-loop)
 }

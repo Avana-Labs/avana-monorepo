@@ -239,6 +239,125 @@
       "file": "src/LPOracle.sol",
       "function": "LPOracle.constructor",
       "reason": "The constructor calls _prices() only for its reverts: both reserves are read once so a source Aave cannot price (none, 0 or below, reverting, above MAX_PRICE) fails the deployment, as AaveOracle.setReserveSource reads a new source once. The values are not stored: the oracle is stateless and every read prices live (design/oracle.md). Covered by test_deadSourceAtDeployment_reverts."
+    },
+    {
+      "fingerprint": "5ca92277339ae933",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "7d1d780f545926a5",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "be20e7d80700ad49",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "8e97c4232d8771a3",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "9bedcaa4c7498bde",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "a54bd7657d9a421c",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "7d756d144317beea",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "29c7258ff2acc1e1",
+      "check": "unsafe-casting",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeSwap",
+      "reason": "Uniswap StablePairHook's casts, kept as written: every stable fee in 1e12 precision is at most 1e12, or the UNDEFINED_DECAYING_FEE_E12 sentinel 1e12 + 1, below 2^40, and the price is slot0's own uint160. Covered by the LoopHookFee Halmos checks (check_decayFactorsFallAndStayAtMostOne, check_stableSameBlockSwapsPayTheSameFee) and test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays."
+    },
+    {
+      "fingerprint": "1375574ad8006e7b",
+      "check": "unsafe-casting",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeSwap",
+      "reason": "Uniswap StablePairHook's casts, kept as written: every stable fee in 1e12 precision is at most 1e12, or the UNDEFINED_DECAYING_FEE_E12 sentinel 1e12 + 1, below 2^40, and the price is slot0's own uint160. Covered by the LoopHookFee Halmos checks (check_decayFactorsFallAndStayAtMostOne, check_stableSameBlockSwapsPayTheSameFee) and test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays."
+    },
+    {
+      "fingerprint": "678eaba535213830",
+      "check": "require-revert-in-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.loop",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_loop_rejectsMalformedSteps, test_routedLoop_refusesMalformedRoutes and test_routedUnwind_refusesMalformedRoutes."
+    },
+    {
+      "fingerprint": "e2d49354d4f1e10a",
+      "check": "require-revert-in-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._step",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_loop_rejectsMalformedSteps, test_routedLoop_refusesMalformedRoutes and test_routedUnwind_refusesMalformedRoutes."
+    },
+    {
+      "fingerprint": "37372acf8c99cb73",
+      "check": "require-revert-in-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._checkLeg",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_loop_rejectsMalformedSteps, test_routedLoop_refusesMalformedRoutes and test_routedUnwind_refusesMalformedRoutes."
+    },
+    {
+      "fingerprint": "39caf88f6f79ae15",
+      "check": "unchecked-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.unwind",
+      "reason": "The results are measured instead: the tokens a removal returns and the debt token left after a repayment are balance deltas, and a close's burned count is not part of the totals. Covered by test_deleverage_repaysFirstAndAccountsForEveryToken, test_deleverage_capsTheRepaymentAtTheDebtAndRefundsTheRest and test_close_repaysAllAndReturnsTheNft."
+    },
+    {
+      "fingerprint": "f51a10ac339fc398",
+      "check": "unchecked-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.executeOperation",
+      "reason": "The results are measured instead: the tokens a removal returns and the debt token left after a repayment are balance deltas, and a close's burned count is not part of the totals. Covered by test_deleverage_repaysFirstAndAccountsForEveryToken, test_deleverage_capsTheRepaymentAtTheDebtAndRefundsTheRest and test_close_repaysAllAndReturnsTheNft."
+    },
+    {
+      "fingerprint": "cfae84ea343435c6",
+      "check": "unchecked-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.executeOperation",
+      "reason": "The results are measured instead: the tokens a removal returns and the debt token left after a repayment are balance deltas, and a close's burned count is not part of the totals. Covered by test_deleverage_repaysFirstAndAccountsForEveryToken, test_deleverage_capsTheRepaymentAtTheDebtAndRefundsTheRest and test_close_repaysAllAndReturnsTheNft."
+    },
+    {
+      "fingerprint": "68476390ec3ea963",
+      "check": "unsafe-erc20-operation",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`: it returns nothing and reverts on failure. The ERC-20 allowance to Permit2 goes through SafeERC20.forceApprove. Covered by invariant_hookHoldsNothingAndOwesNoAllowance and test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind."
+    },
+    {
+      "fingerprint": "b774b221d445e946",
+      "check": "unsafe-erc20-operation",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`: it returns nothing and reverts on failure. The ERC-20 allowance to Permit2 goes through SafeERC20.forceApprove. Covered by invariant_hookHoldsNothingAndOwesNoAllowance and test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind."
     }
   ]
 }

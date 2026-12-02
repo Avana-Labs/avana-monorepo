@@ -48,6 +48,20 @@
       "check": "basic-arithmetic-underflow",
       "file": "src/LPVault.sol",
       "reason": "Solidity 0.8 checked arithmetic outside any unchecked block; a guard on the same line or the record's own invariant keeps it from underflowing, and a violation reverts."
+    },
+    {
+      "fingerprint": "51b79a616a2ae6a8",
+      "check": "exact-balance-check",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._unwindSwap",
+      "reason": "A check that a computed amount (the pool token the removal returned, a balance delta) is nonzero, not an equality on a raw balance: a donation only raises it. Covered by test_unwind_refusesASwapWithNothingToSwap."
+    },
+    {
+      "fingerprint": "988fd81bd6656085",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.setVolatileFeeConfig",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, after the guard on the lines above (`2 * maxSkewE6 >= restingSpreadE6`, else MaxSkewTooSmall), so it cannot underflow. Covered by test_fee_settersCheckUniswapsRulesAndAccess."
     }
   ]
 }
