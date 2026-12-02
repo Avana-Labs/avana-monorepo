@@ -6,7 +6,6 @@ import type { RewardsPromoTabId } from "@/app/lib/data/rewards/catalog"
 import { questsByTab as buildQuestsByTab } from "@/app/lib/data/rewards/quests"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
-import { PendingTransactions } from "./pending-transactions"
 import { recordClientQuest } from "@/app/lib/rewards/record-client-quest"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { PortfolioStatCards } from "@/app/dashboard/portfolio-stat-cards"
@@ -127,8 +126,7 @@ export function DashboardPageClient() {
             <div className="mb-6 lg:hidden">
               <DashboardQuickActions activeTab={activeDashboardTab} />
             </div>
-            <PendingTransactions walletId={walletId} />
-            {/* Desktop sidebar: Activity beside the positions. */}
+            {/* Desktop sidebar: Activity beside the positions. In-flight transactions are rows of Activity (QA F-050). */}
             <section
               id="dashboard-activity"
               className="mt-10 hidden scroll-mt-24 border-t border-border pt-10 lg:block"

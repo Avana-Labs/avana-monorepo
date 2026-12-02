@@ -2,6 +2,11 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
+import { useConvexAuth, useQuery } from "convex/react"
+import { isAddress } from "viem"
+import { api } from "@/convex/_generated/api"
+import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { mergeInFlightIntents, type IntentActivityRow, type WalletIntent } from "@/app/lib/activity/intent-rows"
 import { ChevronRight } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
@@ -193,6 +198,34 @@ function mergeActivityRows(
   return [...byAction.values()].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
 }
 
+const NO_INTENTS: readonly WalletIntent[] = []
+
+/**
+ * The signed-in wallet's transactions services/convex is following (`intents.listForWallet`); none in Sandbox, for a
+ * guest or before the session is authenticated.
+ */
+function useWalletIntents(walletId: string | null | undefined, sandbox: boolean): readonly WalletIntent[] {
+  const { isAuthenticated } = useConvexAuth()
+  const wallet = !sandbox && hasConvexClient && walletId && isAddress(walletId, { strict: false }) ? walletId : null
+  const intents = useQuery(api.intents.listForWallet, wallet && isAuthenticated ? { wallet } : "skip") as
+    readonly WalletIntent[] | undefined
+  return intents ?? NO_INTENTS
+}
+
+type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "intent"; row: IntentActivityRow }
+
+const shortHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`
+
+/** The ping dot of a transaction sent and not mined yet. */
+function PendingDot() {
+  return (
+    <span className="relative flex size-2 shrink-0" aria-hidden>
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand/60 motion-reduce:animate-none" />
+      <span className="relative inline-flex size-2 rounded-full bg-brand" />
+    </span>
+  )
+}
+
 /** Rows older than the indexed window (30 days) show their date ("Oct 3") instead of an age. */
 const DATED_AFTER_MS = 30 * 86_400_000
 
@@ -243,17 +276,37 @@ export function RecentActivity({
   const chainNowMs = useChainNowMs()
   const indexedIds = React.useMemo(() => new Set(activity.rows.map((row) => row.id)), [activity.rows])
 
+  // Transactions still on their way (QA F-050): a sent one shows Pending on its row, and one no row shows yet (a reload
+  // right after the action, an approval) gets its own row until it is indexed. One transaction is one row.
+  const sandbox = useIsSandbox()
+  const intents = useWalletIntents(walletId, sandbox)
+  const { pendingHashes, intentRows } = React.useMemo(
+    () => mergeInFlightIntents(intents, sortedRows),
+    [intents, sortedRows],
+  )
+  const feed = React.useMemo<FeedItem[]>(() => {
+    const items: FeedItem[] = [
+      ...intentRows.map((row) => ({ type: "intent" as const, row })),
+      ...sortedRows.map((row) => ({ type: "activity" as const, row })),
+    ]
+    return items.sort((a, b) => new Date(b.row.at).getTime() - new Date(a.row.at).getTime())
+  }, [intentRows, sortedRows])
+  const isPending = (txHash: string | undefined) => Boolean(txHash && pendingHashes.has(txHash.toLowerCase()))
+  const pendingAnnouncement = feed
+    .filter((item) => (item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)))
+    .map((item) => `${item.type === "intent" ? t(item.row.label) : item.row.primaryLabel}: ${t("Pending")}`)
+    .join(". ")
+
   const loadMore = React.useCallback(() => {
-    if ((!hasMore && sortedRows.length <= limit) || isLoadingMore) return
+    if ((!hasMore && feed.length <= limit) || isLoadingMore) return
     // Read the next page before the shown rows run out.
-    if (hasMore && sortedRows.length <= limit + ACTIVITY_PAGE_SIZE) activity.loadMore()
+    if (hasMore && feed.length <= limit + ACTIVITY_PAGE_SIZE) activity.loadMore()
     setLimit((current) => Math.min(current + ACTIVITY_PAGE_SIZE, ACTIVITY_MAX))
-  }, [activity, hasMore, isLoadingMore, limit, sortedRows.length])
+  }, [activity, feed.length, hasMore, isLoadingMore, limit])
 
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
 
   // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
-  const sandbox = useIsSandbox()
   const explorerBase = useActiveChainExplorerBase()
   const receiptLink = React.useCallback(
     (txHash: string) => activityReceiptLink(txHash, { sandbox, explorerBase }),
@@ -269,13 +322,22 @@ export function RecentActivity({
     [receiptLink, router],
   )
 
+  const openIntent = (row: IntentActivityRow) => {
+    if (row.href) openExternal(row.href)
+    else openReceipt(row.txHash)
+  }
+
   return (
     <div className="min-w-0 min-h-0">
-      {isLoadingConvex && !sortedRows.length ? (
+      {/* Announces a transaction that is still pending (it was the Pending card's live list). */}
+      <p className="sr-only" aria-live="polite">
+        {pendingAnnouncement}
+      </p>
+      {isLoadingConvex && !feed.length ? (
         <div className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
           {t("Loading")}…
         </div>
-      ) : sortedRows.length ? (
+      ) : feed.length ? (
         <div
           ref={scrollRef}
           className="max-h-80 overflow-y-auto overscroll-contain rounded-radius-md border border-border lg:max-h-[560px]"
@@ -284,7 +346,78 @@ export function RecentActivity({
           tabIndex={0}
         >
           <div className="divide-y divide-border">
-            {sortedRows.slice(0, limit).map((row) => {
+            {feed.slice(0, limit).map((item) => {
+              if (item.type === "intent") {
+                const intent = item.row
+                const label = t(intent.label)
+                const linked = Boolean(intent.href) || receiptLink(intent.txHash) !== null
+                return (
+                  <div
+                    key={intent.id}
+                    data-testid="activity-intent-row"
+                    data-status={intent.status}
+                    {...(linked
+                      ? {
+                          role: "link" as const,
+                          tabIndex: 0,
+                          "aria-label": `${t("View transaction")}: ${label}`,
+                          onClick: () => openIntent(intent),
+                          onKeyDown: (event: React.KeyboardEvent) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault()
+                              openIntent(intent)
+                            }
+                          },
+                        }
+                      : {})}
+                    className={cn(
+                      "group flex items-center gap-3 bg-transparent px-3.5 py-3.5",
+                      linked &&
+                        "cursor-pointer transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40",
+                    )}
+                  >
+                    <span
+                      className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-muted"
+                      aria-hidden
+                    >
+                      {intent.status === "pending" ? (
+                        <PendingDot />
+                      ) : (
+                        <span className="size-2 rounded-full bg-muted-foreground/50" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14px] font-medium leading-5 tracking-[-0.02em] text-foreground">
+                        {label}
+                      </div>
+                      <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground">
+                        {[intent.status === "pending" ? t("Pending") : null, formatRelativeTime(intent.at)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span
+                        className="shrink-0 font-data text-[13px] tabular-nums text-muted-foreground"
+                        title={intent.txHash}
+                      >
+                        {shortHash(intent.txHash)}
+                      </span>
+                      <ChevronRight
+                        className={cn(
+                          "size-3.5 shrink-0 transition-opacity",
+                          linked
+                            ? "text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                            : "invisible",
+                        )}
+                        aria-hidden
+                      />
+                    </div>
+                  </div>
+                )
+              }
+              const row = item.row
+              const pending = isPending(row.txHash)
               const interactive = receiptLink(row.txHash) !== null
               return (
                 <div
@@ -324,17 +457,24 @@ export function RecentActivity({
                     <div className="truncate text-[14px] font-medium leading-5 tracking-[-0.02em] text-foreground">
                       {row.primaryLabel}
                     </div>
-                    <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground">
-                      {[
-                        t(KIND_LABEL[row.kind]),
-                        // A sub-label repeating the kind read "Claim · Claim".
-                        row.secondaryLabel && row.secondaryLabel.toLowerCase() !== KIND_LABEL[row.kind].toLowerCase()
-                          ? row.secondaryLabel
-                          : null,
-                        formatRelativeTime(row.at, indexedIds.has(row.id) ? chainNowMs : Date.now()),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                    <div
+                      className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-muted-foreground"
+                      data-pending={pending || undefined}
+                    >
+                      {pending ? <PendingDot /> : null}
+                      <span className="truncate">
+                        {[
+                          pending ? t("Pending") : null,
+                          t(KIND_LABEL[row.kind]),
+                          // A sub-label repeating the kind read "Claim · Claim".
+                          row.secondaryLabel && row.secondaryLabel.toLowerCase() !== KIND_LABEL[row.kind].toLowerCase()
+                            ? row.secondaryLabel
+                            : null,
+                          formatRelativeTime(row.at, indexedIds.has(row.id) ? chainNowMs : Date.now()),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
@@ -362,7 +502,7 @@ export function RecentActivity({
             })}
           </div>
           {/* Paged: 10 rows, then "Show more" (the feed used to scroll through every row). */}
-          {hasMore || sortedRows.length > limit ? (
+          {hasMore || feed.length > limit ? (
             <div className="border-t border-border px-3.5 py-2.5 text-center" aria-live="polite">
               <button
                 type="button"
