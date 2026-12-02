@@ -2127,6 +2127,7 @@ const dict: TranslationDictionary = {
   "Notifications": "Bildirimler",
   "One approval per token": "Token başına tek onay",
   "Router approvals": "Router onayları",
+  "Season 1": "1. Sezon",
   "Not needed while this setting is off.": "Bu ayar kapalıyken gerekmez.",
   "Check": "Denetle",
   "None on this network.": "Bu ağda yok.",

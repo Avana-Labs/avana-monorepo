@@ -2095,6 +2095,7 @@ const dict: TranslationDictionary = {
   "Notifications": "الإشعارات",
   "One approval per token": "موافقة واحدة لكل رمز",
   "Router approvals": "موافقات الموجّه",
+  "Season 1": "الموسم 1",
   "Not needed while this setting is off.": "غير مطلوبة ما دام هذا الإعداد متوقفًا.",
   "Check": "تحقّق",
   "None on this network.": "لا شيء على هذه الشبكة.",

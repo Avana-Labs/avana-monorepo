@@ -2154,6 +2154,7 @@ const dict: TranslationDictionary = {
   "Notifications": "通知",
   "One approval per token": "トークンごとに1回の承認",
   "Router approvals": "ルーターの承認",
+  "Season 1": "シーズン1",
   "Not needed while this setting is off.": "この設定がオフの間は不要です。",
   "Check": "確認",
   "None on this network.": "このネットワークにはありません。",

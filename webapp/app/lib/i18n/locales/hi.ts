@@ -2119,6 +2119,7 @@ const dict: TranslationDictionary = {
   "Notifications": "सूचनाएँ",
   "One approval per token": "हर टोकन के लिए एक मंज़ूरी",
   "Router approvals": "राउटर मंज़ूरियाँ",
+  "Season 1": "सीज़न 1",
   "Not needed while this setting is off.": "यह सेटिंग बंद रहने तक इनकी ज़रूरत नहीं है।",
   "Check": "जाँचें",
   "None on this network.": "इस नेटवर्क पर कोई नहीं।",

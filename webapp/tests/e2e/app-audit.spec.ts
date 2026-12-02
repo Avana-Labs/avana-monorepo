@@ -283,7 +283,7 @@ test.describe("Rewards", () => {
     else await onboardLocalWallet(page)
     await browseRoute(page, viewport, route)
     await expect(page).toHaveURL(/\/rewards/)
-    await expect(page.getByRole("tab", { name: "Rewards", exact: true })).toHaveAttribute("aria-selected", "true")
+    await expect(page.getByRole("tab", { name: "Season 1", exact: true })).toHaveAttribute("aria-selected", "true")
     await expect(page.getByRole("heading", { name: "Getting Started", exact: true })).toBeVisible()
     const readPrimer = page.getByRole("button", { name: "Read", exact: true })
     await readPrimer.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }))

@@ -33,7 +33,8 @@ import { cn } from "@/lib/utils"
 const REWARDS_TABS = ["rewards", "referral", "leaderboard", "history"] as const
 type RewardsTab = (typeof REWARDS_TABS)[number]
 const TAB_LABELS: Record<RewardsTab, string> = {
-  rewards: "Rewards",
+  // The quests and points of the current season; the tab id stays "rewards" so /rewards links keep working.
+  rewards: "Season 1",
   referral: "Referral",
   leaderboard: "Leaderboard",
   history: "History",

@@ -2134,6 +2134,7 @@ const dict: TranslationDictionary = {
   "Notifications": "Уведомления",
   "One approval per token": "Одно одобрение на токен",
   "Router approvals": "Разрешения роутеров",
+  "Season 1": "Сезон 1",
   "Not needed while this setting is off.": "Не нужны, пока эта настройка выключена.",
   "Check": "Проверить",
   "None on this network.": "В этой сети нет.",

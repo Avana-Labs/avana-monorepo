@@ -2090,6 +2090,7 @@ const dict: TranslationDictionary = {
   "Notifications": "알림",
   "One approval per token": "토큰당 한 번 승인",
   "Router approvals": "라우터 승인",
+  "Season 1": "시즌 1",
   "Not needed while this setting is off.": "이 설정이 꺼져 있는 동안에는 필요하지 않습니다.",
   "Check": "확인",
   "None on this network.": "이 네트워크에는 없습니다.",

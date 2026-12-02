@@ -2140,6 +2140,7 @@ const dict: TranslationDictionary = {
   "Notifications": "通知",
   "One approval per token": "每个代币批准一次",
   "Router approvals": "路由器授权",
+  "Season 1": "第 1 季",
   "Not needed while this setting is off.": "此设置关闭时不需要。",
   "Check": "检查",
   "None on this network.": "此网络上没有。",

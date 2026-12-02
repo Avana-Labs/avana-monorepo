@@ -2129,6 +2129,7 @@ const dict: TranslationDictionary = {
   "Notifications": "Notifikasi",
   "One approval per token": "Satu persetujuan per token",
   "Router approvals": "Persetujuan router",
+  "Season 1": "Musim 1",
   "Not needed while this setting is off.": "Tidak diperlukan selama pengaturan ini mati.",
   "Check": "Periksa",
   "None on this network.": "Tidak ada di jaringan ini.",
