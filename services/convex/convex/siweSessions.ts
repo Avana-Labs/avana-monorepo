@@ -16,6 +16,8 @@ import { internalMutation, mutation, query } from "./_generated/server";
 
 /** The longest session the server may open. */
 export const MAX_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+/** The web server stamps a session as "now + 7 days" by its own clock; allow for the gap between its clock and this one. */
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
 const SESSION_ID = /^[0-9a-f]{64}$/;
 const WALLET = /^0x[0-9a-f]{40}$/;
 
@@ -44,7 +46,7 @@ export const open = mutation({
     const now = Date.now();
     if (!SESSION_ID.test(sessionId)) throw codedError("INVALID_SESSION: sessionId is a lower-case SHA-256 hex digest");
     if (!WALLET.test(w)) throw codedError("INVALID_SESSION: wallet is a 20-byte address");
-    if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + MAX_SESSION_MS) throw codedError("INVALID_SESSION: expiry must be within 7 days");
+    if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + MAX_SESSION_MS + CLOCK_SKEW_MS) throw codedError("INVALID_SESSION: expiry must be within 7 days");
     const existing = await ctx.db.query("siweSessions").withIndex("by_session", (q) => q.eq("sessionId", sessionId)).unique();
     if (existing) {
       if (existing.wallet !== w) throw codedError("INVALID_SESSION: session belongs to another wallet");

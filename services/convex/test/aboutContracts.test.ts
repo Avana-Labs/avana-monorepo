@@ -28,6 +28,12 @@ describe("About card contract slots", () => {
     expect(rows[0]).toMatchObject({ label: "0x0000...00a1", href: `https://etherscan.io/address/${A(0xa1)}`, isSynthetic: false });
   });
 
+  it("fills a pool page's Vault and Risk Manager from the deployment's integration when the manifest fields are absent", () => {
+    const local = { explorerUrl: "", integrations: [{ integrationId: market.integrationId, lpVault: A(0xb1), riskModule: A(0xb2) }] };
+    const rows = aboutContractRows("pool", "p", "anvil", market, local);
+    expect(bySalt(rows)).toMatchObject({ vault: A(0xb1), riskManager: A(0xb2) });
+  });
+
   it("fills a Borrow asset page from its Hub, asset, CDP Spoke and that Spoke's oracle", () => {
     const rows = aboutContractRows("asset", "a", "ethereum", reserve, dep);
     expect(bySalt(rows)).toEqual({ vault: reserve.hub.toLowerCase(), token: reserve.asset.toLowerCase(), riskManager: reserve.spoke.toLowerCase(), oracleRouter: A(0xa3) });

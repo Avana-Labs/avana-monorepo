@@ -20,6 +20,8 @@ export interface AboutDeployment {
   readonly riskModule?: string;
   /** Each Aave V4 Spoke's oracle (`ISpoke.ORACLE()`). */
   readonly spokeOracles?: readonly { readonly spoke: string; readonly oracle: string }[];
+  /** The deployment's integrations (each with its LPVault and RiskModule); the fallback when the manifest fields are absent. */
+  readonly integrations?: readonly { readonly integrationId: number; readonly lpVault: string; readonly riskModule: string }[];
 }
 
 const shortAddress = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
@@ -41,10 +43,11 @@ export function aboutContractRows(
   let slots: Record<AboutSlot, string | undefined>;
   if (scope === "pool") {
     const m = row as MarketRow;
+    const integration = dep?.integrations?.find((i) => i.integrationId === m.integrationId);
     slots = {
-      vault: dep?.lpVaults?.find((v) => v.integrationId === m.integrationId)?.address,
+      vault: dep?.lpVaults?.find((v) => v.integrationId === m.integrationId)?.address ?? integration?.lpVault,
       token: m.vaultToken,
-      riskManager: dep?.riskModule,
+      riskManager: dep?.riskModule ?? integration?.riskModule,
       oracleRouter: m.lpOracle,
     };
   } else if (scope === "asset") {

@@ -1,12 +1,10 @@
-// SPDX-License-Identifier: BUSL-1.1
-// Copyright (c) 2026 Avana Labs
 /* eslint-disable */
 /**
  * Generated `api` utility.
  *
  * THIS CODE IS AUTOMATICALLY GENERATED.
  *
- * To regenerate, run `npx convex dev` or `npx convex codegen`.
+ * To regenerate, run `npx convex dev`.
  * @module
  */
 
@@ -36,8 +34,8 @@ import type * as detailWorld from "../detailWorld.js";
 import type * as details from "../details.js";
 import type * as frontendFee from "../frontendFee.js";
 import type * as fx from "../fx.js";
-import type * as hubAssets from "../hubAssets.js";
 import type * as holders from "../holders.js";
+import type * as hubAssets from "../hubAssets.js";
 import type * as hubs from "../hubs.js";
 import type * as incentives from "../incentives.js";
 import type * as ingest_apply from "../ingest/apply.js";
@@ -93,10 +91,12 @@ import type * as lib_membership from "../lib/membership.js";
 import type * as lib_metadata from "../lib/metadata.js";
 import type * as lib_pages from "../lib/pages.js";
 import type * as lib_poolBands from "../lib/poolBands.js";
+import type * as lib_poolKeyStats from "../lib/poolKeyStats.js";
 import type * as lib_redemption from "../lib/redemption.js";
 import type * as lib_redemptionRules from "../lib/redemptionRules.js";
 import type * as lib_referrals from "../lib/referrals.js";
 import type * as lib_rewards from "../lib/rewards.js";
+import type * as lib_riskModule from "../lib/riskModule.js";
 import type * as lib_riskScore from "../lib/riskScore.js";
 import type * as lib_riskViews from "../lib/riskViews.js";
 import type * as lib_rollups from "../lib/rollups.js";
@@ -141,7 +141,11 @@ import type * as walletAuth from "../walletAuth.js";
 import type * as windows from "../windows.js";
 import type * as writeRateLimit from "../writeRateLimit.js";
 
-import type { ApiFromModules, FilterApi, FunctionReference } from "convex/server";
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
 
 declare const fullApi: ApiFromModules<{
   allocation: typeof allocation;
@@ -170,8 +174,8 @@ declare const fullApi: ApiFromModules<{
   details: typeof details;
   frontendFee: typeof frontendFee;
   fx: typeof fx;
-  hubAssets: typeof hubAssets;
   holders: typeof holders;
+  hubAssets: typeof hubAssets;
   hubs: typeof hubs;
   incentives: typeof incentives;
   "ingest/apply": typeof ingest_apply;
@@ -227,10 +231,12 @@ declare const fullApi: ApiFromModules<{
   "lib/metadata": typeof lib_metadata;
   "lib/pages": typeof lib_pages;
   "lib/poolBands": typeof lib_poolBands;
+  "lib/poolKeyStats": typeof lib_poolKeyStats;
   "lib/redemption": typeof lib_redemption;
   "lib/redemptionRules": typeof lib_redemptionRules;
   "lib/referrals": typeof lib_referrals;
   "lib/rewards": typeof lib_rewards;
+  "lib/riskModule": typeof lib_riskModule;
   "lib/riskScore": typeof lib_riskScore;
   "lib/riskViews": typeof lib_riskViews;
   "lib/rollups": typeof lib_rollups;
@@ -276,8 +282,31 @@ declare const fullApi: ApiFromModules<{
   writeRateLimit: typeof writeRateLimit;
 }>;
 
-export declare const api: FilterApi<typeof fullApi, FunctionReference<any, "public">>;
-export declare const internal: FilterApi<typeof fullApi, FunctionReference<any, "internal">>;
+/**
+ * A utility for referencing Convex functions in your app's public API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = api.myModule.myFunction;
+ * ```
+ */
+export declare const api: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "public">
+>;
+
+/**
+ * A utility for referencing Convex functions in your app's internal API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = internal.myModule.myFunction;
+ * ```
+ */
+export declare const internal: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "internal">
+>;
 
 export declare const components: {
   agent: import("@convex-dev/agent/_generated/component.js").ComponentApi<"agent">;

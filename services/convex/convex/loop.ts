@@ -181,8 +181,11 @@ export const markets = query({
   args: { chainId: v.optional(v.number()) },
   handler: async (ctx, { chainId }): Promise<LoopMarketRow[]> => {
     const w = await loadWorld(ctx);
-    const now = await seriesNow(ctx, chainId);
-    return Promise.all((await loopMarkets(ctx, w, chainId)).map(({ m, pool }) => marketRow(ctx, w, m, pool, now)));
+    const hits = await loopMarkets(ctx, w, chainId);
+    // Each row reads its own chain's series clock, as `market` does, so the list and the detail page quote the same window.
+    const chains = [...new Set(hits.map(({ m }) => m.chainId))];
+    const nowByChain = new Map(await Promise.all(chains.map(async (id) => [id, await seriesNow(ctx, id)] as const)));
+    return Promise.all(hits.map(({ m, pool }) => marketRow(ctx, w, m, pool, nowByChain.get(m.chainId)!)));
   },
 });
 

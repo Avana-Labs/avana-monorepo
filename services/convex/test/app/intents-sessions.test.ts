@@ -244,6 +244,8 @@ describe("SIWE sessions", () => {
     expect(await t.mutation(api.siweSessions.revokeWallet, { secret, sessionId: old })).toEqual({ active: true, revoked: 2 });
     await expect(t.mutation(api.siweSessions.open, { secret, sessionId: "F".repeat(64), wallet: WALLET, expiresAt: future() })).rejects.toThrow(/SHA-256/);
     await expect(t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: Date.now() + 8 * 24 * 60 * 60 * 1000 })).rejects.toThrow(/7 days/);
+    // The web server stamps "now + 7 days" by its own clock, which can run a little ahead of this one.
+    expect(await t.mutation(api.siweSessions.open, { secret, sessionId: "c".repeat(64), wallet: WALLET, expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000 + 2000 })).toEqual({ opened: true });
     await t.mutation(api.siweSessions.open, { secret, sessionId: SID, wallet: WALLET, expiresAt: future() });
     expect(await t.mutation(api.siweSessions.revokeWallet, { secret, sessionId: old })).toEqual({ active: false, revoked: 0 });
     expect(await t.query(api.siweSessions.status, { secret, sessionId: SID })).toMatchObject({ active: true });
