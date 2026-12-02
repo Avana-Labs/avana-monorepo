@@ -47,7 +47,9 @@ function useAccruedUsd(anchorMs: number | null, ratePerYearUsd: number, baseUsd:
 /** The counter in the Preferences currency. */
 function LiveUsd({ value, fractionDigits }: { value: number; fractionDigits: number }) {
   const { ctx } = useCurrency()
-  return <span className="tabular-nums">{formatFixedCurrency(value, ctx, fractionDigits)}</span>
+  // The extra ticking decimals stop at 1,000: past it the counter reads like every other amount ("$18,464.53").
+  const digits = Math.abs(value) >= 1_000 ? Math.min(fractionDigits, 2) : fractionDigits
+  return <span className="tabular-nums">{formatFixedCurrency(value, ctx, digits)}</span>
 }
 
 /**
@@ -113,7 +115,7 @@ export function LiveYieldGeneratedPct({
   const digits = pct > 0 && pct < 0.01 ? 6 : pct < 1 ? 4 : 2
   return (
     <span className="tabular-nums">
-      {pct.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })}%
+      {pct.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%
     </span>
   )
 }

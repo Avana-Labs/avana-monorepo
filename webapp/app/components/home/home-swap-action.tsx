@@ -1,6 +1,6 @@
 "use client"
 
-import { maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
@@ -397,7 +397,7 @@ export function HomeSwapAction() {
               onBalanceClick={
                 inputBalance
                   ? () => {
-                      setAmount(maxFillAmount(inputBalance.amount))
+                      setAmount(maxFillAmount(inputBalance.amount, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
                     }
                   : undefined
               }

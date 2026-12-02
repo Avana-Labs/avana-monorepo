@@ -420,7 +420,7 @@ export function ActionConfigureStage({
   // The details slide in only as the answer to a typed amount. A preview that is there without typing (a tab just
   // opened, a claim, a ruler) shows at once, so switching tabs never flashes the panel.
   const previewMotionClassName = cn(
-    "transition-all duration-500 ease-out",
+    "transition-all duration-200 ease-out",
     previewMounted || !amountEntered ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
   )
 

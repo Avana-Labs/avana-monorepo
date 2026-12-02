@@ -1,6 +1,6 @@
 "use client"
 
-import { maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useEffect, useState } from "react"
 import { formatUnits, parseUnits } from "viem"
 import { ActionIcon } from "@/app/components/action-icon"
@@ -66,6 +66,9 @@ export function UmbrellaSidebar({
   const session = useUmbrella()
   const [tab, setTab] = useState<UmbrellaActionKind>(initialTab)
   const [input, setInput] = useState("")
+  // The text a Max click filled in: while the field still reads it, the action uses the exact limit, so the rounded
+  // display never leaves dust behind.
+  const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
   const [review, setReview] = useState(false)
   const entry = session.entries.find((item) => item.id === marketId) ?? session.entries[0]
   const market = entry?.market
@@ -73,7 +76,8 @@ export function UmbrellaSidebar({
   const currentTransaction = session.transaction?.marketId === entry?.id ? session.transaction : undefined
   const title = titles[tab]
   const activeTitle = titles[currentTransaction?.action ?? tab]
-  const walletSteps = useUmbrellaWalletSteps(review ? entry : undefined, session.account, tab, input)
+  const maxedAmount = maxFilled && input === maxFilled.text ? maxFilled.amount : null
+  const walletSteps = useUmbrellaWalletSteps(review ? entry : undefined, session.account, tab, input, maxedAmount)
 
   function chooseTab(next: UmbrellaActionKind) {
     if (session.busy) return
@@ -96,7 +100,15 @@ export function UmbrellaSidebar({
   const maxStake = position ? (balanceAfterFee < position.maxDeposit ? balanceAfterFee : position.maxDeposit) : 0n
   const limit = tab === "stake" ? maxStake : (position?.maxWithdraw ?? 0n)
   const claimValue = rewardValueUsd(entry)
-  const amount = tab === "cooldown" ? (position?.staked ?? 0n) : enteredAmount(input, decimals)
+  const price = Number(market.priceUsd8) / 1e8
+  const amount =
+    tab === "cooldown"
+      ? (position?.staked ?? 0n)
+      : maxedAmount !== null
+        ? maxedAmount < limit
+          ? maxedAmount
+          : limit
+        : enteredAmount(input, decimals)
   const cooldown = cooldownView(t, market, position)
   const status = cooldown.status
   const canCooldown = !!position?.shares && (status === "idle" || status === "expired")
@@ -120,7 +132,6 @@ export function UmbrellaSidebar({
                   : "Amount exceeds the available balance."
                 : null
   const allowed = !!session.account && !!position && !blockedReason && !session.busy
-  const price = Number(market.priceUsd8) / 1e8
   const amountUsd = tab === "claim" ? claimValue : assetAmount(amount, decimals) * price
   const underlyingRewards = position?.rewards.every(
     (reward) => reward.token.toLowerCase() === entry.deployments[0].asset.toLowerCase(),
@@ -291,7 +302,11 @@ export function UmbrellaSidebar({
               showBalance
               balanceLabel={preview.balanceLabel}
               balanceValue={preview.balanceValue}
-              onMax={() => setInput(maxFillAmount(formatUnits(limit, decimals)))}
+              onMax={() => {
+                const filled = maxFillAmount(formatUnits(limit, decimals), tokenInputDecimals(price, decimals))
+                setInput(filled)
+                setMaxFilled({ text: filled, amount: limit })
+              }}
               detailsSlot={
                 tab === "cooldown" || tab === "unstake" ? (
                   <div className="space-y-3">
@@ -322,9 +337,15 @@ export function UmbrellaSidebar({
  * The wallet prompts of the reviewed stake or unstake (`planUmbrellaWalletSteps`), read once per reviewed amount; null
  * before they are read, on Sandbox pages, and for actions without a router pull.
  */
-function useUmbrellaWalletSteps(entry: UmbrellaEntry | undefined, account: string | null, tab: UmbrellaActionKind, input: string) {
+function useUmbrellaWalletSteps(
+  entry: UmbrellaEntry | undefined,
+  account: string | null,
+  tab: UmbrellaActionKind,
+  input: string,
+  maxedAmount: bigint | null,
+) {
   const market = entry?.market
-  const amount = market ? enteredAmount(input, market.decimals) : 0n
+  const amount = maxedAmount ?? (market ? enteredAmount(input, market.decimals) : 0n)
   const key =
     entry && market && account && (tab === "stake" || tab === "unstake") && amount > 0n && !isSandboxPage()
       ? `${entry.id}:${account}:${tab}:${amount}`

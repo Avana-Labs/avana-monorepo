@@ -75,6 +75,17 @@ export function maxFillAmount(value: number | string, maxDecimals = 6): string {
   return kept ? `${whole}.${kept}` : whole
 }
 
+/**
+ * The decimal places a token amount needs so one step of its last digit is worth about one cent: USDC ($1) 2,
+ * ETH ($3,000) 6, WBTC ($90,000) 7; capped by the token's own decimals and at 8. Without a price: 6.
+ * Max buttons fill at this precision, so a stablecoin balance fills "19980.01", not "19980.01998".
+ */
+export function tokenInputDecimals(priceUsd: number | null | undefined, tokenDecimals = 18): number {
+  const cap = Math.max(0, Math.min(tokenDecimals, 8))
+  if (priceUsd == null || !Number.isFinite(priceUsd) || priceUsd <= 0) return Math.min(6, cap)
+  return Math.max(0, Math.min(cap, Math.ceil(Math.log10(priceUsd * 100) - 1e-9)))
+}
+
 export function parsePositiveActionAmount(value: string): number | null {
   const trimmed = value.trim()
   if (!DECIMAL_INPUT_PATTERN.test(trimmed)) return null

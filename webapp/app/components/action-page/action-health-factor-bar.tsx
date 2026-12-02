@@ -50,7 +50,7 @@ export function HealthFactorPositionBar({
         <>
           <div
             className={cn(
-              "absolute inset-y-0 left-0 rounded-full transition-[width,left] duration-500 ease-out",
+              "absolute inset-y-0 left-0 rounded-full transition-[width,left] duration-150 ease-out",
               barTone.fill,
             )}
             style={{ width: `${fillPct}%` }}
@@ -58,7 +58,7 @@ export function HealthFactorPositionBar({
           />
           <span
             className={cn(
-              "absolute top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-background transition-[left] duration-500 ease-out",
+              "absolute top-1/2 size-3 -translate-y-1/2 rounded-full border-2 bg-background transition-[left] duration-150 ease-out",
               barTone.border,
             )}
             style={{ left: `calc(${fillPct}% - 6px)` }}

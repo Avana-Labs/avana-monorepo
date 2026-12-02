@@ -6,9 +6,9 @@ import { formatCompactUsd, formatUsdExact } from "@/app/lib/borrow-market-rows"
 // which is what these assertions assume.
 describe("USD formatter negative handling (#130)", () => {
   it("places the minus sign OUTSIDE the currency symbol, not inside", () => {
-    expect(formatActionUsd(-500)).toBe("-$500")
-    expect(formatUsdExact(-500)).toBe("-$500")
-    expect(formatCompactUsd(-500)).toBe("-$500")
+    expect(formatActionUsd(-500)).toBe("-$500.00")
+    expect(formatUsdExact(-500)).toBe("-$500.00")
+    expect(formatCompactUsd(-500)).toBe("-$500.00")
   })
 
   it("compacts negative magnitudes the same way as positives", () => {
@@ -25,7 +25,11 @@ describe("USD formatter negative handling (#130)", () => {
   })
 
   it("leaves positive formatting unchanged", () => {
-    expect(formatActionUsd(500)).toBe("$500")
+    expect(formatActionUsd(500)).toBe("$500.00")
+    expect(formatActionUsd(910.34)).toBe("$910.34")
+    expect(formatCompactUsd(910.34)).toBe("$910.34")
+    expect(formatUsdExact(910)).toBe("$910.00")
+    expect(formatActionUsd(1_234.5)).toBe("$1,235")
     expect(formatActionUsd(1)).toBe("$1.00")
     expect(formatActionUsd(6_885_000_000, { compact: true })).toBe("$6.9B")
     expect(formatUsdExact(1234)).toBe("$1,234")

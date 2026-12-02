@@ -42,7 +42,7 @@ import {
   formatActionUsdBeforeAfter,
 } from "@/app/lib/action-system/formatters"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
-import { parsePositiveActionAmount, maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 
@@ -332,9 +332,9 @@ export function LendActionPageClient({
   const handleMax = useCallback(() => {
     const max = previewUi?.maxAmount ?? spendableBalanceAmount
     if (max == null || max <= 0) return
-    // Floor to 6 dp so the fill never rounds above the balance and trips "insufficient".
-    setAmount(maxFillAmount(max))
-  }, [previewUi?.maxAmount, spendableBalanceAmount])
+    // Floor to the token's display precision so the fill never rounds above the balance and trips "insufficient".
+    setAmount(maxFillAmount(max, tokenInputDecimals(assetPriceUsd)))
+  }, [assetPriceUsd, previewUi?.maxAmount, spendableBalanceAmount])
 
   const handleBack = useCallback(() => {
     if (stage === "review") {

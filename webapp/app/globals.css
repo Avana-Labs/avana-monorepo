@@ -231,6 +231,23 @@
   }
 }
 
+/*
+ * No visible scrollbars anywhere (page, dialogs, popovers, menus, wallet modal): every area still scrolls by wheel,
+ * touch and keyboard, but no bar draws over the design. With no bar, the reserved gutter takes no width. Kept outside
+ * the base layer and marked important so unlayered third-party styles (the wallet modal's own scroll areas) and
+ * utility classes cannot bring a bar back.
+ */
+*,
+*::before,
+*::after {
+  scrollbar-width: none !important;
+}
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 /* Some token marks read as black on a dark background and disappear: Apple, Micron, and
    Balancer are solid-black marks, and SpaceX is a black disc whose edge blends into the card.
    Invert them in dark mode wherever the icon renders — borrow/lend cards, tables, the
@@ -446,20 +463,6 @@
     color: hsl(var(--section-foreground));
   }
 
-  /*
-   * No visible scrollbars anywhere (page, dialogs, popovers, lists): every area still scrolls by wheel, touch and
-   * keyboard, but no bar draws over the design. With no bar, the reserved gutter above takes no width.
-   */
-  *,
-  *::before,
-  *::after {
-    scrollbar-width: none;
-  }
-  *::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-  }
   /* Tighter default spacing */
   h1,
   h2,

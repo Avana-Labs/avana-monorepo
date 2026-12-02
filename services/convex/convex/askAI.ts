@@ -644,6 +644,7 @@ export const turnQueue = query({
         promptMessageId: row.promptMessageId,
         prompt: row.prompt,
         status: row.status,
+        ...(row.failureCode ? { failureCode: row.failureCode } : {}),
       }))
   },
 })
@@ -854,13 +855,22 @@ async function discardStrayAssistantMessage(ctx: MutationCtx, threadId: string) 
 }
 
 export const failTurn = internalMutation({
-  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")) },
-  handler: async (ctx, { turnId, budgetReservationId }) => {
+  args: {
+    turnId: v.id("askAITurns"),
+    budgetReservationId: v.optional(v.id("askAIBudgetReservations")),
+    failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
+  },
+  handler: async (ctx, { turnId, budgetReservationId, failureCode }) => {
     const turn = await ctx.db.get(turnId)
     if (!turn) return
     if (turn.status !== "running" || (budgetReservationId && turn.budgetReservationId !== budgetReservationId)) return
     await recordTurnOutcome(ctx, turn, "failed")
-    await ctx.db.patch(turn._id, { status: "failed", timeoutOutcome: "failed", updatedAt: Date.now() })
+    await ctx.db.patch(turn._id, {
+      status: "failed",
+      timeoutOutcome: "failed",
+      updatedAt: Date.now(),
+      ...(failureCode ? { failureCode } : {}),
+    })
     await discardStrayAssistantMessage(ctx, turn.threadId)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },

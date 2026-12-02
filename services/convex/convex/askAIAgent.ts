@@ -702,6 +702,8 @@ export const generateTurn = internalAction({
       await ctx.runMutation(internal.askAI.failTurn, {
         turnId: turn.turnId,
         budgetReservationId: turn.budgetReservationId,
+        // A deployment without the model key fails every turn: the asker is told the server is not set up, not to retry.
+        ...(process.env.OPENAI_API_KEY ? {} : { failureCode: "ASK_AI_NOT_CONFIGURED" as const }),
       })
       // Keep the raw error in telemetry (detailed text, never client-visible)...
       await ctx.runMutation(internal.askAITelemetry.record, {

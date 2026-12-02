@@ -16,6 +16,7 @@ import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { activityReceiptLink, useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { cn } from "@/lib/utils"
+import { formatPointsValue } from "@/app/lib/format"
 
 const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
@@ -144,7 +145,7 @@ function formatRowAmount(row: PortfolioActivityRow) {
   // Activity older than the indexed window has no USD value: the cell shows the token amount instead.
   if (row.amountUsd === undefined) return row.tokenAmountLabel ?? "—"
   const magnitude = Math.abs(row.amountUsd)
-  if (row.product === "rewards") return `${magnitude.toLocaleString()} AVA`
+  if (row.product === "rewards") return `${formatPointsValue(magnitude)} AVA`
   // A non-zero amount worth less than a cent would round to "$0": it reads as a bound instead.
   if (magnitude > 0 && magnitude < SMALLEST_SHOWN_USD) return `<${formatCompactUsd(SMALLEST_SHOWN_USD)}`
   return formatCompactUsd(magnitude)

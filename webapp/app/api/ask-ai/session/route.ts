@@ -25,7 +25,17 @@ export async function POST(request: Request) {
     )
   }
   const guestId = existingGuestId ?? crypto.randomUUID()
-  const token = mintAskGuestJwt(guestId, resolveIssuer(new URL(request.url).origin))
+  let token: string
+  try {
+    token = mintAskGuestJwt(guestId, resolveIssuer(new URL(request.url).origin))
+  } catch (error) {
+    // No signing key on this server (SIWE_JWT_PRIVATE_JWK): say Ask AI is not set up instead of a bare 500.
+    console.error("[ask-ai] guest sessions not configured: cannot sign the guest token", error)
+    return Response.json(
+      { code: "not_configured", error: "Ask AI is not set up on this server yet. Contact Avana Support." },
+      { status: 503, headers: { "Cache-Control": "no-store, private" } },
+    )
+  }
   const response = Response.json(
     { jwt: token, subject: `ask-guest:${guestId}` },
     { headers: { "Cache-Control": "no-store, private" } },

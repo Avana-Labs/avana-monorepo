@@ -57,10 +57,11 @@ export function formatCompactCurrency(usd: number, ctx: CurrencyContext): string
   if (abs >= 1_000_000_000) return `${sign}${ctx.symbol}${mantissa(abs / 1_000_000_000)}B`
   if (abs >= 1_000_000) return `${sign}${ctx.symbol}${mantissa(abs / 1_000_000)}M`
   if (abs >= 1_000) return `${sign}${ctx.symbol}${mantissa(abs / 1_000)}K`
-  // Sub-$1000 shows the plain amount; keep cents for decimal currencies (JPY/KRW/etc. drop
-  // them). The old ternary returned 0 in BOTH branches, rounding e.g. $500.50 to "$501".
+  // Sub-$1000 always shows cents for decimal currencies ("$910.34", "$5.00"; JPY/KRW/etc. drop
+  // them), the same rule as formatCompactUsd/formatUsdExact.
   const decimals = ZERO_DECIMAL_CURRENCIES.has(ctx.currency) ? 0 : 2
-  return `${sign}${ctx.symbol}${formatNumber(abs, { maximumFractionDigits: decimals })}`
+  if (Number(abs.toFixed(decimals)) === 0) return `${ctx.symbol}0`
+  return `${sign}${ctx.symbol}${formatNumber(abs, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`
 }
 
 /**

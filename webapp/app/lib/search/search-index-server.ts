@@ -21,16 +21,17 @@ export type SearchIndex = {
  * above the session providers (layout.tsx), so it cannot read the session state the pages use.
  */
 export async function buildSearchIndex(): Promise<SearchIndex> {
+  // Each product is optional in the index: one whose read fails leaves the others searchable (a failed Borrow read
+  // used to fail the whole index, so the Loop markets vanished with it).
   const [borrow, lendSnapshots, loop] = await Promise.all([
-    fetchBorrowPage(),
-    fetchLendMarketSnapshots(),
-    // Loop markets are optional in the index: a build or chain without them still searches the rest.
+    fetchBorrowPage().catch(() => null),
+    fetchLendMarketSnapshots().catch(() => []),
     fetchLoopPage().catch(() => null),
   ])
   const lend = mergeConvexLendSnapshots(emptyLendSystemState("search"), lendSnapshots)
   return {
-    pools: await groupBorrowRowsByPool(borrow.poolCatalog),
-    assets: [...borrow.borrowableAssets],
+    pools: borrow ? await groupBorrowRowsByPool(borrow.poolCatalog).catch(() => []) : [],
+    assets: [...(borrow?.borrowableAssets ?? [])],
     lendMarkets: Object.values(lend.markets),
     loopMarkets: [...(loop?.markets ?? [])],
   }

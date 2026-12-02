@@ -66,7 +66,7 @@ import {
   isSubmittingStage,
   reviewStageTitle,
 } from "@/app/lib/action-system/stage-machine"
-import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
@@ -1271,11 +1271,12 @@ export function BorrowActionPageClient({
     // Repay can fill Max before a preview exists, so fall back to the outstanding debt.
     const max = previewUi?.maxAmount ?? repayDebtHint?.maxTokens ?? null
     if (max == null || max <= 0) return
-    // Borrow's max is a TOKEN quantity (capacity ÷ price) and repay's is the exact
-    // debt; floor both to 6 dp so the fill never rounds above the available
-    // capacity/debt and trips "insufficient".
-    setAmount(maxFillAmount(max))
-  }, [previewUi?.maxAmount, repayDebtHint?.maxTokens])
+    // Borrow's max is a TOKEN quantity (capacity ÷ price), floored to the token's display precision; repay's is the
+    // exact debt, floored to 6 dp so it leaves no visible dust. Neither rounds above the capacity/debt.
+    const borrowPriceUsd =
+      kind === "borrow" ? usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n) : 0
+    setAmount(maxFillAmount(max, kind === "borrow" ? tokenInputDecimals(borrowPriceUsd) : 6))
+  }, [kind, previewUi?.maxAmount, repayDebtHint?.maxTokens, resolvedBorrowAssetId, session.state.assets])
 
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
   if (shouldShowActionSessionLoading(session.isHydrated) || loadingPositions) {

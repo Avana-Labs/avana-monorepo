@@ -13,7 +13,7 @@ import type {
 } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { loopNetApy } from "@/app/lib/loop-system/read-model"
-import { sandboxMultiplyIdOf } from "./loop-markets"
+import { sandboxLoopBandFeeApr, sandboxMultiplyIdOf } from "./loop-markets"
 import { parseSandboxOpening } from "./loop-opening"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
@@ -278,7 +278,9 @@ export function useSandboxLoopAdapter(
       if (!position || !record || position.marketId !== record.id) throw new Error("This position is no longer open.")
       const priceUsd = priceOf(record)
       const lt = record.risk.liquidationThreshold as number
-      const supplyApy = record.economics.supplyApy as number
+      // The fee APR the Loop market quotes (the pair's listed figure on the Avana band), so the quote's Net APY
+      // matches the market's.
+      const supplyApy = sandboxLoopBandFeeApr(record)
       const borrowApy = record.economics.borrowApy as number
       const maxLeverage = record.risk.publicMaxMultiplier as number
       const before = metrics(position.collateralValueUsd, position.debtValueUsd, lt, supplyApy, borrowApy)

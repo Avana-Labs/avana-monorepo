@@ -7,6 +7,7 @@ import { networkNoticeText } from "@/app/components/network-mode/network-notice"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
@@ -99,7 +100,7 @@ export function UmbrellaHero() {
                 <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
               </div>
               <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-medium leading-none tracking-[-0.04em] text-foreground">
+                <span className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(item.value))}>
                   {showDollarAmounts ? item.value : "••••"}
                 </span>
               </div>

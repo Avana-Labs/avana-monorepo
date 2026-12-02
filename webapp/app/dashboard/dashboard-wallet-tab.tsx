@@ -37,6 +37,7 @@ import {
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { AccountPositionsLoading } from "./_rewards-components/account-sections-shared"
@@ -77,11 +78,13 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
-import { formatLtvPct, formatRiskPremium, type BorrowSpokeId } from "@/app/lib/borrow-market-rows"
-import { formatTokenAmount } from "@/app/lib/format"
+import { formatLtvPct, type BorrowSpokeId } from "@/app/lib/borrow-market-rows"
+import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { BORROW_MARKET_OPTIONS } from "@/app/lib/markets/filters"
 import { chainName } from "@/app/lib/chains"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
+import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-provider"
 
 const DASH = "\u2014"
 const MASK = "••••"
@@ -306,7 +309,8 @@ function PoolRiskPremiumCell({
   mask: (value: string) => string
 }) {
   const bps = resolvePoolRiskPremiumBps(row, markets)
-  return <span className={cn(TABLE_CELL_NUMERIC)}>{mask(bps != null ? formatRiskPremium(bps) : DASH)}</span>
+  // A plain percent, as the Borrow table's premium reads ("12.00%"); the header's help already says it adds to the borrow rate.
+  return <span className={cn(TABLE_CELL_NUMERIC)}>{mask(bps != null ? formatPercent(bps / 100) : DASH)}</span>
 }
 
 /**
@@ -314,10 +318,7 @@ function PoolRiskPremiumCell({
  * so a large balance stays on one line in its quarter-width cell.
  */
 export function walletMetricSizeClass(value: string): string {
-  const length = value.length
-  if (length >= 17) return "text-[clamp(0.95rem,1vw,1.15rem)]"
-  if (length >= 14) return "text-[clamp(1.05rem,1.15vw,1.35rem)]"
-  return "text-[clamp(1.15rem,1.25vw,1.5rem)]"
+  return statValueSizeClass(value)
 }
 
 function WalletMetric({
@@ -340,7 +341,8 @@ function WalletMetric({
       </div>
       <div
         className={cn(
-          "truncate font-data font-medium leading-none tracking-[-0.02em]",
+          "truncate",
+          STAT_VALUE_CLASS,
           walletMetricSizeClass(value),
           toneClass,
         )}
@@ -445,7 +447,10 @@ export function DashboardWalletTab({ walletId, balances }: { walletId: string; b
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  const tokens = rows.filter((row) => !row.isLpToken)
+  // Sandbox: the wallet's Umbrella stake tokens sit with its other tokens (the session is absent elsewhere).
+  const sandboxUmbrella = (useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined)
+    ?.umbrella
+  const tokens = [...rows.filter((row) => !row.isLpToken), ...sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor)]
   const lps = rows.filter((row) => row.isLpToken)
   const walletPnl = sumWalletPnl(rows, basisFor)
   const onboarding = useConvexWalletOnboardingSummary(balances === undefined ? walletId : null)

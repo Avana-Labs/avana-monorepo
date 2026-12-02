@@ -270,9 +270,9 @@ describe("RecentActivity amount sign convention (#F2)", () => {
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    expect(view.getByText("$5")).toBeInTheDocument()
-    expect(view.getByText("$40")).toBeInTheDocument()
-    expect(view.getByText("$12")).toBeInTheDocument()
+    expect(view.getByText("$5.00")).toBeInTheDocument()
+    expect(view.getByText("$40.00")).toBeInTheDocument()
+    expect(view.getByText("$12.00")).toBeInTheDocument()
     expect(view.queryByText(/^[+-]\$/)).not.toBeInTheDocument()
     // Borrow comes into the wallet, repay goes out of it, and a swap has no arrow.
     expect(view.getAllByRole("img", { name: "Into your wallet" })).toHaveLength(1)

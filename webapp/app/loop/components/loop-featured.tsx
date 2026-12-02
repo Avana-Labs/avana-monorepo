@@ -178,6 +178,14 @@ function FeaturedLoopCard({
   )
 }
 
+/**
+ * One pass of the carousel, at the old Sandbox's pace: its Featured and Trending rows scrolled three 372px cards in
+ * 38 s (about 30 px/s). The same seconds per card hold that pace however many loops are featured, and never faster.
+ */
+export function featuredCarouselSeconds(cardCount: number): number {
+  return Math.max(38, cardCount * (38 / 3))
+}
+
 export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket[] }) {
   const { t } = useTranslation()
   const [hover, setHover] = useState<HoverState | null>(null)
@@ -207,8 +215,7 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           ref={carouselRef}
           syncKey="loop-featured"
           gapClassName="gap-3"
-          // About 12 s per card keeps the scroll at the same unhurried pace however many loops are featured.
-          durationSeconds={Math.max(38, markets.length * 12)}
+          durationSeconds={featuredCarouselSeconds(markets.length)}
           renderSequence={() =>
             markets.map((market, index) => (
               <FeaturedLoopCard

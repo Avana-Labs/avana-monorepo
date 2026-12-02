@@ -164,7 +164,7 @@ export function DashboardLoopTab({ returnHref = "/dashboard?tab=loop" }: { retur
         </div>
       </div>
       <AccountModuleBoundary product="loop">
-        <LoopCollateralTable rows={rows} netApyByPosition={netApyByPosition} />
+        <LoopCollateralTable rows={rows} netApyByPosition={netApyByPosition} returnHref={returnHref} />
       </AccountModuleBoundary>
       <LoopAvailableMarketsCard rows={availableRows} title={t("Available to loop")} returnHref={returnHref} />
     </section>

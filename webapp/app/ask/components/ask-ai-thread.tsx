@@ -61,6 +61,7 @@ export const ASK_AI_ERROR_COPY: Record<string, string> = {
   ASK_AI_ATTACHMENT_FAILED: "We couldn't read that attachment. Remove it and try again.",
   ASK_AI_RATE_LIMITED: "You're sending messages too quickly. Wait a moment, then try again.",
   ASK_AI_UNAVAILABLE: "Ask AI is temporarily unavailable. Please try again shortly.",
+  ASK_AI_NOT_CONFIGURED: "Ask AI is not set up on this server yet: its AI model key is missing. Contact Avana Support.",
 }
 export const FALLBACK_ASK_AI_ERROR = "Something went wrong generating this answer. Please try again."
 

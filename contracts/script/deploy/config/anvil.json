@@ -918,6 +918,12 @@
       },
       {
         "symbol": "USDC",
+        "rateModel": {
+          "optimalUsageBps": 9000,
+          "baseDrawnRateBps": 522,
+          "rateGrowthBeforeOptimalBps": 400,
+          "rateGrowthAfterOptimalBps": 6000
+        },
         "token": "$world:.tokens.USDC",
         "decimals": 6,
         "priceSource": "$world:.feeds.USDC.primary",
@@ -926,6 +932,12 @@
       },
       {
         "symbol": "USDT",
+        "rateModel": {
+          "optimalUsageBps": 9000,
+          "baseDrawnRateBps": 522,
+          "rateGrowthBeforeOptimalBps": 400,
+          "rateGrowthAfterOptimalBps": 6000
+        },
         "token": "$world:.tokens.USDT",
         "decimals": 6,
         "priceSource": "$world:.feeds.USDT.primary",

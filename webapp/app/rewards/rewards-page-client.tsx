@@ -12,6 +12,7 @@ import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
 import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
 import { useReferralDialogData } from "@/app/lib/rewards/use-referral-dialog-data"
 import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
+import { formatPointsValue } from "@/app/lib/format"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
@@ -207,7 +208,7 @@ function HistoryPanel({ wallet }: { wallet: string }) {
               </td>
               <td className={cn("py-2.5 text-end tabular-nums", row.kind === "redemption" ? "text-muted-foreground" : "text-foreground")}>
                 {row.kind === "redemption" ? "−" : "+"}
-                {Math.round(row.points).toLocaleString()}
+                {formatPointsValue(row.points)}
               </td>
             </tr>
           ))}

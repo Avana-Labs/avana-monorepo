@@ -3,6 +3,8 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Loop more": "Loop を追加",
+  "Ask AI is not set up on this server yet. Contact Avana Support.": "このサーバーでは Ask AI がまだ設定されていません。Avana サポートにお問い合わせください。",
   "Close umbrella actions": "アンブレラのアクションを閉じる",
   "Learn Umbrella": "アンブレラについて学ぶ",
   "Stake in umbrella": "アンブレラにステーク",

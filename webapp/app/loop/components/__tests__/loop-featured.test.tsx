@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { render } from "@testing-library/react"
-import { LoopFeatured } from "../loop-featured"
+import { featuredCarouselSeconds, LoopFeatured } from "../loop-featured"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 
 const card = (marketId: string, seeded: boolean, values: number[]): LoopFeaturedMarket => ({
@@ -39,6 +39,14 @@ describe("Loop Featured carousel", () => {
   it("renders nothing without featured markets", () => {
     const { container } = render(<LoopFeatured markets={[]} />)
     expect(container.innerHTML).toBe("")
+  })
+})
+
+describe("featuredCarouselSeconds", () => {
+  it("keeps the old Sandbox pace of three cards per 38 s, never faster", () => {
+    expect(featuredCarouselSeconds(3)).toBe(38)
+    expect(featuredCarouselSeconds(6)).toBe(76)
+    expect(featuredCarouselSeconds(1)).toBe(38)
   })
 })
 

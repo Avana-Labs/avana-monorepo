@@ -26,6 +26,7 @@ import { Card } from "@/components/ui/card"
 import { LendAccountSection } from "./lend-account-section"
 import { BorrowAccountSection } from "./borrow-account-section"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { formatPointsValue } from "@/app/lib/format"
 
 const QUEST_ICON_MAP: Record<RewardsQuestIconId, typeof Wallet> = {
   droplets: Droplets,
@@ -73,7 +74,7 @@ function AvanaQuestCard({
   const isDisabled = isClaimed || quest.status === "expired" || quest.cta === t("Waiting")
   const canAct =
     isClaimable || ((quest.status === "available" || quest.status === "in_progress") && quest.cta !== t("Waiting"))
-  const rewardValue = quest.reward.replace(/[^\d.,]/g, "")
+  const rewardValue = formatPointsValue(Number(quest.reward.replace(/[^\d.]/g, "")))
   const metaLine = "progressLabel" in quest && quest.progressLabel ? quest.progressLabel : quest.description
 
   return (
@@ -110,7 +111,7 @@ function AvanaQuestCard({
         {/* The prize — coin + amount, the hero of the card. */}
         <div className={`mt-2.5 flex items-center justify-center gap-1.5 ${isClaimed ? "opacity-55" : ""}`}>
           <PointsIcon size={22} />
-          <span className="font-data text-[22px] font-normal leading-none tracking-tight text-foreground">
+          <span className="font-data text-[20px] font-normal leading-none tracking-tight text-foreground">
             {rewardValue}
           </span>
         </div>

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { LiveInterestEarnedUsd, LiveInterestOwedUsd, LiveYieldGeneratedPct } from "./live-accrual"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
@@ -34,7 +35,8 @@ function MetricGrid({ metrics, labelOnTop = false }: { metrics: MetricItem[]; la
         const value = (
           <div
             className={cn(
-              "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-medium leading-none tracking-normal tabular-nums",
+              STAT_VALUE_CLASS,
+              statValueSizeClass(typeof metric.value === "string" ? metric.value : ""),
               toneClass,
             )}
           >

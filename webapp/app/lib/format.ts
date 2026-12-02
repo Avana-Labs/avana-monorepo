@@ -59,3 +59,8 @@ export function formatTokenAmount(value: number, symbol?: string, opts: { compac
   const significant = Number(abs.toPrecision(4))
   return withSymbol(`${sign}${group(significant, { maximumFractionDigits: 6 })}`)
 }
+
+/** Reward points: whole points with thousands separators, the same in every locale ("1,000"). */
+export function formatPointsValue(value: number): string {
+  return (Number.isFinite(value) ? Math.round(value) : 0).toLocaleString("en-US", { maximumFractionDigits: 0 })
+}

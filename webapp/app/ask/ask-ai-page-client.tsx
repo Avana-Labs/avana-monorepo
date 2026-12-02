@@ -676,7 +676,16 @@ export function AskAIPageClient({
           promptMessageId: current.promptMessageId,
           prompt: current.prompt,
           startedAt: pending?.id === id ? pending.startedAt : Date.now(),
-          ...(failed ? { error: toFriendlyAskAIError(new Error("Ask AI could not complete this response")) } : {}),
+          ...(failed
+            ? {
+                // A turn the server failed for a missing setting carries its code; any other failure reads generic.
+                error: toFriendlyAskAIError(
+                  "failureCode" in current && current.failureCode
+                    ? { data: { code: current.failureCode } }
+                    : new Error("Ask AI could not complete this response"),
+                ),
+              }
+            : {}),
         }
       })
       return

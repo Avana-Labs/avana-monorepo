@@ -9,6 +9,7 @@
 
 import { useMemo, useState, type PointerEvent } from "react"
 import { useConvexAuth, useQuery } from "convex/react"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
@@ -95,7 +96,7 @@ function StatCardHeading({ card, value }: { card: StatCard; value: string }) {
   return (
     <>
       <div className="text-[13px] text-muted-foreground dark:text-white/48">{t(card.label)}</div>
-      <div className="mt-2 font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-medium leading-none tracking-[-0.02em] text-foreground">
+      <div className={cn("mt-2 truncate text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value))} title={value}>
         {value}
       </div>
     </>

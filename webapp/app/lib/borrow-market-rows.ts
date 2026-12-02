@@ -218,8 +218,7 @@ export function formatCompactUsd(usdValue: number): string {
   if (abs >= 1_000_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000_000).toFixed(1)}B`)
   if (abs >= 1_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000).toFixed(1)}M`)
   if (abs >= 1_000) return withCurrencySymbol(value, `${(abs / 1_000).toFixed(1)}K`)
-  if (abs === 0) return withCurrencySymbol(0, "0")
-  return withCurrencySymbol(value, abs.toLocaleString("en-US", { maximumFractionDigits: abs >= 100 ? 0 : 2 }))
+  return formatUsdExact(usdValue)
 }
 
 export function formatUsdExact(usdValue: number): string {
@@ -227,8 +226,14 @@ export function formatUsdExact(usdValue: number): string {
   const { rate, zeroDecimal } = getActiveCurrency()
   const value = usdValue * rate
   const abs = Math.abs(value)
-  const maximumFractionDigits = zeroDecimal ? 0 : abs >= 100 ? 0 : 2
-  return withCurrencySymbol(value, abs.toLocaleString("en-US", { maximumFractionDigits }))
+  // One rule app-wide: below 1,000 an amount shows its cents ("$910.34", "$5.00"); from 1,000 up it
+  // shows whole units ("$1,234"). A value that rounds to zero reads "$0".
+  const fractionDigits = zeroDecimal || abs >= 1_000 ? 0 : 2
+  if (Number(abs.toFixed(fractionDigits)) === 0) return withCurrencySymbol(0, "0")
+  return withCurrencySymbol(
+    value,
+    abs.toLocaleString("en-US", { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),
+  )
 }
 
 // ----- Filtering / grouping / sorting --------------------------------------

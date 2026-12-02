@@ -186,8 +186,10 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
               aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={cn(
-                "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[14px] transition-[color] sm:px-3.5 sm:text-[15px]",
-                tab === id ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+                // The active fill and the label colour change together over one short step (as the shared pill
+                // tabs do); a fill that snapped while the label faded read as a colour flicker on every switch.
+                "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[14px] transition-[color,background-color] duration-150 ease-out motion-reduce:transition-none sm:px-3.5 sm:text-[15px]",
+                tab === id ? "bg-field-bottom text-foreground" : "bg-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               {id === "all" ? t("All") : loopCategoryLabel(t, id)}
@@ -258,7 +260,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
                   Capacity Filled gets room for its label and ring. Phones drop the Debt column (the debt
                   token moves under the pair name) and give Leverage and Net APY fixed widths, so neither
                   figure runs into the other. */}
-              <col className="sm:w-[34%] lg:w-[26%] xl:w-[22%]" />
+              {/* Collateral is sized to its pair name and icons (about 220px), so no empty band opens before Debt. */}
+              <col className="sm:w-[34%] md:w-[30%] lg:w-[220px]" />
               <col className="hidden sm:table-column sm:w-[128px]" />
               <col className="w-[80px] sm:w-auto" />
               <col className="w-[92px] sm:w-auto" />

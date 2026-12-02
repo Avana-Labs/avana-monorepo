@@ -1,17 +1,16 @@
 "use client"
 
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { ActionIcon } from "@/app/components/action-icon"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import {
-  DesktopTableSurface,
-  ROW_OPEN_ARROW_CLASS,
-  RowOpenArrowIcon,
-  ScrollableTable,
-} from "@/app/components/market-table-primitives"
+import { DesktopTableSurface, HoverActionGroup, ScrollableTable } from "@/app/components/market-table-primitives"
 import { TokenIcon } from "@/app/components/token-icon"
 import { NAV_FORWARD } from "@/app/components/page-transition"
+import { actionPagePath, type LoopActionKind } from "@/app/lib/action-system/contracts"
 import { pairedLoopBorrowPx, TOKEN_ICON_TABLE_PAIR_WIDTH_PX, TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { formatCompactUsd, formatUsdExact } from "@/app/lib/borrow-market-rows"
 import type { LoopPositionLiveApy } from "@/app/dashboard/dashboard-tab-metrics"
@@ -24,6 +23,7 @@ import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { formatSectionCount } from "@/app/lib/ui/section-count"
 import {
   DASHBOARD_TABLE_REFERENCE_PX,
+  TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
@@ -43,6 +43,8 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 
+// The four data columns fill the Dashboard column; each loop's three actions sit on a line of their own under
+// its figures, since three pills beside them would push the table into a sideways scroll.
 const LOOP_POSITIONS_LAYOUT = tableColumnLayout(
   [
     "indexCompact",
@@ -50,12 +52,25 @@ const LOOP_POSITIONS_LAYOUT = tableColumnLayout(
     "metric", // Value + exposure
     "compact", // Net APY + earned
     "metric", // HF + liquidation price
-    "arrow",
   ],
   { referenceWidth: DASHBOARD_TABLE_REFERENCE_PX },
 )
+/** Columns after `#` that the actions line spans. */
+const LOOP_DATA_COLUMNS = 4
 
 const MASK = "••••"
+
+/** The Loop action pages a Dashboard loop opens, in the order its pills show. */
+export const LOOP_POSITION_ACTION_KINDS: readonly LoopActionKind[] = ["loop", "deleverage", "close"]
+
+/** The Loop action page for one of a loop's actions, opened on that position and returning to `returnHref`. */
+export function loopPositionActionHref(
+  row: { position: Pick<LoopPosition, "id">; market: Pick<LoopMarket, "id"> },
+  kind: LoopActionKind,
+  returnHref: string,
+) {
+  return actionPagePath("loop", kind, { market: row.market.id, position: row.position.id, return: returnHref })
+}
 
 /** An active loop on the Dashboard: the position, the Loop market of the debt it owes and its net APY. */
 export type DashboardLoopRow = {
@@ -94,11 +109,14 @@ function netApyToneClass(pct: number) {
 export function LoopCollateralTable({
   rows,
   netApyByPosition,
+  returnHref = "/dashboard?tab=loop",
   showHeading = true,
 }: {
   rows: DashboardLoopRow[]
   /** Per-loop Net APY and live carry, keyed by position id. */
   netApyByPosition?: Map<string, LoopPositionLiveApy>
+  /** Where a Loop action page returns once it closes. */
+  returnHref?: string
   showHeading?: boolean
 }) {
   const router = useRouter()
@@ -110,10 +128,6 @@ export function LoopCollateralTable({
 
   const openPosition = (row: DashboardLoopRow) =>
     router.push(loopMarketHref(row.market), { transitionTypes: [NAV_FORWARD] })
-  const openManage = (event: React.MouseEvent, row: DashboardLoopRow) => {
-    event.stopPropagation()
-    openPosition(row)
-  }
 
   if (activeRows.length === 0) {
     return (
@@ -168,7 +182,7 @@ export function LoopCollateralTable({
                   )}
                 />
               </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5")}>
                 <MetricHeader
                   label={t("Risk")}
                   help={t(
@@ -176,18 +190,12 @@ export function LoopCollateralTable({
                   )}
                 />
               </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
-                <span className="sr-only">{t("Manage")}</span>
-              </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border dark:divide-white/6">
-            {activeRows.map((row, index) => (
-              <tr
-                key={row.position.id}
-                className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                onClick={() => openPosition(row)}
-              >
+          {/* One body per loop, so its figures and its actions line hover as one row. */}
+          {activeRows.map((row, index) => (
+            <tbody key={row.position.id} className="group" data-testid="loop-position">
+              <tr className={`${TABLE_BODY_ROW} cursor-pointer transition-colors`} onClick={() => openPosition(row)}>
                 <td
                   className={cn(
                     TABLE_DASHBOARD_INDEX_PADDING,
@@ -202,25 +210,55 @@ export function LoopCollateralTable({
                 <ValueCell position={row.position} usd={usd} />
                 <NetApyCell apy={netApyByPosition?.get(row.position.id)} showDollarAmounts={showDollarAmounts} />
                 <RiskCell row={row} liqPrice={liqPrice} />
-                <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-                  {/* Row-open arrow: it opens the same Loop market page as the row click (labeled pills are
-                   * reserved for actions that start a transaction). */}
-                  <button
-                    type="button"
-                    aria-label={t("Manage")}
-                    title={t("Manage")}
-                    className={ROW_OPEN_ARROW_CLASS}
-                    onClick={(event) => openManage(event, row)}
-                  >
-                    <RowOpenArrowIcon />
-                  </button>
+              </tr>
+              <tr>
+                <td className={cn(TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)} />
+                <td colSpan={LOOP_DATA_COLUMNS} className={cn("px-4 pb-4 pt-0 pr-5", TABLE_ROW_HOVER_RIGHT)}>
+                  <LoopPositionActions row={row} returnHref={returnHref} />
                 </td>
               </tr>
-            ))}
-          </tbody>
+            </tbody>
+          ))}
         </ScrollableTable>
       </DesktopTableSurface>
     </section>
+  )
+}
+
+/**
+ * A loop's three pills: Loop more (primary), Deleverage and Close, each opening its Loop action page on this
+ * position. The row click still opens the Loop market page.
+ */
+function LoopPositionActions({ row, returnHref }: { row: DashboardLoopRow; returnHref: string }) {
+  const { t } = useTranslation()
+  const labels: Record<LoopActionKind, string> = {
+    loop: t("Loop more"),
+    deleverage: t("Deleverage"),
+    close: t("Close"),
+  }
+  return (
+    <div role="group" aria-label={t("Loop actions")}>
+      <HoverActionGroup className="flex-wrap gap-2 max-md:justify-start">
+        {LOOP_POSITION_ACTION_KINDS.map((kind) => (
+          <Button
+            key={kind}
+            asChild
+            size="table"
+            variant={kind === "loop" ? "table-primary" : "table-secondary"}
+            className={TABLE_ACTION_BUTTON}
+          >
+            <Link
+              href={loopPositionActionHref(row, kind, returnHref)}
+              transitionTypes={[NAV_FORWARD]}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <ActionIcon label={kind} />
+              {labels[kind]}
+            </Link>
+          </Button>
+        ))}
+      </HoverActionGroup>
+    </div>
   )
 }
 
@@ -330,7 +368,7 @@ function liqPriceLabel(t: (key: string) => string, row: DashboardLoopRow, liqPri
 function RiskCell({ row, liqPrice }: { row: DashboardLoopRow; liqPrice: (value: number | null) => string }) {
   const { t } = useTranslation()
   return (
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING_TRAILING, TABLE_ROW_HOVER_RIGHT)}>
       <span className={cn("block", TABLE_CELL_NUMERIC, healthFactorBand(row.position.healthFactor).textClass)}>
         {t("HF")} {formatHealthFactor(row.position.healthFactor)}
       </span>

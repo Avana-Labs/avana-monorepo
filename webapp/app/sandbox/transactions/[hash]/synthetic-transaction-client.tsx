@@ -9,6 +9,7 @@ import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { syntheticBlockFromTime, syntheticNetworkFeeUsdFromHash } from "@/app/lib/action-system/synthetic-receipt"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
+import { formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
@@ -94,7 +95,7 @@ function buildSwapReceiptData(input: {
     metrics.push({
       id: "minimum-received",
       label: "Minimum received",
-      value: `${input.minOutputAmount.toLocaleString()} ${input.outputSymbol}`,
+      value: `${formatTokenAmount(input.minOutputAmount, input.outputSymbol)}`,
     })
   }
   if (input.priceImpactPct !== undefined) {
@@ -106,14 +107,14 @@ function buildSwapReceiptData(input: {
   return {
     title: `Swap ${input.inputSymbol} for ${input.outputSymbol}`,
     description: input.succeeded
-      ? `${input.inputAmount.toLocaleString()} ${input.inputSymbol} swapped for ${input.outputAmount.toLocaleString()} ${input.outputSymbol}.`
+      ? `${formatTokenAmount(input.inputAmount, input.inputSymbol)} swapped for ${formatTokenAmount(input.outputAmount, input.outputSymbol)}.`
       : (input.failureReason ?? "Swap did not complete."),
     symbol: input.inputSymbol,
     amountRowLabel: "Sold",
-    amountLabel: `${input.inputAmount.toLocaleString()} ${input.inputSymbol}`,
+    amountLabel: formatTokenAmount(input.inputAmount, input.inputSymbol),
     amountUsd: input.amountUsd,
     rateLabel: "Received",
-    rateValue: `${input.outputAmount.toLocaleString()} ${input.outputSymbol}`,
+    rateValue: formatTokenAmount(input.outputAmount, input.outputSymbol),
     marketValue: input.provider ?? null,
     platformFeeUsd: input.networkFeeUsd ?? syntheticNetworkFeeUsdFromHash(input.hash),
     block: syntheticBlockFromTime(input.dateMs),

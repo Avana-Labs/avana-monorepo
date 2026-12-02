@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { DEFAULT_REDEMPTION } from "@/convex/lib/redemptionRules"
+import { sandboxCollateralMarketDocs } from "./collateral-bands"
 
 /**
  * Reads the app's screens make (services/convex function paths) that the Sandbox snapshot and
@@ -92,8 +93,14 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
     const firstLoginAt = row?.stateJson ? Number(JSON.parse(row.stateJson).firstLoginAt) : NaN
     return Number.isFinite(firstLoginAt) && firstLoginAt > 0 ? { sinceMs: firstLoginAt, discountBps: null } : null
   },
-  // LP markets of the on-chain app: the Sandbox has none.
-  "collateralMarkets:list": () => [],
+  /**
+   * The band markets of the Sandbox Borrow pools: a Full range and a Custom range market per pool, built from the
+   * snapshot's pool rows (`sandbox-mode/collateral-bands`), on the requested chain when one is given.
+   */
+  "collateralMarkets:list": async ({ chainId }, ctx) => {
+    const rows = await ctx.read("markets:listBorrowMarketSnapshots", {}).catch(() => null)
+    return sandboxCollateralMarketDocs(Array.isArray(rows) ? rows : [], typeof chainId === "number" ? chainId : undefined)
+  },
   // The default front-end fee rules apply (the module's own defaults).
   "frontendFee:getConfig": () => null,
 }

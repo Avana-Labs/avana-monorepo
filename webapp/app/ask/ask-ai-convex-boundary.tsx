@@ -18,9 +18,12 @@ import { AskAILoadingBody } from "./components/ask-ai-skeleton"
 
 // Guest-session failures in plain words; the route's 429 is a real per-network budget, 503 means
 // the shared limiter is unavailable. Never surface the raw status code.
+// "not_configured" is a server without the settings Ask AI needs (no Convex URL in this build, no signing key): it says
+// so instead of failing silently, and retrying cannot help.
 const GUEST_SESSION_ERRORS = {
   limited: "Too many new Ask AI sessions from this network. Try again later.",
   unavailable: "Ask AI is temporarily unavailable. Try again in a moment.",
+  not_configured: "Ask AI is not set up on this server yet. Contact Avana Support.",
 } as const
 type GuestSessionError = keyof typeof GUEST_SESSION_ERRORS
 
@@ -34,12 +37,17 @@ function useAskAIAuth() {
   // error. Reading the stores here (rather than closing over a snapshot) keeps it current, and
   // re-minting on refresh is what stops a guest session from silently dropping at the 1h TTL.
   const fetchAccessToken = useCallback(async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
-    if (getSiweSession()) return fetchSiweAccessToken(forceRefreshToken)
+    // A wallet session whose token cannot be fetched (an expired cookie, a session from another network) asks as a
+    // guest instead of leaving Ask AI signed out, where every read fails.
+    if (getSiweSession()) {
+      const walletToken = await fetchSiweAccessToken(forceRefreshToken).catch(() => null)
+      if (walletToken) return walletToken
+    }
     const current = getAskAIGuestToken()
     if (current && !forceRefreshToken) return current.jwt
     return (await refreshAskAIGuestToken()) ?? current?.jwt ?? null
   }, [])
-  const isAuthenticated = siwe != null || guest != null
+  const isAuthenticated = siwe != null || guest != null || getSiweSession() != null
   return { isLoading: false, isAuthenticated, fetchAccessToken }
 }
 
@@ -69,6 +77,11 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
           setError("limited")
           return
         }
+        if (response.status === 503) {
+          const body = (await response.json().catch(() => null)) as { code?: string } | null
+          setError(body?.code === "not_configured" ? "not_configured" : "unavailable")
+          return
+        }
         if (!response.ok) throw new Error(`Guest session failed (${response.status})`)
         const token = (await response.json()) as AskAIGuestToken
         setAskAIGuestToken(token)
@@ -87,28 +100,30 @@ export function AskAIConvexBoundary({ children }: { children: ReactNode }) {
   // this boundary. Nesting another ConvexProviderWithAuth would remount queries and
   // fight the parent auth — just use the existing tree.
   if (hasValidSiwe) return <>{children}</>
-  if (!askAIConvexClient) return <>{children}</>
   if (loading) return <AskAILoadingBody />
-  if (error) {
+  const shownError: GuestSessionError | null = askAIConvexClient ? error : "not_configured"
+  if (shownError) {
     return (
       <main className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6 text-sm text-muted-foreground">
-        <p role="alert">{t(GUEST_SESSION_ERRORS[error])}</p>
-        <button
-          type="button"
-          onClick={() => {
-            setError(null)
-            setLoading(true)
-            setAttempt((current) => current + 1)
-          }}
-          className="inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] text-white hover:bg-brand/90"
-        >
-          {t("Retry")}
-        </button>
+        <p role="alert">{t(GUEST_SESSION_ERRORS[shownError])}</p>
+        {shownError === "not_configured" ? null : (
+          <button
+            type="button"
+            onClick={() => {
+              setError(null)
+              setLoading(true)
+              setAttempt((current) => current + 1)
+            }}
+            className="inline-flex h-10 items-center justify-center rounded-full bg-brand px-5 text-[14px] text-white hover:bg-brand/90"
+          >
+            {t("Retry")}
+          </button>
+        )}
       </main>
     )
   }
   return (
-    <ConvexProviderWithAuth client={askAIConvexClient} useAuth={useAskAIAuth}>
+    <ConvexProviderWithAuth client={askAIConvexClient!} useAuth={useAskAIAuth}>
       {children}
     </ConvexProviderWithAuth>
   )

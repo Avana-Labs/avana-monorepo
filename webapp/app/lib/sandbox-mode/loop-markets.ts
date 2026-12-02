@@ -1,5 +1,6 @@
 import type { Address, Hex } from "viem"
 import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
+import { sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
 import type { MultiplyMarketRecord } from "@sandbox/app/lib/multiply-engine/types"
 import { categorizeMarket } from "@/app/lib/markets/category"
 import { loopMarketSlug } from "@/app/lib/loop-system/data"
@@ -15,8 +16,9 @@ import type { LoopMarket, LoopToken } from "@/app/lib/loop-system/types"
  * - Blue-chip Loops: the rest (ETH / GHO, AAVE / GHO, WBTC / USDT).
  *
  * A Sandbox market loops one collateral token against one debt token: it is read as a one-band
- * Loop market whose "pool" is the collateral / debt pair and whose fee APR is the collateral's
- * supply APY, so net APY at max leverage is the same figure the Sandbox engine computes.
+ * Loop market whose "pool" is the collateral / debt pair. The pool's fee APR is the pair's 30-day
+ * figure (`SANDBOX_POOL_FEE_APR`, the same one the Sandbox Borrow pool of that pair reads); a pair
+ * the table does not list falls back to the collateral's supply APY.
  */
 
 /** One Multiply row of the Sandbox snapshot (`markets.listMultiplyMarketSnapshots`). */
@@ -58,10 +60,29 @@ function finite(value: number | undefined, fallback: number) {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback
 }
 
+/** The fields of a Sandbox Multiply market record the Loop fee APR reads (catalog record or engine state). */
+type FeeAprRecord = {
+  collateralAsset: { symbol: string }
+  borrowAsset: { symbol: string }
+  economics: { supplyApy: number }
+}
+
+/** The Sandbox pool's average fee APR (0..1): the pair's listed figure, else the snapshot's or record's supply APY. */
+export function sandboxLoopPoolFeeApr(record: FeeAprRecord, row?: SandboxMultiplySnapshotRow): number {
+  const listed = sandboxPoolFeeApr(record.collateralAsset.symbol, record.borrowAsset.symbol)
+  if (listed != null) return listed
+  return row?.supplyApyPct != null ? row.supplyApyPct / 100 : record.economics.supplyApy
+}
+
+/** The Avana band's fee APR (0..1): the pool's average times the category's band multiplier. */
+export function sandboxLoopBandFeeApr(record: FeeAprRecord, row?: SandboxMultiplySnapshotRow): number {
+  const category = sandboxLoopCategory(record.collateralAsset.symbol, record.borrowAsset.symbol)
+  return sandboxLoopPoolFeeApr(record, row) * LOOP_BAND_FEE_MULTIPLIER[category]
+}
+
 export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMultiplySnapshotRow): LoopMarket {
   const collateral = record.collateralAsset.symbol
   const debtSymbol = record.borrowAsset.symbol
-  const poolFeeApr = row?.supplyApyPct != null ? row.supplyApyPct / 100 : record.economics.supplyApy
   const borrowApy = row?.borrowAprPct != null ? row.borrowAprPct / 100 : record.economics.borrowApy
   const collateralFactor = row?.maxLtvPct != null ? row.maxLtvPct / 100 : record.risk.maxLtv
   const maxLeverage = record.risk.publicMaxMultiplier
@@ -69,7 +90,7 @@ export function sandboxLoopMarket(record: MultiplyMarketRecord, row?: SandboxMul
   const available = finite(row?.availableUsd, record.economics.availableLiquidityUsd)
   const category = sandboxLoopCategory(collateral, debtSymbol)
   // The Avana band's fee APR: the Sandbox records the pool's average (`LOOP_BAND_FEE_MULTIPLIER`).
-  const supplyApy = poolFeeApr * LOOP_BAND_FEE_MULTIPLIER[category ?? "blue-chip"]
+  const supplyApy = sandboxLoopBandFeeApr(record, row)
   return {
     id: loopMarketSlug(record.id, debtSymbol),
     chainId: 1,

@@ -68,6 +68,11 @@ describe("maxFillAmount", () => {
     expect(maxFillAmount(20000)).toBe("20000")
     expect(maxFillAmount(0.1 + 0.2)).toBe("0.3")
     expect(maxFillAmount(-1)).toBe("0")
+    expect(maxFillAmount("19980.019980019980019980", amountInput.tokenInputDecimals(1, 18))).toBe("19980.01")
+    expect(maxFillAmount(299_447.987654, amountInput.tokenInputDecimals(0.9998, 6))).toBe("299447.98")
+    expect(amountInput.tokenInputDecimals(3_000)).toBe(6)
+    expect(amountInput.tokenInputDecimals(90_000, 8)).toBe(7)
+    expect(amountInput.tokenInputDecimals(undefined)).toBe(6)
   })
 })
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -460,7 +460,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
               onOpenAssetPicker={() => setPickerSide("input")}
               fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
               balanceLabel={formatAmount(walletBalanceAmount)}
-              onBalanceClick={() => setAmount(maxFillAmount(maxAmount))}
+              onBalanceClick={() => setAmount(maxFillAmount(maxAmount, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))}
               tone="raised"
             />
 

@@ -1,6 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { LoopCollateralTable, type DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
+import {
+  LoopCollateralTable,
+  loopPositionActionHref,
+  type DashboardLoopRow,
+} from "@/app/dashboard/loop-collateral-table"
 import type { LoopPositionLiveApy } from "@/app/dashboard/dashboard-tab-metrics"
 import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 
@@ -59,7 +63,7 @@ describe("LoopCollateralTable", () => {
     expect(screen.getByRole("columnheader", { name: /RISK/i })).toBeTruthy()
   })
 
-  it("renders one compact My Loops table with one action per position", () => {
+  it("renders one compact My Loops table with the shared columns", () => {
     render(<LoopCollateralTable rows={rows} />)
 
     expect(screen.getByRole("heading", { name: "My Loops" })).toBeTruthy()
@@ -68,15 +72,48 @@ describe("LoopCollateralTable", () => {
     expect(screen.getByRole("columnheader", { name: /VALUE/i })).toBeTruthy()
     expect(screen.getByRole("columnheader", { name: /APY/i })).toBeTruthy()
     expect(screen.getByRole("columnheader", { name: /RISK/i })).toBeTruthy()
-    expect(screen.getAllByRole("button", { name: "Manage" })).toHaveLength(1)
+    expect(screen.getByRole("columnheader", { name: "#" })).toBeTruthy()
     // Loop identity is a compact "COLLATERAL / BORROW" pair with leverage on the caption line below it.
     expect(screen.getAllByText("ETH / USDT")).toHaveLength(1)
     expect(screen.getAllByText(/2\.00x leverage/).length).toBeGreaterThan(0)
     // Value cell = equity primary + exposure ("Exp.") subtitle.
     expect(screen.getAllByText("$3.5K").length).toBeGreaterThan(0)
     expect(screen.getAllByText(/\$7\.0K/).length).toBeGreaterThan(0)
-    // No transaction pills on the rows: the row-open arrow is the only action.
-    expect(screen.queryByRole("link", { name: /Deleverage|Close|Loop more/ })).toBeNull()
+  })
+
+  it("gives each loop Loop more, Deleverage and Close links to its own action pages, and no Manage menu", () => {
+    const second = {
+      position: { ...position, id: "demo-wallet:eth-usdt:2" },
+      market: { ...market, id: "eth-usdt--eth" },
+      netApyPct: 1.1,
+    } as unknown as DashboardLoopRow
+    render(<LoopCollateralTable rows={[rows[0]!, second]} returnHref="/dashboard?tab=loop" />)
+
+    const loops = screen.getAllByTestId("loop-position")
+    expect(loops).toHaveLength(2)
+    for (const [index, row] of [rows[0]!, second].entries()) {
+      const actions = within(loops[index]!).getByRole("group", { name: "Loop actions" })
+      const links = within(actions).getAllByRole("link")
+      expect(links.map((link) => link.textContent)).toEqual(["Loop more", "Deleverage", "Close"])
+      const params = new URLSearchParams({
+        market: row.market.id,
+        position: row.position.id,
+        return: "/dashboard?tab=loop",
+      })
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        `/actions/loop/loop?${params}`,
+        `/actions/loop/deleverage?${params}`,
+        `/actions/loop/close?${params}`,
+      ])
+    }
+    expect(screen.queryByRole("button", { name: "Manage" })).toBeNull()
+    expect(screen.queryByText("Manage")).toBeNull()
+  })
+
+  it("builds the action hrefs from the market, the position and the return page", () => {
+    expect(loopPositionActionHref(rows[0]!, "deleverage", "/dashboard?tab=loop")).toBe(
+      "/actions/loop/deleverage?market=eth-usdt--usdt&position=demo-wallet%3Aeth-usdt&return=%2Fdashboard%3Ftab%3Dloop",
+    )
   })
 
   it("names a routed debt after the pool pair", () => {
@@ -123,11 +160,11 @@ describe("LoopCollateralTable", () => {
     expect(screen.getAllByText(/••••/).length).toBeGreaterThan(0)
   })
 
-  it("routes Manage to the loop market page", () => {
+  it("opens the loop market page from the row", () => {
     push.mockClear()
     render(<LoopCollateralTable rows={rows} />)
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Manage" })[0]!)
+    fireEvent.click(screen.getByText("ETH / USDT"))
     expect(push).toHaveBeenCalledWith("/loop/markets/eth-usdt--usdt", expect.anything())
   })
 })

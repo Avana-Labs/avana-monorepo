@@ -6,6 +6,9 @@ import Link from "next/link"
 import { CircleDollarSign } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { Button } from "@/components/ui/button"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { cn } from "@/lib/utils"
+import { formatPointsValue } from "@/app/lib/format"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { DashboardQuickActions, type DashboardQuickActionsTab } from "@/app/dashboard/dashboard-quick-actions"
@@ -14,8 +17,7 @@ import { DashboardQuickActions, type DashboardQuickActionsTab } from "@/app/dash
  * Reward balances are points (not USD, and not a token): format the earned and claimable totals as whole points.
  */
 function formatPoints(amount: number, template: string): string {
-  const safe = Number.isFinite(amount) ? amount : 0
-  return template.replace("{points}", safe.toLocaleString(undefined, { maximumFractionDigits: 0 }))
+  return template.replace("{points}", formatPointsValue(amount))
 }
 
 /** The rewards illustration of stacked coins that stands for points. */
@@ -56,7 +58,7 @@ function FeeCard({
       <div className="mt-3 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <PointsIcon />
-          <span className="truncate text-[24px] font-normal leading-none tracking-[-0.01em] text-foreground sm:text-[26px]">
+          <span className={cn("truncate text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value))}>
             {hidden ? "••••" : value}
           </span>
         </div>

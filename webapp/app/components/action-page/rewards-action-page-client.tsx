@@ -20,6 +20,7 @@ import { isConfigureVisibleStage, isSubmittingStage } from "@/app/lib/action-sys
 import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { formatPointsValue } from "@/app/lib/format"
 import { ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
 
 const DAY_MS = 86_400_000
@@ -63,7 +64,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
     }
   }, [rewards])
 
-  const formatPoints = useCallback((n: number) => t("{points} pts").replace("{points}", n.toLocaleString("en-US")), [t])
+  const formatPoints = useCallback((n: number) => t("{points} pts").replace("{points}", formatPointsValue(n)), [t])
   const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", String(n)), [t])
   const formatDate = useCallback(
     (ms: number) => new Date(ms).toLocaleDateString(language === "EN" ? undefined : language.toLowerCase()),

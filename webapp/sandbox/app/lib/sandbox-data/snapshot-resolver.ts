@@ -11,6 +11,11 @@
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import { MARKET_SNAPSHOT_LOADERS } from "./snapshot/index"
 import { withSandboxRiskModule } from "./risk-module"
+import {
+  scalePoolHeroSeries,
+  withSandboxPoolFeeApr,
+  withSandboxPoolQuickStats,
+} from "./pool-fee-aprs"
 
 export type MarketScope = "asset" | "pool" | "lend" | "multiply"
 type Args = Record<string, any>
@@ -278,14 +283,38 @@ const DETAIL_HYDRATION = new Set([
 ])
 const RISK_READS = new Set(["borrow.riskAssessment.getRisk", "lend.riskAssessment.getRisk"])
 
+const SNAPSHOT_LISTS = new Set(["markets.listMarketSnapshots", "markets.listBorrowMarketSnapshots"])
+
+/** The pool's snapshot row (`markets.getMarketSnapshot`), for the pair its fee APR follows. */
+async function poolRow(slug: unknown) {
+  return typeof slug === "string" ? ((await loadMarket("pool", slug))?.["markets.getMarketSnapshot"] ?? null) : null
+}
+
+/**
+ * Pool reads at the pair's fee APR (`pool-fee-aprs`): the market lists, the pool snapshot, its Key Statistics and
+ * the hero series that move with it. Other reads as they are.
+ */
+async function withPoolFeeAprs(key: string, args: Args, value: any): Promise<any> {
+  if (!value) return value
+  if (SNAPSHOT_LISTS.has(key) && Array.isArray(value)) return value.map((row) => withSandboxPoolFeeApr(row))
+  if (key === "markets.getMarketSnapshot") return withSandboxPoolFeeApr(value)
+  if (key === "markets.getQuickStats" && args.scope === "pool") return withSandboxPoolQuickStats(value, await poolRow(args.slug))
+  if (key === "markets.getPoolHeroSeries") return scalePoolHeroSeries(value, args.metric, await poolRow(args.slug))
+  if (key === "detailHydration.getBorrowPoolDetail" && value.snapshot) {
+    return { ...value, snapshot: withSandboxPoolFeeApr(value.snapshot) }
+  }
+  return value
+}
+
 /** Fields the chain reads serve that the snapshot predates (Risk Module rows, pool Key Statistics). */
-async function enrich(key: string, args: Args, value: any): Promise<any> {
+async function enrich(key: string, args: Args, raw: any): Promise<any> {
+  const value = await withPoolFeeAprs(key, args, raw)
   if (DETAIL_HYDRATION.has(key)) return withSandboxRiskModule(key, value, (v) => v?.snapshot)
   if (RISK_READS.has(key) && value) {
     const scopes: MarketScope[] = key.startsWith("lend.") ? ["lend"] : ["pool", "asset"]
     for (const scope of scopes) {
       const market = await loadMarket(scope, args.slug)
-      const snapshot = market?.["markets.getMarketSnapshot"]
+      const snapshot = withSandboxPoolFeeApr(market?.["markets.getMarketSnapshot"])
       const riskParameters = market?.[scope === "lend" ? "lend.riskParameters.getRiskParameters" : "borrow.riskParameters.getRiskParameters"]
       if (snapshot?.slug) return withSandboxRiskModule(key, value, () => snapshot, () => riskParameters)
     }
