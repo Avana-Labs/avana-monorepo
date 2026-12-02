@@ -526,6 +526,90 @@
       "file": "src/umbrella/AvanaUmbrella.sol",
       "function": "AvanaUmbrella",
       "reason": "The ERC-7201 slot constant, read by the assembly in _avana(); script/storage-layout.js checks its value against erc7201(\"avana.storage.AvanaUmbrella\"). Covered by the storage-layout snapshot check and every AvanaUmbrella test that writes the escrow (test_offsetIncreaseMustFitTheEscrow)."
+    },
+    {
+      "fingerprint": "a6dfe5c83c3499ba",
+      "check": "require-revert-in-loop",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.claimRewards",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_rejectsWrongFeeListsAndHighFees."
+    },
+    {
+      "fingerprint": "304e4d367d07fc49",
+      "check": "require-revert-in-loop",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pull",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_rejectsWrongFeeListsAndHighFees."
+    },
+    {
+      "fingerprint": "c9d94df5bb245dd8",
+      "check": "require-revert-in-loop",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pull",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_rejectsWrongFeeListsAndHighFees."
+    },
+    {
+      "fingerprint": "bee73f84b30968e8",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.supply",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "4eeb5cfccae19dbe",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.withdraw",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "92ad1440aac79a02",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.claimRewards",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "5b41800fa1784b60",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter._addFor",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "e7bfee5d9d6cf759",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter._addFor",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "4c64ba318605be37",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.collectFees",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "f58bfd217d110e42",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.borrow",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "e25042748d7c6a4b",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.repay",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "e4aa80ed4a8f7b9d",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.repayWithCollateral",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
     }
   ]
 }

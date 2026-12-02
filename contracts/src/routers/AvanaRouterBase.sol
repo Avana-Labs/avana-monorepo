@@ -44,6 +44,8 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
     /// @param permit2 Uniswap's Permit2.
     /// @param feeSource The RiskModule whose `feeRecipient` receives the fees.
     /// @param targets Contracts registered at deployment, with `kinds`.
+    // Permit2 and the fee source must hold code, which a zero address does not.
+    // forge-lint: disable-start(missing-zero-check)
     constructor(
         address authority,
         address permit2,
@@ -51,11 +53,16 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
         address[] memory targets,
         TargetKind[] memory kinds
     ) AccessManaged(authority) {
+        // forge-lint: disable-end(missing-zero-check)
         if (permit2.code.length == 0) revert InvalidAddress(permit2);
         if (feeSource.code.length == 0) revert InvalidAddress(feeSource);
         if (targets.length != kinds.length) revert InvalidAmount();
         PERMIT2 = ISignatureTransfer(permit2);
         FEE_SOURCE = feeSource;
+        // The deployment's own target list; a bad entry reverts the deployment, as intended. Down to _setTarget, the
+        // calls before each event are the AccessManager's `canCall` check (`restricted`) and a view of the adapter being
+        // registered.
+        // forge-lint: disable-start(calls-loop, require-revert-in-loop, reentrancy-events)
         for (uint256 i = 0; i < targets.length; ++i) {
             _setTarget(targets[i], kinds[i]);
         }
@@ -98,6 +105,8 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
         emit TargetSet(target, kind);
     }
 
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop, reentrancy-events)
+
     /// @dev Reverts `UnknownTarget` unless `target` is registered as `kind`.
     function _only(
         address target,
@@ -107,6 +116,11 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
     }
 
     // ─── Fees ───
+
+    // claimRewards runs the fee and balance helpers once per reward of a stake token, a list the Umbrella's
+    // RewardsController governance bounds; a fee above its cap reverts the whole claim, as intended. The call before the
+    // fee event is the transfer of that fee, inside the caller's nonReentrant entry point.
+    // forge-lint: disable-start(calls-loop, require-revert-in-loop, reentrancy-events)
 
     /// @dev Reverts `FeeAboveCap` when `fee` is above `MAX_FEE_BPS` of `basis`.
     function _cap(
@@ -137,6 +151,8 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
         emit FeePaid(msg.sender, msg.sig, token, fee, to);
     }
 
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop, reentrancy-events)
+
     /// @dev Pulls `fee` of `token` from the wallet to the fee recipient (the call's only `Pull` leg).
     function _pullFee(
         Pull calldata pull,
@@ -145,8 +161,10 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
     ) internal {
         if (fee == 0) return;
         Leg[] memory legs = new Leg[](1);
-        legs[0] = Leg(token, fee, _feeTo(fee));
+        legs[0] = Leg({token: token, amount: fee, to: _feeTo(fee)});
         _pull(pull, legs);
+        // The calls before are the wallet's own pull (Permit2 or the token), inside the caller's nonReentrant entry point.
+        // forge-lint: disable-next-line(reentrancy-events)
         emit FeePaid(msg.sender, msg.sig, token, fee, legs[0].to);
     }
 
@@ -158,17 +176,24 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
         uint256 fee
     ) internal {
         Leg[] memory legs = new Leg[](2);
-        legs[0] = Leg(token, amount, address(this));
-        legs[1] = Leg(token, fee, _feeTo(fee));
+        legs[0] = Leg({token: token, amount: amount, to: address(this)});
+        legs[1] = Leg({token: token, amount: fee, to: _feeTo(fee)});
         _pull(pull, legs);
+        // The calls before are the wallet's own pull (Permit2 or the token), inside the caller's nonReentrant entry point.
+        // forge-lint: disable-next-line(reentrancy-events)
         if (fee != 0) emit FeePaid(msg.sender, msg.sig, token, fee, legs[1].to);
     }
 
     // ─── Pulls ───
 
+    // A call has at most three legs and as many permits; a leg or permit that does not match reverts the whole pull, as
+    // intended. `j` counts the Permit2 entries matched, from zero. One branch per way to pay, each with its checks.
+    // forge-lint: disable-start(calls-loop, require-revert-in-loop, uninitialized-local)
+
     /// @dev Makes the call's non-zero `legs` from `msg.sender`: by one Permit2 batch whose entries match the legs in
     /// order, or by `transferFrom` of each token's total to the router (after any EIP-2612 permit, whose value must be
     /// that total) and then the legs that go elsewhere from the router.
+    // forge-lint: disable-next-line(cyclomatic-complexity)
     function _pull(
         Pull calldata pull,
         Leg[] memory legs
@@ -181,7 +206,8 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
             for (uint256 i = 0; i < legs.length; ++i) {
                 if (legs[i].amount == 0) continue;
                 if (j == entries || pull.permit2.permitted[j].token != legs[i].token) revert PullMismatch();
-                details[j++] = ISignatureTransfer.SignatureTransferDetails(legs[i].to, legs[i].amount);
+                details[j++] =
+                    ISignatureTransfer.SignatureTransferDetails({to: legs[i].to, requestedAmount: legs[i].amount});
             }
             if (j != entries) revert PullMismatch();
             PERMIT2.permitTransferFrom(pull.permit2, details, msg.sender, pull.signature);
@@ -213,6 +239,8 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
         try IERC20Permit(p.token).permit(owner, address(this), p.value, p.deadline, p.v, p.r, p.s) {} catch {}
     }
 
+    // forge-lint: disable-end(calls-loop, require-revert-in-loop, uninitialized-local)
+
     /// @dev Sum of the legs of `token` before index `end`.
     function _total(
         Leg[] memory legs,
@@ -225,6 +253,9 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
     }
 
     // ─── Balances ───
+
+    // Once per reward of a claim at most (see the fee helpers above).
+    // forge-lint: disable-start(calls-loop)
 
     function _balance(
         address token
@@ -240,4 +271,6 @@ abstract contract AvanaRouterBase is IAvanaRouter, AccessManaged, ReentrancyGuar
         amount = _balance(token);
         if (amount != 0) IERC20(token).safeTransfer(to, amount);
     }
+
+    // forge-lint: disable-end(calls-loop)
 }

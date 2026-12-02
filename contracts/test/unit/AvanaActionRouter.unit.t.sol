@@ -3,10 +3,10 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {ISpokePositionManagers} from "../../src/dependencies/aave/ISpokePositionManagers.sol";
 import {IAvanaActionRouter} from "../../src/interfaces/IAvanaActionRouter.sol";
 import {IAvanaRouter} from "../../src/interfaces/IAvanaRouter.sol";
 import {AvanaActionRouter} from "../../src/routers/AvanaActionRouter.sol";
-import {ISpokePositionManagers} from "../../src/routers/RouterExternal.sol";
 import {RouterPermitToken, RouterTestHelpers} from "../utils/RouterTestHelpers.sol";
 import {AdapterTestHub, AdapterTestSpoke} from "../utils/mocks/AaveAdapterTestMocks.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";

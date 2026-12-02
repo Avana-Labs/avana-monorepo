@@ -111,6 +111,41 @@
       "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
       "function": "AvanaUmbrellaLogic.addSlashedFunds",
       "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "1739f833eada53cd",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.withdraw",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "0bb3c28dfd36f3be",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.collectFees",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "00e7348910aa9ba1",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.collectFees",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "7a0e5104532d7055",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.borrow",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "9e7c6219b16a86b6",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.repayWithCollateral",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
     }
   ]
 }

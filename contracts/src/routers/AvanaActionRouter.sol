@@ -3,16 +3,14 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
+import {IRewardsClaimPermit} from "../dependencies/aave-umbrella/IRewardsClaimPermit.sol";
+import {IUmbrellaStakeTokenLike} from "../dependencies/aave-umbrella/IUmbrellaStakeTokenLike.sol";
+import {IUmbrellaStakeTokens} from "../dependencies/aave-umbrella/IUmbrellaStakeTokens.sol";
 import {IAaveV4Spoke} from "../dependencies/aave/IAaveV4Spoke.sol";
+import {ISpokePositionManagers} from "../dependencies/aave/ISpokePositionManagers.sol";
+import {IVault4626} from "../dependencies/erc4626/IVault4626.sol";
 import {IAvanaActionRouter} from "../interfaces/IAvanaActionRouter.sol";
 import {AvanaRouterBase} from "./AvanaRouterBase.sol";
-import {
-    IRewardsClaimPermit,
-    ISpokePositionManagers,
-    IUmbrellaStakeTokenLike,
-    IUmbrellaStakeTokens,
-    IVault4626
-} from "./RouterExternal.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
@@ -49,6 +47,8 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
         address token = IAaveV4Spoke(spoke).getReserve(reserveId).underlying;
         _pullWithFee(pull, token, amount, fee);
         IERC20(token).forceApprove(spoke, amount);
+        // The supply shares are the wallet's; the amount supplied is returned.
+        // forge-lint: disable-next-line(unused-return)
         (, supplied) = IAaveV4Spoke(spoke).supply(reserveId, amount, msg.sender);
         IERC20(token).forceApprove(spoke, 0);
         _cap(fee, amount);
@@ -67,6 +67,8 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
         _approveManager(spoke, approval);
         address token = IAaveV4Spoke(spoke).getReserve(reserveId).underlying;
         uint256 before = _balance(token);
+        // The amount received is measured by the router's balance, which the fee cap uses.
+        // forge-lint: disable-next-line(unused-return)
         IAaveV4Spoke(spoke).withdraw(reserveId, amount, msg.sender);
         _cap(fee, _balance(token) - before);
         _payFee(token, fee);
@@ -89,8 +91,8 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
         if (fromShares && !vault) revert InvalidAddress(staked_);
         address input = fromShares ? staked_ : asset;
         Leg[] memory legs = new Leg[](2);
-        legs[0] = Leg(input, amount, address(this));
-        legs[1] = Leg(asset, fee, _feeTo(fee));
+        legs[0] = Leg({token: input, amount: amount, to: address(this)});
+        legs[1] = Leg({token: asset, amount: fee, to: _feeTo(fee)});
         _pull(pull, legs);
         uint256 deposit = amount;
         if (vault && !fromShares) {
@@ -102,6 +104,8 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
         IERC20(staked_).forceApprove(stakeToken, deposit);
         staked = IVault4626(stakeToken).deposit(deposit, msg.sender);
         IERC20(staked_).forceApprove(stakeToken, 0);
+        // nonReentrant; the calls before are the wallet's pull and its deposits into the stake token it chose.
+        // forge-lint: disable-next-line(reentrancy-events)
         if (fee != 0) emit FeePaid(msg.sender, msg.sig, asset, fee, legs[1].to);
     }
 
@@ -145,7 +149,7 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
                 msg.sender,
                 address(this),
                 deadline,
-                IRewardsClaimPermit.SignatureParams(sig.v, sig.r, sig.s)
+                IRewardsClaimPermit.SignatureParams({v: sig.v, r: sig.r, s: sig.s})
             );
         if (fees.length != rewards.length) revert FeesLength(rewards.length, fees.length);
         received = new uint256[](rewards.length);
@@ -167,10 +171,12 @@ contract AvanaActionRouter is IAvanaActionRouter, AvanaRouterBase {
         if (approval.signature.length == 0) return;
         ISpokePositionManagers.PositionManagerUpdate[] memory updates =
             new ISpokePositionManagers.PositionManagerUpdate[](1);
-        updates[0] = ISpokePositionManagers.PositionManagerUpdate(address(this), true);
+        updates[0] = ISpokePositionManagers.PositionManagerUpdate({positionManager: address(this), approve: true});
         try ISpokePositionManagers(spoke)
             .setUserPositionManagersWithSig(
-                ISpokePositionManagers.SetUserPositionManagers(msg.sender, updates, approval.nonce, approval.deadline),
+                ISpokePositionManagers.SetUserPositionManagers({
+                    onBehalfOf: msg.sender, updates: updates, nonce: approval.nonce, deadline: approval.deadline
+                }),
                 approval.signature
             ) {}
             catch {}

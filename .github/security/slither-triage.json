@@ -902,6 +902,76 @@
       "file": "src/umbrella/UmbrellaStkManager.sol",
       "function": "IUmbrellaConfigurationBase.SLASHED_FUNDS_RECIPIENT()",
       "reason": "Abstract bases of AvanaUmbrella, which implements the missing functions through its other base (UmbrellaStkManager._isUmbrellaStkToken, UmbrellaConfigurationV4.SLASHED_FUNDS_RECIPIENT); only AvanaUmbrella is deployed. Covered by test_updateSlashingConfigsInvalidStake and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "66c31d7a8144c4cf",
+      "check": "uninitialized-local",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter._addLegs(address,bytes32,uint256[4],uint256,uint256)",
+      "reason": "A value that starts at zero on purpose: `j` counts the Permit2 entries matched, and without a fee the fee leg's token stays zero with a zero amount, which the pull skips. Covered by test_permit2_mismatchedLegsRevert, test_addLiquidity_threeLegsOneSignature and test_addLiquidity_noFeeAndFeeCap."
+    },
+    {
+      "fingerprint": "10bae957205df59f",
+      "check": "uninitialized-local",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pull(IAvanaRouter.Pull,AvanaRouterBase.Leg[])",
+      "reason": "A value that starts at zero on purpose: `j` counts the Permit2 entries matched, and without a fee the fee leg's token stays zero with a zero amount, which the pull skips. Covered by test_permit2_mismatchedLegsRevert, test_addLiquidity_threeLegsOneSignature and test_addLiquidity_noFeeAndFeeCap."
+    },
+    {
+      "fingerprint": "722cebcd85f1141d",
+      "check": "unused-return",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.withdraw(address,uint256,uint256,uint256,IAvanaActionRouter.ManagerApproval)",
+      "reason": "Only the values used here are needed: the supply shares belong to the wallet (the amount supplied is returned), and a withdrawal's amount is measured by the router's balance, which the fee cap uses. Covered by test_supply_byPermit2CreditsTheWallet, test_withdraw_sendsTheAssetsLessTheFee and test_lend_supplyAndWithdrawThroughThePositionManager."
+    },
+    {
+      "fingerprint": "8018ea1345603b46",
+      "check": "unused-return",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.supply(address,uint256,uint256,uint256,IAvanaActionRouter.ManagerApproval,IAvanaRouter.Pull)",
+      "reason": "Only the values used here are needed: the supply shares belong to the wallet (the amount supplied is returned), and a withdrawal's amount is measured by the router's balance, which the fee cap uses. Covered by test_supply_byPermit2CreditsTheWallet, test_withdraw_sendsTheAssetsLessTheFee and test_lend_supplyAndWithdrawThroughThePositionManager."
+    },
+    {
+      "fingerprint": "569448ea8f0c82da",
+      "check": "calls-loop",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._permit(IAvanaRouter.TokenPermit,address)",
+      "reason": "Bounded loop: the deployment's own target list, at most three pull legs and as many permits per call, or the rewards of one stake token (a list the Umbrella's RewardsController governance bounds); a failed call reverts the whole call, as intended. Covered by test_constructor_rejectsMissingContracts, test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_takesEachFeeAndForwardsTheRest."
+    },
+    {
+      "fingerprint": "4bec84b15e8a73f5",
+      "check": "calls-loop",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._setTarget(address,IAvanaRouter.TargetKind)",
+      "reason": "Bounded loop: the deployment's own target list, at most three pull legs and as many permits per call, or the rewards of one stake token (a list the Umbrella's RewardsController governance bounds); a failed call reverts the whole call, as intended. Covered by test_constructor_rejectsMissingContracts, test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_takesEachFeeAndForwardsTheRest."
+    },
+    {
+      "fingerprint": "ab2b37a05e71ae24",
+      "check": "calls-loop",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase.feeRecipient()",
+      "reason": "Bounded loop: the deployment's own target list, at most three pull legs and as many permits per call, or the rewards of one stake token (a list the Umbrella's RewardsController governance bounds); a failed call reverts the whole call, as intended. Covered by test_constructor_rejectsMissingContracts, test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_takesEachFeeAndForwardsTheRest."
+    },
+    {
+      "fingerprint": "611c717a667efa18",
+      "check": "calls-loop",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._balance(address)",
+      "reason": "Bounded loop: the deployment's own target list, at most three pull legs and as many permits per call, or the rewards of one stake token (a list the Umbrella's RewardsController governance bounds); a failed call reverts the whole call, as intended. Covered by test_constructor_rejectsMissingContracts, test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_takesEachFeeAndForwardsTheRest."
+    },
+    {
+      "fingerprint": "ce4c2eabd579cdd1",
+      "check": "reentrancy-events",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pullFee(IAvanaRouter.Pull,address,uint256)",
+      "reason": "The calls before the fee event are the wallet's own pull (Permit2 or the token it chose), inside the caller's nonReentrant entry point; the event reports the fee just pulled. Covered by test_pledge_chargesTheFeeByPermit2, test_supply_byPermit2CreditsTheWallet and test_permit2_replayReverts."
+    },
+    {
+      "fingerprint": "ab30d1f02300bebe",
+      "check": "reentrancy-events",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pullWithFee(IAvanaRouter.Pull,address,uint256,uint256)",
+      "reason": "The calls before the fee event are the wallet's own pull (Permit2 or the token it chose), inside the caller's nonReentrant entry point; the event reports the fee just pulled. Covered by test_pledge_chargesTheFeeByPermit2, test_supply_byPermit2CreditsTheWallet and test_permit2_replayReverts."
     }
   ]
 }

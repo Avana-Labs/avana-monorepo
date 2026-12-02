@@ -5,13 +5,14 @@ pragma solidity 0.8.28;
 
 import {IAaveV4Oracle} from "../dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "../dependencies/aave/IAaveV4Spoke.sol";
+import {IPositionPermitV4} from "../dependencies/uniswap-v4/IPositionPermitV4.sol";
+import {IPositionPermitV3} from "../dependencies/uniswap/IPositionPermitV3.sol";
 import {IAaveAdapter} from "../interfaces/IAaveAdapter.sol";
 import {IAvanaBorrowRouter} from "../interfaces/IAvanaBorrowRouter.sol";
 import {ILPVault} from "../interfaces/ILPVault.sol";
 import {ILoopExecutor} from "../interfaces/ILoopExecutor.sol";
 import {IRiskModule} from "../interfaces/IRiskModule.sol";
 import {AvanaRouterBase} from "./AvanaRouterBase.sol";
-import {IPositionPermitV3, IPositionPermitV4} from "./RouterExternal.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Address} from "@openzeppelin/contracts/utils/Address.sol";
@@ -67,6 +68,8 @@ contract AvanaBorrowRouter is IAvanaBorrowRouter, AvanaRouterBase {
         (liquidity, credit) = _addFor(adapter, legs[0].token, legs[1].token, positionKey, amounts);
         if (fee != 0) {
             _cap(fee, Math.mulDiv(credit, basisPerUnit, 1e18));
+            // nonReentrant; the calls before are the wallet's pull and the adapter's top-up of its own position.
+            // forge-lint: disable-next-line(reentrancy-events)
             emit FeePaid(msg.sender, msg.sig, legs[2].token, fee, legs[2].to);
         }
     }
@@ -85,9 +88,11 @@ contract AvanaBorrowRouter is IAvanaBorrowRouter, AvanaRouterBase {
         address feeToken;
         if (fee != 0) (feeToken, basisPerUnit) = _lpFeeToken(adapter, marketId, feeReserveId);
         legs = new Leg[](3);
-        legs[0] = Leg(pool.token0, amounts[0], address(this));
-        legs[1] = Leg(pool.token1, amounts[1], address(this));
-        legs[2] = Leg(feeToken, fee, _feeTo(fee));
+        legs[0] = Leg({token: pool.token0, amount: amounts[0], to: address(this)});
+        legs[1] = Leg({token: pool.token1, amount: amounts[1], to: address(this)});
+        // Without a fee the fee leg is empty (zero token, amount and recipient) and the pull skips it.
+        // forge-lint: disable-next-line(uninitialized-local)
+        legs[2] = Leg({token: feeToken, amount: fee, to: _feeTo(fee)});
     }
 
     /// @dev Adds the pulled tokens to the position through the adapter, paid by the router, and sends what the pool
