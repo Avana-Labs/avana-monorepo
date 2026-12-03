@@ -279,7 +279,6 @@ export function SuppliesHealthFactorCard({
   const status = healthFactorStatusLabel(averageHealthFactor)
   const hfLabel = formatHealthFactor(averageHealthFactor)
   const masked = !showBalance
-  const activeZoneIdx = activeHealthFactorZoneIndex(averageHealthFactor)
   const cardTitle = title ?? t("Credit Health")
   const cardHelp =
     helpText ??
@@ -320,20 +319,31 @@ export function SuppliesHealthFactorCard({
       </div>
 
       <div className="mt-9">
-        <HealthFactorPositionBar value={averageHealthFactor} heightClassName="h-2.5" />
-
-        <div className="mt-4 flex h-4 items-center justify-between text-[11px] font-medium text-muted-foreground">
-          {HF_ZONES.map((zone, index) => {
-            const isActive = index === activeZoneIdx
-            return (
-              <span key={zone.id} className={cn("inline-flex items-center gap-1.5", isActive && "text-foreground")}>
-                <span className={cn("size-1.5 rounded-full", isActive ? zone.color : cn(zone.color, "opacity-40"))} />
-                {t(zone.label)}
-              </span>
-            )
-          })}
-        </div>
+        <HealthFactorZonesMeter value={averageHealthFactor} />
       </div>
     </div>
+  )
+}
+
+/** A health factor's place on the band scale, then the bands named under it, the one it is in lit. */
+export function HealthFactorZonesMeter({ value }: { value: number | null }) {
+  const { t } = useTranslation()
+  const activeZoneIdx = activeHealthFactorZoneIndex(value)
+  return (
+    <>
+      <HealthFactorPositionBar value={value} heightClassName="h-2.5" />
+
+      <div className="mt-4 flex h-4 items-center justify-between text-[11px] font-medium text-muted-foreground">
+        {HF_ZONES.map((zone, index) => {
+          const isActive = index === activeZoneIdx
+          return (
+            <span key={zone.id} className={cn("inline-flex items-center gap-1.5", isActive && "text-foreground")}>
+              <span className={cn("size-1.5 rounded-full", isActive ? zone.color : cn(zone.color, "opacity-40"))} />
+              {t(zone.label)}
+            </span>
+          )
+        })}
+      </div>
+    </>
   )
 }

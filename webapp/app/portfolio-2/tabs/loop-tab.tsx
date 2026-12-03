@@ -5,8 +5,6 @@ import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
 import { AccountPositionsLoading, buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
-import { CurrentLtvCard } from "@/app/dashboard/borrow-tab/debts-table"
-import { SuppliesHealthFactorCard } from "@/app/dashboard/borrow-tab/supplies-table"
 import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
 import {
   loopCollateralSymbol,
@@ -28,6 +26,7 @@ import { groupLoopsBySpoke, loopEquityUsd, loopKindLabel, loopsNetApyPct, type L
 import { ListHeading, ListRow, ListSurface, PILL_BUTTON_CLASS, RowLinkAction } from "../list-primitives"
 import { marketPlacement } from "../use-portfolio-borrow"
 import { EmptyList } from "./earn-tab"
+import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
 import { ExpandableRow, GroupFooter, GroupTitle, HealthChip, RowFigure, SpokeGroupCard } from "./group-primitives"
 
 const RETURN_HREF = "/portfolio-2?tab=loop"
@@ -191,10 +190,9 @@ function LoopAccountRows({ row }: { row: DashboardLoopRow }) {
           </div>
         }
         detail={
-          <SuppliesHealthFactorCard
-            averageHealthFactor={position.healthFactor}
-            showBalance={showDollarAmounts}
-            helpText={t("This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.")}
+          <CreditHealthCard
+            healthFactor={position.healthFactor}
+            help={t("This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.")}
           />
         }
       />
@@ -213,10 +211,10 @@ function LoopAccountRows({ row }: { row: DashboardLoopRow }) {
           </div>
         }
         detail={
-          <CurrentLtvCard
+          <BorrowingPowerCard
             borrowedUsd={position.debtValueUsd}
             collateralUsd={position.collateralValueUsd}
-            showBalance={showDollarAmounts}
+            masked={!showDollarAmounts}
             liquidationThresholdPct={thresholdPct > 0 ? thresholdPct : undefined}
           />
         }

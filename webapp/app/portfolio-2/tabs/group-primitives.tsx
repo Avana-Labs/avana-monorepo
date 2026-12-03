@@ -21,22 +21,55 @@ const BAND_FILL: Readonly<Record<string, string>> = {
  * "Health 1.74 · Watch" (one account) or "Lowest health 2.11 · Moderate" (several), tinted by its band. A group whose
  * accounts owe nothing has no health factor: it reads "No debt", in the safe band's tint, so every group keeps a pill.
  */
-export function HealthChip({ value, lowest = false }: { value: number | null; lowest?: boolean }) {
+export function HealthChip({
+  value,
+  lowest = false,
+  bandOnly = false,
+}: {
+  value: number | null
+  lowest?: boolean
+  /** Only the band ("Moderate"), where the card beside it already shows the figure. */
+  bandOnly?: boolean
+}) {
   const { t } = useTranslation()
   const band = healthFactorBand(value ?? Number.POSITIVE_INFINITY)
   return (
-    <span
-      className={cn(
-        "inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px]",
-        band.status.textClass,
-        BAND_FILL[band.id] ?? "bg-muted",
-      )}
-      data-testid="health-chip"
+    <StatusPill
+      className={cn(band.status.textClass, BAND_FILL[band.id] ?? "bg-muted")}
+      dotClassName={band.status.dotClass}
+      testId="health-chip"
     >
-      <span className={cn("size-1.5 rounded-full", band.status.dotClass)} />
       {value == null
         ? t("No debt")
-        : `${lowest ? t("Lowest health") : t("Health")} ${formatHealthFactor(value)} · ${t(band.label)}`}
+        : bandOnly
+          ? t(band.label)
+          : `${lowest ? t("Lowest health") : t("Health")} ${formatHealthFactor(value)} · ${t(band.label)}`}
+    </StatusPill>
+  )
+}
+
+/** The page's tinted status pill (a group's health, an account card's status): a dot, then its words. */
+export function StatusPill({
+  className,
+  dotClassName,
+  testId,
+  children,
+}: {
+  className: string
+  dotClassName: string
+  testId?: string
+  children: ReactNode
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px]",
+        className,
+      )}
+      data-testid={testId}
+    >
+      <span className={cn("size-1.5 rounded-full", dotClassName)} />
+      {children}
     </span>
   )
 }
@@ -133,10 +166,10 @@ export function GroupTitle({ venue, details, dex }: { venue: string; details: st
 }
 
 /**
- * A row (collateral or debt) that opens a band under it holding an existing card (Credit Health, Borrowing Power).
+ * A row (collateral or debt) that opens a band under it holding the account's card (Credit Health, Borrowing Power).
  * The icon sits in a fixed 44px column, so on wider screens the band starts where the row's text does, and the
- * chevron takes the width of a list row's action, so figures line up with the lists under them. The band takes the
- * card's own surface and drops the card's frame, so the card reads as part of the row.
+ * chevron takes the width of a list row's action, so figures line up with the lists under them. The card keeps the
+ * page's own card frame (`account-cards.tsx`).
  */
 export function ExpandableRow({
   icon,
@@ -175,7 +208,7 @@ export function ExpandableRow({
       {open ? (
         <div
           id={detailId}
-          className="border-t border-border bg-card px-4 pb-[18px] pt-4 md:pl-20 md:pr-5 [&>div]:!rounded-none [&>div]:!border-0 [&>div]:!bg-transparent [&>div]:!p-0 [&>div]:!shadow-none"
+          className="border-t border-border bg-card px-4 pb-[18px] pt-4 md:pl-20 md:pr-5"
         >
           {detail}
         </div>

@@ -6,8 +6,6 @@ import { useAmountDisplayPreferences } from "@/app/components/display-preference
 import { AlertTriangle } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { AccountPositionsLoading } from "@/app/dashboard/_rewards-components/account-sections-shared"
-import { CurrentLtvCard } from "@/app/dashboard/borrow-tab/debts-table"
-import { SuppliesHealthFactorCard } from "@/app/dashboard/borrow-tab/supplies-table"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { accountLiquidationThresholdPct } from "@/app/lib/borrow-system/dashboard-selectors"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
@@ -21,6 +19,7 @@ import type { BorrowAccountBlock, BorrowSpokeGroup } from "../borrow-groups"
 import { REPAY_NUDGE_BELOW_HF, repayToReachHealthFactor } from "../for-you-model"
 import { PairIcon, PILL_BUTTON_CLASS } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
+import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
 import { ExpandableRow, GroupFooter, GroupTitle, HealthChip, RowFigure, SpokeGroupCard } from "./group-primitives"
 
 const RETURN_HREF = "/portfolio-2?tab=borrow"
@@ -151,10 +150,9 @@ function BorrowAccountRows({ block, showAccountHealth }: { block: BorrowAccountB
             </div>
           }
           detail={
-            <SuppliesHealthFactorCard
-              averageHealthFactor={block.healthFactor}
-              showBalance={showDollarAmounts}
-              helpText={t(
+            <CreditHealthCard
+              healthFactor={block.healthFactor}
+              help={t(
                 "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.",
               )}
             />
@@ -183,10 +181,10 @@ function BorrowAccountRows({ block, showAccountHealth }: { block: BorrowAccountB
             </div>
           }
           detail={
-            <CurrentLtvCard
+            <BorrowingPowerCard
               borrowedUsd={block.borrowedUsd}
               collateralUsd={block.collateralUsd}
-              showBalance={showDollarAmounts}
+              masked={!showDollarAmounts}
               dailyInterestUsd={block.debts.reduce((sum, row) => sum + row.dailyInterestUsd, 0)}
               accruedInterestUsd={block.debts.reduce((sum, row) => sum + row.accruedInterestUsd, 0)}
               liquidationThresholdPct={accountLiquidationThresholdPct(liquidationValueUsd, block.collateralUsd)}

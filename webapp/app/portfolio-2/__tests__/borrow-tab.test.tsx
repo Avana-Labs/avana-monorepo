@@ -105,6 +105,30 @@ describe("Portfolio 2 Borrow tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show Borrowing Power for GHO" }))
     expect(screen.getByText("Borrowing Power")).toBeTruthy()
   })
+
+  // P22: the two cards take the page's own card frame, title, figure and pill, not the current Portfolio's.
+  it("draws Credit Health and Borrowing Power as the page's cards", () => {
+    renderBorrowTab()
+    fireEvent.click(screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" }))
+    fireEvent.click(screen.getByRole("button", { name: "Show Borrowing Power for GHO" }))
+
+    const health = screen.getByRole("heading", { level: 4, name: "Credit Health" })
+    const healthCard = health.closest("section")!
+    expect(healthCard.className).toContain("rounded-radius-md")
+    expect(healthCard.className).toContain("border-border")
+    expect(healthCard.className).toContain("p-4")
+    expect(health.className).toContain("text-[15px]")
+    // The figure in the page's data type, the band in the groups' pill.
+    expect(healthCard.querySelector(".font-data")?.textContent).toBe("1.74")
+    expect(healthCard).toHaveTextContent("Watch")
+
+    const power = screen.getByRole("heading", { level: 4, name: "Borrowing Power" })
+    const powerCard = power.closest("section")!
+    expect(powerCard.className).toContain("rounded-radius-md")
+    expect(power.className).toContain("text-[15px]")
+    expect(powerCard).toHaveTextContent("GOOD")
+    expect(powerCard).toHaveTextContent("Liq. max")
+  })
 })
 
 describe("GroupTitle", () => {
