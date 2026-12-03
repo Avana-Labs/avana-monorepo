@@ -257,7 +257,9 @@ function routerAction(
       )
       if (borrowed) {
         const { amount, reserveId, marketId } = borrowed.args
-        const draw = spoke.find((event) => event.eventName === "Borrow" && event.args.reserveId === reserveId)
+        const draw = spoke
+          .flatMap((event) => (event.eventName === "Borrow" ? [event] : []))
+          .find((event) => event.args.reserveId === reserveId)
         addAmount(amounts, sourceFor(erc20, amount, draw ? reserveOf(draw.address, reserveId) : null), amount)
         market = lpMarket(borrowed.address, marketId)
       }
@@ -275,7 +277,9 @@ function routerAction(
         addAmount(amounts, { token: withCollateral.args.asset }, withCollateral.args.repaid)
       } else if (repaid) {
         const { amount, reserveId } = repaid.args
-        const restore = spoke.find((event) => event.eventName === "Repay" && event.args.reserveId === reserveId)
+        const restore = spoke
+          .flatMap((event) => (event.eventName === "Repay" ? [event] : []))
+          .find((event) => event.args.reserveId === reserveId)
         addAmount(amounts, sourceFor(erc20, amount, restore ? reserveOf(restore.address, reserveId) : null), amount)
       }
       if (repaid) market = lpMarket(repaid.address, repaid.args.marketId)
@@ -315,13 +319,17 @@ function routerAction(
       const adapterAddress = adapter[0]?.address
       if (executed?.eventName === "LoopExecuted") {
         const { reserveId, marketId, totals } = executed.args
-        const draw = spoke.find((event) => event.eventName === "Borrow" && event.args.reserveId === reserveId)
+        const draw = spoke
+          .flatMap((event) => (event.eventName === "Borrow" ? [event] : []))
+          .find((event) => event.args.reserveId === reserveId)
         const source = draw ? sourceFor(erc20, draw.args.drawnAmount, reserveOf(draw.address, reserveId)) : null
         addAmount(amounts, source, totals.borrowed)
         if (adapterAddress) market = lpMarket(adapterAddress, marketId)
       } else if (executed?.eventName === "UnwindExecuted") {
         const { reserveId, marketId, totals } = executed.args
-        const restore = spoke.find((event) => event.eventName === "Repay" && event.args.reserveId === reserveId)
+        const restore = spoke
+          .flatMap((event) => (event.eventName === "Repay" ? [event] : []))
+          .find((event) => event.args.reserveId === reserveId)
         const source = restore
           ? sourceFor(erc20, restore.args.totalAmountRepaid, reserveOf(restore.address, reserveId))
           : null
