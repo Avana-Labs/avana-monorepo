@@ -16,20 +16,26 @@ export type HeaderActionGroup = {
   actions: readonly HeaderAction[]
 }
 
-/**
- * The "+" menu's two tiles, then its groups, as one list the desktop panel and the phone menu both render. Every
- * entry opens a flow that already exists; Umbrella's open /umbrella on their sidebar tab (`?tab=`).
- */
-export const HEADER_ACTION_TILES: readonly HeaderAction[] = [
-  { label: "Deposit", icon: "deposit", href: actionPagePath("lend", "deposit") },
-  { label: "Borrow", icon: "borrow", href: actionPagePath("borrow", "borrow") },
-]
+const DEPOSIT: HeaderAction = { label: "Deposit", icon: "deposit", href: actionPagePath("lend", "deposit") }
+const BORROW: HeaderAction = { label: "Borrow", icon: "borrow", href: actionPagePath("borrow", "borrow") }
 
+/** Deposit and Borrow, which lead the Earn and Borrow groups below. The account panel reads Deposit's link here. */
+export const HEADER_ACTION_TILES: readonly HeaderAction[] = [DEPOSIT, BORROW]
+
+/**
+ * Every Quick action, by product (M20): Earn, Borrow, Loop, Trade, Umbrella, then Rewards. The desktop panel and the
+ * phone menu both render this one list, each group under its label. Every entry opens a flow that already exists;
+ * Umbrella's open /umbrella on their sidebar tab (`?tab=`).
+ */
 export const HEADER_ACTION_GROUPS: readonly HeaderActionGroup[] = [
-  { label: "Earn", actions: [{ label: "Withdraw", icon: "withdraw", href: actionPagePath("lend", "withdraw") }] },
+  {
+    label: "Earn",
+    actions: [DEPOSIT, { label: "Withdraw", icon: "withdraw", href: actionPagePath("lend", "withdraw") }],
+  },
   {
     label: "Borrow",
     actions: [
+      BORROW,
       { label: "Pledge LP", icon: "pledge", href: actionPagePath("borrow", "supply") },
       { label: "Remove collateral", icon: "remove", href: actionPagePath("borrow", "remove") },
       { label: "Repay", icon: "repay", href: actionPagePath("borrow", "repay") },

@@ -1,8 +1,8 @@
 import { avanaActionRouterAbi } from "@avana/protocol/abis"
-import { decodeFunctionData, getAddress, maxUint256, type Address, type Hex } from "viem"
+import { decodeFunctionData, formatUnits, getAddress, maxUint256, type Address, type Hex } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import type { BorrowChain, BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
-import { executeLendOnChain, WITHDRAW_ONE_SPOKE } from "@/app/lib/lend-system/chain-execution"
+import { executeLendOnChain, previewLendOnChain, WITHDRAW_ONE_SPOKE } from "@/app/lib/lend-system/chain-execution"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
 import type { LendTransactionIntent } from "@/app/lib/lend-system/contracts"
 import { emptyLendSystemState } from "@/app/lib/lend-system/market-hydration"
@@ -132,6 +132,46 @@ describe("executeLendOnChain through the action router", () => {
     const { deps, sent } = harness({ [SPOKE_A]: 300_000_000n })
     await executeLendOnChain(deps, withdrawIntent(300))
     expect(routerCall(sent).args.slice(0, 4)).toEqual([SPOKE_A, 1n, maxUint256, 300_000n]) // 10 bps of the 300 USDC read
+  })
+
+  it("supplies exact base units: 0.1 of an 18-decimal token, a 6-decimal amount and a large one", async () => {
+    const weth = { ...asset, decimals: 18, lendReserves: [asset.lendReserves[0]!] }
+    const usdc = { ...asset, lendReserves: [asset.lendReserves[0]!] }
+    // (0.1).toFixed(18) is "0.100000000000000006": 6 wei more than a wallet holding exactly 0.1 can send.
+    const cases = [
+      [weth, 0.1, 100_000_000_000_000_000n],
+      [usdc, 570.67, 570_670_000n],
+      [usdc, 123_456_789.123456, 123_456_789_123_456n],
+    ] as const
+    for (const [hubAsset, depositAmount, units] of cases) {
+      const { deps, sent } = harness()
+      deps.hubAssets = () => [hubAsset]
+      const payload = { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount } as const
+      await executeLendOnChain(deps, intent({ payload }))
+      expect(routerCall(sent).args[2]).toBe(units)
+    }
+  })
+
+  it("withdraws the whole 18-decimal supply for its exact amount, and for the number that stands for it", async () => {
+    const weth = { ...asset, decimals: 18, lendReserves: [asset.lendReserves[0]!] }
+    // Exactly 0.1: toFixed asked 6 wei over the supply, which was refused.
+    const exact = harness({ [SPOKE_A]: 100_000_000_000_000_000n })
+    exact.deps.hubAssets = () => [weth]
+    await executeLendOnChain(exact.deps, withdrawIntent(0.1))
+    expect(routerCall(exact.sent).args.slice(0, 3)).toEqual([SPOKE_A, 1n, maxUint256])
+    // More digits than a number keeps: 0.123456789012345678 reads as 0.12345678901234568, 2 wei over the supply.
+    const supplied = 123_456_789_012_345_678n
+    const long = harness({ [SPOKE_A]: supplied })
+    long.deps.hubAssets = () => [weth]
+    await executeLendOnChain(long.deps, withdrawIntent(Number(formatUnits(supplied, 18))))
+    expect(routerCall(long.sent).args.slice(0, 3)).toEqual([SPOKE_A, 1n, maxUint256])
+    // The preview takes the same request as the whole supply, not as more than is withdrawable.
+    const preview = harness({ [SPOKE_A]: supplied })
+    preview.deps.hubAssets = () => [weth]
+    const market = { chainId: 31337, availableLiquidity: 1_000, totalApy: 0, asset: { symbol: "WETH" } }
+    preview.deps.state = () => ({ ...emptyLendSystemState(WALLET), markets: { "ethereum-usdc": market as never } })
+    const shown = await previewLendOnChain(preview.deps, withdrawIntent(Number(formatUnits(supplied, 18))))
+    expect(shown).toMatchObject({ allowed: true, validationErrors: [] })
   })
 
   it("refuses an amount no single Spoke holds, and one above the supplied balance, before sending", async () => {

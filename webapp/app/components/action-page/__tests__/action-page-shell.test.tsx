@@ -45,8 +45,10 @@ describe("ActionPageShell", () => {
     // C24 (3 Dec 2026): the title stands alone on every step, with no description line or controls beside it.
     expect(heading.parentElement?.children).toHaveLength(1)
     expect(screen.getByLabelText("Close")).toBeInTheDocument()
-    // C17 (Josue, 3 Dec 2026): Close is a phone control on every full-page action; none from md up.
-    expect(screen.getByTestId("action-page-close-row")).toHaveClass("md:hidden")
+    // M15 (3 Dec 2026): Close shows at every width below lg, where the site header is hidden on a full-page action; a
+    // tablet showed no way out. From lg up the site header leads away.
+    expect(screen.getByTestId("action-page-close-row")).toHaveClass("lg:hidden")
+    expect(screen.getByTestId("action-page-close-row")).not.toHaveClass("md:hidden")
     expect(screen.getByText("Body")).toBeInTheDocument()
     // Chrome (wallet pill, preference controls) now lives in the /actions layout
     // Header, not the shell itself.
@@ -81,14 +83,15 @@ describe("ActionPageShell", () => {
       </ActionPageShell>,
     )
 
-    // Only the phone bar carries the step and Close (Josue, 2 Dec 2026): from md up the card shows without a stepper,
-    // and there is no desktop step row.
+    // Only the phone bar carries the step (2 Dec 2026): from md up the card shows without a stepper, and there is no
+    // desktop step row. Its Close shows at every width the bar does, below lg (M15).
     expect(screen.getAllByText("Step 2 of 4 · Configure")).toHaveLength(1)
     expect(screen.getByTestId("action-flow-step")).toHaveClass("md:hidden")
     expect(screen.getByLabelText("Home")).toBeInTheDocument()
     const close = screen.getAllByLabelText("Close")
     expect(close).toHaveLength(1)
-    expect(close[0]).toHaveClass("md:hidden")
+    expect(close[0]).not.toHaveClass("md:hidden")
+    expect(close[0]?.closest("header")).toHaveClass("lg:hidden")
   })
 
   // M7 (3 Dec 2026): the phones' Close was a filled Avana-cyan circle that read as the page's main button. The step bar

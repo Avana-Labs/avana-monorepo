@@ -32,6 +32,7 @@ import { AssetHeroIdentity } from "@/app/borrow/_detail/asset-sections/AssetHero
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
 import type { DetailProduct } from "../DetailPageFrame"
+import { HERO_TITLE_CLASS, HeroTwoPartTitle } from "../DetailHeroLayout"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { buildHeroAreaGeometry, HeroAreaChart } from "@/app/components/charts/hero-area-chart"
 import { CHART_RANGE_OPTIONS, type ChartFeed } from "@/app/components/charts/types"
@@ -381,5 +382,56 @@ describe("detail shell sidebar", () => {
       }
     }
     expect(parts(shell)).toEqual(parts(ruler))
+  })
+})
+
+describe("detail Loop title (M24)", () => {
+  it("keeps the pair on the title line and puts the debt on the line under it on phones, in the shell as on the page", () => {
+    // QA, 3 Dec 2026: at 390px "USDC / GHO · Borrow GHO" was cut on its one 24px line.
+    navigation.pathname = "/loop/markets/eth-usdt--usdt"
+    const page = render(<MarketHeroIdentity detail={loopDetail} className="pb-0" />)
+    const title = page.container.querySelector("h1")!
+    // From sm up it reads as the one line it was: the same h1, the same text.
+    expect(title.className).toBe(HERO_TITLE_CLASS)
+    expect(title.textContent).toBe("ETH / USDT · Borrow USDT")
+    const [pair, dot, debt] = Array.from(title.children)
+    expect(pair!.textContent).toBe("ETH / USDT")
+    expect(dot!.className).toBe("max-sm:hidden")
+    expect(debt!.textContent).toBe("Borrow USDT")
+    expect(debt!.className).toBe("max-sm:block max-sm:truncate")
+    const pageTitle = title.innerHTML
+    page.unmount()
+
+    // The page armed its own morph target, so the shell paints the real title, in the same two parts.
+    const shell = shellHeader("/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton").querySelector("h1")!
+    expect(shell.className).toBe(HERO_TITLE_CLASS)
+    expect(shell.innerHTML).toBe(pageTitle)
+  })
+
+  it("keeps a second title bar for Loop phones in the shell before the title is known, and one line elsewhere", () => {
+    const shellTitle = (pathname: string, testId: string) => {
+      const title = shellHeader(pathname, testId).querySelector("h1")!
+      const bars = Array.from(title.children).map((child) => child.className)
+      cleanup()
+      return bars
+    }
+    // Paths no page armed: the shell draws bars where the title goes.
+    expect(shellTitle("/loop/markets/btc-usdc--usdc", "loop-market-detail-skeleton")).toEqual([
+      expect.stringContaining("w-48"),
+      "hidden max-sm:block",
+    ])
+    expect(shellTitle("/lend/markets/usdt", "lend-market-detail-skeleton")).toEqual([expect.stringContaining("w-48")])
+    expect(shellTitle("/borrow/markets/wbtc-usdc", "borrow-pool-detail-skeleton")).toEqual([
+      expect.stringContaining("w-48"),
+    ])
+  })
+
+  it("draws a title without the dot as it is", () => {
+    const { container } = render(
+      <h1>
+        <HeroTwoPartTitle title="Gho Token" />
+      </h1>,
+    )
+    expect(container.querySelector("h1")!.innerHTML).toBe("Gho Token")
   })
 })

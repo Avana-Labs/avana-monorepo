@@ -112,6 +112,34 @@ it("shows the collapsed quote row after the quote, opening to the four rows", as
   ).toEqual(["Price impact", "Max slippage", "Avana Platform Fee", "Provider"])
 })
 
+it("fills Max with the ETH balance less the gas reserve, as /swap does", () => {
+  const engine = new MockSwapProvider()
+  const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
+  const session = {
+    walletId: "w",
+    isHydrated: true,
+    swapsAvailable: true,
+    // In floats 0.009 − 0.002 is 0.006999999999999999; the reserve comes off in base units.
+    walletBalances: [
+      { id: "w:eth", walletId: "w", assetId: "eth", amount: 0.009, exactAmount: "0.009", sourceType: "wallet" },
+    ],
+    transactionHistory: [],
+    requiresApproval: () => false,
+    approve: vi.fn(),
+    hydrateBalances: vi.fn(),
+    ...sandboxSwapCalls({ getQuote: quote, getIndicativeQuote: quote, executeSwap: vi.fn() }),
+  } as never
+  render(
+    <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+      <SwapSessionContext.Provider value={session}>
+        <HomeSwapAction />
+      </SwapSessionContext.Provider>
+    </TokenPricesContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
+  expect(screen.getByRole("textbox", { name: "Sell" })).toHaveValue("0.007")
+})
+
 it("names each asset picker with its visible text, so voice control can target it", () => {
   render(
     <AvanaSessionsProvider walletId="demo-wallet">

@@ -58,6 +58,11 @@ export type UserAssetBalance = {
   walletId: string
   assetId: string
   amount: number
+  /**
+   * The same balance as exact decimal text (formatUnits of the chain's base units), on rows read from the chain.
+   * `amount` keeps about 16 digits, so an 18-decimal balance can read a few wei above what the wallet holds.
+   */
+  exactAmount?: string
   valueUsd?: number
   sourceType: SwapBalanceSource
   sourcePositionId?: string

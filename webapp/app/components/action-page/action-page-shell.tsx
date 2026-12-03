@@ -86,9 +86,9 @@ export function ActionPageShell({
       ) : null}
 
       {showChrome && !hideClose && !showFlowHeader ? (
-        // Close is a phone control, as in the step bar (C17, Josue 3 Dec 2026): from md up a full-page action and /swap
-        // show no ×, and the site header leads away.
-        <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6 md:hidden" data-testid="action-page-close-row">
+        // Close shows at every width below lg, as in the step bar (M15): the site header, which leads away from lg up,
+        // is hidden below it on a full-page action and /swap.
+        <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6 lg:hidden" data-testid="action-page-close-row">
           <PageCloseButton onClick={handleClose} />
         </div>
       ) : null}
@@ -104,7 +104,7 @@ export function ActionPageShell({
           showFlowHeader && density === "default" && "pt-12 lg:pt-0",
         )}
       >
-        {/* No step row on desktop: the stepper and its Close are phone-only (ActionFlowHeader). */}
+        {/* No step row on desktop: the stepper is phone-only and its Close shows below lg (ActionFlowHeader). */}
         {/* The title alone: no description line under it on any step (C24). */}
         {showTitleBlock ? (
           <div className="pb-5">

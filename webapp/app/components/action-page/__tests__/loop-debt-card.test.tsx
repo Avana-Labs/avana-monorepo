@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
-import { LoopDebtCard, loopDebtFieldAmount } from "@/app/components/action-page/loop-debt-card"
+import { LoopDebtCard } from "@/app/components/action-page/loop-debt-card"
 import { loopBlockedCta } from "@/app/lib/loop-system/messages"
 
 const identity = (key: string) => key
@@ -68,10 +68,18 @@ describe("LoopDebtCard", () => {
     expect(within(card).getByRole("button", { name: /Current debt: 570\.67/ })).toBeInTheDocument()
   })
 
-  it("formats token quantities for a read-only field", () => {
-    expect(loopDebtFieldAmount(1234.5678)).toBe("1234.57")
-    expect(loopDebtFieldAmount(0.12345678)).toBe("0.123457")
-    expect(loopDebtFieldAmount(Number.NaN)).toBe("0")
+  // M17 (3 Dec 2026): the field read "99.989495 USDT". It takes the amount fields' precision: two decimals for a
+  // stablecoin, off its peg too, and about a cent's worth for any other token (six for ETH at $2,000).
+  it("shows the debt at the amount fields' precision", () => {
+    const shown = (debtSymbol: string, tokens: number, priceUsd: number) => {
+      cleanup()
+      render(<LoopDebtCard debtSymbol={debtSymbol} debtUsd={tokens * priceUsd} debtPriceUsd={priceUsd} />)
+      return within(screen.getByTestId("loop-debt-card")).getByTestId("action-amount-card")
+    }
+    expect(within(shown("USDT", 99.989495, 1)).getByTitle("99.99")).toBeInTheDocument()
+    expect(within(shown("USDT", 99.989495, 1.0003)).getByTitle("99.99")).toBeInTheDocument()
+    expect(within(shown("ETH", 0.12345678, 2_000)).getByTitle("0.123457")).toBeInTheDocument()
+    expect(within(shown("USDC", 1234.5678, 1)).getByTitle("1,234.57")).toBeInTheDocument()
   })
 
   it("sits between the collateral card and the leverage ruler, as on the Borrow asset sidebar", () => {

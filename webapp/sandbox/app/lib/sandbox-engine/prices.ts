@@ -4,9 +4,10 @@
  * (mutation) → getPrices (query).
  */
 
-import { v } from "./values"
+import { v, type Infer } from "./values"
 import { internalAction, internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { internal } from "./_generated/api"
+import { PRICE_ALIASES, aliasPriceRows } from "./priceAliases"
 
 /**
  * Base symbol (lowercase, = SpokeBorrowableRecord.baseAssetId) → DefiLlama coin id. MUST cover
@@ -270,28 +271,42 @@ export const getPriceSnapshot = query({
   },
 })
 
-/** Upsert price rows by symbol. Identical provider quotes write zero quote rows. */
+const quoteRow = v.object({
+  symbol: v.string(),
+  llamaId: v.string(),
+  chainId: v.optional(v.number()),
+  contractAddress: v.optional(v.string()),
+  priceUsd: v.number(),
+  decimals: v.optional(v.number()),
+  confidence: v.optional(v.number()),
+  source: v.string(),
+  sourceUpdatedAt: v.optional(v.number()),
+  fetchedAt: v.optional(v.number()),
+  snapshotAt: v.optional(v.number()),
+  status: v.optional(v.union(v.literal("fresh"), v.literal("stale"), v.literal("invalid"))),
+  updatedAt: v.number(),
+})
+
+/** Store one quote by symbol; an identical quote writes nothing. Whether it wrote. */
+async function writeQuote(ctx: MutationCtx, row: Infer<typeof quoteRow>): Promise<boolean> {
+  const existing = await ctx.db
+    .query("tokenPrices")
+    .withIndex("by_symbol", (q) => q.eq("symbol", row.symbol))
+    .unique()
+  if (existing && quoteUnchanged(existing, row)) return false
+  if (existing) await ctx.db.patch(existing._id, row)
+  else await ctx.db.insert("tokenPrices", row)
+  return true
+}
+
+/**
+ * Upsert price rows by symbol. Identical provider quotes write zero quote rows. An alias is stored as a copy of its
+ * target's quote, never from its own (WETH as ETH: one asset, one price; see priceAliases.ts).
+ */
 export const upsertPrices = internalMutation({
-  args: {
-    rows: v.array(
-      v.object({
-        symbol: v.string(),
-        llamaId: v.string(),
-        chainId: v.optional(v.number()),
-        contractAddress: v.optional(v.string()),
-        priceUsd: v.number(),
-        decimals: v.optional(v.number()),
-        confidence: v.optional(v.number()),
-        source: v.string(),
-        sourceUpdatedAt: v.optional(v.number()),
-        fetchedAt: v.optional(v.number()),
-        snapshotAt: v.optional(v.number()),
-        status: v.optional(v.union(v.literal("fresh"), v.literal("stale"), v.literal("invalid"))),
-        updatedAt: v.number(),
-      }),
-    ),
-  },
-  handler: async (ctx, { rows }) => {
+  args: { rows: v.array(quoteRow) },
+  handler: async (ctx, { rows: quotes }) => {
+    const rows = aliasPriceRows(quotes)
     let written = 0
     let unchanged = 0
     let checkedAt = 0
@@ -301,17 +316,8 @@ export const upsertPrices = internalMutation({
       if (row.sourceUpdatedAt != null) {
         sourceUpdatedAt = sourceUpdatedAt == null ? row.sourceUpdatedAt : Math.min(sourceUpdatedAt, row.sourceUpdatedAt)
       }
-      const existing = await ctx.db
-        .query("tokenPrices")
-        .withIndex("by_symbol", (q) => q.eq("symbol", row.symbol))
-        .unique()
-      if (existing && quoteUnchanged(existing, row)) {
-        unchanged += 1
-        continue
-      }
-      if (existing) await ctx.db.patch(existing._id, row)
-      else await ctx.db.insert("tokenPrices", row)
-      written += 1
+      if (await writeQuote(ctx, row)) written += 1
+      else unchanged += 1
     }
     if (checkedAt === 0) checkedAt = Date.now()
     await writeProviderHealth(ctx, {
@@ -323,6 +329,27 @@ export const upsertPrices = internalMutation({
       unchanged,
     })
     return { written, unchanged }
+  },
+})
+
+/**
+ * Stores every alias as a copy of its target's stored quote (WETH as ETH). A session saved before aliases were copied
+ * holds the provider's two quotes, a little apart, until its next refresh: restoring it runs this first.
+ */
+export const requoteAliases = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let written = 0
+    for (const [alias, target] of PRICE_ALIASES) {
+      const quote = await ctx.db
+        .query("tokenPrices")
+        .withIndex("by_symbol", (q) => q.eq("symbol", target))
+        .unique()
+      if (!quote) continue
+      const { _id, _creationTime, ...row } = quote
+      if (await writeQuote(ctx, { ...row, symbol: alias })) written += 1
+    }
+    return { written }
   },
 })
 

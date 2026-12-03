@@ -4,7 +4,7 @@ import Link from "next/link"
 import { LoaderCircle } from "@/app/components/icons"
 import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contracts"
 import { ActionCard } from "@/app/components/action-page/action-metrics"
-import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
+import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { ProcessingNarration } from "@/app/components/action-page/processing-narration"
 import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
 import { getProcessingTitle } from "@/app/lib/action-system/action-page-labels"
@@ -25,6 +25,10 @@ export function ActionProcessingStage({
 }) {
   const { t } = useTranslation()
   const symbol = preview?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
+  // An LP pair's action (a Loop, a pledge) shows the pair's two icons, as its receipt does. Its amount is in dollars,
+  // and the circle drew "$1." from it (M19).
+  const pair =
+    preview?.assetSymbol && preview.borrowSymbol ? { first: preview.assetSymbol, second: preview.borrowSymbol } : null
 
   return (
     <div className="space-y-4" data-testid="action-processing-stage">
@@ -46,7 +50,11 @@ export function ActionProcessingStage({
           </div>
 
           <div className="flex flex-col items-center py-6 text-center">
-            <ActionTokenIcon symbol={symbol} className="size-14" />
+            {pair ? (
+              <ActionTokenPairIcon collateralSymbol={pair.first} borrowSymbol={pair.second} size="md" />
+            ) : (
+              <ActionTokenIcon symbol={symbol} className="size-14" />
+            )}
             <h2 className="mt-4 text-[1.25rem] font-medium tracking-[-0.03em]">
               {t(getProcessingTitle(verb, symbol))}
             </h2>

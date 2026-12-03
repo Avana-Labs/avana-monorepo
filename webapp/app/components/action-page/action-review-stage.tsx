@@ -1,6 +1,7 @@
 "use client"
 
-import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import type { ReactNode } from "react"
+import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
@@ -34,6 +35,8 @@ export function ActionReviewStage({
   amountLabel,
   networkCost,
   buy,
+  leadRows,
+  contextCard,
 }: {
   title: string
   preview: ActionPreviewUi
@@ -58,6 +61,13 @@ export function ActionReviewStage({
   networkCost?: NetworkCostAction
   /** A swap's other side: what it buys, shown under the amount it sells with the arrow between. */
   buy?: { label: string; amount: string; assetSymbol: string; approxUsdLabel: string }
+  /** What the form showed under its amount card (Loop's Debt and Leverage), as rows above the health factor. */
+  leadRows?: ActionMetricRow[]
+  /**
+   * The card between the title and the amount card (Borrow's collateral), at the configure screen's gap from it, so
+   * Review reads title, collateral, amount, as Deposit and Loop read title, amount (M21).
+   */
+  contextCard?: ReactNode
 }) {
   const { t } = useTranslation()
   const networkCostLabel = useNetworkCostLabel(networkCost)
@@ -86,6 +96,26 @@ export function ActionReviewStage({
       variant={amountVariant}
     />
   )
+  const amountCards = isClaimReview ? null : buy ? (
+    // A swap's two sides, Sell then Buy with the arrow between, as Uniswap's "You're swapping" (C14).
+    <SwapStyleFieldStack>
+      {sellCard}
+      <div data-testid="action-review-buy">
+        <ActionAmountCard
+          label={buy.label}
+          amount={buy.amount}
+          onAmountChange={() => undefined}
+          approxUsdLabel={buy.approxUsdLabel}
+          assetLabel={buy.assetSymbol}
+          assetSymbol={buy.assetSymbol}
+          readOnly
+          variant="inset"
+        />
+      </div>
+    </SwapStyleFieldStack>
+  ) : (
+    sellCard
+  )
 
   return (
     <div className="space-y-4" data-testid="action-review-stage">
@@ -96,26 +126,17 @@ export function ActionReviewStage({
         </div>
       ) : null}
 
-      {isClaimReview ? null : buy ? (
-        // A swap's two sides, Sell then Buy with the arrow between, as Uniswap's "You're swapping" (C14).
-        <SwapStyleFieldStack>
-          {sellCard}
-          <div data-testid="action-review-buy">
-            <ActionAmountCard
-              label={buy.label}
-              amount={buy.amount}
-              onAmountChange={() => undefined}
-              approxUsdLabel={buy.approxUsdLabel}
-              assetLabel={buy.assetSymbol}
-              assetSymbol={buy.assetSymbol}
-              readOnly
-              variant="inset"
-            />
-          </div>
-        </SwapStyleFieldStack>
+      {contextCard ? (
+        // The configure screen's card stack gap (ActionPageShell's gap-2) between the collateral and the amount.
+        <div className="flex flex-col gap-2" data-testid="action-review-context">
+          {contextCard}
+          {amountCards}
+        </div>
       ) : (
-        sellCard
+        amountCards
       )}
+
+      {leadRows && leadRows.length > 0 ? <ActionSummary rows={leadRows} /> : null}
 
       {/* The same summary as on the configure screen: the key rows and the fees, the rest under "Show more". */}
       <ActionSummary rows={isClaimReview ? claimSummaryRows(summaryPreview) : actionSummaryRows(summaryPreview)} />

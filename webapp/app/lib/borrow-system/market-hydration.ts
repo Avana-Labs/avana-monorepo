@@ -7,6 +7,7 @@ import {
   type BorrowSystemState,
   type BorrowVisual,
 } from "@/app/lib/borrow-system/model"
+import { amountToUnits } from "@/app/lib/action-system/amount-input"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { chainName } from "@/app/lib/chains"
 import { assetIdSymbol, titleIconUrl } from "@/app/lib/detail-page/title-icon"
@@ -66,8 +67,9 @@ function usd6(value: number | undefined) {
   return parseFixed(Math.max(0, Number.isFinite(value) ? (value as number) : 0).toFixed(6), 6)
 }
 
+// From the ratio's printed digits: toFixed(18) reads the float's binary digits (80 % gave 0.800000000000000044).
 function wadFromPct(pct: number | undefined) {
-  return parseFixed((Math.max(0, Number.isFinite(pct) ? (pct as number) : 0) / 100).toFixed(18), 18)
+  return amountToUnits(Math.max(0, Number.isFinite(pct) ? (pct as number) : 0) / 100, 18)
 }
 
 function finite(value: number | undefined): number | undefined {

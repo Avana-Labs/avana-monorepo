@@ -20,6 +20,27 @@ const TITLE_ROW_CLASS = {
 
 export const HERO_TITLE_CLASS = "min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground"
 
+/** The dot between a Loop title's pair and its debt ("USDC / GHO · Borrow GHO", translateLoopMarketTitle). */
+const TITLE_PART_SEPARATOR = " · "
+
+/**
+ * A title in two parts, the Loop page's "USDC / GHO · Borrow GHO", inside the hero's h1. Phones keep the pair on the
+ * title line and give the part after the dot the line under it (QA, 3 Dec 2026: at 390px the one 24px line was cut);
+ * from sm up it is the one line it was. The page's hero and its loading shell both draw it, so the shell's title
+ * block is the page's. A title without the dot is drawn as it is.
+ */
+export function HeroTwoPartTitle({ title }: { title: string }) {
+  const at = title.indexOf(TITLE_PART_SEPARATOR)
+  if (at < 0) return <>{title}</>
+  return (
+    <>
+      <span>{title.slice(0, at)}</span>
+      <span className="max-sm:hidden">{TITLE_PART_SEPARATOR}</span>
+      <span className="max-sm:block max-sm:truncate">{title.slice(at + TITLE_PART_SEPARATOR.length)}</span>
+    </>
+  )
+}
+
 export const HERO_SUBTITLE_CLASS =
   "shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55"
 

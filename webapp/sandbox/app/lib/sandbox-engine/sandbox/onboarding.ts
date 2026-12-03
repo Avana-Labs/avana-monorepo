@@ -858,8 +858,9 @@ export const claim = mutation({
     // clears positions) cannot double-write: no existing umbrella positions AND no
     // `umbrellaSeeded` flag on walletSessions. Must go through `seedUmbrellaWallet` (the single
     // source of truth) so onboarding writes IDENTICAL walletLiquidBalances / walletBalances /
-    // sandboxActivity to four real `stake 0` actions, and must price with
-    // UMBRELLA_ONBOARDING_TOKEN_PRICES so WETH does not diverge from the umbrella catalog.
+    // sandboxActivity to four real `stake 0` actions. It records each balance at the live quote the
+    // liquid legs above use (WETH as ETH), UMBRELLA_ONBOARDING_TOKEN_PRICES only without one, so a
+    // seeded WETH's cost basis is ETH's.
     const existingUmbrella = await ctx.db
       .query("positions")
       .withIndex("by_wallet_product", (q) => q.eq("wallet", wallet).eq("product", "umbrella"))

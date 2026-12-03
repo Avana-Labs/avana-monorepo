@@ -379,6 +379,31 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
   })
 })
 
+// M18 (3 Dec 2026): Loop's Review showed the Collateral alone. It names the Debt, in its token as the form's Debt field
+// reads it, and the Leverage the quote runs at, above the health factor.
+describe("Loop Review states the debt and the leverage", () => {
+  it("lists them above the health factor", async () => {
+    const quotes = controlledQuotes()
+    const levered: LoopPosition = { ...position, debtValueUsd: 5_000, leverage: 2, healthFactor: 1.8 }
+    state.session = sessionWith([levered])
+    render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "3" } })
+    const first = await quotes.next()
+    await act(async () => first.resolve(quoteFor(first.intent, levered)))
+    const primary = screen.getByTestId("action-footer-primary")
+    await waitFor(() => expect(primary).toBeEnabled())
+    fireEvent.click(primary)
+
+    const review = await screen.findByTestId("action-review-stage")
+    // $10,000 at 3x leaves $6,666.67 of GHO debt: two decimals, a stablecoin.
+    const debt = within(review).getByTestId("metric-debt")
+    expect(debt).toHaveTextContent("6,666.67 GHO")
+    expect(within(review).getByTestId("metric-leverage")).toHaveTextContent("3.00x")
+    const healthFactor = within(review).getByTestId("action-health-factor-card")
+    expect(debt.compareDocumentPosition(healthFactor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
 // C24: the Loop card has no settings gear; the header's Settings → Max slippage is the one place to set it.
 describe("Loop slippage comes from the header Settings only", () => {
   afterEach(() => {

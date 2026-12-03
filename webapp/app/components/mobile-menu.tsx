@@ -31,7 +31,7 @@ import { useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { ActionIcon } from "./action-icon"
-import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES } from "./site-chrome/header-actions"
+import { HEADER_ACTION_GROUPS } from "./site-chrome/header-actions"
 import { NetworkModeSwitch } from "./site-chrome/network-switch"
 import { useUnreadNotifications } from "./site-chrome/unread-notifications"
 
@@ -402,10 +402,10 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           data-testid="mobile-menu-actions"
         >
           <h2 className="text-[0.82rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("Actions")}</h2>
-          {/* The desktop panel's rows (H13): Deposit and Borrow lead as plain rows, then each product's under its label. */}
-          {[{ label: null as string | null, actions: HEADER_ACTION_TILES }, ...HEADER_ACTION_GROUPS].map((group, index) => (
-            <div key={group.label ?? "shortcuts"} className={index === 0 ? "mt-2" : "mt-3 border-t border-border pt-3"}>
-              {group.label ? <h3 className="text-[0.78rem] text-muted-foreground">{t(group.label)}</h3> : null}
+          {/* The desktop panel's groups (M20): every action under its product's label, in the same order. */}
+          {HEADER_ACTION_GROUPS.map((group, index) => (
+            <div key={group.label} className={index === 0 ? "mt-2" : "mt-3 border-t border-border pt-3"}>
+              <h3 className="text-[0.78rem] text-muted-foreground">{t(group.label)}</h3>
               <ul className="mt-1">
                 {group.actions.map((action) => (
                   <li key={action.href}>

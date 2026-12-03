@@ -1,6 +1,8 @@
 "use client"
 
-import { lazy, Suspense, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react"
+import { lazy, Suspense, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react"
+import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
@@ -8,7 +10,14 @@ import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { TokenIcon } from "@/app/components/token-icon"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
-import { CloseIcon, FACET_TITLES, StaticFacetPill, type FacetPopoverProps } from "@/app/lib/ui/market-filter-pill"
+import {
+  CloseIcon,
+  FACET_TITLES,
+  PILL_BASE,
+  PILL_OPEN,
+  StaticFacetPill,
+  type FacetPopoverProps,
+} from "@/app/lib/ui/market-filter-pill"
 import {
   ASSET_TABS,
   CHAIN_OPTIONS,
@@ -281,6 +290,78 @@ function matchesQuery(query: string, ...values: string[]) {
   return needle.length === 0 || values.some((value) => value.toLowerCase().includes(needle))
 }
 
+/** A facet's selection, updated functionally so rapid toggles never read a stale selection. */
+type FacetChange = (update: (current: readonly string[]) => string[]) => void
+
+/** The options list scrolls inside its pill's panel; in the phone sheet the sheet scrolls instead. */
+const PANEL_LIST_CLASS = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5"
+const SHEET_LIST_CLASS = "px-1.5 pb-1.5"
+
+/**
+ * A facet's options: its search (when given), heading with Clear, and checkbox rows. Its pill's panel shows it, and
+ * the Markets section of the phone sheet (M13), which leaves out the search: a facet there lists a handful of options.
+ */
+function OptionListBody({
+  facet,
+  heading,
+  options,
+  selected,
+  counts,
+  onChange,
+  search,
+  inSheet = false,
+}: {
+  facet: FacetId
+  heading: string
+  options: ReadonlyArray<FilterOption>
+  selected: readonly string[]
+  counts: Map<string, number>
+  onChange: FacetChange
+  search?: {
+    query: string
+    onQueryChange: (value: string) => void
+    placeholder: string
+    inputRef: React.MutableRefObject<HTMLInputElement | null>
+  }
+  inSheet?: boolean
+}) {
+  const label = useLabel()
+  const visible = options.filter((option) => matchesQuery(search?.query ?? "", label(option), option.label))
+  // One logo column for the whole list, so a logo-less row (CoW Swap) still lines up.
+  const withIcons = facet === "chains" || options.some((option) => option.iconSrc)
+  const toggle = (id: string) =>
+    onChange((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]))
+
+  return (
+    <>
+      {search ? (
+        <PanelSearch
+          value={search.query}
+          onChange={search.onQueryChange}
+          placeholder={search.placeholder}
+          inputRef={search.inputRef}
+        />
+      ) : null}
+      <SectionHeader label={heading} canClear={selected.length > 0} onClear={() => onChange(() => [])} />
+      <div className={inSheet ? SHEET_LIST_CLASS : PANEL_LIST_CLASS} data-filter-options={facet}>
+        {visible.length === 0 ? <EmptyMatches /> : null}
+        {visible.map((option) => (
+          <OptionRow
+            key={option.id}
+            checked={selected.includes(option.id)}
+            disabled={option.soon}
+            soon={option.soon}
+            onToggle={() => toggle(option.id)}
+            leading={withIcons ? <OptionIcon option={option} size={20} /> : undefined}
+            label={label(option)}
+            count={counts.get(option.id) ?? 0}
+          />
+        ))}
+      </div>
+    </>
+  )
+}
+
 function OptionListFacet({
   facet,
   heading,
@@ -297,17 +378,10 @@ function OptionListFacet({
   options: ReadonlyArray<FilterOption>
   selected: readonly string[]
   counts: Map<string, number>
-  /** Functional update, so rapid toggles never read a stale selection. */
-  onChange: (update: (current: readonly string[]) => string[]) => void
+  onChange: FacetChange
   trigger: (open: boolean) => ReactNode
 }) {
-  const label = useLabel()
   const [query, setQuery] = useState("")
-  const visible = options.filter((option) => matchesQuery(query, label(option), option.label))
-  // One logo column for the whole list, so a logo-less row (CoW Swap) still lines up.
-  const withIcons = facet === "chains" || options.some((option) => option.iconSrc)
-  const toggle = (id: string) =>
-    onChange((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]))
 
   return (
     <FacetPopover
@@ -320,47 +394,48 @@ function OptionListFacet({
       onClearFacet={() => onChange(() => [])}
     >
       {(inputRef) => (
-        <>
-          <PanelSearch value={query} onChange={setQuery} placeholder={searchPlaceholder} inputRef={inputRef} />
-          <SectionHeader label={heading} canClear={selected.length > 0} onClear={() => onChange(() => [])} />
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5" data-filter-options={facet}>
-            {visible.length === 0 ? <EmptyMatches /> : null}
-            {visible.map((option) => (
-              <OptionRow
-                key={option.id}
-                checked={selected.includes(option.id)}
-                disabled={option.soon}
-                soon={option.soon}
-                onToggle={() => toggle(option.id)}
-                leading={withIcons ? <OptionIcon option={option} size={20} /> : undefined}
-                label={label(option)}
-                count={counts.get(option.id) ?? 0}
-              />
-            ))}
-          </div>
-        </>
+        <OptionListBody
+          facet={facet}
+          heading={heading}
+          options={options}
+          selected={selected}
+          counts={counts}
+          onChange={onChange}
+          search={{ query, onQueryChange: setQuery, placeholder: searchPlaceholder, inputRef }}
+        />
       )}
     </FacetPopover>
   )
 }
 
-function AssetFacet({
+/**
+ * The Assets facet's options: search, asset-type tabs, heading with Clear, and checkbox rows. Its pill's panel shows
+ * it, and the Assets section of the phone sheet (M13), where the heading comes first as the section's title.
+ */
+function AssetBody({
   options,
   selected,
   counts,
   onChange,
-  trigger,
+  query,
+  onQueryChange,
+  tab,
+  onTabChange,
+  inputRef,
+  inSheet = false,
 }: {
   options: ReadonlyArray<AssetOption>
   selected: readonly string[]
   counts: Map<string, number>
-  /** Functional update, so rapid toggles never read a stale selection. */
-  onChange: (update: (current: readonly string[]) => string[]) => void
-  trigger: (open: boolean) => ReactNode
+  onChange: FacetChange
+  query: string
+  onQueryChange: (value: string) => void
+  tab: AssetTabId
+  onTabChange: (tab: AssetTabId) => void
+  inputRef: React.MutableRefObject<HTMLInputElement | null>
+  inSheet?: boolean
 }) {
   const { t } = useTranslation()
-  const [query, setQuery] = useState("")
-  const [tab, setTab] = useState<AssetTabId>("all")
   const tabs = ASSET_TABS.filter((entry) => entry.id === "all" || options.some((option) => option.tab === entry.id))
   const visible = options.filter(
     (option) => (tab === "all" || option.tab === tab) && matchesQuery(query, option.name, option.symbol),
@@ -376,6 +451,77 @@ function AssetFacet({
         : [...current, symbol],
     )
   }
+  const heading = <SectionHeader label={t("Assets")} canClear={selected.length > 0} onClear={() => onChange(() => [])} />
+
+  return (
+    <>
+      {inSheet ? heading : null}
+      <PanelSearch value={query} onChange={onQueryChange} placeholder={t("Search assets")} inputRef={inputRef} />
+      <div
+        role="tablist"
+        aria-label={t("Asset type")}
+        className="flex shrink-0 items-end gap-3.5 overflow-x-auto border-b border-border px-3 [scrollbar-width:none] dark:border-white/[0.07] [&::-webkit-scrollbar]:hidden"
+      >
+        {tabs.map((entry) => {
+          const active = entry.id === tab
+          return (
+            <button
+              key={entry.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onTabChange(entry.id)}
+              className={cn(
+                "relative shrink-0 whitespace-nowrap pb-2 pt-2.5 text-[13px] transition-colors",
+                active
+                  ? "font-medium text-foreground after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:rounded-full after:bg-foreground dark:text-white dark:after:bg-white"
+                  : "text-muted-foreground hover:text-foreground dark:text-white/45 dark:hover:text-white/80",
+              )}
+            >
+              {t(entry.label)}
+            </button>
+          )
+        })}
+      </div>
+      {inSheet ? null : heading}
+      <div className={inSheet ? SHEET_LIST_CLASS : PANEL_LIST_CLASS} data-filter-options="assets">
+        {visible.length === 0 ? <EmptyMatches /> : null}
+        {visible.map((option) => (
+          <OptionRow
+            key={option.symbol}
+            checked={selectedKeys.has(option.symbol.toUpperCase())}
+            onToggle={() => toggle(option.symbol)}
+            leading={<TokenIcon symbol={option.symbol} pixelSize={20} />}
+            label={option.name}
+            secondary={
+              option.name.toUpperCase() === option.symbol.toUpperCase()
+                ? undefined
+                : formatTokenDisplaySymbol(option.symbol)
+            }
+            count={counts.get(option.symbol.toUpperCase()) ?? 0}
+            showCount={showCounts}
+          />
+        ))}
+      </div>
+    </>
+  )
+}
+
+function AssetFacet({
+  options,
+  selected,
+  counts,
+  onChange,
+  trigger,
+}: {
+  options: ReadonlyArray<AssetOption>
+  selected: readonly string[]
+  counts: Map<string, number>
+  onChange: FacetChange
+  trigger: (open: boolean) => ReactNode
+}) {
+  const [query, setQuery] = useState("")
+  const [tab, setTab] = useState<AssetTabId>("all")
 
   return (
     <FacetPopover
@@ -387,57 +533,102 @@ function AssetFacet({
       onClearFacet={() => onChange(() => [])}
     >
       {(inputRef) => (
-        <>
-          <PanelSearch value={query} onChange={setQuery} placeholder={t("Search assets")} inputRef={inputRef} />
-          <div
-            role="tablist"
-            aria-label={t("Asset type")}
-            className="flex shrink-0 items-end gap-3.5 overflow-x-auto border-b border-border px-3 [scrollbar-width:none] dark:border-white/[0.07] [&::-webkit-scrollbar]:hidden"
-          >
-            {tabs.map((entry) => {
-              const active = entry.id === tab
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(entry.id)}
-                  className={cn(
-                    "relative shrink-0 whitespace-nowrap pb-2 pt-2.5 text-[13px] transition-colors",
-                    active
-                      ? "font-medium text-foreground after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:rounded-full after:bg-foreground dark:text-white dark:after:bg-white"
-                      : "text-muted-foreground hover:text-foreground dark:text-white/45 dark:hover:text-white/80",
-                  )}
-                >
-                  {t(entry.label)}
-                </button>
-              )
-            })}
-          </div>
-          <SectionHeader label={t("Assets")} canClear={selected.length > 0} onClear={() => onChange(() => [])} />
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5" data-filter-options="assets">
-            {visible.length === 0 ? <EmptyMatches /> : null}
-            {visible.map((option) => (
-              <OptionRow
-                key={option.symbol}
-                checked={selectedKeys.has(option.symbol.toUpperCase())}
-                onToggle={() => toggle(option.symbol)}
-                leading={<TokenIcon symbol={option.symbol} pixelSize={20} />}
-                label={option.name}
-                secondary={
-                  option.name.toUpperCase() === option.symbol.toUpperCase()
-                    ? undefined
-                    : formatTokenDisplaySymbol(option.symbol)
-                }
-                count={counts.get(option.symbol.toUpperCase()) ?? 0}
-                showCount={showCounts}
-              />
-            ))}
-          </div>
-        </>
+        <AssetBody
+          options={options}
+          selected={selected}
+          counts={counts}
+          onChange={onChange}
+          query={query}
+          onQueryChange={setQuery}
+          tab={tab}
+          onTabChange={setTab}
+          inputRef={inputRef}
+        />
       )}
     </FacetPopover>
+  )
+}
+
+/**
+ * Phones' Markets and Assets filters (M13): below sm the filter row keeps its chain pill and one Filters button, which
+ * opens this bottom sheet (the shared dialog, a bottom sheet on phones). Choices apply as they are made, as in the
+ * pills' panels; the × and Done close it.
+ */
+function FiltersSheet({
+  open,
+  onOpenChange,
+  marketOptions,
+  assetOptions,
+  value,
+  counts,
+  onMarketsChange,
+  onAssetsChange,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  marketOptions: ReadonlyArray<FilterOption>
+  assetOptions: ReadonlyArray<AssetOption>
+  value: MarketFilterState
+  counts: { markets: Map<string, number>; assets: Map<string, number> }
+  onMarketsChange: FacetChange
+  onAssetsChange: FacetChange
+}) {
+  const { t } = useTranslation()
+  const [assetQuery, setAssetQuery] = useState("")
+  const [assetTab, setAssetTab] = useState<AssetTabId>("all")
+  const assetInputRef = useRef<HTMLInputElement | null>(null)
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        aria-describedby={undefined}
+        // A column whose middle scrolls: the title row and Done stay put however many assets the list holds.
+        className="flex max-h-[min(86dvh,calc(100dvh-2.75rem))] flex-col gap-0 p-0 sm:max-w-[420px] sm:p-0"
+        data-testid="market-filters-sheet"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-1 sm:pt-4">
+          <DialogTitle className="text-[16px] font-medium leading-6">{t("Filters")}</DialogTitle>
+          <button
+            type="button"
+            aria-label={t("Close")}
+            onClick={() => onOpenChange(false)}
+            className="inline-flex size-8 items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-white/70 dark:hover:text-white"
+          >
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+          <OptionListBody
+            facet="markets"
+            heading={t("Markets")}
+            options={marketOptions}
+            selected={value.markets}
+            counts={counts.markets}
+            onChange={onMarketsChange}
+            inSheet
+          />
+          <div className="mt-1 border-t border-border dark:border-white/[0.07]">
+            <AssetBody
+              options={assetOptions}
+              selected={value.assets}
+              counts={counts.assets}
+              onChange={onAssetsChange}
+              query={assetQuery}
+              onQueryChange={setAssetQuery}
+              tab={assetTab}
+              onTabChange={setAssetTab}
+              inputRef={assetInputRef}
+              inSheet
+            />
+          </div>
+        </div>
+        <div className="shrink-0 border-t border-border px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 dark:border-white/[0.07]">
+          <Button type="button" variant="brand" size="compact" onClick={() => onOpenChange(false)}>
+            {t("Done")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -449,6 +640,13 @@ function AssetFacet({
  * which follows the scroll position (the shared rail's static fade also faded the end of a row already scrolled to).
  */
 const FILTER_RAIL_BLEED_CLASS = "max-md:-mx-3 max-md:px-3 max-md:scroll-px-3 max-md:overscroll-x-contain"
+
+/**
+ * Below sm the row is the chain pill and one Filters button (M13): its third pill was cut at a phone's edge. The
+ * Markets and Assets pills hide there (by their `data-facet`, on the static and the loaded pill alike) and open from
+ * the Filters sheet instead. Literal for Tailwind.
+ */
+const PHONE_HIDDEN_PILLS_CLASS = "max-sm:[&>[data-facet=markets]]:hidden max-sm:[&>[data-facet=assets]]:hidden"
 
 function PageSearch({
   value,
@@ -586,6 +784,9 @@ export function MarketFiltersBar({
 
   const anyActive = activeFilterCount(value) > 0
   const rail = useRailFade<HTMLDivElement>()
+  // Phones (M13): the Markets and Assets choices behind one Filters button, its label counting them.
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const sheetCount = value.markets.length + value.assets.length
 
   const pills = (
     <>
@@ -617,11 +818,28 @@ export function MarketFiltersBar({
         onChange={set("assets")}
         trigger={facetTrigger("assets")}
       />
+      {/* Phones only: Markets and Assets (hidden there, PHONE_HIDDEN_PILLS_CLASS) open from here in a sheet. */}
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={sheetOpen}
+        onClick={() => setSheetOpen(true)}
+        className={cn(
+          PILL_BASE,
+          "gap-2 px-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden",
+          sheetOpen && PILL_OPEN,
+        )}
+        data-testid="market-filters-sheet-trigger"
+      >
+        <FilterLinesIcon className="size-4 text-foreground/70 dark:text-white/70" />
+        <span className="whitespace-nowrap">{sheetCount > 0 ? `${t("Filters")} · ${sheetCount}` : t("Filters")}</span>
+      </button>
       {anyActive ? (
         <button
           type="button"
           onClick={() => onChange(EMPTY_MARKET_FILTERS)}
-          className="ml-1 shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[14px] font-medium text-muted-foreground transition-colors hover:text-foreground dark:hover:text-white"
+          // Phones clear from the sheet's Markets and Assets headings and the chain panel instead.
+          className="ml-1 shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[14px] font-medium text-muted-foreground transition-colors hover:text-foreground max-sm:hidden dark:hover:text-white"
         >
           {t("Clear all")}
         </button>
@@ -644,12 +862,23 @@ export function MarketFiltersBar({
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden",
           FILTER_RAIL_BLEED_CLASS,
+          PHONE_HIDDEN_PILLS_CLASS,
           RAIL_FADE_CLASS.lg,
         )}
         data-testid="market-filters-rail"
       >
         {pills}
       </div>
+      <FiltersSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        marketOptions={marketOptions}
+        assetOptions={assetOptions}
+        value={value}
+        counts={counts}
+        onMarketsChange={set("markets")}
+        onAssetsChange={set("assets")}
+      />
       <div className="order-first flex w-full items-center gap-2 lg:order-none lg:w-auto lg:shrink-0">
         {trailing}
         <PageSearch

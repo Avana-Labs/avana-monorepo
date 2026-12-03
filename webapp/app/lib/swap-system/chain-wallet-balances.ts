@@ -315,7 +315,7 @@ async function tokenRows(
     reads.push(
       client
         .getBalance({ address: wallet })
-        .then((units) => row(wallet, native.id, Number(formatUnits(units, native.decimals)))),
+        .then((units) => row(wallet, native.id, formatUnits(units, native.decimals))),
     )
   }
   for (const token of tokens) {
@@ -332,10 +332,10 @@ async function tokenRows(
           functionName: "balanceOf",
           args: [wallet],
         })) as bigint
-        const amount = Number(formatUnits(units, decimals))
+        const exactAmount = formatUnits(units, decimals)
         return asset
-          ? row(wallet, asset.id, amount)
-          : { ...row(wallet, lower(token.symbol), amount), symbol: token.symbol }
+          ? row(wallet, asset.id, exactAmount)
+          : { ...row(wallet, lower(token.symbol), exactAmount), symbol: token.symbol }
       })(),
     )
   }
@@ -343,9 +343,11 @@ async function tokenRows(
   return rows.filter((r): r is UserAssetBalance => r !== null && r.amount > 0)
 }
 
-function row(wallet: Address, assetId: string, amount: number): UserAssetBalance {
+/** A wallet token row: the balance as formatUnits text (`exactAmount`) and as a number (`amount`). */
+function row(wallet: Address, assetId: string, exactAmount: string): UserAssetBalance {
   const walletId = lower(wallet)
-  return { id: `${walletId}:${assetId}:liquid`, walletId, assetId, amount, sourceType: "wallet" }
+  const amount = Number(exactAmount)
+  return { id: `${walletId}:${assetId}:liquid`, walletId, assetId, amount, exactAmount, sourceType: "wallet" }
 }
 
 type Nft = {

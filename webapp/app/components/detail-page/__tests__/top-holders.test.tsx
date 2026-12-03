@@ -36,3 +36,74 @@ describe("TopHoldersSection", () => {
     expect(screen.getByText("3d ago")).toBeInTheDocument()
   })
 })
+
+/** The classes of an element, as a list. */
+const classesOf = (element: Element | null | undefined) => element?.getAttribute("class")?.split(" ") ?? []
+
+describe("TopHoldersSection on phones and narrow columns (M12)", () => {
+  it("fits a phone: the holder, then the share right-aligned with the value as a 12px muted line under it", () => {
+    // QA, 3 Dec 2026: at 390px the 640px-wide Top Addresses table was cut on the right ("Collatera…").
+    render(<TopHoldersSection variant="collateral" holders={holders.slice(0, 3)} nowMs={NOW_MS} />)
+    const table = within(screen.getByTestId("top-holders-collateral")).getByRole("table")
+    expect(table.className).not.toMatch(/min-w-/)
+    expect(table.parentElement!.className).not.toMatch(/overflow-x-auto/)
+
+    const [header, firstRow] = within(table).getAllByRole("row")
+    const [, , shareHeader, amountHeader] = Array.from(header!.children)
+    const [, holder, share, amount] = Array.from(firstRow!.children)
+    expect(holder!.textContent).toBe("0x0000…0001")
+    expect(classesOf(share)).toEqual(expect.arrayContaining(["max-sm:text-right", "max-sm:pr-3"]))
+    // The bar is left out on phones; the value line shows there only (from sm the position has its own column).
+    expect(classesOf(share!.querySelector(".rounded-full.bg-muted"))).toContain("max-sm:hidden")
+    const subline = share!.lastElementChild!
+    expect(classesOf(subline)).toEqual(
+      expect.arrayContaining(["text-xs", "text-muted-foreground", "tabular-nums", "sm:hidden"]),
+    )
+    expect(subline.textContent).toBe(amount!.textContent)
+    expect(subline.textContent).toMatch(/\d/)
+
+    // The header names both figures on phones and ends the strip at the share there.
+    expect(header!.querySelector("[data-phone-header]")!.textContent).toMatch(/^Share of collateral.*·Value$/)
+    expect(classesOf(shareHeader)).toContain("max-sm:rounded-r-lg")
+    expect(classesOf(amountHeader)).toEqual(
+      expect.arrayContaining(["max-sm:hidden", "sm:max-md:rounded-r-lg", "lg:max-xl:rounded-r-lg"]),
+    )
+  })
+
+  it("shows only whole columns: the position from sm, Latest activity where every column fits (md, xl)", () => {
+    render(<TopHoldersSection variant="depositors" holders={holders.slice(0, 2)} symbol="USDC" nowMs={NOW_MS} />)
+    const table = within(screen.getByTestId("top-holders-depositors")).getByRole("table")
+    const cols = Array.from(table.querySelectorAll("col"))
+    const [header, firstRow] = within(table).getAllByRole("row")
+    const headers = Array.from(header!.children)
+    const cells = Array.from(firstRow!.children)
+    expect(cols).toHaveLength(5)
+    expect(headers).toHaveLength(5)
+    expect(cells).toHaveLength(5)
+
+    // Each column hides with its <col>, so the widths left map to the columns left.
+    const hidden = (element: Element) => classesOf(element).filter((name) => /(^|:)hidden$/.test(name)).sort()
+    cols.slice(1).forEach((col, index) => {
+      expect(hidden(headers[index + 1]!)).toEqual(hidden(col))
+      expect(hidden(cells[index + 1]!)).toEqual(hidden(col))
+    })
+    expect(hidden(cols[3]!)).toEqual(["max-sm:hidden"])
+    expect(hidden(cols[4]!)).toEqual(["lg:max-xl:hidden", "max-md:hidden"])
+
+    // The widths of the columns each width shows add up: 100% on phones, 92% beside the 48px # column elsewhere.
+    const width = (col: Element, prefix: string) => {
+      const match = classesOf(col).find((name) => name.startsWith(`${prefix}w-[`))
+      return match ? Number(match.slice(prefix.length + 3, -2)) : 0
+    }
+    const [, holder, share, amount, activity] = cols
+    expect(width(holder!, "max-sm:") + width(share!, "max-sm:")).toBe(100)
+    for (const tier of ["sm:max-md:", "lg:max-xl:"]) {
+      expect(width(holder!, tier) + width(share!, tier) + width(amount!, tier)).toBe(92)
+    }
+    expect(width(holder!, "") + width(share!, "") + width(amount!, "") + width(activity!, "")).toBe(92)
+
+    // The value line under the share is the position's USD value, the muted figure beside its token amount.
+    expect(cells[2]!.lastElementChild!.textContent).toBe(cells[3]!.children[1]!.textContent)
+    expect(cells[3]!.children[0]!.textContent).toMatch(/USDC$/)
+  })
+})

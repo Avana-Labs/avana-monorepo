@@ -55,6 +55,12 @@ contract ListMarkets is AccessOperations, CoreRecord {
     string internal cfg;
     address internal manager;
     address internal safe;
+    /// @dev `listing.spokes[].label` and `listing.tokens[].address` (resolved), read from `cfg` once: the lookups below
+    /// scanned them for every market, and each read re-encoded the whole config into memory, which a large Hub file's
+    /// config (hundreds of KB) grew past the simulation's gas. Held in storage, which a lookup does not grow.
+    string[] internal spokeLabels;
+    address[] internal tokenAddresses;
+    bool internal tokensLoaded;
 
     /// @dev One `listing.markets` entry, resolved.
     struct Pool {
@@ -77,6 +83,10 @@ contract ListMarkets is AccessOperations, CoreRecord {
         cfg = vm.readFile(_configPath(_network()));
         manager = _accessManager();
         safe = _addr(cfg, ".governance.governanceSafe");
+        uint256 nSpokeLabels = _count(cfg, ".listing.spokes");
+        for (uint256 i = 0; i < nSpokeLabels; ++i) {
+            spokeLabels.push(vm.parseJsonString(cfg, string.concat(".listing.spokes[", vm.toString(i), "].label")));
+        }
         string memory step = vm.envOr("AVANA_LISTING_STEP", string(""));
         if (_eq(step, "setup")) _setup();
         else if (_eq(step, "markets")) _markets();
@@ -161,6 +171,7 @@ contract ListMarkets is AccessOperations, CoreRecord {
     // ─── markets ───
 
     function _markets() private {
+        _loadTokens();
         Operation memory op = _newOperation("listing-markets", OP_CAPACITY);
         uint256 n = _count(cfg, ".listing.markets");
         for (uint256 i = 0; i < n; ++i) {
@@ -263,17 +274,34 @@ contract ListMarkets is AccessOperations, CoreRecord {
         uint256 i
     ) private view returns (string memory) {
         string memory label = vm.parseJsonString(cfg, string.concat(".listing.markets[", vm.toString(i), "].spoke"));
-        uint256 n = _count(cfg, ".listing.spokes");
+        return string.concat(".listing.spokes[", vm.toString(_spokeIndex(label)), "]");
+    }
+
+    /// @notice The `listing.spokes` index of the entry labelled `label` (the first, as the scan it replaces).
+    function _spokeIndex(
+        string memory label
+    ) private view returns (uint256) {
+        uint256 n = spokeLabels.length;
         for (uint256 s = 0; s < n; ++s) {
-            string memory k = string.concat(".listing.spokes[", vm.toString(s), "]");
-            if (_eq(vm.parseJsonString(cfg, string.concat(k, ".label")), label)) return k;
+            if (_eq(spokeLabels[s], label)) return s;
         }
         revert(string.concat("no listing.spokes entry ", label));
+    }
+
+    /// @notice Reads `listing.tokens[].address` once, resolved (`_addr`), for `_tokenIndex`.
+    function _loadTokens() private {
+        if (tokensLoaded) return;
+        tokensLoaded = true;
+        uint256 n = _count(cfg, ".listing.tokens");
+        for (uint256 t = 0; t < n; ++t) {
+            tokenAddresses.push(_addr(cfg, string.concat(_tk(t), ".address")));
+        }
     }
 
     // ─── vault-tokens ───
 
     function _vaultTokens() private {
+        _loadTokens();
         _useCoreNamespace();
         uint256 n = _count(cfg, ".listing.markets");
         MarketRow[] memory rows = new MarketRow[](2 * n);
@@ -527,13 +555,13 @@ contract ListMarkets is AccessOperations, CoreRecord {
         return string.concat(".listing.tokens[", vm.toString(t), "]");
     }
 
-    /// @notice The `listing.tokens` index of `token`.
+    /// @notice The `listing.tokens` index of `token` (the first match; `_loadTokens` has read them).
     function _tokenIndex(
         address token
     ) private view returns (uint256) {
-        uint256 n = _count(cfg, ".listing.tokens");
+        uint256 n = tokenAddresses.length;
         for (uint256 i = 0; i < n; ++i) {
-            if (_addr(cfg, string.concat(_tk(i), ".address")) == token) return i;
+            if (tokenAddresses[i] == token) return i;
         }
         revert(string.concat("no listing.tokens entry for ", vm.toString(token)));
     }
@@ -555,16 +583,10 @@ contract ListMarkets is AccessOperations, CoreRecord {
     function _listingSpoke(
         string memory label
     ) private view returns (uint32 integrationId, address spoke, address hub) {
-        uint256 n = _count(cfg, ".listing.spokes");
-        for (uint256 i = 0; i < n; ++i) {
-            string memory k = string.concat(".listing.spokes[", vm.toString(i), "]");
-            if (!_eq(vm.parseJsonString(cfg, string.concat(k, ".label")), label)) continue;
-            integrationId = uint32(vm.parseJsonUint(cfg, string.concat(k, ".integrationId")));
-            spoke = _addr(cfg, string.concat(k, ".spoke"));
-            hub = _hubOf(cfg, vm.parseJsonString(cfg, string.concat(k, ".hub")));
-            return (integrationId, spoke, hub);
-        }
-        revert(string.concat("no listing.spokes entry ", label));
+        string memory k = string.concat(".listing.spokes[", vm.toString(_spokeIndex(label)), "]");
+        integrationId = uint32(vm.parseJsonUint(cfg, string.concat(k, ".integrationId")));
+        spoke = _addr(cfg, string.concat(k, ".spoke"));
+        hub = _hubOf(cfg, vm.parseJsonString(cfg, string.concat(k, ".hub")));
     }
 
     /// @notice `listing.markets[i]` resolved: its stack, Spoke, Hub, pool id, spacing and tokens in pool order. Its

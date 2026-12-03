@@ -74,7 +74,13 @@ import {
 } from "./account-table"
 import { EmptyList } from "./earn-tab"
 import { ListTabLoading } from "./tab-loading"
-import { recordedUnitBasis, walletPoolFacts, walletTabFigures, type WalletPoolFacts } from "./wallet-tab-model"
+import {
+  livePriceByAssetId,
+  recordedUnitBasis,
+  walletPoolFacts,
+  walletTabFigures,
+  type WalletPoolFacts,
+} from "./wallet-tab-model"
 
 const RETURN_HREF = "/portfolio-2?tab=wallet"
 const MASK = "••••"
@@ -117,14 +123,15 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const claimBasis = useConvexClaimBasis(live)
   // Sandbox: the engine records each token's value when it enters the wallet, so the P/L has a real basis there. A
   // chain has no per-wallet basis yet (`useConvexClaimBasis`), so its P/L stays a dash rather than an invented figure.
+  // A recorded price far from the token's live one is a recording error and is left out of the basis.
   const sandbox = isSandboxPage()
+  const priceFor = useCanonicalPriceFor()
   const recordedBasis = useMemo(
-    () => (sandbox ? recordedUnitBasis(effectiveBalances) : undefined),
-    [effectiveBalances, sandbox],
+    () => (sandbox ? recordedUnitBasis(effectiveBalances, livePriceByAssetId(priceFor)) : undefined),
+    [effectiveBalances, sandbox, priceFor],
   )
   const basisFor = (assetId: string) =>
     recordedBasis?.[assetId.toLowerCase()] ?? claimBasis?.[assetId.toLowerCase()]
-  const priceFor = useCanonicalPriceFor()
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )

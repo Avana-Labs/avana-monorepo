@@ -1,5 +1,6 @@
+import { amountToUnits } from "@/app/lib/action-system/amount-input"
 import { deadlineSeconds } from "@/app/lib/settings/app-settings"
-import { formatUnits, parseUnits, zeroAddress, type Address, type Hex } from "viem"
+import { formatUnits, zeroAddress, type Address, type Hex } from "viem"
 import type { QuoteResults } from "@cowprotocol/cow-sdk"
 import type { SwapQuote, SwapQuoteRequest } from "../quote-types"
 import type { SwapQuoteProvider } from "./types"
@@ -78,9 +79,9 @@ export type CowSwapProvider = SwapQuoteProvider & {
 /** Quotes whose SDK result is kept for sending; older ones are dropped first. */
 const KEPT_QUOTES = 32
 
+/** The sell amount in base units, from the digits it prints as: 0.1 is 10^17 wei, never toFixed's 6 wei more. */
 function toUnits(amount: number, decimals: number): bigint {
-  if (!Number.isFinite(amount) || amount <= 0) return 0n
-  return parseUnits(amount.toFixed(Math.min(decimals, 18)), decimals)
+  return amountToUnits(amount, decimals)
 }
 
 /** The quote's slippage: the one CoW suggested (set on the trade parameters), else the one asked for. */

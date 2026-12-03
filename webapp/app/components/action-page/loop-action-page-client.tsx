@@ -4,7 +4,7 @@ import { defaultLoopDebtMarket } from "@/app/lib/loop-system/data"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useLoopSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
-import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
+import type { ActionMetricRow, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { actionPagePath, getActionDescriptor } from "@/app/lib/action-system/contracts"
 import {
   mapLoopClosePreviewToActionUi,
@@ -13,7 +13,7 @@ import {
   loopExecutionCostRow,
   LOOP_LARGE_PRICE_DIFFERENCE_PCT,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
-import { formatLoopPairLabel, translateLoopMarketLabel } from "@/app/lib/loop-system/market-labels"
+import { formatLoopPairLabel } from "@/app/lib/loop-system/market-labels"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { actionReturnParams, useActionClose } from "@/app/components/action-page/action-close"
@@ -30,7 +30,7 @@ import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
-import { parsePositiveActionAmount, maxFillAmount } from "@/app/lib/action-system/amount-input"
+import { groupDecimalInput, parsePositiveActionAmount, maxFillAmount } from "@/app/lib/action-system/amount-input"
 import {
   LOOP_ACTION_MIN_LEVERAGE,
   LOOP_ACTION_SLIDER_MAX,
@@ -53,7 +53,7 @@ import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { sandboxOpeningPosition } from "@/app/lib/sandbox-mode/loop-opening"
-import { LoopDebtCard } from "@/app/components/action-page/loop-debt-card"
+import { LoopDebtCard, loopDebtTokenAmount } from "@/app/components/action-page/loop-debt-card"
 import { ActionSelectStage } from "@/app/components/action-page/action-select-stage"
 import {
   deleverageRepayInput,
@@ -84,6 +84,33 @@ const LOOP_NETWORK_COST: Readonly<Record<"loop" | "deleverage" | "close", Networ
   loop: "loop-open",
   deleverage: "loop-deleverage",
   close: "loop-close",
+}
+
+/** A Loop review with the rows it shows above the health factor. */
+type LoopReviewUi = ActionPreviewUi & { leadRows?: ActionMetricRow[] }
+
+/**
+ * What Loop's form shows under the collateral, as Review rows above the health factor (M18): the debt the loop leaves,
+ * in its token as the Debt field reads it, and the leverage the quote runs at. Review showed the Collateral alone.
+ */
+function loopReviewLeadRows(quote: LoopTransactionPreview, market: LoopMarket): ActionMetricRow[] {
+  const debtUsd = quote.allowed ? quote.after.debtValueUsd : quote.before.debtValueUsd
+  const debtAmount = loopDebtTokenAmount(debtUsd, market.debt.priceUsd, market.debt.symbol)
+  const leverage =
+    quote.allowed && Number.isFinite(quote.after.leverage) && quote.after.leverage >= 1
+      ? quote.after.leverage
+      : (quote.intent.targetLeverage ?? 1)
+  return [
+    {
+      id: "review-debt",
+      label: "Debt",
+      value:
+        debtAmount == null
+          ? formatActionUsd(debtUsd, { exact: true })
+          : `${groupDecimalInput(debtAmount)} ${market.debt.symbol}`,
+    },
+    { id: "review-leverage", label: "Leverage", value: `${leverage.toFixed(2)}x` },
+  ]
 }
 
 /** Reviewed rows the receipt's on-chain rows replace. */
@@ -297,7 +324,7 @@ export function LoopActionPageClient({
   const [quoted, setQuoted] = useState<{ key: string; preview: LoopTransactionPreview } | null>(null)
   const quote = quoted?.preview ?? null
   /** The review shown while an expired quote is refreshed. */
-  const [expiredUi, setExpiredUi] = useState<ActionPreviewUi | null>(null)
+  const [expiredUi, setExpiredUi] = useState<LoopReviewUi | null>(null)
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [outcome, setOutcome] = useState<{ tone: "error" | "success"; title: string; message: string } | null>(null)
   const [isPending, setIsPending] = useState(false)
@@ -351,7 +378,8 @@ export function LoopActionPageClient({
     if (next !== leverage) setLeverage(next)
   }, [kind, leverage, leverageMin, loopLeverageMax, stage])
 
-  const marketLabel = market ? translateLoopMarketLabel(t, market.pairLabel, market.debt.symbol) : ""
+  // The pair, as the picker names it (M7): the debt is the Review's own Debt row (M18).
+  const marketLabel = market ? formatLoopPairLabel(market.token0.symbol, market.token1.symbol) : ""
   const mapQuote = useCallback(
     (preview: LoopTransactionPreview, target: number) => {
       if (!market) return null
@@ -381,7 +409,7 @@ export function LoopActionPageClient({
   )
 
   // Display only: the mapped review of the quote. Cash flow arriving later re-maps it, never re-quotes it.
-  const mappedPreviewUi = useMemo<ActionPreviewUi | null>(() => {
+  const mappedPreviewUi = useMemo<LoopReviewUi | null>(() => {
     if (!quote || !market) return expiredUi
     const target = quote.intent.targetLeverage ?? 1
     if (
@@ -401,11 +429,13 @@ export function LoopActionPageClient({
         t,
       })
     }
-    return mapQuote(quote, target)
+    const mapped = mapQuote(quote, target)
+    // The rows travel with the review, so a review kept while its expired quote refreshes keeps them too.
+    return mapped && kind === "loop" ? { ...mapped, leadRows: loopReviewLeadRows(quote, market) } : mapped
   }, [expiredUi, kind, mapQuote, market, marketLabel, quote, t])
   // Every Loop review (Loop, Deleverage, Close) names its collateral as the configure card does: the LP pair, with
   // both tokens' icons, never one token or the debt.
-  const previewUi = useMemo<ActionPreviewUi | null>(
+  const previewUi = useMemo<LoopReviewUi | null>(
     () =>
       mappedPreviewUi && market
         ? {
@@ -951,6 +981,7 @@ export function LoopActionPageClient({
           amountLabel="Collateral"
           hideHeader={embedded}
           preview={previewUi}
+          leadRows={previewUi.leadRows}
           primaryLabel={primaryVerb}
           onPrimary={() => void handlePrimary()}
           onSecondary={handleBack}

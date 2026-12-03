@@ -7,12 +7,13 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatDetailTokenAmount } from "@/app/lib/detail-page/transaction-display"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import type { LanguageCode } from "@/app/components/display-preferences"
-import { SortHeaderButton } from "@/app/components/market-table-primitives"
+import { PhoneFigureHeader, PhoneSubline, SortHeaderButton } from "@/app/components/market-table-primitives"
 import {
   TABLE_HEADER_ROW,
   TABLE_INDEX_BODY,
   TABLE_INDEX_COL,
   TABLE_INDEX_HEADER,
+  TABLE_PHONE_FIGURE_CELL,
   tableAriaSort,
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
@@ -57,6 +58,21 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
     amount: "Position size",
   },
 }
+
+/**
+ * The columns each width shows (M12, 3 Dec 2026: at 390px the 640px-wide table was cut at "Collatera…"). The table
+ * fills the detail page's main column: the whole screen below lg, then the column beside the 360px sidebar (535px at
+ * 1024, 680px from 1152). Phones show the holder and the share, right-aligned, with the position's value as a muted
+ * line under it (the M1 phone tables' pattern); sm and lg add # and the position; md and xl show every column. Each
+ * `<col>` hides with its cells, so the widths left map to the columns left. No width scrolls or cuts a column.
+ */
+export const TOP_HOLDERS_COLUMNS = {
+  holder: { col: "w-[18%] max-sm:w-[36%] sm:max-md:w-[22%] lg:max-xl:w-[22%]", hide: "" },
+  share: { col: "w-[27%] max-sm:w-[64%] sm:max-md:w-[34%] lg:max-xl:w-[34%]", hide: "" },
+  amount: { col: "w-[27%] sm:max-md:w-[36%] lg:max-xl:w-[36%]", hide: "max-sm:hidden" },
+  /** Latest activity: only where every column fits whole (md's full-width column, xl's 680px one). */
+  activity: { col: "w-[20%]", hide: "max-md:hidden lg:max-xl:hidden" },
+} as const
 
 function shortAddress(address: string): string {
   return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
@@ -117,29 +133,42 @@ export function TopHoldersSection({
           {t("No positions in this market yet.")}
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-0 text-[14px]">
+        <div>
+          <table className="w-full table-fixed border-separate border-spacing-0 text-[14px]">
             <colgroup>
               <col className={TABLE_INDEX_COL} />
-              <col className="w-[18%]" />
-              <col className="w-[27%]" />
-              <col className="w-[27%]" />
-              <col className="w-[20%]" />
+              <col className={TOP_HOLDERS_COLUMNS.holder.col} />
+              <col className={TOP_HOLDERS_COLUMNS.share.col} />
+              <col className={cn(TOP_HOLDERS_COLUMNS.amount.col, TOP_HOLDERS_COLUMNS.amount.hide)} />
+              <col className={cn(TOP_HOLDERS_COLUMNS.activity.col, TOP_HOLDERS_COLUMNS.activity.hide)} />
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
                 <th className={TABLE_INDEX_HEADER}>#</th>
                 <th className="px-3 max-sm:rounded-l-lg max-sm:pl-5">{t("Holder")}</th>
-                <th aria-sort={tableAriaSort(true, ascending ? "asc" : "desc")}>
-                  <SortHeaderButton
-                    label={t(copy.share)}
-                    active
-                    direction={ascending ? "asc" : "desc"}
-                    onClick={() => setAscending((value) => !value)}
+                {/* Phones: "Share of … · Value", the value being the share's muted sub-line there; the strip ends here. */}
+                <th
+                  className={cn(TABLE_PHONE_FIGURE_CELL, "max-sm:rounded-r-lg")}
+                  aria-sort={tableAriaSort(true, ascending ? "asc" : "desc")}
+                >
+                  <PhoneFigureHeader
+                    primary={
+                      <SortHeaderButton
+                        label={t(copy.share)}
+                        active
+                        direction={ascending ? "asc" : "desc"}
+                        onClick={() => setAscending((value) => !value)}
+                        truncate
+                      />
+                    }
+                    secondary={<span className="min-w-0 truncate">{t("Value")}</span>}
                   />
                 </th>
-                <th>{t(copy.amount)}</th>
-                <th className="pr-5">{t("Latest activity")}</th>
+                {/* sm and lg end the strip here, Latest activity being hidden there. */}
+                <th className={cn(TOP_HOLDERS_COLUMNS.amount.hide, "sm:max-md:rounded-r-lg lg:max-xl:rounded-r-lg")}>
+                  {t(copy.amount)}
+                </th>
+                <th className={cn("pr-5", TOP_HOLDERS_COLUMNS.activity.hide)}>{t("Latest activity")}</th>
               </tr>
             </thead>
             <tbody>
@@ -154,15 +183,19 @@ export function TopHoldersSection({
                     >
                       {shortAddress(holder.address)}
                     </td>
-                    <td className="border-b border-border">
-                      <div className="flex items-center gap-3 pr-4">
-                        <div className="h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-muted">
+                    <td className={cn("border-b border-border", TABLE_PHONE_FIGURE_CELL)}>
+                      {/* Phones: the share alone, right-aligned (no bar), with the position's value under it. */}
+                      <div className="flex items-center gap-3 pr-4 max-sm:justify-end max-sm:pr-0">
+                        <div className="h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-muted max-sm:hidden">
                           <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, share)}%` }} />
                         </div>
-                        <span className="w-14 shrink-0 font-data tabular-nums text-foreground">{share.toFixed(2)}%</span>
+                        <span className="w-14 shrink-0 font-data tabular-nums text-foreground max-sm:w-auto">
+                          {share.toFixed(2)}%
+                        </span>
                       </div>
+                      <PhoneSubline>{compact(holder.valueUsd)}</PhoneSubline>
                     </td>
-                    <td className="border-b border-border">
+                    <td className={cn("border-b border-border", TOP_HOLDERS_COLUMNS.amount.hide)}>
                       <span className="font-data tabular-nums text-foreground">
                         {holder.amount != null && symbol ? `${amountLabel(holder.amount, holder.valueUsd)} ${symbol}` : compact(holder.valueUsd)}
                       </span>
@@ -175,7 +208,10 @@ export function TopHoldersSection({
                         </span>
                       ) : null}
                     </td>
-                    <td className="border-b border-border pr-5 text-muted-foreground" suppressHydrationWarning>
+                    <td
+                      className={cn("border-b border-border pr-5 text-muted-foreground", TOP_HOLDERS_COLUMNS.activity.hide)}
+                      suppressHydrationWarning
+                    >
                       {holder.lastActivityAt != null ? ago(holder.lastActivityAt, nowMs, language) : "—"}
                     </td>
                   </tr>

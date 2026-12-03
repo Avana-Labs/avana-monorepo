@@ -16,7 +16,9 @@ import {console2} from "forge-std/console2.sol";
 /// The calls are planned from the chain before any runs, so a call that needs an id an earlier call creates computes
 /// it (a Hub gives assets consecutive ids).
 abstract contract AaveCalls is CoreRecord {
-    uint256 internal constant MAX_CALLS = 256;
+    /// @dev An AIP holds at most this many calls: a market adds three (Hub asset, CDP Spoke, reserve), and a Hub file
+    /// lists up to about a hundred markets (Sepolia's first, test-world, needs more than 256).
+    uint256 internal constant MAX_CALLS = 1024;
 
     struct Calls {
         string name;

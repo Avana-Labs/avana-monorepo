@@ -70,7 +70,13 @@ import {
   reviewStageTitle,
 } from "@/app/lib/action-system/stage-machine"
 import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
-import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
+import {
+  pledgeFillAmount,
+  repayMaxFillAmount,
+  repayUsdForTokenAmount,
+  resolveClaimPositions,
+  selectionsFromPositions,
+} from "./borrow-action-selection"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
@@ -439,13 +445,26 @@ export function BorrowActionPageClient({
     ],
   )
 
+  // In Sandbox the asset picker can open before the tab's engine has read the wallet (M22). It then lists every
+  // market's borrowable assets, from the catalog the session holds at once, and keeps them: narrowing the list to the
+  // wallet's largest account when that lands, seconds later, would pull rows from under the pointer. A picker opened
+  // once the wallet is read, and every picker on a live network, lists the largest account's assets as before.
+  const networkMode = useNetworkMode()
+  const [pickerOpenedBeforeWallet] = useState(
+    () =>
+      kind === "borrow" &&
+      networkMode === "sandbox" &&
+      stage === "select" &&
+      shouldShowActionSessionLoading(session.isHydrated),
+  )
   const selectItems = useMemo(() => {
     if (kind === "repay") return repaySelectItemsForWallet(session, walletId)
     if (kind === "claim") return claimSelectItemsForWallet(session, walletId)
     if (kind === "supply") return supplySelectItemsForWallet(session, walletId)
     if (kind === "remove") return removeSelectItemsForWallet(session, walletId)
-    return borrowSelectItemsForMarket(session, selectMarketId || undefined, walletId)
-  }, [kind, selectMarketId, session, walletId])
+    const listedMarketId = pickerOpenedBeforeWallet ? undefined : selectMarketId || undefined
+    return borrowSelectItemsForMarket(session, listedMarketId, walletId)
+  }, [kind, pickerOpenedBeforeWallet, selectMarketId, session, walletId])
 
   const borrowAssetOptions = useMemo(() => {
     if (kind !== "borrow") return undefined
@@ -559,21 +578,19 @@ export function BorrowActionPageClient({
   // Where this pool's LP comes from when the wallet has none: the faucet on a test network, the pool's page on its
   // venue on mainnet. Sandbox shows the mainnet step; its simulated pools have no address, so the link opens the
   // venue's own pools page (C20).
-  const networkMode = useNetworkMode()
   const lpSource = networkMode === "sandbox" ? "venue-pools" : isTestNetwork(networkMode) ? "faucet" : "venue"
   const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
   const venueHref =
     lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
 
-  // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, floored to
-  // cents so it never exceeds what the wallet holds).
+  // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, cut to cents
+  // from the raw value so it never exceeds what the wallet holds, M26).
   const selectSupplyMarket = useCallback(
     (id: string) => {
       const item = supplyItems.find((entry) => entry.id === id)
       if (!item) return
       setMarketId(id)
-      const lpUsd = usd6ToNumber(session.state.accounts[walletId]?.walletLpBalancesUsd6[id] ?? 0n)
-      setAmount(lpUsd > 0 ? String(Math.floor(lpUsd * 100) / 100) : "")
+      setAmount(pledgeFillAmount(session.state.accounts[walletId]?.walletLpBalancesUsd6[id] ?? 0n))
       setStage("configure")
     },
     [session.state.accounts, supplyItems, walletId],
@@ -1363,19 +1380,30 @@ export function BorrowActionPageClient({
   // Borrow fills the safe credit cap; Repay fills the selected debt exactly.
   const showActionMax = kind === "borrow" || kind === "repay"
   const handleActionMax = useCallback(() => {
-    // Repay can fill Max before a preview exists, so fall back to the outstanding debt.
+    // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount
+    // owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt (M26).
+    if (kind === "repay" && debtPosition) {
+      const debtUsd6 = currentDebtValueUsd6(debtPosition)
+      if (debtUsd6 <= 0n) return
+      setAmount(repayMaxFillAmount(debtUsd6, session.state.assets[debtPosition.assetId]?.snapshot.priceUsd6 ?? 0n))
+      return
+    }
     const max = previewUi?.maxAmount ?? repayDebtHint?.maxTokens ?? null
     if (max == null || max <= 0) return
-    // Borrow's max is a TOKEN quantity (capacity ÷ price), floored to the token's display precision; repay's is the
-    // exact debt, floored to 6 dp so it leaves no visible dust. Neither rounds above the capacity/debt.
+    // Borrow's max is a TOKEN quantity (the safe capacity ÷ price, a computed cap with no raw balance behind it),
+    // floored to the token's display precision, so it never rounds above the capacity.
     const borrowPriceUsd =
       kind === "borrow" ? usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n) : 0
     setAmount(maxFillAmount(max, kind === "borrow" ? tokenInputDecimals(borrowPriceUsd) : 6))
-  }, [kind, previewUi?.maxAmount, repayDebtHint?.maxTokens, resolvedBorrowAssetId, session.state.assets])
+  }, [debtPosition, kind, previewUi?.maxAmount, repayDebtHint?.maxTokens, resolvedBorrowAssetId, session.state.assets])
 
   const step = useActionStep()
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
-  if (shouldShowActionSessionLoading(session.isHydrated) || loadingPositions) {
+  // The asset picker lists the market catalog, which the session holds from its first render, so it never waits for
+  // the wallet: in Sandbox the session stays unhydrated until the tab's engine has booted and read the wallet, about
+  // 5 s on a new tab (M22). Every later step still waits for it.
+  const catalogPicker = kind === "borrow" && stage === "select" && !embedded
+  if ((shouldShowActionSessionLoading(session.isHydrated) && !catalogPicker) || loadingPositions) {
     return (
       <ActionPageShell
         title={descriptor.title}
@@ -1546,6 +1574,27 @@ export function BorrowActionPageClient({
               ? { status: t(STATUS_LINES.nothingToCollect), action: null }
               : null
 
+  const collateralContextBar = showCollateralContextBar ? (
+    <ActionBorrowContextBar
+      kind={kind}
+      pool={activePool}
+      pools={collateralPoolOptions}
+      debts={debts}
+      rows={picker?.rows}
+      onPoolChange={handlePoolChange}
+      onPledge={pledgeFromPicker}
+      browseHref={kind === "borrow" ? "/borrow" : undefined}
+      variant={useWorkspaceFields ? "inset" : "card"}
+      workspace={useWorkspaceFields}
+      amountField={stackedAmountField}
+      // Locked from Review on: the quote was built for this collateral, and switching it there
+      // left Review showing a quote for the old pool. A pool page's sidebar acts on that pool only.
+      switchable={
+        !(sidebar && (kind === "claim" || kind === "remove")) && (stage === "configure" || stage === "error")
+      }
+    />
+  ) : null
+
   return (
     <ActionPageShell
       mode={embedded ? "embedded" : "page"}
@@ -1570,26 +1619,10 @@ export function BorrowActionPageClient({
           amountField={stackedAmountField}
           switchable={!initialMarketId && Boolean(supplyAssetOptions) && (stage === "configure" || stage === "error")}
         />
-      ) : showCollateralContextBar ? (
-        <ActionBorrowContextBar
-          kind={kind}
-          pool={activePool}
-          pools={collateralPoolOptions}
-          debts={debts}
-          rows={picker?.rows}
-          onPoolChange={handlePoolChange}
-          onPledge={pledgeFromPicker}
-          browseHref={kind === "borrow" ? "/borrow" : undefined}
-          variant={useWorkspaceFields ? "inset" : "card"}
-          workspace={useWorkspaceFields}
-          amountField={stackedAmountField}
-          // Locked from Review on: the quote was built for this collateral, and switching it there
-          // left Review showing a quote for the old pool. A pool page's sidebar acts on that pool only.
-          switchable={
-            !(sidebar && (kind === "claim" || kind === "remove")) && (stage === "configure" || stage === "error")
-          }
-        />
-      ) : null}
+      ) : stage === "review" ? null : (
+        // Review shows the collateral under its title instead (M21).
+        collateralContextBar
+      )}
 
       {stage === "select" && !embedded ? (
         <ActionSelectStage
@@ -1719,6 +1752,8 @@ export function BorrowActionPageClient({
               : undefined
           }
           networkCost={BORROW_NETWORK_COST[kind]}
+          // Title, then the collateral, then the amount, as Deposit and Loop's reviews read (M21).
+          contextCard={collateralContextBar}
         />
       ) : null}
 

@@ -38,14 +38,18 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
           const startsCooldown = view.status === "idle" || view.status === "expired"
           return (
             <li key={entry.id}>
-              <div className="grid gap-4 rounded-radius-md bg-card px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
+              {/*
+                M25: the reserve's column is at least as wide as its name and status, so "In cooldown" (91px) is never
+                cut at 1280 and 1440, where an equal third left it 87px; the other columns share what remains.
+              */}
+              <div className="grid gap-4 rounded-radius-md bg-card px-4 py-4 sm:grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <TokenIcon symbol={market.symbol} size="table" />
                   <div className="min-w-0">
                     <div className="truncate text-[15px] font-semibold tracking-[-0.03em]">
                       {market.symbol} {t("reserve")}
                     </div>
-                    <div className="mt-0.5 truncate text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className="mt-0.5 whitespace-nowrap text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {view.label}
                     </div>
                   </div>

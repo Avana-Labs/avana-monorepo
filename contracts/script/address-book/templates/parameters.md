@@ -63,5 +63,5 @@ The Aave DAO sets these on its Hubs and Spokes; the deployment payloads propose 
 
 | Parameter | Value | Bounds | Description | Source |
 | --- | --- | --- | --- | --- |
-| Governance delay | Per network | 345,600–432,000 s (4 to 5 days) | Execution delay of `AVANA_GOVERNANCE_ROLE` for the governance Safe: the config's `timelockNormalDelay` when it lies between 4 and 5 days, else 4 days. Each network's value is under its Chain settings. | `AvanaAccess.sol` `governanceDelay`, `03_DeployAvana.s.sol` |
+| Governance delay | Per network | 345,600–432,000 s (4 to 5 days); Ethereum Sepolia up to 432,000 s | Execution delay of `AVANA_GOVERNANCE_ROLE` for the governance Safe: the config's `timelockNormalDelay` when it lies between 4 and 5 days, else 4 days; on Ethereum Sepolia the configured value as it is, up to 5 days. Each network's value is under its Chain settings. | `AvanaAccess.sol` `governanceDelay`, `03_DeployAvana.s.sol` |
 | Tighten delay | 43,200 s (12 hours) for the governance Safe; none for the Joint Configuration Safe | — | Execution delay of `AVANA_TIGHTEN_ROLE`: `removeDebtReserve` and `removeKeeper`. | `AvanaAccess.sol` (`TIGHTEN_DELAY`), `03_DeployAvana.s.sol` |

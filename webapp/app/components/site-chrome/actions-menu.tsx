@@ -9,7 +9,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { HEADER_PANEL_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { IconTrigger } from "./chrome-triggers"
-import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES, type HeaderAction } from "./header-actions"
+import { HEADER_ACTION_GROUPS, type HeaderAction } from "./header-actions"
 import { headerEndRect } from "./header-end-anchor"
 import { QuickActionsIcon } from "./quick-actions-icon"
 
@@ -38,8 +38,8 @@ function ActionRows({ actions, onPick }: { actions: readonly HeaderAction[]; onP
 
 /**
  * Quick actions (H13): the same right-anchored panel as Settings (the header's right edge, its width, square top
- * corners and border, the same open and close) with Notifications' header row: the title and a close button. Deposit
- * and Borrow lead as plain rows, then each product's actions under its label. Escape, a click outside, the close
+ * corners and border, the same open and close) with Notifications' header row: the title and a close button. Every
+ * action sits under its product's label (M20), as the Settings panel's sections. Escape, a click outside, the close
  * button or a pick closes it; every row opens its existing flow.
  */
 export function ActionsMenu({ initialOpen = false }: { initialOpen?: boolean }) {
@@ -81,11 +81,8 @@ export function ActionsMenu({ initialOpen = false }: { initialOpen?: boolean }) 
             </PopoverPrimitive.Close>
           </div>
           <div className="divide-y divide-border">
-            <section className="py-2 first:pt-1">
-              <ActionRows actions={HEADER_ACTION_TILES} onPick={close} />
-            </section>
             {HEADER_ACTION_GROUPS.map((group) => (
-              <section key={group.label} className="py-2" aria-labelledby={`quick-actions-${group.label}`}>
+              <section key={group.label} className="py-2 first:pt-1" aria-labelledby={`quick-actions-${group.label}`}>
                 <h3 id={`quick-actions-${group.label}`} className={ACTION_SECTION_LABEL_CLASS}>
                   {t(group.label)}
                 </h3>

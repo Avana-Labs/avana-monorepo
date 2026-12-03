@@ -18,6 +18,7 @@ import {
   HeroLinks,
   HeroSection,
   HeroTokenAvatar,
+  HeroTwoPartTitle,
   POOL_SHARE_ICON_CLASS,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 import { DetailMobileActions, DetailPageFrame, type DetailProduct } from "@/app/borrow/_detail/ui/DetailPageFrame"
@@ -213,6 +214,8 @@ type DetailShellSpec = {
   ranges: readonly ChartRangeOption[]
   /** Loop shows its rates and quick stats between the chart and About. */
   strip: boolean
+  /** Loop's title is two parts ("USDC / GHO · Borrow GHO"): on phones the second takes a line of its own. */
+  twoPartTitle: boolean
   statistics?: { count: number; titleClassName: string }
   /** The Borrow asset page's sidebar sticks under the header. */
   stickySidebar: boolean
@@ -237,6 +240,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     strip: false,
+    twoPartTitle: false,
     // Price, Available Liquidity, Supply APY and Deposit capacity.
     statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE },
     stickySidebar: false,
@@ -252,6 +256,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     strip: false,
+    twoPartTitle: false,
     statistics: {
       count: 6,
       titleClassName: "text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground md:text-[24px]",
@@ -269,6 +274,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     strip: false,
+    twoPartTitle: false,
     // Available Liquidity, Borrow APR and Borrow capacity.
     statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE },
     stickySidebar: true,
@@ -284,6 +290,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-8",
     ranges: DAILY_RANGES,
     strip: true,
+    twoPartTitle: true,
     stickySidebar: false,
   },
 }
@@ -428,11 +435,19 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
               title={
                 hero ? (
                   <MorphPart morphKey={key} part="title">
-                    <h1 className={HERO_TITLE_CLASS}>{hero.title}</h1>
+                    <h1 className={HERO_TITLE_CLASS}>
+                      {spec.twoPartTitle ? <HeroTwoPartTitle title={hero.title} /> : hero.title}
+                    </h1>
                   </MorphPart>
                 ) : (
                   <h1 className={HERO_TITLE_CLASS}>
                     <LineBar className="h-6 w-48" />
+                    {/* Loop's second title line on phones (HeroTwoPartTitle), so the rows under it start where the page's do. */}
+                    {spec.twoPartTitle ? (
+                      <span className="hidden max-sm:block">
+                        <LineBar className="h-6 w-28" />
+                      </span>
+                    ) : null}
                   </h1>
                 )
               }

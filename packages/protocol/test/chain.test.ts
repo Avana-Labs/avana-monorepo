@@ -4,7 +4,7 @@
 
 import { type PublicClient, parseAbiItem } from "viem";
 import { describe, expect, it } from "vitest";
-import { LOG_RANGE, getLogsChunked } from "../src/manifest/chain.ts";
+import { LOG_RANGE, getLogsChunked, poolManagerStartBlock } from "../src/manifest/chain.ts";
 
 const GRANTED = parseAbiItem("event RoleGranted(bytes32 indexed role, address indexed account, address indexed sender)");
 const ADDRESS = "0x00000000000000000000000000000000000000a1" as const;
@@ -76,5 +76,22 @@ describe("getLogsChunked", () => {
     expectCover(ranges, 100n, 1_099n, 300n);
     expect(ranges.length).toBe(4);
     await expect(getLogsChunked(client, { address: ADDRESS, events: [GRANTED], fromBlock: 0n, toBlock: 1n }, 0n)).rejects.toThrow("not positive");
+  });
+});
+
+describe("poolManagerStartBlock", () => {
+  const blocks = new Map([
+    ["0x00000000000000000000000000000000000000b1", 120],
+    ["0x00000000000000000000000000000000000000b2", 100],
+    ["0x00000000000000000000000000000000000000b3", 140],
+  ]);
+  it("is the PoolManager's own broadcast block when the deploy created it", () => {
+    expect(poolManagerStartBlock(blocks, "0x00000000000000000000000000000000000000B3")).toBe(140);
+  });
+  it("is the deploy's first broadcast block for a PoolManager that was there before, with no chain read", () => {
+    expect(poolManagerStartBlock(blocks, "0x00000000000000000000000000000000000000c1")).toBe(100);
+  });
+  it("is undefined without broadcasts, so the caller searches for the first block with code", () => {
+    expect(poolManagerStartBlock(new Map(), "0x00000000000000000000000000000000000000c1")).toBeUndefined();
   });
 });

@@ -51,7 +51,7 @@ struct CoreParams {
     uint16 feeShareBps;
     address feeRecipient;
     // The governance delay source, seconds: the governance role's execution delay when it lies between 4 and 5 days,
-    // else 4 days (`AvanaAccess.governanceDelay`).
+    // else 4 days; on Ethereum Sepolia and the local chain it is taken as it is, up to 5 days (`AvanaAccess.governanceDelay`).
     uint256 timelockNormalDelay;
 }
 

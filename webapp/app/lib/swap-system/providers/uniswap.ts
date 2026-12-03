@@ -1,4 +1,5 @@
-import { formatUnits, parseUnits, zeroAddress, type Address, type Hex } from "viem"
+import { formatUnits, zeroAddress, type Address, type Hex } from "viem"
+import { amountToUnits } from "@/app/lib/action-system/amount-input"
 import { V4_QUOTER_ABI } from "@/app/lib/loop-system/v4-quoter"
 import type { RouterReads } from "@/app/lib/routers/pull"
 import type { SwapQuote, SwapQuoteRequest } from "../quote-types"
@@ -101,9 +102,9 @@ const KEPT_QUOTES = 32
 const lower = (value: string) => value.toLowerCase()
 const same = (a: string, b: string) => lower(a) === lower(b)
 
+/** The input amount in base units, from the digits it prints as: 0.1 is 10^17 wei, never toFixed's 6 wei more. */
 function toUnits(amount: number, decimals: number): bigint {
-  if (!Number.isFinite(amount) || amount <= 0) return 0n
-  return parseUnits(amount.toFixed(Math.min(decimals, 18)), decimals)
+  return amountToUnits(amount, decimals)
 }
 
 const hookData: Hex = "0x"
