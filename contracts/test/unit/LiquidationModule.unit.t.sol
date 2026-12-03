@@ -50,6 +50,7 @@ contract LiquidationModuleUnitTest is LiquidationModuleTestBase {
         assertEq(r.feeUnits, 1e18, "20% of the 5-unit bonus");
         assertEq(vtFull.totalSupply(), supplyBefore - 105e18, "seized units burned");
         assertApproxEqRel(r.creditUnwound, 105e18, 1e6, "credit unwound = seized for a band-wide position");
+        assertLe(r.creditUnwound, r.seized, "never more credit than seized (security review S-01)");
         assertEq(r.fee0, (r.amount0 + r.fee0) / 105, "fee token0 = 1/105");
         assertEq(token0.balanceOf(liquidator), r.amount0);
         assertEq(token1.balanceOf(liquidator), r.amount1);
@@ -57,7 +58,7 @@ contract LiquidationModuleUnitTest is LiquidationModuleTestBase {
         assertEq(token1.balanceOf(feeRecipient), r.fee1);
         assertGt(spoke.healthFactor(account), hfBefore, "health improves");
         assertEq(pm.ownerOf(uint256(key)), address(vault), "the NFT stays pledged");
-        assertApproxEqRel(vault.getPosition(key).credit, 895e18, 1e6, "the borrower keeps the rest");
+        assertEq(vault.getPosition(key).credit, 1000e18 - r.creditUnwound, "the borrower keeps the rest");
         _assertModuleEmpty();
     }
 
