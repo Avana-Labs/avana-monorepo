@@ -141,6 +141,7 @@ ghost tickAtSqrtPrice(uint160) returns int24;
 // Spoke
 ghost mapping(address => mapping(uint256 => address)) resUnderlying;
 ghost mapping(address => mapping(uint256 => address)) resHub;
+ghost mapping(address => mapping(uint256 => uint16)) resAssetId;
 ghost mapping(address => mapping(uint256 => uint8)) resDecimals;
 ghost mapping(address => mapping(uint256 => uint32)) resConfigKey;
 ghost mapping(address => mapping(uint256 => bool)) resReceiveShares;
@@ -178,6 +179,7 @@ function reserveOf(address spoke, uint256 id) returns IAaveV4Spoke.Reserve {
     IAaveV4Spoke.Reserve r;
     require r.underlying == resUnderlying[spoke][id] && r.hub == resHub[spoke][id];
     require r.decimals == resDecimals[spoke][id] && r.dynamicConfigKey == resConfigKey[spoke][id];
+    require r.assetId == resAssetId[spoke][id];
     return r;
 }
 
@@ -238,6 +240,10 @@ rule listPoolRecordsBothMarkets(IRiskModule.ListPoolParams p) {
     requireInvariant marketsFromNextIdUnlisted(next);
     requireInvariant marketsFromNextIdUnlisted(require_uint256(next + 1));
     IRiskModule.SpokeConfig sc = getSpoke(p.spoke);
+    // A first listing takes two IDs; a re-listing keeps the pool's Full range market and takes one, and leaves the
+    // pool's route on its old markets until the new Custom range market is activated (RiskModule.listPool).
+    IRiskModule.PoolMarkets pm0 = marketsOf(p.pool);
+    bool first = pm0.fullRange == 0;
 
     uint256 full;
     uint256 custom;
@@ -245,19 +251,24 @@ rule listPoolRecordsBothMarkets(IRiskModule.ListPoolParams p) {
 
     assert sc.kind != IRiskModule.SpokeKind.None, "listed on an unregistered Spoke";
     assert p.ltvBps > 0 && p.ltvBps < BPS(), "listed with an LTV of 0 or at least 100%";
-    assert full == next && to_mathint(custom) == next + 1 && to_mathint(currentContract._nextMarketId) == next + 2,
-        "the listing did not take the next two market IDs";
+    assert first => (full == next && to_mathint(custom) == next + 1
+        && to_mathint(currentContract._nextMarketId) == next + 2), "the listing did not take the next two market IDs";
+    assert !first => (full == pm0.fullRange && custom == next && to_mathint(currentContract._nextMarketId) == next + 1),
+        "the re-listing did not keep the Full range market and take the next market ID";
     IRiskModule.Market f = getMarket(full);
     IRiskModule.Market c = getMarket(custom);
-    assert f.pool == p.pool && c.pool == p.pool && f.spoke == p.spoke && c.spoke == p.spoke, "pool or Spoke not recorded";
-    assert f.ltvBps == p.ltvBps && c.ltvBps == p.ltvBps, "LTV not recorded";
-    assert f.priceReserveId0 == p.reserveId0 && f.priceReserveId1 == p.reserveId1
-        && c.priceReserveId0 == p.reserveId0 && c.priceReserveId1 == p.reserveId1, "price reserves not recorded";
-    assert f.kind == IRiskModule.MarketKind.FullRange && c.kind == IRiskModule.MarketKind.CustomRange, "kinds swapped";
-    assert f.unitDecimals > 0 && c.unitDecimals > 0, "a market without unit decimals";
-    assert !f.active && !c.active && f.vaultToken == 0 && c.vaultToken == 0, "a market was listed active";
+    assert c.pool == p.pool && c.spoke == p.spoke && c.ltvBps == p.ltvBps, "pool, Spoke or LTV not recorded";
+    assert c.priceReserveId0 == p.reserveId0 && c.priceReserveId1 == p.reserveId1, "price reserves not recorded";
+    assert c.kind == IRiskModule.MarketKind.CustomRange && c.unitDecimals > 0 && !c.active && c.vaultToken == 0,
+        "the Custom range market is not a new inactive Custom range market with unit decimals";
+    assert first => (f.pool == p.pool && f.spoke == p.spoke && f.ltvBps == p.ltvBps
+        && f.priceReserveId0 == p.reserveId0 && f.priceReserveId1 == p.reserveId1
+        && f.kind == IRiskModule.MarketKind.FullRange && f.unitDecimals > 0 && !f.active && f.vaultToken == 0),
+        "the Full range market is not a new inactive Full range market with this listing's fields";
     IRiskModule.PoolMarkets pm = marketsOf(p.pool);
-    assert pm.fullRange == full && pm.customRange == custom, "the pool's markets are not the new pair";
+    assert first => (pm.fullRange == full && pm.customRange == custom), "the pool's markets are not the new pair";
+    assert !first => (pm.fullRange == pm0.fullRange && pm.customRange == pm0.customRange),
+        "a re-listing moved the pool's route before activation";
 }
 
 rule listPoolPricesTheTokensFromTheirReserves(IRiskModule.ListPoolParams p) {
@@ -266,8 +277,10 @@ rule listPoolPricesTheTokensFromTheirReserves(IRiskModule.ListPoolParams p) {
     uint256 custom;
     full, custom = listPool(e, p);
     address ps = getSpoke(p.spoke).referenceSpoke;
-    address t0 = vaultToken0[full];
-    address t1 = vaultToken1[full];
+    // The listing price is read from the new Custom range market's tokens (RiskModule._listingPrice); both of a pool's
+    // markets hold the pool's tokens.
+    address t0 = vaultToken0[custom];
+    address t1 = vaultToken1[custom];
     assert resUnderlying[ps][p.reserveId0] == t0 && resDecimals[ps][p.reserveId0] == decimalsOf[t0],
         "token0 was priced from another reserve";
     assert resUnderlying[ps][p.reserveId1] == t1 && resDecimals[ps][p.reserveId1] == decimalsOf[t1],
@@ -305,11 +318,14 @@ rule activateMarketChecksTheAaveReserve(uint256 id, address vt, address oracle) 
     address spoke = m0.spoke;
     address hub = getSpoke(spoke).hub;
     address ps = getSpoke(spoke).referenceSpoke;
+    uint256 assetId = hubAssetId[hub][vt];
+    // Aave V4's Spoke: the reserve `getReserveId(hub, a)` returns is the one `addReserve` listed for asset `a`, and it
+    // stores that asset ID (Spoke.sol:135, :147 at aave-v4 a3ef63e).
+    require to_mathint(resAssetId[spoke][spokeReserveId[spoke][hub][assetId]]) == to_mathint(assetId);
 
     activateMarket(e, id, vt, oracle);
 
     uint256 r = getMarket(id).reserveId;
-    uint256 assetId = hubAssetId[hub][vt];
     uint32 key = resConfigKey[spoke][r];
     assert r == spokeReserveId[spoke][hub][assetId], "the reserve is not the Spoke's reserve of the vault token's asset";
     assert resUnderlying[spoke][r] == vt && resHub[spoke][r] == hub, "the reserve is of another token or Hub";
@@ -420,6 +436,10 @@ function callDirectly(env e, method f) {
         addKeeper(e, a1);
     } else if (f.selector == sig:removeKeeper(address).selector) {
         removeKeeper(e, a1);
+    } else if (f.selector == sig:setLiquidationFeeRecipient(address, uint256, address).selector) {
+        setLiquidationFeeRecipient(e, a1, u1, a2);
+    } else if (f.selector == sig:setDeficitSettler(address, uint256, address).selector) {
+        setDeficitSettler(e, a1, u1, a2);
     } else {
         calldataarg args;
         f(e, args);
@@ -443,6 +463,10 @@ function selectorOf(method f) returns bytes4 {
         return to_bytes4(sig:setFee(uint256, address).selector);
     } else if (f.selector == sig:addKeeper(address).selector) {
         return to_bytes4(sig:addKeeper(address).selector);
+    } else if (f.selector == sig:setLiquidationFeeRecipient(address, uint256, address).selector) {
+        return to_bytes4(sig:setLiquidationFeeRecipient(address, uint256, address).selector);
+    } else if (f.selector == sig:setDeficitSettler(address, uint256, address).selector) {
+        return to_bytes4(sig:setDeficitSettler(address, uint256, address).selector);
     }
     return to_bytes4(sig:removeKeeper(address).selector);
 }
@@ -483,7 +507,9 @@ rule settingsChangeOnlyByTheirSetter(method f, address keeper, address spoke, ui
     IRiskModule.DebtReserve d1 = getDebtReserve(spoke, reserveId);
     IRiskModule.Market m1 = getMarket(id);
     assert (feeShareBps() != share0 || feeRecipient() != recipient0)
-        => (f.selector == sig:setFee(uint256, address).selector && feeShareBps() <= 5000 && feeRecipient() != 0),
+        // A zero share with no recipient is the off switch (RiskModule.setFee); a share always has a recipient.
+        => (f.selector == sig:setFee(uint256, address).selector && feeShareBps() <= 5000
+            && (feeRecipient() != 0 || feeShareBps() == 0)),
         "the fee changed other than by setFee, or above 50% or to no recipient";
     assert isKeeper(keeper) != keeper0
         => (f.selector == sig:addKeeper(address).selector || f.selector == sig:removeKeeper(address).selector),
