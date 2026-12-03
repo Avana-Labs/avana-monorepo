@@ -5,7 +5,7 @@
 // its execution and one-time costs (its own swaps' fees, gas) into the NFT's `nft` series. The interim ABIs match the
 // Solidity sources they were written from.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AbiEvent } from "viem";
@@ -192,7 +192,9 @@ describe("interim ABIs", () => {
   /** Drops field names inside tuples, which the Solidity struct text carries and the ABI string does not. */
   const typesOnly = (s: string) => s.replace(/\(([^()]*)\)/g, (_, inner: string) => `(${inner.split(",").map((f) => f.trim().split(" ")[0]).join(",")})`);
 
-  it("match ILoopExecutor.sol and IUniswapV4Integration.sol event for event, and the Uniswap events LoopHook emits", () => {
+  // Reads Uniswap's sources from contracts/dependencies, which only a job that installs the Soldeer packages has.
+  const contractDeps = existsSync(join(import.meta.dirname, "../../../contracts/dependencies/uniswap-v4-periphery-ea2bf2e"));
+  it.skipIf(!contractDeps)("match ILoopExecutor.sol and IUniswapV4Integration.sol event for event, and the Uniswap events LoopHook emits", () => {
     const uniswap = "dependencies/uniswap-v4-hooks-public-d75a8bf/src";
     const cases = [
       // Every event of the file.
