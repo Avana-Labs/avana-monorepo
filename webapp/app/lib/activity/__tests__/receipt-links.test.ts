@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { activityReceiptLink, isSimulatedTxHash, sandboxReceiptPath } from "@/app/lib/activity/receipt-links"
+import { activityReceiptLink, isSimulatedTxHash, transactionReceiptPath } from "@/app/lib/activity/receipt-links"
 
 const MINED = `0x${"A".repeat(64)}`
 
@@ -12,11 +12,11 @@ describe("activity receipt links", () => {
 
   it("opens every Sandbox row in the in-app receipt", () => {
     expect(activityReceiptLink("sim-key/456", { sandbox: true, explorerBase: null })).toEqual({
-      href: "/sandbox/transactions/sim-key%2F456",
+      href: "/transactions/sim-key%2F456",
       external: false,
     })
     expect(activityReceiptLink(MINED, { sandbox: true, explorerBase: "https://sepolia.etherscan.io" })).toEqual({
-      href: sandboxReceiptPath(MINED),
+      href: transactionReceiptPath(MINED),
       external: false,
     })
   })

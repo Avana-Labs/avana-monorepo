@@ -3,7 +3,7 @@ import {
   inferLegacyDebtAssetId,
   swapTransactionToReceiptData,
   toReceiptData,
-} from "@/app/sandbox/transactions/[hash]/synthetic-transaction-client"
+} from "@/app/transactions/[hash]/synthetic-transaction-client"
 import type { SwapTransactionRecord } from "@/app/lib/swap-system/quote-types"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 

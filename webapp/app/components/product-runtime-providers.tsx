@@ -15,7 +15,7 @@ const PublicMarketPrices = dynamic(() =>
   import("@/app/components/public-market-prices").then((mod) => mod.PublicMarketPrices),
 )
 
-// `/sandbox/transactions`: the Sandbox receipt page reads the Sandbox engine and the swap session.
+// `/transactions`: the receipt page reads the Sandbox engine and the swap session in Sandbox.
 const PRODUCT_RUNTIME_ROUTES = [
   "/actions",
   "/borrow",
@@ -27,7 +27,7 @@ const PRODUCT_RUNTIME_ROUTES = [
   "/portfolio-2",
   "/rewards",
   "/ask",
-  "/sandbox/transactions",
+  "/transactions",
 ]
 
 /** Whether this tab's canonical store already took the server's prices. */

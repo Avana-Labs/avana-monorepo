@@ -32,10 +32,10 @@ describe("Loop runtime scope", () => {
   })
 })
 
-describe("Sandbox receipt runtime scope", () => {
-  it("opens the wallet session and the swap records on the Sandbox receipt page", async () => {
+describe("Receipt runtime scope", () => {
+  it("opens the wallet session and the swap records on the receipt page", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    expect(resolveProductRuntimeScope("/sandbox/transactions/sim-abc")).toMatchObject({
+    expect(resolveProductRuntimeScope("/transactions/sim-abc")).toMatchObject({
       walletSession: true,
       swapTransactions: true,
       loopMarkets: false,

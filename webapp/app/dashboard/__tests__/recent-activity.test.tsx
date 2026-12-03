@@ -73,7 +73,7 @@ describe("RecentActivity whole-row navigation", () => {
       </DisplayPreferencesProvider>,
     )
     fireEvent.click(container.querySelector('[role="link"]') as HTMLElement)
-    expect(push).toHaveBeenCalledWith("/sandbox/transactions/sim_lend_abc123")
+    expect(push).toHaveBeenCalledWith("/transactions/sim_lend_abc123")
   })
 
   it("keeps a row without a receipt non-clickable (Anvil has no explorer)", () => {
