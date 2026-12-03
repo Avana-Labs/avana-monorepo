@@ -1,6 +1,7 @@
 "use client"
 
 import { useQuery } from "convex/react"
+import { useMemo } from "react"
 import { api } from "@/convex/_generated/api"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { DesktopTableSurface, ScrollableTable } from "@/app/components/market-table-primitives"
@@ -26,7 +27,7 @@ import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
-import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { readablePoolName } from "@/app/lib/pool-names"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
@@ -64,7 +65,7 @@ import { cn } from "@/lib/utils"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { ListHeading, ListRow, ListSurface, PairIcon, RowLinkAction, TabStat } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
-import { walletPoolFacts, walletTabFigures, type WalletPoolFacts } from "./wallet-tab-model"
+import { recordedUnitBasis, walletPoolFacts, walletTabFigures, type WalletPoolFacts } from "./wallet-tab-model"
 
 const RETURN_HREF = "/portfolio-2?tab=wallet"
 const MASK = "••••"
@@ -96,7 +97,15 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const liveBalances = useConvexProductWalletBalances(live)
   const effectiveBalances = balances ?? liveBalances ?? undefined
   const claimBasis = useConvexClaimBasis(live)
-  const basisFor = (assetId: string) => claimBasis?.[assetId.toLowerCase()]
+  // Sandbox: the engine records each token's value when it enters the wallet, so the P/L has a real basis there. A
+  // chain has no per-wallet basis yet (`useConvexClaimBasis`), so its P/L stays a dash rather than an invented figure.
+  const sandbox = isSandboxPage()
+  const recordedBasis = useMemo(
+    () => (sandbox ? recordedUnitBasis(effectiveBalances) : undefined),
+    [effectiveBalances, sandbox],
+  )
+  const basisFor = (assetId: string) =>
+    recordedBasis?.[assetId.toLowerCase()] ?? claimBasis?.[assetId.toLowerCase()]
   const priceFor = useCanonicalPriceFor()
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),

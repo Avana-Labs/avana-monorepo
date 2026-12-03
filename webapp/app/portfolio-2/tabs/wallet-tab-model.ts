@@ -7,6 +7,7 @@ import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail
 import { loopRangeOf } from "@/app/lib/loop-system/data"
 import type { LoopRange } from "@/app/lib/loop-system/types"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/filters"
+import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 
 /** The Wallet tab's totals: its tokens, its unpledged LPs, and the two together (the "Wallet balance" stat). */
@@ -25,6 +26,22 @@ export function walletTabFigures(
   const tokensUsd = pricedValueUsd(tokens)
   const poolsUsd = pricedValueUsd(pools)
   return { tokensUsd, poolsUsd, balanceUsd: tokensUsd + poolsUsd }
+}
+
+/**
+ * Each token's cost basis per unit (by lowercased asset id) from the value its balance rows were recorded at. The
+ * Sandbox engine records a token's USD value when it enters the wallet (the grant, a swap), and the app revalues the
+ * same rows at today's price, so the recorded value is what the wallet paid: the basis of its unrealized P/L.
+ */
+export function recordedUnitBasis(balances: readonly UserAssetBalance[] | undefined): Record<string, number> {
+  const totals = new Map<string, { amount: number; valueUsd: number }>()
+  for (const row of balances ?? []) {
+    if (row.sourceType !== "wallet" || !(row.amount > 0) || !(row.valueUsd > 0)) continue
+    const key = row.assetId.toLowerCase()
+    const total = totals.get(key) ?? { amount: 0, valueUsd: 0 }
+    totals.set(key, { amount: total.amount + row.amount, valueUsd: total.valueUsd + row.valueUsd })
+  }
+  return Object.fromEntries([...totals].map(([key, total]) => [key, total.valueUsd / total.amount]))
 }
 
 /** What a Pools row shows of one unpledged LP, beyond its name and value. */
