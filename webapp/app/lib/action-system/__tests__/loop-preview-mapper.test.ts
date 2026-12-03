@@ -123,12 +123,14 @@ describe("loop preview mappers", () => {
     expect(ui.marketBreakdown).toBeUndefined()
     expect(ui.marketValue).toBe("")
     expect(ui.rateLabel).toBe("")
-    // One row per fact: leverage, debt, net APY, net equity, the health factor and the costs up front; the rest
-    // behind "Details".
+    // One row per fact: the debt and the Net APY (Loop's amount and rate), the health factor and the costs up front;
+    // the rest under "Show more" (Josue, 2 Dec 2026).
     const primary = ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)
     const details = ui.metrics.filter((row) => row.priority === "detail").map((row) => row.id)
-    expect(primary).toEqual(["position-leverage", "position-debt", "net-apy", "net-equity", "hf", "costs"])
+    expect(primary).toEqual(["position-debt", "net-apy", "hf", "costs"])
     expect(details).toEqual([
+      "position-leverage",
+      "net-equity",
       "position-exposure",
       "liquidity-added",
       "ltv",
@@ -294,13 +296,13 @@ describe("loop preview mappers", () => {
     })
 
     expect(ui.metrics.filter((row) => row.priority !== "detail").map((row) => row.label)).toEqual([
-      "Leverage",
       "Estimated debt",
       "Net APY",
       "Health factor",
       "Costs",
     ])
     expect(ui.metrics.filter((row) => row.priority === "detail").map((row) => row.label)).toEqual([
+      "Leverage",
       "Exposure",
       "LTV",
       "Selling",

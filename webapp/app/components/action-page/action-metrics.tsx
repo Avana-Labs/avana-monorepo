@@ -210,9 +210,11 @@ export function hasCostsRow(rows: ActionMetricRow[] | undefined) {
 }
 
 /**
- * One summary card for an action instead of a stack of boxes: the rate (unless it repeats the amount, as Repay's
- * "Repay amount" does), the market's APYs, the preview's metrics, then the front-end fee, which every action states
- * and which stays visible. The market name is context the panel already shows, so it sits behind "Details".
+ * The summary of an action card and of its review, in Uniswap's pattern (Josue, 2 Dec 2026). The key rows always
+ * show: the rate or APY (unless it repeats a figure shown, as Repay's "Repay amount" does), the product's primary rows
+ * (the amount or rate it states only here), then the platform fee (or the "Costs" row that includes it) and the
+ * network cost. "Show more" under the fee opens the rest: the market first, then the product's detail rows (the
+ * longer before → after rows) in its order. The health factor keeps its own bar above the card.
  */
 export function actionSummaryRows(
   preview: ActionPreviewUi,
@@ -220,13 +222,16 @@ export function actionSummaryRows(
 ): ActionMetricRow[] {
   const showMetrics = options.showMetrics ?? true
   const showFee = options.showFee ?? true
+  const metrics = showMetrics ? preview.metrics : []
+  const costs = metrics.find((row) => row.id === "costs")
+  const shown = metrics.filter((row) => row.priority !== "detail" && row !== costs)
+  const more = metrics.filter((row) => row.priority === "detail")
   const rows: ActionMetricRow[] = []
-  // A rate row that only repeats a figure shown elsewhere (the amount, or a metric's result such as Withdraw's
+  // A rate row that only repeats a figure shown with it (the amount, or a primary row's result such as Withdraw's
   // "Remaining supply") is left out.
   const rateValue = preview.rateValue?.trim()
   const rateRepeats =
-    rateValue === preview.amountLabel?.trim() ||
-    (showMetrics && preview.metrics.some((row) => (row.after ?? row.value)?.trim() === rateValue))
+    rateValue === preview.amountLabel?.trim() || shown.some((row) => (row.after ?? row.value)?.trim() === rateValue)
   if (preview.rateLabel && preview.rateValue && !rateRepeats) {
     rows.push({
       id: "summary-rate",
@@ -238,25 +243,10 @@ export function actionSummaryRows(
           : ACTION_INFO_TOOLTIPS.rate,
     })
   }
-  if (preview.marketBreakdown) {
-    rows.push(
-      {
-        id: "summary-collateral-apy",
-        label: "Collateral APY",
-        value: `${preview.marketBreakdown.collateral.symbol} · ${preview.marketBreakdown.collateral.apy}`,
-        tooltip: ACTION_INFO_TOOLTIPS.collateralApy,
-      },
-      {
-        id: "summary-borrow-apy",
-        label: "Borrow APY",
-        value: `${preview.marketBreakdown.borrow.symbol} · ${preview.marketBreakdown.borrow.apy}`,
-        tooltip: ACTION_INFO_TOOLTIPS.borrowApy,
-      },
-    )
-  }
-  if (showMetrics) rows.push(...preview.metrics)
+  rows.push(...shown)
   // A "Costs" metric row already states the platform fee in its breakdown.
-  if (showFee && !(showMetrics && hasCostsRow(preview.metrics)) && preview.platformFeeLabel) {
+  if (costs) rows.push(costs)
+  else if (showFee && preview.platformFeeLabel) {
     rows.push({
       id: "summary-fee",
       label: "Avana Platform Fee",
@@ -264,16 +254,44 @@ export function actionSummaryRows(
       tooltip: ACTION_INFO_TOOLTIPS.fee,
     })
   }
-  if (!preview.marketBreakdown && preview.marketValue) {
+  if (showFee && preview.networkCostLabel) {
     rows.push({
-      id: "summary-market",
-      label: "Market",
-      value: preview.marketValue,
-      tooltip: ACTION_INFO_TOOLTIPS.market,
-      priority: "detail",
+      id: "summary-network-cost",
+      label: "Network cost",
+      value: preview.networkCostLabel,
+      tooltip: ACTION_INFO_TOOLTIPS.networkCost,
     })
   }
-  return rows
+  const market: ActionMetricRow[] = preview.marketBreakdown
+    ? [
+        {
+          id: "summary-collateral-apy",
+          label: "Collateral APY",
+          value: `${preview.marketBreakdown.collateral.symbol} · ${preview.marketBreakdown.collateral.apy}`,
+          tooltip: ACTION_INFO_TOOLTIPS.collateralApy,
+          priority: "detail",
+        },
+        {
+          id: "summary-borrow-apy",
+          label: "Borrow APY",
+          value: `${preview.marketBreakdown.borrow.symbol} · ${preview.marketBreakdown.borrow.apy}`,
+          tooltip: ACTION_INFO_TOOLTIPS.borrowApy,
+          priority: "detail",
+        },
+      ]
+    : preview.marketValue
+      ? [
+          {
+            id: "summary-market",
+            // The product's own name for it ("Market", a swap's "Buy", Umbrella's "Covered reserve").
+            label: preview.marketLabel || "Market",
+            value: preview.marketValue,
+            tooltip: ACTION_INFO_TOOLTIPS.market,
+            priority: "detail",
+          },
+        ]
+      : []
+  return [...rows, ...market, ...more]
 }
 
 function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
@@ -298,20 +316,21 @@ function MetricRows({ rows }: { rows: ActionMetricRow[] }) {
 }
 
 /**
- * The summary rows of an action: the health-factor bar, the primary rows (the few facts the user decides on), then a
- * closed "Details" toggle holding the rows marked `priority: "detail"`.
+ * The summary card of an action (Uniswap's swap summary): the health-factor bar, the rows that always show, then a
+ * closed "Show more" toggle under them; the rows marked `priority: "detail"` and any `more` content open below it.
  */
-export function ActionMetricsBlock({ rows }: { rows: ActionMetricRow[] }) {
+export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
   const { t } = useTranslation()
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const detailsId = useId()
-  if (rows.length === 0) return null
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreId = useId()
+  if (rows.length === 0 && !more) return null
 
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
   const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
-  const primaryRows = listedRows.filter((row) => row.priority !== "detail")
-  const detailRows = listedRows.filter((row) => row.priority === "detail")
+  const shownRows = listedRows.filter((row) => row.priority !== "detail")
+  const moreRows = listedRows.filter((row) => row.priority === "detail")
+  const hasMore = moreRows.length > 0 || Boolean(more)
 
   return (
     <div className="space-y-3" data-testid="action-metrics-block">
@@ -321,28 +340,32 @@ export function ActionMetricsBlock({ rows }: { rows: ActionMetricRow[] }) {
         </ActionCard>
       ) : null}
 
-      {listedRows.length > 0 ? (
+      {shownRows.length > 0 || hasMore ? (
         <ActionCard className="overflow-hidden">
-          {primaryRows.length > 0 ? <MetricRows rows={primaryRows} /> : null}
-          {detailRows.length > 0 ? (
-            <div className={cn(primaryRows.length > 0 && "border-t border-background")}>
+          {shownRows.length > 0 ? <MetricRows rows={shownRows} /> : null}
+          {hasMore ? (
+            <div className={cn(shownRows.length > 0 && "border-t border-background")}>
               <button
                 type="button"
                 className="flex w-full items-center justify-between gap-4 px-4 py-3 text-[14px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                aria-expanded={detailsOpen}
-                aria-controls={detailsId}
-                aria-label={detailsOpen ? t("Hide details") : t("Show details")}
-                onClick={() => setDetailsOpen((open) => !open)}
-                data-testid="action-metrics-details-toggle"
+                aria-expanded={moreOpen}
+                aria-controls={moreId}
+                onClick={() => setMoreOpen((open) => !open)}
+                data-testid="action-metrics-more-toggle"
               >
-                <span>{t("Details")}</span>
+                <span>{moreOpen ? t("Show less") : t("Show more")}</span>
                 <ChevronDown
-                  className={cn("size-4 transition-transform duration-200", detailsOpen && "rotate-180")}
+                  className={cn("size-4 transition-transform duration-200", moreOpen && "rotate-180")}
                   aria-hidden
                 />
               </button>
-              <div id={detailsId} hidden={!detailsOpen} className="border-t border-background">
-                {detailsOpen ? <MetricRows rows={detailRows} /> : null}
+              <div id={moreId} hidden={!moreOpen} className="border-t border-background">
+                {moreOpen ? (
+                  <>
+                    {moreRows.length > 0 ? <MetricRows rows={moreRows} /> : null}
+                    {more ? <div className="px-4 pb-4 pt-1">{more}</div> : null}
+                  </>
+                ) : null}
               </div>
             </div>
           ) : null}

@@ -226,16 +226,18 @@ export function UmbrellaSidebar({
       ? tokenAmount(tab === "stake" ? position.balance : position.staked, decimals, market.symbol)
       : "—",
     maxAmount: assetAmount(limit, decimals),
+    // The summary shows the Reward APR and the fee; on Cooldown and Unstake the cooldown's state too, since those
+    // tabs act on it. The rest opens under "Show more" (Josue, 2 Dec 2026).
     metrics:
       tab === "cooldown" || tab === "unstake"
         ? [
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
-            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown },
-            { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window },
+            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" },
+            { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" },
           ]
         : [
-            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) },
-            { id: "withdrawal-window", label: "Unstake window", value: duration(market.window) },
+            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" },
+            { id: "withdrawal-window", label: "Unstake window", value: duration(market.window), priority: "detail" },
           ],
     // Q-409: 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
     platformFeeLabel: formatActionFeeSummary(UMBRELLA_FEE_ACTIONS[tab] ?? "cooldown", amountUsd ?? 0),
@@ -361,16 +363,8 @@ export function UmbrellaSidebar({
           setInput(filled)
           setMaxFilled({ text: filled, amount: limit })
         }}
-        detailsSlot={
-          tab === "cooldown" || tab === "unstake" ? (
-            <div className="space-y-3">
-              <CooldownState entry={entry} />
-              <UmbrellaRiskMetrics entry={entry} />
-            </div>
-          ) : (
-            <UmbrellaRiskMetrics entry={entry} />
-          )
-        }
+        // The reserve's risk figures open under "Show more", after the cooldown rows the summary lists.
+        detailsSlot={<UmbrellaRiskMetrics entry={entry} />}
         deferDetailsUntilAmount
         animateDetails={false}
         allowAssetSwitchWhenReadOnly
@@ -426,26 +420,6 @@ function useUmbrellaWalletSteps(
     // `key` names the entry, account, action and amount the plan is read for.
   }, [key])
   return planned?.key === key ? planned.steps : null
-}
-
-/** The selected reserve's live cooldown, from the same view as the cooldown card. */
-function CooldownState({ entry }: { entry: UmbrellaEntry }) {
-  const { t } = useTranslation()
-  const view = cooldownView(t, entry.market!, entry.position)
-  return (
-    <div className="space-y-3 rounded-radius-xl bg-field-bottom px-4 py-4" data-testid="umbrella-cooldown-state">
-      {[
-        [t("Cooldown status"), view.label],
-        [view.cooldownLabel, view.cooldown],
-        [view.windowLabel, view.window],
-      ].map(([label, value]) => (
-        <div className="flex items-center justify-between gap-3" key={label}>
-          <span className="text-[14px] text-muted-foreground">{label}</span>
-          <span className="text-[15px] font-semibold tabular-nums">{value}</span>
-        </div>
-      ))}
-    </div>
-  )
 }
 
 /** TokenizationSpoke supply shares in the wallet that are not staked, with actions to stake or redeem them. */

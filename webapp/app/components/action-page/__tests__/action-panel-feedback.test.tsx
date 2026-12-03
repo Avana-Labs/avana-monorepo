@@ -44,20 +44,31 @@ afterEach(() => {
 })
 
 describe("action summary rows", () => {
-  it("keeps the fee visible and puts the market behind Details", () => {
-    const rows = actionSummaryRows(preview)
+  // Josue, 2 Dec 2026 (Uniswap's pattern): the rate, the fee and the network cost always show; the market and the
+  // longer rows open under "Show more", below the fee.
+  it("keeps the rate, the key rows, the fee and the network cost visible, then the market and the rest", () => {
+    const rows = actionSummaryRows({
+      ...preview,
+      networkCostLabel: "$0.24",
+      metrics: [...preview.metrics, { id: "ltv", label: "LTV", value: "2%", priority: "detail" }],
+    })
     expect(rows.map((row) => row.id)).toEqual([
       "summary-rate",
       "total-debt",
       "health-factor",
       "summary-fee",
+      "summary-network-cost",
       "summary-market",
+      "ltv",
     ])
-    expect(rows.find((row) => row.id === "summary-fee")?.priority).toBeUndefined()
-    expect(rows.find((row) => row.id === "summary-market")?.priority).toBe("detail")
+    const priority = (id: string) => rows.find((row) => row.id === id)?.priority
+    expect(priority("summary-fee")).toBeUndefined()
+    expect(priority("summary-network-cost")).toBeUndefined()
+    expect(priority("summary-market")).toBe("detail")
+    expect(priority("ltv")).toBe("detail")
   })
 
-  it("drops a rate row that repeats the amount or a metric's result", () => {
+  it("drops a rate row that repeats the amount or a key row's result", () => {
     expect(
       actionSummaryRows({ ...preview, rateLabel: "Repay amount", rateValue: "100 USDC" }).map((row) => row.id),
     ).not.toContain("summary-rate")

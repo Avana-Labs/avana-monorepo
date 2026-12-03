@@ -34,6 +34,19 @@ export function slippageValueLabel(bps: number, auto: boolean, t: (key: string) 
   return auto ? `${t(AUTO_LABEL)} · ${pct}` : pct
 }
 
+/**
+ * The review's Network cost: CoW's network costs, which the order pays from its input (in input-token units), or the
+ * Sandbox engine's estimate in USD. None when the quote states no cost or its token has no price.
+ */
+export function swapNetworkCostLabel(
+  quote: { networkFeeAmount?: number; networkFeeUsd: number },
+  inputPriceUsd: number,
+  formatUsd: (value: number) => string,
+): string | undefined {
+  const usd = quote.networkFeeAmount !== undefined ? quote.networkFeeAmount * inputPriceUsd : quote.networkFeeUsd
+  return Number.isFinite(usd) && usd > 0 ? formatUsd(usd) : undefined
+}
+
 /** Why the last quote failed, as the status line's reason (a translation key): "Couldn't get a quote: {reason}." */
 export function quoteFailureReason(status: string | null): string {
   if (status === "unsupported") return "this pair can't be swapped here"

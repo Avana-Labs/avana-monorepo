@@ -124,9 +124,8 @@ type ActionConfigureStageProps = {
   onAssetPickerBlocked?: () => void
   /** Shown under the amount when the wallet holds nothing this card can act on (already translated). */
   assetEmptyHint?: string
-  /** Product-specific detail content that replaces the generic rate/market/metrics
-   *  block. The risk banner + network fee row
-   *  still render around it. */
+  /** Product-specific detail content (Umbrella's risk figures): it opens under the summary's "Show more", after the
+   *  longer rows. The key rows and the risk banner render as for every card. */
   detailsSlot?: ReactNode
   /** Progressive disclosure: when true, the risk banner and network-fee row stay
    *  hidden until the user has entered an amount, keeping the empty state clean.
@@ -525,14 +524,11 @@ export function ActionConfigureStage({
       {shownPreview && showHomeDetails ? (
         <div className={cn(animateDetails ? previewMotionClassName : undefined, "space-y-3")}>
           {detailsSlot ? (
-            <>
-              {detailsSlot}
-              {showDeferredDetails ? (
-                <ActionCard>
-                  <ActionInfoRow label="Avana Platform Fee" value={shownPreview.platformFeeLabel} tooltip="fee" />
-                </ActionCard>
-              ) : null}
-            </>
+            // A product's own detail content (Umbrella's risk figures) opens under "Show more" with the longer rows.
+            <ActionMetricsBlock
+              rows={actionSummaryRows(shownPreview, { showFee: showDeferredDetails })}
+              more={detailsSlot}
+            />
           ) : previewBlocked ? (
             // A blocked action has no projection to show: the rate and the fee only, no metrics.
             <ActionMetricsSummaryCard

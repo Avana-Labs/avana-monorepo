@@ -46,8 +46,8 @@ export type ActionMetricRow = {
   tokenSymbols?: string[]
   liveUsd?: ActionMetricLiveUsd
   /**
-   * Where the row shows. "primary" rows (the default) are always visible: the few facts the user decides on.
-   * "detail" rows sit behind the closed "Details" toggle of `ActionMetricsBlock`.
+   * Where the row shows. "primary" rows (the default) are always visible: the key facts (the amount, the APY or rate)
+   * that the summary lists with the fee and the network cost. "detail" rows sit behind the summary's "Show more".
    */
   priority?: ActionMetricPriority
 }
@@ -83,6 +83,8 @@ export type ActionPreviewUi = {
   metrics: ActionMetricRow[]
   /** The "Avana Platform Fee" row: the Q-409 front-end fee of the action. */
   platformFeeLabel: string
+  /** The "Network cost" row, when the action has an estimate of it (a swap quote does). */
+  networkCostLabel?: string
   risk: {
     level: ActionRiskLevel
     title: string | null

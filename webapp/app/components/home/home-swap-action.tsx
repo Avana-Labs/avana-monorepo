@@ -22,7 +22,12 @@ import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
-import { quoteFailureReason, slippageValueLabel, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import {
+  quoteFailureReason,
+  slippageValueLabel,
+  swapNetworkCostLabel,
+  swapPrimaryLabel,
+} from "@/app/lib/swap-system/swap-labels"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -213,6 +218,7 @@ export function HomeSwapAction() {
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(validation.maxAmount)} ${inputAsset.symbol}`,
       maxAmount: validation.maxAmount,
+      // The review's key rows, as on /swap: Rate, Minimum received, Price impact, Provider and the fees.
       metrics: [
         {
           id: "minimum-received",
@@ -227,9 +233,15 @@ export function HomeSwapAction() {
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
         // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
-        { id: "max-slippage", label: t("Max slippage"), value: slippageValueLabel(quote.slippageBps, autoSlippage, t) },
+        {
+          id: "max-slippage",
+          label: t("Max slippage"),
+          value: slippageValueLabel(quote.slippageBps, autoSlippage, t),
+          priority: "detail",
+        },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
+      networkCostLabel: swapNetworkCostLabel(quote, inputPriceUsd, exact),
       risk:
         priceImpactPct >= 3
           ? {

@@ -32,7 +32,12 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
-import { quoteFailureReason, slippageValueLabel, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import {
+  quoteFailureReason,
+  slippageValueLabel,
+  swapNetworkCostLabel,
+  swapPrimaryLabel,
+} from "@/app/lib/swap-system/swap-labels"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -276,6 +281,8 @@ export function SwapPageClient({
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
+      // The review's key rows (Josue, 2 Dec 2026): Rate, Minimum received, Price impact, Provider and the fees; the
+      // market and the rest open under "Show more".
       metrics: [
         {
           id: "minimum-received",
@@ -290,9 +297,15 @@ export function SwapPageClient({
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
         // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
-        { id: "max-slippage", label: t("Max slippage"), value: slippageValueLabel(quote.slippageBps, autoSlippage, t) },
+        {
+          id: "max-slippage",
+          label: t("Max slippage"),
+          value: slippageValueLabel(quote.slippageBps, autoSlippage, t),
+          priority: "detail",
+        },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
+      networkCostLabel: swapNetworkCostLabel(quote, inputPriceUsd, exact),
       risk:
         priceImpactPct >= 3
           ? {
@@ -319,6 +332,7 @@ export function SwapPageClient({
     autoSlippage,
     exact,
     inputAsset,
+    inputPriceUsd,
     maxAmount,
     networkGuard.blockedReason,
     outputAsset,
