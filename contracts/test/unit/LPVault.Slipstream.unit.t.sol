@@ -132,6 +132,16 @@ contract LPVaultSlipstreamUnitTest is Test {
         vault.generation(4);
     }
 
+    function test_listMarket_distinguishesFactoriesWithTheSameCloneImplementation() public {
+        // Deploy through the canonical factory and make the earlier generation report the same implementation.
+        address impl = factories[1].poolImplementation();
+        vm.mockCall(address(factories[0]), abi.encodeWithSignature("poolImplementation()"), abi.encode(impl));
+        bytes32 poolKey = _word(address(pool));
+        vault.listMarket(2, poolKey, BAND_LOWER, BAND_UPPER);
+        assertEq(vault.getMarket(2).pool, poolKey);
+        assertEq(vault.getMarket(2).token0, address(t0));
+    }
+
     function test_listMarket_refusesANonClonePool() public {
         MockCLPool fake = new MockCLPool();
         fake.initialize(address(factories[1]), address(t0), address(t1), SPACING, address(npms[1]), 500);

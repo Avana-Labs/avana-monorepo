@@ -11,6 +11,7 @@ export type DebtRowContext = {
   healthFactor: number | null
   borrowApr: number
   accruedInterestUsd: number
+  interestKnown?: boolean
   dailyInterestUsd: number
 }
 

@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {IAaveAdapter} from "../../src/interfaces/IAaveAdapter.sol";
+import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {AaveAdapterTestBase} from "../utils/AaveAdapterTestBase.sol";
 
 /// @notice Fuzzes routing, and random sequences of pledges, top-ups, withdrawals, borrows and repays over several
@@ -126,11 +127,12 @@ contract AaveAdapterFuzzTest is AaveAdapterTestBase {
                 ownerOfKey[key] = address(0);
             }
         } catch (bytes memory err) {
-            // Only the health check, or a sliver whose credit floors to zero, may stop a withdrawal.
+            // Rounding can leave more issued tokens than Aave reports as withdrawable. Preserve backing in that case.
             bytes4 sel = bytes4(err);
             assertTrue(
                 sel == bytes4(keccak256("HealthFactorBelowOne()")) || sel == bytes4(keccak256("ZeroCredit(bytes32)"))
                     || sel == bytes4(keccak256("InvalidAmount(bytes32,uint256)"))
+                    || (spoke.supplyHaircut() != 0 && sel == IVaultToken.UnbackedSupply.selector)
             );
         }
     }
@@ -184,8 +186,7 @@ contract AaveAdapterFuzzTest is AaveAdapterTestBase {
             assertEq(vtFull.balanceOf(address(adapter)) + vtCustom.balanceOf(address(adapter)), 0);
             assertLe(sum, _balance(vt, address(hub)));
             assertEq(_totalSupply(vt), _balance(vt, address(hub)), "vault tokens outside the Hub");
-            // With share rounding the Hub keeps the lost units, as Aave does; without it supply never exceeds credit.
-            if (!rounding) assertLe(_totalSupply(vt), vault.getMarket(markets[m]).totalCredit, "supply above credit");
+            assertLe(_totalSupply(vt), vault.getMarket(markets[m]).totalCredit, "supply above credit");
         }
         for (uint256 i; i < keys.length; ++i) {
             address w = ownerOfKey[keys[i]];

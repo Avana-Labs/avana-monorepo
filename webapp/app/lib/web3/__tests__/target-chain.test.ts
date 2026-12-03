@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { base, mainnet } from "wagmi/chains"
 import { appChain } from "@/app/lib/web3/target-chain"
+import { defaultChainKey, enabledChainKeys } from "@/app/lib/chains"
 
 describe("the app's wallet chains", () => {
   afterEach(() => vi.unstubAllEnvs())
@@ -27,5 +28,16 @@ describe("the app's wallet chains", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
     vi.stubEnv("NEXT_PUBLIC_RPC_ETHEREUM", "https://rpc.example.org")
     expect(appChain("ethereum")).toMatchObject({ id: 11155111, name: "Ethereum", rpcUrls: { default: { http: ["https://rpc.example.org"] } } })
+  })
+
+  it("offers Anvil only when the deployment enables one local chain", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ENABLED_CHAINS", "ethereum")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_BASE_CHAIN_ID", "31338")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_CHAIN_ID", "31338")
+    vi.stubEnv("NEXT_PUBLIC_RPC_ETHEREUM", "http://127.0.0.1:8545")
+    expect(enabledChainKeys()).toEqual(["ethereum"])
+    expect(defaultChainKey()).toBe("ethereum")
+    expect(appChain("ethereum")).toMatchObject({ id: 31337, name: "Anvil" })
   })
 })

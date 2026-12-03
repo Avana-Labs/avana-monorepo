@@ -23,6 +23,7 @@ import {
   type FilterableItem,
   type MarketFilterState,
 } from "@/app/lib/markets/filters"
+import { enabledChainKeys, walletChainName } from "@/app/lib/chains"
 
 // ----- Icons (inline so they stay crisp at 16–18px and inherit currentColor) ------------------
 
@@ -97,13 +98,13 @@ function OptionIcon({ option, size }: { option: FilterOption; size: number }) {
   )
 }
 
-/** 2×2 cluster of chain logos for the "All Chains" trigger, like a folder of apps. */
+/** Use a single centered row for a one- or two-chain deployment. */
 function ChainCluster({ chains }: { chains: ReadonlyArray<FilterOption> }) {
   const shown = chains.slice(0, 4)
   return (
-    <span aria-hidden="true" className="grid size-5 shrink-0 grid-cols-2 gap-px">
+    <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-1">
       {shown.map((chain) => (
-        <OptionIcon key={chain.id} option={chain} size={9} />
+        <OptionIcon key={chain.id} option={chain} size={14} />
       ))}
     </span>
   )
@@ -227,7 +228,7 @@ function OptionRow({
       >
         <span
           className={cn(
-            "truncate text-[14px]",
+            "whitespace-normal break-words text-[14px]",
             checked ? "font-medium text-foreground dark:text-white" : "text-foreground/80 dark:text-white/80",
           )}
         >
@@ -526,7 +527,11 @@ export function MarketFiltersBar({
     [items, value],
   )
 
-  const selectedChains = CHAIN_OPTIONS.filter((chain) => value.chains.includes(chain.id))
+  const enabled = enabledChainKeys()
+  const chainOptions = CHAIN_OPTIONS.filter((chain) => enabled.includes(chain.id)).map((chain) => ({
+    ...chain, label: walletChainName(chain.id),
+  }))
+  const selectedChains = chainOptions.filter((chain) => value.chains.includes(chain.id))
   const pillLabel = (facet: Exclude<FacetId, "chains">) => {
     const count = value[facet].length
     return count > 0 ? `${t(FACET_TITLES[facet])} (${count})` : t(FACET_TITLES[facet])
@@ -543,11 +548,11 @@ export function MarketFiltersBar({
       {selectedChains.length === 1 ? (
         <OptionIcon option={selectedChains[0]} size={20} />
       ) : (
-        <ChainCluster chains={selectedChains.length > 1 ? selectedChains : CHAIN_OPTIONS} />
+        <ChainCluster chains={selectedChains.length > 1 ? selectedChains : chainOptions} />
       )}
       <span className="whitespace-nowrap">
         {selectedChains.length === 0
-          ? t("All Chains")
+          ? chainOptions.length === 1 ? label(chainOptions[0]) : t("All Chains")
           : selectedChains.length === 1
             ? label(selectedChains[0])
             : `${t("Chains")} (${selectedChains.length})`}
@@ -564,7 +569,7 @@ export function MarketFiltersBar({
         facet="chains"
         heading={t("Filter by")}
         searchPlaceholder={t("Search chains")}
-        options={CHAIN_OPTIONS}
+        options={chainOptions}
         selected={value.chains}
         counts={counts.chains}
         onChange={set("chains")}

@@ -6,11 +6,11 @@
 import type { QueryCtx } from "./_generated/server";
 import { type Values, combineSources, filledBuckets } from "./lib/charts.ts";
 import { aboutContractRows } from "./lib/aboutContracts.ts";
-import { chainMarketKey, chainSlug, marketKey } from "./lib/format.ts";
+import { chainMarketKey, chainSlug, liquidationBonusBps, marketKey } from "./lib/format.ts";
 import { hubAssetKey, interestRateModel, marketAllocation, poolBorrowables, headlineReserve } from "./lib/pages.ts";
 import { assetRiskParameters, atRisk, cashflow, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
 import type { ChangelogRow, ContractAddressRow, PageScope } from "./lib/uiTypes.ts";
-import { type World, bySlug, contentOf, lendKey, reserveKey, scopePoints, seriesNow, sliceOf, symbolOf } from "./model.ts";
+import { type World, bySlug, contentOf, hubLabelOf, lendKey, marketVenue, reserveKey, scopePoints, seriesNow, sliceOf, symbolOf } from "./model.ts";
 import { liquidationTotals } from "./lib/rollups.ts";
 import { liquidationPricing } from "./rollups.ts";
 import type { HubAssetDoc, MarketDoc, SpokeReserveDoc } from "./model.ts";
@@ -53,33 +53,92 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
     .withIndex("by_scope", (q) => q.eq("scope", scope).eq("chainId", page.chainId).eq("key", full))
     .order("desc")
     .take(50);
-  const explorer = (await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", page.chainId)).unique())?.explorerUrl;
-  return rows.map((r) => ({
-    id: String(r._id),
-    parameter: r.parameter,
-    previous: r.previous,
-    current: r.current,
-    date: new Date(r.at).toISOString().slice(0, 10),
-    source: changeSourceLabel(r.source),
-    executor: "Governance",
-    category: "Risk",
-    ...(explorer ? { href: `${explorer}/tx/${r.txHash}` } : {}),
+  const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", page.chainId)).unique();
+  const explorer = deployment?.explorerUrl;
+  const market = scope === "pool" ? bySlug(w, scope, slug) as MarketDoc : null;
+  const observations = rows.map((r) => ({
+    id: String(r._id), parameter: r.parameter, current: r.current, previous: r.previous,
+    at: r.at, txHash: r.txHash, source: r.source, order: r._creationTime,
   }));
+  // Older imports could see the config event before their first market snapshot. Recover the actual event
+  // values and timestamps from the retained logs, without using today's configuration as history.
+  if (market) {
+    const events = (address: string, kind: string) => ctx.db.query("ingestedLogs")
+      .withIndex("by_contract_event", (q) => q.eq("chainId", page.chainId).eq("address", address).eq("kind", kind));
+    const dynamic = await Promise.all(["AaveSpoke.AddDynamicReserveConfig", "AaveSpoke.UpdateDynamicReserveConfig"].map((kind) =>
+      events(market.spoke, kind).filter((q) => q.eq(q.field("args.reserveId"), market.reserveId)).order("desc").take(50),
+    ));
+    const current = new Set(observations.map((r) => `${r.txHash}:${r.parameter}:${r.current}`));
+    const add = (r: (typeof dynamic)[number][number], parameter: string, value: number) => {
+      if (!Number.isFinite(value)) return;
+      const next = `${value / 100}%`;
+      const key = `${r.txHash}:${parameter}:${next}`;
+      if (current.has(key)) return;
+      current.add(key);
+      observations.push({
+        id: `${r.key}:${parameter}`, parameter, current: next, previous: "—",
+        at: r.at, txHash: r.txHash, source: r.kind, order: r._creationTime,
+      });
+    };
+    for (const r of dynamic.flat()) {
+      add(r, "Collateral factor", Number(r.args.config?.collateralFactor));
+      add(r, "Max liquidation bonus", liquidationBonusBps(Number(r.args.config?.maxLiquidationBonus)));
+    }
+    const manager = deployment?.integrations?.find((i) => i.integrationId === market.integrationId)?.riskModule;
+    if (manager) {
+      const field = market.kind === "full-range" ? "args.fullRange" : "args.customRange";
+      const listing = await events(manager, "RiskModule.PoolListed").filter((q) => q.eq(q.field(field), market.marketId)).first();
+      if (listing) add(listing, "Max LTV", Number(listing.args.ltvBps));
+    }
+  }
+  observations.sort((a, b) => a.at - b.at || a.order - b.order);
+  const lastByParameter = new Map<string, string>();
+  return observations.map((r) => {
+    const previous = lastByParameter.get(r.parameter) ?? r.previous;
+    lastByParameter.set(r.parameter, r.current);
+    return {
+      id: r.id,
+      parameter: r.parameter,
+      previous,
+      current: r.current,
+      date: new Date(r.at).toISOString().slice(0, 10),
+      source: changeSourceLabel(r.source),
+      executor: "Governance",
+      category: "Risk",
+      ...(explorer ? { href: `${explorer}/tx/${r.txHash}` } : {}),
+    };
+  }).filter((r) => r.current !== r.previous).reverse().slice(0, 50);
 }
 
 export async function readContent(ctx: QueryCtx, w: World, scope: PageScope, slug: string) {
   const page = pageKey(w, scope, slug);
   const c = page ? contentOf(w, contentScope(scope), page.chainId, page.key) : null;
-  if (!c) return null;
+  if (!page) return null;
+  const market = scope === "pool" ? bySlug(w, scope, slug) as MarketDoc : null;
+  let description = scope === "lend" ? c?.longText || c?.description : c?.description;
+  if (!description && scope === "lend") {
+    const asset = bySlug(w, scope, slug) as HubAssetDoc;
+    const symbol = symbolOf(w, asset.chainId, asset.underlying);
+    const hub = hubLabelOf(w, asset.chainId, asset.hub);
+    description = `Supply ${symbol} through the Lend Spoke of ${hub}. Deposits share one liquidity pool. Borrowing Spokes on the same Hub can draw from it within their credit limits. Suppliers earn the variable Hub supply rate, funded by borrower interest after the reserve factor. You can withdraw up to your balance when the Hub has idle liquidity. A deficit beyond Avana's First-Loss Reserve and the DAO Deficit Offset can reduce liquidity available to withdraw.`;
+  }
+  if (!description && market) {
+    const venue = await marketVenue(ctx, market);
+    const pair = market.tokens.map((token) => symbolOf(w, market.chainId, token)).join(" / ");
+    const range = market.kind === "full-range" ? "Full range" : "Custom range";
+    const label = hubLabelOf(w, market.chainId, market.hub);
+    const hub = label.endsWith("Hub") ? label : `${label} Hub`;
+    description = `${range} ${pair} liquidity${venue ? ` on ${venue}` : ""} can be pledged as collateral in the ${hub}. Borrowing capacity depends on the credited value of your position and this market's lending parameters.`;
+  }
   return {
-    description: c.description,
+    description: description ?? "",
     // The About card's full text when the listing gives one (the card folds it behind "read more").
-    ...(c.longText ? { longText: c.longText } : {}),
-    stats: c.stats,
-    history: c.history,
-    faqs: c.faqs,
-    ...(c.links ? { links: c.links } : {}),
-    ...(c.risk ? { risk: c.risk } : {}),
+    ...(c?.longText ? { longText: c.longText } : {}),
+    stats: c?.stats ?? [],
+    history: c?.history ?? [],
+    faqs: c?.faqs ?? [],
+    ...(c?.links ? { links: c.links } : {}),
+    ...(c?.risk ? { risk: c.risk } : {}),
     changelog: await readChangelog(ctx, w, scope, slug),
   };
 }
@@ -153,17 +212,22 @@ export async function readRiskScored(ctx: QueryCtx, w: World, scope: PageScope, 
         .unique()
     : null;
   if (!scored) return card;
+  const factors = scored.factors.filter((x) => x.value !== "—" && x.id !== "breaker");
+  const scoredLabels = new Set(factors.map((x) => x.label));
   return {
     ...card,
     score: scored.score,
     level: scored.level,
-    metrics: [...card.metrics, ...scored.factors.map((x) => ({ id: `score:${x.id}`, label: x.label, value: x.value, hint: `${x.points} of the score (${scored.model})` }))],
+    metrics: [
+      ...card.metrics.filter((x) => !scoredLabels.has(x.label)),
+      ...factors.map((x) => ({ id: `score:${x.id}`, label: x.label, value: x.value, hint: `${x.points} of the score (${scored.model})` })),
+    ],
   };
 }
 
 export function readPoolBorrowables(w: World, slug: string) {
   const m = bySlug(w, "pool", slug) as MarketDoc | null;
-  return m ? poolBorrowables(m, w.reserves.filter((r) => r.chainId === m.chainId), w.assetsByKey, (t) => symbolOf(w, m.chainId, t)) : [];
+  return m ? poolBorrowables(m, w.reserves, w.assetsByKey, (t) => symbolOf(w, m.chainId, t), w.slices) : [];
 }
 
 export function readAllocationForAsset(w: World, slug: string) {
@@ -180,7 +244,7 @@ export function readAllocationForAsset(w: World, slug: string) {
 export async function readLiquidationRisk(ctx: QueryCtx, w: World, slug: string) {
   const m = bySlug(w, "pool", slug) as MarketDoc | null;
   if (!m) return null;
-  const now = Date.now();
+  const now = (await seriesNow(ctx, m.chainId)) * 1000;
   const logs = await ctx.db
     .query("ingestedLogs")
     .withIndex("by_market", (q) => q.eq("marketKey", chainMarketKey(m)).gte("at", now - 2 * 86_400_000))
@@ -230,16 +294,18 @@ export function readSiloedMarket(w: World, scope: PageScope, slug: string) {
   if (!row) return null;
   const page = pageKey(w, scope, slug)!;
   const c = contentOf(w, scope, page.chainId, page.key);
+  const pool = scope === "pool" ? row as MarketDoc : null;
+  const pair = pool?.tokens.map((token) => symbolOf(w, row.chainId, token)).join(" / ");
   const fallback =
-    scope === "pool"
-      ? { name: (row as MarketDoc).name, symbol: (row as MarketDoc).symbol }
+    pool
+      ? { name: pair || pool.name, symbol: pool.symbol }
       : { name: symbolOf(w, row.chainId, scope === "lend" ? (row as HubAssetDoc).underlying : (row as SpokeReserveDoc).asset), symbol: "" };
   return {
     slug,
     kind: scope,
     scope,
     chainId: row.chainId,
-    name: c?.name ?? fallback.name,
+    name: pair || c?.name || fallback.name,
     symbol: c?.symbol ?? (fallback.symbol || fallback.name),
     ...(c?.venueLabel ? { venueLabel: c.venueLabel } : {}),
     ...(c?.category ? { category: c.category } : {}),

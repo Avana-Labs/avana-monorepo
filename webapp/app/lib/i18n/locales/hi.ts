@@ -3,6 +3,19 @@
 import type { TranslationDictionary } from "../types"
 
 const dict: TranslationDictionary = {
+  "Increase": "बढ़ाएँ",
+  "Increase liquidity": "तरलता बढ़ाएँ",
+  "Market data unavailable": "बाज़ार का डेटा उपलब्ध नहीं है",
+  "pool fee": "पूल शुल्क",
+  "Connect your wallet to use Avana. You will sign a message to sign in and approve each transaction in your wallet.": "Avana का उपयोग करने के लिए अपना वॉलेट कनेक्ट करें। साइन इन करने के लिए एक संदेश पर हस्ताक्षर करें और हर लेनदेन को अपने वॉलेट में मंज़ूरी दें।",
+  "Continue with my wallet": "मेरे वॉलेट से जारी रखें",
+  "You can now view and manage your positions.": "अब आप अपनी पोज़िशन देख और प्रबंधित कर सकते हैं।",
+  "Your wallet is connected.": "आपका वॉलेट कनेक्ट है।",
+  "Your wallet is ready.": "आपका वॉलेट तैयार है।",
+  "Use your own wallet": "अपना वॉलेट इस्तेमाल करें",
+  "Review transactions before signing": "हस्ताक्षर से पहले लेनदेन की समीक्षा करें",
+  "Sign out everywhere": "सभी डिवाइस से साइन आउट करें",
+  "Could not sign out. Try again.": "साइन आउट नहीं हो सका। फिर से कोशिश करें।",
   "No data available yet.": "अभी कोई डेटा उपलब्ध नहीं है।",
   Local: "स्थानीय",
   "Supply collateral, borrow against it, resupply the borrowed capital, and repeat until your risk limit.":

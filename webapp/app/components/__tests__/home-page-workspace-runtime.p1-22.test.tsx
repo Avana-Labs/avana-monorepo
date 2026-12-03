@@ -1,9 +1,12 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react"
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { HomePageWorkspaceRuntime } from "@/app/components/home-page-workspace-runtime"
 
-const { loadAction } = vi.hoisted(() => ({ loadAction: vi.fn() }))
+const { loadAction, useBorrowSessionContext } = vi.hoisted(() => ({
+  loadAction: vi.fn(),
+  useBorrowSessionContext: vi.fn(() => ({ availableCollateralPools: [{ id: "pool" }] })),
+}))
 
 vi.mock("next/dynamic", () => ({
   default: (loader: () => Promise<ComponentType>, options: { loading: ComponentType }) => {
@@ -45,11 +48,21 @@ vi.mock("@/app/components/action-page/borrow-action-page-client", () => ({
 
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   AvanaSessionsProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
-  useBorrowSessionContext: () => ({ availableCollateralPools: [{ id: "pool" }] }),
+  useBorrowSessionContext,
   useRewardsSessionContext: () => ({ applyReferralCode: vi.fn(), hasHydratedStorage: false }),
 }))
 
+afterEach(cleanup)
+
 describe("HomePageWorkspaceRuntime", () => {
+  it("keeps Swap usable without evaluating Borrow market state", () => {
+    useBorrowSessionContext.mockClear()
+    render(<HomePageWorkspaceRuntime />)
+
+    expect(screen.getByText("Swap form")).toBeInTheDocument()
+    expect(useBorrowSessionContext).not.toHaveBeenCalled()
+  })
+
   it("loads non-swap actions on selection and keeps one homepage shell", async () => {
     const { container } = render(<HomePageWorkspaceRuntime />)
 

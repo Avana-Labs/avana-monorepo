@@ -11,7 +11,8 @@ import { actionPagePath } from "@/app/lib/action-system/contracts"
 import type { PortfolioLendTabData } from "@/app/lib/data/providers/portfolio"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ProductAvailableCard } from "./account-sections-shared"
+import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-lend-positions"
+import { AccountPositionsLoading, ProductAvailableCard } from "./account-sections-shared"
 
 const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
 
@@ -55,6 +56,8 @@ export function LendAccountSection({ returnHref = "/dashboard" }: { returnHref?:
       setIsClaiming(false)
     }
   }
+
+  if (walletId && (!lendSession.positionsLoaded || !dashboardLend)) return <AccountPositionsLoading onRetry={requestLendPositionsRefresh} />
 
   return (
     <section id="dashboard-lend-account" className={`scroll-mt-24 ${detailSectionStackClass}`}>

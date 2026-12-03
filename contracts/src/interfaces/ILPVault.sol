@@ -70,6 +70,11 @@ interface ILPVault {
     /// @notice The account or recipient is the zero address or the LPVault.
     error InvalidAddress(address account);
 
+    /// @notice The pool's tick spacing. Reverts `InvalidPool` when the pool is not registered.
+    function tickSpacing(
+        bytes32 pool
+    ) external view returns (int24 spacing);
+
     /// @notice A band market was listed.
     event MarketListed(
         uint256 indexed marketId, bytes32 indexed pool, address token0, address token1, int24 bandLower, int24 bandUpper

@@ -1,5 +1,5 @@
 import { cookies } from "next/headers"
-import { verifySiweSessionJwt } from "@/app/lib/siwe/jwt"
+import { readActiveSiweSession } from "@/app/lib/siwe/session-store"
 import { assertSameOrigin, assertSameOriginRead } from "../../_lib/request-guards"
 
 export const dynamic = "force-dynamic"
@@ -20,9 +20,15 @@ function faucetUrl(): string | null {
   return process.env.FAUCET_URL?.trim().replace(/\/+$/, "") || null
 }
 
+function faucetChains() {
+  const configured = process.env.FAUCET_CHAINS
+  if (configured === undefined) return [...CHAINS]
+  return [...new Set(configured.split(",").map((chain) => chain.trim()).filter((chain) => CHAINS.has(chain)))]
+}
+
 async function sessionWallet(): Promise<string | null> {
   const session = (await cookies()).get("avana_siwe")?.value
-  return (session ? verifySiweSessionJwt(session) : null)?.wallet ?? null
+  return (await readActiveSiweSession(session))?.wallet ?? null
 }
 
 async function relay(response: Response): Promise<Response> {
@@ -37,7 +43,7 @@ export async function POST(req: Request) {
   const wallet = await sessionWallet()
   if (!wallet) return Response.json({ error: "sign in first" }, { status: 401, headers: NO_STORE })
   const { chain } = ((await req.json().catch(() => ({}))) ?? {}) as { chain?: unknown }
-  if (typeof chain !== "string" || !CHAINS.has(chain)) return Response.json({ error: "unknown chain" }, { status: 400, headers: NO_STORE })
+  if (typeof chain !== "string" || !faucetChains().includes(chain)) return Response.json({ error: "unknown chain" }, { status: 400, headers: NO_STORE })
   try {
     return await relay(
       await fetch(`${base}/v1/grant`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chain, wallet }) }),
@@ -50,11 +56,13 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   if (!assertSameOriginRead(req)) return Response.json({ error: "origin not allowed" }, { status: 403 })
   const base = faucetUrl()
+  const params = new URL(req.url).searchParams
+  if (params.has("chains")) return Response.json({ chains: base ? faucetChains() : [] }, { headers: NO_STORE })
   if (!base) return Response.json({ error: "no faucet on this network" }, { status: 404, headers: NO_STORE })
   const wallet = await sessionWallet()
   if (!wallet) return Response.json({ error: "sign in first" }, { status: 401, headers: NO_STORE })
-  const chain = new URL(req.url).searchParams.get("chain") ?? ""
-  if (!CHAINS.has(chain)) return Response.json({ error: "unknown chain" }, { status: 400, headers: NO_STORE })
+  const chain = params.get("chain") ?? ""
+  if (!faucetChains().includes(chain)) return Response.json({ error: "unknown chain" }, { status: 400, headers: NO_STORE })
   try {
     return await relay(await fetch(`${base}/v1/grant?${new URLSearchParams({ chain, wallet })}`))
   } catch {

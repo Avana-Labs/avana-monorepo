@@ -118,20 +118,11 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
   )
   const walletBalanceUsd = sumWalletValueUsd(walletRows)
 
-  const productNetValueUsd = aggregateNetValueUsd(balances ?? [], priceFor)
-
   const clientMetrics = useMemo(() => {
-    if (!hasMounted || !walletId) return { netApyPct: null as number | null, netAccruedInterestUsd: 0 }
+    if (!hasMounted || !walletId) return { netApyPct: null as number | null, positionEquityUsd: 0 }
 
     const legs: Array<{ equityUsd: number; netApyPct: number }> = []
-    // Interest each product has earned (+) or owes (−) since its positions opened. The
-    // productBalances aggregate values every position at its PRINCIPAL basis (seed USD, or
-    // amount × live price for repriced legs) and never folds in the accrued yield/cost, so the
-    // headline sat below the tabs by exactly this net carry — Lend "Interest Earned" minus Borrow
-    // "Interest Owed". These are the same figures the tabs already
-    // compute from each position's openedAt; crediting them on read (never a stored rate, matching
-    // every other dashboard metric) makes Net Value reflect earnings instead of frozen principal.
-    let netAccruedInterestUsd = 0
+    let positionEquityUsd = 0
 
     try {
       const lendTab = buildPortfolioLendData(walletId, lendSession.state)
@@ -139,7 +130,7 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
       if (lendMetrics.totalSuppliedUsd > 0) {
         legs.push({ equityUsd: lendMetrics.totalSuppliedUsd, netApyPct: lendMetrics.netApyPct })
       }
-      netAccruedInterestUsd += lendMetrics.interestEarnedUsd
+      positionEquityUsd += lendMetrics.totalSuppliedUsd
     } catch {
       // Session may not be hydrated yet.
     }
@@ -150,22 +141,20 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
         if (borrow.netValueUsd > 0) {
           legs.push({ equityUsd: borrow.netValueUsd, netApyPct: borrow.netApyPct })
         }
-        // Accrued debt interest is a cost — it grows what the wallet owes, so it reduces net value.
-        netAccruedInterestUsd -= borrow.interestOwedUsd
+        positionEquityUsd += borrow.netValueUsd
       }
     } catch {
       // ignore
     }
 
-    return { netApyPct: blendEquityWeightedNetApyPct(legs), netAccruedInterestUsd }
+    return { netApyPct: blendEquityWeightedNetApyPct(legs), positionEquityUsd }
   }, [borrowSession.state, hasMounted, lendSession.state, walletId])
 
   return {
     walletBalanceUsd,
-    // Live-priced productBalances aggregate (principal basis) PLUS the net interest accrued across
-    // products, so the headline reflects earned yield rather than frozen principal. The aggregate
-    // never carries that interest, so there is no double-count with the credit-engine net.
-    netValueUsd: productNetValueUsd + clientMetrics.netAccruedInterestUsd,
+    // Wallet holdings exclude pledged and deposited assets. The current on-chain position
+    // balances already include accrued interest, so include each product's equity once.
+    netValueUsd: walletBalanceUsd + clientMetrics.positionEquityUsd,
     netApyPct: resolveDashboardNetApyPct(clientMetrics.netApyPct, undefined),
   }
 }

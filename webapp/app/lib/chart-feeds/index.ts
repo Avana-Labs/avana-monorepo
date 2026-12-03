@@ -21,8 +21,11 @@ function deltaTone(pct: number): "positive" | "negative" {
 }
 
 function formatConvexPointLabel(value: string, range: ChartRangeOption): string {
-  const date = new Date(`${value}T00:00:00Z`)
+  const date = new Date(value.includes("T") ? value : `${value}T00:00:00Z`)
   if (Number.isNaN(date.getTime())) return value
+  if (range === "1D" && value.includes("T")) {
+    return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(date)
+  }
   if (range === "1Y" || range === "All") {
     // Full year ("Sep 2026"), never "Sep 26" — a 2-digit year reads as a day-of-month
     // next to the shorter ranges' "Sep 16" labels.
@@ -75,12 +78,13 @@ export function getAssetHeroFeed(_assetId: string): ChartFeed {
 export function buildHeroFeedFromConvexSeries(
   points: ReadonlyArray<{ t: string; v: number }>,
   valueFormat: ChartValueFormat,
+  intradayPoints?: ReadonlyArray<{ t: string; v: number }>,
 ): ChartFeed | null {
   if (!points || points.length === 0) return null
   const sorted = [...points].sort((a, b) => a.t.localeCompare(b.t))
   const toChartPoints = (slice: ReadonlyArray<{ t: string; v: number }>, range: ChartRangeOption): ChartPoint[] =>
     slice.map((p) => ({
-      time: Date.parse(`${p.t}T00:00:00Z`),
+      time: Date.parse(p.t.includes("T") ? p.t : `${p.t}T00:00:00Z`),
       value: p.v,
       label: formatConvexPointLabel(p.t, range),
     }))
@@ -88,7 +92,7 @@ export function buildHeroFeedFromConvexSeries(
   const last = sorted[sorted.length - 1]?.v ?? 0
   const first = sorted[0]?.v ?? last
   const rangeData: ChartRangeData = {
-    "1D": toChartPoints(lastN(2), "1D"),
+    "1D": toChartPoints(intradayPoints ?? lastN(2), "1D"),
     "1W": toChartPoints(lastN(7), "1W"),
     "1M": toChartPoints(lastN(30), "1M"),
     "3M": toChartPoints(lastN(90), "3M"),

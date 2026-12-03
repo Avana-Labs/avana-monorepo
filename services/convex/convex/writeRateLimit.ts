@@ -16,7 +16,7 @@ import { codedError } from "./codedError"
 import { RateLimiter } from "@convex-dev/rate-limiter"
 import { components } from "./_generated/api"
 import type { MutationCtx } from "./_generated/server"
-import { requireWallet } from "./walletAuth"
+import { requireWalletSession } from "./walletAuth"
 
 const writeRateLimiter = new RateLimiter(components.rateLimiter, {
   perIdentityWrite: { kind: "token bucket", rate: 300, period: 60_000, capacity: 300 },
@@ -39,10 +39,10 @@ export async function consumeWriteBudget(ctx: MutationCtx, key: string): Promise
   }
 }
 
-/** `requireWallet` + a per-wallet write throttle. Use in place of `requireWallet` in
+/** `requireWalletSession` + a per-wallet write throttle. Use in place of `requireWalletSession` in
  *  wallet-scoped mutations that persist state but have no throttle of their own. */
 export async function requireWalletForWrite(ctx: MutationCtx, requestedWallet: string): Promise<string> {
-  const wallet = await requireWallet(ctx, requestedWallet)
+  const wallet = await requireWalletSession(ctx, requestedWallet)
   await consumeWriteBudget(ctx, `wallet:${wallet}`)
   return wallet
 }

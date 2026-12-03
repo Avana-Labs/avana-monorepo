@@ -1,7 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
-import { CHAIN_KEYS, defaultChainKey, type ChainKey } from "@/app/lib/chains"
+import { enabledChainKeys, defaultChainKey, type ChainKey } from "@/app/lib/chains"
 
 /**
  * The chain picked in the Network preference (header Preferences, mobile menu): the chain actions run on and the
@@ -15,19 +15,20 @@ let current: ChainKey | null = null
 function stored(): ChainKey | null {
   try {
     const value = window.localStorage.getItem(STORAGE_KEY)
-    return CHAIN_KEYS.find((key) => key === value) ?? null
+    return enabledChainKeys().find((key) => key === value) ?? null
   } catch {
     return null
   }
 }
 
 export function activeChainKey(): ChainKey {
-  if (current) return current
+  if (current && enabledChainKeys().includes(current)) return current
   current = (typeof window !== "undefined" ? stored() : null) ?? defaultChainKey()
   return current
 }
 
 export function setActiveChainKey(key: ChainKey) {
+  if (!enabledChainKeys().includes(key)) return
   current = key
   try {
     window.localStorage.setItem(STORAGE_KEY, key)

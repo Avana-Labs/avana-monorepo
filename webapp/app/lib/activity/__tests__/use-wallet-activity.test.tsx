@@ -15,6 +15,7 @@ vi.mock("convex/react", () => ({
   usePaginatedQuery: () => paginated.current,
   useQuery: () => [{ chainId: 1 }, { chainId: 8453 }],
   useAction: () => older,
+  useConvexAuth: () => ({ isAuthenticated: true }),
 }))
 
 import { useWalletActivity } from "../use-wallet-activity"

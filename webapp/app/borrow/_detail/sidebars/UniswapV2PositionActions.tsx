@@ -1,0 +1,113 @@
+"use client"
+
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useQuery } from "convex/react"
+import { encodeFunctionData, formatUnits, parseAbi, parseUnits, type Address } from "viem"
+import { api } from "@/convex/_generated/api"
+import { Button } from "@/components/ui/button"
+import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
+import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
+import { refreshWalletBalances, useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
+import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
+
+const wrapperAbi = parseAbi([
+  "function POSITIONS() view returns (address)",
+  "function positions(uint256) view returns (address pair, uint256 lpAmount)",
+  "function wrap(address pair, uint256 amount, address to) returns (uint256 tokenId)",
+  "function unwrap(uint256 tokenId, uint256 amount, address to)",
+])
+const lpAbi = parseAbi([
+  "function balanceOf(address) view returns (uint256)",
+  "function approve(address, uint256) returns (bool)",
+])
+
+export function UniswapV2PositionActions({ marketId, wallet }: { marketId: string; wallet: string }) {
+  const markets = useQuery(api.collateralMarkets.list, {})
+  const market = markets?.find((row) => row.slug === marketId && row.active)
+  const nfts = useWalletLpPositions(wallet)?.filter((row) => row.venue === "uniswap-v2" && row.market?.poolSlug === marketId) ?? []
+  const [amount, setAmount] = useState("")
+  const [tokenId, selectTokenId] = useState("")
+  const [status, setStatus] = useState("")
+  const [busy, setBusy] = useState(false)
+  const pending = useRef(false)
+  const isV2Market = market && "lpVault" in market && market.integrationKind === "uniswap-v2"
+  const walletGate = useOptionalWalletGate()
+  const activateWallet = walletGate?.activate
+  useEffect(() => {
+    if (isV2Market) activateWallet?.()
+  }, [activateWallet, isV2Market])
+  if (!isV2Market) return null
+
+  async function submit(event: FormEvent, action: "wrap" | "unwrap") {
+    event.preventDefault()
+    if (!market || !("lpVault" in market) || market.integrationKind !== "uniswap-v2" || pending.current) return
+    pending.current = true
+    setBusy(true)
+    setStatus("")
+    try {
+      const [client, signer] = await Promise.all([
+        chainPublicClient(market.chainId), connectedBorrowWallet(market.chainId),
+      ])
+      if (!client || signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error("Connect your wallet on this market's network.")
+      const owner = signer.account
+      const pair = `0x${market.pool.slice(-40)}` as Address
+      const wrapper = await client.readContract({ address: market.lpVault as Address, abi: wrapperAbi, functionName: "POSITIONS" })
+      const send = async (to: Address, data: `0x${string}`) => {
+        const hash = await signer.sendTransaction({ to, data })
+        if ((await client.waitForTransactionReceipt({ hash })).status !== "success") throw new Error("The transaction reverted.")
+      }
+      if (action === "wrap") {
+        if (!/^\d+(\.\d{1,18})?$/.test(amount.trim())) throw new Error("Enter an LP token amount with up to 18 decimal places.")
+        const units = parseUnits(amount.trim(), 18)
+        const balance = await client.readContract({ address: pair, abi: lpAbi, functionName: "balanceOf", args: [owner] })
+        if (units <= 0n || units > balance) throw new Error(`Enter an amount up to ${formatUnits(balance, 18)} LP tokens.`)
+        await send(pair, encodeFunctionData({ abi: lpAbi, functionName: "approve", args: [wrapper, units] }))
+        await send(wrapper, encodeFunctionData({ abi: wrapperAbi, functionName: "wrap", args: [pair, units, owner] }))
+        setAmount("")
+        setStatus("LP tokens wrapped. Select the new position when pledging collateral.")
+      } else {
+        const position = nfts.find((row) => row.tokenId.toString() === tokenId)
+        if (!position) throw new Error("Select a released position.")
+        const [positionPair, units] = await client.readContract({ address: wrapper, abi: wrapperAbi, functionName: "positions", args: [position.tokenId] })
+        if (positionPair.toLowerCase() !== pair.toLowerCase() || units === 0n) throw new Error("This position has no LP tokens for the market.")
+        await send(wrapper, encodeFunctionData({ abi: wrapperAbi, functionName: "unwrap", args: [position.tokenId, units, owner] }))
+        selectTokenId("")
+        setStatus("LP tokens returned to your wallet.")
+      }
+      requestBorrowPositionsRefresh()
+      refreshWalletBalances()
+    } catch (error) {
+      setStatus(error instanceof Error && !("shortMessage" in error) ? error.message : "The action could not be completed. Check your wallet and try again.")
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="mb-8 space-y-4 rounded-2xl border border-border p-4" aria-label="Uniswap v2 LP tokens">
+      <h2 className="text-lg">Uniswap v2 LP tokens</h2>
+      <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => void submit(event, "wrap")}>
+        <label className="space-y-1 text-sm">
+          <span className="block">LP token amount</span>
+          <input className="rounded-lg border border-border bg-background p-2" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} />
+        </label>
+        <Button type="submit" disabled={busy || (walletGate && !walletGate.active) || !amount}>Wrap LP tokens</Button>
+      </form>
+      {nfts.length ? (
+        <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => void submit(event, "unwrap")}>
+          <label className="space-y-1 text-sm">
+            <span className="block">Unpledged position</span>
+            <select className="rounded-lg border border-border bg-background p-2" value={tokenId} onChange={(event) => selectTokenId(event.target.value)} disabled={busy}>
+              <option value="">Choose a position</option>
+              {nfts.map((row) => <option key={row.tokenId.toString()} value={row.tokenId.toString()}>Position #{row.tokenId.toString()}</option>)}
+            </select>
+          </label>
+          <Button type="submit" disabled={busy || (walletGate && !walletGate.active) || !tokenId}>Unwrap LP tokens</Button>
+        </form>
+      ) : null}
+      {status ? <p role="status" className="text-sm">{status}</p> : null}
+    </section>
+  )
+}

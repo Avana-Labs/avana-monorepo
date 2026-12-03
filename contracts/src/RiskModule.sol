@@ -106,19 +106,25 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         if (p.ltvBps == 0 || p.ltvBps >= _BPS) revert InvalidLtv(p.ltvBps);
         int24[4] memory b = _bands(p, sc.kind);
 
-        fullRange = _nextMarketId;
-        customRange = fullRange + 1;
-        _nextMarketId = fullRange + 2;
-        ILPVault(LP_VAULT).listMarket(fullRange, p.pool, b[0], b[1]);
+        // Full range does not drift. A re-listing adds a Custom range market and leaves the route on the old one until
+        // that market is activated, so pledges are not pointed at an inactive id.
+        fullRange = _poolMarkets[p.pool].fullRange;
+        bool first = fullRange == 0;
+        if (first) {
+            fullRange = _nextMarketId++;
+            ILPVault(LP_VAULT).listMarket(fullRange, p.pool, b[0], b[1]);
+        }
+        customRange = _nextMarketId++;
         ILPVault(LP_VAULT).listMarket(customRange, p.pool, b[2], b[3]);
-
-        ListingPrice memory px = _listingPrice(p, sc.priceSpoke, fullRange);
+        ListingPrice memory px = _listingPrice(p, sc.priceSpoke, customRange);
         int24 tick = ClTickMath.getTickAtSqrtPrice(px.sqrtPriceX96);
         if (tick < b[2] || tick >= b[3]) revert PriceOutsideBand(tick, b[2], b[3]);
-
-        _listMarket(fullRange, MarketKind.FullRange, b[0], b[1], p, px);
+        if (first) {
+            _listMarket(fullRange, MarketKind.FullRange, b[0], b[1], p, px);
+            // A first listing has no positions yet; a re-listing keeps this pointer until `activateMarket`.
+            _poolMarkets[p.pool] = PoolMarkets({fullRange: fullRange, customRange: customRange});
+        }
         _listMarket(customRange, MarketKind.CustomRange, b[2], b[3], p, px);
-        _poolMarkets[p.pool] = PoolMarkets({fullRange: fullRange, customRange: customRange});
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
         emit PoolListed(p.pool, p.spoke, fullRange, customRange, p.listingTick, p.ltvBps);
@@ -145,6 +151,9 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         m.lpOracle = lpOracle;
         m.reserveId = reserveId;
         m.active = true;
+        PoolMarkets storage pm = _poolMarkets[m.pool];
+        if (m.kind == MarketKind.FullRange) pm.fullRange = marketId;
+        else if (marketId > pm.customRange) pm.customRange = marketId;
         emit MarketActivated(marketId, vaultToken, reserveId, lpOracle);
     }
 
@@ -163,6 +172,8 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
             firstLossReserve == address(0) || (recorded != address(0) && recorded != firstLossReserve)
                 || IFirstLossReserve(firstLossReserve).ASSET() != r.underlying
                 || IFirstLossReserve(firstLossReserve).HUB() != r.hub
+                || IFirstLossReserve(firstLossReserve).FIRST_LOSS_LAYER() != address(0)
+                || !IFirstLossReserve(firstLossReserve).isAllowedSpoke(spoke)
         ) revert InvalidFirstLossReserve(firstLossReserve);
         address[] storage spokes = _coverageSpokes[r.hub][r.underlying];
         if (_indexOf(spokes, spoke) != type(uint256).max) revert DebtReserveExists(spoke, reserveId);
@@ -187,6 +198,8 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         spokes[i] = spokes[spokes.length - 1];
         spokes.pop();
         delete _debtReserves[spoke][reserveId];
+        // The pair can take a new reserve once nothing here still draws on the old one.
+        if (spokes.length == 0) delete _firstLossReserveOf[d.hub][d.asset];
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
         emit DebtReserveRemoved(spoke, reserveId);
@@ -210,7 +223,10 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         uint256 shareBps,
         address recipient
     ) external override restricted {
-        if (shareBps > MAX_FEE_SHARE_BPS || recipient == address(0)) revert InvalidFee(shareBps, recipient);
+        // A zero recipient is the off switch, and only with a zero share: a share with nowhere to pay it is refused.
+        if (shareBps > MAX_FEE_SHARE_BPS || (recipient == address(0) && shareBps != 0)) {
+            revert InvalidFee(shareBps, recipient);
+        }
         // At most 5,000.
         // forge-lint: disable-next-line(unsafe-typecast)
         _feeShareBps = uint16(shareBps);
@@ -255,8 +271,21 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         DebtReserve memory d = _debtReserves[spoke][reserveId];
         if (d.hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
         if (_keepers.length == 0) revert NoActiveKeeper();
+        if (!IFirstLossReserve(d.firstLossReserve).isAllowedSpoke(spoke)) {
+            revert SpokeNotCovered(spoke, d.firstLossReserve);
+        }
         (, uint256 required, uint256 funded) = _coverage(d.hub, d.asset);
         if (required > funded) revert CoverageBelowRatio(d.hub, d.asset, required, funded);
+    }
+
+    /// @inheritdoc IRiskModule
+    function checkCollateralConfig(
+        uint256 marketId
+    ) external view override {
+        Market memory m = _markets[marketId];
+        if (!m.active) revert ActivationCheckFailed(marketId, "inactive");
+        SpokeConfig storage config = _spokes[m.spoke];
+        AaveConfigLogic.checkCollateralConfig(marketId, m, config.hub, config.priceSpoke);
     }
 
     /// @inheritdoc IRiskModule
@@ -388,12 +417,14 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         ListPoolParams calldata p,
         SpokeKind kind
     ) internal view returns (int24[4] memory b) {
-        if (p.tickSpacing <= 0) revert InvalidTickSpacing(p.tickSpacing);
+        // The pool's own spacing. A proposal that names another one would build a band real full-range NFTs miss.
+        int24 spacing = ILPVault(LP_VAULT).tickSpacing(p.pool);
+        if (spacing <= 0 || p.tickSpacing != spacing) revert InvalidTickSpacing(p.tickSpacing);
         Width memory w = p.width;
         if (w.below == 0 && w.above == 0) w = _widths[kind];
         _checkWidth(w);
-        (b[0], b[1]) = BandMath.fullRange(p.tickSpacing);
-        (b[2], b[3]) = BandMath.customRange(p.listingTick, w, p.tickSpacing);
+        (b[0], b[1]) = BandMath.fullRange(spacing);
+        (b[2], b[3]) = BandMath.customRange(p.listingTick, w, spacing);
     }
 
     /// @dev Aave's listing price of the pool's tokens (the LPVault's market) from the price Spoke's reserves.
@@ -415,12 +446,12 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         address hub,
         address asset
     ) internal view returns (uint256 drawCapSum, uint256 required, uint256 funded) {
-        address[] storage spokes = _coverageSpokes[hub][asset];
-        if (spokes.length == 0) return (0, 0, 0);
-        uint256 assetId = IAaveV4Hub(hub).getAssetId(asset);
-        (drawCapSum, required) = AaveConfigLogic.coverage(hub, assetId, asset, spokes, _coverageRatioBps);
         address flr = _firstLossReserveOf[hub][asset];
-        funded = flr == address(0) ? 0 : IFirstLossReserve(flr).fundedBalance();
+        if (flr == address(0) || _coverageSpokes[hub][asset].length == 0) return (0, 0, 0);
+        uint256 assetId = IAaveV4Hub(hub).getAssetId(asset);
+        (drawCapSum, required) = AaveConfigLogic.coverage(hub, assetId, asset, flr, _coverageRatioBps);
+        // An inactive layer still owns Hub shares, but the Hub refuses to use them to eliminate deficits.
+        if (IAaveV4Hub(hub).getSpokeConfig(assetId, flr).active) funded = IFirstLossReserve(flr).fundedBalance();
     }
 
     function _setWidth(

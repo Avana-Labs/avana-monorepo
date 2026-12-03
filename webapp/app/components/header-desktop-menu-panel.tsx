@@ -6,6 +6,12 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { OVERLAY_SCRIM_CLASS } from "@/app/components/card-surface-tokens"
 import type { DesktopMenuId } from "@/app/components/header-desktop-menu-data"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { fetchSearchIndex } from "@/app/lib/search/search-index-client"
+import type { SearchIndex } from "@/app/lib/search/search-index-server"
+import { categorizeMarket, type MarketCategory } from "@/app/lib/markets/category"
+import { tokenDisplayName } from "@/app/lib/markets/token-names"
+import { formatBorrowPairLabel } from "@/app/lib/borrow-market-rows"
+import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 
 interface PanelRow {
   /** Symbol used for the (primary) token icon. */
@@ -40,17 +46,48 @@ interface PanelConfig {
   columns: PanelColumn[]
 }
 
-// The columns list markets from services/convex once the header can read them; until then the
-// panel shows its intro and the link to the product page only.
-function lendColumns(): PanelColumn[] {
-  return []
+const LEND_CATEGORIES = ["forex", "btc", "smart", "eth", "utility"] as const
+const LEND_TITLES: Record<MarketCategory, string> = {
+  forex: "Stablecoins", btc: "Bitcoin Based", smart: "Other Assets", eth: "Ethereum-Based", utility: "Utility Based",
 }
 
-function borrowColumns(): PanelColumn[] {
-  return []
+function lendColumns(markets: SearchIndex["lendMarkets"]): PanelColumn[] {
+  const byCategory = Map.groupBy(markets, ({ asset }) => categorizeMarket(asset.symbol))
+  return LEND_CATEGORIES.flatMap((category) => {
+    const group = byCategory.get(category)
+    if (!group?.length) return []
+    const bySymbol = Map.groupBy(group, ({ asset }) => asset.symbol)
+    const rows = [...bySymbol.values()].map((listings) => {
+      const best = listings.reduce((a, b) => (a.totalSuppliedUsd ?? 0) >= (b.totalSuppliedUsd ?? 0) ? a : b)
+      const { symbol, name } = best.asset
+      return {
+        symbol, name: name === symbol ? tokenDisplayName(symbol) : name,
+        metric: `${(best.totalApy * 100).toFixed(2)}%`,
+        href: `/lend/markets/${encodeURIComponent(best.marketId)}`,
+      }
+    }).slice(0, 3)
+    return [{ title: LEND_TITLES[category], viewAllHref: `/lend?category=${category}#markets`, rows }]
+  }).slice(0, 3)
 }
 
-function usePanelConfig(menuId: DesktopMenuId): PanelConfig | null {
+function borrowColumns(pools: SearchIndex["pools"]): PanelColumn[] {
+  const byDex = Map.groupBy(pools, (pool) => pool.dexLabel || pool.venue)
+  return [...byDex].slice(0, 3).map(([title, markets]) => {
+    const seen = new Set<string>()
+    const rows = [...markets].sort((a, b) => b.tvlUsd - a.tvlUsd).flatMap((pool) => {
+      const label = formatBorrowPairLabel(pool)
+      if (seen.has(label)) return []
+      seen.add(label)
+      return [{
+        symbol: pool.visuals[0].symbol, symbol2: pool.visuals[1].symbol, label,
+        metric: `${((pool.aprMin + pool.aprMax) / 2).toFixed(2)}%`, href: borrowMarketDetailPath(pool.id),
+      }]
+    }).slice(0, 3)
+    return { title, viewAllHref: `/borrow?q=${encodeURIComponent(title)}#markets`, rows }
+  })
+}
+
+function usePanelConfig(menuId: DesktopMenuId, index: SearchIndex | null): PanelConfig | null {
   const { t } = useTranslation()
   if (menuId === "lend") {
     return {
@@ -58,7 +95,7 @@ function usePanelConfig(menuId: DesktopMenuId): PanelConfig | null {
       browseHref: "/lend",
       browseLabel: t("Browse Lend Page"),
       metricLabel: t("APY"),
-      columns: lendColumns(),
+      columns: lendColumns(index?.lendMarkets ?? []),
     }
   }
   if (menuId === "borrow") {
@@ -69,7 +106,7 @@ function usePanelConfig(menuId: DesktopMenuId): PanelConfig | null {
       browseHref: "/borrow",
       browseLabel: t("Browse Borrow Page"),
       metricLabel: t("APR"),
-      columns: borrowColumns(),
+      columns: borrowColumns(index?.pools ?? []),
     }
   }
   return null
@@ -96,8 +133,20 @@ export default function HeaderDesktopMenuPanel({
 }: HeaderDesktopMenuPanelProps) {
   const { t } = useTranslation()
   const panelRef = useRef<HTMLDivElement>(null)
-  const config = usePanelConfig(menuId)
+  const [index, setIndex] = useState<SearchIndex | null>(null)
+  const [loading, setLoading] = useState(true)
+  const config = usePanelConfig(menuId, index)
   const [isShown, setIsShown] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void fetchSearchIndex(controller.signal).then((result) => {
+      if (controller.signal.aborted) return
+      setIndex(result)
+      setLoading(false)
+    })
+    return () => controller.abort()
+  }, [])
 
   // Double requestAnimationFrame gate: mount in the closed state, then flip to shown so the
   // browser has a real starting frame to transition from (otherwise it snaps open). Runs only on
@@ -176,6 +225,9 @@ export default function HeaderDesktopMenuPanel({
 
               {/* Market columns */}
               <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+                {config.columns.length === 0 ? (
+                  <p role="status" className="text-sm text-muted-foreground">{loading ? t("Loading…") : t("Market data unavailable")}</p>
+                ) : null}
                 {config.columns.map((column, columnIndex) => (
                   <div key={column.title} className="space-y-1.5">
                     <div className={`flex items-baseline justify-between pb-0.5 ${itemClass}`} style={itemDelay(120)}>

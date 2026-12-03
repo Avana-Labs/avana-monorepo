@@ -106,6 +106,18 @@ contract LPVaultUniswapV4IntegrationTest is UniswapV4WorldFixture, AmmParityChec
         assertEq(vault.getMarket(NATIVE_MARKET).token0, address(weth));
     }
 
+    /// @notice Bug hunted: native ETH against WETH, a valid hookless v4 pool. The vault reads native ETH as WETH, so
+    /// both legs would be one balance: amounts counted twice and the increase batch unwrapping the WETH leg it settles.
+    function test_registerPool_refusesNativeEthAgainstWeth() public {
+        PoolKey memory ethWeth = _key(address(0), address(weth), 500, 10);
+        _initPool(ethWeth, 1e8, 1e8, 18, 18);
+        UniswapV4PoolKey memory k = _v4Key(ethWeth);
+        vm.expectRevert(
+            abi.encodeWithSelector(IUniswapV4Integration.UnsupportedPool.selector, keccak256(abi.encode(k)))
+        );
+        vault.registerPool(k);
+    }
+
     /// @notice Bug hunted: a vault built on a missing PositionManager, or on one whose PoolManager or WETH is not a
     /// contract. Every position read goes to the PoolManager's storage and the native leg wraps into WETH, so such a
     /// vault reads zeros (no position, no fees) instead of failing at deployment.

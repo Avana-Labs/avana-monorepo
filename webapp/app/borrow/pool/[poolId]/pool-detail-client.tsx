@@ -14,6 +14,9 @@ import {
 } from "@/app/borrow/_detail/lib/governance-parameters"
 import { PoolHero, PoolHeroIdentity, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
+import { useIncreasePositions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
+import { PledgedLiquidityIncrease } from "@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/transaction-history"
@@ -34,6 +37,9 @@ const PoolAnalyticsStack = dynamic(() => import("./pool-analytics-stack").then((
   ssr: false,
   loading: () => <DeferredDetailPlaceholder />,
 })
+const UniswapV2PositionActions = dynamic(
+  () => import("@/app/borrow/_detail/sidebars/UniswapV2PositionActions").then((mod) => mod.UniswapV2PositionActions),
+)
 
 type Props = {
   detail: PoolDetail
@@ -49,6 +55,8 @@ type Props = {
 export function PoolDetailClient({ detail }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = useAvanaIdentity()
+  const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
+  const canIncrease = Boolean(authedWallet && pledgedPositions.length)
   const session = useBorrowSessionContext()
   const about = withEngineLiquidationThreshold(withGovernanceParameterView(detail.about, detail.protocolParameters))
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
@@ -82,6 +90,9 @@ export function PoolDetailClient({ detail }: Props) {
 
               <div className="min-w-0 lg:col-start-1 lg:row-start-2">
                 <PoolHero detail={detail} hideIdentity className="mb-12" />
+                {authedWallet ? (
+                  <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} />
+                ) : null}
 
                 <AboutNewsSection
                   about={about}
@@ -124,7 +135,7 @@ export function PoolDetailClient({ detail }: Props) {
         </div>
       </main>
 
-      <MobileDetailActionBar className="grid grid-cols-2 gap-3">
+      <MobileDetailActionBar className={`grid gap-3 ${canIncrease ? "grid-cols-3" : "grid-cols-2"}`}>
         <Link
           href={actionPagePath("borrow", "supply", { market: detail.id, return: `/borrow/markets/${detail.id}` })}
           className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
@@ -139,6 +150,25 @@ export function PoolDetailClient({ detail }: Props) {
           <ActionIcon label="Claim" />
           {t("Claim")}
         </Link>
+        {authedWallet && canIncrease ? (
+          <Dialog key={`${authedWallet}:${detail.id}`}>
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                className={secondaryCtaClass({ size: "compact", className: "font-normal" })}
+              >
+                {t("Increase")}
+              </button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{t("Increase liquidity")}</DialogTitle>
+                <DialogDescription>{detail.hero.name}</DialogDescription>
+              </DialogHeader>
+              <PledgedLiquidityIncrease wallet={authedWallet} marketId={detail.id} positions={pledgedPositions} />
+            </DialogContent>
+          </Dialog>
+        ) : null}
       </MobileDetailActionBar>
     </div>
   )

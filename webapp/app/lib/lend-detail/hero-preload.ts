@@ -24,10 +24,10 @@ export async function preloadLendHero(
   if (!hasConvexUrl()) return { preloads: null, feeds: {} }
   try {
     const supply = await preloadQuery(api.markets.getLendHeroSeries, { slug, metric: "supply", range: "ALL" })
-    const points = preloadedQueryResult(supply)?.points ?? []
+    const series = preloadedQueryResult(supply)
     return {
       preloads: { supply },
-      feeds: { heroFeed: buildHeroFeedFromConvexSeries(points, "usdCompact") ?? undefined },
+      feeds: { heroFeed: buildHeroFeedFromConvexSeries(series?.points ?? [], "usdCompact", series?.intradayPoints) ?? undefined },
     }
   } catch {
     return { preloads: null, feeds: {} }

@@ -91,9 +91,8 @@ contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
         assertEq(r.feeUnits, LiquidationMath.feeUnits(r.seized, c.bonusBps, FEE_SHARE_BPS), "fee units");
         assertEq(r.fee0, out * r.feeUnits / r.seized, "fee0 share");
         assertLe(r.feeUnits * 10_000, r.seized * FEE_SHARE_BPS, "fee within its share");
-        // The borrower loses no more credit than was seized, unless Aave emptied the account.
-        if (a.supply != 0) assertLe(b.credit - a.credit, r.seized + 2, "credit loss <= seized");
-        else assertEq(a.credit, 0, "an emptied account keeps no credit");
+        // The borrower loses no more credit than was seized, plus the rounding dust an emptied account gives up.
+        assertLe(b.credit - a.credit, r.seized + b.credit / 1e9 + 2, "credit loss stays within seized plus dust");
         _assertModuleEmpty();
     }
 

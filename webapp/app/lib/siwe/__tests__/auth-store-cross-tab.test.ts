@@ -5,6 +5,7 @@ import {
   getSiweSession,
   getSiweToken,
   setSiweSession,
+  signOutSiwe,
   subscribeSiwe,
 } from "@/app/lib/siwe/auth-store"
 
@@ -36,6 +37,18 @@ describe("SIWE memory-only auth store", () => {
     vi.restoreAllMocks()
   })
   afterEach(() => clearSiweToken())
+
+  it("keeps the local session when logout fails and clears it after successful revocation", async () => {
+    setSiweSession(WALLET)
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    await expect(signOutSiwe(true)).resolves.toBe(false)
+    expect(getSiweSession()).toEqual({ wallet: WALLET })
+    await expect(signOutSiwe(true)).resolves.toBe(true)
+    expect(fetchMock).toHaveBeenCalledWith("/api/siwe/logout-all", { method: "POST" })
+    expect(getSiweSession()).toBeNull()
+  })
 
   it("never persists the Convex bearer token", async () => {
     setSiweSession(WALLET)

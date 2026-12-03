@@ -45,6 +45,7 @@ fs_permissions = [
   { access = "read", path = "../deployments" },
   { access = "read-write", path = "./deployments-local" },
   { access = "read", path = "./script/deploy/config" },
+  { access = "read", path = "../node_modules/@uniswap/v2-core/build/UniswapV2Factory.json" },
   # 03_DeployAvana deploys the operator FlashLiquidator from the liquidator package's build.
   { access = "read", path = "../packages/liquidator/out" },
 ]
@@ -56,9 +57,8 @@ additional_compiler_profiles = [
   { name = "clvault", optimizer = true, via_ir = false, optimizer_runs = 200 },
 ]
 compilation_restrictions = [
-  # The RiskModule inlines the tick, floor-credit and listing-price math; at 10,000 runs it is 25.7 kB, past EIP-170,
-  # at 200 runs 22.5 kB. Its calls are governance listings and views, where the extra gas does not matter.
-  { paths = "src/RiskModule.sol", via_ir = false, optimizer_runs = 200 },
+  # Use the smaller via-IR profile for the RiskModule's inlined listing and live Aave configuration checks.
+  { paths = "src/RiskModule.sol", via_ir = true, optimizer_runs = 200 },
 ]
 
 [profile.default.fuzz]

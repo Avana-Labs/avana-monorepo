@@ -9,13 +9,15 @@ import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-syste
 import { cn } from "@/lib/utils"
 import { useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
+import { PledgedLiquidityIncrease } from "./PledgedLiquidityIncrease"
 
 type Props = {
   detail: PoolDetail
   className?: string
 }
 
-type SidebarTab = "pledge" | "remove" | "claim"
+type SidebarTab = "pledge" | "remove" | "claim" | "increase"
 
 const POOL_TAB_ITEMS = [
   { id: "pledge", label: "Pledge" },
@@ -43,9 +45,22 @@ export function PoolBorrowActions({ detail, className }: Props) {
   )
 }
 
+export function useIncreasePositions(detail: PoolDetail) {
+  const session = useBorrowSessionContext()
+  const { authedWallet } = useSiweAuth()
+  const pledgedPositions = authedWallet
+    ? (session.state.accounts[authedWallet]?.collateralPositions ?? []).filter((position) => position.marketId === detail.id && position.positionKey)
+    : []
+  return { authedWallet, pledgedPositions }
+}
+
 function PoolActionRail({ detail, className, embedActions = false }: Props & { embedActions?: boolean }) {
   const [tab, setTab] = React.useState<SidebarTab>("pledge")
   const session = useBorrowSessionContext()
+  const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
+  const tabs: readonly { id: SidebarTab; label: string }[] = pledgedPositions.length
+    ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }]
+    : POOL_TAB_ITEMS
   const closeHref = `/borrow/markets/${detail.id}`
 
   const pool = React.useMemo(
@@ -59,7 +74,7 @@ function PoolActionRail({ detail, className, embedActions = false }: Props & { e
 
   return (
     <div className={cn("flex w-full flex-col", className)}>
-      <DetailActionTabs items={POOL_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Pool actions" />
+      <DetailActionTabs items={tabs} value={tab} onChange={setTab} ariaLabel="Pool actions" />
 
       <div className="mt-3">
         {tab === "pledge" ? (
@@ -84,6 +99,9 @@ function PoolActionRail({ detail, className, embedActions = false }: Props & { e
           ) : (
             <ActionPageLaunchCta product="borrow" kind="claim" market={pool.id} returnTo={closeHref} />
           )
+        ) : null}
+        {tab === "increase" && authedWallet && pledgedPositions.length ? (
+          <PledgedLiquidityIncrease key={`${authedWallet}:${pool.id}`} wallet={authedWallet} marketId={pool.id} positions={pledgedPositions} />
         ) : null}
       </div>
     </div>

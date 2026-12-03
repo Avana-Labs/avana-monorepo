@@ -144,14 +144,14 @@ describe("a Hub a later release step deploys", () => {
 });
 
 describe("assets a pool can borrow", () => {
-  it("lists every borrowable debt reserve of the market's Spoke with its rate and its Hub's liquidity", async () => {
+  it("lists every borrowable debt reserve with its rate and the Spoke's available credit", async () => {
     const w = worldOf(await read(fixtureHubsChain.start));
     const rows = readPoolBorrowables(w, "ethereum-market-1");
-    // Hub A USDC 7,000,000, Hub B USDC 4,000,000, Hub A USDT 3,000,000 of liquidity; no speed window frees up later.
+    // The Hubs have enough idle liquidity for these credit lines. Each Spoke can draw only its own remaining capacity.
     expect(rows.map((r) => [r.symbol, r.availableNow, r.moreFrom]).sort()).toEqual([
-      ["USDC", 4_000_000, null],
-      ["USDC", 7_000_000, null],
-      ["USDT", 3_000_000, null],
+      ["USDC", 1_000_000, null],
+      ["USDC", 500_000, null],
+      ["USDT", 1_000_000, null],
     ]);
     expect(rows.every((r) => r.borrowAprPct > 0)).toBe(true);
   });

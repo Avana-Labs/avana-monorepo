@@ -72,6 +72,16 @@ export function RiskSection({ detail }: Props) {
           </div>
         </div>
 
+        {risk.metrics.length > 0 ? (
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+            {risk.metrics.map((metric) => (
+              <div key={metric.id} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t(metric.label)}</dt>
+                <dd className="mt-0.5 text-sm tabular-nums">{metric.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         <div>
           <ul className="space-y-2">
             {risk.breakdown.map((item) => {

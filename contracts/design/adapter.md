@@ -25,7 +25,6 @@
 | Aave checks the health factor on every `withdraw` and `borrow` | The adapter needs no health logic of its own. It withdraws the supply above the account's remaining credit, and Aave refuses the call if the account would be unhealthy, which reverts the NFT release in the same call. |
 | The vault token moves only between the Hub and a registered address | The adapter registers itself as the token's only valid proxy, mints to itself and supplies in the same call. Vault tokens never sit in a user's account, so no account can move them. |
 | A user must not lose a $10,000 NFT because a narrower one next to it was liquidated, and a liquidator must know exactly which NFTs back which debt | One account per market isolates each market's collateral and debt (objections considered below). |
-| Plan limits: the AaveAdapter and RiskModule together at most 1,500 code lines | The adapter is 286 code lines (interface 69, contract 198, storage 4, proxy 15). With the RiskModule's 726 the policy part is 1,012. `allowWithdraw` (repay with collateral) brings the adapter to 356 and the policy part to 1,082. |
 | Every market a user can pick is a decision the user can get wrong | The rule is fixed and the NFT's ticks decide it; the app explains it with Uniswap's own words. |
 
 Two details follow from the table:

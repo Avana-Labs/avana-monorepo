@@ -21,6 +21,9 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present"
   },
+  "devDependencies": {
+    "@uniswap/v2-core": "1.0.1"
+  },
   "overrides": {
     "@graphql-tools/utils": "12.1.0",
     "vite": "8.3.8",

@@ -9,7 +9,7 @@ import { v } from "convex/values";
 import { codedError } from "./codedError";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
-import { getAuthedWallet } from "./walletAuth";
+import { getSessionWallet } from "./walletAuth";
 
 /** The starting equity the reference grant gives each wallet (USD). */
 export const STARTER_EQUITY_USD = 1_000_000;
@@ -37,7 +37,7 @@ export const DEFAULT_CONFIG = {
   basket: DEFAULT_BASKET,
   seedVersion: SEED_VERSION,
   tweetTemplate:
-    "I'm practicing DeFi risk-free on Avana — borrowing against LP, lending, and looping positions with $1M of test funds.",
+    "I'm practicing lending and borrowing against AMM LP positions with test tokens on Avana.",
   xHandle: "AvanaFinance",
   resourcesLinks: [
     { label: "Read the docs", href: "/docs" },
@@ -60,7 +60,7 @@ export function deriveTier(wallet: string, min: number, max: number): { tier: nu
 
 /** The signed-in wallet, which must be the one the call names. */
 async function requireWallet(ctx: QueryCtx | MutationCtx, wallet: string): Promise<string> {
-  const authed = await getAuthedWallet(ctx);
+  const authed = await getSessionWallet(ctx);
   if (!authed || authed !== wallet.toLowerCase()) throw codedError("UNAUTHENTICATED: connect this wallet and sign in to continue.");
   return authed;
 }
@@ -196,16 +196,19 @@ export const beginClaim = mutation({
   },
 });
 
-/** The last step, once the faucet funded the wallet: takes a seat and marks the wallet done, or waitlists it. */
+/** Takes a seat after funding, or completes onboarding with the wallet's existing funds. */
 export const claim = mutation({
-  args: { wallet: v.string() },
+  args: { wallet: v.string(), useExistingFunds: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const wallet = await requireWallet(ctx, args.wallet);
     const profile = await requireProfile(ctx, wallet, "claiming");
     if (profile.onboardingStep === "done") return { status: "done" as const, allocatedUsd: profile.allocatedUsd ?? 0 };
     if (profile.onboardingStep === "waitlisted") return { status: "waitlisted" as const, allocatedUsd: 0 };
 
-    const allocatedUsd = STARTER_EQUITY_USD;
+    if (args.useExistingFunds && !["eligible", "xConfirmed", "xPending", "claimPending"].includes(profile.onboardingStep ?? "")) {
+      throw new Error("Complete wallet setup first.");
+    }
+    const allocatedUsd = args.useExistingFunds ? 0 : STARTER_EQUITY_USD;
     const counts = await economyCounts(ctx);
     if (counts.status !== "open" || counts.userCount >= DEFAULT_ECONOMY.userCap || counts.totalGrantedUsd + allocatedUsd > DEFAULT_ECONOMY.totalGrantedUsdCap) {
       await ctx.db.patch(profile._id, { onboardingStep: "waitlisted" });

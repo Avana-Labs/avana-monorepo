@@ -35,6 +35,7 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
+import { AccountPositionsLoading } from "./_rewards-components/account-sections-shared"
 
 const WALLET_TOKENS_LAYOUT = tableColumnLayout(
   [
@@ -61,6 +62,7 @@ import {
 } from "@/app/lib/swap-system"
 import type { UserAssetBalance } from "@/app/lib/swap-system"
 import {
+  refreshWalletBalances,
   useConvexClaimBasis,
   useConvexProductWalletBalances,
   useConvexWalletOnboardingSummary,
@@ -443,6 +445,8 @@ export function DashboardWalletTab({ walletId, balances }: { walletId: string; b
         : walletPnl.pnlUsd < 0
           ? "down"
           : "neutral"
+
+  if (walletId && effectiveBalances === undefined) return <AccountPositionsLoading onRetry={refreshWalletBalances} />
 
   return (
     <section id="dashboard-wallet" className={detailSectionStackClass} aria-label={t("Wallet balances")}>

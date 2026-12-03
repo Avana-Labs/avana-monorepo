@@ -346,6 +346,7 @@
               },
               "kind": {
                 "enum": [
+                  "uniswap-v2",
                   "uniswap-v3",
                   "slipstream",
                   "uniswap-v4"
@@ -738,6 +739,7 @@
             "enum": [
               "aave-v4",
               "aave-v3",
+              "uniswap-v2",
               "uniswap-v3",
               "uniswap-v4",
               "slipstream",

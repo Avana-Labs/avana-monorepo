@@ -124,6 +124,8 @@ export type BorrowAssetRecord = {
     priceUsd6: bigint
     priceChange24hWad: bigint
     availableLiquidityUsd6: bigint
+    hubAssetKey?: string
+    hubLiquidityUsd6?: bigint
     totalBorrowedUsd6: bigint
     totalDebtSharesUsd6: bigint
   }
@@ -139,6 +141,7 @@ export type BorrowAssetRecord = {
 
 export type UserCollateralPosition = {
   id: string
+  positionKey?: `0x${string}`
   marketId: string
   collateralShares: bigint
   principalTokenAmount: bigint
@@ -147,6 +150,10 @@ export type UserCollateralPosition = {
 
 export type UserDebtPosition = {
   id: string
+  /** Health factor of the isolated account on Aave, in WAD. */
+  accountHealthFactorWad?: bigint
+  /** Indexed cost basis reconciled to on-chain shares. Null means the basis is unavailable. */
+  outstandingInterestUsd6?: bigint | null
   assetId: string
   baseAssetId: string
   spokeId: BorrowSpokeId
@@ -172,6 +179,7 @@ export type UserDebtPosition = {
 
 export type UserRewardPosition = {
   id: string
+  positionKey?: `0x${string}`
   marketId: string
   claimableUsd6: bigint
   earnedUsd6: bigint

@@ -100,6 +100,7 @@ export async function sendActionBatch(
   wallet: BatchWallet,
   count: (reason: "no_atomic_batch" | "fee_reverts") => void = (reason) =>
     trackEvent("fee_free_action", { action, reason }),
+  onSubmitted?: (hash: Hex, kind: FeeAction | "approve") => void,
 ): Promise<SentBatch> {
   if (batch.feeDropped === "simulation") count("fee_reverts")
   if (await wallet.supportsAtomicBatch()) {
@@ -109,6 +110,10 @@ export async function sendActionBatch(
   const actionCalls = batch.fee ? batch.calls.filter((_, index) => index !== batch.fee!.index) : batch.calls
   if (batch.fee) count("no_atomic_batch")
   const hashes: Hex[] = []
-  for (const call of actionCalls) hashes.push(await wallet.sendTransaction(call))
+  for (const call of actionCalls) {
+    const hash = await wallet.sendTransaction(call)
+    hashes.push(hash)
+    onSubmitted?.(hash, call.data?.startsWith("0x095ea7b3") ? "approve" : action)
+  }
   return { kind: "transactions", hashes, feeIncluded: false }
 }

@@ -22,4 +22,5 @@ ponder.on("AaveAdapter:Pledged", async ({ event, context }) => {
   await context.db.update(schema.position, key).set({ wallet: event.args.wallet });
 });
 
-logOnly("AaveAdapter", ["LiquidityAdded", "Withdrawn", "WithdrawAllowed", "Borrowed", "Repaid"]);
+// Sync supplies credit that is already recorded on the position. Keep the event without changing LP custody or credit.
+logOnly("AaveAdapter", ["LiquidityAdded", "Withdrawn", "WithdrawAllowed", "Borrowed", "Repaid", "SupplySynced"]);

@@ -77,8 +77,7 @@ type DetailWithContent = {
 
 type DetailContentOverlayOptions = {
   /**
-   * When services/convex has no content for the page, clear the base About/FAQs/history
-   * instead of keeping generic copy.
+   * When Convex has no listing content, clear About and history. General FAQs still apply.
    */
   clearWhenMissing?: boolean
 }
@@ -102,7 +101,6 @@ export function applyDetailContentOverlay<T extends DetailWithContent>(
           ? { ...detail.about.governanceParameters, changelog: [] }
           : detail.about.governanceParameters,
       },
-      faqs: [],
     } as T
   }
   const changelog = content.changelog
@@ -120,6 +118,6 @@ export function applyDetailContentOverlay<T extends DetailWithContent>(
           ? { parameters: detail.about.governanceParameters?.parameters ?? [], changelog: [...changelog] }
           : detail.about.governanceParameters,
     },
-    faqs: [...content.faqs],
+    faqs: content.faqs.length > 0 ? [...content.faqs] : detail.faqs,
   } as T
 }

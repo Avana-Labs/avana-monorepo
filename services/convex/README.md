@@ -11,7 +11,7 @@ The backend the web app reads. This folder is one Convex project (`@avana/convex
 | `convex/frontendFee.ts` | Fee rules and the fee + gas total shown before signing |
 | `convex/ingest/` | Export pull, series pull, pool history, current-value sampler, the mutations that apply them |
 | `convex/listing/` | Listing metadata: fetch, hash check, store |
-| `convex/wallet/`, `kept.ts` | A wallet's accounts and last samples; its older activity on request (`wallet/history:older`: a signed `/export/v1/history` page, checked and returned unstored, 20 requests a minute per wallet, "unavailable" while the indexer reindexes); typed stubs of kept features (rewards, referrals, swap quotes, the in-app assistant) |
+| `convex/wallet/`, `kept.ts` | A wallet's accounts and last samples; older activity for the signed-in wallet (`wallet/history:older`: a signed `/export/v1/history` page, checked and returned unstored, 20 requests a minute per wallet, "unavailable" while the indexer reindexes); typed stubs of kept features (rewards, referrals, swap quotes, the in-app assistant) |
 | `convex/lib/` | Pure functions the tests run offline: page numbers, charts, fees, metadata, event decoding; `exportClient.ts` configures the export client of `@avana/export` (signing and page checks) |
 | `convex/auth.config.ts`, `walletAuth.ts`, `rateLimits.ts`, `writeRateLimit.ts`, `codedError.ts` | The web app's SIWE→JWT issuer (only the per-wallet features below use it; protocol queries stay public), the wallet guard, the SIWE route rate limiter and coded errors |
 | `convex/wallet/profiles.ts`, `support.ts`, `fx.ts`, `tokenPrices.ts` | Per-wallet display preferences, Support Center requests, FX rates (open.er-api.com, hourly) and DefiLlama prices of tokens outside the protocol (display only; protocol values use `prices.ts`) |
@@ -180,7 +180,7 @@ The web app's server opens a session after it verifies a SIWE signature (`siweSe
 
 ## Wallet activity
 
-`wallet.live.accounts` reads the wallet's accounts at the head over Convex's RPC: each market's account from its integration's `AaveAdapter.accountOf` (one per wallet and market), then the market Spoke's `getUserAccountData` and each debt reserve's `getUserTotalDebt`, unstored and rate limited per wallet, for clients that cannot read the chain themselves.
+`wallet.live.accounts` reads the signed-in wallet's accounts at the head over Convex's RPC: each market's account from its integration's `AaveAdapter.accountOf` (one per wallet and market), then the market Spoke's `getUserAccountData` and each debt reserve's `getUserTotalDebt`. Live reads allow 30 requests per minute per wallet and history allows 20. `wallet.backfill.run` requires the same wallet session and has a separate budget of one run per minute. These three actions check the authenticated wallet before charging its budget.
 
 `wallet.activity.listForWallet` pages through the wallet's logs of the last 30 days (`ingestedLogs.by_wallet`, exact cursor) as dashboard rows, each with the page it belongs to and an explorer link; `wallet/history:older` serves anything older, and with `rows` also returns that page as dashboard rows: decoded as the import decodes logs, without the events Convex still holds, dated by their block's time (read from Convex's RPC by block hash once and kept in `blockTimestamps`) and with the token amount but no USD value. `deployments.explorers` returns each chain's explorer for links the app builds itself.
 

@@ -47,7 +47,7 @@ const manifestProps: Record<string, Schema> = {
     integrations: arr(
       obj({
         integrationId: { type: "integer", minimum: 1 },
-        kind: { enum: ["uniswap-v3", "slipstream", "uniswap-v4"] },
+        kind: { enum: ["uniswap-v2", "uniswap-v3", "slipstream", "uniswap-v4"] },
         lpVault: ref("immutable"),
         riskModule: ref("immutable"),
         liquidationModule: ref("immutable"),
@@ -79,7 +79,7 @@ const manifestProps: Record<string, Schema> = {
   external: arr(
     obj({
       name: { type: "string" },
-      group: { enum: ["aave-v4", "aave-v3", "uniswap-v3", "uniswap-v4", "slipstream", "token", "feed", "safe"] },
+      group: { enum: ["aave-v4", "aave-v3", "uniswap-v2", "uniswap-v3", "uniswap-v4", "slipstream", "token", "feed", "safe"] },
       address,
       codeHash: hash,
       implementation: nullable(address),

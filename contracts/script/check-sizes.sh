@@ -33,7 +33,7 @@ if [ "${1:-}" = "--base" ]; then
 fi
 
 OUT_DIR="${CHECK_SIZES_OUT:-out}"
-MARGINS="${CHECK_SIZES_MARGINS:-security/size-margins.json}"
+MARGINS="${CHECK_SIZES_MARGINS:-../.github/security/size-margins.json}"
 REPORT="${CHECK_SIZES_REPORT:-out-security/sizes.json}"
 mkdir -p "$(dirname "$REPORT")"
 if [ -n "${CHECK_SIZES_CONFIG:-}" ]; then

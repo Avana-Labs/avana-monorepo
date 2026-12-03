@@ -20,7 +20,7 @@ import { ProductionTransactionAdapter } from "@/app/lib/borrow-system/production
 import { executeBorrowOnChain, pledgePositionKey } from "@/app/lib/borrow-system/chain-execution"
 import { previewBorrowOnChain } from "@/app/lib/borrow-system/chain-preview"
 import { connectedBorrowWallet, viemBorrowChain } from "@/app/lib/borrow-system/chain-execution-viem"
-import { chainBorrowRefs, pledgeableLps, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
+import { chainBorrowRefs, pledgeableLps, rememberConfirmedPledge, requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { ProductionBorrowReadAdapter } from "@/app/lib/borrow-system/production-read-adapter"
 import {
   selectBorrowableAssets,
@@ -49,6 +49,7 @@ export function useBorrowSession({
   const [transactionHistory] = useState<TransactionHistoryItem[]>([])
   const [transactionReceipts] = useState<SyntheticTransactionReceipt[]>([])
   const [isPending, setIsPending] = useState(false)
+  const [loadedPositionsWallet, setLoadedPositionsWallet] = useState<string | null>(null)
 
   // A wallet switch starts from an empty account; the markets are kept.
   useEffect(() => {
@@ -60,6 +61,7 @@ export function useBorrowSession({
   }, [walletId])
 
   const reset = useCallback(() => {
+    setLoadedPositionsWallet(null)
     setState((current) => ({ ...emptyBorrowSystemState(walletId), markets: current.markets, assets: current.assets }))
   }, [walletId])
 
@@ -68,9 +70,21 @@ export function useBorrowSession({
     setState((prev) => mergeConvexMarketSnapshots(prev, snapshots))
   }, [])
 
+  const hydrateWalletLpBalances = useCallback((id: string, walletLpBalancesUsd6: Record<string, bigint>) => {
+    setState((prev) => {
+      const account = prev.accounts[id]
+      if (!account) return prev
+      const previous = account.walletLpBalancesUsd6
+      const keys = Object.keys(walletLpBalancesUsd6)
+      if (keys.length === Object.keys(previous).length && keys.every((key) => walletLpBalancesUsd6[key] === previous[key])) return prev
+      return { ...prev, accounts: { ...prev.accounts, [id]: { ...account, walletLpBalancesUsd6 } } }
+    })
+  }, [])
+
   /** Replace the wallet's collateral and debt positions with what the chain reports. Markets are untouched. */
   const hydrateAccountPositions = useCallback(
     (positionsWalletId: string, positions: ChainBorrowPositions) => {
+      setLoadedPositionsWallet(positionsWalletId)
       setState((prev) => {
         const account = prev.accounts[positionsWalletId] ?? emptyBorrowSystemState(positionsWalletId).accounts[positionsWalletId]!
         return {
@@ -114,7 +128,10 @@ export function useBorrowSession({
               chain: viemBorrowChain,
               wallet: connectedBorrowWallet,
               state: () => stateRef.current,
-              onConfirmed: requestBorrowPositionsRefresh,
+              onConfirmed: (pledgedMarket, wallet) => {
+                if (pledgedMarket && wallet) rememberConfirmedPledge(wallet, pledgedMarket)
+                requestBorrowPositionsRefresh()
+              },
             },
             intent,
           ),
@@ -182,7 +199,9 @@ export function useBorrowSession({
       executeTransaction,
       reset,
       hydrateMarketData,
+      hydrateWalletLpBalances,
       hydrateAccountPositions,
+      positionsLoaded: Boolean(injectedReadAdapter) || loadedPositionsWallet === walletId,
     }),
     [
       state,
@@ -205,7 +224,10 @@ export function useBorrowSession({
       executeTransaction,
       reset,
       hydrateMarketData,
+      hydrateWalletLpBalances,
       hydrateAccountPositions,
+      injectedReadAdapter,
+      loadedPositionsWallet,
     ],
   )
 }

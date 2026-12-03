@@ -7,10 +7,12 @@ import {AccountProxy} from "./AccountProxy.sol";
 import {IAaveV4Spoke} from "./dependencies/aave/IAaveV4Spoke.sol";
 import {IAaveAdapter} from "./interfaces/IAaveAdapter.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
+import {ILiquidationModule} from "./interfaces/ILiquidationModule.sol";
 import {IRiskModule} from "./interfaces/IRiskModule.sol";
 import {IVaultToken} from "./interfaces/IVaultToken.sol";
 import {IWithdrawReceiver} from "./interfaces/IWithdrawReceiver.sol";
 import {AaveAdapterStorage} from "./libraries/AaveAdapterStorage.sol";
+import {AaveConfigLogic} from "./libraries/AaveConfigLogic.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Multicall} from "@openzeppelin/contracts/utils/Multicall.sol";
@@ -97,19 +99,21 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         uint256 amount1Min,
         address recipient
     ) external override nonReentrant returns (uint256 burned) {
-        if (recipient == address(0)) revert InvalidAddress(recipient);
+        if (recipient == address(0) || recipient == address(this)) revert InvalidAddress(recipient);
         (address wallet, address account, uint256 marketId) = _withdrawer(positionKey, liquidity);
+        uint256 removed;
         if (liquidity == 0 || liquidity >= ILPVault(LP_VAULT).getPosition(positionKey).liquidity) {
             liquidity = 0;
-            // The LPVault sends the NFT to the recipient; the released credit is read from the record before.
-            // forge-lint: disable-next-line(unused-return)
-            ILPVault(LP_VAULT).release(positionKey, recipient);
+            removed = ILPVault(LP_VAULT).release(positionKey, recipient);
         } else {
             // The LPVault pays the removed tokens to the recipient; the burn follows the remaining credit.
             // forge-lint: disable-next-line(unused-return)
-            ILPVault(LP_VAULT).removeLiquidity(positionKey, liquidity, amount0Min, amount1Min, recipient);
+            (removed,,) = ILPVault(LP_VAULT).removeLiquidity(positionKey, liquidity, amount0Min, amount1Min, recipient);
         }
-        burned = _trimSupply(IRiskModule(RISK_MODULE).getMarket(marketId), account, marketId);
+        IRiskModule.Market memory m = IRiskModule(RISK_MODULE).getMarket(marketId);
+        burned = _trimSupply(m, account, marketId);
+        AaveConfigLogic.checkBacking(LP_VAULT, marketId, m.vaultToken);
+        _liquidations(m.vaultToken).settleWithdrawal(account, marketId, removed, burned);
         // nonReentrant holds the lock across the calls before this event, so no reentrant call can reorder or forge it.
         // forge-lint: disable-next-line(reentrancy-events)
         emit Withdrawn(wallet, positionKey, recipient, liquidity, burned);
@@ -158,6 +162,7 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         address account = _existing(msg.sender, marketId);
         address spoke = IRiskModule(RISK_MODULE).getMarket(marketId).spoke;
         IRiskModule(RISK_MODULE).checkBorrow(spoke, reserveId);
+        IRiskModule(RISK_MODULE).checkCollateralConfig(marketId);
         // The drawn amount is what is forwarded; the drawn shares are Aave's own accounting.
         // forge-lint: disable-next-line(unused-return)
         (, uint256 drawn) = IAaveV4Spoke(spoke).borrow(reserveId, amount, account);
@@ -191,6 +196,34 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         // nonReentrant holds the lock across the calls before this event, so no reentrant call can reorder or forge it.
         // forge-lint: disable-next-line(reentrancy-events)
         emit Repaid(wallet, marketId, reserveId, repaid, msg.sender);
+    }
+
+    /// @inheritdoc IAaveAdapter
+    function syncSupply(
+        address wallet,
+        uint256 marketId
+    ) external override nonReentrant returns (uint256 minted) {
+        address account = _existing(wallet, marketId);
+        IRiskModule.Market memory m = IRiskModule(RISK_MODULE).getMarket(marketId);
+        IAaveV4Spoke spoke = IAaveV4Spoke(m.spoke);
+        if (spoke.getReserveConfig(m.reserveId).receiveSharesEnabled) revert ReceiveSharesEnabled(marketId);
+        ILiquidationModule liquidations = _liquidations(m.vaultToken);
+        uint256 entitlement = liquidations.remintEntitlement(account, marketId);
+        if (entitlement == 0) return 0;
+        uint256 credit = ILPVault(LP_VAULT).accountCredit(account, marketId);
+        uint256 supplied = spoke.getUserSuppliedAssets(m.reserveId, account);
+        if (credit <= supplied) return 0;
+        uint256 total = IERC20(m.vaultToken).totalSupply();
+        uint256 backed = ILPVault(LP_VAULT).getMarket(marketId).totalCredit;
+        uint256 room = backed > total ? backed - total : 0;
+        minted = credit - supplied;
+        if (minted > entitlement) minted = entitlement;
+        if (minted > room) minted = room;
+        if (minted == 0) return 0;
+        liquidations.consumeRemintEntitlement(account, marketId, minted);
+        _supply(m, account, minted);
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit SupplySynced(wallet, marketId, minted);
     }
 
     // ─── Views ───
@@ -319,6 +352,12 @@ contract AaveAdapter is IAaveAdapter, AaveAdapterStorage, ReentrancyGuardTransie
         // forge-lint: disable-next-line(unused-return)
         (, burned) = IAaveV4Spoke(m.spoke).withdraw(m.reserveId, supplied - remaining, account);
         IVaultToken(m.vaultToken).burn(address(this), burned);
+    }
+
+    function _liquidations(
+        address vaultToken
+    ) internal view returns (ILiquidationModule) {
+        return ILiquidationModule(IVaultToken(vaultToken).liquidationModule());
     }
 
     /// @dev The CREATE2 salt of a wallet's account in a market.

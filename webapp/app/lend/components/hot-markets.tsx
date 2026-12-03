@@ -23,23 +23,10 @@ type HoverState = {
 
 type FeaturedAsset = LendPageData["featuredAssets"][keyof LendPageData["featuredAssets"]]
 type FeaturedSnapshot = LendPageData["featuredSnapshots"][number]
-const TIME_LABELS = [
-  "12:00 AM",
-  "1:00 AM",
-  "2:00 AM",
-  "3:00 AM",
-  "4:00 AM",
-  "5:00 AM",
-  "6:00 AM",
-  "7:00 AM",
-  "8:00 AM",
-  "9:00 AM",
-  "10:00 AM",
-  "11:00 AM",
-]
 const GRAPH_WIDTH = 396
 const GRAPH_HEIGHT = 72
 const GRAPH_PADDING_Y = 8
+const POINT_TIME = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
 function parsePathPoints(path: string) {
   return Array.from(path.matchAll(/[ML]([\d.]+),([\d.]+)/g), (match) => ({
@@ -56,12 +43,12 @@ function normalizeGraphPath(path: string) {
 
   const minY = Math.min(...points.map((point) => point.y))
   const maxY = Math.max(...points.map((point) => point.y))
-  const rangeY = maxY - minY || 1
+  const rangeY = maxY - minY
   const innerHeight = GRAPH_HEIGHT - GRAPH_PADDING_Y * 2
 
   const normalized = points.map((point) => ({
     x: point.x,
-    y: GRAPH_PADDING_Y + ((point.y - minY) / rangeY) * innerHeight,
+    y: rangeY === 0 ? GRAPH_HEIGHT / 2 : GRAPH_PADDING_Y + ((point.y - minY) / rangeY) * innerHeight,
   }))
 
   const normalizedPath = normalized
@@ -94,28 +81,24 @@ export function AssetIcon({ asset }: { asset: FeaturedAsset }) {
 
 function HoverTooltip({ asset, pointIndex, left }: { asset: FeaturedAsset; pointIndex: number; left: number }) {
   const { t } = useTranslation()
-  const points = useMemo(() => parsePathPoints(asset.path ?? ""), [asset.path])
-  const point = points[pointIndex] ?? points[0]
-  // A market with no APY history yet has no line to point at.
-  if (!point) return null
-  const timeIndex = Math.round((pointIndex / Math.max(points.length - 1, 1)) * (TIME_LABELS.length - 1))
-  const deviation = ((60 - point.y) / 60) * 0.34
-  // The recorded APY at that point when the card has a series.
-  const value = asset.values?.[pointIndex] ?? Math.max(0, asset.apy + deviation)
+  const value = asset.values?.[pointIndex]
+  const timestamp = asset.timestamps?.[pointIndex]
+  if (value === undefined) return null
 
   return (
     <div
       className="pointer-events-none absolute top-[10px] z-30 w-[168px] -translate-x-1/2 rounded-radius-sm border border-border bg-card/95 px-2.5 py-2 text-foreground shadow-md backdrop-blur-sm dark:border-white/15 dark:bg-[#1b1b1c]/95"
       style={{ left }}
     >
-      <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-muted-foreground">
-        <span>{t("Today")}</span>
-        <span>{TIME_LABELS[timeIndex]}</span>
-      </div>
-      <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-[10px] dark:border-white/10">
+      {timestamp !== undefined ? (
+        <div className="mb-2 border-b border-border pb-2 text-[10px] font-medium text-muted-foreground dark:border-white/10">
+          {POINT_TIME.format(timestamp * 1000)}
+        </div>
+      ) : null}
+      <div className="flex items-center justify-between text-[10px]">
         <span className="flex items-center gap-1.5 text-success">
           <span className="size-2 rounded-full bg-emerald-500 dark:bg-[#73dca9]" />
-          {t("Borrow APY")}
+          {t("Supply APY")}
         </span>
         <span className="font-medium text-foreground">{value.toFixed(2)}%</span>
       </div>
@@ -189,7 +172,6 @@ function FeaturedCard({
           <AssetIcon asset={asset} />
           <div className="min-w-0">
             <div className="truncate text-[15px] font-normal tracking-normal">{asset.displayName}</div>
-            <div className="mt-1 text-[13px] text-muted-foreground dark:text-white/48">{asset.eyebrow}</div>
           </div>
         </div>
         <div className="shrink-0 text-right">
@@ -202,7 +184,11 @@ function FeaturedCard({
         <HoverTooltip asset={asset} pointIndex={hover.pointIndex} left={hover.tooltipLeft} />
       ) : null}
 
-      <ReferenceGraph asset={asset} activePointIndex={isHovered ? hover.pointIndex : null} />
+      {asset.path ? (
+        <ReferenceGraph asset={asset} activePointIndex={isHovered ? hover.pointIndex : null} />
+      ) : (
+        <p className="absolute bottom-6 left-6 text-xs text-muted-foreground">APY history is still collecting</p>
+      )}
     </>
   )
 
@@ -222,6 +208,7 @@ function FeaturedCard({
       href={href}
       onMouseLeave={onLeave}
       onMouseMove={(event) => {
+        if (points.length < 2) return
         const bounds = event.currentTarget.getBoundingClientRect()
         const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width))
         const pointIndex = Math.round(ratio * (points.length - 1))

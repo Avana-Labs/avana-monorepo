@@ -185,7 +185,17 @@ export function buildHeroAreaGeometry(
     }
   })
   // Drop empty labels so a sparse/malformed feed still keeps readable ticks.
-  const labeledXAxisTicks = xAxisTicks.filter((tick) => tick.label.trim().length > 0)
+  const labeledXAxisTicks: XAxisTick[] = []
+  for (const tick of xAxisTicks) {
+    if (!tick.label.trim() || labeledXAxisTicks.some((previous) => previous.label === tick.label)) continue
+    const previous = labeledXAxisTicks.at(-1)
+    const labelSpace = previous ? Math.max(54, (previous.label.length + tick.label.length) * 3.25) : 0
+    if (previous && tick.x - previous.x < labelSpace) {
+      if (tick.anchor === "end") labeledXAxisTicks[labeledXAxisTicks.length - 1] = tick
+      continue
+    }
+    labeledXAxisTicks.push(tick)
+  }
   const linePath = monotoneLinePath(points)
   const areaPath = `${linePath} L ${points[points.length - 1].x} ${height - bottom} L ${points[0].x} ${height - bottom} Z`
   return { points, linePath, areaPath, axisTicks, xAxisTicks: labeledXAxisTicks, left, right, top, bottom, min, max }

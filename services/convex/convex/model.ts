@@ -7,7 +7,7 @@ import type { HubAssetRow, HubAssetSpokeRow, HubRow, MarketReserveDebtRow, Marke
 import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { combineSources, sumOver, type StoredPoint, type Values } from "./lib/charts.ts";
-import { hubLabel, marketKey } from "./lib/format.ts";
+import { hubLabel, marketKey, poolSeriesKey } from "./lib/format.ts";
 import { type PoolPricing, lpFeeAprPct } from "./lib/windows.ts";
 import { hubAssetKey, lendSnapshot, assetSnapshot, poolSnapshot } from "./lib/pages.ts";
 import type { MarketSnapshotRow, PageContent, PageScope, Visual } from "./lib/uiTypes.ts";
@@ -72,7 +72,12 @@ export async function loadWorld(ctx: QueryCtx): Promise<World> {
 
 /** A Hub's label: its listing content name, else the manifest's label, else its short address. */
 export function hubLabelOf(w: World, chainId: number, hub: string): string {
-  return contentOf(w, "hub", chainId, hub)?.name ?? hubLabel(w.hubsByKey.get(`${chainId}:${hub}`)?.label, hub);
+  const listed = contentOf(w, "hub", chainId, hub)?.name;
+  if (listed) return listed;
+  const label = hubLabel(w.hubsByKey.get(`${chainId}:${hub}`)?.label, hub);
+  if (label === "avanaEthereum") return "Avana Ethereum Hub";
+  if (label === "avanaBase") return "Avana Base Hub";
+  return /^(stable|correlated|volatile|growth|exotic)$/.test(label) ? label[0]!.toUpperCase() + label.slice(1) : label;
 }
 
 /**
@@ -102,13 +107,13 @@ export function sliceOf(w: World, r: SpokeReserveRow): (HubAssetSpokeRow & { upd
   return w.slices.find((s) => s.chainId === r.chainId && s.hub === r.hub && s.assetId === r.assetId && s.spoke === r.spoke);
 }
 
-/** USD prices and decimals of a market's two pool tokens; a token with no Hub asset takes the other's price. */
+/** USD prices and decimals of the two pool tokens, each from its own oracle. */
 export function poolPricing(w: World, m: MarketDoc): PoolPricing | null {
-  const assets = m.tokens.map((t) => priceAsset(w, m.chainId, t, m.hub));
-  const known = assets.find((a) => a !== undefined);
-  if (!known) return null;
-  const price = (i: number) => Number(BigInt((assets[i] ?? known).priceUsd8)) / 1e8;
-  return { decimals: [m.tokenDecimals[0] ?? 18, m.tokenDecimals[1] ?? 18], priceUsd: [price(0), price(1)] };
+  const price = (i: number) => Number(priceAsset(w, m.chainId, m.tokens[i]!, m.hub)?.priceUsd8 ?? m.tokenPricesUsd8?.[i] ?? 0) / 1e8;
+  const price0 = price(0);
+  const price1 = price(1);
+  if (price0 <= 0 || price1 <= 0) return null;
+  return { decimals: [m.tokenDecimals[0] ?? 18, m.tokenDecimals[1] ?? 18], priceUsd: [price0, price1] };
 }
 
 /** The pool's last swap state (price and active liquidity) from its buckets, or null before any swap. */
@@ -121,26 +126,22 @@ export function lastPoolState(buckets: ReadonlyMap<number, Values>): { sqrtPrice
 
 /** Pool volume and fees over the last 24 hourly buckets, valued at the Lend Spoke price of each token (`priceAsset`), and the market range's LP fee APR over them. */
 export async function pool24h(ctx: QueryCtx, w: World, m: MarketDoc, now: number): Promise<{ volumeUsd: number; feesUsd: number; lpFeeAprPct?: number }> {
-  const key = `${m.chainId}:${m.pool}`;
+  const key = poolSeriesKey(m);
   const from = Math.floor(now / 3_600) * 3_600 - 24 * 3_600;
   const rows = await ctx.db
     .query("series")
     .withIndex("by_scope", (q) => q.eq("scopeKind", "pool").eq("scopeKey", key).eq("resolution", "hour").gte("bucketStart", from))
     .collect();
   const buckets = combineSources("pool", rows as StoredPoint[]);
-  const priced = m.tokens.map((t, i) => ({ i, asset: priceAsset(w, m.chainId, t, m.hub) }));
-  const side = priced.find((p) => p.asset !== undefined);
-  if (!side?.asset) return { volumeUsd: 0, feesUsd: 0 };
-  const price = Number(BigInt(side.asset.priceUsd8)) / 1e8;
-  const scale = 10 ** side.asset.decimals;
-  const value = (metric: string) => (Number(sumOver(buckets, `${metric}${side.i}`, from, Number.MAX_SAFE_INTEGER)) / scale) * price;
-  // Fees are charged on the input side of each swap, so both tokens' fees count; the other side at the same price.
-  const otherFees = Number(sumOver(buckets, `fees${1 - side.i}`, from, Number.MAX_SAFE_INTEGER)) / 10 ** (m.tokenDecimals[1 - side.i] ?? side.asset.decimals);
   const pricing = poolPricing(w, m);
+  if (!pricing) return { volumeUsd: 0, feesUsd: 0 };
+  const volumeSide = priceAsset(w, m.chainId, m.tokens[0]!, m.hub) ? 0 : 1;
+  const value = (metric: string, i: 0 | 1) =>
+    Number(sumOver(buckets, `${metric}${i}`, from, Number.MAX_SAFE_INTEGER)) / 10 ** pricing.decimals[i] * pricing.priceUsd[i];
   const state = lastPoolState(buckets);
   const recent = [...buckets.entries()].filter(([t]) => t >= from).map(([, v]) => v);
-  const lpFeeAprPct = pricing && state ? lpFeeAprPct24h(recent, { sqrtPriceX96: state.sqrtPriceX96, tickLower: m.bandLower, tickUpper: m.bandUpper }, pricing) : undefined;
-  return { volumeUsd: value("volume"), feesUsd: value("fees") + otherFees * price, ...(lpFeeAprPct === undefined ? {} : { lpFeeAprPct }) };
+  const lpFeeAprPct = state ? lpFeeAprPct24h(recent, { sqrtPriceX96: state.sqrtPriceX96, tickLower: m.bandLower, tickUpper: m.bandUpper }, pricing) : undefined;
+  return { volumeUsd: value("volume", volumeSide), feesUsd: value("fees", 0) + value("fees", 1), ...(lpFeeAprPct === undefined ? {} : { lpFeeAprPct }) };
 }
 
 const lpFeeAprPct24h = (buckets: readonly Values[], current: { sqrtPriceX96: string; tickLower: number; tickUpper: number }, p: PoolPricing) => lpFeeAprPct(buckets, 1, current, p);
@@ -148,6 +149,20 @@ const lpFeeAprPct24h = (buckets: readonly Values[], current: { sqrtPriceX96: str
 /** A Spoke's name from its listing entry; none until the listing names it. */
 export function spokeNameOf(w: World, chainId: number, spoke: string): string | undefined {
   return contentOf(w, "spoke", chainId, spoke.toLowerCase())?.name?.trim() || undefined;
+}
+
+export function integrationLabel(kind: string | undefined): string | undefined {
+  switch (kind) {
+    case "uniswap-v2": return "Uniswap v2";
+    case "uniswap-v3": return "Uniswap v3";
+    case "uniswap-v4": return "Uniswap v4";
+    case "slipstream": return "Aerodrome Slipstream";
+  }
+}
+
+export async function marketVenue(ctx: QueryCtx, m: MarketDoc): Promise<string | undefined> {
+  const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", m.chainId)).unique();
+  return integrationLabel(deployment?.integrations?.find((i) => i.integrationId === m.integrationId)?.kind);
 }
 
 /**
@@ -164,13 +179,17 @@ export function pairVisuals(w: World, m: MarketDoc): Visual[] | undefined {
 }
 
 /** Every list row, one per Lend asset, CDP debt reserve and market. */
-export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: PageScope): Promise<MarketSnapshotRow[]> {
+export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: PageScope, slug?: string): Promise<MarketSnapshotRow[]> {
   const rows: MarketSnapshotRow[] = [];
   if (!only || only === "lend") {
-    for (const a of w.hubAssets) rows.push(lendSnapshot(a, contentOf(w, "lend", a.chainId, lendKey(a)), symbolOf(w, a.chainId, a.underlying), hubLabelOf(w, a.chainId, a.hub)));
+    for (const a of w.hubAssets) {
+      if (slug !== undefined && a.slug !== slug) continue;
+      rows.push(lendSnapshot(a, contentOf(w, "lend", a.chainId, lendKey(a)), symbolOf(w, a.chainId, a.underlying), hubLabelOf(w, a.chainId, a.hub)));
+    }
   }
   if (!only || only === "asset") {
     for (const r of w.reserves) {
+      if (slug !== undefined && r.slug !== slug) continue;
       const asset = w.assetsByKey.get(hubAssetKey(r));
       const slice = sliceOf(w, r);
       if (!asset || !slice) continue;
@@ -182,13 +201,23 @@ export async function snapshotRows(ctx: QueryCtx, w: World, now: number, only?: 
   if (!only || only === "pool") {
     // The last 24 h of each chain end at its own series clock when that runs ahead (`seriesNow`).
     const chainNow = new Map<number, number>();
+    const integrations = new Map<number, Doc<"deployments">["integrations"]>();
     for (const m of w.markets) {
+      if (slug !== undefined && m.slug !== slug) continue;
       if (!chainNow.has(m.chainId)) chainNow.set(m.chainId, Math.max(now, await seriesNow(ctx, m.chainId)));
+      if (!integrations.has(m.chainId)) {
+        const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", m.chainId)).unique();
+        integrations.set(m.chainId, deployment?.integrations);
+      }
       const debts = w.debts.filter((d) => d.chainId === m.chainId && d.integrationId === m.integrationId && d.marketId === m.marketId);
       const reserves = w.reserves.filter((r) => r.chainId === m.chainId);
-      const row = poolSnapshot(m, debts, reserves, w.assetsByKey, await pool24h(ctx, w, m, chainNow.get(m.chainId)!), contentOf(w, "pool", m.chainId, marketKey(m)), hubLabelOf(w, m.chainId, m.hub), pairVisuals(w, m));
-      const spokeName = spokeNameOf(w, m.chainId, m.spoke);
-      rows.push(spokeName ? { ...row, spokeName } : row);
+      const content = contentOf(w, "pool", m.chainId, marketKey(m));
+      const pair = m.tokens.map((token) => symbolOf(w, m.chainId, token)).join(" / ");
+      const row = poolSnapshot({ ...m, name: pair, symbol: pair }, debts, reserves, w.assetsByKey, await pool24h(ctx, w, m, chainNow.get(m.chainId)!), content, hubLabelOf(w, m.chainId, m.hub), pairVisuals(w, m), w.slices);
+      const venueLabel = row.venueLabel ?? integrationLabel(integrations.get(m.chainId)?.find((i) => i.integrationId === m.integrationId)?.kind);
+      const hub = hubLabelOf(w, m.chainId, m.hub);
+      const spokeName = spokeNameOf(w, m.chainId, m.spoke) ?? [venueLabel, hub].filter(Boolean).join(" · ");
+      rows.push({ ...row, ...(venueLabel ? { venueLabel } : {}), ...(spokeName ? { spokeName } : {}) });
     }
   }
   return rows;

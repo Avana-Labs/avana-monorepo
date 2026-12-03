@@ -29,6 +29,8 @@ const art = (name: string) => `${name}.sol:${name}`;
 /** The LPVault artifact each integration kind deploys (`03_DeployAvana._lpVaultCode`). */
 export function integrationArtifacts(kind: string): { lpVault: string } {
   switch (kind) {
+    case "uniswap-v2":
+      return { lpVault: art("UniswapV2Integration") };
     case "uniswap-v3":
       return { lpVault: art("UniswapV3Integration") };
     case "slipstream":
@@ -159,6 +161,10 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
       aaveAdapter: await imm(aaveAdapters[i], art("AaveAdapter")),
       flashloanRepay: await imm(flashloanRepays[i], art("FlashloanRepay")),
     });
+    if (kinds[i] === "uniswap-v2") {
+      const wrapperAbi = parseAbi(["function POSITIONS() view returns (address)"]);
+      await ext("UniswapV2Positions", "uniswap-v2", await read<Address>(getAddress(lpVaults[i]!), wrapperAbi, "POSITIONS"), false);
+    }
   }
   const integrationOfModule = new Map(integrations.map((x) => [x.liquidationModule.address.toLowerCase(), x.integrationId]));
   const flashLiquidators: FlashLiquidator[] = [];

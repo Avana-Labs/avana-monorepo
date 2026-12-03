@@ -11,16 +11,21 @@
  */
 
 import { codedError } from "./codedError"
+import type { UserIdentity } from "convex/server"
 import type { MutationCtx, QueryCtx } from "./_generated/server"
 
 type AnyCtx = Pick<QueryCtx | MutationCtx, "auth">
+type SessionCtx = Pick<QueryCtx | MutationCtx, "auth" | "db">
 
-export async function getAuthedWallet(ctx: AnyCtx): Promise<string | null> {
-  const identity = await ctx.auth.getUserIdentity()
+function identityWallet(identity: UserIdentity | null): string | null {
   if (!identity) return null
   if (identity.subject.startsWith("ask-guest:")) return null
-  const raw = (identity as unknown as { wallet?: string }).wallet ?? identity.subject
+  const raw = typeof identity.wallet === "string" ? identity.wallet : identity.subject
   return raw ? raw.toLowerCase() : null
+}
+
+export async function getAuthedWallet(ctx: AnyCtx): Promise<string | null> {
+  return identityWallet(await ctx.auth.getUserIdentity())
 }
 
 export async function getAuthSubject(ctx: AnyCtx): Promise<string | null> {
@@ -28,9 +33,9 @@ export async function getAuthSubject(ctx: AnyCtx): Promise<string | null> {
   return identity?.subject ?? null
 }
 
-/** Require an authenticated wallet equal to `requestedWallet`; throw otherwise. */
-export async function requireWallet(ctx: AnyCtx, requestedWallet: string): Promise<string> {
-  const authed = await getAuthedWallet(ctx)
+/** Require a current session for the requested wallet. */
+export async function requireWalletSession(ctx: SessionCtx, requestedWallet: string): Promise<string> {
+  const authed = await getSessionWallet(ctx)
   if (!authed) {
     throw codedError("UNAUTHENTICATED: connect a wallet and sign in.")
   }
@@ -40,19 +45,21 @@ export async function requireWallet(ctx: AnyCtx, requestedWallet: string): Promi
   return authed
 }
 
-/**
- * `requireWallet`, and when the Convex JWT carries a `sid` claim (the SHA-256 of the SIWE session's JWT ID, as
- * `siweSessions.open` stored it), that session must still be open: a logout or "sign out everywhere" ends access
- * before the short Convex JWT expires. A JWT without `sid` is checked by `requireWallet` alone.
- */
-export async function requireWalletSession(ctx: Pick<QueryCtx | MutationCtx, "auth" | "db">, requestedWallet: string): Promise<string> {
-  const wallet = await requireWallet(ctx, requestedWallet)
+/** Validate browser wallet sessions. Guest Ask AI identities and explicitly scoped development tokens have no SIWE row. */
+export async function getSessionIdentity(ctx: SessionCtx): Promise<UserIdentity | null> {
   const identity = await ctx.auth.getUserIdentity()
-  const sid = (identity as unknown as { sid?: unknown } | null)?.sid
-  if (sid === undefined) return wallet
+  const wallet = identityWallet(identity)
+  if (!identity || !wallet) return identity
+  const { sid, scope } = identity
+  // Unscoped identities are used by internal and Convex-test contexts. The SIWE issuer always sets a scope.
+  if (sid === undefined && (scope === undefined || scope === "wallet-dev")) return identity
   const row = typeof sid === "string" ? await ctx.db.query("siweSessions").withIndex("by_session", (q) => q.eq("sessionId", sid)).unique() : null
   if (!row || row.wallet !== wallet || row.revokedAt !== undefined || row.expiresAt <= Date.now()) {
     throw codedError("SESSION_ENDED: sign in again.")
   }
-  return wallet
+  return identity
+}
+
+export async function getSessionWallet(ctx: SessionCtx): Promise<string | null> {
+  return identityWallet(await getSessionIdentity(ctx))
 }

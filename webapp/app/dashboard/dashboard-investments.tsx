@@ -103,6 +103,7 @@ function EarnedCell({
   className?: string
 }) {
   if (!show) return <span className={className}>{MASK}</span>
+  if (token.interestKnown === false) return <span className={className}>—</span>
   const baseUsd = token.interestUsd ?? token.earnedUsd
   if (anchorMs === undefined) return <span className={className}>+{formatUsdExact(baseUsd)}</span>
   return (

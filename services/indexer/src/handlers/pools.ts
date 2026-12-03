@@ -7,8 +7,22 @@
 import { scopeKey } from "@avana/services-common";
 import { ponder } from "ponder:registry";
 import schema from "ponder:schema";
-import { burnValues, mintValues, swapValues } from "../lib/poolSeries.ts";
+import { burnValues, mintValues, swapValues, v2SwapValues, v2SyncValues } from "../lib/poolSeries.ts";
 import { writeObservation } from "../lib/seriesWrite.ts";
+
+ponder.on("AmmV2Pool:Swap", async ({ event, context }) => {
+  const chainId = context.chain.id;
+  const pool = event.log.address.toLowerCase() as `0x${string}`;
+  if (!await context.db.find(schema.ammPool, { chainId, pool })) return;
+  await writeObservation(context, { chainId, kind: "pool", key: scopeKey(chainId, pool), timestamp: Number(event.block.timestamp), blockNumber: event.block.number, values: v2SwapValues(event.args) });
+});
+
+ponder.on("AmmV2Pool:Sync", async ({ event, context }) => {
+  const chainId = context.chain.id;
+  const pool = event.log.address.toLowerCase() as `0x${string}`;
+  if (!await context.db.find(schema.ammPool, { chainId, pool })) return;
+  await writeObservation(context, { chainId, kind: "pool", key: scopeKey(chainId, pool), timestamp: Number(event.block.timestamp), blockNumber: event.block.number, values: v2SyncValues(event.args) });
+});
 
 ponder.on("AmmPool:Swap", async ({ event, context }) => {
   const chainId = context.chain.id;

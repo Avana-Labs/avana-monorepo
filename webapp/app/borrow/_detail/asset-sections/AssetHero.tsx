@@ -200,6 +200,7 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
         <MarketHeroChart
           feed={feed}
           defaultRange="1M"
+          showEmptyRanges
           hideIntradayRange
           gradientId={`assetHeroFill-${detail.id}`}
           height={310}

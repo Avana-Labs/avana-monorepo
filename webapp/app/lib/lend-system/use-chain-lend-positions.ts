@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef } from "react"
-import { useAction, useQuery } from "convex/react"
+import { useAction, useConvexAuth, useQuery } from "convex/react"
 import type { Address } from "viem"
 import { api } from "@/convex/_generated/api"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
@@ -11,8 +11,9 @@ import { useWalletActivity } from "@/app/lib/activity/use-wallet-activity"
 import { readChainLendPositions, type LendHubAsset } from "@/app/lib/lend-system/chain-lend-positions"
 import {
   lendPrincipal,
-  readFullHistory,
-  type HistoryRecordLike,
+  lendHistoryShares,
+  advanceLendBasis,
+  type LendBasisCursor,
   type OlderHistoryLike,
 } from "@/app/lib/lend-system/lend-principal"
 
@@ -34,23 +35,26 @@ export function requestLendPositionsRefresh() {
  * {@link LEND_POSITIONS_REFRESH_MS} while the tab is visible, when it becomes visible again, when the markets change and
  * on {@link requestLendPositionsRefresh}. A guest reads nothing.
  *
- * The principal comes from the wallet's whole history (`wallet.history.older` on every chain). It is read when the
- * wallet, its markets or its latest Lend activity change, and is used only when every page was read and the history
- * holds the wallet's latest indexed Lend events (the export can lag the chain head); otherwise the principal stays the
- * current supply.
+ * Lend principal reconciles finalized history with a resumable cursor and a separate accounting read budget.
  */
 export function useChainLendPositions(walletId: string) {
+  const { isAuthenticated } = useConvexAuth()
   const session = useLendSessionContext()
-  const { hydratePositions } = session
+  const { hydratePositions, state } = session
   const wallet = isAddress(walletId) ? walletId : undefined
   const hubAssets = useQuery(api.hubAssets.list, wallet ? {} : "skip") as readonly LendHubAsset[] | undefined
   const older = useAction(api.wallet.history.older) as unknown as (args: {
     chainId: number
     wallet: string
     before?: string
+    basis: true
   }) => Promise<OlderHistoryLike>
   const activity = useWalletActivity(walletId)
-  const principal = useRef<{ wallet: string; value: Record<string, number> | null } | null>(null)
+  const principal = useRef<{
+    wallet: string
+    value: { units: Record<string, number>; shares: ReadonlyMap<string, bigint> } | null
+  } | null>(null)
+  const basis = useRef<{ wallet: string; cursors: Map<number, LendBasisCursor> } | null>(null)
 
   // Stable keys, so the history is not read again on every Convex update.
   const marketsKey = useMemo(
@@ -67,49 +71,100 @@ export function useChainLendPositions(walletId: string) {
   )
 
   useEffect(() => {
-    if (!wallet || !hubAssets) return
+    if (!isAuthenticated || !wallet || !hubAssets) return
     let cancelled = false
+    let inFlight = false
     const chains = [...new Set(hubAssets.map((a) => a.chainId))]
-    void Promise.all(chains.map((chainId) => readFullHistory(older, chainId, wallet))).then((histories) => {
-      if (cancelled) return
-      let value: Record<string, number> | null = null
-      if (histories.every((h): h is HistoryRecordLike[] => h !== null)) {
-        const keys = new Set(histories.flat().map((r) => r.key))
-        const complete = latestLendKeys === "" || latestLendKeys.split(",").every((key) => keys.has(key))
-        if (complete) value = lendPrincipal(wallet, new Map(chains.map((c, i) => [c, histories[i]!])), hubAssets)
+    const previous = basis.current?.wallet === wallet ? basis.current.cursors : new Map<number, LendBasisCursor>()
+    const cursors = new Map(chains.map((chainId) => {
+      const prior = previous.get(chainId)
+      const cursor: LendBasisCursor = prior?.done
+        ? { records: new Map(prior.records), anchor: prior.head, done: false }
+        : { ...prior, records: new Map(prior?.records), done: false }
+      return [chainId, cursor]
+    }))
+    basis.current = { wallet, cursors }
+    principal.current = { wallet, value: null }
+    const tick = async () => {
+      if (cancelled || inFlight || [...cursors.values()].every((cursor) => cursor.done)) return
+      inFlight = true
+      try {
+        await Promise.allSettled([...cursors].map(([chainId, cursor]) => advanceLendBasis(older, chainId, wallet, cursor)))
+        if (cancelled || ![...cursors.values()].every((cursor) => cursor.done)) return
+        const history = new Map([...cursors].map(([chainId, cursor]) => [chainId, [...cursor.records.values()]]))
+        const keys = new Set([...history.values()].flatMap((records) => records.map((r) => r.key)))
+        if (!latestLendKeys || latestLendKeys.split(",").every((key) => keys.has(key))) {
+          principal.current = {
+            wallet,
+            value: { units: lendPrincipal(wallet, history, hubAssets), shares: lendHistoryShares(wallet, history) },
+          }
+        } else {
+          // The recent index and archive can catch up on different ticks. Resume from their shared head.
+          for (const cursor of cursors.values()) {
+            cursor.done = false
+            cursor.before = undefined
+            cursor.anchor = cursor.head
+          }
+        }
+      } catch {
+        // Keep earnings unavailable if the archive contains data we cannot reconcile.
+      } finally {
+        inFlight = false
       }
-      principal.current = { wallet, value }
-    })
+    }
+    void tick()
+    const stop = everyWhileVisible(() => void tick(), LEND_POSITIONS_REFRESH_MS)
     return () => {
       cancelled = true
+      stop()
     }
     // hubAssets is read through marketsKey: its markets, not its live numbers, decide the principal.
-  }, [wallet, marketsKey, latestLendKeys, older])
+  }, [wallet, marketsKey, latestLendKeys, older, isAuthenticated])
 
   // The latest Hub assets, read at each tick: a Convex update of their live numbers does not restart the timer or
   // trigger an extra chain read; a change of markets (marketsKey) does.
   const latestHubAssets = useRef(hubAssets)
   latestHubAssets.current = hubAssets
-  const loaded = hubAssets !== undefined
+  const loaded = hubAssets !== undefined && hubAssets.every((asset) =>
+    !chainPublicClient(asset.chainId) || state.markets[asset.slug] !== undefined,
+  )
 
   useEffect(() => {
     if (!wallet || !loaded) return
     let cancelled = false
     let inFlight = false
+    let refreshQueued = false
     const read = () => {
       const hubAssets = latestHubAssets.current
-      if (inFlight || !hubAssets) return
+      if (!hubAssets || cancelled) return
+      if (inFlight) {
+        refreshQueued = true
+        return
+      }
       inFlight = true
-      readChainLendPositions({ client: chainPublicClient, wallet, hubAssets })
+      readChainLendPositions({ client: chainPublicClient, wallet, hubAssets, withShares: true })
         .then((next) => {
-          const p = principal.current?.wallet === wallet ? principal.current.value : null
-          if (!cancelled) hydratePositions({ ...next, principal: p })
+          const basis = principal.current?.wallet === wallet ? principal.current.value : null
+          const p = basis && Object.fromEntries(hubAssets.flatMap((asset) => {
+            if (!(asset.slug in basis.units)) return []
+            const matches = asset.lendReserves.every(({ spoke, reserveId }) => {
+              const key = `${asset.chainId}:${spoke.toLowerCase()}:${reserveId}`
+              return next.shares?.[key] === (basis.shares.get(key) ?? 0n)
+            })
+            return matches ? [[asset.slug, basis.units[asset.slug]]] : []
+          }))
+          const complete = hubAssets.every((asset) => !chainPublicClient(asset.chainId) || asset.slug in next.supplied)
+          if (!cancelled) hydratePositions({ ...next, principal: p }, complete)
         })
         .catch(() => {
           // Unreadable now; the next read tries again.
         })
         .finally(() => {
           inFlight = false
+          if (refreshQueued) {
+            refreshQueued = false
+            read()
+          }
         })
     }
     read()

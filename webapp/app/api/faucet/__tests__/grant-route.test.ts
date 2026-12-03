@@ -4,7 +4,7 @@ const WALLET = "0x00000000000000000000000000000000000A11cE"
 let session: string | undefined = "session-jwt"
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (session ? { value: session } : undefined) }) }))
-vi.mock("@/app/lib/siwe/jwt", () => ({ verifySiweSessionJwt: (t: string) => (t === "session-jwt" ? { wallet: WALLET, exp: 0 } : null) }))
+vi.mock("@/app/lib/siwe/session-store", () => ({ readActiveSiweSession: async (t?: string) => (t === "session-jwt" ? { wallet: WALLET } : null) }))
 vi.mock("../../_lib/request-guards", () => ({ assertSameOrigin: () => true, assertSameOriginRead: () => true }))
 
 const { GET, POST } = await import("../grant/route")
@@ -17,6 +17,7 @@ describe("faucet grant route", () => {
   beforeEach(() => {
     session = "session-jwt"
     vi.stubEnv("FAUCET_URL", "http://127.0.0.1:42080/")
+    vi.stubEnv("FAUCET_CHAINS", undefined)
     vi.stubGlobal("fetch", fetchMock)
     fetchMock.mockClear()
   })
@@ -48,5 +49,13 @@ describe("faucet grant route", () => {
   it("answers 502 when the faucet is not running", async () => {
     fetchMock.mockRejectedValueOnce(new Error("ECONNREFUSED"))
     expect((await POST(post({ chain: "base" }))).status).toBe(502)
+  })
+
+  it("advertises only configured networks and refuses grants for unserved networks", async () => {
+    vi.stubEnv("FAUCET_CHAINS", "ethereum")
+    const response = await GET(new Request("http://localhost:3000/api/faucet/grant?chains"))
+    expect(await response.json()).toEqual({ chains: ["ethereum"] })
+    expect((await POST(post({ chain: "base" }))).status).toBe(400)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

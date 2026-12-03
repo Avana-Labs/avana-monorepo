@@ -3,11 +3,15 @@ import type { ChainBorrowAccountRef, ChainDebtReserveRef } from "@/app/lib/borro
 /** A listed market with its CDP Spoke and the Borrow list's pool slug. */
 export type ChainMarketRef = {
   chainId: number
+  integrationId?: number
   marketId: string
+  collateralReserveId?: string
+  vaultDecimals?: number
   spoke: string
   poolSlug: string
   /** The pool's tokens in pool order and their decimals (absent from an older services/convex). */
   tokens?: readonly string[]
+  tokenSymbols?: readonly string[]
   tokenDecimals?: readonly number[]
 }
 
@@ -18,11 +22,25 @@ export type ChainTokenPrice = { chainId: number; token: string; priceUsd8: strin
 export type ChainBorrowRefs = {
   wallet: string
   lenses: readonly { chainId: number; lens: string }[]
+  feeRecipients?: readonly { chainId: number; recipient: string }[]
+  adapters?: readonly ChainAdapterRef[]
   accounts: readonly ChainBorrowAccountRef[]
   /** Every listed market; empty from an older services/convex. */
   markets?: readonly ChainMarketRef[]
   tokenPrices?: readonly ChainTokenPrice[]
   debtReserves: readonly ChainDebtReserveRef[]
+}
+
+export type ChainAdapterRef = {
+  chainId: number
+  integrationId: number
+  aaveAdapter: string
+  lpVault: string
+  riskModule: string
+}
+
+export function adapterFor(refs: Pick<ChainBorrowRefs, "adapters">, market: Pick<ChainMarketRef, "chainId" | "integrationId">) {
+  return refs.adapters?.find((entry) => entry.chainId === market.chainId && entry.integrationId === market.integrationId)
 }
 
 /** One LP NFT in the wallet that an Avana market accepts, as the wallet balances reader found it. */
@@ -40,7 +58,59 @@ export type PledgeableLp = {
 
 let latest: ChainBorrowRefs | null = null
 let latestLps: { wallet: string; lps: readonly PledgeableLp[] } | null = null
-const refreshListeners = new Set<() => void>()
+const refreshListeners = new Set<(fundedWallet?: string) => void>()
+const confirmedPledges = new Map<string, Map<string, number>>()
+const PLEDGE_HINT_LIFETIME_MS = 60 * 60 * 1_000
+const MAX_PLEDGE_HINTS = 32
+
+export const pledgeHintStorageKey = (wallet: string) => `avana.confirmed-pledges.${wallet.toLowerCase()}`
+
+function confirmedPledgeMarkets(wallet: string) {
+  const key = pledgeHintStorageKey(wallet)
+  const markets = new Map<string, number>()
+  const now = Date.now()
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]")
+    if (Array.isArray(saved)) for (const entry of saved.slice(-MAX_PLEDGE_HINTS)) {
+      if (Array.isArray(entry) && typeof entry[0] === "string" && typeof entry[1] === "number" && entry[1] > now && entry[1] <= now + PLEDGE_HINT_LIFETIME_MS) {
+        markets.set(entry[0], entry[1])
+      }
+    }
+  } catch {
+    for (const [slug, expiry] of confirmedPledges.get(key) ?? []) if (expiry > now) markets.set(slug, expiry)
+  }
+  return markets
+}
+
+/** Discover first pledges at the chain head while the finalized account index catches up. */
+export function rememberConfirmedPledge(wallet: string, market: ChainMarketRef) {
+  if (chainBorrowRefs(wallet)?.accounts.some((account) => account.poolSlug === market.poolSlug)) return
+  const markets = confirmedPledgeMarkets(wallet)
+  markets.delete(market.poolSlug)
+  markets.set(market.poolSlug, Date.now() + PLEDGE_HINT_LIFETIME_MS)
+  persistConfirmedPledges(wallet, markets)
+}
+
+export function unindexedPledgeMarkets(wallet: string, refs: Pick<ChainBorrowRefs, "accounts" | "markets">) {
+  const markets = confirmedPledgeMarkets(wallet)
+  let changed = false
+  for (const { poolSlug } of refs.accounts) {
+    if (poolSlug && markets.delete(poolSlug)) changed = true
+  }
+  if (changed) persistConfirmedPledges(wallet, markets)
+  return refs.markets?.filter((market) => markets.has(market.poolSlug)) ?? []
+}
+
+function persistConfirmedPledges(wallet: string, markets: Map<string, number>) {
+  const key = pledgeHintStorageKey(wallet)
+  const recent = [...markets].slice(-MAX_PLEDGE_HINTS)
+  try {
+    if (recent.length) localStorage.setItem(key, JSON.stringify(recent))
+    else localStorage.removeItem(key)
+  } catch {
+    confirmedPledges.set(key, new Map(recent))
+  }
+}
 
 /** Set by the positions reader whenever services/convex answers. */
 export function setChainBorrowRefs(refs: ChainBorrowRefs | null) {
@@ -67,7 +137,12 @@ export function requestBorrowPositionsRefresh() {
   for (const listener of refreshListeners) listener()
 }
 
-export function onBorrowPositionsRefresh(listener: () => void) {
+/** A faucet grant can open accounts after this wallet's first lookup. */
+export function refreshBorrowAccountsAfterFunding(wallet: string) {
+  for (const listener of refreshListeners) listener(wallet)
+}
+
+export function onBorrowPositionsRefresh(listener: (fundedWallet?: string) => void) {
   refreshListeners.add(listener)
   return () => {
     refreshListeners.delete(listener)

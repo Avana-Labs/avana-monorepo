@@ -3,6 +3,7 @@ import { assertSameOriginRead } from "../_lib/request-guards"
 
 const ENDPOINT = "https://open.er-api.com/v6/latest/USD"
 const REVALIDATE_SECONDS = 6 * 60 * 60
+const unavailable = () => NextResponse.json({ result: "error", rates: null }, { status: 502 })
 
 export async function GET(request: Request) {
   // Same-origin only, GET-tuned: a browser sends no Origin header on a same-origin
@@ -15,16 +16,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "origin not allowed" }, { status: 403 })
   }
 
-  const res = await fetch(ENDPOINT, {
-    cache: "force-cache",
-    next: { revalidate: REVALIDATE_SECONDS },
-  })
-
-  if (!res.ok) {
-    return NextResponse.json({ result: "error", rates: null }, { status: 502 })
+  let data: { result: string; rates: Record<string, number> }
+  try {
+    const res = await fetch(ENDPOINT, {
+      cache: "force-cache",
+      next: { revalidate: REVALIDATE_SECONDS },
+      signal: AbortSignal.timeout(5_000),
+    })
+    if (!res.ok) return unavailable()
+    data = await res.json()
+    if (data?.result !== "success" || !data.rates || typeof data.rates !== "object" || Array.isArray(data.rates)) return unavailable()
+  } catch {
+    return unavailable()
   }
 
-  const data = (await res.json()) as { result?: string; rates?: Record<string, number> }
   return NextResponse.json(
     { result: data.result ?? "error", rates: data.rates ?? null },
     {

@@ -6,6 +6,7 @@ pragma solidity 0.8.28;
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Oracle} from "../../src/dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
+import {IUniswapV2Pair} from "../../src/dependencies/uniswap-v2/IUniswapV2Pair.sol";
 import {UniswapV4PoolKey} from "../../src/dependencies/uniswap-v4/IUniswapV4PoolManager.sol";
 import {IUniswapV4PositionManager} from "../../src/dependencies/uniswap-v4/IUniswapV4PositionManager.sol";
 import {IUniswapV3Pool} from "../../src/dependencies/uniswap/IUniswapV3Pool.sol";
@@ -283,16 +284,22 @@ contract ListMarkets is AccessOperations, CoreRecord {
         uint256 n = _count(cfg, ".listing.markets");
         MarketRow[] memory rows = new MarketRow[](2 * n);
         Operation memory op = _newOperation("vault-token-roles", 4 * n + 1);
+        uint256 count;
         vm.startBroadcast(deployer);
         for (uint256 i = 0; i < n; ++i) {
             Pool memory p = _pool(i);
             IRiskModule.PoolMarkets memory pm = IRiskModule(p.stack.riskModule).marketsOf(p.id);
             require(pm.fullRange != 0, string.concat(p.name, " not listed: execute listing-markets first"));
-            rows[2 * i] = _marketRow(p, pm.fullRange, "Full Range", "F", i);
-            rows[2 * i + 1] = _marketRow(p, pm.customRange, "Custom Range", "C", i);
+            rows[count++] = _marketRow(p, pm.fullRange, "Full Range", "F", i);
+            if (!_eq(p.stack.kind, "uniswap-v2")) {
+                rows[count++] = _marketRow(p, pm.customRange, "Custom Range", "C", i);
+            }
         }
         vm.stopBroadcast();
-        for (uint256 r = 0; r < rows.length; ++r) {
+        assembly ("memory-safe") {
+            mstore(rows, count)
+        }
+        for (uint256 r = 0; r < count; ++r) {
             _tokenRoles(op, rows[r]);
         }
         _sendAsAdmin(op);
@@ -584,8 +591,13 @@ contract ListMarkets is AccessOperations, CoreRecord {
         if (vm.keyExistsJson(cfg, v3Key)) {
             address pool = _addr(cfg, v3Key);
             p.id = bytes32(uint256(uint160(pool)));
-            p.tickSpacing = IUniswapV3Pool(pool).tickSpacing();
-            (p.token0, p.token1) = (IUniswapV3Pool(pool).token0(), IUniswapV3Pool(pool).token1());
+            if (_eq(p.stack.kind, "uniswap-v2")) {
+                p.tickSpacing = 1;
+                (p.token0, p.token1) = (IUniswapV2Pair(pool).token0(), IUniswapV2Pair(pool).token1());
+            } else {
+                p.tickSpacing = IUniswapV3Pool(pool).tickSpacing();
+                (p.token0, p.token1) = (IUniswapV3Pool(pool).token0(), IUniswapV3Pool(pool).token1());
+            }
         } else {
             string memory v4 = string.concat(".listing.uniswapV4Pools['", poolName, "']");
             require(vm.keyExistsJson(cfg, v4), string.concat("no listing.pools or uniswapV4Pools entry ", poolName));

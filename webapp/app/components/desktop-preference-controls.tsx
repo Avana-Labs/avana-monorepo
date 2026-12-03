@@ -28,7 +28,7 @@ import { CurrencyFlag } from "./currency-flag"
 import { CURRENCY_OPTIONS, LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "./display-preferences"
 import { useTheme } from "./theme-provider"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { CHAIN_KEYS, CHAIN_NAMES } from "@/app/lib/chains"
+import { enabledChainKeys, walletChainName } from "@/app/lib/chains"
 import { setActiveChainKey, useActiveChainKey } from "@/app/lib/web3/active-chain"
 import { useEffect, useState } from "react"
 
@@ -68,7 +68,11 @@ export function DesktopPreferenceMenu({ initialOpen = false }: { initialOpen?: b
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]
   const activeChain = useActiveChainKey()
-  const currentNetwork = NETWORK_OPTIONS.find((option) => option.code === CHAIN_NAMES[activeChain]) ?? NETWORK_OPTIONS[0]
+  const currentNetwork = walletChainName(activeChain)
+  const liveNetworks = enabledChainKeys().map(walletChainName)
+  const networkOptions = enabledChainKeys().length === 1
+    ? liveNetworks.map((name) => ({ code: name, label: name, unavailable: false }))
+    : NETWORK_OPTIONS
 
   return (
     <DropdownMenu
@@ -164,7 +168,7 @@ export function DesktopPreferenceMenu({ initialOpen = false }: { initialOpen?: b
             >
               <span className="text-muted-foreground dark:text-white/64">{t("Network")}</span>
               <span className="flex items-center gap-2 font-medium text-foreground dark:text-white">
-                <span>{currentNetwork.label}</span>
+                <span>{currentNetwork}</span>
                 <ChevronRight className="h-4 w-4 text-muted-foreground dark:text-white/52" />
               </span>
             </DropdownMenuItem>
@@ -284,14 +288,14 @@ export function DesktopPreferenceMenu({ initialOpen = false }: { initialOpen?: b
               <span>{t("Network")}</span>
             </DropdownMenuLabel>
             <div className="max-h-[min(420px,60dvh)] overflow-y-auto">
-              {NETWORK_OPTIONS.map((option) => (
+              {networkOptions.map((option) => (
                 <DropdownMenuItem
                   key={option.code}
                   className="flex cursor-pointer items-center justify-between rounded-[16px] px-3 py-2.5 text-[14px] text-foreground outline-none hover:bg-hover focus:bg-hover dark:text-white"
                   onSelect={(event) => {
                     event.preventDefault()
                     if (option.unavailable) return
-                    const key = CHAIN_KEYS.find((k) => CHAIN_NAMES[k] === option.code)
+                    const key = enabledChainKeys().find((k) => walletChainName(k) === option.code)
                     if (key) setActiveChainKey(key)
                     setView("root")
                   }}
@@ -299,7 +303,7 @@ export function DesktopPreferenceMenu({ initialOpen = false }: { initialOpen?: b
                 >
                   <span>{option.label}</span>
                   <span className="flex items-center gap-2">
-                    {option.code === currentNetwork.code ? <Check className="h-4 w-4 text-brand" /> : null}
+                    {option.code === currentNetwork ? <Check className="h-4 w-4 text-brand" /> : null}
                     {option.unavailable ? (
                       <span className="text-[12px] text-muted-foreground/80 dark:text-white/48">
                         {t("Unavailable")}

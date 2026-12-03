@@ -8,7 +8,6 @@ import { emptyLendSystemState } from "@/app/lib/lend-system/market-hydration"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
 
 const WALLET = getAddress("0x00000000000000000000000000000000000000c1")
-const LENS = getAddress("0x00000000000000000000000000000000000000d1")
 const USDC = getAddress("0x00000000000000000000000000000000000000e1")
 const SPOKE_A = getAddress("0x00000000000000000000000000000000000000a1")
 const SPOKE_B = getAddress("0x00000000000000000000000000000000000000a2")
@@ -30,7 +29,6 @@ function harness(supplied: Record<string, bigint> = {}) {
   const sent: { to: Address; data?: `0x${string}` }[][] = []
   const chain: BorrowChain = {
     readContract: vi.fn(async ({ address, functionName }: { address: Address; functionName: string }) => {
-      if (functionName === "PARAMETER_STORE") return getAddress("0x00000000000000000000000000000000000000d3")
       if (functionName === "getUserSuppliedAssets") return supplied[address] ?? 0n
       throw new Error(`unexpected read ${functionName}`)
     }),
@@ -51,7 +49,7 @@ function harness(supplied: Record<string, bigint> = {}) {
   const onConfirmed = vi.fn()
   const deps = {
     hubAssets: () => [asset],
-    lens: () => LENS,
+    feeRecipient: () => RECIPIENT,
     chain: () => chain,
     wallet: async () => wallet,
     state: () => emptyLendSystemState(WALLET),
@@ -111,19 +109,29 @@ describe("executeLendOnChain", () => {
     expect(calls.at(-1)!.to).toBe(USDC)
   })
 
-  it("withdraws the whole supply with the maximum amount when asked for more, fee on the amount read", async () => {
+  it("withdraws the whole supply when the requested amount equals the balance", async () => {
     const { deps, sent } = harness({ [SPOKE_A]: 300_000_000n })
     await executeLendOnChain(
       deps,
       intent({
         actionType: "withdraw",
-        payload: { type: "withdraw", walletId: WALLET, marketId: "ethereum-usdc", positionId: "p", withdrawAmount: 1_000 },
+        payload: { type: "withdraw", walletId: WALLET, marketId: "ethereum-usdc", positionId: "p", withdrawAmount: 300 },
       }),
     )
     const calls = sent.flat()
     expect(decodeSpoke(calls)).toMatchObject([{ to: SPOKE_A, args: [1n, maxUint256, WALLET] }])
     const fee = decodeFunctionData({ abi: parseAbi(["function transfer(address,uint256)"]), data: calls.at(-1)!.data! })
     expect(fee.args).toEqual([RECIPIENT, 300_000n]) // 10 bps of the 300 USDC read
+  })
+
+  it("rejects a withdrawal larger than the supplied balance before sending", async () => {
+    const { deps, sent } = harness({ [SPOKE_A]: 300_000_000n })
+    const result = await executeLendOnChain(deps, intent({
+      actionType: "withdraw",
+      payload: { type: "withdraw", walletId: WALLET, marketId: "ethereum-usdc", positionId: "p", withdrawAmount: 301 },
+    }))
+    expect(result.receipt).toMatchObject({ status: "failed", error: "The amount exceeds your supplied balance." })
+    expect(sent).toEqual([])
   })
 
   it("withdraws a partial amount as asked", async () => {

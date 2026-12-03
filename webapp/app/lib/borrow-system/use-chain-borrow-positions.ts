@@ -1,8 +1,9 @@
 "use client"
 
-import { useCallback, useEffect, useRef } from "react"
-import { useQuery } from "convex/react"
-import type { Address } from "viem"
+import { useCallback, useEffect, useMemo, useRef } from "react"
+import { useConvexAuth, useQuery } from "convex/react"
+import { zeroAddress, type Address, type PublicClient } from "viem"
+import { aaveAdapterAbi, lpVaultAbi } from "@avana/protocol/abis"
 import { api } from "@/convex/_generated/api"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
 import { everyWhileVisible } from "@/app/lib/chain/visible-interval"
@@ -16,11 +17,16 @@ import {
 import { lensAccountAbi } from "@/app/lib/borrow-system/lens-account-abi"
 import {
   onBorrowPositionsRefresh,
+  pledgeHintStorageKey,
   setChainBorrowRefs,
+  unindexedPledgeMarkets,
   type ChainMarketRef,
   type ChainTokenPrice,
 } from "@/app/lib/borrow-system/chain-refs"
 import { chainRewardPositions, type RewardsChain, type RewardsDeps, type RewardsMarket } from "@/app/lib/borrow-system/chain-rewards"
+import { adapterFor, type ChainAdapterRef } from "./chain-refs"
+import { readAccountData, readDebt, readDrawnShares, readPledgedPositions } from "./current-account"
+import type { UserRewardPosition } from "./model"
 
 /** How often the wallet's accounts are re-read at the chain head. */
 export const BORROW_POSITIONS_REFRESH_MS = 15_000
@@ -29,6 +35,8 @@ const isAddress = (value: string): value is Address => /^0x[0-9a-fA-F]{40}$/.tes
 
 type BorrowAccountsResult = {
   lenses: readonly { chainId: number; lens: string }[]
+  feeRecipients?: readonly { chainId: number; recipient: string }[]
+  adapters?: readonly ChainAdapterRef[]
   accounts: readonly ChainBorrowAccountRef[]
   markets?: readonly ChainMarketRef[]
   debtReserves: readonly ChainDebtReserveRef[]
@@ -52,11 +60,87 @@ export function rewardsMarkets(refs: BorrowAccountsResult): RewardsMarket[] {
   )
 }
 
-/** The wallet's Lens accounts on every chain it has one, read at the chain head. */
+/** Resolve each listed market once per wallet while the index catches up. */
+export function createBorrowAccountDiscovery(
+  wallet: Address,
+  clientFor: (chainId: number) => Pick<PublicClient, "readContract"> | null = chainPublicClient,
+) {
+  const lookups = new Map<string, Promise<Address>>()
+  const keyOf = (row: ChainMarketRef | ChainBorrowAccountRef) => `${row.chainId}:${row.integrationId}:${row.marketId}`
+
+  async function read(refs: BorrowAccountsResult): Promise<BorrowAccountsResult> {
+    const indexed = new Set(refs.accounts.map(keyOf))
+    const hinted = new Set(unindexedPledgeMarkets(wallet, refs).map(keyOf))
+    const results = await Promise.allSettled((refs.markets ?? []).flatMap((market) => {
+      const key = keyOf(market)
+      if (indexed.has(key)) return []
+      const adapter = adapterFor(refs, market)
+      const client = adapter && clientFor(market.chainId)
+      if (!adapter || !client) return []
+
+      const lookupKey = `${key}:${adapter.aaveAdapter.toLowerCase()}`
+      let lookup = lookups.get(lookupKey)
+      if (!lookup || hinted.has(key)) {
+        const request = client.readContract({
+          address: adapter.aaveAdapter as Address, abi: aaveAdapterAbi, functionName: "accountOf",
+          args: [wallet, BigInt(market.marketId)], blockTag: "latest",
+        }).catch((error: unknown) => {
+          if (lookups.get(lookupKey) === request) lookups.delete(lookupKey)
+          throw error
+        })
+        lookups.set(lookupKey, request)
+        lookup = request
+      }
+      return [lookup.then((proxy) => proxy === zeroAddress ? null : { ...market, proxy })]
+    }))
+    const discovered = results.flatMap((result) => result.status === "fulfilled" && result.value ? [result.value] : [])
+    const unavailable = results.find((result) => result.status === "rejected")
+    if (unavailable && refs.accounts.length === 0 && discovered.length === 0) throw unavailable.reason
+    return discovered.length ? { ...refs, accounts: [...refs.accounts, ...discovered] } : refs
+  }
+
+  return { read, invalidate: () => lookups.clear() }
+}
+
+/** The wallet's accounts on every chain it has one, read at the chain head. */
 export async function readChainAccountViews(
   wallet: Address,
   refs: BorrowAccountsResult,
 ): Promise<{ chainId: number; view: AccountViewLike }[]> {
+  if (refs.adapters?.length) {
+    const heads = new Map<number, Promise<bigint>>()
+    return Promise.all(refs.accounts.map(async (account) => {
+      const client = chainPublicClient(account.chainId)
+      const adapter = adapterFor(refs, account)
+      if (!client || !adapter) throw new Error("The account's deployment is not available.")
+      let head = heads.get(account.chainId)
+      if (!head) {
+        head = client.getBlockNumber({ cacheTime: 0 })
+        heads.set(account.chainId, head)
+      }
+      const blockNumber = await head
+      const chain = {
+        readContract: (args: Parameters<RewardsChain["readContract"]>[0]) =>
+          client.readContract({ ...args, blockNumber } as Parameters<PublicClient["readContract"]>[0]),
+      }
+      const reserves = refs.debtReserves.filter((r) => r.chainId === account.chainId && r.spoke.toLowerCase() === account.spoke.toLowerCase())
+      const [data, debts, positions] = await Promise.all([
+        readAccountData(chain, account),
+        Promise.all(reserves.map(async (r) => {
+          const [total, drawnShares] = await Promise.all([readDebt(chain, account, r.reserveId), readDrawnShares(chain, account, r.reserveId).catch(() => undefined)])
+          return { reserveId: BigInt(r.reserveId), asset: r.asset, total, drawnShares }
+        })),
+        readPledgedPositions(chain, adapter.lpVault as Address, account),
+      ])
+      return {
+        chainId: account.chainId,
+        view: {
+          ...data, proxy: account.proxy, spoke: account.spoke, marketId: BigInt(account.marketId), deployed: true,
+          debts, markets: [], positions,
+        },
+      }
+    }))
+  }
   const out: { chainId: number; view: AccountViewLike }[] = []
   for (const { chainId, lens } of refs.lenses) {
     const client = chainPublicClient(chainId)
@@ -73,40 +157,75 @@ export async function readChainAccountViews(
   return out
 }
 
+async function readPositionFees(refs: BorrowAccountsResult, views: Awaited<ReturnType<typeof readChainAccountViews>>): Promise<UserRewardPosition[]> {
+  const deps = rewardsDeps(refs)
+  const results = await Promise.all(views.flatMap(({ chainId, view }) => {
+    const account = refs.accounts.find((a) => a.chainId === chainId && a.proxy.toLowerCase() === view.proxy.toLowerCase())
+    const market = refs.markets?.find((m) => m.chainId === chainId && m.poolSlug === account?.poolSlug)
+    const adapter = market && adapterFor(refs, market)
+    const chain = deps.chain(chainId)
+    if (!market || !adapter || !chain) return []
+    return (view.positions ?? []).map(async ({ key }) => {
+      const balances = await chain.readContract({ address: adapter.lpVault as Address, abi: lpVaultAbi, functionName: "feesOf", args: [key] }) as readonly bigint[]
+      const claimableUsd6 = balances.reduce((sum, amount, i) => {
+        const token = market.tokens?.[i]
+        const decimals = market.tokenDecimals?.[i]
+        const price = token && deps.priceUsd8(chainId, token)
+        return token && decimals !== undefined && price ? sum + amount * price / (BigInt(`1${"0".repeat(decimals)}`) * 100n) : sum
+      }, 0n)
+      return { id: `fees:${chainId}:${market.integrationId}:${market.marketId}:${key}`, positionKey: key, marketId: market.poolSlug, claimableUsd6, earnedUsd6: claimableUsd6 }
+    })
+  }))
+  return results.filter((r) => r.claimableUsd6 > 0n)
+}
+
 /**
- * Keeps the borrow session's account in step with the chain: services/convex names the wallet's accounts (markets it
- * opened, UserProxyCreated) and the Lens values them at the head. Re-read every {@link BORROW_POSITIONS_REFRESH_MS}
- * while the tab is visible, when it becomes visible again, and whenever `refresh` is called (after a transaction). A guest or a wallet with no account keeps an empty account.
+ * Merges finalized Convex pointers with accounts discovered at the chain head.
+ * Balances and collateral are refreshed after confirmations and while visible.
  */
 export function useChainBorrowPositions(walletId: string): { refresh: () => void } {
   const session = useBorrowSessionContext()
   const wallet = isAddress(walletId) ? walletId : undefined
-  const refs = useQuery(api.wallet.positions.borrowAccounts, wallet ? { wallet } : "skip") as
-    | BorrowAccountsResult
-    | undefined
+  const discovery = useMemo(() => wallet && createBorrowAccountDiscovery(wallet), [wallet])
+  const { isAuthenticated } = useConvexAuth()
+  const principal = useQuery(api.wallet.positions.borrowPrincipal, wallet && isAuthenticated ? { wallet } : "skip")
+  const catalog = useQuery(api.wallet.positions.borrowCatalog, wallet ? {} : "skip")
+  const pointers = useQuery(api.wallet.positions.borrowAccountPointers, wallet ? { wallet } : "skip")
+  const refs = useMemo<BorrowAccountsResult | undefined>(() => {
+    if (!catalog || !pointers) return
+    const slugs = new Map(catalog.markets.map((m) => [`${m.chainId}:${m.integrationId}:${m.marketId}`, m.poolSlug]))
+    const accounts = pointers.map((a) => ({ ...a, poolSlug: slugs.get(`${a.chainId}:${a.integrationId}:${a.marketId}`) ?? null }))
+    const tokenPrices = catalog.tokenPrices.flatMap((price) =>
+      price.priceUsd8 === null ? [] : [{ ...price, priceUsd8: price.priceUsd8 }],
+    )
+    return { ...catalog, accounts, tokenPrices }
+  }, [catalog, pointers])
   const { hydrateAccountPositions, state } = session
-  const markets = state.markets
+  const marketIds = Object.keys(state.markets).join(",")
+  const latestMarkets = useRef(state.markets)
+  latestMarkets.current = state.markets
   const generation = useRef(0)
 
   const refresh = useCallback(() => {
-    if (!wallet || !refs) return
+    if (!wallet || !refs || !discovery) return
     const run = ++generation.current
-    if (refs.accounts.length === 0) {
-      hydrateAccountPositions(wallet, { collateralPositions: [], debtPositions: [], rewardPositions: [] })
-      return
-    }
-    void Promise.all([
-      readChainAccountViews(wallet, refs),
-      chainRewardPositions(rewardsDeps(refs), wallet, refs.accounts, rewardsMarkets(refs)),
-    ])
-      .then(([views, rewardPositions]) => {
+    void discovery.read(refs)
+      .then(async (currentRefs) => {
+        const views = await readChainAccountViews(wallet, currentRefs)
+        const rewardPositions = currentRefs.adapters
+          ? await readPositionFees(currentRefs, views).catch(() => undefined)
+          : await chainRewardPositions(rewardsDeps(currentRefs), wallet, currentRefs.accounts, rewardsMarkets(currentRefs))
         if (run !== generation.current) return
-        hydrateAccountPositions(wallet, { ...chainBorrowPositions(views, refs.accounts, refs.debtReserves, markets), rewardPositions })
+        setChainBorrowRefs({ wallet, ...currentRefs })
+        hydrateAccountPositions(wallet, {
+          ...chainBorrowPositions(views, currentRefs.accounts, currentRefs.debtReserves, latestMarkets.current, principal),
+          ...(rewardPositions ? { rewardPositions } : {}),
+        })
       })
       .catch(() => {
         // A failed read keeps the last positions; the next tick retries.
       })
-  }, [wallet, refs, markets, hydrateAccountPositions])
+  }, [wallet, refs, principal, hydrateAccountPositions, discovery])
 
   useEffect(() => {
     setChainBorrowRefs(wallet && refs ? { wallet, ...refs } : null)
@@ -116,12 +235,24 @@ export function useChainBorrowPositions(walletId: string): { refresh: () => void
     refresh()
     // A hidden tab reads nothing; it catches up as soon as it is visible again.
     const stop = everyWhileVisible(refresh, BORROW_POSITIONS_REFRESH_MS)
-    const off = onBorrowPositionsRefresh(refresh)
+    const off = onBorrowPositionsRefresh((fundedWallet) => {
+      if (fundedWallet) {
+        if (fundedWallet.toLowerCase() !== wallet?.toLowerCase()) return
+        discovery?.invalidate()
+      }
+      refresh()
+    })
+    const onStorage = (event: StorageEvent) => {
+      if (wallet && event.key === pledgeHintStorageKey(wallet)) refresh()
+    }
+    window.addEventListener("storage", onStorage)
     return () => {
+      generation.current += 1
       stop()
       off()
+      window.removeEventListener("storage", onStorage)
     }
-  }, [refresh])
+  }, [refresh, wallet, marketIds, discovery])
 
   return { refresh }
 }

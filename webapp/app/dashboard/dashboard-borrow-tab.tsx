@@ -72,7 +72,11 @@ export function DashboardBorrowTab({
 
   const handleDebtRepay = useCallback(
     (context: DebtRowContext) => {
-      router.push(actionPagePath("borrow", "repay", { market: context.pool.id, ...returnParams }))
+      router.push(actionPagePath("borrow", "repay", {
+        market: context.pool.id,
+        ...(context.id ? { debt: context.id } : {}),
+        ...returnParams,
+      }))
     },
     [returnParams, router],
   )

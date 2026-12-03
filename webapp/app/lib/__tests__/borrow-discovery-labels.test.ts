@@ -38,6 +38,10 @@ describe("normalizeBorrowTokenSymbol (G3 — WETH naming drift)", () => {
 })
 
 describe("formatBorrowPairLabel (G3 — normalized pair labels)", () => {
+  it("uses the token symbols when a listing carries a technical market name", () => {
+    expect(formatBorrowPairLabel({ name: "uni-USDC-USDT-100", visuals: [{ symbol: "USDC" }, { symbol: "USDT" }] }))
+      .toBe("USDC / USDT")
+  })
   it("normalizes ETH to WETH inside a pool name", () => {
     expect(formatBorrowPairLabel({ name: "WBTC / ETH" })).toBe("WBTC / WETH")
     expect(formatBorrowPairLabel({ name: "ETH / stETH" })).toBe("WETH / stETH")

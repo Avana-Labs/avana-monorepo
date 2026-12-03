@@ -142,10 +142,16 @@ export const spokeAddedSource = () =>
  */
 export const ammPoolSource = () =>
   whereListed((m) => {
-    const cl = new Set(m.avana.integrations.filter((x) => x.kind !== "uniswap-v4").map((x) => x.integrationId));
+    const cl = new Set(m.avana.integrations.filter((x) => x.kind === "uniswap-v3" || x.kind === "slipstream").map((x) => x.integrationId));
     const pools = [...new Set(m.markets.filter((mk) => cl.has(mk.integrationId)).map((mk) => poolAddressOf(mk.pool)))];
     return pools.map((address) => ({ address, startBlock: avanaStart(m) }));
   });
+
+export const v2PoolSource = () => whereListed((m) => {
+  const ids = new Set(m.avana.integrations.filter((i) => i.kind === "uniswap-v2").map((i) => i.integrationId));
+  return [...new Set(m.markets.filter((market) => ids.has(market.integrationId)).map((market) => poolAddressOf(market.pool)))]
+    .map((address) => ({ address, startBlock: avanaStart(m) }));
+});
 
 /**
  * A manifest's Uniswap v4 PoolManager, from the later of its deployment and Avana's: the handlers keep only pools a

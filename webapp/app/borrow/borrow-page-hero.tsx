@@ -75,25 +75,19 @@ function buildHeroCards(pageData: BorrowPageData) {
     ],
   ]
 
-  const cards = CURATED_CARDS.map((pairs, ci) => {
-    const rows = pairs.map(([spoke, a, b]) => take(findPool(spoke, a, b))).filter((p): p is ExplorePool => p !== null)
-    return { id: `curated-${ci}`, rows: toRows(rows, `curated-${ci}`) }
-  }).filter((card) => card.rows.length > 0)
-
-  // Cap the carousel at 5 cards; fill any remaining with top-TVL leftovers.
-  let extra = 0
-  while (cards.length < 5) {
-    const next: ExplorePool[] = []
-    for (const pool of byTvl) {
-      if (next.length === 2) break
-      const chosen = take(pool)
-      if (chosen) next.push(chosen)
-    }
-    if (next.length < 2) break
-    cards.push({ id: `more-${extra}`, rows: toRows(next, `more-${extra}`) })
-    extra += 1
+  const featured = CURATED_CARDS.flatMap((pairs) => pairs.map(([spoke, a, b]) => take(findPool(spoke, a, b))))
+    .filter((pool): pool is ExplorePool => pool !== null)
+  for (const pool of byTvl) {
+    if (featured.length === 10) break
+    const next = take(pool)
+    if (next) featured.push(next)
   }
 
+  const cards = []
+  for (let index = 0; index < featured.length; index += 2) {
+    const id = `explore-${index / 2}`
+    cards.push({ id, rows: toRows(featured.slice(index, index + 2), id) })
+  }
   return cards
 }
 

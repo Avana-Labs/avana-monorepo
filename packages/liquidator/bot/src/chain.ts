@@ -23,6 +23,9 @@ export interface Chain {
   simulate<T>(call: WriteCall): Promise<T>;
   /** Sends the call and waits for its receipt; throws on a revert. */
   send(call: WriteCall): Promise<Hash>;
+  /** Broadcast without waiting. Supported by the production reader for a non-blocking pass. */
+  submit?(call: WriteCall): Promise<Hash>;
+  receipt?(hash: Hash): Promise<"pending" | "success" | "reverted">;
 }
 
 export type { Hex };

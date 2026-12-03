@@ -9,6 +9,8 @@ import { getLocalAssetIcon } from "@/app/lib/local-asset-icons"
 import { formatReliableLendApyLabel } from "./illiquid-apy"
 import type { LendTransactionHistoryItem, LendWalletReadSnapshot, LendYieldSnapshot } from "./contracts"
 import { formatPercent } from "@/app/lib/format"
+import { categorizeMarket, type MarketCategory } from "@/app/lib/markets/category"
+import { tokenDisplayName } from "@/app/lib/markets/token-names"
 
 function formatTokenQuantity(value: number, symbol: string) {
   if (value > 0 && value < 0.01) return `<0.01 ${symbol}`
@@ -69,16 +71,34 @@ function availableUsdOf(market: LendMarket): number {
   return market.availableLiquidityUsd ?? market.availableLiquidity * market.assetPriceUsd
 }
 
-/** Featured Lend cards: the three largest Hub assets by supply. */
+/** Keep the reference's featured token order when those assets are listed on this deployment. */
+const FEATURED_SYMBOLS = ["USDT", "USDC", "GHO"] as const
+
 function featuredMarkets(markets: LendMarket[]): LendMarket[] {
-  return [...markets].sort((a, b) => suppliedUsdOf(b) - suppliedUsdOf(a)).slice(0, 3)
+  const bySymbol = new Map<string, LendMarket>()
+  for (const market of [...markets].sort((a, b) => suppliedUsdOf(b) - suppliedUsdOf(a) || a.marketId.localeCompare(b.marketId))) {
+    const symbol = market.asset.symbol.toUpperCase()
+    if (!bySymbol.has(symbol)) bySymbol.set(symbol, market)
+  }
+  const preferred = FEATURED_SYMBOLS.flatMap((symbol) => {
+    const market = bySymbol.get(symbol)
+    if (!market) return []
+    bySymbol.delete(symbol)
+    return [market]
+  })
+  return [...preferred, ...bySymbol.values()].slice(0, FEATURED_SYMBOLS.length)
+}
+
+function displayName(market: LendMarket) {
+  const { name, symbol } = market.asset
+  return name.toUpperCase() === symbol.toUpperCase() ? tokenDisplayName(symbol) ?? name : name
 }
 
 export function buildLendFeaturedSnapshots(markets: LendMarket[]): LendFeaturedSnapshot[] {
   return featuredMarkets(markets).map((market) => ({
     marketId: market.marketId,
     symbol: market.asset.symbol,
-    displayName: market.asset.name,
+    displayName: displayName(market),
     eyebrow: market.category === "stable" ? "Stablecoin" : "Crypto",
     apyLabel: formatPercent(market.totalApy * 100),
     apyPct: market.totalApy * 100,
@@ -95,7 +115,7 @@ function featuredAssetsRecord(markets: LendMarket[]): Record<string, LendFeature
     record[market.marketId] = {
       id: market.marketId,
       symbol: market.asset.symbol,
-      displayName: market.asset.name,
+      displayName: displayName(market),
       eyebrow: market.category === "stable" ? "Stablecoin" : "Crypto",
       apy: market.totalApy * 100,
       tone: market.category === "stable" ? "green" : "blue",
@@ -117,43 +137,52 @@ export function lendSparklinePath(points: readonly number[]): string {
   if (points.length < 2) return ""
   const max = Math.max(...points)
   const min = Math.min(...points)
-  const range = max - min || 1
+  const range = max - min
   const step = SPARKLINE_WIDTH / (points.length - 1)
   return points
     .map((value, index) => {
       const x = Number((index * step).toFixed(3))
-      const y = Number((((max - value) / range) * SPARKLINE_HEIGHT).toFixed(3))
+      const y = range === 0 ? SPARKLINE_HEIGHT / 2 : Number((((max - value) / range) * SPARKLINE_HEIGHT).toFixed(3))
       return `${index === 0 ? "M" : "L"}${x},${y}`
     })
     .join("")
 }
 
 /** The page's featured cards with their sparklines (`fetchLendSparklines`), by market id; a card without one is unchanged. */
-export function withFeaturedSparklines(page: LendPageData, sparklines: Readonly<Record<string, readonly number[]>>): LendPageData {
+export function withFeaturedSparklines(
+  page: LendPageData,
+  sparklines: Readonly<Record<string, { points: readonly number[]; timestamps?: readonly number[] }>>,
+): LendPageData {
   const featuredAssets: Record<string, LendFeaturedAsset> = {}
   for (const [id, asset] of Object.entries(page.featuredAssets)) {
-    const points = sparklines[id] ?? []
+    const { points = [], timestamps } = sparklines[id] ?? {}
     const path = lendSparklinePath(points)
-    featuredAssets[id] = path ? { ...asset, path, values: [...points] } : asset
+    featuredAssets[id] = path ? { ...asset, path, values: [...points], ...(timestamps ? { timestamps: [...timestamps] } : {}) } : asset
   }
   return { ...page, featuredAssets }
 }
 
-/** Lend list groups from the Hub assets: stablecoins first, then everything else. */
+/** Lend list groups by token family, with separate rows for independently priced Hub markets. */
 function buildAssetGroups(markets: LendMarket[]): LendAssetGroup[] {
-  const groups: LendAssetGroup[] = [
-    { title: LEND_GROUP_TITLES.stable, rows: [] },
-    { title: LEND_GROUP_TITLES.crypto, rows: [] },
-  ]
+  const groups: Record<MarketCategory, LendAssetGroup> = {
+    forex: { title: LEND_GROUP_TITLES.stable, rows: [] },
+    eth: { title: "Ethereum-Based", rows: [] },
+    btc: { title: "Bitcoin Based", rows: [] },
+    utility: { title: LEND_GROUP_TITLES.crypto, rows: [] },
+    smart: { title: LEND_GROUP_TITLES.crypto, rows: [] },
+  }
   for (const market of markets) {
     const tvlUsd = suppliedUsdOf(market)
     const availableUsd = availableUsdOf(market)
-    const group = market.category === "stable" ? groups[0] : groups[1]
+    const category = market.category === "stable" ? "forex" : categorizeMarket(market.asset.symbol)
+    const group = groups[category === "utility" ? "smart" : category]
     group.rows.push({
       symbol: market.asset.symbol,
-      name: market.asset.name,
+      name: displayName(market),
+      chainId: market.chainId,
       apy: formatPercent(market.totalApy * 100),
       apyValue: market.totalApy * 100,
+      unitPriceUsd: Number.isFinite(market.assetPriceUsd) && market.assetPriceUsd > 0 ? market.assetPriceUsd : undefined,
       totalDepositsPrimary: formatTokenQuantity(market.totalSupplied, market.asset.symbol),
       totalDepositsSecondary: formatPositiveUsd(tvlUsd),
       totalDepositsValue: tvlUsd,
@@ -167,7 +196,7 @@ function buildAssetGroups(markets: LendMarket[]): LendAssetGroup[] {
       logoAlt: `${market.asset.symbol} logo`,
     })
   }
-  return groups.filter((group) => group.rows.length > 0)
+  return Object.values(groups).filter((group) => group.rows.length > 0)
 }
 
 const formatFractionPct = (value: number) => formatPercent(value * 100)
@@ -364,6 +393,7 @@ export function buildPortfolioLendData(
       apyPct: market.supplyApy * 100,
       principalAmount: position.principalAmount,
       interestEarned: position.interestEarned,
+      interestKnown: position.interestKnown,
       availableToWithdraw: maxWithdrawable,
       walletBalance,
       status: position.status,

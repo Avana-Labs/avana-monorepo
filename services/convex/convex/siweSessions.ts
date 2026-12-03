@@ -11,6 +11,7 @@
 
 import { v } from "convex/values";
 import { codedError } from "./codedError";
+import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 
 /** The longest session the server may open. */
@@ -67,17 +68,19 @@ export const revoke = mutation({
 
 /** "Sign out everywhere": revokes every open session of the wallet. */
 export const revokeWallet = mutation({
-  args: { secret: v.string(), wallet: v.string() },
-  handler: async (ctx, { secret, wallet }) => {
+  args: { secret: v.string(), sessionId: v.string() },
+  handler: async (ctx, { secret, sessionId }) => {
     checkSessionSecret(secret);
     const now = Date.now();
+    const request = await ctx.db.query("siweSessions").withIndex("by_session", (q) => q.eq("sessionId", sessionId)).unique();
+    if (!request || !sessionActive(request, now)) return { active: false, revoked: 0 };
     let revoked = 0;
-    for (const row of await ctx.db.query("siweSessions").withIndex("by_wallet", (q) => q.eq("wallet", wallet.toLowerCase())).collect()) {
+    for (const row of await ctx.db.query("siweSessions").withIndex("by_wallet", (q) => q.eq("wallet", request.wallet)).collect()) {
       if (!sessionActive(row, now)) continue;
       await ctx.db.patch(row._id, { revokedAt: now });
       revoked += 1;
     }
-    return { revoked };
+    return { active: true, revoked };
   },
 });
 
@@ -91,15 +94,51 @@ export const status = query({
   },
 });
 
-/** Daily: deletes sessions expired more than a day ago, in bounded batches. */
+const NONCE = /^[0-9a-f]{32}$/;
+
+/** Records a nonce the verify route must consume. A second insert of the same nonce is refused. */
+export const issueNonce = mutation({
+  args: { secret: v.string(), nonce: v.string(), expiresAt: v.number() },
+  handler: async (ctx, { secret, nonce, expiresAt }) => {
+    checkSessionSecret(secret);
+    const now = Date.now();
+    if (!NONCE.test(nonce)) throw codedError("INVALID_NONCE: nonce is 32 hex chars");
+    if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + 15 * 60 * 1000) {
+      throw codedError("INVALID_NONCE: expiry must be within 15 minutes");
+    }
+    const existing = await ctx.db.query("siweNonces").withIndex("by_nonce", (q) => q.eq("nonce", nonce)).unique();
+    if (existing) throw codedError("INVALID_NONCE: nonce already issued");
+    await ctx.db.insert("siweNonces", { nonce, expiresAt });
+    return { issued: true };
+  },
+});
+
+/** Deletes a live nonce. A replay, an unknown nonce and an expired one all come back `consumed: false`. */
+export const consumeNonce = mutation({
+  args: { secret: v.string(), nonce: v.string() },
+  handler: async (ctx, { secret, nonce }) => {
+    checkSessionSecret(secret);
+    const row = await ctx.db.query("siweNonces").withIndex("by_nonce", (q) => q.eq("nonce", nonce)).unique();
+    if (!row || row.expiresAt <= Date.now()) return { consumed: false };
+    await ctx.db.delete(row._id);
+    return { consumed: true };
+  },
+});
+
+const PRUNE_BATCH = 500;
+
+/** Daily: deletes sessions expired more than a day ago and expired nonces, in bounded batches. A full batch schedules
+ *  the next one, so a backlog (anyone can request nonces) is cleared the same day instead of growing. */
 export const prune = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const old = await ctx.db
-      .query("siweSessions")
-      .withIndex("by_expiry", (q) => q.lt("expiresAt", Date.now() - 24 * 60 * 60 * 1000))
-      .take(500);
+    const now = Date.now();
+    const cutoff = now - 24 * 60 * 60 * 1000;
+    const old = await ctx.db.query("siweSessions").withIndex("by_expiry", (q) => q.lt("expiresAt", cutoff)).take(PRUNE_BATCH);
     for (const row of old) await ctx.db.delete(row._id);
-    return { deleted: old.length };
+    const nonces = await ctx.db.query("siweNonces").withIndex("by_expiry", (q) => q.lt("expiresAt", now)).take(PRUNE_BATCH);
+    for (const row of nonces) await ctx.db.delete(row._id);
+    if (old.length === PRUNE_BATCH || nonces.length === PRUNE_BATCH) await ctx.scheduler.runAfter(0, internal.siweSessions.prune, {});
+    return { deleted: old.length + nonces.length };
   },
 });

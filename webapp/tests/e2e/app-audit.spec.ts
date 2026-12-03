@@ -1,4 +1,5 @@
 import { test, expect, type Page, type ConsoleMessage } from "@playwright/test"
+import { installSiweSession } from "./helpers/siwe-auth"
 
 type AuditIssue = {
   viewport: string
@@ -8,11 +9,11 @@ type AuditIssue = {
 }
 
 const auditIssues: AuditIssue[] = []
+const trackedPages = new WeakSet<Page>()
 
 function isBenignConsoleError(text: string) {
   return (
     text.includes("Download the React DevTools") ||
-    text.includes("Hydration") ||
     text.includes("favicon") ||
     text.includes("ResizeObserver") ||
     text.includes("webpack-hmr") ||
@@ -21,6 +22,8 @@ function isBenignConsoleError(text: string) {
 }
 
 function trackConsole(page: Page, viewport: string, route: string) {
+  if (trackedPages.has(page)) return
+  trackedPages.add(page)
   page.on("console", (msg: ConsoleMessage) => {
     if (msg.type() === "error") {
       const text = msg.text()
@@ -29,7 +32,7 @@ function trackConsole(page: Page, viewport: string, route: string) {
       }
       auditIssues.push({
         viewport,
-        route,
+        route: page.url() || route,
         category: "console",
         message: text.slice(0, 500),
       })
@@ -39,7 +42,7 @@ function trackConsole(page: Page, viewport: string, route: string) {
   page.on("pageerror", (error) => {
     auditIssues.push({
       viewport,
-      route,
+      route: page.url() || route,
       category: "console",
       message: `Page error: ${error.message}`.slice(0, 500),
     })
@@ -113,7 +116,7 @@ async function browseRoute(page: Page, viewport: string, route: string, options?
   }
 
   // Wait for main content
-  await page.waitForSelector("main, [role='main'], body", { timeout: 15_000 }).catch(() => {
+  await page.waitForSelector("main, [role='main']", { timeout: 15_000 }).catch(() => {
     auditIssues.push({ viewport, route, category: "navigation", message: "No main content found" })
   })
 
@@ -220,28 +223,18 @@ test.describe("Borrow pages", () => {
     if (await clearAll.isVisible().catch(() => false)) await clearAll.click()
 
     // Click first pool link if available
-    const poolLink = page.locator("a[href*='/borrow/']").first()
-    if (await poolLink.isVisible().catch(() => false)) {
-      const href = await poolLink.getAttribute("href")
-      await poolLink.click()
-      await page.waitForLoadState("networkidle")
-      await browseRoute(page, viewport, href ?? "/borrow")
-    }
+    const poolLink = page.locator("a[href*='/borrow/']:visible").first()
+    await expect(poolLink).toBeVisible()
+    await poolLink.click()
+    await expect(page).toHaveURL(/\/borrow\/(pool|markets)\//)
+    await expect(page.getByRole("main")).toBeVisible()
 
     await toggleTheme(page, viewport, "/borrow")
   })
 
   test("browse borrow workspace tabs", async ({ page }, testInfo) => {
     const viewport = testInfo.project.name
-    await page.goto("/borrow", { waitUntil: "networkidle" })
-    trackConsole(page, viewport, "/borrow workspace")
-
-    const workspaceTabs = page.locator('[role="tab"]:visible')
-    const count = await workspaceTabs.count()
-    for (let i = 0; i < count; i++) {
-      await workspaceTabs.nth(i).click()
-      await page.waitForTimeout(400)
-    }
+    await browseRoute(page, viewport, "/borrow", { clickTabs: true })
   })
 })
 
@@ -252,17 +245,13 @@ test.describe("Lend pages", () => {
     const viewport = testInfo.project.name
     await browseRoute(page, viewport, "/lend", { clickTabs: true })
 
-    const marketLink = page.locator("a[href*='/lend/markets/']").first()
-    if (await marketLink.isVisible().catch(() => false)) {
-      const href = await marketLink.getAttribute("href")
-      const featuredCarousel = page.locator("[data-featured-carousel]").first()
-      if (await featuredCarousel.isVisible().catch(() => false)) {
-        await featuredCarousel.hover()
-      }
-      await marketLink.click({ force: true })
-      await page.waitForLoadState("networkidle")
-      await browseRoute(page, viewport, href ?? "/lend")
-    }
+    const marketLink = page.locator("a[href*='/lend/markets/']:visible").last()
+    await expect(marketLink).toBeVisible()
+    await marketLink.focus()
+    await expect(marketLink).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(page).toHaveURL(/\/lend\/markets\//)
+    await expect(page.getByRole("main")).toBeVisible()
 
     await toggleTheme(page, viewport, "/lend")
   })
@@ -282,21 +271,22 @@ test.describe("Dashboard", () => {
 
 test.describe("Rewards", () => {
   test("browse rewards tabs and quests", async ({ page }, testInfo) => {
+    const token = process.env.PLAYWRIGHT_AUTH_TOKEN
+    test.skip(!token, "PLAYWRIGHT_AUTH_TOKEN is required for signed-in Rewards coverage")
+    await installSiweSession(page, token!)
     const viewport = testInfo.project.name
-    await browseRoute(page, viewport, "/rewards", { clickTabs: true })
-
-    // Click promo tabs within rewards
-    const promoTabs = page.locator("#rewards-tabs button[role='tab']")
-    const count = await promoTabs.count()
-    for (let i = 0; i < count; i++) {
-      await promoTabs
-        .nth(i)
-        .click()
-        .catch(() => {})
-      await page.waitForTimeout(300)
-    }
-
-    await toggleTheme(page, viewport, "/rewards")
+    const route = "/dashboard?tab=rewards"
+    await browseRoute(page, viewport, route)
+    await expect(page).toHaveURL(/\/dashboard\?tab=rewards/)
+    await expect(page.getByRole("tab", { name: "Rewards", exact: true })).toHaveAttribute("aria-selected", "true")
+    await expect(page.getByRole("heading", { name: "Getting Started", exact: true })).toBeVisible()
+    const readPrimer = page.getByRole("button", { name: "Read", exact: true })
+    await readPrimer.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }))
+    await readPrimer.click()
+    const primer = page.getByRole("dialog")
+    await expect(primer).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(primer).toBeHidden()
   })
 })
 
@@ -312,38 +302,14 @@ test.describe("Support Center", () => {
 
 // ─── Report ──────────────────────────────────────────────────────────────────
 
-test.afterAll(async () => {
-  if (auditIssues.length > 0) {
-    // eslint-disable-next-line no-console -- audit report output
-    console.log("\n=== AUDIT ISSUES FOUND ===")
-    const grouped = new Map<string, AuditIssue[]>()
-    for (const issue of auditIssues) {
-      const key = `${issue.category}: ${issue.message}`
-      if (!grouped.has(key)) grouped.set(key, [])
-      grouped.get(key)!.push(issue)
-    }
-    for (const [, issues] of grouped) {
-      const locations = issues.map((i) => `${i.viewport}@${i.route}`).join(", ")
-      // eslint-disable-next-line no-console -- audit report output
-      console.log(`[${issues[0].category}] ${issues[0].message}`)
-      // eslint-disable-next-line no-console -- audit report output
-      console.log(`  Locations: ${locations}`)
-    }
-    // eslint-disable-next-line no-console -- audit report output
-    console.log(`\nTotal unique issues: ${grouped.size}`)
-    // eslint-disable-next-line no-console -- audit report output
-    console.log(`Total issue instances: ${auditIssues.length}`)
-  } else {
-    // eslint-disable-next-line no-console -- audit report output
-    console.log("\n=== NO AUDIT ISSUES FOUND ===")
-  }
+test.beforeEach(() => {
+  auditIssues.length = 0
 })
 
-// Fail test if critical console errors found (for CI)
-test("no critical console errors across audit", async () => {
-  const critical = auditIssues.filter((i) => i.category === "console" && !isBenignConsoleError(i.message))
-  expect(
-    critical,
-    `Found ${critical.length} console errors:\n${critical.map((i) => i.message).join("\n")}`,
-  ).toHaveLength(0)
+// eslint-disable-next-line no-empty-pattern -- Playwright reads fixtures from the destructured first argument
+test.afterEach(async ({}, testInfo) => {
+  if (auditIssues.length === 0) return
+  await testInfo.attach("audit-issues", { body: JSON.stringify(auditIssues, null, 2), contentType: "application/json" })
+  const failures = auditIssues.filter(({ category }) => category !== "visibility")
+  expect(failures).toEqual([])
 })

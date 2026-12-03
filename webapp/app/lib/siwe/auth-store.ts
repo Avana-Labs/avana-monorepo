@@ -112,6 +112,17 @@ export function clearSiweToken() {
   broadcastSession(null)
 }
 
+export async function signOutSiwe(everywhere = false): Promise<boolean> {
+  try {
+    const response = await fetch(everywhere ? "/api/siwe/logout-all" : "/api/siwe/logout", { method: "POST" })
+    if (!response.ok) return false
+    clearSiweToken()
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function subscribeSiwe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)

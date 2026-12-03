@@ -28,7 +28,10 @@ export type ConvexMarketSnapshot = {
   spokeName?: string
   hubId?: string
   hubLabel?: string
+  hubAssetKey?: string
+  hubLiquidityUsd?: number
   feeTier?: string
+  liquidationThresholdPct?: number
   maxLtvPct?: number
   premiumBps?: number
   reserveFactorPct?: number
@@ -129,8 +132,11 @@ export function borrowMarketFromSnapshot(
       subtitle: snap.venueLabel ?? "",
       visuals,
     },
-    // Aave V4: the liquidation threshold equals the collateral factor (REQ-LENS-045).
-    riskConfig: { collateralFactorWad: cf, liquidationThresholdWad: cf, riskScoreWad: 0n },
+    riskConfig: {
+      collateralFactorWad: cf,
+      liquidationThresholdWad: wadFromPct(snap.liquidationThresholdPct ?? snap.maxLtvPct),
+      riskScoreWad: 0n,
+    },
     listPremiumBps: finite(snap.premiumBps),
     ...(snap.hubId ? { hubId: snap.hubId.toLowerCase(), hubLabel: snap.hubLabel?.trim() || snap.hubId } : {}),
     ...(snap.spokeName?.trim() ? { spokeName: snap.spokeName.trim() } : {}),
@@ -203,6 +209,7 @@ export function borrowAssetFromSnapshot(
       priceUsd6: snap.assetPriceUsd !== undefined && snap.assetPriceUsd > 0 ? usd6(snap.assetPriceUsd) : 0n,
       priceChange24hWad: 0n,
       availableLiquidityUsd6: usd6(snap.availableUsd),
+      ...(snap.hubAssetKey ? { hubAssetKey: snap.hubAssetKey, hubLiquidityUsd6: usd6(snap.hubLiquidityUsd ?? 0) } : {}),
       totalBorrowedUsd6: borrowed,
       totalDebtSharesUsd6: borrowed,
     },

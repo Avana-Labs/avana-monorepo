@@ -8,6 +8,7 @@ import {AccountProxy} from "../../src/AccountProxy.sol";
 import {IAaveAdapter} from "../../src/interfaces/IAaveAdapter.sol";
 import {ILPVault} from "../../src/interfaces/ILPVault.sol";
 import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
+import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {AaveAdapterTestBase} from "../utils/AaveAdapterTestBase.sol";
 import {AdapterTestRiskModule, AdapterTestSpoke} from "../utils/mocks/AaveAdapterTestMocks.sol";
 
@@ -266,36 +267,106 @@ contract AaveAdapterUnitTest is AaveAdapterTestBase {
         adapter.withdraw(key, 0, 0, 0, address(0));
     }
 
-    /// @dev Share rounding leaves the supply below credit; withdrawals trim it to the remaining credit and empty it.
-    function test_withdraw_supplyRoundingNeverExceedsCredit() public {
+    function test_withdraw_cannotStrandAnNftInTheAdapter() public {
+        bytes32 key = _mint(alice, FULL_LOWER, FULL_UPPER, 1e18);
+        (, uint128 credit) = _pledge(alice, key);
+        vm.startPrank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IAaveAdapter.InvalidAddress.selector, address(adapter)));
+        adapter.withdraw(key, 0, 0, 0, address(adapter));
+        assertEq(pm.ownerOf(uint256(key)), address(vault));
+        assertEq(_supplied(alice, FULL), credit);
+        assertEq(vault.getPosition(key).credit, credit);
+        adapter.withdraw(key, 0, 0, 0, alice);
+        vm.stopPrank();
+        assertEq(pm.ownerOf(uint256(key)), alice);
+        assertEq(_supplied(alice, FULL), 0);
+    }
+
+    /// @dev When issued tokens exceed the underlying claim Aave reports, a release must still leave enough LP credit.
+    function test_withdraw_roundingCannotLeaveUnbackedTokens() public {
         spoke.setSupplyHaircut(1);
         bytes32 k1 = _mint(alice, FULL_LOWER, FULL_UPPER, 1e18);
         bytes32 k2 = _mint(alice, FULL_LOWER, FULL_UPPER, 1e18);
         _pledge(alice, k1);
         _pledge(alice, k2);
         assertEq(_supplied(alice, FULL), 2e18 - 2);
-        vm.startPrank(alice);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IVaultToken.UnbackedSupply.selector, FULL, 1e18 + 2, 1e18));
         adapter.withdraw(k1, 0, 0, 0, alice);
-        assertEq(_supplied(alice, FULL), 1e18, "the supply drops to the remaining credit");
-        adapter.withdraw(k2, 0, 0, 0, alice);
-        vm.stopPrank();
-        assertEq(_supplied(alice, FULL), 0);
+        assertEq(_supplied(alice, FULL), 2e18 - 2);
+        assertEq(pm.ownerOf(uint256(k1)), address(vault));
+        assertEq(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit);
     }
 
-    /// @notice Bug hunted: a partial withdraw that burns vault tokens although Aave's supply is already under the
-    /// remaining credit (supply rounding lost units at each pledge). Withdrawing that supply would take Aave
-    /// collateral that the remaining NFTs back; only supply above the credit may be trimmed.
-    function test_withdraw_partLeavesASupplyAlreadyUnderTheCredit() public {
-        spoke.setSupplyHaircut(1);
+    function test_withdraw_partLeavesASupplyAlreadyUnderTheCreditWhenBackingRemains() public {
         bytes32 k1 = _mint(alice, FULL_LOWER, FULL_UPPER, 1e18);
         _pledge(alice, k1);
         _pledge(alice, _mint(alice, FULL_LOWER, FULL_UPPER, 1e18));
-        assertEq(_supplied(alice, FULL), 2e18 - 2);
+        _seizeAndBurn(adapter.accountOf(alice, FULL), FULL, vtFull, 2);
         vm.prank(alice);
         uint256 burned = adapter.withdraw(k1, 1, 0, 0, alice);
         assertEq(burned, 0, "the supply is under the remaining credit");
         assertEq(_supplied(alice, FULL), 2e18 - 2);
         assertEq(vault.accountCredit(adapter.accountOf(alice, FULL), FULL), 2e18 - 1);
+    }
+
+    function test_withdraw_preservesBackingForPreviouslyAssignedShares() public {
+        bytes32 key = _mint(alice, FULL_LOWER, FULL_UPPER, 1e18);
+        _pledge(alice, key);
+        address account = adapter.accountOf(alice, FULL);
+        spoke.seize(account, FULL, 3e17, carol, true);
+        assertEq(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit);
+
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IVaultToken.UnbackedSupply.selector, FULL, 3e17, 0));
+        adapter.withdraw(key, 0, 0, 0, alice);
+        assertEq(pm.ownerOf(uint256(key)), address(vault));
+        assertEq(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit);
+    }
+
+    /// @notice A liquidation that burns more vault tokens than it unwinds credit leaves NFTs backing credit Aave is not
+    /// showing. That gap is supplied back, and only that gap.
+    function test_syncSupply_mintsTheLiquidationGap() public {
+        _pledge(alice, _mint(alice, FULL_LOWER, FULL_UPPER, 1e18));
+        address account = adapter.accountOf(alice, FULL);
+        _seizeAndBurn(account, FULL, vtFull, 3e17);
+        vm.expectEmit(address(adapter));
+        emit IAaveAdapter.SupplySynced(alice, FULL, 3e17);
+        assertEq(adapter.syncSupply(alice, FULL), 3e17);
+        assertEq(_supplied(alice, FULL), vault.accountCredit(account, FULL));
+        assertEq(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit);
+        assertEq(adapter.syncSupply(alice, FULL), 0);
+        vm.expectRevert(abi.encodeWithSelector(IAaveAdapter.NoAccount.selector, bob, FULL));
+        adapter.syncSupply(bob, FULL);
+    }
+
+    /// @notice Share rounding leaves supply below credit while every vault token is still backed: nothing is minted.
+    function test_syncSupply_roundingGapMintsNothing() public {
+        spoke.setSupplyHaircut(1);
+        _pledge(alice, _mint(alice, FULL_LOWER, FULL_UPPER, 1e18));
+        spoke.setSupplyHaircut(0);
+        assertEq(_supplied(alice, FULL), 1e18 - 1);
+        assertEq(adapter.syncSupply(alice, FULL), 0);
+        assertEq(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit);
+    }
+
+    /// @notice Bug hunted: a liquidation that leaves the seized units on the Spoke as the liquidator's supply. Those
+    /// tokens still exist, so minting the borrower's gap again would put two claims on one NFT's credit.
+    function test_syncSupply_doesNotRemintSharesALiquidatorHolds() public {
+        _pledge(alice, _mint(alice, FULL_LOWER, FULL_UPPER, 1e18));
+        spoke.seize(adapter.accountOf(alice, FULL), FULL, 3e17, carol, true);
+        assertEq(adapter.syncSupply(alice, FULL), 0);
+        assertEq(_supplied(alice, FULL), 7e17);
+        assertEq(vtFull.totalSupply(), vault.getMarket(FULL).totalCredit);
+    }
+
+    /// @notice While Aave lets liquidators take shares, a gap may be shares someone else holds: the sync is refused.
+    function test_syncSupply_refusedWhileReceiveSharesIsOn() public {
+        _pledge(alice, _mint(alice, FULL_LOWER, FULL_UPPER, 1e18));
+        _seizeAndBurn(adapter.accountOf(alice, FULL), FULL, vtFull, 3e17);
+        spoke.setReceiveShares(FULL, true);
+        vm.expectRevert(abi.encodeWithSelector(IAaveAdapter.ReceiveSharesEnabled.selector, FULL));
+        adapter.syncSupply(alice, FULL);
     }
 
     // ─── Borrow ───
@@ -306,6 +377,22 @@ contract AaveAdapterUnitTest is AaveAdapterTestBase {
         adapter.borrow(FULL, DEBT_RESERVE, 5e17, carol);
         assertEq(usdc.balanceOf(carol), 5e17);
         assertEq(spoke.debt(adapter.accountOf(alice, FULL), DEBT_RESERVE), 5e17);
+    }
+
+    function test_borrow_refusesDriftWithoutBlockingRepayment() public {
+        _pledge(alice, _mint(alice, FULL_LOWER, FULL_UPPER, 1e18));
+        vm.startPrank(alice);
+        adapter.borrow(FULL, DEBT_RESERVE, 2e17, alice);
+        vm.stopPrank();
+        spoke.setReceiveShares(FULL, true);
+
+        vm.startPrank(alice);
+        vm.expectRevert(
+            abi.encodeWithSelector(IRiskModule.ActivationCheckFailed.selector, FULL, bytes32("receiveShares"))
+        );
+        adapter.borrow(FULL, DEBT_RESERVE, 1e17, alice);
+        assertEq(adapter.repay(FULL, DEBT_RESERVE, 2e17, alice), 2e17);
+        vm.stopPrank();
     }
 
     function test_borrow_checks() public {

@@ -58,10 +58,12 @@ What the contract owns and what it leaves out:
   - the liquidation fee is 0;
   - the collateral factor equals the market's LTV;
   - the max liquidation bonus is the higher of the two tokens' on the CDP Spoke's price Spoke, and the CDP Spoke's liquidation config is the price Spoke's (copied from Aave; [liquidation record](liquidation.md), Decision 3).
-- **Borrow-side gate:** `checkBorrow` passes only when three things hold:
+- **Borrow-side gate:** the adapter rechecks the live Aave collateral configuration against the listing before every borrow. `checkBorrow` also requires:
   - the debt reserve is registered;
   - at least one keeper is registered;
-  - the First-Loss Reserve of `(hub, asset)` holds the coverage ratio of the summed draw caps of every Spoke borrowing that asset.
+  - the registered First-Loss Reserve still allows the borrowing Spoke;
+  - that reserve holds the required coverage of the summed draw caps of every Spoke it allows on `(hub, asset)`.
+    An inactive reserve counts as zero funding because Aave won't let it cover a deficit.
 
 ## Decision 1: two markets per pool
 

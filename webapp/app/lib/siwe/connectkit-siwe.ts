@@ -3,7 +3,7 @@
 import type { SIWEConfig } from "connectkit"
 import { TARGET_CHAIN_ID } from "@/app/lib/web3/target-chain"
 import { buildSiweMessage } from "./message"
-import { clearSiweToken, getSiweSession, setSiweSession } from "./auth-store"
+import { getSiweSession, setSiweSession, signOutSiwe } from "./auth-store"
 
 /**
  * ConnectKit SIWE configuration. This unifies wallet connection and Sign-In With
@@ -50,12 +50,5 @@ export const siweConfig: SIWEConfig = {
     return { address: session.wallet as `0x${string}`, chainId: TARGET_CHAIN_ID }
   },
 
-  signOut: async () => {
-    try {
-      await fetch("/api/siwe/logout", { method: "POST" })
-    } finally {
-      clearSiweToken()
-    }
-    return true
-  },
+  signOut: () => signOutSiwe(),
 }

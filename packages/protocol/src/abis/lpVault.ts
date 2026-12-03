@@ -476,6 +476,25 @@ export const lpVaultAbi = [
   },
   {
     "type": "function",
+    "name": "tickSpacing",
+    "inputs": [
+      {
+        "name": "pool",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "spacing",
+        "type": "int24",
+        "internalType": "int24"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "unwind",
     "inputs": [
       {

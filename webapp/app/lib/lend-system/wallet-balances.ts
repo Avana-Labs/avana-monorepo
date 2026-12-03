@@ -6,5 +6,6 @@ export function getWalletBalanceForLendMarket(
   walletId: string,
   market: Pick<LendMarket, "marketId">,
 ): number {
-  return state.walletBalances?.[walletId]?.[resolveLendMarketId(market.marketId)] ?? 0
+  const balances = state.walletBalances?.[walletId]
+  return balances?.[market.marketId] ?? balances?.[resolveLendMarketId(market.marketId)] ?? 0
 }

@@ -1,15 +1,16 @@
-import { encodeFunctionData, parseAbi, zeroAddress, type Address, type Hex } from "viem"
+import { encodeFunctionData, isAddress, parseAbi, zeroAddress, type Address, type Hex } from "viem"
 import { quoteFee } from "@/convex/lib/fees"
 import { buildActionBatch, sendActionBatch, type BatchChain, type BatchWallet, type Call } from "@/app/lib/fees/fee-batch"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
 import { frontendFeeAmount, frontendFeeRules, type FeeAction, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/swap-system/swap-execution"
-import type { ChainBorrowRefs, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
+import type { ChainBorrowRefs, ChainMarketRef, PledgeableLp } from "@/app/lib/borrow-system/chain-refs"
 import type { ChainDebtReserveRef } from "@/app/lib/borrow-system/chain-positions"
 import type { ActionResult, TransactionActionType, TransactionIntent, TransactionPreview } from "@/app/lib/borrow-system/contracts"
 import { lensAccountAbi } from "@/app/lib/borrow-system/lens-account-abi"
 import type { BorrowSystemState } from "@/app/lib/borrow-system/model"
 import { currentCollateralValueUsd6, currentDebtValueUsd6 } from "@/app/lib/borrow-system/model"
+import { CurrentActionError, planCurrentBorrowAction } from "./current-actions"
 
 /** How long a sent action stays valid on chain. */
 export const ACTION_DEADLINE_SECONDS = 600n
@@ -43,7 +44,7 @@ const PLEDGE_SHORTFALL_BPS = 100n
 
 /** What sending reads from the account's chain. */
 export type BorrowChain = {
-  readContract(args: { address: Address; abi: readonly unknown[]; functionName: string; args?: readonly unknown[] }): Promise<unknown>
+  readContract(args: { address: Address; abi: readonly unknown[]; functionName: string; args?: readonly unknown[]; account?: Address }): Promise<unknown>
   latestBlockTimestamp(): Promise<bigint>
   batchChain(parameterStore: Address): BatchChain
   waitForReceipt(hash: Hex): Promise<"success" | "reverted">
@@ -62,7 +63,7 @@ export type BorrowExecutionDeps = {
   chain(chainId: number): BorrowChain | null
   wallet(chainId: number): Promise<BorrowWallet | null>
   state(): BorrowSystemState
-  onConfirmed?(): void
+  onConfirmed?(pledgedMarket?: ChainMarketRef, wallet?: string): void
   rules?: FeeRules
   now?: () => number
   /** Reports each sent transaction to Convex; defaults to `recordSubmittedIntent`, which does nothing without a session. */
@@ -150,11 +151,14 @@ const lensOf = (refs: ChainBorrowRefs, chainId: number) => refs.lenses.find((l) 
  */
 export function selectPledgeLps(
   lps: readonly PledgeableLp[],
-  market: { chainId: number; marketId: string },
+  market: { chainId: number; marketId: string; integrationId?: number },
   amountUsd6: bigint,
   positionKey?: string,
 ): PledgeableLp[] | null {
-  const owned = lps.filter((lp) => lp.chainId === market.chainId && lp.marketId === market.marketId)
+  const owned = lps.filter((lp) =>
+    lp.chainId === market.chainId && lp.marketId === market.marketId &&
+    (market.integrationId === undefined || lp.integrationId === market.integrationId),
+  )
   if (positionKey) {
     const one = owned.find((lp) => lp.positionKey.toLowerCase() === positionKey.toLowerCase())
     return one ? [one] : null
@@ -374,7 +378,7 @@ function result(
   intent: TransactionIntent,
   status: "success" | "failed",
   hash: string,
-  extra: { chainId?: number; error?: string } = {},
+  extra: { chainId?: number; error?: string; executedUsd6?: bigint; feeIncluded?: boolean } = {},
 ): ActionResult {
   const timestamp = deps.now?.() ?? Date.now()
   const actionType: TransactionActionType = intent.actionType
@@ -387,7 +391,8 @@ function result(
     before: NO_METRICS,
     after: NO_METRICS,
   }
-  const receipt = { id: intent.id, hash, status, actionType, simulated: false, timestamp, ...extra }
+  const { executedUsd6, ...receiptFields } = extra
+  const receipt = { id: intent.id, hash, status, actionType, simulated: false, timestamp, ...receiptFields }
   return {
     preview,
     receipt,
@@ -401,7 +406,7 @@ function result(
       kind: actionType,
       status,
       requestedAmountUsd6: intent.amountUsd6,
-      executedAmountUsd6: status === "success" ? intent.amountUsd6 : 0n,
+      executedAmountUsd6: status === "success" ? executedUsd6 ?? intent.amountUsd6 : 0n,
       simulated: false,
       timestamp,
       hash,
@@ -421,14 +426,73 @@ const SENT_ACTIONS: ReadonlySet<TransactionActionType> = new Set(["borrow", "rep
  * with a failed result (never throws) for anything the chain or the wallet refuses.
  */
 export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: TransactionIntent): Promise<ActionResult> {
-  if (!SENT_ACTIONS.has(intent.actionType)) {
-    return result(deps, intent, "failed", "", { error: "This action is not available yet." })
-  }
   const refs = deps.refs(intent.walletId)
   if (!refs) return result(deps, intent, "failed", "", { error: "Your accounts are still loading." })
 
   let chainId: number | undefined
   try {
+    if (refs.adapters) {
+      const plan = await planCurrentBorrowAction(deps, intent, refs)
+      chainId = plan.chainId
+      const wallet = await deps.wallet(chainId)
+      if (!wallet || wallet.account.toLowerCase() !== intent.walletId.toLowerCase()) {
+        throw new CurrentActionError("Connect the selected wallet on this network.")
+      }
+      const chain = deps.chain(chainId)!
+      const reads = chain.batchChain(zeroAddress)
+      const simulation = await reads.simulate(wallet.account, plan.calls)
+      if (simulation?.some((ok) => !ok) || (!simulation && plan.calls.length === 1 && !await reads.callSucceeds(wallet.account, plan.calls[0]!))) {
+        throw new CurrentActionError("The chain rejected this action. Review the position and try again.")
+      }
+      if (plan.feeAction === null) {
+        const hash = await wallet.sendTransaction(plan.calls[0]!)
+        recordSentHashes(deps.recordIntent ?? recordSubmittedIntent, { chainId, wallet: wallet.account, kind: "claimFees", hashes: [hash] })
+        if (await chain.waitForReceipt(hash) !== "success") return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
+        deps.onConfirmed?.()
+        return result(deps, intent, "success", hash, { chainId })
+      }
+      const collateralChange = plan.after.collateralValueUsd6 - plan.before.collateralValueUsd6
+      const lpFees = plan.feeAction === "pledge" || plan.feeAction === "withdrawCollateral"
+        ? lpFee(deps, plan.feeAction, collateralChange < 0n ? -collateralChange : collateralChange, refs, chainId, plan.spoke)
+        : null
+      const fee = lpFees?.fee ?? (plan.feeReserve
+        ? frontendFeeAmount(plan.feeAction, plan.feeUnits, plan.feeReserve.decimals, deps.rules ?? frontendFeeRules(), BigInt(plan.feeReserve.priceUsd8 ?? "0"))
+        : 0n)
+      const batch = await buildActionBatch({
+        action: plan.feeAction, account: wallet.account, calls: plan.calls, quote: { feeAmount: fee }, feeToken: lpFees?.feeToken ?? plan.feeToken,
+        chain: {
+          ...reads,
+          async readFeeRecipient() {
+            const recipient = refs.feeRecipients?.find((r) => r.chainId === chainId)?.recipient
+            if (!recipient || !isAddress(recipient) || recipient === zeroAddress) throw new CurrentActionError("Fee configuration is unavailable.")
+            return recipient
+          },
+        },
+      })
+      const recorder = deps.recordIntent ?? recordSubmittedIntent
+      const sent = await sendActionBatch(plan.feeAction, batch, wallet, undefined, (hash, kind) =>
+        recordSentHashes(recorder, { chainId: plan.chainId, wallet: wallet.account, kind, hashes: [hash] }),
+      )
+      let hash: Hex | null = null
+      if (sent.kind === "batch") {
+        const receipt = await wallet.waitForCalls(sent.id)
+        hash = receipt.hash
+        recordSentHashes(recorder, { chainId, wallet: wallet.account, kind: plan.feeAction, hashes: [hash] })
+        if (receipt.status !== "success") return result(deps, intent, "failed", hash ?? "", { chainId, error: "The transaction reverted." })
+      } else {
+        for (const sentHash of sent.hashes) {
+          hash = sentHash
+          if (await chain.waitForReceipt(hash) !== "success") return result(deps, intent, "failed", hash, { chainId, error: "The transaction reverted." })
+        }
+      }
+      deps.onConfirmed?.(intent.actionType === "deposit" ? plan.market : undefined, wallet.account)
+      return result(deps, intent, "success", hash ?? "", {
+        chainId,
+        feeIncluded: sent.feeIncluded,
+        ...(lpFees ? { executedUsd6: collateralChange < 0n ? -collateralChange : collateralChange } : {}),
+      })
+    }
+    if (!SENT_ACTIONS.has(intent.actionType)) throw new ActionError("This action is not available yet.")
     const target = targetChainId(intent, refs)
     if (target === undefined) throw new ActionError("This market is not open for this wallet.")
     chainId = target
@@ -452,18 +516,19 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
       feeToken: plan.feeToken,
       chain: chain.batchChain(parameterStore),
     })
-    const sent = await sendActionBatch(plan.feeAction, batch, wallet)
+    const recorder = deps.recordIntent ?? recordSubmittedIntent
+    const sent = await sendActionBatch(plan.feeAction, batch, wallet, undefined, (hash, kind) =>
+      recordSentHashes(recorder, { chainId: plan.chainId, wallet: wallet.account, kind, hashes: [hash] }),
+    )
 
     let hash: Hex | null = null
     let ok = true
-    const recorder = deps.recordIntent ?? recordSubmittedIntent
     if (sent.kind === "batch") {
       const r = await wallet.waitForCalls(sent.id)
       ok = r.status === "success"
       hash = r.hash
       recordSentHashes(recorder, { chainId, wallet: wallet.account, kind: plan.feeAction, hashes: [hash] })
     } else {
-      recordSentHashes(recorder, { chainId, wallet: wallet.account, kind: plan.feeAction, hashes: sent.hashes })
       for (const h of sent.hashes) {
         hash = h
         if ((await chain.waitForReceipt(h)) !== "success") {
@@ -477,7 +542,7 @@ export async function executeBorrowOnChain(deps: BorrowExecutionDeps, intent: Tr
     return result(deps, intent, "success", hash ?? "", { chainId })
   } catch (error) {
     if (isUserRejection(error)) return result(deps, intent, "failed", "", { ...(chainId ? { chainId } : {}), error: "You rejected the transaction." })
-    const message = error instanceof ActionError ? error.message : "The transaction failed."
+    const message = error instanceof ActionError || error instanceof CurrentActionError ? error.message : "The transaction failed."
     return result(deps, intent, "failed", "", { ...(chainId ? { chainId } : {}), error: message })
   }
 }

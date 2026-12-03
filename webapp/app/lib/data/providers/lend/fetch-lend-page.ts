@@ -18,6 +18,7 @@ const lendPageSchema = z.object({
       // Sparkline path of the supply series; absent until series exist (LendFeaturedAsset.path).
       path: z.string().optional(),
       values: z.array(z.number()).optional(),
+      timestamps: z.array(z.number()).optional(),
     }),
   ),
   featuredSequence: z.array(z.string()),

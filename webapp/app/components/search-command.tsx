@@ -21,6 +21,7 @@ import {
 import type { LendMarket } from "@/app/lib/lend-system/model"
 import type { BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { fetchSearchIndex } from "@/app/lib/search/search-index-client"
 
 type SearchTab = "all" | "pools" | "borrow" | "lend"
 
@@ -59,24 +60,6 @@ function SearchResultImage({ src }: { src: string }) {
   )
 }
 
-type SearchIndex = { pools: BorrowPoolRow[]; assets: BorrowableAsset[]; lendMarkets: LendMarket[] }
-
-/** The server's search index (`/api/search-index`), or null when it cannot be read. */
-async function fetchSearchIndex(): Promise<SearchIndex | null> {
-  try {
-    const response = await fetch("/api/search-index", { headers: { accept: "application/json" } })
-    if (!response.ok) return null
-    const body = (await response.json()) as Partial<SearchIndex>
-    return {
-      pools: Array.isArray(body.pools) ? body.pools : [],
-      assets: Array.isArray(body.assets) ? body.assets : [],
-      lendMarkets: Array.isArray(body.lendMarkets) ? body.lendMarkets : [],
-    }
-  } catch {
-    return null
-  }
-}
-
 async function getSearchResults(
   formatCompactCurrency: (usd: number) => string,
   t: (key: string) => string,
@@ -92,7 +75,7 @@ async function getSearchResults(
     title: formatBorrowPairLabel(pool),
     // Label the pool's swap fee TIER explicitly ("0.30% pool fee") so it reads
     // distinctly from the annualized borrow "Fees" APR shown on borrow tables / Explore.
-    subtitle: `${pool.venue} / ${pool.feeTier} ${t("pool fee")} / ${formatCompactCurrency(pool.availableUsd)} ${t("available")}`,
+    subtitle: `${pool.venue} / ${pool.feeTier.includes("%") ? `${pool.feeTier} ${t("pool fee")}` : pool.feeTier} / ${formatCompactCurrency(pool.availableUsd)} ${t("available")}`,
     eyebrow: "Collateral pool",
     metric: `${formatLtvPct(pool.ltv)} LTV`,
     href: `/borrow/markets/${pool.id}`,

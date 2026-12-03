@@ -89,6 +89,7 @@ export type PortfolioSupplyPosition = {
   apyPct: number
   principalAmount?: number
   interestEarned?: number
+  interestKnown?: boolean
   interestUsd?: number
   rewardsEarnedUsd?: number
   availableToWithdraw?: number

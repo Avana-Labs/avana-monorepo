@@ -173,6 +173,15 @@ contract MockLPVault is LPVault {
         pools[pool] = PoolInfo(address(PM.TOKEN0()), address(PM.TOKEN1()), tickSpacing);
     }
 
+    function setPoolTokens(
+        bytes32 pool,
+        address token0,
+        address token1,
+        int24 tickSpacing
+    ) external {
+        pools[pool] = PoolInfo(token0, token1, tickSpacing);
+    }
+
     function _nft(
         bytes32 positionKey
     ) internal view override returns (IERC721, uint256) {

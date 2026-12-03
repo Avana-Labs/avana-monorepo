@@ -242,7 +242,7 @@ function DashboardPageSkeleton() {
  * ~12s so a stuck snapshot does not spin silently forever. Rendered bare (no `Page`
  * wrapper): the dashboard route already supplies `main.container > div`.
  */
-export function DashboardLoading({ onRetry }: { onRetry?: () => void }) {
+export function DashboardLoading({ onRetry, children }: { onRetry?: () => void; children?: ReactNode }) {
   const { t } = useTranslation()
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -266,7 +266,7 @@ export function DashboardLoading({ onRetry }: { onRetry?: () => void }) {
           ) : null}
         </div>
       ) : null}
-      <DashboardPageSkeleton />
+      {children ?? <DashboardPageSkeleton />}
     </div>
   )
 }

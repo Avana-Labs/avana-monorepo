@@ -1,4 +1,5 @@
-import { mintSiweSessionJwt, resolveIssuer, verifyConvexJwt, verifySiweSessionJwt } from "@/app/lib/siwe/jwt"
+import { mintSiweSession, resolveIssuer, verifyConvexJwt, verifySiweSessionJwt } from "@/app/lib/siwe/jwt"
+import { allowsStorelessSession, openSiweSession, sessionIdOf } from "@/app/lib/siwe/session-store"
 import { allowsLocalE2E, isIsolatedE2EStaging } from "@/app/lib/siwe/e2e-policy"
 import { cookies } from "next/headers"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
@@ -48,7 +49,10 @@ export async function POST(req: Request) {
   }
 
   const issuer = resolveIssuer(new URL(req.url).origin)
-  const session = mintSiweSessionJwt(wallet, issuer)
+  const { token: session, jti } = mintSiweSession(wallet, issuer)
+  if (!allowsStorelessSession() && !(await openSiweSession(sessionIdOf(jti), wallet, Date.now() + 7 * 24 * 60 * 60 * 1000))) {
+    return Response.json({ error: "session store unavailable" }, { status: 503 })
+  }
   const jar = await cookies()
   jar.set("avana_siwe", session, {
     httpOnly: true,

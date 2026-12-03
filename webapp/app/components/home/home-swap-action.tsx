@@ -305,6 +305,13 @@ export function HomeSwapAction() {
   // Guests keep the quote form but are sent to the dashboard onboarding instead of review.
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
+  const inputAmount = Number(amount)
+  const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&
+    /^\d*(?:\.\d+)?$/.test(amount.trim()) && Number.isFinite(inputAmount) && inputAmount > 0 &&
+    Number.isFinite(inputPriceUsd) && inputPriceUsd > 0 && Number.isFinite(outputPriceUsd) && outputPriceUsd > 0
+    ? (inputAmount * inputPriceUsd) / outputPriceUsd
+    : null
+  const outputAmount = quote?.estimatedOutputAmount ?? oracleEstimate
 
   // With Sell prefilled, ask for the Buy asset first: a wallet without ETH should see
   // "Select Asset", not "Insufficient balance", before it has picked anything.
@@ -376,11 +383,7 @@ export function HomeSwapAction() {
               onAmountChange={setAmount}
               assetId={inputAssetId}
               onOpenAssetPicker={() => setPickerSide("input")}
-              fiatLabel={
-                quote && outputAsset
-                  ? exact(quote.estimatedOutputAmount * outputPriceUsd)
-                  : exact((Number(amount) || 0) * inputPriceUsd)
-              }
+              fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
               balanceLabel={inputBalanceLabel}
               onBalanceClick={
                 inputBalance
@@ -394,13 +397,16 @@ export function HomeSwapAction() {
             <div>
               <HomeSwapAssetField
                 label={t("Buy")}
-                amount={quote ? formatAmount(quote.estimatedOutputAmount) : "0"}
+                amount={outputAmount === null ? "0" : formatAmount(outputAmount)}
                 assetId={outputAssetId}
                 onOpenAssetPicker={() => setPickerSide("output")}
-                fiatLabel={quote && outputAsset ? exact(quote.estimatedOutputAmount * outputPriceUsd) : exact(0)}
+                fiatLabel={outputAmount === null ? exact(0) : exact(outputAmount * outputPriceUsd)}
                 readOnly
                 tone="inset"
               />
+              {!quote && oracleEstimate !== null ? (
+                <p className="px-1 pt-1.5 text-xs text-muted-foreground">Estimate at oracle prices</p>
+              ) : null}
             </div>
           </div>
 

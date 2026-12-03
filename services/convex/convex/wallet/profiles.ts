@@ -3,7 +3,7 @@
 import { codedError } from "../codedError"
 import { v } from "convex/values"
 import { internalMutation, mutation, query } from "../_generated/server"
-import { getAuthedWallet, getAuthSubject } from "../walletAuth"
+import { getAuthSubject, getSessionWallet } from "../walletAuth"
 import { noteFirstSeen } from "../lib/membership.ts"
 
 const preferencesValidator = v.object({
@@ -55,7 +55,7 @@ function sanitizePreferences(preferences: Preferences): Preferences {
 export const getMine = query({
   args: {},
   handler: async (ctx) => {
-    const wallet = await getAuthedWallet(ctx)
+    const wallet = await getSessionWallet(ctx)
     if (!wallet) throw codedError("UNAUTHENTICATED: connect a wallet and sign in to read your profile.")
     return ctx.db
       .query("walletProfiles")
@@ -67,7 +67,7 @@ export const getMine = query({
 export const savePreferences = mutation({
   args: { preferences: preferencesValidator },
   handler: async (ctx, args) => {
-    const wallet = await getAuthedWallet(ctx)
+    const wallet = await getSessionWallet(ctx)
     if (!wallet) throw codedError("UNAUTHENTICATED: connect a wallet and sign in to update your profile.")
 
     const [existing, authSubject] = await Promise.all([

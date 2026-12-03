@@ -27,7 +27,7 @@ export type FilterOption<Id extends string = string> = {
 
 export const CHAIN_OPTIONS: ReadonlyArray<FilterOption<ChainId>> = [
   { id: "ethereum", label: "Ethereum", brand: true, iconSrc: "/asset-icons/eth.png" },
-  { id: "base", label: "Base", brand: true },
+  { id: "base", label: "Base", brand: true, iconSrc: "/asset-icons/base.png" },
 ]
 
 /**
@@ -65,10 +65,12 @@ const categoryOptions = (product: "lend"): ReadonlyArray<FilterOption<MarketCate
 export const LEND_MARKET_OPTIONS = categoryOptions("lend")
 
 /** The DEX (AMM protocol) a CDP Spoke accepts LP positions from. */
-export type BorrowMarketId = "uniswap-v3" | "aerodrome-slipstream"
+export type BorrowMarketId = "uniswap-v2" | "uniswap-v3" | "uniswap-v4" | "aerodrome-slipstream"
 
 export const BORROW_MARKET_OPTIONS: ReadonlyArray<FilterOption<BorrowMarketId>> = [
+  { id: "uniswap-v2", label: "Uniswap V2", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "uniswap-v3", label: "Uniswap V3", brand: true, iconSrc: "/asset-icons/uni.png" },
+  { id: "uniswap-v4", label: "Uniswap V4", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "aerodrome-slipstream", label: "Aerodrome Slipstream", brand: true, iconSrc: "/asset-icons/aero.png" },
 ]
 
@@ -95,7 +97,7 @@ export function borrowSpokeOptions(
 /** The DEX market of a row, from its DEX label or Spoke id. */
 export function borrowMarketForSpoke(spokeOrDex: string): BorrowMarketId | null {
   const key = spokeOrDex.toLowerCase()
-  if (key.includes("uni")) return "uniswap-v3"
+  if (key.includes("uni")) return /v\s*4/.test(key) ? "uniswap-v4" : /v\s*2/.test(key) ? "uniswap-v2" : "uniswap-v3"
   if (key.includes("aero") || key.includes("slipstream")) return "aerodrome-slipstream"
   return null
 }
@@ -195,10 +197,11 @@ export function activeFilterCount(state: MarketFilterState): number {
 
 // ----- Row adapters ----------------------------------------------------------
 
-export function lendFilterItem(row: { symbol: string; hub: string; hubLabel?: string }): FilterableItem {
+export function lendFilterItem(row: { symbol: string; hub: string; hubLabel?: string; chainId?: number }): FilterableItem {
   const { symbol } = row
+  const chain = chainFilterId(row.chainId)
   return {
-    chains: MARKET_CHAINS,
+    chains: chain ? [chain] : row.chainId ? [] : MARKET_CHAINS,
     hub: row.hub,
     ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
     markets: [categorizeMarket(symbol)],
@@ -224,6 +227,7 @@ export function borrowPoolSymbols(pool: {
 
 export function borrowPoolFilterItem(pool: {
   spoke: string
+  chain?: string
   hubId?: string
   hubLabel?: string
   dexId?: string
@@ -231,8 +235,9 @@ export function borrowPoolFilterItem(pool: {
   constituents?: ReadonlyArray<{ symbol: string }>
 }): FilterableItem {
   const symbols = borrowPoolSymbols(pool)
+  const chain = CHAIN_OPTIONS.find((option) => option.label === pool.chain)?.id
   return {
-    chains: MARKET_CHAINS,
+    chains: chain ? [chain] : !pool.chain || pool.chain === "—" ? MARKET_CHAINS : [],
     hub: pool.hubId ?? "",
     ...(pool.hubLabel ? { hubLabel: pool.hubLabel } : {}),
     // The row's Spoke, the id `borrowSpokeOptions` lists it under.

@@ -14,8 +14,6 @@ import { action, internalQuery } from "../_generated/server";
 import { type AccountSummary, type AccountViewLike, accountSummary } from "../lib/accounts.ts";
 import { rpcClient } from "../lib/rpc.ts";
 
-const PER_WALLET_PER_MINUTE = 30;
-const ALL_PER_MINUTE = 1_200;
 /** Markets one request reads at most; a wallet with more accounts is read in the order they were opened. */
 const MAX_MARKETS = 32;
 
@@ -39,31 +37,37 @@ export const marketsOf = internalQuery({
       adapters: (d?.integrations ?? []).map((x) => ({ integrationId: x.integrationId, aaveAdapter: x.aaveAdapter })),
       markets: (d?.markets ?? []).map((m) => ({ marketId: m.marketId, integrationId: m.integrationId, spoke: m.spoke })),
       debtReserves: d?.debtReserves ?? [],
-      marketIds: ids.slice(0, MAX_MARKETS),
+      marketIds: ids,
     };
   },
 });
 
-export type LiveAccounts = { readonly status: "ok"; readonly accounts: readonly AccountSummary[] } | { readonly status: "rateLimited" };
+export type LiveAccounts = { readonly status: "ok"; readonly accounts: readonly AccountSummary[]; readonly nextCursor?: string } | { readonly status: "rateLimited" };
 
 /**
  * `marketIds` name markets as `integrationId:marketId`; a bare decimal ID (an older caller) reads that ID on every
  * integration that lists it. Each summary carries its `integrationId`.
  */
 export const accounts = action({
-  args: { chainId: v.number(), wallet: v.string(), marketIds: v.optional(v.array(v.string())) },
-  handler: async (ctx, { chainId, wallet, marketIds }): Promise<LiveAccounts> => {
+  args: { chainId: v.number(), wallet: v.string(), marketIds: v.optional(v.array(v.string())), cursor: v.optional(v.string()) },
+  handler: async (ctx, { chainId, wallet, marketIds, cursor }): Promise<LiveAccounts> => {
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     if (marketIds && (marketIds.length > MAX_MARKETS || marketIds.some((m) => !/^(\d{1,9}:)?\d{1,78}$/.test(m)))) {
       throw new Error(`marketIds are up to ${MAX_MARKETS} markets, each integrationId:marketId or a decimal id`);
     }
     const w = wallet.toLowerCase() as Hex;
-    if (!(await ctx.runMutation(internal.wallet.history.hit, { key: "live:*", limit: ALL_PER_MINUTE }))) return { status: "rateLimited" };
-    if (!(await ctx.runMutation(internal.wallet.history.hit, { key: `live:${w}`, limit: PER_WALLET_PER_MINUTE }))) return { status: "rateLimited" };
+    if (!(await ctx.runMutation(internal.wallet.history.hit, { scope: "live", wallet: w }))) return { status: "rateLimited" };
     const known = await ctx.runQuery(internal.wallet.live.marketsOf, { chainId, wallet: w });
     if (!known.served) throw new Error(`chain ${chainId} is not served`);
-    const named = marketIds ?? known.marketIds;
-    const markets = known.markets.filter((m) => named.some((id) => id === `${m.integrationId}:${m.marketId}` || id === m.marketId)).slice(0, MAX_MARKETS);
+    const named = new Set(marketIds ?? known.marketIds);
+    const key = (m: { integrationId: number; marketId: string }) => `${m.integrationId}:${m.marketId}`;
+    const matched = known.markets
+      .filter((m) => named.has(key(m)) || named.has(m.marketId))
+      .sort((a, b) => key(a).localeCompare(key(b)));
+    const cursorIndex = cursor === undefined ? -1 : matched.findIndex((m) => key(m) === cursor);
+    if (cursor !== undefined && cursorIndex < 0) throw new Error("Unknown market cursor.");
+    const start = cursorIndex + 1;
+    const markets = matched.slice(start, start + MAX_MARKETS);
     if (markets.length === 0) return { status: "ok", accounts: [] };
     const client = rpcClient(chainId);
     const block = await client.getBlockNumber();
@@ -92,6 +96,6 @@ export const accounts = action({
       const view: AccountViewLike = { blockNumber: block, integrationId: market.integrationId, marketId: BigInt(id), proxy, deployed, ...data, walletFrozen: false, breakerReasons: 0, debts };
       out.push(accountSummary(view));
     }
-    return { status: "ok", accounts: out };
+    return { status: "ok", accounts: out, ...(matched.length > start + markets.length ? { nextCursor: key(markets.at(-1)!) } : {}) };
   },
 });

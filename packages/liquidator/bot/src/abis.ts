@@ -8,10 +8,13 @@ import { parseAbi } from "viem";
 export { aaveAdapterAbi as adapterAbi, flashLiquidatorAbi, liquidationModuleAbi, lpVaultAbi, riskModuleAbi } from "@avana/protocol/abis";
 
 export const spokeAbi = parseAbi([
+  "function ORACLE() view returns (address)",
   "function getUserAccountData(address user) view returns ((uint256 riskPremium, uint256 avgCollateralFactor, uint256 healthFactor, uint256 totalCollateralValue, uint256 totalDebtValueRay, uint256 activeCollateralCount, uint256 borrowCount))",
   "function getUserTotalDebt(uint256 reserveId, address user) view returns (uint256)",
   "function getReserve(uint256 reserveId) view returns ((address underlying, address hub, uint16 assetId, uint8 decimals, uint24 collateralRisk, uint8 flags, uint32 dynamicConfigKey))",
 ]);
+
+export const aaveOracleAbi = parseAbi(["function getReservePrice(uint256 reserveId) view returns (uint256)"]);
 
 export const erc20Abi = parseAbi([
   "function balanceOf(address) view returns (uint256)",

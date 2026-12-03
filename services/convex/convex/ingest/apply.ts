@@ -16,7 +16,7 @@ import { blockTimes } from "../lib/exportPage.ts";
 import { noteFirstSeen } from "../lib/membership.ts";
 import { activateReferral } from "../lib/referrals.ts";
 import { addSupplyVolume, awardQuestForLog, supplyUsdOfLog } from "../lib/rewards.ts";
-import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey } from "../lib/format.ts";
+import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSeriesKey } from "../lib/format.ts";
 
 /** The integration kind as the web app's balance reader names it (`keccak256` of the protocol tag). */
 export function ammProtocolOf(kind: string | undefined): `0x${string}` {
@@ -44,6 +44,8 @@ async function contentSlug(ctx: MutationCtx, scope: "lend" | "asset" | "pool" | 
  * every refresh while the values mostly do not. A changed value is written at once.
  */
 export const UNCHANGED_REWRITE_MS = 10 * 60_000;
+// Keep the observed price time inside the public price freshness window while sampling is healthy.
+const PRICE_REWRITE_MS = 4 * 60_000;
 
 /** Fields that say when a row was read, not what it holds. */
 const READ_FIELDS: ReadonlySet<string> = new Set(["_id", "_creationTime", "updatedAt", "blockNumber", "timestamp"]);
@@ -64,8 +66,8 @@ function valuesOf(row: object, top = true): string {
 }
 
 /** True when `row` must be written over `existing`: a value changed, or the stored read is UNCHANGED_REWRITE_MS old. */
-export function needsWrite(existing: { readonly updatedAt: number }, row: { readonly updatedAt: number }): boolean {
-  return valuesOf(existing) !== valuesOf(row) || row.updatedAt - existing.updatedAt >= UNCHANGED_REWRITE_MS;
+export function needsWrite(existing: { readonly updatedAt: number }, row: { readonly updatedAt: number }, rewriteMs = UNCHANGED_REWRITE_MS): boolean {
+  return valuesOf(existing) !== valuesOf(row) || row.updatedAt - existing.updatedAt >= rewriteMs;
 }
 
 /**
@@ -95,7 +97,7 @@ export const applySnapshot = internalMutation({
       const row = { ...a, lendReserves: [...a.lendReserves], slug, updatedAt: now };
       const existing = await ctx.db.query("hubAssets").withIndex("by_key", (q) => q.eq("chainId", a.chainId).eq("hub", a.hub).eq("assetId", a.assetId)).unique();
       if (existing) {
-        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row, PRICE_REWRITE_MS)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("hubAssets", row);
     }
     const keepSlices = new Set(s.slices.map((x) => `${x.hub}:${x.assetId}:${x.spoke}`));
@@ -134,10 +136,12 @@ export const applySnapshot = internalMutation({
     }
     for (const m of s.markets) {
       const slug = (await contentSlug(ctx, "pool", s.chainId, marketKey(m))) ?? defaultSlug.pool(s.chainId, m.integrationId, m.marketId);
+      const { tokenPricesUsd8, ...market } = m;
       const row = {
-        ...m,
+        ...market,
         tokens: [...m.tokens],
         tokenDecimals: [...m.tokenDecimals],
+        ...(tokenPricesUsd8 ? { tokenPricesUsd8: [...tokenPricesUsd8] } : {}),
         borrow: [...m.borrow],
         tickLower: m.bandLower,
         tickUpper: m.bandUpper,
@@ -150,7 +154,7 @@ export const applySnapshot = internalMutation({
         .withIndex("by_key", (q) => q.eq("chainId", m.chainId).eq("integrationId", m.integrationId).eq("marketId", m.marketId))
         .unique();
       if (existing) {
-        if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
+        if (needsWrite(existing, row, PRICE_REWRITE_MS)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("markets", row);
     }
   },
@@ -180,6 +184,8 @@ export function resolver(ctx: QueryCtx, dep: Doc<"deployments">, lendSpokes: Rea
       return r ? `${chainId}:${r.spoke}:${r.reserveId}` : null;
     },
     async marketOfCollateralReserve(spoke, reserveId) {
+      const listed = dep.markets?.find((m) => m.spoke === spoke && m.reserveId === reserveId);
+      if (listed) return chainMarketKey({ chainId, ...listed });
       const m = (await ctx.db.query("markets").withIndex("by_spoke", (q) => q.eq("chainId", chainId).eq("spoke", spoke)).collect()).find((x) => x.reserveId === reserveId);
       return m ? chainMarketKey(m) : null;
     },
@@ -286,6 +292,24 @@ async function upsertSeries(ctx: MutationCtx, r: SeriesRecord, source: "live" | 
   if (existing) await ctx.db.replace(existing._id, row);
   else await ctx.db.insert("series", row);
 }
+
+/** Replaces closed v2 pool buckets from a rebuilt indexer without moving the scheduled pull's checkpoint. */
+export const applyV2Replay = internalMutation({
+  args: { chainId: v.number(), records: v.any() },
+  handler: async (ctx, { chainId, records }) => {
+    const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+    const integrations = new Set(deployment?.integrations?.filter((i) => i.kind === "uniswap-v2").map((i) => i.integrationId));
+    const markets = await ctx.db.query("markets").withIndex("by_key", (q) => q.eq("chainId", chainId)).collect();
+    const keys = new Set(markets.filter((m) => integrations.has(m.integrationId)).map(poolSeriesKey));
+    let written = 0;
+    for (const row of records as SeriesRecord[]) {
+      if (row.chainId !== chainId || row.scopeKind !== "pool" || !keys.has(row.scopeKey)) continue;
+      await upsertSeries(ctx, row, "live");
+      written++;
+    }
+    return written;
+  },
+});
 
 /** Stores closed buckets; the latest market-debt and position buckets also refresh their current rows. */
 export const applySeriesPage = internalMutation({

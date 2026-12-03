@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
+import {IUniswapV2Pair} from "../../src/dependencies/uniswap-v2/IUniswapV2Pair.sol";
 import {UniswapV4PoolKey} from "../../src/dependencies/uniswap-v4/IUniswapV4PoolManager.sol";
 import {CardinalityGrowth} from "./lib/CardinalityGrowth.sol";
 import {WorldAaveV3} from "./lib/WorldAaveV3.sol";
@@ -22,6 +23,13 @@ import {TestToken} from "./local/TestToken.sol";
 import {TestWETH9} from "./local/TestWETH9.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {console2} from "forge-std/console2.sol";
+
+interface IWorldUniswapV2Factory {
+    function createPair(
+        address tokenA,
+        address tokenB
+    ) external returns (address);
+}
 
 interface IUniswapV3FactoryAdmin {
     function enableFeeAmount(
@@ -144,6 +152,7 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
     address internal me;
     address internal uniFactory;
     address internal uniNpm;
+    address internal uniV2Factory;
     /// @notice The token created as `TestWETH9` (`weth9: true`), or 0.
     address internal weth9Token;
     /// @notice The Aave V4 price Spoke stand-in and its AaveOracle.
@@ -166,6 +175,7 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
         _deployAaveV4PriceSpoke();
         _uniswapPools();
         _slipstreamPools();
+        if (_count(cfg, ".world.uniswapV2Pools") != 0) _uniswapV2Pools();
         bool v4 = _count(cfg, ".world.uniswapV4Pools") != 0;
         if (v4) _deployUniswapV4(weth);
         _switchOnHostile();
@@ -451,6 +461,32 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
         ISlipNpm(npm).mint(ISlipNpm.MintParams(t0, t1, spacing, lo, -lo, a0, a1, 0, 0, me, block.timestamp + 1 days, 0));
     }
 
+    // ─── Uniswap v2 ───
+
+    function _uniswapV2Pools() private {
+        string memory artifact = vm.parseJsonString(cfg, ".world.uniswapV2FactoryArtifact");
+        string memory bytecode = vm.parseJsonString(vm.readFile(artifact), ".bytecode");
+        // The pinned upstream npm artifact omits the prefix. The local rehearsal's artifact includes it.
+        bytes memory raw = bytes(bytecode);
+        if (raw.length < 2 || raw[0] != "0" || raw[1] != "x") bytecode = string.concat("0x", bytecode);
+        bytes memory initCode = vm.parseBytes(bytecode);
+        uniV2Factory = _deploy("UniswapV2Factory", bytes.concat(initCode, abi.encode(me)));
+        uint256 n = _count(cfg, ".world.uniswapV2Pools");
+        string memory list;
+        for (uint256 i = 0; i < n; ++i) {
+            string memory k = string.concat(".world.uniswapV2Pools[", vm.toString(i), "]");
+            (TokenInfo memory a, TokenInfo memory b) = _pair(k);
+            address pair = IWorldUniswapV2Factory(uniV2Factory).createPair(a.token, b.token);
+            uint256 sideUsd = vm.parseJsonUint(cfg, string.concat(k, ".usd")) / 2;
+            TestToken(a.token).mint(pair, _amountForUsd(a, sideUsd));
+            TestToken(b.token).mint(pair, _amountForUsd(b, sideUsd));
+            IUniswapV2Pair(pair).mint(me);
+            list = vm.serializeAddress("uniswapV2Pools", vm.parseJsonString(cfg, string.concat(k, ".name")), pair);
+        }
+        vm.serializeAddress("world", "uniswapV2Factory", uniV2Factory);
+        vm.serializeString("world", "uniswapV2Pools", list);
+    }
+
     // ─── Uniswap v4 ───
 
     /// @notice Uniswap v4 with the world's WETH as the PositionManager's WETH9, then every pool of
@@ -642,6 +678,9 @@ contract DeployWorld is WorldAerodrome, WorldFeeds, WorldAaveV3, WorldUniswapV4 
         vm.serializeString("external", "uniswap-v3", uni);
         vm.serializeString("external", "slipstream", slip);
         vm.serializeString("external", "aave-v3", aave3);
+        if (uniV2Factory != address(0)) {
+            vm.serializeString("external", "uniswap-v2", _ext("uniswap-v2", "UniswapV2Factory", uniV2Factory, false));
+        }
         if (v4) {
             _ext("uniswap-v4", "Permit2", permit2, false);
             _ext("uniswap-v4", "PoolManager", v4PoolManager, false);

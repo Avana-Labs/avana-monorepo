@@ -87,8 +87,8 @@ function mintJwt(
  */
 function verifyWalletJwt(
   token: string,
-  { audience, scope }: { audience: string; scope: "wallet" | "session" },
-): { wallet: string; exp: number } | null {
+  { audience, scope }: { audience: string; scope: "wallet" | "wallet-dev" | "session" },
+): { wallet: string; exp: number; jti?: string } | null {
   const parts = token.split(".")
   if (parts.length !== 3) return null
   const [encodedHeader, encodedPayload, encodedSignature] = parts as [string, string, string]
@@ -106,6 +106,7 @@ function verifyWalletJwt(
     const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8")) as {
       aud?: unknown
       exp?: unknown
+      jti?: unknown
       scope?: unknown
       wallet?: unknown
     }
@@ -113,26 +114,38 @@ function verifyWalletJwt(
     if (payload.aud !== audience || payload.scope !== scope) return null
     if (typeof payload.exp !== "number" || payload.exp <= now) return null
     if (typeof payload.wallet !== "string" || !/^0x[0-9a-f]{40}$/.test(payload.wallet)) return null
-    return { wallet: payload.wallet, exp: payload.exp }
+    const jti = typeof payload.jti === "string" ? payload.jti : undefined
+    return { wallet: payload.wallet, exp: payload.exp, jti }
   } catch {
     return null
   }
 }
 
 /** Verify a short-lived Convex bearer token minted by this app. */
-export function verifyConvexJwt(token: string): { wallet: string; exp: number } | null {
+export function verifyConvexJwt(token: string): { wallet: string; exp: number; jti?: string } | null {
   return verifyWalletJwt(token, { audience: CONVEX_AUDIENCE, scope: "wallet" })
+    ?? verifyWalletJwt(token, { audience: CONVEX_AUDIENCE, scope: "wallet-dev" })
 }
 
 /** Verify the server-owned browser session. This token is never accepted by Convex. */
-export function verifySiweSessionJwt(token: string): { wallet: string; exp: number } | null {
+export function verifySiweSessionJwt(token: string): { wallet: string; exp: number; jti?: string } | null {
   return verifyWalletJwt(token, { audience: SESSION_AUDIENCE, scope: "session" })
 }
 
-/** Mint a wallet identity after SIWE verification. */
-export function mintConvexJwt(wallet: string, issuer: string): string {
+/** Mint a wallet identity after SIWE verification. `sid` is the SHA-256 of the session's `jti`. */
+export function mintConvexJwt(wallet: string, issuer: string, sid: string): string {
   const normalized = wallet.toLowerCase()
-  return mintJwt({ sub: normalized, wallet: normalized, scope: "wallet" }, issuer, {
+  return mintJwt({ sub: normalized, wallet: normalized, scope: "wallet", sid }, issuer, {
+    audience: CONVEX_AUDIENCE,
+    ttlSeconds: ACCESS_TTL_SECONDS,
+  })
+}
+
+/** Only for development routes that deliberately operate without a session store. */
+export function mintDevConvexJwt(wallet: string, issuer: string): string {
+  if (process.env.NODE_ENV === "production") throw new Error("Development access tokens are unavailable in production")
+  const normalized = wallet.toLowerCase()
+  return mintJwt({ sub: normalized, wallet: normalized, scope: "wallet-dev" }, issuer, {
     audience: CONVEX_AUDIENCE,
     ttlSeconds: ACCESS_TTL_SECONDS,
   })
@@ -140,11 +153,18 @@ export function mintConvexJwt(wallet: string, issuer: string): string {
 
 /** Mint the HttpOnly browser session used to request short-lived Convex access tokens. */
 export function mintSiweSessionJwt(wallet: string, issuer: string): string {
+  return mintSiweSession(wallet, issuer).token
+}
+
+/** The session token plus the `jti` the server stores (as its SHA-256) so logout can revoke it. */
+export function mintSiweSession(wallet: string, issuer: string): { token: string; jti: string } {
   const normalized = wallet.toLowerCase()
-  return mintJwt({ sub: normalized, wallet: normalized, scope: "session" }, issuer, {
+  const jti = crypto.randomBytes(32).toString("hex")
+  const token = mintJwt({ sub: normalized, wallet: normalized, scope: "session", jti }, issuer, {
     audience: SESSION_AUDIENCE,
     ttlSeconds: SESSION_TTL_SECONDS,
   })
+  return { token, jti }
 }
 
 /**

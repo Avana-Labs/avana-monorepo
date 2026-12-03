@@ -178,4 +178,17 @@ describe("sendActionBatch", () => {
     await sendActionBatch("supply", { calls: [action], fee: null, feeDropped: "simulation" }, fake, count)
     expect(count).toHaveBeenCalledWith("fee_reverts")
   })
+
+  it("records the approval hash before the wallet rejects the next signature", async () => {
+    const { fake } = wallet(false)
+    const hash = `0x${"bb".repeat(32)}` as Hex
+    const submitted = vi.fn()
+    fake.sendTransaction = vi.fn().mockResolvedValueOnce(hash).mockImplementationOnce(() => {
+      expect(submitted).toHaveBeenCalledWith(hash, "approve")
+      return Promise.reject(new Error("User rejected the wallet request"))
+    })
+    await expect(sendActionBatch("repay", { calls: [approve, action], fee: null, feeDropped: null }, fake, vi.fn(), submitted))
+      .rejects.toThrow("User rejected the wallet request")
+    expect(submitted).toHaveBeenCalledTimes(1)
+  })
 })

@@ -1,10 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import type { Hex } from "viem"
 import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
-import { syntheticBlockFromHash } from "@/app/lib/action-system/synthetic-receipt"
+import { chainPublicClient } from "@/app/lib/chain/public-client"
 
 export function ActionSuccessStage({
   success,
@@ -21,8 +22,20 @@ export function ActionSuccessStage({
 }) {
   const receipt = success.receiptContext
   const hash = success.receiptHash
-  // Stable per mount so re-renders (e.g. switching currency) don't bump the timestamp.
-  const [dateMs] = useState(() => Date.now())
+  const [confirmed, setConfirmed] = useState<{ hash: string; chainId: number; block: number; dateMs: number } | null>(null)
+  const chainId = success.receiptChainId
+  useEffect(() => {
+    if (chainId === undefined || !hash || !/^0x[0-9a-fA-F]{64}$/.test(hash)) return
+    const client = chainPublicClient(chainId)
+    if (!client) return
+    let cancelled = false
+    void client.getTransactionReceipt({ hash: hash as Hex }).then(async (receipt) => {
+      const block = await client.getBlock({ blockNumber: receipt.blockNumber })
+      if (!cancelled) setConfirmed({ hash, chainId, block: Number(receipt.blockNumber), dateMs: Number(block.timestamp) * 1000 })
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [chainId, hash])
+  const metadata = confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null
 
   const symbol = receipt?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
 
@@ -41,8 +54,8 @@ export function ActionSuccessStage({
     marketValue: receipt?.marketValue ?? null,
     // The front-end fee the action's mapper computed (Q-409), the same figure as the review row.
     platformFeeUsd: hash ? (receipt?.platformFeeUsd ?? null) : null,
-    block: hash ? syntheticBlockFromHash(hash) : null,
-    dateMs,
+    block: metadata?.block ?? null,
+    dateMs: metadata?.dateMs ?? null,
     hash,
     hashHref,
     metrics: success.metrics,

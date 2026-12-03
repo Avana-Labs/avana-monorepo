@@ -32,7 +32,7 @@ The core gains no standing approval. `allowWithdraw` opens an allowance that:
 |---|---|
 | `AaveAdapter.withdraw` accepts only the wallet that pledged; it has no standing operator path | A helper cannot withdraw for a user without a core change. The smallest change that does not create standing rights is a transient, callback-scoped allowance. |
 | Near liquidation, a user cannot withdraw first: Aave's health check refuses it | The debt must be repaid before the withdrawal, and that money has to come from somewhere for one transaction: a flash loan. |
-| The Avana core is audited and size-limited; the periphery is not counted | The helper (`src/FlashloanRepay.sol`) is periphery, outside the count. The adapter grows by its allowance only. The policy part is 1,082 of 1,500 lines. |
+| Keep flash loan and swap logic outside the audited core | `src/FlashloanRepay.sol` handles repayment in the periphery. The adapter provides a callback-scoped withdrawal allowance. |
 | Users who need this are often in a falling market and have no spare stablecoins | Without the feature, their options are outside cash or liquidation (alternative A). |
 | Swaps need a route, and good routes change by the block | The wallet (the app) brings its route as calls. The helper approves each target for one call, then resets the approval to zero, and refuses the adapter, the LPVault and the Pool as targets. |
 | A helper that holds funds or approvals between transactions is a target | The helper holds nothing between calls and takes no recipient. Leftovers always go to the wallet. |
@@ -150,7 +150,7 @@ Ship **C**, partial and full in one entry point, built on a one-call allowance i
 
 - **What the user gets.** A user without spare stablecoins can step back from liquidation for about $4 on a $10,000 position, instead of paying a $109 bonus. They can choose how much to sell, from a small top-up of safety to closing the loan.
 - **What the core gains.** One function. It grants no standing rights, cannot touch another wallet or another position, cannot hand out a whole NFT, and refuses any call that leaves the account less healthy.
-- **What the helper is.** Outside the core count. It holds nothing between calls, takes no recipient, refuses the core contracts as swap targets, and leaves the route and its slippage bound to the wallet.
+- **What the helper does.** It holds nothing between calls, takes no recipient, refuses the core contracts as swap targets, and leaves the route and its slippage bound to the wallet.
 
 **Follow-on decisions:**
 

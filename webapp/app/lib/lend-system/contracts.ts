@@ -43,6 +43,7 @@ export type LendTransactionResult = {
   actionType: LendTransactionActionType
   simulated: boolean
   timestamp: number
+  feeIncluded?: boolean
   error?: string
 }
 

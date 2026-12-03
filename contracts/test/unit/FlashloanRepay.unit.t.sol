@@ -9,6 +9,8 @@ import {IFlashloanRepay} from "../../src/interfaces/IFlashloanRepay.sol";
 import {Swap, SwapCalls} from "../../src/libraries/SwapCalls.sol";
 import {FlashloanRepayTestBase} from "../utils/FlashloanRepayTestBase.sol";
 import {MockSwapRouter} from "../utils/mocks/FlashloanRepayMocks.sol";
+import {LPVaultTestToken} from "../utils/mocks/LPVaultMocks.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// @notice Unit tests of the repay-with-collateral helper: partial and full repayment, leftovers to the wallet, the
 /// swap guards and the callback checks.
@@ -72,6 +74,65 @@ contract FlashloanRepayUnitTest is FlashloanRepayTestBase {
         vm.prank(alice);
         vm.expectRevert(abi.encodeWithSelector(IFlashloanRepay.InsufficientProceeds.selector, 2e17, 3e17 + premium));
         adapter.allowWithdraw(address(helper), key, 1e17, _params(3e17, 1e17, _sellBoth(10_000)));
+    }
+
+    /// @notice A route that targets the debt token can `approve` the helper for a later wallet. The token is refused.
+    function test_swapCannotTargetATokenTheHelperHolds() public {
+        Swap[] memory s = new Swap[](1);
+        s[0] = Swap({
+            tokenIn: address(token0),
+            target: address(usdc),
+            data: abi.encodeCall(IERC20.approve, (bob, type(uint256).max)),
+            amountInOffset: 0
+        });
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(SwapCalls.ForbiddenTarget.selector, address(usdc)));
+        adapter.allowWithdraw(address(helper), key, 1e17, _params(1e17, 1e17, s));
+        assertEq(usdc.allowance(address(helper), bob), 0);
+    }
+
+    /// @notice Bug hunted: a route that calls `approve` on a token outside this wallet's market. The approval outlives the
+    /// call, and its spender can take that token from a later wallet's route mid-swap. Any ERC-20 target is refused.
+    function test_swapCannotTargetAnyToken() public {
+        LPVaultTestToken other = new LPVaultTestToken("OTHER");
+        Swap[] memory s = new Swap[](3);
+        s[0] = Swap({
+            tokenIn: address(token0),
+            target: address(other),
+            data: abi.encodeCall(IERC20.approve, (bob, type(uint256).max)),
+            amountInOffset: 0
+        });
+        s[1] = _sell(address(token0), 10_000, 0);
+        s[2] = _sell(address(token1), 10_000, 0);
+        vm.prank(alice);
+        vm.expectRevert(abi.encodeWithSelector(SwapCalls.ForbiddenTarget.selector, address(other)));
+        adapter.allowWithdraw(address(helper), key, 2e17, _params(3e17, 2e17, s));
+        assertEq(other.allowance(address(helper), bob), 0);
+    }
+
+    /// @notice A route that leaves part of a middle token in the helper. It goes back to the wallet with the rest,
+    /// instead of waiting in the helper for the next caller's route to move it.
+    function test_intermediateTokenGoesBackToTheWallet() public {
+        LPVaultTestToken mid = new LPVaultTestToken("MID");
+        Swap[] memory s = new Swap[](3);
+        s[0] = Swap({
+            tokenIn: address(token0),
+            target: address(router),
+            data: abi.encodeCall(MockSwapRouter.swap, (address(token0), address(mid), 0, 0, 10_000)),
+            amountInOffset: AMOUNT_IN_OFFSET
+        });
+        s[1] = Swap({
+            tokenIn: address(mid),
+            target: address(router),
+            data: abi.encodeCall(MockSwapRouter.swap, (address(mid), address(usdc), 1e17, 0, 10_000)),
+            amountInOffset: 0
+        });
+        s[2] = _sell(address(token1), 10_000, 0);
+        _repayWithCollateral(2e17, 2e17, s);
+        assertEq(mid.balanceOf(address(helper)), 0);
+        assertEq(mid.balanceOf(alice), 1e17);
+        assertEq(mid.allowance(address(helper), address(router)), 0);
+        _assertHelperEmpty();
     }
 
     function test_swapSlippageBoundReverts() public {

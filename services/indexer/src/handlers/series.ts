@@ -12,6 +12,7 @@ import { ponder, type Context } from "ponder:registry";
 import schema from "ponder:schema";
 import { eq } from "ponder";
 import { deploymentOf } from "../config/sources.ts";
+import { manifests } from "../config/integrations.ts";
 import { writeObservation } from "../lib/seriesWrite.ts";
 import { stateFloor } from "../lib/stateFloor.ts";
 
@@ -140,7 +141,11 @@ ponder.on("SeriesSampler:block", async ({ event, context }) => {
     });
   }
   // A dynamic-fee pool (Slipstream) reports its current fee; it is read here and applies to the next hour's swaps.
+  const fixedV2Integrations = new Set(manifests().get(chainId)?.avana.integrations
+    .filter(({ kind }) => kind === "uniswap-v2")
+    .map(({ integrationId }) => integrationId));
   for (const pool of await context.db.sql.select().from(schema.ammPool).where(eq(schema.ammPool.chainId, chainId))) {
+    if (fixedV2Integrations.has(pool.integrationId)) continue;
     const fee = Number((await context.client.readContract({ address: pool.pool, abi: clPoolAbi, functionName: "fee" })) as number);
     if (fee !== pool.feePips) await context.db.update(schema.ammPool, { chainId, pool: pool.pool }).set({ feePips: fee, lastBlock: blockNumber });
   }

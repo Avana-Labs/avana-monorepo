@@ -1,4 +1,5 @@
-import { formatUnits, keccak256, toHex, type Address, type Hex } from "viem"
+import { formatUnits, keccak256, parseAbi, parseAbiItem, toHex, type Address, type Hex, type PublicClient } from "viem"
+import { lpVaultAbi, riskModuleAbi } from "@avana/protocol/abis"
 import type { SwapAsset, UserAssetBalance } from "./contracts"
 
 /**
@@ -18,6 +19,7 @@ export type BalanceChainClient = {
     args?: readonly unknown[]
   }): Promise<unknown>
   getBalance(args: { address: Address }): Promise<bigint>
+  getLogs?: PublicClient["getLogs"]
 }
 
 /** One of the chain's tokens, from the manifest (`deployments.swapContractsOf(chainId).tokens`). */
@@ -38,10 +40,17 @@ export type BalanceMarket = {
   vaultDecimals: number
   acceptedPrice: string
   collateralFactorBps: number
+  lpVault?: string
+  riskModule?: string
+  integrationKind?: string
+  pool?: string
 }
 
 /** The venues whose position managers the reader knows. */
-export type LpVenue = "uniswap-v3" | "slipstream"
+export type LpVenue = "uniswap-v2" | "uniswap-v3" | "uniswap-v4" | "slipstream"
+const additionalManagers = parseAbi(["function POSITIONS() view returns (address)", "function POSITION_MANAGER() view returns (address)"])
+const walletNftAbi = parseAbi(["function balanceOf(address) view returns (uint256)", "function ownerOf(uint256) view returns (address)"])
+const nftTransfer = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)")
 
 const ERC20_ABI = [
   {
@@ -105,6 +114,7 @@ const LP_VAULT_ABI = [
     ],
   },
 ] as const
+const NFPM_ABI = parseAbi(["function NFPM() view returns (address)"])
 
 /**
  * A Uniswap v3 or Slipstream position manager. In `positions(tokenId)`, field 4 is the v3 fee (uint24) or the
@@ -212,7 +222,32 @@ function marketBinding(
   chainId: number,
   market: BalanceMarket,
 ): Promise<MarketBinding | null> {
-  return cached(bindings, `${chainId}:${market.marketId}`, async () => {
+  return cached(bindings, `${chainId}:${market.integrationId}:${market.marketId}:${market.vaultToken}`, async () => {
+    if (market.lpVault && market.integrationKind) {
+      const lpVault = market.lpVault as Address
+      const [token0, token1] = market.tokens as readonly Address[]
+      if (!token0 || !token1) return null
+      const base = { lpVault, token0, token1, tickLower: market.tickLower, tickUpper: market.tickUpper }
+      if (market.integrationKind === "uniswap-v2" || market.integrationKind === "uniswap-v4") {
+        const npm = await client.readContract({
+          address: lpVault,
+          abi: additionalManagers,
+          functionName: market.integrationKind === "uniswap-v2" ? "POSITIONS" : "POSITION_MANAGER",
+        }) as Address
+        return { ...base, positionManager: npm, venue: market.integrationKind, managers: [{ npm }] }
+      }
+      if (market.integrationKind === "uniswap-v3") {
+        const npm = await client.readContract({ address: lpVault, abi: NFPM_ABI, functionName: "NFPM" }) as Address
+        return { ...base, positionManager: npm, venue: "uniswap-v3", managers: [{ npm }] }
+      }
+      if (market.integrationKind !== "slipstream") return null
+      const count = Number(await client.readContract({ address: lpVault, abi: LP_VAULT_ABI, functionName: "generationCount" }))
+      const managers = await Promise.all(Array.from({ length: count }, async (_, generation) => {
+        const [npm] = await client.readContract({ address: lpVault, abi: LP_VAULT_ABI, functionName: "generation", args: [generation] }) as readonly [Address, Address]
+        return { npm, generation }
+      }))
+      return managers.length ? { ...base, positionManager: managers[0]!.npm, venue: "slipstream", managers } : null
+    }
     const lpVault = (await client.readContract({
       address: market.vaultToken as Address,
       abi: VAULT_TOKEN_ABI,
@@ -322,6 +357,33 @@ type Nft = {
   tickLower: number
   tickUpper: number
   liquidity: bigint
+  poolId?: Hex
+}
+
+async function transferOwnedNfts(
+  client: BalanceChainClient,
+  wallet: Address,
+  manager: Address,
+  entries: readonly { market: BalanceMarket; binding: MarketBinding }[],
+): Promise<Nft[]> {
+  if (!client.getLogs || !entries.length) return []
+  const balance = await client.readContract({ address: manager, abi: walletNftAbi, functionName: "balanceOf", args: [wallet] }) as bigint
+  if (!balance) return []
+  const transfers = await client.getLogs({ address: manager, event: nftTransfer, args: { to: wallet }, fromBlock: 0n, strict: true })
+  const ids = new Set(transfers.map((log) => log.args.tokenId))
+  const vault = entries[0]!.binding.lpVault
+  const nfts = await Promise.all([...ids].map(async (tokenId): Promise<Nft | null> => {
+    const owner = await client.readContract({ address: manager, abi: walletNftAbi, functionName: "ownerOf", args: [tokenId] }) as Address
+    if (lower(owner) !== lower(wallet)) return null
+    const [poolId, tickLower, tickUpper, liquidity] = await client.readContract({
+      address: vault, abi: lpVaultAbi, functionName: "positionInfo", args: [positionKeyOf(undefined, tokenId)],
+    }) as readonly [Hex, number, number, bigint]
+    const listed = entries.find(({ market }) => market.pool?.toLowerCase() === poolId.toLowerCase())
+    if (!listed) return null
+    const [token0, token1] = [lower(listed.binding.token0) as Address, lower(listed.binding.token1) as Address]
+    return { manager, tokenId, token0, token1, feeOrTickSpacing: 0, tickLower, tickUpper, liquidity, poolId }
+  }).map((p) => p.catch(() => null)))
+  return nfts.filter((nft): nft is Nft => nft !== null)
 }
 
 async function walletNfts(client: BalanceChainClient, wallet: Address, manager: Address): Promise<Nft[]> {
@@ -448,7 +510,11 @@ export async function readWalletLpPositions({
     }
   }
   const nfts = (
-    await Promise.all([...managers.values()].map((m) => walletNfts(client, wallet, m.npm).catch(() => [] as Nft[])))
+    await Promise.all([...managers.values()].map((m) => (
+      m.venue === "uniswap-v2" || m.venue === "uniswap-v4"
+        ? transferOwnedNfts(client, wallet, m.npm, bound.filter(({ binding }) => lower(binding.positionManager) === lower(m.npm)))
+        : walletNfts(client, wallet, m.npm)
+    ).catch(() => [] as Nft[])))
   )
     .flat()
     .filter((nft) => nft.liquidity > 0n)
@@ -458,16 +524,27 @@ export async function readWalletLpPositions({
       const manager = managers.get(lower(nft.manager))!
       const positionKey = positionKeyOf(manager.generation, nft.tokenId)
       const candidates = bound.filter(
-        ({ binding }) =>
-          lower(binding.positionManager) === lower(nft.manager) &&
+        ({ binding, market }) =>
+          (market.riskModule ? binding.managers.some((m) => lower(m.npm) === lower(nft.manager)) : lower(binding.positionManager) === lower(nft.manager)) &&
           lower(binding.token0) === nft.token0 &&
           lower(binding.token1) === nft.token1 &&
-          binding.tickLower === nft.tickLower &&
-          binding.tickUpper === nft.tickUpper,
+          (!nft.poolId || market.pool?.toLowerCase() === nft.poolId.toLowerCase()) &&
+          (market.riskModule || (binding.tickLower === nft.tickLower && binding.tickUpper === nft.tickUpper)),
       )
       let market: WalletLpPosition["market"] = null
       for (const { market: m, binding } of candidates) {
-        const units = await (
+        const units = m.riskModule ? await (async () => {
+          const [pool, tickLower, tickUpper] = await client.readContract({
+            address: binding.lpVault, abi: lpVaultAbi, functionName: "positionInfo", args: [positionKey],
+          }) as readonly [Hex, number, number, bigint]
+          const id = await client.readContract({
+            address: m.riskModule as Address, abi: riskModuleAbi, functionName: "routeOf", args: [pool, tickLower, tickUpper],
+          }) as bigint
+          if (id.toString() !== m.marketId) return 0n
+          return await client.readContract({
+            address: binding.lpVault, abi: lpVaultAbi, functionName: "previewCredit", args: [id, positionKey],
+          }) as bigint
+        })().catch(() => 0n) : await (
           client.readContract({
             address: binding.lpVault,
             abi: LP_VAULT_ABI,
@@ -489,7 +566,7 @@ export async function readWalletLpPositions({
       const [symbol0, symbol1, pool] = await Promise.all([
         symbolOf(client, chainId, nft.token0),
         symbolOf(client, chainId, nft.token1),
-        market ? Promise.resolve(null) : poolOf(client, chainId, nft),
+        market || nft.poolId ? Promise.resolve(null) : poolOf(client, chainId, nft),
       ])
       return {
         chainId,
@@ -517,7 +594,7 @@ function lpRows(
   const rows: UserAssetBalance[] = []
   for (const market of markets) {
     const units = positions.reduce(
-      (sum, p) => (p.market?.marketId === market.marketId ? sum + p.market.units : sum),
+      (sum, p) => (p.market?.marketId === market.marketId && p.market.integrationId === market.integrationId ? sum + p.market.units : sum),
       0n,
     )
     if (units === 0n) continue

@@ -124,6 +124,19 @@ export const riskModuleAbi = [
   },
   {
     "type": "function",
+    "name": "checkCollateralConfig",
+    "inputs": [
+      {
+        "name": "marketId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "coverage",
     "inputs": [
       {
@@ -1328,6 +1341,22 @@ export const riskModuleAbi = [
         "name": "bandUpper",
         "type": "int24",
         "internalType": "int24"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "SpokeNotCovered",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "firstLossReserve",
+        "type": "address",
+        "internalType": "address"
       }
     ]
   },

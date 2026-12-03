@@ -47,6 +47,25 @@ export const getPriceSnapshot = query({
       ...w.hubAssets.filter((a) => priceAsset(w, a.chainId, a.underlying) === a).map((a) => ({ symbol: symbolOf(w, a.chainId, a.underlying).toLowerCase(), priceUsd: Number(BigInt(a.priceUsd8)) / 1e8, confidence: 1, source: "lendSpokeOracle" as const, status: status(a.updatedAt), updatedAt: a.updatedAt })),
       ...w.markets.map((m) => ({ symbol: m.symbol.toLowerCase(), priceUsd: Number(BigInt(m.acceptedPrice)) / 1e8, confidence: m.priceAvailable ? 1 : 0.5, source: "lpOracle" as const, status: status(m.updatedAt), updatedAt: m.updatedAt })),
     ];
+    // The sampler also reads the deployment's native USD feed for the gas quote.
+    // ETH remains priced even when the Hub has no WETH reserve.
+    const native = !protocol.some(({ symbol }) => symbol === "eth" || symbol === "weth")
+      ? (await ctx.db.query("chainGas").collect()).sort((a, b) => b.updatedAt - a.updatedAt)
+        .find((row) => status(row.updatedAt) !== "invalid" && BigInt(row.nativeUsd8) > 0n)
+      : undefined;
+    const nativeRows = native ? [{
+      symbol: "eth", priceUsd: Number(BigInt(native.nativeUsd8)) / 1e8, confidence: 1,
+      source: "nativeOracle" as const, updatedAt: native.updatedAt, status: status(native.updatedAt),
+    }] : [];
+    const constituentRows = w.markets.flatMap((market) => market.active && market.priceAvailable && market.tokenPricesUsd8
+      ? market.tokens.flatMap((token, i) => {
+        const symbol = symbolOf(w, market.chainId, token).toLowerCase();
+        const price = market.tokenPricesUsd8?.[i];
+        return price && !symbol.endsWith("…") && status(market.updatedAt) !== "invalid" ? [{
+          symbol, priceUsd: Number(BigInt(price)) / 1e8, confidence: 1,
+          source: "lpConstituentOracle" as const, updatedAt: market.updatedAt, status: status(market.updatedAt),
+        }] : [];
+      }) : []).sort((a, b) => b.updatedAt - a.updatedAt);
     // An unchanged quote is not rewritten (`upsertPrices`), so a row is as recent as the provider's last check. A coin
     // missing from that check's response keeps the check's time too; these prices are for display only.
     const checkedAt = (await ctx.db.query("oracleProviderHealth").withIndex("by_kind", (q) => q.eq("kind", "prices")).unique())?.checkedAt ?? 0;
@@ -54,7 +73,7 @@ export const getPriceSnapshot = query({
       const updatedAt = Math.max(r.updatedAt, checkedAt);
       return { symbol: r.symbol, priceUsd: r.priceUsd, confidence: r.confidence ?? 1, source: "defillama" as const, status: classifyPriceStatus(now - updatedAt), updatedAt };
     });
-    const prices = mergePriceRows(protocol, external);
+    const prices = mergePriceRows([...protocol, ...nativeRows], [...constituentRows, ...external]);
     // Freshness is the protocol's: the external rows refresh on their own 10-minute cron and carry their own status.
     const updatedAt = protocol.length > 0 ? Math.min(...protocol.map((p) => p.updatedAt)) : null;
     return { prices, status: { updatedAt, staleAfterMs: STALE_AFTER_MS, invalidAfterMs: INVALID_AFTER_MS, count: prices.length } };

@@ -48,7 +48,7 @@ function raceWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 export async function runActionSubmitFlow<T extends ActionSubmitResult>(options: {
   simulated: boolean
   needsAllowance?: boolean
-  /** Override the execute() timeout (ms). 0/undefined uses EXECUTE_TIMEOUT_MS. */
+  /** Defaults to the simulated action timeout. On-chain flows pass 0 to keep waiting for the receipt. */
   timeoutMs?: number
   onStage: (stage: import("./contracts").ActionStage) => void
   execute: () => Promise<T>

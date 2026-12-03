@@ -4,14 +4,32 @@ pragma solidity 0.8.28;
 // Copyright (c) 2026 Avana Labs
 
 import {AaveAdapter} from "../../src/AaveAdapter.sol";
+import {LiquidationModule} from "../../src/LiquidationModule.sol";
 import {VaultToken} from "../../src/VaultToken.sol";
 import {ILPVault} from "../../src/interfaces/ILPVault.sol";
 import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
 import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
-import {AdapterTestHub, AdapterTestRiskModule, AdapterTestSpoke} from "./mocks/AaveAdapterTestMocks.sol";
+import {AdapterTestHub, AdapterTestSpoke} from "./mocks/AaveAdapterTestMocks.sol";
 import {LPVaultTestToken, MockLPVault, MockPositionManager} from "./mocks/LPVaultMocks.sol";
+import {LiquidationTestRiskModule} from "./mocks/LiquidationTestMocks.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";
 import {Test} from "forge-std/Test.sol";
+
+contract AdapterTestLiquidationModule is LiquidationModule {
+    constructor(
+        address riskModule
+    ) LiquidationModule(riskModule) {}
+
+    /// @dev Record the burn simulated by the adapter's unit-test Spoke.
+    function recordBurn(
+        address account,
+        uint256 marketId,
+        address vaultToken,
+        uint256 amount
+    ) external {
+        _settleRemintEntitlement(account, marketId, vaultToken, 0, amount, true);
+    }
+}
 
 /// @notice Shared setup: the real LPVault (mock AMM) and VaultTokens, a RiskModule stand-in with the real routing
 /// rule, a small Spoke with a health check, one pool listed as Full range (market 1) and Custom range `[-1000, 1000]`
@@ -37,7 +55,7 @@ abstract contract AaveAdapterTestBase is Test {
     LPVaultTestToken internal usdc;
     MockPositionManager internal pm;
     MockLPVault internal vault;
-    AdapterTestRiskModule internal rm;
+    LiquidationTestRiskModule internal rm;
     AdapterTestHub internal hub;
     AdapterTestSpoke internal spoke;
     VaultToken internal vtFull;
@@ -47,7 +65,7 @@ abstract contract AaveAdapterTestBase is Test {
     address internal alice;
     address internal bob;
     address internal carol;
-    address internal liquidationModule = makeAddr("liquidationModule");
+    AdapterTestLiquidationModule internal liquidationModule;
 
     function setUp() public virtual {
         // Wallets come from keys made at run time.
@@ -69,7 +87,9 @@ abstract contract AaveAdapterTestBase is Test {
         hub = new AdapterTestHub();
         spoke = new AdapterTestSpoke(hub);
         hub.setSpoke(address(spoke));
-        rm = new AdapterTestRiskModule(address(vault));
+        rm = new LiquidationTestRiskModule(address(vault));
+        liquidationModule = new AdapterTestLiquidationModule(address(rm));
+        rm.setLiquidationModule(address(liquidationModule));
         adapter = new AaveAdapter(address(rm));
         spoke.setManagerActive(address(adapter), true);
 
@@ -122,7 +142,7 @@ abstract contract AaveAdapterTestBase is Test {
             decimals: 18,
             marketId: marketId,
             hub: address(hub),
-            liquidationModule: liquidationModule,
+            liquidationModule: address(liquidationModule),
             authority: address(am)
         });
     }
@@ -169,5 +189,20 @@ abstract contract AaveAdapterTestBase is Test {
         uint256 marketId
     ) internal view returns (uint256) {
         return spoke.supplied(adapter.accountOf(wallet, marketId), marketId);
+    }
+
+    /// @dev A liquidation of a narrow position seen from Aave: `amount` units seized to the LiquidationModule and burned,
+    /// with no credit unwound.
+    function _seizeAndBurn(
+        address account,
+        uint256 marketId,
+        VaultToken vt,
+        uint256 amount
+    ) internal {
+        spoke.seize(account, marketId, amount, address(liquidationModule), false);
+        am.grantRole(ADAPTER_ROLE, address(liquidationModule), 0);
+        vm.prank(address(liquidationModule));
+        vt.burn(address(liquidationModule), amount);
+        liquidationModule.recordBurn(account, marketId, address(vt), amount);
     }
 }

@@ -34,7 +34,7 @@ describe("wallet membership", () => {
   test("is null for a wallet with no sign of activity", async () => {
     const t = convexTest(schema, modules);
     expect(
-      await t.query(api.wallet.membership.get, { wallet: WALLET }),
+      await t.withIdentity({ subject: WALLET }).query(api.wallet.membership.get, { wallet: WALLET }),
     ).toBeNull();
   });
 
@@ -52,7 +52,7 @@ describe("wallet membership", () => {
       .mutation(api.wallet.profiles.savePreferences, {
         preferences: { language: "ES" },
       });
-    const got = await t.query(api.wallet.membership.get, { wallet: WALLET });
+    const got = await t.withIdentity({ subject: WALLET }).query(api.wallet.membership.get, { wallet: WALLET });
     expect(got).toMatchObject({ source: "profile", discountBps: 0 });
     expect(got!.sinceMs).toBeGreaterThan(0);
     const row = await t.run((ctx) => ctx.db.query("memberships").collect());
@@ -72,7 +72,7 @@ describe("wallet membership", () => {
       });
     });
     expect(
-      await t.query(api.wallet.membership.get, { wallet: WALLET }),
+      await t.withIdentity({ subject: WALLET }).query(api.wallet.membership.get, { wallet: WALLET }),
     ).toEqual({ sinceMs: 1_000, source: "onchain", discountBps: 3 });
   });
 
@@ -82,7 +82,7 @@ describe("wallet membership", () => {
       await noteFirstSeen(ctx, WALLET, 2_000, "onchain");
     });
     expect(
-      await t.query(api.wallet.membership.get, { wallet: WALLET }),
+      await t.withIdentity({ subject: WALLET }).query(api.wallet.membership.get, { wallet: WALLET }),
     ).toEqual({ sinceMs: 2_000, source: "onchain", discountBps: 3 });
   });
 
@@ -106,11 +106,13 @@ describe("wallet membership", () => {
     await t.run(async (ctx) => {
       await noteFirstSeen(ctx, WALLET, Date.now() - 91 * DAY, "onchain");
     });
-    expect(await t.query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ discountBps: 2 });
+    expect(await t.withIdentity({ subject: WALLET }).query(api.wallet.membership.get, { wallet: WALLET })).toMatchObject({ discountBps: 2 });
     const other = "0xAbC0000000000000000000000000000000000002";
     await t.run(async (ctx) => {
       await noteFirstSeen(ctx, other, Date.now() - DAY, "onchain");
     });
-    expect(await t.query(api.wallet.membership.get, { wallet: other })).toMatchObject({ discountBps: 0 });
+    expect(await t.withIdentity({ subject: other }).query(api.wallet.membership.get, { wallet: other })).toMatchObject({ discountBps: 0 });
+    expect(await t.query(api.wallet.membership.get, { wallet: WALLET })).toBeNull();
+    expect(await t.withIdentity({ subject: other }).query(api.wallet.membership.get, { wallet: WALLET })).toBeNull();
   });
 });

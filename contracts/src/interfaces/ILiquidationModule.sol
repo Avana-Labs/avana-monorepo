@@ -34,7 +34,7 @@ interface ILiquidationModule {
     /// @notice What a liquidation did.
     /// @param debtRepaid Debt Aave took from the caller.
     /// @param seized Vault-token units Aave seized and this module burned.
-    /// @param feeUnits The part of `seized` paid to the fee recipient.
+    /// @param feeUnits The part of `seized` used to calculate the fee, or zero when neither fee transfer succeeds.
     /// @param creditUnwound Credit the LPVault removed from the account's positions.
     /// @param amount0 Token0 sent to the receiver.
     /// @param amount1 Token1 sent to the receiver.
@@ -74,6 +74,10 @@ interface ILiquidationModule {
     error BelowMinimum(uint256 index, uint256 received, uint256 minimum);
     /// @notice The RiskModule names another LiquidationModule, or has no LPVault.
     error InvalidDeployment();
+    /// @notice Only the account's adapter can settle or spend its remint entitlement.
+    error NotAccountAdapter(address account, uint256 marketId, address caller);
+    /// @notice Removing credit would use headroom reserved for remints.
+    error UnbackedRemintEntitlements(uint256 marketId, uint256 reserved, uint256 headroom);
 
     /// @notice An account was liquidated.
     event Liquidated(
@@ -105,6 +109,27 @@ interface ILiquidationModule {
     function liquidate(
         LiquidationParams calldata p
     ) external returns (LiquidationResult memory r);
+
+    /// @notice Vault-token units this account may remint against retained liquidation credit in the market.
+    function remintEntitlement(
+        address account,
+        uint256 marketId
+    ) external view returns (uint256);
+
+    /// @notice Spend an account's entitlement before its adapter supplies newly minted tokens.
+    function consumeRemintEntitlement(
+        address account,
+        uint256 marketId,
+        uint256 amount
+    ) external;
+
+    /// @notice Retire entitlement when the account's adapter removes LP credit and burns vault tokens.
+    function settleWithdrawal(
+        address account,
+        uint256 marketId,
+        uint256 creditRemoved,
+        uint256 burned
+    ) external;
 
     /// @notice The unwind plan for `units` seized from `account` in `marketId` at the oracle price now: positions with
     /// the least excess value first, each covering at most its worth.

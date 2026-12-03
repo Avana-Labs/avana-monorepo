@@ -8,7 +8,7 @@ import { ChartRangeSelector } from "./chart-range-selector"
 import { formatChartAxis, formatChartValue } from "./format"
 import { HeroBalanceDisplay } from "./hero-balance-display"
 import type { HeroScrubSample } from "./hero-scrub"
-import type { ChartFeed, ChartRangeOption, ChartValueFormat } from "./types"
+import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartRangeOption, type ChartValueFormat } from "./types"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
 export const HERO_AXIS_MASK = "••"
@@ -59,6 +59,8 @@ type MarketHeroChartProps = {
   balanceSubtitle?: ReactNode
   /** When false, lock to `defaultRange` and hide the 1D/1W/… pills. */
   showRangeSelector?: boolean
+  /** Keep the range controls visible while the market is collecting history. */
+  showEmptyRanges?: boolean
   /**
    * Drop the intraday "1D" range from the selector. Daily-granularity (live/Convex-backed)
    * feeds synthesize 1D as a seeded random walk, so offering it lets the headline jump to
@@ -89,17 +91,18 @@ export function MarketHeroChart({
   balanceSuffix,
   balanceSubtitle,
   showRangeSelector = true,
+  showEmptyRanges = false,
   hideIntradayRange = false,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
   // out of the synthetic 1D via `hideIntradayRange` so the headline can't jump to it.
   const availableRanges = useMemo(() => {
-    const resolved = resolveAvailableRanges(feed.rangeData)
+    const resolved = showEmptyRanges ? [...CHART_RANGE_OPTIONS] : resolveAvailableRanges(feed.rangeData)
     if (!hideIntradayRange) return resolved
     const withoutIntraday = resolved.filter((range) => range !== "1D")
     return withoutIntraday.length > 0 ? withoutIntraday : resolved
-  }, [feed.rangeData, hideIntradayRange])
+  }, [feed.rangeData, hideIntradayRange, showEmptyRanges])
   const [requestedRange, setRequestedRange] = useState<ChartRangeOption>(defaultRange)
   const activeRange = showRangeSelector
     ? availableRanges.includes(requestedRange)
@@ -111,7 +114,7 @@ export function MarketHeroChart({
   useCurrency()
 
   const points = feed.rangeData[activeRange]
-  const tipValue = points[points.length - 1]?.value ?? 0
+  const tipValue = points[points.length - 1]?.value ?? feed.rangeData.All.at(-1)?.value ?? 0
 
   // The chart color and the headline delta both follow the active range's
   // real trend (first → last), so a dip shows red everywhere.
@@ -155,16 +158,10 @@ export function MarketHeroChart({
         className={balanceClassName}
         valueSuffix={balanceSuffix}
         subtitle={balanceSubtitle}
-        numericValue={hideValue ? undefined : displayValue}
-        formatValue={hideValue ? undefined : formatValue}
-        numericDeltaAbs={hideValue ? undefined : Math.abs(deltaAbs)}
-        formatDeltaAbs={hideValue ? undefined : formatDeltaAbs}
-        numericDeltaPct={hideValue ? undefined : Math.abs(deltaPct)}
-        formatDeltaPct={hideValue ? undefined : formatDeltaPct}
       />
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
-      <div data-hero-chart-slot style={height ? { minHeight: height } : undefined}>
+      <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
         <HeroAreaChart
           data={points}
           activeRange={activeRange}
@@ -175,6 +172,11 @@ export function MarketHeroChart({
           formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
           onScrubChange={setScrub}
         />
+        {points.length < 2 ? (
+          <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+            Not enough history for this range
+          </p>
+        ) : null}
       </div>
       {showFooter ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">

@@ -11,7 +11,7 @@ import {IFlashloanRepay} from "./interfaces/IFlashloanRepay.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
 import {IRiskModule} from "./interfaces/IRiskModule.sol";
 import {IWithdrawReceiver} from "./interfaces/IWithdrawReceiver.sol";
-import {SwapCalls} from "./libraries/SwapCalls.sol";
+import {Swap, SwapCalls} from "./libraries/SwapCalls.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {TransientSlot} from "@openzeppelin/contracts/utils/TransientSlot.sol";
@@ -20,7 +20,7 @@ import {TransientSlot} from "@openzeppelin/contracts/utils/TransientSlot.sol";
 /// @notice Repays a wallet's debt with part of its pledged position, in one call the wallet opens through
 /// `AaveAdapter.allowWithdraw`.
 /// @dev Not upgradeable, no admin. Holds tokens only inside the call and sends what is left to the wallet; it takes no
-/// recipient. Swaps may not target the adapter, the LPVault or the Pool.
+/// recipient. Swaps may not target the adapter, the LPVault, the Pool, Permit2 or any ERC-20.
 contract FlashloanRepay is IFlashloanRepay, IWithdrawReceiver, IAaveV3FlashLoanReceiver {
     using SafeERC20 for IERC20;
     using TransientSlot for *;
@@ -89,10 +89,7 @@ contract FlashloanRepay is IFlashloanRepay, IWithdrawReceiver, IAaveV3FlashLoanR
         IAaveV3Pool(POOL).flashLoan(address(this), assets, amounts, new uint256[](1), address(this), ctx, 0);
         if (CONTEXT_SLOT.asBytes32().tload() != bytes32(0)) revert InvalidFlashCallback();
 
-        ILPVault.Market memory m = ILPVault(LP_VAULT).getMarket(c.marketId);
-        _sweep(asset, wallet);
-        if (m.token0 != asset) _sweep(m.token0, wallet);
-        if (m.token1 != asset) _sweep(m.token1, wallet);
+        _sweepAll(asset, c);
     }
 
     /// @inheritdoc IAaveV3FlashLoanReceiver
@@ -128,8 +125,10 @@ contract FlashloanRepay is IFlashloanRepay, IWithdrawReceiver, IAaveV3FlashLoanR
         IAaveAdapter(ADAPTER)
             .withdraw(c.positionKey, c.params.liquidity, c.params.amount0Min, c.params.amount1Min, address(this));
         // forge-lint: disable-end(unused-return)
-        address[] memory forbidden = new address[](3);
+        // `SwapCalls` refuses every ERC-20 target. Permit2 holds allowances without being one, so it is named here.
+        address[] memory forbidden = new address[](4);
         (forbidden[0], forbidden[1], forbidden[2]) = (ADAPTER, LP_VAULT, POOL);
+        forbidden[3] = 0x000000000022D473030F116dDEE9F6B43aC78BA3;
         SwapCalls.run(c.params.swaps, forbidden);
 
         uint256 owed = amount + premium;
@@ -139,6 +138,23 @@ contract FlashloanRepay is IFlashloanRepay, IWithdrawReceiver, IAaveV3FlashLoanR
         // Every call above is to the adapter, the Pool or the wallet's own route, inside the wallet's own call.
         // forge-lint: disable-next-line(reentrancy-events)
         emit RepaidWithCollateral(c.wallet, c.positionKey, asset, repaid, premium, c.params.liquidity);
+    }
+
+    /// @dev Sends the debt asset, both pool tokens and every route token to the wallet. A route's middle tokens left
+    /// here could be moved by the next caller's route.
+    function _sweepAll(
+        address asset,
+        Context memory c
+    ) internal {
+        ILPVault.Market memory m = ILPVault(LP_VAULT).getMarket(c.marketId);
+        _sweep(asset, c.wallet);
+        if (m.token0 != asset) _sweep(m.token0, c.wallet);
+        if (m.token1 != asset) _sweep(m.token1, c.wallet);
+        Swap[] memory swaps = c.params.swaps;
+        for (uint256 i; i < swaps.length; ++i) {
+            address t = swaps[i].tokenIn;
+            if (t != asset && t != m.token0 && t != m.token1) _sweep(t, c.wallet);
+        }
     }
 
     /// @dev Sends this contract's whole balance of `token` to `to`.

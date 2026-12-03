@@ -12,6 +12,9 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 /// (withdrawal) and from the Hub to the LiquidationModule (seizure). Assumes the reserve's `liquidationFee` is 0 and
 /// receive-shares is off, so a seizure always moves tokens to its caller.
 interface IVaultToken is IERC20Metadata {
+    /// @notice Collateral removal would leave more vault tokens issued than LP credit in the market.
+    error UnbackedSupply(uint256 marketId, uint256 issued, uint256 credit);
+
     /// @notice Constructor arguments.
     /// @param name ERC-20 name.
     /// @param symbol ERC-20 symbol.

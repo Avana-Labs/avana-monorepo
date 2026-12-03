@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { lendPrincipal, readFullHistory, type HistoryRecordLike, type OlderHistoryLike } from "../lend-principal"
+import { advanceLendBasis, lendHistoryShares, lendPrincipal, readFullHistory, type HistoryRecordLike, type LendBasisCursor, type OlderHistoryLike } from "../lend-principal"
 import { mergeChainLendPositions } from "../chain-lend-positions"
 import { emptyLendSystemState, lendMarketFromSnapshot } from "../market-hydration"
 
@@ -42,6 +42,27 @@ describe("lendPrincipal", () => {
 })
 
 describe("readFullHistory", () => {
+  it("resumes accounting after throttling without discarding accepted pages", async () => {
+    const added = supply("b", "1500000")
+    const removed = withdraw("a", "500000")
+    const pages: OlderHistoryLike[] = [
+      { status: "ok", records: [{ ...added, args: { ...added.args, suppliedShares: "15" } }], next: "100" },
+      { status: "rateLimited" },
+      { status: "ok", records: [{ ...removed, args: { ...removed.args, withdrawnShares: "5" } }], next: null },
+    ]
+    const cursor: LendBasisCursor = { done: false, records: new Map() }
+    const requests: { before?: string; basis: true }[] = []
+    const read = (args: { before?: string; basis: true }) => {
+      requests.push(args)
+      return Promise.resolve(pages[requests.length - 1]!)
+    }
+    for (const _ of pages) await advanceLendBasis(read, 31337, WALLET, cursor)
+    expect(requests.map(({ before, basis }) => [before, basis])).toEqual([[undefined, true], ["100", true], ["100", true]])
+    expect(cursor.done).toBe(true)
+    const history = new Map([[31337, [...cursor.records.values()]]])
+    expect(lendHistoryShares(WALLET, history).get(`31337:${SPOKE}:0`)).toBe(10n)
+  })
+
   it("reads every page, and gives up on a refused page", async () => {
     const pages: Record<string, OlderHistoryLike> = {
       first: { status: "ok", records: [supply("b", "1")], next: "100" },

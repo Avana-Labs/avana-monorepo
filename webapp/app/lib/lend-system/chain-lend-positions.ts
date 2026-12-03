@@ -10,6 +10,7 @@ import type { LendPosition, LendSystemState } from "@/app/lib/lend-system/model"
 
 export const LEND_SPOKE_ABI = parseAbi([
   "function getUserSuppliedAssets(uint256 reserveId, address user) view returns (uint256)",
+  "function getUserSuppliedShares(uint256 reserveId, address user) view returns (uint256)",
   "function balanceOf(address owner) view returns (uint256)",
 ])
 
@@ -39,6 +40,7 @@ export type ChainLendRead = {
   supplied: Record<string, number>
   walletBalances: Record<string, number>
   principal?: Record<string, number> | null
+  shares?: Record<string, bigint>
 }
 
 /** Reads every Hub asset on a chain with a client; a market whose read fails is left out of both maps. */
@@ -46,18 +48,21 @@ export async function readChainLendPositions({
   client,
   wallet,
   hubAssets,
+  withShares = false,
 }: {
   client: (chainId: number) => LendChainClient | null
   wallet: Address
   hubAssets: readonly LendHubAsset[]
+  withShares?: boolean
 }): Promise<ChainLendRead> {
   const read: ChainLendRead = { supplied: {}, walletBalances: {} }
+  if (withShares) read.shares = {}
   await Promise.all(
     hubAssets.map(async (asset) => {
       const chain = client(asset.chainId)
       if (!chain) return
       try {
-        const [supplied, balance] = await Promise.all([
+        const [supplied, balance, shares] = await Promise.all([
           Promise.all(
             asset.lendReserves.map(
               (r) =>
@@ -75,7 +80,17 @@ export async function readChainLendPositions({
             functionName: "balanceOf",
             args: [wallet],
           }) as Promise<bigint>,
+          withShares ? Promise.allSettled(asset.lendReserves.map(async ({ spoke, reserveId }) => {
+            const shares = await chain.readContract({
+              address: spoke as Address, abi: LEND_SPOKE_ABI,
+              functionName: "getUserSuppliedShares", args: [BigInt(reserveId), wallet],
+            }) as bigint
+            return [`${asset.chainId}:${spoke.toLowerCase()}:${reserveId}`, shares] as const
+          })) : [],
         ])
+        for (const result of shares) {
+          if (result.status === "fulfilled") read.shares![result.value[0]] = result.value[1]
+        }
         read.supplied[asset.slug] = Number(
           formatUnits(
             supplied.reduce((sum, units) => sum + units, 0n),
@@ -96,7 +111,7 @@ export async function readChainLendPositions({
  * position valued at the market's price; markets the read left out keep their previous position.
  *
  * The chain keeps no principal: it comes from the wallet's history (`read.principal`), and the interest earned is the
- * supply above it. Without a full history the principal is the current supply and the interest earned is 0.
+ * supply above it. Without reconciled history, the Dashboard displays earnings as unavailable.
  */
 export function mergeChainLendPositions(
   state: LendSystemState,
@@ -122,6 +137,7 @@ export function mergeChainLendPositions(
       marketId: slug,
       asset: market.asset.symbol,
       principalAmount: principal,
+      interestKnown: historyPrincipal !== undefined,
       scaledBalance: amount,
       liquidityIndexAtLastAction: market.liquidityIndex,
       currentSuppliedAmount: amount,

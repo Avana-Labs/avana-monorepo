@@ -84,7 +84,7 @@ contract DeployAvana is DeployBase, DeploymentOutput {
         s.integrationId = integ.integrationId;
         s.kind = integ.kind;
         string memory p = string.concat("I", vm.toString(integ.integrationId), ".");
-        s.lpVault = _deployOnce(string.concat(p, "LPVault"), _lpVaultCode(integ), _lpVaultArgs(integ, manager));
+        s.lpVault = _deployOnce(string.concat(p, "LPVault"), _lpVaultCode(integ), _lpVaultArgs(integ, manager, p));
         address predictedModule = _predict(string.concat(p, "LiquidationModule"));
         s.riskModule = _deployOnce(
             string.concat(p, "RiskModule"),
@@ -125,6 +125,7 @@ contract DeployAvana is DeployBase, DeploymentOutput {
     function _lpVaultCode(
         IntegrationInput memory integ
     ) private view returns (bytes memory) {
+        if (_eq(integ.kind, "uniswap-v2")) return _artifact("UniswapV2Integration.sol", "UniswapV2Integration");
         if (_eq(integ.kind, "uniswap-v3")) return _artifact("UniswapV3Integration.sol", "UniswapV3Integration");
         if (_eq(integ.kind, "slipstream")) return _artifact("SlipstreamIntegration.sol", "SlipstreamIntegration");
         if (_eq(integ.kind, "uniswap-v4")) return _artifact("UniswapV4Integration.sol", "UniswapV4Integration");
@@ -133,8 +134,21 @@ contract DeployAvana is DeployBase, DeploymentOutput {
 
     function _lpVaultArgs(
         IntegrationInput memory integ,
-        address manager
-    ) private pure returns (bytes memory) {
+        address manager,
+        string memory prefix
+    ) private returns (bytes memory) {
+        if (_eq(integ.kind, "uniswap-v2")) {
+            require(integ.factories.length == 1 && integ.positionManagers.length <= 1, "uniswap-v2: one factory");
+            address factory = integ.factories[0];
+            address positions = integ.positionManagers.length == 1
+                ? integ.positionManagers[0]
+                : _deployOnce(
+                    string.concat(prefix, "UniswapV2Positions"),
+                    _artifact("UniswapV2Positions.sol", "UniswapV2Positions"),
+                    abi.encode(factory)
+                );
+            return abi.encode(manager, positions, factory);
+        }
         if (_eq(integ.kind, "uniswap-v3")) {
             require(
                 integ.positionManagers.length == 1 && integ.factories.length == 1, "uniswap-v3: one NFPM, one factory"

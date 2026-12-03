@@ -48,6 +48,8 @@ abstract contract LPVault is ILPVault, LPVaultStorage, AccessManaged, Reentrancy
         }
         if (pool == bytes32(0)) revert InvalidPool(pool);
         (address token0, address token1, int24 spacing) = _poolInfo(pool);
+        // Balances are measured per token, so one token on both legs would be counted twice.
+        if (token0 == token1) revert InvalidPool(pool);
         if (
             bandLower >= bandUpper || spacing <= 0 || bandLower % spacing != 0 || bandUpper % spacing != 0
                 || bandLower < ClTickMath.MIN_TICK || bandUpper > ClTickMath.MAX_TICK
@@ -223,6 +225,13 @@ abstract contract LPVault is ILPVault, LPVaultStorage, AccessManaged, Reentrancy
         uint256 marketId
     ) external view override returns (Market memory) {
         return _markets[marketId];
+    }
+
+    /// @inheritdoc ILPVault
+    function tickSpacing(
+        bytes32 pool
+    ) external view override returns (int24 spacing) {
+        (,, spacing) = _poolInfo(pool);
     }
 
     /// @inheritdoc ILPVault
