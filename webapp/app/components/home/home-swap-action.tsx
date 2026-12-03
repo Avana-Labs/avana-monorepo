@@ -18,7 +18,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
-import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
+import { getMaxSwapInputText, validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
@@ -498,9 +498,15 @@ export function HomeSwapAction() {
               onBalanceClick={
                 inputBalance
                   ? () => {
-                      // The chain balance as exact text when the row has it: a number can read a few wei above it.
-                      const held = inputBalance.exactAmount ?? inputBalance.amount
-                      setAmount(maxFillAmount(held, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
+                      // The Swap page's Max: the exact chain balance, less the ETH gas reserve in base units. With
+                      // nothing to fill (an ineligible balance, or ETH under its reserve) the field stays as it is.
+                      const maxText = getMaxSwapInputText(inputBalance, {
+                        originProduct: "wallet",
+                        chainId: SWAP_CHAIN_ID,
+                        outputAssetId,
+                      })
+                      if (!(Number(maxText) > 0)) return
+                      setAmount(maxFillAmount(maxText, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
                     }
                   : undefined
               }
