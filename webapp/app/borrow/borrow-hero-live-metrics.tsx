@@ -1,6 +1,5 @@
 "use client"
 
-import { HowItWorks } from "@/app/components/how-it-works"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -50,7 +49,6 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
           </div>
         </div>
 
-        <HowItWorks topic="borrow" className="self-center md:hidden" />
       </div>
 
       {/* Mobile only: the two figures shown inline on desktop are hidden below md, so surface a

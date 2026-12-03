@@ -56,7 +56,7 @@ afterEach(() => cleanup())
 // Josue, 3 Dec 2026 (C10): the Loop table's second pair icon drew a thin vertical line over the first.
 describe("overlapped pair icons", () => {
   it("draws the Loop table's second icon bare, with no ring, background or border", () => {
-    const { container } = render(<ExploreLoopsMarketsTable rows={[row()]} pageSize={12} showHowItWorks={false} />)
+    const { container } = render(<ExploreLoopsMarketsTable rows={[row()]} pageSize={12} />)
     const collateralIcons = [...container.querySelectorAll("tbody td:nth-child(2) img")].map((img) => img.parentElement!)
     expect(collateralIcons).toHaveLength(2)
     const second = collateralIcons[1]!
@@ -84,7 +84,7 @@ describe("overlapped pair icons", () => {
 // Josue, 3 Dec 2026 (C11): CF leaves the table for the Collateral sub-line, which flips to the loop type on hover.
 describe("Loop markets table without a CF column", () => {
   const renderTable = (rows: LoopMarketRow[]) =>
-    render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} showHowItWorks={false} />)
+    render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
 
   it("has no CF column, header or cell", () => {
     const { container } = renderTable([row()])

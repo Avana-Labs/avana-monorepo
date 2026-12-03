@@ -17,7 +17,6 @@ export function LoopClient({ pageData }: { pageData: LoopPageData }) {
         <ExploreLoopsMarketsTable
           rows={pageData.rows}
           pageSize={pageData.pageSize}
-          showHowItWorks={pageData.featured.length === 0}
         />
       </div>
     </main>

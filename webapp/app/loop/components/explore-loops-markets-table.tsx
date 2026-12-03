@@ -72,15 +72,13 @@ function searchTextOf(row: LoopRow) {
 type ExploreLoopsMarketsTableProps = {
   rows: LoopPageData["rows"]
   pageSize: LoopPageData["pageSize"]
-  /** The Featured carousel above carries "How it works"; the table shows it only without one. */
-  showHowItWorks?: boolean
 }
 
 /**
  * The Loop markets: one table under category tabs (All, Stable, Blue-chip, Smart), with search and a chain filter on
  * the right. Each row links to the market's page, where the user loops.
  */
-export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true }: ExploreLoopsMarketsTableProps) {
+export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarketsTableProps) {
   const { t } = useTranslation()
   const searchParams = useSearchParams()
   // Deep links can preselect a tab via ?category=.
@@ -196,9 +194,11 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2">
-          {showHowItWorks ? <HowItWorks topic="loop" className="hidden md:inline-flex" /> : null}
-          <label className="relative flex h-9 items-center">
+        {/* "How it works" just before the search, as Lend's and Borrow's filter rows have it; on phones the row takes
+            the full width and the search the room left. */}
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <HowItWorks topic="loop" />
+          <label className="relative flex h-9 min-w-0 flex-1 items-center sm:flex-none">
             <span className="sr-only">{t("Search loops")}</span>
             <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
             <input
@@ -206,7 +206,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t("Search loops")}
-              className="h-9 w-[150px] rounded-full border border-border bg-transparent pl-9 pr-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40 sm:w-[200px]"
+              className="h-9 w-full rounded-full border border-border bg-transparent pl-9 pr-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40 sm:w-[200px]"
             />
           </label>
           {chainOptions.length > 1 ? (

@@ -2,7 +2,6 @@
 
 import { useMemo } from "react"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
-import { HowItWorks } from "@/app/components/how-it-works"
 import type { BorrowCatalogData } from "@/app/lib/data/providers/borrow"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
@@ -110,7 +109,6 @@ export function BorrowPageHero({ pageData }: { pageData: BorrowCatalogData }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="mt-1 text-[22px] font-medium tracking-[-0.03em] text-foreground md:text-[24px]">Trending</h2>
           <div className="flex items-center gap-2.5">
-            <HowItWorks topic="borrow" className="hidden md:inline-flex" />
             <CarouselArrowButtons
               canPrev={canPrev}
               canNext={canNext}
