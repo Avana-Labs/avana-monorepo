@@ -74,6 +74,7 @@ import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions 
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 
@@ -547,13 +548,13 @@ export function BorrowActionPageClient({
     return options.length > 1 || (options.length === 1 && options[0]!.id !== marketId) ? options : undefined
   }, [kind, marketId, session.state.markets, supplyItems])
 
-  // The wallet holds no LP in the shown market: say so in the card ("No LP to pledge", the same words as the
+  // The wallet holds no LP in the shown market: say so in the card ("Nothing to pledge", the same words as the
   // button) instead of an empty amount that can never pledge.
   const supplyEmptyHint = useMemo(() => {
     if (!pinnedSupplyMarketId || !isAddress(walletId) || !session.positionsLoaded) return undefined
     if (supplyItems.some((item) => item.id === marketId)) return undefined
     if (!session.state.markets[marketId]) return undefined
-    return t("No LP to pledge")
+    return t(STATUS_LINES.nothingToPledge)
   }, [marketId, pinnedSupplyMarketId, session.positionsLoaded, session.state.markets, supplyItems, t, walletId])
 
   // Where this pool's LP comes from when the wallet has none: the faucet on a test network, the pool's venue on
@@ -1526,10 +1527,10 @@ export function BorrowActionPageClient({
     session.state.assets[actionAssetId] != null &&
     !(session.state.assets[actionAssetId]!.snapshot.priceUsd6 > 0n)
   const borrowNextStep: ActionNextStep | null = actionAssetUnpriced
-    ? { status: t("The {symbol} price is not available.").replace("{symbol}", assetSymbol), action: null }
+    ? { status: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
       ? {
-          status: t("You have no {symbol} debt here.").replace("{symbol}", assetSymbol),
+          status: t(STATUS_LINES.noDebt),
           action: {
             label: t("Borrow {symbol}").replace("{symbol}", assetSymbol),
             ...step("borrow", actionPagePath("borrow", "borrow", { ...(marketId ? { market: marketId } : {}), return: closeHref })),
@@ -1537,7 +1538,7 @@ export function BorrowActionPageClient({
         }
       : kind === "supply" && supplyEmptyHint
         ? {
-            status: t("No {pair} LP in this wallet.").replace("{pair}", supplyPairSymbols?.join(" / ") ?? assetSymbol),
+            status: t(STATUS_LINES.noLp),
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
               lpSource === "faucet"
@@ -1550,12 +1551,12 @@ export function BorrowActionPageClient({
                   : null,
           }
         : borrowWithoutCollateral
-          ? { status: t("No LP pledged"), action: pledgeStep(activePool?.id ?? "") }
+          ? { status: t(STATUS_LINES.noLpPledged), action: pledgeStep(activePool?.id ?? "") }
           : (kind === "remove" || kind === "claim") && marketId && isAddress(walletId) && session.positionsLoaded && !pledgedHere
-            ? { status: t("You have no pledged LP here."), action: pledgeStep(marketId) }
+            ? { status: t(STATUS_LINES.noLpPledged), action: pledgeStep(marketId) }
             : // Pledged, no fees yet: nothing to do until fees accrue, so one line and a disabled button, no error banner.
               kind === "claim" && pledgedHere && !collateralPoolOptions.some((pool) => pool.id === marketId)
-              ? { status: t("No fees to collect yet."), action: null }
+              ? { status: t(STATUS_LINES.nothingToCollect), action: null }
               : null
 
   return (
@@ -1613,25 +1614,25 @@ export function BorrowActionPageClient({
           searchPlaceholder={kind === "supply" || kind === "remove" ? "Search pools" : "Find an asset"}
           emptyTitle={
             kind === "repay"
-              ? "No debt found"
+              ? STATUS_LINES.noDebt
               : kind === "claim"
-                ? "No fees yet"
+                ? STATUS_LINES.noFees
                 : kind === "remove"
-                  ? "No collateral found"
+                  ? STATUS_LINES.noLpPledged
                   : kind === "supply"
-                    ? "No pools found"
-                    : "No assets found"
+                    ? STATUS_LINES.noLp
+                    : STATUS_LINES.nothingToBorrow
           }
           emptyDescription={
             kind === "repay"
-              ? "Borrow first, then repay from here."
+              ? STATUS_LINES.borrowFirst
               : kind === "claim"
-                ? "No fees to collect yet."
+                ? STATUS_LINES.nothingToCollect
                 : kind === "remove"
-                  ? "Pledge collateral before trying to remove it."
+                  ? STATUS_LINES.pledgeFirst
                   : kind === "supply"
-                    ? "No unpledged LP collateral is available in this wallet."
-                    : "Try adjusting your search"
+                    ? STATUS_LINES.getLpFirst
+                    : STATUS_LINES.tryAnotherPool
           }
           onSelect={(id) => {
             if (kind === "repay") {
@@ -1756,7 +1757,7 @@ export function BorrowActionPageClient({
               : kind === "repay" && !debtPosition
               ? "Nothing to repay"
               : kind === "supply" && supplyEmptyHint
-                ? "No LP to pledge"
+                ? STATUS_LINES.nothingToPledge
                 : borrowWithoutCollateral
                   ? "No collateral"
                   : kind === "borrow" && unavailableAsset && !assetId
@@ -1769,7 +1770,7 @@ export function BorrowActionPageClient({
             kind === "supply"
               ? supplyEmptyHint
               : kind === "borrow" && unavailableAsset && !assetId
-                ? t("{symbol} can't be borrowed against this collateral").replace("{symbol}", unavailableAsset)
+                ? t(STATUS_LINES.cantBorrow).replace("{symbol}", unavailableAsset)
                 : undefined
           }
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display

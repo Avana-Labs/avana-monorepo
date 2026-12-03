@@ -17,6 +17,7 @@ import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-pag
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
 import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatTokenAmount } from "@/app/lib/format"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
@@ -227,17 +228,17 @@ export function UmbrellaSidebar({
   const nextStep: ActionNextStep | null =
     entry.marketError || entry.walletError
       ? {
-          status: entry.walletError ? t("Can't load your balances right now.") : t("Can't load market data right now."),
+          status: t(STATUS_LINES.cantLoad),
           action: { label: t("Try again"), onSelect: retry },
         }
       : position && position.shares === 0n && (tab === "cooldown" || tab === "unstake")
         ? {
-            status: t("You have no {symbol} stake here.").replace("{symbol}", symbol),
+            status: t(STATUS_LINES.noStake),
             action: { label: t("Stake {symbol}").replace("{symbol}", symbol), onSelect: () => chooseTab("stake") },
           }
         : position && position.balance === 0n && tab === "stake" && market.active
           ? {
-              status: t("No {symbol} in this wallet.").replace("{symbol}", symbol),
+              status: t(STATUS_LINES.noToken).replace("{symbol}", symbol),
               action: { label: t("Swap for {symbol}").replace("{symbol}", symbol), href: umbrellaSwapHref(symbol) },
             }
           : null

@@ -33,11 +33,13 @@ import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/ac
 import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
 import {
-  quoteFailureReason,
+  quoteFailureStatus,
+  SWAP_RESTRICTION_STATUS,
   slippageValueLabel,
   swapNetworkCostLabel,
   swapPrimaryLabel,
 } from "@/app/lib/swap-system/swap-labels"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -85,32 +87,21 @@ function initialAssets(initialFrom?: string, initialTo?: string): { from: string
 
 const formatAmount = (value: number) => formatTokenAmount(value)
 
-function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWAP_ASSETS)[number]) {
-  switch (reason) {
-    case "invalid_amount":
-      return `Enter a valid ${asset.symbol} amount.`
-    case "below_minimum":
-      return `Minimum swap is ${asset.minimumSwapAmount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${asset.symbol}.`
-    case "above_maximum":
-      return `Maximum swap is ${formatAmount(asset.maximumSwapAmount)} ${asset.symbol}.`
-    case "insufficient_native_gas":
-      return `Keep at least ${formatAmount(NATIVE_GAS_RESERVE_ETH)} ETH for network fees.`
-    case "insufficient_balance":
-      return `Insufficient ${asset.symbol} balance.`
-    case "same_asset":
-      return "Choose a different asset to buy."
-    case "unsupported_pair":
-      return "This asset pair is not available. Choose a different asset."
-    case "ineligible_deposited":
-      return `${asset.symbol} is deposited in Lend and cannot be swapped from this wallet flow.`
-    case "ineligible_pledged":
-      return `${asset.symbol} is pledged as collateral and cannot be swapped from this wallet flow.`
-    case "ineligible_protocol_locked":
-      return `${asset.symbol} is locked by the protocol and cannot be swapped here.`
-    case "ineligible_lp_token":
-    case "unsupported_asset":
-      return `${asset.symbol} is not available for swapping.`
-  }
+/** The status line for an amount the swap rules reject (`SWAP_RESTRICTION_STATUS`), with its limit filled in. */
+function swapValidationMessage(
+  reason: SwapRestrictionReason,
+  asset: (typeof SWAP_ASSETS)[number],
+  t: (key: string) => string,
+) {
+  const limit =
+    reason === "below_minimum"
+      ? `${asset.minimumSwapAmount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${asset.symbol}`
+      : reason === "above_maximum"
+        ? `${formatAmount(asset.maximumSwapAmount)} ${asset.symbol}`
+        : reason === "insufficient_native_gas"
+          ? formatAmount(NATIVE_GAS_RESERVE_ETH)
+          : ""
+  return t(SWAP_RESTRICTION_STATUS[reason]).replace("{amount}", limit).replace("{symbol}", asset.symbol)
 }
 
 export function SwapPageClient({
@@ -479,15 +470,13 @@ export function SwapPageClient({
   const statusLine = accessLabel
     ? null
     : networkGuard.isWrongNetwork
-      ? networkGuard.walletChainName
-        ? t("Your wallet is on {chain}.").replace("{chain}", networkGuard.walletChainName)
-        : null
+      ? t(STATUS_LINES.wrongNetwork)
       : !swap.swapsAvailable
-        ? t("Swaps are not available here right now.")
+        ? t(STATUS_LINES.noSwaps)
         : amount.trim() && inputAsset && !validation.valid && validation.reason
-          ? swapValidationMessage(validation.reason, inputAsset)
+          ? swapValidationMessage(validation.reason, inputAsset, t)
           : quoteState === "error"
-            ? t("Couldn't get a quote: {reason}.").replace("{reason}", t(quoteFailureReason(quoteFailure)))
+            ? t(quoteFailureStatus(quoteFailure))
             : null
   const primaryLabel = swapPrimaryLabel({
     swapsAvailable: swap.swapsAvailable,

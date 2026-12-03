@@ -63,7 +63,7 @@ describe("a detail page's Swap tab", () => {
     expect(screen.getByLabelText("Sell")).toHaveValue("")
     expect(screen.getByLabelText("Sell")).toHaveAttribute("placeholder", "0")
     expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(screen.queryByText(/Enter a valid/)).toBeNull()
+    expect(screen.queryByText(/Invalid amount/)).toBeNull()
   })
 
   it("sells the wallet's largest other balance when it holds no USDC", () => {

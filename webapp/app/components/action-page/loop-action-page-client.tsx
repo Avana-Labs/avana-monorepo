@@ -29,6 +29,7 @@ import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runti
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { parsePositiveActionAmount, maxFillAmount } from "@/app/lib/action-system/amount-input"
 import {
   LOOP_ACTION_MIN_LEVERAGE,
@@ -884,7 +885,7 @@ export function LoopActionPageClient({
         : isExitKind
           ? t("No open position")
           : market
-            ? t("No {pair} LP in this wallet").replace("{pair}", market.pairLabel)
+            ? t(STATUS_LINES.noLp)
             : t("No position")
   // One status line and the button's next step when there is nothing to act on (empty-states spec, section 4).
   const nextStep: ActionNextStep | null =
@@ -892,7 +893,7 @@ export function LoopActionPageClient({
       ? null
       : isExitKind
         ? {
-            status: t("You have no loop here."),
+            status: t(STATUS_LINES.noLoop),
             action: {
               label: t("Open a loop"),
               ...step("loop", actionPagePath("loop", "loop", market ? { market: market.id } : undefined)),
@@ -900,7 +901,7 @@ export function LoopActionPageClient({
           }
         : market && unpledgedBand
           ? {
-              status: t("Your {pair} LP is not pledged yet.").replace("{pair}", market.pairLabel),
+              status: t(STATUS_LINES.lpNotPledged),
               action: {
                 label: t("Pledge LP"),
                 href: actionPagePath("borrow", "supply", { market: unpledgedBand.slug }),
@@ -908,7 +909,7 @@ export function LoopActionPageClient({
             }
           : market
             ? {
-                status: t("No {pair} LP in this wallet.").replace("{pair}", market.pairLabel),
+                status: t(STATUS_LINES.noLp),
                 action: testFundsStep(walletId, t("Get test funds")),
               }
             : null
@@ -928,13 +929,13 @@ export function LoopActionPageClient({
         <ActionSelectStage
           items={pickerItems}
           searchPlaceholder={t("Search markets")}
-          emptyTitle={kind === "loop" ? t("No results found") : t("No open position")}
+          emptyTitle={kind === "loop" ? STATUS_LINES.noResults : STATUS_LINES.noOpenPosition}
           emptyDescription={
             kind === "loop"
-              ? t("No markets match your filters.")
+              ? STATUS_LINES.noMatchingMarkets
               : !session.positionsLoaded
-                ? t("Loading wallet position")
-                : t("Open a loop first, then reduce or close it here.")
+                ? STATUS_LINES.loadingPosition
+                : STATUS_LINES.openOneFirst
           }
           emptyAction={
             kind !== "loop" && session.positionsLoaded

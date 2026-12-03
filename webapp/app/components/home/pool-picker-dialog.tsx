@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Check } from "@/app/components/icons"
 import { getHealthStatus } from "@/app/lib/home-view-model"
 import type { CollateralPickerRow } from "@/app/lib/borrow-system/collateral-picker"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { PairVisual } from "@/app/components/home-workspace-primitives"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
@@ -54,12 +55,12 @@ export function PoolPickerDialog({
         : t("Choose collateral")
   const emptyLabel =
     mode === "repay"
-      ? t("No debt")
+      ? t(STATUS_LINES.pickerNoDebt)
       : mode === "remove"
-        ? t("No collateral")
+        ? t(STATUS_LINES.pickerNoCollateral)
         : mode === "claim"
-          ? t("No fees yet")
-          : t("No LP yet")
+          ? t(STATUS_LINES.noFees)
+          : t(STATUS_LINES.noLp)
   const pledged = rows.filter((row) => row.source === "pledged")
   const inWallet = rows.filter((row) => row.source === "wallet")
   // Headers only when both kinds of row are listed.

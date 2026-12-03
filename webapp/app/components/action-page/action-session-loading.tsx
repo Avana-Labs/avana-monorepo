@@ -4,6 +4,7 @@ import { createContext, useContext } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
 
 /**
@@ -34,7 +35,7 @@ export function ActionSessionUnavailable({ label, onRetry }: { label?: string; o
         hideAssetSelector
         loading
       />
-      <ActionStatusLine>{t("Can't load market data right now.")}</ActionStatusLine>
+      <ActionStatusLine>{t(STATUS_LINES.cantLoad)}</ActionStatusLine>
       <ActionFooter
         primaryLabel="Try again"
         onPrimary={onRetry ?? (() => window.location.reload())}

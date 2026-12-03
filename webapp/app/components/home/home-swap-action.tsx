@@ -23,11 +23,12 @@ import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import {
-  quoteFailureReason,
+  quoteFailureStatus,
   slippageValueLabel,
   swapNetworkCostLabel,
   swapPrimaryLabel,
 } from "@/app/lib/swap-system/swap-labels"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -399,13 +400,11 @@ export function HomeSwapAction() {
   const statusLine = accessLabel
     ? null
     : networkGuard.isWrongNetwork
-      ? networkGuard.walletChainName
-        ? t("Your wallet is on {chain}.").replace("{chain}", networkGuard.walletChainName)
-        : null
+      ? t(STATUS_LINES.wrongNetwork)
       : swap?.swapsAvailable === false
-        ? t("Swaps are not available here right now.")
+        ? t(STATUS_LINES.noSwaps)
         : quoteState === "error"
-          ? t("Couldn't get a quote: {reason}.").replace("{reason}", t(quoteFailureReason(quoteFailure)))
+          ? t(quoteFailureStatus(quoteFailure))
           : null
   const inputAmount = Number(amount)
   const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&

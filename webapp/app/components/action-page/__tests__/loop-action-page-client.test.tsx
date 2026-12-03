@@ -170,12 +170,13 @@ describe("Loop action page", () => {
     )
   })
 
-  it("names the missing LP in the status line, and on the testnet the button gets test funds", () => {
+  it("says the LP is missing in the status line, and on the testnet the button gets test funds", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
 
-    // Empty-states spec (Josue, 2 Dec 2026): one status line, and the main button is the next step.
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No USDC / USDT LP in this wallet.")
+    // Empty-states spec (2 Dec 2026): one status line, and the main button is the next step. Status lines are two
+    // words, three at most (3 Dec 2026), so the line drops the pair.
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get test funds")
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
     // Nothing under the action card.
@@ -192,7 +193,7 @@ describe("Loop action page", () => {
     }
     try {
       render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
-      expect(screen.getByTestId("action-status-line")).toHaveTextContent("Your USDC / USDT LP is not pledged yet.")
+      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^LP not pledged$/)
       const cta = screen.getByRole("link", { name: "Pledge LP" })
       expect(cta).toHaveAttribute("href", expect.stringContaining(`market=${band.slug}`))
     } finally {

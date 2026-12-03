@@ -22,6 +22,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
 import {
   isConfigureVisibleStage,
@@ -363,7 +364,7 @@ export function ActionConfigureStage({
   // supplied), the preview is null — surface the caller's reason ("Nothing to repay") on the
   // CTA instead of the generic "Enter a valid amount", which reads like a bug.
   const blockedReason = shownPreview?.blockedReason ?? emptyReason ?? null
-  // The caller's empty reason is already a short, button-sized label ("No USDC to deposit", "Nothing to repay"):
+  // The caller's empty reason is already a short, button-sized label ("Nothing to deposit", "Nothing to repay"):
   // the CTA states it as is, so it says what is missing instead of a mapped guess.
   const primaryLabel = primaryCtaLabel({
     stage: configureStage,
@@ -396,11 +397,7 @@ export function ActionConfigureStage({
   // button asks the wallet to switch, and stays if the prompt is rejected.
   const network = useActionNetworkGuard()
   const wrongNetwork = network.isWrongNetwork && !accessLabel
-  const statusLine = wrongNetwork
-    ? network.walletChainName
-      ? t("Your wallet is on {chain}.").replace("{chain}", network.walletChainName)
-      : null
-    : (nextStep?.status ?? null)
+  const statusLine = wrongNetwork ? t(STATUS_LINES.wrongNetwork) : (nextStep?.status ?? null)
   // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
   const nextAction = wrongNetwork
     ? {

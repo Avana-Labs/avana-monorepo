@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { quoteFailureReason, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { quoteFailureStatus, SWAP_RESTRICTION_STATUS, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
 
 const ready = {
   swapsAvailable: true,
@@ -26,12 +26,30 @@ describe("the swap card's main button", () => {
   })
 })
 
-describe("the status line's reason for a failed quote", () => {
+// Status lines are two words, three at most (3 Dec 2026).
+describe("the status line for a failed quote", () => {
   it("names why the quote failed", () => {
-    expect(quoteFailureReason("unsupported")).toBe("this pair can't be swapped here")
-    expect(quoteFailureReason("expired")).toBe("the quote expired")
-    expect(quoteFailureReason("stale")).toBe("the quote expired")
-    expect(quoteFailureReason("error")).toBe("the quote service did not answer")
-    expect(quoteFailureReason(null)).toBe("the quote service did not answer")
+    expect(quoteFailureStatus("unsupported")).toBe("Pair not supported")
+    expect(quoteFailureStatus("expired")).toBe("Quote expired")
+    expect(quoteFailureStatus("stale")).toBe("Quote expired")
+    expect(quoteFailureStatus("error")).toBe("Quote failed")
+    expect(quoteFailureStatus(null)).toBe("Quote failed")
+  })
+})
+
+describe("the status line for an amount the swap rules reject", () => {
+  it("says why in a few words, with the limit where there is one", () => {
+    expect(SWAP_RESTRICTION_STATUS.invalid_amount).toBe("Invalid amount")
+    expect(SWAP_RESTRICTION_STATUS.below_minimum).toBe("Minimum {amount}")
+    expect(SWAP_RESTRICTION_STATUS.above_maximum).toBe("Maximum {amount}")
+    expect(SWAP_RESTRICTION_STATUS.insufficient_native_gas).toBe("Keep {amount} ETH")
+    expect(SWAP_RESTRICTION_STATUS.insufficient_balance).toBe("Insufficient {symbol}")
+    expect(SWAP_RESTRICTION_STATUS.same_asset).toBe("Same token")
+    expect(SWAP_RESTRICTION_STATUS.unsupported_pair).toBe("Pair not supported")
+    expect(SWAP_RESTRICTION_STATUS.ineligible_deposited).toBe("Deposited in Lend")
+    expect(SWAP_RESTRICTION_STATUS.ineligible_pledged).toBe("Pledged as collateral")
+    expect(SWAP_RESTRICTION_STATUS.ineligible_protocol_locked).toBe("Locked by protocol")
+    expect(SWAP_RESTRICTION_STATUS.ineligible_lp_token).toBe("Not swappable")
+    expect(SWAP_RESTRICTION_STATUS.unsupported_asset).toBe("Not swappable")
   })
 })

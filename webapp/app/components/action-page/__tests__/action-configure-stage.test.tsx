@@ -271,8 +271,8 @@ describe("ActionConfigureStage", () => {
         amount=""
         onAmountChange={() => undefined}
         preview={null}
-        emptyReason="No USDC to deposit"
-        nextStep={{ status: "No USDC in this wallet.", action: { label: "Swap for USDC", onSelect } }}
+        emptyReason="Nothing to deposit"
+        nextStep={{ status: "No USDC yet", action: { label: "Swap for USDC", onSelect } }}
         assetSymbol="USDC"
         singlePrimaryCta
       />,
@@ -284,7 +284,7 @@ describe("ActionConfigureStage", () => {
     fireEvent.click(cta)
     expect(onSelect).toHaveBeenCalledTimes(1)
     const status = screen.getByTestId("action-status-line")
-    expect(status).toHaveTextContent("No USDC in this wallet.")
+    expect(status).toHaveTextContent("No USDC yet")
     expect(status.nextElementSibling).toBe(cta)
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
     expect(container.lastElementChild).toBe(cta)
@@ -311,12 +311,13 @@ describe("ActionConfigureStage", () => {
           amount=""
           onAmountChange={() => undefined}
           preview={null}
-          nextStep={{ status: "No USDC in this wallet.", action: { label: "Swap for USDC" } }}
+          nextStep={{ status: "No USDC yet", action: { label: "Swap for USDC" } }}
           singlePrimaryCta
         />
       </WrongNetworkStateProvider>,
     )
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Your wallet is on Base.")
+    // Status lines are two words, three at most (3 Dec 2026); the button names the network.
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Wrong network$/)
     const cta = screen.getByTestId("action-footer-primary")
     expect(cta).toHaveTextContent("Switch to Sepolia")
     fireEvent.click(cta)
@@ -333,11 +334,11 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="No collateral"
-        nextStep={{ status: "You have no pledged LP here.", action: { label: "Pledge LP", href: "/actions/borrow/supply" } }}
+        nextStep={{ status: "No LP pledged", action: { label: "Pledge LP", href: "/actions/borrow/supply" } }}
       />,
     )
     expect(screen.getByRole("link", { name: "Pledge LP" })).toHaveAttribute("href", "/actions/borrow/supply")
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("You have no pledged LP here.")
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No LP pledged")
   })
 
   it("keeps the button disabled when there is no next step, with the status line saying why", () => {
@@ -348,14 +349,14 @@ describe("ActionConfigureStage", () => {
         amount=""
         onAmountChange={() => undefined}
         preview={null}
-        emptyReason="No USDC / USDT LP in this wallet"
-        nextStep={{ status: "No USDC / USDT LP in this wallet.", action: null }}
+        emptyReason="No LP yet"
+        nextStep={{ status: "No LP yet", action: null }}
         amountReadOnly
         singlePrimaryCta
       />,
     )
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No USDC / USDT LP in this wallet.")
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No LP yet")
   })
 
   it("asks for an amount when a typed-amount action has a size block but nothing is typed", () => {
