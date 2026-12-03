@@ -159,6 +159,27 @@ describe("For you", () => {
 
 // M16: a card's title fits the narrow strip at 1280 and 1440: a short title, with the count, amount or name under it.
 describe("For you titles", () => {
+  // The title has its own line across the card, so the action never takes from it, and every card is built from the
+  // same fixed-height lines, so the strip keeps one height whatever the text.
+  it("gives the title its own line across the card, over the icon, the value and the action", () => {
+    state.rows = [row("a")]
+    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 5.22 }]
+    render(section())
+    const cards = screen.getAllByRole("article")
+    expect(cards.map((card) => card.getAttribute("data-kind"))).toEqual(["notification", "suggestion", "quest"])
+    for (const card of cards) {
+      const [title, body] = Array.from(card.children)
+      expect(title?.tagName).toBe("H3")
+      expect(title?.className).toContain("leading-[18px]")
+      expect(title?.querySelector("a")).toBeNull()
+      // One 36px row under it: the icon, then the value or reason line over the action.
+      expect(body?.className).toContain("h-9")
+      expect(body?.querySelector("[aria-hidden]")).not.toBeNull()
+      expect(body?.querySelector(".leading-5")).not.toBeNull()
+      expect(body?.querySelector("a")?.className).toContain("leading-4")
+    }
+  })
+
   it("titles the points card Points ready, with the count in the line under it", () => {
     state.rows = [{ ...row("r1", "rewards-ready"), category: "rewards" }]
     const count = (1_284).toLocaleString()

@@ -42,10 +42,9 @@ function openNotificationsPanel() {
 }
 
 /*
- * M16: a strip card's title has 65–125px at 1280 and 1440 (three cards in the 732px main column, less the icon and
- * the action), so a title that carries a count, an amount or a name, or runs past three words, takes a short form of
- * two or three words here and leaves its details to the line under it. The bell's panel and the Rewards page keep
- * the full titles.
+ * M16: a strip card is ~190px wide at 1024 and ~236px from ~1150 (three cards in the main column), so a title that
+ * carries a count, an amount or a name, or runs past three words, takes a short form of two or three words here and
+ * leaves its details to the line under it. The bell's panel and the Rewards page keep the full titles.
  */
 
 /** A notification's title on its card: the points and health cards' short titles, then the feed's own title. */
@@ -115,8 +114,8 @@ export function ForYouSection({
       const plan = repayToReachHealthFactor(liquidationValueUsd, weakest.block.borrowedUsd)
       const hf = weakest.block.healthFactor as number
       if (plan) {
-        // A short title (M16): "Repay $2.1K of GHO" ran past the card at 1280. The health before → after is the
-        // line under it, and Repay opens on this debt.
+        // A short title (M16): "Repay $2.1K of GHO" ran past the card. The health before → after is the line
+        // under it, and Repay opens on this debt.
         health = {
           iconSymbol: debt.debtAssetSymbol,
           title: t("Low health"),
@@ -165,7 +164,7 @@ export function ForYouSection({
     let ready: ForYouLive | null = null
     if (rewards && rewards.availablePoints >= rewards.redemption.pointsPerStep && rewards.availablePoints > 0) {
       const points = Math.floor(rewards.availablePoints).toLocaleString()
-      // The count sits in the line under the title (M16), which "1,284 points ready" ran past at 1440.
+      // The count sits in the line under the title (M16): "1,284 points ready" ran past the card at 1440.
       ready = {
         title: t("Points ready"),
         reason: t("From your Lend, Borrow and Loop activity"),
@@ -311,31 +310,42 @@ function ForYouCardView({
   onAct?: () => void
 }) {
   const { t } = useTranslation()
+  // M16: the title has its own line across the whole card, so the action never takes from it (a ~190px card at 1024
+  // still gives it ~145px). Under it, the icon beside the card's value with the action at the bottom right. Every line
+  // is one line of fixed height, so each card is 86px tall whatever its text and the strip never jumps.
   return (
     <article
-      className="relative flex h-full items-center gap-3 rounded-radius-lg border border-border bg-background py-3 pl-3 pr-4"
+      className="relative flex h-full flex-col gap-1.5 rounded-radius-lg border border-border bg-background py-3 pl-3 pr-4"
       data-kind={card.kind}
     >
-      <CardIcon card={card} />
-      <div className={cn("min-w-0 flex-1", onDismiss && "pr-4")}>
-        <h3 className="truncate text-[13px] font-medium text-foreground">{card.title}</h3>
-        {card.figure ? (
-          <div className={cn("mt-0.5 truncate font-data text-[15px] leading-5", FIGURE_TONE[card.figureTone ?? "default"])}>
-            {card.figure}
-            {card.figureAfter ? (
-              <>
-                <span className="mx-1 text-[12px] text-muted-foreground">→</span>
-                <span className="text-success">{card.figureAfter}</span>
-              </>
-            ) : null}
-          </div>
-        ) : (
-          <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{card.reason}</p>
-        )}
+      <h3 className={cn("mb-0 truncate text-[13px] font-medium leading-[18px] text-foreground", onDismiss && "pr-4")}>
+        {card.title}
+      </h3>
+      <div className="flex h-9 items-center gap-3">
+        <CardIcon card={card} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {card.figure ? (
+            <div className={cn("truncate font-data text-[15px] leading-5", FIGURE_TONE[card.figureTone ?? "default"])}>
+              {card.figure}
+              {card.figureAfter ? (
+                <>
+                  <span className="mx-1 text-[12px] text-muted-foreground">→</span>
+                  <span className="text-success">{card.figureAfter}</span>
+                </>
+              ) : null}
+            </div>
+          ) : (
+            <p className="mb-0 truncate text-[12px] leading-5 text-muted-foreground">{card.reason}</p>
+          )}
+          <Link
+            href={card.action.href}
+            onClick={onAct}
+            className="max-w-full self-end truncate text-[13px] leading-4 text-brand hover:underline"
+          >
+            {card.action.label}
+          </Link>
+        </div>
       </div>
-      <Link href={card.action.href} onClick={onAct} className="shrink-0 self-end text-[13px] text-brand hover:underline">
-        {card.action.label}
-      </Link>
       {onDismiss ? (
         <button
           type="button"
