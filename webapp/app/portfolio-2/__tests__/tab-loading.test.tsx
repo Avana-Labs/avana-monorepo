@@ -51,11 +51,24 @@ describe("Portfolio 2 tab placeholders", () => {
     expect(tab.querySelector("section")?.className).toContain("rounded-radius-lg border border-border")
   })
 
+  // P28: the Spoke card's frame is the account table the tab draws: its own column headings over compact 48px rows.
+  it("draws the Borrow tab's account table under its own columns, in compact rows", () => {
+    render(<BorrowTab groups={[]} loaded={false} />)
+    const tab = screen.getByTestId("portfolio2-tab-loading")
+    const headings = Array.from(tab.querySelectorAll("th")).map((cell) => cell.textContent)
+    expect(headings).toEqual(["#", "Asset", "Collateral", "Debt", "Health factor", "Available to borrow", "Quick actions"])
+    const rows = screen.getAllByTestId("portfolio2-account-row-loading")
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.className).toBe("h-12")
+    // One cell per column: the number, the asset, four figures and the row button.
+    expect(rows[0]!.querySelectorAll("td")).toHaveLength(7)
+  })
+
   it("offers Try again when the load takes long", async () => {
     vi.useFakeTimers()
     try {
       const onRetry = vi.fn()
-      render(<SpokeTabLoading onRetry={onRetry} />)
+      render(<SpokeTabLoading onRetry={onRetry} columns={[]} />)
       await act(async () => {
         vi.advanceTimersByTime(12_000)
       })

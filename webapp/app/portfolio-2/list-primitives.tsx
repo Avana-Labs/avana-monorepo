@@ -18,19 +18,22 @@ export function ListSurface({ children, className }: { children: ReactNode; clas
 }
 
 /**
- * A section heading over a list, with its quiet note on the same line. The heading keeps the current Portfolio's
- * section size (18px, 20px from md up) so both pages read alike.
+ * A section heading over a list, with its quiet note on the same line. Section titles are 16px medium (P28), under the
+ * balance and over the tabs' 14px, so nothing competes with the balance.
  */
 export function ListHeading({ title, note }: { title: string; note?: ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{title}</h3>
+      <h3 className="text-[16px] font-medium text-foreground">{title}</h3>
       {note ? <span className="text-right text-[13px] text-muted-foreground">{note}</span> : null}
     </div>
   )
 }
 
-/** One row: icon, title over subtitle, figure over its caption, then an optional action. */
+/**
+ * One row: icon, title over subtitle, figure over its caption, then an optional action. The tables' compact scale
+ * (P28): 13px over 12px in a 48px row.
+ */
 export function ListRow({
   icon,
   title,
@@ -49,16 +52,16 @@ export function ListRow({
   className?: string
 }) {
   return (
-    <div className={cn("flex items-center gap-3.5 px-4 py-3.5 md:px-[18px]", className)}>
+    <div className={cn("flex min-h-12 items-center gap-3 px-4 py-1.5 md:px-[18px]", className)}>
       <div className="shrink-0">{icon}</div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[15px] text-foreground">{title}</div>
-        {subtitle ? <div className="mt-0.5 truncate text-[13px] text-muted-foreground">{subtitle}</div> : null}
+        <div className="truncate text-[13px] leading-[18px] text-foreground">{title}</div>
+        {subtitle ? <div className="mt-0.5 truncate text-[12px] leading-4 text-muted-foreground">{subtitle}</div> : null}
       </div>
       {figure != null || caption != null ? (
         <div className="shrink-0 text-right">
-          {figure != null ? <div className="font-data text-[15px] text-foreground">{figure}</div> : null}
-          {caption != null ? <div className="mt-0.5 text-[13px] text-muted-foreground">{caption}</div> : null}
+          {figure != null ? <div className="font-data text-[13px] leading-[18px] text-foreground">{figure}</div> : null}
+          {caption != null ? <div className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{caption}</div> : null}
         </div>
       ) : null}
       {/* At least the width of the usual one-word actions so they line up; a longer label keeps to one line. */}
@@ -70,7 +73,7 @@ export function ListRow({
 /** The plain blue text action a list row ends with ("Withdraw", "Deposit", "Open"). */
 export function RowLinkAction({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className="text-[14px] text-brand hover:underline">
+    <Link href={href} className="text-[13px] text-brand hover:underline">
       {label}
     </Link>
   )
@@ -121,7 +124,8 @@ export function TabStat({
 export const TAB_STATS_GRID_CLASS = "grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0"
 
 const TAB_STAT_CLASS = "min-w-0 border-border px-0 py-1 sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0"
-const TAB_STAT_LABEL_CLASS = "text-[13px] text-muted-foreground"
+/** Stat labels are 12px muted (P28). */
+const TAB_STAT_LABEL_CLASS = "text-[12px] text-muted-foreground"
 const TAB_STAT_VALUE_CLASS = "mt-1 truncate font-data text-foreground"
 
 /** A tab stat before its value is known: the same cell and label, a bar on the value's line. */

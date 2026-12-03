@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { useMemo } from "react"
-import { HfNumber } from "@/app/borrow/components/atoms"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
 import { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
@@ -17,19 +16,25 @@ import { useAvanaIdentity, useBorrowSessionContext, useLoopSessionContext } from
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-balances"
-import { groupLoopsBySpoke, loopEquityUsd, loopKindLabel, loopsNetApyPct, type LoopSpokeGroup } from "../loop-groups"
+import { groupLoopsBySpoke, loopKindLabel, loopsNetApyPct, type LoopSpokeGroup } from "../loop-groups"
 import { ListHeading, ListRow, ListSurface, PILL_BUTTON_CLASS, RowLinkAction } from "../list-primitives"
 import { marketPlacement } from "../use-portfolio-borrow"
 import { EmptyList } from "./earn-tab"
 import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
-import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
+import {
+  AccountAction,
+  AccountFigure,
+  AccountHealthFigure,
+  AccountTable,
+  AccountTableRow,
+  type AccountTableColumn,
+} from "./account-table"
 import { GroupFooter, GroupTitle, HealthChip, SpokeGroupCard } from "./group-primitives"
 import { SpokeTabLoading } from "./tab-loading"
 
@@ -71,12 +76,24 @@ export function usePortfolioLoops() {
   return { rows, groups, available, loading }
 }
 
+/** The Loop table's value columns, which its loading frame draws too. */
+function loopColumns(t: (key: string) => string): AccountTableColumn[] {
+  return [
+    { id: "collateral", label: t("Collateral"), kind: "metric" },
+    { id: "debt", label: t("Debt"), kind: "metric" },
+    { id: "leverage", label: t("Leverage"), kind: "compact" },
+    { id: "net", label: t("Net APY"), kind: "compact" },
+    { id: "health", label: t("Health factor"), kind: "compact" },
+  ]
+}
+
 export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops> }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
   const undeployed = useNetworkModeUndeployed()
-  if (loops.loading && !undeployed) return <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} />
+  if (loops.loading && !undeployed)
+    return <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={loopColumns(t)} />
 
   return (
     <div className="space-y-8">
@@ -119,13 +136,6 @@ function LoopSpokeCard({ group }: { group: LoopSpokeGroup }) {
   const several = group.loops.length > 1
   const riskiest = group.loops[0]
   const netApy = loopsNetApyPct(group.loops)
-  const columns: AccountTableColumn[] = [
-    { id: "collateral", label: t("Collateral"), kind: "metric" },
-    { id: "debt", label: t("Debt"), kind: "metric" },
-    { id: "leverage", label: t("Leverage"), kind: "compact" },
-    { id: "net", label: t("Net APY"), kind: "compact" },
-    { id: "health", label: t("Health factor"), kind: "compact" },
-  ]
   return (
     <SpokeGroupCard
       defaultOpen
@@ -166,7 +176,7 @@ function LoopSpokeCard({ group }: { group: LoopSpokeGroup }) {
         />
       }
     >
-      <AccountTable columns={columns}>
+      <AccountTable columns={loopColumns(t)}>
         {group.loops.map((row, index) => (
           <LoopAccountRow key={row.position.id} row={row} index={index} />
         ))}
@@ -189,12 +199,13 @@ function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }
     <AccountTableRow
       index={index}
       icon={
+        // The pair at 32px, so the row keeps its compact 48px (P28).
         <>
           <span className="relative z-[1]">
-            <TokenIcon symbol={market.token0.symbol} size="md" className="size-10 max-md:size-9" />
+            <TokenIcon symbol={market.token0.symbol} size="md" />
           </span>
-          <span className="-ml-3 max-md:-ml-2">
-            <TokenIcon symbol={market.token1.symbol} size="md" className="size-10 max-md:size-9" />
+          <span className="-ml-3">
+            <TokenIcon symbol={market.token1.symbol} size="md" />
           </span>
         </>
       }
@@ -214,20 +225,7 @@ function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }
         />,
         <AccountFigure key="leverage" value={`${position.leverage.toFixed(1)}×`} />,
         <AccountFigure key="net" value={formatApy(row.netApyPct)} toneClassName="text-success" />,
-        <AccountFigure
-          key="health"
-          value={
-            position.healthFactor == null ? (
-              t("No debt")
-            ) : (
-              <HfNumber
-                size="table"
-                value={formatHealthFactor(position.healthFactor)}
-                tone={healthFactorToneClass(position.healthFactor)}
-              />
-            )
-          }
-        />,
+        <AccountHealthFigure key="health" value={position.healthFactor} />,
       ]}
       actions={
         <>

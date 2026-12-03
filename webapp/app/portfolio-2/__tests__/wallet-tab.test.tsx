@@ -173,6 +173,24 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(tokens[1]).getByRole("link", { name: "Swap" }).getAttribute("href")).toBe("/swap?from=usdc")
   })
 
+  // P28: the token table follows the page's compact scale: 48px rows, 13px text, h-8 13px row buttons.
+  it("draws its tokens at the page's compact scale", () => {
+    state.balances = [usdc]
+    state.basis = { usdc: 0.5 }
+    renderTab()
+    const token = screen.getByTestId("portfolio2-wallet-token")
+    expect(token.className).toContain("h-12")
+    expect(within(token).getAllByText("USDC").some((ticker) => ticker.className.includes("text-[13px]"))).toBe(true)
+    expect(within(token).getByText("300").className).toContain("text-[13px]")
+    const value = within(token).getByText("$300.00")
+    expect(value.className).toContain("text-[13px]")
+    expect(value.className).not.toContain("text-[15px]")
+    expect(within(token).getByText(/100\.00%/).className).toContain("text-[12px]")
+    const swap = within(token).getByRole("link", { name: "Swap" })
+    expect(swap.className).toContain("h-8")
+    expect(swap.className).toContain("text-[13px]")
+  })
+
   it("says 1 asset for a single token", () => {
     state.balances = [usdc]
     renderTab()

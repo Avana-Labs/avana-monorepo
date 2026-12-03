@@ -366,6 +366,7 @@ function PnlLine({
   exact,
   showBalance,
   variant = "caption",
+  className,
 }: {
   row: DashboardWalletBalanceRow
   priceUsdAtClaim: number | undefined
@@ -373,12 +374,14 @@ function PnlLine({
   showBalance: boolean
   /** `value` matches MarketMobileStatRow (15px); `caption` stays under desktop Value. */
   variant?: "caption" | "value"
+  /** Overrides the line's type. */
+  className?: string
 }) {
   const sizeClass = variant === "value" ? "text-[15px] font-normal tracking-normal" : TABLE_CELL_CAPTION_UNCOLORED
   const pnl = tokenPnl(row, priceUsdAtClaim)
   // No cost basis, no P/L line: an empty dash under every value only adds noise.
   if (!pnl) return null
-  if (!showBalance) return <span className={cn(sizeClass, "text-muted-foreground")}>{MASK}</span>
+  if (!showBalance) return <span className={cn(sizeClass, "text-muted-foreground", className)}>{MASK}</span>
 
   const positive = pnl.pnlUsd > 0
   const negative = pnl.pnlUsd < 0
@@ -386,7 +389,7 @@ function PnlLine({
   const arrow = positive ? "▲" : negative ? "▼" : "•"
   const sign = positive ? "+" : negative ? "-" : ""
   return (
-    <span className={cn(sizeClass, "tabular-nums", toneClass)}>
+    <span className={cn(sizeClass, "tabular-nums", toneClass, className)}>
       {arrow} {sign}
       {exact(Math.abs(pnl.pnlUsd))} · {Math.abs(pnl.pnlPct).toFixed(2)}%
     </span>
@@ -399,16 +402,28 @@ export function ValueWithPnl({
   priceUsdAtClaim,
   exact,
   showBalance,
+  valueClassName,
+  pnlClassName,
 }: {
   row: DashboardWalletBalanceRow
   priceUsdAtClaim: number | undefined
   exact: (usd: number) => string
   showBalance: boolean
+  /** Overrides the value's type (Portfolio 2's compact tables). */
+  valueClassName?: string
+  /** Overrides the P/L line's type. */
+  pnlClassName?: string
 }) {
   return (
     <div className="flex flex-col items-start gap-0.5">
-      <span className={TABLE_CELL_NUMERIC}>{showBalance ? exact(row.valueUsd) : MASK}</span>
-      <PnlLine row={row} priceUsdAtClaim={priceUsdAtClaim} exact={exact} showBalance={showBalance} />
+      <span className={cn(TABLE_CELL_NUMERIC, valueClassName)}>{showBalance ? exact(row.valueUsd) : MASK}</span>
+      <PnlLine
+        row={row}
+        priceUsdAtClaim={priceUsdAtClaim}
+        exact={exact}
+        showBalance={showBalance}
+        className={pnlClassName}
+      />
     </div>
   )
 }

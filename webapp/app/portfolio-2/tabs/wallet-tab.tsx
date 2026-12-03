@@ -1,16 +1,13 @@
 "use client"
 
 import { useQuery } from "convex/react"
-import Link from "next/link"
 import { useMemo } from "react"
 import { api } from "@/convex/_generated/api"
-import { ActionIcon } from "@/app/components/action-icon"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { DesktopTableSurface, ScrollableTable } from "@/app/components/market-table-primitives"
 import { TokenIcon } from "@/app/components/token-icon"
 import {
   WALLET_TOKENS_LAYOUT,
-  SwapAction,
   ValueWithPnl,
   WalletMetricHeader,
   formatMemberSince,
@@ -46,17 +43,7 @@ import {
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import {
-  TABLE_ACTION_BUTTON,
-  TABLE_BODY_ROW,
-  TABLE_CELL_INDEX,
-  TABLE_CELL_NUMERIC,
-  TABLE_CELL_PADDING,
-  TABLE_CELL_PADDING_TRAILING,
-  TABLE_CELL_PRIMARY,
-  TABLE_CELL_SECONDARY,
   TABLE_DASHBOARD_INDEX_PADDING,
-  TABLE_HEADER_CELL,
-  TABLE_HEADER_ROW,
   TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
@@ -64,10 +51,21 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
-import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { ListHeading, ListRow, ListSurface, PairIcon, RowLinkAction, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
+import {
+  AccountAction,
+  COMPACT_BODY_ROW,
+  COMPACT_CELL_CAPTION,
+  COMPACT_CELL_INDEX,
+  COMPACT_CELL_NUMERIC,
+  COMPACT_CELL_PADDING,
+  COMPACT_CELL_PADDING_TRAILING,
+  COMPACT_CELL_PRIMARY,
+  COMPACT_HEADER_CELL,
+  COMPACT_HEADER_ROW,
+} from "./account-table"
 import { EmptyList } from "./earn-tab"
 import { ListTabLoading } from "./tab-loading"
 import { recordedUnitBasis, walletPoolFacts, walletTabFigures, type WalletPoolFacts } from "./wallet-tab-model"
@@ -76,6 +74,9 @@ const RETURN_HREF = "/portfolio-2?tab=wallet"
 const MASK = "••••"
 const DASH = "—"
 const NO_BANDS: readonly CollateralMarketDoc[] = []
+/** The value over its P/L in the compact scale: 13px over 12px, the value's 15px from md up overridden too. */
+const WALLET_VALUE_CLASS = "text-[13px] leading-[18px] md:text-[13px]"
+const WALLET_PNL_CLASS = "mt-0 text-[12px] leading-4"
 
 /** The listed band markets (`collateralMarkets.list`), read only while the wallet holds an LP to describe. */
 function useBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
@@ -204,16 +205,19 @@ function isStakeRow(row: DashboardWalletBalanceRow) {
   return row.sourceLabel === "Umbrella"
 }
 
-/** A stake token's action in place of Swap: the Umbrella page's Unstake tab, in Swap's own button style. */
-function UnstakeAction({ label }: { label: string }) {
+/**
+ * A token row's button, in the account tables' compact style (P28): Swap with the token chosen, or, for a stake token,
+ * which cannot be swapped, the Umbrella page's Unstake tab.
+ */
+function TokenRowAction({ row }: { row: DashboardWalletBalanceRow }) {
+  const { t } = useTranslation()
   return (
     <div className="flex justify-end">
-      <Button asChild size="table" variant="table-secondary" className={TABLE_ACTION_BUTTON}>
-        <Link href={umbrellaTabPath("unstake")} aria-label={label}>
-          <ActionIcon label="unstake" />
-          {label}
-        </Link>
-      </Button>
+      {isStakeRow(row) ? (
+        <AccountAction href={umbrellaTabPath("unstake")} icon="unstake" label={t("Unstake")} />
+      ) : (
+        <AccountAction href={`/swap?from=${encodeURIComponent(row.assetId)}`} icon="swap" label={t("Swap")} />
+      )}
     </div>
   )
 }
@@ -224,7 +228,10 @@ function rowTicker(row: DashboardWalletBalanceRow) {
   return row.sourceLabel === "Umbrella" ? `stk${ticker}` : ticker
 }
 
-/** The wallet's tokens in the current Portfolio's table: ticker over name, balance, value over P/L, then Swap. */
+/**
+ * The wallet's tokens in the current Portfolio's table at the page's compact scale (P28): ticker over name, balance,
+ * value over P/L, then Swap.
+ */
 function TokensTable({
   rows,
   basisFor,
@@ -240,18 +247,18 @@ function TokensTable({
     <DesktopTableSurface className="!rounded-none">
       <ScrollableTable layout={WALLET_TOKENS_LAYOUT}>
         <thead>
-          <tr className={TABLE_HEADER_ROW}>
-            <th className={cn(TABLE_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
-            <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
+          <tr className={COMPACT_HEADER_ROW}>
+            <th className={cn(COMPACT_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
+            <th className={cn(COMPACT_HEADER_CELL, "px-4", tableStickyCell("header"))}>
               <WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />
             </th>
-            <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+            <th className={cn(COMPACT_HEADER_CELL, "px-4")}>
               <WalletMetricHeader label={t("Balance")} help={t("The amount of this token in your wallet.")} />
             </th>
-            <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+            <th className={cn(COMPACT_HEADER_CELL, "px-4")}>
               <WalletMetricHeader label={t("Value")} help={t("The token balance valued at its live price.")} />
             </th>
-            <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+            <th className={cn(COMPACT_HEADER_CELL, "px-4 pr-5 text-right")}>
               <span className="sr-only">{t("Swap")}</span>
             </th>
           </tr>
@@ -260,51 +267,49 @@ function TokensTable({
           {rows.map((row, index) => {
             const unitPrice = row.valueUsd > 0 && row.amount > 0 ? m(price(row.valueUsd / row.amount)) : undefined
             return (
-              <tr key={row.id} className={`${TABLE_BODY_ROW} group`} data-testid="portfolio2-wallet-token">
+              <tr key={row.id} className={cn(COMPACT_BODY_ROW, "group")} data-testid="portfolio2-wallet-token">
                 <td
                   className={cn(
                     TABLE_DASHBOARD_INDEX_PADDING,
-                    TABLE_CELL_INDEX,
+                    COMPACT_CELL_INDEX,
                     TABLE_INDEX_PHONE_HIDDEN,
                     TABLE_ROW_HOVER_BG,
                   )}
                 >
                   {index + 1}
                 </td>
-                <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
+                <td className={cn(COMPACT_CELL_PADDING, tableStickyCell("body"))}>
                   <div className="flex min-w-0 items-center gap-3">
-                    <TokenIcon symbol={row.symbol} pixelSize={36} />
+                    <TokenIcon symbol={row.symbol} size="md" />
                     <div className="min-w-0">
-                      <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{rowTicker(row)}</div>
+                      <div className={cn("truncate", COMPACT_CELL_PRIMARY)}>{rowTicker(row)}</div>
                       {/* The name, turning to the unit price while the row is hovered, as the ticker does today. */}
-                      <div className={cn(TABLE_CELL_SECONDARY, "truncate")} title={row.name}>
+                      <div className={cn(COMPACT_CELL_CAPTION, "truncate")} title={row.name}>
                         {unitPrice ? <HoverFlip front={row.name} back={unitPrice} touch={row.name} /> : row.name}
                       </div>
                     </div>
                   </div>
                 </td>
-                <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+                <td className={cn(COMPACT_CELL_PADDING, COMPACT_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
                   {m(formatTokenAmount(row.amount))}
                 </td>
-                <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                <td className={cn(COMPACT_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
                   {row.priceUnavailable ? (
                     // A failed or zero feed: the token's value is unknown, never "$0.00".
-                    <span className={cn(TABLE_CELL_NUMERIC, "text-muted-foreground")}>{t("Price unavailable")}</span>
+                    <span className={cn(COMPACT_CELL_NUMERIC, "text-muted-foreground")}>{t("Price unavailable")}</span>
                   ) : (
                     <ValueWithPnl
                       row={row}
                       priceUsdAtClaim={basisFor(row.assetId)}
                       exact={exact}
                       showBalance={showDollarAmounts}
+                      valueClassName={WALLET_VALUE_CLASS}
+                      pnlClassName={WALLET_PNL_CLASS}
                     />
                   )}
                 </td>
-                <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-                  {isStakeRow(row) ? (
-                    <UnstakeAction label={t("Unstake")} />
-                  ) : (
-                    <SwapAction assetId={row.assetId} label={t("Swap")} />
-                  )}
+                <td className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                  <TokenRowAction row={row} />
                 </td>
               </tr>
             )

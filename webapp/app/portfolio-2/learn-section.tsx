@@ -55,18 +55,16 @@ export function LearnSection() {
 
   return (
     <section className="min-w-0">
-      {/* The current Portfolio's heading gap (its Activity heading), as For you above uses. */}
-      <div className="mb-3.5 flex items-center justify-between">
-        <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground">
-          {t("Learn Avana")}
-        </h2>
+      {/* A 16px medium section title, as the tabs' lists have (P28). */}
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-[16px] font-medium text-foreground">{t("Learn Avana")}</h2>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {LEARN_CARDS.map((card) => (
           <article key={card.title} className="bg-card px-4 py-4">
             <card.icon className="h-6 w-6 text-brand" strokeWidth={1.75} />
-            <h3 className="mt-4 text-[18px] font-normal tracking-[-0.01em]">{card.title}</h3>
-            <p className="mt-2 text-[14px] leading-6 text-muted-foreground">{card.body}</p>
+            <h3 className="mt-3 text-[14px] font-medium">{card.title}</h3>
+            <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">{card.body}</p>
           </article>
         ))}
       </div>

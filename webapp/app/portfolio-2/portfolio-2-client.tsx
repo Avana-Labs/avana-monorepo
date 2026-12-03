@@ -205,7 +205,8 @@ export function Portfolio2Client() {
                 ariaLabel={t("Portfolio tabs")}
                 className="border-b-0"
                 listClassName="w-max gap-6 sm:gap-7"
-                tabClassName="text-[18px] font-medium tracking-[-0.01em] md:text-[18px]"
+                // 14px medium, muted until chosen (P28): under the section titles and the balance.
+                tabClassName="text-[14px] font-medium md:text-[14px]"
               />
               <span className="pb-3 text-[13px] text-muted-foreground sm:pb-4">{tabSummary[tab]}</span>
             </div>

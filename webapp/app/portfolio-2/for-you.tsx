@@ -194,7 +194,7 @@ export function ForYouSection({
   return (
     <section aria-labelledby="for-you-title" data-testid="portfolio2-for-you">
       <div className="mb-2 flex h-6 items-center justify-between gap-3">
-        <h2 id="for-you-title" className="text-[12px] text-muted-foreground">
+        <h2 id="for-you-title" className="text-[16px] font-medium text-foreground">
           {t("For you")}
         </h2>
         <button type="button" onClick={openNotificationsPanel} className="text-[13px] text-brand hover:underline">

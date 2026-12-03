@@ -1,13 +1,13 @@
 "use client"
 
 import Link from "next/link"
-import { HfNumber, TokenBubble } from "@/app/borrow/components/atoms"
+import { TokenBubble } from "@/app/borrow/components/atoms"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { accountLiquidationThresholdPct } from "@/app/lib/borrow-system/dashboard-selectors"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { formatHealthFactor, healthFactorToneClass, homeVisualToBorrowVisual } from "@/app/lib/data/borrow-domain"
+import { homeVisualToBorrowVisual } from "@/app/lib/data/borrow-domain"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -17,7 +17,14 @@ import { REPAY_NUDGE_BELOW_HF, repayToReachHealthFactor } from "../for-you-model
 import { PILL_BUTTON_CLASS } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
 import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
-import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
+import {
+  AccountAction,
+  AccountFigure,
+  AccountHealthFigure,
+  AccountTable,
+  AccountTableRow,
+  type AccountTableColumn,
+} from "./account-table"
 import { GroupFooter, GroupTitle, HealthChip, SpokeGroupCard } from "./group-primitives"
 import { SpokeTabLoading } from "./tab-loading"
 
@@ -36,11 +43,22 @@ function repayHref(debt: DebtRowContext) {
   })
 }
 
+/** The Borrow table's value columns, which its loading frame draws too. */
+function borrowColumns(t: (key: string) => string): AccountTableColumn[] {
+  return [
+    { id: "collateral", label: t("Collateral"), kind: "metric" },
+    { id: "debt", label: t("Debt"), kind: "metric" },
+    { id: "health", label: t("Health factor"), kind: "compact" },
+    { id: "available", label: t("Available to borrow"), kind: "metric" },
+  ]
+}
+
 /** Borrow: one group per Spoke, its accounts in the /borrow list table (P23). */
 export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; loaded: boolean }) {
   const { t } = useTranslation()
   const undeployed = useNetworkModeUndeployed()
-  if (!loaded && !undeployed) return <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} />
+  if (!loaded && !undeployed)
+    return <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} columns={borrowColumns(t)} />
   if (groups.length === 0) return <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
   return (
     <div className="space-y-4">
@@ -64,12 +82,6 @@ function BorrowSpokeCard({ group }: { group: BorrowSpokeGroup }) {
   const weakest = [...group.accounts]
     .filter((block) => block.debts.length > 0)
     .sort((a, b) => (a.healthFactor ?? Infinity) - (b.healthFactor ?? Infinity))[0]
-  const columns: AccountTableColumn[] = [
-    { id: "collateral", label: t("Collateral"), kind: "metric" },
-    { id: "debt", label: t("Debt"), kind: "metric" },
-    { id: "health", label: t("Health factor"), kind: "compact" },
-    { id: "available", label: t("Available to borrow"), kind: "metric" },
-  ]
   return (
     <SpokeGroupCard
       // Every group starts open on its accounts; its chevron folds it to the summary line.
@@ -107,7 +119,7 @@ function BorrowSpokeCard({ group }: { group: BorrowSpokeGroup }) {
         />
       }
     >
-      <AccountTable columns={columns}>
+      <AccountTable columns={borrowColumns(t)}>
         {group.accounts.map((block, index) => (
           <BorrowAccountRow key={block.accountId} block={block} index={index} />
         ))}
@@ -140,12 +152,13 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
     <AccountTableRow
       index={index}
       icon={
+        // The pair at 32px, so the row keeps its compact 48px (P28).
         <>
           <span className="relative z-[1]">
-            <TokenBubble visual={visuals[0]!} size="table" ring={false} className="bg-transparent max-md:size-9" />
+            <TokenBubble visual={visuals[0]!} size="lg" ring={false} className="size-8 bg-transparent" />
           </span>
-          <span className="-ml-3 max-md:-ml-2">
-            <TokenBubble visual={visuals[1]!} size="table" ring={false} className="bg-transparent max-md:size-9" />
+          <span className="-ml-3">
+            <TokenBubble visual={visuals[1]!} size="lg" ring={false} className="size-8 bg-transparent" />
           </span>
         </>
       }
@@ -158,19 +171,9 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
           value={supply?.priceUnavailable ? t("Price unavailable") : m(exact(block.collateralUsd))}
         />,
         <AccountFigure key="debt" value={debt ? m(exact(block.borrowedUsd)) : "—"} caption={debtCaption} />,
-        <AccountFigure
+        <AccountHealthFigure
           key="health"
-          value={
-            block.healthFactor == null ? (
-              t("No debt")
-            ) : (
-              <HfNumber
-                size="table"
-                value={formatHealthFactor(block.healthFactor)}
-                tone={healthFactorToneClass(block.healthFactor)}
-              />
-            )
-          }
+          value={block.healthFactor}
           caption={
             nudge && debt ? (
               <span className="text-amber-600">

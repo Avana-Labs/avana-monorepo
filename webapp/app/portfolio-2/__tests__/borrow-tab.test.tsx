@@ -119,6 +119,23 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(rows[0]).toHaveTextContent("Fee APR")
   })
 
+  // P28: the page's compact scale through account-table.tsx: a 40px header strip at 13px, 48px rows at 13px, h-8 row
+  // buttons at 13px, and 32px pair icons. /borrow's own table keeps its 72px rows.
+  it("draws its accounts at the page's compact scale", () => {
+    renderBorrowTab()
+    const table = screen.getAllByRole("table")[0]!
+    expect(table.querySelector("thead tr")!.className).toContain("[&>th]:h-10")
+    for (const cell of within(table).getAllByRole("columnheader")) expect(cell.className).toContain("text-[13px]")
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(row.className).toContain("h-12")
+    expect(row.className).not.toContain("h-[72px]")
+    expect(within(row).getByText("WETH / USDC").className).toContain("text-[13px]")
+    const borrow = within(row).getByRole("link", { name: /Borrow/ })
+    expect(borrow.className).toContain("h-8")
+    expect(borrow.className).toContain("text-[13px]")
+    expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[13px]")
+  })
+
   it("ends each account row on Borrow and Repay", () => {
     renderBorrowTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!

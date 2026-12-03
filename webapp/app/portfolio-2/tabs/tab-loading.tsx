@@ -3,14 +3,28 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardLoading } from "@/app/components/loading-states"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { TABLE_INDEX_PHONE_HIDDEN, tableStickyCell } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 import { ListHeading, ListRow, ListSurface, TAB_STATS_GRID_CLASS, TabStatLoading } from "../list-primitives"
+import {
+  AccountTable,
+  COMPACT_BODY_ROW,
+  COMPACT_CELL_CAPTION,
+  COMPACT_CELL_INDEX,
+  COMPACT_CELL_NUMERIC,
+  COMPACT_CELL_PADDING,
+  COMPACT_CELL_PADDING_LEADING,
+  COMPACT_CELL_PADDING_TRAILING,
+  COMPACT_CELL_PRIMARY,
+  type AccountTableColumn,
+} from "./account-table"
 import { SpokeGroupCard } from "./group-primitives"
 
 /**
  * A Portfolio 2 tab while the wallet's positions load: the tab's own frame (its four figures, its list headings, rows
- * and Spoke cards, from list-primitives and group-primitives) with grey bars where the values go, so the tab fills in
- * where it was drawn. After a long wait it offers Try again (DashboardLoading).
+ * and Spoke cards with their account table, from list-primitives, group-primitives and account-table) with grey bars
+ * where the values go, so the tab fills in where it was drawn. After a long wait it offers Try again
+ * (DashboardLoading).
  */
 
 /** A grey bar on a line of text, centred so the line keeps its height. */
@@ -42,8 +56,11 @@ function RowsLoading({ count }: { count: number }) {
   )
 }
 
-/** A Spoke card as the Borrow and Loop tabs draw it: its header (venue icon and title) over its rows. */
-function SpokeCardLoading() {
+/**
+ * A Spoke card as the Borrow and Loop tabs draw it: its header (venue icon and title) over its account table, with the
+ * tab's own column headings and two compact rows.
+ */
+function SpokeCardLoading({ columns }: { columns: readonly AccountTableColumn[] }) {
   return (
     <SpokeGroupCard
       header={
@@ -56,20 +73,44 @@ function SpokeCardLoading() {
       }
       collapsedSummary={null}
     >
-      <RowsLoadingInCard />
+      <AccountTable columns={columns}>
+        {[0, 1].map((index) => (
+          <AccountRowLoading key={index} index={index} cellCount={columns.length} />
+        ))}
+      </AccountTable>
     </SpokeGroupCard>
   )
 }
 
-function RowsLoadingInCard() {
+/** An account row as AccountTableRow draws it: its number, a 32px pair over two lines, its figures, a row button. */
+function AccountRowLoading({ index, cellCount }: { index: number; cellCount: number }) {
   return (
-    <ListRow
-      icon={<Skeleton className="size-8 rounded-full" />}
-      title={<Bar className="w-24" />}
-      subtitle={<Bar className="w-36" />}
-      figure={<Bar className="w-16" />}
-      caption={<Bar className="w-12" />}
-    />
+    <tr className={COMPACT_BODY_ROW} data-testid="portfolio2-account-row-loading">
+      <td className={cn(COMPACT_CELL_PADDING_LEADING, COMPACT_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN)}>{index + 1}</td>
+      <td className={cn(COMPACT_CELL_PADDING, tableStickyCell("body"))}>
+        <div className="flex min-w-0 items-center gap-3">
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <div className="min-w-0">
+            <div className={COMPACT_CELL_PRIMARY}>
+              <Bar className="w-24" />
+            </div>
+            <div className={COMPACT_CELL_CAPTION}>
+              <Bar className="w-32" />
+            </div>
+          </div>
+        </div>
+      </td>
+      {Array.from({ length: cellCount }, (_, cell) => (
+        <td key={cell} className={COMPACT_CELL_PADDING}>
+          <div className={COMPACT_CELL_NUMERIC}>
+            <Bar className="w-16" />
+          </div>
+        </td>
+      ))}
+      <td className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right")}>
+        <Skeleton className="ml-auto h-8 w-[88px] rounded-full" />
+      </td>
+    </tr>
   )
 }
 
@@ -101,12 +142,18 @@ export function ListTabLoading({
   )
 }
 
-/** The Borrow and Loop tabs: one Spoke card per group. */
-export function SpokeTabLoading({ onRetry }: { onRetry: () => void }) {
+/** The Borrow and Loop tabs: one Spoke card per group, its table under the tab's own columns. */
+export function SpokeTabLoading({
+  onRetry,
+  columns,
+}: {
+  onRetry: () => void
+  columns: readonly AccountTableColumn[]
+}) {
   return (
     <DashboardLoading onRetry={onRetry}>
       <div className="space-y-4" ref={makeInert} aria-hidden data-testid="portfolio2-tab-loading">
-        <SpokeCardLoading />
+        <SpokeCardLoading columns={columns} />
       </div>
     </DashboardLoading>
   )
