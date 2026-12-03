@@ -1,8 +1,10 @@
 "use client"
 
 import { useQuery } from "convex/react"
+import Link from "next/link"
 import { useMemo } from "react"
 import { api } from "@/convex/_generated/api"
+import { ActionIcon } from "@/app/components/action-icon"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { DesktopTableSurface, ScrollableTable } from "@/app/components/market-table-primitives"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -45,6 +47,7 @@ import {
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import {
+  TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
@@ -61,6 +64,8 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
+import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { ListHeading, ListRow, ListSurface, PairIcon, RowLinkAction, TabStat } from "../list-primitives"
@@ -188,6 +193,25 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   )
 }
 
+/** An Umbrella stake token: it cannot be swapped, only unstaked on Umbrella. */
+function isStakeRow(row: DashboardWalletBalanceRow) {
+  return row.sourceLabel === "Umbrella"
+}
+
+/** A stake token's action in place of Swap: the Umbrella page's Unstake tab, in Swap's own button style. */
+function UnstakeAction({ label }: { label: string }) {
+  return (
+    <div className="flex justify-end">
+      <Button asChild size="table" variant="table-secondary" className={TABLE_ACTION_BUTTON}>
+        <Link href={umbrellaTabPath("unstake")} aria-label={label}>
+          <ActionIcon label="unstake" />
+          {label}
+        </Link>
+      </Button>
+    </div>
+  )
+}
+
 /** The ticker a token row leads with. An Umbrella stake row carries its staked asset's symbol for the icon. */
 function rowTicker(row: DashboardWalletBalanceRow) {
   const ticker = formatTokenDisplaySymbol(row.symbol)
@@ -270,7 +294,11 @@ function TokensTable({
                   )}
                 </td>
                 <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-                  <SwapAction assetId={row.assetId} label={t("Swap")} />
+                  {isStakeRow(row) ? (
+                    <UnstakeAction label={t("Unstake")} />
+                  ) : (
+                    <SwapAction assetId={row.assetId} label={t("Swap")} />
+                  )}
                 </td>
               </tr>
             )

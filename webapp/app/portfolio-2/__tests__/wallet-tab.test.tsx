@@ -66,6 +66,7 @@ vi.mock("convex/react", async (importOriginal) => {
 
 import { WalletTab } from "../tabs/wallet-tab"
 import { recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
+import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 
 const WALLET = "wallet-live"
 
@@ -312,5 +313,21 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     expect(statText("Unrealized P/L")).toContain("+$1,000")
     const tokens = screen.getAllByTestId("portfolio2-wallet-token")
     expect(tokens[0].textContent).toContain("▲ +$1000.00 · 33.33%")
+  })
+
+  // C5: a staked token cannot be swapped; its row links to Umbrella's Unstake instead.
+  it("gives an Umbrella stake row Unstake in place of Swap", () => {
+    state.sandbox = true
+    state.balances = [usdc]
+    state.sandboxSessions = {
+      umbrella: { markets: { gho: { symbol: "GHO", priceUsd: 1 } }, positions: { gho: { amount: 500 } } },
+    }
+    renderTab()
+    const stake = screen.getAllByTestId("portfolio2-wallet-token").find((row) => row.textContent?.includes("stkGHO"))
+    expect(stake).toBeTruthy()
+    expect(within(stake as HTMLElement).queryByRole("link", { name: "Swap" })).toBeNull()
+    expect(within(stake as HTMLElement).getByRole("link", { name: "Unstake" }).getAttribute("href")).toBe(
+      umbrellaTabPath("unstake"),
+    )
   })
 })
