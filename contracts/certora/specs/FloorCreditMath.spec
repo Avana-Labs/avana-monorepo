@@ -31,8 +31,10 @@
  * V_band(s) = (2 * s * Y - X * Y - s^2) / Y, and V_position(s) is s^2 * d / (x * y) below the position,
  * (2 * s * y - x * y - s^2) / y inside it and d above it; each rule clears the denominators.
  *
- * The `assert` lines before each rule's last one are proof steps: each holds, and the prover takes each as known
- * when it checks the next, so every step is a single product monotonicity or polynomial identity.
+ * The edge and monotonicity rules take each nonlinear step from a lemma rule (floorDivLower, ceilDivUpper,
+ * floorMonotone, productMonotone and the product sign rules), applied to their own terms as a `require` named on its
+ * line, and assert only a linear step. In the other rules, the `assert` lines before the last one are proof steps:
+ * each holds, and the prover takes each as known when it checks the next.
  *
  * One rule calls the harness: `credit` reverts for a position outside its band.
  */
@@ -99,6 +101,37 @@ function assertCoveredAbove(mathint c, mathint L, mathint s, mathint x, mathint 
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Division and product lemmas, over fresh variables. The edge and monotonicity rules below apply each to their own
+// terms as a `require`, named on its line, and assert only a linear step.
+// ---------------------------------------------------------------------------------------------------------------------
+
+// floor(n / q) * q <= n and floor(n / q) >= 0 when n >= 0 and q > 0.
+rule floorDivLower(mathint n, mathint q) {
+    require n >= 0 && q > 0;
+    mathint f = n / q;
+    assert f * q <= n && f >= 0, "the floor quotient is above n / q or negative";
+}
+
+// ceil(n / q) * q >= n when q > 0, with ceil(n / q) = (n + q - 1) / q.
+rule ceilDivUpper(mathint n, mathint q) {
+    require q > 0;
+    assert ((n + q - 1) / q) * q >= n, "the ceiling quotient is below n / q";
+}
+
+// floor(n1 / q) <= floor(n2 / q) when 0 <= n1 <= n2 and q > 0.
+rule floorMonotone(mathint n1, mathint n2, mathint q) {
+    require 0 <= n1 && n1 <= n2 && q > 0;
+    assertFloorMonotone(n1, n2, q);
+    assert n1 / q <= n2 / q, "the floor quotient fell as the numerator grew";
+}
+
+// a * k <= b * k when a <= b and k >= 0.
+rule productMonotone(mathint a, mathint b, mathint k) {
+    require a <= b && k >= 0;
+    assert a * k <= b * k, "a non-negative factor reversed an order";
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Band edges
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -107,19 +140,23 @@ rule creditAtMostToken1Ratio(mathint L, mathint x, mathint y, mathint X, mathint
     requireShape(L, x, y, X, Y);
     mathint d = y - x;
     mathint D = Y - X;
-    mathint a1 = L * d / Q();
+    mathint Ld = L * d;
+    mathint a1 = Ld / Q();
     mathint u1 = unit1(X, Y);
     mathint side1 = a1 * U() / u1;
 
-    assert a1 >= 0 && u1 > 0 && side1 >= 0;
-    assert a1 * Q() <= L * d;
-    assert u1 * Q() >= U() * D;
-    assert side1 * u1 <= a1 * U();
-    assert side1 * U() * D <= side1 * u1 * Q();
-    assert side1 * u1 * Q() <= a1 * U() * Q();
-    assert a1 * U() * Q() <= L * d * U();
-    assert side1 * U() * D <= L * d * U();
-    assert side1 * D <= L * d, "the token1 side exceeds L * r1";
+    // productNonNegative(L, d)
+    require Ld >= 0;
+    // floorDivLower(n = L * d, q = Q)
+    require a1 * Q() <= Ld && a1 >= 0;
+    // ceilDivUpper(n = U * D, q = Q)
+    require u1 * Q() >= U() * D;
+    // floorDivLower(n = a1 * U, q = u1), with u1 > 0 from the line above and D > 0
+    require u1 > 0 => (side1 * u1 <= a1 * U() && side1 >= 0);
+    // productMonotone(a = U * D, b = u1 * Q, k = side1)
+    require (U() * D <= u1 * Q() && side1 >= 0) => (U() * D) * side1 <= (u1 * Q()) * side1;
+    // productMonotone(a = side1 * u1, b = a1 * U, k = Q) and (a = a1 * Q, b = L * d, k = U): constant factors
+    assert side1 * D <= Ld, "the token1 side exceeds L * r1";
 }
 
 // At or below the lower band edge both hold only token0, the value ratio is r0, and credit <= side0 <= L * r0.
@@ -127,20 +164,35 @@ rule creditAtMostToken0Ratio(mathint L, mathint x, mathint y, mathint X, mathint
     requireShape(L, x, y, X, Y);
     mathint d = y - x;
     mathint D = Y - X;
-    mathint a0 = L * Q() * d / (x * y);
+    mathint xy = x * y;
+    mathint XY = X * Y;
+    mathint Ld = L * d;
+    mathint a0 = Ld * Q() / xy;
     mathint u0 = unit0(X, Y);
     mathint side0 = a0 * U() / u0;
 
-    assert a0 >= 0 && u0 > 0 && side0 >= 0;
-    assert a0 * x * y <= L * Q() * d;
-    assert u0 * X * Y >= U() * Q() * D;
-    assert side0 * u0 <= a0 * U();
-    assert side0 * U() * Q() * D <= side0 * u0 * X * Y;
-    assert side0 * U() * Q() * D * x * y <= side0 * u0 * X * Y * x * y;
-    assert side0 * u0 * X * Y * x * y <= a0 * U() * X * Y * x * y;
-    assert a0 * x * y * U() * X * Y <= L * Q() * d * U() * X * Y;
-    assert side0 * U() * Q() * D * x * y <= L * Q() * d * U() * X * Y;
-    assert side0 * D * x * y <= L * d * X * Y, "the token0 side exceeds L * r0";
+    // productNonNegative(L, d), productPositive(x, y), productPositive(X, Y)
+    require Ld >= 0 && xy > 0 && XY > 0;
+    // floorDivLower(n = L * Q * d, q = x * y)
+    require a0 * xy <= Ld * Q() && a0 >= 0;
+    // ceilDivUpper(n = U * Q * D, q = X * Y)
+    require u0 * XY >= U() * Q() * D;
+    // productNonPositive(u0, X * Y): u0 > 0, since U * Q * D > 0
+    require u0 <= 0 => u0 * XY <= 0;
+    // floorDivLower(n = a0 * U, q = u0)
+    require u0 > 0 => (side0 * u0 <= a0 * U() && side0 >= 0);
+    // productNonNegative(side0, x * y) and productNonNegative(X * Y, x * y)
+    require (side0 >= 0 && xy >= 0) => side0 * xy >= 0;
+    require (XY >= 0 && xy >= 0) => XY * xy >= 0;
+    // productMonotone(a = U * Q * D, b = u0 * X * Y, k = side0 * x * y)
+    require (U() * Q() * D <= u0 * XY && side0 * xy >= 0) => (U() * Q() * D) * (side0 * xy) <= (u0 * XY) * (side0 * xy);
+    // productMonotone(a = side0 * u0, b = a0 * U, k = X * Y * x * y)
+    require (side0 * u0 <= a0 * U() && XY * xy >= 0) => (side0 * u0) * (XY * xy) <= (a0 * U()) * (XY * xy);
+    // productMonotone(a = a0 * x * y, b = L * Q * d, k = U * X * Y)
+    require (a0 * xy <= Ld * Q() && U() * XY >= 0) => (a0 * xy) * (U() * XY) <= (Ld * Q()) * (U() * XY);
+    // cancelPositiveFactor(k = U * Q)
+    require (side0 * D * xy) * (U() * Q()) <= (Ld * XY) * (U() * Q()) => side0 * D * xy <= Ld * XY;
+    assert side0 * D * xy <= Ld * XY, "the token0 side exceeds L * r0";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -160,23 +212,37 @@ rule creditMonotoneInLiquidity(mathint L1, mathint L2, mathint x, mathint y, mat
     requireShape(L1, x, y, X, Y);
     require L1 <= L2;
     mathint d = y - x;
+    mathint D = Y - X;
+    mathint xy = x * y;
+    mathint XY = X * Y;
+    mathint L1d = L1 * d;
+    mathint L2d = L2 * d;
     mathint u0 = unit0(X, Y);
     mathint u1 = unit1(X, Y);
-    assert u0 > 0 && u1 > 0;
 
-    assert L1 * Q() * d <= L2 * Q() * d;
-    assertFloorMonotone(L1 * Q() * d, L2 * Q() * d, x * y);
-    mathint a01 = L1 * Q() * d / (x * y);
-    mathint a02 = L2 * Q() * d / (x * y);
-    assert a01 * U() <= a02 * U();
-    assertFloorMonotone(a01 * U(), a02 * U(), u0);
+    // productNonNegative(L1, d), productMonotone(a = L1, b = L2, k = d), productPositive(x, y), productPositive(X, Y)
+    require L1d >= 0 && L1d <= L2d && xy > 0 && XY > 0;
+    // ceilDivUpper(n = U * Q * D, q = X * Y) and productNonPositive(u0, X * Y): u0 > 0
+    require u0 * XY >= U() * Q() * D;
+    require u0 <= 0 => u0 * XY <= 0;
+    // ceilDivUpper(n = U * D, q = Q): u1 > 0
+    require u1 * Q() >= U() * D;
 
-    assert L1 * d <= L2 * d;
-    assertFloorMonotone(L1 * d, L2 * d, Q());
-    mathint a11 = L1 * d / Q();
-    mathint a12 = L2 * d / Q();
-    assert a11 * U() <= a12 * U();
-    assertFloorMonotone(a11 * U(), a12 * U(), u1);
+    mathint a01 = L1d * Q() / xy;
+    mathint a02 = L2d * Q() / xy;
+    // floorDivLower(n = L1 * Q * d, q = x * y) and floorMonotone(n1 = L1 * Q * d, n2 = L2 * Q * d, q = x * y)
+    require a01 >= 0;
+    require (0 <= L1d * Q() && L1d * Q() <= L2d * Q() && xy > 0) => a01 <= a02;
+    // floorMonotone(n1 = a01 * U, n2 = a02 * U, q = u0)
+    require (0 <= a01 * U() && a01 * U() <= a02 * U() && u0 > 0) => a01 * U() / u0 <= a02 * U() / u0;
+
+    mathint a11 = L1d / Q();
+    mathint a12 = L2d / Q();
+    // floorDivLower(n = L1 * d, q = Q) and floorMonotone(n1 = L1 * d, n2 = L2 * d, q = Q)
+    require a11 >= 0;
+    require (0 <= L1d && L1d <= L2d) => a11 <= a12;
+    // floorMonotone(n1 = a11 * U, n2 = a12 * U, q = u1)
+    require (0 <= a11 * U() && a11 * U() <= a12 * U() && u1 > 0) => a11 * U() / u1 <= a12 * U() / u1;
 
     mathint s01 = a01 * U() / u0;
     mathint s02 = a02 * U() / u0;

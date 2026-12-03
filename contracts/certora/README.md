@@ -14,26 +14,26 @@ CVL rules for the Avana core. Run locally in WSL; not run in CI. CI runs the met
 
 | Conf | Verifies | Spec | Rules |
 |---|---|---|---|
-| `AaveAdapterAccounts` | AaveAdapter | Account proxies, pledge into the routed market | 5 |
-| `AaveAdapterRouting` | RiskModuleHarness | `routeOf` picks the one market the ticks fit | 3 |
-| `RiskModuleBands` | RiskModuleHarness | Band edges and spacing | 8 |
-| `RiskModuleActivation` | RiskModuleHarness | Listing and activation checks, liquidation settings copied from the reference Spoke, setter authority | 12 |
+| `AaveAdapterAccounts` | AaveAdapter | Not yet run on `2ac985b`: account proxies, pledge into the routed market | 5 |
+| `AaveAdapterRouting` | RiskModuleHarness | Not yet run on `2ac985b`: `routeOf` picks the one market the ticks fit | 3 |
+| `RiskModuleBands` | RiskModuleHarness | Not yet run on `2ac985b`: band edges and spacing | 8 |
+| `RiskModuleActivation` | RiskModuleHarness | Proved 12 of 12 (local run of 3 Dec 2026, spec `afb542c` on code `2ac985b`; the first recorded proof of this conf): listing and re-listing, activation checks, liquidation settings copied from the reference Spoke, setter authority including the fee recipient and deficit settler setters | 12 |
 | `LPVaultV2` | UniswapV2Integration | Proved 15 of 15 (local run of 2 Dec 2026, after security review S-01): record identity, the per-pledge LP record, credit = liquidity, an unwind burns at most the record's share, NFT and LP moves | 15 |
 | `LPVaultV3` | UniswapV3Integration | Proved 8 of 8 (local run of 2 Dec 2026, after security review S-01): record identity, credit within the floor credit, NFT and liquidity moves | 8 |
-| `FloorCreditMath` | FloorCreditMathHarness | Floor credit bounds ([proof](../design/vault.md#appendix-floor-credit-proof)), superadditivity | 17 |
-| `VaultToken` | VaultToken | Mint, burn and the transfer path rule | 7 |
-| `LPOracle` | LPOracleHarness | Price steps of `LPPriceMath` | 17 |
-| `LPOracleSummaries` | LPOracleSummariesHarness | `mulDiv` and `sqrt` summaries, integer mode | 16 |
-| `LPOracleSummariesPrecise` | LPOracleSummariesHarness | `mulDiv` limb facts, word mode | 2 of 16 |
-| `LiquidationMath` | LiquidationMathHarness | Proved 6 of 6 (local run of 2 Dec 2026): unwind bound, fee share of the bonus, fee part, their lemmas | 6 |
+| `FloorCreditMath` | FloorCreditMathHarness | Proved 7 of 21 (local run of 3 Dec 2026 on `2ac985b`): the band-edge bounds, monotonicity in L and the four division and product lemmas they take their steps from. The other 14 (superadditivity, value at every price, the revert rule) are not yet run on `2ac985b`; a full run did not finish in 10 minutes and is post-deploy. Floor credit bounds ([proof](../design/vault.md#appendix-floor-credit-proof)), superadditivity | 21 |
+| `VaultToken` | VaultToken | Not yet run on `2ac985b`: mint, burn and the transfer path rule | 7 |
+| `LPOracle` | LPOracleHarness | Not yet run on `2ac985b`: price steps of `LPPriceMath` | 17 |
+| `LPOracleSummaries` | LPOracleSummariesHarness | Not yet run on `2ac985b`: `mulDiv` and `sqrt` summaries, integer mode | 16 |
+| `LPOracleSummariesPrecise` | LPOracleSummariesHarness | Not yet run on `2ac985b`: `mulDiv` limb facts, word mode | 2 of 16 |
+| `LiquidationMath` | LiquidationMathHarness | Proved 6 of 6 in a local run before the code changes of 2 Dec 2026, not yet run on `2ac985b`: unwind bound, fee share of the bonus, fee part, their lemmas | 6 |
 | `LiquidationAaveCall` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026 on `2ac985b`, after security reviews S-01 and S-02): one Aave `liquidationCall` with a seizure, the 20% fee in a liquidation | 2 of 10 |
 | `LiquidationRemainder` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026, after security reviews S-01 and S-02): deficit cover of an emptied account only on a deficit, to the fee recipient | 2 of 10 |
 | `LiquidationSettlement` | LiquidationModuleHarness | Proved 3 of 3 (local run of 2 Dec 2026, after security reviews S-01 and S-02): settlement of every borrowed reserve, only on a deficit; a deficit reserved in the Umbrella only for a paid cover | 3 of 10 |
 | `LiquidationValue` | LiquidationModuleHarness | Proved 3 of 3 (local run of 2 Dec 2026, after security reviews S-01 and S-02): payout split, every unwound token paid out, no value left in the module, credit unwound within the credit seized unless the record is emptied | 3 of 10 |
-| `PlatformFlow` | AaveAdapter | Supply backed by credit; pledge, borrow, repay, release; pledge, borrow, liquidate, withdraw | 5 |
-| `Hub` | Aave V4 HubInstance (`a3ef63e`) | Vault-token asset: added assets equal added shares | 2 |
+| `PlatformFlow` | AaveAdapter | Proved 5 of 6 (local runs of 3 Dec 2026 on `2ac985b`, at `loop_iter` 1; the router path is covered by the `AvanaBorrowRouter` unit tests): supply backed by credit; pledge, borrow, repay, release; pledge, borrow, liquidate, withdraw. `loopCallbacksKeepSupplyBacked` is pending: at `loop_iter` 1 it was vacuous on `withdrawForLoop`, whose call kinds need three loop iterations; the conf now sets 3 and the rule is not yet run on `2ac985b` | 6 |
+| `Hub` | Aave V4 HubInstance (`a3ef63e`) | Not yet run on `2ac985b`: vault-token asset: added assets equal added shares | 2 |
 | `AvanaUmbrella` | AvanaUmbrella | Proved 14 of 14 (local run of 2 Dec 2026, after security review S-02): escrowed offset paths, offset falls only by coverage or notice, stake-token creation keeps offsets and escrow, increase within the escrow, notice on reductions and withdrawals, offset manager authority; the deficit reservation is booked into the pending deficit, falls only by coverage or expiry, stays pending until it expires, is left out of the slashable deficit, and its window stays within one hour and seven days | 14 |
-| `LoopHook` | LoopHookHarness | Proved 18 of 18 (local run of 2 Dec 2026): v4 callbacks only from the PoolManager, the swap pays `quoteFee` within `MAX_FEE_E6`, per-block fee state, liquidity only inside an active band, setter authority, fee mode never removed, observed adds only grow | 18 |
+| `LoopHook` | LoopHookHarness | Proved 18 of 18 in a local run before the code changes of 2 Dec 2026, not yet run on `2ac985b`: v4 callbacks only from the PoolManager, the swap pays `quoteFee` within `MAX_FEE_E6`, per-block fee state, liquidity only inside an active band, setter authority, fee mode never removed, observed adds only grow | 18 |
 
 Shared models in `specs/setup/`: `AuthorityModel` (AccessManager decisions), `Erc20Model` (standard ERC-20 tokens), `TransientModel` (empty transient storage at rule start). Harnesses live in `test/utils/harness/`.
 

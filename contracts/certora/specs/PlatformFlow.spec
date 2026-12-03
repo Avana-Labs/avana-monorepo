@@ -7,6 +7,9 @@
  *                                     token at most the account's credit in the LPVault: a pledge and a top-up supply
  *                                     exactly the credit added, a withdrawal trims the supply to the credit left, a
  *                                     borrow or a repayment does not touch it
+ *   loopCallbacksKeepSupplyBacked     the same for the LoopHook's callbacks (borrowForLoop, addForLoop,
+ *                                     repayForLoop, withdrawForLoop), from any transient state: they run only while a
+ *                                     loop's authorization is open there
  *   pledgeBorrowRepayRelease          the whole user flow: a wallet pledges a position into a new account, borrows on
  *                                     it, repays all of it and withdraws the whole position. The NFT goes to the
  *                                     recipient, the account owes nothing and has neither credit nor supply left. The rule is checked for vacuity, so the four calls succeed
@@ -20,6 +23,14 @@
  *                                     is liquidated (the LiquidationModule step below), then the wallet withdraws the
  *                                     rest: the supply stays within the credit at every step and the NFT goes back
  *   borrowNeedsHealthAfter            a borrow succeeds only if the account's supply carries its debt after it
+ *
+ * Router calls. A call from `ROUTER` acts for the wallet in the last 20 bytes of its calldata (AaveAdapter._msgSender);
+ * the Prover's calldata has no such suffix to fix, so the rules that follow one wallet (pledgeBorrowRepayRelease,
+ * pledgeThenLiquidate, borrowNeedsHealthAfter) take a wallet calling directly. A router call runs the same code with
+ * the wallet taken from the suffix; the parametric rules above (supplyBackedByCredit, loopCallbacksKeepSupplyBacked)
+ * cover it with any caller. That the router names its own caller and the adapter acts for that wallet is tested in
+ * test/unit/AvanaBorrowRouter.unit.t.sol (test_forwarding_onlyFromTheRouter, test_forwarding_multicallKeepsTheWallet,
+ * test_loop_onTheRealAdapterChecksTheWallet).
  *
  * Summaries, and the spec that proves each:
  *  - LPVault (LPVaultV2.spec, LPVaultV3.spec): records per key (account, market, liquidity, credit) and the account's
@@ -57,6 +68,7 @@ import "setup/TransientModel.spec";
 
 methods {
     function accountOf(address, uint256) external returns (address) envfree;
+    function ROUTER() external returns (address) envfree;
     function pledge(bytes32) external returns (uint256, uint128);
     function addLiquidity(bytes32, uint256, uint256, uint256, uint256) external returns (uint128, uint128, uint256, uint256);
     function withdraw(bytes32, uint128, uint256, uint256, address) external returns (uint256);
@@ -210,7 +222,7 @@ persistent ghost mapping(address => mapping(address => mathint)) collateral;
 persistent ghost mapping(address => mapping(address => mathint)) totalDebt;
 // The most debt a supply carries at health factor 1, per (Spoke, account), at the prices of `priceEpoch`: prices stay
 // put inside one transaction and may move between two.
-ghost carry(address, address, mathint, mathint) returns mathint;
+persistent ghost carry(address, address, mathint, mathint) returns mathint;
 persistent ghost mathint priceEpoch;
 
 definition healthy(address spoke, address a) returns bool =
@@ -288,6 +300,12 @@ definition backed(address a, uint256 m) returns bool = supplied[marketSpoke[m]][
 
 definition isMulticall(method f) returns bool = f.selector == sig:multicall(bytes[]).selector;
 definition isAllowWithdraw(method f) returns bool = f.selector == sig:allowWithdraw(address, bytes32, uint128, bytes).selector;
+// The LoopHook's callbacks, which run only while a loop's authorization is open in transient storage.
+definition isLoopCallback(method f) returns bool =
+    f.selector == sig:borrowForLoop(address, bytes32, uint256, uint256).selector
+    || f.selector == sig:addForLoop(address, bytes32, uint256, uint256, uint256).selector
+    || f.selector == sig:repayForLoop(address, bytes32, uint256, uint256).selector
+    || f.selector == sig:withdrawForLoop(address, bytes32, uint256, uint128, uint256, uint256).selector;
 
 // A wallet with no account yet in the market its position routes to; after the pledge, the new account starts empty.
 function requireFreshAccount(address wallet, uint256 m) {
@@ -305,10 +323,22 @@ function requireNewAccountEmpty(address account, uint256 m, uint128 c) {
 // ---------------------------------------------------------------------------------------------------------------------
 
 rule supplyBackedByCredit(method f, address account, uint256 m, bytes32 key)
-    filtered { f -> !f.isView && !isMulticall(f) && !isAllowWithdraw(f) } {
+    filtered { f -> !f.isView && !isMulticall(f) && !isAllowWithdraw(f) && !isLoopCallback(f) } {
     env e;
     calldataarg args;
     transientStorageEmpty();
+    keepsSupplyBacked(e, f, args, account, m);
+}
+
+// The LoopHook's callbacks start inside a loop, with its authorization open in transient storage: the same property
+// from any transient state (a more general start than transientStorageEmpty).
+rule loopCallbacksKeepSupplyBacked(method f, address account, uint256 m, bytes32 key) filtered { f -> isLoopCallback(f) } {
+    env e;
+    calldataarg args;
+    keepsSupplyBacked(e, f, args, account, m);
+}
+
+function keepsSupplyBacked(env e, method f, calldataarg args, address account, uint256 m) {
     require backed(account, m);
     require credit[account][m] >= 0 && supplied[marketSpoke[m]][marketReserve[m]][account] >= 0;
     // An account is used for one market only: its supply of another market's reserve is never this market's.
@@ -323,6 +353,8 @@ rule supplyBackedByCredit(method f, address account, uint256 m, bytes32 key)
 rule pledgeBorrowRepayRelease(bytes32 key, uint256 reserveId, uint256 amount, address recipient) {
     env e;
     transientStorageEmpty();
+    // A wallet calling directly: see the router note in the header.
+    require e.msg.sender != ROUTER();
     address wallet = e.msg.sender;
     uint256 m = routeGhost(posPool[key], posLower[key], posUpper[key]);
     address spoke = marketSpoke[m];
@@ -377,6 +409,8 @@ rule withdrawLowersSupplyOnlyWhenHealthy(bytes32 key, uint128 liquidity, uint256
 rule borrowNeedsHealthAfter(uint256 m, uint256 reserveId, uint256 amount, address recipient) {
     env e;
     transientStorageEmpty();
+    // A wallet calling directly: see the router note in the header.
+    require e.msg.sender != ROUTER();
     borrow(e, m, reserveId, amount, recipient);
     address account = accountOf(e.msg.sender, m);
     assert healthy(marketSpoke[m], account), "a borrow left the account below health 1";
@@ -385,6 +419,8 @@ rule borrowNeedsHealthAfter(uint256 m, uint256 reserveId, uint256 amount, addres
 rule pledgeThenLiquidate(bytes32 key, uint256 reserveId, uint256 amount, address borrowed, address recipient) {
     env e;
     transientStorageEmpty();
+    // A wallet calling directly: see the router note in the header.
+    require e.msg.sender != ROUTER();
     address wallet = e.msg.sender;
     uint256 m = routeGhost(posPool[key], posLower[key], posUpper[key]);
     address spoke = marketSpoke[m];
