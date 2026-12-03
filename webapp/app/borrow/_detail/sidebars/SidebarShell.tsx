@@ -1,7 +1,8 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
+import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
@@ -94,8 +95,14 @@ const EMPTY_PILL = " "
  * wrappers at the sidebar's density (ActionPageShell: mode "embedded", density "sidebar", no title or close), then
  * the cards and the main button. The wrappers are copied rather than rendered, to keep the action shell's flow header
  * out of the loading shell; the parity test compares them with ActionPageShell.
+ *
+ * While the shell shows, the code of a guest's sidebar session starts loading (DetailSidebarSession), so the page that
+ * replaces the shell finds it there (T3).
  */
 export function SidebarShellPanel({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    preloadProductSessionRuntime()
+  }, [])
   return (
     <DetailSidebarActionCard>
       <div

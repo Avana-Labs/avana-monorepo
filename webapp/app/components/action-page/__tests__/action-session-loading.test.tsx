@@ -25,6 +25,16 @@ describe("ActionSessionLoading", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
   })
 
+  // T3 (3 Dec 2026): the loading card holds the loaded card's boxes, so nothing in a detail sidebar moves when the
+  // panel loads (the card dropped 12px under the spoken line and was 16px shorter without the token pill).
+  it("keeps the loaded card's boxes: the card first, with the token pill's box", () => {
+    render(<ActionSessionLoading />)
+    const panel = screen.getByTestId("action-session-loading")
+    expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
+    expect(panel.querySelector(".h-11.rounded-full")).not.toBeNull()
+    expect(screen.queryByRole("button", { name: /Change asset/ })).not.toBeInTheDocument()
+  })
+
   // State 5: a failed read is the card's own state, with one status line and Try again.
   it("shows a read that failed inside the card, with Try again", () => {
     render(<ActionSessionUnavailable />)

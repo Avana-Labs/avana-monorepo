@@ -62,7 +62,10 @@ const diatypeSans = localFont({
 })
 
 // Lighter weight of Diatype for 1x screens only (see --font-body in globals.css). Not preloaded:
-// the browser fetches it only when the 1x media query uses it.
+// the browser fetches it only when the 1x media query uses it. `optional`, not `swap`: on a first
+// visit it arrived after the page had painted in Diatype Regular, and the swap to its other widths
+// moved every title and wrapped line (T3). Now a font that is not there at first paint waits for
+// the next page load (it is cached by then), and the page keeps Regular, the 2x screens' font.
 const diatypeVariable = localFont({
   src: [
     {
@@ -72,7 +75,7 @@ const diatypeVariable = localFont({
     },
   ],
   variable: "--font-diatype-variable",
-  display: "swap",
+  display: "optional",
   preload: false,
   adjustFontFallback: false,
 })

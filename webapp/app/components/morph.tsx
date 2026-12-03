@@ -4,6 +4,7 @@ import * as React from "react"
 import type { ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
+import { readDetailHandoff, writeDetailHandoff } from "@/app/lib/detail-page/detail-handoff"
 
 /**
  * Shared-element morphs between a list and a detail page.
@@ -16,8 +17,9 @@ import { getTokenIconMeta } from "@/app/lib/token-icons"
  *
  * Only the pressed instance carries the names, so an asset that appears twice on a page (a featured
  * card and a table row, a desktop and a phone layout) never puts two elements under one name.
- * Arming also records what the row knows (icons, title) so the loading state can paint the real
- * hero before the page's data arrives.
+ * Arming also records what the row knows (icons, title, figure) in the detail hand-over, keyed by the
+ * destination (app/lib/detail-page/detail-handoff.ts), so the loading state paints the real hero
+ * before the page's data arrives.
  */
 
 type ViewTransitionProps = {
@@ -91,6 +93,8 @@ export function morphKey(href: string): string {
 
 function arm(target: MorphTarget, instance: string) {
   const key = morphKey(target.href)
+  // Every press and click refreshes the destination's hand-over with what the row shows now.
+  writeDetailHandoff(key, target)
   if (armed && armed.key === key && armed.instance === instance) return
   armed = { ...target, key, instance }
   notify()
@@ -109,10 +113,19 @@ function claims(key: string, instance: string): boolean {
   return armed.instance === instance
 }
 
-/** The armed morph, read during render. */
+/** The instance a page's hand-over entry stands in as, when another row is armed. */
+const HANDOFF_INSTANCE = "handoff"
+
+/**
+ * The armed morph, read during render. When it names another page, this page's own hand-over entry (a row pressed
+ * earlier, or this page's own from an earlier visit) stands in, so the loading shell still draws the real hero.
+ */
 export function useArmedMorph(): Armed | null {
   React.useSyncExternalStore(subscribe, snapshot, () => 0)
-  return armed
+  const here = morphKey(usePathname() ?? "")
+  if (!here || (armed && armed.key === here)) return armed
+  const entry = readDetailHandoff(here)
+  return entry ? { ...entry, key: here, instance: HANDOFF_INSTANCE } : armed
 }
 
 /**
@@ -136,6 +149,9 @@ export function useMorphSource(target: MorphTarget) {
       onKeyDown: (event: React.KeyboardEvent) => {
         if (event.key === "Enter" || event.key === " ") arm(targetRef.current, instance)
       },
+      // A click with no press before it (a script's, an assistive tool's) arms too. In the capture phase, so it runs
+      // before the row's own click handler or link navigates, and never takes the place of that handler.
+      onClickCapture: () => arm(targetRef.current, instance),
     }),
     [instance],
   )
@@ -264,6 +280,8 @@ export function useHereMorphTarget(target: Omit<MorphTarget, "href">) {
   targetRef.current = target
   const signature = JSON.stringify(target)
   React.useEffect(() => {
+    // A row's entry stays: it is what the next press writes again anyway.
+    if (key) writeDetailHandoff(key, { ...targetRef.current, href: pathname }, { replace: false })
     if (!key || (armed && armed.key === key)) return
     armed = { ...targetRef.current, href: pathname, key, instance: HERE_INSTANCE }
     notify()

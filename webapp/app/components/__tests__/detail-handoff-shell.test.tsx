@@ -1,0 +1,114 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+const navigation = vi.hoisted(() => ({ pathname: "/lend" }))
+
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }))
+vi.mock("@/app/lib/i18n/use-translation", () => ({
+  useTranslation: () => ({ t: (key: string) => key, language: "en" }),
+}))
+
+import { RouteContentSkeleton } from "@/app/components/loading-states"
+import { morphKey, useMorphSource, type MorphTarget } from "@/app/components/morph"
+import { readDetailHandoff } from "@/app/lib/detail-page/detail-handoff"
+import { HERO_TITLE_CLASS } from "@/app/borrow/_detail/ui/DetailHeroLayout"
+import { HERO_FIGURE_CLASS } from "@/app/borrow/_detail/ui/DetailShellParts"
+
+afterEach(cleanup)
+
+function Row({ target, testId }: { target: MorphTarget; testId: string }) {
+  const morph = useMorphSource(target)
+  return <button type="button" data-testid={testId} {...morph.handlers} />
+}
+
+const GHO: MorphTarget = {
+  href: "/lend/markets/handoff-gho",
+  title: "Gho Token",
+  subtitle: "GHO",
+  icons: [{ label: "GHO", url: "/icons/gho.png" }],
+  figure: "$1.20M",
+}
+
+const USDC: MorphTarget = {
+  href: "/lend/markets/handoff-usdc",
+  title: "USD Coin",
+  subtitle: "USDC",
+  icons: [{ label: "USDC", url: "/icons/usdc.png" }],
+  figure: "$9.80M",
+}
+
+/** The boxes the page and its shell share: the frame's parts, by their names. */
+const FRAME_PARTS = ["identity", "icons", "title", "hero", "chart-card", "sidebar", "rail"] as const
+
+function frameClasses(container: HTMLElement) {
+  return FRAME_PARTS.map((part) => {
+    const node = container.querySelector(`[data-frame="${part}"]`)
+    return [part, node?.className ?? null]
+  })
+}
+
+// T3 (3 Dec 2026): the detail page's first paint holds its final layout, filled from what the pressed row showed.
+describe("detail hand-over from a list row", () => {
+  it("is written when a row is clicked, with no press before the click", () => {
+    navigation.pathname = "/lend"
+    render(<Row target={GHO} testId="row" />)
+    fireEvent.click(screen.getByTestId("row"))
+    expect(readDetailHandoff(morphKey(GHO.href))).toEqual({
+      href: GHO.href,
+      title: "Gho Token",
+      subtitle: "GHO",
+      icons: [{ label: "GHO", url: "/icons/gho.png" }],
+      figure: "$1.20M",
+    })
+  })
+
+  it("fills the shell of a page whose row was pressed before another one", () => {
+    navigation.pathname = "/lend"
+    const rows = render(
+      <>
+        <Row target={GHO} testId="gho" />
+        <Row target={USDC} testId="usdc" />
+      </>,
+    )
+    fireEvent.pointerDown(screen.getByTestId("gho"))
+    // The last press arms USDC's morph; GHO's page still has its own entry.
+    fireEvent.pointerDown(screen.getByTestId("usdc"))
+    rows.unmount()
+
+    navigation.pathname = GHO.href
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const shell = getByTestId("lend-market-detail-skeleton")
+    expect(shell.querySelector("h1")?.textContent).toBe("Gho Token")
+    expect(within(shell).getAllByText("GHO").length).toBeGreaterThan(0)
+    expect(within(shell).getByText("$1.20M")).toBeTruthy()
+    expect(within(shell).getAllByRole("img", { name: "GHO", hidden: true }).length).toBeGreaterThan(0)
+  })
+
+  it("draws the handed-over values in the same boxes the shell keeps for a direct visit", () => {
+    navigation.pathname = "/lend"
+    const row = render(<Row target={USDC} testId="row" />)
+    fireEvent.pointerDown(screen.getByTestId("row"))
+    row.unmount()
+
+    navigation.pathname = USDC.href
+    const filled = render(<RouteContentSkeleton />)
+    const filledClasses = frameClasses(filled.container)
+    const filledTitle = filled.container.querySelector("h1")?.className
+    const filledFigure = within(filled.container).getByText("$9.80M").className
+    filled.unmount()
+
+    // A direct visit: no row left an entry for this page.
+    navigation.pathname = "/lend/markets/handoff-direct-visit"
+    const empty = render(<RouteContentSkeleton />)
+    expect(frameClasses(empty.container)).toEqual(filledClasses)
+    expect(filledClasses.every(([, className]) => className !== null)).toBe(true)
+    expect(filledTitle).toBe(HERO_TITLE_CLASS)
+    expect(empty.container.querySelector("h1")?.className).toBe(HERO_TITLE_CLASS)
+    // The figure's text box is the same span with or without the figure in it, so its line is the same height.
+    expect(filledFigure).toBe(HERO_FIGURE_CLASS)
+    expect(empty.container.querySelector(`[data-frame="chart-card"] span[class="${HERO_FIGURE_CLASS}"]`)).not.toBeNull()
+    // The icon is the page's 48px box either way.
+    const icons = empty.container.querySelector('[data-frame="icons"]')
+    expect(icons?.firstElementChild?.className).toMatch(/\bsize-12\b/)
+  })
+})
