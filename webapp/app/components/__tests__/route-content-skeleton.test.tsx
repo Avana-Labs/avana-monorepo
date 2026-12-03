@@ -14,36 +14,45 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 import { RouteContentSkeleton } from "@/app/components/loading-states"
 import { IDENTITY_ROW_CLASS } from "@/app/components/hero-contract-line"
 
-describe("Focused route loading", () => {
+describe("Route content skeleton", () => {
   afterEach(cleanup)
 
   beforeEach(() => {
     navigation.pathname = "/ask"
   })
 
-  it.each(["/ask", "/actions/borrow/borrow"])(
-    "does not render the generic product skeleton before %s initializes",
+  // T1 (3 Dec 2026): only the detail pages have a route loading state, and only the Dashboard waits behind the
+  // onboarding gate. The list pages, home, Rewards, Ask and action pages draw their own page (or keep the one being
+  // left) instead of a generic skeleton that looked like none of them.
+  it.each(["/", "/lend", "/borrow", "/loop", "/rewards", "/swap", "/ask", "/actions/borrow/borrow"])(
+    "draws nothing for %s, which has no loading shell",
     (pathname) => {
       navigation.pathname = pathname
       const { container } = render(<RouteContentSkeleton />)
 
-      expect(container.querySelector('[data-testid="focused-route-pending"]')).toBeInTheDocument()
-      expect(container.querySelector(".skeleton-shimmer")).toBeNull()
+      expect(container.firstChild).toBeNull()
     },
   )
 
   it.each([
-    ["/borrow", "borrow-page-skeleton"],
-    ["/lend", "lend-page-skeleton"],
     ["/borrow/markets/uni-v3-bluechip-weth-usdt", "borrow-pool-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
     ["/lend/markets/eth", "lend-market-detail-skeleton"],
-  ])("renders the bespoke %s loading layout", (pathname, testId) => {
+    ["/loop/markets/v4-usdc-usdt--gho", "loop-market-detail-skeleton"],
+  ])("renders the %s detail shell", (pathname, testId) => {
     navigation.pathname = pathname
-    const { getByTestId, queryByTestId } = render(<RouteContentSkeleton />)
+    const { getByTestId } = render(<RouteContentSkeleton />)
 
     expect(getByTestId(testId)).toBeInTheDocument()
-    expect(queryByTestId("product-route-pending")).not.toBeInTheDocument()
+  })
+
+  it("holds the Dashboard's place while the gate checks the wallet", () => {
+    navigation.pathname = "/dashboard"
+    const { getByRole } = render(<RouteContentSkeleton />)
+
+    expect(getByRole("status", { name: "Loading" }).querySelector("main")?.className).toBe(
+      "container mx-auto px-3 py-6 sm:px-4 md:py-10",
+    )
   })
 
   // QA window (2 Dec 2026): the panel and the chart moved down when the page replaced a shorter shell line. Since C13
