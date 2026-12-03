@@ -6,15 +6,15 @@ import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
-import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TABLE_CELL_NUMERIC_CLASS } from "@/app/lib/ui/type-scale"
+import { MarketDetailLink } from "@/app/components/market-detail-link"
+import { WalletBalanceCell, useDetailWalletBalances } from "@/app/borrow/_detail/ui/detail-wallet-balances"
+import { cn } from "@/lib/utils"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import {
   DesktopTableSurface,
-  HoverActionGroup,
-  SilentActionHeader,
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
-import { Button } from "@/components/ui/button"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { resolveCollateralForAsset } from "@/app/lib/borrow-detail/cross-market"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
@@ -23,7 +23,6 @@ import {
   TABLE_BODY_ROW,
   TABLE_HEADER_ROW,
   TABLE_INDEX_BODY,
-  TABLE_INDEX_COL,
   TABLE_INDEX_HEADER,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_LEFT,
@@ -43,26 +42,6 @@ function marketHrefForAllocationRow(assetId: string, rowId: string) {
   return borrowMarketDetailPath(poolIdFromAllocationRow(assetId, rowId))
 }
 
-function ViewDetailButton({ href, label }: { href: string; label: string }) {
-  const router = useRouter()
-  return (
-    <HoverActionGroup className="gap-2">
-      <Button
-        type="button"
-        size="table"
-        variant="table-secondary"
-        className="w-auto"
-        onClick={(event) => {
-          event.stopPropagation()
-          router.push(href)
-        }}
-      >
-        {label}
-      </Button>
-    </HoverActionGroup>
-  )
-}
-
 /** A token's bubble visual with its real icon. */
 function tokenVisual(symbol: string) {
   const meta = getTokenIconMeta(symbol)
@@ -80,6 +59,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
   const router = useRouter()
   const [sortKey, setSortKey] = useState<SortKey>("allocation")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc")
+  const wallet = useDetailWalletBalances()
 
   const helpText = t("Assets that can be used as collateral to borrow {symbol} from this market.").replace(
     "{symbol}",
@@ -158,21 +138,15 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
         </p>
       ) : (
         <DesktopTableSurface className="!rounded-none">
-          <div className="overflow-x-auto md:overflow-x-visible">
-            <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-0 text-[12px] md:min-w-0">
-              {/* Collateral Factor keeps room for its label and sort arrow on one line. */}
-              <colgroup>
-                <col className={TABLE_INDEX_COL} />
-                <col className="w-[34%]" />
-                <col className="w-[24%]" />
-                <col className="w-[18%]" />
-                <col className="w-[16%]" />
-              </colgroup>
+          {/* D7: the shared table size, every column as wide as its content so a pair's name is never cut; the row (and
+              the pair's name, a link) opens the market. A narrow screen scrolls the table. */}
+          <div className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-0 text-[12px]">
               <thead>
                 <tr className={TABLE_HEADER_ROW}>
-                  <th className={TABLE_INDEX_HEADER}>#</th>
+                  <th className={cn(TABLE_INDEX_HEADER, "max-xl:hidden")}>#</th>
                   <th
-                    className="px-2 max-sm:rounded-l-lg max-sm:pl-4 sm:px-4"
+                    className="px-3 text-left max-xl:rounded-l-lg max-xl:pl-4"
                     aria-sort={tableAriaSort(sortKey === "pool", sortDirection)}
                   >
                     <SortHeaderButton
@@ -182,7 +156,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       onClick={() => toggleSort("pool")}
                     />
                   </th>
-                  <th className="px-2 sm:px-4" aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}>
+                  <th className="px-3 text-right" aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}>
                     <SortHeaderButton
                       label={t("Collateral Factor")}
                       active={sortKey === "cf"}
@@ -190,7 +164,10 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       onClick={() => toggleSort("cf")}
                     />
                   </th>
-                  <th className="px-2 sm:px-4" aria-sort={tableAriaSort(sortKey === "allocation", sortDirection)}>
+                  <th
+                    className={cn("px-3 text-right", !wallet.connected && "pr-6")}
+                    aria-sort={tableAriaSort(sortKey === "allocation", sortDirection)}
+                  >
                     <SortHeaderButton
                       label={t("Allocation")}
                       active={sortKey === "allocation"}
@@ -198,7 +175,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                       onClick={() => toggleSort("allocation")}
                     />
                   </th>
-                  <SilentActionHeader className="pr-4 sm:pr-6" />
+                  {wallet.connected ? <th className="px-3 pr-6 text-right">{t("Wallet balance")}</th> : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border dark:divide-white/6">
@@ -208,10 +185,11 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                     className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
                     onClick={() => router.push(row.href)}
                   >
-                    <td className={`py-2.5 ${TABLE_INDEX_BODY} ${TABLE_ROW_HOVER_LEFT}`}>{index + 1}</td>
-                    <td className={`min-w-0 py-2.5 px-2 max-sm:pl-4 sm:px-4 ${TABLE_ROW_HOVER_BG}`}>
-                      {/* DS1's asset cell: the 32px pair, the pool over its fee tier (the caption names the pool). */}
+                    <td className={cn(TABLE_INDEX_BODY, TABLE_ROW_HOVER_LEFT, "py-2 max-xl:hidden")}>{index + 1}</td>
+                    <td className={cn("py-2 px-3 max-xl:pl-4", TABLE_ROW_HOVER_BG)}>
+                      {/* DS1's asset cell: the 32px pair, the pool over its protocol and fee tier, the name whole. */}
                       <AssetCell
+                        fullName
                         icon={
                           <AssetPairIcons
                             first={
@@ -222,23 +200,36 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                             }
                           />
                         }
-                        name={row.poolName}
-                        caption={row.feeTier || null}
+                        name={
+                          <MarketDetailLink
+                            href={row.href}
+                            onClick={(event) => event.stopPropagation()}
+                            className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            {row.poolName}
+                          </MarketDetailLink>
+                        }
+                        caption={[row.venueLabel, row.feeTier].filter(Boolean).join(" · ")}
+                        captionClassName="whitespace-nowrap"
                       />
                     </td>
-                    <td
-                      className={`py-2.5 px-2 font-data text-[15px] font-normal tracking-normal tabular-nums text-foreground dark:text-white sm:px-4 ${TABLE_ROW_HOVER_BG}`}
-                    >
+                    <td className={cn("py-2 px-3 text-right font-data", TABLE_CELL_NUMERIC_CLASS, TABLE_ROW_HOVER_BG)}>
                       {Math.round(row.collateralFactorPct)}%
                     </td>
                     <td
-                      className={`py-2.5 px-2 font-data text-[15px] font-normal tracking-normal tabular-nums text-foreground dark:text-white sm:px-4 ${TABLE_ROW_HOVER_BG}`}
+                      className={cn(
+                        "py-2 px-3 text-right font-data",
+                        TABLE_CELL_NUMERIC_CLASS,
+                        wallet.connected ? TABLE_ROW_HOVER_BG : cn("pr-6", TABLE_ROW_HOVER_RIGHT),
+                      )}
                     >
                       {row.sharePct.toFixed(2)}%
                     </td>
-                    <td className={`py-2.5 pl-2 pr-4 text-right sm:pr-6 ${TABLE_ROW_HOVER_RIGHT}`}>
-                      <ViewDetailButton href={row.href} label={t("View")} />
-                    </td>
+                    {wallet.connected ? (
+                      <td className={cn("py-2 px-3 pr-6 text-right", TABLE_ROW_HOVER_RIGHT)}>
+                        <WalletBalanceCell usd={wallet.lpUsd(row.poolId)} />
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

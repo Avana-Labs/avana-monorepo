@@ -4,6 +4,7 @@ import {
   ASSET_CELL_GAP_CLASS,
   ASSET_CELL_NAME_CLASS,
   ASSET_PAIR_OVERLAP_CLASS,
+  TABLE_CELL_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
@@ -25,6 +26,7 @@ export function AssetCell({
   className,
   nameClassName,
   captionClassName,
+  fullName = false,
 }: {
   icon: ReactNode
   name: ReactNode
@@ -32,12 +34,16 @@ export function AssetCell({
   className?: string
   nameClassName?: string
   captionClassName?: string
+  /** Keep the name whole on one line, never cut with an ellipsis: its column sizes to it (a detail page's tables). */
+  fullName?: boolean
 }) {
   return (
     <span className={cn("flex min-w-0 items-center", ASSET_CELL_GAP_CLASS, className)}>
       <span className="flex shrink-0 items-center">{icon}</span>
       <span className="min-w-0">
-        <span className={cn(ASSET_CELL_NAME_CLASS, nameClassName)}>{name}</span>
+        <span className={cn(fullName ? cn("block whitespace-nowrap", TABLE_CELL_CLASS) : ASSET_CELL_NAME_CLASS, nameClassName)}>
+          {name}
+        </span>
         {caption != null && caption !== "" ? (
           <span className={cn(ASSET_CELL_CAPTION_CLASS, captionClassName)}>{caption}</span>
         ) : null}

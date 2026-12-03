@@ -131,8 +131,9 @@ export function CollateralBandsSection({
             <dl className="space-y-1.5 text-[13px]">
               {rows(band).map(([label, value, title]) => (
                 <div key={label} className="flex items-baseline justify-between gap-3">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="text-right tabular-nums text-foreground" title={title}>
+                  <dt className="min-w-0 truncate text-muted-foreground">{label}</dt>
+                  {/* D7: a figure stays on one line. */}
+                  <dd className="shrink-0 whitespace-nowrap text-right tabular-nums text-foreground" title={title}>
                     {value}
                   </dd>
                 </div>

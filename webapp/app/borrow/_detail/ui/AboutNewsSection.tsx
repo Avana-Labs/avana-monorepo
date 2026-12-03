@@ -12,12 +12,13 @@ import { NewsCard } from "./NewsCard"
 import { buildNewsItems } from "@/app/borrow/_detail/lib/news"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { LANGUAGE_HTML_LANG } from "@/app/lib/i18n/language-html-lang"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import {
-  changelogDate,
+  formatChangelogDate,
   formatPlainAmount,
   isCapParameter,
   reserveStatusKeys,
@@ -74,7 +75,8 @@ export function AboutNewsSection({
   capUnit,
   className,
 }: Props) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
+  const locale = LANGUAGE_HTML_LANG[language] ?? "en"
   const { ctx } = useCurrency()
   // Money parameters arrive as compact USD ("$350.00K"): show them in the display currency; a reserve status reads as
   // words ("Borrowable"); a plain cap amount is grouped ("1,000,000 DAI"); other values translate.
@@ -173,10 +175,11 @@ export function AboutNewsSection({
               <table className="w-full table-fixed border-separate border-spacing-0 text-[13px] sm:min-w-[560px]">
                 <colgroup>
                   <col className={TABLE_INDEX_COL} />
-                  <col className="w-[44%] sm:w-[38%]" />
+                  <col className="w-[44%] sm:w-[34%]" />
                   <col className="w-[24%] sm:w-[16%]" />
                   <col className="w-[32%] sm:w-[20%]" />
-                  <col className="hidden sm:table-column sm:w-[18%]" />
+                  {/* D7: room for "Apr 1, 2026" and its link on one line. */}
+                  <col className="hidden sm:table-column sm:w-[22%]" />
                 </colgroup>
                 <thead>
                   <tr className={TABLE_HEADER_ROW}>
@@ -184,7 +187,7 @@ export function AboutNewsSection({
                     <th className="px-4 max-sm:rounded-l-lg max-sm:pl-4 max-sm:pr-2">{t("Parameter")}</th>
                     <th className="px-4 max-sm:px-2">{t("Previous")}</th>
                     <th className="px-4 max-sm:rounded-r-lg max-sm:pl-2 max-sm:pr-4">{t("Current")}</th>
-                    <th className="hidden px-4 pr-5 sm:table-cell">{t("Date")}</th>
+                    <th className="hidden px-3 pr-4 sm:table-cell">{t("Date")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border dark:divide-white/6">
@@ -197,8 +200,8 @@ export function AboutNewsSection({
                           {t(entry.source)} · {shortExecutor(t(entry.executor))}
                         </span>
                         {/* Phones: the date (and its transaction link) under the parameter, in place of the Date column. */}
-                        <span className="mt-0.5 inline-flex items-center gap-1.5 text-[12px] font-normal leading-snug text-muted-foreground sm:hidden">
-                          {t(changelogDate(entry.date))}
+                        <span className="mt-0.5 inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-normal leading-snug text-muted-foreground sm:hidden">
+                          {t(formatChangelogDate(entry.date, locale))}
                           {entry.href ? (
                             <a
                               href={entry.href}
@@ -218,9 +221,9 @@ export function AboutNewsSection({
                       <td className="px-4 py-3 align-top font-data text-[13px] font-medium leading-snug tabular-nums text-foreground !whitespace-normal max-sm:pl-2 max-sm:pr-4 [overflow-wrap:anywhere]">
                         {shownValue(entry.current, entry.parameter)}
                       </td>
-                      <td className="hidden px-4 py-3 pr-5 align-top text-[13px] text-muted-foreground sm:table-cell">
-                        <span className="inline-flex items-center gap-1.5">
-                          {t(changelogDate(entry.date))}
+                      <td className="hidden whitespace-nowrap px-3 py-3 pr-4 align-top text-[13px] text-muted-foreground sm:table-cell">
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          {t(formatChangelogDate(entry.date, locale))}
                           {entry.href ? (
                             <a
                               href={entry.href}

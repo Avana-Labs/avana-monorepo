@@ -9,6 +9,7 @@ import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import type { LanguageCode } from "@/app/components/display-preferences"
 import { PhoneFigureHeader, PhoneSubline, SortHeaderButton } from "@/app/components/market-table-primitives"
 import {
+  TABLE_BODY_ROW,
   TABLE_HEADER_ROW,
   TABLE_INDEX_BODY,
   TABLE_INDEX_COL,
@@ -17,7 +18,7 @@ import {
   tableAriaSort,
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { SECTION_TITLE_CLASS, TABLE_CAPTION_CLASS, TABLE_CELL_CLASS } from "@/app/lib/ui/type-scale"
 
 /** One holder in a market: an address and its aggregated position. */
 export type TopHolder = {
@@ -135,7 +136,8 @@ export function TopHoldersSection({
         </div>
       ) : (
         <div>
-          <table className="w-full table-fixed border-separate border-spacing-0 text-[14px]">
+          {/* D7: the shared table size (15px text over 13px captions in 66px rows), figures on one line. */}
+          <table className={cn("w-full table-fixed border-separate border-spacing-0", TABLE_CELL_CLASS)}>
             <colgroup>
               <col className={TABLE_INDEX_COL} />
               <col className={TOP_HOLDERS_COLUMNS.holder.col} />
@@ -176,10 +178,10 @@ export function TopHoldersSection({
               {rows.map((holder, index) => {
                 const share = total > 0 ? (holder.valueUsd / total) * 100 : 0
                 return (
-                  <tr key={holder.address} className="h-12 border-b border-border">
-                    <td className={cn(TABLE_INDEX_BODY, "border-b border-border text-[14px]")}>{pageStart + index + 1}</td>
+                  <tr key={holder.address} className={cn(TABLE_BODY_ROW, "border-b border-border")}>
+                    <td className={cn(TABLE_INDEX_BODY, "border-b border-border")}>{pageStart + index + 1}</td>
                     <td
-                      className="border-b border-border px-3 font-data text-foreground max-sm:pl-5"
+                      className="whitespace-nowrap border-b border-border px-3 font-data text-foreground max-sm:pl-5"
                       title={holder.address}
                     >
                       {shortAddress(holder.address)}
@@ -190,27 +192,28 @@ export function TopHoldersSection({
                         <div className="h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-muted max-sm:hidden">
                           <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, share)}%` }} />
                         </div>
-                        <span className="w-14 shrink-0 font-data tabular-nums text-foreground max-sm:w-auto">
+                        <span className="w-16 shrink-0 whitespace-nowrap font-data tabular-nums text-foreground max-sm:w-auto">
                           {share.toFixed(2)}%
                         </span>
                       </div>
                       <PhoneSubline>{compact(holder.valueUsd)}</PhoneSubline>
                     </td>
                     <td className={cn("border-b border-border", TOP_HOLDERS_COLUMNS.amount.hide)}>
-                      <span className="font-data tabular-nums text-foreground">
+                      {/* The amount over its USD value (muted), with a loop's leverage beside the value. */}
+                      <div className="truncate whitespace-nowrap font-data tabular-nums text-foreground">
                         {holder.amount != null && symbol ? `${amountLabel(holder.amount, holder.valueUsd)} ${symbol}` : compact(holder.valueUsd)}
-                      </span>
-                      {holder.amount != null && symbol ? (
-                        <span className="ml-2 font-data tabular-nums text-muted-foreground">{compact(holder.valueUsd)}</span>
-                      ) : null}
-                      {holder.leverage != null ? (
-                        <span className="ml-2 rounded-full bg-muted px-2 py-0.5 font-data text-[12px] text-muted-foreground">
-                          {holder.leverage.toFixed(2)}x
-                        </span>
+                      </div>
+                      {(holder.amount != null && symbol) || holder.leverage != null ? (
+                        <div className={cn(TABLE_CAPTION_CLASS, "flex items-center gap-2 whitespace-nowrap font-data tabular-nums")}>
+                          {holder.amount != null && symbol ? <span>{compact(holder.valueUsd)}</span> : null}
+                          {holder.leverage != null ? (
+                            <span className="rounded-full bg-muted px-2 text-[12px] leading-5">{holder.leverage.toFixed(2)}x</span>
+                          ) : null}
+                        </div>
                       ) : null}
                     </td>
                     <td
-                      className={cn("border-b border-border pr-5 text-muted-foreground", TOP_HOLDERS_COLUMNS.activity.hide)}
+                      className={cn("whitespace-nowrap border-b border-border pr-5 text-muted-foreground", TOP_HOLDERS_COLUMNS.activity.hide)}
                       suppressHydrationWarning
                     >
                       {holder.lastActivityAt != null ? ago(holder.lastActivityAt, nowMs, language) : "—"}

@@ -6,7 +6,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { cn } from "@/lib/utils"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
 
 type Props = {
   stats: LiquidationRiskStat[]
@@ -66,10 +66,11 @@ export function LiquidationRiskSection({ stats, className }: Props) {
         {stats.map((stat) => (
           <article key={stat.id} className="min-w-0">
             <div className="flex items-center gap-1">
-              <span className="text-[13px] font-normal leading-snug text-muted-foreground">{t(stat.label)}</span>
+              <span className={cn("leading-snug", STAT_LABEL_CLASS)}>{t(stat.label)}</span>
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="font-data text-[20px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[22px]">
+              {/* D7: the shared stat figure (20px), on one line. */}
+              <span className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(money(stat, stat.value)))}>
                 {money(stat, stat.value)}
               </span>
               <DeltaArrow
