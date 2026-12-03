@@ -176,10 +176,13 @@ export const explorers = query({
 
 /**
  * How far each served chain's clock runs ahead of the wall clock, ms (`{ chainId, aheadMs }`), for ages the app shows
- * ("5 min ago"): a local chain whose time was advanced stamps its blocks in the future, and an age against the wall
- * clock would read as zero. Measured on the chain's newest stored log as its block time minus the time Convex stored
- * it, so it never exceeds the real lead; 0 on a live network, whose blocks are stored after they are made, and for a
- * chain without logs. The app adds it to the wall clock.
+ * ("5 min ago", an oracle's "Last price"): a local chain whose time was advanced stamps its blocks in the future, and
+ * an age against the wall clock would read as zero. Measured on the chain's most recent observation, its block time
+ * minus the time Convex stored it, so it never exceeds the real lead: the newest stored log, or the sampler's last read
+ * of the head block (every Hub asset row carries that block's time, rewritten at least every few minutes). The sampler's
+ * read keeps the lead current when the chain's time is advanced with no new logs, which otherwise left every age small
+ * and a stale price unflagged (anvil-qa F-053). 0 on a live network, whose blocks are stored after they are made, and
+ * for a chain with neither. The app adds it to the wall clock.
  */
 const CLOCK_SCAN = 500;
 export const clocks = query({
@@ -191,10 +194,14 @@ export const clocks = query({
       if (!newest.has(l.chainId)) newest.set(l.chainId, { at: l.at, storedAt: l._creationTime });
       if (newest.size === chains.length) break;
     }
-    return chains.map((chainId) => {
-      const n = newest.get(chainId);
-      return { chainId, aheadMs: n ? Math.max(0, Math.round(n.at - n.storedAt)) : 0 };
-    });
+    return Promise.all(chains.map(async (chainId) => {
+      const sampled = (await ctx.db.query("hubAssets").withIndex("by_hub", (q) => q.eq("chainId", chainId)).collect()).reduce<
+        { at: number; storedAt: number } | null
+      >((latest, row) => (!latest || row.updatedAt > latest.storedAt ? { at: row.timestamp * 1000, storedAt: row.updatedAt } : latest), null);
+      const log = newest.get(chainId);
+      const observed = sampled && (!log || sampled.storedAt > log.storedAt) ? sampled : log;
+      return { chainId, aheadMs: observed ? Math.max(0, Math.round(observed.at - observed.storedAt)) : 0 };
+    }));
   },
 });
 /**
