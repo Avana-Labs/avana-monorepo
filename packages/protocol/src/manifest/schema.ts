@@ -30,8 +30,8 @@ const upgradeableProps = { address, codeHash: hash, implementation: address, imp
 const tick: Schema = { type: "integer", minimum: -887272, maximum: 887272 };
 
 /**
- * The manifest's top-level properties; `uniswapV4` (a chain without a v4 integration) and `routers` (before step 13 has
- * run) are the only optional ones.
+ * The manifest's top-level properties; `uniswapV4` (a chain without a v4 integration), `routers` (before step 13 has
+ * run) and `pools` (a chain without a test world) are the only optional ones.
  */
 const manifestProps: Record<string, Schema> = {
   schemaVersion: { const: 2 },
@@ -89,6 +89,20 @@ const manifestProps: Record<string, Schema> = {
   ),
   uniswapV4: obj({ poolManager: ref("immutable") }),
   routers: obj({ borrowRouter: ref("immutable"), actionRouter: ref("immutable"), permit2: address, feeSource: address }),
+  pools: arr(
+    obj({
+      name: { type: "string" },
+      venue: { enum: ["uniswap-v2", "uniswap-v3", "uniswap-v4"] },
+      address: nullable(address),
+      currency0: address,
+      currency1: address,
+      fee: { type: "integer", minimum: 0, maximum: 8388608 },
+      tickSpacing: nullable({ type: "integer", minimum: 1, maximum: 32767 }),
+      hooks: nullable(address),
+      poolId: nullable(hash),
+      loop: { type: "boolean" },
+    }),
+  ),
 };
 
 export const releaseManifestSchema: Schema = {
@@ -126,7 +140,7 @@ export const releaseManifestSchema: Schema = {
       feeds: feedList,
     }),
   },
-  ...obj(manifestProps, { required: Object.keys(manifestProps).filter((k) => k !== "uniswapV4" && k !== "routers") }),
+  ...obj(manifestProps, { required: Object.keys(manifestProps).filter((k) => k !== "uniswapV4" && k !== "routers" && k !== "pools") }),
 };
 
 /** One validation failure: the JSON path and what is wrong there. */
