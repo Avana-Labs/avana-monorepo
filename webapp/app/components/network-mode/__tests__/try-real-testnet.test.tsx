@@ -69,6 +69,8 @@ describe("Sandbox notice: try the real testnet", () => {
     // Connect opens once, not on every later render.
     view.rerender(<Chrome mode="ethereum-sepolia" />)
     expect(getStarted).toHaveBeenCalledTimes(1)
+    // The Sepolia build's /onboarding opens the same network.
+    expect(testnetInviteMode()).toBe("ethereum-sepolia")
   })
 
   it("switches a wallet already signed in without opening connect; the gate opens onboarding if needed", () => {
@@ -83,8 +85,8 @@ describe("Sandbox notice: try the real testnet", () => {
     expect(getStarted).not.toHaveBeenCalled()
   })
 
-  // M14: the notice points at Ethereum Sepolia before its deploy too. There the tab shows the read-only states of a
-  // mode with no deployment; the header switch and /onboarding keep Anvil until the Anvil option goes.
+  // M14: the notice points at Ethereum Sepolia in a build without the Sepolia deployment too. There the tab shows the
+  // read-only states of a mode with no deployment; a developer build on the local chain keeps Anvil for /onboarding.
   it("points at Ethereum Sepolia in a build deployed on the local chain, which keeps Anvil for /onboarding", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
     const view = render(<Chrome mode="sandbox" />)

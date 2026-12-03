@@ -25,8 +25,8 @@ export type NetworkSwitchTab = { id: NetworkModeId; label: string; icon: string 
 /**
  * The two tabs, left to right: Sandbox, then a chain mode from this build's network-mode list. The chain tab names
  * the chain mode on screen when there is one, so the switch always shows where the tab is. Otherwise it offers the
- * chain mode this build deploys (SWITCH_CHAIN_MODE first: Anvil in a developer build, Ethereum Sepolia in a hosted
- * one, which lists no Anvil); a build that deploys none falls back to SWITCH_CHAIN_MODE, else its first chain mode.
+ * chain mode this build deploys (SWITCH_CHAIN_MODE first: Ethereum Sepolia; Anvil only in a developer build on the
+ * local chain, the one build that lists it); a build that deploys none falls back to SWITCH_CHAIN_MODE (Sepolia).
  */
 export function networkSwitchTabs(current: string | null = null): NetworkSwitchTab[] {
   const modes = availableNetworkModes()

@@ -20,10 +20,10 @@ const TRY_TESTNET_MODE: NetworkModeId = "ethereum-sepolia"
 export const TRY_TESTNET_NAME = "Sepolia"
 
 /**
- * The chain mode the Sandbox notice switches to: Ethereum Sepolia, before its deploy too. Until then a tab there shows
- * the read-only empty states of a chain mode with no deployment (`useNetworkModeUndeployed`), while the header switch
- * and /onboarding keep this build's deployed chain mode (Anvil in a developer build). Null when the build does not
- * list it, since a tab could not stay on an unlisted mode.
+ * The chain mode the Sandbox notice switches to: Ethereum Sepolia, in every build. A build without the Sepolia
+ * deployment (a developer build on the local chain) shows the read-only empty states of a chain mode with no
+ * deployment there (`useNetworkModeUndeployed`), while its header switch and /onboarding keep the build's deployed
+ * chain mode (Anvil). Null when the build does not list it, since a tab could not stay on an unlisted mode.
  */
 export function tryTestnetMode(): NetworkModeId | null {
   return availableNetworkModes().some((mode) => mode.id === TRY_TESTNET_MODE) ? TRY_TESTNET_MODE : null

@@ -2,7 +2,7 @@
 
 The header's Sandbox | chain switch (desktop) and the mobile menu's Network row switch the app between **network modes**:
 
-- **Chain modes** (Anvil, Ethereum Sepolia) run against a deployment of the Avana contracts, with a connected wallet. The testnet runs on Ethereum Sepolia only: the Base Sepolia mode stays defined in `modes.ts` but no build lists it.
+- **Chain modes** (Ethereum Sepolia; Anvil for local development) run against a deployment of the Avana contracts, with a connected wallet. The testnet runs on Ethereum Sepolia only: the Base Sepolia mode stays defined in `modes.ts` but no build lists it.
 - **Sandbox** runs every product on a simulated $1M portfolio in the browser tab. It needs no wallet, sign-in or signature, and nothing is sent to a chain.
 
 ## Running it
@@ -11,7 +11,9 @@ The header's Sandbox | chain switch (desktop) and the mobile menu's Network row 
 |---|---|
 | `NEXT_PUBLIC_AVANA_SANDBOX_MODE=1` | Shows the network-mode list, including Sandbox. Unset, the app keeps its plain chain list. |
 
-Development builds list Anvil, Sandbox and Ethereum Sepolia; production builds list Ethereum Sepolia and Sandbox. Sandbox is the default: a new visitor lands there. A new tab opens on the chain mode a wallet last finished onboarding on in this browser (`avana.network-mode.last-chain` in localStorage) when this build deploys it, else on Sandbox. A chain mode with no deployment configured renders read-only empty states, so the header switch and /onboarding use `SWITCH_CHAIN_MODE` (Anvil until the Sepolia deploy) when it is deployed, else the build's first deployed chain mode (`defaultChainMode` in `modes.ts`). The Sandbox notice always opens Ethereum Sepolia, the real testnet (`tryTestnetMode` in `try-testnet.ts`), so before the Sepolia deploy it lands on those empty states.
+Every build lists Ethereum Sepolia and Sandbox. Anvil is listed only in a developer build whose Ethereum chain is a local Anvil chain (`NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID` 31337 or 31338, as the local stack sets), so local development keeps its chain mode; a hosted build never lists it. Sandbox is the default: a new visitor lands there. A new tab opens on the chain mode a wallet last finished onboarding on in this browser (`avana.network-mode.last-chain` in localStorage) when this build deploys it, else on Sandbox. A chain mode with no deployment configured renders read-only empty states, so the header switch and /onboarding use `SWITCH_CHAIN_MODE` (Ethereum Sepolia) when it is deployed, else the build's first deployed chain mode (`defaultChainMode` in `modes.ts`: Anvil on the local chain). The Sandbox notice always opens Ethereum Sepolia, the real testnet (`tryTestnetMode` in `try-testnet.ts`).
+
+A build serves one deployment per chain view. Ethereum Sepolia mode is deployed when the build's `NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID` is 11155111; its contract addresses come from that build's Convex deployment (`deployments.setFromManifest` with the Sepolia release manifest, see `services/convex/README.md`), its Umbrella deployment from `NEXT_PUBLIC_AVANA_UMBRELLA_DEPLOYMENTS`, and its explorer is https://sepolia.etherscan.io.
 
 ## How it works
 

@@ -12,10 +12,13 @@ import {
 
 // R7: /onboarding switched a Sandbox tab to Ethereum Sepolia in a build without it; its market pages then 404'd.
 describe("the chain mode a flow switches to on its own", () => {
+  it("is Ethereum Sepolia, the constant's, now that Sepolia is deployed", () => {
+    expect(SWITCH_CHAIN_MODE).toBe("ethereum-sepolia")
+  })
+
   it("is Anvil in a developer build on the local chain, never the listed but undeployed Ethereum Sepolia", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
-    expect(SWITCH_CHAIN_MODE).toBe("anvil")
     expect(deployedChainModes().map((mode) => mode.id)).toEqual(["anvil"])
     expect(defaultChainMode()).toBe("anvil")
   })
@@ -40,9 +43,22 @@ afterEach(() => {
 })
 
 describe("network modes", () => {
-  it("lists Anvil, Sandbox and Ethereum Sepolia in a developer build", () => {
+  it("lists Ethereum Sepolia and Sandbox in a developer build off the local chain, without Anvil", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
-    expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Anvil", "Sandbox", "Ethereum Sepolia"])
+    for (const chainId of ["11155111", "1"]) {
+      vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", chainId)
+      expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Ethereum Sepolia", "Sandbox"])
+      expect(parseNetworkMode("anvil")).toBeNull()
+    }
+  })
+
+  it("keeps Anvil for local development: listed in a developer build on the local chain, never a hosted one", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+    expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Ethereum Sepolia", "Sandbox", "Anvil"])
+    expect(parseNetworkMode("anvil")).toBe("anvil")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
+    expect(parseNetworkMode("anvil")).toBeNull()
   })
 
   it("lists Ethereum Sepolia and Sandbox in a hosted build, without Anvil", () => {

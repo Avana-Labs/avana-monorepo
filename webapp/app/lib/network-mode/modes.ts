@@ -62,13 +62,23 @@ function isHostedBuild(): boolean {
 }
 
 /**
- * The modes this build lists, in menu order. The testnet runs on Ethereum Sepolia only, so Base Sepolia is not
- * listed (its mode stays defined above); a tab that still has it saved opens as a new tab would.
+ * Whether this build lists the Anvil mode: a developer build whose Ethereum chain view is a local Anvil chain
+ * (NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID 31337 or 31338), the local stack's. Never a hosted build, never a Sepolia one.
+ */
+function isLocalAnvilBuild(): boolean {
+  return !isHostedBuild() && LOCAL_CHAIN_IDS.has(chainIds().ethereum)
+}
+
+/**
+ * The modes this build lists, in menu order: Ethereum Sepolia and Sandbox, the testnet's two networks. Anvil is
+ * listed only in a developer build on the local chain (`isLocalAnvilBuild`), so local development keeps its chain mode
+ * while every other build's selector offers Sandbox and Sepolia alone. The testnet runs on Ethereum Sepolia only, so
+ * Base Sepolia is not listed (its mode stays defined above); a tab that still has an unlisted mode saved opens as a
+ * new tab would.
  */
 export function availableNetworkModes(): readonly NetworkMode[] {
-  const ids: NetworkModeId[] = isHostedBuild()
-    ? ["ethereum-sepolia", "sandbox"]
-    : ["anvil", "sandbox", "ethereum-sepolia"]
+  const ids: NetworkModeId[] = ["ethereum-sepolia", "sandbox"]
+  if (isLocalAnvilBuild()) ids.push("anvil")
   return ids.map((id) => networkModeFor(id))
 }
 
@@ -96,11 +106,11 @@ export function isNetworkModeDeployed(id: NetworkModeId): boolean {
 }
 
 /**
- * The chain mode the header's Sandbox | chain switch offers, and the one /onboarding opens by itself (the Sandbox
- * notice's "Try the real testnet" opens Ethereum Sepolia: `tryTestnetMode`). Anvil until the Sepolia deploy; then
- * "ethereum-sepolia", a one-line change.
+ * The chain mode the header's Sandbox | chain switch offers, and the one /onboarding opens by itself, like the Sandbox
+ * notice's "Try the real testnet" (`tryTestnetMode`): Ethereum Sepolia, deployed since 3 Dec 2026. A developer build
+ * on the local chain deploys only Anvil, so its switch and /onboarding fall back to Anvil (`defaultChainMode`).
  */
-export const SWITCH_CHAIN_MODE: NetworkModeId = "anvil"
+export const SWITCH_CHAIN_MODE: NetworkModeId = "ethereum-sepolia"
 
 /** This build's listed chain modes that have a deployment here, SWITCH_CHAIN_MODE first. */
 export function deployedChainModes(): NetworkMode[] {

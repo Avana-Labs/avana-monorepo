@@ -24,9 +24,9 @@ const OnboardingPageConnected = dynamic(
 
 /**
  * /onboarding is the real testnet's page. Opened in Sandbox, it switches this tab in place to the chain mode this
- * build deploys (`testnetInviteMode`: Anvil until the Sepolia deploy), with the switch the Sandbox notice's "Try the
- * real testnet" makes; the page mounts again on that network and shows the welcome there, so it never shows under the
- * Sandbox header. Where the switch cannot happen (a build that deploys no chain mode, or a visitor who went back to
+ * build deploys (`testnetInviteMode`: Ethereum Sepolia; Anvil only in a developer build on the local chain), with the
+ * switch the Sandbox notice's "Try the real testnet" makes; the page mounts again on that network and shows the
+ * welcome there, so it never shows under the Sandbox header. Where the switch cannot happen (a build that deploys no chain mode, or a visitor who went back to
  * Sandbox), it sends the visitor home. It never picks a mode without a deployment, whose market pages 404 (R7).
  *
  * It switches without opening the wallet's connect (as the notice's link does): the welcome's own button connects.
