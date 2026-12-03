@@ -8,7 +8,7 @@
 
 import { categorizeMarket, CATEGORY_CHIPS, type MarketCategory } from "@/app/lib/markets/category"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
-import { chainKey, SOLANA_CHAIN_ID, type ChainKey } from "@/app/lib/chains"
+import { displayChainKey, SOLANA_CHAIN_ID, type ChainKey } from "@/app/lib/chains"
 
 // ----- Chains ----------------------------------------------------------------
 
@@ -43,12 +43,13 @@ export const SANDBOX_CHAINS: readonly ChainId[] = ["ethereum", "base", "solana"]
 export const MARKET_CHAINS: readonly ChainId[] = ["ethereum", "base"]
 
 /**
- * The chain filter id of an EVM chain id (chain ids per network from env, `app/lib/chains.ts`), or "solana" for the
- * Solana sentinel the Sandbox's Solana markets carry.
+ * The chain filter id of an EVM chain id (this network's ids from env, then Ethereum's and Base's public ids, so the
+ * Sandbox's mainnet-id markets filter on every build: `displayChainKey`), or "solana" for the Solana sentinel the
+ * Sandbox's Solana markets carry.
  */
 export function chainFilterId(chainId: number | undefined): ChainId | null {
   if (chainId === SOLANA_CHAIN_ID) return "solana"
-  return chainKey(chainId)
+  return displayChainKey(chainId)
 }
 
 // ----- Hubs ------------------------------------------------------------------

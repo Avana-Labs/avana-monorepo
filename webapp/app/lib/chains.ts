@@ -49,10 +49,31 @@ export function chainKey(chainId: number | undefined): ChainKey | null {
  */
 export const SOLANA_CHAIN_ID = 101
 
-/** "Ethereum" or "Base" for a chain id of this network, "Solana" for the Solana sentinel, else null. */
+/**
+ * Ethereum's and Base's public chain ids (mainnet and Sepolia), which name the same chain on every build. The Sandbox
+ * catalog carries mainnet ids on every build, and on a testnet or developer build `chainKey` knows only that build's
+ * own ids: its Ethereum and Base markets then had no chain, so the Ethereum and Base filters hid every one (C18).
+ */
+const PUBLIC_CHAIN_KEYS: Readonly<Record<number, ChainKey>> = {
+  1: "ethereum",
+  11155111: "ethereum",
+  8453: "base",
+  84532: "base",
+}
+
+/**
+ * The chain a chain id names, for labels and market filters: this network's chains first, then Ethereum's and Base's
+ * public ids. Never for sending: an action's chain is `chainKey`, this build's own.
+ */
+export function displayChainKey(chainId: number | undefined): ChainKey | null {
+  if (chainId === undefined) return null
+  return chainKey(chainId) ?? PUBLIC_CHAIN_KEYS[chainId] ?? null
+}
+
+/** "Ethereum" or "Base" for a chain id of this network or their public ids, "Solana" for the Solana sentinel, else null. */
 export function chainName(chainId: number | undefined): string | null {
   if (chainId === SOLANA_CHAIN_ID) return "Solana"
-  const key = chainKey(chainId)
+  const key = displayChainKey(chainId)
   return key ? CHAIN_NAMES[key] : null
 }
 
