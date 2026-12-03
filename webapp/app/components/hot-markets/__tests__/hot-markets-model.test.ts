@@ -75,9 +75,11 @@ describe("hasDepeggedToken", () => {
 })
 
 describe("sparklinePath", () => {
-  it("draws two or more distinct points and nothing otherwise", () => {
+  // P17: every Hot markets row draws a line; a steady APY is a level one.
+  it("draws two or more points, a steady series as a level line, and nothing for fewer", () => {
     expect(sparklinePath([1, 2], 10, 10)).toBe("M0.00,8.00L10.00,2.00")
-    expect(sparklinePath([1, 1], 10, 10)).toBe("")
+    expect(sparklinePath([1, 1], 10, 10)).toBe("M0.00,5.00L10.00,5.00")
+    expect(sparklinePath([1], 10, 10)).toBe("")
     expect(sparklinePath(undefined, 10, 10)).toBe("")
   })
 })

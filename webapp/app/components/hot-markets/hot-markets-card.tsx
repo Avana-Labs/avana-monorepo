@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { Component, type ReactNode } from "react"
+import { TokenIcon } from "@/app/components/token-icon"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -9,7 +10,7 @@ import { cn } from "@/lib/utils"
 import { HOT_MARKET_LIMIT, sparklinePath, type HotMarket, type HotMarketProduct } from "./hot-markets-model"
 import { useHotMarkets } from "./use-hot-markets"
 
-const SPARK_WIDTH = 64
+const SPARK_WIDTH = 56
 const SPARK_HEIGHT = 22
 const TONE_UP = "#58d89a"
 const TONE_DOWN = "#f0444c"
@@ -24,10 +25,10 @@ type HotMarketsCardProps = {
 }
 
 /**
- * Hot markets, on Portfolio 2's rail: the top active markets by APY, each with its trend. By default it ranks every
- * product (Loop, Borrow pools, Umbrella and Lend; each product's best first) and lists the top six. `products` narrows
- * the ranking (`products={["lend"]}`), `limit` changes the count. Square corners, no shadow. A failing read leaves the
- * card empty, never the page broken.
+ * Hot markets, on Portfolio 2's rail: the top active markets by APY, each with its icon and trend. By default it ranks
+ * every product (Loop, Borrow pools, Umbrella and Lend; each product's best first) and lists the top six. `products`
+ * narrows the ranking (`products={["lend"]}`), `limit` changes the count. Square corners, no shadow. A failing read
+ * leaves the card empty, never the page broken.
  */
 export function HotMarketsCard(props: HotMarketsCardProps) {
   return (
@@ -100,25 +101,41 @@ function HotMarketsFrame({
   )
 }
 
-/** One row's placeholder while the markets load: name over subtitle, the trend, the APY. */
+/** One row's placeholder while the markets load: the icon, name over subtitle, the trend, the APY. */
 function HotMarketRowSkeleton() {
   return (
     <div className={ROW_CLASS}>
+      <Skeleton className="size-8 shrink-0 rounded-full" />
       <div className="min-w-0 flex-1 space-y-2">
-        <Skeleton className="h-3.5 w-28 rounded-xs" />
-        <Skeleton className="h-3 w-20 rounded-xs" />
+        <Skeleton className="h-3.5 w-24 rounded-xs" />
+        <Skeleton className="h-3 w-16 rounded-xs" />
       </div>
-      <Skeleton className="h-[22px] w-16 rounded-xs" />
-      <Skeleton className="h-3.5 w-12 rounded-xs" />
+      <Skeleton className="h-[22px] w-14 rounded-xs" />
+      <Skeleton className="h-3.5 w-11 rounded-xs" />
     </div>
   )
 }
 
+/** The market's token, or its pair overlapped, with the icons the market lists and Activity use. */
+function MarketIcon({ symbols }: { symbols: readonly string[] }) {
+  const [first, second] = symbols
+  if (!first) return <span className="size-8 shrink-0 rounded-full bg-muted" aria-hidden />
+  if (!second) return <TokenIcon symbol={first} size="md" className="shrink-0" />
+  return (
+    <span className="relative inline-flex h-8 w-12 shrink-0 items-center" aria-hidden>
+      <TokenIcon symbol={first} size="md" className="absolute left-0 top-0 z-10" />
+      <TokenIcon symbol={second} size="md" className="absolute left-4 top-0" />
+    </span>
+  )
+}
+
+/** One market: its icon, name over one short line, its trend, then its APY. The trend's tone says up or down. */
 function HotMarketRow({ market }: { market: HotMarket }) {
   const up = (market.changePct ?? 0) >= 0
   const path = sparklinePath(market.series, SPARK_WIDTH, SPARK_HEIGHT)
   return (
     <Link href={market.href} className={cn(ROW_CLASS, "transition-colors hover:bg-muted/40")}>
+      <MarketIcon symbols={market.iconSymbols ?? []} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[14px] text-foreground">{market.name}</div>
         <div className="truncate text-[12px] text-muted-foreground">{market.subtitle}</div>
@@ -132,15 +149,7 @@ function HotMarketRow({ market }: { market: HotMarket }) {
       >
         {path ? <path d={path} fill="none" stroke={up ? TONE_UP : TONE_DOWN} strokeWidth="1.25" /> : null}
       </svg>
-      <div className="w-[64px] shrink-0 text-right">
-        <div className="font-data text-[14px] text-foreground">{formatApy(market.apyPct)}</div>
-        {market.changePct != null ? (
-          <div className={cn("font-data text-[12px]", up ? "text-success" : "text-danger")}>
-            {up ? "+" : "−"}
-            {Math.abs(market.changePct).toFixed(2)}
-          </div>
-        ) : null}
-      </div>
+      <div className="w-[52px] shrink-0 text-right font-data text-[14px] text-foreground">{formatApy(market.apyPct)}</div>
     </Link>
   )
 }

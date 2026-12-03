@@ -103,6 +103,9 @@ describe("useHotMarkets on a chain", () => {
     ])
     const apys = markets.map((entry) => entry.apyPct)
     expect([...apys].sort((a, b) => b - a)).toEqual(apys)
+    // P17: every row has its icon and a trend line, a level one where no history is stored.
+    expect(markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
+    expect(markets.find((entry) => entry.product === "loop")?.iconSymbols).toEqual(["WETH", "USDC"])
   })
 
   it("shares the Loop page's own Loop subscription", async () => {
@@ -115,7 +118,7 @@ describe("useHotMarkets on a chain", () => {
 })
 
 describe("useHotMarkets in Sandbox", () => {
-  it("ranks the Sandbox's own sessions and reads nothing from services/convex", async () => {
+  it("ranks the Sandbox's own sessions, reading only Lend's sparklines from its runtime", async () => {
     state.mode = "sandbox"
     state.sessions = {
       lend: {
@@ -136,7 +139,8 @@ describe("useHotMarkets in Sandbox", () => {
     await act(async () => {})
     expect(result.current.loading).toBe(false)
     expect(state.subscribed).toEqual([])
-    expect(state.readOnce).toEqual([])
+    expect([...new Set(state.readOnce)]).toEqual(["markets:getLendSparklines"])
     expect(result.current.markets.map((entry) => entry.id)).toEqual(["p1", "gho", "usdc"])
+    expect(result.current.markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
   })
 })

@@ -184,24 +184,80 @@ const NO_SERIES = new Map<string, number[]>()
 const NO_SPARKLINES: SparklineRow[] = []
 const NO_RATES: LoopRateHistory[] = []
 
-function useHotMarketSeries(ranked: readonly HotMarket[], loops: readonly LoopMarket[]): Map<string, number[]> {
-  // `hasConvexClient` is a build-time constant; the Sandbox's markets have no stored series on services/convex.
-  const sandbox = useNetworkMode() === "sandbox"
-  if (!hasConvexClient) return NO_SERIES
-  return useHotMarketSeriesWithConvex(sandbox ? [] : ranked, loops)
+type ReferenceSeries = (index: number, endValue: number) => number[]
+
+/**
+ * Sandbox: the Featured cards' reference lines (`sandbox-mode/featured-reference-paths`), loaded only in the Sandbox,
+ * for the markets whose rate history the Sandbox does not store (its Loops and Umbrella).
+ */
+function useSandboxReferenceSeries(sandbox: boolean): ReferenceSeries | null {
+  const [reference, setReference] = useState<ReferenceSeries | null>(null)
+  useEffect(() => {
+    if (!sandbox) return
+    let current = true
+    void import("@/app/lib/sandbox-mode/featured-reference-paths")
+      .then((module) => {
+        if (current) setReference(() => module.sandboxFeaturedReferenceSeries)
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [sandbox])
+  return sandbox ? reference : null
 }
 
-/** The shown markets' trends, read once per set of markets: a sparkline does not need live updates. */
-function useHotMarketSeriesWithConvex(ranked: readonly HotMarket[], loops: readonly LoopMarket[]): Map<string, number[]> {
+/**
+ * A trend for every shown market. Stored series first: Lend's 24 h supply-APY sparklines, the Borrow pool rows' own
+ * trend, Loop's rate history on a chain. The Sandbox's Loops and Umbrella draw its reference lines. A market with no
+ * recorded history draws a level line at today's APY, so every row has its line and none invents a move.
+ */
+function useHotMarketSeries(ranked: readonly HotMarket[], loops: readonly LoopMarket[]): Map<string, number[]> {
+  const sandbox = useNetworkMode() === "sandbox"
+  const reference = useSandboxReferenceSeries(sandbox)
+  const stored = useStoredSeries(ranked, loops, sandbox)
+  return useMemo(() => {
+    const out = new Map(stored)
+    let referenceIndex = 0
+    for (const market of ranked) {
+      const key = `${market.product}:${market.id}`
+      if (out.has(key) || (market.series?.length ?? 0) >= 2) continue
+      if (reference && (market.product === "loop" || market.product === "umbrella")) {
+        out.set(key, reference(referenceIndex++, market.apyPct))
+        continue
+      }
+      out.set(key, [market.apyPct, market.apyPct])
+    }
+    return out
+  }, [ranked, reference, stored])
+}
+
+function useStoredSeries(ranked: readonly HotMarket[], loops: readonly LoopMarket[], sandbox: boolean): Map<string, number[]> {
+  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
+  if (!hasConvexClient) return NO_SERIES
+  return useStoredSeriesWithConvex(ranked, loops, sandbox)
+}
+
+/**
+ * The shown markets' stored trends, read once per set of markets: a sparkline does not need live updates. Lend's
+ * sparklines are answered in the Sandbox too (its runtime serves them); Loop rate history exists only on a chain.
+ */
+function useStoredSeriesWithConvex(
+  ranked: readonly HotMarket[],
+  loops: readonly LoopMarket[],
+  sandbox: boolean,
+): Map<string, number[]> {
   const convex = useConvex()
   const [nowSeconds] = useState(() => Math.floor(Date.now() / 1000))
   const lendSlugs = ranked.filter((market) => market.product === "lend").map((market) => market.id)
   // Rate history is stored per band (the Borrow market's slug), as the Loop page's Featured cards read it.
-  const loopMarkets = loops.flatMap((market) => {
-    if (!ranked.some((entry) => entry.product === "loop" && entry.id === market.id)) return []
-    const band = loopQuoteBand(market)
-    return band ? [{ market, slug: band.slug }] : []
-  })
+  const loopMarkets = sandbox
+    ? []
+    : loops.flatMap((market) => {
+        if (!ranked.some((entry) => entry.product === "loop" && entry.id === market.id)) return []
+        const band = loopQuoteBand(market)
+        return band ? [{ market, slug: band.slug }] : []
+      })
   const loopKeys = loopMarkets.map(({ market, slug }) => ({ slug, reserveId: market.debt.reserveId }))
   const lendRows = useReadOnce(
     lendSlugs.length ? () => convex.query(api.markets.getLendSparklines, { slugs: lendSlugs }) as Promise<SparklineRow[]> : null,
@@ -216,11 +272,11 @@ function useHotMarketSeriesWithConvex(ranked: readonly HotMarket[], loops: reado
   const marketsKey = loopMarkets.map(({ market }) => market.id).join(",")
   return useMemo(() => {
     const out = new Map<string, number[]>()
-    for (const row of lendRows ?? []) out.set(`lend:${row.slug}`, row.points)
+    for (const row of lendRows ?? []) if (row.points.length >= 2) out.set(`lend:${row.slug}`, row.points)
     for (const { market, slug } of loopMarkets) {
       const history = loopRows?.find((row) => row.slug === slug && row.reserveId === market.debt.reserveId)
-      const netApy = loopNetApySeries(market, history?.points, nowSeconds)
-      if (!netApy.seeded) out.set(`loop:${market.id}`, netApy.values)
+      // A market with fewer than two stored points holds today's Net APY level, as the Loop page's cards draw it.
+      out.set(`loop:${market.id}`, loopNetApySeries(market, history?.points, nowSeconds).values)
     }
     return out
     // `loopMarkets` is rebuilt every render; its content is keyed by `marketsKey`.

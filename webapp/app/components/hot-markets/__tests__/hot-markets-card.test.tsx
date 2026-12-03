@@ -32,6 +32,8 @@ const market = (id: string, apyPct: number): HotMarket => ({
   apyPct,
   tvlUsd: 1_000_000,
   active: true,
+  iconSymbols: [id.toUpperCase()],
+  series: [apyPct, apyPct],
   href: `/lend/markets/${id}`,
   changePct: null,
 })
@@ -62,6 +64,17 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       "/lend/markets/gho",
     ])
     expect(within(list).getByText("5.22%")).toBeInTheDocument()
+  })
+
+  // P17: icon, name, one short line, the trend and the APY; no delta figure crowding the row.
+  it("gives every row its icon and its trend line, and no delta figure", () => {
+    state.result = { markets: [{ ...market("usdc", 5.22), changePct: 0.11 }], loading: false }
+    render(<HotMarketsCard />)
+    const row = within(screen.getByTestId("hot-markets")).getByRole("link")
+    // The token icon: its logo, or the letter avatar of a token without one.
+    expect(within(row).queryByAltText("USDC") ?? within(row).queryByText("U")).not.toBeNull()
+    expect(row.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/)
+    expect(within(row).queryByText("+0.11")).toBeNull()
   })
 
   it("shows its empty state, not a broken page, when a read fails", () => {

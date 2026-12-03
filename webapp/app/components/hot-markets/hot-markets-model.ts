@@ -24,6 +24,8 @@ export type HotMarketCandidate = {
   depegged?: boolean
   /** The market's APY history, oldest first, percent. */
   series?: readonly number[]
+  /** The token (Lend, Umbrella) or pair (Borrow pool, Loop) the row's icon shows, as the market lists show it. */
+  iconSymbols?: readonly string[]
   href: string
 }
 
@@ -86,13 +88,16 @@ function seriesChange(series: readonly number[] | undefined): number | null {
   return points[points.length - 1] - points[0]
 }
 
-/** A sparkline path through the series in a `width` × `height` box; empty for fewer than two distinct points. */
+/**
+ * A sparkline path through the series in a `width` × `height` box; a steady series is a level line across the middle,
+ * fewer than two points none.
+ */
 export function sparklinePath(series: readonly number[] | undefined, width: number, height: number, pad = 2): string {
   const points = (series ?? []).filter(Number.isFinite)
   if (points.length < 2) return ""
   const min = Math.min(...points)
   const max = Math.max(...points)
-  if (max === min) return ""
+  if (max === min) return `M0.00,${(height / 2).toFixed(2)}L${width.toFixed(2)},${(height / 2).toFixed(2)}`
   const step = width / (points.length - 1)
   const inner = height - pad * 2
   return points
