@@ -7,6 +7,13 @@ const dict: TranslationDictionary = {
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI ist auf diesem Server noch nicht eingerichtet. Wende dich an den Avana-Support.",
   "Close umbrella actions": "Umbrella-Aktionen schließen",
   "Learn Umbrella": "Umbrella kennenlernen",
+  "Covering bad debt": "Ausfälle abdecken",
+  "Your stake backs one Aave Hub asset against bad debt from Avana's borrowing Spokes. When a liquidation leaves a deficit, the Avana Deficits Offset pays first, then what the borrower has left. Stake covers the eligible rest in that same liquidation.": "Dein Stake sichert einen Hub-Vermögenswert von Aave gegen Ausfälle aus den Kredit-Spokes von Avana ab. Hinterlässt eine Liquidierung ein Defizit, zahlt zuerst der Avana-Defizit-Offset, dann das, was dem Kreditnehmer bleibt. Den berechtigten Rest deckt der Stake in derselben Liquidierung.",
+  "Cooldown and unstake": "Cooldown und Unstake",
+  "Start a cooldown before you unstake: your stake keeps earning and can still be slashed while it runs. When it ends, unstake during the unstake window, or start a new cooldown if the window closes. Each reserve sets both periods, shown on this page.": "Starte einen Cooldown, bevor du unstakest: Dein Stake verdient weiter und kann währenddessen noch geslasht werden. Danach unstakest du im Unstake-Fenster oder startest einen neuen Cooldown, wenn das Fenster schließt. Jede Reserve legt beide Zeiträume fest; sie stehen auf dieser Seite.",
+  "Earning rewards": "Belohnungen verdienen",
+  "Staked supply keeps earning Aave's supply interest, and reward emissions come on top. Emissions rise as total stake nears the reserve's staking target and ease off above it, so the Reward APR changes with stake. Claim your rewards at any time.": "Gestakte Einlagen verdienen weiter die Einlagezinsen von Aave, und Belohnungsemissionen kommen hinzu. Die Emissionen steigen, wenn sich der gesamte Stake dem Staking-Ziel der Reserve nähert, und sinken darüber, daher ändert sich die Belohnungs-APR mit dem Stake. Fordere deine Belohnungen jederzeit ein.",
+  "When the offset and the borrower's leftover don't cover a deficit, the reserve's stake is slashed for the rest. Every staker in that reserve loses the same percentage, including stake in cooldown, and other reserves are not touched. Any deficit the stake cannot cover stays recorded on Aave's Hub.": "Decken der Offset und das, was dem Kreditnehmer bleibt, ein Defizit nicht, wird der Stake der Reserve für den Rest geslasht. Jeder Staker dieser Reserve verliert denselben Prozentsatz, auch Stake im Cooldown, und andere Reserven bleiben unberührt. Ein Defizit, das der Stake nicht decken kann, bleibt auf dem Hub von Aave verbucht.",
   "Stake in umbrella": "In Umbrella staken",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Staken, Belohnungen einfordern, Cooldown starten oder aus dem Umbrella-Sicherheitsmodul unstaken.",
@@ -1145,10 +1152,8 @@ const dict: TranslationDictionary = {
   "Market staked": "Im Markt gestakt",
   "Cooled stake": "Stake im Cooldown",
   "Start cooldown": "Cooldown starten",
-  "Hub + reserve coverage": "Hub- und Reserve-Absicherung",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "Die Absicherung gilt für eine bestimmte Hub-Reserve und deckt berechtigte Defizite aus jedem Spoke-Kredit dieser Reserve, einschließlich Kreditlinienabrufen.",
-  "Offset pays first": "Offset zahlt zuerst",
   "Independent underwriting": "Unabhängige Risikobewertung",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "Zielliquidität und Belohnungsemissionen berücksichtigen das Reservenrisiko, die Wirtschaftlichkeit, Opportunitätskosten sowie das von Absicherungsanbietern übernommene Slashing- und Lockup-Risiko.",
@@ -1173,7 +1178,6 @@ const dict: TranslationDictionary = {
   "Deficit Offset": "Defizit-Offset",
   "Desired amount of user-staked coverage for this asset.":
     "Gewünschte Menge nutzergestakter Absicherung für dieses Asset.",
-  "Dynamic rewards": "Dynamische Belohnungen",
   "Estimated annual staking yield paid to stakers of this asset.":
     "Geschätzte jährliche Staking-Rendite, die an Staker dieses Assets ausgezahlt wird.",
   "In cooldown": "Im Cooldown",
@@ -1776,12 +1780,6 @@ const dict: TranslationDictionary = {
   "Current reward emissions, weighted by the value of your stake. Rates can change.": "Aktuelle Belohnungsemissionen, gewichtet nach dem Wert deines Stakes. Raten können sich ändern.",
   "Your cooling stake continues to earn rewards and remains slashable.": "Dein Stake im Cooldown verdient weiter Belohnungen und bleibt slashbar.",
   "The amount the contracts currently allow you to withdraw during the open withdrawal window.": "Der Betrag, den die Verträge dir derzeit während des offenen Auszahlungsfensters zur Auszahlung erlauben.",
-  "Stake protects a configured Hub asset against eligible deficits from the approved borrowing Spokes.": "Stake schützt einen konfigurierten Hub-Vermögenswert vor berechtigten Defiziten aus den zugelassenen Kredit-Spokes.",
-  "The Avana Deficits Offset pays first. Umbrella stake absorbs eligible losses remaining above the offset.": "Der Avana Defizit-Offset zahlt zuerst. Umbrella-Stake trägt die verbleibenden berechtigten Verluste oberhalb des Offsets.",
-  "The configured target helps determine reward emissions. It does not gate borrowing or guarantee that a loss will be fully covered.": "Das konfigurierte Ziel bestimmt die Belohnungsemissionen mit. Es beschränkt die Kreditaufnahme nicht und garantiert nicht, dass ein Verlust vollständig gedeckt wird.",
-  "Reward APR changes with emissions and total stake. Claimable rewards are read directly from the reward controller.": "Die Belohnungs-APR ändert sich mit den Emissionen und dem gesamten Stake. Einforderbare Belohnungen werden direkt aus dem Reward-Controller gelesen.",
-  "Start cooldown before withdrawing. Stake continues to earn rewards and remains slashable during cooldown.": "Starte den Cooldown vor der Auszahlung. Der Stake verdient während des Cooldowns weiter Belohnungen und bleibt slashbar.",
-  "Withdraw during the configured window after cooldown finishes. Restart cooldown if the window expires.": "Zahle nach Ende des Cooldowns innerhalb des konfigurierten Fensters aus. Starte den Cooldown neu, wenn das Fenster abläuft.",
   "The Hub asset and eligible Spokes this stake protects.": "Der Hub-Vermögenswert und die berechtigten Spokes, die dieser Stake schützt.",
   "Your deposited assets, including any stake in cooldown.": "Deine eingezahlten Vermögenswerte, einschließlich Stake im Cooldown.",
   "Your stake in an active cooldown or withdrawal window. It remains slashable.": "Dein Stake in einem aktiven Cooldown oder Auszahlungsfenster. Er bleibt slashbar.",

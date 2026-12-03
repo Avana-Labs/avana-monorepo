@@ -7,6 +7,13 @@ const dict: TranslationDictionary = {
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI bu sunucuda henüz kurulmadı. Avana Destek ile iletişime geçin.",
   "Close umbrella actions": "Koruma işlemlerini kapat",
   "Learn Umbrella": "Koruma hakkında",
+  "Covering bad debt": "Batık borcu karşılama",
+  "Your stake backs one Aave Hub asset against bad debt from Avana's borrowing Spokes. When a liquidation leaves a deficit, the Avana Deficits Offset pays first, then what the borrower has left. Stake covers the eligible rest in that same liquidation.": "Stake'iniz, Avana'nın borçlanma Spoke'larından gelen batık borca karşı Aave Hub'ındaki bir varlığı korur. Bir tasfiye açık bıraktığında önce Avana açık ofseti öder, ardından borçlunun elinde kalan. Kalan uygun kısmı stake aynı tasfiyede karşılar.",
+  "Cooldown and unstake": "Cooldown ve unstake",
+  "Start a cooldown before you unstake: your stake keeps earning and can still be slashed while it runs. When it ends, unstake during the unstake window, or start a new cooldown if the window closes. Each reserve sets both periods, shown on this page.": "Unstake etmeden önce cooldown başlatın: cooldown sürerken stake'iniz kazanmaya devam eder ve yine de slash edilebilir. Bittiğinde geri çekme penceresinde unstake edin ya da pencere kapanırsa yeni bir cooldown başlatın. Her rezerv iki süreyi de belirler; bu sayfada gösterilir.",
+  "Earning rewards": "Ödül kazanma",
+  "Staked supply keeps earning Aave's supply interest, and reward emissions come on top. Emissions rise as total stake nears the reserve's staking target and ease off above it, so the Reward APR changes with stake. Claim your rewards at any time.": "Stake edilen arz, Aave'nin arz faizini kazanmaya devam eder ve ödül emisyonları bunun üstüne eklenir. Emisyonlar toplam stake rezervin staking hedefine yaklaştıkça artar ve hedefin üzerinde azalır, bu yüzden Ödül APR'si stake ile değişir. Ödüllerinizi istediğiniz zaman talep edin.",
+  "When the offset and the borrower's leftover don't cover a deficit, the reserve's stake is slashed for the rest. Every staker in that reserve loses the same percentage, including stake in cooldown, and other reserves are not touched. Any deficit the stake cannot cover stays recorded on Aave's Hub.": "Ofset ve borçlunun elinde kalan bir açığı karşılamazsa, rezervin stake'i kalan kısım için slash edilir. O rezervdeki her staker, cooldown'daki stake dahil aynı yüzdeyi kaybeder ve diğer rezervlere dokunulmaz. Stake'in karşılayamadığı açık, Aave'nin Hub'ında kayıtlı kalır.",
   "Stake in umbrella": "Koruma'da stake et",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Koruma güvenlik modülünde stake et, ödül al, cooldown başlat veya stake'i geri çek.",
@@ -1090,10 +1097,8 @@ const dict: TranslationDictionary = {
   "Market staked": "Piyasa stake'i",
   "Cooled stake": "Cooldown'daki stake",
   "Start cooldown": "Cooldown başlat",
-  "Hub + reserve coverage": "Hub + rezerv kapsamı",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "Kapsam belirli bir Hub rezervi için tanımlanır ve kredi hattı çekimleri dahil, bu rezervden borçlanan her uygun Spoke'un açıklarını kapsar.",
-  "Offset pays first": "Önce mahsup öder",
   "Independent underwriting": "Bağımsız risk değerlendirmesi",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "Hedef likidite ve ödül emisyonları rezerv riskini, ekonomiyi, fırsat maliyetini ve kapsam sağlayıcılarının kabul ettiği slash ve kilitlenme riskini yansıtır.",
@@ -1118,7 +1123,6 @@ const dict: TranslationDictionary = {
   "Deficit Offset": "Açık ofseti",
   "Desired amount of user-staked coverage for this asset.":
     "Bu varlık için hedeflenen kullanıcı stake teminatı miktarı.",
-  "Dynamic rewards": "Dinamik ödüller",
   "Estimated annual staking yield paid to stakers of this asset.":
     "Bu varlığın stake sahiplerine ödenen tahmini yıllık staking getirisi.",
   "In cooldown": "Cooldown'da",
@@ -1716,12 +1720,6 @@ const dict: TranslationDictionary = {
   "Current reward emissions, weighted by the value of your stake. Rates can change.": "Stake'inizin değerine göre ağırlıklandırılmış güncel ödül emisyonları. Oranlar değişebilir.",
   "Your cooling stake continues to earn rewards and remains slashable.": "Cooldown'daki stake'iniz ödül kazanmaya devam eder ve slash edilebilir kalır.",
   "The amount the contracts currently allow you to withdraw during the open withdrawal window.": "Açık çekim penceresi sırasında sözleşmelerin şu anda çekmenize izin verdiği tutar.",
-  "Stake protects a configured Hub asset against eligible deficits from the approved borrowing Spokes.": "Stake, yapılandırılmış bir Hub varlığını onaylı borçlanma Spoke'larından kaynaklanan uygun açıklara karşı korur.",
-  "The Avana Deficits Offset pays first. Umbrella stake absorbs eligible losses remaining above the offset.": "Avana Açık ofseti önce öder. Umbrella stake'i, ofsetin üzerinde kalan uygun zararları üstlenir.",
-  "The configured target helps determine reward emissions. It does not gate borrowing or guarantee that a loss will be fully covered.": "Yapılandırılmış hedef, ödül emisyonlarının belirlenmesine yardımcı olur. Borçlanmayı sınırlamaz veya bir zararın tamamen karşılanacağını garanti etmez.",
-  "Reward APR changes with emissions and total stake. Claimable rewards are read directly from the reward controller.": "Ödül APR'si emisyonlara ve toplam stake'e göre değişir. Talep edilebilir ödüller doğrudan ödül denetleyicisinden okunur.",
-  "Start cooldown before withdrawing. Stake continues to earn rewards and remains slashable during cooldown.": "Çekmeden önce cooldown başlatın. Stake, cooldown sırasında ödül kazanmaya devam eder ve slash edilebilir kalır.",
-  "Withdraw during the configured window after cooldown finishes. Restart cooldown if the window expires.": "Cooldown bittikten sonra yapılandırılmış pencere içinde çekin. Pencere sona ererse cooldown'u yeniden başlatın.",
   "The Hub asset and eligible Spokes this stake protects.": "Bu stake'in koruduğu Hub varlığı ve uygun Spoke'lar.",
   "Your deposited assets, including any stake in cooldown.": "Cooldown'daki stake'ler dahil, yatırdığınız varlıklar.",
   "Your stake in an active cooldown or withdrawal window. It remains slashable.": "Aktif bir cooldown'da veya çekim penceresindeki stake'iniz. Slash edilebilir kalır.",

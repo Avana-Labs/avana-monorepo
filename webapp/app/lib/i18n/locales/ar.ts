@@ -7,6 +7,13 @@ const dict: TranslationDictionary = {
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI غير مُعدّ على هذا الخادم بعد. تواصل مع دعم Avana.",
   "Close umbrella actions": "إغلاق إجراءات الحماية",
   "Learn Umbrella": "تعرّف على الحماية",
+  "Covering bad debt": "تغطية الديون المعدومة",
+  "Your stake backs one Aave Hub asset against bad debt from Avana's borrowing Spokes. When a liquidation leaves a deficit, the Avana Deficits Offset pays first, then what the borrower has left. Stake covers the eligible rest in that same liquidation.": "تحمي حصتك أصلًا واحدًا على Hub الخاص بـ Aave من الديون المعدومة الناتجة عن Spokes الاقتراض في Avana. عندما تترك التصفية عجزًا، تدفع إزاحة العجز من Avana أولًا، ثم ما تبقّى لدى المقترض. وتغطي الحصة الباقي المؤهل في التصفية نفسها.",
+  "Cooldown and unstake": "فترة الانتظار وفك الحصة",
+  "Start a cooldown before you unstake: your stake keeps earning and can still be slashed while it runs. When it ends, unstake during the unstake window, or start a new cooldown if the window closes. Each reserve sets both periods, shown on this page.": "ابدأ فترة الانتظار قبل فك حصتك: تواصل حصتك الكسب ويمكن اقتطاعها ما دامت جارية. عند انتهائها، فك حصتك خلال نافذة السحب، أو ابدأ فترة انتظار جديدة إذا أُغلقت النافذة. يحدد كل احتياطي المدتين، وتظهران في هذه الصفحة.",
+  "Earning rewards": "كسب المكافآت",
+  "Staked supply keeps earning Aave's supply interest, and reward emissions come on top. Emissions rise as total stake nears the reserve's staking target and ease off above it, so the Reward APR changes with stake. Claim your rewards at any time.": "يواصل الإيداع المرهون كسب فائدة الإيداع في Aave، وتُضاف إليها إصدارات المكافآت. ترتفع الإصدارات كلما اقترب إجمالي الحصص من هدف التخزين للاحتياطي وتتراجع فوقه، لذا يتغير معدل المكافآت السنوي مع الحصص. استلم مكافآتك في أي وقت.",
+  "When the offset and the borrower's leftover don't cover a deficit, the reserve's stake is slashed for the rest. Every staker in that reserve loses the same percentage, including stake in cooldown, and other reserves are not touched. Any deficit the stake cannot cover stays recorded on Aave's Hub.": "عندما لا تغطي الإزاحة وما تبقّى لدى المقترض العجزَ، تُقتطع حصة الاحتياطي لتغطية الباقي. يخسر كل صاحب حصة في ذلك الاحتياطي النسبة نفسها، بما في ذلك الحصة في فترة الانتظار، ولا تُمس الاحتياطيات الأخرى. ويبقى أي عجز لا تستطيع الحصة تغطيته مسجَّلًا على Hub الخاص بـ Aave.",
   "Stake in umbrella": "إيداع في الحماية",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "أودِع، استلم المكافآت، ابدأ الانتظار، أو اسحب من وحدة أمان الحماية.",
@@ -1071,10 +1078,8 @@ const dict: TranslationDictionary = {
   "Market staked": "إيداع السوق",
   "Cooled stake": "إيداع في التبريد",
   "Start cooldown": "بدء التبريد",
-  "Hub + reserve coverage": "تغطية Hub والاحتياطي",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "تُحدَّد التغطية لاحتياطي Hub معيّن وتغطي العجوزات المؤهلة من كل Spoke يقترض من ذلك الاحتياطي، بما في ذلك سحوبات خط الائتمان.",
-  "Offset pays first": "الإزاحة تدفع أولاً",
   "Independent underwriting": "تقييم مستقل للمخاطر",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "تعكس السيولة المستهدفة وانبعاثات المكافآت مخاطر الاحتياطي واقتصادياته وتكلفة الفرصة ومخاطر الاقتطاع والقفل التي يقبلها مقدمو التغطية.",
@@ -1099,7 +1104,6 @@ const dict: TranslationDictionary = {
   "Deficit Offset": "إزاحة العجز",
   "Desired amount of user-staked coverage for this asset.":
     "المقدار المطلوب من التغطية المُودعة من المستخدمين لهذا الأصل.",
-  "Dynamic rewards": "مكافآت ديناميكية",
   "Estimated annual staking yield paid to stakers of this asset.":
     "العائد السنوي التقديري للإيداع الذي يُدفع لمودعي هذا الأصل.",
   "In cooldown": "في فترة التبريد",
@@ -1684,12 +1688,6 @@ const dict: TranslationDictionary = {
   "Current reward emissions, weighted by the value of your stake. Rates can change.": "إصدارات المكافآت الحالية، مرجَّحة بقيمة حصتك. قد تتغير المعدلات.",
   "Your cooling stake continues to earn rewards and remains slashable.": "تستمر حصتك في فترة الانتظار في كسب المكافآت وتظل قابلة للاقتطاع.",
   "The amount the contracts currently allow you to withdraw during the open withdrawal window.": "المبلغ الذي تسمح لك العقود حاليًا بسحبه خلال نافذة السحب المفتوحة.",
-  "Stake protects a configured Hub asset against eligible deficits from the approved borrowing Spokes.": "تحمي الحصة أصل Hub مُعدًّا من حالات العجز المؤهلة الناتجة عن Spokes الاقتراض المعتمدة.",
-  "The Avana Deficits Offset pays first. Umbrella stake absorbs eligible losses remaining above the offset.": "تدفع Avana إزاحة العجز أولًا. تمتص حصة Umbrella الخسائر المؤهلة المتبقية فوق الإزاحة.",
-  "The configured target helps determine reward emissions. It does not gate borrowing or guarantee that a loss will be fully covered.": "يساعد الهدف المُعدّ في تحديد إصدارات المكافآت. لا يقيّد الاقتراض ولا يضمن تغطية الخسارة بالكامل.",
-  "Reward APR changes with emissions and total stake. Claimable rewards are read directly from the reward controller.": "يتغير APR المكافآت مع الإصدارات وإجمالي الحصص. تُقرأ المكافآت القابلة للمطالبة مباشرةً من وحدة التحكم بالمكافآت.",
-  "Start cooldown before withdrawing. Stake continues to earn rewards and remains slashable during cooldown.": "ابدأ فترة الانتظار قبل السحب. تستمر الحصة في كسب المكافآت وتظل قابلة للاقتطاع خلال فترة الانتظار.",
-  "Withdraw during the configured window after cooldown finishes. Restart cooldown if the window expires.": "اسحب خلال النافذة المُعدّة بعد انتهاء فترة الانتظار. أعد بدء فترة الانتظار إذا انتهت النافذة.",
   "The Hub asset and eligible Spokes this stake protects.": "أصل Hub وSpokes المؤهلة التي تحميها هذه الحصة.",
   "Your deposited assets, including any stake in cooldown.": "أصولك المودعة، بما في ذلك أي حصة في فترة الانتظار.",
   "Your stake in an active cooldown or withdrawal window. It remains slashable.": "حصتك في فترة انتظار نشطة أو نافذة سحب. تظل قابلة للاقتطاع.",

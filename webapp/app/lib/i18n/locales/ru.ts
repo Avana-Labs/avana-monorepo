@@ -7,6 +7,13 @@ const dict: TranslationDictionary = {
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI ещё не настроен на этом сервере. Обратитесь в поддержку Avana.",
   "Close umbrella actions": "Закрыть действия Защиты",
   "Learn Umbrella": "Узнать о Защите",
+  "Covering bad debt": "Покрытие безнадёжных долгов",
+  "Your stake backs one Aave Hub asset against bad debt from Avana's borrowing Spokes. When a liquidation leaves a deficit, the Avana Deficits Offset pays first, then what the borrower has left. Stake covers the eligible rest in that same liquidation.": "Ваш стейк защищает один актив Hub Aave от безнадёжных долгов из Spokes заимствования Avana. Когда ликвидация оставляет дефицит, сначала платит Офсет дефицита Avana, затем остаток средств заёмщика. Оставшуюся подходящую часть стейк покрывает в той же ликвидации.",
+  "Cooldown and unstake": "Кулдаун и анстейк",
+  "Start a cooldown before you unstake: your stake keeps earning and can still be slashed while it runs. When it ends, unstake during the unstake window, or start a new cooldown if the window closes. Each reserve sets both periods, shown on this page.": "Начните кулдаун перед анстейком: пока он идёт, ваш стейк продолжает приносить доход и всё ещё может попасть под слешинг. Когда он закончится, выведите стейк в окно вывода или начните новый кулдаун, если окно закроется. Каждый резерв задаёт оба периода, они показаны на этой странице.",
+  "Earning rewards": "Получение наград",
+  "Staked supply keeps earning Aave's supply interest, and reward emissions come on top. Emissions rise as total stake nears the reserve's staking target and ease off above it, so the Reward APR changes with stake. Claim your rewards at any time.": "Внесённые средства в стейкинге продолжают приносить проценты Aave, а эмиссия наград добавляется сверху. Эмиссия растёт по мере приближения общего стейка к цели стейкинга резерва и снижается выше неё, поэтому годовая ставка наград меняется вместе со стейком. Забирайте награды в любое время.",
+  "When the offset and the borrower's leftover don't cover a deficit, the reserve's stake is slashed for the rest. Every staker in that reserve loses the same percentage, including stake in cooldown, and other reserves are not touched. Any deficit the stake cannot cover stays recorded on Aave's Hub.": "Если офсета и остатка средств заёмщика не хватает на дефицит, стейк резерва попадает под слешинг на оставшуюся сумму. Каждый стейкер этого резерва теряет одинаковый процент, включая стейк в кулдауне, а другие резервы не затрагиваются. Дефицит, который стейк не может покрыть, остаётся записанным в Hub Aave.",
   "Stake in umbrella": "Стейкать в Защите",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Стейкайте, клеймите награды, запускайте кулдаун или анстейкайте из модуля безопасности Защиты.",
@@ -1101,10 +1108,8 @@ const dict: TranslationDictionary = {
   "Market staked": "Стейк рынка",
   "Cooled stake": "Стейк на кулдауне",
   "Start cooldown": "Начать кулдаун",
-  "Hub + reserve coverage": "Покрытие Hub + резерва",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "Покрытие определяется для конкретного резерва Hub и включает допустимые дефициты от каждого Spoke, занимающего этот резерв, включая выборки по кредитной линии.",
-  "Offset pays first": "Офсет платит первым",
   "Independent underwriting": "Независимая оценка риска",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "Целевая ликвидность и эмиссия наград отражают риск резерва, экономику, альтернативную стоимость, а также риски слешинга и блокировки, принимаемые поставщиками покрытия.",
@@ -1129,7 +1134,6 @@ const dict: TranslationDictionary = {
   "Deficit Offset": "Офсет дефицита",
   "Desired amount of user-staked coverage for this asset.":
     "Желаемая сумма застейканного пользователями покрытия для этого актива.",
-  "Dynamic rewards": "Динамические награды",
   "Estimated annual staking yield paid to stakers of this asset.":
     "Ориентировочная годовая доходность стейкинга, выплачиваемая стейкерам этого актива.",
   "In cooldown": "На кулдауне",
@@ -1723,12 +1727,6 @@ const dict: TranslationDictionary = {
   "Current reward emissions, weighted by the value of your stake. Rates can change.": "Текущая эмиссия наград, взвешенная по стоимости вашего стейка. Ставки могут меняться.",
   "Your cooling stake continues to earn rewards and remains slashable.": "Ваш стейк на кулдауне продолжает приносить награды и остаётся под риском слешинга.",
   "The amount the contracts currently allow you to withdraw during the open withdrawal window.": "Сумма, которую контракты сейчас позволяют вам вывести в открытом окне вывода.",
-  "Stake protects a configured Hub asset against eligible deficits from the approved borrowing Spokes.": "Стейк защищает настроенный актив Hub от подходящих дефицитов, возникающих в одобренных Spokes заимствования.",
-  "The Avana Deficits Offset pays first. Umbrella stake absorbs eligible losses remaining above the offset.": "Avana Офсет дефицита выплачивает первым. Стейк Umbrella поглощает подходящие убытки, оставшиеся сверх офсета.",
-  "The configured target helps determine reward emissions. It does not gate borrowing or guarantee that a loss will be fully covered.": "Настроенная цель помогает определять эмиссию наград. Она не ограничивает заимствования и не гарантирует, что убыток будет покрыт полностью.",
-  "Reward APR changes with emissions and total stake. Claimable rewards are read directly from the reward controller.": "APR наград меняется в зависимости от эмиссии и общего стейка. Доступные для получения награды считываются напрямую из контроллера наград.",
-  "Start cooldown before withdrawing. Stake continues to earn rewards and remains slashable during cooldown.": "Начните кулдаун перед выводом. Во время кулдауна стейк продолжает приносить награды и остаётся под риском слешинга.",
-  "Withdraw during the configured window after cooldown finishes. Restart cooldown if the window expires.": "Выводите средства в настроенное окно после завершения кулдауна. Если окно истечёт, начните кулдаун заново.",
   "The Hub asset and eligible Spokes this stake protects.": "Актив Hub и подходящие Spokes, которые защищает этот стейк.",
   "Your deposited assets, including any stake in cooldown.": "Ваши внесённые активы, включая стейк на кулдауне.",
   "Your stake in an active cooldown or withdrawal window. It remains slashable.": "Ваш стейк в активном кулдауне или окне вывода. Он остаётся под риском слешинга.",

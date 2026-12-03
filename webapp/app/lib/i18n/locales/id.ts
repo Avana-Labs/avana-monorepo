@@ -7,6 +7,13 @@ const dict: TranslationDictionary = {
   "Ask AI is not set up on this server yet. Contact Avana Support.": "Ask AI belum disiapkan di server ini. Hubungi Dukungan Avana.",
   "Close umbrella actions": "Tutup tindakan Proteksi",
   "Learn Umbrella": "Pelajari Proteksi",
+  "Covering bad debt": "Menutup utang macet",
+  "Your stake backs one Aave Hub asset against bad debt from Avana's borrowing Spokes. When a liquidation leaves a deficit, the Avana Deficits Offset pays first, then what the borrower has left. Stake covers the eligible rest in that same liquidation.": "Stake Anda melindungi satu aset Hub Aave dari utang macet yang berasal dari Spoke peminjaman Avana. Saat likuidasi meninggalkan defisit, Offset Defisit Avana membayar lebih dulu, lalu sisa milik peminjam. Stake menutup sisa yang memenuhi syarat dalam likuidasi yang sama.",
+  "Cooldown and unstake": "Cooldown dan unstake",
+  "Start a cooldown before you unstake: your stake keeps earning and can still be slashed while it runs. When it ends, unstake during the unstake window, or start a new cooldown if the window closes. Each reserve sets both periods, shown on this page.": "Mulai cooldown sebelum unstake: stake Anda tetap menghasilkan dan masih dapat di-slash selama cooldown berjalan. Setelah selesai, unstake selama jendela unstake, atau mulai cooldown baru jika jendela tertutup. Setiap cadangan menetapkan kedua periode itu, yang ditampilkan di halaman ini.",
+  "Earning rewards": "Mendapatkan hadiah",
+  "Staked supply keeps earning Aave's supply interest, and reward emissions come on top. Emissions rise as total stake nears the reserve's staking target and ease off above it, so the Reward APR changes with stake. Claim your rewards at any time.": "Suplai yang di-stake tetap menghasilkan bunga suplai Aave, dan emisi hadiah menjadi tambahannya. Emisi naik saat total stake mendekati target staking cadangan dan menurun di atasnya, sehingga APR hadiah berubah sesuai stake. Klaim hadiah Anda kapan saja.",
+  "When the offset and the borrower's leftover don't cover a deficit, the reserve's stake is slashed for the rest. Every staker in that reserve loses the same percentage, including stake in cooldown, and other reserves are not touched. Any deficit the stake cannot cover stays recorded on Aave's Hub.": "Jika offset dan sisa milik peminjam tidak menutup defisit, stake cadangan di-slash untuk sisanya. Setiap staker di cadangan itu kehilangan persentase yang sama, termasuk stake dalam cooldown, dan cadangan lain tidak tersentuh. Defisit yang tidak dapat ditutup stake tetap tercatat di Hub Aave.",
   "Stake in umbrella": "Stake di Proteksi",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "Stake, klaim reward, mulai cooldown, atau unstake dari modul keamanan Proteksi.",
@@ -1097,10 +1104,8 @@ const dict: TranslationDictionary = {
   "Market staked": "Stake pasar",
   "Cooled stake": "Stake dalam cooldown",
   "Start cooldown": "Mulai cooldown",
-  "Hub + reserve coverage": "Perlindungan Hub + reserve",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "Perlindungan ditetapkan untuk reserve Hub tertentu dan mencakup defisit yang memenuhi syarat dari setiap Spoke yang meminjam reserve tersebut, termasuk penarikan credit line.",
-  "Offset pays first": "Offset membayar lebih dulu",
   "Independent underwriting": "Underwriting independen",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "Likuiditas target dan emisi imbalan mencerminkan risiko reserve, ekonomi, biaya peluang, serta risiko slashing dan lockup yang diterima penyedia perlindungan.",
@@ -1125,7 +1130,6 @@ const dict: TranslationDictionary = {
   "Deficit Offset": "Offset Defisit",
   "Desired amount of user-staked coverage for this asset.":
     "Jumlah cakupan yang di-stake pengguna yang diinginkan untuk aset ini.",
-  "Dynamic rewards": "Reward dinamis",
   "Estimated annual staking yield paid to stakers of this asset.":
     "Estimasi imbal hasil staking tahunan yang dibayarkan kepada staker aset ini.",
   "In cooldown": "Sedang cooldown",
@@ -1718,12 +1722,6 @@ const dict: TranslationDictionary = {
   "Current reward emissions, weighted by the value of your stake. Rates can change.": "Emisi hadiah saat ini, dibobot berdasarkan nilai stake Anda. Tingkat dapat berubah.",
   "Your cooling stake continues to earn rewards and remains slashable.": "Stake Anda yang sedang cooldown tetap menghasilkan hadiah dan tetap dapat di-slash.",
   "The amount the contracts currently allow you to withdraw during the open withdrawal window.": "Jumlah yang saat ini diizinkan kontrak untuk Anda tarik selama jendela penarikan terbuka.",
-  "Stake protects a configured Hub asset against eligible deficits from the approved borrowing Spokes.": "Stake melindungi aset Hub yang dikonfigurasi dari defisit yang memenuhi syarat dari Spoke peminjaman yang disetujui.",
-  "The Avana Deficits Offset pays first. Umbrella stake absorbs eligible losses remaining above the offset.": "Avana Offset Defisit membayar lebih dulu. Stake Umbrella menyerap kerugian yang memenuhi syarat yang tersisa di atas offset.",
-  "The configured target helps determine reward emissions. It does not gate borrowing or guarantee that a loss will be fully covered.": "Target yang dikonfigurasi membantu menentukan emisi hadiah. Target ini tidak membatasi peminjaman atau menjamin bahwa kerugian akan ditanggung sepenuhnya.",
-  "Reward APR changes with emissions and total stake. Claimable rewards are read directly from the reward controller.": "APR hadiah berubah sesuai emisi dan total stake. Hadiah yang dapat diklaim dibaca langsung dari pengendali hadiah.",
-  "Start cooldown before withdrawing. Stake continues to earn rewards and remains slashable during cooldown.": "Mulai cooldown sebelum menarik. Stake tetap menghasilkan hadiah dan tetap dapat di-slash selama cooldown.",
-  "Withdraw during the configured window after cooldown finishes. Restart cooldown if the window expires.": "Tarik selama jendela yang dikonfigurasi setelah cooldown selesai. Mulai ulang cooldown jika jendela berakhir.",
   "The Hub asset and eligible Spokes this stake protects.": "Aset Hub dan Spoke yang memenuhi syarat yang dilindungi stake ini.",
   "Your deposited assets, including any stake in cooldown.": "Aset yang Anda setorkan, termasuk stake yang sedang cooldown.",
   "Your stake in an active cooldown or withdrawal window. It remains slashable.": "Stake Anda dalam cooldown aktif atau jendela penarikan. Stake ini tetap dapat di-slash.",

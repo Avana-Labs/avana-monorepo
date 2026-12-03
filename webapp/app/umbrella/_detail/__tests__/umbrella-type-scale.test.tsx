@@ -235,7 +235,7 @@ describe("Umbrella's type scale", () => {
     for (const title of screen.getAllByRole("heading", { level: 3 })) {
       expect(classes(title)).toEqual(expect.arrayContaining(["text-[14px]", "font-medium"]))
     }
-    expect(classes(screen.getByText(/Umbrella stake absorbs eligible losses/))).toContain("text-[13px]")
+    expect(classes(screen.getByText(/Every staker in that reserve loses the same percentage/))).toContain("text-[13px]")
   })
 
   it("puts the supplied-but-not-staked row and its buttons on the scale", () => {

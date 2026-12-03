@@ -7,6 +7,13 @@ const dict: TranslationDictionary = {
   "Ask AI is not set up on this server yet. Contact Avana Support.": "このサーバーでは Ask AI がまだ設定されていません。Avana サポートにお問い合わせください。",
   "Close umbrella actions": "アンブレラのアクションを閉じる",
   "Learn Umbrella": "アンブレラについて学ぶ",
+  "Covering bad debt": "不良債務のカバー",
+  "Your stake backs one Aave Hub asset against bad debt from Avana's borrowing Spokes. When a liquidation leaves a deficit, the Avana Deficits Offset pays first, then what the borrower has left. Stake covers the eligible rest in that same liquidation.": "あなたのステークは、Avana の借入 Spoke から生じる不良債務から Aave の Hub 資産をひとつ守ります。清算で不足額が残ると、まず Avana 不足額オフセットが支払い、次に借り手の残りが充てられます。対象となる残りは、同じ清算の中でステークがカバーします。",
+  "Cooldown and unstake": "クールダウンと解除",
+  "Start a cooldown before you unstake: your stake keeps earning and can still be slashed while it runs. When it ends, unstake during the unstake window, or start a new cooldown if the window closes. Each reserve sets both periods, shown on this page.": "解除する前にクールダウンを開始してください。その間もステークは収益を得続け、スラッシングの対象のままです。終了後はアンステークウィンドウ内に解除でき、ウィンドウが閉じた場合は新しいクールダウンを開始します。どちらの期間もリザーブごとに設定され、このページに表示されます。",
+  "Earning rewards": "報酬を得る",
+  "Staked supply keeps earning Aave's supply interest, and reward emissions come on top. Emissions rise as total stake nears the reserve's staking target and ease off above it, so the Reward APR changes with stake. Claim your rewards at any time.": "ステークした供給は Aave の供給利息を得続け、その上に報酬エミッションが加わります。エミッションは総ステークがリザーブのステーキング目標に近づくにつれて増え、目標を超えると減るため、報酬 APR はステークに応じて変わります。報酬はいつでも受け取れます。",
+  "When the offset and the borrower's leftover don't cover a deficit, the reserve's stake is slashed for the rest. Every staker in that reserve loses the same percentage, including stake in cooldown, and other reserves are not touched. Any deficit the stake cannot cover stays recorded on Aave's Hub.": "オフセットと借り手の残りで不足額をカバーできない場合、残りの分だけリザーブのステークがスラッシングされます。そのリザーブのステーカーは、クールダウン中のステークも含めて全員が同じ割合を失い、他のリザーブには影響しません。ステークでカバーできない不足額は Aave の Hub に記録されたままです。",
   "Stake in umbrella": "アンブレラにステーク",
   "Stake, claim rewards, start cooldown, or unstake from the umbrella safety module.":
     "アンブレラセーフティモジュールでステーク、報酬の請求、クールダウン開始、アンステークを行えます。",
@@ -1136,10 +1143,8 @@ const dict: TranslationDictionary = {
   "Market staked": "市場ステーク額",
   "Cooled stake": "クールダウン中のステーク",
   "Start cooldown": "クールダウンを開始",
-  "Hub + reserve coverage": "Hub + リザーブのカバレッジ",
   "Coverage is defined for a specific Hub reserve and covers eligible deficits from every Spoke borrowing that reserve, including credit-line draws.":
     "カバレッジは特定のHubリザーブごとに定義され、そのリザーブを借り入れる各Spokeの対象不足額（クレジットラインからの引き出しを含む）をカバーします。",
-  "Offset pays first": "オフセットが最初に負担",
   "Independent underwriting": "独立した引受評価",
   "Target liquidity and reward emissions reflect reserve risk, economics, opportunity cost, and the slashing and lockup risk accepted by coverage providers.":
     "目標流動性と報酬配分は、リザーブのリスク、経済性、機会費用、そしてカバレッジ提供者が受け入れるスラッシングとロックアップのリスクを反映します。",
@@ -1164,7 +1169,6 @@ const dict: TranslationDictionary = {
   "Deficit Offset": "不足額オフセット",
   "Desired amount of user-staked coverage for this asset.":
     "このアセットに対する、ユーザーがステークするカバレッジの目標額。",
-  "Dynamic rewards": "ダイナミック報酬",
   "Estimated annual staking yield paid to stakers of this asset.":
     "このアセットのステーカーに支払われる年間ステーキング利回りの推定値。",
   "In cooldown": "クールダウン中",
@@ -1743,12 +1747,6 @@ const dict: TranslationDictionary = {
   "Current reward emissions, weighted by the value of your stake. Rates can change.": "あなたのステークの価値で加重した現在の報酬エミッション。レートは変動する可能性があります。",
   "Your cooling stake continues to earn rewards and remains slashable.": "クールダウン中のステークは引き続き報酬を獲得し、スラッシング対象のままです。",
   "The amount the contracts currently allow you to withdraw during the open withdrawal window.": "開いている引き出しウィンドウ中に、コントラクトが現在引き出しを許可している金額。",
-  "Stake protects a configured Hub asset against eligible deficits from the approved borrowing Spokes.": "ステークは、承認済みの借入 Spoke から生じる対象の不足額から、設定された Hub 資産を保護します。",
-  "The Avana Deficits Offset pays first. Umbrella stake absorbs eligible losses remaining above the offset.": "Avana 不足額オフセットが最初に支払います。Umbrella ステークは、オフセットを超えて残る対象損失を吸収します。",
-  "The configured target helps determine reward emissions. It does not gate borrowing or guarantee that a loss will be fully covered.": "設定されたターゲットは報酬エミッションの決定に役立ちます。借入を制限したり、損失が全額カバーされることを保証したりするものではありません。",
-  "Reward APR changes with emissions and total stake. Claimable rewards are read directly from the reward controller.": "報酬 APR はエミッションと総ステークに応じて変動します。請求可能な報酬は報酬コントローラーから直接読み取られます。",
-  "Start cooldown before withdrawing. Stake continues to earn rewards and remains slashable during cooldown.": "引き出す前にクールダウンを開始してください。クールダウン中もステークは報酬を獲得し続け、スラッシング対象のままです。",
-  "Withdraw during the configured window after cooldown finishes. Restart cooldown if the window expires.": "クールダウン終了後、設定されたウィンドウ内に引き出してください。ウィンドウが期限切れになった場合は、クールダウンを再開してください。",
   "The Hub asset and eligible Spokes this stake protects.": "このステークが保護する Hub 資産と対象 Spoke。",
   "Your deposited assets, including any stake in cooldown.": "預け入れた資産（クールダウン中のステークを含む）。",
   "Your stake in an active cooldown or withdrawal window. It remains slashable.": "進行中のクールダウンまたは引き出しウィンドウにあるあなたのステーク。スラッシング対象のままです。",
