@@ -82,6 +82,12 @@ describe("cashflow", () => {
     expect(c.executionCosts).toEqual({ swapFees: ["3", "0"], gasWei: "900" });
   });
 
+  // AN-10: right after a loop the live debt is read before its borrow reaches the finalized ledger.
+  it("reports the interest as unknown, not the whole debt, while the ledger has no borrow yet", () => {
+    const c = loopCashflow({ ...ledger, debt: [] }, { debts: [{ reserveId: "2", debt: (8_654n * USDC).toString() }] }, () => pct(5).toString());
+    expect(c.borrowInterest[0]).toMatchObject({ reserveId: "2", currentDebt: "8654000000", accrued: null });
+  });
+
   it("reports no accrued interest after a deficit and no projection without a rate", () => {
     const c = loopCashflow({ ...ledger, deficitReported: true }, {}, () => null);
     expect(c.borrowInterest).toEqual([{ reserveId: "2", currentDebt: "0", accrued: null, projectedPerYear: null, projectedApyPct: null }]);
