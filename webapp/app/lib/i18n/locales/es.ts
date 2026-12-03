@@ -2564,6 +2564,7 @@ const dict: TranslationDictionary = {
     "Este mercado Loop toma prestado {debt} contra liquidez {pair} en {venue} y lo añade a la misma posición en una sola transacción, repitiendo hasta el apalancamiento máximo del mercado. Gana las comisiones de swap del pool sobre la posición mayor, menos la tasa de préstamo de {debt}. Los riesgos clave son la liquidación cuando el valor de la posición se acerca a su deuda, y el rango de precios, fuera del cual la posición deja de ganar comisiones. El oráculo LP de Avana valora la posición a partir de los feeds de ambos tokens, y puedes deshacerla en cualquier momento.",
   "Contract": "Contrato",
   "Risk manager": "Gestor de riesgo",
+  "{amount} deposits": "{amount} en depósitos",
 }
 
 export default dict

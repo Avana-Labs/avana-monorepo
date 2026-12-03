@@ -2462,6 +2462,7 @@ const dict: TranslationDictionary = {
     "Pasar Loop ini meminjam {debt} dengan jaminan likuiditas {pair} di {venue} dan menambahkannya ke posisi yang sama dalam satu transaksi, berulang hingga leverage maksimum pasar. Pasar ini mendapat biaya swap pool atas posisi yang lebih besar, dikurangi suku pinjaman {debt}. Risiko utamanya adalah likuidasi saat nilai posisi mendekati utangnya, dan rentang harga, di luar itu posisi berhenti mendapat biaya. Oracle LP Avana menghargai posisi dari feed kedua token, dan Anda dapat menutupnya kapan saja.",
   "Contract": "Kontrak",
   "Risk manager": "Pengelola risiko",
+  "{amount} deposits": "{amount} simpanan",
 }
 
 export default dict

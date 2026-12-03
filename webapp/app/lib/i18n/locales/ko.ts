@@ -2423,6 +2423,7 @@ const dict: TranslationDictionary = {
     "이 Loop 마켓은 {venue}의 {pair} 유동성을 담보로 {debt}을 빌려 한 번의 트랜잭션으로 같은 포지션에 더하고, 마켓의 최대 레버리지까지 반복합니다. 커진 포지션에서 풀의 스왑 수수료를 받고 {debt} 차입 금리를 뺍니다. 주요 위험은 포지션 가치가 부채에 가까워질 때의 청산과, 그 밖에서는 포지션이 수수료를 받지 못하는 가격 범위입니다. Avana의 LP 오라클은 두 토큰 피드로 포지션의 가격을 정하며, 언제든 포지션을 해제할 수 있습니다.",
   "Contract": "컨트랙트",
   "Risk manager": "리스크 매니저",
+  "{amount} deposits": "예치 {amount}",
 }
 
 export default dict

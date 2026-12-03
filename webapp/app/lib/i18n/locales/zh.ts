@@ -2472,6 +2472,7 @@ const dict: TranslationDictionary = {
     "该 Loop 市场以 {venue} 上的 {pair} 流动性为抵押借入 {debt}，并在一笔交易中加入同一头寸，重复直至市场的最大杠杆。它在更大的头寸上赚取资金池的兑换手续费，减去 {debt} 的借款利率。主要风险是头寸价值接近其债务时的清算，以及价格区间：超出区间后头寸停止赚取手续费。Avana 的 LP 预言机根据两个代币的喂价为头寸定价，你可以随时平仓。",
   "Contract": "合约",
   "Risk manager": "风险管理器",
+  "{amount} deposits": "存款 {amount}",
 }
 
 export default dict

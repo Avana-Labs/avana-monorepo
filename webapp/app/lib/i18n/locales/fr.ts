@@ -2518,6 +2518,7 @@ const dict: TranslationDictionary = {
     "Ce marché Loop emprunte {debt} contre de la liquidité {pair} sur {venue} et l'ajoute à la même position en une transaction, en répétant jusqu'à l'effet de levier maximal du marché. Il gagne les frais de swap du pool sur la position agrandie, moins le taux d'emprunt de {debt}. Les risques clés sont la liquidation quand la valeur de la position approche sa dette, et la plage de prix, hors de laquelle la position cesse de gagner des frais. L'oracle LP d'Avana valorise la position à partir des flux des deux jetons, et vous pouvez la dénouer à tout moment.",
   "Contract": "Contrat",
   "Risk manager": "Gestionnaire de risque",
+  "{amount} deposits": "{amount} de dépôts",
 }
 
 export default dict

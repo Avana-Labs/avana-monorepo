@@ -2520,6 +2520,7 @@ const dict: TranslationDictionary = {
     "Dieser Loop-Markt leiht {debt} gegen {pair}-Liquidität auf {venue} und fügt es in einer Transaktion derselben Position hinzu, wiederholt bis zum maximalen Hebel des Markts. Er verdient die Swap-Gebühren des Pools auf der größeren Position, abzüglich des Kreditzinses für {debt}. Die Hauptrisiken sind die Liquidation, wenn der Wert der Position sich ihrer Schuld nähert, und die Preisspanne, außerhalb derer die Position keine Gebühren mehr verdient. Avanas LP-Oracle bepreist die Position aus beiden Token-Feeds, und du kannst sie jederzeit auflösen.",
   "Contract": "Vertrag",
   "Risk manager": "Risikomanager",
+  "{amount} deposits": "{amount} Einlagen",
 }
 
 export default dict

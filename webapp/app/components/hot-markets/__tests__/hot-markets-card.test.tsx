@@ -179,8 +179,8 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
       "price",
       "price",
     ])
-    expect(captions[0]?.textContent).toMatch(/^\$3(\.0+)?M TVL$/)
-    expect(captions[1]?.textContent).toMatch(/^\$2\.50?M TVL$/)
+    expect(captions[0]?.textContent).toMatch(/^\$3(\.0+)?M deposits$/)
+    expect(captions[1]?.textContent).toMatch(/^\$2\.50?M deposits$/)
     expect(captions[3]?.textContent).toMatch(/^\$3,000(\.00)?$/)
   })
 
