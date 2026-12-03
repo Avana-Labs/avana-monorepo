@@ -443,7 +443,7 @@ function FeedCard({ oracle, nowMs, loading }: { oracle: OracleConfiguration; now
         ))}
       </div>
 
-      <p className="mt-3 text-[13px] leading-5 text-muted-foreground">{t(oracle.kind === "lp" ? EXPLAIN.lp : EXPLAIN.asset)}</p>
+      <p className="mt-3 text-[13px] leading-5 text-muted-foreground">{t(EXPLAIN[oracle.kind])}</p>
       <div className={cn(LIST_CAPTION_CLASS, "mt-1.5 flex min-h-4 items-center")} suppressHydrationWarning data-testid="oracle-footer">
         {loading ? bar : footer}
       </div>
