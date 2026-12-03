@@ -35,7 +35,7 @@ describe("ActionSelectStage empty state access", () => {
         <ActionSelectStage items={[]} onSelect={() => {}} emptyTitle="No assets in your wallet" />
       </TransactAccessContext.Provider>,
     )
-    expect(screen.getByRole("link", { name: "Enter the testnet" })).toHaveAttribute("href", "/dashboard")
+    expect(screen.getByRole("link", { name: "Enter the testnet" })).toHaveAttribute("href", "/portfolio")
   })
 
   it("shows no CTA to a signed-in wallet", () => {

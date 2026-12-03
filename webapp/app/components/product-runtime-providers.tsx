@@ -22,9 +22,9 @@ const PRODUCT_RUNTIME_ROUTES = [
   "/lend",
   "/loop",
   "/swap",
+  "/portfolio",
+  // The old Portfolio address, rewritten to /portfolio (next.config.mjs): the page keeps this pathname.
   "/dashboard",
-  // The redesigned Portfolio under review beside /dashboard; it reads the same sessions.
-  "/portfolio-2",
   "/rewards",
   "/ask",
   "/transactions",

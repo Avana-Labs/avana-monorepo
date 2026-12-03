@@ -16,8 +16,8 @@ import { captureException, openBugReportForm, type BugReportLabels } from "@/app
  */
 export function RouteErrorFallback({
   onRetry,
-  homeHref = "/dashboard",
-  homeLabel = "Back to dashboard",
+  homeHref = "/portfolio",
+  homeLabel = "Back to portfolio",
   title = "Something went wrong",
   message,
   error,

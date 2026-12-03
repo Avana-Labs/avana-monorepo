@@ -126,7 +126,7 @@ export function isSandboxMode(id: NetworkModeId): boolean {
 
 /**
  * Market detail and action routes name a market of one deployment, and a receipt names a transaction on one
- * network: a switch from one of these leaves the page (a market for its product's list, a receipt for the Dashboard).
+ * network: a switch from one of these leaves the page (a market for its product's list, a receipt for the Portfolio).
  */
 const MODE_SCOPED_ROUTES = [
   "/actions/",
@@ -137,11 +137,11 @@ const MODE_SCOPED_ROUTES = [
   "/transactions/",
 ]
 
-/** Where a switch to `target` leaves the user: the current page when it exists in that mode, else the Dashboard. */
+/** Where a switch to `target` leaves the user: the current page when it exists in that mode, else the Portfolio. */
 export function networkSwitchDestination(pathname: string, target: NetworkModeId): string {
-  if (pathname.startsWith("/sandbox/")) return target === "sandbox" ? pathname : "/dashboard"
+  if (pathname.startsWith("/sandbox/")) return target === "sandbox" ? pathname : "/portfolio"
   if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
   // A market of one deployment opens its product's list in the new mode, so the user stays where they were.
   const product = pathname.match(/^\/(?:actions\/)?(lend|borrow|loop|umbrella|swap)\b/)?.[1]
-  return product ? `/${product}` : "/dashboard"
+  return product ? `/${product}` : "/portfolio"
 }

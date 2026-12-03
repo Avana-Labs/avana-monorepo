@@ -57,7 +57,7 @@ const READ_ENDPOINTS = [
   "/", // home / market overview shell
   "/borrow", // market list read path
   "/lend", // supply market read path
-  "/dashboard", // portfolio/balance read path
+  "/portfolio", // portfolio/balance read path
 ]
 
 // --- Custom metrics ----------------------------------------------------------------

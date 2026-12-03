@@ -66,7 +66,7 @@ describe("the redeem page", () => {
 
   it("goes configure → review → receipt and redeems one step of points", async () => {
     const user = userEvent.setup()
-    render(<RewardsActionPageClient closeHref="/dashboard?tab=wallet" />)
+    render(<RewardsActionPageClient closeHref="/portfolio?tab=wallet" />)
     expect(screen.getAllByText("2 bps off").length).toBeGreaterThan(0)
     await user.click(screen.getByTestId("action-footer-primary"))
 

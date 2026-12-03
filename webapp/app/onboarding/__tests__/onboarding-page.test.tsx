@@ -129,10 +129,10 @@ describe("a signed-in wallet on /onboarding", () => {
     expect(screen.getByTestId("testnet-welcome-skeleton")).toBeInTheDocument()
   })
 
-  it("sends a wallet that had already entered to its Dashboard, without showing the card", () => {
+  it("sends a wallet that had already entered to its Portfolio, without showing the card", () => {
     state.gate = { onboardingStep: "done", economy: {} }
     render(<OnboardingPageConnected wallet="0xabc" />)
-    expect(router.replace).toHaveBeenCalledWith("/dashboard")
+    expect(router.replace).toHaveBeenCalledWith("/portfolio")
     expect(screen.queryByTestId("onboarding-flow")).toBeNull()
   })
 

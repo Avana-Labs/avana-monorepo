@@ -38,9 +38,9 @@ describe("Sandbox starter wallet", () => {
   })
 
   // A fresh tab opened on these pages loads the wallet's Sandbox sessions, so its Activity is there at once.
-  it("loads the wallet's sessions on /portfolio-2 and /rewards", () => {
-    expect(resolveProductRuntimeScope("/portfolio-2")).toMatchObject({ walletSession: true, rewards: true })
-    expect(resolveProductRuntimeScope("/portfolio-2")).toEqual(resolveProductRuntimeScope("/dashboard"))
+  it("loads the wallet's sessions on /portfolio (also at its old address /dashboard) and /rewards", () => {
+    expect(resolveProductRuntimeScope("/portfolio")).toMatchObject({ walletSession: true, rewards: true })
+    expect(resolveProductRuntimeScope("/dashboard")).toEqual(resolveProductRuntimeScope("/portfolio"))
     expect(resolveProductRuntimeScope("/rewards")).toMatchObject({ walletSession: true, rewards: true })
   })
 

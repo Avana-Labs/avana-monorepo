@@ -37,8 +37,8 @@ export default function SyntheticTransactionError({ error, reset }: { error: Err
         >
           {t("Try again")}
         </button>
-        <Link href="/dashboard" className={secondaryCtaClass({ size: "compact", className: "w-full sm:flex-1" })}>
-          {t("Back to dashboard")}
+        <Link href="/portfolio" className={secondaryCtaClass({ size: "compact", className: "w-full sm:flex-1" })}>
+          {t("Back to portfolio")}
         </Link>
       </div>
     </main>

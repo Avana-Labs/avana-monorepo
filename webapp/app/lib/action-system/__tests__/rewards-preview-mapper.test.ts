@@ -10,7 +10,7 @@ describe("the redeem action", () => {
     expect(isValidAction("rewards", "deposit")).toBe(false)
     expect(getActionDescriptor("rewards", "claim")).toMatchObject({ title: "Redeem points", primaryVerb: "Redeem" })
     expect(resolveActionCloseHref("rewards")).toBe("/rewards")
-    expect(resolveActionCloseHref("rewards", "/dashboard?tab=wallet")).toBe("/dashboard?tab=wallet")
+    expect(resolveActionCloseHref("rewards", "/portfolio?tab=wallet")).toBe("/portfolio?tab=wallet")
   })
 
   it("previews the points spent, the discount, when it ends and the points left", () => {

@@ -73,7 +73,7 @@ describe.each([false, true])("navigation prefetch with signed-in=%s", (isSignedI
   it.each(["desktop", "mobile"])("warms full product routes only for signed-in %s users", (surface) => {
     session.isSignedIn = isSignedIn
     const { container } = render(surface === "desktop" ? <Header /> : <MobileMenu initialOpen />)
-    for (const href of ["/borrow", "/lend", "/dashboard"]) {
+    for (const href of ["/borrow", "/lend", "/portfolio"]) {
       const links = container.querySelectorAll(`a[href="${href}"]`)
       expect(links.length).toBeGreaterThan(0)
       for (const link of links) {

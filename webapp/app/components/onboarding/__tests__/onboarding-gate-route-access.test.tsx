@@ -59,7 +59,7 @@ describe("OnboardingGate for guests", () => {
     },
   )
 
-  it.each(["/dashboard"])("shows the onboarding flow on %s", (pathname) => {
+  it.each(["/portfolio", "/dashboard"])("shows the onboarding flow on %s", (pathname) => {
     state.pathname = pathname
     render(<OnboardingGate>{page}</OnboardingGate>)
     expect(screen.getByTestId("guest-onboarding")).toBeTruthy()
@@ -84,9 +84,9 @@ describe("SignedInOnboardingGate for a wallet still onboarding", () => {
     expect(screen.queryByTestId("wallet-onboarding")).toBeNull()
   })
 
-  it("shows the onboarding flow instead of the dashboard", () => {
+  it("shows the onboarding flow instead of the Portfolio", () => {
     notDone()
-    state.pathname = "/dashboard"
+    state.pathname = "/portfolio"
     render(
       <SignedInOnboardingGate wallet="0xabc" optimistic={false}>
         {page}
@@ -96,9 +96,9 @@ describe("SignedInOnboardingGate for a wallet still onboarding", () => {
     expect(screen.queryByTestId("page")).toBeNull()
   })
 
-  it("renders the dashboard once onboarding is done", () => {
+  it("renders the Portfolio once onboarding is done", () => {
     state.gate = { onboardingStep: "done", economy: {} }
-    state.pathname = "/dashboard"
+    state.pathname = "/portfolio"
     render(
       <SignedInOnboardingGate wallet="0xabc" optimistic={false}>
         {page}
@@ -166,9 +166,9 @@ describe("OnboardingGate without Convex", () => {
     expect(screen.getByTestId("access")).toHaveTextContent("needs-onboarding")
   })
 
-  it("says the dashboard is unreachable", () => {
+  it("says the Portfolio is unreachable", () => {
     state.convex = false
-    state.pathname = "/dashboard"
+    state.pathname = "/portfolio"
     render(<OnboardingGate>{page}</OnboardingGate>)
     expect(screen.queryByTestId("page")).toBeNull()
     expect(screen.getByText("We can't reach Avana right now.")).toBeTruthy()

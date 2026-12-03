@@ -12,9 +12,9 @@ describe("market snapshot hydrator price source", () => {
 })
 
 describe("Loop runtime scope", () => {
-  it("opens the wallet session and the Loop markets on Loop pages, actions and the Dashboard only", async () => {
+  it("opens the wallet session and the Loop markets on Loop pages, actions and the Portfolio only", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop/loop", "/actions/loop/close", "/dashboard"]) {
+    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop/loop", "/actions/loop/close", "/portfolio"]) {
       expect(resolveProductRuntimeScope(path)).toMatchObject({
         walletSession: true,
         loopMarkets: true,
@@ -25,10 +25,11 @@ describe("Loop runtime scope", () => {
     expect(resolveProductRuntimeScope("/loopy").loopMarkets).toBe(false)
   })
 
-  it("gives the Portfolio under review the Dashboard's scope", async () => {
+  // /dashboard is the Portfolio's old address, rewritten to /portfolio: the page keeps that pathname.
+  it("gives the Portfolio's old address the Portfolio's scope", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    expect(resolveProductRuntimeScope("/portfolio-2")).toEqual(resolveProductRuntimeScope("/dashboard"))
-    expect(resolveProductRuntimeScope("/portfolio-20").walletSession).toBe(false)
+    expect(resolveProductRuntimeScope("/dashboard")).toEqual(resolveProductRuntimeScope("/portfolio"))
+    expect(resolveProductRuntimeScope("/portfolios").walletSession).toBe(false)
   })
 })
 

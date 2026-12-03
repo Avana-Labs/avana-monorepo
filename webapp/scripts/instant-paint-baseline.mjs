@@ -37,7 +37,7 @@ const ROUTES = [
   { route: "/borrow/assets/usdc", label: "borrow-asset-detail" },
   { route: "/lend", label: "lend-catalog" },
   { route: "/lend/markets/usdc", label: "lend-market-detail" },
-  { route: "/dashboard", label: "dashboard" },
+  { route: "/portfolio", label: "portfolio" },
 ]
 
 function median(nums) {

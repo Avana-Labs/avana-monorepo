@@ -66,7 +66,7 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   expect(cta).toHaveTextContent("Enter the testnet")
   // A guest has no wallet: no balance line, never "Balance: 0".
   expect(screen.queryByText(/Balance:/)).toBeNull()
-  expect(cta).toHaveAttribute("href", "/dashboard")
+  expect(cta).toHaveAttribute("href", "/portfolio")
   fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
   const picker = await screen.findByRole("dialog")
   fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))

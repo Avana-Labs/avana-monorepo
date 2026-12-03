@@ -151,7 +151,7 @@ describe("/transactions/[hash] in Sandbox", () => {
     await renderPage("sim_lend_abc")
     expect(screen.getByText("Deposit USDC")).toBeInTheDocument()
     expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
-    expect(screen.getByRole("link", { name: "Back to dashboard" })).toHaveAttribute("href", "/dashboard")
+    expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
   })
 
   it("says Not found for a hash the Sandbox engine does not have", async () => {
@@ -205,7 +205,7 @@ describe("/transactions/[hash] on a chain", () => {
 
     await waitFor(() => expect(screen.getByText("Deposit USDC")).toBeInTheDocument())
     expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
-    expect(screen.getByRole("link", { name: "Back to dashboard" })).toHaveAttribute("href", "/dashboard")
+    expect(screen.getByRole("link", { name: "Back to portfolio" })).toHaveAttribute("href", "/portfolio")
   })
 
   it("shows a pending transaction as pending and updates live once it is mined", async () => {

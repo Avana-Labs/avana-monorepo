@@ -18,7 +18,8 @@ export const HEADER_NAV_LINKS: readonly HeaderNavLink[] = [
   { href: "/lend", label: "Earn" },
   { href: "/borrow", label: "Borrow" },
   { href: "/loop", label: "Loop" },
-  { href: "/dashboard", label: "Portfolio" },
+  // Also current at /dashboard, the old address next.config.mjs rewrites to the Portfolio.
+  { href: "/portfolio", label: "Portfolio", alsoActiveOn: ["/dashboard"] },
   { href: "/rewards", label: "Rewards" },
   { href: "/umbrella", label: "Umbrella", compactIcon: Umbrella },
   { href: "/ask", label: "Ask AI" },

@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MorphHandoff, MorphPart, morphKey, useArmedMorph } from "@/app/components/morph"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
@@ -40,7 +39,7 @@ import {
  * The loading shells users see:
  * - the detail pages' route `loading.tsx` (Lend, Borrow pool, Borrow asset and Loop): the page's own frame
  *   (DetailPageFrame) and parts with grey bars where the values go, so the page replaces the shell in place;
- * - the Dashboard while the onboarding gate checks a wallet (`RouteContentSkeleton`), and its client's loading state.
+ * - the Portfolio while the onboarding gate checks a wallet (`RouteContentSkeleton`), and its sections' loading state.
  * List pages, Swap and Rewards have no loading shell: a navigation keeps the page it leaves until the next one is ready.
  */
 
@@ -72,95 +71,103 @@ function Surface({ children, className }: BlockProps) {
   return <section className={cn("rounded-radius-md border-0 bg-card shadow-none", className)}>{children}</section>
 }
 
-// Mirrors `dashboard-page-client.tsx` so the real page reveals in place. Rendered BARE
-// (no Page wrapper): the route already wraps content in `main.container >
-// div.max-w-[1120px]`, and double-wrapping shifts the skeleton down.
-function DashboardPageSkeleton() {
+// Mirrors the Portfolio (`app/portfolio-2/portfolio-2-client.tsx`) so the page reveals in place: the main column (the
+// 384px hero: its label, the 310px chart with the balance over its top-left corner and the ranges and line tabs under
+// it; then For you and the tab strip, each 48px after the section before) and, from lg, the 340px rail beside the chart
+// with Hot markets (72px rows) and Activity (64px rows), 36px icons. Below lg it is one column with the rail under the
+// tabs, as the page is. Rendered BARE (no Page wrapper): the route already wraps content in `main.container > div`.
+function PortfolioPageSkeleton() {
   return (
-    <div className={detailSectionStackClass}>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
-        {/* Greeting row + portfolio stat cards (full-width, matches PortfolioStatCards). */}
-        <div className="min-w-0 pb-8 lg:col-span-2">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Skeleton className="h-7 w-44 rounded-xs md:h-8" />
-              <Skeleton className="size-8 shrink-0 rounded-full" />
-            </div>
-            <div className="hidden gap-2 lg:flex">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <Skeleton key={`dashboard-action-${index}`} className="size-10 rounded-full" />
-              ))}
-            </div>
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+      <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
+        {/* Hero (PortfolioHero): 20 + 8 + 310 + 8 + 38 = 384px. */}
+        <section className="h-[384px]">
+          <Skeleton className="h-5 w-40 rounded-xs" />
+          <div className="relative mt-2 h-[310px]">
+            <Skeleton className="h-full w-full rounded-radius-md" shimmer />
+            <Skeleton className="absolute left-0 top-0 h-8 w-44 rounded-xs md:h-9" />
           </div>
-          <ul className="flex w-full gap-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <li
-                key={`dashboard-stat-${index}`}
-                className="w-[min(320px,88%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]"
-              >
-                {/* The stat cards size to their label and number (no sparkline without history). */}
-                <Skeleton className="h-[92px] w-full rounded-radius-md" shimmer />
-              </li>
-            ))}
-          </ul>
-        </div>
+          <div className="mt-2 flex h-[38px] items-center justify-between gap-3">
+            <Skeleton className="h-6 w-48 rounded-xs" />
+            <Skeleton className="h-6 w-40 rounded-xs" />
+          </div>
+        </section>
 
-        {/* Right sidebar: rewards cards + activity list. */}
-        <aside className="min-w-0 lg:col-start-2 lg:row-start-2 lg:pt-8">
-          <div className="space-y-3">
-            {Array.from({ length: 2 }).map((_, index) => (
-              <Surface key={`dashboard-reward-${index}`} className="p-4">
-                <Skeleton className="h-3.5 w-24 rounded-xs" />
-                <Skeleton className="mt-3 h-8 w-32 rounded-xs" />
-              </Surface>
-            ))}
-          </div>
-          <section className="mt-10 hidden border-t border-border pt-10 lg:block">
-            <Skeleton className="mb-5 h-7 w-24 rounded-xs md:h-8" />
-            <div className="space-y-3">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <Skeleton key={`dashboard-activity-${index}`} className="h-12 w-full rounded-xs" />
-              ))}
-            </div>
-          </section>
-        </aside>
+        {/* For you. */}
+        <Surface className="space-y-3 p-4">
+          <Skeleton className="h-5 w-20 rounded-xs" />
+          {Array.from({ length: 2 }).map((_, index) => (
+            <Skeleton key={`portfolio-for-you-${index}`} className="h-12 w-full rounded-xs" />
+          ))}
+        </Surface>
 
-        {/* Left main: tab strip + positions table. */}
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:pt-8">
-          <div className="mb-6 border-b border-border/90">
-            <div className="flex gap-6 pb-3 sm:gap-9 sm:pb-4">
-              {["w-16", "w-20", "w-16", "w-20"].map((width, index) => (
-                <Skeleton key={`dashboard-tab-${index}`} className={cn("h-4 rounded-xs", width)} />
+        {/* Tab strip, then the tab's four figures and its rows. */}
+        <section>
+          <div className="border-b border-border/90">
+            <div className="flex gap-6 pb-3 sm:gap-7 sm:pb-4">
+              {["w-16", "w-14", "w-16", "w-12"].map((width, index) => (
+                <Skeleton key={`portfolio-tab-${index}`} className={cn("h-4 rounded-xs", width)} />
               ))}
             </div>
           </div>
-          <Surface className="px-4 py-2">
-            <div className="divide-y divide-border/70">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <div key={`dashboard-row-${index}`} className="flex items-center justify-between gap-4 py-4">
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <Skeleton className="size-9 shrink-0 rounded-full" />
-                    <div className="space-y-2">
-                      <Skeleton className="h-4 w-24 rounded-xs" />
-                      <Skeleton className="h-3 w-16 rounded-xs" />
-                    </div>
-                  </div>
-                  <Skeleton className="hidden h-4 w-16 rounded-xs sm:block" />
-                  <Skeleton className="h-8 w-20 rounded-radius-sm" />
+          <div className="mt-[18px] space-y-8">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div key={`portfolio-stat-${index}`} className="space-y-2">
+                  <Skeleton className="h-3.5 w-20 rounded-xs" />
+                  <Skeleton className="h-6 w-24 rounded-xs" />
                 </div>
               ))}
             </div>
-          </Surface>
-        </div>
+            <Surface className="px-4 py-2">
+              <div className="divide-y divide-border/70">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <div key={`portfolio-row-${index}`} className="flex items-center justify-between gap-4 py-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <Skeleton className="size-8 shrink-0 rounded-full" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-16 rounded-xs" />
+                        <Skeleton className="h-3 w-32 rounded-xs" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-4 w-16 rounded-xs" />
+                  </div>
+                ))}
+              </div>
+            </Surface>
+          </div>
+        </section>
       </div>
+
+      {/* The rail (PortfolioRail), beside the chart from lg: Hot markets, then Activity. */}
+      <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <Surface className="p-4">
+          <Skeleton className="mb-2 h-5 w-28 rounded-xs" />
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={`portfolio-market-${index}`} className="flex h-[72px] items-center gap-3">
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <Skeleton className="h-4 flex-1 rounded-xs" />
+            </div>
+          ))}
+        </Surface>
+        <Surface className="p-4">
+          <Skeleton className="mb-2 h-5 w-24 rounded-xs" />
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={`portfolio-activity-${index}`} className="flex h-16 items-center gap-3">
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <Skeleton className="h-4 flex-1 rounded-xs" />
+            </div>
+          ))}
+        </Surface>
+      </aside>
     </div>
   )
 }
 
 /**
- * Dashboard loading state for `dashboard-page-client.tsx`. Surfaces a retry notice after
- * ~12s so a stuck snapshot does not spin silently forever. Rendered bare (no `Page`
- * wrapper): the dashboard route already supplies `main.container > div`.
+ * A Portfolio section's loading state (its tabs, tabs/tab-loading.tsx, and the account sections Rewards shares).
+ * Surfaces a retry notice after ~12s so a stuck snapshot does not spin silently forever. Rendered bare (no `Page`
+ * wrapper): the route already supplies `main.container > div`.
  */
 export function DashboardLoading({ onRetry, children }: { onRetry?: () => void; children?: ReactNode }) {
   const { t } = useTranslation()
@@ -186,7 +193,7 @@ export function DashboardLoading({ onRetry, children }: { onRetry?: () => void; 
           ) : null}
         </div>
       ) : null}
-      {children ?? <DashboardPageSkeleton />}
+      {children ?? <PortfolioPageSkeleton />}
     </div>
   )
 }
@@ -483,8 +490,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
 }
 
 /**
- * The content skeleton under the persistent site header: the detail pages' shells by path, and the Dashboard's while
- * the onboarding gate checks a wallet (the only route the gate holds back). Any other path draws nothing.
+ * The content skeleton under the persistent site header: the detail pages' shells by path, and the Portfolio's while
+ * the onboarding gate checks a wallet (the only route the gate holds back, also at its old address /dashboard, which
+ * next.config.mjs rewrites to /portfolio). Any other path draws nothing.
  */
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
@@ -492,12 +500,12 @@ export function RouteContentSkeleton() {
   if (pathname.startsWith("/borrow/assets/")) return <DetailPageSkeleton product="asset" />
   if (pathname.startsWith("/lend/markets/")) return <DetailPageSkeleton product="lend" />
   if (pathname.startsWith("/loop/markets/")) return <DetailPageSkeleton product="loop" />
-  if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
-    // Must match the dashboard route's own wrapper so the route skeleton, the client's
-    // skeleton and the real content all paint at the identical position.
+  if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
+    // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real
+    // content paint at the identical position.
     return (
       <Page mainClassName="px-3 py-6 sm:px-4 md:py-10">
-        <DashboardPageSkeleton />
+        <PortfolioPageSkeleton />
       </Page>
     )
   }

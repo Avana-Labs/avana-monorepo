@@ -5,7 +5,7 @@ const INTERACTION_DELAY_MS = Number(process.env.BROWSER_SOAK_INTERACTION_DELAY_M
 const BASE_URL = process.env.BROWSER_SOAK_BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000"
 const WAIT_UNTIL = process.env.BROWSER_SOAK_WAIT_UNTIL === "domcontentloaded" ? "domcontentloaded" : "load"
 
-const routes = ["/borrow", "/lend", "/dashboard"] as const
+const routes = ["/borrow", "/lend", "/portfolio"] as const
 
 test.describe.configure({ mode: "parallel" })
 
@@ -21,8 +21,9 @@ for (let sessionIndex = 0; sessionIndex < SESSION_COUNT; sessionIndex += 1) {
       await page.waitForTimeout(INTERACTION_DELAY_MS)
     }
 
-    if (route === "/dashboard") {
-      const target = page.getByRole("tab", { name: "Borrow", exact: true })
+    if (route === "/portfolio") {
+      // The Portfolio's tabs are named by their label and row count ("Borrow 2").
+      const target = page.getByRole("tab", { name: /^Borrow\b/ })
       await target.click()
       await expect(target).toHaveAttribute("aria-selected", "true")
     }

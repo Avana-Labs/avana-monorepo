@@ -20,7 +20,7 @@ describe("rewards quests", () => {
     expect(byId([], "connect-wallet").reward).toBe(`${CLIENT_QUEST_POINTS["connect-wallet"]} pts`)
     expect(byId([], "connect-wallet")).toMatchObject({ status: "available", cta: "Connect Wallet" })
     expect(byId(["connect-wallet"], "connect-wallet")).toMatchObject({ status: "claimed", cta: "Earned" })
-    expect(questHref("connect-wallet")).toBe("/dashboard")
+    expect(questHref("connect-wallet")).toBe("/portfolio")
   })
 
   it("opens a dialog for the primer and the two pin quests, and shows their Convex points", () => {

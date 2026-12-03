@@ -411,7 +411,7 @@ export function SwapPageClient({
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
         primaryCtaLabel: t("View wallet"),
-        primaryCtaHref: "/dashboard?tab=wallet",
+        primaryCtaHref: "/portfolio?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
           verb: t("Sold"),

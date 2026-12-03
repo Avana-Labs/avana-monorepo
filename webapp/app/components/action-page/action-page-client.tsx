@@ -42,7 +42,7 @@ export function ActionPageClient({
       (product === "lend" || product === "borrow" || product === "loop"
         ? `/${product}`
         : product === "rewards"
-          ? "/dashboard"
+          ? "/portfolio"
           : "/")
     return <ActionNotFound closeHref={fallbackHref} />
   }

@@ -87,16 +87,16 @@ describe("network modes", () => {
 
   it("keeps a switch on pages every mode has, and opens the product list from a market of one deployment", () => {
     expect(networkSwitchDestination("/borrow", "sandbox")).toBe("/borrow")
-    expect(networkSwitchDestination("/dashboard", "ethereum-sepolia")).toBe("/dashboard")
+    expect(networkSwitchDestination("/portfolio", "ethereum-sepolia")).toBe("/portfolio")
     expect(networkSwitchDestination("/umbrella", "ethereum-sepolia")).toBe("/umbrella")
     expect(networkSwitchDestination("/borrow/markets/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/borrow/assets/uni-v3-stable:dai", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/lend/markets/usdc", "sandbox")).toBe("/lend")
     expect(networkSwitchDestination("/actions/borrow/supply", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "sandbox")).toBe("/loop")
-    expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/dashboard")
-    // A receipt names a transaction on one network, so a switch leaves it for the Dashboard.
-    expect(networkSwitchDestination(`/transactions/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/dashboard")
-    expect(networkSwitchDestination("/transactions/sim_lend_abc123", "anvil")).toBe("/dashboard")
+    expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/portfolio")
+    // A receipt names a transaction on one network, so a switch leaves it for the Portfolio.
+    expect(networkSwitchDestination(`/transactions/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/portfolio")
+    expect(networkSwitchDestination("/transactions/sim_lend_abc123", "anvil")).toBe("/portfolio")
   })
 })

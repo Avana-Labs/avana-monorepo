@@ -249,7 +249,7 @@ function transactionCopy(tx: FeedTransaction, names: FeedNames): Copy {
       // Sandbox rewards pay AVA at $1 each, so the amount is the token count.
       return { category: "rewards", title: "Rewards claimed", body: `${tokens(tx.amountUsd)} AVA`, href: "/rewards" }
     default:
-      return { category: "earn", title: "Transaction confirmed", body: amount, href: "/dashboard" }
+      return { category: "earn", title: "Transaction confirmed", body: amount, href: "/portfolio" }
   }
 }
 
@@ -345,9 +345,9 @@ function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNa
       const step = stepHealthAlerts(notified.get(spoke.spokeId) ?? NOTHING_NOTIFIED, hf)
       notified.set(spoke.spokeId, step.next)
       const body = line(names.spoke(spoke.spokeId) ?? spoke.spokeId, hf.toFixed(2))
-      if (step.health) items.push(healthItem(`health:${spoke.spokeId}:${snapshot.at}`, "health", body, "/dashboard", snapshot.at))
+      if (step.health) items.push(healthItem(`health:${spoke.spokeId}:${snapshot.at}`, "health", body, "/portfolio", snapshot.at))
       if (step.risk) {
-        items.push(healthItem(`liquidation-risk:${spoke.spokeId}:${snapshot.at}`, "liquidation-risk", body, "/dashboard", snapshot.at))
+        items.push(healthItem(`liquidation-risk:${spoke.spokeId}:${snapshot.at}`, "liquidation-risk", body, "/portfolio", snapshot.at))
       }
     }
     // A venue missing from a snapshot holds no debt any more, so its alerts can fire again.

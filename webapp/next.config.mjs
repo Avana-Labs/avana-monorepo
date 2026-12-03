@@ -109,10 +109,10 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      // The old Portfolio page was folded into the dashboard, the account entry point. Redirect
-      // the retired route (and any old bookmarks) there at the edge rather than dead-ending on a
-      // 404. Guarded by the portfolio-routing e2e smoke. /rewards is a page again.
-      { source: "/portfolio", destination: "/dashboard", permanent: true },
+      // The Portfolio redesign was reviewed at /portfolio-2 and is now the Portfolio itself. Temporary, so no browser
+      // keeps the redirect if the address is ever reused. Guarded by the portfolio-routing e2e smoke.
+      { source: "/portfolio-2", destination: "/portfolio", permanent: false },
+      { source: "/portfolio-2/:path*", destination: "/portfolio/:path*", permanent: false },
       // The Audits & Proofs page was retired. Old links and search results land on the contract addresses on the
       // docs site, which the footer and the More menu link to.
       { source: "/audits", destination: "https://www.avana.cc/developers/reference/addresses", permanent: true },
@@ -124,6 +124,10 @@ const nextConfig = {
       // well-known paths to verify the app's JWTs. Served by /api route handlers.
       { source: "/.well-known/openid-configuration", destination: "/api/siwe/openid-configuration" },
       { source: "/.well-known/jwks.json", destination: "/api/siwe/jwks" },
+      // The old Portfolio's address serves the Portfolio. A rewrite, not a redirect: browsers may still hold the old
+      // permanent /portfolio → /dashboard redirect, and a redirect back would loop. The page keeps /dashboard as its
+      // pathname, so the pathname-keyed lists (route access, session scope, nav, loading shell) name it beside /portfolio.
+      { source: "/dashboard", destination: "/portfolio" },
     ]
   },
   async headers() {

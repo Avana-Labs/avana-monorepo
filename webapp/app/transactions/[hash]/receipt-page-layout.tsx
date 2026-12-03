@@ -44,14 +44,14 @@ export function ReceiptPageLayout({
           </a>
         ) : null}
         <Link
-          href="/dashboard"
+          href="/portfolio"
           className={
             explorer
               ? secondaryCtaClass({ size: "compact", className: "w-full sm:flex-1" })
               : primaryCtaClass({ size: "compact", className: "w-full sm:flex-1" })
           }
         >
-          {t("Back to dashboard")}
+          {t("Back to portfolio")}
         </Link>
       </div>
     </main>

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
   TABLE_BASE,
@@ -115,11 +113,6 @@ describe("shared column layout", () => {
     }
   })
 
-  it("matches the Dashboard reference width to its grid at the 1120px page width", () => {
-    const page = readFileSync(resolve(__dirname, "../../../dashboard/dashboard-page-client.tsx"), "utf8")
-    expect(page).toContain("lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12")
-    expect(DASHBOARD_TABLE_REFERENCE_PX).toBe(1120 - 360 - 48)
-  })
 })
 
 // M1 (3 Dec 2026): phone tables cut their third column mid-number and scrolled under arrows. A fitted table drops

@@ -261,13 +261,13 @@ test.describe("Lend pages", () => {
   })
 })
 
-// ─── Dashboard ───────────────────────────────────────────────────────────────
+// ─── Portfolio ───────────────────────────────────────────────────────────────
 
-test.describe("Dashboard", () => {
-  test("browse all dashboard tabs", async ({ page }, testInfo) => {
+test.describe("Portfolio", () => {
+  test("browse all Portfolio tabs", async ({ page }, testInfo) => {
     const viewport = testInfo.project.name
-    await browseRoute(page, viewport, "/dashboard", { clickTabs: true })
-    await toggleTheme(page, viewport, "/dashboard")
+    await browseRoute(page, viewport, "/portfolio", { clickTabs: true })
+    await toggleTheme(page, viewport, "/portfolio")
   })
 })
 

@@ -117,7 +117,7 @@ export type QuestDialog = "primer" | "pin-pool" | "pin-lend" | "referral"
 
 /** What each live quest's button does (open a page or a dialog), and its label. */
 const QUEST_ACTIONS: Record<string, { href?: string; dialog?: QuestDialog; cta: string }> = {
-  "connect-wallet": { href: "/dashboard", cta: "Connect Wallet" },
+  "connect-wallet": { href: "/portfolio", cta: "Connect Wallet" },
   "review-risk-basics": { dialog: "primer", cta: "Read" },
   "favorite-market": { dialog: "pin-pool", cta: "Pin" },
   "favorite-lend-market": { dialog: "pin-lend", cta: "Pin" },

@@ -566,7 +566,7 @@ export function mapBorrowSuccessToActionUi(options: {
     receiptHash: options.receiptHash,
     receiptChainId: options.receiptChainId,
     metrics: options.metrics,
-    primaryCtaLabel: options.primaryCtaLabel ?? "View dashboard",
+    primaryCtaLabel: options.primaryCtaLabel ?? "View portfolio",
     primaryCtaHref: options.href,
     secondaryCtaLabel: "Done",
     receiptContext: options.preview
