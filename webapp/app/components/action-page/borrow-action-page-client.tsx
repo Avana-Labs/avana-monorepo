@@ -1577,7 +1577,7 @@ export function BorrowActionPageClient({
               // apply to no position, and the button sat on "Enter a valid amount" (AN-8). The full page picks one.
               kind === "remove" && embedded && !removePosition && removeChoices > 1
               ? {
-                  status: t("Multiple positions"),
+                  status: t(STATUS_LINES.multiplePositions),
                   action: {
                     label: t("Remove LP"),
                     // A link, not this panel's own Remove tab: the full page has the position picker.

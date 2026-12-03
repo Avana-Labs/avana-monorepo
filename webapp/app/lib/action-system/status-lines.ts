@@ -55,6 +55,7 @@ export const STATUS_LINES = {
   // An empty picker.
   pickerNoDebt: "No debt",
   pickerNoCollateral: "No collateral",
+  multiplePositions: "Multiple positions",
   nothingToBorrow: "Nothing to borrow",
 
   // The select step of an `/actions` page: the list's title, then the line under it.
