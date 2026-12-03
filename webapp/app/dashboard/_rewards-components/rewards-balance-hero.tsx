@@ -72,8 +72,8 @@ function FeeCard({
 
 /**
  * The rewards cards (Total Rewards Earned / Claimable Rewards + Claim Rewards).
- * Rendered as the hero's right column on desktop and inline near the bottom of
- * the page on mobile, so it's reachable on small screens too.
+ * Rendered as the Rewards page's right column on desktop and under its title,
+ * before the tabs, below lg, so the balance and Claim open a phone's page.
  */
 export function PortfolioRewardsCards({
   claimHref,

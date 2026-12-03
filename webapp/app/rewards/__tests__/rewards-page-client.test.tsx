@@ -122,6 +122,23 @@ describe("Rewards in Sandbox", () => {
     expect(container.querySelector('[data-frame="mobile-bar"]')).toBeNull()
   })
 
+  it("puts the points cards and Claim under the title, before the tabs, below lg; from lg the aside keeps the right column", () => {
+    renderPage()
+    const title = screen.getByRole("heading", { level: 1, name: "Rewards" })
+    const claim = screen.getByText("Claim Rewards")
+    const tabs = screen.getByRole("tablist", { name: "Rewards tabs" })
+    // The DOM order is the one-column order: title, cards with Claim, tabs.
+    expect(title.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(claim.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const aside = claim.closest("aside")
+    expect(aside?.className.split(/\s+/)).toEqual(expect.arrayContaining(["lg:col-start-2", "lg:row-span-2", "lg:row-start-1"]))
+    expect(title.className.split(/\s+/)).toEqual(expect.arrayContaining(["lg:col-start-1", "lg:row-start-1", "lg:mb-6"]))
+    expect(tabs.closest(".lg\\:row-start-2")?.className.split(/\s+/)).toContain("lg:col-start-1")
+    expect(aside?.parentElement?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["grid", "gap-6", "lg:grid-cols-[minmax(0,1fr)_360px]", "lg:grid-rows-[auto_1fr]", "lg:gap-y-0"]),
+    )
+  })
+
   it("gives each quest card's description two lines", () => {
     const { container } = renderPage()
     const descriptions = [...container.querySelectorAll("[data-carousel-card] p")]
