@@ -76,14 +76,17 @@ export function usePortfolioLoops() {
   return { rows, groups, available, loading }
 }
 
-/** The Loop table's value columns, which its loading frame draws too. */
+/**
+ * The Loop table's value columns, which its loading frame draws too. A phone keeps the net APY, with the position's
+ * value under it; from sm the collateral and health factor join it; from xl, the debt and leverage (M1).
+ */
 function loopColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
-    { id: "collateral", label: t("Collateral"), kind: "metric" },
-    { id: "debt", label: t("Debt"), kind: "metric" },
-    { id: "leverage", label: t("Leverage"), kind: "compact" },
-    { id: "net", label: t("Net APY"), kind: "compact" },
-    { id: "health", label: t("Health factor"), kind: "compact" },
+    { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
+    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "xl" },
+    { id: "leverage", label: t("Leverage"), kind: "compact", showFrom: "xl" },
+    { id: "net", label: t("Net APY"), kind: "compact", showFrom: "phone" },
+    { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
   ]
 }
 
@@ -224,7 +227,12 @@ function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }
           caption={`${market.debt.symbol} · ${formatApy(market.debt.borrowApy * 100)} APR`}
         />,
         <AccountFigure key="leverage" value={`${position.leverage.toFixed(1)}×`} />,
-        <AccountFigure key="net" value={formatApy(row.netApyPct)} toneClassName="text-success" />,
+        <AccountFigure
+          key="net"
+          value={formatApy(row.netApyPct)}
+          toneClassName="text-success"
+          phoneSub={`${t("Position")} ${m(exact(position.collateralValueUsd))}`}
+        />,
         <AccountHealthFigure key="health" value={position.healthFactor} />,
       ]}
       actions={

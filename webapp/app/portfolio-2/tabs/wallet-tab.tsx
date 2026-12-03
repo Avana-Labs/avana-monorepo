@@ -44,7 +44,6 @@ import {
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import {
   TABLE_DASHBOARD_INDEX_PADDING,
-  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableStickyCell,
@@ -65,6 +64,13 @@ import {
   COMPACT_CELL_PRIMARY,
   COMPACT_HEADER_CELL,
   COMPACT_HEADER_ROW,
+  FULL_TABLE_ONLY,
+  NARROW_ASSET_HEADER,
+  PHONE_SUB_LINE,
+  columnCellClass,
+  columnHeaderClass,
+  narrowTableClass,
+  type ColumnShowFrom,
 } from "./account-table"
 import { EmptyList } from "./earn-tab"
 import { ListTabLoading } from "./tab-loading"
@@ -76,7 +82,13 @@ const DASH = "—"
 const NO_BANDS: readonly CollateralMarketDoc[] = []
 /** The value over its P/L in the compact scale: 13px over 12px, the value's 15px from md up overridden too. */
 const WALLET_VALUE_CLASS = "text-[13px] leading-[18px] md:text-[13px]"
-const WALLET_PNL_CLASS = "mt-0 text-[12px] leading-4"
+/** A phone shows the amount under the value instead of the P/L (M1). */
+const WALLET_PNL_CLASS = "mt-0 text-[12px] leading-4 max-sm:hidden"
+/**
+ * Where the token table's value columns show (M1): a phone keeps the value, with the amount under it; Balance joins it
+ * from sm. Below xl the # and Swap columns give way, and Swap sits under the value.
+ */
+const TOKEN_COLUMNS: readonly ColumnShowFrom[] = ["sm", "phone"]
 
 /** The listed band markets (`collateralMarkets.list`), read only while the wallet holds an LP to describe. */
 function useBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
@@ -206,18 +218,19 @@ function isStakeRow(row: DashboardWalletBalanceRow) {
 }
 
 /**
- * A token row's button, in the account tables' compact style (P28): Swap with the token chosen, or, for a stake token,
- * which cannot be swapped, the Umbrella page's Unstake tab.
+ * A token row's action: Swap with the token chosen, or, for a stake token, which cannot be swapped, the Umbrella page's
+ * Unstake tab. The full table draws it as a button in the account tables' compact style (P28); below xl it is a text
+ * link under the value, as the Pools rows' (M1).
  */
-function TokenRowAction({ row }: { row: DashboardWalletBalanceRow }) {
+function TokenRowAction({ row, asLink = false }: { row: DashboardWalletBalanceRow; asLink?: boolean }) {
   const { t } = useTranslation()
+  const stake = isStakeRow(row)
+  const href = stake ? umbrellaTabPath("unstake") : `/swap?from=${encodeURIComponent(row.assetId)}`
+  const label = stake ? t("Unstake") : t("Swap")
+  if (asLink) return <RowLinkAction href={href} label={label} />
   return (
     <div className="flex justify-end">
-      {isStakeRow(row) ? (
-        <AccountAction href={umbrellaTabPath("unstake")} icon="unstake" label={t("Unstake")} />
-      ) : (
-        <AccountAction href={`/swap?from=${encodeURIComponent(row.assetId)}`} icon="swap" label={t("Swap")} />
-      )}
+      <AccountAction href={href} icon={stake ? "unstake" : "swap"} label={label} />
     </div>
   )
 }
@@ -245,20 +258,20 @@ function TokensTable({
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   return (
     <DesktopTableSurface className="!rounded-none">
-      <ScrollableTable layout={WALLET_TOKENS_LAYOUT}>
+      <ScrollableTable layout={WALLET_TOKENS_LAYOUT} className={narrowTableClass(TOKEN_COLUMNS)}>
         <thead>
           <tr className={COMPACT_HEADER_ROW}>
-            <th className={cn(COMPACT_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
-            <th className={cn(COMPACT_HEADER_CELL, "px-4", tableStickyCell("header"))}>
+            <th className={cn(COMPACT_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, FULL_TABLE_ONLY)}>#</th>
+            <th className={cn(COMPACT_HEADER_CELL, "px-4", NARROW_ASSET_HEADER, tableStickyCell("header"))}>
               <WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />
             </th>
-            <th className={cn(COMPACT_HEADER_CELL, "px-4")}>
+            <th className={cn(COMPACT_HEADER_CELL, "px-4", columnHeaderClass(TOKEN_COLUMNS, 0))}>
               <WalletMetricHeader label={t("Balance")} help={t("The amount of this token in your wallet.")} />
             </th>
-            <th className={cn(COMPACT_HEADER_CELL, "px-4")}>
+            <th className={cn(COMPACT_HEADER_CELL, "px-4", columnHeaderClass(TOKEN_COLUMNS, 1))}>
               <WalletMetricHeader label={t("Value")} help={t("The token balance valued at its live price.")} />
             </th>
-            <th className={cn(COMPACT_HEADER_CELL, "px-4 pr-5 text-right")}>
+            <th className={cn(COMPACT_HEADER_CELL, "px-4 pr-5 text-right", FULL_TABLE_ONLY)}>
               <span className="sr-only">{t("Swap")}</span>
             </th>
           </tr>
@@ -272,7 +285,7 @@ function TokensTable({
                   className={cn(
                     TABLE_DASHBOARD_INDEX_PADDING,
                     COMPACT_CELL_INDEX,
-                    TABLE_INDEX_PHONE_HIDDEN,
+                    FULL_TABLE_ONLY,
                     TABLE_ROW_HOVER_BG,
                   )}
                 >
@@ -290,10 +303,17 @@ function TokensTable({
                     </div>
                   </div>
                 </td>
-                <td className={cn(COMPACT_CELL_PADDING, COMPACT_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+                <td
+                  className={cn(
+                    COMPACT_CELL_PADDING,
+                    COMPACT_CELL_NUMERIC,
+                    TABLE_ROW_HOVER_BG,
+                    columnCellClass(TOKEN_COLUMNS[0]),
+                  )}
+                >
                   {m(formatTokenAmount(row.amount))}
                 </td>
-                <td className={cn(COMPACT_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                <td className={cn(COMPACT_CELL_PADDING, TABLE_ROW_HOVER_BG, columnCellClass(TOKEN_COLUMNS[1]))}>
                   {row.priceUnavailable ? (
                     // A failed or zero feed: the token's value is unknown, never "$0.00".
                     <span className={cn(COMPACT_CELL_NUMERIC, "text-muted-foreground")}>{t("Price unavailable")}</span>
@@ -305,10 +325,16 @@ function TokensTable({
                       showBalance={showDollarAmounts}
                       valueClassName={WALLET_VALUE_CLASS}
                       pnlClassName={WALLET_PNL_CLASS}
+                      className="max-sm:items-end"
                     />
                   )}
+                  {/* A phone's second figure: the amount, with its ticker (M1). */}
+                  <div className={PHONE_SUB_LINE}>{m(`${formatTokenAmount(row.amount)} ${rowTicker(row)}`)}</div>
+                  <div className="mt-0.5 xl:hidden">
+                    <TokenRowAction row={row} asLink />
+                  </div>
                 </td>
-                <td className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                <td className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}>
                   <TokenRowAction row={row} />
                 </td>
               </tr>

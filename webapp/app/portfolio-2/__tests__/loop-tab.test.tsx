@@ -115,6 +115,23 @@ describe("Portfolio 2 Loop tab", () => {
     expect(screen.getByRole("link", { name: "Close" }).getAttribute("href")).toContain("/actions/loop/close")
   })
 
+  // M1: below sm a loop keeps its Asset and its net APY, right-aligned with the position's value under it; the
+  // collateral and health factor come back from sm; the debt, leverage, # and actions show only from xl.
+  it("fits its loops to a phone: the asset, then the net APY over the position's value", () => {
+    renderLoopTab()
+    const table = screen.getAllByRole("table")[0]!
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
+    expect(headers[2]).toContain("max-sm:hidden")
+    expect(headers[3]).toContain("max-xl:hidden")
+    expect(headers[4]).toContain("max-xl:hidden")
+    expect(headers[5]).toContain("max-sm:text-right")
+    expect(headers[5]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[6]).toContain("max-sm:hidden")
+    expect(headers[7]).toContain("max-xl:hidden")
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(within(row).getByText(/^Position \$/).className).toContain("sm:hidden")
+  })
+
   it("folds a Spoke to its summary line from its header's chevron", () => {
     renderLoopTab()
     fireEvent.click(screen.getAllByRole("button", { name: "Collapse" })[0]!)

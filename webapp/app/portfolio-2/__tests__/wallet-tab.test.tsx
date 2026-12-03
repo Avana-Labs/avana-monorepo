@@ -171,7 +171,38 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(tokens[0]).getAllByText("Wrapped Ether").length).toBeGreaterThan(0)
     expect(within(tokens[1]).getAllByText("USD Coin").length).toBeGreaterThan(0)
     expect(within(tokens[1]).getByText("300")).toBeTruthy()
-    expect(within(tokens[1]).getByRole("link", { name: "Swap" }).getAttribute("href")).toBe("/swap?from=usdc")
+    // The full table's Swap button, and the link under the value that stands in for it below xl (M1).
+    const swaps = within(tokens[1]).getAllByRole("link", { name: "Swap" })
+    expect(swaps).toHaveLength(2)
+    for (const swap of swaps) expect(swap.getAttribute("href")).toBe("/swap?from=usdc")
+  })
+
+  // M1: below sm the token table keeps the Asset and the value, right-aligned with the amount under it; Balance comes
+  // back from sm; the # and Swap columns show only in the full table (xl), and below it Swap sits under the value.
+  it("fits its tokens to a phone: the asset, then the value over the amount", () => {
+    state.balances = [usdc]
+    state.basis = { usdc: 0.5 }
+    renderTab()
+    const table = screen.getByRole("table")
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
+    expect(headers).toHaveLength(5)
+    expect(headers[0]).toContain("max-xl:hidden")
+    expect(headers[1]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[2]).toContain("max-sm:hidden")
+    expect(headers[3]).toContain("max-sm:text-right")
+    expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[4]).toContain("max-xl:hidden")
+    // The hidden columns' <col>s go with them, and the table drops its desktop min width below xl.
+    expect(table.className).toContain("max-sm:[&_col:nth-child(3)]:hidden")
+    expect(table.className).toContain("max-xl:[&_col:last-child]:hidden")
+    expect(table.className).toContain("md:max-xl:!min-w-0")
+    const token = screen.getByTestId("portfolio2-wallet-token")
+    const amount = within(token).getByText("300 USDC").className.split(/\s+/)
+    expect(amount).toEqual(expect.arrayContaining(["sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums"]))
+    expect(within(token).getByText(/100\.00%/).className).toContain("max-sm:hidden")
+    const [link, button] = within(token).getAllByRole("link", { name: "Swap" })
+    expect(link?.parentElement?.className).toContain("xl:hidden")
+    expect(button?.closest("td")?.className).toContain("max-xl:hidden")
   })
 
   // P28: the token table follows the page's compact scale: 48px rows, 13px text, h-8 13px row buttons.
@@ -187,9 +218,10 @@ describe("Portfolio 2 WalletTab", () => {
     expect(value.className).toContain("text-[13px]")
     expect(value.className).not.toContain("text-[15px]")
     expect(within(token).getByText(/100\.00%/).className).toContain("text-[12px]")
-    const swap = within(token).getByRole("link", { name: "Swap" })
-    expect(swap.className).toContain("h-8")
-    expect(swap.className).toContain("text-[13px]")
+    const swap = within(token)
+      .getAllByRole("link", { name: "Swap" })
+      .find((link) => link.className.includes("h-8"))
+    expect(swap?.className).toContain("text-[13px]")
   })
 
   it("says 1 asset for a single token", () => {
@@ -364,8 +396,8 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     const stake = screen.getAllByTestId("portfolio2-wallet-token").find((row) => row.textContent?.includes("stkGHO"))
     expect(stake).toBeTruthy()
     expect(within(stake as HTMLElement).queryByRole("link", { name: "Swap" })).toBeNull()
-    expect(within(stake as HTMLElement).getByRole("link", { name: "Unstake" }).getAttribute("href")).toBe(
-      umbrellaTabPath("unstake"),
-    )
+    const unstakes = within(stake as HTMLElement).getAllByRole("link", { name: "Unstake" })
+    expect(unstakes).toHaveLength(2)
+    for (const unstake of unstakes) expect(unstake.getAttribute("href")).toBe(umbrellaTabPath("unstake"))
   })
 })

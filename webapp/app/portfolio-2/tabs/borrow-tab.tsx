@@ -7,7 +7,7 @@ import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { accountLiquidationThresholdPct } from "@/app/lib/borrow-system/dashboard-selectors"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { homeVisualToBorrowVisual } from "@/app/lib/data/borrow-domain"
+import { formatHealthFactor, homeVisualToBorrowVisual } from "@/app/lib/data/borrow-domain"
 import type { DebtRowContext } from "@/app/lib/data/borrow-position-types"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -43,13 +43,16 @@ function repayHref(debt: DebtRowContext) {
   })
 }
 
-/** The Borrow table's value columns, which its loading frame draws too. */
+/**
+ * The Borrow table's value columns, which its loading frame draws too. A phone keeps the debt, with the health factor
+ * under it; from sm the collateral and health factor join it; from xl, the room to borrow (M1).
+ */
 function borrowColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
-    { id: "collateral", label: t("Collateral"), kind: "metric" },
-    { id: "debt", label: t("Debt"), kind: "metric" },
-    { id: "health", label: t("Health factor"), kind: "compact" },
-    { id: "available", label: t("Available to borrow"), kind: "metric" },
+    { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
+    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone" },
+    { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
+    { id: "available", label: t("Available to borrow"), kind: "metric", showFrom: "xl" },
   ]
 }
 
@@ -170,7 +173,14 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
           key="collateral"
           value={supply?.priceUnavailable ? t("Price unavailable") : m(exact(block.collateralUsd))}
         />,
-        <AccountFigure key="debt" value={debt ? m(exact(block.borrowedUsd)) : "—"} caption={debtCaption} />,
+        <AccountFigure
+          key="debt"
+          value={debt ? m(exact(block.borrowedUsd)) : "—"}
+          caption={debtCaption}
+          phoneSub={
+            block.healthFactor == null ? t("No debt") : `${t("Health")} ${formatHealthFactor(block.healthFactor)}`
+          }
+        />,
         <AccountHealthFigure
           key="health"
           value={block.healthFactor}

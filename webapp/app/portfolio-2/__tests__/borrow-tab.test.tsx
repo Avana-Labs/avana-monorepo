@@ -136,6 +136,33 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[13px]")
   })
 
+  // M1: below sm an account keeps its Asset and its debt, right-aligned with the health factor under it; the
+  // collateral and health factor come back from sm; the room to borrow, the # and the actions show only from xl.
+  // Below xl the row's tap opens its actions with its cards.
+  it("fits its accounts to a phone: the asset, then the debt over the health factor", () => {
+    renderBorrowTab()
+    const table = screen.getAllByRole("table")[0]!
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
+    expect(headers[0]).toContain("max-xl:hidden")
+    expect(headers[1]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[2]).toContain("max-sm:hidden")
+    expect(headers[3]).toContain("max-sm:text-right")
+    expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[4]).toContain("max-sm:hidden")
+    expect(headers[5]).toContain("max-xl:hidden")
+    expect(headers[6]).toContain("max-xl:hidden")
+    expect(table.className).toContain("max-sm:[&_col:nth-child(3)]:hidden")
+    expect(table.className).toContain("max-xl:[&_col:nth-child(6)]:hidden")
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(within(row).getByText("Health 1.74").className).toContain("sm:hidden")
+    expect(within(row).getByText(/^GHO · .*APR$/).className).toContain("max-sm:hidden")
+    fireEvent.click(within(row).getByRole("button", { name: /Show Credit Health/ }))
+    const actions = screen.getByTestId("portfolio2-account-actions")
+    expect(actions.className).toContain("xl:hidden")
+    expect(within(actions).getByRole("link", { name: /Borrow/ }).getAttribute("href")).toContain("/actions/borrow/borrow")
+    expect(within(actions).getByRole("link", { name: /Repay/ }).getAttribute("href")).toContain("/actions/borrow/repay")
+  })
+
   it("ends each account row on Borrow and Repay", () => {
     renderBorrowTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!

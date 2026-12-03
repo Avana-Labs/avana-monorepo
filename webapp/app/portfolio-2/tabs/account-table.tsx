@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useId, useMemo, useState, type ReactNode } from "react"
+import { createContext, useContext, useId, useMemo, useState, type ReactNode } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
 import { HoverActionGroup, ScrollableTable } from "@/app/components/market-table-primitives"
 import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
@@ -11,7 +11,6 @@ import {
   TABLE_CELL_INDEX,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
-  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableColumnLayout,
@@ -41,8 +40,86 @@ export const COMPACT_ROW_BUTTON = cn(
   "h-8 min-w-[88px] gap-1.5 px-3 py-0 text-[13px] [&_svg]:size-3.5",
 )
 
-/** A value column of an account table: its header and its width in the shared table layout. */
-export type AccountTableColumn = { id: string; label: string; kind: TableColumnKind }
+/**
+ * Where a table's value column shows (M1). "phone": at every width; it is the one figure a phone keeps, right-aligned
+ * there with the row's second figure under it. "sm": from 640px. "xl": only in the full table, from 1280px. Below xl
+ * the # and actions columns give way too (FULL_TABLE_ONLY): the row's actions move under its value or into what its
+ * tap opens. So below xl a table shows only columns that fit whole, and from xl it is the table P28 left.
+ */
+export type ColumnShowFrom = "phone" | "sm" | "xl"
+
+/** The # and actions cells: the full table's only. */
+export const FULL_TABLE_ONLY = "max-xl:hidden"
+/** The Asset header's rounded left end below xl, where the # header before it is hidden. */
+export const NARROW_ASSET_HEADER = "max-xl:rounded-l-lg"
+
+const COLUMN_CELL_CLASS: Readonly<Record<ColumnShowFrom, string>> = {
+  phone: "max-sm:text-right",
+  sm: "max-sm:hidden",
+  xl: "max-xl:hidden",
+}
+
+/** A value column's header and body cells at the widths it shows. */
+export function columnCellClass(from: ColumnShowFrom | undefined): string {
+  return COLUMN_CELL_CLASS[from ?? "xl"]
+}
+
+/** A value column's header: its cell's widths, and the strip's rounded right end on the last column a width keeps. */
+export function columnHeaderClass(showFrom: readonly ColumnShowFrom[], index: number): string {
+  const lastOnPhones = showFrom.lastIndexOf("phone")
+  const lastBelowXl = Math.max(lastOnPhones, showFrom.lastIndexOf("sm"))
+  return cn(
+    columnCellClass(showFrom[index]),
+    index === lastOnPhones && "max-sm:rounded-r-lg",
+    index === lastBelowXl && "sm:max-xl:rounded-r-lg",
+  )
+}
+
+// Whole class names, so Tailwind sees them: the n-th `<col>` hidden below sm or below xl, with its column's cells.
+const COL_HIDDEN_BELOW_SM: Readonly<Record<number, string>> = {
+  3: "max-sm:[&_col:nth-child(3)]:hidden",
+  4: "max-sm:[&_col:nth-child(4)]:hidden",
+  5: "max-sm:[&_col:nth-child(5)]:hidden",
+  6: "max-sm:[&_col:nth-child(6)]:hidden",
+  7: "max-sm:[&_col:nth-child(7)]:hidden",
+}
+const COL_HIDDEN_BELOW_XL: Readonly<Record<number, string>> = {
+  3: "max-xl:[&_col:nth-child(3)]:hidden",
+  4: "max-xl:[&_col:nth-child(4)]:hidden",
+  5: "max-xl:[&_col:nth-child(5)]:hidden",
+  6: "max-xl:[&_col:nth-child(6)]:hidden",
+  7: "max-xl:[&_col:nth-child(7)]:hidden",
+}
+
+/**
+ * The `<table>` classes below xl (M1), for a table whose columns are #, Asset, its value columns (`showFrom`, in order)
+ * and its actions. The hidden columns' `<col>`s go with their cells and the table drops its desktop min width, so the
+ * columns kept share the width and the table fits whole, with no scroll arrows: the Asset column takes 58% on phones
+ * and 38% from md, the rest split evenly (from sm to md ScrollableTable's phone widths already fit them). From xl
+ * nothing here applies.
+ */
+export function narrowTableClass(showFrom: readonly ColumnShowFrom[]): string {
+  return cn(
+    "md:max-xl:!min-w-0 max-xl:[&_col:first-child]:hidden max-xl:[&_col:last-child]:hidden",
+    "max-sm:[&_col]:!w-auto max-sm:[&_col:nth-child(2)]:!w-[58%]",
+    "md:max-xl:[&_col]:!w-auto md:max-xl:[&_col:nth-child(2)]:!w-[38%]",
+    showFrom.map((from, index) =>
+      from === "sm" ? COL_HIDDEN_BELOW_SM[index + 3] : from === "xl" ? COL_HIDDEN_BELOW_XL[index + 3] : undefined,
+    ),
+  )
+}
+
+/** A value column of an account table: its header, its width in the shared table layout, and where it shows. */
+export type AccountTableColumn = { id: string; label: string; kind: TableColumnKind; showFrom?: ColumnShowFrom }
+
+/** Where the table's value columns show, for its rows' cells. */
+const ColumnsShowFrom = createContext<readonly ColumnShowFrom[]>([])
+
+/** The classes of a row's value cell `index` at the widths its column shows. */
+export function useAccountCellClass(): (index: number) => string {
+  const showFrom = useContext(ColumnsShowFrom)
+  return (index) => columnCellClass(showFrom[index])
+}
 
 /**
  * The wallet's accounts in the /borrow list table (P23): its header strip with #, Asset, the value columns and the
@@ -54,41 +131,63 @@ export function AccountTable({ columns, children }: { columns: readonly AccountT
     () => tableColumnLayout(["index", "identity", ...columns.map((column) => column.kind), "actions2"]),
     [columns],
   )
+  const showFrom = useMemo(() => columns.map((column) => column.showFrom ?? "xl"), [columns])
   return (
-    <ScrollableTable layout={layout}>
+    <ScrollableTable layout={layout} className={narrowTableClass(showFrom)}>
       <thead>
         <tr className={COMPACT_HEADER_ROW}>
-          <th className={cn(COMPACT_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
-          <th className={cn(COMPACT_HEADER_CELL, "px-4", tableStickyCell("header"))}>{t("Asset")}</th>
-          {columns.map((column) => (
-            <th key={column.id} className={cn(COMPACT_HEADER_CELL, "px-4")}>
+          <th className={cn(COMPACT_HEADER_CELL, "pl-6 pr-3", FULL_TABLE_ONLY)}>#</th>
+          <th className={cn(COMPACT_HEADER_CELL, "px-4", NARROW_ASSET_HEADER, tableStickyCell("header"))}>
+            {t("Asset")}
+          </th>
+          {columns.map((column, index) => (
+            <th key={column.id} className={cn(COMPACT_HEADER_CELL, "px-4", columnHeaderClass(showFrom, index))}>
               {column.label}
             </th>
           ))}
-          <th className={cn(COMPACT_HEADER_CELL, "px-4 pr-5 text-right")}>
+          <th className={cn(COMPACT_HEADER_CELL, "px-4 pr-5 text-right", FULL_TABLE_ONLY)}>
             <span className="sr-only">{t("Quick actions")}</span>
           </th>
         </tr>
       </thead>
-      <tbody>{children}</tbody>
+      <ColumnsShowFrom.Provider value={showFrom}>
+        <tbody>{children}</tbody>
+      </ColumnsShowFrom.Provider>
     </ScrollableTable>
   )
 }
 
 /**
  * A figure in an account table's cell, over its caption. A tone colours the figure itself, so it holds in dark mode,
- * where the cell's text is white.
+ * where the cell's text is white. `phoneSub` is the row's second figure, which a phone shows under this one in place
+ * of the caption (M1).
  */
-export function AccountFigure({ value, caption, toneClassName }: { value: ReactNode; caption?: ReactNode; toneClassName?: string }) {
+export function AccountFigure({
+  value,
+  caption,
+  toneClassName,
+  phoneSub,
+}: {
+  value: ReactNode
+  caption?: ReactNode
+  toneClassName?: string
+  phoneSub?: ReactNode
+}) {
   return (
     <>
       <div className={cn(COMPACT_CELL_NUMERIC, "font-data")}>
         {toneClassName ? <span className={toneClassName}>{value}</span> : value}
       </div>
-      {caption != null ? <div className={cn(COMPACT_CELL_CAPTION, "truncate")}>{caption}</div> : null}
+      {caption != null ? (
+        <div className={cn(COMPACT_CELL_CAPTION, "truncate", phoneSub != null && "max-sm:hidden")}>{caption}</div>
+      ) : null}
+      {phoneSub != null ? <div className={PHONE_SUB_LINE}>{phoneSub}</div> : null}
     </>
   )
 }
+
+/** The second figure under a phone's one figure: 12px, muted (M1). */
+export const PHONE_SUB_LINE = "mt-0.5 truncate text-xs tabular-nums text-muted-foreground sm:hidden"
 
 /** An account's health factor in its band's colour, or "No debt", over an optional caption. */
 export function AccountHealthFigure({ value, caption }: { value: number | null | undefined; caption?: ReactNode }) {
@@ -156,6 +255,7 @@ export function AccountTableRow({
 }) {
   const [open, setOpen] = useState(false)
   const detailId = useId()
+  const cellClass = useAccountCellClass()
   const toggle = () => setOpen((value) => !value)
   return (
     <>
@@ -164,7 +264,7 @@ export function AccountTableRow({
         onClick={toggle}
         data-testid="portfolio2-account-row"
       >
-        <td className={cn(COMPACT_CELL_PADDING_LEADING, COMPACT_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
+        <td className={cn(COMPACT_CELL_PADDING_LEADING, COMPACT_CELL_INDEX, FULL_TABLE_ONLY, TABLE_ROW_HOVER_BG)}>
           {index + 1}
         </td>
         <td className={cn(COMPACT_CELL_PADDING, tableStickyCell("body"))}>
@@ -187,12 +287,12 @@ export function AccountTableRow({
           </button>
         </td>
         {cells.map((cell, cellIndex) => (
-          <td key={cellIndex} className={cn(COMPACT_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+          <td key={cellIndex} className={cn(COMPACT_CELL_PADDING, TABLE_ROW_HOVER_BG, cellClass(cellIndex))}>
             {cell}
           </td>
         ))}
         <td
-          className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}
+          className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}
           onClick={(event) => event.stopPropagation()}
         >
           <HoverActionGroup className="gap-2">{actions}</HoverActionGroup>
@@ -201,6 +301,10 @@ export function AccountTableRow({
       {open ? (
         <tr id={detailId}>
           <td colSpan={cells.length + 3} className="border-y border-border bg-card px-4 pb-[18px] pt-4 md:pl-[76px] md:pr-[18px]">
+            {/* Below xl the actions column gives way: the row's tap brings its actions here (M1). */}
+            <div className="mb-3 flex flex-wrap gap-2 xl:hidden" data-testid="portfolio2-account-actions">
+              {actions}
+            </div>
             {detail}
           </td>
         </tr>

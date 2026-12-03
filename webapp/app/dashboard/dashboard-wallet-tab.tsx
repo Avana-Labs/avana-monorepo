@@ -404,6 +404,7 @@ export function ValueWithPnl({
   showBalance,
   valueClassName,
   pnlClassName,
+  className,
 }: {
   row: DashboardWalletBalanceRow
   priceUsdAtClaim: number | undefined
@@ -413,9 +414,11 @@ export function ValueWithPnl({
   valueClassName?: string
   /** Overrides the P/L line's type. */
   pnlClassName?: string
+  /** Overrides the stack's layout (Portfolio 2 right-aligns it on phones). */
+  className?: string
 }) {
   return (
-    <div className="flex flex-col items-start gap-0.5">
+    <div className={cn("flex flex-col items-start gap-0.5", className)}>
       <span className={cn(TABLE_CELL_NUMERIC, valueClassName)}>{showBalance ? exact(row.valueUsd) : MASK}</span>
       <PnlLine
         row={row}

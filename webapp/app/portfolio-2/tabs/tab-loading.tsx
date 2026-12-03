@@ -3,7 +3,7 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardLoading } from "@/app/components/loading-states"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TABLE_INDEX_PHONE_HIDDEN, tableStickyCell } from "@/app/lib/ui/table-row-hover"
+import { tableStickyCell } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 import { ListHeading, ListRow, ListSurface, TAB_STATS_GRID_CLASS, TabStatLoading } from "../list-primitives"
 import {
@@ -16,6 +16,8 @@ import {
   COMPACT_CELL_PADDING_LEADING,
   COMPACT_CELL_PADDING_TRAILING,
   COMPACT_CELL_PRIMARY,
+  FULL_TABLE_ONLY,
+  useAccountCellClass,
   type AccountTableColumn,
 } from "./account-table"
 import { SpokeGroupCard } from "./group-primitives"
@@ -82,11 +84,15 @@ function SpokeCardLoading({ columns }: { columns: readonly AccountTableColumn[] 
   )
 }
 
-/** An account row as AccountTableRow draws it: its number, a 32px pair over two lines, its figures, a row button. */
+/**
+ * An account row as AccountTableRow draws it: its number, a 32px pair over two lines, its figures, a row button, each
+ * at the widths its column shows (M1).
+ */
 function AccountRowLoading({ index, cellCount }: { index: number; cellCount: number }) {
+  const cellClass = useAccountCellClass()
   return (
     <tr className={COMPACT_BODY_ROW} data-testid="portfolio2-account-row-loading">
-      <td className={cn(COMPACT_CELL_PADDING_LEADING, COMPACT_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN)}>{index + 1}</td>
+      <td className={cn(COMPACT_CELL_PADDING_LEADING, COMPACT_CELL_INDEX, FULL_TABLE_ONLY)}>{index + 1}</td>
       <td className={cn(COMPACT_CELL_PADDING, tableStickyCell("body"))}>
         <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -101,13 +107,13 @@ function AccountRowLoading({ index, cellCount }: { index: number; cellCount: num
         </div>
       </td>
       {Array.from({ length: cellCount }, (_, cell) => (
-        <td key={cell} className={COMPACT_CELL_PADDING}>
+        <td key={cell} className={cn(COMPACT_CELL_PADDING, cellClass(cell))}>
           <div className={COMPACT_CELL_NUMERIC}>
             <Bar className="w-16" />
           </div>
         </td>
       ))}
-      <td className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right")}>
+      <td className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", FULL_TABLE_ONLY)}>
         <Skeleton className="ml-auto h-8 w-[88px] rounded-full" />
       </td>
     </tr>
