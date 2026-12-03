@@ -267,10 +267,6 @@ jobs:
 
       - name: Bundle budgets (home and every budgeted route, from the build above)
         run: npm run perf:bundle-budget
-        env:
-          # The Convex client loads on the guest home page since the network switch and header work (3 Dec 2026).
-          # Reported, not failed, until it moves back out of the home entry; size limits still apply.
-          HOME_BUNDLE_ENFORCE_FORBIDDEN: "0"
 
   gate:
     # Passes only when the changes job and every due package and image job passed; a job with nothing to check
