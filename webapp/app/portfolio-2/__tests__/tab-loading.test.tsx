@@ -29,14 +29,31 @@ describe("Portfolio 2 tab placeholders", () => {
     expect(loading.children[1]!.className).toBe(stat.children[1]!.className)
   })
 
-  it("lays out the Earn and Wallet placeholders like the tabs: four figures, then a list under its heading", () => {
-    render(<ListTabLoading stats={["A", "B", "C", "D"]} heading="My deposits" onRetry={() => {}} />)
+  // P32: the list under the heading is the tab's own table, its columns and compact rows (numbered for the tokens).
+  it("lays out the Earn and Wallet placeholders like the tabs: four figures, then a table under its heading", () => {
+    render(
+      <ListTabLoading
+        stats={["A", "B", "C", "D"]}
+        heading="My deposits"
+        columns={[
+          { id: "supplied", label: "Supplied", kind: "metric", showFrom: "phone", phoneLabel: "APY" },
+          { id: "apy", label: "APY", kind: "compact", showFrom: "sm" },
+        ]}
+        indexed
+        onRetry={() => {}}
+      />,
+    )
     const tab = screen.getByTestId("portfolio2-tab-loading")
     expect(tab.className).toBe("space-y-8")
     expect(tab.firstElementChild!.className).toBe(TAB_STATS_GRID_CLASS)
     expect(tab.firstElementChild!.children).toHaveLength(4)
     expect(tab.querySelector("h3")?.textContent).toBe("My deposits")
-    expect(tab.querySelectorAll(".divide-y > div")).toHaveLength(3)
+    expect(tab.querySelectorAll("thead th")).toHaveLength(5)
+    const rows = screen.getAllByTestId("portfolio2-account-row-loading")
+    expect(rows).toHaveLength(3)
+    expect(rows[0]!.className).toBe("h-12")
+    // The #, the asset, two figures and the row button.
+    expect(rows[0]!.querySelectorAll("td")).toHaveLength(5)
     expect(tab.hasAttribute("inert")).toBe(true)
     // Both tabs draw their figures in the same grid.
     for (const file of ["tabs/earn-tab.tsx", "tabs/wallet-tab.tsx"]) {
@@ -55,7 +72,10 @@ describe("Portfolio 2 tab placeholders", () => {
   it("draws the Borrow tab's account table under its own columns, in compact rows", () => {
     render(<BorrowTab groups={[]} loaded={false} />)
     const tab = screen.getByTestId("portfolio2-tab-loading")
-    const headings = Array.from(tab.querySelectorAll("th")).map((cell) => cell.textContent)
+    // A header's label from sm: a phone figure's header also names its sub-line on phones (M1, P32).
+    const headings = Array.from(tab.querySelectorAll("th")).map(
+      (cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent,
+    )
     expect(headings).toEqual(["Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row-loading")
     expect(rows).toHaveLength(2)

@@ -20,8 +20,8 @@ import {
   TABLE_ROW_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { LearnSection } from "../learn-section"
-import { ListHeading, ListRow, RowLinkAction, TabStat } from "../list-primitives"
-import { AccountAction, AccountFigure, AccountHealthFigure } from "../tabs/account-table"
+import { ListHeading, TabStat } from "../list-primitives"
+import { AccountAction, AccountFigure, AccountHealthFigure, AccountTable, AccountTableRow } from "../tabs/account-table"
 
 afterEach(cleanup)
 
@@ -58,23 +58,31 @@ describe("Portfolio 2's type scale", () => {
     expect(stat.children[0]!.className).toBe("text-[12px] text-muted-foreground")
   })
 
-  it("draws a list row at 13px over 12px in a 48px row, ending on a 13px action", () => {
-    const { container } = render(
-      <ListRow
-        icon={<span />}
-        title="USDC"
-        subtitle="USD Coin"
-        figure="$1,000"
-        caption="In range"
-        action={<RowLinkAction href="/lend" label="Deposit" />}
-      />,
+  // P32: every tab's list is the one table, so a list row is a table row: 13px over 12px in a 48px row, ending on a
+  // 13px row button.
+  it("draws a table row at 13px over 12px in a 48px row, ending on a 13px row button", () => {
+    render(
+      <AccountTable columns={[{ id: "value", label: "Value", kind: "metric", showFrom: "phone" }]}>
+        <AccountTableRow
+          icon={<span />}
+          title="USDC"
+          subtitle="USD Coin"
+          href="/lend"
+          linkLabel="Deposit USDC"
+          cells={[<AccountFigure key="value" value="$1,000" caption="In range" />]}
+          action={<AccountAction href="/lend" icon="deposit" label="Deposit" primary />}
+        />
+      </AccountTable>,
     )
-    expect(container.firstElementChild!.className).toContain("min-h-12")
+    expect(screen.getByTestId("portfolio2-account-row").className).toContain("h-12")
     expect(screen.getByText("USDC").className).toContain("text-[13px]")
     expect(screen.getByText("USD Coin").className).toContain("text-[12px]")
     expect(screen.getByText("$1,000").className).toContain("text-[13px]")
     expect(screen.getByText("In range").className).toContain("text-[12px]")
-    expect(screen.getByRole("link", { name: "Deposit" }).className).toContain("text-[13px]")
+    const button = screen.getByRole("link", { name: "Deposit" })
+    expect(button.className).toContain("text-[13px]")
+    expect(button.className).toContain("h-8")
+    expect(screen.getByRole("link", { name: "Deposit USDC" }).getAttribute("href")).toBe("/lend")
   })
 
   it("draws an account table's figures at 13px and its row buttons at h-8 and 13px", () => {

@@ -127,10 +127,9 @@ function band(overrides: Partial<CollateralMarketDoc> = {}): CollateralMarketDoc
   }
 }
 
-/** The list row that holds `text`. */
+/** The table row that holds `text`. */
 function rowWith(text: string) {
-  // A list row is a grid on phones and a flex line from md (M10).
-  return screen.getAllByText(text)[0].closest("div.grid") as HTMLElement
+  return screen.getAllByText(text)[0].closest("tr") as HTMLElement
 }
 
 /** The stat whose label is `label`: its label over its value. */
@@ -171,14 +170,17 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(tokens[0]).getAllByText("Wrapped Ether").length).toBeGreaterThan(0)
     expect(within(tokens[1]).getAllByText("USD Coin").length).toBeGreaterThan(0)
     expect(within(tokens[1]).getByText("300")).toBeTruthy()
-    // The full table's Swap button, and the link under the value that stands in for it below xl (M1).
-    const swaps = within(tokens[1]).getAllByRole("link", { name: "Swap" })
+    // The full table's Swap button, and the row's own link, which stands in for it below xl (M1, P32).
+    const swaps = [
+      ...within(tokens[1]).getAllByRole("link", { name: "Swap" }),
+      within(tokens[1]).getByRole("link", { name: "Swap USDC" }),
+    ]
     expect(swaps).toHaveLength(2)
     for (const swap of swaps) expect(swap.getAttribute("href")).toBe("/swap?from=usdc")
   })
 
   // M1: below sm the token table keeps the Asset and the value, right-aligned with the amount under it; Balance comes
-  // back from sm; the # and Swap columns show only in the full table (xl), and below it Swap sits under the value.
+  // back from sm; the # and Swap columns show only in the full table (xl), and below it the row's tap opens Swap (P32).
   it("fits its tokens to a phone: the asset, then the value over the amount", () => {
     state.balances = [usdc]
     state.basis = { usdc: 0.5 }
@@ -200,9 +202,15 @@ describe("Portfolio 2 WalletTab", () => {
     const amount = within(token).getByText("300 USDC").className.split(/\s+/)
     expect(amount).toEqual(expect.arrayContaining(["sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums"]))
     expect(within(token).getByText(/100\.00%/).className).toContain("max-sm:hidden")
-    const [link, button] = within(token).getAllByRole("link", { name: "Swap" })
-    expect(link?.parentElement?.className).toContain("xl:hidden")
-    expect(button?.closest("td")?.className).toContain("max-xl:hidden")
+    // P32: one Swap button, in the full table's last column; the row's own link opens Swap at every width.
+    const swaps = within(token).getAllByRole("link", { name: "Swap" })
+    expect(swaps).toHaveLength(1)
+    expect(swaps[0]?.closest("td")?.className).toContain("max-xl:hidden")
+    expect(within(token).getByRole("link", { name: "Swap USDC" }).getAttribute("href")).toBe("/swap?from=usdc")
+    // The phone header names the value's sub-line: "Value · Balance".
+    expect(within(table).getAllByRole("columnheader")[3]?.querySelector("[data-phone-header]")?.textContent).toBe(
+      "Value·Balance",
+    )
   })
 
   // P28: the token table follows the page's compact scale: 48px rows, 13px text, h-8 13px row buttons.
@@ -250,34 +258,51 @@ describe("Portfolio 2 WalletTab", () => {
     // The band markets are read once the wallet holds an LP.
     expect(state.queryArgs).toContainEqual({})
     const row = rowWith("WETH / USDC LP")
-    expect(within(row).getByText("Uniswap V3 · Full range · LTV 75% · Risk premium 0.35%")).toBeTruthy()
+    expect(within(row).getByText("Uniswap V3 · Full range")).toBeTruthy()
+    expect(within(row).getByText("75%")).toBeTruthy()
+    expect(within(row).getByText("0.35%")).toBeTruthy()
     expect(within(row).getByText("$700.00")).toBeTruthy()
     expect(within(row).getByText("In range")).toBeTruthy()
     expect(within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")).toBe(
       "/actions/borrow/supply?market=weth-usdc-full&return=%2Fportfolio-2%3Ftab%3Dwallet",
     )
-    // The pledged LP belongs to the Borrow tab; the pools are a list, not a second table.
+    // The pledged LP belongs to the Borrow tab. P32: the pools are the Portfolio's one table, as the tokens are.
     expect(screen.queryByText("$900.00")).toBeNull()
-    expect(screen.getAllByRole("table")).toHaveLength(1)
+    const tables = screen.getAllByRole("table")
+    expect(tables).toHaveLength(2)
+    expect(within(tables[1]!).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Pool",
+      "LTV",
+      "Risk premium",
+      "Value",
+      "Quick actions",
+    ])
   })
 
-  // M10: on phones a pool's name and details may take two lines each rather than cut off ("WBTC/WET…"), with Pledge
-  // under the value; from md the row is one line again.
-  it("lets a pool's name and details take two lines on phones, Pledge under the value", () => {
+  // P32: the pools are the tokens' table: on a phone the pool and its value over its range status, LTV and risk
+  // premium from sm, Pledge from xl, and below xl the row's tap opens Pledge.
+  it("fits its pools to a phone like its tokens: the pool, then the value over its range status", () => {
     state.balances = [usdc, lp()]
     state.markets = { "weth-usdc-full": { display: { venue: "Uniswap V3" }, listPremiumBps: 35 } }
     state.bands = [band()]
     renderTab()
+    const table = screen.getAllByRole("table")[1]!
+    expect(table.className.split(/\s+/)).toContain("!min-w-0")
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
+    expect(headers[1]).toContain("max-sm:hidden")
+    expect(headers[2]).toContain("max-sm:hidden")
+    expect(headers[3]).toContain("max-sm:text-right")
+    expect(headers[4]).toContain("max-xl:hidden")
     const row = rowWith("WETH / USDC LP")
-    expect(row.className.split(/\s+/)).toEqual(expect.arrayContaining(["grid", "md:flex"]))
-    for (const text of ["WETH / USDC LP", "Uniswap V3 · Full range · LTV 75% · Risk premium 0.35%"]) {
-      const classes = within(row).getByText(text).className.split(/\s+/)
-      expect(classes).toEqual(expect.arrayContaining(["max-md:line-clamp-2", "md:truncate"]))
-      expect(classes).not.toContain("truncate")
-    }
-    const pledge = within(row).getByRole("link", { name: "Pledge" }).parentElement
-    expect(pledge?.className.split(/\s+/)).toEqual(expect.arrayContaining(["self-start", "md:self-auto"]))
-    expect(pledge?.previousElementSibling?.textContent).toContain("$700.00")
+    expect(row.className).toContain("h-12")
+    expect(within(row).getByText("WETH / USDC LP").className).toContain("text-[13px]")
+    expect(within(row).getByText("Uniswap V3 · Full range").className).toContain("text-[12px]")
+    const pledge = within(row).getByRole("link", { name: "Pledge" })
+    expect(pledge.className).toContain("h-8")
+    expect(pledge.closest("td")?.className).toContain("max-xl:hidden")
+    expect(within(row).getByRole("link", { name: "Pledge WETH / USDC LP" }).getAttribute("href")).toBe(
+      pledge.getAttribute("href"),
+    )
   })
 
   it("reads a Custom band out of range when its pool's tick is outside it, and gives no status without a tick", () => {
@@ -415,7 +440,11 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
     const stake = screen.getAllByTestId("portfolio2-wallet-token").find((row) => row.textContent?.includes("stkGHO"))
     expect(stake).toBeTruthy()
     expect(within(stake as HTMLElement).queryByRole("link", { name: "Swap" })).toBeNull()
-    const unstakes = within(stake as HTMLElement).getAllByRole("link", { name: "Unstake" })
+    // The full table's button, and the row's own link below xl (P32).
+    const unstakes = [
+      ...within(stake as HTMLElement).getAllByRole("link", { name: "Unstake" }),
+      within(stake as HTMLElement).getByRole("link", { name: "Unstake stkGHO" }),
+    ]
     expect(unstakes).toHaveLength(2)
     for (const unstake of unstakes) expect(unstake.getAttribute("href")).toBe(umbrellaTabPath("unstake"))
   })

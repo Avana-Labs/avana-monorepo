@@ -15,14 +15,33 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-lend-positions"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { ListHeading, ListRow, ListSurface, RowLinkAction, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
+import { ListHeading, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { yearlyEarningsUsd } from "../for-you-model"
 import type { DepositableToken } from "../use-depositable-tokens"
+import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
 import { ListTabLoading } from "./tab-loading"
 
 const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
 const MASK = "••••"
 const RETURN_HREF = "/portfolio-2?tab=lend"
+
+/**
+ * The deposits table's value columns, which its loading frame draws too (M1). A phone keeps what is supplied, with its
+ * APY under it ("Supplied · APY"); from sm the APY and the interest earned join it. Below xl the Withdraw column gives
+ * way, and the row's tap opens Withdraw.
+ */
+function depositColumns(t: (key: string) => string): AccountTableColumn[] {
+  return [
+    { id: "supplied", label: t("Supplied"), kind: "metric", showFrom: "phone", phoneLabel: t("APY") },
+    { id: "apy", label: t("APY"), kind: "compact", showFrom: "sm" },
+    { id: "earned", label: t("Earned"), kind: "metric", showFrom: "sm" },
+  ]
+}
+
+/** What the wallet can deposit: its APY over a year's earnings at every width; below xl the row's tap opens Deposit. */
+function depositableColumns(t: (key: string) => string): AccountTableColumn[] {
+  return [{ id: "apy", label: t("APY"), kind: "compact", showFrom: "phone" }]
+}
 
 /** The Lend data the current Portfolio shows, valued at live prices (the table sums to the headline). */
 export function usePortfolioLendData() {
@@ -64,6 +83,7 @@ export function EarnTab({
       <ListTabLoading
         stats={["Total supplied", "Net APY", "Interest earned", "Next 30 days"]}
         heading="My deposits"
+        columns={depositColumns(t)}
         onRetry={requestLendPositionsRefresh}
       />
     )
@@ -92,32 +112,34 @@ export function EarnTab({
         {deposits.length === 0 ? (
           <EmptyList text={t("No deposits yet. Deposit an asset to start earning.")} />
         ) : (
-          <ListSurface>
+          <AccountTable columns={depositColumns(t)} actionLabel={t("Withdraw")}>
             {deposits.map((inv) => {
               const marketId = inv.marketId ?? inv.symbol.toLowerCase()
               const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
+              const href = actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })
               return (
-                <ListRow
+                <AccountTableRow
                   key={inv.id}
+                  testId="portfolio2-earn-deposit"
+                  href={href}
+                  linkLabel={`${t("Withdraw")} ${inv.symbol}`}
                   icon={<TokenIcon symbol={inv.symbol} size="md" />}
                   title={inv.symbol}
-                  subtitle={
-                    showDollarAmounts
-                      ? `${formatTokenQuantity(inv.balance, inv.symbol)}${earned != null ? ` · ${t("earned")} ${exact(earned)}` : ""}`
-                      : MASK
-                  }
-                  figure={m(exact(inv.suppliedUsd))}
-                  caption={`${formatApy(inv.apyPct)} APY`}
-                  action={
-                    <RowLinkAction
-                      href={actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })}
-                      label={t("Withdraw")}
-                    />
-                  }
+                  subtitle={m(formatTokenQuantity(inv.balance, inv.symbol))}
+                  cells={[
+                    <AccountFigure
+                      key="supplied"
+                      value={m(exact(inv.suppliedUsd))}
+                      phoneSub={formatApy(inv.apyPct)}
+                    />,
+                    <AccountFigure key="apy" value={formatApy(inv.apyPct)} />,
+                    <AccountFigure key="earned" value={earned != null ? m(exact(earned)) : "—"} />,
+                  ]}
+                  action={<AccountAction href={href} icon="withdraw" label={t("Withdraw")} />}
                 />
               )
             })}
-          </ListSurface>
+          </AccountTable>
         )}
       </section>
 
@@ -126,34 +148,38 @@ export function EarnTab({
         {depositable.length === 0 ? (
           <EmptyList text={t("No wallet tokens can be deposited right now.")} />
         ) : (
-          <ListSurface>
-            {depositable.map((token) => (
-              <ListRow
-                key={token.marketId}
-                icon={<TokenIcon symbol={token.symbol} size="md" />}
-                title={token.symbol}
-                subtitle={m(
-                  t("{amount} in wallet").replace(
-                    "{amount}",
-                    formatTokenQuantity(token.balance, "").trim(),
-                  ),
-                )}
-                figure={<span className="text-success">{formatApy(token.apyPct)} APY</span>}
-                caption={m(
-                  t("≈ {amount} a year").replace(
-                    "{amount}",
-                    summary(yearlyEarningsUsd(token.valueUsd, token.apyPct)),
-                  ),
-                )}
-                action={
-                  <RowLinkAction
-                    href={actionPagePath("lend", "deposit", { market: token.marketId, return: RETURN_HREF })}
-                    label={t("Deposit")}
-                  />
-                }
-              />
-            ))}
-          </ListSurface>
+          <AccountTable columns={depositableColumns(t)} actionLabel={t("Deposit")}>
+            {depositable.map((token) => {
+              const href = actionPagePath("lend", "deposit", { market: token.marketId, return: RETURN_HREF })
+              return (
+                <AccountTableRow
+                  key={token.marketId}
+                  testId="portfolio2-earn-depositable"
+                  href={href}
+                  linkLabel={`${t("Deposit")} ${token.symbol}`}
+                  icon={<TokenIcon symbol={token.symbol} size="md" />}
+                  title={token.symbol}
+                  subtitle={m(
+                    t("{amount} in wallet").replace("{amount}", formatTokenQuantity(token.balance, "").trim()),
+                  )}
+                  cells={[
+                    <AccountFigure
+                      key="apy"
+                      value={formatApy(token.apyPct)}
+                      toneClassName="text-success"
+                      caption={m(
+                        t("≈ {amount} a year").replace(
+                          "{amount}",
+                          summary(yearlyEarningsUsd(token.valueUsd, token.apyPct)),
+                        ),
+                      )}
+                    />,
+                  ]}
+                  action={<AccountAction href={href} icon="deposit" label={t("Deposit")} primary />}
+                />
+              )
+            })}
+          </AccountTable>
         )}
       </section>
     </div>

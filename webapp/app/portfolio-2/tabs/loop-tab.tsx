@@ -23,7 +23,7 @@ import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useSandboxLoopAvailableBalances } from "@/app/lib/sandbox-mode/wallet-balances"
 import { groupLoopsBySpoke, loopKindLabel, loopsNetApyPct, type LoopSpokeGroup } from "../loop-groups"
-import { ListHeading, ListRow, ListSurface, PILL_BUTTON_CLASS, RowLinkAction } from "../list-primitives"
+import { ListHeading, PILL_BUTTON_CLASS } from "../list-primitives"
 import { marketPlacement } from "../use-portfolio-borrow"
 import { EmptyList } from "./earn-tab"
 import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
@@ -85,8 +85,21 @@ export function usePortfolioLoops() {
 function loopColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
-    { id: "net", label: t("Net APY"), kind: "compact", showFrom: "phone" },
+    { id: "net", label: t("Net APY"), kind: "compact", showFrom: "phone", phoneLabel: t("Position") },
     { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
+  ]
+}
+
+/**
+ * The markets the wallet can still loop, in the same table (P32): what it has available and the most leverage from sm,
+ * and at every width the net APR at that leverage over the target, with what is available under it on phones
+ * ("Net APR · Available"). Below xl the Open column gives way, and the row's tap opens the market.
+ */
+function availableColumns(t: (key: string) => string): AccountTableColumn[] {
+  return [
+    { id: "available", label: t("Available"), kind: "metric", showFrom: "sm" },
+    { id: "leverage", label: t("Max leverage"), kind: "compact", showFrom: "sm" },
+    { id: "apr", label: t("Net APR"), kind: "compact", showFrom: "phone", phoneLabel: t("Available") },
   ]
 }
 
@@ -113,19 +126,37 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
       {loops.available.length > 0 ? (
         <section>
           <ListHeading title={t("Available to loop")} note={t("Markets your wallet can open")} />
-          <ListSurface>
-            {loops.available.map((row) => (
-              <ListRow
-                key={row.market.id}
-                icon={<TokenIcon symbol={loopCollateralSymbol(row.market)} size="md" />}
-                title={`${loopKindLabel(row.market)} · ${loopPairLabel(row.market)}`}
-                subtitle={`${showDollarAmounts ? exact(row.valueUsd) : MASK} ${t("available")} · ${t("up to")} ${row.market.maxLeverage.toFixed(1)}×`}
-                figure={<span className="text-success">{formatApy(row.market.netApyAtMax * 100)} APR</span>}
-                caption={row.market.targetLeverage ? `${t("at")} ${row.market.targetLeverage.toFixed(1)}×` : undefined}
-                action={<RowLinkAction href={loopMarketHref(row.market)} label={t("Open")} />}
-              />
-            ))}
-          </ListSurface>
+          <AccountTable columns={availableColumns(t)} assetLabel={t("Market")} actionLabel={t("Open")}>
+            {loops.available.map((row) => {
+              const href = loopMarketHref(row.market)
+              const available = showDollarAmounts ? exact(row.valueUsd) : MASK
+              return (
+                <AccountTableRow
+                  key={row.market.id}
+                  testId="portfolio2-loop-available"
+                  href={href}
+                  linkLabel={`${t("Open")} ${loopPairLabel(row.market)}`}
+                  icon={<TokenIcon symbol={loopCollateralSymbol(row.market)} size="md" />}
+                  title={loopPairLabel(row.market)}
+                  subtitle={loopKindLabel(row.market)}
+                  cells={[
+                    <AccountFigure key="available" value={available} />,
+                    <AccountFigure key="leverage" value={`${row.market.maxLeverage.toFixed(1)}×`} />,
+                    <AccountFigure
+                      key="apr"
+                      value={formatApy(row.market.netApyAtMax * 100)}
+                      toneClassName="text-success"
+                      caption={
+                        row.market.targetLeverage ? `${t("at")} ${row.market.targetLeverage.toFixed(1)}×` : undefined
+                      }
+                      phoneSub={available}
+                    />,
+                  ]}
+                  action={<AccountAction href={href} icon="loop" label={t("Open")} primary />}
+                />
+              )
+            })}
+          </AccountTable>
         </section>
       ) : null}
     </div>

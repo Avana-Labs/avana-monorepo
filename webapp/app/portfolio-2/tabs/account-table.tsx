@@ -1,12 +1,19 @@
 "use client"
 
 import Link from "next/link"
-import { createContext, useContext, useId, useMemo, useState, type ReactNode } from "react"
+import { createContext, useContext, useId, useMemo, useRef, useState, type ReactNode } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
-import { HoverActionGroup, ScrollableTable } from "@/app/components/market-table-primitives"
+import {
+  HoverActionGroup,
+  PhoneFigureHeader,
+  PhoneSubline,
+  ScrollableTable,
+} from "@/app/components/market-table-primitives"
 import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
+  TABLE_DASHBOARD_INDEX_PADDING,
+  TABLE_PHONE_FIGURE_CELL,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableColumnLayout,
@@ -17,6 +24,7 @@ import {
   ROW_BUTTON_CLASS,
   TABLE_CAPTION_CLASS,
   TABLE_CELL_CLASS,
+  TABLE_CELL_INDEX_CLASS,
   TABLE_CELL_NUMERIC_CLASS,
   TABLE_CELL_PADDING_CLASS,
   TABLE_CELL_PADDING_LEADING_CLASS,
@@ -28,14 +36,16 @@ import {
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-// Portfolio 2's tables take the shared type scale (P28, `@/app/lib/ui/type-scale`) over /borrow's table pieces, which
-// keep their own: 13px text over 12px captions in 48px rows under a 40px header strip, and h-8 13px row buttons.
+// Portfolio 2's one table (P32): every tab's list (Wallet's tokens and pools, Earn's deposits, Borrow's and Loop's
+// accounts, Loop's markets) is this table, built from the /lend, /borrow and /loop tables' pieces (their header strip,
+// rows, cells, phone figure header and sub-line, and row buttons) at the page's type scale (`@/app/lib/ui/type-scale`):
+// 13px text over 12px captions in 48px rows under a 40px header strip, 32px icons and h-8 13px row buttons.
 
 /**
  * Where a table's value column shows (M1). "phone": at every width; it is the one figure a phone keeps, right-aligned
  * there with the row's second figure under it. "sm": from 640px. A table shows only columns that fit whole and never
- * scrolls inside itself: below xl the # and actions columns give way too (FULL_TABLE_ONLY), the row's actions moving
- * under its value or into what its tap opens.
+ * scrolls inside itself: below xl the # and actions columns give way too (FULL_TABLE_ONLY), the row's tap opening its
+ * action (or, for an account, all its actions).
  */
 export type ColumnShowFrom = "phone" | "sm"
 
@@ -45,7 +55,8 @@ export const FULL_TABLE_ONLY = "max-xl:hidden"
 export const NARROW_ASSET_HEADER = "max-xl:rounded-l-lg"
 
 const COLUMN_CELL_CLASS: Readonly<Record<ColumnShowFrom, string>> = {
-  phone: "max-sm:text-right",
+  // The phone figure's cell, as on /lend and /borrow: right-aligned on phones, flush to the Asset column's padding.
+  phone: TABLE_PHONE_FIGURE_CELL,
   sm: "max-sm:hidden",
 }
 
@@ -98,63 +109,125 @@ export function narrowTableClass(showFrom: readonly ColumnShowFrom[], { indexed 
 
 /**
  * Portfolio 2's main column inside a group card at the page's full width (1120 - 340 rail - 48 gap - 2 border): the
- * account tables' columns are sized to fit it whole.
+ * tables' columns are sized to fit it whole.
  */
 const ACCOUNT_TABLE_REFERENCE_PX = 730
 
-/** A value column of an account table: its header, its width in the table's layout, and where it shows. */
-export type AccountTableColumn = { id: string; label: string; kind: TableColumnKind; showFrom: ColumnShowFrom }
+/**
+ * A value column of a Portfolio table: its header, its width in the table's layout, and where it shows. The phone
+ * figure's column names its sub-line in `phoneLabel`: on phones its header reads "Label · Phone label", as /lend's
+ * "APY · Total Deposits" does (M1).
+ */
+export type AccountTableColumn = {
+  id: string
+  label: ReactNode
+  kind: TableColumnKind
+  showFrom: ColumnShowFrom
+  phoneLabel?: ReactNode
+}
 
-/** Where the table's value columns show, for its rows' cells. */
-const ColumnsShowFrom = createContext<readonly ColumnShowFrom[]>([])
+/** The table's shape, for its rows' cells: where its value columns show, and whether it leads with a # column. */
+type TableShape = { showFrom: readonly ColumnShowFrom[]; indexed: boolean }
+
+const TableShapeContext = createContext<TableShape>({ showFrom: [], indexed: false })
+
+/** The shape of the table a row sits in. */
+export function useAccountTableShape(): TableShape {
+  return useContext(TableShapeContext)
+}
 
 /** The classes of a row's value cell `index` at the widths its column shows. */
 export function useAccountCellClass(): (index: number) => string {
-  const showFrom = useContext(ColumnsShowFrom)
+  const { showFrom } = useContext(TableShapeContext)
   return (index) => columnCellClass(showFrom[index])
 }
 
+/** The Asset cell's padding: the row's leading inset, or, after a # cell (from xl), the inner one. */
+export function assetCellPaddingClass(indexed: boolean): string {
+  return indexed ? cn(TABLE_CELL_PADDING_CLASS, "max-xl:pl-6") : cn(TABLE_CELL_PADDING_LEADING_CLASS, "pr-4")
+}
+
 /**
- * The wallet's accounts in the /borrow list table (P23): its header strip with Asset, the value columns and the row's
- * button, built from the same table pieces as /borrow's Collateral table. Its columns fit the page's main column
+ * A Portfolio table (P32): its header strip with an optional # (from xl), Asset, the value columns and the row's
+ * button, built from the same table pieces as /lend's and /borrow's tables. Its columns fit the page's main column
  * whole, so it never scrolls inside itself (M1).
  */
-export function AccountTable({ columns, children }: { columns: readonly AccountTableColumn[]; children: ReactNode }) {
+export function AccountTable({
+  columns,
+  indexed = false,
+  assetLabel,
+  actionLabel,
+  children,
+}: {
+  columns: readonly AccountTableColumn[]
+  /** A # column, from xl, as /lend's and /borrow's tables lead with. */
+  indexed?: boolean
+  /** The first column's header: "Asset" unless given ("Pool", "Market"). */
+  assetLabel?: ReactNode
+  /** The row buttons' column, named for screen readers: "Quick actions" unless given. */
+  actionLabel?: string
+  children: ReactNode
+}) {
   const { t } = useTranslation()
   const layout = useMemo(
     () =>
-      tableColumnLayout(["identityCompactIndexed", ...columns.map((column) => column.kind), "actionCompact"], {
-        referenceWidth: ACCOUNT_TABLE_REFERENCE_PX,
-      }),
-    [columns],
+      tableColumnLayout(
+        [
+          ...(indexed ? (["indexCompact"] as const) : []),
+          "identityCompactIndexed",
+          ...columns.map((column) => column.kind),
+          "actionCompact",
+        ],
+        { referenceWidth: ACCOUNT_TABLE_REFERENCE_PX },
+      ),
+    [columns, indexed],
   )
   const showFrom = useMemo(() => columns.map((column) => column.showFrom), [columns])
+  const shape = useMemo(() => ({ showFrom, indexed }), [showFrom, indexed])
   return (
-    <ScrollableTable layout={layout} className={narrowTableClass(showFrom)}>
+    <ScrollableTable layout={layout} className={narrowTableClass(showFrom, { indexed })}>
       <thead>
         <tr className={TABLE_HEADER_ROW_CLASS}>
-          <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-6 pr-4", tableStickyCell("header"))}>{t("Asset")}</th>
+          {indexed ? (
+            <th className={cn(TABLE_HEADER_CELL_CLASS, TABLE_DASHBOARD_INDEX_PADDING, FULL_TABLE_ONLY)}>#</th>
+          ) : null}
+          <th
+            className={cn(
+              TABLE_HEADER_CELL_CLASS,
+              indexed ? cn("px-4 max-xl:pl-6", NARROW_ASSET_HEADER) : "pl-6 pr-4",
+              tableStickyCell("header"),
+            )}
+          >
+            {assetLabel ?? t("Asset")}
+          </th>
           {columns.map((column, index) => (
             <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-4", columnHeaderClass(showFrom, index))}>
-              {column.label}
+              {column.phoneLabel != null ? (
+                <PhoneFigureHeader
+                  primary={column.label}
+                  secondary={<span className="min-w-0 truncate">{column.phoneLabel}</span>}
+                />
+              ) : (
+                column.label
+              )}
             </th>
           ))}
           <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 pr-5 text-right", FULL_TABLE_ONLY)}>
-            <span className="sr-only">{t("Quick actions")}</span>
+            <span className="sr-only">{actionLabel ?? t("Quick actions")}</span>
           </th>
         </tr>
       </thead>
-      <ColumnsShowFrom.Provider value={showFrom}>
+      <TableShapeContext.Provider value={shape}>
         <tbody>{children}</tbody>
-      </ColumnsShowFrom.Provider>
+      </TableShapeContext.Provider>
     </ScrollableTable>
   )
 }
 
 /**
- * A figure in an account table's cell, over its caption. A tone colours the figure itself, so it holds in dark mode,
- * where the cell's text is white. `phoneSub` is the row's second figure, which a phone shows under this one in place
- * of the caption (M1).
+ * A figure in a table's cell, over its caption. A tone colours the figure itself, so it holds in dark mode, where the
+ * cell's text is white. `phoneSub` is the row's second figure, which a phone shows under this one in place of the
+ * caption (M1's `PhoneSubline`).
  */
 export function AccountFigure({
   value,
@@ -175,13 +248,10 @@ export function AccountFigure({
       {caption != null ? (
         <div className={cn(TABLE_CAPTION_CLASS, "truncate", phoneSub != null && "max-sm:hidden")}>{caption}</div>
       ) : null}
-      {phoneSub != null ? <div className={PHONE_SUB_LINE}>{phoneSub}</div> : null}
+      {phoneSub != null ? <PhoneSubline className="truncate">{phoneSub}</PhoneSubline> : null}
     </>
   )
 }
-
-/** The second figure under a phone's one figure: 12px, muted (M1). */
-export const PHONE_SUB_LINE = "mt-0.5 truncate text-xs tabular-nums text-muted-foreground sm:hidden"
 
 /** An account's health factor in its band's colour, or "No debt", over an optional caption. */
 export function AccountHealthFigure({ value, caption }: { value: number | null | undefined; caption?: ReactNode }) {
@@ -195,7 +265,7 @@ export function AccountHealthFigure({ value, caption }: { value: number | null |
   )
 }
 
-/** A row's action, as /borrow's Pledge button: the brand chip with its action icon. */
+/** A row's action, as /lend's Deposit and /borrow's Pledge buttons: the table chip with its action icon. */
 export function AccountAction({
   href,
   icon,
@@ -203,7 +273,7 @@ export function AccountAction({
   primary = false,
 }: {
   href: string
-  /** The action's icon name ("borrow", "repay", "loop", "deleverage"). */
+  /** The action's icon name ("borrow", "repay", "loop", "deleverage", "swap", "withdraw"...). */
   icon: string
   label: string
   primary?: boolean
@@ -223,10 +293,14 @@ export function AccountAction({
   )
 }
 
+const IDENTITY_CLASS =
+  "flex w-full min-w-0 items-center gap-3 rounded-radius-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:gap-2"
+
 /**
- * One account: its pair and two-line name, its figures and, from xl, its main button (P23's right-hand action), in
- * /borrow's row at the page's compact scale. Choosing the row opens all its actions over its Credit Health and
- * Borrowing Power cards.
+ * One row: its icon and two-line name, its figures and, from xl, its button, in /lend's and /borrow's row at the
+ * page's compact scale. An account (`detail`) opens all its actions over its Credit Health and Borrowing Power cards
+ * when chosen; any other row (`href`) opens its action, as its button does, so a width without the button still
+ * reaches it.
  */
 export function AccountTableRow({
   icon,
@@ -237,51 +311,91 @@ export function AccountTableRow({
   actions,
   detail,
   detailLabel,
+  href,
+  linkLabel,
+  index = 0,
+  testId = "portfolio2-account-row",
 }: {
   icon: ReactNode
   title: ReactNode
   subtitle: ReactNode
   cells: readonly ReactNode[]
   /** The row's own button, from xl. */
-  action: ReactNode
+  action?: ReactNode
   /** Every action of the account, which the row's tap opens. */
-  actions: ReactNode
-  detail: ReactNode
+  actions?: ReactNode
+  detail?: ReactNode
   /** The row's button names what it opens ("Show Credit Health for WETH / USDC"). */
-  detailLabel: string
+  detailLabel?: string
+  /** Where the row's tap goes when it has no detail: its action's page. */
+  href?: string
+  /** The row's link names where it goes ("Swap USDC"). */
+  linkLabel?: string
+  /** The row's place in a numbered table. */
+  index?: number
+  testId?: string
 }) {
   const [open, setOpen] = useState(false)
   const detailId = useId()
-  const cellClass = useAccountCellClass()
+  const linkRef = useRef<HTMLAnchorElement | null>(null)
+  const { showFrom, indexed } = useAccountTableShape()
+  const expandable = detail != null
   const toggle = () => setOpen((value) => !value)
+  const identity = (
+    <>
+      <span className="flex shrink-0 items-center">{icon}</span>
+      <span className="min-w-0">
+        <span className={cn("block truncate", TABLE_CELL_CLASS)}>{title}</span>
+        <span className={cn("block truncate", TABLE_CAPTION_CLASS)}>{subtitle}</span>
+      </span>
+    </>
+  )
   return (
     <>
       <tr
-        className={cn(TABLE_ROW_CLASS, "group cursor-pointer transition-colors")}
-        onClick={toggle}
-        data-testid="portfolio2-account-row"
+        className={cn(TABLE_ROW_CLASS, "group transition-colors", (expandable || href) && "cursor-pointer")}
+        onClick={expandable ? toggle : href ? () => linkRef.current?.click() : undefined}
+        data-testid={testId}
       >
-        <td className={cn(TABLE_CELL_PADDING_LEADING_CLASS, "pr-4", tableStickyCell("body"))}>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={detailId}
-            aria-label={detailLabel}
-            onClick={(event) => {
-              event.stopPropagation()
-              toggle()
-            }}
-            className="flex w-full min-w-0 items-center gap-3 rounded-radius-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:gap-2"
-          >
-            <span className="flex shrink-0 items-center">{icon}</span>
-            <span className="min-w-0">
-              <span className={cn("block truncate", TABLE_CELL_CLASS)}>{title}</span>
-              <span className={cn("block truncate", TABLE_CAPTION_CLASS)}>{subtitle}</span>
-            </span>
-          </button>
+        {indexed ? (
+          <td className={cn(TABLE_DASHBOARD_INDEX_PADDING, TABLE_CELL_INDEX_CLASS, FULL_TABLE_ONLY, TABLE_ROW_HOVER_BG)}>
+            {index + 1}
+          </td>
+        ) : null}
+        <td className={cn(assetCellPaddingClass(indexed), tableStickyCell("body"))}>
+          {expandable ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={detailId}
+              aria-label={detailLabel}
+              onClick={(event) => {
+                event.stopPropagation()
+                toggle()
+              }}
+              className={IDENTITY_CLASS}
+            >
+              {identity}
+            </button>
+          ) : href ? (
+            <Link
+              ref={linkRef}
+              href={href}
+              aria-label={linkLabel}
+              onClick={(event) => event.stopPropagation()}
+              className={IDENTITY_CLASS}
+            >
+              {identity}
+            </Link>
+          ) : (
+            <div className={IDENTITY_CLASS}>{identity}</div>
+          )}
         </td>
         {cells.map((cell, cellIndex) => (
-          <td key={cellIndex} className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG, cellClass(cellIndex))}>
+          <td
+            key={cellIndex}
+            className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG, columnCellClass(showFrom[cellIndex]))}
+          >
             {cell}
           </td>
         ))}
@@ -289,12 +403,15 @@ export function AccountTableRow({
           className={cn(TABLE_CELL_PADDING_TRAILING_CLASS, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}
           onClick={(event) => event.stopPropagation()}
         >
-          <HoverActionGroup className="gap-2">{action}</HoverActionGroup>
+          {action ? <HoverActionGroup className="gap-2">{action}</HoverActionGroup> : null}
         </td>
       </tr>
-      {open ? (
+      {expandable && open ? (
         <tr id={detailId}>
-          <td colSpan={cells.length + 2} className="border-y border-border bg-card px-4 pb-[18px] pt-4 md:pl-[76px] md:pr-[18px]">
+          <td
+            colSpan={cells.length + (indexed ? 3 : 2)}
+            className="border-y border-border bg-card px-4 pb-[18px] pt-4 md:pl-[76px] md:pr-[18px]"
+          >
             {/* The account's actions, the row's button among them: below xl the row has no button (M1). */}
             <div className="mb-3 flex flex-wrap gap-2" data-testid="portfolio2-account-actions">
               {actions}

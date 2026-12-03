@@ -51,7 +51,7 @@ function repayHref(debt: DebtRowContext) {
 function borrowColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
-    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone" },
+    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone", phoneLabel: t("Health") },
     { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
   ]
 }

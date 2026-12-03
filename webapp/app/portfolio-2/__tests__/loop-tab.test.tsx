@@ -96,9 +96,12 @@ describe("Portfolio 2 Loop tab", () => {
     renderLoopTab()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
-    const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
+    const cells = within(tables[0]!).getAllByRole("columnheader")
+    // A header's label from sm: a phone figure's header also names its sub-line on phones (M1, P32).
+    const headers = cells.map((cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent)
     // M1: the columns that fit the page's main column whole; the leverage sits under the net APY.
     expect(headers).toEqual(["Asset", "Collateral", "Net APY", "Health factor", "Quick actions"])
+    expect(cells[2]!.querySelector("[data-phone-header]")?.textContent).toBe("Net APY·Position")
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
     expect(rows.map((row) => row.textContent).join(" ")).toContain("USDC / USDT")

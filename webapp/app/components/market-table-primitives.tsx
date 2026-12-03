@@ -90,9 +90,12 @@ export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; 
   )
 }
 
-/** The second figure under a fitted table's phone figure: a 12px muted line on phones only (`TABLE_PHONE_SUBLINE`). */
-export function PhoneSubline({ children }: { children: ReactNode }) {
-  return <div className={TABLE_PHONE_SUBLINE}>{children}</div>
+/**
+ * The second figure under a fitted table's phone figure: a 12px muted line on phones only (`TABLE_PHONE_SUBLINE`).
+ * `className` adds to it (Portfolio 2 cuts a long line with `truncate`).
+ */
+export function PhoneSubline({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn(TABLE_PHONE_SUBLINE, className)}>{children}</div>
 }
 
 const TABLE_SCROLL_ARROW_CLASS =
