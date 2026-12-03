@@ -61,7 +61,6 @@ const SwapAssetPickerDialog = dynamic(() =>
 type SwapPageClientProps = {
   initialFrom?: string
   initialTo?: string
-  origin?: string
   returnHref?: string
   /** A detail page's Swap tab: the form inside the page's action panel, with no title, step header or second button. */
   embedded?: boolean
@@ -108,7 +107,6 @@ function swapValidationMessage(
 export function SwapPageClient({
   initialFrom,
   initialTo,
-  origin = "wallet",
   returnHref = "/",
   embedded = false,
 }: SwapPageClientProps) {
@@ -502,7 +500,6 @@ export function SwapPageClient({
   return (
     <ActionPageShell
       title="Swap"
-      subtitle={`Choose which assets to swap on Ethereum${origin !== "wallet" ? ` · ${origin}` : ""}`}
       closeHref={returnHref}
       mode={embedded ? "embedded" : "page"}
       density={embedded ? "sidebar" : "default"}
@@ -522,7 +519,6 @@ export function SwapPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={t("Review swap")}
-          subtitle={t("Confirm the details below before signing.")}
           // A detail page's Swap tab sits under the page's own title: no second heading inside its panel (C14).
           hideHeader={embedded}
           preview={previewUi}

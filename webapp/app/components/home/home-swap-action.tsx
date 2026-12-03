@@ -454,7 +454,6 @@ export function HomeSwapAction() {
       {stage === "review" && (reviewPreviewUi ?? previewUi) ? (
         <ActionReviewStage
           title={t("Review swap")}
-          subtitle={t("Confirm the details below before signing.")}
           preview={(reviewPreviewUi ?? previewUi)!}
           // Both sides of the swap, as on /swap and the Swap tabs (C14).
           buy={

@@ -128,7 +128,6 @@ type ActionPageDescriptor = {
   product: ActionProduct
   kind: ActionKind
   title: string
-  subtitle: string
   primaryVerb: string
 }
 
@@ -138,35 +137,30 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
       product: "borrow",
       kind: "borrow",
       title: "Borrow",
-      subtitle: "Configure and review your loan.",
       primaryVerb: "Borrow",
     },
     repay: {
       product: "borrow",
       kind: "repay",
       title: "Repay",
-      subtitle: "Configure and review your repayment.",
       primaryVerb: "Repay",
     },
     supply: {
       product: "borrow",
       kind: "supply",
       title: "Pledge",
-      subtitle: "Configure and review your collateral pledge.",
       primaryVerb: "Pledge",
     },
     remove: {
       product: "borrow",
       kind: "remove",
       title: "Remove",
-      subtitle: "Configure and review your collateral removal.",
       primaryVerb: "Remove",
     },
     claim: {
       product: "borrow",
       kind: "claim",
       title: "Collect fees",
-      subtitle: "Collect the fees your LP earned.",
       primaryVerb: "Collect fees",
     },
   },
@@ -175,14 +169,12 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
       product: "lend",
       kind: "deposit",
       title: "Deposit",
-      subtitle: "Configure and review your deposit.",
       primaryVerb: "Deposit",
     },
     withdraw: {
       product: "lend",
       kind: "withdraw",
       title: "Withdraw",
-      subtitle: "Configure and review your withdrawal.",
       primaryVerb: "Withdraw",
     },
   },
@@ -191,21 +183,18 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
       product: "loop",
       kind: "loop",
       title: "Loop",
-      subtitle: "Configure and review your leverage.",
       primaryVerb: "Loop",
     },
     deleverage: {
       product: "loop",
       kind: "deleverage",
       title: "Deleverage",
-      subtitle: "Configure and review your unwind.",
       primaryVerb: "Deleverage",
     },
     close: {
       product: "loop",
       kind: "close",
       title: "Close position",
-      subtitle: "Review the full unwind and collateral withdrawal.",
       primaryVerb: "Close",
     },
   },
@@ -214,7 +203,6 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
       product: "rewards",
       kind: "claim",
       title: "Redeem points",
-      subtitle: "Spend points on a temporary fee discount.",
       primaryVerb: "Redeem",
     },
   },

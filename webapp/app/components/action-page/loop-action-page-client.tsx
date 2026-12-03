@@ -42,10 +42,8 @@ import {
 } from "@/app/lib/loop-system/leverage-limits"
 import { formatActionAmount, formatActionHealthFactor, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
-import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
-import { LOOP_DEFAULT_SLIPPAGE_BPS } from "@/app/lib/loop-system/quote"
 import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
-import { getAppSettings } from "@/app/lib/settings/app-settings"
+import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
@@ -264,12 +262,9 @@ export function LoopActionPageClient({
         Math.min(LOOP_ACTION_SLIDER_MAX, loopLeverageCap(market)),
       )
     : LOOP_ACTION_SLIDER_MAX
-  const [slippageBps, setSlippageBps] = useState<number | null>(null)
-  // Settings → Max slippage is where this action starts; the gear below still changes it for this action only.
-  useEffect(() => {
-    const preferred = getAppSettings().slippageBps
-    if (preferred != null) setSlippageBps(preferred)
-  }, [])
+  // The header's Settings → Max slippage sets it (A1), and a change there re-quotes at once, as on Swap. The Loop card
+  // has no gear of its own (C24). Null is Auto: the quote uses LOOP_DEFAULT_SLIPPAGE_BPS.
+  const slippageBps = useAppSettings().slippageBps
   const [priceAck, setPriceAck] = useState(false)
   const defaultLoopLeverage = useMemo(() => {
     if (kind !== "loop") return ""
@@ -756,16 +751,6 @@ export function LoopActionPageClient({
   )
 
   const shellTitle = kind === "loop" ? t("Loop") : kind === "deleverage" ? t("Deleverage") : t("Close position")
-  const shellSubtitle =
-    stage === "select"
-      ? kind === "loop"
-        ? t("Choose the Loop market.")
-        : t("Choose the loop position.")
-      : kind === "loop"
-        ? t("Configure and review your leverage.")
-        : kind === "deleverage"
-          ? t("Configure and review your unwind.")
-          : t("Review the full unwind and collateral withdrawal.")
 
   const step = useActionStep()
   const { walletId } = useAvanaIdentity()
@@ -778,7 +763,6 @@ export function LoopActionPageClient({
     return (
       <ActionPageShell
         title={shellTitle}
-        subtitle={shellSubtitle}
         closeHref={closeHref}
         mode={embedded ? "embedded" : "page"}
         density={sidebar ? "sidebar" : "default"}
@@ -927,7 +911,6 @@ export function LoopActionPageClient({
       mode={embedded ? "embedded" : "page"}
       density={shellDensity}
       title={shellTitle}
-      subtitle={shellSubtitle}
       hideTitle={hideTitle}
       hideClose={embedded}
       closeHref={closeHref}
@@ -962,11 +945,6 @@ export function LoopActionPageClient({
         <ActionReviewStage
           title={reviewStageTitle(primaryVerb)}
           amountLabel="Collateral"
-          subtitle={
-            quoteExpired
-              ? t("Quote expired. Review the refreshed quote before signing.")
-              : t("Confirm the details below before signing.")
-          }
           hideHeader={embedded}
           preview={previewUi}
           primaryLabel={primaryVerb}
@@ -994,17 +972,6 @@ export function LoopActionPageClient({
       ) : null}
 
       {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
-
-      {/* The settings gear (max slippage) on the panel's header line, as Uniswap places it; Close has no setting. */}
-      {kind !== "close" && isConfigureVisibleStage(stage) && market && position ? (
-        <ActionPanelHeaderControls>
-          <ActionSettingsPopover
-            slippageBps={slippageBps}
-            autoSlippageBps={LOOP_DEFAULT_SLIPPAGE_BPS}
-            onSlippageChange={setSlippageBps}
-          />
-        </ActionPanelHeaderControls>
-      ) : null}
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage

@@ -14,7 +14,6 @@ type ActionPageShellProps = {
   mode?: ActionPageMode
   density?: "default" | "sidebar" | "home"
   title: string
-  subtitle?: string
   hideTitle?: boolean
   hideClose?: boolean
   flowHeaderStage?: ActionStage
@@ -31,7 +30,6 @@ export function ActionPageShell({
   mode = "page",
   density = "default",
   title,
-  subtitle,
   hideTitle = false,
   hideClose = false,
   flowHeaderStage,
@@ -117,6 +115,7 @@ export function ActionPageShell({
         )}
       >
         {/* No step row on desktop: the stepper and its Close are phone-only (ActionFlowHeader). */}
+        {/* The title alone: no description line under it on any step (C24). */}
         {showTitleBlock ? (
           <div className="pb-5">
             <div className="flex items-center justify-between gap-3">
@@ -125,9 +124,6 @@ export function ActionPageShell({
               </h1>
               <div ref={setTitleSlot} className="flex shrink-0 items-center" />
             </div>
-            {subtitle ? (
-              <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">{t(subtitle)}</p>
-            ) : null}
           </div>
         ) : null}
 

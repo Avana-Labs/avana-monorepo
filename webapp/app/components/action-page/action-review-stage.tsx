@@ -20,7 +20,6 @@ import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-f
 
 export function ActionReviewStage({
   title,
-  subtitle,
   preview,
   primaryLabel = "Confirm",
   onPrimary,
@@ -37,7 +36,6 @@ export function ActionReviewStage({
   buy,
 }: {
   title: string
-  subtitle?: string
   preview: ActionPreviewUi
   primaryLabel?: string
   onPrimary?: () => void
@@ -91,10 +89,10 @@ export function ActionReviewStage({
 
   return (
     <div className="space-y-4" data-testid="action-review-stage">
+      {/* The heading alone: no description line under it (C24). */}
       {!hideHeader ? (
         <div className="pb-1">
           <h2 className="text-ui-heading font-semibold tracking-[-0.03em] text-foreground">{t(title)}</h2>
-          {subtitle ? <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">{t(subtitle)}</p> : null}
         </div>
       ) : null}
 

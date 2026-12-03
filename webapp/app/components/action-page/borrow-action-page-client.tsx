@@ -1379,7 +1379,6 @@ export function BorrowActionPageClient({
     return (
       <ActionPageShell
         title={descriptor.title}
-        subtitle={descriptor.subtitle}
         closeHref={closeHref}
         mode={embedded ? "embedded" : "page"}
         density={sidebar ? "sidebar" : "default"}
@@ -1392,20 +1391,6 @@ export function BorrowActionPageClient({
     )
   }
 
-  const shellSubtitle =
-    stage === "select"
-      ? kind === "repay"
-        ? "Choose the debt to repay."
-        : kind === "claim"
-          ? "Choose rewards to claim."
-          : kind === "remove"
-            ? "Choose collateral to remove."
-            : kind === "supply"
-              ? "Choose the LP pool you want to pledge."
-              : "Choose the asset to borrow."
-      : stage === "success" || isSubmittingStage(stage) || stage === "review"
-        ? undefined
-        : descriptor.subtitle
   const hideTitle = embedded || stage === "success" || isSubmittingStage(stage) || stage === "review"
   const isHomeLayout = embedded && layout === "home"
   const shellDensity = sidebar ? "sidebar" : isHomeLayout ? "home" : "default"
@@ -1566,7 +1551,6 @@ export function BorrowActionPageClient({
       mode={embedded ? "embedded" : "page"}
       density={shellDensity}
       title={descriptor.title}
-      subtitle={shellSubtitle}
       hideTitle={hideTitle}
       hideClose={embedded}
       closeHref={closeHref}
@@ -1719,7 +1703,6 @@ export function BorrowActionPageClient({
       {stage === "review" && reviewPreviewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(descriptor.primaryVerb)}
-          subtitle="Confirm the details below before signing."
           // The same card as on the configure screen: same name, same surface.
           amountLabel={kind === "remove" ? undefined : descriptor.primaryVerb}
           amountVariant={useWorkspaceFields ? "inset" : amountVariantUnderCollateral}

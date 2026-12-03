@@ -38,7 +38,6 @@ describe("ActionReviewStage", () => {
     render(
       <ActionReviewStage
         title="Liquidation preview"
-        subtitle="Estimated outcome"
         preview={{
           allowed: true,
           amountLabel: "100 USDC",

@@ -44,7 +44,6 @@ export default async function SwapPage({ searchParams }: SwapPageProps) {
         <SwapPageClient
           initialFrom={readParam(query.from)}
           initialTo={readParam(query.to)}
-          origin={readParam(query.origin)}
           returnHref={safeReturnHref(readParam(query.return))}
         />
       </main>

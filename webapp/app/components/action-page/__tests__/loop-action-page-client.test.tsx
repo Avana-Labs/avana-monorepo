@@ -33,6 +33,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 
 import { LoopActionPageClient } from "@/app/components/action-page/loop-action-page-client"
+import { resetAppSettingsForTests, setAppSettings } from "@/app/lib/settings/app-settings"
 
 const token = (symbol: string, address: string) => ({
   address: address as `0x${string}`,
@@ -367,5 +368,38 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
     expect(second.intent.targetLeverage).toBe(4)
     await act(async () => second.resolve(quoteFor(second.intent, levered)))
     await waitFor(() => expect(primary()).toBeEnabled())
+  })
+})
+
+// C24: the Loop card has no settings gear; the header's Settings → Max slippage is the one place to set it.
+describe("Loop slippage comes from the header Settings only", () => {
+  afterEach(() => {
+    window.localStorage.clear()
+    resetAppSettingsForTests()
+  })
+
+  it("has no gear, and a Settings change re-quotes with the new max slippage", async () => {
+    setAppSettings({ slippageBps: 100 })
+    state.session = sessionWith([position])
+    render(
+      <LoopActionPageClient
+        kind="deleverage"
+        embedded
+        sidebar
+        initialMarketId={market.id}
+        onRequestClose={() => undefined}
+      />,
+    )
+    expect(screen.queryByTestId("action-settings-trigger")).toBeNull()
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Debt to repay amount" }), { target: { value: "300" } })
+    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
+    expect(state.previewTransaction.mock.calls.at(-1)![0]).toMatchObject({ slippageBps: 100 })
+
+    act(() => setAppSettings({ slippageBps: 200 }))
+    await waitFor(
+      () => expect(state.previewTransaction.mock.calls.at(-1)![0]).toMatchObject({ slippageBps: 200 }),
+      { timeout: 2_000 },
+    )
   })
 })
