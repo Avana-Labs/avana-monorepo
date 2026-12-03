@@ -3,6 +3,7 @@
 import { useContext } from "react"
 import { BorrowPageHero } from "./borrow-page-hero"
 import { BorrowWorkspaceShell } from "./borrow-workspace-shell"
+import { HotMarketsCard } from "@/app/components/hot-markets/hot-markets-card"
 import { AvanaIdentityContext } from "@/app/lib/avana-session/avana-sessions-context"
 import type { BorrowCatalogData, BorrowWorkspaceData } from "@/app/lib/data/providers/borrow"
 
@@ -28,6 +29,8 @@ export function BorrowPageClient({
   return (
     <>
       <BorrowPageHero pageData={pageData} />
+      {/* The top markets by APY across every product (Loop, Borrow pools, Umbrella, Lend). */}
+      <HotMarketsCard layout="grid" className="mb-4 mt-7" />
       <BorrowWorkspaceShell pageData={workspaceData} initialIsDesktop={initialIsDesktop} />
     </>
   )

@@ -1,6 +1,7 @@
 "use client"
 
 import type { LoopPageData } from "@/app/lib/loop-system/types"
+import { HotMarketsCard } from "@/app/components/hot-markets/hot-markets-card"
 import { LoopHero } from "./components/loop-hero"
 import { ExploreLoopsMarketsTable } from "./components/explore-loops-markets-table"
 import { LoopFeatured } from "./components/loop-featured"
@@ -14,6 +15,8 @@ export function LoopClient({ pageData }: { pageData: LoopPageData }) {
       <div className="mx-auto max-w-[1120px]">
         <LoopHero metrics={pageData.heroMetrics} />
         <LoopFeatured markets={pageData.featured} />
+        {/* The top markets by APY across every product (Loop, Borrow pools, Umbrella, Lend). */}
+        <HotMarketsCard layout="grid" className="mt-7" />
         <ExploreLoopsMarketsTable
           rows={pageData.rows}
           pageSize={pageData.pageSize}

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { HotMarketsCard } from "@/app/components/hot-markets/hot-markets-card"
 import { LendHero } from "./components/lend-hero"
 import { FeaturedGhoCard } from "./components/featured-gho-card"
 import { LendAssetSpokes } from "./components/lend-asset-spokes"
@@ -26,6 +27,9 @@ export function LendClient({ pageData }: { pageData: LendPageData }) {
             <div className="mt-7">
               <FeaturedGhoCard gho={featuredGho ?? null} />
             </div>
+
+            {/* The top markets by APY across every product (Loop, Borrow pools, Umbrella, Lend). */}
+            <HotMarketsCard layout="grid" className="mt-7" />
 
             <LendAssetSpokes
               groups={assetGroups}
