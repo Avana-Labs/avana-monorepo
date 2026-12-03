@@ -37,7 +37,7 @@ function AccountCard({
   children: ReactNode
 }) {
   return (
-    <section className="rounded-radius-md border border-border bg-background p-4">
+    <section className="rounded-radius-lg border border-border bg-background p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <h4 className="truncate text-[15px] font-medium text-foreground">{title}</h4>
@@ -45,7 +45,7 @@ function AccountCard({
         </div>
         {status}
       </div>
-      <div className="mt-3 font-data text-[24px] leading-none text-foreground">{figure}</div>
+      <div className="mt-3 font-data text-[26px] leading-none text-foreground">{figure}</div>
       {/* Room above the meter for the Borrowing Power card's percentage marker. */}
       <div className="mt-9">{children}</div>
     </section>

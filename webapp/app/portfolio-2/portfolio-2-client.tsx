@@ -192,7 +192,7 @@ export function Portfolio2Client() {
                   label: (
                     <span className="inline-flex items-center gap-2">
                       {entry.label}
-                      <span className="grid min-w-5 place-items-center rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">
+                      <span className="grid min-w-5 place-items-center rounded-full border border-border bg-card px-1.5 text-[11px] leading-4 text-muted-foreground">
                         {entry.count}
                       </span>
                     </span>
@@ -202,12 +202,12 @@ export function Portfolio2Client() {
                 onChange={handleTab}
                 ariaLabel={t("Portfolio tabs")}
                 className="border-b-0"
-                listClassName="w-max gap-6 sm:gap-9"
+                listClassName="w-max gap-6 sm:gap-7"
                 tabClassName="text-[18px] font-medium tracking-[-0.01em] md:text-[18px]"
               />
               <span className="pb-3 text-[13px] text-muted-foreground sm:pb-4">{tabSummary[tab]}</span>
             </div>
-            <div className="mt-6 min-w-0">
+            <div className="mt-[18px] min-w-0">
               {tab === "wallet" ? (
                 <WalletTab walletId={walletId} />
               ) : tab === "lend" ? (

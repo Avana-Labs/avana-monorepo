@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 /** A bordered list of rows (deposits, loops, markets), as the redesigned Portfolio draws them. */
 export function ListSurface({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("overflow-hidden rounded-radius-md border border-border bg-background", className)}>
+    <div className={cn("overflow-hidden rounded-radius-lg border border-border bg-background", className)}>
       <div className="divide-y divide-border dark:divide-white/6">{children}</div>
     </div>
   )
@@ -48,7 +48,7 @@ export function ListRow({
   className?: string
 }) {
   return (
-    <div className={cn("flex items-center gap-4 px-4 py-3.5 md:px-5", className)}>
+    <div className={cn("flex items-center gap-3.5 px-4 py-3.5 md:px-[18px]", className)}>
       <div className="shrink-0">{icon}</div>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[15px] text-foreground">{title}</div>
@@ -61,7 +61,7 @@ export function ListRow({
         </div>
       ) : null}
       {/* At least the width of the usual one-word actions so they line up; a longer label keeps to one line. */}
-      {action ? <div className="min-w-[72px] shrink-0 whitespace-nowrap text-right">{action}</div> : null}
+      {action ? <div className="min-w-[64px] shrink-0 whitespace-nowrap text-right">{action}</div> : null}
     </div>
   )
 }

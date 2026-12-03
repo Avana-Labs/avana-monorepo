@@ -90,8 +90,8 @@ export function SpokeGroupCard({
   const [open, setOpen] = useState(defaultOpen)
   const bodyId = useId()
   return (
-    <section className="overflow-hidden rounded-radius-md border border-border bg-background">
-      <div className="flex items-center gap-3 bg-table-header/60 px-4 py-3 md:px-5">
+    <section className="overflow-hidden rounded-radius-lg border border-border bg-background">
+      <div className="flex items-center gap-3 bg-card px-4 py-[13px] md:px-[18px]">
         <div className="min-w-0 flex-1">{header}</div>
         <button
           type="button"
@@ -194,11 +194,11 @@ export function ExpandableRow({
         aria-controls={detailId}
         aria-label={label}
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:px-5"
+        className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:px-[18px]"
       >
         <span className="flex w-11 shrink-0 items-center">{icon}</span>
         <div className="min-w-0 flex-1">{summary}</div>
-        <span className="flex shrink-0 justify-end md:w-[72px]">
+        <span className="flex shrink-0 justify-end md:w-[64px]">
           <ChevronDown
             aria-hidden
             className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180 text-foreground")}
@@ -208,7 +208,7 @@ export function ExpandableRow({
       {open ? (
         <div
           id={detailId}
-          className="border-t border-border bg-card px-4 pb-[18px] pt-4 md:pl-20 md:pr-5"
+          className="border-t border-border bg-card px-4 pb-[18px] pt-4 md:pl-[76px] md:pr-[18px]"
         >
           {detail}
         </div>
@@ -230,7 +230,7 @@ export function RowFigure({ value, caption }: { value: ReactNode; caption?: Reac
 /** The line that closes a group or account: a note on the left, its actions on the right. */
 export function GroupFooter({ note, actions }: { note?: ReactNode; actions: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 px-4 py-3 md:px-5">
+    <div className="flex flex-wrap items-center gap-4 px-4 py-3 md:px-[18px]">
       <div className="min-w-0 flex-1 text-[13px] text-muted-foreground">{note}</div>
       <div className="flex shrink-0 items-center gap-2">{actions}</div>
     </div>

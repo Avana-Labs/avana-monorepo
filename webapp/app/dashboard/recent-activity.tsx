@@ -420,7 +420,7 @@ export function RecentActivity({
               .replace("{to}", String(pagination.pageStart + shownItems.length))
               // The feed reads older pages as the last one is reached: "24+" while more can load.
               .replace("{total}", hasMore ? `${feed.length}+` : String(feed.length))}
-            className="px-2 pt-2.5"
+            className="-mx-2 -mb-3 mt-3 border-t border-border px-[18px] py-3"
           />
         </div>
       ) : feed.length ? (

@@ -114,7 +114,7 @@ describe("Portfolio 2 Borrow tab", () => {
 
     const health = screen.getByRole("heading", { level: 4, name: "Credit Health" })
     const healthCard = health.closest("section")!
-    expect(healthCard.className).toContain("rounded-radius-md")
+    expect(healthCard.className).toContain("rounded-radius-lg")
     expect(healthCard.className).toContain("border-border")
     expect(healthCard.className).toContain("p-4")
     expect(health.className).toContain("text-[15px]")
@@ -124,7 +124,7 @@ describe("Portfolio 2 Borrow tab", () => {
 
     const power = screen.getByRole("heading", { level: 4, name: "Borrowing Power" })
     const powerCard = power.closest("section")!
-    expect(powerCard.className).toContain("rounded-radius-md")
+    expect(powerCard.className).toContain("rounded-radius-lg")
     expect(power.className).toContain("text-[15px]")
     expect(powerCard).toHaveTextContent("GOOD")
     expect(powerCard).toHaveTextContent("Liq. max")

@@ -210,7 +210,7 @@ export function ForYouSection({
 
   return (
     <section aria-labelledby="for-you-title">
-      <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mb-3.5 flex items-center justify-between gap-3">
         <h2 id="for-you-title" className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground">
           {t("For you")}
         </h2>
@@ -321,13 +321,13 @@ function ForYouCardView({
               : ""
   return (
     <article
-      className="relative flex h-full min-h-[212px] flex-col rounded-radius-md border border-border bg-background p-4"
+      className="relative flex h-full min-h-[190px] flex-col rounded-radius-lg border border-border bg-background p-4"
       data-kind={card.kind}
     >
       <div className={cn("flex items-start justify-between gap-2", onDismiss && "pr-7")}>
         <CardIcon card={card} />
         {label ? (
-          <span className={cn("rounded-full px-2 py-0.5 text-[11px]", KIND_STYLE[card.kind].chip)}>{label}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-[11.5px]", KIND_STYLE[card.kind].chip)}>{label}</span>
         ) : null}
       </div>
       {onDismiss ? (
@@ -341,10 +341,10 @@ function ForYouCardView({
           <X className="size-3.5" />
         </button>
       ) : null}
-      <h3 className="mt-4 line-clamp-1 text-[15px] font-medium text-foreground">{card.title}</h3>
+      <h3 className="mt-2.5 line-clamp-1 text-[15px] font-medium text-foreground">{card.title}</h3>
       <p className="mt-1 line-clamp-2 text-[13px] text-muted-foreground">{card.reason}</p>
       {card.figure ? (
-        <div className={cn("mt-3 font-data text-[24px] leading-none", FIGURE_TONE[card.figureTone ?? "default"])}>
+        <div className={cn("mt-3 font-data text-[26px] leading-none", FIGURE_TONE[card.figureTone ?? "default"])}>
           {card.figure}
           {card.figureAfter ? (
             <>

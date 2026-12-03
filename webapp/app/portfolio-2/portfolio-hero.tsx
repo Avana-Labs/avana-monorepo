@@ -56,7 +56,7 @@ function useDisplayNameWithConvex(): string | null {
 
 /** A readout figure in the old Portfolio's stat-card number style, stepping down as the text grows. */
 function statValueClass(value: string, className?: string) {
-  return cn("mt-2 truncate text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value), className)
+  return cn("mt-1 truncate text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value), className)
 }
 
 const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed", "healthFactor"]
@@ -119,7 +119,7 @@ export function PortfolioHero({
 
   return (
     <section>
-      <h1 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+      <h1 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground">
         {greeting}
       </h1>
 
@@ -187,10 +187,10 @@ function ReadoutFigure({
   caption: ReactNode
 }) {
   return (
-    <div className="border-border px-4 py-4 first:pl-0 md:border-l md:first:border-l-0">
+    <div className="border-border py-4 pl-[18px] pr-0 first:pl-0 md:border-l md:first:border-l-0">
       <div className="text-[13px] text-muted-foreground">{label}</div>
       <div className={statValueClass(value, valueClassName)}>{value}</div>
-      {caption ? <div className="mt-2 text-[13px] text-muted-foreground">{caption}</div> : null}
+      {caption ? <div className="mt-1 text-[13px] text-muted-foreground">{caption}</div> : null}
     </div>
   )
 }
