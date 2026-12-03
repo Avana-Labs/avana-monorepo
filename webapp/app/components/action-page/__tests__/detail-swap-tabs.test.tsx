@@ -130,12 +130,17 @@ describe("Swap tab bundle", () => {
       "app/lend/_detail/sidebars/LendSidebar.tsx",
       "app/borrow/_detail/sidebars/PoolBorrowSidebar.tsx",
       "app/borrow/_detail/sidebars/AssetTokenSidebar.tsx",
-      "app/components/action-page/action-page-client.tsx",
     ]) {
       const source = readFileSync(resolve(__dirname, "../../../..", file), "utf8")
       expect(source, file).not.toMatch(/from "@\/app\/components\/action-page\/sidebar-swap-action"/)
       expect(source, file).not.toMatch(/from "@\/app\/swap\/swap-page-client"/)
       expect(source, file).toMatch(/lazy-sidebar-swap-action/)
     }
+  })
+
+  // C16 (Josue, 3 Dec 2026): full-page actions have no Swap tab, so their client loads no Swap form at all.
+  it("keeps every Swap form out of the full-page actions' client", () => {
+    const source = readFileSync(resolve(__dirname, "../../../..", "app/components/action-page/action-page-client.tsx"), "utf8")
+    expect(source).not.toMatch(/swap-action|swap-page-client/)
   })
 })

@@ -9,7 +9,6 @@ import { ActionFlowHeader } from "@/app/components/action-page/action-flow-heade
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { MorphScope } from "@/app/components/morph"
-import { ActionPageTabRow } from "@/app/components/action-page/action-page-tabs"
 
 type ActionPageShellProps = {
   mode?: ActionPageMode
@@ -129,7 +128,6 @@ export function ActionPageShell({
             ) : null}
           </div>
         ) : null}
-        {mode === "page" ? <ActionPageTabRow /> : null}
 
         {/* One consistent gap between the stacked cards on every surface — the tight
             homepage rhythm (gap-2), not the roomier gap-4 the sidebar/full action

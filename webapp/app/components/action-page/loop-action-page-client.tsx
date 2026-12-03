@@ -61,7 +61,6 @@ import {
   deleverageTargetForRepayUsd,
   deleverageRepayUsdForTarget,
 } from "@/app/lib/loop-system/deleverage-repay"
-import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
@@ -755,8 +754,6 @@ export function LoopActionPageClient({
           ? t("Configure and review your unwind.")
           : t("Review the full unwind and collateral withdrawal.")
 
-  // On /actions, the Swap tab opens on the loop's pair.
-  useReportActionSwapSymbols([market?.token0.symbol, market?.token1.symbol])
   const step = useActionStep()
   const { walletId } = useAvanaIdentity()
   // The wallet's unpledged LP, by Borrow market: a Loop acts on pledged LP only, so LP the wallet holds in one of this
