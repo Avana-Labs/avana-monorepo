@@ -159,7 +159,6 @@ export function useChainReceipt(
       stop()
     }
     // `trusted` is read through `trustKey`, so an equal list from a new render does not restart the reads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hash, chainId, trustKey, viewer])
 
   return state
