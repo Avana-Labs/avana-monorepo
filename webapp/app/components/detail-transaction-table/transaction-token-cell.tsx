@@ -31,9 +31,13 @@ function useTransactionPriceContext(context: Record<string, string> = {}): Trans
   )
 }
 
-function EmptyAlign() {
+/** A phone table's figure (the Activity History's value): right-aligned and in the foreground below sm. */
+const PHONE_FIGURE_ALIGN = "max-sm:justify-end"
+const PHONE_FIGURE_TEXT = "max-sm:text-foreground"
+
+function EmptyAlign({ phoneFigure = false }: { phoneFigure?: boolean }) {
   return (
-    <div className="flex w-full items-center justify-start">
+    <div className={cn("flex w-full items-center justify-start", phoneFigure && PHONE_FIGURE_ALIGN)}>
       <span className={cn(AMOUNT_CLASS, "text-muted-foreground")}>—</span>
     </div>
   )
@@ -124,22 +128,27 @@ export function TransactionUsdCell({
   priceContext,
   poolSymbols,
   reconcileToLiveUsd = false,
+  phoneFigure = false,
 }: {
   row: DetailTransactionRow
   priceContext?: TransactionPriceContext
   poolSymbols?: { token0: string; token1: string }
   reconcileToLiveUsd?: boolean
+  /** The figure a phone row keeps (the Activity History's): right-aligned and in the foreground below sm. */
+  phoneFigure?: boolean
 }) {
   const { compact } = useCurrency()
   const usdValue = poolSymbols
     ? resolvePoolUsdValue(row, poolSymbols.token0, poolSymbols.token1, priceContext)
     : resolveTransactionUsdValue(row, priceContext, reconcileToLiveUsd)
 
-  if (usdValue == null) return <EmptyAlign />
+  if (usdValue == null) return <EmptyAlign phoneFigure={phoneFigure} />
 
   return (
-    <div className="flex w-full items-center justify-start">
-      <span className={cn(AMOUNT_CLASS, "text-muted-foreground")}>{compact(usdValue)}</span>
+    <div className={cn("flex w-full items-center justify-start", phoneFigure && PHONE_FIGURE_ALIGN)}>
+      <span className={cn(AMOUNT_CLASS, "text-muted-foreground", phoneFigure && PHONE_FIGURE_TEXT)}>
+        {compact(usdValue)}
+      </span>
     </div>
   )
 }

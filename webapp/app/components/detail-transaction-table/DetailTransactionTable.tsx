@@ -7,6 +7,7 @@ import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
+  TABLE_CELL_INDEX,
   TABLE_HEADER_ROW,
   TABLE_INDEX_BODY,
   TABLE_INDEX_COL,
@@ -58,6 +59,70 @@ const COLUMN_WIDTHS: Record<DetailTransactionPreset, string[]> = {
 /** What a For or USD cell shows while amounts are hidden. */
 const MASK = "••••"
 
+/** One column of the fitted table: its `<col>` (widths per width, hidden where it is), `<th>` and `<td>` classes. */
+type FitColumn = { col: string; header: string; cell: string }
+
+/** Hidden on phones, sm and lg; shown at md (the full-width column) and xl (680px beside the sidebar). */
+const WIDE_ONLY = "max-md:hidden lg:max-xl:hidden"
+
+/** The column that starts the row at sm and lg (the # is hidden there): the strip's rounded start and its inset. */
+const FIT_TIME_EDGE = {
+  header: "max-sm:hidden sm:max-md:rounded-l-lg sm:max-md:pl-4 lg:max-xl:rounded-l-lg lg:max-xl:pl-4",
+  cell: "max-sm:hidden sm:max-md:pl-4 lg:max-xl:pl-4 sm:max-md:group-hover:rounded-l-radius-lg lg:max-xl:group-hover:rounded-l-radius-lg",
+}
+/** The type starts a phone's row; the value ends it, right-aligned. */
+const FIT_PHONE_START = { header: "max-sm:rounded-l-lg max-sm:pl-4", cell: "max-sm:pl-4 max-sm:group-hover:rounded-l-radius-lg" }
+const FIT_PHONE_END = {
+  header: "max-sm:rounded-r-lg max-sm:pr-4 max-sm:text-right",
+  cell: "max-sm:pr-4 max-sm:text-right max-sm:group-hover:rounded-r-radius-lg",
+}
+const FIT_PHONE_HIDDEN = { header: "max-sm:hidden", cell: "max-sm:hidden" }
+
+/**
+ * The detail pages' Activity History at every width (M23, 3 Dec 2026: at 390px the 640px-wide table scrolled
+ * sideways). The table fills the detail page's main column: the whole screen below lg (591px and up at sm, 719px and
+ * up at md), then the column beside the 360px sidebar (535 to 680px at lg, 680px from xl). Phones show the type and the
+ * value, right-aligned, with the time and the wallet as muted lines under them (the M12 phone pattern); sm and lg drop
+ * the # (a pool also its wallet, which stays as the value's sub-line there); md and xl show every column. Each
+ * `<col>` hides with its cells, so the widths left map to the columns left, and no width scrolls or cuts a column.
+ * The md and xl widths are the table's own; a pool's give its type room for "Collect fees".
+ */
+const FIT_INDEX: FitColumn = { col: cn("w-12", WIDE_ONLY), header: WIDE_ONLY, cell: WIDE_ONLY }
+const FIT_COLUMNS: Record<DetailTransactionPreset, Partial<Record<DetailTransactionColumnId, FitColumn>>> = {
+  standard: {
+    time: { col: "w-[12%] max-sm:hidden sm:max-md:w-[14%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
+    type: { col: "w-[13%] max-sm:w-[50%] sm:max-md:w-[19%] lg:max-xl:w-[19%]", ...FIT_PHONE_START },
+    for: { col: "w-[26%] max-sm:hidden sm:max-md:w-[29%] lg:max-xl:w-[29%]", ...FIT_PHONE_HIDDEN },
+    usd: { col: "w-[16%] max-sm:w-[50%]", ...FIT_PHONE_END },
+    wallet: { col: "w-[25%] max-sm:hidden sm:max-md:w-[22%] lg:max-xl:w-[22%]", ...FIT_PHONE_HIDDEN },
+  },
+  pool: {
+    time: { col: "w-[11%] max-sm:hidden sm:max-md:w-[14%] lg:max-xl:w-[14%]", ...FIT_TIME_EDGE },
+    type: { col: "w-[14%] max-sm:w-[50%] sm:max-md:w-[20%] lg:max-xl:w-[20%]", ...FIT_PHONE_START },
+    usd: { col: "w-[13%] max-sm:w-[50%] sm:max-md:w-[18%] lg:max-xl:w-[18%]", ...FIT_PHONE_END },
+    token0: { col: "w-[17%] max-sm:hidden sm:max-md:w-[24%] lg:max-xl:w-[24%]", ...FIT_PHONE_HIDDEN },
+    // Ends the row at sm and lg, where the wallet is the value's sub-line.
+    token1: {
+      col: "w-[17%] max-sm:hidden sm:max-md:w-[24%] lg:max-xl:w-[24%]",
+      header: "max-sm:hidden sm:max-md:rounded-r-lg sm:max-md:pr-4 lg:max-xl:rounded-r-lg lg:max-xl:pr-4",
+      cell: "max-sm:hidden sm:max-md:pr-4 lg:max-xl:pr-4 sm:max-md:group-hover:rounded-r-radius-lg lg:max-xl:group-hover:rounded-r-radius-lg",
+    },
+    wallet: { col: cn("w-[20%]", WIDE_ONLY), header: WIDE_ONLY, cell: WIDE_ONLY },
+  },
+}
+
+/**
+ * Where the fitted table shows a row's time under its type (where the Time column is hidden) and its wallet under its
+ * value (where the Wallet column is), and the header's " · Time" and " · Wallet" with them.
+ */
+const FIT_SUBLINE_SHOWN: Record<DetailTransactionPreset, { time: string; wallet: string }> = {
+  standard: { time: "sm:hidden", wallet: "sm:hidden" },
+  pool: { time: "sm:hidden", wallet: "md:max-lg:hidden xl:hidden" },
+}
+
+/** The sub-lines' look: TABLE_PHONE_SUBLINE's 12px muted line, shown where `FIT_SUBLINE_SHOWN` says. */
+const FIT_SUBLINE_CLASS = "mt-0.5 text-xs font-normal tabular-nums tracking-normal text-muted-foreground"
+
 export function DetailTransactionTable({
   transactions,
   preset = "standard",
@@ -93,6 +158,7 @@ export function DetailTransactionTable({
             label={t(title)}
             reconcileTokenToLiveUsd={reconcileTokenToLiveUsd}
             nowMs={nowMs}
+            fit
           />
           <TablePager page={page} pageCount={pageCount} onPageChange={setPage} label={t("Transactions pagination")} />
         </>
@@ -123,6 +189,7 @@ export function DetailTransactionRows({
   minWidthClassName = "min-w-[40rem] md:min-w-0",
   compactAmounts = false,
   dense = false,
+  fit = false,
 }: {
   rows: DetailTransactionRow[]
   preset?: DetailTransactionPreset
@@ -150,6 +217,11 @@ export function DetailTransactionRows({
   compactAmounts?: boolean
   /** A narrow card: 12px at the table's sides and 6px between columns, where the pages use 16px and 8px. */
   dense?: boolean
+  /**
+   * The detail pages' fitted table (`FIT_COLUMNS`): no min width and no sideways scroll; each width shows only whole
+   * columns, phones the type and the value with the time and the wallet under them. Needs the preset's every column.
+   */
+  fit?: boolean
 }) {
   const { t, language } = useTranslation()
   const { ctx } = useCurrency()
@@ -173,42 +245,82 @@ export function DetailTransactionRows({
       <span className="font-data text-[14px] font-normal tabular-nums tracking-normal text-muted-foreground">{MASK}</span>
     </div>
   )
+  // The fitted layout is laid out for the preset's every column; a subset keeps the plain one.
+  const fitColumns = fit && !shownColumns ? FIT_COLUMNS[preset] : null
+  const sublineShown = FIT_SUBLINE_SHOWN[preset]
+  /** The header's name for a sub-line where it shows: "Type · Time", "USD · Wallet". */
+  const headerSuffix = (id: DetailTransactionColumnId) =>
+    !fitColumns
+      ? null
+      : id === "type"
+        ? { label: t("Time"), shown: sublineShown.time }
+        : id === "usd"
+          ? { label: t("Wallet"), shown: sublineShown.wallet }
+          : null
 
   return (
     <div
       role="region"
       aria-label={label}
-      tabIndex={0}
-      className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:overflow-x-visible"
+      // A fitted table never scrolls, so it needs no keyboard stop of its own.
+      tabIndex={fitColumns ? undefined : 0}
+      className={
+        fitColumns
+          ? undefined
+          : "overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:overflow-x-visible"
+      }
     >
-      <table className={cn("w-full table-fixed border-separate border-spacing-0 text-[13px]", minWidthClassName)}>
+      <table
+        className={cn("w-full table-fixed border-separate border-spacing-0 text-[13px]", !fitColumns && minWidthClassName)}
+      >
         <colgroup>
-          {showIndex ? <col className={TABLE_INDEX_COL} /> : null}
-          {columns.map((column, index) => (
-            <col key={column.id} style={{ width: columnWidth(index) }} />
-          ))}
+          {showIndex ? <col className={fitColumns ? FIT_INDEX.col : TABLE_INDEX_COL} /> : null}
+          {columns.map((column, index) => {
+            const fitColumn = fitColumns?.[column.id]
+            return fitColumn ? (
+              <col key={column.id} className={fitColumn.col} />
+            ) : (
+              <col key={column.id} style={{ width: columnWidth(index) }} />
+            )
+          })}
         </colgroup>
         <thead>
           <tr className={TABLE_HEADER_ROW}>
-            {showIndex ? <th className={TABLE_INDEX_HEADER}>#</th> : null}
-            {columns.map((column, index) => (
-              <th
-                key={column.id}
-                className={cn(
-                  "overflow-hidden",
-                  dense ? "px-1.5" : "px-2",
-                  index === 0 && (showIndex ? "max-sm:rounded-l-lg max-sm:pl-4" : dense ? "pl-3" : "pl-4"),
-                  index === columns.length - 1 && (dense ? "pr-3" : "pr-4"),
-                )}
-              >
-                {t(resolveColumnLabel(column, context, ctx.currency))}
-              </th>
-            ))}
+            {showIndex ? <th className={fitColumns ? cn("pl-4 pr-2", FIT_INDEX.header) : TABLE_INDEX_HEADER}>#</th> : null}
+            {columns.map((column, index) => {
+              const columnLabel = t(resolveColumnLabel(column, context, ctx.currency))
+              const suffix = headerSuffix(column.id)
+              return (
+                <th
+                  key={column.id}
+                  className={cn(
+                    "overflow-hidden",
+                    dense ? "px-1.5" : "px-2",
+                    !fitColumns &&
+                      index === 0 &&
+                      (showIndex ? "max-sm:rounded-l-lg max-sm:pl-4" : dense ? "pl-3" : "pl-4"),
+                    index === columns.length - 1 && (dense ? "pr-3" : "pr-4"),
+                    fitColumns?.[column.id]?.header,
+                  )}
+                >
+                  {suffix ? (
+                    <>
+                      <span>{columnLabel}</span>
+                      <span className={suffix.shown}>{` · ${suffix.label}`}</span>
+                    </>
+                  ) : (
+                    columnLabel
+                  )}
+                </th>
+              )
+            })}
           </tr>
         </thead>
         <tbody>
           {rows.map((row, rowIndex) => {
             const kindLabel = t(resolveTransactionKindLabel(kindConfig, row.kind))
+            const timeLabel = row.timeLabel ?? formatRelativeTime(row.at, language, nowMs)
+            const walletText = row.walletLabel ?? row.txHashShort
             return (
               <tr
                 key={row.id}
@@ -235,7 +347,7 @@ export function DetailTransactionRows({
                 {showIndex ? (
                   <td
                     className={cn(
-                      TABLE_INDEX_BODY,
+                      fitColumns ? cn(TABLE_CELL_INDEX, "pl-4 pr-2", FIT_INDEX.cell) : TABLE_INDEX_BODY,
                       TABLE_ROW_HOVER_LEFT,
                       "py-2.5 text-[13px] group-hover:rounded-l-radius-lg",
                     )}
@@ -246,27 +358,36 @@ export function DetailTransactionRows({
                 {columns.map((column, index) => {
                   const first = index === 0
                   const last = index === columns.length - 1
-                  const hoverClass = first
-                    ? showIndex
-                      ? `${TABLE_ROW_HOVER_BG} max-sm:group-hover:rounded-l-radius-lg`
-                      : `${TABLE_ROW_HOVER_LEFT} group-hover:rounded-l-radius-lg`
-                    : last
-                      ? `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-r-radius-lg`
-                      : TABLE_ROW_HOVER_BG
-                  const padX = dense
-                    ? first
-                      ? "pl-3 pr-1.5"
-                      : last
-                        ? "pl-1.5 pr-3"
-                        : "px-1.5"
+                  const fitColumn = fitColumns?.[column.id]
+                  // A fitted row's ends move with its columns (FIT_COLUMNS); only the wallet ends it on every width
+                  // that shows it.
+                  const hoverClass = fitColumns
+                    ? cn(TABLE_ROW_HOVER_BG, last && "group-hover:rounded-r-radius-lg")
                     : first
                       ? showIndex
-                        ? "px-2 max-sm:pl-4"
-                        : "pl-4 pr-2"
+                        ? `${TABLE_ROW_HOVER_BG} max-sm:group-hover:rounded-l-radius-lg`
+                        : `${TABLE_ROW_HOVER_LEFT} group-hover:rounded-l-radius-lg`
                       : last
-                        ? "pl-2 pr-4"
-                        : "px-2"
-                  const cellClass = cn("overflow-hidden py-2.5 align-middle", padX, hoverClass)
+                        ? `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-r-radius-lg`
+                        : TABLE_ROW_HOVER_BG
+                  const padX = fitColumns
+                    ? last
+                      ? "pl-2 pr-4"
+                      : "px-2"
+                    : dense
+                      ? first
+                        ? "pl-3 pr-1.5"
+                        : last
+                          ? "pl-1.5 pr-3"
+                          : "px-1.5"
+                      : first
+                        ? showIndex
+                          ? "px-2 max-sm:pl-4"
+                          : "pl-4 pr-2"
+                        : last
+                          ? "pl-2 pr-4"
+                          : "px-2"
+                  const cellClass = cn("overflow-hidden py-2.5 align-middle", padX, hoverClass, fitColumn?.cell)
 
                   if (column.id === "time") {
                     return (
@@ -274,7 +395,7 @@ export function DetailTransactionRows({
                         key={column.id}
                         className={cn(cellClass, "font-data text-[13px] font-medium tabular-nums text-muted-foreground")}
                       >
-                        {row.timeLabel ?? formatRelativeTime(row.at, language, nowMs)}
+                        {timeLabel}
                       </td>
                     )
                   }
@@ -290,6 +411,7 @@ export function DetailTransactionRows({
                         >
                           {kindLabel}
                         </span>
+                        {fitColumns ? <div className={cn(FIT_SUBLINE_CLASS, sublineShown.time)}>{timeLabel}</div> : null}
                       </td>
                     )
                   }
@@ -322,8 +444,25 @@ export function DetailTransactionRows({
                             priceContext={priceContext}
                             poolSymbols={poolSymbols}
                             reconcileToLiveUsd={reconcileTokenToLiveUsd}
+                            phoneFigure={Boolean(fitColumns)}
                           />
                         )}
+                        {fitColumns ? (
+                          <div className={cn(FIT_SUBLINE_CLASS, "truncate", sublineShown.wallet)}>
+                            {row.walletHref ? (
+                              <a
+                                href={row.walletHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline-offset-2 hover:underline"
+                              >
+                                {walletText}
+                              </a>
+                            ) : (
+                              walletText
+                            )}
+                          </div>
+                        ) : null}
                       </td>
                     )
                   }
@@ -358,12 +497,10 @@ export function DetailTransactionRows({
                           rel="noopener noreferrer"
                           className="block w-full truncate whitespace-nowrap text-foreground underline-offset-2 hover:underline"
                         >
-                          {row.walletLabel ?? row.txHashShort}
+                          {walletText}
                         </a>
                       ) : (
-                        <span className="block w-full truncate whitespace-nowrap">
-                          {row.walletLabel ?? row.txHashShort}
-                        </span>
+                        <span className="block w-full truncate whitespace-nowrap">{walletText}</span>
                       )}
                     </td>
                   )
