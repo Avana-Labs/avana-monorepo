@@ -7,35 +7,26 @@ import { sandboxBaselinePriceUsd } from "@sandbox/app/lib/prices/sandbox-baselin
 const SPEC_UTILIZATION: Record<string, number> = {
   USDC: 0.32,
   USDT: 0.3183,
-  EURC: 0.298,
-  FRXUSD: 0.1537,
   GHO: 0.6411,
-  USDG: 0.1643,
   ETH: 0.6133,
   WSTETH: 0.6571,
   CBBTC: 0.6333,
   WBTC: 0.6778,
   AAVE: 0.5851,
-  UNI: 0.6125,
 }
 
 const SPEC_SUPPLY_APY: Record<string, number> = {
   USDC: 0.0485,
   USDT: 0.048,
-  EURC: 0.0049,
   GHO: 0.0299,
   ETH: 0.0382,
   WSTETH: 0.0514,
   CBBTC: 0.0425,
   WBTC: 0.0348,
   AAVE: 0.076,
-  UNI: 0.064,
 }
 
-const SPEC_REWARDS_APY: Record<string, number> = {
-  FRXUSD: 0.01,
-  USDG: 0.0125,
-}
+const SPEC_REWARDS_APY: Record<string, number> = {}
 
 function reserveFactorForGroup(title: string): number {
   if (title === "Stablecoins") return 0.1

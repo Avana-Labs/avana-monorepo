@@ -23,6 +23,7 @@ import {
   STARTER_EQUITY_USD,
 } from "./starterAllocation"
 import { SWAP_ENGINE_ASSETS } from "./swapQuoteEngine"
+import { isAvanaAsset, isAvanaPair } from "../../sandbox-data/avana-assets"
 
 const STARTER_MULTIPLY_MULTIPLIER = 1.5
 import { seedUmbrellaWallet, UMBRELLA_ONBOARDING_TOKEN_PRICES } from "./umbrella"
@@ -153,7 +154,18 @@ async function getOrSeedConfig(ctx: MutationCtx) {
  * changes (new lend assets, new collateral pools) — the cached singleton is otherwise kept
  * forever and newly seeded markets never become grantable.
  */
-export const STARTER_CATALOG_VERSION = 3
+export const STARTER_CATALOG_VERSION = 4
+
+/**
+ * Whether a market may go in a starter wallet: its supplies, loops and pledged pools name only Avana's assets (C3), so
+ * the history the wallet opens with (Activity, notifications) shows nothing Avana does not list. Liquid legs come from
+ * the swap catalog, not from these markets.
+ */
+export function isStarterMarket(market: { scope: string; name: string; symbol: string }): boolean {
+  if (market.scope === "lend") return isAvanaAsset(market.symbol)
+  if (market.scope === "pool" || market.scope === "multiply") return isAvanaPair(market.name)
+  return true
+}
 
 type StarterCatalogRow = {
   slug: string
@@ -187,7 +199,7 @@ async function getOrSeedStarterCatalog(ctx: MutationCtx): Promise<StarterCatalog
     ctx.db.query("markets").collect(),
   ])
   const livePrice = new Map(priceRows.map((row) => [row.symbol, row.priceUsd]))
-  const rows = markets.map((market) => {
+  const rows = markets.filter(isStarterMarket).map((market) => {
     const symbol = market.symbol.toLowerCase()
     return {
       slug: market.slug,

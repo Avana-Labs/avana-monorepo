@@ -22,7 +22,9 @@ export type PersistedState = ReturnType<MemoryDatabase["dumpTables"]> & { versio
 // 5: the starter wallet holds an unpledged LP, the Umbrella lists GHO, USDC and USDT only, and GHO, ETH and AAVE
 //    carry the app's token names; sessions saved before then reset.
 // 6: the Aerodrome markets moved to Base (chain id 8453); sessions saved before then reset.
-export const PERSIST_VERSION = 6
+// 7: Lend and Loop list Avana's assets only, and the starter wallet holds only those and pools of them (C3); sessions
+//    saved before then reset, so no supply of a removed asset stays in their Activity.
+export const PERSIST_VERSION = 7
 
 function indexMap(): IndexMap {
   const out: IndexMap = {}
