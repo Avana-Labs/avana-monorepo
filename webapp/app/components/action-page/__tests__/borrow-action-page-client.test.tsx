@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { deserializeBorrowSystemState } from "@sandbox/app/lib/borrow-system/codec"
+import { buildConvexBorrowSessionSeed } from "@sandbox/app/lib/borrow-system/demo-session"
 import { SandboxTransactionAdapter } from "@sandbox/app/lib/borrow-system/sandbox-transaction-adapter"
 import { sandboxBorrowState } from "@/app/lib/borrow-system/__tests__/borrow-account-fixtures"
 import { borrowMarketFromSnapshot, emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
@@ -260,5 +262,70 @@ describe("Borrow Review (M21)", () => {
     expect(screen.getAllByTestId("action-context-selector-card")).toHaveLength(1)
     // The two cards keep the form's gap between them.
     expect(within(review).getByTestId("action-review-context")).toHaveClass("gap-2")
+  })
+})
+
+/** The wallet's largest Borrow account, as Portfolio reads it. */
+function largestAccount(borrowState: BorrowSystemState) {
+  const [largest] = [...buildPortfolioBorrowData(borrowState, state.wallet).collateralPositions]
+    .filter((supply) => supply.pool.collateralUsd > 0)
+    .sort((a, b) => b.pool.collateralUsd - a.pool.collateralUsd)
+  return largest!.pool.id
+}
+
+const pickerRows = () =>
+  within(screen.getByTestId("action-select-stage"))
+    .getAllByRole("button")
+    .map((row) => row.textContent)
+
+describe("Borrow asset picker (M22)", () => {
+  /** Sandbox's Borrow session before the tab's engine has read the wallet: the market catalog, no account yet. */
+  const sandboxCatalog = () =>
+    deserializeBorrowSystemState(buildConvexBorrowSessionSeed(state.wallet)) as unknown as BorrowSystemState
+
+  it("in Sandbox, lists every market's borrowable assets at once, not Loading… until the wallet is read", () => {
+    state.mode = "sandbox"
+    const catalog = sandboxCatalog()
+    state.session = sandboxSession(catalog, { hydrated: false })
+    render(<BorrowActionPageClient kind="borrow" />)
+
+    expect(screen.queryByTestId("action-session-loading")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Loading…" })).toBeNull()
+    expect(pickerRows()).toHaveLength(Object.keys(catalog.assets).length)
+  })
+
+  it("in Sandbox, keeps every row once the wallet's accounts land", async () => {
+    state.mode = "sandbox"
+    state.session = sandboxSession(sandboxCatalog(), { hydrated: false })
+    const { rerender } = render(<BorrowActionPageClient kind="borrow" />)
+    const before = pickerRows()
+
+    state.session = sandboxSession(sandboxBorrowState())
+    rerender(<BorrowActionPageClient kind="borrow" />)
+    await act(async () => undefined)
+
+    expect(pickerRows()).toEqual(before)
+  })
+
+  it("in Sandbox, opened once the wallet is read, still lists the assets of the wallet's largest account", async () => {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    state.session = sandboxSession(borrowState)
+    render(<BorrowActionPageClient kind="borrow" />)
+    await act(async () => undefined)
+
+    expect(pickerRows()).toHaveLength(selectBorrowableAssets(borrowState, state.wallet, largestAccount(borrowState)).length)
+  })
+
+  it("on a live network, still lists the assets of the wallet's largest account", async () => {
+    state.mode = null
+    const borrowState = sandboxBorrowState()
+    state.session = sandboxSession(borrowState)
+    render(<BorrowActionPageClient kind="borrow" />)
+    await act(async () => undefined)
+
+    const scoped = selectBorrowableAssets(borrowState, state.wallet, largestAccount(borrowState))
+    expect(pickerRows()).toHaveLength(scoped.length)
+    expect(scoped.length).toBeLessThan(Object.keys(borrowState.assets).length)
   })
 })

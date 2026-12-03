@@ -445,13 +445,26 @@ export function BorrowActionPageClient({
     ],
   )
 
+  // In Sandbox the asset picker can open before the tab's engine has read the wallet (M22). It then lists every
+  // market's borrowable assets, from the catalog the session holds at once, and keeps them: narrowing the list to the
+  // wallet's largest account when that lands, seconds later, would pull rows from under the pointer. A picker opened
+  // once the wallet is read, and every picker on a live network, lists the largest account's assets as before.
+  const networkMode = useNetworkMode()
+  const [pickerOpenedBeforeWallet] = useState(
+    () =>
+      kind === "borrow" &&
+      networkMode === "sandbox" &&
+      stage === "select" &&
+      shouldShowActionSessionLoading(session.isHydrated),
+  )
   const selectItems = useMemo(() => {
     if (kind === "repay") return repaySelectItemsForWallet(session, walletId)
     if (kind === "claim") return claimSelectItemsForWallet(session, walletId)
     if (kind === "supply") return supplySelectItemsForWallet(session, walletId)
     if (kind === "remove") return removeSelectItemsForWallet(session, walletId)
-    return borrowSelectItemsForMarket(session, selectMarketId || undefined, walletId)
-  }, [kind, selectMarketId, session, walletId])
+    const listedMarketId = pickerOpenedBeforeWallet ? undefined : selectMarketId || undefined
+    return borrowSelectItemsForMarket(session, listedMarketId, walletId)
+  }, [kind, pickerOpenedBeforeWallet, selectMarketId, session, walletId])
 
   const borrowAssetOptions = useMemo(() => {
     if (kind !== "borrow") return undefined
@@ -565,7 +578,6 @@ export function BorrowActionPageClient({
   // Where this pool's LP comes from when the wallet has none: the faucet on a test network, the pool's page on its
   // venue on mainnet. Sandbox shows the mainnet step; its simulated pools have no address, so the link opens the
   // venue's own pools page (C20).
-  const networkMode = useNetworkMode()
   const lpSource = networkMode === "sandbox" ? "venue-pools" : isTestNetwork(networkMode) ? "faucet" : "venue"
   const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
   const venueHref =
@@ -1387,7 +1399,11 @@ export function BorrowActionPageClient({
 
   const step = useActionStep()
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
-  if (shouldShowActionSessionLoading(session.isHydrated) || loadingPositions) {
+  // The asset picker lists the market catalog, which the session holds from its first render, so it never waits for
+  // the wallet: in Sandbox the session stays unhydrated until the tab's engine has booted and read the wallet, about
+  // 5 s on a new tab (M22). Every later step still waits for it.
+  const catalogPicker = kind === "borrow" && stage === "select" && !embedded
+  if ((shouldShowActionSessionLoading(session.isHydrated) && !catalogPicker) || loadingPositions) {
     return (
       <ActionPageShell
         title={descriptor.title}
