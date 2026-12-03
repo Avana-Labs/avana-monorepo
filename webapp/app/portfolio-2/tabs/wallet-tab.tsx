@@ -64,7 +64,7 @@ import {
   type WalletPoolFacts,
 } from "./wallet-tab-model"
 
-const RETURN_HREF = "/portfolio-2?tab=wallet"
+const RETURN_HREF = "/portfolio?tab=wallet"
 const MASK = "••••"
 const DASH = "—"
 const NO_BANDS: readonly CollateralMarketDoc[] = []

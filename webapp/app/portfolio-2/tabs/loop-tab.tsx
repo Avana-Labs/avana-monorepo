@@ -38,7 +38,7 @@ import {
 import { GroupFooter, GroupTitle, HealthChip, SpokeGroupCard } from "./group-primitives"
 import { SpokeTabLoading } from "./tab-loading"
 
-const RETURN_HREF = "/portfolio-2?tab=loop"
+const RETURN_HREF = "/portfolio?tab=loop"
 const MASK = "••••"
 const NO_SANDBOX_BALANCES: never[] = []
 

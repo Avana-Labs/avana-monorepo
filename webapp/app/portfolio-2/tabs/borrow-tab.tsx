@@ -28,7 +28,7 @@ import {
 import { GroupFooter, GroupTitle, HealthChip, SpokeGroupCard } from "./group-primitives"
 import { SpokeTabLoading } from "./tab-loading"
 
-const RETURN_HREF = "/portfolio-2?tab=borrow"
+const RETURN_HREF = "/portfolio?tab=borrow"
 const MASK = "••••"
 
 function borrowMoreHref(marketId: string) {

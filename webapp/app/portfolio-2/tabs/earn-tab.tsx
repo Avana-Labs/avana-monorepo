@@ -23,7 +23,7 @@ import { ListTabLoading } from "./tab-loading"
 
 const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
 const MASK = "••••"
-const RETURN_HREF = "/portfolio-2?tab=lend"
+const RETURN_HREF = "/portfolio?tab=lend"
 
 /**
  * The deposits table's value columns, which its loading frame draws too (M1). A phone keeps what is supplied, with its

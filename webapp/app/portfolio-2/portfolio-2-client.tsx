@@ -77,7 +77,7 @@ export function Portfolio2Client() {
   const handleTab = useCallback(
     (next: TabId) => {
       setTab(next)
-      router.replace(`/portfolio-2?tab=${next}`, { scroll: false })
+      router.replace(`/portfolio?tab=${next}`, { scroll: false })
     },
     [router],
   )
