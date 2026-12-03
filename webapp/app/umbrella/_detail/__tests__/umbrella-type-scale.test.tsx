@@ -167,7 +167,11 @@ describe("Umbrella's type scale", () => {
   it("draws the positions table in 48px rows of 13px text over 12px captions, with h-8 13px row buttons", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const table = screen.getByRole("table")
-    expect(table.querySelector("thead tr")?.className).toBe(TABLE_HEADER_ROW_CLASS)
+    // The scale's 40px header strip with 13px labels; a longer translation may wrap inside it (M36).
+    const headerRow = classes(table.querySelector("thead tr"))
+    expect(headerRow).toEqual(
+      expect.arrayContaining(TABLE_HEADER_ROW_CLASS.split(" ").filter((name) => name !== "[&>th]:whitespace-nowrap")),
+    )
     const row = table.querySelector("tbody tr")
     expect(classes(row)).toContain("h-12")
     const name = within(table).getByText("GHO reserve")

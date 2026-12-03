@@ -19,7 +19,6 @@ import { useTransactAccess } from "@/app/lib/transact-access"
 import { assetAmount, rewardValueUsd, useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import {
   TABLE_INDEX_BODY,
-  TABLE_INDEX_COL,
   TABLE_INDEX_HEADER,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_LEFT,
@@ -53,6 +52,27 @@ function Toned({ tone, children }: { tone?: string; children: ReactNode }) {
 
 /** A phone card's button: Portfolio 2's h-8 13px row button, across its half of the card. */
 const CARD_BUTTON_CLASS = cn(ROW_BUTTON_CLASS, "w-full")
+
+/**
+ * M36: each column's narrowest whole width at the type scale, padding included: the #; the reserve's 32px icon by
+ * "WETH reserve"; Deposited's "99,999.99 USDC"; In cooldown's and Rewards' headers with their help icons; the h-8 Claim
+ * button. The table takes them as shares of its width, so its columns never add up to more than the section.
+ */
+export const POSITION_COLUMN_MIN_PX = [40, 164, 128, 126, 108, 108] as const
+
+/**
+ * The narrowest section the table draws whole in, the sum of those columns. A narrower section (a phone, and the main
+ * column beside the action card from lg until it reaches this) shows the phone cards instead, by a container query
+ * on the section, so no column is ever cut. Literal in the classes below for Tailwind.
+ */
+export const POSITIONS_TABLE_MIN_PX = 674
+const TABLE_VIEW_CLASS = "hidden [@container_(min-width:674px)]:block"
+const CARDS_VIEW_CLASS = "space-y-4 [@container_(min-width:674px)]:hidden"
+
+const HEADER_ROW_CLASS = cn(TABLE_HEADER_ROW_CLASS, "[&>th]:whitespace-normal [&>th]:leading-4")
+
+/** A column's share of the table's width. */
+const columnShare = (px: number) => `${((px / POSITIONS_TABLE_MIN_PX) * 100).toFixed(3)}%`
 
 /** The sandbox positions table and mobile cards backed by live shares and rewards. */
 export function UmbrellaPositions({
@@ -114,23 +134,25 @@ export function UmbrellaPositions({
   )
 
   return (
-    <section aria-label={t("Umbrella positions")}>
+    <section aria-label={t("Umbrella positions")} className="[container-type:inline-size]">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella positions")}</h2>
       </div>
-      <div className="hidden md:block">
+      <div className={TABLE_VIEW_CLASS}>
         <DesktopTableSurface className="!rounded-none">
-          <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-0 text-[13px]">
+          <table className="w-full min-w-[674px] table-fixed border-separate border-spacing-0 text-[13px]">
             <colgroup>
-              <col className={TABLE_INDEX_COL} />
-              <col className="w-[30%]" />
-              <col className="w-[18%]" />
-              <col className="w-[15%]" />
-              <col className="w-[15%]" />
-              <col className="w-[18%]" />
+              {POSITION_COLUMN_MIN_PX.map((px, index) => (
+                <col
+                  key={index}
+                  className={index === 0 ? "hidden sm:table-column" : undefined}
+                  style={{ width: columnShare(px) }}
+                />
+              ))}
             </colgroup>
             <thead>
-              <tr className={TABLE_HEADER_ROW_CLASS}>
+              {/* A longer translation of a heading wraps inside the 40px strip rather than running into the next. */}
+              <tr className={HEADER_ROW_CLASS}>
                 <th className={TABLE_INDEX_HEADER}>#</th>
                 <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4")}>
                   {header("Covered reserve", "The Hub asset and eligible Spokes this stake protects.")}
@@ -247,7 +269,7 @@ export function UmbrellaPositions({
           </table>
         </DesktopTableSurface>
       </div>
-      <div className="space-y-4 md:hidden">
+      <div className={CARDS_VIEW_CLASS}>
         {!rows.length ? (
           <div className="rounded-radius-lg border border-border bg-card px-4 py-6">{emptyContent}</div>
         ) : (
