@@ -28,4 +28,11 @@ describe("Claim Rewards button", () => {
       "/actions/rewards/claim?return=%2Fdashboard%3Ftab%3Dwallet",
     )
   })
+
+  it("is an Avana-cyan button with white text, sized to its label", () => {
+    cards("/actions/rewards/claim")
+    const classes = (screen.getByText("Claim Rewards").closest("a")?.className ?? "").split(/\s+/)
+    expect(classes).toEqual(expect.arrayContaining(["bg-brand", "text-brand-foreground", "w-auto"]))
+    expect(classes).not.toContain("w-full")
+  })
 })

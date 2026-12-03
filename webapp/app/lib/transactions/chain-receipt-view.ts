@@ -42,7 +42,9 @@ const VERB: Readonly<Record<ReceiptActionKind, string>> = {
   stake: "Stake",
   cooldown: "Cooldown",
   unstake: "Unstake",
+  // Umbrella's reward claim keeps "Claim"; an LP fee claim reads "Collect fees" (empty-states spec, decision 10).
   claim: "Claim",
+  "collect-fees": "Collect fees",
   transaction: "Transaction",
 }
 
@@ -82,7 +84,7 @@ export function chainReceiptView(input: {
   // repay or loop on the same market moved the debt token, which the market row already places in its pool.
   const showsPair =
     pair !== null &&
-    (kind === "pledge" || kind === "add-liquidity" || kind === "remove" || (kind === "claim" && amounts.length === 2))
+    (kind === "pledge" || kind === "add-liquidity" || kind === "remove" || (kind === "collect-fees" && amounts.length === 2))
 
   let title = verb
   if (swap) title = `Swap ${first.token.symbol} for ${second.token.symbol}`

@@ -30,6 +30,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { MarketFiltersBar } from "@/app/lib/ui/market-filters"
+import { RAIL_FADE_CLASS } from "@/app/lib/ui/use-rail-fade"
 
 beforeAll(() => {
   // Radix positions the panel with ResizeObserver; jsdom has none.
@@ -114,6 +115,21 @@ describe("MarketFiltersBar", () => {
       resolve()
       popover.wait = undefined
     }
+  })
+
+  // M2 (3 Dec 2026): on a phone the pills ran off the screen's edge ("Assets") as if cut.
+  it("keeps the pills whole on one scrolling line below lg, fading only the edges with more pills", () => {
+    render(<Harness />)
+    const rail = screen.getByTestId("market-filters-rail")
+    expect(rail).toHaveClass("overflow-x-auto", "[scrollbar-width:none]", "lg:flex-wrap", "lg:overflow-visible")
+    // Edge to edge of a phone's screen, the first pill still in line with the content at rest.
+    expect(rail).toHaveClass("max-md:-mx-3", "max-md:px-3")
+    for (const name of RAIL_FADE_CLASS.lg.split(" ")) expect(rail).toHaveClass(name)
+    // No fixed fade: the shared rail's one also faded the end of a row already scrolled to.
+    expect(rail.className).not.toMatch(/max-md:\[mask-image/)
+    // jsdom lays nothing out, so every pill fits and no edge fades.
+    expect(rail).toHaveAttribute("data-fade", "none")
+    for (const pill of rail.querySelectorAll("[data-facet]")) expect(pill).toHaveClass("shrink-0")
   })
 
   it("renders the three filter pills and the page search once", () => {

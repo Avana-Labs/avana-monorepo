@@ -4,7 +4,7 @@ import { lazy, Suspense, useMemo, useState, type Dispatch, type ReactNode, type 
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
-import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
+import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { TokenIcon } from "@/app/components/token-icon"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
@@ -443,6 +443,13 @@ function AssetFacet({
 
 // ----- Bar -----------------------------------------------------------------------------------
 
+/**
+ * Below md the pill rail bleeds through the page's 12px gutter and keeps it as inner padding, so the pills scroll to
+ * the screen's edges and the first one still lines up with the content at rest. Its edge fade is `RAIL_FADE_CLASS`,
+ * which follows the scroll position (the shared rail's static fade also faded the end of a row already scrolled to).
+ */
+const FILTER_RAIL_BLEED_CLASS = "max-md:-mx-3 max-md:px-3 max-md:scroll-px-3 max-md:overscroll-x-contain"
+
 function PageSearch({
   value,
   onChange,
@@ -578,6 +585,7 @@ export function MarketFiltersBar({
   )
 
   const anyActive = activeFilterCount(value) > 0
+  const rail = useRailFade<HTMLDivElement>()
 
   const pills = (
     <>
@@ -628,10 +636,15 @@ export function MarketFiltersBar({
       className={cn("flex w-full flex-col gap-3 lg:flex-row lg:items-center", className)}
       data-testid="market-filters"
     >
+      {/* Below lg the pills stay on one line, whole, and scroll sideways (edge to edge of a phone's screen); each
+          edge with more pills past it fades, so a cut pill never reads as the end of the row (M2). */}
       <div
+        ref={rail.ref}
+        data-fade={rail.fade}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] md:gap-2.5 lg:flex-wrap lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden",
-          MOBILE_EDGE_RAIL_CLASS,
+          FILTER_RAIL_BLEED_CLASS,
+          RAIL_FADE_CLASS.lg,
         )}
         data-testid="market-filters-rail"
       >

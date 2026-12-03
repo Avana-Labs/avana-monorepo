@@ -1,21 +1,18 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ComponentProps } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { IS_DEV_SHORTCUT_MODE, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
-import { useWalletGate } from "@/app/lib/web3/wallet-gate"
+import { loadWeb3Module, useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
+import { requestWalletDisconnect } from "@/app/lib/web3/wallet-disconnect-request"
 import { useWalletSlotRef } from "@/app/lib/web3/wallet-slots"
+import { signOutSiwe } from "@/app/lib/siwe/auth-store"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
-import {
-  WALLET_CTA_LABEL,
-  walletButtonClasses,
-  walletGradient,
-  truncateAddress,
-  type WalletControlSize,
-} from "@/app/components/wallet-control-shared"
+import { AccountTrigger } from "@/app/components/wallet-account-trigger"
+import { WALLET_CTA_LABEL, walletButtonClasses, type WalletControlSize } from "@/app/components/wallet-control-shared"
 
 /**
  * Once the wallet SDK is active, the real ConnectKit control is rendered by the SDK runtime
@@ -41,11 +38,12 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   // A switch shows its destination's control as soon as it is picked.
   const sandbox = useDisplayedNetworkMode() === "sandbox"
   // Reserve the desktop footprint even between registering the portal and mounting
-  // its content. Button widths alone cannot prevent that empty-slot layout shift.
+  // its content. Button widths alone cannot prevent that empty-slot layout shift. The
+  // control sits at its end, so the compact Connect button keeps to the header's edge.
   return (
     <span
       data-wallet-control={size}
-      className={size === "desktop" ? "inline-flex h-8 w-[112px] shrink-0 items-center justify-center xl:w-[136px]" : "contents"}
+      className={size === "desktop" ? "inline-flex h-8 w-[112px] shrink-0 items-center justify-end xl:w-[136px]" : "contents"}
     >
       {sandbox ? (
         <SandboxWalletControl size={size} />
@@ -60,63 +58,90 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   )
 }
 
+type AccountPanelMenu = typeof import("@/app/components/site-chrome/account-panel").AccountPanelMenu
+
+const loadAccountPanel = () => import("@/app/components/site-chrome/account-panel").then((mod) => mod.AccountPanelMenu)
+
 /**
- * Dev open-gate: the shared dev wallet reads+writes real Convex just like any user.
- * Render it as a normal connected wallet — truncated address + gradient icon — so the
- * dev environment matches production. No amber "Test wallet" label.
+ * The account panel (H15) before its code loads: the account trigger alone. Hover or focus downloads the panel, a
+ * click mounts it already open; the trigger is the same either way, so nothing moves.
  */
-function DevWalletControl({ size }: { size: WalletControlSize }) {
-  const { pill } = walletButtonClasses(size)
-  const address = TEST_MODE_WALLET_ADDRESS
+function DeferredAccountMenu(props: Omit<ComponentProps<AccountPanelMenu>, "initialOpen">) {
+  const [Menu, setMenu] = useState<AccountPanelMenu | null>(null)
+  const [requested, setRequested] = useState(false)
+  if (Menu && requested) return <Menu {...props} initialOpen />
   return (
-    <div className={pill} title={address} data-testid="test-mode-wallet" aria-label={address}>
-      <span
-        aria-hidden
-        className="size-5 shrink-0 rounded-full ring-1 ring-border"
-        style={{ background: walletGradient(address) }}
-      />
-      <span className="max-w-[110px] truncate font-data tabular-nums">{truncateAddress(address)}</span>
-    </div>
+    <AccountTrigger
+      size={props.size}
+      address={props.address}
+      label={props.label}
+      chip={props.chip}
+      title={props.title}
+      data-testid={props.testId}
+      aria-haspopup="dialog"
+      aria-expanded={false}
+      onClick={() => {
+        setRequested(true)
+        loadAccountPanel()
+          .then((component) => setMenu(() => component))
+          .catch(() => undefined)
+      }}
+      onPointerEnter={preloadAccountPanel}
+      onFocus={preloadAccountPanel}
+    />
   )
 }
 
+function preloadAccountPanel() {
+  void loadAccountPanel().catch(() => undefined)
+}
+
 /**
- * Sandbox: the tab's simulated wallet, labelled so the active mode stays visible. No wallet SDK,
- * connection or signature.
+ * Dev open-gate: the shared dev wallet reads+writes real Convex just like any user.
+ * Render it as a normal connected wallet — truncated address + gradient icon — so the
+ * dev environment matches production. No amber "Test wallet" label, and no wallet to disconnect.
+ */
+function DevWalletControl({ size }: { size: WalletControlSize }) {
+  return <DeferredAccountMenu size={size} address={TEST_MODE_WALLET_ADDRESS} testId="test-mode-wallet" />
+}
+
+/**
+ * Sandbox: the tab's simulated wallet, labelled so the active mode stays visible, opening the same account panel
+ * with the Sandbox's figures. No wallet SDK, connection or signature, so nothing to disconnect.
  */
 function SandboxWalletControl({ size }: { size: WalletControlSize }) {
   const { t } = useTranslation()
-  const { pill } = walletButtonClasses(size)
   return (
-    <div className={pill} title={t("Simulated wallet. All activity is simulated.")} data-testid="sandbox-wallet">
-      <span
-        aria-hidden
-        className="size-5 shrink-0 rounded-full ring-1 ring-border"
-        style={{ background: walletGradient(SANDBOX_WALLET_ADDRESS) }}
-      />
-      <span className="max-w-[110px] truncate">{t("Sandbox")}</span>
-    </div>
+    <DeferredAccountMenu
+      size={size}
+      address={SANDBOX_WALLET_ADDRESS}
+      label={t("Sandbox")}
+      title={t("Simulated wallet. All activity is simulated.")}
+      chip
+      sandbox
+      testId="sandbox-wallet"
+    />
   )
 }
 
 /**
  * Wagmi-free control shown before the wallet SDK mounts. Reads only the persisted SIWE
- * token. Clicking either state calls `connect()`, which loads the SDK and (for a fresh
- * connect) auto-opens the modal — a returning signed-in user's SDK is already mounting via
- * the gate's restore effect, so their pill just brings up the account view.
+ * token. Connect calls `connect()`, which loads the SDK and opens the Connect a wallet panel;
+ * a signed-in wallet's control opens its account panel without the SDK (whose restore is
+ * already under way via the gate).
  *
  * Anti-flicker: wallet/token state is client-only, so SSR + the first client render show a
  * "Get Started" placeholder with the same classes as the real button.
  */
 function IdleWalletControl({ size }: { size: WalletControlSize }) {
   const { t } = useTranslation()
-  const { connect } = useWalletGate()
+  const { activate } = useWalletGate()
   const getStarted = useGetStarted()
   const token = useSiweToken()
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
-  const { brand, pill } = walletButtonClasses(size)
+  const { brand } = walletButtonClasses(size)
 
   if (!mounted) {
     return (
@@ -127,22 +152,35 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
   }
 
   if (token?.wallet) {
-    const address = token.wallet
     return (
-      <button type="button" onClick={connect} className={pill} title={address}>
-        <span
-          aria-hidden
-          className="size-5 shrink-0 rounded-full ring-1 ring-border"
-          style={{ background: walletGradient(address) }}
-        />
-        <span className="max-w-[110px] truncate font-data tabular-nums">{truncateAddress(address)}</span>
-      </button>
+      <DeferredAccountMenu
+        size={size}
+        address={token.wallet}
+        onDisconnect={() => {
+          // The session signs out at once; the SDK, mounted for it, then disconnects the wallet.
+          requestWalletDisconnect()
+          activate()
+          void signOutSiwe().catch(() => undefined)
+        }}
+      />
     )
   }
 
+  // Hover or focus downloads the wallet SDK, so the Connect a wallet panel opens soon after the click.
   return (
-    <button type="button" onClick={getStarted} className={brand} aria-label={t(WALLET_CTA_LABEL[size])}>
+    <button
+      type="button"
+      onClick={getStarted}
+      onPointerEnter={preloadWalletSdk}
+      onFocus={preloadWalletSdk}
+      className={brand}
+      aria-label={t(WALLET_CTA_LABEL[size])}
+    >
       {t(WALLET_CTA_LABEL[size])}
     </button>
   )
+}
+
+function preloadWalletSdk() {
+  void loadWeb3Module().catch(() => undefined)
 }

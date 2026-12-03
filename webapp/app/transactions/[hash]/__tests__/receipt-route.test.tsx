@@ -1,8 +1,19 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react"
 import { avanaActionRouterAbi, aaveV4SpokeAbi } from "@avana/protocol/abis"
-import { encodeAbiParameters, encodeEventTopics, erc20Abi, toFunctionSelector, type AbiFunction, type Address, type Hex } from "viem"
+import {
+  encodeAbiParameters,
+  encodeEventTopics,
+  erc20Abi,
+  toFunctionSelector,
+  TransactionNotFoundError,
+  type AbiFunction,
+  type Address,
+  type Hex,
+} from "viem"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { RECEIPT_TIMEOUT_MS } from "@/app/lib/transactions/use-chain-receipt"
 import TransactionPage from "../page"
+import { SANDBOX_RECEIPT_TIMEOUT_MS } from "../synthetic-transaction-client"
 
 const HASH = `0x${"ab".repeat(32)}` as Hex
 const WALLET: Address = "0x7000000000000000000000000000000000000001"
@@ -12,7 +23,8 @@ const USDC: Address = "0x3000000000000000000000000000000000000001"
 
 const state = vi.hoisted(() => ({
   mode: "sandbox" as string,
-  explorerBase: null as string | null,
+  /** services/convex `deployments.explorers`; undefined while it loads. */
+  deployments: undefined as { chainId: number; explorerUrl: string | null }[] | undefined,
   sandboxRow: undefined as unknown,
   client: null as unknown,
 }))
@@ -27,18 +39,24 @@ vi.mock("convex/react", () => ({
   useQuery: (_ref: unknown, args: unknown) => (args === "skip" ? undefined : state.sandboxRow),
   useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
 }))
-vi.mock("@/app/lib/activity/receipt-links", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/app/lib/activity/receipt-links")>()),
-  useActiveChainExplorerBase: () => state.explorerBase,
-  useActiveChainId: () => (state.mode === "sandbox" ? null : 11155111),
-}))
+vi.mock("@/app/lib/activity/receipt-links", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/app/lib/activity/receipt-links")>()
+  // The tab's chain: Ethereum Sepolia, or the local chain on Anvil.
+  const chainId = () => (state.mode === "sandbox" ? null : state.mode === "anvil" ? 31337 : 11155111)
+  return {
+    ...actual,
+    useActiveChainId: chainId,
+    useActiveChainExplorerBase: () => actual.chainExplorerBase(chainId(), state.deployments),
+  }
+})
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useSwapSessionContext: () => ({ transactionHistory: [] }),
 }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ authedWallet: null, isSignedIn: false }) }))
 vi.mock("@/app/lib/chain/public-client", () => ({ chainPublicClient: () => state.client }))
 vi.mock("@/app/lib/routers/router-addresses", () => ({
-  useRouterAddresses: () => [{ chainId: 11155111, actionRouter: ROUTER, borrowRouter: ROUTER, permit2: ROUTER }],
+  useRouterAddresses: () =>
+    [11155111, 31337].map((chainId) => ({ chainId, actionRouter: ROUTER, borrowRouter: ROUTER, permit2: ROUTER })),
 }))
 vi.mock("@/app/lib/prices/token-prices-context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/prices/token-prices-context")>()),
@@ -64,9 +82,13 @@ function depositLogs() {
   return [transfer, supply]
 }
 
-function chainClient(options: { minedAt: () => bigint | null }) {
+/** A node holding the deposit; with `known`, it has no such transaction until `known()` says it has. */
+function chainClient(options: { minedAt: () => bigint | null; known?: () => boolean }) {
   return {
-    getTransaction: vi.fn(async () => ({ from: WALLET, to: ROUTER, input: supplySelector, blockNumber: options.minedAt() })),
+    getTransaction: vi.fn(async () => {
+      if (options.known && !options.known()) throw new TransactionNotFoundError({ hash: HASH })
+      return { from: WALLET, to: ROUTER, input: supplySelector, blockNumber: options.minedAt() }
+    }),
     getTransactionReceipt: vi.fn(async () => ({
       status: "success",
       blockNumber: 100n,
@@ -80,18 +102,41 @@ function chainClient(options: { minedAt: () => bigint | null }) {
   }
 }
 
+/** A node that never answers. */
+function silentClient() {
+  const never = () => new Promise<never>(() => {})
+  return {
+    getTransaction: vi.fn(never),
+    getTransactionReceipt: vi.fn(never),
+    getBlock: vi.fn(never),
+    getBlockNumber: vi.fn(never),
+    readContract: vi.fn(never),
+  }
+}
+
 async function renderPage(hash: string) {
   const page = await TransactionPage({ params: Promise.resolve({ hash }) })
   return render(page)
 }
 
+/** The brand button to the transaction on Ethereum Sepolia's Etherscan. */
+function expectEtherscanButton() {
+  const explorer = screen.getByTestId("receipt-explorer-link")
+  expect(explorer).toHaveAttribute("href", `https://sepolia.etherscan.io/tx/${HASH}`)
+  expect(explorer).toHaveTextContent("View on Etherscan")
+}
+
 beforeEach(() => {
   state.mode = "sandbox"
-  state.explorerBase = null
+  state.deployments = undefined
   state.sandboxRow = undefined
   state.client = null
+  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe("/transactions/[hash] in Sandbox", () => {
   it("renders the Sandbox engine's stored receipt, with no explorer button", async () => {
@@ -108,12 +153,29 @@ describe("/transactions/[hash] in Sandbox", () => {
     expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
     expect(screen.getByRole("link", { name: "Back to dashboard" })).toHaveAttribute("href", "/dashboard")
   })
+
+  it("says Not found for a hash the Sandbox engine does not have", async () => {
+    state.sandboxRow = null
+    await renderPage("sim_unknown")
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Not found")
+    expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
+  })
+
+  it("says No response when the Sandbox engine never answers", async () => {
+    vi.useFakeTimers()
+    await renderPage("sim_unknown")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SANDBOX_RECEIPT_TIMEOUT_MS)
+    })
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No response")
+  })
 })
 
 describe("/transactions/[hash] on a chain", () => {
   it("reads a mined deposit from the RPC and opens it on Etherscan with a brand button", async () => {
     state.mode = "ethereum-sepolia"
-    state.explorerBase = "https://sepolia.etherscan.io"
+    state.deployments = [{ chainId: 11155111, explorerUrl: "https://sepolia.etherscan.io" }]
     state.client = chainClient({ minedAt: () => 100n })
     await renderPage(HASH)
 
@@ -137,7 +199,7 @@ describe("/transactions/[hash] on a chain", () => {
 
   it("hides the explorer button on Anvil and still shows the receipt", async () => {
     state.mode = "anvil"
-    state.explorerBase = null
+    state.deployments = [{ chainId: 31337, explorerUrl: null }]
     state.client = chainClient({ minedAt: () => 100n })
     await renderPage(HASH)
 
@@ -150,7 +212,6 @@ describe("/transactions/[hash] on a chain", () => {
     state.mode = "ethereum-sepolia"
     let minedAt: bigint | null = null
     state.client = chainClient({ minedAt: () => minedAt })
-    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true })
     await renderPage(HASH)
 
     await waitFor(() => expect(screen.getByTestId("transaction-receipt")).toHaveAttribute("data-status", "pending"))
@@ -165,11 +226,64 @@ describe("/transactions/[hash] on a chain", () => {
     expect(screen.getByText("Deposit USDC")).toBeInTheDocument()
   })
 
-  it("says so when the network does not know the hash", async () => {
+  it("links to Etherscan while the receipt loads, before services/convex answers", async () => {
+    state.mode = "ethereum-sepolia"
+    state.client = silentClient()
+    await renderPage(HASH)
+    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
+    expectEtherscanButton()
+  })
+
+  it("says No response when the network never answers, and keeps the Etherscan button", async () => {
+    vi.useFakeTimers()
+    state.mode = "ethereum-sepolia"
+    state.client = silentClient()
+    await renderPage(HASH)
+    expect(screen.getByTestId("receipt-loading")).toBeInTheDocument()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_TIMEOUT_MS)
+    })
+    expect(screen.queryByTestId("receipt-loading")).toBeNull()
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No response")
+    expectEtherscanButton()
+  })
+
+  it("says Not found as soon as the network has no such transaction, and shows it once the node has it", async () => {
+    state.mode = "ethereum-sepolia"
+    let known = false
+    state.client = chainClient({ minedAt: () => 100n, known: () => known })
+    await renderPage(HASH)
+
+    await waitFor(() => expect(screen.getByTestId("action-status-line")).toHaveTextContent("Not found"))
+    expectEtherscanButton()
+
+    known = true
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    await waitFor(() => expect(screen.getByText("Deposit USDC")).toBeInTheDocument())
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    expectEtherscanButton()
+  })
+
+  it("says Can't load when the first read fails, and keeps the Etherscan button", async () => {
+    state.mode = "ethereum-sepolia"
+    state.client = {
+      ...chainClient({ minedAt: () => 100n }),
+      getTransaction: vi.fn(async () => {
+        throw new Error("rate limited")
+      }),
+    }
+    await renderPage(HASH)
+    await waitFor(() => expect(screen.getByTestId("action-status-line")).toHaveTextContent("Can't load"))
+    expectEtherscanButton()
+  })
+
+  it("says Not found for a hash no chain can have, with no explorer button", async () => {
     state.mode = "ethereum-sepolia"
     await renderPage("sim-not-a-chain-hash")
-    await waitFor(() =>
-      expect(screen.getByText("We couldn't find this transaction on this network.")).toBeInTheDocument(),
-    )
+    await waitFor(() => expect(screen.getByTestId("action-status-line")).toHaveTextContent("Not found"))
+    expect(screen.queryByTestId("receipt-explorer-link")).toBeNull()
   })
 })

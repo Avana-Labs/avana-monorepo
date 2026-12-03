@@ -1,13 +1,16 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ArrowUpRightLong, ChevronLeft, ChevronRight } from "@/app/components/icons"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   TABLE_BASE,
   TABLE_COLUMN_PHONE_CLASS,
+  TABLE_FIT_COL_CLASS,
+  TABLE_FIT_MIN_WIDTH_CLASS,
   TABLE_FIXED,
+  TABLE_PHONE_SUBLINE,
   type TableColumnLayout,
   type TableSortDirection,
 } from "@/app/lib/ui/table-row-hover"
@@ -21,7 +24,8 @@ export function DesktopTableSurface({ children, className }: { children: ReactNo
  * Sortable column header (the Loop table's): a plain label button in the header strip's sentence
  * case that never wraps; the active column turns foreground and shows a small arrow for its
  * direction. Pair the `<th>` with `aria-sort={tableAriaSort(active, direction)}`. `hint`
- * explains the column on hover.
+ * explains the column on hover. `truncate` lets the label end in an ellipsis when its box is too
+ * narrow (a phone header's second label) instead of running past it.
  */
 export function SortHeaderButton({
   label,
@@ -29,12 +33,14 @@ export function SortHeaderButton({
   direction,
   onClick,
   hint,
+  truncate = false,
 }: {
   label: ReactNode
   active: boolean
   direction: TableSortDirection
   onClick: () => void
   hint?: string
+  truncate?: boolean
 }) {
   const button = (
     <button
@@ -43,17 +49,50 @@ export function SortHeaderButton({
       className={cn(
         "inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
         active && "text-foreground",
+        truncate && "min-w-0 max-w-full",
       )}
     >
-      {label}
+      {truncate ? <span className="min-w-0 truncate">{label}</span> : label}
       {active ? (
-        <span aria-hidden className="text-[11px]">
+        <span aria-hidden className={cn("text-[11px]", truncate && "shrink-0")}>
           {direction === "asc" ? "↑" : "↓"}
         </span>
       ) : null}
     </button>
   )
-  return hint ? <TableHeaderHint hint={hint}>{button}</TableHeaderHint> : button
+  return hint ? (
+    <TableHeaderHint hint={hint} className={truncate ? "min-w-0 max-w-full" : undefined}>
+      {button}
+    </TableHeaderHint>
+  ) : (
+    button
+  )
+}
+
+/**
+ * Header of a fitted table's phone figure column (`fittedTableLayout`): its own sort button from sm, and on phones
+ * "Primary · Secondary", right-aligned, the second label naming the figure's sub-line (`PhoneSubline`), as the Loop
+ * table's "Collateral · CF" names its sub-line. Pass the two columns' sort buttons; give `secondary` `truncate`, so a
+ * long translation ends in an ellipsis rather than running into the Asset label.
+ */
+export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; secondary: ReactNode }) {
+  return (
+    <>
+      <span className="max-sm:hidden">{primary}</span>
+      <span className="flex min-w-0 items-center justify-end gap-1 sm:hidden" data-phone-header="">
+        <span className="flex min-w-0 shrink-[0.05]">{primary}</span>
+        <span aria-hidden="true" className="shrink-0 text-muted-foreground/50">
+          ·
+        </span>
+        <span className="flex min-w-0">{secondary}</span>
+      </span>
+    </>
+  )
+}
+
+/** The second figure under a fitted table's phone figure: a 12px muted line on phones only (`TABLE_PHONE_SUBLINE`). */
+export function PhoneSubline({ children }: { children: ReactNode }) {
+  return <div className={TABLE_PHONE_SUBLINE}>{children}</div>
 }
 
 const TABLE_SCROLL_ARROW_CLASS =
@@ -63,6 +102,10 @@ const TABLE_SCROLL_ARROW_CLASS =
  * Shared desktop table shell: a `table-fixed` table sized by `tableColumnLayout`. It fills its
  * container above `layout.minWidth`; below that the columns scroll horizontally under the
  * pinned identity column (`tableStickyCell`), and prev/next arrows appear in the header strip.
+ *
+ * A `fittedTableLayout` (it sets `layout.fit`) drops columns below xl instead: each width shows
+ * only the columns that fit whole, and phones the identity column and one figure, so the table
+ * does not scroll and no arrows show. Its cells hide with the layout's `cell` / `header` classes.
  */
 export function ScrollableTable({
   layout,
@@ -108,6 +151,7 @@ export function ScrollableTable({
   }
 
   const overflowing = scrollState.canPrev || scrollState.canNext
+  const fit = layout.fit
 
   return (
     // overflow-hidden: without it a phone's layout viewport widens to the table's scroll width
@@ -118,22 +162,36 @@ export function ScrollableTable({
         tabIndex={overflowing ? 0 : undefined}
         // Phones: the data columns snap to the pinned identity column's edge (its phone width is 204px, see
         // TABLE_COLUMN_PHONE_CLASS), so a swipe always rests on whole columns instead of a figure cut in half.
-        className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:snap-x max-md:snap-mandatory max-md:scroll-pl-[204px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // A fitted table does not scroll on phones, so it has no snapping.
+        className={
+          fit
+            ? "overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:snap-x max-md:snap-mandatory max-md:scroll-pl-[204px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        }
       >
-        {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. */}
+        {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. A fitted table
+            takes each breakpoint's own min width instead (none on phones). */}
         <table
           className={cn(
             TABLE_FIXED,
             TABLE_BASE,
-            "max-md:!min-w-0 max-md:[&_thead_th:not(.sticky)]:snap-start",
+            fit ? TABLE_FIT_MIN_WIDTH_CLASS : "max-md:!min-w-0 max-md:[&_thead_th:not(.sticky)]:snap-start",
             className,
           )}
-          style={{ minWidth: layout.minWidth }}
+          style={fit ? ({ minWidth: layout.minWidth, ...fit.tableVars } as CSSProperties) : { minWidth: layout.minWidth }}
         >
           <colgroup>
-            {layout.widths.map((width, index) => (
-              <col key={index} style={{ width }} className={TABLE_COLUMN_PHONE_CLASS[layout.kinds[index]]} />
-            ))}
+            {layout.widths.map((width, index) =>
+              fit ? (
+                <col
+                  key={index}
+                  style={{ width, ...fit.columnVars[index] } as CSSProperties}
+                  className={cn(TABLE_FIT_COL_CLASS, fit.columnClasses[index])}
+                />
+              ) : (
+                <col key={index} style={{ width }} className={TABLE_COLUMN_PHONE_CLASS[layout.kinds[index]]} />
+              ),
+            )}
           </colgroup>
           {children}
         </table>

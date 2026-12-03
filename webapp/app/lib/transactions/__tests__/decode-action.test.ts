@@ -342,6 +342,7 @@ describe("decodeReceiptAction: claims", () => {
     })
   })
 
+  // A6 (3 Dec 2026): an LP fee claim reads "Collect fees", so it is its own kind; Umbrella's claim stays "claim".
   it("reads LP fees collected in both tokens", () => {
     const action = decodeReceiptAction({
       tx: borrowTx("collectFees"),
@@ -352,7 +353,7 @@ describe("decodeReceiptAction: claims", () => {
         eventLog(lpVaultAbi, "FeesCollected", { positionKey: KEY, recipient: BORROW_ROUTER, amount0: 10n, amount1: 20n }, LP_VAULT),
       ],
     })
-    expect(action.kind).toBe("claim")
+    expect(action.kind).toBe("collect-fees")
     expect(action.amounts).toEqual([
       { source: { token: WETH }, amount: 10n },
       { source: { token: USDC }, amount: 20n },

@@ -172,6 +172,8 @@ export type TableColumnLayout = {
   minWidth: number
   /** Per-column `<col>` widths as percentages. */
   widths: string[]
+  /** Set by `fittedTableLayout`: the table drops columns below xl instead of scrolling (`ScrollableTable` applies it). */
+  fit?: TableFit
 }
 
 /**
@@ -205,6 +207,179 @@ export function tableColumnLayout(
   )
   return { kinds, minWidth, widths: shares.map((share) => `${(share * 100).toFixed(3)}%`) }
 }
+
+/** Tailwind's breakpoints, as a fitted table uses them: sm 640, md 768, lg 1024, xl 1280. */
+export type TableBreakpoint = "sm" | "md" | "lg" | "xl"
+
+/** The widths a fitted table lays out for below xl (from xl it is the full `tableColumnLayout` table). */
+export type TableFitTier = "phone" | "sm" | "md" | "lg"
+
+const FIT_TIERS: readonly TableFitTier[] = ["phone", "sm", "md", "lg"]
+const TIER_RANK: Record<TableFitTier, number> = { phone: 0, sm: 1, md: 2, lg: 3 }
+const BREAKPOINT_RANK: Record<TableBreakpoint, number> = { sm: 1, md: 2, lg: 3, xl: 4 }
+const IDENTITY_KINDS: ReadonlySet<TableColumnKind> = new Set(["identity", "identityCompact", "identityCompactIndexed"])
+
+/** Hides a fitted table's column below a breakpoint (on its `<col>`, `<th>` and `<td>`s). Literal for Tailwind. */
+export const TABLE_HIDDEN_BELOW: Record<TableBreakpoint, string> = {
+  sm: "max-sm:hidden",
+  md: "max-md:hidden",
+  lg: "max-lg:hidden",
+  xl: "max-xl:hidden",
+}
+
+/** The header strip's rounded ends on the header cell that starts or ends a tier's visible row. */
+const TIER_ROUNDED_START: Record<TableFitTier, string> = {
+  phone: "max-sm:rounded-l-lg",
+  sm: "sm:max-md:rounded-l-lg",
+  md: "md:max-lg:rounded-l-lg",
+  lg: "lg:max-xl:rounded-l-lg",
+}
+const TIER_ROUNDED_END: Record<TableFitTier, string> = {
+  phone: "max-sm:rounded-r-lg",
+  sm: "sm:max-md:rounded-r-lg",
+  md: "md:max-lg:rounded-r-lg",
+  lg: "lg:max-xl:rounded-r-lg",
+}
+
+/**
+ * The narrowest row a market page gives its tables from each breakpoint up: the viewport less a 17px classic
+ * scrollbar and the container's 12px gutters (640 → 599, 768 → 727, 1024 → 983), and the 1120px content column
+ * from xl. A fitted table's columns at each breakpoint fit these.
+ */
+export const MARKET_TABLE_TIER_PX: Readonly<Record<TableBreakpoint, number>> = {
+  sm: 599,
+  md: 727,
+  lg: 983,
+  xl: MARKET_TABLE_REFERENCE_PX,
+}
+
+/** A market page's table row on a 390px phone (between its 12px gutters). Phone widths are shares of it. */
+export const PHONE_TABLE_ROW_PX = 366
+
+/**
+ * One column of a fitted table (`fittedTableLayout`).
+ * - `kind`: its width, as in `tableColumnLayout`.
+ * - `from`: the breakpoint it shows from; it is hidden below. Leave it unset only on the identity column and the one
+ *   figure phones keep beside it: phones show those two, the second figure as the first one's sub-line
+ *   (`PhoneSubline`, under a `PhoneFigureHeader`).
+ * - `phonePx`: that figure column's width on a 390px phone (a share of the row, so it scales with the phone). Size it
+ *   to its phone header ("APY · Total Deposits"). Default: the kind's width.
+ */
+export type TableColumnSpec = { kind: TableColumnKind; from?: TableBreakpoint; phonePx?: number }
+
+type CssVars = Record<`--${string}`, string>
+
+/** A fitted table's layout below xl; `ScrollableTable` applies it to the `<col>`s and the table. */
+export type TableFit = {
+  /** Per column: its width on phones and at sm, md and lg where it shows (`--table-col-<tier>`). */
+  columnVars: ReadonlyArray<Readonly<CssVars>>
+  /** Per column: the class hiding its `<col>` below its breakpoint ("" when it always shows). */
+  columnClasses: readonly string[]
+  /** The table's min width at sm, md and lg (`--table-min-<tier>`). Phones have none: their row always fits. */
+  tableVars: Readonly<CssVars>
+  /** The same min widths in px. */
+  minWidths: Readonly<Record<Exclude<TableFitTier, "phone">, number>>
+}
+
+export type FittedTableLayout<K extends string> = TableColumnLayout & {
+  fit: TableFit
+  /** Per column: the classes for its `<td>`s (hidden below its breakpoint). */
+  cell: Readonly<Record<K, string>>
+  /** Per column: the classes for its `<th>`: the cell's, plus the strip's rounded end where it starts or ends the row. */
+  header: Readonly<Record<K, string>>
+}
+
+/** `<col>` widths of a fitted table below xl (its inline width is the xl one). Literal for Tailwind. */
+export const TABLE_FIT_COL_CLASS =
+  "max-sm:!w-[var(--table-col-phone)] sm:max-md:!w-[var(--table-col-sm)] md:max-lg:!w-[var(--table-col-md)] lg:max-xl:!w-[var(--table-col-lg)]"
+
+/** A fitted table's min width below xl (its inline min width is the xl one). Literal for Tailwind. */
+export const TABLE_FIT_MIN_WIDTH_CLASS =
+  "max-sm:!min-w-0 sm:max-md:!min-w-[var(--table-min-sm)] md:max-lg:!min-w-[var(--table-min-md)] lg:max-xl:!min-w-[var(--table-min-lg)]"
+
+/** Phone widths: each kept figure at its `phonePx`, the identity column the rest of the row. */
+function phoneWidths(specs: readonly TableColumnSpec[], rowPx: number): string[] {
+  const figurePx = (spec: TableColumnSpec) => spec.phonePx ?? TABLE_COLUMN_MIN_PX[spec.kind]
+  const figures = specs.filter((spec) => !IDENTITY_KINDS.has(spec.kind))
+  const identities = specs.length - figures.length
+  const figuresPx = figures.reduce((sum, spec) => sum + figurePx(spec), 0)
+  const identityPx = identities > 0 ? Math.max(0, rowPx - figuresPx) / identities : 0
+  const totalPx = identities > 0 ? Math.max(rowPx, figuresPx) : figuresPx
+  return specs.map((spec) => {
+    const px = IDENTITY_KINDS.has(spec.kind) ? identityPx : figurePx(spec)
+    return `${((px / Math.max(1, totalPx)) * 100).toFixed(3)}%`
+  })
+}
+
+/**
+ * A table that drops columns instead of scrolling: the full `tableColumnLayout` table from xl, and below it only the
+ * columns whose `from` breakpoint has been reached, each tier laid out against its narrowest row
+ * (`MARKET_TABLE_TIER_PX`) so no column is cut. Phones keep the columns with no `from` (the identity column and one
+ * figure) and never scroll. Put `cell.<key>` on a column's `<td>`s and `header.<key>` on its `<th>`; the keys keep
+ * their order. Pass the result to `ScrollableTable`.
+ */
+export function fittedTableLayout<K extends string>(
+  columns: Readonly<Record<K, TableColumnSpec>>,
+  {
+    tiers = MARKET_TABLE_TIER_PX,
+    phoneRowPx = PHONE_TABLE_ROW_PX,
+  }: { tiers?: Readonly<Record<TableBreakpoint, number>>; phoneRowPx?: number } = {},
+): FittedTableLayout<K> {
+  const keys = Object.keys(columns) as K[]
+  const specs = keys.map((key) => columns[key])
+  const kinds = specs.map((spec) => spec.kind)
+  const full = tableColumnLayout(kinds, { referenceWidth: tiers.xl })
+  const shows = (spec: TableColumnSpec, tier: TableFitTier) =>
+    spec.from === undefined || BREAKPOINT_RANK[spec.from] <= TIER_RANK[tier]
+
+  const columnVars: CssVars[] = specs.map(() => ({}))
+  const rounding: string[][] = specs.map(() => [])
+  const tableVars: CssVars = {}
+  const minWidths = { sm: full.minWidth, md: full.minWidth, lg: full.minWidth }
+  for (const tier of FIT_TIERS) {
+    const shown = specs.flatMap((spec, index) => (shows(spec, tier) ? [index] : []))
+    const first = shown[0]
+    const last = shown.at(-1)
+    if (first === undefined || last === undefined) continue
+    let widths: string[]
+    if (tier === "phone") {
+      widths = phoneWidths(shown.map((index) => specs[index]), phoneRowPx)
+    } else {
+      const layout = tableColumnLayout(shown.map((index) => kinds[index]), { referenceWidth: tiers[tier] })
+      widths = layout.widths
+      minWidths[tier] = layout.minWidth
+      tableVars[`--table-min-${tier}`] = `${layout.minWidth}px`
+    }
+    shown.forEach((columnIndex, position) => {
+      columnVars[columnIndex][`--table-col-${tier}`] = widths[position] ?? "auto"
+    })
+    rounding[first].push(TIER_ROUNDED_START[tier])
+    rounding[last].push(TIER_ROUNDED_END[tier])
+  }
+
+  const hidden = specs.map((spec) => (spec.from ? TABLE_HIDDEN_BELOW[spec.from] : ""))
+  const cell = {} as Record<K, string>
+  const header = {} as Record<K, string>
+  keys.forEach((key, index) => {
+    cell[key] = hidden[index]
+    header[key] = [hidden[index], ...rounding[index]].filter(Boolean).join(" ")
+  })
+  return {
+    ...full,
+    fit: { columnVars, columnClasses: hidden, tableVars, minWidths },
+    cell,
+    header,
+  }
+}
+
+/**
+ * The phone figure's cell, `<th>` and `<td>` (the column phones keep beside the identity): right-aligned on phones,
+ * flush to the identity column's own padding.
+ */
+export const TABLE_PHONE_FIGURE_CELL = "max-sm:pl-0 max-sm:pr-3 max-sm:text-right"
+
+/** The second figure under the phone figure: a 12px muted line, on phones only (from sm it has its own column). */
+export const TABLE_PHONE_SUBLINE = "mt-0.5 text-xs font-normal tabular-nums tracking-normal text-muted-foreground sm:hidden"
 
 /**
  * Phone (< md) column widths. Phones show the same tables as desktop, so the percentages above

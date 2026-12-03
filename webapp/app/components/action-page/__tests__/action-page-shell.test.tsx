@@ -33,15 +33,17 @@ describe("ActionPageShell", () => {
       </ThemeProvider>,
     )
 
-  it("renders action shell title, subtitle, close control, and body", async () => {
+  it("renders action shell title, close control, and body, with no description line under the title", async () => {
     renderShell(
-      <ActionPageShell title="Borrow" subtitle="Configure and review your loan." closeHref="/borrow">
+      <ActionPageShell title="Borrow" closeHref="/borrow">
         <div>Body</div>
       </ActionPageShell>,
     )
 
-    expect(await screen.findByRole("heading", { name: "Borrow" })).toBeInTheDocument()
-    expect(screen.getByText("Configure and review your loan.")).toBeInTheDocument()
+    const heading = await screen.findByRole("heading", { name: "Borrow" })
+    expect(heading).toBeInTheDocument()
+    // C24 (3 Dec 2026): the title stands alone on every step, with no description line or controls beside it.
+    expect(heading.parentElement?.children).toHaveLength(1)
     expect(screen.getByLabelText("Close")).toBeInTheDocument()
     // C17 (Josue, 3 Dec 2026): Close is a phone control on every full-page action; none from md up.
     expect(screen.getByTestId("action-page-close-row")).toHaveClass("md:hidden")
@@ -64,7 +66,7 @@ describe("ActionPageShell", () => {
 
   it("does not render a simulation disclosure", () => {
     renderShell(
-      <ActionPageShell title="Borrow" subtitle="Configure and review your loan.">
+      <ActionPageShell title="Borrow">
         <div>Body</div>
       </ActionPageShell>,
     )
@@ -74,7 +76,7 @@ describe("ActionPageShell", () => {
 
   it("renders the action flow header when a flow stage is provided", () => {
     renderShell(
-      <ActionPageShell title="Withdraw" subtitle="Configure and review your withdrawal." flowHeaderStage="configure">
+      <ActionPageShell title="Withdraw" flowHeaderStage="configure">
         <div>Body</div>
       </ActionPageShell>,
     )
@@ -89,9 +91,33 @@ describe("ActionPageShell", () => {
     expect(close[0]).toHaveClass("md:hidden")
   })
 
+  // M7 (3 Dec 2026): the phones' Close was a filled Avana-cyan circle that read as the page's main button. The step bar
+  // and the close row draw one shared plain × (ghost, muted icon, 40px).
+  it("draws Close as the shared plain × icon button, with or without the step bar", () => {
+    renderShell(
+      <ActionPageShell title="Withdraw" flowHeaderStage="configure">
+        <div>Body</div>
+      </ActionPageShell>,
+    )
+    const inStepBar = screen.getByRole("button", { name: "Close" })
+    cleanup()
+    renderShell(
+      <ActionPageShell title="Withdraw">
+        <div>Body</div>
+      </ActionPageShell>,
+    )
+    const inCloseRow = screen.getByRole("button", { name: "Close" })
+
+    for (const close of [inStepBar, inCloseRow]) {
+      expect(close).toHaveClass("size-10", "rounded-full", "text-muted-foreground")
+      // No fill, ring or shadow at rest: only the hover tint.
+      expect(close.className).not.toMatch(/(^|\s)(bg-|border|shadow-)/)
+    }
+  })
+
   it("renders overlay mode on the shell root", async () => {
     const { container } = renderShell(
-      <ActionPageShell mode="overlay" title="Deposit" subtitle="Configure and review your deposit.">
+      <ActionPageShell mode="overlay" title="Deposit">
         <div>Overlay body</div>
       </ActionPageShell>,
     )

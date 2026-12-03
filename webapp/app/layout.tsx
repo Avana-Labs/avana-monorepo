@@ -20,6 +20,7 @@ import { ConditionalSiteChrome } from "./components/conditional-site-chrome"
 import { OnboardingGate } from "./components/onboarding/onboarding-gate"
 import { ONBOARDED_COOKIE } from "./components/onboarding/onboarded-cookie"
 import { CurrencyDisplayBoundary } from "./components/currency-display-boundary"
+import { AccountPanelDataHost } from "./components/account-panel-data-host"
 import { ProductRuntimeProviders } from "./components/product-runtime-providers"
 import { ReferralCapture } from "./components/referral-capture"
 import { isLighthouseAuditMode } from "./lib/test-mode"
@@ -234,7 +235,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <ScrollResetOnNavigate />
                     <OnboardingGate onboardedWallet={onboardedWallet}>
                       <ProductRuntimeProviders initialTokenPrices={initialTokenPrices}>
-                        <CurrencyDisplayBoundary>{children}</CurrencyDisplayBoundary>
+                        <CurrencyDisplayBoundary>
+                          {/* The header's account panel reads the page's providers through it (H15). */}
+                          <AccountPanelDataHost />
+                          {children}
+                        </CurrencyDisplayBoundary>
                       </ProductRuntimeProviders>
                     </OnboardingGate>
                   </ConditionalSiteChrome>

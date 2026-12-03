@@ -1,6 +1,7 @@
 "use client"
 
 import { Skeleton } from "@/components/ui/skeleton"
+import { ASK_AI_MAIN_CLASS } from "./ask-ai-frame"
 
 export function AskAIHeaderTitleSkeleton() {
   return <Skeleton data-testid="ask-ai-header-skeleton" className="mx-auto h-5 w-24 rounded-full" />
@@ -28,14 +29,13 @@ export function AskAIThreadSkeleton() {
 
 // One shell for every initial Ask AI loading stage. Matches the first-visit empty
 // state (centered greeting + composer + suggestion chips) so new users never see a
-// chat-bubble skeleton flip into a different layout before the real empty view.
+// chat-bubble skeleton flip into a different layout before the real empty view. Its
+// main is the page's (ASK_AI_MAIN_CLASS): one height under the header, so the centered
+// greeting and composer sit where the page draws them (they sat 12px low on desktop
+// when the shell's main was 24px taller).
 export function AskAILoadingBody() {
   return (
-    <main
-      data-testid="ask-ai-loading-body"
-      aria-label="Loading Ask AI"
-      className="flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-[calc(100dvh-56px)] [@media(min-height:684px)]:min-h-[620px]"
-    >
+    <main data-testid="ask-ai-loading-body" aria-label="Loading Ask AI" className={ASK_AI_MAIN_CLASS}>
       <aside aria-hidden className="hidden w-[260px] shrink-0 flex-col bg-muted/20 p-3 lg:flex">
         <div className="flex h-8 items-center gap-2 rounded-md bg-muted px-2.5 text-sm font-normal text-foreground">
           <span aria-hidden className="inline-flex size-4 items-center justify-center text-xl font-light leading-none">
@@ -72,12 +72,13 @@ export function AskAILoadingBody() {
               </div>
               <div className="flex flex-col gap-4 bg-background pb-4 md:pb-6">
                 <Skeleton className="h-[106px] w-full rounded-[24px]" />
+                {/* The suggestion chips: a 20px line, 6px above and below, and a 1px border (34px). */}
                 <div className="flex w-full flex-wrap items-center justify-center gap-2 px-4">
-                  <Skeleton className="h-8 w-[6.25rem] rounded-full" />
-                  <Skeleton className="h-8 w-[6.75rem] rounded-full" />
-                  <Skeleton className="h-8 w-[5.75rem] rounded-full" />
-                  <Skeleton className="h-8 w-[4.75rem] rounded-full" />
-                  <Skeleton className="h-8 w-[7.5rem] rounded-full" />
+                  <Skeleton className="h-[34px] w-[6.25rem] rounded-full" />
+                  <Skeleton className="h-[34px] w-[6.75rem] rounded-full" />
+                  <Skeleton className="h-[34px] w-[5.75rem] rounded-full" />
+                  <Skeleton className="h-[34px] w-[4.75rem] rounded-full" />
+                  <Skeleton className="h-[34px] w-[7.5rem] rounded-full" />
                 </div>
               </div>
             </div>

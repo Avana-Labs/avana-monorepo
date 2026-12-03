@@ -3,7 +3,6 @@
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
-import { AccountPositionsLoading } from "@/app/dashboard/_rewards-components/account-sections-shared"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
 import { useDashboardLendLive } from "@/app/dashboard/use-dashboard-lend-live"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
@@ -16,9 +15,10 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-lend-positions"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { ListHeading, ListRow, ListSurface, RowLinkAction, TabStat } from "../list-primitives"
+import { ListHeading, ListRow, ListSurface, RowLinkAction, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { yearlyEarningsUsd } from "../for-you-model"
 import type { DepositableToken } from "../use-depositable-tokens"
+import { ListTabLoading } from "./tab-loading"
 
 const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
 const MASK = "••••"
@@ -60,7 +60,13 @@ export function EarnTab({
   const m = (value: string) => (showDollarAmounts ? value : MASK)
 
   if (walletId && (!lendSession.positionsLoaded || !loaded) && !undeployed)
-    return <AccountPositionsLoading onRetry={requestLendPositionsRefresh} />
+    return (
+      <ListTabLoading
+        stats={["Total supplied", "Net APY", "Interest earned", "Next 30 days"]}
+        heading="My deposits"
+        onRetry={requestLendPositionsRefresh}
+      />
+    )
 
   const deposits = [...data.investments]
     .filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0)
@@ -68,7 +74,7 @@ export function EarnTab({
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0">
+      <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Total supplied")} value={m(summary(metrics.totalSuppliedUsd))} />
         <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} tone="positive" />
         <TabStat
@@ -156,7 +162,7 @@ export function EarnTab({
 
 export function EmptyList({ text }: { text: string }) {
   return (
-    <div className="rounded-radius-md border border-dashed border-border px-6 py-8 text-center text-[13px] text-muted-foreground">
+    <div className="rounded-radius-lg border border-dashed border-border px-6 py-8 text-center text-[13px] text-muted-foreground">
       {text}
     </div>
   )

@@ -33,6 +33,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 
 import { LoopActionPageClient } from "@/app/components/action-page/loop-action-page-client"
+import { resetAppSettingsForTests, setAppSettings } from "@/app/lib/settings/app-settings"
 
 const token = (symbol: string, address: string) => ({
   address: address as `0x${string}`,
@@ -133,7 +134,12 @@ describe("Loop action page", () => {
   it("opens Loop without a market on the market picker", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" />)
-    expect(within(screen.getByTestId("action-select-stage")).getByText(/USDC \/ USDT/)).toBeInTheDocument()
+    const picker = within(screen.getByTestId("action-select-stage"))
+    // M7 (3 Dec 2026): a row names the pair alone, its debt under it. "Supply USDC / USDT · Borrow GHO" cut the pair
+    // on a phone, and the page's title already names the action.
+    expect(picker.getByText("USDC / USDT")).toBeInTheDocument()
+    expect(picker.getByText("GHO")).toBeInTheDocument()
+    expect(picker.queryByText(/Supply|Borrow/)).toBeNull()
   })
 
   it("gives the sidebar Deleverage a repay input with Max that quotes a lower target leverage", async () => {
@@ -199,6 +205,36 @@ describe("Loop action page", () => {
     } finally {
       state.borrowSession = null
     }
+  })
+
+  // C21 (3 Dec 2026): a 1.50x loop opened on the full page showed the ruler at 1x and the LP's value twice.
+  describe("on a loop the wallet already holds", () => {
+    const at150: LoopPosition = { ...position, debtValueUsd: 10_000 / 3, leverage: 1.5, healthFactor: 2.7 }
+
+    it("starts the ruler at the position's leverage after a pick on the market picker", () => {
+      state.session = sessionWith([at150])
+      render(<LoopActionPageClient kind="loop" />)
+      const picker = within(screen.getByTestId("action-select-stage"))
+      // The held market's line leads with its debt, so a pool's markets (one per debt) still tell apart (M7).
+      expect(picker.getByText("GHO · Position · $10,000")).toBeInTheDocument()
+      fireEvent.click(picker.getByText("USDC / USDT"))
+
+      expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
+      expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
+      expect(state.previewTransaction).not.toHaveBeenCalled()
+    })
+
+    it("states the pledged LP's value once, in dollars", () => {
+      state.session = sessionWith([at150])
+      render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+
+      // The amount card also draws an aria-hidden copy to fit the font: only shown text counts.
+      const shown = (text: string) => screen.queryAllByText(text).filter((node) => !node.closest("[aria-hidden='true']"))
+      expect(shown("$10,000.00")).toHaveLength(1)
+      expect(shown("10,000")).toHaveLength(0)
+      expect(screen.queryByText(/^Position/)).toBeNull()
+      expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
+    })
   })
 })
 
@@ -340,5 +376,38 @@ describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
     expect(second.intent.targetLeverage).toBe(4)
     await act(async () => second.resolve(quoteFor(second.intent, levered)))
     await waitFor(() => expect(primary()).toBeEnabled())
+  })
+})
+
+// C24: the Loop card has no settings gear; the header's Settings → Max slippage is the one place to set it.
+describe("Loop slippage comes from the header Settings only", () => {
+  afterEach(() => {
+    window.localStorage.clear()
+    resetAppSettingsForTests()
+  })
+
+  it("has no gear, and a Settings change re-quotes with the new max slippage", async () => {
+    setAppSettings({ slippageBps: 100 })
+    state.session = sessionWith([position])
+    render(
+      <LoopActionPageClient
+        kind="deleverage"
+        embedded
+        sidebar
+        initialMarketId={market.id}
+        onRequestClose={() => undefined}
+      />,
+    )
+    expect(screen.queryByTestId("action-settings-trigger")).toBeNull()
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Debt to repay amount" }), { target: { value: "300" } })
+    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
+    expect(state.previewTransaction.mock.calls.at(-1)![0]).toMatchObject({ slippageBps: 100 })
+
+    act(() => setAppSettings({ slippageBps: 200 }))
+    await waitFor(
+      () => expect(state.previewTransaction.mock.calls.at(-1)![0]).toMatchObject({ slippageBps: 200 }),
+      { timeout: 2_000 },
+    )
   })
 })

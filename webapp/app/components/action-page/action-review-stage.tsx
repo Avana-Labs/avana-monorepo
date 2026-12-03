@@ -16,10 +16,10 @@ import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 
 export function ActionReviewStage({
   title,
-  subtitle,
   preview,
   primaryLabel = "Confirm",
   onPrimary,
@@ -36,7 +36,6 @@ export function ActionReviewStage({
   buy,
 }: {
   title: string
-  subtitle?: string
   preview: ActionPreviewUi
   primaryLabel?: string
   onPrimary?: () => void
@@ -66,7 +65,8 @@ export function ActionReviewStage({
   const summaryPreview =
     networkCostLabel !== undefined && preview.networkCostLabel === undefined ? { ...preview, networkCostLabel } : preview
   const amountDisplay = resolveActionAmountCardProps(preview)
-  const isClaimReview = preview.rateLabel === "Claim total"
+  // A claim's total: Borrow's "Total fees" or Umbrella's "Claim total".
+  const isClaimReview = preview.rateLabel === "Claim total" || preview.rateLabel === CLAIM_FEES_TOTAL_LABEL
   const riskShown = !isClaimReview && Boolean(preview.risk?.title && preview.risk.message)
   // The risk banner already surfaces warnings[0] for leveraged actions, so suppress the
   // duplicate "Note" row when it repeats the message the banner is showing.
@@ -89,10 +89,10 @@ export function ActionReviewStage({
 
   return (
     <div className="space-y-4" data-testid="action-review-stage">
+      {/* The heading alone: no description line under it (C24). */}
       {!hideHeader ? (
         <div className="pb-1">
           <h2 className="text-ui-heading font-semibold tracking-[-0.03em] text-foreground">{t(title)}</h2>
-          {subtitle ? <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">{t(subtitle)}</p> : null}
         </div>
       ) : null}
 

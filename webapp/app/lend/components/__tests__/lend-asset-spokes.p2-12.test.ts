@@ -8,14 +8,15 @@ describe("Lend asset table on every viewport", () => {
     expect(source).not.toMatch(/function AssetCardView/)
     expect(source).not.toMatch(/MarketMobileCard/)
     expect(source).not.toMatch(/useMediaQuery/)
-    // The # column hides on phones so the pinned asset column starts at the edge.
-    expect(source).toMatch(/TABLE_INDEX_PHONE_HIDDEN/)
+    // The # column hides below xl (M1), so the asset column starts every narrower row at the edge.
+    expect(source).toMatch(/LEND_TABLE_LAYOUT\.cell\.index/)
+    expect(source).toMatch(/index: \{ kind: "index", from: "xl" \}/)
   })
 
   it("keeps the desktop action column compact instead of leaving excess space on the right", () => {
     const source = readFileSync(resolve(__dirname, "../lend-asset-spokes.tsx"), "utf8")
-    const layout = source.match(/const LEND_TABLE_LAYOUT = tableColumnLayout\(\[([\s\S]*?)\]\)/)?.[1] ?? ""
-    const kinds = [...layout.matchAll(/"([a-z0-9]+)"/g)].map(([, kind]) => kind)
+    const layout = source.match(/const LEND_TABLE_LAYOUT = fittedTableLayout\(\{([\s\S]*?)\}\)\n/)?.[1] ?? ""
+    const kinds = [...layout.matchAll(/kind: "([a-zA-Z0-9]+)"/g)].map(([, kind]) => kind)
 
     // Shared layout: the action column is the fixed single-button kind, not a stretchy share.
     expect(kinds).toHaveLength(7)

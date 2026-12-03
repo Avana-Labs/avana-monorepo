@@ -44,8 +44,37 @@ export type ForYouCard = {
 /** What a health or rewards card says when the wallet's live state allows. */
 export type ForYouLive = Omit<ForYouCard, "id" | "kind" | "category" | "notificationKind" | "notificationIds" | "iconRow">
 
-/** A notification as a plain card shows it. */
-export type ForYouText = Pick<ForYouCard, "title" | "reason" | "action">
+/** A notification as a plain card shows it; a swap's card also has its value as the figure. */
+export type ForYouText = Pick<ForYouCard, "title" | "reason" | "action"> & Partial<Pick<ForYouCard, "figure">>
+
+/** A swap notification's body: "2,500 USDC → 2,497.10 USDT". */
+const SWAP_BODY = /^([\d,]+(?:\.\d+)?)\s+(\S+)\s+→\s+([\d,]+(?:\.\d+)?)\s+(\S+)$/
+
+/**
+ * The figure of a swap notification's card (P20): the value received at the token's price (else the one paid), else
+ * the amount received as written; dots while amounts are hidden; null for any other notification.
+ */
+export function swapFigure(
+  body: string,
+  priceFor: (symbol: string) => number | undefined,
+  money: (usd: number) => string,
+  masked = false,
+): string | null {
+  const match = SWAP_BODY.exec(body.trim())
+  if (!match) return null
+  if (masked) return "••••"
+  const [, paidAmount, paidSymbol, receivedAmount, receivedSymbol] = match
+  const legs = [
+    [receivedAmount, receivedSymbol],
+    [paidAmount, paidSymbol],
+  ] as const
+  for (const [amount, symbol] of legs) {
+    const price = symbol ? priceFor(symbol) : undefined
+    const quantity = Number((amount ?? "").replace(/,/g, ""))
+    if (price != null && price > 0 && Number.isFinite(quantity)) return money(quantity * price)
+  }
+  return `${receivedAmount ?? ""} ${receivedSymbol ?? ""}`.trim()
+}
 
 /** A suggestion or quest that fills the row when there are fewer notifications than cards. */
 export type ForYouFiller = Omit<ForYouCard, "notificationIds" | "category" | "notificationKind" | "iconRow"> & {

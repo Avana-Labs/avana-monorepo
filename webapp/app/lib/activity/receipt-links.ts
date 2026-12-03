@@ -63,13 +63,34 @@ export function useActiveChainId(): number | null {
 }
 
 /**
- * The block explorer of the tab's chain (services/convex `deployments.explorers`), e.g. https://sepolia.etherscan.io
- * on Ethereum Sepolia; null in Sandbox, on a chain without one (Anvil) and while loading. Call it under a Convex
- * provider.
+ * The public block explorer of each network the app runs on, by chain id. Used until services/convex answers and when
+ * a deployment names none, so a receipt links to the explorer from its first render. A local chain (Anvil) has none.
+ */
+const PUBLIC_EXPLORERS: Readonly<Record<number, string>> = {
+  1: "https://etherscan.io",
+  11155111: "https://sepolia.etherscan.io",
+  8453: "https://basescan.org",
+  84532: "https://sepolia.basescan.org",
+}
+
+/** The block explorer of `chainId`: its deployment's (an https URL), else the network's public one, else null. */
+export function chainExplorerBase(
+  chainId: number | null,
+  deployments: readonly { chainId: number; explorerUrl: string | null }[] | undefined,
+): string | null {
+  if (chainId === null) return null
+  const deployed = deployments?.find((entry) => entry.chainId === chainId)?.explorerUrl ?? null
+  if (deployed && /^https:\/\//.test(deployed)) return deployed
+  return PUBLIC_EXPLORERS[chainId] ?? null
+}
+
+/**
+ * The block explorer of the tab's chain (services/convex `deployments.explorers`, else the network's public one), e.g.
+ * https://sepolia.etherscan.io on Ethereum Sepolia; null in Sandbox and on a chain without one (Anvil). Call it under a
+ * Convex provider.
  */
 export function useActiveChainExplorerBase(): string | null {
   const chainId = useActiveChainId()
   const explorers = useQuery(api.deployments.explorers, chainId === null ? "skip" : {})
-  const base = explorers?.find((entry) => entry.chainId === chainId)?.explorerUrl ?? null
-  return base && /^https:\/\//.test(base) ? base : null
+  return chainExplorerBase(chainId, explorers)
 }

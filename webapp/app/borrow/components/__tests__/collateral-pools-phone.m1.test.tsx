@@ -1,0 +1,98 @@
+import { cleanup, fireEvent, render } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
+
+import type { BorrowPoolRow, DexGroup } from "@/app/lib/borrow-market-rows"
+import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { COLLATERAL_TABLE_LAYOUT, CollateralPoolsTable } from "../collateral-pools-table"
+
+afterEach(() => cleanup())
+
+const SPOKE = "0xabcdef0000000000000000000000000000000001"
+
+const pool = {
+  id: "weth-usdc-uniswap-v3-ethereum",
+  name: "WETH / USDC",
+  venue: "Uniswap v3",
+  feeTier: "0.30%",
+  tvlUsd: 65_800_000,
+  spoke: SPOKE,
+  spokeLabel: "Uniswap v3 Blue-Chip LPs",
+  dexId: "uniswap",
+  dexLabel: "Uniswap",
+  ltv: 78,
+  dexes: [{ id: "uniswap", label: "Uniswap" }],
+  borrowableTokens: [],
+  aprMin: 3.9,
+  aprMax: 3.9,
+  availableUsd: 25_000_000,
+  riskPremiumBps: 20,
+  capacityFilledPct: 40,
+  visuals: [
+    { symbol: "WETH", shortLabel: "W", bgClass: "bg-indigo-100", textClass: "text-indigo-700" },
+    { symbol: "USDC", shortLabel: "U", bgClass: "bg-sky-100", textClass: "text-sky-700" },
+  ],
+  constituents: [],
+  collateralExampleUsd: 1000,
+  trendUp: true,
+} as unknown as BorrowPoolRow
+
+const groups = [
+  { dex: { id: "uniswap", label: "Uniswap" }, spokes: [{ spoke: { id: SPOKE, label: "Uniswap v3 Blue-Chip LPs" }, rows: [pool] }] },
+] as unknown as DexGroup[]
+
+const classesOf = (element: Element | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
+
+function renderTable(onViewMarket = vi.fn()) {
+  const view = render(
+    <CollateralPoolsTable
+      groups={groups}
+      borrowAssetsBySpoke={{}}
+      onViewMarket={onViewMarket}
+      onUseAsCollateral={vi.fn()}
+      onBorrowAsset={vi.fn()}
+    />,
+  )
+  const table = view.container.querySelector("table")
+  if (!table) throw new Error("no table")
+  return { ...view, table }
+}
+
+// M1 (3 Dec 2026): on a phone the Collateral table cut "$65.8M" and its "Fee APR (24h)" header mid-word.
+describe("Collateral table on phones", () => {
+  it("keeps the pair and its fee APR, with the max LTV as the APR's sub-line", () => {
+    const { table } = renderTable()
+    const cells = [...table.querySelectorAll("tbody tr:first-child td")]
+    expect(cells).toHaveLength(7)
+    const subline = cells[2]?.querySelector("div")
+    expect(subline?.textContent).toBe(formatLtvPct(78))
+    expect(subline).toHaveClass("sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums")
+    expect(classesOf(cells[2])).toContain("max-sm:text-right")
+    expect(table.querySelectorAll("thead th")[2]?.querySelector("[data-phone-header]")?.textContent).toBe(
+      "Fee APR (24h)·Max LTV",
+    )
+  })
+
+  it("hides Total Pledged, Max LTV, Utilization, the action and # below the width each fits from", () => {
+    const { table } = renderTable()
+    const cells = [...table.querySelectorAll("tbody tr:first-child td")]
+    const headers = [...table.querySelectorAll("thead th")]
+    const hiddenBelow = ["max-xl:hidden", null, null, "max-lg:hidden", "max-sm:hidden", "max-lg:hidden", "max-md:hidden"]
+    hiddenBelow.forEach((hidden, index) => {
+      for (const cell of [cells[index], headers[index]]) {
+        if (hidden) expect(classesOf(cell)).toContain(hidden)
+        else expect(classesOf(cell).some((name) => name.endsWith(":hidden"))).toBe(false)
+      }
+    })
+    expect(Object.values(COLLATERAL_TABLE_LAYOUT.cell)).toEqual(hiddenBelow.map((hidden) => hidden ?? ""))
+  })
+
+  it("still opens the market from the row, where its Pledge action is", () => {
+    const onViewMarket = vi.fn()
+    const { table } = renderTable(onViewMarket)
+    const apr = table.querySelectorAll("tbody tr:first-child td")[2]
+    if (apr) fireEvent.click(apr)
+    expect(onViewMarket).toHaveBeenCalledWith(pool)
+  })
+})

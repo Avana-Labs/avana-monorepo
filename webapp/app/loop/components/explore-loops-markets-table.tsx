@@ -3,8 +3,11 @@
 import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import * as React from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown, Search } from "@/app/components/icons"
+import { ActionIcon } from "@/app/components/action-icon"
+import { Button } from "@/components/ui/button"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { TokenIcon } from "@/app/components/token-icon"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -18,17 +21,20 @@ import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
-import { SortHeaderButton } from "@/app/components/market-table-primitives"
+import { HoverActionGroup, PhoneFigureHeader, SortHeaderButton } from "@/app/components/market-table-primitives"
 import {
+  TABLE_ACTION_BUTTON,
   TABLE_CELL_INDEX,
   TABLE_HEADER_ROW,
   TABLE_INDEX_COL,
   TABLE_INDEX_HEADER,
+  TABLE_PHONE_SUBLINE,
   tableAriaSort,
 } from "@/app/lib/ui/table-row-hover"
 
@@ -69,18 +75,44 @@ function searchTextOf(row: LoopRow) {
   return [row.protocol, row.asset, row.assetName, row.token0Symbol, row.token1Symbol].join(" ").toLowerCase()
 }
 
+/**
+ * The Loop table's columns (C28). Collateral and Debt keep their widths, the row ends on its Loop button from lg, and
+ * the figure columns share the rest evenly, Fee APR a little wider for its longer header ("Fee APR (24h)"). At the
+ * 1120px table that leaves about 112px for each figure column. Phones (M1) keep Collateral and Net APY, with the
+ * leverage under the Net APY, as the Lend and Borrow tables keep one figure. Literal class names so Tailwind can see
+ * them.
+ */
+export const LOOP_COLUMN_CLASS = {
+  collateral: "sm:w-[34%] md:w-[30%] lg:w-[196px]",
+  debt: "hidden sm:table-column sm:w-[148px] lg:w-[168px]",
+  leverage: "hidden sm:table-column",
+  netApy: "w-[152px] sm:w-auto",
+  borrowApy: "hidden md:table-column",
+  feeApr: "hidden lg:table-column lg:w-[124px]",
+  utilization: "hidden xl:table-column",
+  action: "hidden lg:table-column lg:w-[136px]",
+} as const
+
+/** A Loop market's id from its page link ("/loop/markets/usdc-gho--gho" opens "usdc-gho--gho"). */
+export function loopMarketIdOf(href: string): string {
+  const slug = href.slice(href.lastIndexOf("/") + 1)
+  try {
+    return decodeURIComponent(slug)
+  } catch {
+    return slug
+  }
+}
+
 type ExploreLoopsMarketsTableProps = {
   rows: LoopPageData["rows"]
   pageSize: LoopPageData["pageSize"]
-  /** The Featured carousel above carries "How it works"; the table shows it only without one. */
-  showHowItWorks?: boolean
 }
 
 /**
  * The Loop markets: one table under category tabs (All, Stable, Blue-chip, Smart), with search and a chain filter on
  * the right. Each row links to the market's page, where the user loops.
  */
-export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true }: ExploreLoopsMarketsTableProps) {
+export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarketsTableProps) {
   const { t } = useTranslation()
   const searchParams = useSearchParams()
   // Deep links can preselect a tab via ?category=.
@@ -149,6 +181,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
     resetKey: `${tab}|${chain}|${query}|${sortKey}|${sortDirection}`,
   })
   const visibleRows = sortedRows.slice(0, visibleCount)
+  const tabRail = useRailFade<HTMLDivElement>({ activeKey: tab, activeSelector: '[role="tab"][aria-selected="true"]' })
 
   const toggleSort = (key: LoopSortKey) => {
     if (key === sortKey) {
@@ -172,9 +205,16 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
   return (
     <section id="markets" className="mt-10 scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Phones: the tabs stay on one line and scroll sideways instead of wrapping. */}
+        {/* Phones: the tabs stay on one line and scroll sideways, edge to edge of the screen, instead of wrapping;
+            each edge with more tabs past it fades, and the selected tab scrolls into view (M2). From sm they wrap. */}
         <div
-          className="flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+          ref={tabRail.ref}
+          data-fade={tabRail.fade}
+          className={cn(
+            "flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden",
+            "max-sm:-mx-3 max-sm:w-[calc(100%+24px)] max-sm:overscroll-x-contain max-sm:px-3",
+            RAIL_FADE_CLASS.sm,
+          )}
           role="tablist"
           aria-label={t("Loop categories")}
         >
@@ -196,9 +236,11 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2">
-          {showHowItWorks ? <HowItWorks topic="loop" className="hidden md:inline-flex" /> : null}
-          <label className="relative flex h-9 items-center">
+        {/* "How it works" just before the search, as Lend's and Borrow's filter rows have it; on phones the row takes
+            the full width and the search the room left. */}
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <HowItWorks topic="loop" />
+          <label className="relative flex h-9 min-w-0 flex-1 items-center sm:flex-none">
             <span className="sr-only">{t("Search loops")}</span>
             <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
             <input
@@ -206,7 +248,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t("Search loops")}
-              className="h-9 w-[150px] rounded-full border border-border bg-transparent pl-9 pr-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40 sm:w-[200px]"
+              className="h-9 w-full rounded-full border border-border bg-transparent pl-9 pr-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40 sm:w-[200px]"
             />
           </label>
           {chainOptions.length > 1 ? (
@@ -256,20 +298,20 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
             {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
             <colgroup>
               <col className={TABLE_INDEX_COL} />
-              {/* Collateral and Debt keep fixed widths side by side; the figure columns share the rest, and
-                  Capacity Filled gets room for its label and ring. Phones drop the Debt column (the debt
-                  token moves under the pair name) and give Leverage and Net APY fixed widths, so neither
-                  figure runs into the other. With no CF column (its figure is the Collateral sub-line), the
-                  four figure columns share the room from xl: about 128px each in the 1120px table. */}
-              {/* Collateral is sized to its pair name and icons (about 220px), so no empty band opens before Debt. */}
-              <col className="sm:w-[34%] md:w-[30%] lg:w-[220px]" />
-              {/* Debt: icon, ticker and the token's name ("Wrapped Bitcoin") or price, whole from lg up. */}
-              <col className="hidden sm:table-column sm:w-[148px] lg:w-[184px]" />
-              <col className="w-[80px] sm:w-auto" />
-              <col className="w-[92px] sm:w-auto" />
-              <col className="hidden md:table-column" />
-              <col className="hidden lg:table-column" />
-              <col className="hidden xl:table-column xl:w-[156px]" />
+              {/* Collateral and Debt keep fixed widths side by side, and from lg the row ends on its Loop button
+                  (C28); the figure columns between share the rest evenly, so no empty band is left at the right
+                  edge (Utilization's ring used to end the row well short of it). Fee APR keeps room for its
+                  longer header. Phones drop the Debt and Leverage columns: the debt token moves under the pair
+                  name and the leverage under the Net APY, whose column is sized to its "Net APY · Leverage"
+                  header (M1). */}
+              <col className={LOOP_COLUMN_CLASS.collateral} />
+              <col className={LOOP_COLUMN_CLASS.debt} />
+              <col className={LOOP_COLUMN_CLASS.leverage} />
+              <col className={LOOP_COLUMN_CLASS.netApy} />
+              <col className={LOOP_COLUMN_CLASS.borrowApy} />
+              <col className={LOOP_COLUMN_CLASS.feeApr} />
+              <col className={LOOP_COLUMN_CLASS.utilization} />
+              <col className={LOOP_COLUMN_CLASS.action} />
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
@@ -300,11 +342,40 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
                   </span>
                 </th>
                 {header("asset", t("Debt"), "hidden sm:table-cell")}
-                {header("leverage", t("Leverage"), "text-right max-sm:overflow-hidden max-sm:px-2")}
-                {header("apy", t("Net APY"), "text-right max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2")}
+                {header("leverage", t("Leverage"), "hidden text-right sm:table-cell")}
+                {/* Phones: "Net APY · Leverage", the leverage being the Net APY's sub-line there. */}
+                <th
+                  className="px-3 text-right max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2"
+                  aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
+                >
+                  <PhoneFigureHeader
+                    primary={
+                      <SortHeaderButton
+                        label={t("Net APY")}
+                        active={sortKey === "apy"}
+                        direction={sortDirection}
+                        onClick={() => toggleSort("apy")}
+                        truncate
+                      />
+                    }
+                    secondary={
+                      <SortHeaderButton
+                        label={t("Leverage")}
+                        active={sortKey === "leverage"}
+                        direction={sortDirection}
+                        onClick={() => toggleSort("leverage")}
+                        truncate
+                      />
+                    }
+                  />
+                </th>
                 {header("borrowApy", t("Borrow APY"), "hidden text-right md:table-cell max-lg:rounded-r-lg")}
-                {header("swapFeeApr", t("Fee APR (24h)"), "hidden text-right lg:table-cell lg:rounded-r-lg lg:pr-4 xl:rounded-none xl:pr-3")}
-                {header("capacityFilled", t("Utilization"), "hidden rounded-r-lg pr-4 xl:table-cell")}
+                {header("swapFeeApr", t("Fee APR (24h)"), "hidden text-right lg:table-cell")}
+                {header("capacityFilled", t("Utilization"), "hidden xl:table-cell")}
+                {/* Names the action column for screen readers (an empty <th> is not a header), as on Lend and Borrow. */}
+                <th className="hidden rounded-r-lg pl-3 pr-4 text-right lg:table-cell">
+                  <span className="sr-only">{t("Quick actions")}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -330,6 +401,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
 /** One market: every cell links to its page, so the whole row is the link. */
 const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: LoopRow; index: number }) {
   const { t } = useTranslation()
+  const router = useRouter()
   const subline = row.category ? loopCategoryLabel(t, row.category) : loopFeeModeLabel(row.fee, t)
   const collateralFactorLabel =
     row.collateralFactor != null ? `${formatLtvPct(row.collateralFactor * 100)} ${t("CF")}` : null
@@ -406,21 +478,43 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
         </span>,
       )}
     </td>
-    <td className="p-0 text-right tabular-nums">{cell(row.partnerRewards ?? "—", "justify-end max-sm:px-2")}</td>
+    <td className="hidden p-0 text-right tabular-nums sm:table-cell">{cell(row.partnerRewards ?? "—", "justify-end")}</td>
     <td className="p-0 text-right tabular-nums">
       {cell(
-        <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
-          {row.apy ?? "—"}
+        <span className="flex flex-col items-end">
+          <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
+            {row.apy ?? "—"}
+          </span>
+          {/* Phones have no Leverage column: the leverage takes the Net APY's sub-line. */}
+          <span className={cn("block whitespace-nowrap", TABLE_PHONE_SUBLINE)}>{row.partnerRewards ?? "—"}</span>
         </span>,
         "justify-end max-sm:px-2",
       )}
     </td>
     <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
-    <td className="hidden p-0 text-right tabular-nums lg:table-cell">
-      {cell(row.swapFeeApr ?? "—", "justify-end lg:pr-4 xl:pr-3")}
-    </td>
+    <td className="hidden p-0 text-right tabular-nums lg:table-cell">{cell(row.swapFeeApr ?? "—", "justify-end")}</td>
     <td className="hidden p-0 xl:table-cell">
-      {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />, "pr-4")}
+      {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />)}
+    </td>
+    {/* The row ends on its action, as Lend's Deposit and Borrow's Pledge do: Loop opens the market's Loop. */}
+    <td className="hidden p-0 lg:table-cell" onClick={(event) => event.stopPropagation()}>
+      <div className="flex h-[66px] items-center justify-end pl-3 pr-4">
+        <HoverActionGroup className="gap-2">
+          <Button
+            type="button"
+            size="table"
+            variant="table-primary"
+            className={TABLE_ACTION_BUTTON}
+            onClick={(event) => {
+              event.stopPropagation()
+              router.push(actionPagePath("loop", "loop", { market: loopMarketIdOf(row.href) }))
+            }}
+          >
+            <ActionIcon label="Loop" />
+            {t("Loop")}
+          </Button>
+        </HoverActionGroup>
+      </div>
     </td>
     </tr>
   )

@@ -2,6 +2,9 @@ import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionApproxUsd, formatActionNetworkFee, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 
+/** The summary's total of a fee claim. The review tells a claim apart by it, as by Umbrella's "Claim total". */
+export const CLAIM_FEES_TOTAL_LABEL = "Total fees"
+
 /**
  * The fee of an LP fee claim as `AvanaBorrowRouter.collectFees` takes it: one fee per claimed token, in that token, so
  * each token's USD cap applies to that token alone. The sum of the per-token fees, in USD.
@@ -42,7 +45,8 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
     amountUsdLabel: formatActionApproxUsd(options.claimUsd),
     assetLabel: options.marketLabel,
     assetSymbol: Object.keys(options.tokenTotals)[0] ?? "Rewards",
-    rateLabel: "Claim total",
+    // A fee claim reads "Collect fees" everywhere (decision 10), so its total is "Total fees"; Umbrella keeps "Claim total".
+    rateLabel: CLAIM_FEES_TOTAL_LABEL,
     rateValue: claimTotalLabel,
     marketLabel: "Market",
     marketValue: options.marketLabel,

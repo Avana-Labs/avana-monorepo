@@ -4,7 +4,6 @@ import { useMemo, useRef, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { TokenIcon } from "@/app/components/token-icon"
 import { CarouselArrowButtons } from "@/app/components/carousel-arrow-buttons"
-import { HowItWorks } from "@/app/components/how-it-works"
 import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { lendSparklinePath } from "@/app/lib/lend-system/read-model"
@@ -199,7 +198,6 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
           {t("Featured")}
         </h2>
         <div className="flex items-center gap-2.5">
-          <HowItWorks topic="loop" className="hidden md:inline-flex" />
           <CarouselArrowButtons
             canPrev
             canNext

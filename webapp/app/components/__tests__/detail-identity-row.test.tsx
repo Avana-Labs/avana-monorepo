@@ -58,6 +58,53 @@ describe("detail identity row (C13)", () => {
     expect(screen.getByRole("link", { name: "View on explorer" })).toHaveAttribute("href", contract.explorerHref)
   })
 
+  it("shows a Sandbox market's simulated address with its copy button and no explorer link", () => {
+    const simulated = { address: "0xF3B9317EF3B9317EF3B9317EF3B9317EF3B9317E", explorerHref: null }
+    render(<HeroContractLine chainLabel="Base" meta={["Aerodrome Slipstream", "0.05%"]} contract={simulated} />)
+    expect(screen.getByTestId("identity-network-chip")).toHaveTextContent("Sandbox")
+    expect(screen.getByTestId("identity-address-chip")).toHaveTextContent("0xF3B9...317E")
+    expect(screen.getByRole("button", { name: `Copy address ${simulated.address}` })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "View on explorer" })).toBeNull()
+  })
+
+  it("gives the network and venue chips their own colour and logo, and keeps the fee tier and address neutral", () => {
+    render(<HeroContractLine chainLabel="Ethereum" meta={["Uniswap v3 Stable", "0.05%"]} contract={contract} />)
+    const networkChip = screen.getByTestId("identity-network-chip")
+    expect(networkChip).toHaveAttribute("data-tone", "sandbox")
+    expect(networkChip.style.getPropertyValue("--identity-tint")).toBe("rgba(1, 170, 208, 0.1)")
+    const [venue, fee] = screen.getAllByTestId("identity-fact-chip")
+    expect(venue).toHaveAttribute("data-tone", "uniswap")
+    expect(venue!.querySelector("img")).toHaveAttribute("src", "/asset-icons/w64/uni.webp")
+    // The logo stands for "Uniswap": the chip writes the rest, and a screen reader still hears the whole name.
+    expect(venue!.lastElementChild).toHaveTextContent(/^v3 Stable$/)
+    expect(venue).toHaveTextContent("Uniswap v3 Stable")
+    for (const chip of [networkChip, venue!]) {
+      expect(chip.className).toContain("bg-[color:var(--identity-tint)]")
+      expect(chip.className).toContain("dark:bg-[color:var(--identity-tint-dark)]")
+      expect(chip.className).toContain("text-[color:var(--identity-text)]")
+      expect(chip.className).toContain("dark:text-[color:var(--identity-text-dark)]")
+    }
+    for (const chip of [fee!, screen.getByTestId("identity-address-chip")]) {
+      expect(chip.className).toMatch(/\bbg-surface-inset\b/)
+      expect(chip.className).toMatch(/\btext-foreground\b/)
+      expect(chip.className).not.toMatch(/\btext-muted-foreground\b/)
+    }
+    expect(screen.getByRole("button", { name: `Copy address ${ADDRESS}` })).toBeInTheDocument()
+  })
+
+  it("colours the network chip by the chain mode, or by the market's chain with network modes off", () => {
+    network.mode = "ethereum-sepolia"
+    render(<HeroContractLine chainLabel="Ethereum" venueLabel="Avana Earn" contract={null} />)
+    expect(screen.getByTestId("identity-network-chip")).toHaveAttribute("data-tone", "ethereum")
+    expect(screen.getByTestId("identity-fact-chip")).toHaveAttribute("data-tone", "avana")
+    cleanup()
+    network.mode = null
+    render(<HeroContractLine chainLabel="Base" meta={["Aerodrome Slipstream"]} contract={null} />)
+    expect(screen.getByTestId("identity-network-chip")).toHaveAttribute("data-tone", "base")
+    expect(screen.getByTestId("identity-network-chip")).toHaveTextContent("Base")
+    expect(screen.getByTestId("identity-fact-chip")).toHaveAttribute("data-tone", "aerodrome")
+  })
+
   it("keeps every chip and the row one chip tall", () => {
     const { container } = render(<HeroContractLine chainLabel="Ethereum" meta={["Uniswap v4", "0.30%"]} contract={contract} />)
     const row = container.firstElementChild!

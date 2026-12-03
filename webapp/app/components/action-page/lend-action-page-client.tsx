@@ -486,7 +486,6 @@ export function LendActionPageClient({
     return (
       <ActionPageShell
         title={descriptor.title}
-        subtitle={descriptor.subtitle}
         closeHref={closeHref}
         mode={embedded ? "embedded" : "page"}
         density={sidebar ? "sidebar" : "default"}
@@ -510,21 +509,12 @@ export function LendActionPageClient({
 
   const hideTitle = embedded || stage === "success" || isSubmittingStage(stage) || stage === "review"
   const isHomeLayout = embedded && layout === "home"
-  const shellSubtitle =
-    stage === "select" && kind === "withdraw"
-      ? t("Choose the market to withdraw from.")
-      : stage === "select" && kind === "deposit"
-        ? t("Choose the asset to deposit.")
-        : stage === "success" || isSubmittingStage(stage) || stage === "review"
-          ? undefined
-          : descriptor.subtitle
 
   return (
     <ActionPageShell
       mode={embedded ? "embedded" : "page"}
       density={sidebar ? "sidebar" : isHomeLayout ? "home" : "default"}
       title={descriptor.title}
-      subtitle={shellSubtitle}
       hideTitle={hideTitle}
       hideClose={embedded}
       closeHref={closeHref}
@@ -550,7 +540,6 @@ export function LendActionPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={reviewStageTitle(descriptor.primaryVerb)}
-          subtitle={t("Confirm the details below before signing.")}
           amountLabel={descriptor.primaryVerb}
           preview={previewUi}
           primaryLabel={descriptor.primaryVerb}

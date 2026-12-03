@@ -1,17 +1,26 @@
 import { describe, expect, it } from "vitest"
 import {
+  compactPairLabel,
   hasDepeggedToken,
+  pairName,
   rankHotMarkets,
   sparklinePath,
   umbrellaStakeUsd,
   type HotMarketCandidate,
 } from "../hot-markets-model"
 
+// P17: a row names its pair or token alone, short enough to show whole.
+describe("row names", () => {
+  it("writes a pair without spaces round the slash", () => {
+    expect(pairName(["WETH", "USDC", "DAI"])).toBe("WETH/USDC")
+    expect(compactPairLabel(" WBTC / USDT ")).toBe("WBTC/USDT")
+  })
+})
+
 const market = (overrides: Partial<HotMarketCandidate>): HotMarketCandidate => ({
   id: "m",
   product: "lend",
-  name: "USDC Lend",
-  subtitle: "",
+  name: "USDC",
   apyPct: 5,
   tvlUsd: 1_000_000,
   active: true,

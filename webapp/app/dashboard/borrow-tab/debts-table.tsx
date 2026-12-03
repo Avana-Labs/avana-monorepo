@@ -290,23 +290,15 @@ export function CurrentLtvCard({
   accruedInterestUsd?: number
 }) {
   const { t } = useTranslation()
-  const { compact, exact } = useCurrency()
+  const { compact } = useCurrency()
   const masked = !showBalance
-  // With no collateral AND no debt there is no position to assess. Treat this as
-  // a neutral/empty state rather than letting the "0 borrowing power" branch read
-  // as RISK for a wallet that simply hasn't opened anything.
-  const hasPosition = collateralUsd > 0 || borrowedUsd > 0
-  const liquidationValueUsd = collateralUsd * ((liquidationThresholdPct ?? 0) / 100)
-  const remainingBorrowingPowerUsd = Math.max(0, liquidationValueUsd - borrowedUsd)
-  const liqUtilizationPct = liquidationValueUsd > 0 ? Math.min(100, (borrowedUsd / liquidationValueUsd) * 100) : 0
-  const barFillPct = liquidationValueUsd > 0 ? liqUtilizationPct : 0
+  const { hasPosition, remainingBorrowingPowerUsd, status } = borrowingPowerFigures(
+    borrowedUsd,
+    collateralUsd,
+    liquidationThresholdPct,
+  )
   const borrowingPowerLabel = masked ? "••" : compact(remainingBorrowingPowerUsd)
-  const usedLabel = masked ? "••" : compact(borrowedUsd)
-  const maxLabel = masked ? "••" : compact(liquidationValueUsd)
-  const usedTicks = Math.max(1, Math.round((barFillPct / 100) * TICK_COUNT))
-  const tone = liqUtilizationBarClass(liqUtilizationPct)
-  const liqPercentTone = liqUtilizationPercentTextClass(liqUtilizationPct)
-  const statusLabel = !hasPosition ? t("NONE") : remainingBorrowingPowerUsd > 0 ? t("GOOD") : t("RISK")
+  const statusLabel = status === "none" ? t("NONE") : status === "good" ? t("GOOD") : t("RISK")
   const statusToneClass = hasPosition ? "bg-emerald-500/10 text-success" : "bg-muted text-muted-foreground"
 
   return (
@@ -331,7 +323,74 @@ export function CurrentLtvCard({
         </span>
       </div>
 
-      <div className="relative mt-9">
+      <div className="mt-9">
+        <BorrowingPowerMeter
+          borrowedUsd={borrowedUsd}
+          collateralUsd={collateralUsd}
+          showBalance={showBalance}
+          liquidationThresholdPct={liquidationThresholdPct}
+          dailyInterestUsd={dailyInterestUsd}
+          accruedInterestUsd={accruedInterestUsd}
+        />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * An account's borrowing power: its liquidation value (collateral × liquidation threshold), what it may still borrow
+ * under it, and how much of it the debt uses. With no collateral and no debt there is no position to assess: "none",
+ * not the "risk" a zero borrowing power would read as.
+ */
+export function borrowingPowerFigures(borrowedUsd: number, collateralUsd: number, liquidationThresholdPct?: number) {
+  const hasPosition = collateralUsd > 0 || borrowedUsd > 0
+  const liquidationValueUsd = collateralUsd * ((liquidationThresholdPct ?? 0) / 100)
+  const remainingBorrowingPowerUsd = Math.max(0, liquidationValueUsd - borrowedUsd)
+  const liqUtilizationPct = liquidationValueUsd > 0 ? Math.min(100, (borrowedUsd / liquidationValueUsd) * 100) : 0
+  const status: "none" | "good" | "risk" = !hasPosition ? "none" : remainingBorrowingPowerUsd > 0 ? "good" : "risk"
+  return { hasPosition, liquidationValueUsd, remainingBorrowingPowerUsd, liqUtilizationPct, status }
+}
+
+/**
+ * The share of the liquidation value the debt uses, as ticks with its percentage over them, then Used and Liq. max,
+ * and the interest when given.
+ */
+export function BorrowingPowerMeter({
+  borrowedUsd,
+  collateralUsd,
+  showBalance,
+  liquidationThresholdPct,
+  dailyInterestUsd,
+  accruedInterestUsd,
+  tickRingOffsetClassName = "ring-offset-surface-inset",
+}: {
+  borrowedUsd: number
+  collateralUsd: number
+  showBalance: boolean
+  liquidationThresholdPct?: number
+  dailyInterestUsd?: number
+  accruedInterestUsd?: number
+  /** The gap around the current tick, in the color of the surface under the meter. */
+  tickRingOffsetClassName?: string
+}) {
+  const { t } = useTranslation()
+  const { compact, exact } = useCurrency()
+  const masked = !showBalance
+  const { liquidationValueUsd, liqUtilizationPct } = borrowingPowerFigures(
+    borrowedUsd,
+    collateralUsd,
+    liquidationThresholdPct,
+  )
+  const barFillPct = liquidationValueUsd > 0 ? liqUtilizationPct : 0
+  const usedLabel = masked ? "••" : compact(borrowedUsd)
+  const maxLabel = masked ? "••" : compact(liquidationValueUsd)
+  const usedTicks = Math.max(1, Math.round((barFillPct / 100) * TICK_COUNT))
+  const tone = liqUtilizationBarClass(liqUtilizationPct)
+  const liqPercentTone = liqUtilizationPercentTextClass(liqUtilizationPct)
+
+  return (
+    <>
+      <div className="relative">
         <div
           className="pointer-events-none absolute bottom-full z-10 -translate-x-1/2 pb-1 text-center"
           style={{ left: `${barFillPct}%` }}
@@ -351,7 +410,7 @@ export function CurrentLtvCard({
                 key={index}
                 className={cn(
                   "flex-1 rounded-xs transition-all",
-                  isCurrent ? "h-full ring-2 ring-foreground ring-offset-1 ring-offset-surface-inset" : "h-[75%]",
+                  isCurrent ? cn("h-full ring-2 ring-foreground ring-offset-1", tickRingOffsetClassName) : "h-[75%]",
                   cls,
                 )}
               />
@@ -386,6 +445,6 @@ export function CurrentLtvCard({
           </span>
         </div>
       ) : null}
-    </div>
+    </>
   )
 }

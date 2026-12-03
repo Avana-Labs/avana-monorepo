@@ -1,14 +1,20 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import {
   chainIconSrc,
-  IDENTITY_CHIP_CLASS,
+  IDENTITY_LOGO_CLASS,
+  IDENTITY_NEUTRAL_CHIP_CLASS,
   IDENTITY_ROW_CLASS,
+  IDENTITY_TONED_CHIP_CLASS,
   useIdentityNetworkName,
+  useIdentityNetworkTone,
 } from "@/app/components/hero-contract-line"
+import { identityToneStyle } from "@/app/lib/detail-page/identity-tones"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import type { DetailProduct } from "./DetailPageFrame"
 import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector"
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
@@ -32,43 +38,97 @@ function TextBar({ className, flush = false }: { className?: string; flush?: boo
   return <Skeleton className={cn("inline-block rounded-xs", flush ? "align-top" : "align-middle", className)} />
 }
 
-/** A chip of the identity row with a grey bar where its text goes. */
-function IdentityChipBar({ className }: { className: string }) {
+/**
+ * A fact chip of the identity row with a grey bar where its text goes. A venue chip is a tinted chip with its logo's
+ * box first, as the page's (its colour is not known yet, so the tint is grey); a fee tier chip is neutral.
+ */
+function IdentityChipBar({ kind, className }: { kind: FactChipBar["kind"]; className: string }) {
+  if (kind === "fee") {
+    return (
+      <span className={IDENTITY_NEUTRAL_CHIP_CLASS}>
+        <Skeleton className={cn("h-3 rounded-xs", className)} />
+      </span>
+    )
+  }
   return (
-    <span className={IDENTITY_CHIP_CLASS}>
+    <span className={IDENTITY_TONED_CHIP_CLASS} style={identityToneStyle("neutral")}>
+      <Skeleton className={IDENTITY_LOGO_CLASS} />
       <Skeleton className={cn("h-3 rounded-xs", className)} />
     </span>
   )
 }
 
+/** A short contract address as the address chip writes it (shortContractAddress): "0x1234...abcd". */
+const SHORT_ADDRESS_SHAPE = "0x0000...0000"
+
 /**
- * HeroContractLine, the identity row: the network chip (the selected mode is known before the data; the market's
- * chain icon is not, so the generic network mark stands in), the venue chips, then the address chip. Every chip and
- * the row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart under the row start where the
- * page's do.
- *
- * `facts`: Loop and Borrow pool rows show the venue and the fee tier; Lend and Borrow asset rows one Spoke or market.
+ * The address chip before the address is known: its short address laid out but not shown (the text's own width), the
+ * copy button's box and, on a network with an explorer, the explorer link's box. Every detail page has the chip; a
+ * Sandbox market's simulated address has no explorer link, nor has Anvil's.
  */
-export function HeroContractLinePlaceholder({ facts }: { facts: boolean }) {
+function AddressChipPlaceholder({ explorer }: { explorer: boolean }) {
+  return (
+    <span className={cn(IDENTITY_NEUTRAL_CHIP_CLASS, "pr-1")}>
+      <span className="font-data tabular-nums">
+        <SkeletonText>{SHORT_ADDRESS_SHAPE}</SkeletonText>
+      </span>
+      <span className="inline-flex size-5" />
+      {explorer ? <span className="-ml-0.5 inline-flex size-5" /> : null}
+    </span>
+  )
+}
+
+/**
+ * Whether the page's address chip ends with an explorer link: on the public testnets, and on real chains (no network
+ * modes); never on the Sandbox, whose addresses are simulated, or on Anvil.
+ */
+function hasExplorer(mode: string | null) {
+  return mode === null || mode === "ethereum-sepolia" || mode === "base-sepolia"
+}
+
+/** One fact chip of the shell's identity row: a venue (logo, then text) or a fee tier, and its text's width. */
+type FactChipBar = { kind: "venue" | "fee"; width: string }
+
+/**
+ * The fact chips each page's identity row lists after the network, as the pages draw them on the Sandbox (3 Dec 2026):
+ * Lend's market (Avana's mark, then "Earn"), a Borrow pool's venue and fee tier (Uniswap's mark, then "v3 Blue-Chip";
+ * "0.30%"), a Loop's venue (Avana's mark, then "Sandbox Loop"); a Borrow asset shows the network alone. Each bar is its
+ * chip's text, in the row's 12px Diatype (24, 68, 33 and 76px): the chip adds 8px on each side, and a venue its 14px
+ * logo and a 4px gap.
+ */
+export const FACT_CHIP_BARS: Record<DetailProduct, readonly FactChipBar[]> = {
+  lend: [{ kind: "venue", width: "w-[24px]" }],
+  asset: [],
+  pool: [
+    { kind: "venue", width: "w-[68px]" },
+    { kind: "fee", width: "w-[33px]" },
+  ],
+  loop: [{ kind: "venue", width: "w-[76px]" }],
+}
+
+/**
+ * HeroContractLine, the identity row: the network chip (the selected mode is known before the data, and with it the
+ * chip's name and colour; the market's chain icon is not, so the generic network mark stands in), the fact chips, then
+ * the address chip. Every chip and the row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart
+ * under the row start where the page's do. On a phone the row wraps chip by chip: the chips here are the pages' own
+ * widths, so the row wraps where the page's does (QA, 3 Dec 2026: the shell's wider bars wrapped its row onto a second
+ * line at 390px where the page's fit on one, and everything under it moved up 30px when the page came in).
+ */
+export function HeroContractLinePlaceholder({ product }: { product: DetailProduct }) {
   const network = useIdentityNetworkName("")
+  const tone = useIdentityNetworkTone("")
+  const mode = useNetworkMode()
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-contract-line-skeleton">
-      <span className={IDENTITY_CHIP_CLASS}>
+      <span className={IDENTITY_TONED_CHIP_CLASS} style={identityToneStyle(tone)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local network mark at a fixed box */}
-        <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className="size-3.5 rounded-full" />
+        <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
         {network ? <span>{network}</span> : <Skeleton className="h-3 w-12 rounded-xs" />}
       </span>
-      {facts ? (
-        <>
-          <IdentityChipBar className="w-16" />
-          <IdentityChipBar className="w-9" />
-        </>
-      ) : (
-        <IdentityChipBar className="w-24" />
-      )}
-      <span className={cn(IDENTITY_CHIP_CLASS, "pr-1")}>
-        <Skeleton className="h-3 w-24 rounded-xs" />
-      </span>
+      {FACT_CHIP_BARS[product].map((bar) => (
+        <IdentityChipBar key={bar.width} kind={bar.kind} className={bar.width} />
+      ))}
+      <AddressChipPlaceholder explorer={hasExplorer(mode)} />
     </div>
   )
 }
@@ -254,6 +314,14 @@ export function LoopStripPlaceholder() {
 const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
 
 /**
+ * The About link chips as the Sandbox pages draw them (3 Dec 2026): the token's address chip (~150px), the explorer
+ * chip (~100px) and two labelled contract chips ("Vault 0x…", ~230px; "Staking 0x…" or "Risk Manager 0x…", 240px and
+ * up). The row wraps (AboutCard), so the bars are the chips' widths and wrap where the page's chips do: three lines at
+ * 390px, two at 768px and in the desktop column.
+ */
+const ABOUT_CHIP_WIDTHS = ["w-36", "w-24", "w-56", "w-64"]
+
+/**
  * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend and Borrow pages, Key Statistics
  * after it, in the section stack with its dividers.
  */
@@ -279,8 +347,8 @@ export function DetailAboutPlaceholder({
           ))}
         </div>
         <div>
-          <div className="relative -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {["w-36", "w-24", "w-20"].map((width) => (
+          <div className="relative flex flex-wrap items-center gap-2">
+            {ABOUT_CHIP_WIDTHS.map((width) => (
               <Skeleton key={width} className={cn("h-8 shrink-0 rounded-full", width)} />
             ))}
           </div>

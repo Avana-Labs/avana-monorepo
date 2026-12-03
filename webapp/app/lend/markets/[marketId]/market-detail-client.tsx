@@ -2,12 +2,10 @@
 
 import * as React from "react"
 import dynamic from "next/dynamic"
-import Link from "next/link"
-import { ActionIcon } from "@/app/components/action-icon"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
-import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 import { DetailSidebarSession } from "@/app/components/action-page/detail-sidebar-session"
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
+import { DetailMobileActions, DetailPageFrame } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import { QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
 import { LendHero, LendHeroIdentity, LendSidebar } from "@/app/lend/_detail"
@@ -21,10 +19,7 @@ import {
   DeferredDetailPlaceholder,
   detailAnalyticsSectionClass,
   detailAnalyticsStackClass,
-  DetailPageWidth,
-  MobileDetailActionBar,
 } from "@/app/components/detail-page-primitives"
-import { NAV_BACK } from "@/app/components/page-transition"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 
@@ -92,109 +87,76 @@ export function LendMarketDetailClient({ detail }: Props) {
   )
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
 
+  const closeHref = `/lend/markets/${marketId}`
+
+  // The frame and the phone bar are the loading shell's too (DetailPageFrame), so the page replaces it in place.
   return (
-    <div className="bg-background">
-      <main className="pb-24 pt-6 md:pb-12 md:pt-10">
-        <div className="container mx-auto px-4">
-          <DetailPageWidth>
-            <nav
-              aria-label={t("Breadcrumb")}
-              className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]"
-            >
-              <Link href="/lend" transitionTypes={[NAV_BACK]} className="transition-colors hover:text-foreground">
-                {t("Earn")}
-              </Link>
-              <span aria-hidden className="font-normal text-muted-foreground">
-                ›
-              </span>
-              <span className="font-normal text-foreground">{detail.hero.name}</span>
-            </nav>
+    <DetailPageFrame
+      crumbLabel={t("Earn")}
+      crumbHref="/lend"
+      name={detail.hero.name}
+      identity={<LendHeroIdentity detail={detail} className="pb-0" />}
+      sidebar={
+        <DetailSidebarSession>
+          <LendSidebar detail={detail} />
+        </DetailSidebarSession>
+      }
+      mobileBar={
+        <DetailMobileActions
+          product="lend"
+          href={(kind) => actionPagePath("lend", kind, { market: marketId, return: closeHref })}
+        />
+      }
+    >
+      <LendHero detail={detail} hideIdentity className="mb-12" />
 
-            <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
-            <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
-              <LendHeroIdentity detail={detail} className="pb-0" />
-            </div>
+      <AboutNewsSection
+        afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} />}
+        beforeGovernance={
+          <DeferredDetailContent>
+            <InterestRateModelCard
+              utilizationPct={detail.utilizationPct}
+              borrowAprPct={detail.borrowAprPct}
+              protocolParameters={detail.protocolParameters}
+              borrowedUsd={detail.supplyBorrow.borrowed.aggregate ?? detail.supplyBorrow.borrowed.points.at(-1)?.v}
+              suppliedUsd={detail.supplyBorrow.supplied.aggregate ?? detail.supplyBorrow.supplied.points.at(-1)?.v}
+            />
+          </DeferredDetailContent>
+        }
+        about={detail.about}
+        aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
+        compactAboutTitle
+        newsImageUrl={detail.hero.visual.iconUrl ?? undefined}
+        newsImageLabel={detail.hero.symbol}
+        capUnit={detail.hero.symbol}
+        mediaVariant="icon"
+        afterAbout={
+          <>
+            <section aria-label={t("Key Statistics")} className="space-y-6">
+              <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+                {t("Key Statistics")}
+              </h2>
+              <QuickStatsGrid detail={supplierDetail} product="lend" />
+            </section>
+            <DeferredDetailContent>
+              <RiskSection detail={detail} />
+            </DeferredDetailContent>
+          </>
+        }
+        hideParameters
+        className="pt-0"
+      />
 
-            <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-              <LendHero detail={detail} hideIdentity className="mb-12" />
-
-              <AboutNewsSection
-                afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} />}
-                beforeGovernance={
-                  <DeferredDetailContent>
-                    <InterestRateModelCard
-                      utilizationPct={detail.utilizationPct}
-                      borrowAprPct={detail.borrowAprPct}
-                      protocolParameters={detail.protocolParameters}
-                      borrowedUsd={detail.supplyBorrow.borrowed.aggregate ?? detail.supplyBorrow.borrowed.points.at(-1)?.v}
-                      suppliedUsd={detail.supplyBorrow.supplied.aggregate ?? detail.supplyBorrow.supplied.points.at(-1)?.v}
-                    />
-                  </DeferredDetailContent>
-                }
-                about={detail.about}
-                aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
-                compactAboutTitle
-                newsImageUrl={detail.hero.visual.iconUrl ?? undefined}
-                newsImageLabel={detail.hero.symbol}
-                capUnit={detail.hero.symbol}
-                mediaVariant="icon"
-                afterAbout={
-                  <>
-                    <section aria-label={t("Key Statistics")} className="space-y-6">
-                      <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-                        {t("Key Statistics")}
-                      </h2>
-                      <QuickStatsGrid detail={supplierDetail} product="lend" />
-                    </section>
-                    <DeferredDetailContent>
-                      <RiskSection detail={detail} />
-                    </DeferredDetailContent>
-                  </>
-                }
-                hideParameters
-                className="pt-0"
-              />
-
-              <section aria-label={t("Lend market analytics")} className={detailAnalyticsSectionClass}>
-                <DeferredDetailContent className={detailAnalyticsStackClass}>
-                  <LendAnalyticsStack
-                    detail={detail}
-                    seedRows={seedRows}
-                    sessionRows={sessionRows}
-                    marketId={marketId}
-                  />
-                </DeferredDetailContent>
-              </section>
-            </div>
-
-            <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
-              <div>
-              <DetailSidebarSession>
-              <LendSidebar detail={detail} />
-              </DetailSidebarSession>
-              </div>
-            </aside>
-            </div>
-          </DetailPageWidth>
-        </div>
-      </main>
-
-      <MobileDetailActionBar className="grid grid-cols-2 gap-3">
-        <Link
-          href={actionPagePath("lend", "deposit", { market: marketId, return: `/lend/markets/${marketId}` })}
-          className={primaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
-        >
-          <ActionIcon label="Deposit" />
-          {t("Deposit")}
-        </Link>
-        <Link
-          href={actionPagePath("lend", "withdraw", { market: marketId, return: `/lend/markets/${marketId}` })}
-          className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-normal [&_svg]:size-5" })}
-        >
-          <ActionIcon label="Withdraw" />
-          {t("Withdraw")}
-        </Link>
-      </MobileDetailActionBar>
-    </div>
+      <section aria-label={t("Lend market analytics")} className={detailAnalyticsSectionClass}>
+        <DeferredDetailContent className={detailAnalyticsStackClass}>
+          <LendAnalyticsStack
+            detail={detail}
+            seedRows={seedRows}
+            sessionRows={sessionRows}
+            marketId={marketId}
+          />
+        </DeferredDetailContent>
+      </section>
+    </DetailPageFrame>
   )
 }

@@ -86,28 +86,97 @@ describe("header actions list", () => {
 })
 
 describe("header actions menu", () => {
-  it("is a header icon button that turns its + on hover", () => {
-    expect(HEADER_ICON_BUTTON_CLASS).toContain("motion-safe:[&_svg]:hover:data-[header-trigger=actions]:rotate-90")
+  it("is a header icon button named Quick actions", () => {
     render(<ActionsMenu />)
     const trigger = screen.getByRole("button", { name: "Quick actions" })
     expect(trigger).toHaveAttribute("data-header-trigger", "actions")
     expect(trigger.className.split(" ")).toEqual(expect.arrayContaining(HEADER_ICON_BUTTON_CLASS.split(" ")))
   })
 
-  it("lists the tiles and every action in the Settings panel's style, and closes on Escape", () => {
+  // H12 (Josue: "impress me"): a 2x2 grid that fills square by square, and turns into a diamond while open.
+  it("draws a 2x2 grid that fills clockwise from the top left on hover, 40ms apart", () => {
+    expect(HEADER_ICON_BUTTON_CLASS.split(" ")).toEqual(
+      expect.arrayContaining(["group/hicon", "motion-safe:[&_svg]:hover:data-[header-trigger=actions]:scale-100"]),
+    )
+    render(<ActionsMenu />)
+    const icon = screen.getByRole("button", { name: "Quick actions" }).querySelector("[data-quick-actions-icon]")!
+    expect(icon.getAttribute("stroke-width")).toBe("1.5")
+    expect(icon.getAttribute("class")).toContain("size-[18px]")
+    const squares = [...icon.querySelectorAll("rect")]
+    expect(squares.map((square) => `${square.getAttribute("x")},${square.getAttribute("y")}`)).toEqual([
+      "3.5,3.5",
+      "13.5,3.5",
+      "13.5,13.5",
+      "3.5,13.5",
+    ])
+    expect(squares.map((square) => square.getAttribute("class")!.match(/delay-(?:0|\[\d+ms\])/)?.[0])).toEqual([
+      "delay-0",
+      "delay-[40ms]",
+      "delay-[80ms]",
+      "delay-[120ms]",
+    ])
+    for (const square of squares) {
+      expect(square.getAttribute("class")).toContain("motion-safe:group-hover/hicon:fill-current")
+    }
+  })
+
+  it("turns into a filled diamond while the menu is open, and only changes colour under reduced motion", () => {
     render(<ActionsMenu initialOpen />)
-    const menu = screen.getByRole("menu", { name: "Quick actions" })
-    // The panel's own padding is the one class it sets differently, as the Settings panel does.
-    const panelClasses = HEADER_PANEL_CLASS.split(" ").filter((name) => !/^p-\d/.test(name))
-    expect(menu.className.split(" ")).toEqual(expect.arrayContaining(panelClasses))
-    const items = within(menu).getAllByRole("menuitem")
-    expect(items.map((item) => item.textContent)).toEqual(ORDER)
-    expect(items.map((item) => item.getAttribute("href"))).toEqual(ALL.map((action) => action.href))
-    expect(items.every((item) => item.querySelector("svg"))).toBe(true)
-    // No brand-filled tile, so no text has to turn white.
-    expect(menu.innerHTML).not.toMatch(/(^|[\s"])bg-brand/)
-    fireEvent.keyDown(menu, { key: "Escape" })
-    expect(screen.queryByRole("menu")).toBeNull()
+    const trigger = screen.getByRole("button", { name: "Quick actions" })
+    expect(trigger).toHaveAttribute("data-state", "open")
+    expect(trigger.className).toContain("data-[state=open]:text-brand")
+    const icon = trigger.querySelector("[data-quick-actions-icon]")!
+    expect(icon.getAttribute("class")).toContain("motion-safe:group-data-[state=open]/hicon:rotate-45")
+    for (const square of icon.querySelectorAll("rect")) {
+      expect(square.getAttribute("class")).toContain("motion-safe:group-data-[state=open]/hicon:fill-current")
+    }
+    // Every fill and turn is motion-safe: reduced motion keeps the colour change only.
+    const motion = [icon, ...icon.querySelectorAll("rect")]
+      .flatMap((node) => node.getAttribute("class")!.split(" "))
+      .filter((name) => /(fill-current|rotate-)/.test(name))
+    expect(motion.length).toBeGreaterThan(0)
+    expect(motion.filter((name) => !name.startsWith("motion-safe:"))).toEqual([])
+  })
+
+  // H13: the same right-anchored panel as Settings, with Notifications' header row.
+  it("opens the Settings panel's frame with a titled header and a close button", () => {
+    render(<ActionsMenu initialOpen />)
+    const panel = screen.getByTestId("quick-actions-panel")
+    // The Settings panel's classes: its frame (with its own padding), width and scrolling.
+    const settingsPanel = source("../site-chrome/settings-menu.tsx").match(/"(z-50 max-h-\[[^"]+)"/)![1]!.split(" ")
+    const frame = HEADER_PANEL_CLASS.split(" ").filter((name) => !/^p-\d/.test(name))
+    expect(panel.className.split(" ")).toEqual(expect.arrayContaining([...frame, ...settingsPanel]))
+    expect(within(panel).getByRole("heading", { level: 2 })).toHaveTextContent("Quick actions")
+    expect(panel).toHaveAccessibleName("Quick actions")
+    fireEvent.click(within(panel).getByRole("button", { name: "Close" }))
+    expect(screen.queryByTestId("quick-actions-panel")).toBeNull()
+  })
+
+  it("lists Deposit and Borrow as plain rows, then each product's actions under its label", () => {
+    render(<ActionsMenu initialOpen />)
+    const panel = screen.getByTestId("quick-actions-panel")
+    const rows = within(panel).getAllByRole("link")
+    expect(rows.map((row) => row.textContent)).toEqual(ORDER)
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual(ALL.map((action) => action.href))
+    for (const row of rows) {
+      expect(row.className.split(" ")).toEqual(expect.arrayContaining(["min-h-9", "px-3", "py-1", "text-[13px]"]))
+      expect(row.querySelector("svg")).not.toBeNull()
+    }
+    expect(within(panel).getAllByRole("heading", { level: 3 }).map((label) => label.textContent)).toEqual(
+      HEADER_ACTION_GROUPS.map((group) => group.label),
+    )
+    // No tiles and no brand fill: rows only.
+    expect(panel.innerHTML).not.toMatch(/(^|[\s"])bg-brand|grid-cols-2/)
+  })
+
+  it("closes on Escape and on a pick", () => {
+    render(<ActionsMenu initialOpen />)
+    fireEvent.keyDown(screen.getByTestId("quick-actions-panel"), { key: "Escape" })
+    expect(screen.queryByTestId("quick-actions-panel")).toBeNull()
+    cleanup()
+    render(<ActionsMenu initialOpen />)
+    fireEvent.click(within(screen.getByTestId("quick-actions-panel")).getByRole("link", { name: "Repay" }))
+    expect(screen.queryByTestId("quick-actions-panel")).toBeNull()
   })
 
   it("sits right after the search in the header and loads its menu on intent", () => {

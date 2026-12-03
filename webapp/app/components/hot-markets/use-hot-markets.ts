@@ -12,7 +12,6 @@ import {
 } from "@/app/lib/avana-session/avana-sessions-context"
 import { resolveProductRuntimeScope } from "@/app/lib/avana-session/product-runtime-scope"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
-import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { loopMarketsFromRows } from "@/app/lib/loop-system/data"
 import { loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -118,7 +117,6 @@ function useConvexChainRows(enabled: boolean): ChainRows {
  * A chain network: the public rows (`useChainRows`). Both add the network's Umbrella stake markets.
  */
 function useHotMarketCandidates(): { candidates: HotMarketCandidate[]; loops: readonly LoopMarket[]; loading: boolean } {
-  const { t } = useTranslation()
   const sandbox = useNetworkMode() === "sandbox"
   const undeployed = useNetworkModeUndeployed()
   const lend = useLendSessionContextOptional()
@@ -140,11 +138,9 @@ function useHotMarketCandidates(): { candidates: HotMarketCandidate[]; loops: re
       out.push(...snapshotCandidates(chain.snapshots ?? [], priceFor))
     }
     for (const market of loops) out.push(loopCandidate(market, priceFor))
-    for (const market of umbrella) {
-      out.push(umbrellaCandidate(market, t("Stake {symbol}").replace("{symbol}", market.symbol), priceFor))
-    }
+    for (const market of umbrella) out.push(umbrellaCandidate(market, priceFor))
     return out
-  }, [borrow?.marketSummaries, chain.snapshots, lend?.state.markets, loops, priceFor, sandbox, t, umbrella])
+  }, [borrow?.marketSummaries, chain.snapshots, lend?.state.markets, loops, priceFor, sandbox, umbrella])
   return { candidates, loops, loading: !sandbox && chain.loading }
 }
 

@@ -4,7 +4,8 @@ import { HereMorph } from "@/app/components/morph"
 
 type HeroBalanceDisplayProps = {
   value: string
-  delta: string
+  /** The change line under the value; without one, the value stands alone (the account panel before its history). */
+  delta?: string
   deltaTone?: "positive" | "negative"
   /** Muted text shown after the delta (e.g. a date). */
   meta?: string
@@ -15,7 +16,7 @@ type HeroBalanceDisplayProps = {
   valueSuffix?: ReactNode
   /** Optional node rendered under the delta (e.g. an "Assets · Debt" breakdown). Masked when hidden. */
   subtitle?: ReactNode
-  variant?: "default" | "strong" | "quiet"
+  variant?: "default" | "strong" | "quiet" | "hero"
   className?: string
 }
 
@@ -28,7 +29,7 @@ function HeroDeltaText({
   value: string
   tone: "positive" | "negative"
   meta?: string
-  variant?: "default" | "strong" | "quiet"
+  variant?: "default" | "strong" | "quiet" | "hero"
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -40,7 +41,7 @@ function HeroDeltaText({
         <span
           className={cn(
             "leading-none",
-            variant === "strong" ? "text-[12px]" : variant === "quiet" ? "text-[12px]" : "text-[11px]",
+            variant === "strong" || variant === "quiet" ? "text-[12px]" : "text-[11px]",
           )}
         >
           {tone === "positive" ? "▲" : "▼"}
@@ -52,7 +53,9 @@ function HeroDeltaText({
               ? "text-[15px] font-normal"
               : variant === "quiet"
                 ? "text-[13px] font-normal lg:text-[14px]"
-                : "text-[14px] font-medium",
+                : variant === "hero"
+                  ? "text-[13px] font-normal"
+                  : "text-[14px] font-medium",
           )}
         >
           {value}
@@ -90,7 +93,10 @@ export function HeroBalanceDisplay({
             "leading-none text-foreground",
             variant === "strong"
               ? "text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
-              : variant === "quiet"
+              : // The page's one large figure (Portfolio 2's balance), its change line small under it.
+                variant === "hero"
+                ? "text-[34px] font-normal tracking-[-0.02em] md:text-[40px]"
+                : variant === "quiet"
                 ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"
                 : "text-[26px] font-normal tracking-[-0.015em] sm:text-[28px] md:text-[30px]",
           )}
@@ -102,7 +108,7 @@ export function HeroBalanceDisplay({
       </div>
       {hidden ? (
         <span className="text-[13px] text-muted-foreground">••••••••</span>
-      ) : (
+      ) : delta === undefined ? null : (
         <HeroDeltaText
           value={delta}
           tone={deltaTone}

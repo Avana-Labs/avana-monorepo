@@ -2,6 +2,7 @@
 import { liquidationBonusRange } from "@sandbox/app/lib/borrow-detail/risk-parameters"
 import { depositCapacityUsd, sandboxAssetFactors } from "@sandbox/app/lib/sandbox-data/risk-module"
 import type { PoolDetail, RiskAssessment } from "@/app/lib/borrow-detail/types"
+import { compactUnit, type CompactUnit } from "@/app/lib/compact-unit"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
 import type { LoopMarket, LoopTxHistoryRow } from "@/app/lib/loop-system/types"
 import { SANDBOX_CUSTOM_RANGE } from "./collateral-bands"
@@ -51,8 +52,10 @@ export function seededHash(seed: string) {
 const pct = (fraction: number, digits = 2) => `${(fraction * 100).toFixed(digits)}%`
 
 function compactUsd(value: number): string {
-  if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`
-  if (value >= 1_000) return `$${(value / 1_000).toFixed(2)}K`
+  // Two decimals in K, one from M up.
+  const digits = (unit: CompactUnit) => (unit.suffix === "K" ? 2 : 1)
+  const unit = compactUnit(value, digits)
+  if (unit) return `$${(value / unit.divisor).toFixed(digits(unit))}${unit.suffix}`
   return `$${value.toFixed(2)}`
 }
 

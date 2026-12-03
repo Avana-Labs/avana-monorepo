@@ -11,10 +11,11 @@ export const HOT_MARKET_PRODUCTS: readonly HotMarketProduct[] = ["loop", "borrow
 export type HotMarketCandidate = {
   id: string
   product: HotMarketProduct
-  /** "Blue-chip Loop", "WETH/USDC pool", "Umbrella", "USDC Lend". */
+  /**
+   * The row's one line: the pair ("WETH/USDC", a Loop or a Borrow pool) or the token ("USDC", a Lend market or an
+   * Umbrella stake). Short enough for a 340px rail or a 375px phone without an ellipsis, so no venue or kind joins it.
+   */
   name: string
-  /** Venue, pair, stake or chain under the name. */
-  subtitle: string
   /** Current APY (fee APR for a Borrow pool, reward APR for Umbrella), percent. */
   apyPct: number
   tvlUsd: number
@@ -32,6 +33,19 @@ export type HotMarketCandidate = {
 export type HotMarket = HotMarketCandidate & {
   /** Latest APY minus the first point of its series, percent points; null without a series. */
   changePct: number | null
+}
+
+/** A pair's short name, "WETH/USDC": its first two symbols with no spaces round the slash. */
+export function pairName(symbols: readonly string[]): string {
+  return symbols
+    .slice(0, 2)
+    .map((symbol) => symbol.trim())
+    .join("/")
+}
+
+/** A pair label as a row's name: "WETH / USDC" becomes "WETH/USDC". */
+export function compactPairLabel(label: string): string {
+  return label.trim().replace(/\s*\/\s*/g, "/")
 }
 
 /** Markets below this TVL are too thin for their APY to mean much. */

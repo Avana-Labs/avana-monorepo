@@ -157,6 +157,8 @@ describe("Borrow pool card with no LP in the wallet", () => {
     expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
     const button = await screen.findByRole("button", { name: "Add liquidity" })
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
+    // C20: one status line and one button, no "Nothing to pledge" under the amount or on the button.
+    expect(screen.queryByText("Nothing to pledge")).toBeNull()
     fireEvent.click(button)
     expect(open).toHaveBeenCalledWith(VENUE, "_blank", "noopener,noreferrer")
   })
@@ -168,18 +170,24 @@ describe("Borrow pool card with no LP in the wallet", () => {
 
     expect(await screen.findByRole("button", { name: "Get test funds" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Add liquidity" })).toBeNull()
+    expect(screen.queryByText("Nothing to pledge")).toBeNull()
     expect(listing).not.toHaveBeenCalled()
   })
 
-  it("in Sandbox, offers neither", async () => {
+  // C20 (3 Dec 2026): Sandbox shows the mainnet step. Its simulated pool has no address, so Add liquidity opens the
+  // venue's own pools page.
+  it("in Sandbox, opens the venue's pools page to add liquidity", async () => {
     state.mode = "sandbox"
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
     state.session = sessionWith({ pledged: false })
     renderPledge()
     await act(async () => undefined)
 
     expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
-    expect(screen.queryByRole("button", { name: "Add liquidity" })).toBeNull()
+    expect(screen.queryByText("Nothing to pledge")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Add liquidity" }))
+    expect(open).toHaveBeenCalledWith("https://app.uniswap.org/explore/pools", "_blank", "noopener,noreferrer")
     expect(listing).not.toHaveBeenCalled()
   })
 })

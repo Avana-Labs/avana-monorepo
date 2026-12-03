@@ -20,8 +20,7 @@ describe("snapshotCandidates", () => {
     expect(lend).toMatchObject({
       id: "usdc",
       product: "lend",
-      name: "USDC Lend",
-      subtitle: "Ethereum Hub",
+      name: "USDC",
       tvlUsd: 1_000_000,
       active: true,
       href: "/lend/markets/usdc",
@@ -29,7 +28,7 @@ describe("snapshotCandidates", () => {
     expect(lend.apyPct).toBeCloseTo(5.22)
   })
 
-  it("reads a Borrow pool as its fee APY over its TVL, named by its pair and Spoke", () => {
+  it("reads a Borrow pool as its fee APY over its TVL, named by its pair alone", () => {
     const [pool] = snapshotCandidates(
       [
         row({
@@ -44,8 +43,7 @@ describe("snapshotCandidates", () => {
     )
     expect(pool).toMatchObject({
       product: "borrow",
-      name: "WETH / USDC pool",
-      subtitle: "Aerodrome Slipstream",
+      name: "WETH/USDC",
       apyPct: 14.2,
       tvlUsd: 2_000_000,
       href: "/borrow/markets/weth-usdc-slipstream",
@@ -60,7 +58,7 @@ describe("snapshotCandidates", () => {
 })
 
 describe("loop and Umbrella candidates", () => {
-  it("names a Loop by its category and pair, at its net APY", () => {
+  it("names a Loop by its pair alone, at its net APY", () => {
     const market = {
       id: "weth-usdc--gho",
       category: "blue-chip",
@@ -74,17 +72,16 @@ describe("loop and Umbrella candidates", () => {
     } as unknown as LoopMarket
     expect(loopCandidate(market, noPrice)).toMatchObject({
       product: "loop",
-      name: "Blue-chip Loop",
-      subtitle: "WETH/USDC · GHO",
+      name: "WETH/USDC",
       href: "/loop/markets/weth-usdc--gho",
       active: true,
     })
     expect(loopCandidate(market, noPrice).apyPct).toBeCloseTo(18.6)
   })
 
-  it("names an Umbrella market by its stake", () => {
+  it("names an Umbrella market by its staked token", () => {
     expect(
-      umbrellaCandidate({ id: "gho", symbol: "GHO", apyPct: 7.8, tvlUsd: 25_000_000, active: true }, "Stake GHO", noPrice),
-    ).toMatchObject({ product: "umbrella", name: "Umbrella", subtitle: "Stake GHO", apyPct: 7.8, href: "/umbrella" })
+      umbrellaCandidate({ id: "gho", symbol: "GHO", apyPct: 7.8, tvlUsd: 25_000_000, active: true }, noPrice),
+    ).toMatchObject({ product: "umbrella", name: "GHO", apyPct: 7.8, href: "/umbrella" })
   })
 })

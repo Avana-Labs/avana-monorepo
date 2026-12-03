@@ -24,7 +24,8 @@ const ACTION_TITLES: Record<ActionProduct, Partial<Record<ActionKind, string>>> 
     repay: "Repay",
     supply: "Pledge collateral",
     remove: "Remove collateral",
-    claim: "Claim fees",
+    // Every fee claim reads "Collect fees" (empty-states spec, decision 10); only the route keeps "claim".
+    claim: "Collect fees",
   },
   lend: {
     deposit: "Lend deposit",

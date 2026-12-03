@@ -17,3 +17,12 @@ describe("DeferredDetailContent mount distance", () => {
     expect(DEFERRED_DETAIL_ROOT_MARGIN).toBe("1000px 0px")
   })
 })
+
+describe("DeferredDetailContent idle mount", () => {
+  it("mounts the deferred sections once the page is idle, so a page nobody scrolls shows no endless skeletons (M6)", async () => {
+    const { DEFERRED_DETAIL_IDLE_TIMEOUT_MS } = await import("../detail-page-primitives")
+    expect(DEFERRED_DETAIL_IDLE_TIMEOUT_MS).toBe(1000)
+    const source = readFileSync(resolve(__dirname, "../detail-page-primitives.tsx"), "utf8")
+    expect(source).toMatch(/idleTimeoutMs=\{DEFERRED_DETAIL_IDLE_TIMEOUT_MS\}/)
+  })
+})

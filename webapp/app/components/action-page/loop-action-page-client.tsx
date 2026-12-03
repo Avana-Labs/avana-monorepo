@@ -13,7 +13,7 @@ import {
   loopExecutionCostRow,
   LOOP_LARGE_PRICE_DIFFERENCE_PCT,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
-import { translateLoopMarketLabel } from "@/app/lib/loop-system/market-labels"
+import { formatLoopPairLabel, translateLoopMarketLabel } from "@/app/lib/loop-system/market-labels"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { actionReturnParams, useActionClose } from "@/app/components/action-page/action-close"
@@ -42,10 +42,8 @@ import {
 } from "@/app/lib/loop-system/leverage-limits"
 import { formatActionAmount, formatActionHealthFactor, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { buildLoopOverCapPreviewUi } from "@/app/lib/loop-system/collateral-limits"
-import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
-import { LOOP_DEFAULT_SLIPPAGE_BPS } from "@/app/lib/loop-system/quote"
 import { loopQuoteKey, loopQuoteRequest } from "@/app/lib/loop-system/quote-request"
-import { getAppSettings } from "@/app/lib/settings/app-settings"
+import { useAppSettings } from "@/app/lib/settings/app-settings"
 import { LoopDebtAssetSelector, LoopPriceDifferenceNotice } from "@/app/components/action-page/loop-action-controls"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 import { translateLoopMessage } from "@/app/lib/loop-system/messages"
@@ -264,12 +262,9 @@ export function LoopActionPageClient({
         Math.min(LOOP_ACTION_SLIDER_MAX, loopLeverageCap(market)),
       )
     : LOOP_ACTION_SLIDER_MAX
-  const [slippageBps, setSlippageBps] = useState<number | null>(null)
-  // Settings → Max slippage is where this action starts; the gear below still changes it for this action only.
-  useEffect(() => {
-    const preferred = getAppSettings().slippageBps
-    if (preferred != null) setSlippageBps(preferred)
-  }, [])
+  // The header's Settings → Max slippage sets it (A1), and a change there re-quotes at once, as on Swap. The Loop card
+  // has no gear of its own (C24). Null is Auto: the quote uses LOOP_DEFAULT_SLIPPAGE_BPS.
+  const slippageBps = useAppSettings().slippageBps
   const [priceAck, setPriceAck] = useState(false)
   const defaultLoopLeverage = useMemo(() => {
     if (kind !== "loop") return ""
@@ -700,10 +695,14 @@ export function LoopActionPageClient({
           const mine = owned(entry)
           return {
             id: entry.id,
-            name: translateLoopMarketLabel(t, entry.pairLabel, entry.debt.symbol),
+            // The pair alone: the page's title already names the action, and "Supply cbBTC / WB…" cut the pair on a
+            // phone (M7). The line under it leads with the debt, so a pool's markets still tell apart.
+            name: formatLoopPairLabel(entry.token0.symbol, entry.token1.symbol),
             symbol: entry.token0.symbol,
             pairSymbols: [entry.token0.symbol, entry.token1.symbol] as [string, string],
-            sublabel: mine ? `${t("Position")} · ${formatActionUsd(mine.collateralValueUsd)}` : entry.debt.symbol,
+            sublabel: mine
+              ? `${entry.debt.symbol} · ${t("Position")} · ${formatActionUsd(mine.collateralValueUsd)}`
+              : entry.debt.symbol,
             trailingLabel: `${entry.maxLeverage.toFixed(2)}x`,
             trailingSublabel: t("Max leverage"),
           }
@@ -756,16 +755,6 @@ export function LoopActionPageClient({
   )
 
   const shellTitle = kind === "loop" ? t("Loop") : kind === "deleverage" ? t("Deleverage") : t("Close position")
-  const shellSubtitle =
-    stage === "select"
-      ? kind === "loop"
-        ? t("Choose the Loop market.")
-        : t("Choose the loop position.")
-      : kind === "loop"
-        ? t("Configure and review your leverage.")
-        : kind === "deleverage"
-          ? t("Configure and review your unwind.")
-          : t("Review the full unwind and collateral withdrawal.")
 
   const step = useActionStep()
   const { walletId } = useAvanaIdentity()
@@ -778,7 +767,6 @@ export function LoopActionPageClient({
     return (
       <ActionPageShell
         title={shellTitle}
-        subtitle={shellSubtitle}
         closeHref={closeHref}
         mode={embedded ? "embedded" : "page"}
         density={sidebar ? "sidebar" : "default"}
@@ -797,9 +785,9 @@ export function LoopActionPageClient({
   const effectiveLeverageMax =
     kind === "deleverage" ? getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP) : loopLeverageMax
   const leverageStep = kind === "deleverage" ? DELEVERAGE_STEP : LOOP_ACTION_SLIDER_STEP
-  // The field shows the pledged NFT's Avana value; the action is driven by the leverage ruler.
-  const collateralValue = position ? position.collateralValueUsd.toFixed(2).replace(/\.?0+$/, "") : ""
-  const collateralUsdLabel = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : undefined
+  // The field shows the pledged NFT's Avana value once, in dollars: the action is driven by the leverage ruler. The same
+  // figure under it and as a "Position" balance read three times (C21).
+  const collateralValue = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : ""
   const leverageLabel = kind === "deleverage" ? t("Target leverage") : t("Leverage")
   // A Loop market page has one debt: its token is fixed there. Elsewhere the debt asset is one of the pool's two
   // tokens, chosen under the debt. A large price difference asks for its acknowledgement there too; the max
@@ -868,8 +856,16 @@ export function LoopActionPageClient({
     kind === "loop"
       ? openingNew || position != null
       : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
+  // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
+  // typed target, and the ruler showed 1x for a 1.50x loop (C21).
   const rulerValue =
-    kind === "deleverage" && parsePositiveActionAmount(leverage) == null ? String(effectiveLeverageMax) : leverage
+    parsePositiveActionAmount(leverage) != null
+      ? leverage
+      : kind === "deleverage"
+        ? String(effectiveLeverageMax)
+        : kind === "loop" && defaultLoopLeverage
+          ? defaultLoopLeverage
+          : leverage
   // What the wallet lacks, as the CTA states it. Getting the pair's tokens is the detail page's Swap tab: nothing sits
   // under the action card (Josue, 2 Dec 2026).
   const emptyReason =
@@ -919,7 +915,6 @@ export function LoopActionPageClient({
       mode={embedded ? "embedded" : "page"}
       density={shellDensity}
       title={shellTitle}
-      subtitle={shellSubtitle}
       hideTitle={hideTitle}
       hideClose={embedded}
       closeHref={closeHref}
@@ -954,11 +949,6 @@ export function LoopActionPageClient({
         <ActionReviewStage
           title={reviewStageTitle(primaryVerb)}
           amountLabel="Collateral"
-          subtitle={
-            quoteExpired
-              ? t("Quote expired. Review the refreshed quote before signing.")
-              : t("Confirm the details below before signing.")
-          }
           hideHeader={embedded}
           preview={previewUi}
           primaryLabel={primaryVerb}
@@ -987,17 +977,6 @@ export function LoopActionPageClient({
 
       {stage === "success" && successUi ? <ActionSuccessStage success={successUi} closeHref={closeHref} /> : null}
 
-      {/* The settings gear (max slippage) on the panel's header line, as Uniswap places it; Close has no setting. */}
-      {kind !== "close" && isConfigureVisibleStage(stage) && market && position ? (
-        <ActionPanelHeaderControls>
-          <ActionSettingsPopover
-            slippageBps={slippageBps}
-            autoSlippageBps={LOOP_DEFAULT_SLIPPAGE_BPS}
-            onSlippageChange={setSlippageBps}
-          />
-        </ActionPanelHeaderControls>
-      ) : null}
-
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
           networkCost={LOOP_NETWORK_COST[kind]}
@@ -1010,7 +989,7 @@ export function LoopActionPageClient({
           amount={openingNew ? openAmount : repaying ? repayInput : ""}
           amountRequired={openingNew || repaying ? true : undefined}
           displayAmount={openingNew ? undefined : collateralValue || "0"}
-          amountUsdLabel={openingNew ? openUsdLabel : (collateralUsdLabel ?? formatActionUsd(0, { exact: true }))}
+          amountUsdLabel={openingNew ? openUsdLabel : position ? "" : formatActionUsd(0, { exact: true })}
           onAmountChange={(value) => {
             if (!openingNew) return
             setHasUserInput(true)
@@ -1028,7 +1007,8 @@ export function LoopActionPageClient({
           assetOptions={openingNew ? undefined : positionOptions}
           selectedAssetId={position?.id}
           onAssetSelect={(id) => {
-            setHasUserInput(kind !== "deleverage")
+            // Another position starts at its own leverage, as the page opens (C21): Loop waits for the ruler again.
+            setHasUserInput(kind === "close")
             setSelectedPositionId(id)
             setRepayInput("")
             setLeverage(kind === "close" ? "1" : "")
@@ -1053,11 +1033,10 @@ export function LoopActionPageClient({
           secondaryHref={closeHref}
           isPending={isPending}
           outcome={outcome}
-          showBalance={openingNew || Boolean(position)}
-          balanceLabel={openingNew ? t("Available") : position ? t("Position") : undefined}
-          balanceValue={
-            openingNew ? formatActionUsd(openBudgetUsd) : position ? formatActionUsd(position.collateralValueUsd) : undefined
-          }
+          // Only a Sandbox loop being opened has a balance to state: an open position's value is the field itself.
+          showBalance={openingNew}
+          balanceLabel={openingNew ? t("Available") : undefined}
+          balanceValue={openingNew ? formatActionUsd(openBudgetUsd) : undefined}
           amountReadOnly={!openingNew}
           allowAssetSwitchWhenReadOnly
           hideAmountInput={!market}

@@ -104,12 +104,14 @@ function AvanaQuestCard({
         >
           {t(quest.title)}
         </h3>
-        <p className={`mt-1 line-clamp-1 text-[13px] leading-4 text-muted-foreground ${isClaimed ? "opacity-55" : ""}`}>
+        {/* Two lines, so a description reads whole instead of stopping mid-sentence. */}
+        <p className={`mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground ${isClaimed ? "opacity-55" : ""}`}>
           {t(metaLine)}
         </p>
 
-        {/* The prize — coin + amount, the hero of the card. */}
-        <div className={`mt-2.5 flex items-center justify-center gap-1.5 ${isClaimed ? "opacity-55" : ""}`}>
+        {/* The prize — coin + amount, the hero of the card. Pinned to the card's foot so the prizes and buttons of a
+            row line up whether a description takes one line or two. */}
+        <div className={`mt-auto flex items-center justify-center gap-1.5 pt-2.5 ${isClaimed ? "opacity-55" : ""}`}>
           <PointsIcon size={22} />
           <span className="font-data text-[20px] font-normal leading-none tracking-tight text-foreground">
             {rewardValue}

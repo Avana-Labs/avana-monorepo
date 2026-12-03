@@ -372,7 +372,6 @@ export function UmbrellaSidebar({
     ) : review ? (
       <ActionReviewStage
         title={`Review ${title.toLowerCase()}`}
-        subtitle="Confirm the details below before signing."
         preview={preview}
         primaryLabel={title}
         onPrimary={() => void submit()}

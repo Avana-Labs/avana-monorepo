@@ -56,7 +56,8 @@ export const BORROW_POOL_KIND_CONFIG: TransactionKindConfig = {
     withdraw: "Remove",
     borrow: "Borrow",
     repay: "Repay",
-    rewards: "Claim",
+    // A pool's rewards are the LP fees its positions collect: "Collect fees" (empty-states spec, decision 10).
+    rewards: "Collect fees",
     liquidation: "Liquidation",
   },
   tones: {
@@ -100,6 +101,8 @@ export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
     repay: "Repay",
     pledge: "Pledge",
     claim: "Claim",
+    // Borrow's fee claim, which shares the feed's "claim" kind with Umbrella's reward claim (`activityKindLabelKey`).
+    collectFees: "Collect fees",
     stake: "Stake",
     startCooldown: "Cooldown",
     unstake: "Unstake",
@@ -120,6 +123,7 @@ export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
     stake: INFLOW_TONE,
     addCollateral: INFLOW_TONE,
     claim: INFLOW_TONE,
+    collectFees: INFLOW_TONE,
     deleverage: INFLOW_TONE,
     reduce: INFLOW_TONE,
     close: INFLOW_TONE,
@@ -182,4 +186,15 @@ export function resolveTransactionKindLabel(config: TransactionKindConfig, kind:
 
 export function resolveTransactionKindTone(config: TransactionKindConfig, kind: string): string | undefined {
   return config.tones[kind] ?? config.tones[kind.toLowerCase()]
+}
+
+/**
+ * The key a wallet Activity row is labeled by in `PORTFOLIO_ACTIVITY_KIND_CONFIG`. The feed records Borrow's fee claim,
+ * Umbrella's reward claim and the onboarding grant all as "claim"; only the fee claim reads "Collect fees", and
+ * Umbrella keeps "Claim" (empty-states spec, decision 10). An in-flight claim has no product: it is always a fee claim,
+ * since Borrow records `claimFees` and Umbrella records no intents.
+ */
+export function activityKindLabelKey(kind: string, product: string | undefined): string {
+  if (kind !== "claim") return kind
+  return product === undefined || product === "borrow" || product === "pool" ? "collectFees" : kind
 }

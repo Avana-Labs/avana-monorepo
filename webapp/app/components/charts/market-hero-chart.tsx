@@ -53,7 +53,7 @@ type MarketHeroChartProps = {
   activeMetricTab?: string
   onMetricTabChange?: (tab: string) => void
   chartTone?: "positive" | "negative" | "neutral"
-  balanceVariant?: "default" | "strong" | "quiet"
+  balanceVariant?: "default" | "strong" | "quiet" | "hero"
   balanceClassName?: string
   /** Inline node next to the headline value (e.g. an info tooltip). */
   balanceSuffix?: ReactNode
@@ -74,6 +74,11 @@ type MarketHeroChartProps = {
    * draw reads as empty instead of as a flat $0 line.
    */
   emptyMessage?: string
+  /**
+   * The chart's value axis, its dates and the value pill on the axis (HeroAreaChart `showAxes`). The detail pages keep
+   * them (the default); Portfolio 2 turns them off and keeps the ranges, the metric tabs and the hover readout (P24).
+   */
+  showAxes?: boolean
 }
 
 /**
@@ -101,6 +106,7 @@ export function MarketHeroChart({
   showEmptyRanges = false,
   hideIntradayRange = false,
   emptyMessage,
+  showAxes = true,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
@@ -191,6 +197,7 @@ export function MarketHeroChart({
         formatValue={formatValue}
         formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
         onScrubChange={setScrub}
+        showAxes={showAxes}
       />
       {emptyMessage || points.length < 2 ? (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">

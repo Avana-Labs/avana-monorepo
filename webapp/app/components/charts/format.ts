@@ -1,4 +1,5 @@
 import type { ChartValueFormat } from "./types"
+import { compactUnit } from "@/app/lib/compact-unit"
 import { getActiveCurrency, toActive } from "@/app/lib/currency/active-rate"
 
 /** Sign prefix that belongs BEFORE the currency symbol ("-$1.50K", not "$-1.50K"). */
@@ -11,9 +12,8 @@ function formatCompactUsd(value: number): string {
   value = toActive(value)
   const sign = signOf(value)
   const abs = Math.abs(value)
-  if (abs >= 1_000_000_000) return `${sign}${symbol}${(abs / 1_000_000_000).toFixed(2)}B`
-  if (abs >= 1_000_000) return `${sign}${symbol}${(abs / 1_000_000).toFixed(2)}M`
-  if (abs >= 1_000) return `${sign}${symbol}${(abs / 1_000).toFixed(2)}K`
+  const unit = compactUnit(abs, 2)
+  if (unit) return `${sign}${symbol}${(abs / unit.divisor).toFixed(2)}${unit.suffix}`
   return `${sign}${symbol}${abs.toFixed(2)}`
 }
 
@@ -22,9 +22,8 @@ function formatCompactAxis(value: number): string {
   value = toActive(value)
   const sign = signOf(value)
   const abs = Math.abs(value)
-  if (abs >= 1_000_000_000) return `${sign}${symbol}${(abs / 1_000_000_000).toFixed(1)}B`
-  if (abs >= 1_000_000) return `${sign}${symbol}${(abs / 1_000_000).toFixed(1)}M`
-  if (abs >= 1_000) return `${sign}${symbol}${(abs / 1_000).toFixed(1)}K`
+  const unit = compactUnit(abs, 1)
+  if (unit) return `${sign}${symbol}${(abs / unit.divisor).toFixed(1)}${unit.suffix}`
   return `${sign}${symbol}${Math.round(abs)}`
 }
 

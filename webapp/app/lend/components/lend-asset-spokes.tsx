@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button"
 import {
   DesktopTableSurface,
   HoverActionGroup,
+  PhoneFigureHeader,
+  PhoneSubline,
   ScrollableTable,
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
@@ -29,11 +31,11 @@ import {
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
+  TABLE_PHONE_FIGURE_CELL,
   tableAriaSort,
-  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
-  tableColumnLayout,
+  fittedTableLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
@@ -155,7 +157,7 @@ function AssetRowView({
     {...morph.handlers}
     onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
     >
-    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, LEND_TABLE_LAYOUT.cell.index, TABLE_ROW_HOVER_BG)}>
       {index + 1}
     </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
@@ -180,25 +182,27 @@ function AssetRowView({
       </div>
     </td>
 
-    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+    {/* Phones keep the APY beside the asset, with the total deposits (USD) under it (M1). */}
+    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       {row.supplyApyLabel ?? row.apy}
+      <PhoneSubline>{depositsUsd}</PhoneSubline>
     </td>
 
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.deposits, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>{row.totalDepositsLabel ?? row.totalDepositsPrimary}</div>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
         <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{depositsUsd}</div>
       </MorphPart>
     </td>
 
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
       <CapacityFilled
         value={row.utilizationValue === undefined ? undefined : row.utilizationValue * 100}
         metricLabel={t("Utilization")}
       />
     </td>
 
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LEND_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>{row.availableLiquidityLabel ?? row.availableLiquidityPrimary}</div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>
         {redenominateCompactUsd(row.availableLiquiditySecondaryLabel ?? row.availableLiquiditySecondary, ctx)}
@@ -206,7 +210,7 @@ function AssetRowView({
     </td>
 
     <td
-      className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}
+      className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", LEND_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
       onClick={(event) => event.stopPropagation()}
     >
       {onDeposit ? (
@@ -231,15 +235,20 @@ function AssetRowView({
   )
 }
 
-const LEND_TABLE_LAYOUT = tableColumnLayout([
-  "index",
-  "identity",
-  "compact", // APY
-  "metric", // Total deposits
-  "gauge", // Utilization
-  "metric", // Available
-  "action",
-])
+/**
+ * The Lend table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the asset and
+ * the APY, with the total deposits under it; sm adds Total deposits, md the Deposit action, lg Utilization and
+ * Available, xl the # column. A phone reaches Deposit on the asset's page, which the row opens.
+ */
+export const LEND_TABLE_LAYOUT = fittedTableLayout({
+  index: { kind: "index", from: "xl" },
+  asset: { kind: "identity" },
+  apy: { kind: "compact", phonePx: 156 },
+  deposits: { kind: "metric", from: "sm" },
+  utilization: { kind: "gauge", from: "lg" },
+  available: { kind: "metric", from: "lg" },
+  action: { kind: "action", from: "md" },
+})
 
 function AssetSection({
   title,
@@ -296,13 +305,14 @@ function AssetSection({
     })
   }, [rows, sortDirection, sortKey])
 
-  const sortHeader = (key: typeof sortKey, label: string, hint?: string) => (
+  const sortHeader = (key: typeof sortKey, label: string, hint?: string, truncate?: boolean) => (
     <SortHeaderButton
       label={label}
       hint={hint}
       active={sortKey === key}
       direction={sortDirection}
       onClick={() => toggleSort(key)}
+      truncate={truncate}
     />
   )
 
@@ -330,21 +340,30 @@ function AssetSection({
         <ScrollableTable layout={LEND_TABLE_LAYOUT}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>
-              <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
+              <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", LEND_TABLE_LAYOUT.header.index)}>#</th>
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}
+                className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), LEND_TABLE_LAYOUT.header.asset)}
                 aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
               >
                 {sortHeader("asset", t("Asset"), t("The token you can supply to earn yield."))}
               </th>
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4")}
+                className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LEND_TABLE_LAYOUT.header.apy)}
                 aria-sort={tableAriaSort(sortKey === "supplyApy", sortDirection)}
               >
-                {sortHeader("supplyApy", t("APY"), t("Annual percentage yield you earn by supplying this asset."))}
+                {/* Phones: "APY · Total Deposits", the deposits being the APY's sub-line there. */}
+                <PhoneFigureHeader
+                  primary={sortHeader(
+                    "supplyApy",
+                    t("APY"),
+                    t("Annual percentage yield you earn by supplying this asset."),
+                    true,
+                  )}
+                  secondary={sortHeader("totalDeposits", t("Total Deposits"), undefined, true)}
+                />
               </th>
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4")}
+                className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.deposits)}
                 aria-sort={tableAriaSort(sortKey === "totalDeposits", sortDirection)}
               >
                 {sortHeader(
@@ -354,7 +373,7 @@ function AssetSection({
                 )}
               </th>
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4")}
+                className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.utilization)}
                 aria-sort={tableAriaSort(sortKey === "utilization", sortDirection)}
               >
                 {sortHeader(
@@ -366,7 +385,7 @@ function AssetSection({
                 )}
               </th>
               <th
-                className={cn(TABLE_HEADER_CELL, "px-4")}
+                className={cn(TABLE_HEADER_CELL, "px-4", LEND_TABLE_LAYOUT.header.available)}
                 aria-sort={tableAriaSort(sortKey === "availableLiquidity", sortDirection)}
               >
                 {sortHeader(
@@ -375,7 +394,7 @@ function AssetSection({
                   t("Funds not currently borrowed, available to withdraw or borrow."),
                 )}
               </th>
-              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+              <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right", LEND_TABLE_LAYOUT.header.action)}>
                 {/* Names the action column for screen readers (an empty <th> isn't a header). */}
                 <span className="sr-only">{t("Quick actions")}</span>
               </th>

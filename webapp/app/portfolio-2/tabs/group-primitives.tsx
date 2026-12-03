@@ -21,22 +21,55 @@ const BAND_FILL: Readonly<Record<string, string>> = {
  * "Health 1.74 · Watch" (one account) or "Lowest health 2.11 · Moderate" (several), tinted by its band. A group whose
  * accounts owe nothing has no health factor: it reads "No debt", in the safe band's tint, so every group keeps a pill.
  */
-export function HealthChip({ value, lowest = false }: { value: number | null; lowest?: boolean }) {
+export function HealthChip({
+  value,
+  lowest = false,
+  bandOnly = false,
+}: {
+  value: number | null
+  lowest?: boolean
+  /** Only the band ("Moderate"), where the card beside it already shows the figure. */
+  bandOnly?: boolean
+}) {
   const { t } = useTranslation()
   const band = healthFactorBand(value ?? Number.POSITIVE_INFINITY)
   return (
-    <span
-      className={cn(
-        "inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px]",
-        band.status.textClass,
-        BAND_FILL[band.id] ?? "bg-muted",
-      )}
-      data-testid="health-chip"
+    <StatusPill
+      className={cn(band.status.textClass, BAND_FILL[band.id] ?? "bg-muted")}
+      dotClassName={band.status.dotClass}
+      testId="health-chip"
     >
-      <span className={cn("size-1.5 rounded-full", band.status.dotClass)} />
       {value == null
         ? t("No debt")
-        : `${lowest ? t("Lowest health") : t("Health")} ${formatHealthFactor(value)} · ${t(band.label)}`}
+        : bandOnly
+          ? t(band.label)
+          : `${lowest ? t("Lowest health") : t("Health")} ${formatHealthFactor(value)} · ${t(band.label)}`}
+    </StatusPill>
+  )
+}
+
+/** The page's tinted status pill (a group's health, an account card's status): a dot, then its words. */
+export function StatusPill({
+  className,
+  dotClassName,
+  testId,
+  children,
+}: {
+  className: string
+  dotClassName: string
+  testId?: string
+  children: ReactNode
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-[26px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px]",
+        className,
+      )}
+      data-testid={testId}
+    >
+      <span className={cn("size-1.5 rounded-full", dotClassName)} />
+      {children}
     </span>
   )
 }
@@ -57,8 +90,8 @@ export function SpokeGroupCard({
   const [open, setOpen] = useState(defaultOpen)
   const bodyId = useId()
   return (
-    <section className="overflow-hidden rounded-radius-md border border-border bg-background">
-      <div className="flex items-center gap-3 bg-table-header/60 px-4 py-3 md:px-5">
+    <section className="overflow-hidden rounded-radius-lg border border-border bg-background">
+      <div className="flex items-center gap-3 bg-card px-4 py-[13px] md:px-[18px]">
         <div className="min-w-0 flex-1">{header}</div>
         <button
           type="button"
@@ -132,72 +165,10 @@ export function GroupTitle({ venue, details, dex }: { venue: string; details: st
   )
 }
 
-/**
- * A row (collateral or debt) that opens a band under it holding an existing card (Credit Health, Borrowing Power).
- * The icon sits in a fixed 44px column, so on wider screens the band starts where the row's text does, and the
- * chevron takes the width of a list row's action, so figures line up with the lists under them. The band takes the
- * card's own surface and drops the card's frame, so the card reads as part of the row.
- */
-export function ExpandableRow({
-  icon,
-  summary,
-  detail,
-  label,
-  defaultOpen = false,
-}: {
-  icon: ReactNode
-  summary: ReactNode
-  detail: ReactNode
-  label: string
-  defaultOpen?: boolean
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  const detailId = useId()
-  return (
-    <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={detailId}
-        aria-label={label}
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:px-5"
-      >
-        <span className="flex w-11 shrink-0 items-center">{icon}</span>
-        <div className="min-w-0 flex-1">{summary}</div>
-        <span className="flex shrink-0 justify-end md:w-[72px]">
-          <ChevronDown
-            aria-hidden
-            className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180 text-foreground")}
-          />
-        </span>
-      </button>
-      {open ? (
-        <div
-          id={detailId}
-          className="border-t border-border bg-card px-4 pb-[18px] pt-4 md:pl-20 md:pr-5 [&>div]:!rounded-none [&>div]:!border-0 [&>div]:!bg-transparent [&>div]:!p-0 [&>div]:!shadow-none"
-        >
-          {detail}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-/** The figure on the right of a row, over its caption. */
-export function RowFigure({ value, caption }: { value: ReactNode; caption?: ReactNode }) {
-  return (
-    <div className="shrink-0 text-right">
-      <div className="font-data text-[15px] text-foreground">{value}</div>
-      {caption != null ? <div className="mt-0.5 text-[13px] text-muted-foreground">{caption}</div> : null}
-    </div>
-  )
-}
-
 /** The line that closes a group or account: a note on the left, its actions on the right. */
 export function GroupFooter({ note, actions }: { note?: ReactNode; actions: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 px-4 py-3 md:px-5">
+    <div className="flex flex-wrap items-center gap-4 px-4 py-3 md:px-[18px]">
       <div className="min-w-0 flex-1 text-[13px] text-muted-foreground">{note}</div>
       <div className="flex shrink-0 items-center gap-2">{actions}</div>
     </div>

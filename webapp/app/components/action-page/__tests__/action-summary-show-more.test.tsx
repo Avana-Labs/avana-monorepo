@@ -20,6 +20,7 @@ import {
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import { mapRewardsRedeemPreviewToActionUi } from "@/app/lib/action-system/adapters/rewards-preview-mapper"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
 import { increaseSummaryRows } from "@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease"
 
@@ -107,9 +108,10 @@ describe("Lend summaries", () => {
       balanceAmount: 7.6969,
       rewardsApy: 0,
     })
+    // C22: no "APY" row under Show more, which only repeated the Deposit APY.
     expectSummary(actionSummaryRows(withNetwork(preview)), {
       always: ["Deposit APY", "Supplied value", "Avana Platform Fee", "Network cost"],
-      more: ["Market", "APY", "Rewards APY", "Rewards earned", "Lifetime earnings"],
+      more: ["Market", "Rewards APY", "Rewards earned", "Lifetime earnings"],
     })
   })
 
@@ -187,7 +189,8 @@ describe("Borrow summaries", () => {
     })
   })
 
-  it("Collect fees: the claim total, each token and the fees; the market under Show more", () => {
+  // A6: a fee claim's total reads "Total fees"; Umbrella keeps "Claim total" (decision 10).
+  it("Collect fees: Total fees, each token and the fees; the market under Show more", () => {
     const preview = mapBorrowRewardsClaimPreviewToActionUi({
       allowed: true,
       claimUsd: 111.1,
@@ -195,9 +198,12 @@ describe("Borrow summaries", () => {
       tokenTotals: { USDC: 68.99, WETH: 42.11 },
     })
     expectSummary(claimSummaryRows(withNetwork(preview)), {
-      always: ["Claim total", "USDC", "WETH", "Avana Platform Fee", "Network cost"],
+      always: ["Total fees", "USDC", "WETH", "Avana Platform Fee", "Network cost"],
       more: ["Market"],
     })
+    // Its tooltip speaks of the LP fees collected; a rewards claim's "Claim total" keeps the rewards one.
+    expect(claimSummaryRows(preview)[0]?.tooltip).toBe(ACTION_INFO_TOOLTIPS.feesTotal)
+    expect(claimSummaryRows({ ...preview, rateLabel: "Claim total" })[0]?.tooltip).toBe(ACTION_INFO_TOOLTIPS.claimTotal)
   })
 })
 

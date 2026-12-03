@@ -53,7 +53,8 @@ const LABEL: Readonly<Record<string, string>> = {
   pledge: "Pledge",
   borrow: "Borrow",
   repay: "Repay",
-  claim: "Claim",
+  // Only Borrow's fee claim (`claimFees`) reaches this kind: Umbrella records no intents.
+  claim: "Collect fees",
   swap: "Swap",
   loop: "Loop",
   deleverage: "Deleverage",

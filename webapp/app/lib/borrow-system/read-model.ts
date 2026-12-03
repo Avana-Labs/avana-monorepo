@@ -71,7 +71,8 @@ const BORROW_KIND_LABEL: Record<TransactionHistoryItem["kind"], string> = {
   repay: "Repay",
   deposit: "Pledge",
   withdraw: "Withdraw",
-  claim: "Claim",
+  // Borrow's claim is a fee claim, which reads "Collect fees" everywhere (empty-states spec, decision 10).
+  claim: "Collect fees",
   liquidate: "Liquidation",
 }
 

@@ -1,12 +1,11 @@
-import { LOOP_CATEGORIES } from "@/app/lib/loop-system/categories"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
-import { hasDepeggedToken, type HotMarketCandidate } from "./hot-markets-model"
+import { compactPairLabel, hasDepeggedToken, pairName, type HotMarketCandidate } from "./hot-markets-model"
 
 /**
  * Each market kind as a hot-market candidate, from the two places the app holds markets: the product sessions (the
  * Sandbox, whose sessions are seeded on every page) and services/convex's public rows (a chain network, where a list
- * page loads only its own product's sessions).
+ * page loads only its own product's sessions). A candidate is named by its pair or token alone (P17).
  */
 
 type PriceFor = (symbol: string) => number | undefined
@@ -42,8 +41,7 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
         {
           id: row.slug,
           product: "lend",
-          name: `${symbol} Lend`,
-          subtitle: row.hubLabel ?? "",
+          name: symbol,
           apyPct: (finite(row.supplyApyPct) ?? 0) + (finite(row.rewardsApyPct) ?? 0),
           tvlUsd: row.suppliedUsd,
           active: true,
@@ -55,13 +53,11 @@ export function snapshotCandidates(rows: readonly MarketSnapshotRowLike[], price
     }
     if (row.scope === "pool") {
       const symbols = (row.visuals ?? []).map((visual) => visual.symbol)
-      const pair = symbols.length >= 2 ? `${symbols[0]} / ${symbols[1]}` : (row.symbol ?? row.slug)
       return [
         {
           id: row.slug,
           product: "borrow",
-          name: `${row.name?.trim() || pair} pool`,
-          subtitle: row.spokeName?.trim() || row.venueLabel || "",
+          name: symbols.length >= 2 ? pairName(symbols) : compactPairLabel(row.name?.trim() || row.symbol || row.slug),
           apyPct: finite(row.supplyApyPct) ?? 0,
           tvlUsd: row.tvlUsd,
           active: true,
@@ -90,8 +86,7 @@ export function lendSessionCandidate(slug: string, market: LendMarketLike, price
   return {
     id: slug,
     product: "lend",
-    name: `${market.asset.symbol} Lend`,
-    subtitle: market.hubLabel ?? "",
+    name: market.asset.symbol,
     apyPct: market.totalApy * 100,
     tvlUsd: market.totalSuppliedUsd ?? market.totalSupplied * (market.assetPriceUsd || 0),
     active: market.status === "active",
@@ -115,36 +110,27 @@ export type PoolSummaryLike = {
 }
 
 export function poolSessionCandidate(pool: PoolSummaryLike, priceFor: PriceFor): HotMarketCandidate {
+  const symbols = pool.constituents.map((entry) => entry.symbol)
   return {
     id: pool.id,
     product: "borrow",
-    name: `${pool.name} pool`,
-    subtitle: pool.spokeName ?? pool.spokeLabel ?? pool.venue,
+    name: symbols.length >= 2 ? pairName(symbols) : compactPairLabel(pool.name),
     apyPct: pool.aprMax,
     tvlUsd: pool.tvlUsd,
     active: true,
-    depegged: hasDepeggedToken(
-      pool.constituents.map((entry) => entry.symbol),
-      priceFor,
-    ),
+    depegged: hasDepeggedToken(symbols, priceFor),
     series: pool.trendValues,
-    iconSymbols: pool.constituents.slice(0, 2).map((entry) => entry.symbol),
+    iconSymbols: symbols.slice(0, 2),
     href: `/borrow/markets/${pool.id}`,
   }
 }
 
-function loopTitle(category: string | null | undefined) {
-  const title = LOOP_CATEGORIES.find((entry) => entry.id === category)?.title
-  return title ? title.replace(/s$/, "") : "Loop"
-}
-
-/** A Loop market ("Blue-chip Loop", "WETH/USDC · GHO") at its net APY at the quoted leverage. */
+/** A Loop market, named by its pair ("WETH/USDC"), at its net APY at the quoted leverage. */
 export function loopCandidate(market: LoopMarket, priceFor: PriceFor): HotMarketCandidate {
   return {
     id: market.id,
     product: "loop",
-    name: loopTitle(market.category),
-    subtitle: `${market.pairLabel.replace(/\s*\/\s*/g, "/")} · ${market.debt.symbol}`,
+    name: compactPairLabel(market.pairLabel),
     apyPct: market.netApyAtMax * 100,
     tvlUsd: market.tvlUsd,
     active: market.status === "active",
@@ -154,17 +140,15 @@ export function loopCandidate(market: LoopMarket, priceFor: PriceFor): HotMarket
   }
 }
 
-/** An Umbrella stake market ("Umbrella", "Stake GHO") at its reward APR. */
+/** An Umbrella stake market, named by its staked token ("GHO"), at its reward APR. */
 export function umbrellaCandidate(
   market: { id: string; symbol: string; apyPct: number; tvlUsd: number; active: boolean },
-  subtitle: string,
   priceFor: PriceFor,
 ): HotMarketCandidate {
   return {
     id: market.id,
     product: "umbrella",
-    name: "Umbrella",
-    subtitle,
+    name: market.symbol,
     apyPct: market.apyPct,
     tvlUsd: market.tvlUsd,
     active: market.active,

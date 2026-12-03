@@ -1,11 +1,11 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { ChevronLeft, ChevronRight, Gift, X } from "@/app/components/icons"
+import { Gift, X } from "@/app/components/icons"
 import { NotificationIcon } from "@/app/components/notification-icon"
-import { categoryLabel, translateNotificationText } from "@/app/components/site-chrome/notification-feed"
+import { translateNotificationText } from "@/app/components/site-chrome/notification-feed"
 import { useNotificationFeed } from "@/app/components/site-chrome/use-notification-feed"
 import { TokenIcon } from "@/app/components/token-icon"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
@@ -17,19 +17,19 @@ import { questHref, questsByTab } from "@/app/lib/data/rewards/quests"
 import { formatApy, formatTokenAmount } from "@/app/lib/format"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { WalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { cn } from "@/lib/utils"
 import { weakestAccount, type BorrowSpokeGroup } from "./borrow-groups"
 import {
   buildForYouCards,
-  forYouPage,
   REPAY_NUDGE_BELOW_HF,
   repayToReachHealthFactor,
+  swapFigure,
   type ForYouCard,
   type ForYouFiller,
   type ForYouLive,
 } from "./for-you-model"
-import { PILL_BUTTON_CLASS } from "./list-primitives"
 import { loopKindLabel } from "./loop-groups"
 import { useDepositableTokens } from "./use-depositable-tokens"
 
@@ -39,27 +39,6 @@ const RETURN_HREF = "/portfolio-2"
 function openNotificationsPanel() {
   const trigger = document.querySelector<HTMLElement>('[data-header-trigger="notifications"]')
   if (trigger && trigger.getAttribute("aria-expanded") !== "true") trigger.click()
-}
-
-/*
- * Whole cards per page, matching the grid's columns: three on wide screens as in the design, two on tablets and one
- * on phones, so no card is ever cut off at an edge.
- */
-const WIDE = "(min-width: 1024px)"
-const MEDIUM = "(min-width: 640px)"
-
-function subscribeToWidth(onChange: () => void) {
-  if (typeof window.matchMedia !== "function") return () => undefined
-  const queries = [window.matchMedia(WIDE), window.matchMedia(MEDIUM)]
-  for (const query of queries) query.addEventListener("change", onChange)
-  return () => {
-    for (const query of queries) query.removeEventListener("change", onChange)
-  }
-}
-
-function cardsPerPage(): number {
-  if (typeof window.matchMedia !== "function") return 3
-  return window.matchMedia(WIDE).matches ? 3 : window.matchMedia(MEDIUM).matches ? 2 : 1
 }
 
 export function ForYouSection({
@@ -77,8 +56,7 @@ export function ForYouSection({
   const { walletId } = useAvanaIdentity()
   const depositable = useDepositableTokens(walletId).tokens
   const feed = useNotificationFeed()
-  const perPage = useSyncExternalStore(subscribeToWidth, cardsPerPage, () => 3)
-  const [page, setPage] = useState(0)
+  const priceFor = useCanonicalPriceFor()
 
   // What the health and rewards cards say when the wallet's live state allows.
   const live = useMemo(() => {
@@ -194,80 +172,61 @@ export function ForYouSection({
         ? buildForYouCards(
             feed.rows,
             live,
-            (row) => ({
-              title: translateNotificationText(row.title, t),
-              reason: translateNotificationText(row.body, t),
-              action: { label: t("View"), href: row.href ?? RETURN_HREF },
-            }),
+            (row) => {
+              // A filled swap's card shows the swap's value, as the other cards show theirs (P20).
+              const figure = swapFigure(row.body, priceFor, compact, !showDollarAmounts)
+              return {
+                title: translateNotificationText(row.title, t),
+                reason: translateNotificationText(row.body, t),
+                action: { label: t("View"), href: row.href ?? RETURN_HREF },
+                ...(figure ? { figure } : {}),
+              }
+            },
             fillers,
           )
         : [],
-    [feed.rows, fillers, live, t],
+    [compact, feed.rows, fillers, live, priceFor, showDollarAmounts, t],
   )
 
   if (cards.length === 0) return null
-  const view = forYouPage(cards, page, perPage)
 
+  // P26: a compact strip under the chart, in the slot the four figures had: three small cards in a row.
   return (
-    <section aria-labelledby="for-you-title">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 id="for-you-title" className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground">
+    <section aria-labelledby="for-you-title" data-testid="portfolio2-for-you">
+      <div className="mb-2 flex h-6 items-center justify-between gap-3">
+        <h2 id="for-you-title" className="text-[16px] font-medium text-foreground">
           {t("For you")}
         </h2>
-        <button type="button" onClick={openNotificationsPanel} className="text-[14px] text-brand hover:underline">
+        <button type="button" onClick={openNotificationsPanel} className="text-[13px] text-brand hover:underline">
           {t("Show more")}
         </button>
       </div>
-      <div className="relative">
-        {/* Grid rows stretch every card to the tallest, so the cards and their buttons line up. */}
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {view.cards.map((card) => (
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {cards.slice(0, FOR_YOU_STRIP_CARDS).map((card) => {
+          // Acting on a notification's card, or dismissing it, marks the notification read (P11).
+          const markRead = card.notificationIds.length > 0 ? () => feed.markRead(card.notificationIds) : undefined
+          return (
             <li key={card.id} className="min-w-0">
-              <ForYouCardView
-                card={card}
-                onDismiss={card.notificationIds.length > 0 ? () => feed.markRead(card.notificationIds) : undefined}
-              />
+              <ForYouCardView card={card} onDismiss={markRead} onAct={markRead} />
             </li>
-          ))}
-        </ul>
-        {view.page > 0 ? <EdgeArrow side="previous" label={t("Previous")} onClick={() => setPage(view.page - 1)} /> : null}
-        {view.page < view.pageCount - 1 ? (
-          <EdgeArrow side="next" label={t("Next")} onClick={() => setPage(view.page + 1)} />
-        ) : null}
-      </div>
+          )
+        })}
+      </ul>
     </section>
   )
 }
 
-/**
- * The round arrow on the row's edge (the design's "next"), centred on the cards. It overhangs the row into the page
- * gutter, by less than the gutter is wide, so the page never scrolls sideways.
- */
-function EdgeArrow({ side, label, onClick }: { side: "previous" | "next"; label: string; onClick: () => void }) {
-  const Icon = side === "next" ? ChevronRight : ChevronLeft
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className={cn(
-        "absolute top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-full border border-border bg-background text-foreground shadow-md transition-colors hover:bg-hover",
-        side === "next" ? "right-1 sm:-right-3 lg:-right-[18px]" : "left-1 sm:-left-3 lg:-left-4",
-      )}
-    >
-      <Icon className="size-4" />
-    </button>
-  )
+/** Each kind's icon tile; every kind's label shares one badge (P20). */
+const KIND_STYLE: Record<ForYouCard["kind"], { tile: string }> = {
+  health: { tile: "bg-amber-500/10" },
+  rewards: { tile: "bg-brand/10" },
+  notification: { tile: "bg-muted" },
+  suggestion: { tile: "bg-emerald-500/10" },
+  quest: { tile: "bg-violet-500/10" },
 }
 
-/** Each kind's icon tile and label chip. A brand-coloured chip carries white text, as every brand badge does. */
-const KIND_STYLE: Record<ForYouCard["kind"], { tile: string; chip: string }> = {
-  health: { tile: "bg-amber-500/10", chip: "bg-amber-500/10 text-amber-600" },
-  rewards: { tile: "bg-brand/10", chip: "bg-brand text-brand-foreground" },
-  notification: { tile: "bg-muted", chip: "bg-muted text-muted-foreground" },
-  suggestion: { tile: "bg-emerald-500/10", chip: "bg-emerald-500/10 text-emerald-600" },
-  quest: { tile: "bg-violet-500/10", chip: "bg-violet-500/10 text-violet-600" },
-}
+/** The strip's cards: one row of three, the rest behind Show more (the bell's panel). */
+const FOR_YOU_STRIP_CARDS = 3
 
 const FIGURE_TONE = {
   positive: "text-success",
@@ -289,66 +248,59 @@ function CardIcon({ card }: { card: ForYouCard }): ReactNode {
     <Gift className="size-4 text-violet-600" aria-hidden />
   )
   return (
-    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", KIND_STYLE[card.kind].tile)} aria-hidden>
+    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", KIND_STYLE[card.kind].tile)} aria-hidden>
       {icon}
     </span>
   )
 }
 
-function ForYouCardView({ card, onDismiss }: { card: ForYouCard; onDismiss?: () => void }) {
+function ForYouCardView({
+  card,
+  onDismiss,
+  onAct,
+}: {
+  card: ForYouCard
+  onDismiss?: () => void
+  /** The card's action was taken. */
+  onAct?: () => void
+}) {
   const { t } = useTranslation()
-  const label =
-    card.kind === "health"
-      ? t("Health alert")
-      : card.kind === "rewards"
-        ? t("Rewards")
-        : card.kind === "suggestion"
-          ? t("Earn")
-          : card.kind === "quest"
-            ? t("Quest")
-            : card.category
-              ? categoryLabel(card.category, t)
-              : ""
   return (
     <article
-      className="relative flex h-full min-h-[212px] flex-col rounded-radius-md border border-border bg-background p-4"
+      className="relative flex h-full items-center gap-3 rounded-radius-lg border border-border bg-background py-3 pl-3 pr-4"
       data-kind={card.kind}
     >
-      <div className={cn("flex items-start justify-between gap-2", onDismiss && "pr-7")}>
-        <CardIcon card={card} />
-        {label ? (
-          <span className={cn("rounded-full px-2 py-0.5 text-[11px]", KIND_STYLE[card.kind].chip)}>{label}</span>
-        ) : null}
+      <CardIcon card={card} />
+      <div className={cn("min-w-0 flex-1", onDismiss && "pr-4")}>
+        <h3 className="truncate text-[13px] font-medium text-foreground">{card.title}</h3>
+        {card.figure ? (
+          <div className={cn("mt-0.5 truncate font-data text-[15px] leading-5", FIGURE_TONE[card.figureTone ?? "default"])}>
+            {card.figure}
+            {card.figureAfter ? (
+              <>
+                <span className="mx-1 text-[12px] text-muted-foreground">→</span>
+                <span className="text-success">{card.figureAfter}</span>
+              </>
+            ) : null}
+          </div>
+        ) : (
+          <p className="mt-0.5 truncate text-[12px] text-muted-foreground">{card.reason}</p>
+        )}
       </div>
+      <Link href={card.action.href} onClick={onAct} className="shrink-0 self-end text-[13px] text-brand hover:underline">
+        {card.action.label}
+      </Link>
       {onDismiss ? (
         <button
           type="button"
           aria-label={t("Dismiss")}
           title={t("Dismiss")}
           onClick={onDismiss}
-          className="absolute right-3 top-3 grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
         >
-          <X className="size-3.5" />
+          <X className="size-3" />
         </button>
       ) : null}
-      <h3 className="mt-4 line-clamp-1 text-[15px] font-medium text-foreground">{card.title}</h3>
-      <p className="mt-1 line-clamp-2 text-[13px] text-muted-foreground">{card.reason}</p>
-      {card.figure ? (
-        <div className={cn("mt-3 font-data text-[24px] leading-none", FIGURE_TONE[card.figureTone ?? "default"])}>
-          {card.figure}
-          {card.figureAfter ? (
-            <>
-              <span className="mx-1.5 text-[16px] text-muted-foreground">→</span>
-              <span className="text-success">{card.figureAfter}</span>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="mt-auto pt-4">
-        <Link href={card.action.href} className={PILL_BUTTON_CLASS}>
-          {card.action.label}
-        </Link>
-      </div>
     </article>
   )
 }

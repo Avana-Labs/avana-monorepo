@@ -1,7 +1,9 @@
 "use client"
 
+import { useState } from "react"
 import { Circle, Coins, ShieldCheck, Target, Umbrella, Unlock } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { cn } from "@/lib/utils"
 
 const cards = [
   {
@@ -36,7 +38,11 @@ const cards = [
   },
 ]
 
-/** "Learn Umbrella": the same explainer grid as Portfolio's "Learn Avana" (`app/portfolio-2/learn-section.tsx`). */
+/**
+ * "Learn Umbrella": the same explainer cards as Portfolio's "Learn Avana" (`app/portfolio-2/learn-section.tsx`). From
+ * sm a grid. Below sm one swipe row of compact 260px cards with a one-line body and Show more, running to the screen's
+ * edges with the page's 12px gutter as its padding, so the six cards take one row instead of a long scroll.
+ */
 export function UmbrellaLearn() {
   const { t } = useTranslation()
   return (
@@ -46,15 +52,34 @@ export function UmbrellaLearn() {
           {t("Learn Umbrella")}
         </h2>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="-mx-3 flex snap-x snap-mandatory scroll-px-3 items-start gap-3 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:items-stretch sm:overflow-visible sm:px-0 lg:grid-cols-3">
         {cards.map((card) => (
-          <article key={card.title} className="bg-card px-4 py-4">
-            <card.icon className="h-6 w-6 text-brand" strokeWidth={1.75} />
-            <h3 className="mt-4 text-[18px] font-normal tracking-[-0.01em]">{t(card.title)}</h3>
-            <p className="mt-2 text-[14px] leading-6 text-muted-foreground">{t(card.body)}</p>
-          </article>
+          <LearnCard key={card.title} card={card} />
         ))}
       </div>
     </section>
+  )
+}
+
+function LearnCard({ card }: { card: (typeof cards)[number] }) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <article className="w-[260px] shrink-0 snap-start bg-card px-4 py-4 sm:w-auto">
+      <card.icon className="h-6 w-6 text-brand" strokeWidth={1.75} />
+      <h3 className="mt-4 text-[18px] font-normal tracking-[-0.01em]">{t(card.title)}</h3>
+      <p className={cn("mt-2 text-[14px] leading-6 text-muted-foreground sm:line-clamp-none", !expanded && "line-clamp-1")}>
+        {t(card.body)}
+      </p>
+      {/* Phones only: the grid shows every body whole. */}
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((open) => !open)}
+        className="mt-1 text-[13px] text-brand hover:underline sm:hidden"
+      >
+        {expanded ? t("Show less") : t("Show more")}
+      </button>
+    </article>
   )
 }

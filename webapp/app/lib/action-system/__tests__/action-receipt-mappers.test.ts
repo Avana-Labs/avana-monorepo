@@ -122,22 +122,18 @@ const lendOptions = { symbol: "USDC", amount: 1_000, marketLabel: "USDC · Core"
 describe("lend APY rows", () => {
   // Josue, 2 and 3 Dec 2026: every row a first deposit used to show is back, the zero ones included; the supplied value
   // shows with the Deposit APY, the rest under "Show more".
-  it("keeps the APY and earnings rows of a first deposit under Show more, next to the Deposit APY row", () => {
+  it("keeps the earnings rows of a first deposit under Show more, next to the Deposit APY row", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.0458, 0.0458), { ...lendOptions, rewardsApy: 0 })
     expect(result.rateLabel).toBe("Deposit APY")
-    expect(result.metrics.map((row) => row.id)).toEqual([
-      "supplied-value",
-      "apy",
-      "rewards",
-      "rewards-earned",
-      "total-earned",
-    ])
+    expect(result.metrics.map((row) => row.id)).toEqual(["supplied-value", "rewards", "rewards-earned", "total-earned"])
     expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual(["supplied-value"])
   })
 
-  it("keeps the before -> after APY row when the deposit moves the rate", () => {
+  // C22 (3 Dec 2026): Show more's "APY" row repeated the Deposit APY, so the deposit has none, whatever the rate does.
+  it("adds no second APY row next to the Deposit APY", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.05, 0.0458), { ...lendOptions, rewardsApy: 0 })
-    expect(result.metrics.find((row) => row.id === "apy")?.before).toBeDefined()
+    expect(result.rateValue).toBe("4.58%")
+    expect(result.metrics.map((row) => row.label)).not.toContain("APY")
   })
 
   it("shows an unchanged withdraw APY once", () => {

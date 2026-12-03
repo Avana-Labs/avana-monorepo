@@ -34,6 +34,14 @@ export function DetailPageWidth({ children, className }: { children: ReactNode; 
  */
 export const DEFERRED_DETAIL_ROOT_MARGIN = "1000px 0px"
 
+/**
+ * At the latest this long (ms) after the page has loaded and gone idle, the deferred sections mount even if nobody
+ * scrolls near them. Waiting for the viewport alone left a page that is never scrolled far (a full-page screenshot, a
+ * reader who stops halfway) with grey skeletons for good (QA, 3 Dec 2026: the Risk Module after Collateral bands and
+ * the analytics stack at the bottom, at every width).
+ */
+export const DEFERRED_DETAIL_IDLE_TIMEOUT_MS = 1000
+
 /** Skeleton for the deferred analytics stack, before it mounts and while its lazy module loads. */
 export function DeferredDetailPlaceholder({ className = "min-h-[120px]" }: { className?: string }) {
   return (
@@ -59,6 +67,7 @@ export function DeferredDetailContent({
       className={className}
       initiallyVisible={process.env.NODE_ENV === "test"}
       rootMargin={DEFERRED_DETAIL_ROOT_MARGIN}
+      idleTimeoutMs={DEFERRED_DETAIL_IDLE_TIMEOUT_MS}
       fallback={<DeferredDetailPlaceholder className={placeholderClassName} />}
     >
       {children}
@@ -78,6 +87,7 @@ export function MobileDetailActionBar({ children, className }: { children: React
         "fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:hidden",
         !accessLabel && className,
       )}
+      data-frame="mobile-bar"
     >
       {accessLabel ? (
         <Link

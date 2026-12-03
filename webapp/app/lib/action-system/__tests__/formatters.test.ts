@@ -18,6 +18,14 @@ describe("action formatters", () => {
     expect(formatActionUsd(6_885_000_000, { compact: true })).not.toBe("$6885.0M")
   })
 
+  it("moves to the next unit when the rounded figure reaches 1,000 ($1.0M, never $1000.0K)", () => {
+    expect(formatActionUsd(999_940, { compact: true })).toBe("$999.9K")
+    expect(formatActionUsd(999_950, { compact: true })).toBe("$1.0M")
+    expect(formatActionUsd(999_999, { compact: true })).toBe("$1.0M")
+    expect(formatActionUsd(1_000_000, { compact: true })).toBe("$1.0M")
+    expect(formatActionUsd(999_950_000, { compact: true })).toBe("$1.0B")
+  })
+
   it("formats health factor without long tails", () => {
     expect(formatActionHealthFactor(1.999999999999)).toBe("2.00")
     expect(formatActionHealthFactor(2.9)).toBe("2.90")

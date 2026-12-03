@@ -11,6 +11,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   DesktopTableSurface,
   HoverActionGroup,
+  PhoneFigureHeader,
+  PhoneSubline,
   ScrollableTable,
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
@@ -34,11 +36,11 @@ import {
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
+  TABLE_PHONE_FIGURE_CELL,
   tableAriaSort,
-  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
-  tableColumnLayout,
+  fittedTableLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { NAV_FORWARD } from "@/app/components/page-transition"
@@ -90,7 +92,7 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
     onClick={() => router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })}
     {...morph.handlers}
     >
-    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, LOAN_TABLE_LAYOUT.cell.index, TABLE_ROW_HOVER_BG)}>
       {index + 1}
     </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
@@ -117,23 +119,27 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
         </div>
       </MarketDetailLink>
     </td>
-    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>{asset.borrowApr.toFixed(2)}%</td>
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    {/* Phones keep the borrow APR beside the asset, with what is still available (USD) under it (M1). */}
+    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
+      {asset.borrowApr.toFixed(2)}%
+      <PhoneSubline>{compact(asset.availableUsd)}</PhoneSubline>
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.borrows, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>
         {formatTokenQuantity(asset.totalBorrowedUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol)}
       </div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.totalBorrowedUsd)}</div>
     </td>
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
       <CapacityFilled value={asset.utilization} metricLabel={t("Utilization")} />
     </td>
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, LOAN_TABLE_LAYOUT.cell.available, TABLE_ROW_HOVER_BG)}>
       <div className={TABLE_CELL_NUMERIC}>
         {formatTokenQuantity(asset.availableUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol)}
       </div>
       <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.availableUsd)}</div>
     </td>
-    <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+    <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", LOAN_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}>
       <HoverActionGroup className="gap-2">
       <Button
         type="button"
@@ -154,15 +160,20 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   )
 })
 
-const LOAN_TABLE_LAYOUT = tableColumnLayout([
-  "index",
-  "identity",
-  "compact", // Borrow APR
-  "metric", // Total borrows
-  "gauge", // Capacity filled
-  "metric", // Available
-  "action",
-])
+/**
+ * The Borrowable table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the
+ * asset and the borrow APR, with what is still available under it; sm adds Available, md the Borrow action, lg Total
+ * borrows and Utilization, xl the # column. A phone reaches Borrow on the asset's page, which the row opens.
+ */
+export const LOAN_TABLE_LAYOUT = fittedTableLayout({
+  index: { kind: "index", from: "xl" },
+  asset: { kind: "identity" },
+  apr: { kind: "compact", phonePx: 168 },
+  borrows: { kind: "metric", from: "lg" },
+  utilization: { kind: "gauge", from: "lg" },
+  available: { kind: "metric", from: "sm" },
+  action: { kind: "action", from: "md" },
+})
 
 function LoanAssetsSection({
   assets,
@@ -207,13 +218,14 @@ function LoanAssetsSection({
     })
   }, [assets, sortDirection, sortKey])
 
-  const sortHeader = (key: typeof sortKey, label: string, hint?: string) => (
+  const sortHeader = (key: typeof sortKey, label: string, hint?: string, truncate?: boolean) => (
     <SortHeaderButton
       label={label}
       hint={hint}
       active={sortKey === key}
       direction={sortDirection}
       onClick={() => toggleSort(key)}
+      truncate={truncate}
     />
   )
 
@@ -221,21 +233,32 @@ function LoanAssetsSection({
     <ScrollableTable layout={LOAN_TABLE_LAYOUT}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
-          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
+          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", LOAN_TABLE_LAYOUT.header.index)}>#</th>
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}
+            className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), LOAN_TABLE_LAYOUT.header.asset)}
             aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
           >
             {sortHeader("asset", t("Asset"), t("The token you can borrow against your collateral."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")} aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}>
-            {sortHeader(
-              "apy",
-              t("Borrow APR"),
-              t("Annual interest rate you pay on borrowed funds. It moves with utilization."),
-            )}
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, LOAN_TABLE_LAYOUT.header.apr)}
+            aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
+          >
+            {/* Phones: "Borrow APR · Available", what is available being the APR's sub-line there. */}
+            <PhoneFigureHeader
+              primary={sortHeader(
+                "apy",
+                t("Borrow APR"),
+                t("Annual interest rate you pay on borrowed funds. It moves with utilization."),
+                true,
+              )}
+              secondary={sortHeader("liquidity", t("Available"), undefined, true)}
+            />
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")} aria-sort={tableAriaSort(sortKey === "borrows", sortDirection)}>
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4", LOAN_TABLE_LAYOUT.header.borrows)}
+            aria-sort={tableAriaSort(sortKey === "borrows", sortDirection)}
+          >
             {sortHeader(
               "borrows",
               t("Total Borrows"),
@@ -243,7 +266,7 @@ function LoanAssetsSection({
             )}
           </th>
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4")}
+            className={cn(TABLE_HEADER_CELL, "px-4", LOAN_TABLE_LAYOUT.header.utilization)}
             aria-sort={tableAriaSort(sortKey === "capacityFilled", sortDirection)}
           >
             {sortHeader(
@@ -253,12 +276,12 @@ function LoanAssetsSection({
             )}
           </th>
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4")}
+            className={cn(TABLE_HEADER_CELL, "px-4", LOAN_TABLE_LAYOUT.header.available)}
             aria-sort={tableAriaSort(sortKey === "liquidity", sortDirection)}
           >
             {sortHeader("liquidity", t("Available"), t("Amount still available to borrow from this market."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+          <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right", LOAN_TABLE_LAYOUT.header.action)}>
             <span className="sr-only">{t("Quick actions")}</span>
           </th>
         </tr>

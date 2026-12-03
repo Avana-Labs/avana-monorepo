@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
@@ -90,20 +90,118 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(screen.getByText(byText("Lowest health 2.11 · Moderate"))).toBeTruthy()
   })
 
-  it("opens the existing Credit Health and Borrowing Power cards under their rows", () => {
+  it("opens an account's Credit Health and Borrowing Power cards under its row", () => {
     renderBorrowTab()
     expect(screen.queryByText("Credit Health")).toBeNull()
     expect(screen.queryByText("Borrowing Power")).toBeNull()
 
-    const collateral = screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" })
-    expect(collateral.getAttribute("aria-expanded")).toBe("false")
-    fireEvent.click(collateral)
-    expect(collateral.getAttribute("aria-expanded")).toBe("true")
-    expect(screen.getByText("Credit Health")).toBeTruthy()
-    expect(screen.getByText("WETH / USDC LP")).toBeTruthy()
+    const row = screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" })
+    expect(row.getAttribute("aria-expanded")).toBe("false")
+    fireEvent.click(row)
+    expect(row.getAttribute("aria-expanded")).toBe("true")
+    expect(screen.getByRole("heading", { level: 4, name: "Credit Health" })).toBeTruthy()
+    expect(screen.getByRole("heading", { level: 4, name: "Borrowing Power" })).toBeTruthy()
+    fireEvent.click(row)
+    expect(screen.queryByText("Credit Health")).toBeNull()
+  })
 
-    fireEvent.click(screen.getByRole("button", { name: "Show Borrowing Power for GHO" }))
-    expect(screen.getByText("Borrowing Power")).toBeTruthy()
+  // P23: each Spoke's accounts in the /borrow list table: its header strip, a row per account, its actions.
+  it("lists each Spoke's accounts in the /borrow table, under its header row", () => {
+    renderBorrowTab()
+    const tables = screen.getAllByRole("table")
+    expect(tables).toHaveLength(2)
+    const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
+    // M1: the columns that fit the page's main column whole; the room to borrow sits under the collateral.
+    expect(headers).toEqual(["Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
+    // Every group starts open: all three accounts show, each in its own row with its two-line name.
+    const rows = screen.getAllByTestId("portfolio2-account-row")
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent("WETH / USDC")
+    expect(rows[0]).toHaveTextContent("Fee APR")
+  })
+
+  // P28: the page's compact scale through account-table.tsx: a 40px header strip at 13px, 48px rows at 13px, h-8 row
+  // buttons at 13px, and 32px pair icons. /borrow's own table keeps its 72px rows.
+  it("draws its accounts at the page's compact scale", () => {
+    renderBorrowTab()
+    const table = screen.getAllByRole("table")[0]!
+    expect(table.querySelector("thead tr")!.className).toContain("[&>th]:h-10")
+    for (const cell of within(table).getAllByRole("columnheader")) expect(cell.className).toContain("text-[13px]")
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(row.className).toContain("h-12")
+    expect(row.className).not.toContain("h-[72px]")
+    expect(within(row).getByText("WETH / USDC").className).toContain("text-[13px]")
+    const borrow = within(row).getByRole("link", { name: /Borrow/ })
+    expect(borrow.className).toContain("h-8")
+    expect(borrow.className).toContain("text-[13px]")
+    expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[13px]")
+  })
+
+  // M1: no width scrolls the table. Below sm an account keeps its Asset and its debt, right-aligned with the health
+  // factor under it; the collateral and health factor come back from sm; from xl the row ends on its Borrow button.
+  it("fits its accounts whole at every width: on a phone, the asset, then the debt over the health factor", () => {
+    renderBorrowTab()
+    const table = screen.getAllByRole("table")[0]!
+    // The table drops its min width, and its columns fit the 730px main column at the page's full width.
+    expect(table.className).toContain("!min-w-0")
+    expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(730)
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
+    expect(headers[0]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[1]).toContain("max-sm:hidden")
+    expect(headers[2]).toContain("max-sm:text-right")
+    expect(headers[2]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[3]).toContain("max-sm:hidden")
+    expect(headers[4]).toContain("max-xl:hidden")
+    expect(table.className).toContain("max-sm:[&_col:nth-child(2)]:hidden")
+    expect(table.className).toContain("max-sm:[&_col:nth-child(4)]:hidden")
+    expect(table.className).toContain("max-xl:[&_col:last-child]:hidden")
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(within(row).getByText("Health 1.74").className).toContain("sm:hidden")
+    expect(within(row).getByText(/^GHO · .*APR$/).className).toContain("max-sm:hidden")
+    expect(within(row).getByText(/ available$/)).toBeTruthy()
+  })
+
+  it("ends each account row on Borrow, and opens Borrow and Repay with its cards", () => {
+    renderBorrowTab()
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(within(row).getByRole("link", { name: /Borrow/ }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
+    expect(within(row).queryByRole("link", { name: /Repay/ })).toBeNull()
+    fireEvent.click(within(row).getByRole("button", { name: /Show Credit Health/ }))
+    const actions = screen.getByTestId("portfolio2-account-actions")
+    expect(within(actions).getByRole("link", { name: /Borrow/ }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
+    expect(within(actions).getByRole("link", { name: /Repay/ }).getAttribute("href")).toContain("/actions/borrow/repay?market=c")
+  })
+
+  it("folds a Spoke to its summary line from its header's chevron", () => {
+    renderBorrowTab()
+    const [first] = screen.getAllByRole("button", { name: "Collapse" })
+    fireEvent.click(first!)
+    expect(screen.getAllByTestId("portfolio2-account-row")).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: "Expand" })).toHaveLength(1)
+    expect(screen.getByRole("link", { name: "Borrow more" })).toBeTruthy()
+  })
+
+  // P22: the two cards take the page's own card frame, title, figure and pill, not the current Portfolio's.
+  it("draws Credit Health and Borrowing Power as the page's cards", () => {
+    renderBorrowTab()
+    fireEvent.click(screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" }))
+
+    const health = screen.getByRole("heading", { level: 4, name: "Credit Health" })
+    const healthCard = health.closest("section")!
+    expect(healthCard.className).toContain("rounded-radius-lg")
+    expect(healthCard.className).toContain("border-border")
+    expect(healthCard.className).toContain("p-4")
+    expect(health.className).toContain("text-[15px]")
+    // The figure in the page's data type, the band in the groups' pill.
+    expect(healthCard.querySelector(".font-data")?.textContent).toBe("1.74")
+    expect(healthCard).toHaveTextContent("Watch")
+
+    const power = screen.getByRole("heading", { level: 4, name: "Borrowing Power" })
+    const powerCard = power.closest("section")!
+    expect(powerCard.className).toContain("rounded-radius-lg")
+    expect(power.className).toContain("text-[15px]")
+    expect(powerCard).toHaveTextContent("GOOD")
+    expect(powerCard).toHaveTextContent("Liq. max")
   })
 })
 

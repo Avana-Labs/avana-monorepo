@@ -151,7 +151,7 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
 
   if (!quote || !previewUi) {
     return (
-      <ActionPageShell title={descriptor.title} subtitle={descriptor.subtitle} closeHref={closeHref}>
+      <ActionPageShell title={descriptor.title} closeHref={closeHref}>
         <ActionLoadingPanel label={descriptor.primaryVerb} />
       </ActionPageShell>
     )
@@ -162,7 +162,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
   return (
     <ActionPageShell
       title={descriptor.title}
-      subtitle={descriptor.subtitle}
       hideTitle={hideTitle}
       closeHref={closeHref}
       flowHeaderStage={stage}
@@ -180,7 +179,6 @@ export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?
         <ActionReviewStage
           title="Review redemption"
           amountLabel={descriptor.primaryVerb}
-          subtitle="Review and confirm your redemption."
           preview={reviewQuote?.preview ?? previewUi}
           primaryLabel={descriptor.primaryVerb}
           onPrimary={() => void handlePrimary()}

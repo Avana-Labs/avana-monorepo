@@ -1,20 +1,18 @@
 "use client"
 
-import { X } from "@/app/components/icons"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
+import { PageCloseButton } from "@/app/components/page-close-button"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { useActionClose } from "@/app/components/action-page/action-close"
-import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { MorphScope } from "@/app/components/morph"
 
 type ActionPageShellProps = {
   mode?: ActionPageMode
   density?: "default" | "sidebar" | "home"
   title: string
-  subtitle?: string
   hideTitle?: boolean
   hideClose?: boolean
   flowHeaderStage?: ActionStage
@@ -31,7 +29,6 @@ export function ActionPageShell({
   mode = "page",
   density = "default",
   title,
-  subtitle,
   hideTitle = false,
   hideClose = false,
   flowHeaderStage,
@@ -47,8 +44,6 @@ export function ActionPageShell({
   const showChrome = true
   const showTitleBlock = showChrome && !hideTitle
   const showFlowHeader = showChrome && !hideClose && flowHeaderStage != null
-  // The action's header controls (the settings gear) render on the title's line.
-  const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null)
 
   // Full-screen action flows open as their own route (the table/hero "popup" CTAs
   // navigate here), but Next preserves the launching page's window scroll — so the
@@ -94,14 +89,7 @@ export function ActionPageShell({
         // Close is a phone control, as in the step bar (C17, Josue 3 Dec 2026): from md up a full-page action and /swap
         // show no ×, and the site header leads away.
         <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6 md:hidden" data-testid="action-page-close-row">
-          <button
-            type="button"
-            aria-label={t("Close")}
-            onClick={handleClose}
-            className="inline-flex size-11 items-center justify-center rounded-full border border-border/60 bg-surface-2/60 text-muted-foreground shadow-elev-1 backdrop-blur-md transition-colors hover:bg-hover hover:text-foreground"
-          >
-            <X className="size-5" />
-          </button>
+          <PageCloseButton onClick={handleClose} />
         </div>
       ) : null}
 
@@ -117,17 +105,12 @@ export function ActionPageShell({
         )}
       >
         {/* No step row on desktop: the stepper and its Close are phone-only (ActionFlowHeader). */}
+        {/* The title alone: no description line under it on any step (C24). */}
         {showTitleBlock ? (
           <div className="pb-5">
-            <div className="flex items-center justify-between gap-3">
-              <h1 className="text-[1.5rem] font-semibold tracking-[-0.03em] text-foreground sm:text-[1.625rem]">
-                {t(title)}
-              </h1>
-              <div ref={setTitleSlot} className="flex shrink-0 items-center" />
-            </div>
-            {subtitle ? (
-              <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">{t(subtitle)}</p>
-            ) : null}
+            <h1 className="text-[1.5rem] font-semibold tracking-[-0.03em] text-foreground sm:text-[1.625rem]">
+              {t(title)}
+            </h1>
           </div>
         ) : null}
 
@@ -135,13 +118,7 @@ export function ActionPageShell({
             homepage rhythm (gap-2), not the roomier gap-4 the sidebar/full action
             pages used before. */}
         <div className={cn("flex min-h-0 flex-1 flex-col gap-2")}>
-          <MorphScope fromHref={mode === "page" ? closeHref : undefined}>
-            {showTitleBlock ? (
-              <ActionPanelHeaderSlotProvider node={titleSlot}>{children}</ActionPanelHeaderSlotProvider>
-            ) : (
-              children
-            )}
-          </MorphScope>
+          <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
         </div>
 
         {footer ? <div className="mt-4">{footer}</div> : null}

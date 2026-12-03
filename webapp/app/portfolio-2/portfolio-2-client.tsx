@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
-import { HotMarketsCard } from "@/app/components/hot-markets/hot-markets-card"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
@@ -20,13 +19,13 @@ import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system/wallet-balances"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
-import { ActivityRail } from "./activity-rail"
 import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
 import { loopEquityUsd, loopKindLabel, loopsNetApyPct, loopsOutsideBorrow } from "./loop-groups"
 import { PortfolioHero, type PortfolioFigures } from "./portfolio-hero"
+import { PortfolioRail } from "./portfolio-rail"
 import { PortfolioSwitchLink } from "./portfolio-switch-link"
 import { BorrowTab } from "./tabs/borrow-tab"
 import { EarnTab, usePortfolioLendData } from "./tabs/earn-tab"
@@ -179,10 +178,18 @@ export function Portfolio2Client() {
       <DashboardAccessNotice />
       {/* The test-funds status in the page's flow: the floating toast covered the right rail. */}
       <TestnetFundingNotice className="mb-8" />
-      {/* v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. */}
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
-        <div className="min-w-0 space-y-10">
-          <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
+      {/*
+        v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
+        page is one column that reads For you, the tabs, then Hot markets and Activity, then Learn (M4); from lg Learn
+        stays under the tabs and the rail spans both rows on the right.
+      */}
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-12">
+        <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-1">
+          {/* P26: For you sits under the chart, in the slot the four figures had. */}
+          <div className="space-y-[18px]">
+            <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
+            <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
+          </div>
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
@@ -192,7 +199,7 @@ export function Portfolio2Client() {
                   label: (
                     <span className="inline-flex items-center gap-2">
                       {entry.label}
-                      <span className="grid min-w-5 place-items-center rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">
+                      <span className="grid min-w-5 place-items-center rounded-full border border-border bg-card px-1.5 text-[11px] leading-4 text-muted-foreground">
                         {entry.count}
                       </span>
                     </span>
@@ -202,12 +209,13 @@ export function Portfolio2Client() {
                 onChange={handleTab}
                 ariaLabel={t("Portfolio tabs")}
                 className="border-b-0"
-                listClassName="w-max gap-6 sm:gap-9"
-                tabClassName="text-[18px] font-medium tracking-[-0.01em] md:text-[18px]"
+                listClassName="w-max gap-6 sm:gap-7"
+                // 14px medium, muted until chosen (P28): under the section titles and the balance.
+                tabClassName="text-[14px] font-medium md:text-[14px]"
               />
               <span className="pb-3 text-[13px] text-muted-foreground sm:pb-4">{tabSummary[tab]}</span>
             </div>
-            <div className="mt-6 min-w-0">
+            <div className="mt-[18px] min-w-0">
               {tab === "wallet" ? (
                 <WalletTab walletId={walletId} />
               ) : tab === "lend" ? (
@@ -219,20 +227,18 @@ export function Portfolio2Client() {
               )}
             </div>
           </section>
-
-          <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
-
-          <LearnSection />
         </div>
 
-        <aside className="min-w-0 space-y-5 lg:self-start">
-          <HotMarketsCard />
-          <ActivityRail />
-          {/* Under the rail, where it overlaps nothing (at the top it ran into Hot markets' header). */}
-          <div className="flex justify-end">
-            <PortfolioSwitchLink to="current" />
-          </div>
-        </aside>
+        {/* The grid stretches the rail over both rows, so its sticky part can follow the whole page. */}
+        <PortfolioRail className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <LearnSection />
+        </div>
+        {/* Below lg the page ends on the switch link, after Learn; from lg it sits under the rail. */}
+        <div className="-mt-5 flex justify-end lg:hidden">
+          <PortfolioSwitchLink to="current" />
+        </div>
       </div>
     </>
   )

@@ -111,6 +111,44 @@ describe("Rewards in Sandbox", () => {
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })
 
+  it("has one Claim button, the Claimable card's, in brand style, and no sticky phone bar repeating it", () => {
+    const { container } = renderPage()
+    const claims = screen.getAllByText("Claim Rewards")
+    expect(claims).toHaveLength(1)
+    const link = claims[0]?.closest("a")
+    expect(link?.getAttribute("href")).toMatch(/^\/actions\/rewards\/claim/)
+    expect(link?.className).toMatch(/(^|\s)bg-brand(\s|$)/)
+    expect(link?.className).toMatch(/(^|\s)text-brand-foreground(\s|$)/)
+    expect(container.querySelector('[data-frame="mobile-bar"]')).toBeNull()
+  })
+
+  it("puts the points cards and Claim under the title, before the tabs, below lg; from lg the aside keeps the right column", () => {
+    renderPage()
+    const title = screen.getByRole("heading", { level: 1, name: "Rewards" })
+    const claim = screen.getByText("Claim Rewards")
+    const tabs = screen.getByRole("tablist", { name: "Rewards tabs" })
+    // The DOM order is the one-column order: title, cards with Claim, tabs.
+    expect(title.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(claim.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const aside = claim.closest("aside")
+    expect(aside?.className.split(/\s+/)).toEqual(expect.arrayContaining(["lg:col-start-2", "lg:row-span-2", "lg:row-start-1"]))
+    expect(title.className.split(/\s+/)).toEqual(expect.arrayContaining(["lg:col-start-1", "lg:row-start-1", "lg:mb-6"]))
+    expect(tabs.closest(".lg\\:row-start-2")?.className.split(/\s+/)).toContain("lg:col-start-1")
+    expect(aside?.parentElement?.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["grid", "gap-6", "lg:grid-cols-[minmax(0,1fr)_360px]", "lg:grid-rows-[auto_1fr]", "lg:gap-y-0"]),
+    )
+  })
+
+  it("gives each quest card's description two lines", () => {
+    const { container } = renderPage()
+    const descriptions = [...container.querySelectorAll("[data-carousel-card] p")]
+    expect(descriptions.length).toBeGreaterThan(0)
+    for (const description of descriptions) {
+      expect(description.className).toContain("line-clamp-2")
+      expect(description.className).not.toContain("line-clamp-1")
+    }
+  })
+
   it("lists the points history and never asks for a wallet", () => {
     renderPage("history")
     expect(screen.queryByText(/Connect a wallet/)).toBeNull()

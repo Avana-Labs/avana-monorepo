@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { usePaginatedQuery, useQuery } from "convex/react"
@@ -20,7 +19,7 @@ import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provide
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
-import { detailSectionStackClass, MobileDetailActionBar } from "@/app/components/detail-page-primitives"
+import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
@@ -334,11 +333,38 @@ export function RewardsPageClient() {
   return (
     <>
       <div className={detailSectionStackClass}>
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-20">
-          <div className="min-w-0">
-            <h1 className="mb-6 text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-              {t("Rewards")}
-            </h1>
+        {/*
+          Below lg one column in this order: the title, the points cards with Claim, then the tabs, so a phone shows the
+          balance and Claim at the top. From lg the title and the tabs share the left column and the cards' aside spans
+          both rows on the right, as before; the 1fr row takes any extra height of a tall aside, so the title row stays put.
+        */}
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20 lg:gap-y-0">
+          <h1 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px] lg:col-start-1 lg:row-start-1 lg:mb-6">
+            {t("Rewards")}
+          </h1>
+          <aside className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <PortfolioRewardsCards
+              earnedAmount={rewards?.earnedPoints ?? 0}
+              claimableAmount={rewards?.availablePoints ?? 0}
+              claimHref={redeemHref}
+              redeemMinPoints={rewards?.redemption.pointsPerStep}
+            />
+            {rewards && rewards.activeRedemptions.length > 0 ? (
+              <section className="rounded-md border border-border p-4">
+                <h2 className="text-[14px] text-foreground">{t("Active fee discounts")}</h2>
+                <ul className="mt-2 space-y-1 text-[13px] text-muted-foreground">
+                  {rewards.activeRedemptions.map((redemption) => (
+                    <li key={`${redemption.bps}:${redemption.endsAt}`}>
+                      {t("{bps} bps off until {date}")
+                        .replace("{bps}", String(redemption.bps))
+                        .replace("{date}", formatDate(redemption.endsAt))}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </aside>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
             <UnderlineTabStrip
               items={REWARDS_TABS.map((id) => ({ id, label: t(TAB_LABELS[id]) }))}
               value={tab}
@@ -382,29 +408,6 @@ export function RewardsPageClient() {
               )
             ) : null}
           </div>
-
-          <aside className="min-w-0 space-y-4">
-            <PortfolioRewardsCards
-              earnedAmount={rewards?.earnedPoints ?? 0}
-              claimableAmount={rewards?.availablePoints ?? 0}
-              claimHref={redeemHref}
-              redeemMinPoints={rewards?.redemption.pointsPerStep}
-            />
-            {rewards && rewards.activeRedemptions.length > 0 ? (
-              <section className="rounded-md border border-border p-4">
-                <h2 className="text-[14px] text-foreground">{t("Active fee discounts")}</h2>
-                <ul className="mt-2 space-y-1 text-[13px] text-muted-foreground">
-                  {rewards.activeRedemptions.map((redemption) => (
-                    <li key={`${redemption.bps}:${redemption.endsAt}`}>
-                      {t("{bps} bps off until {date}")
-                        .replace("{bps}", String(redemption.bps))
-                        .replace("{date}", formatDate(redemption.endsAt))}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-          </aside>
         </div>
       </div>
 
@@ -427,18 +430,6 @@ export function RewardsPageClient() {
         markets={pinOptions}
         onPin={(slug) => pinMarket(dialog === "pin-lend" ? "lend" : "pool", slug).then(() => undefined)}
       />
-
-      <MobileDetailActionBar>
-        {redeemHref ? (
-          <Link href={redeemHref} className={primaryCtaClass({ size: "compact", className: "w-full" })}>
-            {t("Claim Rewards")}
-          </Link>
-        ) : (
-          <button type="button" disabled className={primaryCtaClass({ size: "compact", disabled: true, className: "w-full" })}>
-            {t("No rewards ready")}
-          </button>
-        )}
-      </MobileDetailActionBar>
     </>
   )
 }

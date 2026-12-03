@@ -13,6 +13,7 @@
 #   00-factories                  Safe Singleton Factory and AvanaCreate3Factory
 #   01-aave-v4                    AAVE  Aave V4 and its config engine (test networks only)
 #   02-test-world                       tokens, Chainlink OCR2 feeds, Uniswap v3, Slipstream, Aave V3 (test networks)
+#   02-sepolia-world                    Sepolia on the real Uniswap: our tokens and feeds, Aave V3 flash pool, pools
 #   03-avana                      Avana's AccessManager, the AaveAdapterLogic library, one core stack per integration
 #                                 (LPVault, RiskModule, LiquidationModule, AaveAdapter, FlashloanRepay, operator
 #                                 FlashLiquidators), the borrow router the adapters forward for (needs loopHook.permit2),
@@ -74,6 +75,7 @@ case "$step" in
   00-factories) script=00_Factories.s.sol ;;
   01-aave-v4) script=01_DeployAaveV4.s.sol ;;
   02-test-world) script=02_DeployWorld.s.sol ;;
+  02-sepolia-world) script=02_SepoliaWorld.s.sol ;;
   03-avana) script=03_DeployAvana.s.sol ;;
   04-loop-hook) script=04_DeployLoopHook.s.sol; schedule=1 ;;
   04-execute-loop-hook) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=loop-hook) ;;
@@ -113,7 +115,7 @@ if [ $local_net -eq 1 ]; then
   if [ -n "${AVANA_DEPLOYER_KEYSTORE:-}" ]; then
     signer+=(--keystore "$AVANA_DEPLOYER_KEYSTORE" --password-file "${AVANA_DEPLOYER_PASSWORD_FILE:?set AVANA_DEPLOYER_PASSWORD_FILE}")
   fi
-  if [ "$step" = 02-test-world ] && [ -n "${AVANA_OCR_KEYSTORE_DIR:-}" ]; then
+  if { [ "$step" = 02-test-world ] || [ "$step" = 02-sepolia-world ]; } && [ -n "${AVANA_OCR_KEYSTORE_DIR:-}" ]; then
     for i in 0 1 2 3; do signer+=(--keystore "$AVANA_OCR_KEYSTORE_DIR/ocr-$i"); done
     for i in 0 1 2 3; do signer+=(--password-file "$AVANA_OCR_KEYSTORE_DIR/password"); done
   fi

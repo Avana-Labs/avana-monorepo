@@ -7,6 +7,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { cn } from "@/lib/utils"
 import {
+  formatCompactTokenAmount,
   resolvePoolTokenAmounts,
   resolvePoolUsdValue,
   resolveTransactionTokenDisplay,
@@ -47,6 +48,21 @@ function TokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: strin
   )
 }
 
+/** A compact amount, then the whole symbol: where room runs short the amount gives way, never the symbol. */
+function CompactTokenAmountWithIcon({ symbol, amount }: { symbol: string; amount: string }) {
+  const quantity = Number(amount.replace(/,/g, ""))
+  return (
+    <div className="flex w-full min-w-0 items-center justify-start gap-1.5">
+      <TokenIcon symbol={symbol} size="sm" className="size-5 shrink-0" />
+      <span className={cn(AMOUNT_CLASS, "truncate")}>
+        {Number.isFinite(quantity) ? formatCompactTokenAmount(quantity) : amount}
+      </span>
+      {/* The space only separates them for a reader: a flex item's leading space never shows. */}
+      <span className="shrink-0 font-data text-[14px] font-normal tracking-normal text-foreground">{` ${symbol}`}</span>
+    </div>
+  )
+}
+
 /** An LP pair with no amount of either token on record: both tokens' icons and the pair's name. */
 function LpPairWithIcons({ token0, token1 }: { token0: string; token1: string }) {
   return (
@@ -64,16 +80,20 @@ export function TransactionTokenCell({
   row,
   priceContext,
   reconcileToLiveUsd = false,
+  compactAmount = false,
 }: {
   row: DetailTransactionRow
   priceContext?: TransactionPriceContext
   reconcileToLiveUsd?: boolean
+  /** A narrow column: the amount compact (about three digits) and the symbol never cut. */
+  compactAmount?: boolean
 }) {
   if (row.lpPair && row.tokenSymbol && row.tokenSymbolSecondary) {
     return <LpPairWithIcons token0={row.tokenSymbol} token1={row.tokenSymbolSecondary} />
   }
   const token = resolveTransactionTokenDisplay(row, priceContext, reconcileToLiveUsd)
   if (!token) return <EmptyAlign />
+  if (compactAmount) return <CompactTokenAmountWithIcon symbol={token.symbol} amount={token.amount} />
 
   return <TokenAmountWithIcon symbol={token.symbol} amount={`${token.amount} ${token.symbol}`} />
 }

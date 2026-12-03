@@ -41,6 +41,7 @@ import {
 } from "@/app/lib/swap-system/swap-labels"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
+import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { formatTokenAmount } from "@/app/lib/format"
 
 const ActionReviewStage = dynamic(
@@ -60,7 +61,6 @@ const SwapAssetPickerDialog = dynamic(() =>
 type SwapPageClientProps = {
   initialFrom?: string
   initialTo?: string
-  origin?: string
   returnHref?: string
   /** A detail page's Swap tab: the form inside the page's action panel, with no title, step header or second button. */
   embedded?: boolean
@@ -107,7 +107,6 @@ function swapValidationMessage(
 export function SwapPageClient({
   initialFrom,
   initialTo,
-  origin = "wallet",
   returnHref = "/",
   embedded = false,
 }: SwapPageClientProps) {
@@ -501,7 +500,6 @@ export function SwapPageClient({
   return (
     <ActionPageShell
       title="Swap"
-      subtitle={`Choose which assets to swap on Ethereum${origin !== "wallet" ? ` · ${origin}` : ""}`}
       closeHref={returnHref}
       mode={embedded ? "embedded" : "page"}
       density={embedded ? "sidebar" : "default"}
@@ -521,7 +519,6 @@ export function SwapPageClient({
       {stage === "review" && previewUi ? (
         <ActionReviewStage
           title={t("Review swap")}
-          subtitle={t("Confirm the details below before signing.")}
           // A detail page's Swap tab sits under the page's own title: no second heading inside its panel (C14).
           hideHeader={embedded}
           preview={previewUi}
@@ -583,6 +580,8 @@ export function SwapPageClient({
               tone="inset"
             />
           </div>
+          {/* Once the quote is in: its rate and network cost on one line, the rest one click away (C23). */}
+          {previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
           {outcome ? (
             <div
               className={`rounded-radius-xl border p-4 text-[14px] ${

@@ -1,7 +1,6 @@
 "use client"
 
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { HowItWorks } from "@/app/components/how-it-works"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -46,7 +45,6 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
           ))}
         </div>
 
-        <HowItWorks topic="loop" className="self-center md:hidden" />
       </div>
     </section>
   )

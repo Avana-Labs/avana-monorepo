@@ -72,7 +72,8 @@ describe("in-flight intents in Activity (QA F-050)", () => {
 
   it("names each fee action as Activity does", () => {
     expect(intentLabel("withdrawCollateral")).toBe("Withdraw")
-    expect(intentLabel("claimFees")).toBe("Claim")
+    // A6: every fee claim reads "Collect fees".
+    expect(intentLabel("claimFees")).toBe("Collect fees")
     expect(intentLabel("deleverage")).toBe("Deleverage")
     expect(intentLabel("rebalance")).toBe("Rebalance")
   })

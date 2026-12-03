@@ -1,8 +1,9 @@
 "use client"
 
 import type { Address } from "viem"
-import { Skeleton } from "@/components/ui/skeleton"
+import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { TransactionReceipt } from "@/app/components/action-page/transaction-receipt"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import {
   explorerButtonLabel,
   explorerTxUrl,
@@ -18,11 +19,14 @@ import { chainReceiptView } from "@/app/lib/transactions/chain-receipt-view"
 import { useTrustedReceiptContracts } from "@/app/lib/transactions/trusted-contracts"
 import { useChainReceipt } from "@/app/lib/transactions/use-chain-receipt"
 import { ReceiptPageLayout } from "./receipt-page-layout"
+import { ReceiptSkeleton } from "./receipt-skeleton"
 
 /**
  * The receipt of a transaction on the tab's network, read from its RPC: status, block and confirmations, addresses,
  * gas and time, and the Avana action its logs carry. A pending transaction shows as pending and turns into its
- * receipt once mined. The explorer button shows only on a network with a public explorer (not Anvil).
+ * receipt once mined. A hash the network does not know, or a network that does not answer, gets a status line. The
+ * explorer button shows in every state, so the transaction can be checked there while this page waits or finds
+ * nothing; a network without a public explorer (Anvil) has none.
  */
 export function ChainTransactionClient({ hash }: { hash: string }) {
   const { t } = useTranslation()
@@ -51,15 +55,15 @@ export function ChainTransactionClient({ hash }: { hash: string }) {
     })
     body = <TransactionReceipt data={{ ...view.data, metrics: view.details }} />
   } else if (state.phase === "loading") {
-    body = <Skeleton className="h-32 rounded-3xl" />
+    body = <ReceiptSkeleton />
   } else {
-    body = (
-      <p className="text-muted-foreground">
-        {state.phase === "not-found"
-          ? t("We couldn't find this transaction on this network.")
-          : t("We couldn't load this receipt right now.")}
-      </p>
-    )
+    const statusLine =
+      state.phase === "not-found"
+        ? t(STATUS_LINES.receiptNotFound)
+        : state.phase === "timeout"
+          ? t(STATUS_LINES.receiptNoResponse)
+          : t(STATUS_LINES.cantLoad)
+    body = <ActionStatusLine>{statusLine}</ActionStatusLine>
   }
 
   return <ReceiptPageLayout explorer={explorer}>{body}</ReceiptPageLayout>

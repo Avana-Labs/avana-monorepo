@@ -1,15 +1,13 @@
 "use client"
 
-import Link from "next/link"
 import { useSpeculativeLoading } from "@/app/lib/performance/speculative-loading"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
-import { X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { resolveAskAICloseHref } from "@/app/lib/ask-ai/navigation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
+import { ASK_AI_ROOT_CLASS, AskAIMobileHeader } from "./components/ask-ai-frame"
 import { AskAIHeaderTitleSkeleton, AskAILoadingBody } from "./components/ask-ai-skeleton"
 import { AskAIConvexBoundary } from "./ask-ai-convex-boundary"
 
@@ -88,33 +86,20 @@ export function AskPageClient() {
   }, [handleClose])
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-background text-foreground lg:min-h-0">
-      {/* Phones only: on desktop the site header is shown above Ask AI. */}
-      <header className="sticky top-0 z-40 flex h-14 items-center border-b border-border bg-background px-4 text-foreground sm:px-6 lg:hidden">
-        <Link href="/" aria-label={t("Home")} title={t("Home")} className="inline-flex min-w-0 items-center">
-          <BrandIcon className="xl:hidden" />
-          <BrandLogo className="hidden xl:inline-flex" visibleFrom="xl" />
-        </Link>
-
-        <div className="pointer-events-none absolute left-1/2 w-[min(520px,calc(100%-128px))] -translate-x-1/2 text-center sm:w-[min(560px,calc(100%-192px))]">
-          {contentReady ? (
+    <div className={ASK_AI_ROOT_CLASS}>
+      {/* Phones only: on desktop the site header is shown above Ask AI. The loading route draws the same header. */}
+      <AskAIMobileHeader
+        onClose={handleClose}
+        title={
+          contentReady ? (
             <div className="truncate text-[18px] font-normal leading-6 tracking-[-0.01em] text-foreground">
               {headerTitle ?? t("Ask AI")}
             </div>
           ) : (
             <AskAIHeaderTitleSkeleton />
-          )}
-        </div>
-
-        <button
-          type="button"
-          aria-label={t("Close")}
-          onClick={handleClose}
-          className="ml-auto inline-flex size-11 items-center justify-center rounded-full border border-brand/25 bg-brand text-white shadow-elev-1 transition-colors hover:bg-brand/90"
-        >
-          <X className="size-5" />
-        </button>
-      </header>
+          )
+        }
+      />
 
       <AskAIConvexBoundary>
         {hydrated ? (

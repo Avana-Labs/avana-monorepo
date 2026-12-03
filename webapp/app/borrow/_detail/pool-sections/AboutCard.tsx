@@ -158,8 +158,15 @@ const CHIP_COPY_CLASS = "size-3.5 text-muted-foreground transition-transform dur
 const CHIP_CLASS =
   "group/chip inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-2.5 text-[13px] font-medium leading-none text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-/** The About card shows at most this many link chips, on one line. */
+/** The About card shows at most this many link chips. */
 const MAX_ABOUT_CHIPS = 4
+
+/**
+ * The link chips' row. A row too narrow for every chip wraps onto further lines, each chip whole with its full short
+ * address, never cut at the screen's edge (QA, 3 Dec 2026: at 390px a sideways-scrolling row cut "Vault 0x0E…").
+ * `relative` keeps each chip's sr-only status text inside the row.
+ */
+const ABOUT_LINK_CHIPS_ROW_CLASS = "relative flex flex-wrap items-center gap-2"
 
 function XGlyph() {
   return (
@@ -264,11 +271,11 @@ function AddressChip({
 }
 
 /**
- * Uniswap's token links under the About text, on one line: the token address chip (chain icon, short address,
- * copy), the explorer, then the market's contracts as labelled address chips ("Vault 0x23e6...4020"). At most
- * four show, in that order (the website and X only fill a free slot: the hero already links them); on a narrow
- * screen the line scrolls sideways instead of wrapping. Only links the page really has render: no explorer on a
- * local chain, and the website and X only from the token's metadata.
+ * Uniswap's token links under the About text: the token address chip (chain icon, short address, copy), the
+ * explorer, then the market's contracts as labelled address chips ("Vault 0x23e6...4020"). At most four show, in that
+ * order (the website and X only fill a free slot: the hero already links them); a narrow column wraps them onto more
+ * lines. Only links the page really has render: no explorer on a local chain, and the website and X only from the
+ * token's metadata.
  */
 function AboutLinkChips({
   token,
@@ -351,12 +358,7 @@ function AboutLinkChips({
   }
 
   return (
-    <div
-      // `relative` makes the row the containing block of each chip's sr-only status text, so that absolutely
-      // positioned text is clipped by the row instead of widening the page on a narrow screen.
-      className="relative -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      data-testid="about-link-chips"
-    >
+    <div className={ABOUT_LINK_CHIPS_ROW_CLASS} data-testid="about-link-chips">
       {chips.slice(0, MAX_ABOUT_CHIPS)}
     </div>
   )

@@ -8,6 +8,8 @@ describe("Collateral pools on phones", () => {
     expect(source).not.toMatch(/CollateralPoolsList|SpokeMobileSection|MarketMobileCard/)
     // The spoke sections are no longer hidden below md.
     expect(source).not.toMatch(/hidden space-y-10 md:block/)
-    expect(source).toMatch(/TABLE_INDEX_PHONE_HIDDEN/)
+    // The # column hides below xl (M1), so the pair column starts every narrower row at the edge.
+    expect(source).toMatch(/COLLATERAL_TABLE_LAYOUT\.cell\.index/)
+    expect(source).toMatch(/index: \{ kind: "index", from: "xl" \}/)
   })
 })

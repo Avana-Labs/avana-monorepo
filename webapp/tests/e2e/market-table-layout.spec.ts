@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test"
 
 /**
- * Market tables share one column layout (`tableColumnLayout`). At desktop widths they must fit
+ * Market tables share one column layout (`fittedTableLayout`). At desktop widths they must fit
  * their container — no horizontal scroll — and every table on a page must put the pinned
- * asset column's edge in the same place. Below the layout's min width the data columns
- * scroll under the pinned column instead of the whole row sliding away.
+ * asset column's edge in the same place. Below xl they drop the columns that do not fit whole
+ * instead of scrolling (M1): no half-cut column and no scroll arrows, and phones keep the asset
+ * and one figure.
  */
 
 const PATHS = ["/borrow", "/lend"] as const
@@ -23,6 +24,7 @@ async function visibleTables(page: Page) {
           pinnedRight: pinned
             ? Math.round(pinned.getBoundingClientRect().right - scroller.getBoundingClientRect().left)
             : null,
+          headerCells: [...table.querySelectorAll<HTMLElement>("thead th")].filter((th) => th.offsetWidth > 0).length,
         }
       }),
   )
@@ -45,21 +47,19 @@ for (const width of [1280, 1440]) {
   }
 }
 
-test("below the min width the asset column stays pinned while the data columns scroll", async ({ page }) => {
-  await page.setViewportSize({ width: 900, height: 900 })
-  await page.goto("/borrow", { waitUntil: "networkidle" })
-  await visibleTables(page)
-  const table = page.locator("table").first()
-  const scroller = table.locator("xpath=..")
-  const pinned = table.locator("thead th.sticky").first()
-
-  await expect(page.getByRole("button", { name: "Scroll table right" }).first()).toBeVisible()
-  await scroller.evaluate((element) => {
-    element.scrollLeft = 200
-  })
-
-  // The leading # column has scrolled away; the asset column sticks to the table's left edge.
-  const [pinnedBox, scrollerBox] = await Promise.all([pinned.boundingBox(), scroller.boundingBox()])
-  expect(pinnedBox?.x).toBeCloseTo(scrollerBox?.x ?? -1, 0)
-  await expect(page.getByRole("button", { name: "Scroll table left" }).first()).toBeEnabled()
-})
+for (const width of [390, 768, 900, 1024]) {
+  for (const path of PATHS) {
+    test(`${path} tables show whole columns without scrolling at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto(path, { waitUntil: "networkidle" })
+      const tables = await visibleTables(page)
+      expect(tables.length).toBeGreaterThan(0)
+      for (const table of tables) {
+        expect(table.scrollWidth, `${path} table scrolls at ${width}px`).toBeLessThanOrEqual(table.clientWidth + 1)
+        // Phones keep two columns: the asset, and one figure with the second figure under it.
+        if (width < 640) expect(table.headerCells, `${path} phone table columns`).toBe(2)
+      }
+      await expect(page.getByRole("button", { name: "Scroll table right" })).toHaveCount(0)
+    })
+  }
+}

@@ -45,10 +45,13 @@ describe("detail page loading shell", () => {
     // The detail client's own wrappers, and nothing in the picture can be focused or clicked.
     expect(shell.tagName).toBe("MAIN")
     expect(shell.className).toBe("pb-24 pt-6 md:pb-12 md:pt-10")
-    expect(shell.hasAttribute("inert")).toBe(true)
+    expect(shell.closest("[inert]")).not.toBeNull()
+    expect(shell.closest('[aria-hidden="true"]')).not.toBeNull()
+    // M5 put the breadcrumb on a row with the page's round links: the row holds the 16px gap, the nav truncates.
     expect(shell.querySelector("nav")?.className).toBe(
-      "mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
+      "flex min-w-0 items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
     )
+    expect(shell.querySelector("nav")?.parentElement?.className).toBe("mb-4 flex items-center justify-between gap-3")
     expect(shell.querySelector("nav")?.textContent).toContain(crumb)
 
     // The hero: its section margin, the chart card, a 310px chart frame (no sine wave), the pills and the switch.

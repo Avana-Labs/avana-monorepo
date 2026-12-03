@@ -14,6 +14,7 @@ import {
   useClearFacetLabel,
   type FacetPopoverProps,
 } from "@/app/lib/ui/market-filter-pill"
+import { RAIL_FADE_PX } from "@/app/lib/ui/use-rail-fade"
 
 // Loaded lazily by `market-filters.tsx` after mount, so Radix Popover (~19 KiB gzip) stays out of
 // the Lend / Borrow first load; `StaticFacetPill` renders the closed pill until then.
@@ -50,13 +51,16 @@ function scrollRoomBelow(anchor: HTMLElement | null, panelHeight: number) {
   if (delta > 0) window.scrollBy({ top: delta, behavior: "smooth" })
 }
 
-/** On the phone rail, scroll a partly hidden pill fully into view before its panel anchors to it. */
+/**
+ * On the phone rail, scroll a partly hidden pill fully into view before its panel anchors to it, clear of the rail's
+ * edge fade (M2).
+ */
 function revealInRail(anchor: HTMLElement | null) {
   const rail = anchor?.parentElement
   if (!anchor || !rail || rail.scrollWidth <= rail.clientWidth) return
   const pill = anchor.getBoundingClientRect()
   const box = rail.getBoundingClientRect()
-  const inset = 12
+  const inset = RAIL_FADE_PX
   if (pill.left < box.left + inset) rail.scrollLeft -= box.left + inset - pill.left
   else if (pill.right > box.right - inset) rail.scrollLeft += pill.right - (box.right - inset)
 }

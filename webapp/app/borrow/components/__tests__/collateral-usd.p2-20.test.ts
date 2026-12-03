@@ -29,7 +29,7 @@ describe("collateral table USD display", () => {
       source.indexOf("const COLLATERAL_TABLE_LAYOUT"),
       source.indexOf("function CollateralDesktopTable"),
     )
-    expect(layout.match(/^\s+"[a-z0-9]+",/gm)).toHaveLength(7)
+    expect(layout.match(/kind: "[a-zA-Z0-9]+"/g)).toHaveLength(7)
     expect(row).not.toContain("pool.availableUsd")
   })
 })
