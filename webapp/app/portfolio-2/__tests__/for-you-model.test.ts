@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 import type { NotificationRow } from "@/app/components/site-chrome/notification-feed"
-import { buildForYouCards, forYouPage, MAX_FOR_YOU_CARDS, type ForYouFiller, type ForYouLive } from "../for-you-model"
+import {
+  buildForYouCards,
+  forYouPage,
+  MAX_FOR_YOU_CARDS,
+  swapFigure,
+  type ForYouFiller,
+  type ForYouLive,
+} from "../for-you-model"
 
 function row(id: string, kind: string, category: NotificationRow["category"], read = false): NotificationRow {
   return { id, kind, category, title: `title ${id}`, body: `body ${id}`, href: `/${id}`, createdAt: 0, read }
@@ -91,5 +98,23 @@ describe("For you pages", () => {
     expect(forYouPage(cards, 5, 3)).toEqual({ cards: ["g"], page: 2, pageCount: 3 })
     expect(forYouPage(cards, -1, 2)).toEqual({ cards: ["a", "b"], page: 0, pageCount: 4 })
     expect(forYouPage([], 0, 3)).toEqual({ cards: [], page: 0, pageCount: 1 })
+  })
+})
+
+// P20: a filled swap's card shows the swap's value.
+describe("swapFigure", () => {
+  const usd = (value: number) => `$${value.toFixed(2)}`
+  const prices: Record<string, number> = { USDT: 1, USDC: 1 }
+  const priceFor = (symbol: string) => prices[symbol]
+
+  it("values the amount received at its token's price, else the amount paid at its own", () => {
+    expect(swapFigure("2,500 USDC → 2,497.10 USDT", priceFor, usd)).toBe("$2497.10")
+    expect(swapFigure("2,500 USDC → 0.81 WETH", priceFor, usd)).toBe("$2500.00")
+  })
+
+  it("shows the amount received as written without a price, dots when amounts are hidden, nothing for other rows", () => {
+    expect(swapFigure("0.5 ETH → 1.2 WSTETH", priceFor, usd)).toBe("1.2 WSTETH")
+    expect(swapFigure("2,500 USDC → 2,497.10 USDT", priceFor, usd, true)).toBe("••••")
+    expect(swapFigure("Lend · USDC", priceFor, usd)).toBeNull()
   })
 })

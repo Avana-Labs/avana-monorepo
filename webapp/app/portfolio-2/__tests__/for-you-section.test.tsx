@@ -21,6 +21,9 @@ vi.mock("@/app/components/site-chrome/use-notification-feed", () => ({
   }),
 }))
 vi.mock("../use-depositable-tokens", () => ({ useDepositableTokens: () => ({ tokens: state.tokens }) }))
+vi.mock("@/app/lib/prices/token-prices-context", () => ({
+  useCanonicalPriceFor: () => (symbol: string) => ({ USDT: 1, USDC: 1 })[symbol],
+}))
 vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   useAvanaIdentity: () => ({ walletId: "0x0000000000000000000000000000000000000a11" }),
 }))
@@ -81,6 +84,21 @@ describe("For you", () => {
     expect(screen.getAllByRole("button", { name: "Dismiss" })).toHaveLength(2)
     fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[0])
     expect(state.markRead).toHaveBeenCalledWith(["h2", "h1"])
+  })
+
+  // P20: a filled swap's card has the big figure the others have, its value; every kind wears one badge.
+  it("gives a filled swap's card its value as the figure, and every card one badge style", () => {
+    state.rows = [
+      { ...row("s1"), title: "Swap filled", body: "2,500 USDC → 2,497.10 USDT" },
+      row("h1", "health"),
+    ]
+    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 5.22 }]
+    render(section())
+    const swap = screen.getAllByRole("article").find((card) => card.querySelector("h3")?.textContent === "Swap filled")!
+    expect(swap.querySelector(".font-data")?.textContent).toBe("$2497.1")
+    const badges = screen.getAllByTestId("for-you-badge")
+    expect(badges.length).toBeGreaterThan(1)
+    expect(new Set(badges.map((badge) => badge.className)).size).toBe(1)
   })
 
   // P11: acting on a card reads its notifications too, so it leaves For you and the bell's count.

@@ -17,6 +17,7 @@ import { questHref, questsByTab } from "@/app/lib/data/rewards/quests"
 import { formatApy, formatTokenAmount } from "@/app/lib/format"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { WalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { cn } from "@/lib/utils"
 import { weakestAccount, type BorrowSpokeGroup } from "./borrow-groups"
@@ -25,6 +26,7 @@ import {
   forYouPage,
   REPAY_NUDGE_BELOW_HF,
   repayToReachHealthFactor,
+  swapFigure,
   type ForYouCard,
   type ForYouFiller,
   type ForYouLive,
@@ -77,6 +79,7 @@ export function ForYouSection({
   const { walletId } = useAvanaIdentity()
   const depositable = useDepositableTokens(walletId).tokens
   const feed = useNotificationFeed()
+  const priceFor = useCanonicalPriceFor()
   const perPage = useSyncExternalStore(subscribeToWidth, cardsPerPage, () => 3)
   const [page, setPage] = useState(0)
 
@@ -194,15 +197,20 @@ export function ForYouSection({
         ? buildForYouCards(
             feed.rows,
             live,
-            (row) => ({
-              title: translateNotificationText(row.title, t),
-              reason: translateNotificationText(row.body, t),
-              action: { label: t("View"), href: row.href ?? RETURN_HREF },
-            }),
+            (row) => {
+              // A filled swap's card shows the swap's value, as the other cards show theirs (P20).
+              const figure = swapFigure(row.body, priceFor, compact, !showDollarAmounts)
+              return {
+                title: translateNotificationText(row.title, t),
+                reason: translateNotificationText(row.body, t),
+                action: { label: t("View"), href: row.href ?? RETURN_HREF },
+                ...(figure ? { figure } : {}),
+              }
+            },
             fillers,
           )
         : [],
-    [feed.rows, fillers, live, t],
+    [compact, feed.rows, fillers, live, priceFor, showDollarAmounts, t],
   )
 
   if (cards.length === 0) return null
@@ -261,14 +269,17 @@ function EdgeArrow({ side, label, onClick }: { side: "previous" | "next"; label:
   )
 }
 
-/** Each kind's icon tile and label chip. A brand-coloured chip carries white text, as every brand badge does. */
-const KIND_STYLE: Record<ForYouCard["kind"], { tile: string; chip: string }> = {
-  health: { tile: "bg-amber-500/10", chip: "bg-amber-500/10 text-amber-600" },
-  rewards: { tile: "bg-brand/10", chip: "bg-brand text-brand-foreground" },
-  notification: { tile: "bg-muted", chip: "bg-muted text-muted-foreground" },
-  suggestion: { tile: "bg-emerald-500/10", chip: "bg-emerald-500/10 text-emerald-600" },
-  quest: { tile: "bg-violet-500/10", chip: "bg-violet-500/10 text-violet-600" },
+/** Each kind's icon tile; every kind's label shares one badge (P20). */
+const KIND_STYLE: Record<ForYouCard["kind"], { tile: string }> = {
+  health: { tile: "bg-amber-500/10" },
+  rewards: { tile: "bg-brand/10" },
+  notification: { tile: "bg-muted" },
+  suggestion: { tile: "bg-emerald-500/10" },
+  quest: { tile: "bg-violet-500/10" },
 }
+
+/** The one label badge every card wears, whatever its kind. */
+const KIND_BADGE_CLASS = "bg-muted text-muted-foreground"
 
 const FIGURE_TONE = {
   positive: "text-success",
@@ -327,7 +338,9 @@ function ForYouCardView({
       <div className={cn("flex items-start justify-between gap-2", onDismiss && "pr-7")}>
         <CardIcon card={card} />
         {label ? (
-          <span className={cn("rounded-full px-2 py-0.5 text-[11.5px]", KIND_STYLE[card.kind].chip)}>{label}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-[11.5px]", KIND_BADGE_CLASS)} data-testid="for-you-badge">
+            {label}
+          </span>
         ) : null}
       </div>
       {onDismiss ? (
