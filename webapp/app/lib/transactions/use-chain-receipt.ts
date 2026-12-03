@@ -12,8 +12,13 @@ import { resolveAction, type ResolvedAction } from "./resolve-action"
 const MINED_HASH = /^0x[0-9a-fA-F]{64}$/
 /** Seconds between reads while the page is visible: a pending transaction turns into its receipt within one. */
 export const RECEIPT_POLL_MS = 6_000
-/** Reads that miss before the page says the hash is unknown; a just-sent transaction can take a moment to reach the node. */
-const MISSES_BEFORE_NOT_FOUND = 5
+/** How long the first read may take before the page says the network is not answering; the reads go on after it. */
+export const RECEIPT_TIMEOUT_MS = 10_000
+/**
+ * Reads in a row that miss a pending transaction already on screen before the page calls it gone (dropped or
+ * replaced). One miss is not enough: a node behind a load balancer may not have seen it yet.
+ */
+const MISSES_BEFORE_DROPPED = 5
 
 export type ChainReceiptRead = {
   facts: ChainReceiptFacts
@@ -26,7 +31,11 @@ export type ChainReceiptState =
   | { phase: "loading" }
   /** No RPC for the network in this build. */
   | { phase: "unavailable" }
+  /** The network answered that it has no such transaction. */
   | { phase: "not-found" }
+  /** The network has not answered the first read in time. */
+  | { phase: "timeout" }
+  /** The first read failed. */
   | { phase: "error" }
   | ({ phase: "found" } & ChainReceiptRead)
 
@@ -90,7 +99,9 @@ export async function readChainReceipt(
 
 /**
  * The receipt of `hash` on `chainId`, read from the network's RPC and kept live while the page is visible: a pending
- * transaction becomes its receipt as soon as it is mined, and a mined one counts its confirmations.
+ * transaction becomes its receipt as soon as it is mined, and a mined one counts its confirmations. A hash the network
+ * does not know shows as not found at once, and a network that does not answer shows as timed out; the reads go on in
+ * both, so a transaction that reaches the node later still replaces them.
  */
 export function useChainReceipt(
   hash: string,
@@ -117,6 +128,10 @@ export function useChainReceipt(
     let misses = 0
     let minedAt: bigint | null = null
     setState({ phase: "loading" })
+    // A node that never answers would leave the skeleton up for good: after a while the page says so instead.
+    const timeout = setTimeout(() => {
+      if (!cancelled) setState((previous) => (previous.phase === "loading" ? { phase: "timeout" } : previous))
+    }, RECEIPT_TIMEOUT_MS)
 
     const tick = async () => {
       if (busy || cancelled) return
@@ -138,15 +153,21 @@ export function useChainReceipt(
         const read = await readChainReceipt(client, hash as Hex, trusted, viewer)
         if (cancelled) return
         if (!read) {
+          // The network has no such transaction. A pending one already on screen keeps showing until it has missed a
+          // few reads in a row.
           misses += 1
-          if (misses >= MISSES_BEFORE_NOT_FOUND) setState({ phase: "not-found" })
+          const gone = misses >= MISSES_BEFORE_DROPPED
+          setState((previous) =>
+            previous.phase === "not-found" || (previous.phase === "found" && !gone) ? previous : { phase: "not-found" },
+          )
           return
         }
+        misses = 0
         if (read.facts.status !== "pending") minedAt = read.facts.blockNumber
         setState({ phase: "found", ...read })
       } catch {
         // A failed read keeps what is on screen; only a first read that fails shows the error.
-        if (!cancelled) setState((previous) => (previous.phase === "found" ? previous : { phase: "error" }))
+        if (!cancelled) setState((previous) => (previous.phase === "loading" ? { phase: "error" } : previous))
       } finally {
         busy = false
       }
@@ -156,6 +177,7 @@ export function useChainReceipt(
     const stop = everyWhileVisible(() => void tick(), RECEIPT_POLL_MS)
     return () => {
       cancelled = true
+      clearTimeout(timeout)
       stop()
     }
     // `trusted` is read through `trustKey`, so an equal list from a new render does not restart the reads.

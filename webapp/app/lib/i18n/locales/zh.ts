@@ -2375,6 +2375,8 @@ const dict: TranslationDictionary = {
   "Outage": "服务中断",
   "Stake {symbol}": "质押 {symbol}",
   "Can't load": "无法加载",
+  "Not found": "未找到",
+  "No response": "无响应",
   "Deposits paused": "存款已暂停",
   "Withdrawals paused": "提款已暂停",
   "No {symbol} price": "暂无 {symbol} 价格",

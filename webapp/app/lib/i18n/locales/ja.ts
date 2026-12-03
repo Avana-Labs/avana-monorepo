@@ -2390,6 +2390,8 @@ const dict: TranslationDictionary = {
   "Outage": "障害発生中",
   "Stake {symbol}": "{symbol}をステーク",
   "Can't load": "読み込めません",
+  "Not found": "見つかりません",
+  "No response": "応答なし",
   "Deposits paused": "預け入れ停止中",
   "Withdrawals paused": "引き出し停止中",
   "No {symbol} price": "{symbol}の価格なし",

@@ -2365,6 +2365,8 @@ const dict: TranslationDictionary = {
   "Outage": "Gangguan",
   "Stake {symbol}": "Staking {symbol}",
   "Can't load": "Gagal memuat",
+  "Not found": "Tidak ditemukan",
+  "No response": "Tidak ada respons",
   "Deposits paused": "Setoran dijeda",
   "Withdrawals paused": "Penarikan dijeda",
   "No {symbol} price": "Harga {symbol} tidak ada",

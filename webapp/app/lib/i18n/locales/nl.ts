@@ -2370,6 +2370,8 @@ const dict: TranslationDictionary = {
   "Outage": "Storing",
   "Stake {symbol}": "{symbol} staken",
   "Can't load": "Laden mislukt",
+  "Not found": "Niet gevonden",
+  "No response": "Geen reactie",
   "Deposits paused": "Stortingen gepauzeerd",
   "Withdrawals paused": "Opnames gepauzeerd",
   "No {symbol} price": "Geen {symbol}-prijs",

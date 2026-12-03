@@ -2370,6 +2370,8 @@ const dict: TranslationDictionary = {
   "Outage": "Сбой",
   "Stake {symbol}": "Стейкать {symbol}",
   "Can't load": "Не удалось загрузить",
+  "Not found": "Не найдено",
+  "No response": "Нет ответа",
   "Deposits paused": "Депозиты приостановлены",
   "Withdrawals paused": "Вывод приостановлен",
   "No {symbol} price": "Нет цены {symbol}",

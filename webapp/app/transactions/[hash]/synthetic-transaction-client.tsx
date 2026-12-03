@@ -4,8 +4,10 @@ import { useEffect, useState } from "react"
 import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { ReceiptPageLayout } from "./receipt-page-layout"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { syntheticBlockFromTime, syntheticNetworkFeeUsdFromHash } from "@/app/lib/action-system/synthetic-receipt"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -18,6 +20,8 @@ import type { SwapTransactionRecord } from "@/app/lib/swap-system/quote-types"
 
 /** One stored Sandbox transaction, answered in this tab by the Sandbox engine. */
 const transactionByHashRef = makeFunctionReference<"query">("sandbox/transactions:getTransactionByHash")
+/** How long the Sandbox engine may take to answer before the page says it is not answering. */
+export const SANDBOX_RECEIPT_TIMEOUT_MS = 8_000
 
 /** A stored Sandbox transaction as the engine returns it. */
 export type SandboxReceiptRow = {
@@ -206,12 +210,12 @@ export function SyntheticTransactionClient({ hash }: { hash: string }) {
       transaction.approvalTransactionHash === hash,
   )
 
-  // When the engine cannot answer, the query stays `undefined`: time out so the user gets a clear message instead of
-  // an empty card under the title.
+  // When the engine cannot answer, the query stays `undefined`: time out so the user gets a status line instead of
+  // an empty card under the title. The lines are the chain receipt's, so both modes read the same.
   const [timedOut, setTimedOut] = useState(false)
   useEffect(() => {
     if (!sandbox || receipt !== undefined) return
-    const timer = setTimeout(() => setTimedOut(true), 8000)
+    const timer = setTimeout(() => setTimedOut(true), SANDBOX_RECEIPT_TIMEOUT_MS)
     return () => clearTimeout(timer)
   }, [receipt, sandbox])
 
@@ -220,12 +224,10 @@ export function SyntheticTransactionClient({ hash }: { hash: string }) {
       {swapTransaction ? (
         <TransactionReceipt data={swapTransactionToReceiptData(swapTransaction)} />
       ) : !sandbox || receipt === null ? (
-        <p className="text-muted-foreground">{t("This receipt does not exist for the authenticated wallet.")}</p>
+        <ActionStatusLine>{t(STATUS_LINES.receiptNotFound)}</ActionStatusLine>
       ) : receipt === undefined ? (
         timedOut ? (
-          <p className="text-muted-foreground">
-            {t("This receipt is taking too long to load. It may not be available in this environment.")}
-          </p>
+          <ActionStatusLine>{t(STATUS_LINES.receiptNoResponse)}</ActionStatusLine>
         ) : (
           <Skeleton className="h-32 rounded-3xl" />
         )

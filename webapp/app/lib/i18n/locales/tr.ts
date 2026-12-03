@@ -2363,6 +2363,8 @@ const dict: TranslationDictionary = {
   "Outage": "Kesinti",
   "Stake {symbol}": "{symbol} stake et",
   "Can't load": "Yüklenemedi",
+  "Not found": "Bulunamadı",
+  "No response": "Yanıt yok",
   "Deposits paused": "Yatırımlar duraklatıldı",
   "Withdrawals paused": "Çekimler duraklatıldı",
   "No {symbol} price": "{symbol} fiyatı yok",

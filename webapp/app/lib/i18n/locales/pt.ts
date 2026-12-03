@@ -2419,6 +2419,8 @@ const dict: TranslationDictionary = {
   "Outage": "Fora do ar",
   "Stake {symbol}": "Fazer stake de {symbol}",
   "Can't load": "Falha ao carregar",
+  "Not found": "Não encontrado",
+  "No response": "Sem resposta",
   "Deposits paused": "Depósitos pausados",
   "Withdrawals paused": "Saques pausados",
   "No {symbol} price": "Sem preço de {symbol}",

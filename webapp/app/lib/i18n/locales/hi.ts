@@ -2355,6 +2355,8 @@ const dict: TranslationDictionary = {
   "Outage": "सेवा बाधित",
   "Stake {symbol}": "{symbol} स्टेक करें",
   "Can't load": "लोड नहीं हो सका",
+  "Not found": "नहीं मिला",
+  "No response": "कोई जवाब नहीं",
   "Deposits paused": "जमा रुका हुआ",
   "Withdrawals paused": "निकासी रुकी हुई",
   "No {symbol} price": "{symbol} की कीमत नहीं",

@@ -2331,6 +2331,8 @@ const dict: TranslationDictionary = {
   "Outage": "متوقف",
   "Stake {symbol}": "رهن {symbol}",
   "Can't load": "تعذّر التحميل",
+  "Not found": "غير موجود",
+  "No response": "لا استجابة",
   "Deposits paused": "الإيداعات متوقفة",
   "Withdrawals paused": "السحوبات متوقفة",
   "No {symbol} price": "لا سعر لـ {symbol}",

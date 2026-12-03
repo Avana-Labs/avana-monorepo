@@ -69,6 +69,11 @@ export const STATUS_LINES = {
   noOpenPosition: "No open position",
   loadingPosition: "Loading wallet position",
   openOneFirst: "Open one first",
+
+  // The receipt page (/transactions/[hash]): the network has no such transaction, or it never answered. The buttons
+  // under the line (the explorer, the dashboard) are the next step.
+  receiptNotFound: "Not found",
+  receiptNoResponse: "No response",
 } as const
 
 /** One of the status lines above, as its English translation key. */
