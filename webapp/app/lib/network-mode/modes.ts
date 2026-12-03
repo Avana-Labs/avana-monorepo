@@ -105,7 +105,6 @@ export function isSandboxMode(id: NetworkModeId): boolean {
  */
 const MODE_SCOPED_ROUTES = [
   "/actions/",
-  "/borrow/asset/",
   "/borrow/assets/",
   "/borrow/markets/",
   "/borrow/pool/",
