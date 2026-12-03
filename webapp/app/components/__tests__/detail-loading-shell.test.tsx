@@ -33,7 +33,8 @@ describe("detail page loading shell", () => {
       "/loop/markets/usdc-gho",
       "loop-market-detail-skeleton",
       "mt-6",
-      "mb-8",
+      // L10: About right under the chart, as on the other detail pages.
+      "mb-12",
       "Loop",
       ["Loop", "Deleverage", "Close", "Swap"],
     ],
@@ -77,7 +78,7 @@ describe("detail page loading shell", () => {
     expect(within(sidebar).getAllByTestId("action-amount-card").length).toBeGreaterThan(0)
   })
 
-  it("draws Loop's panel with its two cards and the leverage ruler, and the stats strip under the chart", () => {
+  it("draws Loop's panel with its two cards and the leverage ruler, and no stats strip under the chart", () => {
     navigation.pathname = "/loop/markets/eth-usdt--usdt"
     const { getByTestId } = render(<RouteContentSkeleton />)
     const sidebar = getByTestId("detail-sidebar-skeleton")
@@ -85,7 +86,12 @@ describe("detail page loading shell", () => {
     expect(within(sidebar).getByText("Collateral")).toBeTruthy()
     expect(within(sidebar).getByText("Debt")).toBeTruthy()
     expect(within(sidebar).getByText("Leverage")).toBeTruthy()
-    expect(getByTestId("loop-market-detail-skeleton").querySelectorAll("section.mb-12 article")).toHaveLength(9)
+    // L10: the figures moved to Key Statistics after About, the Loop group's eight first.
+    const page = getByTestId("loop-market-detail-skeleton")
+    expect(page.querySelectorAll("section.mb-12 article")).toHaveLength(0)
+    const group = page.querySelector("h3")!
+    expect(group.textContent).toBe("Loop")
+    expect(group.nextElementSibling!.querySelectorAll("article")).toHaveLength(8)
   })
 })
 

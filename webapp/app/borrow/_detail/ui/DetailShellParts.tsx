@@ -19,6 +19,7 @@ import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /**
  * The detail pages' loading-shell copies of the parts that live outside the detail sections: the contract line
@@ -299,17 +300,6 @@ export function StatsGridPlaceholder({ count, columns = 3 }: { count: number; co
   )
 }
 
-/** The Loop page's strip under the chart: its market rates and quick stats, nine in three columns. */
-export function LoopStripPlaceholder() {
-  return (
-    <section className="mb-12 space-y-4">
-      <div>
-        <StatsGridPlaceholder count={9} />
-      </div>
-    </section>
-  )
-}
-
 /** The About text's line boxes: the paragraph is cut at 280 characters, about four lines in the page's column. */
 const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
 
@@ -321,15 +311,20 @@ const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
  */
 const ABOUT_CHIP_WIDTHS = ["w-36", "w-24", "w-56", "w-64"]
 
+/** A detail page's Key Statistics in the shell: its title class, and its first group's label on Loop (L10). */
+export type DetailStatisticsShell = {
+  count: number
+  titleClassName: string
+  columns?: 3 | 4
+  /** Loop groups its figures under small labels; the shell draws the first group, whose size is fixed. */
+  groupLabel?: string
+}
+
 /**
- * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend and Borrow pages, Key Statistics
- * after it, in the section stack with its dividers.
+ * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend, Borrow and Loop pages, Key
+ * Statistics after it, in the section stack with its dividers.
  */
-export function DetailAboutPlaceholder({
-  statistics,
-}: {
-  statistics?: { count: number; titleClassName: string }
-}) {
+export function DetailAboutPlaceholder({ statistics }: { statistics?: DetailStatisticsShell }) {
   const { t } = useTranslation()
   return (
     <div className={cn(detailSectionStackClass, "pt-10", "pt-0")}>
@@ -357,9 +352,18 @@ export function DetailAboutPlaceholder({
       {statistics ? (
         <section className="space-y-6">
           <h2 className={statistics.titleClassName}>{t("Key Statistics")}</h2>
-          <div className="space-y-10">
-            <StatsGridPlaceholder count={statistics.count} />
-          </div>
+          {statistics.groupLabel ? (
+            <div className="space-y-8">
+              <section className="space-y-4">
+                <h3 className={SECTION_TITLE_CLASS}>{t(statistics.groupLabel)}</h3>
+                <StatsGridPlaceholder count={statistics.count} columns={statistics.columns} />
+              </section>
+            </div>
+          ) : (
+            <div className="space-y-10">
+              <StatsGridPlaceholder count={statistics.count} columns={statistics.columns} />
+            </div>
+          )}
         </section>
       ) : null}
     </div>

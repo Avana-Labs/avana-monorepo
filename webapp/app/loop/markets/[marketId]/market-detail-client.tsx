@@ -29,6 +29,7 @@ import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
 import { CollateralBandsSection } from "@/app/components/detail-page/collateral-bands-section"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -56,8 +57,8 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
   )
   const quickStats = React.useMemo(() => buildLoopQuickStats(detail, t, compact), [compact, detail, t])
   const marketRates = React.useMemo(() => buildLoopMarketRates(detail, t), [detail, t])
-  // The pool block keeps the pool's own stats: fee APRs are in Key Statistics, borrowed and utilization in the debt
-  // asset block.
+  // The pool group keeps the pool's own stats: fee APRs are in the Loop group, borrowed and utilization in the debt
+  // asset group.
   const poolStats = React.useMemo(() => buildLoopPoolStats(detail.pool?.quickStats ?? []), [detail.pool?.quickStats])
   const debtStats = React.useMemo(() => buildLoopDebtStats(detail, t, compact), [compact, detail, t])
 
@@ -99,11 +100,8 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
         />
       }
     >
-      <MarketHero detail={detail} hideIdentity className="mb-8" />
-
-      <section aria-label={t("Loop")} className="mb-12 space-y-4" data-testid="loop-strip">
-        <FlatStatsGrid stats={[...marketRates, ...quickStats]} columns={3} />
-      </section>
+      {/* About comes right under the chart, as on Lend and Borrow; the figures are in Key Statistics after it (L10). */}
+      <MarketHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
         afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={detail.market.token0.priceUsd} chain={detail.pool?.hero.chain} />}
@@ -115,23 +113,36 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
         newsImageLabel={detail.hero.name}
         afterAbout={
           <>
-            {detail.pool ? (
-              <section aria-label={t("Collateral pool")} className="space-y-6">
-                <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-                  {t("Collateral pool")}
-                </h2>
-                <QuickStatsGrid
-                  detail={{ hero: detail.pool.hero, quickStats: poolStats }}
-                  product="borrow"
-                  pricePair={[detail.market.token0.symbol, detail.market.token1.symbol]}
-                />
-              </section>
-            ) : null}
-            <section aria-label={t("Debt asset")} className="space-y-6">
+            {/* One Key Statistics, as on Lend and Borrow (L10): the loop's own figures, then the collateral pool's and
+                the debt asset's, each under a small label. Borrow APY shows once, in the debt asset group. */}
+            <section aria-label={t("Key Statistics")} className="space-y-6" data-testid="loop-key-statistics">
               <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-                {t("Debt asset")} · {detail.market.debt.symbol}
+                {t("Key Statistics")}
               </h2>
-              <FlatStatsGrid stats={debtStats} />
+              <div className="space-y-8">
+                <section aria-label={t("Loop")} className="space-y-4" data-testid="loop-strip">
+                  <h3 className={SECTION_TITLE_CLASS}>{t("Loop")}</h3>
+                  <FlatStatsGrid stats={[...marketRates, ...quickStats]} columns={4} />
+                </section>
+                {detail.pool && poolStats.length > 0 ? (
+                  <section aria-label={t("Collateral pool")} className="space-y-4">
+                    <h3 className={SECTION_TITLE_CLASS}>{t("Collateral pool")}</h3>
+                    <QuickStatsGrid
+                      detail={{ hero: detail.pool.hero, quickStats: poolStats }}
+                      product="borrow"
+                      pricePair={[detail.market.token0.symbol, detail.market.token1.symbol]}
+                    />
+                  </section>
+                ) : null}
+                {debtStats.length > 0 ? (
+                  <section aria-label={t("Debt asset")} className="space-y-4">
+                    <h3 className={SECTION_TITLE_CLASS}>
+                      {t("Debt asset")} · {detail.market.debt.symbol}
+                    </h3>
+                    <FlatStatsGrid stats={debtStats} />
+                  </section>
+                ) : null}
+              </div>
             </section>
             <CollateralBandsSection
               bands={detail.bands}

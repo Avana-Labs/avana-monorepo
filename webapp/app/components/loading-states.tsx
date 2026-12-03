@@ -24,10 +24,10 @@ import {
 import { DetailMobileActions, DetailPageFrame, type DetailProduct } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import {
   DetailAboutPlaceholder,
+  type DetailStatisticsShell,
   HERO_FIGURE_CLASS,
   HeroChartPlaceholder,
   HeroContractLinePlaceholder,
-  LoopStripPlaceholder,
 } from "@/app/borrow/_detail/ui/DetailShellParts"
 import {
   AssetSidebarShell,
@@ -242,11 +242,9 @@ type DetailShellSpec = {
   linksFrom: "sm" | "lg"
   heroBottom: string
   ranges: readonly ChartRangeOption[]
-  /** Loop shows its rates and quick stats between the chart and About. */
-  strip: boolean
   /** Loop's title is two parts ("USDC / GHO · Borrow GHO"): on phones the second takes a line of its own. */
   twoPartTitle: boolean
-  statistics?: { count: number; titleClassName: string }
+  statistics?: DetailStatisticsShell
   /** The Borrow asset page's sidebar sticks under the header. */
   stickySidebar: boolean
 }
@@ -269,7 +267,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     linksFrom: "lg",
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
-    strip: false,
     twoPartTitle: false,
     // Price, Available Liquidity, Supply APY and Deposit capacity.
     statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE },
@@ -285,7 +282,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     linksFrom: "sm",
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
-    strip: false,
     twoPartTitle: false,
     statistics: {
       count: 6,
@@ -303,7 +299,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     linksFrom: "lg",
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
-    strip: false,
     twoPartTitle: false,
     // Available Liquidity, Borrow APR and Borrow capacity.
     statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE },
@@ -317,10 +312,11 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     titleRow: "tight",
     subtitle: false,
     linksFrom: "lg",
-    heroBottom: "mb-8",
+    heroBottom: "mb-12",
     ranges: DAILY_RANGES,
-    strip: true,
     twoPartTitle: true,
+    // About right under the chart, then Key Statistics (L10): the Loop group's eight figures in four columns.
+    statistics: { count: 8, titleClassName: KEY_STATISTICS_TITLE, columns: 4, groupLabel: "Loop" },
     stickySidebar: false,
   },
 }
@@ -507,7 +503,6 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
               />
             </HeroChartCard>
           </HeroSection>
-          {spec.strip ? <LoopStripPlaceholder /> : null}
           <DetailAboutPlaceholder statistics={spec.statistics} />
         </DetailPageFrame>
       </MorphHandoff>

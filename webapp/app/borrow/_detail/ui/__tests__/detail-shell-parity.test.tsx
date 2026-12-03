@@ -3,6 +3,7 @@ import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import type { AssetDetail, PoolDetail } from "@/app/lib/borrow-detail"
 
 const navigation = vi.hoisted(() => ({ pathname: "/loop/markets/eth-usdt--usdt" }))
@@ -382,6 +383,20 @@ describe("detail shell sidebar", () => {
       }
     }
     expect(parts(shell)).toEqual(parts(ruler))
+  })
+})
+
+describe("detail Loop Key Statistics (L10)", () => {
+  it("draws Key Statistics after About with the Loop group's label and eight figures", () => {
+    const shell = render(
+      <DetailAboutPlaceholder statistics={{ count: 8, titleClassName: "title", columns: 4, groupLabel: "Loop" }} />,
+    ).container
+    expect(shell.querySelectorAll("h2")[1]?.textContent).toBe("Key Statistics")
+    const group = shell.querySelector("h3")!
+    expect(group.textContent).toBe("Loop")
+    expect(group.className).toBe(SECTION_TITLE_CLASS)
+    expect(group.nextElementSibling!.children).toHaveLength(8)
+    expect(group.nextElementSibling!.className).toContain("sm:grid-cols-4")
   })
 })
 
