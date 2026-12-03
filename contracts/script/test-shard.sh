@@ -74,10 +74,24 @@ show_failures() {
 tag=${K:+shard-$K-of-$N}
 tag=${tag:-unit-$units}
 
-# Whole files run in one forge invocation; each segment runs on its own. Every invocation runs even after one fails,
-# and the shard fails if any failed.
+# Files that set the deploy scripts' process-wide env vars (AVANA_NETWORK, AVANA_CONFIG, ...) to values of their own.
+# Each runs in a forge invocation of its own, so no other file changes those variables while its scripts read them.
+OWN_PROCESS='DeployLoopHook\.integration\.t\.sol'  # file names, as an extended regex
+
+# Whole files run in one forge invocation; each file of OWN_PROCESS and each segment runs on its own. Every invocation
+# runs even after one fails, and the shard fails if any failed.
 rc=0
-files=$(echo "$units" | grep -v '@' || true)
+all_files=$(echo "$units" | grep -v '@' || true)
+own=$(echo "$all_files" | grep -E "(^|[/\])($OWN_PROCESS)\$" || true)
+files=$(echo "$all_files" | grep -Ev "(^|[/\])($OWN_PROCESS)\$" || true)
+if [ -n "$own" ]; then
+  while IFS= read -r file; do
+    echo "own process: $file"
+    res=()
+    while IFS= read -r a; do [ -n "$a" ] && res+=("$a"); done < <(results_args "$tag-$file")
+    forge test --match-path "$file" ${res[@]+"${res[@]}"} "$@" || { rc=1; show_failures "$file" "$@"; }
+  done <<< "$own"
+fi
 if [ -n "$files" ]; then
   glob="{$(echo "$files" | paste -sd, -)}"
   res=()
