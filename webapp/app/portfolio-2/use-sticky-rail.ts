@@ -21,11 +21,15 @@ export function railStickyInsets(viewport: number, rail: number): { top: number;
 }
 
 /**
- * Sticks Portfolio 2's rail like X's sidebar (P30). Put `ref` on the sticky element (RAIL_STICKY_CLASS), whose parent
- * is its column. The rail's height and the screen's set its insets (`--rail-top`, `--rail-bottom`); until measured,
- * as on the server, it sticks 88px from the top. When the scroll turns, the rail's drawn place becomes its place in the
- * column (`--rail-offset`, a margin the column's height never counts), so it moves with the page until its other end
- * shows, then sticks there. Positions change only with the scroll, so nothing animates under reduced motion either.
+ * Sticks Portfolio 2's rail like X's sidebar (P30). Put `ref` on the sticky element (RAIL_STICKY_CLASS); its parent is
+ * its column, which holds the spacer above it and the trailer under it (RAIL_SPACER_CLASS, RAIL_TRAILER_CLASS). The
+ * rail's height and the screen's set its insets (`--rail-top`, `--rail-bottom`); until measured, as on the server, it
+ * sticks 88px from the top. The spacer (`--rail-offset`) holds the rail's place in the column at where it is drawn:
+ * set when the scroll turns, and on each scroll up, so the rail moves down with the page until its top is 88px down,
+ * sticks there, and is back at the column's top, the spacer at 0, when the page is. The spacer, not a margin on the
+ * rail: a sticky box's own margins narrow the room it may move in, which left the rail stranded low. Scroll events come
+ * once a frame, and a scroll up only reads the drawn rail then writes a changed spacer, so nothing thrashes. Positions
+ * change only with the scroll, so nothing animates under reduced motion either.
  */
 export function useStickyRail<T extends HTMLElement>() {
   const ref = useRef<T | null>(null)
@@ -33,9 +37,9 @@ export function useStickyRail<T extends HTMLElement>() {
     const rail = ref.current
     const column = rail?.parentElement
     if (!rail || !column || typeof ResizeObserver === "undefined") return
-    // Writes only a changed value: a custom property restyles the whole rail.
+    // The column carries the values, so the spacer and the trailer read them too. Writes only a changed value.
     const set = (name: string, px: number) => {
-      if (rail.style.getPropertyValue(name) !== `${px}px`) rail.style.setProperty(name, `${px}px`)
+      if (column.style.getPropertyValue(name) !== `${px}px`) column.style.setProperty(name, `${px}px`)
     }
     const anchor = () => {
       const offset = rail.getBoundingClientRect().top - column.getBoundingClientRect().top
@@ -52,7 +56,7 @@ export function useStickyRail<T extends HTMLElement>() {
     const onScroll = () => {
       const direction = Math.sign(window.scrollY - lastY)
       lastY = window.scrollY
-      if (direction === 0 || direction === lastDirection) return
+      if (direction === 0 || (direction === lastDirection && direction > 0)) return
       lastDirection = direction
       anchor()
     }
