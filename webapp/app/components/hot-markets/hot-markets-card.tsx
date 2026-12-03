@@ -76,7 +76,7 @@ function HotMarketsFrame({
   const size = ROW_SIZES[rowSize]
   return (
     <section
-      className={cn("border border-border bg-background", className)}
+      className={cn("overflow-hidden rounded-radius-card border border-border bg-background", className)}
       aria-labelledby="hot-markets-title"
       aria-busy={loading || undefined}
       data-testid="hot-markets"

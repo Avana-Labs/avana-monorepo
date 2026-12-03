@@ -90,7 +90,7 @@ export function SpokeGroupCard({
   const [open, setOpen] = useState(defaultOpen)
   const bodyId = useId()
   return (
-    <section className="overflow-hidden rounded-radius-lg border border-border bg-background">
+    <section className="overflow-hidden rounded-radius-card border border-border bg-background">
       <div className="flex items-center gap-3 bg-card px-4 py-[13px] md:px-[18px]">
         <div className="min-w-0 flex-1">{header}</div>
         <button

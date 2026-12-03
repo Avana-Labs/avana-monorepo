@@ -28,7 +28,7 @@ afterEach(cleanup)
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
 
 // P28 (3 Dec 2026): one type scale, so nothing competes with the balance. Section titles are 16px medium, the
-// Wallet/Earn/Borrow/Loop tabs 14px medium (muted until chosen), table text 13px in 48px rows with h-8 13px row
+// Wallet/Earn/Borrow/Loop tabs 14px medium (muted until chosen), table text 13px in 48px rows with h-7 13px row
 // buttons, and stat labels 12px muted. It replaces P1's 18/20px sub-headings.
 describe("Portfolio 2's type scale", () => {
   it("titles a list's section at 16px medium", () => {
@@ -81,11 +81,11 @@ describe("Portfolio 2's type scale", () => {
     expect(screen.getByText("In range").className).toContain("text-[12px]")
     const button = screen.getByRole("link", { name: "Deposit" })
     expect(button.className).toContain("text-[13px]")
-    expect(button.className).toContain("h-8")
+    expect(button.className).toContain("h-7")
     expect(screen.getByRole("link", { name: "Deposit USDC" }).getAttribute("href")).toBe("/lend")
   })
 
-  it("draws an account table's figures at 13px and its row buttons at h-8 and 13px", () => {
+  it("draws an account table's figures at 13px and its row buttons at h-7 and 13px", () => {
     render(
       <>
         <AccountFigure value="$1,000" caption="USDC · 4.10% APR" />
@@ -103,7 +103,7 @@ describe("Portfolio 2's type scale", () => {
     expect(screen.getByText("1.74").parentElement!.className).toContain("text-[13px]")
     expect(screen.getByText("No debt").className).toContain("text-[13px]")
     const button = screen.getByRole("link", { name: "Borrow" })
-    expect(button.className).toContain("h-8")
+    expect(button.className).toContain("h-7")
     expect(button.className).toContain("text-[13px]")
     expect(button.className).not.toContain("text-[14px]")
     expect(button.className).not.toContain("h-auto")
@@ -124,6 +124,6 @@ describe("Portfolio 2's type scale", () => {
       expect(TABLE_HEADER_ROW_CLASS.split(" ")).toContain(size)
     }
     expect(TABLE_HEADER_ROW_CLASS).not.toContain("h-11")
-    expect(ROW_BUTTON_CLASS.split(" ")).toEqual(expect.arrayContaining(["h-8", "text-[13px]", "min-w-[88px]"]))
+    expect(ROW_BUTTON_CLASS.split(" ")).toEqual(expect.arrayContaining(["h-7", "text-[13px]", "min-w-[88px]"]))
   })
 })

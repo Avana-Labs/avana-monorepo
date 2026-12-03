@@ -89,9 +89,9 @@ const BODY_ROW_CLASS = cn(TABLE_ROW_CLASS, "border-b border-border last:border-b
 const CELL_CLASS = "py-1.5"
 /** The referral counts: stat figures (20px), under the points balance. A count is never long enough to step down. */
 const REFERRAL_STAT_VALUE_CLASS = cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))
-/** A button: the row buttons' h-8 and 13px, outlined; only Claim is brand. */
+/** A button: the row buttons' h-7 and 13px, in the shared secondary look and corner (B1); only Claim is brand. */
 const OUTLINE_BUTTON_CLASS = cn(
-  "inline-flex items-center rounded-md border border-border text-foreground transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center rounded-radius-control border border-border bg-transparent text-foreground transition-colors hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50",
   ROW_BUTTON_CLASS,
 )
 

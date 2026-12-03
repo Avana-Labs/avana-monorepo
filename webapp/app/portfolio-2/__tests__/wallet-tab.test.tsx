@@ -213,7 +213,7 @@ describe("Portfolio 2 WalletTab", () => {
     )
   })
 
-  // P28: the token table follows the page's compact scale: 48px rows, 13px text, h-8 13px row buttons.
+  // P28: the token table follows the page's compact scale: 48px rows, 13px text, h-7 13px row buttons.
   it("draws its tokens at the page's compact scale", () => {
     state.balances = [usdc]
     state.basis = { usdc: 0.5 }
@@ -228,7 +228,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(token).getByText(/100\.00%/).className).toContain("text-[12px]")
     const swap = within(token)
       .getAllByRole("link", { name: "Swap" })
-      .find((link) => link.className.includes("h-8"))
+      .find((link) => link.className.includes("h-7"))
     expect(swap?.className).toContain("text-[13px]")
   })
 
@@ -264,7 +264,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(row).getByText("$700.00")).toBeTruthy()
     expect(within(row).getByText("In range")).toBeTruthy()
     expect(within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")).toBe(
-      "/actions/borrow/supply?market=weth-usdc-full&return=%2Fportfolio-2%3Ftab%3Dwallet",
+      "/actions/borrow/supply?market=weth-usdc-full&return=%2Fportfolio%3Ftab%3Dwallet",
     )
     // The pledged LP belongs to the Borrow tab. P32: the pools are the Portfolio's one table, as the tokens are.
     expect(screen.queryByText("$900.00")).toBeNull()
@@ -298,7 +298,7 @@ describe("Portfolio 2 WalletTab", () => {
     expect(within(row).getByText("WETH / USDC LP").className).toContain("text-[13px]")
     expect(within(row).getByText("Uniswap V3 · Full range").className).toContain("text-[12px]")
     const pledge = within(row).getByRole("link", { name: "Pledge" })
-    expect(pledge.className).toContain("h-8")
+    expect(pledge.className).toContain("h-7")
     expect(pledge.closest("td")?.className).toContain("max-xl:hidden")
     expect(within(row).getByRole("link", { name: "Pledge WETH / USDC LP" }).getAttribute("href")).toBe(
       pledge.getAttribute("href"),

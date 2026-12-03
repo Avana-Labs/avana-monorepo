@@ -123,6 +123,9 @@
     --radius-md: 12px;
     --radius-lg: 16px;
     --radius-xl: 20px; /* card standard */
+    /* One corner for every button and the header search field (control), and every card (card) (B1). */
+    --radius-control: 6px;
+    --radius-card: 6px;
 
     /* Subtle, layered elevation so cards read as distinct surfaces on the bright
        canvas instead of merging into gray-on-gray blocks. */

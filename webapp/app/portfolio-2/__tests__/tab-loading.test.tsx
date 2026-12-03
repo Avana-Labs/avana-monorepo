@@ -65,7 +65,7 @@ describe("Portfolio 2 tab placeholders", () => {
     render(<BorrowTab groups={[]} loaded={false} />)
     const tab = screen.getByTestId("portfolio2-tab-loading")
     expect(tab.className).toBe("space-y-4")
-    expect(tab.querySelector("section")?.className).toContain("rounded-radius-lg border border-border")
+    expect(tab.querySelector("section")?.className).toContain("rounded-radius-card border border-border")
   })
 
   // P28: the Spoke card's frame is the account table the tab draws: its own column headings over compact 48px rows.

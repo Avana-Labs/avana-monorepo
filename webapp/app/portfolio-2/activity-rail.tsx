@@ -46,7 +46,7 @@ export function ActivityRail() {
   ])
 
   return (
-    <section className="border border-border bg-background" aria-labelledby="portfolio2-activity-title">
+    <section className="overflow-hidden rounded-radius-card border border-border bg-background" aria-labelledby="portfolio2-activity-title">
       {/* The same 48px header and card-title size as Hot markets above it. */}
       <div className="flex h-12 items-center justify-between gap-3 border-b border-border pl-5 pr-3">
         <h2 id="portfolio2-activity-title" className="text-[15px] font-medium text-foreground">

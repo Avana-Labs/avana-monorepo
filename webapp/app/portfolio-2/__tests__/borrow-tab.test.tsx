@@ -123,7 +123,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(rows[0]).toHaveTextContent("Fee APR")
   })
 
-  // P28: the page's compact scale through account-table.tsx: a 40px header strip at 13px, 48px rows at 13px, h-8 row
+  // P28: the page's compact scale through account-table.tsx: a 40px header strip at 13px, 48px rows at 13px, h-7 row
   // buttons at 13px, and 32px pair icons. /borrow's own table keeps its 72px rows.
   it("draws its accounts at the page's compact scale", () => {
     renderBorrowTab()
@@ -135,7 +135,7 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(row.className).not.toContain("h-[72px]")
     expect(within(row).getByText("WETH / USDC").className).toContain("text-[13px]")
     const borrow = within(row).getByRole("link", { name: /Borrow/ })
-    expect(borrow.className).toContain("h-8")
+    expect(borrow.className).toContain("h-7")
     expect(borrow.className).toContain("text-[13px]")
     expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[13px]")
   })
@@ -191,7 +191,7 @@ describe("Portfolio 2 Borrow tab", () => {
 
     const health = screen.getByRole("heading", { level: 4, name: "Credit Health" })
     const healthCard = health.closest("section")!
-    expect(healthCard.className).toContain("rounded-radius-lg")
+    expect(healthCard.className).toContain("rounded-radius-card")
     expect(healthCard.className).toContain("border-border")
     expect(healthCard.className).toContain("p-4")
     expect(health.className).toContain("text-[15px]")
@@ -201,7 +201,7 @@ describe("Portfolio 2 Borrow tab", () => {
 
     const power = screen.getByRole("heading", { level: 4, name: "Borrowing Power" })
     const powerCard = power.closest("section")!
-    expect(powerCard.className).toContain("rounded-radius-lg")
+    expect(powerCard.className).toContain("rounded-radius-card")
     expect(power.className).toContain("text-[15px]")
     expect(powerCard).toHaveTextContent("GOOD")
     expect(powerCard).toHaveTextContent("Liq. max")

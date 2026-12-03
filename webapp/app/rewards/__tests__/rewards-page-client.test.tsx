@@ -226,7 +226,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(figure !== undefined && card?.contains(figure)).toBe(true)
     expect(card?.contains(claim)).toBe(true)
     expect(figure && claim ? figure.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBeTruthy()
-    expect(classesOf(claim)).toEqual(expect.arrayContaining(["bg-brand", "text-brand-foreground", "h-8", "text-[13px]"]))
+    expect(classesOf(claim)).toEqual(expect.arrayContaining(["bg-brand", "text-brand-foreground", "h-7", "text-[13px]"]))
   })
 
   it("shows the earned total under the balance as a stat: a 12px muted label over a 20px figure", () => {
@@ -257,7 +257,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     }
   })
 
-  it("sets the quest cards as list rows: 16px medium titles, 13px text over 12px descriptions, a 13px prize, h-8 13px buttons", () => {
+  it("sets the quest cards as list rows: 16px medium titles, 13px text over 12px descriptions, a 13px prize, h-7 13px buttons", () => {
     const { container } = renderPage()
     expect(classesOf(screen.getByRole("heading", { level: 2, name: "Getting Started" }))).toEqual(
       expect.arrayContaining(["text-[16px]", "font-medium"]),
@@ -268,7 +268,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
       expect(classesOf(card.querySelector("h3"))).toContain("text-[13px]")
       expect(classesOf(card.querySelector("p"))).toEqual(expect.arrayContaining(["text-[12px]", "line-clamp-2"]))
       expect(classesOf(card.querySelector(".font-data"))).toContain("text-[13px]")
-      expect(classesOf(card.querySelector("button"))).toEqual(expect.arrayContaining(["h-8", "text-[13px]"]))
+      expect(classesOf(card.querySelector("button"))).toEqual(expect.arrayContaining(["h-7", "text-[13px]"]))
     }
   })
 
@@ -285,25 +285,25 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(classesOf(rows[1])).toContain("text-brand")
   })
 
-  it("lists the history in 48px rows of 13px text, with an h-8 13px Load more that is not brand", () => {
+  it("lists the history in 48px rows of 13px text, with an h-7 13px Load more that is not brand", () => {
     state.historyStatus = "CanLoadMore"
     renderPage("history")
     const table = screen.getByRole("table")
     expect(classesOf(table)).toContain("text-[13px]")
     for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-12")
     const more = classesOf(screen.getByRole("button", { name: "Load more" }))
-    expect(more).toEqual(expect.arrayContaining(["h-8", "text-[13px]"]))
+    expect(more).toEqual(expect.arrayContaining(["h-7", "text-[13px]"]))
     expect(more).not.toContain("bg-brand")
   })
 
-  it("sets the referral panel on the scale: a 16px title, 12px labels over 20px counts, an h-8 13px Copy link, 48px rows", async () => {
+  it("sets the referral panel on the scale: a 16px title, 12px labels over 20px counts, an h-7 13px Copy link, 48px rows", async () => {
     renderPage("referral")
     await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
     expect(classesOf(screen.getByRole("heading", { level: 2, name: "Invite friends" }))).toEqual(
       expect.arrayContaining(["text-[16px]", "font-medium"]),
     )
     const copy = classesOf(screen.getByRole("button", { name: "Copy link" }))
-    expect(copy).toEqual(expect.arrayContaining(["h-8", "text-[13px]"]))
+    expect(copy).toEqual(expect.arrayContaining(["h-7", "text-[13px]"]))
     expect(copy).not.toContain("bg-brand")
     const invited = screen.getByText("Invited", { selector: "dt" })
     expect(classesOf(invited)).toEqual(expect.arrayContaining(["text-[12px]", "text-muted-foreground"]))

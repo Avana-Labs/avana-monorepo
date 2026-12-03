@@ -9,7 +9,7 @@ describe("MarketMobileCard surfaces", () => {
       source.indexOf("export function MarketMobileCard"),
       source.indexOf("export function MarketMobileCardHeader"),
     )
-    expect(cardBlock).toMatch(/rounded-radius-md border-0 bg-card/)
+    expect(cardBlock).toMatch(/rounded-radius-card border-0 bg-card/)
     expect(cardBlock).toMatch(/shadow-none/)
     expect(cardBlock).not.toMatch(/bg-hover/)
     expect(cardBlock).not.toMatch(/border-b/)

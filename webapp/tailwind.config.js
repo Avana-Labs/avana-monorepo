@@ -122,6 +122,9 @@ module.exports = {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
         xs: "var(--radius-xs)",
+        // B1: `rounded-radius-control` for buttons and the header search field, `rounded-radius-card` for cards.
+        "radius-control": "var(--radius-control)",
+        "radius-card": "var(--radius-card)",
         "radius-sm": "var(--radius-sm)",
         "radius-md": "var(--radius-md)",
         "radius-lg": "var(--radius-lg)",

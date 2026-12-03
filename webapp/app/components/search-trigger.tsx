@@ -9,10 +9,11 @@ import { HEADER_ICON_BUTTON_CLASS } from "./site-chrome/chrome-styles"
 
 /**
  * The header's search field: as tall as the header's icon buttons, on the muted input background and the hairline
- * border tokens. It is a button that opens the palette, not an input that searches by itself.
+ * border tokens, on the buttons' corner (`rounded-radius-control`, B1). It is a button that opens the palette, not an
+ * input that searches by itself.
  */
 export const HEADER_SEARCH_FIELD_CLASS =
-  "hidden h-8 w-[220px] shrink-0 items-center gap-2 rounded-full border border-border bg-input pe-1.5 ps-3 text-[13px] text-muted-foreground outline-none transition-colors hover:border-muted-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 min-[1600px]:inline-flex [-webkit-tap-highlight-color:transparent]"
+  "hidden h-8 w-[220px] shrink-0 items-center gap-2 rounded-radius-control border border-border bg-input pe-1.5 ps-3 text-[13px] text-muted-foreground outline-none transition-colors hover:border-muted-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 min-[1600px]:inline-flex [-webkit-tap-highlight-color:transparent]"
 
 // The single source of truth for the header search trigger's markup. Both the
 // real SearchCommand and the pre-hydration placeholder (search-command is a

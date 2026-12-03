@@ -4,43 +4,56 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+/**
+ * The one secondary look (B1): a 1px neutral border on a transparent fill, and on hover a slightly darker gray fill (a
+ * slightly lighter surface in dark mode), never brand cyan. Every non-brand button shares it.
+ */
+const SECONDARY_LOOK = "border border-border bg-transparent text-foreground hover:bg-surface-hover"
+
+/**
+ * A table row's button (Loop, Borrow, Pledge, Swap, Unstake): the secondary look, which a hovered or focused row also
+ * gives it, since the whole row opens the same action. Disabled, it keeps the bare fill and mutes its label.
+ */
+const ROW_LOOK = `w-auto ${SECONDARY_LOOK} group-hover:bg-surface-hover group-focus-within:bg-surface-hover disabled:!opacity-100 disabled:!bg-transparent disabled:!text-muted-foreground`
+
+/**
+ * The 28px control size (B1): 13px labels and 14px icons. It is the `table` size and every row button's
+ * (`ROW_BUTTON_CLASS`), so a row button has one definition.
+ */
+export const BUTTON_CONTROL_SIZE_CLASS = "h-7 gap-1.5 px-2.5 py-0 text-[13px] [&_svg]:size-3.5"
+
+// Every size takes the one control corner (`rounded-radius-control`, 6px), brand CTAs included, so corners match.
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-radius-sm text-[13px] font-normal leading-5 ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-radius-control text-[13px] font-normal leading-5 ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default: "bg-accent-primary text-accent-primary-foreground shadow-elev-1 hover:bg-accent-primary-hover",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-border bg-surface-raised text-foreground hover:bg-surface-hover",
-        secondary: "border border-border bg-surface-inset text-foreground hover:bg-surface-hover",
+        outline: SECONDARY_LOOK,
+        secondary: SECONDARY_LOOK,
         ghost: "text-muted-foreground hover:bg-hover hover:text-foreground",
         link: "text-foreground underline-offset-2 hover:underline",
         // Canonical action CTA (Uniswap-style solid brand fill). Disabled or empty ("Enter an amount")
-        // is Uniswap's neutral gray pill with muted text, not a dimmed or tinted brand fill.
+        // is Uniswap's neutral gray fill with muted text, not a dimmed or tinted brand fill.
         brand:
           "w-full bg-brand text-brand-foreground hover:bg-brand/90 active:bg-brand/80 focus-visible:ring-brand/40 disabled:!opacity-100 disabled:bg-field-bottom disabled:text-muted-foreground",
-        // Secondary CTA that pairs with `brand` (matched height/radius).
-        "brand-secondary": "w-full border border-border bg-surface-raised text-foreground hover:bg-surface-hover",
-        // Muted pill that pairs with `brand` inside desktop table action columns.
-        // Rests muted, then jumps to a solid mid-gray on row hover — a clear step
-        // (not the near-identical surface tokens) so it reads plainly "on".
-        "table-secondary":
-          "w-auto bg-muted text-foreground group-hover:bg-neutral-300 group-focus-within:bg-neutral-300 dark:group-hover:bg-neutral-700 dark:group-focus-within:bg-neutral-700 disabled:!opacity-100 disabled:!bg-muted disabled:!text-muted-foreground",
-        // Primary table pill: mobile has no row-hover state, so it renders as
-        // the Avana brand CTA immediately. Desktop rests muted, then turns
-        // brand cyan with contrasting text on row/button hover, focus, or active press.
-        "table-primary":
-          "w-auto bg-brand text-brand-foreground hover:bg-brand/90 active:bg-brand/80 focus-visible:ring-brand/40 md:bg-muted md:text-foreground md:hover:!bg-brand/90 md:hover:!text-brand-foreground md:active:!bg-brand/80 md:active:!text-brand-foreground md:group-hover:!bg-brand md:group-hover:!text-brand-foreground md:group-focus-within:!bg-brand md:group-focus-within:!text-brand-foreground disabled:!opacity-100 disabled:!bg-brand-soft disabled:!text-brand-soft-foreground md:disabled:!bg-muted md:disabled:!text-muted-foreground",
+        // Secondary CTA that pairs with `brand` (matched height and corner), in the secondary look.
+        "brand-secondary": `w-full ${SECONDARY_LOOK}`,
+        // A table row's buttons. Both names keep working; a row's main action and its others now share one look on
+        // every width, never brand cyan.
+        "table-secondary": ROW_LOOK,
+        "table-primary": ROW_LOOK,
       },
       size: {
         default: "h-9 px-3",
-        sm: "h-8 rounded-radius-sm px-2.5 text-[12px]",
-        lg: "h-10 rounded-radius-sm px-4",
+        sm: "h-7 px-2.5 text-[12px]",
+        lg: "h-10 px-4",
         icon: "h-9 w-9",
         // Full-height action-flow CTAs.
-        cta: "h-14 rounded-radius-xl px-4 text-[16px]",
-        compact: "h-12 rounded-radius-xl px-4 text-[15px]",
-        table: "h-auto gap-2 rounded-full px-3.5 py-2 text-[14px] [&_svg]:size-4",
+        cta: "h-14 px-4 text-[16px]",
+        compact: "h-12 px-4 text-[15px]",
+        table: BUTTON_CONTROL_SIZE_CLASS,
       },
     },
     defaultVariants: {

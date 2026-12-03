@@ -1,4 +1,5 @@
-export const DASHBOARD_SNAPSHOT_SURFACE_CLASS = "rounded-radius-md border-0 bg-card shadow-none"
+/** The flat card surface, on the one card corner (`rounded-radius-card`, B1). */
+export const DASHBOARD_SNAPSHOT_SURFACE_CLASS = "rounded-radius-card border-0 bg-card shadow-none"
 export const HIGHLIGHT_CARD_CLASS = `relative block shrink-0 overflow-hidden text-left ${DASHBOARD_SNAPSHOT_SURFACE_CLASS}`
 
 /**

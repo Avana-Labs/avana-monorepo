@@ -37,7 +37,7 @@ function AccountCard({
   children: ReactNode
 }) {
   return (
-    <section className="rounded-radius-lg border border-border bg-background p-4">
+    <section className="rounded-radius-card border border-border bg-background p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <h4 className="truncate text-[15px] font-medium text-foreground">{title}</h4>

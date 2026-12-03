@@ -103,7 +103,7 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
         </td>
       ))}
       <td className={cn(TABLE_CELL_PADDING_TRAILING_CLASS, "text-right", FULL_TABLE_ONLY)}>
-        <Skeleton className="ml-auto h-8 w-[88px] rounded-full" />
+        <Skeleton className="ml-auto h-7 w-[88px] rounded-radius-control" />
       </td>
     </tr>
   )

@@ -116,7 +116,7 @@ function MainColumn() {
 const classes = (element: Element | null | undefined) => (element?.className ?? "").split(/\s+/)
 
 // U1 (3 Dec 2026): /umbrella takes Portfolio 2's type scale (P25, P28) from lib/ui/type-scale: one large figure,
-// 16px section titles, 14px tabs, 12px stat labels, and rows in 13px text over 12px captions with h-8 13px buttons.
+// 16px section titles, 14px tabs, 12px stat labels, and rows in 13px text over 12px captions with h-7 13px buttons.
 describe("Umbrella's type scale", () => {
   it("makes Net Value the page's one large figure, under P25's 14px muted label", () => {
     const { container } = renderUmbrella(<MainColumn />)
@@ -166,7 +166,7 @@ describe("Umbrella's type scale", () => {
     for (const title of titles) expect(classes(title)).toEqual(expect.arrayContaining(SECTION_TITLE_CLASS.split(" ")))
   })
 
-  it("draws the positions table in 48px rows of 13px text over 12px captions, with h-8 13px row buttons", () => {
+  it("draws the positions table in 48px rows of 13px text over 12px captions, with h-7 13px row buttons", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const table = screen.getByRole("table")
     // The scale's 40px header strip with 13px labels; a longer translation may wrap inside it (M36).
@@ -186,14 +186,14 @@ describe("Umbrella's type scale", () => {
     expect(row?.querySelector('[class*="h-12 w-12"]')).toBeNull()
   })
 
-  it("puts a phone's position card on the same scale, with h-8 13px buttons across the card", () => {
+  it("puts a phone's position card on the same scale, with h-7 13px buttons across the card", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const titles = screen.getAllByText("GHO reserve")
     expect(titles).toHaveLength(2)
     for (const title of titles) expect(classes(title)).toContain("text-[13px]")
     const claims = screen.getAllByRole("button", { name: /Claim/ })
     const card = claims.find((button) => classes(button).includes("w-full"))
-    expect(classes(card)).toEqual(expect.arrayContaining(["h-8", "text-[13px]", "w-full"]))
+    expect(classes(card)).toEqual(expect.arrayContaining(["h-7", "text-[13px]", "w-full"]))
     expect(classes(card)).not.toContain("h-11")
   })
 
@@ -209,7 +209,7 @@ describe("Umbrella's type scale", () => {
     expect(screen.getByText("Cooldown ends in").className).toBe(STAT_LABEL_CLASS)
     expect(classes(screen.getByText("9d 0h"))).toContain("text-[13px]")
     expect(classes(screen.getByRole("button", { name: /Unstake/ }))).toEqual(
-      expect.arrayContaining(["h-8", "text-[13px]"]),
+      expect.arrayContaining(["h-7", "text-[13px]"]),
     )
   })
 
@@ -244,7 +244,7 @@ describe("Umbrella's type scale", () => {
     expect(classes(within(card).getByText("Supplied, not staked"))).toContain("text-[12px]")
     for (const name of [/Withdraw/, /Stake/]) {
       expect(classes(within(card).getByRole("button", { name }))).toEqual(
-        expect.arrayContaining(["h-8", "text-[13px]", "w-full"]),
+        expect.arrayContaining(["h-7", "text-[13px]", "w-full"]),
       )
     }
   })
