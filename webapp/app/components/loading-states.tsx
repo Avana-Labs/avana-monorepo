@@ -340,7 +340,7 @@ function BorrowPageSkeleton() {
             {Array.from({ length: 4 }).map((_, index) => (
               <Surface
                 key={`borrow-discovery-${index}`}
-                className="h-[172px] w-[19rem] shrink-0 p-3.5 md:h-[158px] md:w-80 md:p-4"
+                className="h-[154px] w-[19rem] shrink-0 p-3.5 md:h-[158px] md:w-80 md:p-4"
               >
                 <div className="space-y-3.5">
                   {Array.from({ length: 2 }).map((__, rowIndex) => (

@@ -20,6 +20,8 @@ type HeroMarketCardProps = {
     title: string
     value: string
     delta: string
+    /** The delta's full name, shown as its tooltip ("Fee APR (24h)"). */
+    deltaTitle?: string
     deltaClassName: string
   }>
 }
@@ -72,24 +74,25 @@ function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean 
     <MarketDetailLink
       showPendingUnderline
       href={row.href}
-      className="flex items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
+      className="flex h-14 items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
     >
       <div className="flex shrink-0 items-center">
         <TokenBubble visual={row.pool.visuals[0]} size="table" eager={eager} />
         <TokenBubble visual={row.pool.visuals[1]} size="table" className="-ml-2.5" eager={eager} />
       </div>
 
-      {/* Metrics sit BELOW the pair name (not in a right-hand column) so long
-       * market names like "Fix USDC / GOOGLc" get the full row width and no
-       * longer wrap to three lines. */}
+      {/* Two lines (C9): the pair, then one muted line "90% LTV · 4.40% APR" with the APR in its own color. The row is a
+       * fixed 56px (the 48px icons), so every card is the same height and the route skeleton can match it. */}
       <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-normal leading-tight tracking-normal text-foreground dark:text-white">
+        <div className="truncate text-[15px] font-normal leading-tight tracking-normal text-foreground dark:text-white">
           {row.title}
         </div>
-        {/* LTV and the fee APR on their own lines: side by side, "17.33% Fee APR (24h)" ran past the card. */}
-        <div className="mt-1 flex flex-col gap-0.5 font-data text-[12px] font-medium leading-tight">
-          <span className="inline-block tabular-nums text-foreground">{row.value}</span>
-          <span className={cn("truncate tabular-nums", row.deltaClassName)}>{row.delta}</span>
+        <div className="mt-1 flex min-w-0 items-center gap-1 font-data text-[12px] font-medium leading-tight text-muted-foreground">
+          <span className="shrink-0 tabular-nums">{row.value}</span>
+          <span aria-hidden="true">·</span>
+          <span className={cn("truncate tabular-nums", row.deltaClassName)} title={row.deltaTitle}>
+            {row.delta}
+          </span>
         </div>
       </div>
     </MarketDetailLink>
