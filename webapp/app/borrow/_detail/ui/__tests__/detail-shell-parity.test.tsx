@@ -6,6 +6,12 @@ import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
 import type { AssetDetail, PoolDetail } from "@/app/lib/borrow-detail"
 
 const navigation = vi.hoisted(() => ({ pathname: "/loop/markets/eth-usdt--usdt" }))
+// The pages run on the Sandbox by default; a chain network adds the contract's address chip.
+const network = vi.hoisted(() => ({ mode: "sandbox" as string | null }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  useNetworkMode: () => network.mode,
+}))
 
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
@@ -24,6 +30,8 @@ import { MarketHeroIdentity } from "@/app/loop/_detail/market-sections/MarketHer
 import { PoolHeroIdentity } from "@/app/borrow/_detail/pool-sections/PoolHero"
 import { AssetHeroIdentity } from "@/app/borrow/_detail/asset-sections/AssetHero"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
+import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
+import type { DetailProduct } from "../DetailPageFrame"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { buildHeroAreaGeometry, HeroAreaChart } from "@/app/components/charts/hero-area-chart"
 import { CHART_RANGE_OPTIONS, type ChartFeed } from "@/app/components/charts/types"
@@ -48,7 +56,10 @@ import {
   SidebarShellPanel,
 } from "@/app/borrow/_detail/sidebars/SidebarShell"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  network.mode = "sandbox"
+})
 
 // The loading shell must be the loaded page's layout box for box (QA, 2 Dec 2026). Each copy in the shell is rendered
 // here beside the part it stands in for, and their classes compared: a change to the page fails here until the shell
@@ -66,10 +77,10 @@ const loopDetail = {
   hero: {
     name: "ETH / USDT",
     chain: "Ethereum",
-    venue: "Uniswap v4",
-    feeTier: "Full range",
+    venue: "Sandbox Loop",
+    feeTier: "",
     explorerUrl: null,
-    contract,
+    contract: null,
     visuals: [visual("ETH"), visual("USDT")],
   },
   pool: null,
@@ -77,8 +88,8 @@ const loopDetail = {
 
 const lendDetail = {
   id: "gho",
-  row: { marketId: "gho", hubLabel: "Avana Ethereum Hub", asset: { symbol: "GHO" } },
-  hero: { name: "Gho Token", symbol: "GHO", chain: "Ethereum", venue: "Avana", contract, explorerUrl: null, visual: visual("GHO") },
+  row: { marketId: "gho", hubLabel: "Avana Earn", asset: { symbol: "GHO" } },
+  hero: { name: "Gho Token", symbol: "GHO", chain: "Ethereum", venue: "Avana", contract: null, explorerUrl: null, visual: visual("GHO") },
 } as unknown as LendMarketDetail
 
 const poolDetail = {
@@ -87,10 +98,10 @@ const poolDetail = {
   hero: {
     name: "WETH / USDT",
     chain: "Ethereum",
-    venue: "Uniswap v3 · 0.30%",
-    marketLabel: "Uniswap v3",
+    venue: "Uniswap v3 Blue-Chip · 0.30%",
+    marketLabel: "Uniswap v3 Blue-Chip",
     feeTier: "0.30%",
-    contract,
+    contract: null,
     explorerUrl: null,
     xUrl: null,
     visuals: [visual("WETH"), visual("USDT")],
@@ -99,12 +110,12 @@ const poolDetail = {
 
 const assetDetail = {
   id: "usdc",
-  row: { id: "usdc", contextLabel: "Uniswap v4 · Stable", spokeLabel: "Stable", spokeId: "spoke-1" },
+  row: { id: "usdc", contextLabel: "", spokeLabel: "spoke-1", spokeId: "spoke-1" },
   hero: {
     name: "USD Coin",
     symbol: "USDC",
     chain: "Ethereum",
-    contract,
+    contract: null,
     websiteUrl: null,
     xUrl: null,
     visual: visual("USDC"),
@@ -161,16 +172,36 @@ describe("detail shell identity row", () => {
 })
 
 describe("detail shell contract line", () => {
-  it.each<[boolean, ComponentProps<typeof HeroContractLine>]>([
-    [true, { chainLabel: "Ethereum", meta: ["Uniswap v4", "0.30%"], contract }],
-    [false, { venueLabel: "Avana Ethereum Hub", chainLabel: "Ethereum", contract }],
-  ])("facts=%s: the identity row and every chip of it", (facts, props) => {
+  // Each page's identity row as the Sandbox draws it (measured 3 Dec 2026), beside the shell's row for that page.
+  it.each<[DetailProduct, ComponentProps<typeof HeroContractLine>]>([
+    ["lend", { venueLabel: "Avana Earn", chainLabel: "Ethereum", contract: null }],
+    ["asset", { venueLabel: null, chainLabel: "Ethereum", contract: null }],
+    ["pool", { chainLabel: "Ethereum", meta: ["Uniswap v3 Blue-Chip", "0.30%"], contract: null }],
+    ["loop", { chainLabel: "Ethereum", meta: ["Sandbox Loop"], contract: null }],
+  ])("%s: the identity row and every chip of it", (product, props) => {
     const page = render(<HeroContractLine {...props} />).container.firstElementChild!
-    const shell = render(<HeroContractLinePlaceholder facts={facts} />).container.firstElementChild!
+    const shell = render(<HeroContractLinePlaceholder product={product} />).container.firstElementChild!
     expect(shell.className).toBe(page.className)
     expect(Array.from(shell.children).map((chip) => chip.className)).toEqual(
       Array.from(page.children).map((chip) => chip.className),
     )
+    // The network chip names the network, as the page's does.
+    expect(shell.firstElementChild!.textContent).toBe(page.firstElementChild!.textContent)
+  })
+
+  it("adds the address chip, its copy button and its explorer link on a chain network", () => {
+    network.mode = "ethereum-sepolia"
+    const page = render(<HeroContractLine venueLabel="Avana Earn" chainLabel="Ethereum" contract={contract} />).container
+      .firstElementChild!
+    const shell = render(<HeroContractLinePlaceholder product="lend" />).container.firstElementChild!
+    const address = (row: Element) => row.lastElementChild!
+    expect(address(shell).className).toBe(address(page).className)
+    expect(Array.from(address(shell).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? ""))).toEqual(
+      Array.from(address(page).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? "")),
+    )
+    // The short address is laid out in the chip's own font, so the chip is the page's width.
+    expect(address(shell).firstElementChild!.className).toBe(address(page).firstElementChild!.className)
+    expect(address(shell).firstElementChild!.textContent).toHaveLength(shortContractAddress(contract.address).length)
   })
 })
 

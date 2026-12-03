@@ -206,8 +206,6 @@ type DetailShellSpec = {
   subtitle: boolean
   /** The Borrow pool page stacks its round links under the title on phones. */
   stacked: boolean
-  /** The contract line lists facts after the network pill (Loop, Borrow pool) instead of leading with the venue. */
-  facts: boolean
   heroBottom: string
   ranges: readonly ChartRangeOption[]
   /** Loop shows its rates and quick stats between the chart and About. */
@@ -233,7 +231,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     titleRow: "wide",
     subtitle: true,
     stacked: false,
-    facts: false,
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     strip: false,
@@ -249,7 +246,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     titleRow: "tight",
     subtitle: false,
     stacked: true,
-    facts: true,
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     strip: false,
@@ -267,7 +263,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     titleRow: "tight",
     subtitle: true,
     stacked: false,
-    facts: false,
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     strip: false,
@@ -283,7 +278,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     titleRow: "tight",
     subtitle: false,
     stacked: false,
-    facts: true,
     heroBottom: "mb-8",
     ranges: DAILY_RANGES,
     strip: true,
@@ -428,7 +422,7 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                 )
               }
               subtitle={subtitle}
-              contractLine={<HeroContractLinePlaceholder facts={spec.facts} />}
+              contractLine={<HeroContractLinePlaceholder product={product} />}
               links={
                 <HeroLinks
                   xLabel="X"

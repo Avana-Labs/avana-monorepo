@@ -1,7 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { Skeleton } from "@/components/ui/skeleton"
+import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import {
   chainIconSrc,
@@ -9,6 +9,8 @@ import {
   IDENTITY_ROW_CLASS,
   useIdentityNetworkName,
 } from "@/app/components/hero-contract-line"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import type { DetailProduct } from "./DetailPageFrame"
 import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector"
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
@@ -41,16 +43,54 @@ function IdentityChipBar({ className }: { className: string }) {
   )
 }
 
+/** A short contract address as the address chip writes it (shortContractAddress): "0x1234...abcd". */
+const SHORT_ADDRESS_SHAPE = "0x0000...0000"
+
+/**
+ * The address chip before the address is known: its short address laid out but not shown (the text's own width), the
+ * copy button's box and, on a network with an explorer, the explorer link's box. A Sandbox market's simulated address
+ * has no explorer link, nor does Anvil.
+ */
+function AddressChipPlaceholder({ explorer }: { explorer: boolean }) {
+  return (
+    <span className={cn(IDENTITY_CHIP_CLASS, "pr-1")}>
+      <span className="font-data tabular-nums">
+        <SkeletonText>{SHORT_ADDRESS_SHAPE}</SkeletonText>
+      </span>
+      <span className="inline-flex size-5" />
+      {explorer ? <span className="-ml-0.5 inline-flex size-5" /> : null}
+    </span>
+  )
+}
+
+/** The networks whose contracts have a public explorer page (the address chip then ends with its link). */
+const EXPLORER_NETWORKS: ReadonlySet<string> = new Set(["ethereum-sepolia", "base-sepolia"])
+
+/**
+ * The fact chips each page's identity row lists after the network, as the pages draw them (measured at 390px on the
+ * Sandbox, 3 Dec 2026): Lend's market ("Avana Earn", 75px), a Borrow pool's venue and fee tier ("Uniswap v3 Blue-Chip",
+ * 133px, and "0.30%", 49px), a Loop's venue ("Sandbox Loop", 92px); a Borrow asset shows the network alone. Each bar is
+ * its chip's text: the chip adds 8px on each side.
+ */
+export const FACT_CHIP_BARS: Record<DetailProduct, readonly string[]> = {
+  lend: ["w-[59px]"],
+  asset: [],
+  pool: ["w-[117px]", "w-[33px]"],
+  loop: ["w-[76px]"],
+}
+
 /**
  * HeroContractLine, the identity row: the network chip (the selected mode is known before the data; the market's
- * chain icon is not, so the generic network mark stands in), the venue chips, then the address chip. Every chip and
- * the row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart under the row start where the
- * page's do.
- *
- * `facts`: Loop and Borrow pool rows show the venue and the fee tier; Lend and Borrow asset rows one Spoke or market.
+ * chain icon is not, so the generic network mark stands in), the fact chips, then on a chain network the address
+ * chip (a Sandbox market has none). Every chip and the row are one chip tall (h-6, min-h-6), as on the page, so the
+ * panel and the chart under the row start where the page's do. On a phone the row wraps chip by chip: the chips here
+ * are the pages' own widths, so the row wraps where the page's does (QA, 3 Dec 2026: the shell's wider bars and an
+ * address chip the Sandbox pages do not have wrapped its row onto a second line at 390px, and everything under it
+ * moved up 30px when the page came in).
  */
-export function HeroContractLinePlaceholder({ facts }: { facts: boolean }) {
+export function HeroContractLinePlaceholder({ product }: { product: DetailProduct }) {
   const network = useIdentityNetworkName("")
+  const mode = useNetworkMode()
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-contract-line-skeleton">
       <span className={IDENTITY_CHIP_CLASS}>
@@ -58,17 +98,10 @@ export function HeroContractLinePlaceholder({ facts }: { facts: boolean }) {
         <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className="size-3.5 rounded-full" />
         {network ? <span>{network}</span> : <Skeleton className="h-3 w-12 rounded-xs" />}
       </span>
-      {facts ? (
-        <>
-          <IdentityChipBar className="w-16" />
-          <IdentityChipBar className="w-9" />
-        </>
-      ) : (
-        <IdentityChipBar className="w-24" />
-      )}
-      <span className={cn(IDENTITY_CHIP_CLASS, "pr-1")}>
-        <Skeleton className="h-3 w-24 rounded-xs" />
-      </span>
+      {FACT_CHIP_BARS[product].map((width) => (
+        <IdentityChipBar key={width} className={width} />
+      ))}
+      {mode && mode !== "sandbox" ? <AddressChipPlaceholder explorer={EXPLORER_NETWORKS.has(mode)} /> : null}
     </div>
   )
 }
