@@ -1,10 +1,11 @@
 /**
  * The sandbox backend for this browser tab.
  *
- * Boots the in-process engine once (restoring the visitor's session from sessionStorage
- * when present, otherwise seeding a fresh $1M starter wallet), routes market reads to the
- * static snapshot, refreshes token prices from the live API, and saves session state after
- * every change. Closing the tab ends the session; the next visit starts over.
+ * Boots the in-process engine once, at the browser's first idle moment (restoring the visitor's
+ * session from sessionStorage when present, otherwise seeding a fresh $1M starter wallet), routes
+ * market reads to the static snapshot, refreshes token prices from the live API, and saves session
+ * state once changes settle (at once when the tab is hidden). Closing the tab ends the session; the
+ * next visit starts over.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,6 +20,7 @@ import type { EngineSeed, PersistedState } from "@sandbox/app/lib/sandbox-engine
 import { isSnapshotPath, resolveSnapshotQuery } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { purgeLegacyLocalSessionCaches } from "@sandbox/app/lib/safe-local-storage"
 import { registryStockPriceIds } from "@sandbox/app/lib/tokens/registry"
+import { createIdleSaver, whenIdle } from "./idle"
 
 export const SANDBOX_WALLET = "0x0000000000000000000000000000000000000a11"
 
@@ -29,6 +31,17 @@ let enginePromise: Promise<SandboxEngine> | null = null
 
 /** Upper bound on waiting for live prices before a new wallet is funded. */
 const BOOT_PRICE_WAIT_MS = 2_500
+
+/**
+ * A first visit paints and hydrates before the engine boots, at the browser's first idle moment (at most this long);
+ * the screens' first interaction waits for it.
+ */
+const BOOT_IDLE_TIMEOUT_MS = 3_000
+/** Saving the session copies every table: it waits for changes to settle, then for an idle moment. */
+const PERSIST_DEBOUNCE_MS = 2_000
+const PERSIST_IDLE_TIMEOUT_MS = 2_000
+/** The first live-price refresh after boot reprices every pool: it waits for an idle moment too. */
+const FIRST_REFRESH_IDLE_TIMEOUT_MS = 5_000
 
 /**
  * Live stock quotes as engine price rows (one per registry symbol, e.g. AAPL and AAPLc), so
@@ -105,6 +118,7 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
   if (typeof window === "undefined") return Promise.reject(new Error("The sandbox engine runs in the browser"))
   if (enginePromise) return enginePromise
   const booting = (async () => {
+    await whenIdle(BOOT_IDLE_TIMEOUT_MS)
     purgeLegacyLocalSessionCaches()
     const stored = readPersisted()
     const loadSeed = () =>
@@ -122,16 +136,18 @@ export function getSandboxEngine(): Promise<SandboxEngine> {
       beforeClaim: (fresh) => withTimeout(refreshLivePrices(fresh), BOOT_PRICE_WAIT_MS).then(() => undefined),
     })
 
-    let saveTimer: ReturnType<typeof setTimeout> | null = null
-    engine.subscribe(() => {
-      if (saveTimer) clearTimeout(saveTimer)
-      saveTimer = setTimeout(() => persist(engine, PERSIST_VERSION), 250)
+    const saver = createIdleSaver(() => persist(engine, PERSIST_VERSION), PERSIST_DEBOUNCE_MS, PERSIST_IDLE_TIMEOUT_MS)
+    engine.subscribe(() => saver.schedule())
+    saver.schedule()
+    // Hiding or leaving the tab saves at once, so a reload right after an action keeps it.
+    window.addEventListener("pagehide", () => saver.flush())
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") saver.flush()
     })
-    persist(engine, PERSIST_VERSION)
 
     // Offline or upstream down: the seeded / last-known quotes stay in place.
     const refreshPrices = () => refreshLivePrices(engine).catch(() => undefined)
-    void refreshPrices()
+    void whenIdle(FIRST_REFRESH_IDLE_TIMEOUT_MS).then(refreshPrices)
     window.setInterval(refreshPrices, PRICE_REFRESH_MS)
     if (process.env.NODE_ENV !== "production") (window as any).__avanaSandbox = engine
     return engine
