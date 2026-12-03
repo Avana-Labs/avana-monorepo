@@ -3,17 +3,19 @@
 /* eslint-disable @next/next/no-img-element */
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
-import { availableNetworkModes, type NetworkMode, type NetworkModeId } from "@/app/lib/network-mode/modes"
+import {
+  availableNetworkModes,
+  deployedChainModes,
+  SWITCH_CHAIN_MODE,
+  type NetworkMode,
+  type NetworkModeId,
+} from "@/app/lib/network-mode/modes"
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { cn } from "@/lib/utils"
 import { networkIconSrc } from "./chrome-triggers"
 
-/**
- * The switch's chain tab. Anvil until the Sepolia deploy; then "ethereum-sepolia", a one-line change. Anvil is listed
- * only in developer builds (`NEXT_PUBLIC_AVANA_HOSTED_BUILD` is set on Vercel), so a hosted build shows its first chain
- * mode, Ethereum Sepolia, in this tab instead.
- */
-export const SWITCH_CHAIN_MODE: NetworkModeId = "anvil"
+// The chain tab's mode lives in the network-mode list, shared with onboarding and the Sandbox notice (R7).
+export { SWITCH_CHAIN_MODE }
 
 /** The names the tabs show. Network names stay untranslated. */
 const SHORT_LABELS: Partial<Record<NetworkModeId, string>> = { "ethereum-sepolia": "Sepolia" }
@@ -22,14 +24,16 @@ export type NetworkSwitchTab = { id: NetworkModeId; label: string; icon: string 
 
 /**
  * The two tabs, left to right: Sandbox, then a chain mode from this build's network-mode list. The chain tab names
- * the chain mode on screen when there is one (a developer build reaches Ethereum Sepolia from the Sandbox notice),
- * so the switch always shows where the tab is; otherwise SWITCH_CHAIN_MODE, else the build's first chain mode.
+ * the chain mode on screen when there is one, so the switch always shows where the tab is. Otherwise it offers the
+ * chain mode this build deploys (SWITCH_CHAIN_MODE first: Anvil in a developer build, Ethereum Sepolia in a hosted
+ * one, which lists no Anvil); a build that deploys none falls back to SWITCH_CHAIN_MODE, else its first chain mode.
  */
 export function networkSwitchTabs(current: string | null = null): NetworkSwitchTab[] {
   const modes = availableNetworkModes()
   const sandbox = modes.find((mode) => mode.kind === "sandbox")
   const chain =
     modes.find((mode) => mode.kind === "chain" && mode.id === current) ??
+    deployedChainModes()[0] ??
     modes.find((mode) => mode.id === SWITCH_CHAIN_MODE) ??
     modes.find((mode) => mode.kind === "chain")
   return [sandbox, chain]

@@ -2292,6 +2292,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "无法发送测试资金。",
   "This network has no faucet yet.": "此网络暂无水龙头。",
   "Try the real testnet on Ethereum Sepolia": "在 Ethereum Sepolia 上体验真实测试网",
+  "Try the real testnet on {network}": "在 {network} 上体验真实测试网",
   "Your wallet's setup did not finish. Retry to run it again.": "钱包设置未完成。请重试以重新运行。",
   "1 account": "1 个账户",
   "1 loop": "1 个 Loop",

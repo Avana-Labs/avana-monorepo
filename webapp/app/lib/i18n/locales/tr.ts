@@ -2280,6 +2280,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "Test fonları gönderilemedi.",
   "This network has no faucet yet.": "Bu ağda henüz faucet yok.",
   "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia'da gerçek testnet'i dene",
+  "Try the real testnet on {network}": "{network} üzerinde gerçek testnet'i dene",
   "Your wallet's setup did not finish. Retry to run it again.": "Cüzdan kurulumunuz tamamlanmadı. Yeniden çalıştırmak için tekrar deneyin.",
   "1 account": "1 hesap",
   "1 loop": "1 Loop",

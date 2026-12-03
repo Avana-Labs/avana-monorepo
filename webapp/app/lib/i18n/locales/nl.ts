@@ -2287,6 +2287,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "Testfondsen konden niet worden verstuurd.",
   "This network has no faucet yet.": "Dit netwerk heeft nog geen faucet.",
   "Try the real testnet on Ethereum Sepolia": "Probeer het echte testnet op Ethereum Sepolia",
+  "Try the real testnet on {network}": "Probeer het echte testnet op {network}",
   "Your wallet's setup did not finish. Retry to run it again.": "De installatie van je wallet is niet voltooid. Probeer het opnieuw om hem opnieuw uit te voeren.",
   "1 account": "1 rekening",
   "1 loop": "1 Loop",

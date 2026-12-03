@@ -2248,6 +2248,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "تعذّر إرسال الأموال التجريبية.",
   "This network has no faucet yet.": "لا يوجد صنبور على هذه الشبكة بعد.",
   "Try the real testnet on Ethereum Sepolia": "جرّب الشبكة التجريبية الحقيقية على Ethereum Sepolia",
+  "Try the real testnet on {network}": "جرّب الشبكة التجريبية الحقيقية على {network}",
   "Your wallet's setup did not finish. Retry to run it again.": "لم يكتمل إعداد محفظتك. أعد المحاولة لتشغيله من جديد.",
   "1 account": "حساب واحد",
   "1 loop": "Loop واحد",

@@ -1,6 +1,7 @@
 import {
   availableNetworkModes,
   DEFAULT_NETWORK_MODE,
+  deployedChainModes,
   LAST_CHAIN_MODE_STORAGE_KEY,
   NETWORK_MODE_COOKIE,
   NETWORK_MODE_STORAGE_KEY,
@@ -11,14 +12,16 @@ import {
  * server renders match the tab. A tab whose server render used another tab's mode (a new tab
  * opened while another tab is in Sandbox, or a page restored from the back-forward cache after a
  * switch) reloads once into its own mode. A new tab starts on the chain mode an onboarded wallet
- * last used in this browser (localStorage), else on the default, Sandbox. The page's mode is read
- * from `<html data-network-mode>` when needed, since an in-place switch changes it.
+ * last used in this browser (localStorage) when this build deploys it, else on the default, Sandbox:
+ * a remembered mode without a deployment here would open on empty states (R7). The page's mode is
+ * read from `<html data-network-mode>` when needed, since an in-place switch changes it.
  */
 export function networkModeBootstrapScript(): string {
   const allowed = JSON.stringify(availableNetworkModes().map((mode) => mode.id))
+  const deployed = JSON.stringify(deployedChainModes().map((mode) => mode.id))
   return `(function(){try{var K=${JSON.stringify(NETWORK_MODE_STORAGE_KEY)},C=${JSON.stringify(
     NETWORK_MODE_COOKIE,
   )},D=${JSON.stringify(DEFAULT_NETWORK_MODE)},L=${JSON.stringify(
     LAST_CHAIN_MODE_STORAGE_KEY,
-  )},A=${allowed},R=K+".reload";var root=document.documentElement;function rendered(){return root.getAttribute("data-network-mode")}function first(){var l=null;try{l=localStorage.getItem(L)}catch(e){}return l&&l!=="sandbox"&&A.indexOf(l)>=0?l:D}function sync(){var s=sessionStorage.getItem(K);if(A.indexOf(s)<0){s=first();sessionStorage.setItem(K,s)}document.cookie=C+"="+s+"; path=/; SameSite=Lax";return s}var s=sync(),r=rendered();if(r&&r!==s){if(sessionStorage.getItem(R)!==s){sessionStorage.setItem(R,s);location.replace(location.href);return}}else{sessionStorage.removeItem(R)}addEventListener("pageshow",function(e){if(e.persisted&&sync()!==rendered())location.reload()});addEventListener("focus",sync);document.addEventListener("visibilitychange",function(){if(!document.hidden)sync()})}catch(e){}})();`
+  )},A=${allowed},P=${deployed},R=K+".reload";var root=document.documentElement;function rendered(){return root.getAttribute("data-network-mode")}function first(){var l=null;try{l=localStorage.getItem(L)}catch(e){}return l&&P.indexOf(l)>=0?l:D}function sync(){var s=sessionStorage.getItem(K);if(A.indexOf(s)<0){s=first();sessionStorage.setItem(K,s)}document.cookie=C+"="+s+"; path=/; SameSite=Lax";return s}var s=sync(),r=rendered();if(r&&r!==s){if(sessionStorage.getItem(R)!==s){sessionStorage.setItem(R,s);location.replace(location.href);return}}else{sessionStorage.removeItem(R)}addEventListener("pageshow",function(e){if(e.persisted&&sync()!==rendered())location.reload()});addEventListener("focus",sync);document.addEventListener("visibilitychange",function(){if(!document.hidden)sync()})}catch(e){}})();`
 }

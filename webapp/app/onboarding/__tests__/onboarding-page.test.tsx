@@ -30,9 +30,9 @@ vi.mock("@/app/lib/network-mode/client", () => ({
   useNetworkSwitch: () => state.switching,
   networkSwitchState: () => state.switching,
 }))
+// The deployed chain mode the page switches to (R7: Anvil in this build, never an undeployed Ethereum Sepolia).
 vi.mock("@/app/lib/network-mode/try-testnet", () => ({
-  TESTNET_INVITE_MODE: "ethereum-sepolia",
-  isTestnetInviteAvailable: () => state.available,
+  testnetInviteMode: () => (state.available ? "anvil" : null),
 }))
 vi.mock("@/app/lib/network-mode/use-switch-network-mode", () => ({
   useSwitchNetworkMode: () => ({ switchTo, retry: vi.fn() }),
@@ -70,10 +70,10 @@ afterEach(() => {
 })
 
 describe("/onboarding opened in Sandbox", () => {
-  it("switches the tab to Ethereum Sepolia in place, and shows no welcome under Sandbox", () => {
+  it("switches the tab in place to the chain mode this build deploys, and shows no welcome under Sandbox", () => {
     const view = render(<OnboardingPageClient />)
     expect(switchTo).toHaveBeenCalledTimes(1)
-    expect(switchTo).toHaveBeenCalledWith("ethereum-sepolia")
+    expect(switchTo).toHaveBeenCalledWith("anvil")
     expect(screen.getByTestId("testnet-welcome-skeleton")).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Welcome to the testnet" })).toBeNull()
     expect(screen.queryByTestId("guest-onboarding")).toBeNull()
@@ -84,7 +84,7 @@ describe("/onboarding opened in Sandbox", () => {
     expect(router.replace).not.toHaveBeenCalled()
   })
 
-  it("goes home when this build has no Ethereum Sepolia", () => {
+  it("goes home when this build deploys no chain mode", () => {
     state.available = false
     render(<OnboardingPageClient />)
     expect(switchTo).not.toHaveBeenCalled()

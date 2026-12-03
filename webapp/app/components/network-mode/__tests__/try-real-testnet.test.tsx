@@ -33,6 +33,8 @@ function Chrome({ mode }: { mode: NetworkModeId }) {
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_AVANA_SANDBOX_MODE", "1")
   vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+  // A build deployed on Ethereum Sepolia; the R7 cases below change it.
+  vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
   sessionStorage.clear()
   localStorage.clear()
   document.cookie = "avana_network_mode=; max-age=0; path=/"
@@ -79,6 +81,21 @@ describe("Sandbox notice: try the real testnet", () => {
     view.rerender(<Chrome mode="ethereum-sepolia" />)
     act(() => finishNetworkSwitch())
     expect(getStarted).not.toHaveBeenCalled()
+  })
+
+  // R7: the notice never sends a tab to a chain mode this build does not deploy.
+  it("offers and opens Anvil in a build deployed on the local chain, never an undeployed Ethereum Sepolia", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
+    render(<Chrome mode="sandbox" />)
+    fireEvent.click(screen.getByRole("button", { name: /Try the real testnet on Anvil/ }))
+    expect(networkSwitchState()).toMatchObject({ target: "anvil", from: "sandbox" })
+  })
+
+  it("is not offered when the build deploys no chain mode", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
+    render(<Chrome mode="sandbox" />)
+    expect(screen.getByTestId("network-notice")).toBeInTheDocument()
+    expect(screen.queryByTestId("network-notice-try-testnet")).toBeNull()
   })
 
   it("is not offered on a chain network", () => {

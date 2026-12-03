@@ -2,10 +2,38 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   availableNetworkModes,
   DEFAULT_NETWORK_MODE,
+  defaultChainMode,
+  deployedChainModes,
   isNetworkModeDeployed,
   networkSwitchDestination,
   parseNetworkMode,
+  SWITCH_CHAIN_MODE,
 } from "../modes"
+
+// R7: /onboarding switched a Sandbox tab to Ethereum Sepolia in a build without it; its market pages then 404'd.
+describe("the chain mode a flow switches to on its own", () => {
+  it("is Anvil in a developer build on the local chain, never the listed but undeployed Ethereum Sepolia", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
+    expect(SWITCH_CHAIN_MODE).toBe("anvil")
+    expect(deployedChainModes().map((mode) => mode.id)).toEqual(["anvil"])
+    expect(defaultChainMode()).toBe("anvil")
+  })
+
+  it("is Ethereum Sepolia where that is the deployment, in a developer or a hosted build", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+    expect(defaultChainMode()).toBe("ethereum-sepolia")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
+    expect(defaultChainMode()).toBe("ethereum-sepolia")
+  })
+
+  it("is none when the build deploys no listed chain mode", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
+    expect(deployedChainModes()).toEqual([])
+    expect(defaultChainMode()).toBeNull()
+  })
+})
 
 afterEach(() => {
   vi.unstubAllEnvs()

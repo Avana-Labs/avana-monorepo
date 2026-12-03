@@ -2243,6 +2243,7 @@ const dict: TranslationDictionary = {
   "Test funds could not be sent.": "테스트 자금을 보내지 못했습니다.",
   "This network has no faucet yet.": "이 네트워크에는 아직 파우셋이 없습니다.",
   "Try the real testnet on Ethereum Sepolia": "Ethereum Sepolia에서 실제 테스트넷 사용해 보기",
+  "Try the real testnet on {network}": "{network}에서 실제 테스트넷 사용해 보기",
   "Your wallet's setup did not finish. Retry to run it again.": "지갑 설정이 완료되지 않았습니다. 다시 시도하면 처음부터 다시 실행됩니다.",
   "1 account": "계정 1개",
   "1 loop": "Loop 1개",

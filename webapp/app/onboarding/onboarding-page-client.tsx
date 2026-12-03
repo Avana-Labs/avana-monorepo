@@ -7,7 +7,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { networkSwitchState, useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
-import { isTestnetInviteAvailable, TESTNET_INVITE_MODE } from "@/app/lib/network-mode/try-testnet"
+import { testnetInviteMode } from "@/app/lib/network-mode/try-testnet"
 import { useSwitchNetworkMode } from "@/app/lib/network-mode/use-switch-network-mode"
 import { GuestOnboardingFlow } from "@/app/components/onboarding/guest-onboarding-flow"
 import {
@@ -23,10 +23,11 @@ const OnboardingPageConnected = dynamic(
 )
 
 /**
- * /onboarding is the real testnet's page. Opened in Sandbox, it switches this tab to Ethereum Sepolia in place, with
- * the switch the Sandbox notice's "Try the real testnet" makes; the page mounts again on that network and shows the
- * welcome there, so it never shows under the Sandbox header. Where the switch cannot happen (a build without Ethereum
- * Sepolia, or a visitor who went back to Sandbox), it sends the visitor home.
+ * /onboarding is the real testnet's page. Opened in Sandbox, it switches this tab in place to the chain mode this
+ * build deploys (`testnetInviteMode`: Anvil until the Sepolia deploy), with the switch the Sandbox notice's "Try the
+ * real testnet" makes; the page mounts again on that network and shows the welcome there, so it never shows under the
+ * Sandbox header. Where the switch cannot happen (a build that deploys no chain mode, or a visitor who went back to
+ * Sandbox), it sends the visitor home. It never picks a mode without a deployment, whose market pages 404 (R7).
  *
  * It switches without opening the wallet's connect (as the notice's link does): the welcome's own button connects.
  */
@@ -42,9 +43,10 @@ function SwitchToTestnet() {
     const switching = networkSwitchState()
     // On its way to a chain: this page mounts again on that network when the switch lands.
     if (switching && switching.target !== "sandbox") return
-    if (!switching && !asked.current && isTestnetInviteAvailable()) {
+    const target = testnetInviteMode()
+    if (!switching && !asked.current && target) {
       asked.current = true
-      switchTo(TESTNET_INVITE_MODE)
+      switchTo(target)
       return
     }
     router.replace("/")
