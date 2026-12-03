@@ -684,7 +684,7 @@ function HomeSwapAssetField({
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
           <span className="sr-only">{`${label} asset: `}</span>
           {/* Fixed-geometry pill: a size-7 token icon fits inside the stable box so
-              it never resizes between "Select token" and a picked asset. Mirrors the
+              it never resizes between "Select asset" and a picked asset. Mirrors the
               shared ActionAmountCard pill (ASSET_PILL_CLASS) so the box is identical
               across the homepage, action pages, and detail pages. */}
           <span className="inline-flex min-w-0 items-center gap-2">
@@ -694,7 +694,8 @@ function HomeSwapAssetField({
                 <span className="truncate">{asset.symbol}</span>
               </>
             ) : (
-              <span>{t("Select token")}</span>
+              // The empty pill reads as /swap's does ("Select asset"); the button under it keeps "Select token".
+              <span>{t("Select asset")}</span>
             )}
           </span>
           <span aria-hidden className="shrink-0 text-muted-foreground">
