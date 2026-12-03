@@ -39,6 +39,14 @@ const identity = (content: PageContent | null, fallback: { name: string; symbol:
   ...(content?.resources ? { resources: content.resources } : {}),
 });
 
+/** The asset's price as the pages read it: unavailable, at its first failure time, while its oracle read keeps failing. */
+function servedPrice(asset: HubAssetRow & { readonly priceStaleSince?: number }, price: string) {
+  if (asset.priceStaleSince != null) {
+    return { assetPriceUsd: 0, priceUpdatedAt: asset.priceStaleSince, priceUnavailable: true as const };
+  }
+  return { assetPriceUsd: Number(BigInt(price)) / 1e8, priceUpdatedAt: asset.timestamp * 1000 };
+}
+
 /** Lend list row and Lend page header: one Hub asset. */
 export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent | null, symbol: string, hubLabel?: string): MarketSnapshotRow {
   const price = asset.priceUsd8;
@@ -49,8 +57,9 @@ export function lendSnapshot(asset: WithSlug<HubAssetRow>, content: PageContent 
     chainId: asset.chainId,
     ...identity(content, { name: symbol, symbol }),
     hubId: asset.hub,
-    assetPriceUsd: Number(BigInt(price)) / 1e8,
-    priceUpdatedAt: asset.timestamp * 1000,
+    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's
+    // price as unavailable (F-052: partial pricing, Josue's call).
+    ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
     suppliedUsd,
@@ -90,8 +99,9 @@ export function assetSnapshot(
     hubId: asset.hub,
     hubAssetKey: hubAssetKey(asset),
     hubLiquidityUsd: usd(asset.liquidity, asset.decimals, price),
-    assetPriceUsd: Number(BigInt(price)) / 1e8,
-    priceUpdatedAt: asset.timestamp * 1000,
+    // A price whose oracle read keeps failing is the last good one, kept for the totals; the pages read the asset's
+    // price as unavailable (F-052: partial pricing, Josue's call).
+    ...servedPrice(asset, price),
     ...(hubLabel ? { hubLabel } : {}),
     reserveFactorPct: bpsToPct(asset.liquidityFeeBps),
     suppliedUsd,

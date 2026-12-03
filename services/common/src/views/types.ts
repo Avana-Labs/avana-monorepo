@@ -76,6 +76,8 @@ export interface HubAssetRow {
   readonly decimals: number;
   /** The Lend Spoke's oracle price of the asset, USD with 8 decimals: the one price every page uses. */
   readonly priceUsd8: DecimalString;
+  /** The price read failed in this sample (the oracle reverted): `priceUsd8` is 0 and the writer keeps the last price. */
+  readonly priceFailed?: boolean;
   readonly added: DecimalString;
   readonly addedShares: DecimalString;
   readonly drawn: DecimalString;
@@ -137,6 +139,8 @@ export interface SpokeReserveRow {
   readonly decimals: number;
   /** The CDP Spoke's served debt price (the asset's Chainlink feed, or the fixed GHO source); shown as debt-price status only. */
   readonly debtPrice: DecimalString;
+  /** The price read failed in this sample (the oracle reverted): `debtPrice` is 0 and the writer keeps the last price. */
+  readonly priceFailed?: boolean;
   readonly fixedPrice: boolean;
   readonly paused: boolean;
   readonly frozen: boolean;

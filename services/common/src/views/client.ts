@@ -37,7 +37,7 @@ export async function all(client: ViewClient, calls: readonly ContractCall[]): P
   });
 }
 
-/** Runs calls that may revert (a Lens view that refuses an asset); a failure is null. */
+/** Runs calls that may revert (an oracle whose feed answers 0); a failure is null, and the other calls still answer. */
 export async function some(client: ViewClient, calls: readonly ContractCall[]): Promise<unknown[]> {
   if (calls.length === 0) return [];
   return (await client.multicall(calls)).map((r) => (r.status === "success" ? r.result : null));

@@ -110,6 +110,8 @@ export interface MarketSnapshotRow {
   readonly lpPriceUsd?: number;
   readonly assetPriceUsd?: number;
   readonly priceUpdatedAt?: number;
+  /** The asset's oracle price read keeps failing: `assetPriceUsd` is 0 and the pages show "Price unavailable". */
+  readonly priceUnavailable?: boolean;
   readonly liquidationThresholdPct?: number;
 }
 

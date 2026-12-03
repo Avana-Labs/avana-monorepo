@@ -96,6 +96,8 @@ export default defineSchema({
     underlying: address,
     decimals: v.number(),
     priceUsd8: dec,
+    // When the oracle's price read has been failing: `priceUsd8` is the last good price, stale since this time (ms).
+    priceStaleSince: v.optional(v.number()),
     added: dec,
     addedShares: dec,
     drawn: dec,
@@ -156,6 +158,8 @@ export default defineSchema({
     asset: address,
     decimals: v.number(),
     debtPrice: dec,
+    // When the oracle's price read has been failing: `debtPrice` is the last good price, stale since this time (ms).
+    priceStaleSince: v.optional(v.number()),
     fixedPrice: v.boolean(),
     paused: v.boolean(),
     frozen: v.boolean(),
