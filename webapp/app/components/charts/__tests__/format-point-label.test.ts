@@ -1,12 +1,15 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { formatChartPointLabel } from "../format"
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
 describe("formatChartPointLabel", () => {
   const originalTz = process.env.TZ
+  let formatChartPointLabel: (value: string, range?: string) => string
   // A zone west of UTC, where a UTC day key rendered in local time falls on the previous day.
-  // Pinned so the test also guards CI, which runs in UTC and would pass either way.
-  beforeAll(() => {
+  // Pinned so the test also guards CI, which runs in UTC and would pass either way. The module builds its formatters
+  // when it loads, so it is imported only after the zone is set.
+  beforeAll(async () => {
     process.env.TZ = "America/New_York"
+    vi.resetModules()
+    ;({ formatChartPointLabel } = await import("../format"))
   })
   afterAll(() => {
     if (originalTz === undefined) delete process.env.TZ
@@ -22,10 +25,6 @@ describe("formatChartPointLabel", () => {
   })
 
   it("keeps timestamps on the viewer's local clock", () => {
-    // Node may cache the zone before beforeAll sets TZ, so expect the hour this process's local clock gives.
-    const at = new Date("2026-09-21T16:00:00Z")
-    const hour = at.getHours() % 12 || 12
-    const half = at.getHours() < 12 ? "AM" : "PM"
-    expect(formatChartPointLabel("2026-09-21T16:00:00Z")).toMatch(new RegExp(`^${hour}:00\\s${half}$`))
+    expect(formatChartPointLabel("2026-09-21T16:00:00Z")).toMatch(/^12:00\sPM$/)
   })
 })
