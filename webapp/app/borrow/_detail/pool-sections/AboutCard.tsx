@@ -140,7 +140,10 @@ function explorerName(href: string): string | null {
   return null
 }
 
-/** The chain's icon: from the explorer host, else the network mode, else the generic network mark. */
+/**
+ * The chain's icon: from the explorer host, else the network mode, else the generic network mark. Oracle
+ * Configuration's address chips use it too (`aboutChipIconSrc`).
+ */
 function chainIconSrc(explorerHref: string | null, mode: string | null, address?: string | null): string {
   const host = hostOf(explorerHref)
   if (/(^|\.)solscan\.io$/.test(host) || (address && !isEvmAddress(address) && isBase58Address(address))) {
@@ -196,11 +199,13 @@ function hasAboutLinks(token: AboutStat | undefined, others: readonly AboutStat[
   )
 }
 
+export { chainIconSrc as aboutChipIconSrc }
+
 /**
  * One address chip: a leading chain icon (the token) or a short name ("Vault"), the short address and a copy icon,
- * then an explorer arrow when the row has an explorer link.
+ * then an explorer arrow when the row has an explorer link. Oracle Configuration's addresses use it too.
  */
-function AddressChip({
+export function AddressChip({
   address,
   label,
   iconSrc,

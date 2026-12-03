@@ -111,7 +111,7 @@ export function LendMarketDetailClient({ detail }: Props) {
       <LendHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
-        afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} />}
+        afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} chain={detail.hero.chain} />}
         beforeGovernance={
           <DeferredDetailContent>
             <InterestRateModelCard

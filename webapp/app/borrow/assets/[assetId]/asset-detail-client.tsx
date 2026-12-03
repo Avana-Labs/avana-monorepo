@@ -96,7 +96,7 @@ export function AssetDetailClient({ detail }: Props) {
       <AssetHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
-        afterParameters={<DetailOracle scope="asset" slug={detail.id} symbol={detail.hero.symbol} priceUsd={null} />}
+        afterParameters={<DetailOracle scope="asset" slug={detail.id} symbol={detail.hero.symbol} priceUsd={null} chain={detail.hero.chain} />}
         beforeGovernance={
           <DeferredDetailContent>
             <AssetInterestRateModel detail={detail} />

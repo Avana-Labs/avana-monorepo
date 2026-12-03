@@ -153,7 +153,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
       {authedWallet && !sandbox ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
 
       <AboutNewsSection
-        afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} />}
+        afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} chain={detail.hero.chain} />}
         about={about}
         aboutLinks={{ xUrl: detail.hero.xUrl }}
         aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}

@@ -1,9 +1,12 @@
 import type { OracleConfiguration, OracleFeed } from "@/app/components/detail-page/oracle-configuration"
+import { chainExplorerBase } from "@/app/lib/activity/receipt-links"
 
 /**
  * Sandbox: a market's oracle as the contracts would serve it (LPOracle over Aave V4's oracle for LP
  * collateral, Aave V4's oracle for an asset) at the price the Sandbox shows. Deterministic per slug;
- * the latest update follows the clock.
+ * the latest update follows the clock. The feeds are the mainnet Chainlink feeds the repo records (below), with the
+ * mainnet explorer's links; a token without a recorded feed shows its pair only. No oracle contract is named: the
+ * Sandbox's contract rows are synthetic, so it shows none rather than an invented address.
  */
 
 function hash(text: string): number {
@@ -25,20 +28,118 @@ function sequence(seed: number) {
   }
 }
 
-function hex(seed: number, length: number): string {
-  const next = sequence(seed)
-  let out = ""
-  while (out.length < length) out += Math.floor(next() * 16).toString(16)
-  return out
-}
-
 const STABLES = new Set(["USDC", "USDT", "DAI", "GHO", "USDG", "FRXUSD", "RLUSD", "EURC", "CRVUSD", "USDE", "PYUSD", "LUSD"])
 
-/** The feed Aave's oracle reads for a token (GHO is priced at a fixed $1). */
+/** A mainnet Chainlink USD feed: its proxy address and what the repo records of it; null where it records nothing. */
+export type MainnetFeed = {
+  pair: string
+  address: string
+  heartbeatSeconds: number | null
+  deviationBps: number | null
+  decimals: number | null
+}
+
+/**
+ * The mainnet Chainlink feeds the repo records, by the token they price. Addresses and heartbeats are the feeds of
+ * contracts/test/fork/ChainlinkFeeds.fork.t.sol (TEST-117, which asserts 8 decimals for each) and Base's USDT / USD
+ * from contracts/test/fork/ListedPoolPrices.fork.t.sol; deviation thresholds are the ones ListedPoolPrices names
+ * (0.5% ETH / USD, 0.25% USDC / USD and USDT / USD on Ethereum; 0.15% ETH / USD, 0.3% USDT / USD on Base). A value
+ * neither file gives is null. WETH reads the ETH / USD feed. sandbox-mode/__tests__/oracle.test.ts checks every
+ * address and heartbeat against those files.
+ */
+export const MAINNET_FEEDS: Readonly<Record<"ethereum" | "base", Readonly<Record<string, MainnetFeed>>>> = {
+  ethereum: {
+    USDC: {
+      pair: "USDC / USD",
+      address: "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+      heartbeatSeconds: 86_400,
+      deviationBps: 25,
+      decimals: 8,
+    },
+    USDT: {
+      pair: "USDT / USD",
+      address: "0x3E7d1eAB13ad0104d2750B8863b489D65364e32D",
+      heartbeatSeconds: 86_400,
+      deviationBps: 25,
+      decimals: 8,
+    },
+    DAI: {
+      pair: "DAI / USD",
+      address: "0xAed0c38402a5d19df6E4c03F4E2DceD6e29c1ee9",
+      heartbeatSeconds: 3_600,
+      deviationBps: null,
+      decimals: 8,
+    },
+    ETH: {
+      pair: "ETH / USD",
+      address: "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+      heartbeatSeconds: 3_600,
+      deviationBps: 50,
+      decimals: 8,
+    },
+  },
+  base: {
+    USDC: {
+      pair: "USDC / USD",
+      address: "0x7e860098F58bBFC8648a4311b374B1D669a2bc6B",
+      heartbeatSeconds: 86_400,
+      deviationBps: null,
+      decimals: 8,
+    },
+    USDT: {
+      pair: "USDT / USD",
+      address: "0xf19d560eB8d2ADf07BD6D13ed03e1D11215721F9",
+      heartbeatSeconds: null,
+      deviationBps: 30,
+      decimals: null,
+    },
+    ETH: {
+      pair: "ETH / USD",
+      address: "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+      heartbeatSeconds: 1_200,
+      deviationBps: 15,
+      decimals: 8,
+    },
+  },
+}
+
+/** The mainnet a Sandbox market mirrors, from its chain label: Ethereum (also when none is given) or Base. */
+function mainnetOf(chain: string | null | undefined): { key: "ethereum" | "base"; chainId: number } | null {
+  const label = chain?.trim().toLowerCase() ?? ""
+  if (label === "" || label === "ethereum") return { key: "ethereum", chainId: 1 }
+  if (label === "base") return { key: "base", chainId: 8453 }
+  return null
+}
+
+/** The feed Aave's oracle reads for a token (GHO is priced at a fixed $1): its pair and provider only. */
 export function feedFor(symbol: string): OracleFeed {
   return symbol.toUpperCase() === "GHO"
-    ? { pair: "GHO / USD", provider: "Fixed $1 price" }
-    : { pair: `${symbol} / USD`, provider: "Chainlink" }
+    ? { pair: "GHO / USD", provider: "Fixed $1 price", token: symbol }
+    : { pair: `${symbol} / USD`, provider: "Chainlink", token: symbol }
+}
+
+/**
+ * The feed a Sandbox market's token mirrors on its mainnet: the recorded Chainlink feed with its explorer link, or the
+ * pair alone when the repo records none for the token on that chain.
+ */
+export function mainnetFeedFor(symbol: string, chain?: string | null): OracleFeed {
+  const plain = feedFor(symbol)
+  const upper = symbol.toUpperCase()
+  if (upper === "GHO") return plain
+  const mainnet = mainnetOf(chain)
+  const feed = mainnet ? MAINNET_FEEDS[mainnet.key][upper === "WETH" ? "ETH" : upper] : undefined
+  if (!mainnet || !feed) return plain
+  const explorer = chainExplorerBase(mainnet.chainId, undefined)
+  return {
+    ...plain,
+    pair: feed.pair,
+    address: feed.address,
+    href: explorer ? `${explorer}/address/${feed.address}` : null,
+    heartbeatSeconds: feed.heartbeatSeconds,
+    deviationBps: feed.deviationBps,
+    decimals: feed.decimals,
+    updatedAt: null,
+  }
 }
 
 export function sandboxOracleConfiguration({
@@ -49,6 +150,7 @@ export function sandboxOracleConfiguration({
   unitLabel,
   lp = false,
   nowSeconds,
+  chain,
 }: {
   slug: string
   symbol: string
@@ -60,6 +162,8 @@ export function sandboxOracleConfiguration({
   unitLabel?: string
   lp?: boolean
   nowSeconds: number
+  /** The market's chain label ("Ethereum", "Base"): the mainnet whose feeds it mirrors. */
+  chain?: string | null
 }): OracleConfiguration {
   const seed = hash(`${slug}:${symbol}`)
   const next = sequence(seed)
@@ -68,14 +172,16 @@ export function sandboxOracleConfiguration({
   const updatedAt = nowSeconds - (15 + Math.floor(next() * 105))
   // The spot price sits a fraction of a percent from the oracle's (stables closer).
   const marketPriceUsd = priceUsd * (1 + (next() - 0.5) * (stable ? 0.0008 : 0.004))
-  const address = `0x${hex(seed, 40)}`
   return {
     kind: lp ? "lp" : "asset",
     symbol: unitLabel ?? symbol,
     oraclePriceUsd: priceUsd,
     oracleUpdatedAt: updatedAt,
     marketPriceUsd,
-    oracleContract: { address },
-    feeds: lp && pairSymbol ? [feedFor(symbol), feedFor(pairSymbol)] : [feedFor(symbol)],
+    oracleContract: null,
+    feeds:
+      lp && pairSymbol
+        ? [mainnetFeedFor(symbol, chain), mainnetFeedFor(pairSymbol, chain)]
+        : [mainnetFeedFor(symbol, chain)],
   }
 }
