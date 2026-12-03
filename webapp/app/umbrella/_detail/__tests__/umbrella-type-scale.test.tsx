@@ -6,6 +6,7 @@ import { UmbrellaContext, type UmbrellaEntry, type UmbrellaSession } from "@/app
 import {
   HERO_FIGURE_CLASS,
   HERO_LABEL_CLASS,
+  PAGE_TITLE_CLASS,
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
   STAT_LABEL_CLASS,
@@ -125,11 +126,14 @@ describe("Umbrella's type scale", () => {
     expect(classes(screen.getByText("Net Value").parentElement)).toEqual(
       expect.arrayContaining(HERO_LABEL_CLASS.split(" ")),
     )
-    // Nothing else on the page is drawn at the large size (26px, 30px from md since P29), and no other figure keeps
-    // the old 18-24px sizes or P25's 34/40px.
+    // Nothing else on the page is drawn at the large size (26px, 30px from md since P29), and no figure keeps the old
+    // 18-24px sizes or P25's 34/40px: only the page's title (DS1) is 22/24px.
     expect(container.querySelectorAll('[class*="text-[26px]"]')).toHaveLength(1)
     expect(container.querySelectorAll('[class*="md:text-[30px]"]')).toHaveLength(1)
-    for (const size of ["text-[18px]", "text-[22px]", "text-[24px]", "text-[34px]", "text-[40px]"]) {
+    for (const size of ["text-[22px]", "md:text-[24px]"]) {
+      expect([...container.querySelectorAll(`[class*="${size}"]`)].map((element) => element.tagName)).toEqual(["H1"])
+    }
+    for (const size of ["text-[18px]", "text-[34px]", "text-[40px]"]) {
       expect(container.querySelectorAll(`[class*="${size}"]`)).toHaveLength(0)
     }
   })
@@ -152,11 +156,15 @@ describe("Umbrella's type scale", () => {
     for (const bar of stats) expect(classes(bar)).toContain("h-5")
   })
 
-  it("titles every section at 16px medium", () => {
+  // DS1: the page's title is "Umbrella" at Rewards' title size, with no "How it works" beside it (Learn covers it).
+  it("titles the page at the page-title size and every section at 16px medium", () => {
     renderUmbrella(<MainColumn />)
+    const pageTitle = screen.getByRole("heading", { level: 1 })
+    expect(pageTitle.textContent).toBe("Umbrella")
+    expect(classes(pageTitle)).toEqual(expect.arrayContaining(PAGE_TITLE_CLASS.split(" ")))
+    expect(screen.queryByRole("button", { name: /How it works/ })).not.toBeInTheDocument()
     const titles = screen.getAllByRole("heading", { level: 2 })
     expect(titles.map((title) => title.textContent)).toEqual([
-      "Your Umbrella",
       "Umbrella positions",
       "Umbrella Cooldown",
       "Umbrella Overview",
@@ -166,23 +174,24 @@ describe("Umbrella's type scale", () => {
     for (const title of titles) expect(classes(title)).toEqual(expect.arrayContaining(SECTION_TITLE_CLASS.split(" ")))
   })
 
-  it("draws the positions table in 48px rows of 13px text over 12px captions, with h-7 13px row buttons", () => {
+  // DS1: every table at the Loop table's size.
+  it("draws the positions table in 66px rows of 15px text over 13px captions, with h-7 13px row buttons", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const table = screen.getByRole("table")
-    // The scale's 40px header strip with 13px labels; a longer translation may wrap inside it (M36).
+    // The shared 44px header strip with 14px labels; a longer translation may wrap inside it (M36).
     const headerRow = classes(table.querySelector("thead tr"))
     expect(headerRow).toEqual(
       expect.arrayContaining(TABLE_HEADER_ROW_CLASS.split(" ").filter((name) => name !== "[&>th]:whitespace-nowrap")),
     )
     const row = table.querySelector("tbody tr")
-    expect(classes(row)).toContain("h-12")
+    expect(classes(row)).toContain("h-[66px]")
     const name = within(table).getByText("GHO reserve")
-    expect(classes(name)).toContain("text-[13px]")
-    expect(classes(within(table).getByText("Aave GHO"))).toContain("text-[12px]")
+    expect(classes(name)).toContain("text-[15px]")
+    expect(classes(within(table).getByText("Aave GHO"))).toContain("text-[13px]")
     expect(classes(within(table).getByRole("button", { name: /Claim/ }))).toEqual(
       expect.arrayContaining(ROW_BUTTON_CLASS.split(" ")),
     )
-    // 32px icons, as Portfolio 2's rows.
+    // 32px icons, as every table's rows.
     expect(row?.querySelector('[class*="h-12 w-12"]')).toBeNull()
   })
 
@@ -190,7 +199,7 @@ describe("Umbrella's type scale", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const titles = screen.getAllByText("GHO reserve")
     expect(titles).toHaveLength(2)
-    for (const title of titles) expect(classes(title)).toContain("text-[13px]")
+    for (const title of titles) expect(classes(title)).toContain("text-[15px]")
     const claims = screen.getAllByRole("button", { name: /Claim/ })
     const card = claims.find((button) => classes(button).includes("w-full"))
     expect(classes(card)).toEqual(expect.arrayContaining(["h-7", "text-[13px]", "w-full"]))

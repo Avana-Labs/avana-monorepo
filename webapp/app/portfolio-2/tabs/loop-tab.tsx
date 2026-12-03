@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
+import { AssetPairIcons } from "@/app/components/asset-cell"
 import { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
 import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
 import {
@@ -232,15 +233,11 @@ function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
   return (
     <AccountTableRow
       icon={
-        // The pair at 32px, so the row keeps its compact 48px (P28).
-        <>
-          <span className="relative z-[1]">
-            <TokenIcon symbol={market.token0.symbol} size="md" />
-          </span>
-          <span className="-ml-3">
-            <TokenIcon symbol={market.token1.symbol} size="md" />
-          </span>
-        </>
+        // DS1's 32px overlapped pair.
+        <AssetPairIcons
+          first={<TokenIcon symbol={market.token0.symbol} size="md" />}
+          second={<TokenIcon symbol={market.token1.symbol} size="md" />}
+        />
       }
       title={loopPairLabel(market)}
       subtitle={loopKindLabel(market)}

@@ -22,7 +22,6 @@ import {
 import {
   ROW_BUTTON_CLASS,
   TABLE_CAPTION_CLASS,
-  TABLE_CELL_CLASS,
   TABLE_CELL_INDEX_CLASS,
   TABLE_CELL_NUMERIC_CLASS,
   TABLE_CELL_PADDING_CLASS,
@@ -34,6 +33,7 @@ import {
 } from "@/app/lib/ui/type-scale"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { AssetCell } from "@/app/components/asset-cell"
 
 // Portfolio 2's one table (P32): every tab's list (Wallet's tokens and pools, Earn's deposits, Borrow's and Loop's
 // accounts, Loop's markets) is this table, built from the /lend, /borrow and /loop tables' pieces (their header strip,
@@ -293,7 +293,7 @@ export function AccountAction({
 }
 
 const IDENTITY_CLASS =
-  "flex w-full min-w-0 items-center gap-3 rounded-radius-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:gap-2"
+  "flex w-full min-w-0 items-center rounded-radius-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 /**
  * One row: its icon and two-line name, its figures and, from xl, its button, in /lend's and /borrow's row at the
@@ -340,15 +340,8 @@ export function AccountTableRow({
   const { showFrom, indexed } = useAccountTableShape()
   const expandable = detail != null
   const toggle = () => setOpen((value) => !value)
-  const identity = (
-    <>
-      <span className="flex shrink-0 items-center">{icon}</span>
-      <span className="min-w-0">
-        <span className={cn("block truncate", TABLE_CELL_CLASS)}>{title}</span>
-        <span className={cn("block truncate", TABLE_CAPTION_CLASS)}>{subtitle}</span>
-      </span>
-    </>
-  )
+  // DS1's asset cell: the 32px icon or pair, the name over its caption.
+  const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" />
   return (
     <>
       <tr

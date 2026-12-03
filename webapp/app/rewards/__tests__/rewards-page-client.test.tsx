@@ -272,31 +272,33 @@ describe("Rewards on Portfolio 2's type scale", () => {
     }
   })
 
-  it("lists the leaderboard in 48px rows of 13px text, the wallet's own row in brand", () => {
+  // DS1: every table at the Loop table's size (66px rows, 15px text); the rank card stays 13px.
+  it("lists the leaderboard in 66px rows of 15px text, the wallet's own row in brand", () => {
     renderPage("leaderboard")
     expect(classesOf(screen.getByText("#2", { selector: "span" }).closest("div"))).toEqual(
       expect.arrayContaining(["min-h-12", "text-[13px]"]),
     )
     const table = screen.getByRole("table")
-    expect(classesOf(table)).toContain("text-[13px]")
+    expect(classesOf(table)).toContain("text-[15px]")
     const rows = within(table).getAllByRole("row").slice(1)
     expect(rows).toHaveLength(2)
-    for (const row of rows) expect(classesOf(row)).toContain("h-12")
+    for (const row of rows) expect(classesOf(row)).toContain("h-[66px]")
     expect(classesOf(rows[1])).toContain("text-brand")
   })
 
-  it("lists the history in 48px rows of 13px text, with an h-7 13px Load more that is not brand", () => {
+  it("lists the history in 66px rows of 15px text, with an h-7 13px Load more that is not brand", () => {
     state.historyStatus = "CanLoadMore"
     renderPage("history")
     const table = screen.getByRole("table")
-    expect(classesOf(table)).toContain("text-[13px]")
-    for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-12")
+    expect(classesOf(table)).toContain("text-[15px]")
+    expect(classesOf(within(table).getAllByRole("row")[0])).toContain("h-11")
+    for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-[66px]")
     const more = classesOf(screen.getByRole("button", { name: "Load more" }))
     expect(more).toEqual(expect.arrayContaining(["h-7", "text-[13px]"]))
     expect(more).not.toContain("bg-brand")
   })
 
-  it("sets the referral panel on the scale: a 16px title, 12px labels over 20px counts, an h-7 13px Copy link, 48px rows", async () => {
+  it("sets the referral panel on the scale: a 16px title, 12px labels over 20px counts, an h-7 13px Copy link, 66px rows", async () => {
     renderPage("referral")
     await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
     expect(classesOf(screen.getByRole("heading", { level: 2, name: "Invite friends" }))).toEqual(
@@ -309,8 +311,8 @@ describe("Rewards on Portfolio 2's type scale", () => {
     expect(classesOf(invited)).toEqual(expect.arrayContaining(["text-[12px]", "text-muted-foreground"]))
     expect(classesOf(invited.nextElementSibling)).toContain("text-[20px]")
     const table = screen.getByRole("table", { name: "Invited" })
-    expect(classesOf(table)).toContain("text-[13px]")
-    for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-12")
+    expect(classesOf(table)).toContain("text-[15px]")
+    for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-[66px]")
   })
 })
 

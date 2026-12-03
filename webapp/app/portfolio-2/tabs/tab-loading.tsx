@@ -83,7 +83,7 @@ function AccountRowLoading({ cellCount }: { cellCount: number }) {
         </td>
       ) : null}
       <td className={cn(assetCellPaddingClass(indexed), tableStickyCell("body"))}>
-        <div className="flex min-w-0 items-center gap-3 max-md:gap-2">
+        <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="min-w-0">
             <div className={TABLE_CELL_CLASS}>

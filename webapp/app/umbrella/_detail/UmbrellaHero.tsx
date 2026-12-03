@@ -2,12 +2,11 @@
 
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { useDisplayPreferences } from "@/app/components/display-preferences"
-import { HowItWorks } from "@/app/components/how-it-works"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
-import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, PAGE_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
@@ -110,8 +109,8 @@ export function UmbrellaHero() {
     <div>
       {/* As tall as the action card's tab row beside it, so the two rows share one line. */}
       <div className="mb-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className={SECTION_TITLE_CLASS}>{t("Your Umbrella")}</h2>
-        <HowItWorks topic="umbrella" />
+        {/* DS1: the page's title at Rewards' size; the Learn section below explains how Umbrella works. */}
+        <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
       </div>
       <section
         className="relative rounded-radius-md bg-card px-4 py-5 dark:bg-white/[0.04] sm:px-5"

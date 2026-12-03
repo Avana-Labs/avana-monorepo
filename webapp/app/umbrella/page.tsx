@@ -7,6 +7,7 @@ import { UmbrellaWorkspace } from "./umbrella-workspace"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import { PageTransition } from "@/app/components/page-transition"
 import { SandboxUmbrellaBoundary } from "./sandbox-umbrella-boundary"
+import { PAGE_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 export const metadata: Metadata = {
   title: "Umbrella",
@@ -50,7 +51,7 @@ export default async function UmbrellaPage({
       ) : (
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
           <div className="mx-auto max-w-[1120px]">
-            <h1 className="text-2xl">Umbrella</h1>
+            <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
             <p className="mt-8 text-muted-foreground" role="status">
               {message}
             </p>

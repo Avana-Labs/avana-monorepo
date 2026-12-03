@@ -4,7 +4,8 @@ import type { ReactNode } from "react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { statValueSizeClass } from "@/app/lib/ui/stat-value-size"
-import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { ASSET_ICON_CLASS, SECTION_COUNT_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { AssetPairIcons } from "@/app/components/asset-cell"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
@@ -16,17 +17,19 @@ export function ListHeading({ title, note }: { title: string; note?: ReactNode }
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
       <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
-      {note ? <span className="text-right text-[13px] text-muted-foreground">{note}</span> : null}
+      {note ? <span className={cn("mt-0 text-right", SECTION_COUNT_CLASS)}>{note}</span> : null}
     </div>
   )
 }
 
-/** A pool's two token icons overlapping, 44px wide so pool rows and token rows keep one icon column. */
+/** A pool's two token icons: the shared asset cell's 32px overlapped pair (DS1). */
 export function PairIcon({ visuals }: { visuals: readonly [BorrowAssetVisual, BorrowAssetVisual] }) {
   return (
-    <span className="flex w-11 shrink-0 items-center" aria-hidden>
-      <TokenBubble visual={visuals[0]} size="md" />
-      <TokenBubble visual={visuals[1]} size="md" className="-ml-3" />
+    <span className="flex shrink-0 items-center" aria-hidden>
+      <AssetPairIcons
+        first={<TokenBubble visual={visuals[0]} size="lg" className={ASSET_ICON_CLASS} />}
+        second={<TokenBubble visual={visuals[1]} size="lg" className={ASSET_ICON_CLASS} />}
+      />
     </span>
   )
 }

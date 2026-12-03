@@ -13,6 +13,7 @@ import {
   MarketMobileStatRow,
 } from "@/app/components/market-card-primitives"
 import { TokenIcon } from "@/app/components/token-icon"
+import { AssetCell } from "@/app/components/asset-cell"
 import { Button } from "@/components/ui/button"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
@@ -28,7 +29,6 @@ import {
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
   TABLE_CAPTION_CLASS,
-  TABLE_CELL_CLASS,
   TABLE_CELL_INDEX_CLASS,
   TABLE_CELL_NUMERIC_CLASS,
   TABLE_CELL_PADDING_CLASS,
@@ -194,18 +194,14 @@ export function UmbrellaPositions({
                       <td className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG)}>
                         <button
                           type="button"
-                          className="flex min-w-0 items-center gap-3 text-left"
+                          className="flex min-w-0 text-left"
                           onClick={() => onSelectMarket(entry.id)}
                         >
-                          <TokenIcon symbol={market.symbol} size="md" />
-                          <span className="flex min-w-0 flex-col">
-                            <span className={cn("truncate", TABLE_CELL_CLASS)}>
-                              {market.symbol} {t("reserve")}
-                            </span>
-                            {market.assetName && market.assetName !== market.symbol ? (
-                              <span className={cn("truncate", TABLE_CAPTION_CLASS)}>{market.assetName}</span>
-                            ) : null}
-                          </span>
+                          <AssetCell
+                            icon={<TokenIcon symbol={market.symbol} size="md" />}
+                            name={`${market.symbol} ${t("reserve")}`}
+                            caption={market.assetName && market.assetName !== market.symbol ? market.assetName : null}
+                          />
                         </button>
                       </td>
                       <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
@@ -276,20 +272,14 @@ export function UmbrellaPositions({
             const position = entry.position!
             return (
               <MarketMobileCard key={entry.id} onClick={() => onSelectMarket(entry.id)}>
-                {/* The table's row on a phone, on the same scale: 13px text over 12px captions by a 32px icon. */}
+                {/* The table's row on a phone, on the same scale: the shared asset cell (DS1). */}
                 <MarketMobileCardHeader
                   identity={
-                    <div className="flex items-center gap-3">
-                      <TokenIcon symbol={market.symbol} size="md" />
-                      <div className="min-w-0">
-                        <div className={cn("truncate", TABLE_CELL_CLASS)}>
-                          {market.symbol} {t("reserve")}
-                        </div>
-                        {market.assetName && market.assetName !== market.symbol ? (
-                          <div className={cn("truncate", TABLE_CAPTION_CLASS)}>{market.assetName}</div>
-                        ) : null}
-                      </div>
-                    </div>
+                    <AssetCell
+                      icon={<TokenIcon symbol={market.symbol} size="md" />}
+                      name={`${market.symbol} ${t("reserve")}`}
+                      caption={market.assetName && market.assetName !== market.symbol ? market.assetName : null}
+                    />
                   }
                   metric={
                     <>

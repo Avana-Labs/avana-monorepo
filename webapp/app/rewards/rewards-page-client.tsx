@@ -22,12 +22,16 @@ import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import {
+  LIST_TEXT_CLASS,
+  PAGE_TITLE_CLASS,
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
   STAT_LABEL_CLASS,
   TABLE_CELL_CLASS,
+  TABLE_HEADER_ROW_CLASS,
   TABLE_ROW_CLASS,
   TAB_CLASS,
+  TAB_LIST_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
@@ -78,16 +82,19 @@ type LeaderboardRow = { rank: number; owner: string; invited: number; active: nu
 type HistoryRow = { kind: "quest" | "fee" | "redemption"; key: string; points: number; at: number; bps?: number; endsAt?: number }
 
 /*
- * The page takes Portfolio 2's type scale (@/app/lib/ui/type-scale): the claimable points are its one large figure,
- * section titles are 16px medium, tabs 14px medium, stat labels 12px muted, and the tables and quest cards 13px text
- * over 12px captions in 48px rows, with h-8 13px buttons; only Claim is brand.
+ * The page sets the app's type scale (@/app/lib/ui/type-scale, DS1): the claimable points are its one large figure,
+ * section titles are 16px medium, tabs 14px medium, stat labels 12px muted, quest cards 13px text over 12px captions,
+ * and the tables take every table's format (the Loop table's: a 44px header strip, 15px text in 66px rows), with h-7
+ * 13px buttons; only Claim is brand.
  */
 /** A short muted line: a note, an empty list or a list loading. */
 const NOTE_CLASS = "text-[13px] text-muted-foreground"
-/** A table's body row: 48px, its line under it. */
-const BODY_ROW_CLASS = cn(TABLE_ROW_CLASS, "border-b border-border last:border-b-0")
-/** A cell of a 48px row. */
-const CELL_CLASS = "py-1.5"
+/** A table: the shared 15px text, its cells separate so the header strip keeps its rounded ends. */
+const TABLE_CLASS = cn("border-separate border-spacing-0", TABLE_CELL_CLASS)
+/** A table's body row: 66px. */
+const BODY_ROW_CLASS = cn(TABLE_ROW_CLASS, "group")
+/** A cell of a 66px row, its line under it (none under the last row). */
+const CELL_CLASS = "border-b border-border px-3 py-2 group-last:border-b-0"
 /** The referral counts: stat figures (20px), under the points balance. A count is never long enough to step down. */
 const REFERRAL_STAT_VALUE_CLASS = cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))
 /** A button: the row buttons' h-7 and 13px, in the shared secondary look (B2); only Claim is brand. */
@@ -160,13 +167,13 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
 function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
   const { t } = useTranslation()
   return (
-    <table className={cn("w-full max-w-[640px]", TABLE_CELL_CLASS)} aria-label={t("Invited")}>
+    <table className={cn("w-full max-w-[640px]", TABLE_CLASS)} aria-label={t("Invited")}>
       <thead>
-        <tr className="border-b border-border text-[12px] text-muted-foreground">
-          <th className="py-2 text-start font-normal">{t("Wallet")}</th>
-          <th className="py-2 text-start font-normal">{t("Date")}</th>
-          <th className="py-2 text-start font-normal">{t("Action")}</th>
-          <th className="py-2 text-end font-normal">{t("Status")}</th>
+        <tr className={TABLE_HEADER_ROW_CLASS}>
+          <th className="px-3 text-start">{t("Wallet")}</th>
+          <th className="px-3 text-start">{t("Date")}</th>
+          <th className="px-3 text-start">{t("Action")}</th>
+          <th className="px-3 text-end">{t("Status")}</th>
         </tr>
       </thead>
       <tbody>
@@ -209,7 +216,7 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
         <div
           className={cn(
             "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand/40 px-4 py-1.5",
-            TABLE_CELL_CLASS,
+            LIST_TEXT_CLASS,
           )}
         >
           <span className="text-foreground">
@@ -225,13 +232,13 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
       {rows.length === 0 ? (
         <p className={NOTE_CLASS}>{t("No referrals yet. Share your link to lead the board.")}</p>
       ) : (
-        <table className={cn("w-full", TABLE_CELL_CLASS)}>
+        <table className={cn("w-full", TABLE_CLASS)}>
           <thead>
-            <tr className="border-b border-border text-start text-[12px] text-muted-foreground">
-              <th className="py-2 text-start font-normal">{t("Rank")}</th>
-              <th className="py-2 text-start font-normal">{t("Wallet")}</th>
-              <th className="py-2 text-end font-normal">{t("Active")}</th>
-              <th className="py-2 text-end font-normal">{t("Invited")}</th>
+            <tr className={TABLE_HEADER_ROW_CLASS}>
+              <th className="px-3 text-start">{t("Rank")}</th>
+              <th className="px-3 text-start">{t("Wallet")}</th>
+              <th className="px-3 text-end">{t("Active")}</th>
+              <th className="px-3 text-end">{t("Invited")}</th>
             </tr>
           </thead>
           <tbody>
@@ -266,12 +273,12 @@ function HistoryPanel({ wallet }: { wallet: string }) {
 
   return (
     <div className="space-y-4">
-      <table className={cn("w-full", TABLE_CELL_CLASS)}>
+      <table className={cn("w-full", TABLE_CLASS)}>
         <thead>
-          <tr className="border-b border-border text-[12px] text-muted-foreground">
-            <th className="py-2 text-start font-normal">{t("Date")}</th>
-            <th className="py-2 text-start font-normal">{t("Type")}</th>
-            <th className="py-2 text-end font-normal">{t("Amount")}</th>
+          <tr className={TABLE_HEADER_ROW_CLASS}>
+            <th className="px-3 text-start">{t("Date")}</th>
+            <th className="px-3 text-start">{t("Type")}</th>
+            <th className="px-3 text-end">{t("Amount")}</th>
           </tr>
         </thead>
         <tbody>
@@ -376,7 +383,7 @@ export function RewardsPageClient() {
           both rows on the right, as before; the 1fr row takes any extra height of a tall aside, so the title row stays put.
         */}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20 lg:gap-y-0">
-          <h1 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px] lg:col-start-1 lg:row-start-1 lg:mb-6">
+          <h1 className={cn(PAGE_TITLE_CLASS, "lg:col-start-1 lg:row-start-1 lg:mb-6")}>
             {t("Rewards")}
           </h1>
           <aside className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -390,7 +397,7 @@ export function RewardsPageClient() {
             {rewards && rewards.activeRedemptions.length > 0 ? (
               <section className="rounded-md border border-border p-4">
                 <h2 className={STAT_LABEL_CLASS}>{t("Active fee discounts")}</h2>
-                <ul className={cn("mt-2 space-y-1", TABLE_CELL_CLASS)}>
+                <ul className={cn("mt-2 space-y-1", LIST_TEXT_CLASS)}>
                   {rewards.activeRedemptions.map((redemption) => (
                     <li key={`${redemption.bps}:${redemption.endsAt}`}>
                       {t("{bps} bps off until {date}")
@@ -410,7 +417,7 @@ export function RewardsPageClient() {
               ariaLabel={t("Rewards tabs")}
               className="mb-6"
               // Portfolio 2's tab strip: its gaps from sm, and 14px medium labels, muted until chosen.
-              listClassName="w-max min-w-full gap-6 px-2 sm:gap-7 sm:px-0"
+              listClassName={TAB_LIST_CLASS}
               tabClassName={TAB_CLASS}
             />
             {tab === "rewards" ? (

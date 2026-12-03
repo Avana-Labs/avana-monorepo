@@ -51,7 +51,8 @@ describe("Portfolio 2 tab placeholders", () => {
     expect(tab.querySelectorAll("thead th")).toHaveLength(5)
     const rows = screen.getAllByTestId("portfolio2-account-row-loading")
     expect(rows).toHaveLength(3)
-    expect(rows[0]!.className).toBe("h-12")
+    // DS1: the rows every table has (the Loop table's 66px).
+    expect(rows[0]!.className).toBe("h-[66px]")
     // The #, the asset, two figures and the row button.
     expect(rows[0]!.querySelectorAll("td")).toHaveLength(5)
     expect(tab.hasAttribute("inert")).toBe(true)
@@ -79,7 +80,7 @@ describe("Portfolio 2 tab placeholders", () => {
     expect(headings).toEqual(["Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row-loading")
     expect(rows).toHaveLength(2)
-    expect(rows[0]!.className).toBe("h-12")
+    expect(rows[0]!.className).toBe("h-[66px]")
     // One cell per column: the asset, three figures and the row button.
     expect(rows[0]!.querySelectorAll("td")).toHaveLength(5)
   })

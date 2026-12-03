@@ -213,19 +213,19 @@ describe("Portfolio 2 WalletTab", () => {
     )
   })
 
-  // P28: the token table follows the page's compact scale: 48px rows, 13px text, h-7 13px row buttons.
-  it("draws its tokens at the page's compact scale", () => {
+  // DS1: the token table takes every table's size (the Loop table's): 66px rows, 15px text over 13px captions, h-7
+  // 13px row buttons.
+  it("draws its tokens at the shared table size", () => {
     state.balances = [usdc]
     state.basis = { usdc: 0.5 }
     renderTab()
     const token = screen.getByTestId("portfolio2-wallet-token")
-    expect(token.className).toContain("h-12")
-    expect(within(token).getAllByText("USDC").some((ticker) => ticker.className.includes("text-[13px]"))).toBe(true)
-    expect(within(token).getByText("300").className).toContain("text-[13px]")
+    expect(token.className).toContain("h-[66px]")
+    expect(within(token).getAllByText("USDC").some((ticker) => ticker.className.includes("text-[15px]"))).toBe(true)
+    expect(within(token).getByText("300").className).toContain("text-[15px]")
     const value = within(token).getByText("$300.00")
-    expect(value.className).toContain("text-[13px]")
-    expect(value.className).not.toContain("text-[15px]")
-    expect(within(token).getByText(/100\.00%/).className).toContain("text-[12px]")
+    expect(value.className).toContain("text-[15px]")
+    expect(within(token).getByText(/100\.00%/).className).toContain("text-[13px]")
     const swap = within(token)
       .getAllByRole("link", { name: "Swap" })
       .find((link) => link.className.includes("h-7"))
@@ -294,9 +294,9 @@ describe("Portfolio 2 WalletTab", () => {
     expect(headers[3]).toContain("max-sm:text-right")
     expect(headers[4]).toContain("max-xl:hidden")
     const row = rowWith("WETH / USDC LP")
-    expect(row.className).toContain("h-12")
-    expect(within(row).getByText("WETH / USDC LP").className).toContain("text-[13px]")
-    expect(within(row).getByText("Uniswap V3 · Full range").className).toContain("text-[12px]")
+    expect(row.className).toContain("h-[66px]")
+    expect(within(row).getByText("WETH / USDC LP").className).toContain("text-[15px]")
+    expect(within(row).getByText("Uniswap V3 · Full range").className).toContain("text-[13px]")
     const pledge = within(row).getByRole("link", { name: "Pledge" })
     expect(pledge.className).toContain("h-7")
     expect(pledge.closest("td")?.className).toContain("max-xl:hidden")

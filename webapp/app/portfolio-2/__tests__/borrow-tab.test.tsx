@@ -123,21 +123,20 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(rows[0]).toHaveTextContent("Fee APR")
   })
 
-  // P28: the page's compact scale through account-table.tsx: a 40px header strip at 13px, 48px rows at 13px, h-7 row
-  // buttons at 13px, and 32px pair icons. /borrow's own table keeps its 72px rows.
-  it("draws its accounts at the page's compact scale", () => {
+  // DS1: every table at the Loop table's size through account-table.tsx: a 44px header strip at 14px, 66px rows at
+  // 15px, h-7 row buttons at 13px, and 32px pair icons.
+  it("draws its accounts at the shared table size", () => {
     renderBorrowTab()
     const table = screen.getAllByRole("table")[0]!
-    expect(table.querySelector("thead tr")!.className).toContain("[&>th]:h-10")
-    for (const cell of within(table).getAllByRole("columnheader")) expect(cell.className).toContain("text-[13px]")
+    expect(table.querySelector("thead tr")!.className).toContain("[&>th]:h-11")
+    for (const cell of within(table).getAllByRole("columnheader")) expect(cell.className).toContain("text-[14px]")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(row.className).toContain("h-12")
-    expect(row.className).not.toContain("h-[72px]")
-    expect(within(row).getByText("WETH / USDC").className).toContain("text-[13px]")
+    expect(row.className).toContain("h-[66px]")
+    expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
     const borrow = within(row).getByRole("link", { name: /Borrow/ })
     expect(borrow.className).toContain("h-7")
     expect(borrow.className).toContain("text-[13px]")
-    expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[13px]")
+    expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[15px]")
   })
 
   // M1: no width scrolls the table. Below sm an account keeps its Asset and its debt, right-aligned with the health
