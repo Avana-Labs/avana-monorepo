@@ -2,9 +2,10 @@
 
 import dynamic from "next/dynamic"
 import { useState } from "react"
-import { Bell, GlobeOutline, PlusCircle, Settings } from "@/app/components/icons"
+import { Bell, GlobeOutline, Settings } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { IconTrigger } from "./chrome-triggers"
+import { QuickActionsIcon } from "./quick-actions-icon"
 import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-notifications"
 
 /*
@@ -51,10 +52,10 @@ function IconPlaceholder({
 
 const ActionsPanel = dynamic(loadActions, {
   ssr: false,
-  loading: () => <IconPlaceholder label="" name="actions" icon={<PlusCircle className="size-[18px]" />} />,
+  loading: () => <IconPlaceholder label="" name="actions" icon={<QuickActionsIcon />} />,
 })
 
-/** The "+": every action, one click from any page. */
+/** Quick actions (the four-square grid): every action, one click from any page. */
 export function DeferredActionsMenu() {
   const { t } = useTranslation()
   const [requested, setRequested] = useState(false)
@@ -63,7 +64,7 @@ export function DeferredActionsMenu() {
     <IconPlaceholder
       label={t("Quick actions")}
       name="actions"
-      icon={<PlusCircle className="size-[18px]" />}
+      icon={<QuickActionsIcon />}
       onClick={() => setRequested(true)}
       onIntent={() => void loadActions()}
     />

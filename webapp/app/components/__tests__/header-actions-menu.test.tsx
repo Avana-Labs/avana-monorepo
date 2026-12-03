@@ -86,12 +86,56 @@ describe("header actions list", () => {
 })
 
 describe("header actions menu", () => {
-  it("is a header icon button that turns its + on hover", () => {
-    expect(HEADER_ICON_BUTTON_CLASS).toContain("motion-safe:[&_svg]:hover:data-[header-trigger=actions]:rotate-90")
+  it("is a header icon button named Quick actions", () => {
     render(<ActionsMenu />)
     const trigger = screen.getByRole("button", { name: "Quick actions" })
     expect(trigger).toHaveAttribute("data-header-trigger", "actions")
     expect(trigger.className.split(" ")).toEqual(expect.arrayContaining(HEADER_ICON_BUTTON_CLASS.split(" ")))
+  })
+
+  // H12 (Josue: "impress me"): a 2x2 grid that fills square by square, and turns into a diamond while open.
+  it("draws a 2x2 grid that fills clockwise from the top left on hover, 40ms apart", () => {
+    expect(HEADER_ICON_BUTTON_CLASS.split(" ")).toEqual(
+      expect.arrayContaining(["group/hicon", "motion-safe:[&_svg]:hover:data-[header-trigger=actions]:scale-100"]),
+    )
+    render(<ActionsMenu />)
+    const icon = screen.getByRole("button", { name: "Quick actions" }).querySelector("[data-quick-actions-icon]")!
+    expect(icon.getAttribute("stroke-width")).toBe("1.5")
+    expect(icon.getAttribute("class")).toContain("size-[18px]")
+    const squares = [...icon.querySelectorAll("rect")]
+    expect(squares.map((square) => `${square.getAttribute("x")},${square.getAttribute("y")}`)).toEqual([
+      "3.5,3.5",
+      "13.5,3.5",
+      "13.5,13.5",
+      "3.5,13.5",
+    ])
+    expect(squares.map((square) => square.getAttribute("class")!.match(/delay-(?:0|\[\d+ms\])/)?.[0])).toEqual([
+      "delay-0",
+      "delay-[40ms]",
+      "delay-[80ms]",
+      "delay-[120ms]",
+    ])
+    for (const square of squares) {
+      expect(square.getAttribute("class")).toContain("motion-safe:group-hover/hicon:fill-current")
+    }
+  })
+
+  it("turns into a filled diamond while the menu is open, and only changes colour under reduced motion", () => {
+    render(<ActionsMenu initialOpen />)
+    const trigger = screen.getByRole("button", { name: "Quick actions" })
+    expect(trigger).toHaveAttribute("data-state", "open")
+    expect(trigger.className).toContain("data-[state=open]:text-brand")
+    const icon = trigger.querySelector("[data-quick-actions-icon]")!
+    expect(icon.getAttribute("class")).toContain("motion-safe:group-data-[state=open]/hicon:rotate-45")
+    for (const square of icon.querySelectorAll("rect")) {
+      expect(square.getAttribute("class")).toContain("motion-safe:group-data-[state=open]/hicon:fill-current")
+    }
+    // Every fill and turn is motion-safe: reduced motion keeps the colour change only.
+    const motion = [icon, ...icon.querySelectorAll("rect")]
+      .flatMap((node) => node.getAttribute("class")!.split(" "))
+      .filter((name) => /(fill-current|rotate-)/.test(name))
+    expect(motion.length).toBeGreaterThan(0)
+    expect(motion.filter((name) => !name.startsWith("motion-safe:"))).toEqual([])
   })
 
   it("lists the tiles and every action in the Settings panel's style, and closes on Escape", () => {

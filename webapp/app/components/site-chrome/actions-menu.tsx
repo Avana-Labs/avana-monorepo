@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { useState } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
-import { PlusCircle } from "@/app/components/icons"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +16,7 @@ import { cn } from "@/lib/utils"
 import { HEADER_PANEL_CLASS, HEADER_PANEL_ITEM_CLASS, ICON_PANEL_OFFSET } from "./chrome-styles"
 import { IconTrigger } from "./chrome-triggers"
 import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES } from "./header-actions"
+import { QuickActionsIcon } from "./quick-actions-icon"
 
 /** A top tile: a large icon over its label, on the panel's own background (no brand fill, so no white-text rule). */
 const TILE_CLASS =
@@ -35,7 +35,7 @@ export function ActionsMenu({ initialOpen = false }: { initialOpen?: boolean }) 
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <IconTrigger label={t("Quick actions")} data-header-trigger="actions">
-          <PlusCircle className="size-[18px]" />
+          <QuickActionsIcon />
         </IconTrigger>
       </DropdownMenuTrigger>
       <DropdownMenuContent
