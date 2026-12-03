@@ -19,7 +19,9 @@ describe("borrow pledge vocabulary", () => {
       resolve(__dirname, "../../components/action-page/borrow-action-page-client.tsx"),
       "utf8",
     )
-    expect(client).toMatch(/Choose the asset to borrow/)
+    // The Borrow select step names the choice in its search field; the description line over it went in C24.
+    expect(client).toMatch(/"Find an asset"/)
+    expect(client).not.toMatch(/Choose the asset to borrow/)
     expect(client).not.toMatch(/Pledge LP collateral before you can borrow against this market/)
     expect(client).not.toMatch(/blockedRedirectHref/)
   })
