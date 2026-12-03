@@ -14,7 +14,6 @@ import { cn } from "@/lib/utils"
 import { HEADER_DIVIDER_CLASS, HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
 import {
   DeferredLanguageMenu,
-  DeferredMoreMenu,
   DeferredNetworkPicker,
   DeferredSettingsMenu,
   NotificationsButton,
@@ -84,21 +83,9 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               prefetch={prefetchNavigation(link.href)}
               aria-current={active ? "page" : undefined}
               title={CompactIcon ? t(link.label) : undefined}
-              className={cn(
-                NAV_LINK_CLASS,
-                link.tone === "brand"
-                  ? "gap-1 text-brand hover:text-brand/80"
-                  : active
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-              )}
+              className={cn(NAV_LINK_CLASS, active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
-              {CompactIcon ? (
-                <CompactIcon
-                  className={cn("size-[18px] xl:size-4", link.tone === "brand" ? "" : "xl:hidden")}
-                  aria-hidden
-                />
-              ) : null}
+              {CompactIcon ? <CompactIcon className="size-[18px] xl:hidden" aria-hidden /> : null}
               {/* Below xl a link with a compact icon shows the icon alone; the label stays for screen readers. */}
               <span className={CompactIcon ? "sr-only xl:not-sr-only" : undefined}>{t(link.label)}</span>
               {active ? (
@@ -107,10 +94,6 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
             </Link>
           )
         })}
-        {/* More leaves the menu below xl: it lists reference pages; the footer keeps Docs and contract addresses. */}
-        <div className="hidden xl:flex">
-          <DeferredMoreMenu linkClassName={cn(NAV_LINK_CLASS, "text-muted-foreground hover:text-foreground")} />
-        </div>
       </nav>
 
       <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1" data-header-end>

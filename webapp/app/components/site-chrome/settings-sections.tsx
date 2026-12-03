@@ -25,6 +25,7 @@ import {
 import { useHydrated, useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
 import type { Address } from "viem"
+import { ResourceLinkRows } from "./resource-links"
 import { RouterApprovals } from "./router-approvals"
 
 /** Labels picked by lookup, so every key handed to `t()` is a literal. */
@@ -297,8 +298,8 @@ function VersionLine() {
 }
 
 /**
- * The Settings sections (Account, Transactions, Alerts, Ask AI) and the version line. The desktop gear panel and
- * the mobile menu's Settings sheet render the same sections.
+ * The Settings sections (Account, Transactions, Alerts, Resources, Ask AI) and the version line. The desktop gear
+ * panel and the mobile menu's Settings sheet render the same sections.
  */
 export function SettingsSections() {
   const { t } = useTranslation()
@@ -396,6 +397,10 @@ export function SettingsSections() {
           checked={settings.alerts.transactionUpdates}
           onChange={(transactionUpdates) => setAppSettings({ alerts: { transactionUpdates } })}
         />
+      </Section>
+
+      <Section title={t("Resources")}>
+        <ResourceLinkRows />
       </Section>
 
       <Section title={t("Ask AI")}>

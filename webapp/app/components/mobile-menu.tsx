@@ -1,13 +1,12 @@
 "use client"
 
-// One list drives both menus: the phone menu shows the desktop header's items, in its order, and its More items.
-import { HEADER_NAV_LINKS, MORE_MENU_ITEMS, SITE_LINKS, isNavLinkActive } from "./site-chrome/site-links"
-import { explorerHrefFor } from "./site-chrome/network-label"
+// One list drives both menus: the phone menu shows the desktop header's items, in its order. The reference links
+// sit in the Settings sheet, which renders the desktop gear panel's sections.
+import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-chrome/site-links"
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  ArrowUpRight,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -26,7 +25,6 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { CurrencyFlag } from "./currency-flag"
 import { CURRENCY_OPTIONS, LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "./display-preferences"
-import { AVANA_EXTERNAL_LINKS } from "./external-links"
 import { useTheme } from "./theme-provider"
 import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
 import { useNavigationPrefetch } from "./navigation-prefetch"
@@ -182,16 +180,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
   const network = useNetworkMenu()
   const unreadNotifications = useUnreadNotifications()
   const currentNetwork = networkMenuLabel(network.options, network.current)
-  // The desktop More menu's items (the explorer is the current network's), then the help and privacy links.
-  const moreLinks = [
-    ...MORE_MENU_ITEMS.map((item) => ({
-      label: item.label,
-      href: item.href === "explorer" ? explorerHrefFor(network.current) : item.href,
-      external: item.external,
-    })),
-    { label: "Help Center", href: SITE_LINKS.support, external: false },
-    { label: "Security & privacy", href: AVANA_EXTERNAL_LINKS.privacy, external: true },
-  ]
   const lightModeEnabled = mounted ? resolvedTheme === "light" : false
   const isVisible = open && isShown
   const isSelectorSheetOpen = view !== "root"
@@ -396,32 +384,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             </div>
           </li>
         </ul>
-
-        <section className="mt-8" style={settingsIntroStyle(mainLinks.length + 6)} aria-label={t("More")}>
-          <h2 className="text-[0.82rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("More")}</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3" data-testid="mobile-menu-more">
-            {moreLinks.map((item) => (
-              <li key={item.label}>
-                {item.external ? (
-                  <a
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={onClose}
-                    className="inline-flex items-center gap-1 text-[1rem] text-foreground"
-                  >
-                    {t(item.label)}
-                    <ArrowUpRight aria-hidden className="h-[0.95rem] w-[0.95rem] text-[#01AACF]" />
-                  </a>
-                ) : (
-                  <Link href={item.href} prefetch={false} onClick={onClose} className="text-[1rem] text-foreground">
-                    {t(item.label)}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
       </>
     )
   }

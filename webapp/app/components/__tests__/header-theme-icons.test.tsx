@@ -21,7 +21,6 @@ vi.mock("@/app/components/lazy-search-command", () => ({ LazySearchCommand: () =
 vi.mock("@/app/components/wallet-control", () => ({ WalletControl: () => null }))
 vi.mock("@/app/components/site-chrome/deferred-panels", () => ({
   DeferredLanguageMenu: () => null,
-  DeferredMoreMenu: () => null,
   DeferredNetworkPicker: () => null,
   DeferredSettingsMenu: () => null,
   NotificationsButton: () => null,

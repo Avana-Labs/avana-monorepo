@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { HEADER_NAV_LINKS, isNavLinkActive, MORE_MENU_ITEMS } from "@/app/components/site-chrome/site-links"
+import { HEADER_NAV_LINKS, isNavLinkActive, RESOURCE_LINKS } from "@/app/components/site-chrome/site-links"
 
 describe("desktop header links", () => {
   it("orders the menu: products, Portfolio, Rewards, Umbrella, Ask AI", () => {
@@ -33,9 +33,16 @@ describe("desktop header links", () => {
     expect(isNavLinkActive("/borrow/x", HEADER_NAV_LINKS[2]!)).toBe(true)
   })
 
-  // Josue, 2 Dec 2026: /audits is gone; More links to the contract addresses on the docs site instead.
-  it("lists the More menu flat, every item opening outside the app", () => {
-    expect(MORE_MENU_ITEMS.map((item) => item.label)).toEqual([
+  // Josue, 2 Dec 2026: Ask AI is a plain menu item, like Trade.
+  it("gives Ask AI no icon and no colour of its own", () => {
+    const ask = HEADER_NAV_LINKS.find((link) => link.label === "Ask AI")!
+    expect(ask).toEqual({ href: "/ask", label: "Ask AI" })
+  })
+
+  // Josue, 2 Dec 2026: /audits is gone; the links go to the contract addresses on the docs site instead. The More
+  // menu is gone too: these links are the Settings panel's Resources section, on desktop and on phones.
+  it("lists the Resources links in order, every one opening outside the app", () => {
+    expect(RESOURCE_LINKS.map((item) => item.label)).toEqual([
       "Read the ARFC",
       "Contract addresses",
       "Explorer",
@@ -45,8 +52,8 @@ describe("desktop header links", () => {
       "FAQ",
       "Brand Kit",
     ])
-    expect(MORE_MENU_ITEMS.filter((item) => !item.external)).toEqual([])
-    expect(MORE_MENU_ITEMS.find((item) => item.label === "Contract addresses")?.href).toBe(
+    expect(RESOURCE_LINKS.filter((item) => !item.external)).toEqual([])
+    expect(RESOURCE_LINKS.find((item) => item.label === "Contract addresses")?.href).toBe(
       "https://www.avana.cc/developers/reference/addresses",
     )
   })

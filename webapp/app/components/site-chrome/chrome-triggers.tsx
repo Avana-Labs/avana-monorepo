@@ -63,19 +63,3 @@ export const NetworkTrigger = forwardRef<HTMLButtonElement, TriggerProps & { cod
     )
   },
 )
-
-export const MoreTrigger = forwardRef<HTMLButtonElement, TriggerProps & { label: string; linkClassName: string }>(
-  function MoreTrigger({ label, linkClassName, className, ...props }, ref) {
-    return (
-      <button
-        ref={ref}
-        type="button"
-        className={cn(linkClassName, "group gap-1 data-[state=open]:text-foreground", className)}
-        {...props}
-      >
-        {label}
-        <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
-      </button>
-    )
-  },
-)
