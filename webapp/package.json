@@ -57,6 +57,7 @@
   },
   "dependencies": {
     "@assistant-ui/react": "0.15.15",
+    "@avana/convex": "file:../services/convex",
     "@avana/protocol": "file:../packages/protocol",
     "@convex-dev/agent": "0.7.0",
     "@cowprotocol/cow-sdk": "9.3.4",
