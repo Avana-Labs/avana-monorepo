@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { PoolPickerDialog } from "@/app/components/home/pool-picker-dialog"
+import type { CollateralPickerRow } from "@/app/lib/borrow-system/collateral-picker"
 import type { HomeCollateralPool } from "@/app/lib/home-view-model"
 
 const pool: HomeCollateralPool = {
@@ -19,6 +20,13 @@ const pool: HomeCollateralPool = {
   ],
 }
 
+const row = (overrides: Partial<CollateralPickerRow> & { id?: string; name?: string } = {}): CollateralPickerRow => ({
+  pool: { ...pool, id: overrides.id ?? pool.id, name: overrides.name ?? pool.name },
+  source: overrides.source ?? "pledged",
+  valueUsd: overrides.valueUsd === undefined ? 4_200 : overrides.valueUsd,
+  healthFactor: overrides.healthFactor === undefined ? 2 : overrides.healthFactor,
+})
+
 afterEach(cleanup)
 
 describe("PoolPickerDialog", () => {
@@ -27,41 +35,103 @@ describe("PoolPickerDialog", () => {
     ["repay", "Select debt position"],
   ] as const)("P1-29 closes the %s picker overlay after selection", (mode, title) => {
     const onOpenChange = vi.fn()
+    const onSelect = vi.fn()
     render(
-      <PoolPickerDialog
-        open
-        onOpenChange={onOpenChange}
-        selectedPoolId=""
-        onSelect={() => undefined}
-        mode={mode}
-        pools={[pool]}
-        debts={{ "eth-usdc": 500 }}
-      />,
+      <PoolPickerDialog open onOpenChange={onOpenChange} selectedPoolId="" onSelect={onSelect} mode={mode} rows={[row()]} />,
     )
 
     expect(screen.getByRole("dialog", { name: title })).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: /WETH \/ USDC/i }))
+    expect(onSelect).toHaveBeenCalledWith("eth-usdc")
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it("lists only the positions with debt when repaying, largest first", () => {
-    const other = { ...pool, id: "wbtc-usdc", name: "WBTC / USDC" }
-    const idle = { ...pool, id: "dai-usdc", name: "DAI / USDC" }
+  it("C15 lists the wallet's accounts as given, each with its value and health factor", () => {
     render(
       <PoolPickerDialog
         open
         onOpenChange={() => undefined}
         selectedPoolId=""
         onSelect={() => undefined}
-        mode="repay"
-        pools={[pool, idle, other]}
-        debts={{ "eth-usdc": 500, "wbtc-usdc": 900 }}
+        mode="borrow"
+        rows={[
+          row({ id: "wbtc-usdc", name: "WBTC / USDC", valueUsd: 20_000, healthFactor: Number.POSITIVE_INFINITY }),
+          row({ id: "eth-usdc", valueUsd: 5_000, healthFactor: 2 }),
+          row({ id: "dai-usdc", name: "DAI / USDC", valueUsd: null, healthFactor: null }),
+        ]}
       />,
     )
     const names = screen.getAllByRole("button", { name: /USDC/ }).map((button) => button.textContent ?? "")
-    expect(names).toHaveLength(2)
+    expect(names).toHaveLength(3)
     expect(names[0]).toContain("WBTC / USDC")
+    expect(names[0]).toContain("HF ∞")
     expect(names[1]).toContain("WETH / USDC")
-    expect(screen.queryByText("DAI / USDC")).toBeNull()
+    expect(names[1]).toContain("HF 2.00")
+    // An account whose price is unavailable: its figures unknown, never $0.
+    expect(names[2]).toContain("DAI / USDC")
+    expect(names[2]).toContain("HF —")
+    // One kind of row: no group headers.
+    expect(screen.queryByText("Pledged positions")).toBeNull()
+  })
+
+  it("C15 groups the LP in the wallet under its own header, and choosing it leads to Pledge", () => {
+    const onSelect = vi.fn()
+    const onPledge = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <PoolPickerDialog
+        open
+        onOpenChange={onOpenChange}
+        selectedPoolId="eth-usdc"
+        onSelect={onSelect}
+        onPledge={onPledge}
+        mode="borrow"
+        browseHref="/borrow"
+        rows={[row(), row({ id: "link-weth", name: "LINK / WETH", source: "wallet", valueUsd: 3_000, healthFactor: null })]}
+      />,
+    )
+    const dialog = screen.getByRole("dialog", { name: "Choose collateral" })
+    const text = dialog.textContent ?? ""
+    expect(text.indexOf("Pledged positions")).toBeLessThan(text.indexOf("WETH / USDC"))
+    expect(text.indexOf("In your wallet")).toBeGreaterThan(text.indexOf("WETH / USDC"))
+    expect(text.indexOf("In your wallet")).toBeLessThan(text.indexOf("LINK / WETH"))
+
+    const walletRow = within(dialog).getByRole("button", { name: /LINK \/ WETH/ })
+    expect(walletRow).toHaveTextContent("Pledge")
+    fireEvent.click(walletRow)
+    expect(onPledge).toHaveBeenCalledWith("link-weth")
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("C15 links to every market once, under the rows", () => {
+    const onOpenChange = vi.fn()
+    render(
+      <PoolPickerDialog
+        open
+        onOpenChange={onOpenChange}
+        selectedPoolId=""
+        onSelect={() => undefined}
+        mode="borrow"
+        browseHref="/borrow"
+        rows={[]}
+      />,
+    )
+    expect(screen.getByText("No LP yet")).toBeInTheDocument()
+    const links = screen.getAllByRole("link", { name: "Browse all markets" })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute("href", "/borrow")
+    fireEvent.click(links[0]!)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it.each([
+    ["repay", "No debt"],
+    ["remove", "No collateral"],
+    ["claim", "No fees yet"],
+  ] as const)("C15 says when the %s picker has nothing to list, with no market link", (mode, empty) => {
+    render(<PoolPickerDialog open onOpenChange={() => undefined} selectedPoolId="" onSelect={() => undefined} mode={mode} rows={[]} />)
+    expect(screen.getByText(empty)).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Browse all markets" })).toBeNull()
   })
 })

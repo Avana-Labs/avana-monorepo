@@ -87,7 +87,7 @@ type Props = {
 export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const { t } = useTranslation()
   const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
-  const { authedWallet, pledgedPositions } = useIncreasePositions(detail, bandSlugs)
+  const { authedWallet, pledgedPositions, pledgedValuesUsd } = useIncreasePositions(detail, bandSlugs)
   const sandbox = useIsSandbox()
   const band = usePoolBand(detail, bandSlugs)
   const [increaseOpen, setIncreaseOpen] = React.useState(false)
@@ -233,6 +233,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
                 wallet={authedWallet}
                 marketId={detail.id}
                 positions={pledgedPositions}
+                valuesUsd={pledgedValuesUsd}
               />
             </DialogContent>
           </Dialog>

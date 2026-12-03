@@ -18,6 +18,7 @@ import { sendRouterCall } from "@/app/lib/routers/send"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionSummary } from "@/app/components/action-page/action-metrics"
 import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
 import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
@@ -94,16 +95,22 @@ function units(value: string, decimals: number, invalid: string) {
 }
 
 export function PledgedLiquidityIncrease({
-  wallet, marketId, positions,
+  wallet, marketId, positions, valuesUsd,
 }: {
   wallet: string
   marketId: string
+  /** The wallet's pledged NFTs in the pool, the largest first. */
   positions: readonly UserCollateralPosition[]
+  /** Each NFT's value in USD, by position id. */
+  valuesUsd?: Readonly<Record<string, number>>
 }) {
   const { t } = useTranslation()
+  const { compact } = useCurrency()
   const access = useTransactAccess()
   const networkCostLabel = useNetworkCostLabel("borrow-increase")
-  const [positionId, setPositionId] = useState(positions.length === 1 ? positions[0]?.id ?? "" : "")
+  // C15: the largest pledged NFT until another is picked.
+  const [pickedId, setPositionId] = useState("")
+  const positionId = positions.some((position) => position.id === pickedId) ? pickedId : (positions[0]?.id ?? "")
   const [amounts, setAmounts] = useState<[string, string]>(["", ""])
   const [quote, setQuote] = useState<Quote | null>(null)
   const [status, setStatus] = useState("")
@@ -227,7 +234,11 @@ export function PledgedLiquidityIncrease({
         <select className="mt-1 w-full rounded-lg border border-border bg-background p-2" disabled={busy} value={positionId} onChange={(event) => { setPositionId(event.target.value); setQuote(null) }}>
           <option value="">{t("Choose a position")}</option>
           {positions.map((position) => (
-            <option key={position.id} value={position.id}>{t("Position …{id}").replace("{id}", position.positionKey?.slice(-6) ?? "")}</option>
+            <option key={position.id} value={position.id}>
+              {`${t("Position …{id}").replace("{id}", position.positionKey?.slice(-6) ?? "")}${
+                valuesUsd?.[position.id] != null ? ` · ${compact(valuesUsd[position.id] ?? 0)}` : ""
+              }`}
+            </option>
           ))}
         </select>
       </label>

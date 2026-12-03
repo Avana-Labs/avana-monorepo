@@ -55,17 +55,26 @@ export function PoolBorrowActions({ detail, bandSlugs, className }: Props) {
   )
 }
 
-/** The wallet's pledged NFTs in any band of the pool. */
+/** The wallet's pledged NFTs in any band of the pool, the largest first (C15), with each one's value in USD. */
 export function useIncreasePositions(detail: PoolDetail, bandSlugs?: readonly string[]) {
   const session = useBorrowSessionContextOptional()
   const { authedWallet } = useSiweAuth()
   const bands = bandSlugs?.length ? bandSlugs : [detail.id]
-  const pledgedPositions = authedWallet
-    ? (session?.state.accounts[authedWallet]?.collateralPositions ?? []).filter(
-        (position) => bands.includes(position.marketId) && position.positionKey,
-      )
-    : []
-  return { authedWallet, pledgedPositions }
+  const markets = session?.state.markets
+  const options = authedWallet ? poolNftOptions(session?.state.accounts[authedWallet], bands, markets) : []
+  const positions = authedWallet ? (session?.state.accounts[authedWallet]?.collateralPositions ?? []) : []
+  const pledgedPositions = options.flatMap((option) =>
+    option.source === "pledged" ? positions.filter((position) => position.positionKey === option.positionKey) : [],
+  )
+  const pledgedValuesUsd = Object.fromEntries(
+    options.flatMap((option) => {
+      const position = positions.find((entry) => entry.positionKey === option.positionKey)
+      return option.source === "pledged" && position && option.valueUsd6 != null
+        ? [[position.id, Number(option.valueUsd6) / 1e6] as const]
+        : []
+    }),
+  )
+  return { authedWallet, pledgedPositions, pledgedValuesUsd }
 }
 
 /**
@@ -77,7 +86,8 @@ export function usePoolBand(detail: PoolDetail, bandSlugs?: readonly string[]) {
   const { authedWallet } = useSiweAuth()
   const bands = React.useMemo(() => (bandSlugs?.length ? [...bandSlugs] : [detail.id]), [bandSlugs, detail.id])
   const account = authedWallet ? session?.state.accounts[authedWallet] : null
-  const options = React.useMemo(() => poolNftOptions(account, bands), [account, bands])
+  const markets = session?.state.markets
+  const options = React.useMemo(() => poolNftOptions(account, bands, markets), [account, bands, markets])
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const bandFor = React.useCallback(
     (kind: "supply" | "remove" | "claim" | "increase") => bandForAction(kind, options, bands, selectedId),
@@ -98,9 +108,12 @@ function PoolNftPicker({
 }) {
   const { t } = useTranslation()
   const { compact } = useCurrency()
+  // A pledged NFT shows its value too, as every position picker does (C15).
   const label = (option: PoolNftOption) =>
     option.source === "pledged"
-      ? t("Pledged NFT {id}").replace("{id}", `${option.positionKey?.slice(0, 6)}…${option.positionKey?.slice(-4)}`)
+      ? `${t("Pledged NFT {id}").replace("{id}", `${option.positionKey?.slice(0, 6)}…${option.positionKey?.slice(-4)}`)}${
+          option.valueUsd6 != null ? ` · ${compact(Number(option.valueUsd6) / 1e6)}` : ""
+        }`
       : t("Unpledged LP · {value}").replace("{value}", compact(Number(option.walletUsd6 ?? 0n) / 1e6))
   return (
     <div className="mb-3 flex flex-wrap gap-2" role="radiogroup" aria-label={t("Choose a position")}>
@@ -128,7 +141,7 @@ function PoolNftPicker({
 function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: Props & { embedActions?: boolean }) {
   const [tab, setTab] = React.useState<SidebarTab>("pledge")
   const session = useBorrowSessionContextOptional()
-  const { authedWallet, pledgedPositions } = useIncreasePositions(detail, bandSlugs)
+  const { authedWallet, pledgedPositions, pledgedValuesUsd } = useIncreasePositions(detail, bandSlugs)
   const band = usePoolBand(detail, bandSlugs)
   // The Swap tab acts on no NFT: the band and picker stay the Pledge tab's.
   const actionKind = tab === "pledge" || tab === "swap" ? "supply" : tab
@@ -197,6 +210,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
             wallet={authedWallet}
             marketId={pool.id}
             positions={pledgedPositions}
+            valuesUsd={pledgedValuesUsd}
           />
         ) : null}
         {tab === "swap" ? (

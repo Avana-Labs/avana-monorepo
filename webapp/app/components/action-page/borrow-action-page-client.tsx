@@ -15,7 +15,8 @@ import {
   selectHomeRepayTokensForMarket,
 } from "@/app/lib/borrow-system/action-preview-runtime"
 import { buildRepayPreviewModel, buildWithdrawPreviewModel } from "@/app/lib/borrow-system/preview-builders"
-import { filterPoolsForSpokeAsset } from "@/app/lib/borrow-detail/cross-market"
+import { buildCollateralPicker, walletLpUsdByMarket } from "@/app/lib/borrow-system/collateral-picker"
+import { useWalletBorrowAccounts } from "@/app/lib/borrow-system/use-wallet-borrow-accounts"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import type { ActionKind, ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
@@ -125,47 +126,57 @@ export function BorrowActionPageClient({
   const isHomeZeroState =
     embedded && layout === "home" && !initialMarketId && !initialAssetId && !initialDebtId && !initialPositionId
   const isHomeBorrowZeroState = isHomeZeroState && kind === "borrow"
-  // Borrow and supply can target ANY market in the catalog — you pledge collateral
-  // as part of the flow — so their pool picker is the full available list (not just
-  // the markets already pledged). Repay/remove/claim act on existing positions, so
-  // they keep the pledged-pool list.
+  // A link to any listed market is valid for Borrow and Pledge (Borrow then opens on the wallet's own account unless it
+  // holds something there); Repay, Remove and Collect fees need a pledged position.
   const usesAllMarketPools = kind === "borrow" || kind === "supply"
-  // The home Swap card's borrow should surface the wallet's already-pledged pools (with
-  // real collateral values) when it has them, so a user can borrow against existing
-  // collateral — the same source the dashboard/Repay tab use — instead of a list of
-  // $0 unpledged catalog markets that dead-ends at "Available $0.00". A fresh wallet
-  // with no positions still falls back to the full catalog so it can pledge.
-  const preferPledgedPools = isHomeBorrowZeroState && session.collateralPools.length > 0
-  const unscopedCollateralPoolOptions =
-    usesAllMarketPools && !preferPledgedPools ? session.availableCollateralPools : session.collateralPools
   // Asset detail sidebar: only show collateral pools that unlock THIS borrowable
   // (same spoke / marketIds). The home Swap card keeps the full catalog for discovery.
   const scopeCollateralToAsset = Boolean(sidebar && initialAssetId && (kind === "borrow" || kind === "repay"))
-  const collateralPoolOptions = useMemo(() => {
-    // Claim lists only the pledged pools with fees to claim, the largest first: a pool with nothing
-    // accrued has nothing to pick.
-    if (kind === "claim") {
-      const claimableByMarket = new Map<string, number>()
-      for (const item of claimSelectItemsForWallet(session, walletId)) {
-        claimableByMarket.set(item.marketId, (claimableByMarket.get(item.marketId) ?? 0) + item.claimableUsd)
-      }
-      return unscopedCollateralPoolOptions
-        .filter((pool) => (claimableByMarket.get(pool.id) ?? 0) > 0)
-        .sort((a, b) => (claimableByMarket.get(b.id) ?? 0) - (claimableByMarket.get(a.id) ?? 0))
+  // A pool page's sidebar acts on that pool only, held or not.
+  const lockedToPage = Boolean(sidebar && initialMarketId && !initialAssetId)
+  // C15: Borrow, Repay, Remove and Collect fees pick one of the wallet's accounts, read as Portfolio reads them
+  // (largest first, with value and health factor), then the LP it holds unpledged; never a market it holds nothing in.
+  const borrowAccounts = useWalletBorrowAccounts()
+  const walletLpBalancesUsd6 = session.state.accounts[walletId]?.walletLpBalancesUsd6
+  const claimableByMarket = useMemo(() => {
+    const byMarket: Record<string, number> = {}
+    if (kind !== "claim") return byMarket
+    for (const item of claimSelectItemsForWallet(session, walletId)) {
+      byMarket[item.marketId] = (byMarket[item.marketId] ?? 0) + item.claimableUsd
     }
-    // Repay lists only the pools that carry a debt (matched by market, or by the market's spoke).
-    const repayable =
-      kind === "repay"
-        ? unscopedCollateralPoolOptions.filter((pool) => {
-            const spokeId = session.state.markets[pool.id]?.spokeId
-            return (session.state.accounts[walletId]?.debtPositions ?? []).some(
-              (debt) => debt.marketId === pool.id || (spokeId != null && debt.spokeId === spokeId),
-            )
-          })
-        : unscopedCollateralPoolOptions
-    if (!scopeCollateralToAsset || !initialAssetId) return repayable
-    return filterPoolsForSpokeAsset(session.state.assets[initialAssetId]?.marketIds, repayable)
-  }, [initialAssetId, kind, scopeCollateralToAsset, session, unscopedCollateralPoolOptions, walletId])
+    return byMarket
+  }, [kind, session, walletId])
+  const picker = useMemo(
+    () =>
+      kind === "supply"
+        ? null
+        : buildCollateralPicker({
+            kind,
+            supplies: borrowAccounts.supplies,
+            debts: borrowAccounts.debts,
+            walletLpUsd: walletLpUsdByMarket(walletLpBalancesUsd6),
+            feesUsd: claimableByMarket,
+            catalog: session.availableCollateralPools,
+            marketIds:
+              scopeCollateralToAsset && initialAssetId ? (session.state.assets[initialAssetId]?.marketIds ?? []) : undefined,
+          }),
+    [
+      borrowAccounts.debts,
+      borrowAccounts.supplies,
+      claimableByMarket,
+      initialAssetId,
+      kind,
+      scopeCollateralToAsset,
+      session.availableCollateralPools,
+      session.state.assets,
+      walletLpBalancesUsd6,
+    ],
+  )
+  // Pledge picks among the supported pools.
+  const collateralPoolOptions = useMemo(
+    () => (picker ? picker.rows.map((row) => row.pool) : session.availableCollateralPools),
+    [picker, session.availableCollateralPools],
+  )
   const hasInvalidInitialMarket = Boolean(
     initialMarketId &&
     !initialAssetId &&
@@ -209,10 +220,12 @@ export function BorrowActionPageClient({
     setUnavailableAsset(null)
     setAssetId(id)
   }, [])
+  // Without a linked market, the picker's default (the wallet's largest account) fills it once the accounts load.
   const [marketId, setMarketId] = useState(
     isHomeZeroState
       ? ""
-      : (resolvedInitialMarket ?? (hasInvalidInitialMarket ? "" : (session.collateralPools[0]?.id ?? ""))),
+      : (resolvedInitialMarket ??
+          (hasInvalidInitialMarket || kind !== "supply" ? "" : (session.collateralPools[0]?.id ?? ""))),
   )
   const [amount, setAmount] = useState(initialAmount)
   // The input stays bound to `amount` for instant typing feedback, but the expensive
@@ -297,9 +310,14 @@ export function BorrowActionPageClient({
     session.state.markets,
   ])
 
-  const activeMarketId = hasInvalidInitialMarket
-    ? ""
-    : marketId || (isHomeZeroState ? "" : session.collateralPools[0]?.id || "")
+  // A linked or kept market stands only while the wallet holds something there the action can use (or the page is that
+  // pool's own); otherwise the wallet's largest account does, never a market it holds nothing in.
+  const keepsMarket = (id: string) => !picker || lockedToPage || !borrowAccounts.loaded || picker.holds(id)
+  const fallbackMarketId = picker ? (picker.defaultId ?? "") : (session.collateralPools[0]?.id ?? "")
+  const activeMarketId =
+    hasInvalidInitialMarket && !picker
+      ? ""
+      : (marketId && keepsMarket(marketId) ? marketId : "") || (isHomeZeroState ? "" : fallbackMarketId)
   const selectMarketId = activeMarketId
   const resolvedBorrowAssetId = useMemo(
     () => (kind === "borrow" && assetId ? resolveBorrowAssetId(session.state, assetId, activeMarketId) : ""),
@@ -326,8 +344,14 @@ export function BorrowActionPageClient({
     // collateral value, no health factor) until the user picks one — so don't
     // fall back to the first pledged pool here.
     if (isHomeZeroState) return null
-    return collateralPoolOptions[0] ?? null
-  }, [activeMarketId, collateralPoolOptions, isHomeZeroState])
+    if (!picker) return collateralPoolOptions[0] ?? null
+    // A market the picker does not list: one of the wallet's accounts (Collect fees with none to collect yet), else a
+    // pool page's own pool, which holds nothing of the wallet's.
+    const account = borrowAccounts.supplies.find((supply) => supply.pool.id === activeMarketId)
+    if (account) return account.pool
+    const listed = activeMarketId ? session.availableCollateralPools.find((pool) => pool.id === activeMarketId) : undefined
+    return listed ? { ...listed, collateralUsd: 0, ownCollateralUsd: 0, borrowPowerUsd: 0, liquidationUsd: 0 } : null
+  }, [activeMarketId, borrowAccounts.supplies, collateralPoolOptions, isHomeZeroState, picker, session.availableCollateralPools])
   const borrowTokens = useMemo(
     () =>
       activeMarketId
@@ -345,10 +369,12 @@ export function BorrowActionPageClient({
     [activeMarketId, session.state, walletId],
   )
   const usesCollateralContext = kind === "borrow" || kind === "repay" || kind === "remove" || kind === "claim"
+  // With no account to act on yet, the card stays as its "Select Pool" placeholder, whose picker lists what the wallet
+  // holds (or links to every market).
   const showCollateralContextBar =
     usesCollateralContext &&
     (isConfigureVisibleStage(stage) || stage === "review") &&
-    (activePool != null || isHomeZeroState)
+    (activePool != null || isHomeZeroState || picker != null)
 
   // The full page's address follows the collateral and asset the form now holds, so it never names another asset.
   const replaceBorrowUrl = useCallback(
@@ -715,15 +741,18 @@ export function BorrowActionPageClient({
     }
   }, [embedded, initialMarketId, kind, marketId, session, walletId])
 
+  // C15: once the wallet's accounts load, a market it holds nothing in (a link's market=, or none yet) gives way to its
+  // largest account the action acts on, chosen as a pick would be. An asset page's picker keeps to the markets that
+  // lend its asset (never an unrelated one), and a pool page's sidebar keeps its pool.
+  const defaultMarketId = picker?.defaultId ?? null
+  const marketHeld = Boolean(marketId && picker?.holds(marketId))
   useEffect(() => {
-    if (!embedded || usesCollateralContext === false || session.collateralPools.length === 0 || isHomeZeroState) return
-    // Asset-detail sidebar scopes collateral to the borrowable's spoke catalog, which
-    // includes unpledged markets. Do not snap back to the wallet's first pledged pool
-    // (that was replacing Balancer GHO with an unrelated Aerodrome market).
-    if (scopeCollateralToAsset) return
-    if (marketId && session.collateralPools.some((pool) => pool.id === marketId)) return
-    setMarketId(session.collateralPools[0]!.id)
-  }, [embedded, isHomeZeroState, marketId, scopeCollateralToAsset, session.collateralPools, usesCollateralContext])
+    if (!picker || !borrowAccounts.loaded || isHomeZeroState || lockedToPage) return
+    if (marketHeld || !defaultMarketId || defaultMarketId === marketId) return
+    if (scopeCollateralToAsset) setMarketId(defaultMarketId)
+    else handlePoolChange(defaultMarketId)
+    // Runs when the selection or the accounts change, not on every new handler.
+  }, [borrowAccounts.loaded, defaultMarketId, isHomeZeroState, lockedToPage, marketHeld, marketId, scopeCollateralToAsset])
 
   useEffect(() => {
     // executeTransaction updates the shared session during reconciliation. Keep the reviewed
@@ -1413,15 +1442,22 @@ export function BorrowActionPageClient({
   )
   const pledgeStep = (market: string) => ({
     label: t("Pledge LP"),
-    ...step("pledge", actionPagePath("borrow", "supply", { market, return: closeHref })),
+    ...step("pledge", actionPagePath("borrow", "supply", { ...(market ? { market } : {}), return: closeHref })),
   })
+  // LP chosen under "In your wallet": Pledge on that market, on this panel's own tab when it has one.
+  const pledgeFromPicker = (market: string) => {
+    const next = pledgeStep(market)
+    if (next.onSelect) next.onSelect()
+    else if (next.href) router.push(next.href)
+  }
+  // No collateral behind this borrow: the market picked holds none, or the wallet has no account at all.
   const borrowWithoutCollateral =
     kind === "borrow" &&
     isAddress(walletId) &&
     session.positionsLoaded &&
-    activePool != null &&
-    (activePool.collateralUsd ?? 0) <= 0 &&
-    (activePool.borrowPowerUsd ?? 0) <= 0
+    (activePool != null
+      ? (activePool.collateralUsd ?? 0) <= 0 && (activePool.borrowPowerUsd ?? 0) <= 0
+      : borrowAccounts.loaded && !isHomeZeroState && picker?.defaultId == null)
   // Uniswap's two boxes: the collateral card is the first (bordered) box, so the amount under it is the gray one.
   const amountVariantUnderCollateral = showCollateralContextBar ? "inset" : "raised"
   const useSupplyWorkspace =
@@ -1513,8 +1549,8 @@ export function BorrowActionPageClient({
                     }
                   : null,
           }
-        : borrowWithoutCollateral && activePool
-          ? { status: t("You have no pledged LP here."), action: pledgeStep(activePool.id) }
+        : borrowWithoutCollateral
+          ? { status: t("No LP pledged"), action: pledgeStep(activePool?.id ?? "") }
           : (kind === "remove" || kind === "claim") && marketId && isAddress(walletId) && session.positionsLoaded && !pledgedHere
             ? { status: t("You have no pledged LP here."), action: pledgeStep(marketId) }
             : // Pledged, no fees yet: nothing to do until fees accrue, so one line and a disabled button, no error banner.
@@ -1553,7 +1589,10 @@ export function BorrowActionPageClient({
           pool={activePool}
           pools={collateralPoolOptions}
           debts={debts}
+          rows={picker?.rows}
           onPoolChange={handlePoolChange}
+          onPledge={pledgeFromPicker}
+          browseHref={kind === "borrow" ? "/borrow" : undefined}
           variant={useWorkspaceFields ? "inset" : "card"}
           workspace={useWorkspaceFields}
           amountField={stackedAmountField}

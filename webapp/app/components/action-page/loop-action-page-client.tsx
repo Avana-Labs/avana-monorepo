@@ -168,14 +168,17 @@ export function LoopActionPageClient({
   const initialPool = validInitialMarketId ? marketsById.get(validInitialMarketId)?.poolSlug : undefined
   const poolsWithMarkets = useMemo(() => new Set(session.markets.map((entry) => entry.poolSlug)), [session.markets])
   // Every Loop action runs on a pledged NFT of the LP market. Exit kinds need debt on it; a loop does not.
+  // C15: the largest first, so a picker lists it first and an exit page opens on it.
   const walletPositions = useMemo(
     () =>
-      session.positions.filter(
-        (position) =>
-          poolsWithMarkets.has(position.marketSlug) &&
-          (!initialPool || !embedded || position.marketSlug === initialPool) &&
-          (!isExitKind || position.debtValueUsd > 0),
-      ),
+      session.positions
+        .filter(
+          (position) =>
+            poolsWithMarkets.has(position.marketSlug) &&
+            (!initialPool || !embedded || position.marketSlug === initialPool) &&
+            (!isExitKind || position.debtValueUsd > 0),
+        )
+        .sort((a, b) => b.collateralValueUsd - a.collateralValueUsd),
     [embedded, initialPool, isExitKind, poolsWithMarkets, session.positions],
   )
   const [selectedPositionId, setSelectedPositionId] = useState<string | undefined>(initialPositionId)
@@ -187,9 +190,12 @@ export function LoopActionPageClient({
   const realPosition = useMemo(() => {
     const selected = selectedPositionId ? walletPositions.find((entry) => entry.id === selectedPositionId) : undefined
     if (selected) return selected
-    if (pinnedPool) return walletPositions.find((entry) => entry.marketSlug === pinnedPool) ?? null
+    const inPinnedPool = pinnedPool ? walletPositions.find((entry) => entry.marketSlug === pinnedPool) : undefined
+    // A full Deleverage or Close page linked to a market where the wallet has no loop opens on its largest loop
+    // instead (C15); Loop keeps the market it opens on, and a market page's sidebar keeps its own.
+    if (pinnedPool && (inPinnedPool || !isExitKind || embedded)) return inPinnedPool ?? null
     return walletPositions[0] ?? null
-  }, [pinnedPool, selectedPositionId, walletPositions])
+  }, [embedded, isExitKind, pinnedPool, selectedPositionId, walletPositions])
   // The Loop market: the selected debt token of the position's LP market, else one it already owes.
   const market = useMemo(() => {
     const chosen = selectedMarketId ? marketsById.get(selectedMarketId) : undefined
@@ -235,13 +241,17 @@ export function LoopActionPageClient({
             : `${entryMarket.pairLabel} LP`,
           symbol: entryMarket.token0.symbol,
           borrowSymbol: entryMarket.token1.symbol,
-          sublabel: formatActionUsd(entry.collateralValueUsd),
+          // Its value and health factor, as every position picker shows them (C15).
+          sublabel:
+            entry.healthFactor != null
+              ? `${formatActionUsd(entry.collateralValueUsd)} · ${t("HF")} ${formatActionHealthFactor(entry.healthFactor)}`
+              : formatActionUsd(entry.collateralValueUsd),
         },
       ]
     })
     if (options.length === 0) return undefined
     return isExitKind || options.length > 1 ? options : undefined
-  }, [isExitKind, session.markets, walletPositions])
+  }, [isExitKind, session.markets, t, walletPositions])
 
   // The ruler spans 1x … the highest leverage the market allows (its public maximum, collateral factor and minimum
   // health factor): it never offers, and the quote never asks for, a leverage past it. Below the current leverage it
@@ -708,7 +718,9 @@ export function LoopActionPageClient({
           name: short ? `${entryMarket.pairLabel} · ${short}` : `${entryMarket.pairLabel} LP`,
           symbol: entryMarket.token0.symbol,
           pairSymbols: [entryMarket.token0.symbol, entryMarket.token1.symbol] as [string, string],
-          sublabel: `${entry.leverage.toFixed(2)}x · ${formatActionUsd(entry.collateralValueUsd)}`,
+          sublabel: `${entry.leverage.toFixed(2)}x · ${formatActionUsd(entry.collateralValueUsd)}${
+            entry.healthFactor != null ? ` · ${t("HF")} ${formatActionHealthFactor(entry.healthFactor)}` : ""
+          }`,
           trailingLabel: formatActionUsd(entry.debtValueUsd),
           trailingSublabel: t("Debt"),
         },
