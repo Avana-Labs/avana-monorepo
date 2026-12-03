@@ -1,7 +1,6 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { ActionIcon } from "@/app/components/action-icon"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { useOptionalDisplayPreferences } from "@/app/components/display-preferences"
 import { DesktopTableSurface, HoverActionGroup, SilentActionHeader } from "@/app/components/market-table-primitives"
@@ -319,7 +318,7 @@ export function UmbrellaPositions({
                       disabled={!position.rewards.some((reward) => reward.amount > 0n)}
                       onClick={() => onAction(entry.id, "claim")}
                     >
-                      <ActionIcon label={t("Claim")} />
+                      {/* B2: no leading icon on a card's buttons. */}
                       {t("Claim")}
                     </Button>
                     <Button
