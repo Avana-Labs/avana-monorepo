@@ -2393,6 +2393,11 @@ const dict: TranslationDictionary = {
   "Open one first": "Сначала откройте",
   "Nothing to deposit": "Нечего вносить",
   "Total fees": "Всего комиссий",
+  "Connect a wallet": "Подключите кошелёк",
+  "Recent": "Недавний",
+  "Detected": "Обнаружен",
+  "Other wallets": "Другие кошельки",
+  "Connection failed": "Ошибка подключения",
 }
 
 export default dict

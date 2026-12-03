@@ -2386,6 +2386,11 @@ const dict: TranslationDictionary = {
   "Open one first": "Önce bir tane açın",
   "Nothing to deposit": "Yatırılacak varlık yok",
   "Total fees": "Toplam ücret",
+  "Connect a wallet": "Cüzdan bağlayın",
+  "Recent": "Son kullanılan",
+  "Detected": "Algılandı",
+  "Other wallets": "Diğer cüzdanlar",
+  "Connection failed": "Bağlantı başarısız",
 }
 
 export default dict

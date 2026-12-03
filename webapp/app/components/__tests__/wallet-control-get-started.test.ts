@@ -14,11 +14,18 @@ describe("header wallet CTA", () => {
     expect(pill).toMatch(/w-\[/)
   })
 
-  it("reserves the address pill's width on desktop so the 1440px+ header grid never reflows", () => {
-    const { brand, pill } = walletButtonClasses("desktop")
+  it("reserves the wallet control's width on desktop so the 1440px+ header grid never reflows", () => {
+    const wrapper = /"(inline-flex h-8 w-\[112px\][^"]*)"/.exec(read("wallet-control.tsx"))?.[1]
+    expect(wrapper?.split(" ")).toEqual(expect.arrayContaining(["w-[112px]", "xl:w-[136px]", "shrink-0", "justify-end"]))
     const width = (classes: string) => /(?:^|\s)w-\[(\d+)px\]/.exec(classes)?.[1]
-    expect(width(brand)).toBeDefined()
-    expect(width(brand)).toBe(width(pill))
+    expect(width(walletButtonClasses("desktop").pill)).toBe("112")
+  })
+
+  // H15: the Connect button is a small one, as tall as the header's icon buttons and as wide as its label.
+  it("keeps the desktop Connect button compact, at the end of the reserved width", () => {
+    const { brand } = walletButtonClasses("desktop")
+    expect(brand.split(" ")).toEqual(expect.arrayContaining(["h-8", "px-3", "rounded-md", "max-w-full"]))
+    expect(brand).not.toMatch(/(?:^|\s)(?:xl:)?w-\[/)
   })
 
   it("keeps the mobile CTA compact", () => {

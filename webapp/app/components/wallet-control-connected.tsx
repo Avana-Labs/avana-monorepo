@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ConnectKitButton, useSIWE } from "connectkit"
 import { useAccount } from "wagmi"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -8,20 +8,26 @@ import { cn } from "@/lib/utils"
 import { useWrongNetwork } from "@/app/lib/web3/use-wrong-network"
 import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { markGetStartedIntent } from "@/app/lib/web3/get-started-intent"
+import { ConnectWalletPanel } from "@/app/components/site-chrome/connect-wallet-panel"
 import { WALLET_CTA_LABEL, walletButtonClasses, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
-
-/** How often, and how long, a pending Get Started click waits for ConnectKit's `show` before giving up. */
-const OPEN_POLL_MS = 50
-const OPEN_WAIT_MS = 10_000
 
 /** Wallets already auto-prompted this page load; the header mounts this control twice. */
 const autoSignInPrompted = new Set<string>()
 
 /**
+ * Whether this control is the one on screen: the header mounts a desktop control (1024px and up) and a phone one, and
+ * only the visible one opens its panel for a Get Started click.
+ */
+function isOnScreen(size: WalletControlSize): boolean {
+  const desktop = typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 1024px)").matches : true
+  return size === "desktop" ? desktop : !desktop
+}
+
+/**
  * Full wallet control, dynamically loaded ONLY once the wallet SDK is mounted (see
  * `wallet-control.tsx`). Everything in this module statically imports connectkit + wagmi, so
- * it must never be on the critical path for a guest. ConnectKit + SIWE drive a three-state flow:
- *   not connected  → "Connect" (opens the ConnectKit modal)
+ * it must never be on the critical path for a guest. wagmi + SIWE drive a three-state flow:
+ *   not connected  → "Connect" (opens the Connect a wallet panel; its Other wallets opens the ConnectKit modal)
  *   connected only → "Sign in" (runs the SIWE signature once)
  *   signed in      → an account pill that opens the modal (switch / disconnect)
  * Clicking the signed-in pill opens the account view — it never silently signs you out.
@@ -65,55 +71,53 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
 
   const { base, brand, pill } = walletButtonClasses(size)
 
-  // Pending Get Started clicks open the ConnectKit modal through its own `show` (the reliable opener), so a single
-  // click is enough.
-  const showRef = useRef<(() => void) | null>(null)
+  // The Connect a wallet panel (H15): the header's panel on desktop, a full-screen sheet on phones.
+  const [panelOpen, setPanelOpen] = useState(false)
+  const panelVariant = size === "desktop" ? "popover" : "sheet"
+
   // A Get Started click (this control's mount after the SDK loaded, or `openRequest` when a click elsewhere on the
-  // page came while it was mounted) leaves one ask with the gate. Taking it marks it pending here until the modal
-  // opens, so an effect re-run (StrictMode, a status change) never drops it, and ConnectKit's `show` may take a few
-  // seconds to be wired on a cold load: the ask waits for it up to OPEN_WAIT_MS.
+  // page came while it was mounted) leaves one ask with the gate, which the control on screen takes. It stays pending
+  // here while wagmi restores a saved connection, so an effect re-run (StrictMode, a status change) never drops it; a
+  // wallet that reconnects needs no panel.
   const pendingOpenRef = useRef(false)
   useEffect(() => {
+    if (!isOnScreen(size)) return
     if (consumeAutoOpen()) pendingOpenRef.current = true
     if (!pendingOpenRef.current) return
     if (accountStatus === "connected") {
       pendingOpenRef.current = false
       return
     }
-    let waited = 0
-    const id = setInterval(() => {
-      waited += OPEN_POLL_MS
-      if (showRef.current) {
-        pendingOpenRef.current = false
-        clearInterval(id)
-        showRef.current()
-      } else if (waited >= OPEN_WAIT_MS) {
-        pendingOpenRef.current = false
-        clearInterval(id)
-      }
-    }, OPEN_POLL_MS)
-    return () => clearInterval(id)
-  }, [openRequest, accountStatus, consumeAutoOpen])
+    if (accountStatus === "reconnecting") return
+    pendingOpenRef.current = false
+    setPanelOpen(true)
+  }, [openRequest, accountStatus, consumeAutoOpen, size])
 
   return (
     <ConnectKitButton.Custom>
       {({ isConnected, show, truncatedAddress, ensName, address }) => {
-        showRef.current = show ?? null
         if (!isConnected) {
-          // Always "Get Started": a "Connecting…" label only resized the button (shifting the
-          // mobile header) without telling the user anything the open modal does not.
+          // Always the same label: a "Connecting…" label only resized the button (shifting the
+          // mobile header) without telling the user anything the open panel does not.
           return (
-            <button
-              type="button"
-              onClick={() => {
-                markGetStartedIntent()
+            <ConnectWalletPanel
+              variant={panelVariant}
+              open={panelOpen}
+              onOpenChange={setPanelOpen}
+              onOtherWallets={() => {
+                setPanelOpen(false)
                 show?.()
               }}
-              className={brand}
-              aria-label={t(WALLET_CTA_LABEL[size])}
             >
-              {t(WALLET_CTA_LABEL[size])}
-            </button>
+              <button
+                type="button"
+                onClick={() => markGetStartedIntent()}
+                className={brand}
+                aria-label={t(WALLET_CTA_LABEL[size])}
+              >
+                {t(WALLET_CTA_LABEL[size])}
+              </button>
+            </ConnectWalletPanel>
           )
         }
         if (isWrongNetwork) {

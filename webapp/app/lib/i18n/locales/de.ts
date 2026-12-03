@@ -2446,6 +2446,11 @@ const dict: TranslationDictionary = {
   "Open one first": "Zuerst einen eröffnen",
   "Nothing to deposit": "Nichts einzuzahlen",
   "Total fees": "Gebühren gesamt",
+  "Connect a wallet": "Wallet verbinden",
+  "Recent": "Zuletzt genutzt",
+  "Detected": "Erkannt",
+  "Other wallets": "Andere Wallets",
+  "Connection failed": "Verbindung fehlgeschlagen",
 }
 
 export default dict

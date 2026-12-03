@@ -2354,6 +2354,11 @@ const dict: TranslationDictionary = {
   "Open one first": "افتح واحدًا أولًا",
   "Nothing to deposit": "لا شيء للإيداع",
   "Total fees": "إجمالي الرسوم",
+  "Connect a wallet": "اربط محفظة",
+  "Recent": "مؤخرًا",
+  "Detected": "مكتشفة",
+  "Other wallets": "محافظ أخرى",
+  "Connection failed": "فشل الاتصال",
 }
 
 export default dict

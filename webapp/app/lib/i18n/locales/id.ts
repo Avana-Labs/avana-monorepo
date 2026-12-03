@@ -2388,6 +2388,11 @@ const dict: TranslationDictionary = {
   "Open one first": "Buka satu dulu",
   "Nothing to deposit": "Tak ada yang disetor",
   "Total fees": "Total biaya",
+  "Connect a wallet": "Hubungkan dompet",
+  "Recent": "Terakhir",
+  "Detected": "Terdeteksi",
+  "Other wallets": "Dompet lain",
+  "Connection failed": "Koneksi gagal",
 }
 
 export default dict

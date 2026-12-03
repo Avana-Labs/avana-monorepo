@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { IS_DEV_SHORTCUT_MODE, TEST_MODE_WALLET_ADDRESS } from "@/app/lib/test-mode"
-import { useWalletGate } from "@/app/lib/web3/wallet-gate"
+import { loadWeb3Module, useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { useWalletSlotRef } from "@/app/lib/web3/wallet-slots"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
@@ -41,11 +41,12 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   // A switch shows its destination's control as soon as it is picked.
   const sandbox = useDisplayedNetworkMode() === "sandbox"
   // Reserve the desktop footprint even between registering the portal and mounting
-  // its content. Button widths alone cannot prevent that empty-slot layout shift.
+  // its content. Button widths alone cannot prevent that empty-slot layout shift. The
+  // control sits at its end, so the compact Connect button keeps to the header's edge.
   return (
     <span
       data-wallet-control={size}
-      className={size === "desktop" ? "inline-flex h-8 w-[112px] shrink-0 items-center justify-center xl:w-[136px]" : "contents"}
+      className={size === "desktop" ? "inline-flex h-8 w-[112px] shrink-0 items-center justify-end xl:w-[136px]" : "contents"}
     >
       {sandbox ? (
         <SandboxWalletControl size={size} />
@@ -140,9 +141,21 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
     )
   }
 
+  // Hover or focus downloads the wallet SDK, so the Connect a wallet panel opens soon after the click.
   return (
-    <button type="button" onClick={getStarted} className={brand} aria-label={t(WALLET_CTA_LABEL[size])}>
+    <button
+      type="button"
+      onClick={getStarted}
+      onPointerEnter={preloadWalletSdk}
+      onFocus={preloadWalletSdk}
+      className={brand}
+      aria-label={t(WALLET_CTA_LABEL[size])}
+    >
       {t(WALLET_CTA_LABEL[size])}
     </button>
   )
+}
+
+function preloadWalletSdk() {
+  void loadWeb3Module().catch(() => undefined)
 }

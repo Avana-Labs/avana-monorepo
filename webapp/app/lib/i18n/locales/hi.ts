@@ -2378,6 +2378,11 @@ const dict: TranslationDictionary = {
   "Open one first": "पहले एक खोलें",
   "Nothing to deposit": "जमा करने को कुछ नहीं",
   "Total fees": "कुल शुल्क",
+  "Connect a wallet": "वॉलेट कनेक्ट करें",
+  "Recent": "हाल का",
+  "Detected": "पहचाना गया",
+  "Other wallets": "अन्य वॉलेट",
+  "Connection failed": "कनेक्शन विफल",
 }
 
 export default dict

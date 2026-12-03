@@ -2349,6 +2349,11 @@ const dict: TranslationDictionary = {
   "Open one first": "먼저 하나 여세요",
   "Nothing to deposit": "예치할 항목 없음",
   "Total fees": "총 수수료",
+  "Connect a wallet": "지갑 연결",
+  "Recent": "최근",
+  "Detected": "감지됨",
+  "Other wallets": "다른 지갑",
+  "Connection failed": "연결 실패",
 }
 
 export default dict

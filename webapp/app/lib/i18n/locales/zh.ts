@@ -2398,6 +2398,11 @@ const dict: TranslationDictionary = {
   "Open one first": "请先开启一个",
   "Nothing to deposit": "无可存入",
   "Total fees": "手续费总额",
+  "Connect a wallet": "连接钱包",
+  "Recent": "最近",
+  "Detected": "已检测到",
+  "Other wallets": "其他钱包",
+  "Connection failed": "连接失败",
 }
 
 export default dict

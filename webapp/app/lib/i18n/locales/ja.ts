@@ -2413,6 +2413,11 @@ const dict: TranslationDictionary = {
   "Open one first": "先に開始してください",
   "Nothing to deposit": "預け入れるものなし",
   "Total fees": "手数料合計",
+  "Connect a wallet": "ウォレットを接続",
+  "Recent": "最近",
+  "Detected": "検出済み",
+  "Other wallets": "その他のウォレット",
+  "Connection failed": "接続に失敗",
 }
 
 export default dict

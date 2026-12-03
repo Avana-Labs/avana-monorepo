@@ -31,14 +31,14 @@ export function walletButtonClasses(size: WalletControlSize) {
     size === "mobile"
       ? "inline-flex h-9 w-[124px] items-center justify-center truncate rounded-full px-3 text-[14px] font-normal transition-colors sm:w-[136px] sm:px-4"
       : "inline-flex h-8 w-[112px] shrink-0 items-center justify-center truncate rounded-md px-3 font-sans text-[14px] font-normal transition-colors xl:w-[136px]"
-  // The pre-connect CTA ("Get Started" / "Sign in") uses a contrasting foreground on the brand
-  // treatment. On desktop (the compact control at the end of the 48px header) it reserves the
-  // address pill's exact width, so a state change never moves the icon buttons beside it.
-  // Mobile still hugs its label.
+  // The pre-connect CTA ("Get Started" / "Connect" / "Sign in") uses a contrasting foreground on the brand
+  // treatment. On desktop it is as tall as the header's icon buttons and as wide as its label (H15); the
+  // header reserves the wallet control's width around it (WalletControl), so a state change never moves
+  // the icon buttons beside it. Mobile hugs its label too.
   const brandBase =
     size === "mobile"
       ? "inline-flex h-9 min-w-[96px] items-center justify-center whitespace-nowrap rounded-full px-4 text-[14px] font-normal transition-colors"
-      : "inline-flex h-8 w-[112px] shrink-0 items-center justify-center truncate rounded-md px-3 font-sans text-[14px] font-normal transition-colors xl:w-[136px]"
+      : "inline-flex h-8 max-w-full shrink-0 items-center justify-center truncate whitespace-nowrap rounded-md px-3 font-sans text-[13px] font-medium transition-colors"
   return {
     base,
     brand: cn(brandBase, "bg-brand text-brand-foreground hover:bg-brand/90"),
