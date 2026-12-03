@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 /** A bordered list of rows (deposits, loops, markets), as the redesigned Portfolio draws them. */
@@ -99,11 +100,11 @@ export function TabStat({
   tone?: "positive" | "negative" | "default"
 }) {
   return (
-    <div className="min-w-0 border-border px-0 py-1 sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0">
-      <div className="text-[13px] text-muted-foreground">{label}</div>
+    <div className={TAB_STAT_CLASS}>
+      <div className={TAB_STAT_LABEL_CLASS}>{label}</div>
       <div
         className={cn(
-          "mt-1 truncate font-data text-foreground",
+          TAB_STAT_VALUE_CLASS,
           statValueSizeClass(value),
           tone === "positive" && "text-success",
           tone === "negative" && "text-danger",
@@ -111,6 +112,25 @@ export function TabStat({
         title={value}
       >
         {value}
+      </div>
+    </div>
+  )
+}
+
+/** The row of four figures under a tab: two columns on a phone, four in a line from `sm`. */
+export const TAB_STATS_GRID_CLASS = "grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0"
+
+const TAB_STAT_CLASS = "min-w-0 border-border px-0 py-1 sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0"
+const TAB_STAT_LABEL_CLASS = "text-[13px] text-muted-foreground"
+const TAB_STAT_VALUE_CLASS = "mt-1 truncate font-data text-foreground"
+
+/** A tab stat before its value is known: the same cell and label, a bar on the value's line. */
+export function TabStatLoading({ label }: { label: string }) {
+  return (
+    <div className={TAB_STAT_CLASS}>
+      <div className={TAB_STAT_LABEL_CLASS}>{label}</div>
+      <div className={cn(TAB_STAT_VALUE_CLASS, statValueSizeClass(""))}>
+        <Skeleton className="inline-block h-[1em] w-24 rounded-xs align-middle" />
       </div>
     </div>
   )

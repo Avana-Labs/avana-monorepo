@@ -8,7 +8,6 @@ import { ActionIcon } from "@/app/components/action-icon"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { DesktopTableSurface, ScrollableTable } from "@/app/components/market-table-primitives"
 import { TokenIcon } from "@/app/components/token-icon"
-import { AccountPositionsLoading } from "@/app/dashboard/_rewards-components/account-sections-shared"
 import {
   WALLET_TOKENS_LAYOUT,
   SwapAction,
@@ -68,8 +67,9 @@ import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
-import { ListHeading, ListRow, ListSurface, PairIcon, RowLinkAction, TabStat } from "../list-primitives"
+import { ListHeading, ListRow, ListSurface, PairIcon, RowLinkAction, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
+import { ListTabLoading } from "./tab-loading"
 import { recordedUnitBasis, walletPoolFacts, walletTabFigures, type WalletPoolFacts } from "./wallet-tab-model"
 
 const RETURN_HREF = "/portfolio-2?tab=wallet"
@@ -126,7 +126,13 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const onboarding = useConvexWalletOnboardingSummary(live)
   const undeployed = useNetworkModeUndeployed()
   if (walletId && effectiveBalances === undefined && !undeployed)
-    return <AccountPositionsLoading onRetry={refreshWalletBalances} />
+    return (
+      <ListTabLoading
+        stats={["Wallet balance", "Unrealized P/L", "Fee discount", "Member since"]}
+        heading="Tokens"
+        onRetry={refreshWalletBalances}
+      />
+    )
 
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const figures = walletTabFigures(tokens, pools)
@@ -147,7 +153,7 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   return (
     <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
       {/* Every stat shows, so the row keeps its four columns; one with no figure yet reads as a dash. */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0">
+      <div className={TAB_STATS_GRID_CLASS}>
         <TabStat label={t("Wallet balance")} value={m(summary(figures.balanceUsd))} />
         <TabStat
           label={t("Unrealized P/L")}

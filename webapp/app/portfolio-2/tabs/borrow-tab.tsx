@@ -5,7 +5,6 @@ import { HfNumber } from "@/app/borrow/components/atoms"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { AlertTriangle } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
-import { AccountPositionsLoading } from "@/app/dashboard/_rewards-components/account-sections-shared"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { accountLiquidationThresholdPct } from "@/app/lib/borrow-system/dashboard-selectors"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
@@ -21,6 +20,7 @@ import { PairIcon, PILL_BUTTON_CLASS } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
 import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
 import { ExpandableRow, GroupFooter, GroupTitle, HealthChip, RowFigure, SpokeGroupCard } from "./group-primitives"
+import { SpokeTabLoading } from "./tab-loading"
 
 const RETURN_HREF = "/portfolio-2?tab=borrow"
 const MASK = "••••"
@@ -41,7 +41,7 @@ function repayHref(debt: DebtRowContext) {
 export function BorrowTab({ groups, loaded }: { groups: BorrowSpokeGroup[]; loaded: boolean }) {
   const { t } = useTranslation()
   const undeployed = useNetworkModeUndeployed()
-  if (!loaded && !undeployed) return <AccountPositionsLoading onRetry={requestBorrowPositionsRefresh} />
+  if (!loaded && !undeployed) return <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} />
   if (groups.length === 0) return <EmptyList text={t("No borrow accounts yet. Pledge an LP position to borrow.")} />
   return (
     <div className="space-y-4">

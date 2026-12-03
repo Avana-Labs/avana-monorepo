@@ -4,7 +4,7 @@ import Link from "next/link"
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
-import { AccountPositionsLoading, buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
+import { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
 import { buildDashboardLoopRows } from "@/app/dashboard/dashboard-loop-tab"
 import {
   loopCollateralSymbol,
@@ -28,6 +28,7 @@ import { marketPlacement } from "../use-portfolio-borrow"
 import { EmptyList } from "./earn-tab"
 import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
 import { ExpandableRow, GroupFooter, GroupTitle, HealthChip, RowFigure, SpokeGroupCard } from "./group-primitives"
+import { SpokeTabLoading } from "./tab-loading"
 
 const RETURN_HREF = "/portfolio-2?tab=loop"
 const MASK = "••••"
@@ -72,7 +73,7 @@ export function LoopTab({ loops }: { loops: ReturnType<typeof usePortfolioLoops>
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
   const undeployed = useNetworkModeUndeployed()
-  if (loops.loading && !undeployed) return <AccountPositionsLoading onRetry={requestBorrowPositionsRefresh} />
+  if (loops.loading && !undeployed) return <SpokeTabLoading onRetry={requestBorrowPositionsRefresh} />
 
   return (
     <div className="space-y-8">
