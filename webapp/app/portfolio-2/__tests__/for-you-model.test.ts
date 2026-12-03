@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest"
+import type { NotificationRow } from "@/app/components/site-chrome/notification-feed"
+import { buildForYouCards, forYouPage, MAX_FOR_YOU_CARDS, type ForYouLive } from "../for-you-model"
+
+function row(id: string, kind: string, category: NotificationRow["category"], read = false): NotificationRow {
+  return { id, kind, category, title: `title ${id}`, body: `body ${id}`, href: `/${id}`, createdAt: 0, read }
+}
+
+const text = (notification: NotificationRow) => ({
+  title: notification.title,
+  reason: notification.body,
+  caption: "2 Dec 2026",
+  href: notification.href ?? "/",
+})
+const NO_LIVE = { health: null, rewards: null }
+
+// Josue (2 Dec 2026): For you is made of the notification feed's highlights, and dismissing a card reads them.
+describe("For you cards", () => {
+  it("highlights the unread notifications under their own ids", () => {
+    const cards = buildForYouCards([row("a", "tx", "earn"), row("b", "tx", "borrow", true), row("c", "cooldown", "earn")], NO_LIVE, text)
+    expect(cards.map((card) => [card.id, card.kind, card.notificationIds, card.title, card.reason])).toEqual([
+      ["a", "notification", ["a"], "title a", "body a"],
+      ["c", "notification", ["c"], "title c", "body c"],
+    ])
+  })
+
+  it("puts the health alerts first as one card, then the rewards card", () => {
+    const rows = [
+      row("t1", "tx", "earn"),
+      row("h2", "health", "positions"),
+      row("r1", "rewards-ready", "rewards"),
+      row("h1", "liquidation-risk", "positions"),
+    ]
+    const cards = buildForYouCards(rows, NO_LIVE, text)
+    expect(cards.map((card) => [card.kind, card.id, card.notificationIds])).toEqual([
+      ["health", "h2", ["h2", "h1"]],
+      ["rewards", "r1", ["r1"]],
+      ["notification", "t1", ["t1"]],
+    ])
+    expect(cards[0]).toMatchObject({ title: "title h2", reason: "body h2", figure: "", notificationKind: "health" })
+  })
+
+  it("says what to do now when the wallet's live state allows, and only for an unread notification", () => {
+    const health: ForYouLive = {
+      iconSymbol: "GHO",
+      title: "Repay $2.1K of GHO",
+      reason: "Uniswap v3 health is 1.42 (Watch)",
+      figure: "1.42",
+      figureAfter: "2.27",
+      figureTone: "warning",
+      caption: "Health factor after repaying",
+      href: "/actions/borrow/repay",
+    }
+    expect(buildForYouCards([row("h", "health", "positions")], { health, rewards: null }, text)).toEqual([
+      expect.objectContaining({ id: "h", kind: "health", notificationIds: ["h"], ...health }),
+    ])
+    expect(buildForYouCards([row("h", "health", "positions", true)], { health, rewards: null }, text)).toEqual([])
+  })
+
+  it("keeps three pages of three", () => {
+    const rows = Array.from({ length: 12 }, (_, index) => row(`n${index}`, "tx", "earn"))
+    expect(buildForYouCards(rows, NO_LIVE, text)).toHaveLength(MAX_FOR_YOU_CARDS)
+  })
+})
+
+describe("For you pages", () => {
+  const cards = ["a", "b", "c", "d", "e", "f", "g"]
+
+  it("shows whole pages, clamped to the cards there are", () => {
+    expect(forYouPage(cards, 0, 3)).toEqual({ cards: ["a", "b", "c"], page: 0, pageCount: 3 })
+    expect(forYouPage(cards, 2, 3)).toEqual({ cards: ["g"], page: 2, pageCount: 3 })
+    expect(forYouPage(cards, 5, 3)).toEqual({ cards: ["g"], page: 2, pageCount: 3 })
+    expect(forYouPage(cards, -1, 2)).toEqual({ cards: ["a", "b"], page: 0, pageCount: 4 })
+    expect(forYouPage([], 0, 3)).toEqual({ cards: [], page: 0, pageCount: 1 })
+  })
+})

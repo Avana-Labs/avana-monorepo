@@ -8,13 +8,7 @@ import {
   stepPath,
   valueAt,
 } from "../chart/combo-chart-model"
-import {
-  orderForYouCards,
-  repayToReachHealthFactor,
-  roundUpSignificant,
-  yearlyEarningsUsd,
-  type ForYouCard,
-} from "../for-you-model"
+import { repayToReachHealthFactor, roundUpSignificant, yearlyEarningsUsd } from "../for-you-model"
 
 function pool(id: string, collateralUsd: number) {
   return {
@@ -121,25 +115,6 @@ describe("repay nudge", () => {
   it("computes yearly earnings", () => {
     expect(yearlyEarningsUsd(12_000, 5.22)).toBeCloseTo(626.4)
     expect(yearlyEarningsUsd(-1, 5)).toBe(0)
-  })
-})
-
-describe("orderForYouCards", () => {
-  const card = (id: string, kind: ForYouCard["kind"]): ForYouCard => ({
-    id,
-    kind,
-    title: id,
-    reason: "",
-    figure: "",
-    caption: "",
-    href: "/",
-  })
-  it("puts health first, drops dismissed and duplicate cards", () => {
-    const ordered = orderForYouCards(
-      [card("q", "quest"), card("s", "suggestion"), card("h", "health"), card("s", "suggestion"), card("r", "rewards")],
-      new Set(["r"]),
-    )
-    expect(ordered.map((entry) => entry.id)).toEqual(["h", "s", "q"])
   })
 })
 
