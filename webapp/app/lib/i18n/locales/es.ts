@@ -2430,6 +2430,7 @@ const dict: TranslationDictionary = {
   "Pledge LP": "Dar LP en garantía",
   "You have no loop here.": "No tienes ningún loop aquí.",
   "Your wallet is on {chain}.": "Tu billetera está en {chain}.",
+  "Can't load market data right now.": "No se pueden cargar los datos del mercado ahora.",
 }
 
 export default dict

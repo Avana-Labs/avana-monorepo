@@ -2353,6 +2353,7 @@ const dict: TranslationDictionary = {
   "Pledge LP": "LPを担保に入れる",
   "You have no loop here.": "ここにループはありません。",
   "Your wallet is on {chain}.": "ウォレットは{chain}に接続されています。",
+  "Can't load market data right now.": "現在、マーケットデータを読み込めません。",
 }
 
 export default dict

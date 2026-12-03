@@ -2339,6 +2339,7 @@ const dict: TranslationDictionary = {
   "Pledge LP": "质押 LP",
   "You have no loop here.": "您在这里没有循环仓位。",
   "Your wallet is on {chain}.": "您的钱包在 {chain} 上。",
+  "Can't load market data right now.": "暂时无法加载市场数据。",
 }
 
 export default dict

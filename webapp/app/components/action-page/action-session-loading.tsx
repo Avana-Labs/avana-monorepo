@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
+import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 
 /**
  * The amount card's label of the action being loaded ("Borrow", "Deposit", "Collateral"), so the placeholder card
@@ -14,22 +15,38 @@ export function shouldShowActionSessionLoading(isHydrated: boolean | undefined) 
   return isHydrated === false
 }
 
-export function ActionSessionUnavailable() {
+/**
+ * The card when its market data can't be read (empty-states spec, state 5): the same card, one status line and a
+ * "Try again" button that reads again. Reads also retry on their own in the background.
+ */
+export function ActionSessionUnavailable({ label, onRetry }: { label?: string; onRetry?: () => void }) {
   const { t } = useTranslation()
+  const contextLabel = useContext(ActionLoadingLabelContext)
   return (
-    <div role="alert" className="space-y-3 rounded-radius-xl bg-field-bottom p-4 text-sm">
-      <p>{t("Market data is unavailable. Retrying automatically.")}</p>
-      <button type="button" className="text-brand" onClick={() => window.location.reload()}>
-        {t("Try again")}
-      </button>
+    <div role="alert" className="space-y-3" data-testid="action-session-unavailable">
+      <ActionAmountCard
+        label={label ?? contextLabel ?? "Amount"}
+        amount=""
+        onAmountChange={noop}
+        approxUsdLabel=""
+        assetLabel="Asset"
+        hideAssetSelector
+        loading
+      />
+      <ActionStatusLine>{t("Can't load market data right now.")}</ActionStatusLine>
+      <ActionFooter
+        primaryLabel="Try again"
+        onPrimary={onRetry ?? (() => window.location.reload())}
+        secondaryLabel={null}
+      />
     </div>
   )
 }
 
 /**
  * The action panel before its market and wallet session are ready, drawn as the panel itself
- * (Uniswap-style): an empty amount card and a disabled "Enter an amount" button, so the panel is
- * on screen from the first frame and simply comes alive when the data lands.
+ * (Uniswap-style): the amount card with grey bars for its values and a disabled "Loading…" button
+ * (empty-states spec, state 4), so the panel is on screen from the first frame and comes alive when the data lands.
  */
 export function ActionSessionLoading() {
   return <ActionLoadingPanel />
@@ -46,12 +63,12 @@ export function ActionLoadingPanel({ label }: { label?: string }) {
         label={label ?? contextLabel ?? "Amount"}
         amount=""
         onAmountChange={noop}
-        approxUsdLabel="$0.00"
+        approxUsdLabel=""
         assetLabel="Asset"
-        readOnly
         hideAssetSelector
+        loading
       />
-      <ActionFooter primaryLabel="Enter an amount" primaryDisabled secondaryLabel={null} />
+      <ActionFooter primaryLabel="Loading…" primaryDisabled secondaryLabel={null} />
     </div>
   )
 }

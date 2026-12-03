@@ -2326,6 +2326,7 @@ const dict: TranslationDictionary = {
   "Pledge LP": "LP rehin ver",
   "You have no loop here.": "Burada döngünüz yok.",
   "Your wallet is on {chain}.": "Cüzdanınız {chain} ağında.",
+  "Can't load market data right now.": "Piyasa verileri şu anda yüklenemiyor.",
 }
 
 export default dict

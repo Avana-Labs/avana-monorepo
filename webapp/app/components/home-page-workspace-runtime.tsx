@@ -5,8 +5,7 @@ import dynamic from "next/dynamic"
 import type { HomeMode } from "@/app/lib/home-view-model"
 import { HomeWorkspaceCard } from "@/app/components/home/home-workspace-card"
 import { HomeSwapAction } from "@/app/components/home/home-swap-action"
-import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
-import { RouteErrorFallback } from "@/app/components/route-error-fallback"
+import { ActionSessionLoading, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
 import { AvanaSessionsProvider, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 
@@ -54,7 +53,8 @@ function BorrowWorkspaceAction({ mode }: { mode: Exclude<HomeMode, "swap"> }) {
   const [attempt, setAttempt] = useState(0)
   const load = useMarketsLoadState(session.availableCollateralPools.length > 0, attempt)
 
-  if (load === "failed") return <RouteErrorFallback onRetry={() => setAttempt((n) => n + 1)} />
+  // A failed read is the card's own state, not a full-page error inside the card (empty-states spec, state 5).
+  if (load === "failed") return <ActionSessionUnavailable onRetry={() => setAttempt((n) => n + 1)} />
   if (load === "loading") return <ActionSessionLoading />
   // One instance per tab: switching tabs starts that action fresh instead of carrying the last
   // tab's amount, stage or Review screen over.

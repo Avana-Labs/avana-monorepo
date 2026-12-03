@@ -2289,6 +2289,7 @@ const dict: TranslationDictionary = {
   "Pledge LP": "LP 담보 맡기기",
   "You have no loop here.": "여기에 루프가 없습니다.",
   "Your wallet is on {chain}.": "지갑이 {chain}에 있습니다.",
+  "Can't load market data right now.": "지금은 시장 데이터를 불러올 수 없습니다.",
 }
 
 export default dict

@@ -20,6 +20,7 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
+import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
 import {
   isConfigureVisibleStage,
@@ -160,14 +161,7 @@ export type ActionNextStep = {
   action?: { label: string; onSelect?: () => void; href?: string } | null
 }
 
-/** The one status line of an action card, right above its main button. */
-export function ActionStatusLine({ children }: { children: ReactNode }) {
-  return (
-    <p className="px-1 text-[13px] leading-snug text-muted-foreground" data-testid="action-status-line">
-      {children}
-    </p>
-  )
-}
+export { ActionStatusLine }
 
 /** The empty state's next-step link, styled as a secondary button. */
 export function ActionEmptyLinkButton({ link, className }: { link: ActionEmptyLink; className?: string }) {

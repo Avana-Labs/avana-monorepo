@@ -2328,6 +2328,7 @@ const dict: TranslationDictionary = {
   "Pledge LP": "Jaminkan LP",
   "You have no loop here.": "Anda tidak punya loop di sini.",
   "Your wallet is on {chain}.": "Dompet Anda ada di {chain}.",
+  "Can't load market data right now.": "Data pasar tidak dapat dimuat saat ini.",
 }
 
 export default dict
