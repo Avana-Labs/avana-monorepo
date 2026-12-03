@@ -471,7 +471,7 @@ function SpokeDesktopSection({
           <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
           {/* Phones: title first (left), tabs on the right; desktop: tabs left, title right. A long
               title wraps to a second line on phones instead of being cut. */}
-          <h3 className={cn("min-w-0 max-md:order-first max-md:line-clamp-2 max-md:flex-1 md:truncate", SECTION_TITLE_CLASS)}>
+          <h3 className={cn("min-w-0 max-md:order-first max-md:line-clamp-2 max-md:flex-1 md:truncate", SECTION_TITLE_CLASS, "text-[14px] text-muted-foreground")}>
             {spoke.label}
           </h3>
         </div>
