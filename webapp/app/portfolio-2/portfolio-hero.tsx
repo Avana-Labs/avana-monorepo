@@ -10,6 +10,7 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { HERO_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
 import type { ComboLineId, ComboSeries } from "./chart/combo-chart-model"
 import { heroGreeting } from "./chart/hero-greeting"
@@ -98,7 +99,7 @@ export function PortfolioHero({
   return (
     <section>
       {/* P25: a small muted label over the balance, so the balance is the one large figure. */}
-      <h1 className="truncate text-[14px] font-normal leading-5 text-muted-foreground">{greeting}</h1>
+      <h1 className={`truncate ${HERO_LABEL_CLASS}`}>{greeting}</h1>
 
       <div className="mt-1.5" aria-busy={historyPending || undefined} data-testid="portfolio2-hero-chart">
         <MarketHeroChart

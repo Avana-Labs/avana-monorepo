@@ -18,6 +18,7 @@ import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system/wallet-balances"
+import { TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
@@ -211,7 +212,7 @@ export function Portfolio2Client() {
                 className="border-b-0"
                 listClassName="w-max gap-6 sm:gap-7"
                 // 14px medium, muted until chosen (P28): under the section titles and the balance.
-                tabClassName="text-[14px] font-medium md:text-[14px]"
+                tabClassName={TAB_CLASS}
               />
               <span className="pb-3 text-[13px] text-muted-foreground sm:pb-4">{tabSummary[tab]}</span>
             </div>

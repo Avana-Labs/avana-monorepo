@@ -7,6 +7,18 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (key: string) => key, language: "en" }),
 }))
 
+import {
+  HERO_FIGURE_CLASS,
+  HERO_LABEL_CLASS,
+  ROW_BUTTON_CLASS,
+  SECTION_TITLE_CLASS,
+  STAT_LABEL_CLASS,
+  TAB_CLASS,
+  TABLE_CAPTION_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_HEADER_ROW_CLASS,
+  TABLE_ROW_CLASS,
+} from "@/app/lib/ui/type-scale"
 import { LearnSection } from "../learn-section"
 import { ListHeading, ListRow, RowLinkAction, TabStat } from "../list-primitives"
 import { AccountAction, AccountFigure, AccountHealthFigure } from "../tabs/account-table"
@@ -33,11 +45,12 @@ describe("Portfolio 2's type scale", () => {
     expect(learn.className).toContain("text-[16px]")
     expect(learn.className).toContain("font-medium")
     for (const title of screen.getAllByRole("heading", { level: 3 })) expect(title.className).toContain("text-[14px]")
-    expect(read("for-you.tsx")).toContain('id="for-you-title" className="text-[16px] font-medium text-foreground"')
+    expect(read("for-you.tsx")).toContain('id="for-you-title" className={SECTION_TITLE_CLASS}')
   })
 
   it("draws the Wallet/Earn/Borrow/Loop tabs at 14px medium", () => {
-    expect(read("portfolio-2-client.tsx")).toContain('tabClassName="text-[14px] font-medium md:text-[14px]"')
+    expect(read("portfolio-2-client.tsx")).toContain("tabClassName={TAB_CLASS}")
+    expect(TAB_CLASS).toBe("text-[14px] font-medium md:text-[14px]")
   })
 
   it("labels a stat at 12px muted", () => {
@@ -86,5 +99,22 @@ describe("Portfolio 2's type scale", () => {
     expect(button.className).toContain("text-[13px]")
     expect(button.className).not.toContain("text-[14px]")
     expect(button.className).not.toContain("h-auto")
+  })
+
+  // U1 (3 Dec 2026): the scale moved to a shared module (lib/ui/type-scale) with the same classes, for every page that
+  // takes it.
+  it("keeps P25's and P28's classes in the shared module", () => {
+    expect(HERO_FIGURE_CLASS).toBe("text-[34px] font-normal tracking-[-0.02em] md:text-[40px]")
+    expect(HERO_LABEL_CLASS).toBe("text-[14px] font-normal leading-5 text-muted-foreground")
+    expect(SECTION_TITLE_CLASS).toBe("text-[16px] font-medium text-foreground")
+    expect(STAT_LABEL_CLASS).toBe("text-[12px] text-muted-foreground")
+    expect(TABLE_ROW_CLASS).toBe("h-12")
+    expect(TABLE_CELL_CLASS).toContain("text-[13px]")
+    expect(TABLE_CAPTION_CLASS).toContain("text-[12px]")
+    for (const size of ["h-10", "text-[13px]", "[&>th]:h-10", "[&>th]:text-[13px]"]) {
+      expect(TABLE_HEADER_ROW_CLASS.split(" ")).toContain(size)
+    }
+    expect(TABLE_HEADER_ROW_CLASS).not.toContain("h-11")
+    expect(ROW_BUTTON_CLASS.split(" ")).toEqual(expect.arrayContaining(["h-8", "text-[13px]", "min-w-[88px]"]))
   })
 })

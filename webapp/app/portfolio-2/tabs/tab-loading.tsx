@@ -4,21 +4,18 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardLoading } from "@/app/components/loading-states"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { tableStickyCell } from "@/app/lib/ui/table-row-hover"
+import {
+  TABLE_CAPTION_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_CELL_NUMERIC_CLASS,
+  TABLE_CELL_PADDING_CLASS,
+  TABLE_CELL_PADDING_LEADING_CLASS,
+  TABLE_CELL_PADDING_TRAILING_CLASS,
+  TABLE_ROW_CLASS,
+} from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { ListHeading, ListRow, ListSurface, TAB_STATS_GRID_CLASS, TabStatLoading } from "../list-primitives"
-import {
-  AccountTable,
-  COMPACT_BODY_ROW,
-  COMPACT_CELL_CAPTION,
-  COMPACT_CELL_NUMERIC,
-  COMPACT_CELL_PADDING,
-  COMPACT_CELL_PADDING_LEADING,
-  COMPACT_CELL_PADDING_TRAILING,
-  COMPACT_CELL_PRIMARY,
-  FULL_TABLE_ONLY,
-  useAccountCellClass,
-  type AccountTableColumn,
-} from "./account-table"
+import { AccountTable, FULL_TABLE_ONLY, useAccountCellClass, type AccountTableColumn } from "./account-table"
 import { SpokeGroupCard } from "./group-primitives"
 
 /**
@@ -90,28 +87,28 @@ function SpokeCardLoading({ columns }: { columns: readonly AccountTableColumn[] 
 function AccountRowLoading({ cellCount }: { cellCount: number }) {
   const cellClass = useAccountCellClass()
   return (
-    <tr className={COMPACT_BODY_ROW} data-testid="portfolio2-account-row-loading">
-      <td className={cn(COMPACT_CELL_PADDING_LEADING, "pr-4", tableStickyCell("body"))}>
+    <tr className={TABLE_ROW_CLASS} data-testid="portfolio2-account-row-loading">
+      <td className={cn(TABLE_CELL_PADDING_LEADING_CLASS, "pr-4", tableStickyCell("body"))}>
         <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="min-w-0">
-            <div className={COMPACT_CELL_PRIMARY}>
+            <div className={TABLE_CELL_CLASS}>
               <Bar className="w-24" />
             </div>
-            <div className={COMPACT_CELL_CAPTION}>
+            <div className={TABLE_CAPTION_CLASS}>
               <Bar className="w-32" />
             </div>
           </div>
         </div>
       </td>
       {Array.from({ length: cellCount }, (_, cell) => (
-        <td key={cell} className={cn(COMPACT_CELL_PADDING, cellClass(cell))}>
-          <div className={COMPACT_CELL_NUMERIC}>
+        <td key={cell} className={cn(TABLE_CELL_PADDING_CLASS, cellClass(cell))}>
+          <div className={TABLE_CELL_NUMERIC_CLASS}>
             <Bar className="w-16" />
           </div>
         </td>
       ))}
-      <td className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", FULL_TABLE_ONLY)}>
+      <td className={cn(TABLE_CELL_PADDING_TRAILING_CLASS, "text-right", FULL_TABLE_ONLY)}>
         <Skeleton className="ml-auto h-8 w-[88px] rounded-full" />
       </td>
     </tr>

@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
 import { statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
@@ -24,7 +25,7 @@ export function ListSurface({ children, className }: { children: ReactNode; clas
 export function ListHeading({ title, note }: { title: string; note?: ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h3 className="text-[16px] font-medium text-foreground">{title}</h3>
+      <h3 className={SECTION_TITLE_CLASS}>{title}</h3>
       {note ? <span className="text-right text-[13px] text-muted-foreground">{note}</span> : null}
     </div>
   )
@@ -127,7 +128,7 @@ export function TabStat({
 }) {
   return (
     <div className={TAB_STAT_CLASS}>
-      <div className={TAB_STAT_LABEL_CLASS}>{label}</div>
+      <div className={STAT_LABEL_CLASS}>{label}</div>
       <div
         className={cn(
           TAB_STAT_VALUE_CLASS,
@@ -147,15 +148,13 @@ export function TabStat({
 export const TAB_STATS_GRID_CLASS = "grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0"
 
 const TAB_STAT_CLASS = "min-w-0 border-border px-0 py-1 sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0"
-/** Stat labels are 12px muted (P28). */
-const TAB_STAT_LABEL_CLASS = "text-[12px] text-muted-foreground"
 const TAB_STAT_VALUE_CLASS = "mt-1 truncate font-data text-foreground"
 
 /** A tab stat before its value is known: the same cell and label, a bar on the value's line. */
 export function TabStatLoading({ label }: { label: string }) {
   return (
     <div className={TAB_STAT_CLASS}>
-      <div className={TAB_STAT_LABEL_CLASS}>{label}</div>
+      <div className={STAT_LABEL_CLASS}>{label}</div>
       <div className={cn(TAB_STAT_VALUE_CLASS, statValueSizeClass(""))}>
         <Skeleton className="inline-block h-[1em] w-24 rounded-xs align-middle" />
       </div>

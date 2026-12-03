@@ -4,6 +4,7 @@ import { useState } from "react"
 import type { LucideIcon } from "@/app/components/icons"
 import { Compass, GraduationCap, Layers3, Repeat, ShieldCheck, Unlock } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 type LearnCard = {
@@ -64,7 +65,7 @@ export function LearnSection() {
     <section className="min-w-0">
       {/* A 16px medium section title, as the tabs' lists have (P28). */}
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-[16px] font-medium text-foreground">{t("Learn Avana")}</h2>
+        <h2 className={SECTION_TITLE_CLASS}>{t("Learn Avana")}</h2>
       </div>
       <div className="-mx-3 flex snap-x snap-mandatory scroll-px-3 items-start gap-3 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:items-stretch sm:overflow-visible sm:px-0 lg:grid-cols-3">
         {LEARN_CARDS.map((card) => (

@@ -49,21 +49,23 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
+import {
+  TABLE_CAPTION_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_CELL_INDEX_CLASS,
+  TABLE_CELL_NUMERIC_CLASS,
+  TABLE_CELL_PADDING_CLASS,
+  TABLE_CELL_PADDING_TRAILING_CLASS,
+  TABLE_HEADER_CELL_CLASS,
+  TABLE_HEADER_ROW_CLASS,
+  TABLE_ROW_CLASS,
+} from "@/app/lib/ui/type-scale"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 import { cn } from "@/lib/utils"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { ListHeading, ListRow, ListSurface, PairIcon, RowLinkAction, TAB_STATS_GRID_CLASS, TabStat } from "../list-primitives"
 import {
   AccountAction,
-  COMPACT_BODY_ROW,
-  COMPACT_CELL_CAPTION,
-  COMPACT_CELL_INDEX,
-  COMPACT_CELL_NUMERIC,
-  COMPACT_CELL_PADDING,
-  COMPACT_CELL_PADDING_TRAILING,
-  COMPACT_CELL_PRIMARY,
-  COMPACT_HEADER_CELL,
-  COMPACT_HEADER_ROW,
   FULL_TABLE_ONLY,
   NARROW_ASSET_HEADER,
   PHONE_SUB_LINE,
@@ -267,18 +269,18 @@ function TokensTable({
     <DesktopTableSurface className="!rounded-none">
       <ScrollableTable layout={WALLET_TOKENS_LAYOUT} className={narrowTableClass(TOKEN_COLUMNS, { indexed: true })}>
         <thead>
-          <tr className={COMPACT_HEADER_ROW}>
-            <th className={cn(COMPACT_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, FULL_TABLE_ONLY)}>#</th>
-            <th className={cn(COMPACT_HEADER_CELL, "px-4", NARROW_ASSET_HEADER, tableStickyCell("header"))}>
+          <tr className={TABLE_HEADER_ROW_CLASS}>
+            <th className={cn(TABLE_HEADER_CELL_CLASS, TABLE_DASHBOARD_INDEX_PADDING, FULL_TABLE_ONLY)}>#</th>
+            <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4", NARROW_ASSET_HEADER, tableStickyCell("header"))}>
               <WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />
             </th>
-            <th className={cn(COMPACT_HEADER_CELL, "px-4", columnHeaderClass(TOKEN_COLUMNS, 0))}>
+            <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4", columnHeaderClass(TOKEN_COLUMNS, 0))}>
               <WalletMetricHeader label={t("Balance")} help={t("The amount of this token in your wallet.")} />
             </th>
-            <th className={cn(COMPACT_HEADER_CELL, "px-4", columnHeaderClass(TOKEN_COLUMNS, 1))}>
+            <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4", columnHeaderClass(TOKEN_COLUMNS, 1))}>
               <WalletMetricHeader label={t("Value")} help={t("The token balance valued at its live price.")} />
             </th>
-            <th className={cn(COMPACT_HEADER_CELL, "px-4 pr-5 text-right", FULL_TABLE_ONLY)}>
+            <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 pr-5 text-right", FULL_TABLE_ONLY)}>
               <span className="sr-only">{t("Swap")}</span>
             </th>
           </tr>
@@ -287,24 +289,24 @@ function TokensTable({
           {rows.map((row, index) => {
             const unitPrice = row.valueUsd > 0 && row.amount > 0 ? m(price(row.valueUsd / row.amount)) : undefined
             return (
-              <tr key={row.id} className={cn(COMPACT_BODY_ROW, "group")} data-testid="portfolio2-wallet-token">
+              <tr key={row.id} className={cn(TABLE_ROW_CLASS, "group")} data-testid="portfolio2-wallet-token">
                 <td
                   className={cn(
                     TABLE_DASHBOARD_INDEX_PADDING,
-                    COMPACT_CELL_INDEX,
+                    TABLE_CELL_INDEX_CLASS,
                     FULL_TABLE_ONLY,
                     TABLE_ROW_HOVER_BG,
                   )}
                 >
                   {index + 1}
                 </td>
-                <td className={cn(COMPACT_CELL_PADDING, tableStickyCell("body"))}>
+                <td className={cn(TABLE_CELL_PADDING_CLASS, tableStickyCell("body"))}>
                   <div className="flex min-w-0 items-center gap-3">
                     <TokenIcon symbol={row.symbol} size="md" />
                     <div className="min-w-0">
-                      <div className={cn("truncate", COMPACT_CELL_PRIMARY)}>{rowTicker(row)}</div>
+                      <div className={cn("truncate", TABLE_CELL_CLASS)}>{rowTicker(row)}</div>
                       {/* The name, turning to the unit price while the row is hovered, as the ticker does today. */}
-                      <div className={cn(COMPACT_CELL_CAPTION, "truncate")} title={row.name}>
+                      <div className={cn(TABLE_CAPTION_CLASS, "truncate")} title={row.name}>
                         {unitPrice ? <HoverFlip front={row.name} back={unitPrice} touch={row.name} /> : row.name}
                       </div>
                     </div>
@@ -312,18 +314,18 @@ function TokensTable({
                 </td>
                 <td
                   className={cn(
-                    COMPACT_CELL_PADDING,
-                    COMPACT_CELL_NUMERIC,
+                    TABLE_CELL_PADDING_CLASS,
+                    TABLE_CELL_NUMERIC_CLASS,
                     TABLE_ROW_HOVER_BG,
                     columnCellClass(TOKEN_COLUMNS[0]),
                   )}
                 >
                   {m(formatTokenAmount(row.amount))}
                 </td>
-                <td className={cn(COMPACT_CELL_PADDING, TABLE_ROW_HOVER_BG, columnCellClass(TOKEN_COLUMNS[1]))}>
+                <td className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG, columnCellClass(TOKEN_COLUMNS[1]))}>
                   {row.priceUnavailable ? (
                     // A failed or zero feed: the token's value is unknown, never "$0.00".
-                    <span className={cn(COMPACT_CELL_NUMERIC, "text-muted-foreground")}>{t("Price unavailable")}</span>
+                    <span className={cn(TABLE_CELL_NUMERIC_CLASS, "text-muted-foreground")}>{t("Price unavailable")}</span>
                   ) : (
                     <ValueWithPnl
                       row={row}
@@ -341,7 +343,7 @@ function TokensTable({
                     <TokenRowAction row={row} asLink />
                   </div>
                 </td>
-                <td className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}>
+                <td className={cn(TABLE_CELL_PADDING_TRAILING_CLASS, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}>
                   <TokenRowAction row={row} />
                 </td>
               </tr>

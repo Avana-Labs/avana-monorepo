@@ -7,38 +7,29 @@ import { HoverActionGroup, ScrollableTable } from "@/app/components/market-table
 import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
-  TABLE_ACTION_BUTTON,
-  TABLE_CELL_INDEX,
-  TABLE_HEADER_CELL,
-  TABLE_HEADER_ROW,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableColumnLayout,
   tableStickyCell,
   type TableColumnKind,
 } from "@/app/lib/ui/table-row-hover"
+import {
+  ROW_BUTTON_CLASS,
+  TABLE_CAPTION_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_CELL_NUMERIC_CLASS,
+  TABLE_CELL_PADDING_CLASS,
+  TABLE_CELL_PADDING_LEADING_CLASS,
+  TABLE_CELL_PADDING_TRAILING_CLASS,
+  TABLE_HEADER_CELL_CLASS,
+  TABLE_HEADER_ROW_CLASS,
+  TABLE_ROW_CLASS,
+} from "@/app/lib/ui/type-scale"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-/**
- * Portfolio 2's table type (P28), over /borrow's table pieces, which keep their own: 13px text over 12px captions in
- * 48px rows under a 40px header strip, and h-8 13px row buttons. The Wallet tab's token table uses it too.
- */
-export const COMPACT_HEADER_ROW = cn(TABLE_HEADER_ROW, "h-10 text-[13px] [&>th]:h-10 [&>th]:text-[13px]")
-export const COMPACT_HEADER_CELL = cn(TABLE_HEADER_CELL, "text-[13px]")
-export const COMPACT_BODY_ROW = "h-12"
-export const COMPACT_CELL_PADDING = "px-4 py-1.5"
-export const COMPACT_CELL_PADDING_LEADING = "py-1.5 pl-6 pr-3"
-export const COMPACT_CELL_PADDING_TRAILING = "px-4 py-1.5 pr-5"
-export const COMPACT_CELL_INDEX = cn(TABLE_CELL_INDEX, "text-[13px]")
-export const COMPACT_CELL_PRIMARY = "text-[13px] font-normal leading-[18px] tracking-normal text-foreground dark:text-white"
-export const COMPACT_CELL_NUMERIC = `${COMPACT_CELL_PRIMARY} tabular-nums whitespace-nowrap`
-export const COMPACT_CELL_CAPTION = "mt-0.5 text-[12px] leading-4 tracking-normal text-muted-foreground dark:text-white/40"
-/** A row's button: one minimum width so Borrow, Repay, Loop and Swap line up. */
-export const COMPACT_ROW_BUTTON = cn(
-  TABLE_ACTION_BUTTON,
-  "h-8 min-w-[88px] gap-1.5 px-3 py-0 text-[13px] [&_svg]:size-3.5",
-)
+// Portfolio 2's tables take the shared type scale (P28, `@/app/lib/ui/type-scale`) over /borrow's table pieces, which
+// keep their own: 13px text over 12px captions in 48px rows under a 40px header strip, and h-8 13px row buttons.
 
 /**
  * Where a table's value column shows (M1). "phone": at every width; it is the one figure a phone keeps, right-aligned
@@ -141,14 +132,14 @@ export function AccountTable({ columns, children }: { columns: readonly AccountT
   return (
     <ScrollableTable layout={layout} className={narrowTableClass(showFrom)}>
       <thead>
-        <tr className={COMPACT_HEADER_ROW}>
-          <th className={cn(COMPACT_HEADER_CELL, "pl-6 pr-4", tableStickyCell("header"))}>{t("Asset")}</th>
+        <tr className={TABLE_HEADER_ROW_CLASS}>
+          <th className={cn(TABLE_HEADER_CELL_CLASS, "pl-6 pr-4", tableStickyCell("header"))}>{t("Asset")}</th>
           {columns.map((column, index) => (
-            <th key={column.id} className={cn(COMPACT_HEADER_CELL, "px-4", columnHeaderClass(showFrom, index))}>
+            <th key={column.id} className={cn(TABLE_HEADER_CELL_CLASS, "px-4", columnHeaderClass(showFrom, index))}>
               {column.label}
             </th>
           ))}
-          <th className={cn(COMPACT_HEADER_CELL, "px-4 pr-5 text-right", FULL_TABLE_ONLY)}>
+          <th className={cn(TABLE_HEADER_CELL_CLASS, "px-4 pr-5 text-right", FULL_TABLE_ONLY)}>
             <span className="sr-only">{t("Quick actions")}</span>
           </th>
         </tr>
@@ -178,11 +169,11 @@ export function AccountFigure({
 }) {
   return (
     <>
-      <div className={cn(COMPACT_CELL_NUMERIC, "font-data")}>
+      <div className={cn(TABLE_CELL_NUMERIC_CLASS, "font-data")}>
         {toneClassName ? <span className={toneClassName}>{value}</span> : value}
       </div>
       {caption != null ? (
-        <div className={cn(COMPACT_CELL_CAPTION, "truncate", phoneSub != null && "max-sm:hidden")}>{caption}</div>
+        <div className={cn(TABLE_CAPTION_CLASS, "truncate", phoneSub != null && "max-sm:hidden")}>{caption}</div>
       ) : null}
       {phoneSub != null ? <div className={PHONE_SUB_LINE}>{phoneSub}</div> : null}
     </>
@@ -222,7 +213,7 @@ export function AccountAction({
       asChild
       size="table"
       variant={primary ? "table-primary" : "table-secondary"}
-      className={COMPACT_ROW_BUTTON}
+      className={ROW_BUTTON_CLASS}
     >
       <Link href={href}>
         <ActionIcon label={icon} />
@@ -266,11 +257,11 @@ export function AccountTableRow({
   return (
     <>
       <tr
-        className={cn(COMPACT_BODY_ROW, "group cursor-pointer transition-colors")}
+        className={cn(TABLE_ROW_CLASS, "group cursor-pointer transition-colors")}
         onClick={toggle}
         data-testid="portfolio2-account-row"
       >
-        <td className={cn(COMPACT_CELL_PADDING_LEADING, "pr-4", tableStickyCell("body"))}>
+        <td className={cn(TABLE_CELL_PADDING_LEADING_CLASS, "pr-4", tableStickyCell("body"))}>
           <button
             type="button"
             aria-expanded={open}
@@ -284,18 +275,18 @@ export function AccountTableRow({
           >
             <span className="flex shrink-0 items-center">{icon}</span>
             <span className="min-w-0">
-              <span className={cn("block truncate", COMPACT_CELL_PRIMARY)}>{title}</span>
-              <span className={cn("block truncate", COMPACT_CELL_CAPTION)}>{subtitle}</span>
+              <span className={cn("block truncate", TABLE_CELL_CLASS)}>{title}</span>
+              <span className={cn("block truncate", TABLE_CAPTION_CLASS)}>{subtitle}</span>
             </span>
           </button>
         </td>
         {cells.map((cell, cellIndex) => (
-          <td key={cellIndex} className={cn(COMPACT_CELL_PADDING, TABLE_ROW_HOVER_BG, cellClass(cellIndex))}>
+          <td key={cellIndex} className={cn(TABLE_CELL_PADDING_CLASS, TABLE_ROW_HOVER_BG, cellClass(cellIndex))}>
             {cell}
           </td>
         ))}
         <td
-          className={cn(COMPACT_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}
+          className={cn(TABLE_CELL_PADDING_TRAILING_CLASS, "text-right", TABLE_ROW_HOVER_RIGHT, FULL_TABLE_ONLY)}
           onClick={(event) => event.stopPropagation()}
         >
           <HoverActionGroup className="gap-2">{action}</HoverActionGroup>

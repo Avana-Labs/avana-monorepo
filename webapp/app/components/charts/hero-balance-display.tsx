@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { HereMorph } from "@/app/components/morph"
+import { HERO_FIGURE_CLASS } from "@/app/lib/ui/type-scale"
 
 type HeroBalanceDisplayProps = {
   value: string
@@ -95,7 +96,7 @@ export function HeroBalanceDisplay({
               ? "text-[29px] font-normal tracking-[-0.015em] sm:text-[32px] md:text-[34px]"
               : // The page's one large figure (Portfolio 2's balance), its change line small under it.
                 variant === "hero"
-                ? "text-[34px] font-normal tracking-[-0.02em] md:text-[40px]"
+                ? HERO_FIGURE_CLASS
                 : variant === "quiet"
                 ? "font-data text-[clamp(1.15rem,1.25vw,1.5rem)] font-normal tracking-[-0.02em]"
                 : "text-[26px] font-normal tracking-[-0.015em] sm:text-[28px] md:text-[30px]",
