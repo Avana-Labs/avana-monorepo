@@ -120,9 +120,12 @@ export function starterUnpledgedLpIndex(collateralLegCount: number): number {
   return collateralLegCount >= 2 ? collateralLegCount - 1 : -1
 }
 
-function starterHistoryAt(now: number, bucket: "asset" | "pool" | "lend" | "multiply", index: number): number {
+export function starterHistoryAt(now: number, bucket: "asset" | "pool" | "lend" | "multiply", index: number): number {
   const startDaysAgo = { asset: 21, pool: 16, lend: 10, multiply: 5 }[bucket]
-  return now - startDaysAgo * DAY_MS + index * (DAY_MS + 5 * HOUR_MS) + (index % 3) * 47 * 60_000
+  const at = now - startDaysAgo * DAY_MS + index * (DAY_MS + 5 * HOUR_MS) + (index % 3) * 47 * 60_000
+  // A bucket with more legs than days would date its last ones after the claim (the sixth loop landed
+  // a day in the future): those take the last hour before the claim instead, a minute apart, in order.
+  return at < now - HOUR_MS ? at : now - HOUR_MS + index * 60_000
 }
 
 async function getOrSeedEconomy(ctx: MutationCtx) {

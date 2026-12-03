@@ -88,7 +88,7 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/actions/rewards")) {
+  if (pathPrefix(pathname, "/actions/rewards") || pathPrefix(pathname, "/rewards")) {
     // Claiming must load and save the durable rewards state, or the claim is lost on navigation.
     return {
       ...IDLE,
@@ -97,7 +97,9 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/dashboard")) {
+  // /portfolio-2 is the redesigned Portfolio beside /dashboard and reads the same sessions: without them a fresh tab
+  // opened there showed "No recent activity." until another page had loaded the wallet.
+  if (pathPrefix(pathname, "/dashboard") || pathPrefix(pathname, "/portfolio-2")) {
     // Consolidated portfolio surface: hydrate B/L/M sessions + the Multiply market
     // snapshots used by the market-scoped Available card, plus rewards/umbrella remotes.
     // Borrow markets too: without the live LP price the Borrow tab valued collateral at the
