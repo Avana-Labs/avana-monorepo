@@ -2304,6 +2304,7 @@ const dict: TranslationDictionary = {
   "{symbol} Lend": "{symbol} Lend piyasası",
   "{venue} health is {hf} ({band})": "{venue} sağlığı {hf} ({band})",
   "≈ {amount} a year": "Yılda ≈ {amount}",
+  "{symbol} can't be borrowed against this collateral": "Bu teminatla {symbol} borç alınamaz",
 }
 
 export default dict

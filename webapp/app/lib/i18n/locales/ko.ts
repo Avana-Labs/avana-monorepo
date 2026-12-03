@@ -2267,6 +2267,7 @@ const dict: TranslationDictionary = {
   "{symbol} Lend": "{symbol} Lend 마켓",
   "{venue} health is {hf} ({band})": "{venue} 헬스 {hf} ({band})",
   "≈ {amount} a year": "연간 ≈ {amount}",
+  "{symbol} can't be borrowed against this collateral": "이 담보로는 {symbol}을(를) 빌릴 수 없습니다",
 }
 
 export default dict

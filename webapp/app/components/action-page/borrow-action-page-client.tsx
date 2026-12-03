@@ -50,6 +50,7 @@ import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/act
 import { formatBorrowLpSymbolLabel, formatBorrowMarketLabel } from "@/app/lib/borrow-system/market-labels"
 import {
   assetAvailableUsd,
+  borrowAssetForPool,
   borrowSelectItemsForMarket,
   claimSelectItemsForWallet,
   repaySelectItemsForWallet,
@@ -185,6 +186,15 @@ export function BorrowActionPageClient({
     return "configure"
   })
   const [assetId, setAssetId] = useState(resolvedInitialAsset)
+  /**
+   * The asset the user chose that the current collateral cannot lend (anvil-qa F-056): the page asks for another one
+   * instead of switching it silently (USDC became GHO, and the GHO borrow was executed).
+   */
+  const [unavailableAsset, setUnavailableAsset] = useState<string | null>(null)
+  const chooseAsset = useCallback((id: string) => {
+    setUnavailableAsset(null)
+    setAssetId(id)
+  }, [])
   const [marketId, setMarketId] = useState(
     isHomeZeroState
       ? ""
@@ -322,6 +332,16 @@ export function BorrowActionPageClient({
     (isConfigureVisibleStage(stage) || stage === "review") &&
     (activePool != null || isHomeZeroState)
 
+  // The full page's address follows the collateral and asset the form now holds, so it never names another asset.
+  const replaceBorrowUrl = useCallback(
+    (market: string, asset: string) => {
+      if (embedded || typeof window === "undefined") return
+      const url = actionPagePath("borrow", "borrow", { market, ...(asset ? { asset } : {}), ...actionReturnParams() })
+      window.history.replaceState(window.history.state, "", url)
+    },
+    [embedded],
+  )
+
   const handlePoolChange = useCallback(
     (poolId: string) => {
       // Asset detail: switching collateral navigates to that pool's market page so
@@ -335,16 +355,13 @@ export function BorrowActionPageClient({
       setAmount("")
       setPercent(kind === "remove" ? initialAmount : "25")
       if (kind === "borrow") {
-        // Prefer keeping the same base asset on the new pool's spoke (GHO stays GHO)
-        // instead of blindly taking the market's first borrowable token.
-        const preferred = assetId.trim().length > 0 ? resolveBorrowAssetId(session.state, assetId, poolId) : ""
-        if (preferred) {
-          setAssetId(preferred)
-          return
-        }
-        const tokens = selectHomeBorrowTokensForMarket(session.state, walletId, poolId)
-        const nextAssetId = tokens[0]?.id ?? ""
-        setAssetId(nextAssetId ? resolveBorrowAssetId(session.state, nextAssetId, poolId) : "")
+        // Keep the same base asset on the new pool's spoke (GHO stays GHO), or, when the new collateral cannot lend
+        // it, ask for another asset rather than switching to the market's first borrowable token.
+        const firstToken = selectHomeBorrowTokensForMarket(session.state, walletId, poolId)[0]?.id
+        const next = borrowAssetForPool(session.state, assetId, poolId, firstToken)
+        setUnavailableAsset(next.unavailableSymbol)
+        setAssetId(next.assetId)
+        if (assetId.trim()) replaceBorrowUrl(poolId, next.assetId)
         return
       }
       if (kind === "repay") {
@@ -365,9 +382,11 @@ export function BorrowActionPageClient({
     [
       activeMarketId,
       assetId,
+      chooseAsset,
       debtPositions,
       initialAmount,
       kind,
+      replaceBorrowUrl,
       router,
       scopeCollateralToAsset,
       session.state,
@@ -601,9 +620,12 @@ export function BorrowActionPageClient({
 
   useEffect(() => {
     if (kind !== "borrow" || !activeMarketId || borrowTokens.length === 0) return
+    // Waiting for the user to choose another asset: never pick one for them.
+    if (!assetId && unavailableAsset) return
 
     // Keep a user/route selection that is valid on the active market.
-    const currentResolved = assetId ? resolveBorrowAssetId(session.state, assetId, activeMarketId) : ""
+    // The same base asset on this market's Spoke counts as the same choice (GHO stays GHO).
+    const currentResolved = assetId ? borrowAssetForPool(session.state, assetId, activeMarketId).assetId : ""
     if (currentResolved && borrowTokens.some((token) => token.id === currentResolved)) {
       if (assetId !== currentResolved) setAssetId(currentResolved)
       return
@@ -617,8 +639,14 @@ export function BorrowActionPageClient({
       return
     }
 
+    // A chosen asset this market cannot lend: ask for another one instead of switching it (anvil-qa F-056).
+    if (assetId) {
+      setUnavailableAsset(session.state.assets[assetId]?.symbol ?? assetId)
+      setAssetId("")
+      return
+    }
     setAssetId(borrowTokens[0]!.id)
-  }, [activeMarketId, assetId, borrowTokens, initialAssetId, kind, session.state])
+  }, [activeMarketId, assetId, borrowTokens, initialAssetId, kind, session.state, unavailableAsset])
 
   useEffect(() => {
     if (embedded || !initialMarketId) return
@@ -1394,7 +1422,7 @@ export function BorrowActionPageClient({
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)
             if (!selection) return
-            setAssetId(selection.assetId)
+            chooseAsset(selection.assetId)
             setMarketId(selection.marketId)
             setAmount("")
           }}
@@ -1538,7 +1566,7 @@ export function BorrowActionPageClient({
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)
             if (selection) {
-              setAssetId(selection.assetId)
+              chooseAsset(selection.assetId)
               setMarketId(selection.marketId)
               setStage("configure")
             }
@@ -1597,7 +1625,9 @@ export function BorrowActionPageClient({
                 ? "No LP to pledge"
                 : borrowWithoutCollateral
                   ? "No collateral"
-                  : undefined
+                  : kind === "borrow" && unavailableAsset && !assetId
+                    ? "Select asset"
+                    : undefined
           }
           // A full page's next step above its footer; a detail page's panel shows the action alone (the pool tokens are
           // its Swap tab).
@@ -1609,7 +1639,13 @@ export function BorrowActionPageClient({
                 }
               : undefined
           }
-          assetEmptyHint={kind === "supply" ? supplyEmptyHint : undefined}
+          assetEmptyHint={
+            kind === "supply"
+              ? supplyEmptyHint
+              : kind === "borrow" && unavailableAsset && !assetId
+                ? t("{symbol} can't be borrowed against this collateral").replace("{symbol}", unavailableAsset)
+                : undefined
+          }
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display
           // name ("WETH / USDC"), which made the left bubble render pair-initials ("WU") instead
           // of the WETH icon on the Pledge/supply amount card. The pill TEXT keeps the pair
@@ -1657,7 +1693,7 @@ export function BorrowActionPageClient({
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)
             if (!selection) return
-            setAssetId(selection.assetId)
+            chooseAsset(selection.assetId)
             setMarketId(selection.marketId)
             setAmount("")
           }}

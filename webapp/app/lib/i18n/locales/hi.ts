@@ -2296,6 +2296,7 @@ const dict: TranslationDictionary = {
   "{symbol} Lend": "{symbol} Lend मार्केट",
   "{venue} health is {hf} ({band})": "{venue} की हेल्थ {hf} है ({band})",
   "≈ {amount} a year": "≈ {amount} प्रति वर्ष",
+  "{symbol} can't be borrowed against this collateral": "इस संपार्श्विक पर {symbol} उधार नहीं लिया जा सकता",
 }
 
 export default dict

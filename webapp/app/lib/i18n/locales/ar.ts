@@ -2272,6 +2272,7 @@ const dict: TranslationDictionary = {
   "{symbol} Lend": "Lend {symbol}",
   "{venue} health is {hf} ({band})": "سلامة {venue} هي {hf} ({band})",
   "≈ {amount} a year": "≈ {amount} سنويًا",
+  "{symbol} can't be borrowed against this collateral": "لا يمكن اقتراض {symbol} مقابل هذا الضمان",
 }
 
 export default dict

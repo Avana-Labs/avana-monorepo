@@ -2331,6 +2331,7 @@ const dict: TranslationDictionary = {
   "{symbol} Lend": "{symbol} の Lend",
   "{venue} health is {hf} ({band})": "{venue} のヘルスは {hf}（{band}）",
   "≈ {amount} a year": "年間 ≈ {amount}",
+  "{symbol} can't be borrowed against this collateral": "この担保では{symbol}を借りられません",
 }
 
 export default dict

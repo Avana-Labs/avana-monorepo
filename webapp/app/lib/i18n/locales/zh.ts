@@ -2317,6 +2317,7 @@ const dict: TranslationDictionary = {
   "{symbol} Lend": "{symbol} 出借",
   "{venue} health is {hf} ({band})": "{venue} 健康度为 {hf}（{band}）",
   "≈ {amount} a year": "每年 ≈ {amount}",
+  "{symbol} can't be borrowed against this collateral": "无法以此抵押品借入 {symbol}",
 }
 
 export default dict
