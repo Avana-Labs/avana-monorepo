@@ -40,7 +40,7 @@ export function ActionContextSelectorCard({
           so the collateral card has the same rhythm as the amount/percent fields it sits
           beside — on the homepage, the detail-page sidebars, and the full action pages. */}
       <div className={`${ACTION_FIELD_SURFACE_CLASS} ${ACTION_PRIMARY_SURFACE_CLASS}`}>
-        <div className="text-[15px] font-normal leading-5 text-foreground/70">{t(label)}</div>
+        <div className="text-[14px] font-normal leading-5 text-muted-foreground">{t(label)}</div>
         {/* container-type set inline (Tailwind here doesn't emit @container) so the pair
             name below can size off the CARD width via cqi — shrinking to fit the narrow
             detail-page sidebar instead of truncating, while staying large on the
@@ -70,7 +70,7 @@ export function ActionContextSelectorCard({
           </div>
         </div>
         {approxUsdLabel ? (
-          <div className="mt-1 text-[14px] leading-5 text-foreground/60">
+          <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
             <AnimatedTextValue text={approxUsdLabel} />
           </div>
         ) : null}

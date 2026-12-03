@@ -98,7 +98,7 @@ describe("connect a wallet panel", () => {
     expect(within(panel).getByRole("button", { name: /Phantom/ })).toHaveTextContent("Connection failed")
   })
 
-  it("opens as the header's panel on desktop, with the Quick actions close button", async () => {
+  it("opens as the header's panel on desktop, with the Notifications panel's close button", async () => {
     const { panel, onOpenChange } = renderPanel("popover")
     await settle()
     expect(panel.className.split(" ")).toEqual(expect.arrayContaining(["w-[340px]", "rounded-b-lg"]))

@@ -11,6 +11,17 @@ export type WalletControlSize = "mobile" | "desktop"
 /** The pre-connect label: "Connect" in the compact desktop header, "Get Started" on phones. Looked up, then translated. */
 export const WALLET_CTA_LABEL: Record<WalletControlSize, string> = { mobile: "Get Started", desktop: "Connect" }
 
+/**
+ * The wallet control's one width (H16), shared by every state: Connect (Get Started on phones), Sign in, Wrong network,
+ * the connected wallet's avatar, short address and chevron, and the Sandbox's chip. So the header never moves when a
+ * wallet connects. 136px holds the 20px avatar, a 13px "0x1234…abcd" and the chevron; the phone header, whose 320px
+ * screens have less room, compacts both to 124px below 640px.
+ */
+export const WALLET_TRIGGER_WIDTH: Record<WalletControlSize, string> = {
+  desktop: "w-[136px]",
+  mobile: "w-[124px] sm:w-[136px]",
+}
+
 /** Deterministic two-stop gradient identicon derived from the wallet address. */
 export function walletGradient(address: string): string {
   let h = 0
@@ -25,32 +36,43 @@ export function truncateAddress(address: string): string {
   return address.length > 10 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
 }
 
-/** Shared button footprints so every wallet state (and translated label) keeps the same size. */
+/** The pre-connect CTA's shared Button: the secondary (outline) variant at sm, which the button tokens style (B1). */
+export const WALLET_CTA_BUTTON = { variant: "outline", size: "sm" } as const
+
+/** Shared button footprints so every wallet state (and translated label) keeps the same size: WALLET_TRIGGER_WIDTH. */
 export function walletButtonClasses(size: WalletControlSize) {
-  const base =
+  const width = WALLET_TRIGGER_WIDTH[size]
+  const base = cn(
     size === "mobile"
-      ? "inline-flex h-9 w-[124px] items-center justify-center truncate rounded-full px-3 text-[14px] font-normal transition-colors sm:w-[136px] sm:px-4"
-      : "inline-flex h-8 w-[112px] shrink-0 items-center justify-center truncate rounded-md px-3 font-sans text-[14px] font-normal transition-colors xl:w-[136px]"
-  // The pre-connect CTA ("Get Started" / "Connect" / "Sign in") uses a contrasting foreground on the brand
-  // treatment. On desktop it is as tall as the header's icon buttons and as wide as its label (H15); the
-  // header reserves the wallet control's width around it (WalletControl), so a state change never moves
-  // the icon buttons beside it. Mobile hugs its label too.
-  const brandBase =
+      ? "inline-flex h-9 shrink-0 items-center justify-center truncate rounded-full px-3 text-[14px] font-normal transition-colors sm:px-4"
+      : "inline-flex h-8 shrink-0 items-center justify-center truncate rounded-md px-3 font-sans text-[14px] font-normal transition-colors",
+    width,
+  )
+  // The pre-connect CTA ("Get Started" / "Connect" / "Sign in") is the shared Button (WALLET_CTA_BUTTON): its colour,
+  // border, height and radius come from the button tokens (B1), so only its layout and the shared width are set here.
+  const cta = cn("shrink-0 truncate", width)
+  // A connected wallet (H16): its avatar, short address and a small chevron, with no box or border, turning Avana
+  // cyan on hover and while its account panel is open, as the header's icon buttons do. It ends where the Connect
+  // button ends, and the rare address wider than the control truncates.
+  const account = cn(
     size === "mobile"
-      ? "inline-flex h-9 min-w-[96px] items-center justify-center whitespace-nowrap rounded-full px-4 text-[14px] font-normal transition-colors"
-      : "inline-flex h-8 max-w-full shrink-0 items-center justify-center truncate whitespace-nowrap rounded-md px-3 font-sans text-[13px] font-medium transition-colors"
-  // A connected wallet (H15): its avatar and short address, with no box or border, turning Avana cyan on
-  // hover and while its account panel is open, as the header's icon buttons do. As wide as the address: the
-  // desktop header reserves the control's width (WalletControl), and the rare address wider than it truncates.
-  const account =
-    size === "mobile"
-      ? "inline-flex h-9 max-w-[140px] shrink-0 items-center gap-2 rounded-md text-[14px] font-normal text-foreground outline-none transition-colors hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:text-brand"
-      : "inline-flex h-8 max-w-full shrink-0 items-center gap-1.5 rounded-md font-sans text-[13px] font-normal text-foreground outline-none transition-colors hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:text-brand"
+      ? "group/account inline-flex h-9 shrink-0 items-center justify-end gap-1 rounded-md text-[13px] font-normal text-foreground outline-none transition-colors hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:text-brand"
+      : "group/account inline-flex h-8 shrink-0 items-center justify-end gap-1.5 rounded-md font-sans text-[13px] font-normal text-foreground outline-none transition-colors hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:text-brand",
+    width,
+  )
   return {
     base,
-    brand: cn(brandBase, "bg-brand text-brand-foreground hover:bg-brand/90"),
-    // The Sandbox's chip: its avatar and "Sandbox" in a thin frame, at the wallet control's full width.
-    chip: cn(base, "gap-2 border border-border bg-transparent text-foreground hover:bg-surface-inset"),
+    cta,
+    // The Sandbox's control (H17): its avatar, "Sandbox" and the chevron with no frame or fill, like the connected
+    // wallet, at the wallet control's width. Hover (and an open panel) lays the light gray surface hover behind it,
+    // never cyan, in both themes.
+    chip: cn(
+      size === "mobile"
+        ? "group/account inline-flex h-9 shrink-0 items-center justify-end gap-1 rounded-md px-2 text-[13px] font-normal"
+        : "group/account inline-flex h-8 shrink-0 items-center justify-end gap-1.5 rounded-md px-2 font-sans text-[13px] font-normal",
+      "text-foreground outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-surface-hover",
+      width,
+    ),
     pill: account,
   }
 }

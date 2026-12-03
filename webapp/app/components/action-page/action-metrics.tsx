@@ -4,10 +4,12 @@ import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "
 import { ChevronDown, Heart } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import {
+  ACTION_INSET_CLASS,
   ACTION_FIELD_RADIUS_CLASS,
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
-import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
+import { ActionHealthFactorCard } from "@/app/components/action-page/action-health-factor-bar"
+import { SUMMARY_MIN_COLLAPSED, summaryVisibility } from "@/app/lib/action-system/summary-visibility"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
@@ -57,7 +59,7 @@ export function ActionInfoRow({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4 px-4 py-3.5 text-[15px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5",
+        "flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5",
         className,
       )}
     >
@@ -183,7 +185,7 @@ export function ActionMetricRow({
   const tip = resolveMetricTooltip(id, label, tooltip)
   return (
     <div data-testid={`metric-${label.toLowerCase().replace(/\s+/g, "-")}`}>
-      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[15px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5">
+      <div className="flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5">
         <div className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
           <span>{t(label)}</span>
           {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
@@ -237,18 +239,22 @@ function SummaryRow({ label, value, before, after, tone = "default", tooltip, id
 /**
  * An action's summary under its input, in Uniswap's "You're swapping" pattern (Josue, 3 Dec 2026): plain rows on the
  * card's own background, with no fill and no band per row, the label muted on the left and the value on the right in
- * small text. The health factor's bar comes first, then the rows that always show, then a centered "Show more" between
- * two thin lines that opens the longer rows (`priority: "detail"`) and any `more` content; "Show less" closes them.
+ * small text. The health factor's bar comes first, then the rows `summaryVisibility` shows (A14): before an amount the
+ * first key lines only; with one the key rows, and a centered "Show more" between two thin lines only when three or
+ * more longer rows (`priority: "detail"`, and any `more` content) would go under it. Fewer show flat.
  */
 export function ActionSummary({
   rows,
   more,
   className,
+  hasAmount = true,
 }: {
   rows: ActionMetricRow[]
   more?: ReactNode
   /** For a summary inside a panel that pads its own content (Borrow's Increase form). */
   className?: string
+  /** False while the card's amount is empty: the summary then shows its first key lines only, with no toggle. */
+  hasAmount?: boolean
 }) {
   const { t } = useTranslation()
   const [moreOpen, setMoreOpen] = useState(false)
@@ -258,18 +264,20 @@ export function ActionSummary({
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
   const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
-  const shownRows = listedRows.filter((row) => row.priority !== "detail")
-  const moreRows = listedRows.filter((row) => row.priority === "detail")
-  const hasMore = moreRows.length > 0 || Boolean(more)
+  const visibility = summaryVisibility(listedRows, { hasAmount, extraHidden: more ? 1 : 0 })
+  const shownRows = visibility.shown
+  const moreRows = visibility.hidden
+  const hasMore = visibility.toggle
+  // Content beside the rows shows flat when there is no toggle to put it under (and only once there is an amount).
+  const flatMore = !hasMore && hasAmount ? more : null
+  if (!hfRow && shownRows.length === 0 && !hasMore && !flatMore) return null
 
   return (
-    // The rows line up with the input card's text (its padding at each density).
-    <div className={cn("space-y-2 px-4 group-data-[density=default]/action:px-5", className)} data-testid="action-summary">
-      {hfRow ? (
-        <div className="pb-1 pt-1" data-testid="action-health-factor-card">
-          <ActionHealthFactorBar value={hfValue} label={hfRow.label} />
-        </div>
-      ) : null}
+    <div className="space-y-3" data-testid="action-summary">
+      {/* The health factor in its own bordered card, full width as the cards above it (A16). */}
+      {hfRow ? <ActionHealthFactorCard value={hfValue} label={hfRow.label} /> : null}
+      {/* The rows line up with the input card's text (its padding at each density). */}
+      <div className={cn("space-y-2 empty:hidden", ACTION_INSET_CLASS, className)} data-testid="action-summary-body">
       {shownRows.length > 0 ? (
         <div data-testid="action-summary-rows">
           {shownRows.map((row) => (
@@ -277,6 +285,7 @@ export function ActionSummary({
           ))}
         </div>
       ) : null}
+      {flatMore ? <div>{flatMore}</div> : null}
       {hasMore ? (
         <div>
           <button
@@ -309,6 +318,7 @@ export function ActionSummary({
           </div>
         </div>
       ) : null}
+      </div>
     </div>
   )
 }
@@ -333,9 +343,23 @@ export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
   const cost = preview.networkCostLabel && preview.networkCostLabel !== "—" ? preview.networkCostLabel : null
   const closedLine = [preview.rateValue, cost].filter(Boolean).join(" · ")
   if (!closedLine && rows.length === 0) return null
+  // A14: the toggle only when it hides three lines or more; fewer show flat under the closed line.
+  // The closed line is what shows, so every row would go under the toggle.
+  if (rows.length < SUMMARY_MIN_COLLAPSED) {
+    return (
+      <div className={ACTION_INSET_CLASS} data-testid="swap-quote-summary">
+        {closedLine ? <div className="py-1.5 text-[13px] leading-5 tabular-nums text-foreground">{closedLine}</div> : null}
+        <div data-testid="swap-quote-summary-details">
+          {rows.map((row) => (
+            <SummaryRow key={row.id ?? row.label} {...row} />
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="px-4 group-data-[density=default]/action:px-5" data-testid="swap-quote-summary">
+    <div className={ACTION_INSET_CLASS} data-testid="swap-quote-summary">
       <button
         type="button"
         className="flex w-full items-center justify-between gap-3 py-1.5 text-start text-[13px] leading-5 text-foreground transition-colors hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -516,21 +540,22 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
   const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
   const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
-  const shownRows = listedRows.filter((row) => row.priority !== "detail")
-  const moreRows = listedRows.filter((row) => row.priority === "detail")
-  const hasMore = moreRows.length > 0 || Boolean(more)
+  // The same rule as the action summary (A14): "Show more" only over three hidden lines or more.
+  const visibility = summaryVisibility(listedRows, { hasAmount: true, extraHidden: more ? 1 : 0 })
+  const shownRows = visibility.shown
+  const moreRows = visibility.hidden
+  const hasMore = visibility.toggle
 
   return (
     <div className="space-y-3" data-testid="action-metrics-block">
       {hfRow ? (
-        <ActionCard className="p-4" data-testid="action-health-factor-card">
-          <ActionHealthFactorBar value={hfValue} label={hfRow.label} />
-        </ActionCard>
+        <ActionHealthFactorCard value={hfValue} label={hfRow.label} />
       ) : null}
 
-      {shownRows.length > 0 || hasMore ? (
+      {shownRows.length > 0 || hasMore || more ? (
         <ActionCard className="overflow-hidden">
           {shownRows.length > 0 ? <MetricRows rows={shownRows} /> : null}
+          {!hasMore && more ? <div className="px-4 pb-4 pt-1">{more}</div> : null}
           {hasMore ? (
             <div className={cn(shownRows.length > 0 && "border-t border-background")}>
               <button

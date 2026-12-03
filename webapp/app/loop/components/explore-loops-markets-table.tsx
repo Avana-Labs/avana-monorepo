@@ -5,10 +5,10 @@ import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronDown, Search } from "@/app/components/icons"
-import { ActionIcon } from "@/app/components/action-icon"
 import { Button } from "@/components/ui/button"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { TokenIcon } from "@/app/components/token-icon"
+import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { CHAIN_OPTIONS, chainFilterId } from "@/app/lib/markets/filters"
@@ -25,11 +25,14 @@ import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
+import { chainName } from "@/app/lib/chains"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { HoverActionGroup, PhoneFigureHeader, SortHeaderButton } from "@/app/components/market-table-primitives"
 import {
   TABLE_ACTION_BUTTON,
+  TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
   TABLE_HEADER_ROW,
   TABLE_INDEX_COL,
@@ -410,6 +413,13 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
     // The detail hero's own title, so the hero-first loading state already shows the final text.
     title: translateLoopMarketTitle(t, row.protocol, row.asset),
     icons: [morphIcon(row.token0Symbol), morphIcon(row.token1Symbol)],
+    // T4: the hero's chips as MarketHero derives them (every Loop pool is a Uniswap v4 pool with the LoopHook) and
+    // its figure as a number, for the detail page's loading shell on a first visit.
+    ...(row.tvlUsd !== undefined ? { figureUsd: row.tvlUsd } : {}),
+    identity: {
+      chainLabel: row.chainId ? (chainName(row.chainId) ?? "—") : "—",
+      meta: [heroVenueLabel(row.poolVenue, row.poolMarketLabel, "Uniswap v4") ?? "", row.poolFeeTier ?? ""].filter(Boolean),
+    },
   })
   const cell = (children: React.ReactNode, className?: string, label?: string) => (
     <Link
@@ -419,7 +429,7 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
       {...morph.handlers}
       tabIndex={label ? 0 : -1}
       aria-label={label}
-      className={cn("flex h-[66px] items-center px-3", className)}
+      className={cn("flex items-center px-3", TABLE_BODY_ROW, className)}
     >
       {children}
     </Link>
@@ -430,35 +440,47 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
     <td className={cn("hidden p-0 sm:table-cell", TABLE_CELL_INDEX)}>{cell(index + 1, "pl-4 pr-2")}</td>
     <td className="p-0">
       {cell(
-        <span className="flex min-w-0 items-center gap-3">
-          <span className="flex shrink-0 items-center">
-            <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
-              <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
-            </MorphPart>
-            <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
-              {/* Bare like the Debt column's icon: a ring in the page colour showed as a line, and on a hovered row. */}
-              <TokenIcon symbol={row.token1Symbol} size="md" eager={index < 4} className="-ml-2" />
-            </MorphPart>
-          </span>
-          <span className="min-w-0">
+        // DS1's asset cell (this table's sizes are every table's): the overlapped 32px pair, the protocol over the
+        // collateral factor.
+        <AssetCell
+          icon={
+            <AssetPairIcons
+              first={
+                <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+                  <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
+                </MorphPart>
+              }
+              second={
+                <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
+                  {/* Bare like the Debt column's icon: a ring in the page colour showed as a line, and on a hovered row. */}
+                  <TokenIcon symbol={row.token1Symbol} size="md" eager={index < 4} />
+                </MorphPart>
+              }
+            />
+          }
+          name={
             <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-              <span className="block truncate text-foreground">{row.protocol}</span>
+              <span className="block truncate">{row.protocol}</span>
             </MorphPart>
-            {/* The collateral factor ("73% CF"), flipping to the loop type on row hover as the Debt cell's name flips
-                to its price; a touch screen keeps the CF, which has no column of its own. */}
-            <span className="hidden truncate text-[13px] text-muted-foreground sm:block" data-collateral-subline="">
-              {collateralFactorLabel ? (
-                <HoverFlip front={collateralFactorLabel} back={subline} touch={collateralFactorLabel} />
-              ) : (
-                subline
-              )}
-            </span>
-            {/* Phones have no Debt column: the debt token takes the sub-line. */}
-            <span className="block truncate text-[13px] text-muted-foreground sm:hidden">
-              {t("Debt")} · {formatTokenDisplaySymbol(row.asset)}
-            </span>
-          </span>
-        </span>,
+          }
+          caption={
+            <>
+              {/* The collateral factor ("73% CF"), flipping to the loop type on row hover as the Debt cell's name
+                  flips to its price; a touch screen keeps the CF, which has no column of its own. */}
+              <span className="hidden truncate sm:block" data-collateral-subline="">
+                {collateralFactorLabel ? (
+                  <HoverFlip front={collateralFactorLabel} back={subline} touch={collateralFactorLabel} />
+                ) : (
+                  subline
+                )}
+              </span>
+              {/* Phones have no Debt column: the debt token takes the sub-line. */}
+              <span className="block truncate sm:hidden">
+                {t("Debt")} · {formatTokenDisplaySymbol(row.asset)}
+              </span>
+            </>
+          }
+        />,
         undefined,
         `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
       )}
@@ -467,15 +489,11 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
       {cell(
         // The ticker, and under it the token's name flipping to the live price on hover, as on the Earn table (the
         // column is too narrow for the name on top).
-        <span className="flex min-w-0 items-center gap-2">
-          <TokenIcon symbol={row.asset} size="md" eager={index < 4} />
-          <span className="min-w-0">
-            <span className="block truncate text-foreground">{formatTokenDisplaySymbol(row.asset)}</span>
-            <span className="block truncate text-[13px] text-muted-foreground">
-              <DebtPriceLine symbol={row.asset} />
-            </span>
-          </span>
-        </span>,
+        <AssetCell
+          icon={<TokenIcon symbol={row.asset} size="md" eager={index < 4} />}
+          name={formatTokenDisplaySymbol(row.asset)}
+          caption={<DebtPriceLine symbol={row.asset} />}
+        />,
       )}
     </td>
     <td className="hidden p-0 text-right tabular-nums sm:table-cell">{cell(row.partnerRewards ?? "—", "justify-end")}</td>
@@ -498,7 +516,7 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
     </td>
     {/* The row ends on its action, as Lend's Deposit and Borrow's Pledge do: Loop opens the market's Loop. */}
     <td className="hidden p-0 lg:table-cell" onClick={(event) => event.stopPropagation()}>
-      <div className="flex h-[66px] items-center justify-end pl-3 pr-4">
+      <div className={cn("flex items-center justify-end pl-3 pr-4", TABLE_BODY_ROW)}>
         <HoverActionGroup className="gap-2">
           <Button
             type="button"
@@ -510,7 +528,6 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
               router.push(actionPagePath("loop", "loop", { market: loopMarketIdOf(row.href) }))
             }}
           >
-            <ActionIcon label="Loop" />
             {t("Loop")}
           </Button>
         </HoverActionGroup>

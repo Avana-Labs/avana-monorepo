@@ -5,6 +5,7 @@
 
 import type { QueryCtx } from "./_generated/server";
 import { aboutContractRows } from "./lib/aboutContracts.ts";
+import { explorerLinks } from "./lib/explorer.ts";
 import { chainMarketKey, chainSlug, liquidationBonusBps, marketKey } from "./lib/format.ts";
 import { hubAssetKey, interestRateModel, marketAllocation, poolBorrowables, headlineReserve } from "./lib/pages.ts";
 import { assetRiskParameters, atRisk, contentRiskAssessment, debtPremiumRange, debtRiskAssessment, lendRiskAssessment, lendRiskParameters, liquidationRisk, poolRiskAssessment, poolRiskParameters, type LiquidationWindow } from "./lib/riskViews.ts";
@@ -53,7 +54,8 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
     .order("desc")
     .take(50);
   const deployment = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", page.chainId)).unique();
-  const explorer = deployment?.explorerUrl;
+  // Through explorerLinks, like every other link: a local chain's row (anvil's RPC URL) gets no link, not a 404.
+  const explorer = explorerLinks(deployment?.explorerUrl);
   const market = scope === "pool" ? bySlug(w, scope, slug) as MarketDoc : null;
   const observations = rows.map((r) => ({
     id: String(r._id), parameter: r.parameter, current: r.current, previous: r.previous,
@@ -95,6 +97,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
   return observations.map((r) => {
     const previous = lastByParameter.get(r.parameter) ?? r.previous;
     lastByParameter.set(r.parameter, r.current);
+    const href = explorer?.tx(r.txHash);
     return {
       id: r.id,
       parameter: r.parameter,
@@ -104,7 +107,7 @@ export async function readChangelog(ctx: QueryCtx, w: World, scope: PageScope, s
       source: changeSourceLabel(r.source),
       executor: "Governance",
       category: "Risk",
-      ...(explorer ? { href: `${explorer}/tx/${r.txHash}` } : {}),
+      ...(href ? { href } : {}),
     };
   }).filter((r) => r.current !== r.previous).reverse().slice(0, 50);
 }

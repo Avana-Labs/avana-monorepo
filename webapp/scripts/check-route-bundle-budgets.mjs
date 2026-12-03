@@ -20,7 +20,8 @@ const KiB = 1024
 export const ROUTE_BUDGETS = {
   "lend/page": 430 * KiB, // 414
   "borrow/page": 430 * KiB, // 416
-  "dashboard/page": 460 * KiB, // 443
+  // Not measured yet: set at the old Portfolio page it replaced (443 KiB); lower after the first build.
+  "portfolio/page": 460 * KiB,
   "swap/page": 540 * KiB, // 520 on CI (3 Dec 2026, was 414); back toward 430 is open work
   "ask/page": 265 * KiB, // 256 on CI (3 Dec 2026, was 230); back toward 245 is open work
   "lend/markets/[marketId]/page": 485 * KiB, // 467

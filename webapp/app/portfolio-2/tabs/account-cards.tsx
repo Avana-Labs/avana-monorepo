@@ -7,6 +7,8 @@ import { HealthFactorZonesMeter } from "@/app/dashboard/borrow-tab/supplies-tabl
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 import { HealthChip, StatusPill } from "./group-primitives"
 
 const MASK = "••"
@@ -37,7 +39,7 @@ function AccountCard({
   children: ReactNode
 }) {
   return (
-    <section className="rounded-radius-lg border border-border bg-background p-4">
+    <section className="rounded-radius-card border border-border bg-background p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <h4 className="truncate text-[15px] font-medium text-foreground">{title}</h4>
@@ -45,7 +47,8 @@ function AccountCard({
         </div>
         {status}
       </div>
-      <div className="mt-3 font-data text-[26px] leading-none text-foreground">{figure}</div>
+      {/* DS1: a stat figure (20px); the page's balance is its one hero figure. */}
+      <div className={cn("mt-3 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>{figure}</div>
       {/* Room above the meter for the Borrowing Power card's percentage marker. */}
       <div className="mt-9">{children}</div>
     </section>

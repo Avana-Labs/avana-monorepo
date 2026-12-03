@@ -9,6 +9,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { lendSparklinePath } from "@/app/lib/lend-system/read-model"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
+import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import type { LoopFeaturedMarket } from "@/app/lib/loop-system/types"
 import { cn } from "@/lib/utils"
 import { HighlightCarousel, type HighlightCarouselHandle } from "@/app/components/highlight-carousel"
@@ -106,6 +107,7 @@ function FeaturedLoopCard({
       data-carousel-card
       data-featured-card={market.marketId}
       data-series-seeded={market.series.seeded ? "true" : undefined}
+      data-preview={market.preview ? "true" : undefined}
       href={market.href}
       prefetch={false}
       onMouseLeave={onLeave}
@@ -139,6 +141,12 @@ function FeaturedLoopCard({
             {formatPct(market.netApyPct)}
           </div>
           <div className="mt-1 text-[13px] text-muted-foreground dark:text-white/48">{t("Net APY")}</div>
+          {/* Preview (M34): the line and figure are the market's preview until it has 14 days of history. */}
+          {market.preview ? (
+            <div className={cn(STAT_LABEL_CLASS, "mt-0.5 whitespace-nowrap leading-4")} data-preview-label="">
+              {t("Preview")}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -194,7 +202,7 @@ export function LoopFeatured({ markets }: { markets: readonly LoopFeaturedMarket
   return (
     <section className="mt-7">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 className="mt-1 text-[22px] font-normal tracking-[-0.01em] text-foreground md:text-[24px]">
+        <h2 className={SECTION_TITLE_CLASS}>
           {t("Featured")}
         </h2>
         <div className="flex items-center gap-2.5">

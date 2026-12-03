@@ -12,7 +12,10 @@ describe("ActionLeverageRuler", () => {
     render(<ActionLeverageRuler value="1" onChange={() => {}} />)
 
     expect(screen.getByTestId("action-leverage-ruler")).toHaveTextContent("Multiplier")
-    expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1x")
+    // L9: no value pill on the label row; the thumb holds the value, and a hidden live region reads it out.
+    expect(screen.queryByTestId("action-leverage-pill")).toBeNull()
+    expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.0x")
+    expect(screen.getByTestId("action-leverage-value")).toHaveTextContent("1x")
 
     const ticks = screen.getByTestId("action-leverage-ticks")
     expect(ticks).toHaveTextContent("1x")
@@ -54,7 +57,7 @@ describe("ActionLeverageRuler", () => {
       />,
     )
 
-    expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("25%")
+    expect(screen.queryByTestId("action-leverage-pill")).toBeNull()
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("25%")
     expect(screen.getByTestId("action-leverage-ticks")).toHaveTextContent("0%")
     expect(screen.getByTestId("action-leverage-ticks")).toHaveTextContent("25%")

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
 import { DeferredRender } from "./deferred-render"
 
@@ -122,10 +123,8 @@ export function DetailPageNotice({
 }) {
   return (
     <section role="note" aria-labelledby="risk-disclosures-heading" className={className}>
-      <h2
-        id="risk-disclosures-heading"
-        className="text-[18px] font-medium tracking-[-0.02em] text-foreground md:text-[20px]"
-      >
+      {/* D6: the closing section's title on the shared 16px section title, like every other detail section. */}
+      <h2 id="risk-disclosures-heading" className={SECTION_TITLE_CLASS}>
         Risk Disclosures
       </h2>
       <p className="mt-3 text-sm leading-6 text-muted-foreground">{DETAIL_PAGE_NOTICES[product]}</p>

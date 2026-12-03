@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
   TABLE_BASE,
@@ -26,14 +24,18 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 
 describe("desktop table geometry", () => {
+  // DS1: every table's format: a 34px strip of 13px labels (6px over and under), 66px rows, 15px text.
   it("uses one header strip (height, rounded ends, sentence case) and row height", () => {
-    expect(TABLE_HEADER_ROW).toContain("[&>th]:h-11")
+    expect(TABLE_HEADER_ROW).toContain("[&>th]:h-[34px]")
+    expect(TABLE_HEADER_ROW).toContain("[&>th]:py-1.5")
+    expect(TABLE_HEADER_ROW).toContain("[&>th]:text-[13px]")
+    expect(TABLE_HEADER_ROW).not.toContain("h-11")
     expect(TABLE_HEADER_ROW).toContain("[&>th]:bg-table-header")
     expect(TABLE_HEADER_ROW).toContain("[&>th:first-child]:rounded-l-lg")
     expect(TABLE_HEADER_ROW).toContain("[&>th:last-child]:rounded-r-lg")
     expect(TABLE_HEADER_ROW).toContain("[&>th]:!normal-case")
     expect(TABLE_HEADER_ROW).toContain("font-normal")
-    expect(TABLE_BODY_ROW).toBe("h-[72px]")
+    expect(TABLE_BODY_ROW).toBe("h-[66px]")
     expect(TABLE_BASE).toBe("text-[12px]")
     expect(TABLE_CELL_PRIMARY).toContain("text-[15px]")
     expect(TABLE_CELL_PRIMARY).toContain("font-normal")
@@ -115,11 +117,6 @@ describe("shared column layout", () => {
     }
   })
 
-  it("matches the Dashboard reference width to its grid at the 1120px page width", () => {
-    const page = readFileSync(resolve(__dirname, "../../../dashboard/dashboard-page-client.tsx"), "utf8")
-    expect(page).toContain("lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12")
-    expect(DASHBOARD_TABLE_REFERENCE_PX).toBe(1120 - 360 - 48)
-  })
 })
 
 // M1 (3 Dec 2026): phone tables cut their third column mid-number and scrolled under arrows. A fitted table drops

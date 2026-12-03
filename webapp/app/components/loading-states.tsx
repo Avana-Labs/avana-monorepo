@@ -4,13 +4,15 @@ import { useEffect, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MorphHandoff, MorphPart, morphKey, useArmedMorph } from "@/app/components/morph"
+import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
+import { formatChartValue } from "@/app/components/charts/format"
 import {
   ASSET_SHORT_LABEL_CLASS,
   HERO_SUBTITLE_CLASS,
+  HERO_AVATAR_CLASS,
   HERO_TITLE_CLASS,
   HeroAvatarPair,
   HeroChartCard,
@@ -24,10 +26,10 @@ import {
 import { DetailMobileActions, DetailPageFrame, type DetailProduct } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import {
   DetailAboutPlaceholder,
+  type DetailStatisticsShell,
   HERO_FIGURE_CLASS,
   HeroChartPlaceholder,
   HeroContractLinePlaceholder,
-  LoopStripPlaceholder,
 } from "@/app/borrow/_detail/ui/DetailShellParts"
 import {
   AssetSidebarShell,
@@ -35,12 +37,13 @@ import {
   LoopSidebarShell,
   PoolSidebarShell,
 } from "@/app/borrow/_detail/sidebars/SidebarShell"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /**
  * The loading shells users see:
  * - the detail pages' route `loading.tsx` (Lend, Borrow pool, Borrow asset and Loop): the page's own frame
  *   (DetailPageFrame) and parts with grey bars where the values go, so the page replaces the shell in place;
- * - the Dashboard while the onboarding gate checks a wallet (`RouteContentSkeleton`), and its client's loading state.
+ * - the Portfolio while the onboarding gate checks a wallet (`RouteContentSkeleton`), and its sections' loading state.
  * List pages, Swap and Rewards have no loading shell: a navigation keeps the page it leaves until the next one is ready.
  */
 
@@ -72,95 +75,125 @@ function Surface({ children, className }: BlockProps) {
   return <section className={cn("rounded-radius-md border-0 bg-card shadow-none", className)}>{children}</section>
 }
 
-// Mirrors `dashboard-page-client.tsx` so the real page reveals in place. Rendered BARE
-// (no Page wrapper): the route already wraps content in `main.container >
-// div.max-w-[1120px]`, and double-wrapping shifts the skeleton down.
-function DashboardPageSkeleton() {
+// Mirrors the Portfolio (`app/portfolio-2/portfolio-2-client.tsx`) so the page reveals in place: the main column (the
+// 384px hero: its label, the 310px chart with the balance over its top-left corner and the ranges and line tabs under
+// it; then For you and the tab strip, each 48px after the section before) and, from lg, the 340px rail beside the chart
+// with Hot markets (72px rows) and Activity (64px rows), 36px icons. Below lg it is one column with the rail under the
+// tabs, as the page is. Rendered BARE (no Page wrapper): the route already wraps content in `main.container > div`.
+function PortfolioPageSkeleton() {
   return (
-    <div className={detailSectionStackClass}>
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
-        {/* Greeting row + portfolio stat cards (full-width, matches PortfolioStatCards). */}
-        <div className="min-w-0 pb-8 lg:col-span-2">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Skeleton className="h-7 w-44 rounded-xs md:h-8" />
-              <Skeleton className="size-8 shrink-0 rounded-full" />
-            </div>
-            <div className="hidden gap-2 lg:flex">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <Skeleton key={`dashboard-action-${index}`} className="size-10 rounded-full" />
-              ))}
-            </div>
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+      <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
+        {/* Hero (PortfolioHero): 20 + 8 + 310 + 8 + 38 = 384px. */}
+        <section className="h-[384px]">
+          <Skeleton className="h-5 w-40 rounded-xs" />
+          <div className="relative mt-2 h-[310px]">
+            <Skeleton className="h-full w-full rounded-radius-md" shimmer />
+            <Skeleton className="absolute left-0 top-0 h-8 w-44 rounded-xs md:h-9" />
           </div>
-          <ul className="flex w-full gap-3">
+          <div className="mt-2 flex h-[38px] items-center justify-between gap-3">
+            <Skeleton className="h-6 w-48 rounded-xs" />
+            <Skeleton className="h-6 w-40 rounded-xs" />
+          </div>
+        </section>
+
+        {/*
+          For you (P33): the title row, then three 174px cards, as the strip draws them: a swipe row of 260px cards
+          through the gutter on phones, three across from md. Each card: the icon and its button, two text lines, the figure.
+        */}
+        <section>
+          <div className="mb-2 flex h-6 items-center justify-between gap-3">
+            <Skeleton className="h-5 w-20 rounded-xs" />
+            <Skeleton className="h-4 w-16 rounded-xs" />
+          </div>
+          <div className="-mx-3 flex gap-3 overflow-hidden px-3 md:mx-0 md:grid md:grid-cols-3 md:px-0">
             {Array.from({ length: 3 }).map((_, index) => (
-              <li
-                key={`dashboard-stat-${index}`}
-                className="w-[min(320px,88%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] lg:w-[calc((100%-1.5rem)/3)]"
+              <div
+                key={`portfolio-for-you-${index}`}
+                className="flex h-[174px] w-[260px] shrink-0 flex-col rounded-radius-card bg-card p-4 md:w-auto md:min-w-0"
               >
-                {/* The stat cards size to their label and number (no sparkline without history). */}
-                <Skeleton className="h-[92px] w-full rounded-radius-md" shimmer />
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {/* Right sidebar: rewards cards + activity list. */}
-        <aside className="min-w-0 lg:col-start-2 lg:row-start-2 lg:pt-8">
-          <div className="space-y-3">
-            {Array.from({ length: 2 }).map((_, index) => (
-              <Surface key={`dashboard-reward-${index}`} className="p-4">
-                <Skeleton className="h-3.5 w-24 rounded-xs" />
-                <Skeleton className="mt-3 h-8 w-32 rounded-xs" />
-              </Surface>
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="size-8 rounded-full" />
+                  <Skeleton className="h-7 w-[88px] rounded-radius-control" />
+                </div>
+                <Skeleton className="mt-3 h-5 w-4/5 rounded-xs" />
+                <Skeleton className="mt-1 h-[18px] w-3/5 rounded-xs" />
+                <div className="mt-auto">
+                  <Skeleton className="h-5 w-16 rounded-xs" />
+                  <Skeleton className="mt-1 h-4 w-20 rounded-xs" />
+                </div>
+              </div>
             ))}
           </div>
-          <section className="mt-10 hidden border-t border-border pt-10 lg:block">
-            <Skeleton className="mb-5 h-7 w-24 rounded-xs md:h-8" />
-            <div className="space-y-3">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <Skeleton key={`dashboard-activity-${index}`} className="h-12 w-full rounded-xs" />
-              ))}
-            </div>
-          </section>
-        </aside>
+        </section>
 
-        {/* Left main: tab strip + positions table. */}
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:pt-8">
-          <div className="mb-6 border-b border-border/90">
-            <div className="flex gap-6 pb-3 sm:gap-9 sm:pb-4">
-              {["w-16", "w-20", "w-16", "w-20"].map((width, index) => (
-                <Skeleton key={`dashboard-tab-${index}`} className={cn("h-4 rounded-xs", width)} />
+        {/* Tab strip, then the tab's four figures and its rows. */}
+        <section>
+          <div className="border-b border-border/90">
+            <div className="flex gap-6 pb-3 sm:gap-7 sm:pb-4">
+              {["w-16", "w-14", "w-16", "w-12"].map((width, index) => (
+                <Skeleton key={`portfolio-tab-${index}`} className={cn("h-4 rounded-xs", width)} />
               ))}
             </div>
           </div>
-          <Surface className="px-4 py-2">
-            <div className="divide-y divide-border/70">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <div key={`dashboard-row-${index}`} className="flex items-center justify-between gap-4 py-4">
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <Skeleton className="size-9 shrink-0 rounded-full" />
-                    <div className="space-y-2">
-                      <Skeleton className="h-4 w-24 rounded-xs" />
-                      <Skeleton className="h-3 w-16 rounded-xs" />
-                    </div>
-                  </div>
-                  <Skeleton className="hidden h-4 w-16 rounded-xs sm:block" />
-                  <Skeleton className="h-8 w-20 rounded-radius-sm" />
+          <div className="mt-[18px] space-y-8">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div key={`portfolio-stat-${index}`} className="space-y-2">
+                  <Skeleton className="h-3.5 w-20 rounded-xs" />
+                  <Skeleton className="h-6 w-24 rounded-xs" />
                 </div>
               ))}
             </div>
-          </Surface>
-        </div>
+            <Surface className="px-4 py-2">
+              <div className="divide-y divide-border/70">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <div key={`portfolio-row-${index}`} className="flex items-center justify-between gap-4 py-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <Skeleton className="size-8 shrink-0 rounded-full" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-16 rounded-xs" />
+                        <Skeleton className="h-3 w-32 rounded-xs" />
+                      </div>
+                    </div>
+                    <Skeleton className="h-4 w-16 rounded-xs" />
+                  </div>
+                ))}
+              </div>
+            </Surface>
+          </div>
+        </section>
       </div>
+
+      {/* The rail (PortfolioRail), beside the chart from lg: Hot markets, then Activity. */}
+      <aside className="min-w-0 space-y-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <Surface className="p-4">
+          <Skeleton className="mb-2 h-5 w-28 rounded-xs" />
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={`portfolio-market-${index}`} className="flex h-[72px] items-center gap-3">
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <Skeleton className="h-4 flex-1 rounded-xs" />
+            </div>
+          ))}
+        </Surface>
+        <Surface className="p-4">
+          <Skeleton className="mb-2 h-5 w-24 rounded-xs" />
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={`portfolio-activity-${index}`} className="flex h-16 items-center gap-3">
+              <Skeleton className="size-9 shrink-0 rounded-full" />
+              <Skeleton className="h-4 flex-1 rounded-xs" />
+            </div>
+          ))}
+        </Surface>
+      </aside>
     </div>
   )
 }
 
 /**
- * Dashboard loading state for `dashboard-page-client.tsx`. Surfaces a retry notice after
- * ~12s so a stuck snapshot does not spin silently forever. Rendered bare (no `Page`
- * wrapper): the dashboard route already supplies `main.container > div`.
+ * A Portfolio section's loading state (its tabs, tabs/tab-loading.tsx, and the account sections Rewards shares).
+ * Surfaces a retry notice after ~12s so a stuck snapshot does not spin silently forever. Rendered bare (no `Page`
+ * wrapper): the route already supplies `main.container > div`.
  */
 export function DashboardLoading({ onRetry, children }: { onRetry?: () => void; children?: ReactNode }) {
   const { t } = useTranslation()
@@ -186,7 +219,7 @@ export function DashboardLoading({ onRetry, children }: { onRetry?: () => void; 
           ) : null}
         </div>
       ) : null}
-      {children ?? <DashboardPageSkeleton />}
+      {children ?? <PortfolioPageSkeleton />}
     </div>
   )
 }
@@ -206,22 +239,21 @@ type DetailShellSpec = {
   /** The single-asset pages show the symbol after the title. */
   subtitle: boolean
   /**
-   * The smallest screen the identity row shows the round links on: the Borrow pool page shows them from `sm` up and on
-   * phones at the end of the breadcrumb row; the others from `lg` up.
+   * The smallest screen the identity row shows the address chips at its end on: the Borrow pool page from `sm` up, the
+   * others from `lg` up; below that they take a row of their own under the title (HeroIdentityFrame).
    */
   linksFrom: "sm" | "lg"
   heroBottom: string
   ranges: readonly ChartRangeOption[]
-  /** Loop shows its rates and quick stats between the chart and About. */
-  strip: boolean
   /** Loop's title is two parts ("USDC / GHO · Borrow GHO"): on phones the second takes a line of its own. */
   twoPartTitle: boolean
-  statistics?: { count: number; titleClassName: string }
+  statistics?: DetailStatisticsShell
   /** The Borrow asset page's sidebar sticks under the header. */
   stickySidebar: boolean
 }
 
-const KEY_STATISTICS_TITLE = "text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
+/** Key Statistics' title: the section-title token (DS1), as the pages draw it. */
+const KEY_STATISTICS_TITLE = SECTION_TITLE_CLASS
 
 /** The ranges each hero offers: Lend and Borrow pool keep 1D; Borrow asset and Loop drop it for daily data. */
 const EVERY_RANGE = CHART_RANGE_OPTIONS
@@ -239,7 +271,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     linksFrom: "lg",
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
-    strip: false,
     twoPartTitle: false,
     // Price, Available Liquidity, Supply APY and Deposit capacity.
     statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE },
@@ -255,12 +286,9 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     linksFrom: "sm",
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
-    strip: false,
     twoPartTitle: false,
-    statistics: {
-      count: 6,
-      titleClassName: "text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground md:text-[24px]",
-    },
+    // Four top figures and the card's Market group (L10).
+    statistics: { count: 4, titleClassName: SECTION_TITLE_CLASS, cardGroups: [2] },
     stickySidebar: false,
   },
   asset: {
@@ -273,7 +301,6 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     linksFrom: "lg",
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
-    strip: false,
     twoPartTitle: false,
     // Available Liquidity, Borrow APR and Borrow capacity.
     statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE },
@@ -287,10 +314,12 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     titleRow: "tight",
     subtitle: false,
     linksFrom: "lg",
-    heroBottom: "mb-8",
+    heroBottom: "mb-12",
     ranges: DAILY_RANGES,
-    strip: true,
     twoPartTitle: true,
+    // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees, Collateral pool
+    // and Debt asset groups.
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [4, 2, 3] },
     stickySidebar: false,
   },
 }
@@ -339,7 +368,10 @@ function ShellHeroIcons({
         <Skeleton className="size-12 rounded-full" />
       </HeroAvatarPair>
     ) : (
-      <Skeleton className="size-12 rounded-full" />
+      // In the page's own icon box (an inline box on the cell's text line), so the cell is the page's height (T3).
+      <span className={HERO_AVATAR_CLASS}>
+        <Skeleton className="size-12 rounded-full" />
+      </span>
     )
   }
   const avatars = hero.icons.slice(0, paired ? 2 : 1).map((icon, index) => (
@@ -386,8 +418,8 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { key, hero } = useHereArmedMorph()
   const spec = DETAIL_SHELLS[product]
   const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
-  // The page's round links, without their actions: in the identity row, and on the Borrow pool page's phones at the end
-  // of the breadcrumb row, as the page draws them.
+  // The page's address chips as chip-sized bars, where the page draws them: at the identity row's end, or under the
+  // title below its breakpoint (HeroIdentityFrame).
   const links = (
     <HeroLinks
       xLabel="X"
@@ -418,7 +450,6 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
           sidebarTestId="detail-sidebar-skeleton"
           crumbLabel={t(spec.crumb)}
           name={hero ? hero.title : <LineBar className="h-[1em] w-44" />}
-          crumbLinks={spec.linksFrom === "sm" ? links : undefined}
           identity={
             <HeroIdentityFrame
               className="pb-0"
@@ -432,13 +463,12 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                   shortLabelClassName={shortLabelClassName}
                 />
               }
+              titleMorphKey={hero ? key : undefined}
               title={
                 hero ? (
-                  <MorphPart morphKey={key} part="title">
-                    <h1 className={HERO_TITLE_CLASS}>
-                      {spec.twoPartTitle ? <HeroTwoPartTitle title={hero.title} /> : hero.title}
-                    </h1>
-                  </MorphPart>
+                  <h1 className={HERO_TITLE_CLASS}>
+                    {spec.twoPartTitle ? <HeroTwoPartTitle title={hero.title} /> : hero.title}
+                  </h1>
                 ) : (
                   <h1 className={HERO_TITLE_CLASS}>
                     <LineBar className="h-6 w-48" />
@@ -452,7 +482,20 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                 )
               }
               subtitle={subtitle}
-              contractLine={<HeroContractLinePlaceholder product={product} />}
+              contractLine={
+                // The page's own chips when an earlier visit handed them over (T4); otherwise the chips' boxes.
+                hero?.identity ? (
+                  <HeroContractLine
+                    chainLabel={hero.identity.chainLabel}
+                    venueLabel={hero.identity.venueLabel}
+                    meta={hero.identity.meta}
+                    contract={hero.identity.contract}
+                    addressPending
+                  />
+                ) : (
+                  <HeroContractLinePlaceholder product={product} />
+                )
+              }
               links={links}
             />
           }
@@ -465,16 +508,18 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
               <HeroChartPlaceholder
                 ranges={spec.ranges}
                 figure={
-                  hero?.figure ? (
+                  hero && (hero.figureUsd !== undefined || hero.figure) ? (
                     <MorphPart morphKey={key} part="figure">
-                      <span className={HERO_FIGURE_CLASS}>{hero.figure}</span>
+                      {/* The page's own format when the row gave the number (T4), else the row's text. */}
+                      <span className={HERO_FIGURE_CLASS}>
+                        {hero.figureUsd !== undefined ? formatChartValue("usdCompact", hero.figureUsd) : hero.figure}
+                      </span>
                     </MorphPart>
                   ) : undefined
                 }
               />
             </HeroChartCard>
           </HeroSection>
-          {spec.strip ? <LoopStripPlaceholder /> : null}
           <DetailAboutPlaceholder statistics={spec.statistics} />
         </DetailPageFrame>
       </MorphHandoff>
@@ -483,8 +528,9 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
 }
 
 /**
- * The content skeleton under the persistent site header: the detail pages' shells by path, and the Dashboard's while
- * the onboarding gate checks a wallet (the only route the gate holds back). Any other path draws nothing.
+ * The content skeleton under the persistent site header: the detail pages' shells by path, and the Portfolio's while
+ * the onboarding gate checks a wallet (the only route the gate holds back, also at its old address /dashboard, which
+ * next.config.mjs rewrites to /portfolio). Any other path draws nothing.
  */
 export function RouteContentSkeleton() {
   const pathname = usePathname() ?? ""
@@ -492,12 +538,12 @@ export function RouteContentSkeleton() {
   if (pathname.startsWith("/borrow/assets/")) return <DetailPageSkeleton product="asset" />
   if (pathname.startsWith("/lend/markets/")) return <DetailPageSkeleton product="lend" />
   if (pathname.startsWith("/loop/markets/")) return <DetailPageSkeleton product="loop" />
-  if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
-    // Must match the dashboard route's own wrapper so the route skeleton, the client's
-    // skeleton and the real content all paint at the identical position.
+  if (["/portfolio", "/dashboard"].some((route) => pathname === route || pathname.startsWith(`${route}/`))) {
+    // Must match the Portfolio route's own wrapper (app/portfolio/page.tsx) so the route skeleton and the real
+    // content paint at the identical position.
     return (
       <Page mainClassName="px-3 py-6 sm:px-4 md:py-10">
-        <DashboardPageSkeleton />
+        <PortfolioPageSkeleton />
       </Page>
     )
   }

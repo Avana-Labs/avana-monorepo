@@ -20,7 +20,19 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import {
+  LIST_TEXT_CLASS,
+  PAGE_TITLE_CLASS,
+  ROW_BUTTON_CLASS,
+  SECTION_TITLE_CLASS,
+  STAT_LABEL_CLASS,
+  TABLE_CELL_CLASS,
+  TABLE_HEADER_ROW_CLASS,
+  TABLE_ROW_CLASS,
+  TAB_CLASS,
+  TAB_LIST_CLASS,
+} from "@/app/lib/ui/type-scale"
 import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
 import {
@@ -29,6 +41,7 @@ import {
   RewardsReferralDialog,
 } from "@/app/dashboard/_rewards-components/rewards-task-dialogs"
 import { truncateAddress } from "@/app/components/wallet-control-shared"
+import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 const REWARDS_TABS = ["rewards", "referral", "leaderboard", "history"] as const
@@ -68,6 +81,29 @@ const INVITEE_ACTION_LABELS: Record<string, string> = {
 type LeaderboardRow = { rank: number; owner: string; invited: number; active: number }
 type HistoryRow = { kind: "quest" | "fee" | "redemption"; key: string; points: number; at: number; bps?: number; endsAt?: number }
 
+/*
+ * The page sets the app's type scale (@/app/lib/ui/type-scale, DS1): the claimable points are its one large figure,
+ * section titles are 16px medium, tabs 14px medium, stat labels 12px muted, quest cards 13px text over 12px captions,
+ * and the tables take every table's format (the Loop table's: a 44px header strip, 15px text in 66px rows), with h-7
+ * 13px buttons; only Claim is brand.
+ */
+/** A short muted line: a note, an empty list or a list loading. */
+const NOTE_CLASS = "text-[13px] text-muted-foreground"
+/** A table: the shared 15px text, its cells separate so the header strip keeps its rounded ends. */
+const TABLE_CLASS = cn("border-separate border-spacing-0", TABLE_CELL_CLASS)
+/** A table's body row: 66px. */
+const BODY_ROW_CLASS = cn(TABLE_ROW_CLASS, "group")
+/** A cell of a 66px row, its line under it (none under the last row). */
+const CELL_CLASS = "border-b border-border px-3 py-2 group-last:border-b-0"
+/** The referral counts: stat figures (20px), under the points balance. A count is never long enough to step down. */
+const REFERRAL_STAT_VALUE_CLASS = cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))
+/** A button: the row buttons' h-7 and 13px, in the shared secondary look (B2); only Claim is brand. */
+const OUTLINE_BUTTON_CLASS = cn(
+  "inline-flex items-center transition-colors disabled:pointer-events-none disabled:opacity-50",
+  SECONDARY_BUTTON_LOOK_CLASS,
+  ROW_BUTTON_CLASS,
+)
+
 function formatDate(at: number) {
   return new Date(at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
 }
@@ -77,16 +113,16 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
   const referral = useReferralDialogData(Boolean(wallet))
   const [copied, setCopied] = useState(false)
 
-  if (!wallet) return <p className="text-[14px] text-muted-foreground">{t("Connect a wallet to get your invite link.")}</p>
+  if (!wallet) return <p className={NOTE_CLASS}>{t("Connect a wallet to get your invite link.")}</p>
 
   return (
     <div className="space-y-6">
       <section className="space-y-3">
-        <h2 className="text-[18px] font-normal text-foreground">{t("Invite friends")}</h2>
-        <p className="max-w-[560px] text-[14px] text-muted-foreground">
+        <h2 className={SECTION_TITLE_CLASS}>{t("Invite friends")}</h2>
+        <p className={cn("max-w-[560px]", NOTE_CLASS)}>
           {t("Share your link. You earn points when a friend connects and when three friends open a position.")}
         </p>
-        <div className="flex max-w-[640px] flex-col gap-2 sm:flex-row">
+        <div className="flex max-w-[640px] flex-col gap-2 sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1 break-all rounded-md border border-border bg-surface-inset px-3 py-2 font-data text-[13px] text-foreground">
             {referral.link ?? t("Getting your link…")}
           </p>
@@ -105,7 +141,8 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
                 }
               })()
             }}
-            className={primaryCtaClass({ size: "compact", disabled: !referral.link, className: "sm:w-32" })}
+            // One width for "Copy link" and "Copied" from sm, so the swap does not move the link.
+            className={cn(OUTLINE_BUTTON_CLASS, "sm:w-32")}
           >
             {copied ? t("Copied") : t("Copy link")}
           </button>
@@ -113,12 +150,12 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
       </section>
       <dl className="grid max-w-[420px] grid-cols-2 gap-3">
         <div className="rounded-md border border-border p-4">
-          <dt className="text-[13px] text-muted-foreground">{t("Invited")}</dt>
-          <dd className="mt-1 text-[22px] tabular-nums text-foreground">{referral.invited}</dd>
+          <dt className={STAT_LABEL_CLASS}>{t("Invited")}</dt>
+          <dd className={REFERRAL_STAT_VALUE_CLASS}>{referral.invited}</dd>
         </div>
         <div className="rounded-md border border-border p-4">
-          <dt className="text-[13px] text-muted-foreground">{t("Active")}</dt>
-          <dd className="mt-1 text-[22px] tabular-nums text-foreground">{referral.active}</dd>
+          <dt className={STAT_LABEL_CLASS}>{t("Active")}</dt>
+          <dd className={REFERRAL_STAT_VALUE_CLASS}>{referral.active}</dd>
         </div>
       </dl>
       {referral.invitees.length > 0 ? <InviteesTable invitees={referral.invitees} /> : null}
@@ -130,28 +167,28 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
 function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
   const { t } = useTranslation()
   return (
-    <table className="w-full max-w-[640px] text-[14px]" aria-label={t("Invited")}>
+    <table className={cn("w-full max-w-[640px]", TABLE_CLASS)} aria-label={t("Invited")}>
       <thead>
-        <tr className="border-b border-border text-[12px] text-muted-foreground">
-          <th className="py-2 text-start font-normal">{t("Wallet")}</th>
-          <th className="py-2 text-start font-normal">{t("Date")}</th>
-          <th className="py-2 text-start font-normal">{t("Action")}</th>
-          <th className="py-2 text-end font-normal">{t("Status")}</th>
+        <tr className={TABLE_HEADER_ROW_CLASS}>
+          <th className="px-3 text-start">{t("Wallet")}</th>
+          <th className="px-3 text-start">{t("Date")}</th>
+          <th className="px-3 text-start">{t("Action")}</th>
+          <th className="px-3 text-end">{t("Status")}</th>
         </tr>
       </thead>
       <tbody>
         {invitees.map((invitee) => {
           const label = invitee.action ? INVITEE_ACTION_LABELS[invitee.action.kind] : undefined
           return (
-            <tr key={invitee.wallet} className="border-b border-border last:border-b-0">
-              <td className="py-2.5 font-data">{truncateAddress(invitee.wallet)}</td>
-              <td className="py-2.5 text-muted-foreground">{formatDate(invitee.joinedAt)}</td>
-              <td className="py-2.5 text-foreground">
+            <tr key={invitee.wallet} className={BODY_ROW_CLASS}>
+              <td className={cn(CELL_CLASS, "font-data")}>{truncateAddress(invitee.wallet)}</td>
+              <td className={cn(CELL_CLASS, "text-muted-foreground")}>{formatDate(invitee.joinedAt)}</td>
+              <td className={cn(CELL_CLASS, "text-foreground")}>
                 {invitee.action
                   ? [label ? t(label) : null, formatCompactUsd(invitee.action.amountUsd)].filter(Boolean).join(" · ")
                   : "—"}
               </td>
-              <td className={cn("py-2.5 text-end", invitee.activatedAt === null && "text-muted-foreground")}>
+              <td className={cn(CELL_CLASS, "text-end", invitee.activatedAt === null && "text-muted-foreground")}>
                 {invitee.activatedAt === null ? t("Invited") : t("Active")}
               </td>
             </tr>
@@ -169,14 +206,19 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
     | null
     | undefined
 
-  if (board === undefined) return <p className="text-[14px] text-muted-foreground">{t("Loading…")}</p>
+  if (board === undefined) return <p className={NOTE_CLASS}>{t("Loading…")}</p>
   const rows = board?.rows ?? []
 
   return (
     <div className="space-y-4">
-      <p className="text-[14px] text-muted-foreground">{t("Referrers ranked by active invited wallets, then by wallets invited.")}</p>
+      <p className={NOTE_CLASS}>{t("Referrers ranked by active invited wallets, then by wallets invited.")}</p>
       {board?.me ? (
-        <div className="flex items-center justify-between rounded-md border border-brand/40 px-4 py-3 text-[14px]">
+        <div
+          className={cn(
+            "flex min-h-12 items-center justify-between gap-3 rounded-md border border-brand/40 px-4 py-1.5",
+            LIST_TEXT_CLASS,
+          )}
+        >
           <span className="text-foreground">
             {t("Your rank")}: <span className="tabular-nums">#{board.me.rank}</span>
           </span>
@@ -188,29 +230,29 @@ function LeaderboardPanel({ wallet }: { wallet: string | null }) {
         </div>
       ) : null}
       {rows.length === 0 ? (
-        <p className="text-[14px] text-muted-foreground">{t("No referrals yet. Share your link to lead the board.")}</p>
+        <p className={NOTE_CLASS}>{t("No referrals yet. Share your link to lead the board.")}</p>
       ) : (
-        <table className="w-full text-[14px]">
+        <table className={cn("w-full", TABLE_CLASS)}>
           <thead>
-            <tr className="border-b border-border text-start text-[12px] text-muted-foreground">
-              <th className="py-2 text-start font-normal">{t("Rank")}</th>
-              <th className="py-2 text-start font-normal">{t("Wallet")}</th>
-              <th className="py-2 text-end font-normal">{t("Active")}</th>
-              <th className="py-2 text-end font-normal">{t("Invited")}</th>
+            <tr className={TABLE_HEADER_ROW_CLASS}>
+              <th className="px-3 text-start">{t("Rank")}</th>
+              <th className="px-3 text-start">{t("Wallet")}</th>
+              <th className="px-3 text-end">{t("Active")}</th>
+              <th className="px-3 text-end">{t("Invited")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => {
               const mine = wallet !== null && row.owner.toLowerCase() === wallet.toLowerCase()
               return (
-                <tr key={row.owner} className={cn("border-b border-border last:border-b-0", mine && "text-brand")}>
-                  <td className="py-2.5 tabular-nums">#{row.rank}</td>
-                  <td className="py-2.5 font-data">
+                <tr key={row.owner} className={cn(BODY_ROW_CLASS, mine && "text-brand")}>
+                  <td className={cn(CELL_CLASS, "tabular-nums")}>#{row.rank}</td>
+                  <td className={cn(CELL_CLASS, "font-data")}>
                     {truncateAddress(row.owner)}
                     {mine ? <span className="ms-2 text-[12px]">({t("You")})</span> : null}
                   </td>
-                  <td className="py-2.5 text-end tabular-nums">{row.active}</td>
-                  <td className="py-2.5 text-end tabular-nums">{row.invited}</td>
+                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.active}</td>
+                  <td className={cn(CELL_CLASS, "text-end tabular-nums")}>{row.invited}</td>
                 </tr>
               )
             })}
@@ -226,24 +268,24 @@ function HistoryPanel({ wallet }: { wallet: string }) {
   const { results, status, loadMore } = usePaginatedQuery(api.wallet.rewards.history, { wallet }, { initialNumItems: 25 })
   const rows = results as HistoryRow[]
 
-  if (status === "LoadingFirstPage") return <p className="text-[14px] text-muted-foreground">{t("Loading…")}</p>
-  if (rows.length === 0) return <p className="text-[14px] text-muted-foreground">{t("No points yet.")}</p>
+  if (status === "LoadingFirstPage") return <p className={NOTE_CLASS}>{t("Loading…")}</p>
+  if (rows.length === 0) return <p className={NOTE_CLASS}>{t("No points yet.")}</p>
 
   return (
     <div className="space-y-4">
-      <table className="w-full text-[14px]">
+      <table className={cn("w-full", TABLE_CLASS)}>
         <thead>
-          <tr className="border-b border-border text-[12px] text-muted-foreground">
-            <th className="py-2 text-start font-normal">{t("Date")}</th>
-            <th className="py-2 text-start font-normal">{t("Type")}</th>
-            <th className="py-2 text-end font-normal">{t("Amount")}</th>
+          <tr className={TABLE_HEADER_ROW_CLASS}>
+            <th className="px-3 text-start">{t("Date")}</th>
+            <th className="px-3 text-start">{t("Type")}</th>
+            <th className="px-3 text-end">{t("Amount")}</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={`${row.kind}:${row.key}:${row.at}`} className="border-b border-border last:border-b-0">
-              <td className="py-2.5 text-muted-foreground">{formatDate(row.at)}</td>
-              <td className="py-2.5 text-foreground">
+            <tr key={`${row.kind}:${row.key}:${row.at}`} className={BODY_ROW_CLASS}>
+              <td className={cn(CELL_CLASS, "text-muted-foreground")}>{formatDate(row.at)}</td>
+              <td className={cn(CELL_CLASS, "text-foreground")}>
                 {t(HISTORY_KIND_LABELS[row.kind] ?? HISTORY_KIND_LABELS.quest!)}
                 {row.kind === "redemption" && row.bps
                   ? ` · ${t("{bps} bps off until {date}")
@@ -251,7 +293,13 @@ function HistoryPanel({ wallet }: { wallet: string }) {
                       .replace("{date}", formatDate(row.endsAt ?? row.at))}`
                   : null}
               </td>
-              <td className={cn("py-2.5 text-end tabular-nums", row.kind === "redemption" ? "text-muted-foreground" : "text-foreground")}>
+              <td
+                className={cn(
+                  CELL_CLASS,
+                  "text-end tabular-nums",
+                  row.kind === "redemption" ? "text-muted-foreground" : "text-foreground",
+                )}
+              >
                 {row.kind === "redemption" ? "−" : "+"}
                 {formatPointsValue(row.points)}
               </td>
@@ -260,11 +308,7 @@ function HistoryPanel({ wallet }: { wallet: string }) {
         </tbody>
       </table>
       {status === "CanLoadMore" ? (
-        <button
-          type="button"
-          onClick={() => loadMore(25)}
-          className="h-9 rounded-md border border-border px-4 text-[13px] text-foreground hover:bg-hover"
-        >
+        <button type="button" onClick={() => loadMore(25)} className={OUTLINE_BUTTON_CLASS}>
           {t("Load more")}
         </button>
       ) : null}
@@ -339,7 +383,7 @@ export function RewardsPageClient() {
           both rows on the right, as before; the 1fr row takes any extra height of a tall aside, so the title row stays put.
         */}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20 lg:gap-y-0">
-          <h1 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px] lg:col-start-1 lg:row-start-1 lg:mb-6">
+          <h1 className={cn(PAGE_TITLE_CLASS, "lg:col-start-1 lg:row-start-1 lg:mb-6")}>
             {t("Rewards")}
           </h1>
           <aside className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -348,11 +392,12 @@ export function RewardsPageClient() {
               claimableAmount={rewards?.availablePoints ?? 0}
               claimHref={redeemHref}
               redeemMinPoints={rewards?.redemption.pointsPerStep}
+              variant="hero"
             />
             {rewards && rewards.activeRedemptions.length > 0 ? (
               <section className="rounded-md border border-border p-4">
-                <h2 className="text-[14px] text-foreground">{t("Active fee discounts")}</h2>
-                <ul className="mt-2 space-y-1 text-[13px] text-muted-foreground">
+                <h2 className={STAT_LABEL_CLASS}>{t("Active fee discounts")}</h2>
+                <ul className={cn("mt-2 space-y-1", LIST_TEXT_CLASS)}>
                   {rewards.activeRedemptions.map((redemption) => (
                     <li key={`${redemption.bps}:${redemption.endsAt}`}>
                       {t("{bps} bps off until {date}")
@@ -371,15 +416,24 @@ export function RewardsPageClient() {
               onChange={changeTab}
               ariaLabel={t("Rewards tabs")}
               className="mb-6"
-              listClassName="w-max min-w-full gap-6 px-2 sm:gap-9 sm:px-0"
-              tabClassName="text-[18px] font-medium tracking-[-0.01em] md:text-[18px]"
+              // Portfolio 2's tab strip: its gaps from sm, and 14px medium labels, muted until chosen.
+              listClassName={TAB_LIST_CLASS}
+              tabClassName={TAB_CLASS}
             />
             {tab === "rewards" ? (
               <div className={detailSectionStackClass}>
                 {QUEST_SECTIONS.map(({ id, title }) => {
                   const quests = questsByTab[id] ?? []
                   if (quests.length === 0) return null
-                  return <RewardsQuestSection key={id} title={t(title)} quests={quests} onTaskAction={openQuest} />
+                  return (
+                    <RewardsQuestSection
+                      key={id}
+                      title={t(title)}
+                      quests={quests}
+                      onTaskAction={openQuest}
+                      variant="compact"
+                    />
+                  )
                 })}
               </div>
             ) : null}
@@ -387,7 +441,12 @@ export function RewardsPageClient() {
               <div className={detailSectionStackClass}>
                 <ReferralPanel wallet={wallet} onCopied={() => recordClientQuest("share-referral-link")} />
                 {(questsByTab.referrals ?? []).length > 0 ? (
-                  <RewardsQuestSection title={t("Referral Rewards")} quests={questsByTab.referrals} onTaskAction={openQuest} />
+                  <RewardsQuestSection
+                    title={t("Referral Rewards")}
+                    quests={questsByTab.referrals}
+                    onTaskAction={openQuest}
+                    variant="compact"
+                  />
                 ) : null}
               </div>
             ) : null}
@@ -395,16 +454,16 @@ export function RewardsPageClient() {
               hasConvexClient ? (
                 <LeaderboardPanel wallet={wallet} />
               ) : (
-                <p className="text-[14px] text-muted-foreground">{t("The leaderboard is not available on this network.")}</p>
+                <p className={NOTE_CLASS}>{t("The leaderboard is not available on this network.")}</p>
               )
             ) : null}
             {tab === "history" ? (
               !wallet ? (
-                <p className="text-[14px] text-muted-foreground">{t("Connect a wallet to see your points history.")}</p>
+                <p className={NOTE_CLASS}>{t("Connect a wallet to see your points history.")}</p>
               ) : hasConvexClient ? (
                 <HistoryPanel wallet={wallet} />
               ) : (
-                <p className="text-[14px] text-muted-foreground">{t("Not available")}</p>
+                <p className={NOTE_CLASS}>{t("Not available")}</p>
               )
             ) : null}
           </div>

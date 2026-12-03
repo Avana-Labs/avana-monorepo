@@ -15,7 +15,8 @@ import { DetailMobileActions, DetailPageFrame, NARROW_ACTION_CLASS } from "@/app
 import {
   withGovernanceParameterView,
 } from "@/app/borrow/_detail/lib/governance-parameters"
-import { PoolHero, PoolHeroIdentity, PoolHeroLinks, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
+import { PoolHero, PoolHeroIdentity } from "@/app/borrow/_detail/pool-sections"
+import { KeyStatisticsPanel, splitKeyStats } from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions, usePoolBand } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
 import {
@@ -87,6 +88,11 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
   const session = useBorrowSessionContextOptional()
   const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
   const keyStatistics = React.useMemo(() => poolKeyStatistics(detail, about), [about, detail])
+  // More than four figures: the pledged and borrowed totals, the borrow capacity and the fee APR on top (L10).
+  const keyStats = React.useMemo(
+    () => splitKeyStats(keyStatistics, ["totalPledged", "totalBorrowed", "borrowCapacity", "feeApr24h"]),
+    [keyStatistics],
+  )
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
   const sessionRows = React.useMemo(
     () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, undefined, "pool", walletAddress),
@@ -99,8 +105,6 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
       crumbLabel={t("Borrow")}
       crumbHref="/borrow"
       name={detail.hero.name}
-      // Phones show the round links on the breadcrumb row; the identity row shows them from `sm` up.
-      crumbLinks={<PoolHeroLinks detail={detail} />}
       identity={<PoolHeroIdentity detail={detail} className="pb-0" />}
       sidebar={
         <DetailSidebarSession>
@@ -153,7 +157,8 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
       {authedWallet && !sandbox ? <UniswapV2PositionActions marketId={detail.id} wallet={authedWallet} /> : null}
 
       <AboutNewsSection
-        afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} />}
+        aboutTemplate={{ kind: "pool", pair: detail.hero.name, venue: detail.hero.venue, chain: detail.hero.chain }}
+        afterParameters={<DetailOracle scope="pool" slug={detail.id} symbol={detail.hero.visuals[0].symbol} pairSymbol={detail.hero.visuals[1]?.symbol} priceUsd={null} chain={detail.hero.chain} />}
         about={about}
         aboutLinks={{ xUrl: detail.hero.xUrl }}
         aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}
@@ -163,17 +168,12 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
         mediaVariant="icon"
         afterAbout={
           <>
-            <section aria-label={t("Key Statistics")} className="space-y-6">
-              <h2 className="text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
-                {t("Key Statistics")}
-              </h2>
-              <QuickStatsGrid
-                detail={{ hero: detail.hero, quickStats: keyStatistics }}
-                product="borrow"
-                hideRisk
-                pricePair={[detail.row.visuals[0].symbol, detail.row.visuals[1].symbol]}
-              />
-            </section>
+            {/* Four top-row figures, the rest in one card under them (L10). */}
+            <KeyStatisticsPanel
+              testId="pool-key-statistics"
+              hero={keyStats.hero}
+              groups={[{ id: "market", label: t("Market"), rows: keyStats.rest }]}
+            />
             <CollateralBandsSection
               bands={bands}
               token0Symbol={detail.row.visuals[0].symbol}

@@ -30,9 +30,9 @@ vi.mock("@/app/lib/network-mode/client", () => ({
   useNetworkSwitch: () => state.switching,
   networkSwitchState: () => state.switching,
 }))
-// The deployed chain mode the page switches to (R7: Anvil in this build, never an undeployed Ethereum Sepolia).
+// The deployed chain mode the page switches to: Ethereum Sepolia in the Sepolia build (R7: never an undeployed mode).
 vi.mock("@/app/lib/network-mode/try-testnet", () => ({
-  testnetInviteMode: () => (state.available ? "anvil" : null),
+  testnetInviteMode: () => (state.available ? "ethereum-sepolia" : null),
 }))
 vi.mock("@/app/lib/network-mode/use-switch-network-mode", () => ({
   useSwitchNetworkMode: () => ({ switchTo, retry: vi.fn() }),
@@ -73,7 +73,7 @@ describe("/onboarding opened in Sandbox", () => {
   it("switches the tab in place to the chain mode this build deploys, and shows no welcome under Sandbox", () => {
     const view = render(<OnboardingPageClient />)
     expect(switchTo).toHaveBeenCalledTimes(1)
-    expect(switchTo).toHaveBeenCalledWith("anvil")
+    expect(switchTo).toHaveBeenCalledWith("ethereum-sepolia")
     expect(screen.getByTestId("testnet-welcome-skeleton")).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Welcome to the testnet" })).toBeNull()
     expect(screen.queryByTestId("guest-onboarding")).toBeNull()
@@ -129,10 +129,10 @@ describe("a signed-in wallet on /onboarding", () => {
     expect(screen.getByTestId("testnet-welcome-skeleton")).toBeInTheDocument()
   })
 
-  it("sends a wallet that had already entered to its Dashboard, without showing the card", () => {
+  it("sends a wallet that had already entered to its Portfolio, without showing the card", () => {
     state.gate = { onboardingStep: "done", economy: {} }
     render(<OnboardingPageConnected wallet="0xabc" />)
-    expect(router.replace).toHaveBeenCalledWith("/dashboard")
+    expect(router.replace).toHaveBeenCalledWith("/portfolio")
     expect(screen.queryByTestId("onboarding-flow")).toBeNull()
   })
 

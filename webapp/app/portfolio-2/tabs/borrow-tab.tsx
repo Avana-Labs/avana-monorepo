@@ -2,6 +2,9 @@
 
 import Link from "next/link"
 import { TokenBubble } from "@/app/borrow/components/atoms"
+import { AssetPairIcons } from "@/app/components/asset-cell"
+import { ASSET_ICON_CLASS } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { accountLiquidationThresholdPct } from "@/app/lib/borrow-system/dashboard-selectors"
@@ -28,7 +31,7 @@ import {
 import { GroupFooter, GroupTitle, HealthChip, SpokeGroupCard } from "./group-primitives"
 import { SpokeTabLoading } from "./tab-loading"
 
-const RETURN_HREF = "/portfolio-2?tab=borrow"
+const RETURN_HREF = "/portfolio?tab=borrow"
 const MASK = "••••"
 
 function borrowMoreHref(marketId: string) {
@@ -51,7 +54,7 @@ function repayHref(debt: DebtRowContext) {
 function borrowColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
-    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone" },
+    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone", phoneLabel: t("Health") },
     { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
   ]
 }
@@ -154,15 +157,11 @@ function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
   return (
     <AccountTableRow
       icon={
-        // The pair at 32px, so the row keeps its compact 48px (P28).
-        <>
-          <span className="relative z-[1]">
-            <TokenBubble visual={visuals[0]!} size="lg" ring={false} className="size-8 bg-transparent" />
-          </span>
-          <span className="-ml-3">
-            <TokenBubble visual={visuals[1]!} size="lg" ring={false} className="size-8 bg-transparent" />
-          </span>
-        </>
+        // DS1's 32px overlapped pair.
+        <AssetPairIcons
+          first={<TokenBubble visual={visuals[0]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
+          second={<TokenBubble visual={visuals[1]!} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />}
+        />
       }
       title={pool.name}
       subtitle={supply ? `${t("Fee APR")} ${formatApy(supply.pairApr)}` : t("Debt")}

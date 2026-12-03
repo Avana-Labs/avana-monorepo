@@ -1,11 +1,14 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
+import { usePathname } from "next/navigation"
 import { Skeleton } from "@/components/ui/skeleton"
+import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -60,6 +63,59 @@ export const POOL_SWAP_TAB = { id: "swap", label: "Swap" } as const
 /** The pool's tab row for a wallet with nothing pledged there (Increase joins it once there is a pledged position). */
 export const POOL_START_TAB_ITEMS = [...POOL_TAB_ITEMS, POOL_SWAP_TAB] as const
 
+/**
+ * The detail page's selected sidebar tab, shared by every copy of its sidebar (A13): a guest's sidebar draws a copy
+ * without a session first and the session's copy then takes its place (DetailSidebarSession), so a tab picked before
+ * the swap stays picked. Kept per page while a sidebar shows it; a new visit opens on the default tab.
+ */
+const railTabs = new Map<string, { tab: string | null; users: number }>()
+const railListeners = new Set<() => void>()
+let railVersion = 0
+
+function subscribeRailTabs(listener: () => void) {
+  railListeners.add(listener)
+  return () => {
+    railListeners.delete(listener)
+  }
+}
+
+function railTabsVersion() {
+  return railVersion
+}
+
+function notifyRailTabs() {
+  railVersion += 1
+  for (const listener of railListeners) listener()
+}
+
+export function useDetailRailTab<T extends string>(defaultTab: T, ids: readonly T[]): [T, (tab: T) => void] {
+  const key = usePathname() ?? ""
+  useSyncExternalStore(subscribeRailTabs, railTabsVersion, railTabsVersion)
+  useLayoutEffect(() => {
+    const entry = railTabs.get(key)
+    if (entry) entry.users += 1
+    else railTabs.set(key, { tab: null, users: 1 })
+    return () => {
+      const current = railTabs.get(key)
+      if (!current) return
+      current.users -= 1
+      if (current.users <= 0) railTabs.delete(key)
+    }
+  }, [key])
+  const stored = railTabs.get(key)?.tab
+  const tab = ids.find((id) => id === stored) ?? defaultTab
+  const setTab = useCallback(
+    (next: T) => {
+      const entry = railTabs.get(key)
+      if (entry) entry.tab = next
+      else railTabs.set(key, { tab: next, users: 0 })
+      notifyRailTabs()
+    },
+    [key],
+  )
+  return [tab, setTab]
+}
+
 /** A sidebar's tab row and the panel under it. */
 export function DetailRailFrame<T extends string>({
   items,
@@ -94,8 +150,14 @@ const EMPTY_PILL = " "
  * wrappers at the sidebar's density (ActionPageShell: mode "embedded", density "sidebar", no title or close), then
  * the cards and the main button. The wrappers are copied rather than rendered, to keep the action shell's flow header
  * out of the loading shell; the parity test compares them with ActionPageShell.
+ *
+ * While the shell shows, the code of a guest's sidebar session starts loading (DetailSidebarSession), so the page that
+ * replaces the shell finds it there (T3).
  */
-export function SidebarShellPanel({ children }: { children: ReactNode }) {
+export function SidebarShellPanel({ children, actionLabel }: { children: ReactNode; actionLabel: string }) {
+  useEffect(() => {
+    preloadProductSessionRuntime()
+  }, [])
   return (
     <DetailSidebarActionCard>
       <div
@@ -105,7 +167,7 @@ export function SidebarShellPanel({ children }: { children: ReactNode }) {
         <div className="mx-auto flex w-full flex-1 flex-col max-w-none gap-4 px-0 pb-0">
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             {children}
-            <SidebarShellButton />
+            <SidebarShellButton label={actionLabel} />
           </div>
         </div>
       </div>
@@ -113,7 +175,10 @@ export function SidebarShellPanel({ children }: { children: ReactNode }) {
   )
 }
 
-/** One amount card of the panel: its label, a bar for the amount and one for its dollar value, and the token pill. */
+/**
+ * One amount card of the panel as the form draws it before its data (A13): its label, the amount at "0", "$0.00" and
+ * the token pill. No bars.
+ */
 export function SidebarShellAmountCard({
   label,
   symbols = [],
@@ -130,22 +195,36 @@ export function SidebarShellAmountCard({
       label={label}
       amount=""
       onAmountChange={noop}
-      approxUsdLabel=""
+      approxUsdLabel="$0.00"
       assetLabel={first && second ? `${first} / ${second}` : (first ?? "Asset")}
       assetSymbol={first}
       borrowSymbol={second}
       unitLabel={first ? undefined : EMPTY_PILL}
       variant={variant}
-      loading
+      readOnly
     />
   )
 }
 
-/** The main button's box (the sidebar's single full-width button), with a bar where its label goes. */
-function SidebarShellButton() {
+/**
+ * The main button as the page draws it when its action can go ahead: the brand fill with white text (T4), its label
+ * laid out but not shown, since the page's label depends on the wallet ("Deposit", "Swap for EURC") and the shell
+ * cannot know it. The label appears in place when the page arrives, with no colour change; it does change when the
+ * page's button turns out disabled. Nothing in the shell can be clicked (aria-disabled, no pointer events).
+ */
+function SidebarShellButton({ label }: { label: string }) {
+  const { t } = useTranslation()
   return (
-    <div className={primaryCtaClass({ disabled: true, className: "mt-1" })}>
-      <Skeleton className="h-4 w-28 rounded-xs" />
+    <div
+      className={primaryCtaClass({ className: "mt-1" })}
+      style={{ pointerEvents: "none" }}
+      aria-disabled="true"
+      aria-label={t(label)}
+      data-testid="action-footer-primary"
+    >
+      <span aria-hidden className="invisible">
+        {t(label)}
+      </span>
     </div>
   )
 }
@@ -160,19 +239,14 @@ const RULER_TICKS = 5
 
 /**
  * The Loop panel's leverage ruler (ActionLeverageRuler, embedded, in the configure stage's wrapper), with bars for its
- * value and scale: its label, the value pill, the track, and the tick labels under it.
+ * scale: its label (no value pill since L9), the track, and the tick labels under it, on the ruler's card inset.
  */
 export function SidebarShellLeverage({ label }: { label: string }) {
   const { t } = useTranslation()
   return (
     <div>
-      <div>
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">{t(label)}</div>
-          <div className="rounded-full bg-muted px-3 py-1 font-data text-[14px] font-medium tabular-nums text-foreground">
-            <LineBar className="h-3.5 w-9" />
-          </div>
-        </div>
+      <div className={ACTION_INSET_CLASS}>
+        <div className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">{t(label)}</div>
         <div className="relative px-2 mt-6">
           <div className="pointer-events-none absolute inset-x-2 top-1/2 z-0 h-1.5 -translate-y-1/2 rounded-full bg-border/70" />
           <div className="relative z-20 h-7 w-full" />
@@ -209,7 +283,7 @@ export function LendSidebarShell({ symbol }: { symbol?: string }) {
         ariaLabel="Lend actions"
         className={LEND_RAIL_TOP}
       >
-        <SidebarShellPanel>
+        <SidebarShellPanel actionLabel="Deposit">
           <SidebarShellAmountCard label="Deposit" symbols={symbol ? [symbol] : []} />
         </SidebarShellPanel>
       </DetailRailFrame>
@@ -231,7 +305,7 @@ export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]
         ariaLabel="Loop actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel>
+        <SidebarShellPanel actionLabel="Loop">
           <SidebarShellAmountCard label="Collateral" symbols={pair} />
           <div>
             <SidebarShellAmountCard label="Debt" symbols={debt ? [debt] : []} variant="inset" />
@@ -254,7 +328,7 @@ export function PoolSidebarShell({ pair = [] }: { pair?: readonly string[] }) {
         ariaLabel="Pool actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel>
+        <SidebarShellPanel actionLabel="Pledge">
           <SidebarShellAmountCard label="Pledge" symbols={pair} />
         </SidebarShellPanel>
       </DetailRailFrame>
@@ -273,7 +347,7 @@ export function AssetSidebarShell({ symbol }: { symbol?: string }) {
         ariaLabel="Asset actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel>
+        <SidebarShellPanel actionLabel="Borrow">
           <SidebarShellAmountCard label="Borrow" symbols={symbol ? [symbol] : []} />
         </SidebarShellPanel>
       </DetailRailFrame>

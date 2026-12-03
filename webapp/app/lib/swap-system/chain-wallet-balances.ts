@@ -20,6 +20,8 @@ export type BalanceChainClient = {
   }): Promise<unknown>
   getBalance(args: { address: Address }): Promise<bigint>
   getLogs?: PublicClient["getLogs"]
+  /** The latest block, for the windowed Transfer scan when the RPC refuses a scan from block 0. */
+  getBlockNumber?: () => Promise<bigint>
 }
 
 /** One of the chain's tokens, from the manifest (`deployments.swapContractsOf(chainId).tokens`). */
@@ -362,8 +364,58 @@ type Nft = {
   poolId?: Hex
 }
 
+/** Largest block range of one windowed `eth_getLogs` call: providers cap it (QuickNode at 10,000 blocks). */
+const LOG_RANGE = 5_000n
+/** How far back the windowed scan starts: about a week of Ethereum blocks. */
+const LOG_LOOKBACK = 50_000n
+/** Position managers whose scan from block 0 the RPC refused, by chain: they are scanned in windows from then on. */
+const windowedManagers = new Set<string>()
+/** The windowed scan of each chain, manager and wallet: the token ids received so far and the next block to read. */
+const windowedScans = new Map<string, { ids: Set<bigint>; next: bigint }>()
+
+/**
+ * The token ids `manager` transferred to `wallet`, minted anywhere (Avana or app.uniswap.org alike): one `eth_getLogs`
+ * from block 0, which anvil and most providers answer for an indexed filter; when the RPC refuses that (a block-range
+ * cap), the last LOG_LOOKBACK blocks in LOG_RANGE windows, then only the blocks since the last read.
+ */
+async function transferredTokenIds(
+  client: BalanceChainClient,
+  chainId: number,
+  wallet: Address,
+  manager: Address,
+): Promise<bigint[]> {
+  const getLogs = client.getLogs
+  if (!getLogs) return []
+  const key = `${chainId}:${lower(manager)}`
+  if (!windowedManagers.has(key)) {
+    try {
+      const logs = await getLogs({ address: manager, event: nftTransfer, args: { to: wallet }, fromBlock: 0n, strict: true })
+      return logs.map((log) => log.args.tokenId)
+    } catch (error) {
+      if (!client.getBlockNumber) throw error
+      windowedManagers.add(key)
+    }
+  }
+  if (!client.getBlockNumber) return []
+  const latest = await client.getBlockNumber()
+  const scanKey = `${key}:${lower(wallet)}`
+  const scan = windowedScans.get(scanKey) ?? {
+    ids: new Set<bigint>(),
+    next: latest >= LOG_LOOKBACK ? latest - LOG_LOOKBACK + 1n : 0n,
+  }
+  for (let from = scan.next; from <= latest; from += LOG_RANGE) {
+    const to = from + LOG_RANGE - 1n < latest ? from + LOG_RANGE - 1n : latest
+    const logs = await getLogs({ address: manager, event: nftTransfer, args: { to: wallet }, fromBlock: from, toBlock: to, strict: true })
+    for (const log of logs) scan.ids.add(log.args.tokenId)
+    scan.next = to + 1n
+    windowedScans.set(scanKey, scan)
+  }
+  return [...scan.ids]
+}
+
 async function transferOwnedNfts(
   client: BalanceChainClient,
+  chainId: number,
   wallet: Address,
   manager: Address,
   entries: readonly { market: BalanceMarket; binding: MarketBinding }[],
@@ -371,8 +423,7 @@ async function transferOwnedNfts(
   if (!client.getLogs || !entries.length) return []
   const balance = await client.readContract({ address: manager, abi: walletNftAbi, functionName: "balanceOf", args: [wallet] }) as bigint
   if (!balance) return []
-  const transfers = await client.getLogs({ address: manager, event: nftTransfer, args: { to: wallet }, fromBlock: 0n, strict: true })
-  const ids = new Set(transfers.map((log) => log.args.tokenId))
+  const ids = new Set(await transferredTokenIds(client, chainId, wallet, manager))
   const vault = entries[0]!.binding.lpVault
   const nfts = await Promise.all([...ids].map(async (tokenId): Promise<Nft | null> => {
     const owner = await client.readContract({ address: manager, abi: walletNftAbi, functionName: "ownerOf", args: [tokenId] }) as Address
@@ -514,7 +565,7 @@ export async function readWalletLpPositions({
   const nfts = (
     await Promise.all([...managers.values()].map((m) => (
       m.venue === "uniswap-v2" || m.venue === "uniswap-v4"
-        ? transferOwnedNfts(client, wallet, m.npm, bound.filter(({ binding }) => lower(binding.positionManager) === lower(m.npm)))
+        ? transferOwnedNfts(client, chainId, wallet, m.npm,bound.filter(({ binding }) => lower(binding.positionManager) === lower(m.npm)))
         : walletNfts(client, wallet, m.npm)
     ).catch(() => [] as Nft[])))
   )

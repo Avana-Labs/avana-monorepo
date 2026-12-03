@@ -14,7 +14,7 @@ export const SITE_STATIC_ROUTES: SiteRoute[] = [
   { route: "/lend", priority: 0.85, indexable: true },
   { route: "/loop", priority: 0.84, indexable: true },
   { route: "/swap", priority: 0.82 },
-  { route: "/dashboard", priority: 0.72 },
+  { route: "/portfolio", priority: 0.72 },
   { route: "/rewards", priority: 0.7 },
   { route: "/support-center", priority: 0.45 },
 ]

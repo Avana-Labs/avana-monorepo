@@ -17,7 +17,7 @@ export const LIGHTHOUSE_NUMERIC_BUDGETS = {
   firstContentfulPaintMs: 1_200,
   largestContentfulPaintMs: 2_500,
   totalBlockingTimeMs: 200,
-  // Floor set by /dashboard, the app's richest route: median ~215 KB of unused JS. Its INITIAL
+  // Floor set by the old Portfolio (/dashboard), the app's richest route: median ~215 KB of unused JS. Its INITIAL
   // route bundle is byte-identical to lighter routes (verified against the per-route build
   // manifest); the extra is its large client component tree (~30 components, no single heavy lib
   // to split). Perf/LCP/TBT stay perfect there, so 220 KB reflects the real heaviest route rather

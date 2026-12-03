@@ -11,7 +11,7 @@ function Bar({ className }: { className?: string }) {
 
 /** TransactionReceipt's info row (ActionInfoRow): the label's line and the value's line, stacked on a narrow phone. */
 export const RECEIPT_ROW_CLASS =
-  "flex items-center justify-between gap-4 px-4 py-3.5 text-[15px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5"
+  "flex items-center justify-between gap-4 px-4 py-3.5 text-[14px] max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1.5"
 
 /** The rows a receipt usually lists: amount, value, Avana's fee and the date. */
 const ROW_VALUE_WIDTHS = ["w-24", "w-16", "w-14", "w-32"]

@@ -1,10 +1,10 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { Globe, MessageSquare } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
-import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { HeroAddressChipsPlaceholder } from "@/app/components/detail-page/hero-address-chips"
+import { MorphPart } from "@/app/components/morph"
 
 /**
  * The detail heroes' layout (Lend, Borrow pool, Borrow asset and Loop), shared with the pages' loading shell
@@ -51,12 +51,19 @@ export const POOL_SHARE_ICON_CLASS = "h-3.5 w-3.5"
 export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
 
 /**
- * Where the identity row shows its round links: from `lg` up on most pages; from `sm` up on the Borrow pool page,
- * whose phones show them at the end of the breadcrumb row instead (DetailPageFrame's `crumbLinks`).
+ * Where the identity row shows its links (the address chips, D6) at its end: from `lg` up on most pages, from `sm` up
+ * on the Borrow pool page. Below that the chips take a left-aligned row of their own under the title (LINKS_ROW_CLASS),
+ * so every width shows them once: the breadcrumb row is too narrow for them on a phone.
  */
 const LINKS_CLASS = {
   sm: "hidden shrink-0 items-center gap-2 self-center pl-5 sm:flex",
   lg: "hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex",
+} as const
+
+/** The same chips under the title below the row's breakpoint, wrapping from the left; hidden when a page has none. */
+const LINKS_ROW_CLASS = {
+  sm: "mt-3 empty:hidden has-[>div:empty]:hidden sm:hidden [&>div]:justify-start",
+  lg: "mt-3 empty:hidden has-[>div:empty]:hidden lg:hidden [&>div]:justify-start",
 } as const
 
 /** The identity row: token icons, the title with the contract line under it, and the round links at the end. */
@@ -70,6 +77,7 @@ export function HeroIdentityFrame({
   links,
   actions,
   linksFrom = "lg",
+  titleMorphKey,
   className,
 }: {
   icons: ReactNode
@@ -82,6 +90,11 @@ export function HeroIdentityFrame({
   actions?: ReactNode
   /** The smallest screen the row shows its round links on (LINKS_CLASS). */
   linksFrom?: keyof typeof LINKS_CLASS
+  /**
+   * The morph key of the title row (T4): the title and the symbol after it fly as one part ("title"), so the symbol
+   * never sits off the title's baseline while the title moves.
+   */
+  titleMorphKey?: string
   className?: string
 }) {
   return (
@@ -94,10 +107,19 @@ export function HeroIdentityFrame({
           </div>
 
           <div className="min-w-0">
-            <div className={TITLE_ROW_CLASS[titleRow]} data-frame="title">
-              {title}
-              {subtitle}
-            </div>
+            {titleMorphKey ? (
+              <MorphPart morphKey={titleMorphKey} part="title">
+                <div className={TITLE_ROW_CLASS[titleRow]} data-frame="title">
+                  {title}
+                  {subtitle}
+                </div>
+              </MorphPart>
+            ) : (
+              <div className={TITLE_ROW_CLASS[titleRow]} data-frame="title">
+                {title}
+                {subtitle}
+              </div>
+            )}
             {contractLine}
           </div>
         </div>
@@ -107,6 +129,9 @@ export function HeroIdentityFrame({
           {actions}
         </div>
       </div>
+      <div className={LINKS_ROW_CLASS[linksFrom]} data-frame="links-row">
+        {links}
+      </div>
     </header>
   )
 }
@@ -115,6 +140,13 @@ export function HeroIdentityFrame({
 export function HeroAvatarPair({ children }: { children: ReactNode }) {
   return <div className="flex -space-x-2.5">{children}</div>
 }
+
+/**
+ * The 48px icon box. It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
+ * line's height (53.6px with the 14px body text), not 48px. The loading shell's grey circle sits in the same box, so
+ * the cell is the same height before and after the page comes in (T3).
+ */
+export const HERO_AVATAR_CLASS = "inline-flex size-12 items-center justify-center"
 
 /** One 48px token icon, or its short label when the token has no icon. */
 export function HeroTokenAvatar({
@@ -134,7 +166,7 @@ export function HeroTokenAvatar({
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const showIcon = Boolean(iconUrl) && failedUrl !== iconUrl
   return (
-    <span role="img" className={cn("inline-flex size-12 items-center justify-center", textClass)} aria-label={label}>
+    <span role="img" className={cn(HERO_AVATAR_CLASS, textClass)} aria-label={label}>
       {showIcon && iconUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -153,63 +185,18 @@ export function HeroTokenAvatar({
   )
 }
 
-export function HeroLinkButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="flex size-10 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-hover hover:text-foreground md:size-9"
-    >
-      {children}
-    </button>
-  )
-}
-
-export function HeroXIcon() {
-  return (
-    <svg className="h-[18px] w-[18px] fill-current" viewBox="0 0 28 28" aria-hidden="true">
-      <path d="M16.093 12.7389L24.283 3H22.3422L15.2308 11.4562L9.55101 3H3L11.589 15.7872L3 26H4.94088L12.4507 17.07L18.449 26H25L16.0925 12.7389H16.093ZM13.4347 15.8999L12.5644 14.6266L5.6402 4.49462H8.62127L14.2092 12.6714L15.0795 13.9448L22.3431 24.5733H19.3621L13.4347 15.9004V15.8999Z" />
-    </svg>
-  )
-}
-
-/** The identity row's three round links: website, X and share. */
-export function HeroLinks({
-  xLabel,
-  onWebsite,
-  onX,
-  onShare,
-  shareIconClassName = "h-[18px] w-[18px]",
-}: {
+/**
+ * The header's link slot in a loading shell: the pages now show their address chips there (HeroAddressChips), so
+ * the shell draws chip-sized bars in their place. The props are kept for the shell's existing call.
+ */
+export function HeroLinks(_props: {
   xLabel: string
   onWebsite: () => void
   onX: () => void
   onShare: () => void
   shareIconClassName?: string
 }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <HeroLinkButton label={t("Website")} onClick={onWebsite}>
-        <Globe className="h-[18px] w-[18px]" />
-      </HeroLinkButton>
-      <HeroLinkButton label={xLabel} onClick={onX}>
-        <HeroXIcon />
-      </HeroLinkButton>
-      <HeroLinkButton label={t("Share")} onClick={onShare}>
-        <MessageSquare className={shareIconClassName} />
-      </HeroLinkButton>
-    </>
-  )
+  return <HeroAddressChipsPlaceholder />
 }
 
 /** The hero under the identity row; its bottom margin differs per page (Loop's stats strip follows closer). */

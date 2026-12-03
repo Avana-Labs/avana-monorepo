@@ -41,7 +41,7 @@ afterEach(() => {
 // Josue, 2 Dec 2026: every page's first line sits Umbrella's distance under the header. The notice strip carries the
 // gap Umbrella used to add by hand, so pages need no offset of their own.
 describe("the gap under the network notice", () => {
-  it.each(["/lend", "/borrow", "/loop/markets/x", "/dashboard", "/actions/lend/deposit", "/umbrella", "/"])(
+  it.each(["/lend", "/borrow", "/loop/markets/x", "/portfolio", "/actions/lend/deposit", "/umbrella", "/"])(
     "%s: the strip carries the page's top gap",
     (pathname) => {
       nav.pathname = pathname

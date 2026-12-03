@@ -2,6 +2,8 @@
 
 import Link from "next/link"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 
 type NewsItem = {
   title: string
@@ -41,7 +43,7 @@ export function NewsCard({ items, title = "Protocol Parameters", plain = false, 
           plain ? "flex items-center justify-between gap-3" : "flex items-center justify-between gap-3 px-4 py-3"
         }
       >
-        <h2 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+        <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>
           {t(title)}
         </h2>
         {viewAllHref ? (

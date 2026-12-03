@@ -14,6 +14,12 @@ export const ACTION_FIELD_SURFACE_CLASS =
 
 export const ACTION_FIELD_STACK_CLASS = "flex flex-col gap-2"
 
+/**
+ * An uncarded block of a panel (a slider, a summary, the wallet steps, the status line): a card's horizontal padding
+ * at each density with no fill or border, so its text lines up with the text inside the cards above it (L9).
+ */
+export const ACTION_INSET_CLASS = "px-4 group-data-[density=default]/action:px-5"
+
 /** The first input of a panel (the amount being entered): page-colored, 1px border. */
 export const ACTION_PRIMARY_SURFACE_CLASS = "border border-border bg-field-top"
 

@@ -62,7 +62,7 @@ export function buildPoolKeyStatistics(price: QuickStat | undefined, source: Poo
       : { id: "capacityUsed", label: CAPACITY_LABEL, value: UNAVAILABLE }
   return [
     price ?? { id: "price", label: "Price", value: UNAVAILABLE },
-    { id: "poolTvl", label: "Pool TVL", value: usdOrUnavailable(source?.poolTvlUsd) },
+    { id: "poolTvl", label: "Total Liquidity", value: usdOrUnavailable(source?.poolTvlUsd) },
     { id: "feeApr24h", label: "Fee APR (24h)", value: pctOrUnavailable(source?.feeApr24hPct) },
     { id: "totalPledged", label: "Total Pledged", value: usdOrUnavailable(source?.pledgedUsd) },
     { id: "totalBorrowed", label: "Total Borrowed", value: usdOrUnavailable(source?.borrowedUsd) },

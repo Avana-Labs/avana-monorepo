@@ -186,17 +186,16 @@ describe("detail round links on phones", () => {
   }
   const classes = (element: Element | null) => element?.className.split(" ") ?? []
 
-  it("draws the Borrow pool page's round links at the end of the breadcrumb row below sm, in the identity row from sm", () => {
-    // QA, 3 Dec 2026: at 390px the links sat alone on a centred row under the title.
+  it("draws the Borrow pool page's address chips under the title below sm and at the identity row's end from sm", () => {
+    // D6 QA on a814c4d0: at 375px the chips on the breadcrumb row covered the breadcrumb, so they take a row under the
+    // title, wrapping from the left, never on the breadcrumb row.
     const root = shellRoot("/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton")
-    const crumbRow = root.querySelector('[data-frame="crumb"]')!.parentElement!
-    const crumbLinks = crumbRow.querySelector('[data-frame="crumb-links"]')
-    expect(classes(crumbLinks)).toContain("sm:hidden")
-    expect(Array.from(crumbLinks!.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"))).toEqual([
-      "Website",
-      "X",
-      "Share",
-    ])
+    expect(root.querySelector('[data-frame="crumb-links"]')).toBeNull()
+    const row = root.querySelector('[data-frame="links-row"]')
+    expect(classes(row)).toEqual(expect.arrayContaining(["sm:hidden", "empty:hidden"]))
+    // The shell draws chip-sized bars where the page's address chips go (D6), never the old round buttons.
+    expect(row!.querySelector('[data-testid="hero-address-chips-placeholder"]')).not.toBeNull()
+    expect(row!.querySelectorAll("button")).toHaveLength(0)
     // The identity row keeps them from `sm` up, so a phone shows one set and a wider screen the other.
     expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "sm:flex"]))
   })
@@ -205,10 +204,12 @@ describe("detail round links on phones", () => {
     ["/lend/markets/gho", "lend-market-detail-skeleton"],
     ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
     ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton"],
-  ])("%s keeps its round links for lg up and none on the breadcrumb row", (path, testId) => {
+  ])("%s shows its address chips at the row's end from lg and under the title below lg", (path, testId) => {
+    // D6 QA on a814c4d0: below lg these pages showed their addresses nowhere.
     const root = shellRoot(path, testId)
     expect(root.querySelector('[data-frame="crumb-links"]')).toBeNull()
     expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "lg:flex"]))
+    expect(classes(root.querySelector('[data-frame="links-row"]'))).toEqual(expect.arrayContaining(["lg:hidden"]))
   })
 })
 

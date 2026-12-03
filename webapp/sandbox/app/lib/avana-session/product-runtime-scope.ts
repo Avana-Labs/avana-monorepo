@@ -96,9 +96,9 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  // /portfolio-2 is the redesigned Portfolio beside /dashboard and reads the same sessions: without them a fresh tab
-  // opened there showed "No recent activity." until another page had loaded the wallet.
-  if (pathPrefix(pathname, "/dashboard") || pathPrefix(pathname, "/portfolio-2")) {
+  // The Portfolio, also at its old address /dashboard (rewritten to /portfolio, so the page keeps that pathname).
+  // Without these sessions a fresh tab opened there showed "No recent activity." until another page loaded the wallet.
+  if (pathPrefix(pathname, "/portfolio") || pathPrefix(pathname, "/dashboard")) {
     // Consolidated portfolio surface: hydrate B/L/M sessions + the Multiply market
     // snapshots used by the market-scoped Available card, plus rewards/umbrella remotes.
     // Borrow markets too: without the live LP price the Borrow tab valued collateral at the
@@ -135,4 +135,19 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
   }
 
   return IDLE
+}
+
+/** Every subscription either scope opens. */
+export function mergeProductRuntimeScopes(a: ProductRuntimeScope, b: ProductRuntimeScope): ProductRuntimeScope {
+  const merged = { ...a }
+  for (const key of Object.keys(b) as (keyof ProductRuntimeScope)[]) merged[key] = a[key] || b[key]
+  return merged
+}
+
+/**
+ * The route's scope, widened to Portfolio's while the header's account panel is open (AN-11): the panel's total and
+ * Activity rows read the same sessions on every page, so they match Portfolio's whatever page it opens on.
+ */
+export function withAccountPanelScope(scope: ProductRuntimeScope, accountPanelOpen: boolean): ProductRuntimeScope {
+  return accountPanelOpen ? mergeProductRuntimeScopes(scope, resolveProductRuntimeScope("/portfolio")) : scope
 }

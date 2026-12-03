@@ -38,7 +38,7 @@ export function primaryCtaLabel(options: {
   /** Asset spent by the action, used for "Insufficient {SYMBOL}" labels. */
   blockedSymbol?: string
 }) {
-  if (options.stage === "success") return "View dashboard"
+  if (options.stage === "success") return "View portfolio"
   if (isProcessingStage(options.stage)) return "Processing…"
   if (options.stage === "wallet_sign" || options.stage === "approve_allowance") return options.verb
   if (options.stage === "error") return options.verb

@@ -84,6 +84,9 @@ describe("in-place network switch", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_SANDBOX_MODE", "1")
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+    // A Sepolia build with its deployment data, so its pages render (NS2).
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+    vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud")
     sessionStorage.clear()
     document.cookie = "avana_network_mode=; max-age=0; path=/"
     document.documentElement.setAttribute("data-network-mode", "ethereum-sepolia")

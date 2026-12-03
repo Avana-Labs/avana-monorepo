@@ -90,9 +90,12 @@ export function PhoneFigureHeader({ primary, secondary }: { primary: ReactNode; 
   )
 }
 
-/** The second figure under a fitted table's phone figure: a 12px muted line on phones only (`TABLE_PHONE_SUBLINE`). */
-export function PhoneSubline({ children }: { children: ReactNode }) {
-  return <div className={TABLE_PHONE_SUBLINE}>{children}</div>
+/**
+ * The second figure under a fitted table's phone figure: a 12px muted line on phones only (`TABLE_PHONE_SUBLINE`).
+ * `className` adds to it (Portfolio 2 cuts a long line with `truncate`).
+ */
+export function PhoneSubline({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn(TABLE_PHONE_SUBLINE, className)}>{children}</div>
 }
 
 const TABLE_SCROLL_ARROW_CLASS =
@@ -199,11 +202,11 @@ export function ScrollableTable({
       {scrollState.canNext ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute bottom-0 right-0 top-11 z-[2] w-12 bg-gradient-to-l from-background to-transparent"
+          className="pointer-events-none absolute bottom-0 right-0 top-[34px] z-[2] w-12 bg-gradient-to-l from-background to-transparent"
         />
       ) : null}
       {overflowing ? (
-        <div className="absolute right-0 top-0 z-[3] flex h-11 items-center gap-1 rounded-r-lg bg-table-header pl-1 pr-3 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-10 before:bg-gradient-to-l before:from-table-header before:to-transparent">
+        <div className="absolute right-0 top-0 z-[3] flex h-[34px] items-center gap-1 rounded-r-lg bg-table-header pl-1 pr-3 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-10 before:bg-gradient-to-l before:from-table-header before:to-transparent">
           <button
             type="button"
             aria-label={t("Scroll table left")}

@@ -411,7 +411,7 @@ export function SwapPageClient({
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
         primaryCtaLabel: t("View wallet"),
-        primaryCtaHref: "/dashboard?tab=wallet",
+        primaryCtaHref: "/portfolio?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
           verb: t("Sold"),
@@ -467,10 +467,10 @@ export function SwapPageClient({
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
-  const statusLine = accessLabel
-    ? null
-    : networkGuard.isWrongNetwork
-      ? t(STATUS_LINES.wrongNetwork)
+  // A wallet on another chain has none: "Switch to {chain}" already says it (C29).
+  const statusLine =
+    accessLabel || networkGuard.isWrongNetwork
+      ? null
       : !swap.swapsAvailable
         ? t(STATUS_LINES.noSwaps)
         : amount.trim() && inputAsset && !validation.valid && validation.reason
@@ -487,6 +487,9 @@ export function SwapPageClient({
     amountMissing: !validation.valid && "reason" in validation && validation.reason === "invalid_amount",
     quoteState,
   })
+  // A line that reads as the button does (an empty wallet's "Insufficient ETH" over "Insufficient ETH") is dropped.
+  const primaryText = t(primaryLabel).replace("{symbol}", inputAsset?.symbol ?? "")
+  const shownStatus = statusLine && statusLine !== primaryText ? statusLine : null
 
   const isTransactionStage = [
     "approve_allowance",
@@ -600,7 +603,7 @@ export function SwapPageClient({
               {outcome.message}
             </div>
           ) : null}
-          {statusLine ? <ActionStatusLine>{statusLine}</ActionStatusLine> : null}
+          {shownStatus ? <ActionStatusLine>{shownStatus}</ActionStatusLine> : null}
           {/* A guest saw a disabled "Select assets" with no way forward; match the configure stage. One action
               button only: the page's close (x) leaves it (decision 11). */}
           {accessLabel ? (
@@ -727,8 +730,8 @@ function SwapAssetField({
           </span>
         </button>
       </div>
-      <div className="mt-1 flex min-h-5 items-center justify-between gap-3 text-[14px]">
-        <span className="min-w-0 truncate text-foreground/60">{fiatLabel}</span>
+      <div className="mt-1 flex min-h-5 items-center justify-between gap-3 text-[13px]">
+        <span className="min-w-0 truncate text-muted-foreground">{fiatLabel}</span>
         {balanceLabel ? (
           <button
             type="button"

@@ -60,6 +60,10 @@ export function loopMarketToRow(market: LoopMarket): LoopMarketRow {
     ...(market.hubId ? { hub: market.hubId } : {}),
     ...(market.hubLabel ? { hubLabel: market.hubLabel } : {}),
     chainId: market.chainId,
+    ...(market.poolVenue ? { poolVenue: market.poolVenue } : {}),
+    ...(market.poolMarketLabel ? { poolMarketLabel: market.poolMarketLabel } : {}),
+    ...(market.poolFeeTier ? { poolFeeTier: market.poolFeeTier } : {}),
+    tvlUsd: market.tvlUsd,
   }
 }
 

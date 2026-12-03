@@ -35,7 +35,7 @@ vi.mock("@/app/lib/web3/wallet-gate", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/web3/wallet-gate")>()),
   useWarmActionWallet: () => undefined,
 }))
-vi.mock("@/app/lib/fees/front-end-fee-sync", () => ({ useFrontendFeeRules: () => undefined }))
+vi.mock("@/app/lib/fees/use-frontend-fee-rules", () => ({ useFrontendFeeRules: () => undefined }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
 }))
@@ -159,10 +159,12 @@ describe("Borrow pool card with no LP in the wallet", () => {
     state.session = sessionWith({ pledged: false })
     renderPledge()
 
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
     const button = await screen.findByRole("button", { name: "Add liquidity" })
+    // C29: the button alone, no "No LP yet" line over it.
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    expect(screen.queryByText("No LP yet")).toBeNull()
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
-    // C20: one status line and one button, no "Nothing to pledge" under the amount or on the button.
+    // C20: no "Nothing to pledge" under the amount or on the button.
     expect(screen.queryByText("Nothing to pledge")).toBeNull()
     fireEvent.click(button)
     expect(open).toHaveBeenCalledWith(VENUE, "_blank", "noopener,noreferrer")
@@ -188,7 +190,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     renderPledge()
     await act(async () => undefined)
 
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
     expect(screen.queryByText("Nothing to pledge")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Add liquidity" }))
@@ -203,7 +205,25 @@ describe("Remove collateral", () => {
     render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
     await act(async () => undefined)
 
-    expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("0%")
+    expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("0%")
+  })
+
+  // AN-8: an account with two LPs in the market had no position to remove from, and the sidebar's button sat on
+  // "Enter a valid amount" whatever the percentage. It now links to the full page's position picker.
+  it("with several pledged LPs in the market, links to the full page to choose one", async () => {
+    const session = sessionWith({ pledged: true })
+    const account = session.state.accounts[state.wallet]!
+    const first = account.collateralPositions[0]!
+    account.collateralPositions = [first, { ...first, id: "position-2", positionKey: `0x${"0".repeat(63)}2` }]
+    state.session = session
+    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
+    await act(async () => undefined)
+
+    expect(screen.getByText("Multiple positions")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Remove LP" })).toHaveAttribute(
+      "href",
+      `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/markets/${SLUG}`)}`,
+    )
   })
 })
 

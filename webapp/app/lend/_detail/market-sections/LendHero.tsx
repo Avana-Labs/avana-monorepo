@@ -1,5 +1,6 @@
 "use client"
 
+import { HeroAddressChips } from "@/app/components/detail-page/hero-address-chips"
 import * as React from "react"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
@@ -13,15 +14,12 @@ import {
 import { getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
-import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
-import { openExternal } from "@/app/lib/safe-links"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   HERO_SUBTITLE_CLASS,
   HERO_TITLE_CLASS,
   HeroChartCard,
   HeroIdentityFrame,
-  HeroLinks,
   HeroSection,
   HeroTokenAvatar,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
@@ -45,17 +43,20 @@ export function LendHeroIdentity({
   actions?: React.ReactNode
   className?: string
 }) {
-  const { t } = useTranslation()
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
-  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
-    ? detail.hero.explorerUrl
-    : `https://www.google.com/search?q=${encodeURIComponent(detail.hero.name)}`
   const { visual } = detail.hero
+  // The identity row's chips, also handed to this page's next loading shell (T4).
+  const identity = {
+    venueLabel: heroVenueLabel(detail.row?.hubLabel, detail.hero.venue),
+    chainLabel: detail.hero.chain,
+    contract,
+  }
   useHereMorphTarget({
     title: detail.hero.name,
     subtitle: detail.hero.symbol,
     icons: [{ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass }],
+    identity,
   })
 
   return (
@@ -73,27 +74,13 @@ export function LendHeroIdentity({
         </MorphPart>
       }
       titleRow="wide"
-      title={
-        <MorphPart morphKey={heroMorphKey} part="title">
-          <h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>
-        </MorphPart>
-      }
+      titleMorphKey={heroMorphKey}
+      title={<h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>}
       subtitle={<span className={HERO_SUBTITLE_CLASS}>{detail.hero.symbol}</span>}
       contractLine={
-        <HeroContractLine
-          venueLabel={heroVenueLabel(detail.row?.hubLabel, detail.hero.venue)}
-          chainLabel={detail.hero.chain}
-          contract={contract}
-        />
+        <HeroContractLine {...identity} />
       }
-      links={
-        <HeroLinks
-          xLabel={t("X")}
-          onWebsite={() => openExternal(websiteHref)}
-          onX={() => openExternal(`https://x.com/search?q=${encodeURIComponent(detail.hero.symbol)}`)}
-          onShare={() => navigator.clipboard.writeText(window.location.href)}
-        />
-      }
+      links={<HeroAddressChips rows={detail.about?.stats} />}
       actions={actions}
     />
   )

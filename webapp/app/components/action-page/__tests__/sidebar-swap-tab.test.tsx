@@ -110,13 +110,22 @@ describe("a detail page's Swap tab", () => {
     expect(within(stage).getByText("Sell")).toBeInTheDocument()
     expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("Buy")
     expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("ETH")
-    // The plain summary: its key rows always shown, then Show more.
+    // The plain summary: its key rows, then its two longer rows flat, with no "Show more" (A14).
     const rows = within(within(stage).getByTestId("action-summary-rows"))
       .getAllByTestId(/^metric-/)
       .map((row) => row.querySelector("span")?.textContent)
-    expect(rows).toEqual(["Rate", "Minimum received", "Price impact", "Provider", "Avana Platform Fee", "Network cost"])
+    expect(rows).toEqual([
+      "Rate",
+      "Minimum received",
+      "Price impact",
+      "Provider",
+      "Avana Platform Fee",
+      "Network cost",
+      "Buy",
+      "Max slippage",
+    ])
     expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")
-    expect(within(stage).getByTestId("action-summary-more-toggle")).toHaveTextContent("Show more")
+    expect(within(stage).queryByTestId("action-summary-more-toggle")).toBeNull()
   })
 
   // C23: once the quote is in, one collapsed row under the form; the review keeps its own summary.

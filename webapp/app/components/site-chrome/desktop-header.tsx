@@ -12,7 +12,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
 import { HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
-import { DeferredActionsMenu, DeferredLanguageMenu, DeferredSettingsMenu, NotificationsButton } from "./deferred-panels"
+import { DeferredLanguageMenu, DeferredSettingsMenu, NotificationsButton } from "./deferred-panels"
 import { NetworkModeSwitch } from "./network-switch"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
@@ -109,7 +109,6 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
       <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1" data-header-end>
         {/* A search field from 1600px, the icon below it: see SearchTrigger for the width it needs. */}
         <LazySearchCommand tone="header" />
-        <DeferredActionsMenu />
         <NotificationsButton />
         <ThemeToggleButton />
         <DeferredLanguageMenu />

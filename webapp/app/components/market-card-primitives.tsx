@@ -18,7 +18,7 @@ export function MarketMobileCard({
       className={cn(
         // Use the same solid, rounded surface as Dashboard snapshot cards. Keep
         // touch cards free of a sticky hover state.
-        "rounded-radius-md border-0 bg-card px-4 py-3 shadow-none",
+        "rounded-radius-card border-0 bg-card px-4 py-3 shadow-none",
         clickable ? "cursor-pointer" : "",
         className,
       )}

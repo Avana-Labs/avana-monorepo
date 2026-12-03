@@ -19,6 +19,14 @@ import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { HERO_LABEL_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
+import {
+  KEY_STATS_CARD_CLASS,
+  KEY_STATS_GROUP_COLUMNS,
+  KEY_STATS_HERO_GRID_CLASS,
+  KEY_STATS_ROW_CLASS,
+} from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
 
 /**
  * The detail pages' loading-shell copies of the parts that live outside the detail sections: the contract line
@@ -299,43 +307,68 @@ export function StatsGridPlaceholder({ count, columns = 3 }: { count: number; co
   )
 }
 
-/** The Loop page's strip under the chart: its market rates and quick stats, nine in three columns. */
-export function LoopStripPlaceholder() {
-  return (
-    <section className="mb-12 space-y-4">
-      <div>
-        <StatsGridPlaceholder count={9} />
-      </div>
-    </section>
-  )
-}
-
 /** The About text's line boxes: the paragraph is cut at 280 characters, about four lines in the page's column. */
 const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
 
 /**
- * The About link chips as the Sandbox pages draw them (3 Dec 2026): the token's address chip (~150px), the explorer
- * chip (~100px) and two labelled contract chips ("Vault 0x…", ~230px; "Staking 0x…" or "Risk Manager 0x…", 240px and
- * up). The row wraps (AboutCard), so the bars are the chips' widths and wrap where the page's chips do: three lines at
- * 390px, two at 768px and in the desktop column.
+ * A detail page's Key Statistics in the shell: its title class and figure count, and, on a page with more than four
+ * figures (KeyStatisticsPanel, L10), the rows of each group in the card under the top row of four.
  */
-const ABOUT_CHIP_WIDTHS = ["w-36", "w-24", "w-56", "w-64"]
+export type DetailStatisticsShell = {
+  count: number
+  titleClassName: string
+  columns?: 3 | 4
+  cardGroups?: readonly number[]
+}
+
+/** KeyStatisticsPanel in the shell: the top row's figures, then the card's group labels and rows. */
+function KeyStatsPanelPlaceholder({ count, cardGroups }: { count: number; cardGroups: readonly number[] }) {
+  return (
+    <>
+      <div className={KEY_STATS_HERO_GRID_CLASS}>
+        {Array.from({ length: count }, (_, index) => (
+          <article key={index} className="min-w-0">
+            <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
+              <TextBar className="h-[1em] w-20" />
+            </div>
+            <div className={cn("mt-2 text-foreground text-[20px]", STAT_VALUE_CLASS)}>
+              <TextBar flush className="h-[1em] w-16" />
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className={cn(KEY_STATS_CARD_CLASS, KEY_STATS_GROUP_COLUMNS[Math.min(cardGroups.length, 3)])}>
+        {cardGroups.map((rows, group) => (
+          <section key={group} className="min-w-0">
+            <h3 className={cn("mb-1", STAT_LABEL_CLASS)}>
+              <TextBar className="h-[1em] w-24" />
+            </h3>
+            <div>
+              {Array.from({ length: rows }, (_, row) => (
+                <div key={row} className={KEY_STATS_ROW_CLASS}>
+                  <TextBar className="h-3 w-24" />
+                  <TextBar className="h-3 w-12" />
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  )
+}
 
 /**
- * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend and Borrow pages, Key Statistics
- * after it, in the section stack with its dividers.
+ * AboutNewsSection's top: the About block (heading and text; the addresses are the header's chips) and, on Lend, Borrow and Loop pages, Key
+ * Statistics after it, in the section stack with its dividers.
  */
-export function DetailAboutPlaceholder({
-  statistics,
-}: {
-  statistics?: { count: number; titleClassName: string }
-}) {
+export function DetailAboutPlaceholder({ statistics }: { statistics?: DetailStatisticsShell }) {
   const { t } = useTranslation()
   return (
     <div className={cn(detailSectionStackClass, "pt-10", "pt-0")}>
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+          <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>
             <TextBar flush className="h-[1em] w-56" />
           </h2>
         </div>
@@ -346,20 +379,17 @@ export function DetailAboutPlaceholder({
             </div>
           ))}
         </div>
-        <div>
-          <div className="relative flex flex-wrap items-center gap-2">
-            {ABOUT_CHIP_WIDTHS.map((width) => (
-              <Skeleton key={width} className={cn("h-8 shrink-0 rounded-full", width)} />
-            ))}
-          </div>
-        </div>
       </section>
       {statistics ? (
         <section className="space-y-6">
           <h2 className={statistics.titleClassName}>{t("Key Statistics")}</h2>
-          <div className="space-y-10">
-            <StatsGridPlaceholder count={statistics.count} />
-          </div>
+          {statistics.cardGroups ? (
+            <KeyStatsPanelPlaceholder count={statistics.count} cardGroups={statistics.cardGroups} />
+          ) : (
+            <div className="space-y-10">
+              <StatsGridPlaceholder count={statistics.count} columns={statistics.columns} />
+            </div>
+          )}
         </section>
       ) : null}
     </div>

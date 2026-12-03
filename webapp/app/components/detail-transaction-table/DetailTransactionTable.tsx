@@ -32,6 +32,7 @@ import {
   TransactionUsdCell,
   useDetailTransactionPriceContext,
 } from "./transaction-token-cell"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type Props = {
   transactions: DetailTransactionRow[]
@@ -138,7 +139,7 @@ export function DetailTransactionTable({
   return (
     <section className="min-w-0">
       <div className="mb-4">
-        <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+        <h2 className={SECTION_TITLE_CLASS}>
           {t(title)}
         </h2>
       </div>

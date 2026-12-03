@@ -12,14 +12,14 @@ export function OnboardingPageConnected({ wallet }: { wallet: string }) {
   const gate = useQuery(api.onboarding.getOnboardingGateState, { wallet }) as
     (OnboardingGateState & { economy: OnboardingGateState["economy"] | null }) | undefined
   // Whether the wallet had entered the testnet before this visit, from the first answer. One that had goes to its
-  // Dashboard; one that enters here stays on the card while its funds arrive, though its step turns "done" meanwhile.
+  // Portfolio; one that enters here stays on the card while its funds arrive, though its step turns "done" meanwhile.
   const [enteredBefore, setEnteredBefore] = useState<boolean | null>(null)
   const firstAnswer = gate === undefined ? null : gate.onboardingStep === "done"
   if (enteredBefore === null && firstAnswer !== null) setEnteredBefore(firstAnswer)
   const leave = (enteredBefore ?? firstAnswer) === true
 
   useEffect(() => {
-    if (leave) router.replace("/dashboard")
+    if (leave) router.replace("/portfolio")
   }, [leave, router])
   // Don't flash the onboarding card before we know the wallet's state: an already-onboarded wallet hitting
   // /onboarding directly should go straight to the redirect, never briefly re-see onboarding while the query

@@ -12,7 +12,15 @@ import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
-import { WALLET_CTA_LABEL, walletButtonClasses, type WalletControlSize } from "@/app/components/wallet-control-shared"
+import {
+  WALLET_CTA_BUTTON,
+  WALLET_CTA_LABEL,
+  WALLET_TRIGGER_WIDTH,
+  walletButtonClasses,
+  type WalletControlSize,
+} from "@/app/components/wallet-control-shared"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 /**
  * Once the wallet SDK is active, the real ConnectKit control is rendered by the SDK runtime
@@ -38,12 +46,13 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   // A switch shows its destination's control as soon as it is picked.
   const sandbox = useDisplayedNetworkMode() === "sandbox"
   // Reserve the desktop footprint even between registering the portal and mounting
-  // its content. Button widths alone cannot prevent that empty-slot layout shift. The
-  // control sits at its end, so the compact Connect button keeps to the header's edge.
+  // its content: the wallet control's one width (WALLET_TRIGGER_WIDTH), which every state fills.
   return (
     <span
       data-wallet-control={size}
-      className={size === "desktop" ? "inline-flex h-8 w-[112px] shrink-0 items-center justify-end xl:w-[136px]" : "contents"}
+      className={
+        size === "desktop" ? cn("inline-flex h-8 shrink-0 items-center justify-end", WALLET_TRIGGER_WIDTH.desktop) : "contents"
+      }
     >
       {sandbox ? (
         <SandboxWalletControl size={size} />
@@ -141,11 +150,12 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
-  const { brand } = walletButtonClasses(size)
+  const { cta } = walletButtonClasses(size)
 
   if (!mounted) {
+    // The shared Button's own classes, on a span: the same box as the button that replaces it.
     return (
-      <span className={brand} aria-hidden>
+      <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
         {t(WALLET_CTA_LABEL[size])}
       </span>
     )
@@ -168,16 +178,17 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
 
   // Hover or focus downloads the wallet SDK, so the Connect a wallet panel opens soon after the click.
   return (
-    <button
+    <Button
       type="button"
+      {...WALLET_CTA_BUTTON}
       onClick={getStarted}
       onPointerEnter={preloadWalletSdk}
       onFocus={preloadWalletSdk}
-      className={brand}
+      className={cta}
       aria-label={t(WALLET_CTA_LABEL[size])}
     >
       {t(WALLET_CTA_LABEL[size])}
-    </button>
+    </Button>
   )
 }
 

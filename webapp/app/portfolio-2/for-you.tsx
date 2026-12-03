@@ -1,39 +1,39 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, type ReactNode } from "react"
+import { useMemo } from "react"
+import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { Gift, X } from "@/app/components/icons"
-import { NotificationIcon } from "@/app/components/notification-icon"
-import { translateNotificationText, type NotificationRow } from "@/app/components/site-chrome/notification-feed"
-import { useNotificationFeed } from "@/app/components/site-chrome/use-notification-feed"
+import { HOT_MARKET_MIN_TVL_USD, pairName, type HotMarketProduct } from "@/app/components/hot-markets/hot-markets-model"
+import { useHotMarkets } from "@/app/components/hot-markets/use-hot-markets"
 import { TokenIcon } from "@/app/components/token-icon"
-import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
-import { useCurrency } from "@/app/lib/currency/use-currency"
-import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
-import { questHref, questsByTab } from "@/app/lib/data/rewards/quests"
 import { formatApy, formatTokenAmount } from "@/app/lib/format"
-import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import type { WalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
+import { getTokenIconMeta } from "@/app/lib/token-icons"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { ROW_BUTTON_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { buttonVariants } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import { weakestAccount, type BorrowSpokeGroup } from "./borrow-groups"
 import {
-  buildForYouCards,
-  REPAY_NUDGE_BELOW_HF,
-  repayToReachHealthFactor,
-  swapFigure,
-  type ForYouCard,
-  type ForYouFiller,
-  type ForYouLive,
+  FOR_YOU_PRODUCTS,
+  heldSymbolKey,
+  pairKey,
+  pickForYouOffer,
+  type ForYouHeld,
+  type ForYouOffer,
+  type ForYouProduct,
 } from "./for-you-model"
-import { loopKindLabel } from "./loop-groups"
 import { useDepositableTokens } from "./use-depositable-tokens"
 
-const RETURN_HREF = "/portfolio-2"
+const RETURN_HREF = "/portfolio"
+
+/** The Hot markets products whose numbers Lend's and Loop's cards show; every market of them, the floor applied here. */
+const HOT_PRODUCTS: readonly HotMarketProduct[] = ["lend", "loop"]
+const HOT_MARKET_COUNT = 100
 
 /** Opens the header's notifications panel through its trigger, as the drawer's gear opens Settings; an open panel stays open. */
 function openNotificationsPanel() {
@@ -41,322 +41,244 @@ function openNotificationsPanel() {
   if (trigger && trigger.getAttribute("aria-expanded") !== "true") trigger.click()
 }
 
-/*
- * M16: a strip card is ~190px wide at 1024 and ~236px from ~1150 (three cards in the main column), so a title that
- * carries a count, an amount or a name, or runs past three words, takes a short form of two or three words here and
- * leaves its details to the line under it. The bell's panel and the Rewards page keep the full titles.
+/** A market is offered only when every token of its icon has a real icon (never the letter fallback). */
+function hasTokenIcon(symbol: string): boolean {
+  return Boolean(getTokenIconMeta(symbol).iconUrl)
+}
+
+/**
+ * Every market For you can offer, with what the wallet holds for it. Lend and Loop: the Hot markets rail's markets and
+ * numbers. Borrow: each pool's borrowable assets at the APR the Borrow action page quotes there, held when the wallet
+ * holds or has pledged that pool's LP.
  */
-
-/** A notification's title on its card: the points and health cards' short titles, then the feed's own title. */
-function notificationCardTitle(row: Pick<NotificationRow, "kind" | "title">, t: (key: string) => string): string {
-  switch (row.kind) {
-    case "rewards-ready":
-      return t("Points ready")
-    case "health":
-      return t("Low health")
-    // "USDC supply rate rose": the token and the rates are in the line under it.
-    case "rate-change":
-      return t("Rate change")
-    default:
-      return translateNotificationText(row.title, t)
-  }
-}
-
-/** A quest's title on its card; a quest whose own title fits keeps it. */
-function questCardTitle(quest: { id: string; title: string }, t: (key: string) => string): string {
-  switch (quest.id) {
-    case "review-risk-basics":
-      return t("Risk primer")
-    case "favorite-market":
-    case "favorite-lend-market":
-      return t("Pin a market")
-    case "first-lend-deposit":
-      return t("First deposit")
-    case "first-borrow":
-      return t("First loan")
-    case "pledge-uniswap-v3-position":
-      return t("Pledge LP")
-    case "share-referral-link":
-      return t("Copy link")
-    case "invite-first-wallet":
-    case "bring-3-active-users":
-      return t("Invite friends")
-    default:
-      return t(quest.title)
-  }
-}
-
-export function ForYouSection({
-  borrowGroups,
-  loopRows,
-  rewards,
-}: {
-  borrowGroups: readonly BorrowSpokeGroup[]
-  loopRows: readonly DashboardLoopRow[]
-  rewards: WalletRewards | undefined
-}) {
-  const { t } = useTranslation()
-  const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { compact } = useCurrency()
+function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean } {
   const { walletId } = useAvanaIdentity()
-  const depositable = useDepositableTokens(walletId).tokens
-  const feed = useNotificationFeed()
-  const priceFor = useCanonicalPriceFor()
+  const { tokens: depositable, holdings } = useDepositableTokens(walletId)
+  const hot = useHotMarkets(HOT_PRODUCTS, HOT_MARKET_COUNT, 0)
+  const borrow = useBorrowSessionContextOptional()
 
-  // What the health and rewards cards say when the wallet's live state allows.
-  const live = useMemo(() => {
-    let health: ForYouLive | null = null
-    // The weakest borrow account below the Watch line, and how much repaying lifts it.
-    const weakest = weakestAccount(borrowGroups)
-    if (weakest && (weakest.block.healthFactor as number) < REPAY_NUDGE_BELOW_HF && weakest.block.debts[0]) {
-      const debt = weakest.block.debts[0]
-      const liquidationValueUsd = weakest.block.supply?.liquidationThresholdUsd ?? debt.liquidationThresholdUsd
-      const plan = repayToReachHealthFactor(liquidationValueUsd, weakest.block.borrowedUsd)
-      const hf = weakest.block.healthFactor as number
-      if (plan) {
-        // A short title (M16): "Repay $2.1K of GHO" ran past the card. The health before → after is the line
-        // under it, and Repay opens on this debt.
-        health = {
-          iconSymbol: debt.debtAssetSymbol,
-          title: t("Low health"),
-          reason: t("{venue} health is {hf} ({band})")
-            .replace("{venue}", weakest.group.venue)
-            .replace("{hf}", formatHealthFactor(hf))
-            .replace("{band}", t(healthFactorBand(hf).label)),
-          figure: formatHealthFactor(hf),
-          figureAfter: formatHealthFactor(plan.healthFactorAfter),
-          figureTone: hf < 1.2 ? "danger" : "warning",
-          action: {
-            label: t("Repay"),
-            href: actionPagePath("borrow", "repay", {
-              market: debt.pool.id,
-              ...(debt.id ? { debt: debt.id } : {}),
-              return: RETURN_HREF,
-            }),
-          },
+  const offers = useMemo(() => {
+    const out: ForYouOffer[] = []
+    const tokens = new Map(holdings.map((holding) => [heldSymbolKey(holding.symbol), holding]))
+    const lpPairs = new Map<string, string>()
+
+    if (borrow) {
+      const account = borrow.state.accounts[walletId]
+      for (const pool of borrow.marketSummaries) {
+        const symbols = pool.visuals.map((visual) => visual.symbol)
+        const pair = pairName(symbols)
+        const lpHeld =
+          (account?.walletLpBalancesUsd6[pool.id] ?? 0n) > 0n ||
+          (account?.collateralPositions.some((position) => position.marketId === pool.id) ?? false)
+        if (lpHeld) lpPairs.set(pairKey(symbols), pair)
+        const held: ForYouHeld | undefined = lpHeld ? { kind: "lp", pair } : undefined
+        let assets: ReturnType<typeof borrow.getBorrowableAssetsForMarket> = []
+        try {
+          assets = borrow.getBorrowableAssetsForMarket(pool.id)
+        } catch {
+          // A market the wallet's account cannot be read for offers nothing.
+        }
+        for (const asset of assets) {
+          out.push({
+            product: "borrow",
+            marketId: pool.id,
+            assetId: asset.id,
+            name: asset.symbol,
+            iconSymbols: [asset.symbol],
+            ratePct: asset.borrowApr,
+            tvlUsd: pool.tvlUsd,
+            ...(held ? { held } : {}),
+          })
         }
       }
     }
-    // Otherwise the riskiest loop below the Watch line.
-    const riskyLoop = [...loopRows]
-      .filter((row) => row.position.healthFactor != null && row.position.healthFactor < REPAY_NUDGE_BELOW_HF)
-      .sort((a, b) => (a.position.healthFactor as number) - (b.position.healthFactor as number))[0]
-    if (!health && riskyLoop) {
-      const hf = riskyLoop.position.healthFactor as number
-      health = {
-        title: t("Low health"),
-        reason: t("{name} health is {hf} ({band})")
-          .replace("{name}", loopKindLabel(riskyLoop.market))
-          .replace("{hf}", formatHealthFactor(hf))
-          .replace("{band}", t(healthFactorBand(hf).label)),
-        figure: formatHealthFactor(hf),
-        figureTone: hf < 1.2 ? "danger" : "warning",
-        action: {
-          label: t("Deleverage"),
-          href: actionPagePath("loop", "deleverage", {
-            market: riskyLoop.market.id,
-            position: riskyLoop.position.id,
-            return: RETURN_HREF,
-          }),
-        },
-      }
-    }
-    let ready: ForYouLive | null = null
-    if (rewards && rewards.availablePoints >= rewards.redemption.pointsPerStep && rewards.availablePoints > 0) {
-      const points = Math.floor(rewards.availablePoints).toLocaleString()
-      // The count sits in the line under the title (M16): "1,284 points ready" ran past the card at 1440.
-      ready = {
-        title: t("Points ready"),
-        reason: t("From your Lend, Borrow and Loop activity"),
-        figure: `${points} pts`,
-        action: { label: t("Redeem"), href: "/rewards" },
-      }
-    }
-    return { health, rewards: ready }
-  }, [borrowGroups, loopRows, rewards, t])
 
-  // Suggestions (the wallet's tokens a Lend market takes, best yearly earnings first), then open quests: what fills
-  // the row when there are fewer than three notifications.
-  const fillers = useMemo<ForYouFiller[]>(() => {
-    const suggestions = depositable.slice(0, 2).map(
-      (token): ForYouFiller => ({
-        id: `suggestion:${token.marketId}`,
-        kind: "suggestion",
-        iconSymbol: token.symbol,
-        title: t("{symbol} Lend").replace("{symbol}", token.symbol),
-        reason: t("You hold {amount} {symbol}")
-          .replace("{amount}", showDollarAmounts ? formatTokenAmount(token.balance) : "••••")
-          .replace("{symbol}", token.symbol),
-        figure: formatApy(token.apyPct),
-        figureTone: "positive",
-        action: {
-          label: t("Deposit"),
-          href: actionPagePath("lend", "deposit", { market: token.marketId, return: RETURN_HREF }),
-        },
-      }),
-    )
-    const quests = Object.values(questsByTab({ earned: t("Earned") }, rewards?.completedQuests ?? new Set()))
-      .flat()
-      .filter((quest) => quest.status === "available")
-      .map(
-        (quest): ForYouFiller => ({
-          id: `quest:${quest.id}`,
-          kind: "quest",
-          title: questCardTitle(quest, t),
-          reason: t(quest.description),
-          figure: `+${quest.reward}`,
-          action: { label: t(quest.cta), href: questHref(quest.id) ?? "/rewards" },
-        }),
-      )
-    return [...suggestions, ...quests]
-  }, [depositable, rewards?.completedQuests, showDollarAmounts, t])
+    for (const market of hot.markets) {
+      if (market.product !== "lend" && market.product !== "loop") continue
+      const product: ForYouProduct = market.product
+      const symbols = market.iconSymbols?.length ? market.iconSymbols : [market.name]
+      let held: ForYouHeld | undefined
+      if (product === "lend") {
+        const token =
+          depositable.find((entry) => entry.marketId === market.id) ?? tokens.get(heldSymbolKey(market.name))
+        if (token) held = { kind: "token", symbol: token.symbol, balance: token.balance }
+      } else {
+        // Loop: the pair's LP, held or pledged, else the larger of the pair's tokens the wallet holds.
+        const lp = lpPairs.get(pairKey(symbols))
+        const token = symbols
+          .flatMap((symbol) => {
+            const holding = tokens.get(heldSymbolKey(symbol))
+            return holding ? [holding] : []
+          })
+          .sort((left, right) => right.valueUsd - left.valueUsd)[0]
+        if (lp) held = { kind: "lp", pair: market.name }
+        else if (token) held = { kind: "token", symbol: token.symbol, balance: token.balance }
+      }
+      out.push({
+        product,
+        marketId: market.id,
+        name: market.name,
+        iconSymbols: symbols,
+        ratePct: market.apyPct,
+        tvlUsd: market.tvlUsd,
+        ...(held ? { held } : {}),
+        ...(market.preview ? { preview: true } : {}),
+      })
+    }
+    return out
+  }, [borrow, depositable, holdings, hot.markets, walletId])
 
-  const cards = useMemo(
+  return { offers, loading: hot.loading }
+}
+
+// P33: wireframe 4's For you: three cards, one per product, each the wallet's best market there, with the card's
+// key figure large in brand cyan and one button. Phones swipe them as Learn's cards; from md, three across.
+export function ForYouSection() {
+  const { t } = useTranslation()
+  const { offers, loading } = useForYouOffers()
+  const slots = useMemo(
     () =>
-      feed.rows
-        ? buildForYouCards(
-            feed.rows,
-            live,
-            (row) => {
-              // A filled swap's card shows the swap's value, as the other cards show theirs (P20).
-              const figure = swapFigure(row.body, priceFor, compact, !showDollarAmounts)
-              return {
-                title: notificationCardTitle(row, t),
-                reason: translateNotificationText(row.body, t),
-                action: { label: t("View"), href: row.href ?? RETURN_HREF },
-                ...(figure ? { figure } : {}),
-              }
-            },
-            fillers,
-          )
-        : [],
-    [compact, feed.rows, fillers, live, priceFor, showDollarAmounts, t],
+      FOR_YOU_PRODUCTS.map((product) => ({
+        product,
+        offer: pickForYouOffer(offers, product, hasTokenIcon, HOT_MARKET_MIN_TVL_USD),
+      })).filter((slot) => slot.offer || loading),
+    [loading, offers],
   )
 
-  if (cards.length === 0) return null
+  if (slots.length === 0) return null
 
-  // P26: a compact strip under the chart, in the slot the four figures had: three small cards in a row.
   return (
     <section aria-labelledby="for-you-title" data-testid="portfolio2-for-you">
       <div className="mb-2 flex h-6 items-center justify-between gap-3">
-        <h2 id="for-you-title" className="text-[16px] font-medium text-foreground">
+        <h2 id="for-you-title" className={SECTION_TITLE_CLASS}>
           {t("For you")}
         </h2>
         <button type="button" onClick={openNotificationsPanel} className="text-[13px] text-brand hover:underline">
           {t("Show more")}
         </button>
       </div>
-      <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        {cards.slice(0, FOR_YOU_STRIP_CARDS).map((card) => {
-          // Acting on a notification's card, or dismissing it, marks the notification read (P11).
-          const markRead = card.notificationIds.length > 0 ? () => feed.markRead(card.notificationIds) : undefined
-          return (
-            <li key={card.id} className="min-w-0">
-              <ForYouCardView card={card} onDismiss={markRead} onAct={markRead} />
-            </li>
-          )
-        })}
+      <ul className={STRIP_CLASS}>
+        {slots.map(({ product, offer }) => (
+          <li key={product} className={SLOT_CLASS}>
+            {offer ? <ForYouCardView offer={offer} /> : <ForYouCardSkeleton />}
+          </li>
+        ))}
       </ul>
     </section>
   )
 }
 
-/** Each kind's icon tile; every kind's label shares one badge (P20). */
-const KIND_STYLE: Record<ForYouCard["kind"], { tile: string }> = {
-  health: { tile: "bg-amber-500/10" },
-  rewards: { tile: "bg-brand/10" },
-  notification: { tile: "bg-muted" },
-  suggestion: { tile: "bg-emerald-500/10" },
-  quest: { tile: "bg-violet-500/10" },
-}
+/** Learn's phone row (a swipe row of 260px cards through the page gutter), then three across from md. */
+const STRIP_CLASS =
+  "-mx-3 flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:snap-none md:grid-cols-3 md:overflow-visible md:px-0"
+const SLOT_CLASS = "w-[260px] shrink-0 snap-start md:w-auto md:min-w-0"
 
-/** The strip's cards: one row of three, the rest behind Show more (the bell's panel). */
-const FOR_YOU_STRIP_CARDS = 3
+/** The card: Loop Featured's highlight surface on the one card corner (B1), its parts in one column, the figure at the foot. */
+const CARD_CLASS = cn(HIGHLIGHT_CARD_CLASS, "flex h-full flex-col rounded-radius-card p-4")
 
-const FIGURE_TONE = {
-  positive: "text-success",
-  warning: "text-amber-600",
-  danger: "text-rose-600",
-  default: "text-foreground",
-} as const
-
-/**
- * The card's icon, in its kind's tile: a notification's own token or pair (the shared resolver, as the bell's panel
- * draws it), a suggestion's token, or a quest's gift.
- */
-function CardIcon({ card }: { card: ForYouCard }): ReactNode {
-  const icon = card.iconRow ? (
-    <NotificationIcon row={card.iconRow} />
-  ) : card.iconSymbol ? (
-    <TokenIcon symbol={card.iconSymbol} size="sm" />
-  ) : (
-    <Gift className="size-4 text-violet-600" aria-hidden />
-  )
+/** The token, or the pair overlapped, as Hot markets draws a market: the icon itself, no tile. */
+function OfferIcon({ symbols }: { symbols: readonly string[] }) {
+  const [first, second] = symbols
+  if (!first) return null
+  if (!second) return <TokenIcon symbol={first} size="md" className="shrink-0" />
   return (
-    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", KIND_STYLE[card.kind].tile)} aria-hidden>
-      {icon}
+    <span className="relative inline-flex h-8 w-12 shrink-0 items-center" aria-hidden>
+      <TokenIcon symbol={first} size="md" className="absolute left-0 top-0 z-10" />
+      <TokenIcon symbol={second} size="md" className="absolute left-4 top-0" />
     </span>
   )
 }
 
-function ForYouCardView({
-  card,
-  onDismiss,
-  onAct,
-}: {
-  card: ForYouCard
-  onDismiss?: () => void
-  /** The card's action was taken. */
-  onAct?: () => void
-}) {
+/** The card's words: its headline, the reason it suits the wallet, the figure's label, the button and where it goes. */
+type OfferCopy = { headline: string; reason: string; label: string; action: string; href: string }
+
+function offerCopy(offer: ForYouOffer, t: (key: string) => string, showAmounts: boolean): OfferCopy {
+  const rate = formatApy(offer.ratePct)
+  const held = offer.held
+  const reason =
+    held?.kind === "token"
+      ? t("You hold {amount} {symbol}")
+          .replace("{amount}", showAmounts ? formatTokenAmount(held.balance) : "••••")
+          .replace("{symbol}", held.symbol)
+      : held?.kind === "lp"
+        ? t("With your {pair} LP").replace("{pair}", held.pair)
+        : offer.product === "borrow"
+          ? t("Lowest borrow rate")
+          : t("Highest APY")
+  const copy: Record<ForYouProduct, () => Omit<OfferCopy, "reason">> = {
+    lend: () => ({
+      headline: t("Earn {apy} on {symbol}").replace("{apy}", rate).replace("{symbol}", offer.name),
+      label: t("Supply APY"),
+      action: t("Deposit"),
+      href: actionPagePath("lend", "deposit", { market: offer.marketId, return: RETURN_HREF }),
+    }),
+    borrow: () => ({
+      headline: t("Borrow {symbol} at {rate}").replace("{symbol}", offer.name).replace("{rate}", rate),
+      label: t("Borrow APR"),
+      action: t("Borrow"),
+      href: actionPagePath("borrow", "borrow", {
+        market: offer.marketId,
+        ...(offer.assetId ? { asset: offer.assetId } : {}),
+        return: RETURN_HREF,
+      }),
+    }),
+    loop: () => ({
+      headline: t("Loop {pair} · {apy} APY").replace("{pair}", offer.name).replace("{apy}", rate),
+      label: t("Net APY"),
+      action: t("Loop"),
+      href: actionPagePath("loop", "loop", { market: offer.marketId, return: RETURN_HREF }),
+    }),
+  }
+  return { ...copy[offer.product](), reason }
+}
+
+/**
+ * One product's card: the icon with the button beside it, the headline on its own line across the card (two lines at
+ * most in the long locales), why it suits the wallet, then the key figure in brand cyan over its label. The button
+ * sits by the icon, where a 190px card at 1024 still holds it whole.
+ */
+function ForYouCardView({ offer }: { offer: ForYouOffer }) {
   const { t } = useTranslation()
-  // M16: the title has its own line across the whole card, so the action never takes from it (a ~190px card at 1024
-  // still gives it ~145px). Under it, the icon beside the card's value with the action at the bottom right. Every line
-  // is one line of fixed height, so each card is 86px tall whatever its text and the strip never jumps.
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const copy = offerCopy(offer, t, showDollarAmounts)
+  const figure = formatApy(offer.ratePct)
   return (
-    <article
-      className="relative flex h-full flex-col gap-1.5 rounded-radius-lg border border-border bg-background py-3 pl-3 pr-4"
-      data-kind={card.kind}
-    >
-      <h3 className={cn("mb-0 truncate text-[13px] font-medium leading-[18px] text-foreground", onDismiss && "pr-4")}>
-        {card.title}
-      </h3>
-      <div className="flex h-9 items-center gap-3">
-        <CardIcon card={card} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          {card.figure ? (
-            <div className={cn("truncate font-data text-[15px] leading-5", FIGURE_TONE[card.figureTone ?? "default"])}>
-              {card.figure}
-              {card.figureAfter ? (
-                <>
-                  <span className="mx-1 text-[12px] text-muted-foreground">→</span>
-                  <span className="text-success">{card.figureAfter}</span>
-                </>
-              ) : null}
-            </div>
-          ) : (
-            <p className="mb-0 truncate text-[12px] leading-5 text-muted-foreground">{card.reason}</p>
-          )}
-          <Link
-            href={card.action.href}
-            onClick={onAct}
-            className="max-w-full self-end truncate text-[13px] leading-4 text-brand hover:underline"
-          >
-            {card.action.label}
-          </Link>
+    <article className={CARD_CLASS} data-product={offer.product} data-preview={offer.preview ? "true" : undefined}>
+      {/* A label too long for the row (Portuguese "Pedir emprestado" in a 190px card) drops under the icon, whole. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <OfferIcon symbols={offer.iconSymbols} />
+        <Link href={copy.href} className={cn(buttonVariants({ variant: "brand" }), ROW_BUTTON_CLASS, "ml-auto shrink-0")}>
+          {copy.action}
+        </Link>
+      </div>
+      <h3 className="mb-0 mt-3 line-clamp-2 text-[14px] font-medium leading-5 text-foreground">{copy.headline}</h3>
+      <p className="mb-0 mt-1 line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">{copy.reason}</p>
+      <div className="mt-auto pt-4">
+        <div className={cn(STAT_VALUE_CLASS, statValueSizeClass(figure), "text-brand")}>{figure}</div>
+        <div className={cn(STAT_LABEL_CLASS, "mt-1 leading-4")}>
+          {copy.label}
+          {/* Preview (M34): the figure is the market's preview, as the Hot markets rail marks it. */}
+          {offer.preview ? <span data-preview-label="">{` · ${t("Preview")}`}</span> : null}
         </div>
       </div>
-      {onDismiss ? (
-        <button
-          type="button"
-          aria-label={t("Dismiss")}
-          title={t("Dismiss")}
-          onClick={onDismiss}
-          className="absolute right-1.5 top-1.5 grid size-5 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <X className="size-3" />
-        </button>
-      ) : null}
     </article>
+  )
+}
+
+/** A card's placeholder while the markets load: the icon and button, the headline and reason, the figure. */
+function ForYouCardSkeleton() {
+  return (
+    <div className={CARD_CLASS} aria-hidden data-testid="for-you-card-skeleton">
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="size-8 rounded-full" />
+        <Skeleton className="h-7 w-[88px] rounded-radius-control" />
+      </div>
+      <Skeleton className="mt-3 h-5 w-4/5 rounded-xs" />
+      <Skeleton className="mt-1 h-[18px] w-3/5 rounded-xs" />
+      <div className="mt-auto pt-4">
+        <Skeleton className="h-5 w-16 rounded-xs" />
+        <Skeleton className="mt-1 h-4 w-20 rounded-xs" />
+      </div>
+    </div>
   )
 }

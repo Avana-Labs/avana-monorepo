@@ -3,6 +3,13 @@ import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
+import { STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import {
+  KEY_STATS_CARD_CLASS,
+  KEY_STATS_HERO_GRID_CLASS,
+  KEY_STATS_ROW_CLASS,
+} from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
+import { cn } from "@/lib/utils"
 import type { AssetDetail, PoolDetail } from "@/app/lib/borrow-detail"
 
 const navigation = vi.hoisted(() => ({ pathname: "/loop/markets/eth-usdt--usdt" }))
@@ -300,7 +307,7 @@ describe("detail shell stats and About", () => {
     expect(cell(shell)).toEqual(cell(page))
   })
 
-  it("draws the About block's stack, heading, text and link chips", () => {
+  it("draws the About block's stack, heading and text, with no link chips (they are the header's, D6)", () => {
     const about = { description: "A token.", stats: [], history: [] }
     const stack = render(<AboutNewsSection about={about as never} className="pt-0" />).container.firstElementChild!
     const card = render(
@@ -313,14 +320,9 @@ describe("detail shell stats and About", () => {
     expect(shellCard.children[0]!.className).toBe(card.children[0]!.className)
     expect(shellCard.querySelector("h2")!.className).toBe(card.querySelector("h2")!.className)
     expect(shellCard.children[1]!.className).toBe(card.children[1]!.className)
-    expect(shellCard.children[2]!.firstElementChild!.className).toBe(
-      card.querySelector('[data-testid="about-link-chips"]')!.className,
-    )
-    // A narrow column wraps the chips onto more lines, each chip whole, instead of cutting the row at the screen's
-    // edge (QA, 3 Dec 2026: "Vault 0x0E…" was cut at 390px).
-    const row = card.querySelector('[data-testid="about-link-chips"]')!.className.split(" ")
-    expect(row).toContain("flex-wrap")
-    expect(row).not.toContain("overflow-x-auto")
+    expect(card.children).toHaveLength(2)
+    expect(shellCard.children).toHaveLength(2)
+    expect(card.querySelector('[data-testid="about-link-chips"]')).toBeNull()
   })
 })
 
@@ -364,7 +366,7 @@ describe("detail shell sidebar", () => {
     )
   })
 
-  it("draws the leverage ruler's label row, track and scale", () => {
+  it("draws the leverage ruler's label, track and scale on the same card inset", () => {
     const ruler = render(
       <ActionLeverageRuler value="2" onChange={() => {}} min={1} max={5} step={0.1} label="Leverage" />,
     ).getByTestId("action-leverage-ruler")
@@ -372,9 +374,9 @@ describe("detail shell sidebar", () => {
     const parts = (root: Element) => {
       const [head, track, scale] = Array.from(root.children)
       return {
+        // The inset that lines the label up with the cards above (L9); the label has no value pill since L9.
+        root: root.className,
         head: head!.className,
-        label: head!.children[0]!.className,
-        pill: head!.children[1]!.className,
         track: track!.className,
         trackBar: track!.firstElementChild!.className,
         scale: scale!.className,
@@ -382,6 +384,23 @@ describe("detail shell sidebar", () => {
       }
     }
     expect(parts(shell)).toEqual(parts(ruler))
+  })
+})
+
+describe("detail Loop Key Statistics (L10)", () => {
+  it("draws Key Statistics after About as the page's panel: four top figures, then the card's groups and rows", () => {
+    const shell = render(
+      <DetailAboutPlaceholder statistics={{ count: 4, titleClassName: "title", cardGroups: [4, 2, 3] }} />,
+    ).container
+    expect(shell.querySelectorAll("h2")[1]?.textContent).toBe("Key Statistics")
+    const hero = shell.querySelector(`[class="${KEY_STATS_HERO_GRID_CLASS}"]`)!
+    expect(hero.children).toHaveLength(4)
+    const card = hero.nextElementSibling!
+    expect(card.className).toBe(cn(KEY_STATS_CARD_CLASS, "md:grid-cols-3"))
+    expect(Array.from(card.children).map((group) => group.querySelectorAll(`[class="${KEY_STATS_ROW_CLASS}"]`).length)).toEqual([
+      4, 2, 3,
+    ])
+    expect(card.querySelector("h3")!.className).toBe(cn("mb-1", STAT_LABEL_CLASS))
   })
 })
 

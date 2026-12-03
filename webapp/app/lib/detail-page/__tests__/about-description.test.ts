@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest"
+import { ABOUT_TEMPLATES, aboutTemplateText } from "../about-description"
+
+const english = (key: string) => key
+
+describe("About templates", () => {
+  it("fills each market type's template from the page's config", () => {
+    expect(aboutTemplateText({ kind: "lend", name: "USD Coin", symbol: "USDC", chain: "Ethereum" }, english)).toMatch(
+      /^USD Coin \(USDC\) is lent through Avana's Hub on Ethereum\./,
+    )
+    expect(aboutTemplateText({ kind: "asset", name: "GHO", symbol: "GHO", chain: "Base" }, english)).toContain(
+      "GHO (GHO) is a Hub asset you borrow on Avana on Base",
+    )
+    expect(
+      aboutTemplateText({ kind: "pool", pair: "WETH / USDC", venue: "Uniswap v3 · 0.05%", chain: "Ethereum" }, english),
+    ).toMatch(/^WETH \/ USDC liquidity on Uniswap v3 · 0\.05% can be pledged/)
+    const loop = aboutTemplateText({ kind: "loop", pair: "UNI / USDC", venue: "Uniswap v4", debt: "USDC" }, english)
+    expect(loop).toContain("borrows USDC against UNI / USDC liquidity on Uniswap v4")
+    expect(loop).not.toMatch(/\{\w+\}/)
+  })
+
+  it("covers what the market is, how it earns or what you borrow, the key risk and what Avana does", () => {
+    for (const text of Object.values(ABOUT_TEMPLATES)) {
+      expect(text).toMatch(/risk/)
+      expect(text).toMatch(/Avana/)
+      // About four lines in the page's column.
+      expect(text.length).toBeGreaterThan(380)
+      expect(text.length).toBeLessThan(560)
+    }
+  })
+})

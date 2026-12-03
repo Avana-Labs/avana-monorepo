@@ -1,23 +1,21 @@
 "use client"
 
+import { HeroAddressChips } from "@/app/components/detail-page/hero-address-chips"
 import * as React from "react"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { getPoolHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
-import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
-import { openExternal } from "@/app/lib/safe-links"
+import { buildFeedFromRangeSeries } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   HERO_TITLE_CLASS,
   HeroAvatarPair,
   HeroChartCard,
   HeroIdentityFrame,
-  HeroLinks,
   HeroSection,
   HeroTokenAvatar,
-  POOL_SHARE_ICON_CLASS,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 
 type PoolHeroProps = {
@@ -29,25 +27,11 @@ type PoolHeroProps = {
 }
 
 /**
- * The pool's round links (website, X, share). The identity row shows them from `sm` up; on phones the page puts them
- * at the end of the breadcrumb row (DetailPageFrame's `crumbLinks`), so they no longer take a row of their own.
+ * The pool's address chips (Contract, Vault, Risk manager, Oracle). The identity row shows them at its end from `sm`
+ * up and on a row under the title on phones (HeroIdentityFrame).
  */
 export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
-  const { t } = useTranslation()
-  const contract = detail.hero.contract ?? null
-  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
-    ? detail.hero.explorerUrl
-    : (contract?.explorerHref ?? null)
-  const xHref = isSafeHeroLink(detail.hero.xUrl) ? detail.hero.xUrl : null
-  return (
-    <HeroLinks
-      xLabel={t("X")}
-      onWebsite={() => openExternal(websiteHref)}
-      onX={() => openExternal(xHref)}
-      onShare={() => navigator.clipboard.writeText(window.location.href)}
-      shareIconClassName={POOL_SHARE_ICON_CLASS}
-    />
-  )
+  return <HeroAddressChips rows={detail.about?.stats} />
 }
 
 export function PoolHeroIdentity({
@@ -64,11 +48,26 @@ export function PoolHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const [first, second] = detail.hero.visuals
+  // The identity row's chips, also handed to this page's next loading shell (T4).
+  const identity = {
+    chainLabel: detail.hero.chain,
+    meta: [
+      heroVenueLabel(
+        detail.hero.venue.split(" · ")[0],
+        detail.hero.marketLabel,
+        detail.row.spokeLabel,
+        detail.row.dexLabel,
+      ) ?? "",
+      detail.hero.feeTier ?? "",
+    ].filter(Boolean),
+    contract,
+  }
   useHereMorphTarget({
     title: detail.hero.name,
     icons: [first, second]
       .filter(Boolean)
       .map((visual) => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
+    identity,
   })
 
   return (
@@ -86,25 +85,10 @@ export function PoolHeroIdentity({
           </MorphPart>
         </HeroAvatarPair>
       }
-      title={
-        <MorphPart morphKey={heroMorphKey} part="title">
-          <h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>
-        </MorphPart>
-      }
+      titleMorphKey={heroMorphKey}
+      title={<h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>}
       contractLine={
-        <HeroContractLine
-          chainLabel={detail.hero.chain}
-          meta={[
-            heroVenueLabel(
-              detail.hero.venue.split(" · ")[0],
-              detail.hero.marketLabel,
-              detail.row.spokeLabel,
-              detail.row.dexLabel,
-            ) ?? "",
-            detail.hero.feeTier ?? "",
-          ].filter(Boolean)}
-          contract={contract}
-        />
+        <HeroContractLine {...identity} />
       }
       links={<PoolHeroLinks detail={detail} />}
       actions={actions}

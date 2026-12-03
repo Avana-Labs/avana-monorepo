@@ -52,7 +52,7 @@ test("closed-gate guest home keeps the wallet SDK out of initial scripts", async
   expect(joined).not.toMatch(/connectkit/i)
 })
 
-test("signed-in Dashboard authenticates Convex once and does not remove active queries", async ({ page }) => {
+test("signed-in Portfolio authenticates Convex once and does not remove active queries", async ({ page }) => {
   test.skip(!process.env.AVANA_HANDSHAKE_E2E, "set AVANA_HANDSHAKE_E2E=1 against a real SIWE + Convex session")
 
   await onboardLocalWallet(page)

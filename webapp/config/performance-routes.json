@@ -9,7 +9,7 @@
     { "route": "/lend", "heroText": "Lend TVL", "marker": "Lend | Avana" },
     { "route": "/lend/markets/usdc", "heroText": "Supply APY", "marker": "Supply APY" },
     { "route": "/loop", "heroText": "Loop TVL", "marker": "Loop | Avana" },
-    { "route": "/dashboard", "heroText": "Borrow", "heroRole": "tab", "marker": "Dashboard" },
+    { "route": "/portfolio", "heroText": "Wallet", "heroRole": "tab", "marker": "Portfolio | Avana" },
     { "route": "/rewards", "heroText": "Rewards", "heroRole": "heading", "marker": "Rewards | Avana" },
     { "route": "/support-center", "heroText": "How can we help?", "heroRole": "heading", "marker": "Support Center" }
   ],

@@ -4,6 +4,7 @@ import { useCallback, useMemo, type KeyboardEvent } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
+import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import {
   LOOP_ACTION_MIN_LEVERAGE,
   LOOP_ACTION_SLIDER_MAX,
@@ -170,17 +171,14 @@ export function ActionLeverageRuler({
   }
 
   return (
-    <div data-testid="action-leverage-ruler">
-      <div className="flex items-center justify-between gap-4">
-        <div className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">{t(label)}</div>
-        <div
-          className="rounded-full bg-muted px-3 py-1 font-data text-[14px] font-medium tabular-nums text-foreground"
-          aria-live="polite"
-          aria-atomic="true"
-          data-testid="action-leverage-pill"
-        >
+    // Inset as a card's text, with no fill or border, so the label lines up with the cards above it (L9).
+    <div className={ACTION_INSET_CLASS} data-testid="action-leverage-ruler">
+      {/* The label alone: the thumb holds the value, so no pill repeats it (L9). A screen reader still hears it. */}
+      <div className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+        {t(label)}
+        <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="action-leverage-value">
           {formatRulerValue(currentValue, valueSuffix)}
-        </div>
+        </span>
       </div>
 
       <div className={cn("relative px-2", variant === "embedded" ? "mt-6" : "mt-7")}>

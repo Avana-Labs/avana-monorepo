@@ -43,10 +43,10 @@ export default function NotFound() {
                 Lend
               </Link>
               <Link
-                href="/dashboard"
+                href="/portfolio"
                 className="text-sm font-medium text-foreground transition hover:text-brand-readable"
               >
-                Dashboard
+                Portfolio
               </Link>
             </nav>
           </div>

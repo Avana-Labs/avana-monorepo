@@ -132,3 +132,31 @@ describe("Umbrella values", () => {
     expect(within(positions).getAllByRole("button", { name: /Stake/ }).length).toBeGreaterThan(0)
   })
 })
+
+// AN-14: anvil showed $1,000 under the table's "In cooldown" while the summary counted it as Ready to unstake.
+describe("Umbrella cooldown column", () => {
+  const staked = 1_000n * 10n ** 18n
+  const inCooldown = (chainTime: bigint) => ({
+    ...emptyPosition,
+    shares: staked,
+    staked,
+    cooldownAssets: staked,
+    cooldown: { amount: staked, endOfCooldown: 2_000, withdrawalWindow: 500 },
+    chainTime,
+  })
+
+  it("names the stake ready to unstake once the cooldown has ended, as the summary does", () => {
+    const { positions } = renderUmbrella([entry({ position: inCooldown(2_100n) })])
+    expect(within(positions).getAllByText("Ready to unstake").length).toBeGreaterThan(0)
+  })
+
+  it("names it in cooldown while the cooldown runs", () => {
+    const ready = renderUmbrella([entry({ position: inCooldown(2_100n) })])
+    const readyCount = within(ready.positions).queryAllByText("In cooldown").length
+    cleanup()
+    const { positions } = renderUmbrella([entry({ position: inCooldown(1_500n) })])
+    expect(within(positions).queryAllByText("Ready to unstake")).toHaveLength(0)
+    // The header, plus the row's own caption.
+    expect(within(positions).queryAllByText("In cooldown").length).toBe(readyCount + 1)
+  })
+})

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest"
 import {
   compactPairLabel,
+  HOT_MARKET_LIMIT,
   hasDepeggedToken,
+  hotMarketCaption,
   pairName,
   rankHotMarkets,
   sparklinePath,
+  sparklinePointAt,
   umbrellaStakeUsd,
   type HotMarketCandidate,
 } from "../hot-markets-model"
@@ -42,22 +45,32 @@ describe("rankHotMarkets", () => {
   ]
 
   it("ranks active, liquid, pegged markets by APY, one earning nothing yet after the rest", () => {
-    const ranked = rankHotMarkets(candidates)
+    const ranked = rankHotMarkets(candidates, { limit: 6 })
     expect(ranked.map((entry) => entry.id)).toEqual(["a", "b", "h", "f", "g"])
     expect(ranked[0].changePct).toBeCloseTo(0.9)
     expect(ranked[1].changePct).toBeNull()
   })
 
-  // Josue (2 Dec 2026): Portfolio 2 ranks every kind of market, top 6, as on the v4 mockup.
+  // Portfolio 2 ranks every kind of market, as on the v4 mockup; P34b shows four rows.
   it("gives each product's best market a place before filling the rest by APY", () => {
     const loops = [30, 29, 28, 27, 26, 25].map((apyPct, index) => market({ id: `loop-${index}`, product: "loop", apyPct }))
-    const ranked = rankHotMarkets([
+    const all = [
       ...loops,
       market({ id: "pool", product: "borrow", apyPct: 9.8 }),
       market({ id: "umbrella", product: "umbrella", apyPct: 7.8 }),
       market({ id: "usdc", product: "lend", apyPct: 5.22 }),
+    ]
+    expect(rankHotMarkets(all, { limit: 6 }).map((entry) => entry.id)).toEqual([
+      "loop-0",
+      "loop-1",
+      "loop-2",
+      "pool",
+      "umbrella",
+      "usdc",
     ])
-    expect(ranked.map((entry) => entry.id)).toEqual(["loop-0", "loop-1", "loop-2", "pool", "umbrella", "usdc"])
+    // Four by default: one of each kind.
+    expect(HOT_MARKET_LIMIT).toBe(4)
+    expect(rankHotMarkets(all).map((entry) => entry.id)).toEqual(["loop-0", "pool", "umbrella", "usdc"])
   })
 
   it("ranks only the products asked for, capped at the limit", () => {
@@ -90,5 +103,27 @@ describe("sparklinePath", () => {
     expect(sparklinePath([1, 1], 10, 10)).toBe("M0.00,5.00L10.00,5.00")
     expect(sparklinePath([1], 10, 10)).toBe("")
     expect(sparklinePath(undefined, 10, 10)).toBe("")
+  })
+})
+
+// P34b: the muted line under each row's name.
+describe("hotMarketCaption", () => {
+  it("gives a token market its price and a pair its deposits, falling back to deposits without a price", () => {
+    expect(hotMarketCaption({ product: "lend", priceUsd: 3_000, tvlUsd: 1e6 })).toEqual({ kind: "price", usd: 3_000 })
+    expect(hotMarketCaption({ product: "umbrella", priceUsd: 1, tvlUsd: 1e6 })).toEqual({ kind: "price", usd: 1 })
+    expect(hotMarketCaption({ product: "borrow", priceUsd: 5, tvlUsd: 2e6 })).toEqual({ kind: "deposits", usd: 2e6 })
+    expect(hotMarketCaption({ product: "loop", tvlUsd: 3e6 })).toEqual({ kind: "deposits", usd: 3e6 })
+    expect(hotMarketCaption({ product: "lend", priceUsd: 0, tvlUsd: 1e6 })).toEqual({ kind: "deposits", usd: 1e6 })
+    expect(hotMarketCaption({ product: "loop", tvlUsd: 0 })).toBeNull()
+  })
+})
+
+describe("sparklinePointAt", () => {
+  it("finds the point nearest the pointer, on the line sparklinePath draws", () => {
+    expect(sparklinePointAt([1, 3, 2], 0, 56, 22)).toEqual({ index: 0, value: 1, x: 0, y: 20 })
+    expect(sparklinePointAt([1, 3, 2], 0.45, 56, 22)).toEqual({ index: 1, value: 3, x: 28, y: 2 })
+    expect(sparklinePointAt([1, 3, 2], 2, 56, 22)?.index).toBe(2)
+    expect(sparklinePointAt([5, 5], 0.5, 56, 22)?.y).toBe(11)
+    expect(sparklinePointAt([5], 0.5, 56, 22)).toBeNull()
   })
 })

@@ -54,7 +54,6 @@ export function UmbrellaWorkspace({ initialAction }: { initialAction?: UmbrellaA
   return (
     <div className="bg-background">
       <main className="container mx-auto px-3 py-6 pb-28 sm:px-4 md:py-10 lg:pb-10">
-        <h1 className="sr-only">Umbrella</h1>
         <div className="mx-auto max-w-[1120px]">
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-20">
             <div className={cn(detailSectionStackClass, "min-w-0")}>
@@ -73,7 +72,7 @@ export function UmbrellaWorkspace({ initialAction }: { initialAction?: UmbrellaA
               </div>
               <UmbrellaCooldown onAction={openAction} />
               {loaded && !entries.some((entry) => entry.market) ? (
-                <p role="status" className="text-sm text-muted-foreground">
+                <p role="status" className="text-[13px] text-muted-foreground">
                   {t("Market data is unavailable. Retrying automatically.")}
                 </p>
               ) : null}

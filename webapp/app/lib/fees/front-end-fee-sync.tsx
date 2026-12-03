@@ -1,18 +1,12 @@
 "use client"
 
-import { useEffect, useSyncExternalStore } from "react"
+import { useEffect } from "react"
 import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { isAddress } from "viem"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
-import {
-  frontendFeeRules,
-  setFrontendFeeRules,
-  setFrontendMemberDiscount,
-  subscribeFrontendFeeRules,
-  type FeeRules,
-} from "@/app/lib/fees/front-end-fee"
+import { setFrontendFeeRules, setFrontendMemberDiscount, type FeeRules } from "@/app/lib/fees/front-end-fee"
 
 function FrontendFeeRulesQuery() {
   const config = useQuery(api.frontendFee.getConfig, {})
@@ -49,9 +43,4 @@ export function FrontendFeeRulesSync() {
       <FrontendMemberDiscountQuery />
     </>
   ) : null
-}
-
-/** The fee rules in force; re-renders when they load or change. */
-export function useFrontendFeeRules(): FeeRules {
-  return useSyncExternalStore(subscribeFrontendFeeRules, frontendFeeRules, frontendFeeRules)
 }

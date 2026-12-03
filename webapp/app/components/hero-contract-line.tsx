@@ -175,6 +175,7 @@ export function HeroContractLine({
   chainLabel,
   contract,
   meta,
+  addressPending = false,
 }: {
   /** The Spoke or market a Lend or Borrow asset is on ("Uniswap v3 Stable", "Avana Ethereum Hub"). */
   venueLabel?: string | null
@@ -184,6 +185,11 @@ export function HeroContractLine({
   chainLabel: string
   /** The real contract, or null when services/convex has none. */
   contract: HeroContract | null | undefined
+  /**
+   * The loading shell before the page has read the contract (T4): the address chip's box, its text not shown yet,
+   * so the row is its loaded width and wraps where the page's does.
+   */
+  addressPending?: boolean
 }) {
   const venue = venueLabel?.trim() || null
   const facts = [
@@ -203,7 +209,14 @@ export function HeroContractLine({
           <IdentityVenueChip key={fact} label={fact} />
         ),
       )}
-      {contract ? <IdentityAddressChip contract={contract} /> : null}
+      {contract ? (
+        <IdentityAddressChip contract={contract} />
+      ) : addressPending && contract === undefined ? (
+        <span className={`${IDENTITY_NEUTRAL_CHIP_CLASS} pr-1`} aria-hidden data-testid="identity-address-pending">
+          <span className="invisible font-data tabular-nums">0x0000...0000</span>
+          <span className="inline-flex size-5" />
+        </span>
+      ) : null}
     </div>
   )
 }

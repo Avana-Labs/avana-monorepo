@@ -15,7 +15,6 @@ vi.mock("../activity-rail", () => ({
     return <section>Activity</section>
   },
 }))
-vi.mock("../portfolio-switch-link", () => ({ PortfolioSwitchLink: () => <a href="/dashboard">Back</a> }))
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => "/portfolio-2",
@@ -38,32 +37,30 @@ import { PortfolioRail } from "../portfolio-rail"
 
 afterEach(cleanup)
 
-// P1b: on desktop the whole rail is one sticky column under the header, capped to the screen and scrolling as one.
+// P30: on desktop the rail always sits 88px down under the header, capped to the screen and scrolling inside itself.
 describe("Portfolio 2's rail", () => {
-  it("is one sticky column on desktop, capped to the screen and the one area that scrolls", () => {
+  it("sticks 88px down on desktop, capped above the footer, scrolling inside itself, with no offset of its own", () => {
     render(<PortfolioRail />)
     const column = screen.getByTestId("portfolio2-rail")
     const classes = column.className.split(/\s+/)
     expect(classes).toEqual(
-      expect.arrayContaining([
-        "lg:sticky",
-        "lg:top-[88px]",
-        "lg:max-h-[calc(100dvh-136px)]",
-        "lg:overflow-y-auto",
-        "lg:overscroll-contain",
-      ]),
+      expect.arrayContaining(["lg:sticky", "lg:top-[88px]", "lg:max-h-[calc(100vh-136px)]", "lg:overflow-y-auto"]),
     )
+    // One fixed top: no bottom inset, no margin or offset that could leave the rail anywhere but 88px down.
+    expect(classes.filter((name) => /(bottom-|:m[tby]?-|var\(--rail)/.test(name))).toEqual([])
+    const aside = screen.getByRole("complementary")
+    expect(aside.style.cssText).toBe("")
+    expect(aside.children).toHaveLength(1)
     // Both cards sit in it at full height: neither is handed a scroll or height of its own.
     expect(within(column).getByText("Hot markets")).toBeInTheDocument()
     expect(within(column).getByText("Activity")).toBeInTheDocument()
     expect(rail.activityProps).toEqual({})
-    // The switch link sits under the sticky part, outside its capped box.
-    expect(within(column).queryByText("Back")).toBeNull()
-    expect(screen.getByText("Back")).toBeInTheDocument()
+    // P14 retired the switch link; the rail holds only the two cards.
+    expect(aside.querySelector('[data-testid="portfolio-switch-link"]')).toBeNull()
   })
 
-  // M4: below lg the page reads For you, the tabs, then Hot markets and Activity, then Learn and the switch link;
-  // from lg the rail spans both rows on the right, so Learn stays under the tabs.
+  // M4: below lg the page reads For you, the tabs, then Hot markets and Activity, then Learn; from lg the rail spans
+  // both rows on the right, so Learn stays under the tabs.
   it("comes before Learn on phones, and spans both desktop rows", () => {
     const source = readFileSync(resolve(__dirname, "../portfolio-2-client.tsx"), "utf8")
     const order = ["<PortfolioHero", "<ForYouSection", "<UnderlineTabStrip", "<PortfolioRail", "<LearnSection"].map(
@@ -76,17 +73,13 @@ describe("Portfolio 2's rail", () => {
 
     render(<PortfolioRail className="lg:row-span-2" />)
     expect(screen.getByRole("complementary").className).toContain("lg:row-span-2")
-    // The rail's own switch link is for desktop; below lg the page ends on it instead.
-    const link = screen.getByText("Back").parentElement?.className.split(/\s+/) ?? []
-    expect(link).toEqual(expect.arrayContaining(["hidden", "lg:flex"]))
-    expect(source.indexOf("<PortfolioSwitchLink")).toBeGreaterThan(source.indexOf("<LearnSection"))
   })
 
   it("sticks nowhere on phones and narrow tablets, where the rail stacks", () => {
     render(<PortfolioRail />)
     const classes = screen.getByTestId("portfolio2-rail").className.split(/\s+/)
-    // Every placement and scroll class waits for the desktop layout.
-    expect(classes.filter((name) => /^(sticky|fixed|top-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
+    // Every placement, size and scroll class waits for the desktop layout.
+    expect(classes.filter((name) => /^(sticky|fixed|top-|bottom-|max-h-|overflow-|overscroll-)/.test(name))).toEqual([])
   })
 
   it("lists Activity's rows at full height with the pager as its last row, nothing scrolling inside", () => {

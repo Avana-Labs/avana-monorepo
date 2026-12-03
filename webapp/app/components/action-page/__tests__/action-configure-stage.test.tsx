@@ -261,8 +261,9 @@ describe("ActionConfigureStage", () => {
     expect(screen.queryByText("Insufficient wallet balance")).not.toBeInTheDocument()
   })
 
-  // Empty-states spec (Josue, 2 Dec 2026): one status line right above one main button, which does the next step.
-  it("turns the main button into the next step, under one status line, with nothing under the card", () => {
+  // Empty-states spec: one main button, which does the next step. An empty state the button names has no status line
+  // over it (C29).
+  it("turns the main button into the next step, with no line repeating it and nothing under the card", () => {
     const onSelect = vi.fn()
     const { container } = render(
       <ActionConfigureStage
@@ -272,7 +273,7 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="Nothing to deposit"
-        nextStep={{ status: "No USDC yet", action: { label: "Swap for USDC", onSelect } }}
+        nextStep={{ action: { label: "Swap for USDC", onSelect } }}
         assetSymbol="USDC"
         singlePrimaryCta
       />,
@@ -283,9 +284,8 @@ describe("ActionConfigureStage", () => {
     expect(cta).toBeEnabled()
     fireEvent.click(cta)
     expect(onSelect).toHaveBeenCalledTimes(1)
-    const status = screen.getByTestId("action-status-line")
-    expect(status).toHaveTextContent("No USDC yet")
-    expect(status.nextElementSibling).toBe(cta)
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    expect(screen.queryByText("Action unavailable")).toBeNull()
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
     expect(container.lastElementChild).toBe(cta)
   })
@@ -311,13 +311,13 @@ describe("ActionConfigureStage", () => {
           amount=""
           onAmountChange={() => undefined}
           preview={null}
-          nextStep={{ status: "No USDC yet", action: { label: "Swap for USDC" } }}
+          nextStep={{ action: { label: "Swap for USDC" } }}
           singlePrimaryCta
         />
       </WrongNetworkStateProvider>,
     )
-    // Status lines are two words, three at most (3 Dec 2026); the button names the network.
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Wrong network$/)
+    // The button names the network, so no "Wrong network" line repeats it (C29).
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     const cta = screen.getByTestId("action-footer-primary")
     expect(cta).toHaveTextContent("Switch to Sepolia")
     fireEvent.click(cta)
@@ -334,15 +334,29 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="No collateral"
-        nextStep={{ status: "No LP pledged", action: { label: "Pledge LP", href: "/actions/borrow/supply" } }}
+        nextStep={{ action: { label: "Pledge LP", href: "/actions/borrow/supply" } }}
       />,
     )
     expect(screen.getByRole("link", { name: "Pledge LP" })).toHaveAttribute("href", "/actions/borrow/supply")
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No LP pledged")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
-  it("keeps the button disabled when there is no next step, with the status line saying why", () => {
-    render(
+  it("keeps the button disabled when there is no next step, with a status line only when it says why", () => {
+    const { rerender } = render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Deposit"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={null}
+        emptyReason="Market paused"
+        nextStep={{ status: "Deposits paused", action: null }}
+        singlePrimaryCta
+      />,
+    )
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Deposits paused")
+    rerender(
       <ActionConfigureStage
         stage="configure"
         verb="Loop"
@@ -350,13 +364,13 @@ describe("ActionConfigureStage", () => {
         onAmountChange={() => undefined}
         preview={null}
         emptyReason="No LP yet"
-        nextStep={{ status: "No LP yet", action: null }}
+        nextStep={{ action: null }}
         amountReadOnly
         singlePrimaryCta
       />,
     )
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No LP yet")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
   it("asks for an amount when a typed-amount action has a size block but nothing is typed", () => {

@@ -1,13 +1,13 @@
 "use client"
 
+import { HeroAddressChips } from "@/app/components/detail-page/hero-address-chips"
 import * as React from "react"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { getAssetHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
-import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
-import { openExternal } from "@/app/lib/safe-links"
+import { buildFeedFromRangeSeries } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   ASSET_SHORT_LABEL_CLASS,
@@ -15,7 +15,6 @@ import {
   HERO_TITLE_CLASS,
   HeroChartCard,
   HeroIdentityFrame,
-  HeroLinks,
   HeroSection,
   HeroTokenAvatar,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
@@ -41,15 +40,25 @@ export function AssetHeroIdentity({
 }) {
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
-  const websiteHref = isSafeHeroLink(detail.hero.websiteUrl) ? detail.hero.websiteUrl : (contract?.explorerHref ?? null)
   const showSymbol =
     detail.hero.symbol.trim().length > 0 &&
     detail.hero.symbol.trim().toLowerCase() !== detail.hero.name.trim().toLowerCase()
   const { visual } = detail.hero
+  // The identity row's chips, also handed to this page's next loading shell (T4). The Spoke the asset is borrowed
+  // from ("Uniswap v4 · Stable"); a raw Spoke id is not a name.
+  const identity = {
+    venueLabel: heroVenueLabel(
+      detail.row?.contextLabel,
+      detail.row?.spokeLabel && detail.row.spokeLabel !== detail.row.spokeId ? detail.row.spokeLabel : null,
+    ),
+    chainLabel: detail.hero.chain,
+    contract,
+  }
   useHereMorphTarget({
     title: detail.hero.name,
     subtitle: showSymbol ? detail.hero.symbol : undefined,
     icons: [{ url: visual.iconUrl, label: detail.hero.symbol, textClass: visual.textClass }],
+    identity,
   })
 
   return (
@@ -67,37 +76,13 @@ export function AssetHeroIdentity({
           />
         </MorphPart>
       }
-      title={
-        <MorphPart morphKey={heroMorphKey} part="title">
-          <h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>
-        </MorphPart>
-      }
+      titleMorphKey={heroMorphKey}
+      title={<h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>}
       subtitle={showSymbol ? <span className={HERO_SUBTITLE_CLASS}>{detail.hero.symbol}</span> : null}
       contractLine={
-        <HeroContractLine
-          // The Spoke the asset is borrowed from ("Uniswap v4 · Stable"); a raw Spoke id is not a name.
-          venueLabel={heroVenueLabel(
-            detail.row?.contextLabel,
-            detail.row?.spokeLabel && detail.row.spokeLabel !== detail.row.spokeId ? detail.row.spokeLabel : null,
-          )}
-          chainLabel={detail.hero.chain}
-          contract={contract}
-        />
+        <HeroContractLine {...identity} />
       }
-      links={
-        <HeroLinks
-          xLabel="X"
-          onWebsite={() => openExternal(websiteHref)}
-          onX={() =>
-            openExternal(
-              isSafeHeroLink(detail.hero.xUrl)
-                ? detail.hero.xUrl
-                : `https://x.com/search?q=${encodeURIComponent(detail.hero.symbol)}`,
-            )
-          }
-          onShare={() => navigator.clipboard.writeText(window.location.href)}
-        />
-      }
+      links={<HeroAddressChips rows={detail.about?.stats} />}
       actions={actions}
     />
   )

@@ -474,7 +474,7 @@ function AssetBody({
               className={cn(
                 "relative shrink-0 whitespace-nowrap pb-2 pt-2.5 text-[13px] transition-colors",
                 active
-                  ? "font-medium text-foreground after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:rounded-full after:bg-foreground dark:text-white dark:after:bg-white"
+                  ? "font-medium text-foreground after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:rounded-full after:bg-brand dark:text-white"
                   : "text-muted-foreground hover:text-foreground dark:text-white/45 dark:hover:text-white/80",
               )}
             >

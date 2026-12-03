@@ -21,10 +21,10 @@ describe("Route content skeleton", () => {
     navigation.pathname = "/ask"
   })
 
-  // T1 (3 Dec 2026): only the detail pages have a route loading state, and only the Dashboard waits behind the
+  // T1 (3 Dec 2026): only the detail pages have a route loading state, and only the Portfolio waits behind the
   // onboarding gate. The list pages, home, Rewards, Ask and action pages draw their own page (or keep the one being
   // left) instead of a generic skeleton that looked like none of them.
-  it.each(["/", "/lend", "/borrow", "/loop", "/rewards", "/swap", "/ask", "/actions/borrow/borrow"])(
+  it.each(["/", "/lend", "/borrow", "/loop", "/rewards", "/swap", "/ask", "/actions/borrow/borrow", "/portfolio-2"])(
     "draws nothing for %s, which has no loading shell",
     (pathname) => {
       navigation.pathname = pathname
@@ -46,14 +46,22 @@ describe("Route content skeleton", () => {
     expect(getByTestId(testId)).toBeInTheDocument()
   })
 
-  it("holds the Dashboard's place while the gate checks the wallet", () => {
-    navigation.pathname = "/dashboard"
-    const { getByRole } = render(<RouteContentSkeleton />)
+  // /dashboard is the Portfolio's old address, rewritten to /portfolio: the page keeps that pathname.
+  it.each(["/portfolio", "/dashboard"])(
+    "holds the Portfolio's place on %s while the gate checks the wallet",
+    (pathname) => {
+      navigation.pathname = pathname
+      const { getByRole } = render(<RouteContentSkeleton />)
 
-    expect(getByRole("status", { name: "Loading" }).querySelector("main")?.className).toBe(
-      "container mx-auto px-3 py-6 sm:px-4 md:py-10",
-    )
-  })
+      const main = getByRole("status", { name: "Loading" }).querySelector("main")
+      expect(main?.className).toBe("container mx-auto px-3 py-6 sm:px-4 md:py-10")
+      // The Portfolio's grid: the main column and, from lg, the 340px rail 48px to its right, beside the 384px hero.
+      expect(main?.firstElementChild?.firstElementChild?.className).toBe(
+        "grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12",
+      )
+      expect(main?.querySelector(".h-\\[384px\\]")).not.toBeNull()
+    },
+  )
 
   // QA window (2 Dec 2026): the panel and the chart moved down when the page replaced a shorter shell line. Since C13
   // the line is the identity row of chips: the shell's row and every chip in it are one chip tall (min-h-6, h-6), as

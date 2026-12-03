@@ -64,7 +64,8 @@ describe("overlapped pair icons", () => {
     expect(collateralIcons).toHaveLength(2)
     const second = collateralIcons[1]!
     expect(classesOf(second).filter((name) => /^(ring|bg-|border)/.test(name))).toEqual([])
-    expect(classesOf(second)).toContain("-ml-2")
+    // DS1: the shared asset cell's pair (AssetPairIcons) overlaps the second icon by 8px.
+    expect(second.closest('[class~="-ml-2"]')).not.toBeNull()
   })
 
   it("keeps any ring a caller adds round, on both shared token icons", () => {
@@ -188,7 +189,8 @@ describe("Loop markets table columns and row action", () => {
     const button = cell.querySelector("button")!
     expect(button.textContent).toBe("Loop")
     for (const name of TABLE_ACTION_BUTTON.split(" ")) expect(button.getAttribute("class")).toContain(name)
-    expect(button.querySelector("svg")).not.toBeNull()
+    // B2: secondary row buttons carry no leading icon.
+    expect(button.querySelector("svg")).toBeNull()
     fireEvent.click(button)
     expect(router.push).toHaveBeenCalledWith("/actions/loop/loop?market=usdc-usdt--gho")
   })

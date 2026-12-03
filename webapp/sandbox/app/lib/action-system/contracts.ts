@@ -275,7 +275,7 @@ const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   lend: "/lend",
   // The app's Loop pages list the Sandbox's Multiply markets.
   multiply: "/loop",
-  rewards: "/dashboard",
+  rewards: "/portfolio",
   umbrella: "/umbrella",
 }
 

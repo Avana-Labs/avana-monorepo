@@ -218,6 +218,8 @@ export function selectBorrowableAssets(
         trendUp: asset.snapshot.priceChange24hWad >= 0n,
         trendValues: undefined,
         category: asset.display.category,
+        chain: asset.display.chain,
+        contextLabel: asset.contextLabel,
       }
     })
 }

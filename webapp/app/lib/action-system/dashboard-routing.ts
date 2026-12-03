@@ -10,15 +10,15 @@ const PRODUCT_TAB: Record<ActionProduct, DashboardTabKey> = {
 }
 
 // Products that own a dedicated top-level surface get sent back there on
-// action success — the dashboard tab doesn't reflect their positions yet.
+// action success — the Portfolio tab doesn't reflect their positions yet.
 const PRODUCT_SUCCESS_HREF: Partial<Record<ActionProduct, string>> = { rewards: "/rewards" }
 
 const PRODUCT_SUCCESS_LABEL: Partial<Record<ActionProduct, string>> = { rewards: "View rewards" }
 
 export function dashboardHrefForProduct(product: ActionProduct): string {
-  return PRODUCT_SUCCESS_HREF[product] ?? `/dashboard?tab=${PRODUCT_TAB[product]}`
+  return PRODUCT_SUCCESS_HREF[product] ?? `/portfolio?tab=${PRODUCT_TAB[product]}`
 }
 
 export function successDashboardCtaLabel(product: ActionProduct): string {
-  return PRODUCT_SUCCESS_LABEL[product] ?? "View dashboard"
+  return PRODUCT_SUCCESS_LABEL[product] ?? "View portfolio"
 }

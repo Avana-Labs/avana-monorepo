@@ -1,0 +1,216 @@
+import { SANDBOX_POOL_FEE_APR, sandboxPoolFeeApr } from "@sandbox/app/lib/sandbox-data/pool-fee-aprs"
+import type { HotMarket } from "@/app/components/hot-markets/hot-markets-model"
+import { LOOP_BAND_FEE_MULTIPLIER, loopHeadline, loopQuoteBand } from "@/app/lib/loop-system/read-model"
+import type { LoopMarket, LoopNetApySeries, LoopPageData } from "@/app/lib/loop-system/types"
+import { categorizeMarket } from "@/app/lib/markets/category"
+import { sandboxFeaturedReferenceSeries } from "@/app/lib/sandbox-mode/featured-reference-paths"
+
+/**
+ * TEMPORARY (M34): preview lines on a new chain.
+ *
+ * On a fresh chain (local Anvil, Ethereum Sepolia) no pool has swap volume yet, so every Loop and Borrow line is flat at
+ * 0.00%. Until a market's stored daily points span `PREVIEW_HISTORY_DAYS`, its line is a seeded preview shaped like the
+ * Sandbox's Featured lines (`sandbox-mode/featured-reference-paths`, the shape picked by the market id), ending at a
+ * figure built from the market's configured rates, and its figure shows that value beside a small muted "Preview"
+ * label. Each market switches to its real data on its own once its history is long enough. The Sandbox never reads this.
+ *
+ * Configured rates: the pair's fee APR from the Sandbox pool table (`SANDBOX_POOL_FEE_APR`, the figure the Sandbox's
+ * Borrow pool and Loop market of that pair read; an unlisted pair takes the mean of the listed pairs of its kind). A
+ * Loop's band earns it times `LOOP_BAND_FEE_MULTIPLIER`, and its Net APY is `loopHeadline` with the market's own borrow
+ * APY, collateral factor and target leverage.
+ *
+ * To remove: delete this file and its test, then the lines marked "Preview (M34)" in lib/loop-system/data-server.ts,
+ * components/hot-markets/use-hot-markets.ts, components/hot-markets/hot-markets-card.tsx,
+ * loop/components/loop-featured.tsx and loop/components/loop-hero.tsx, the optional `preview` fields of their types
+ * (loop-system/types.ts, hot-markets-model.ts) and the "Preview" locale key.
+ */
+
+/** A market reads as a preview until its stored daily points span this many days. */
+export const PREVIEW_HISTORY_DAYS = 14
+
+const DAY_SECONDS = 86_400
+
+/**
+ * The read that dates a market's history: `markets.getPoolHeroSeries` with these arguments and the market's Borrow slug
+ * (its daily TVL over the last month, from the market's first stored day). The Loop rate history keeps only 7 days, so it
+ * cannot show 14.
+ */
+export const PREVIEW_HISTORY_ARGS = { metric: "tvl", range: "1M" } as const
+
+/** Answers the history read for one Borrow market slug. */
+export type PreviewHistoryRead = (slug: string) => Promise<unknown>
+
+/** Days between a daily series' first and last points (`YYYY-MM-DD`); null when the answer is not a series. */
+export function historySpanDays(series: unknown): number | null {
+  if (!series || typeof series !== "object" || !("points" in series)) return null
+  const points: unknown = series.points
+  if (!Array.isArray(points)) return null
+  if (points.length === 0) return 0
+  const dayOf = (point: unknown) =>
+    point && typeof point === "object" && "t" in point && typeof point.t === "string" ? Date.parse(point.t) : Number.NaN
+  const first = dayOf(points[0])
+  const last = dayOf(points[points.length - 1])
+  if (!Number.isFinite(first) || !Number.isFinite(last)) return null
+  return Math.max(0, (last - first) / (DAY_SECONDS * 1000))
+}
+
+/** Each slug's history span in days. A failed or unrecognised read leaves its slug out: that market shows real data. */
+export async function readPreviewSpans(slugs: readonly string[], read: PreviewHistoryRead): Promise<Map<string, number>> {
+  const unique = [...new Set(slugs)]
+  const spans = await Promise.all(
+    unique.map((slug) =>
+      Promise.resolve()
+        .then(() => read(slug))
+        .then(historySpanDays, () => null),
+    ),
+  )
+  const out = new Map<string, number>()
+  unique.forEach((slug, index) => {
+    const span = spans[index]
+    if (span != null) out.set(slug, span)
+  })
+  return out
+}
+
+/** True while a market's stored points span less than `PREVIEW_HISTORY_DAYS`; false when its span is unknown. */
+export function inPreview(spanDays: number | undefined): boolean {
+  return spanDays !== undefined && spanDays < PREVIEW_HISTORY_DAYS
+}
+
+type PairKind = "stable" | "correlated" | "volatile"
+
+function pairKind(a: string, b: string): PairKind {
+  const [x, y] = [categorizeMarket(a), categorizeMarket(b)]
+  if (x === "forex" && y === "forex") return "stable"
+  if (x === y && (x === "eth" || x === "btc")) return "correlated"
+  return "volatile"
+}
+
+/** A pool pair's configured fee APR (0..1): its Sandbox figure, else the mean of the listed pairs of its kind. */
+export function configuredPoolFeeApr(a: string, b: string): number | null {
+  const listed = sandboxPoolFeeApr(a, b)
+  if (listed != null) return listed
+  const kind = pairKind(a, b)
+  const peers = Object.entries(SANDBOX_POOL_FEE_APR)
+    .filter(([key]) => {
+      const [x, y] = key.split("/")
+      return x !== undefined && y !== undefined && pairKind(x, y) === kind
+    })
+    .map(([, apr]) => apr)
+  return peers.length > 0 ? peers.reduce((sum, apr) => sum + apr, 0) / peers.length : null
+}
+
+/** A Loop market's Net APY (0..1) at its configured rates: the band's configured fee APR, its own borrow APY. */
+export function loopPreviewNetApy(
+  market: Pick<LoopMarket, "token0" | "token1" | "category" | "debt" | "collateralFactor" | "maxLeverage">,
+): number | null {
+  const poolApr = configuredPoolFeeApr(market.token0.symbol, market.token1.symbol)
+  if (poolApr == null) return null
+  const bandApr = poolApr * LOOP_BAND_FEE_MULTIPLIER[market.category ?? "blue-chip"]
+  const { netApy } = loopHeadline(bandApr, market.debt.borrowApy, market.collateralFactor, market.category, market.maxLeverage)
+  return Number.isFinite(netApy) ? netApy : null
+}
+
+/** FNV-1a of the market id: the same line for the same market on every render, server and client alike. */
+function seedOf(id: string): number {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash
+}
+
+/**
+ * A market's preview line (percent, oldest first), ending at `endValue` at `now`: the Sandbox Featured reference line its
+ * id picks, spread over the last `PREVIEW_HISTORY_DAYS`. Marked seeded, so its tooltip carries no dates.
+ */
+export function previewSeries(marketId: string, endValue: number, now: number): LoopNetApySeries {
+  const values = sandboxFeaturedReferenceSeries(seedOf(marketId), endValue)
+  const step = (PREVIEW_HISTORY_DAYS * DAY_SECONDS) / Math.max(1, values.length - 1)
+  return {
+    values,
+    timestamps: values.map((_, index) => Math.round(now - (values.length - 1 - index) * step)),
+    seeded: true,
+  }
+}
+
+/** The Borrow market a Loop market's history is read by: its quoted band, as its rate history is. */
+const loopHistorySlug = (market: LoopMarket) => loopQuoteBand(market)?.slug ?? market.poolSlug
+
+/**
+ * A chain's Loop page with each market under `PREVIEW_HISTORY_DAYS` of history read as a preview: its Featured card
+ * draws the preview line and shows its last value, and the header's Avg Net APY averages each market's shown figure
+ * (the preview's where it has one), both marked `preview`. Never throws: an unknown span leaves the page as it was.
+ */
+export async function withLoopPreview(page: LoopPageData, read: PreviewHistoryRead, now: number): Promise<LoopPageData> {
+  if (page.markets.length === 0) return page
+  const spans = await readPreviewSpans(page.markets.map(loopHistorySlug), read)
+  const previewPct = new Map<string, number>()
+  for (const market of page.markets) {
+    if (!inPreview(spans.get(loopHistorySlug(market)))) continue
+    const netApy = loopPreviewNetApy(market)
+    if (netApy != null) previewPct.set(market.id, netApy * 100)
+  }
+  if (previewPct.size === 0) return page
+  const featured = page.featured.map((card) => {
+    const pct = previewPct.get(card.marketId)
+    return pct === undefined ? card : { ...card, netApyPct: pct, series: previewSeries(card.marketId, pct, now), preview: true }
+  })
+  const shown = page.markets.map((market) => previewPct.get(market.id) ?? market.netApyAtMax * 100)
+  const averageMaxApy = shown.reduce((sum, pct) => sum + pct, 0) / shown.length / 100
+  return { ...page, featured, heroMetrics: { ...page.heroMetrics, averageMaxApy, preview: true } }
+}
+
+/** The Borrow slugs whose history decides the hot-market rows: a Loop's quoted band, a Borrow pool's own slug. */
+export function hotMarketPreviewSlugs(markets: readonly HotMarket[], loops: readonly LoopMarket[]): string[] {
+  return markets.flatMap((market) => {
+    if (market.product === "borrow") return [market.id]
+    if (market.product !== "loop") return []
+    const loop = loops.find((entry) => entry.id === market.id)
+    return loop ? [loopHistorySlug(loop)] : []
+  })
+}
+
+function hotMarketPreviewPct(
+  market: HotMarket,
+  loops: readonly LoopMarket[],
+  spans: ReadonlyMap<string, number>,
+): number | null {
+  if (market.product === "loop") {
+    const loop = loops.find((entry) => entry.id === market.id)
+    if (!loop || !inPreview(spans.get(loopHistorySlug(loop)))) return null
+    const netApy = loopPreviewNetApy(loop)
+    return netApy == null ? null : netApy * 100
+  }
+  if (market.product === "borrow") {
+    if (!inPreview(spans.get(market.id))) return null
+    const [a, b] = market.iconSymbols ?? []
+    const apr = a && b ? configuredPoolFeeApr(a, b) : null
+    return apr == null ? null : apr * 100
+  }
+  return null
+}
+
+/**
+ * The hot-market rows with each Loop and Borrow market under `PREVIEW_HISTORY_DAYS` of history read as a preview: its
+ * line is the preview line and its APY the line's last value, marked `preview`; the rows are then listed by the APY
+ * they show. Lend and Umbrella rows are left as they are.
+ */
+export function withHotMarketsPreview(
+  markets: readonly HotMarket[],
+  loops: readonly LoopMarket[],
+  spans: ReadonlyMap<string, number>,
+): HotMarket[] {
+  if (spans.size === 0) return [...markets]
+  let changed = false
+  const out = markets.map((market): HotMarket => {
+    const pct = hotMarketPreviewPct(market, loops, spans)
+    if (pct == null) return market
+    changed = true
+    const { values } = previewSeries(market.id, pct, 0)
+    const changePct = (values.at(-1) ?? pct) - (values[0] ?? pct)
+    return { ...market, apyPct: pct, series: values, changePct, preview: true }
+  })
+  return changed ? out.sort((left, right) => right.apyPct - left.apyPct || right.tvlUsd - left.tvlUsd) : out
+}

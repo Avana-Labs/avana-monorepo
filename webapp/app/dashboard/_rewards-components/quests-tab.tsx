@@ -22,11 +22,27 @@ import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/caro
 import { type RewardsPromoTabId, type RewardsQuestIconId, type RewardsQuest } from "@/app/lib/data/rewards/catalog"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
+import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { LendAccountSection } from "./lend-account-section"
 import { BorrowAccountSection } from "./borrow-account-section"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatPointsValue } from "@/app/lib/format"
+import {
+  ROW_BUTTON_CLASS,
+  SECTION_TITLE_CLASS,
+  LIST_CAPTION_CLASS,
+  LIST_TEXT_CLASS,
+  LIST_TEXT_NUMERIC_CLASS,
+} from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
+
+/**
+ * The quest cards' type. "default" is their own look. "compact" is the Rewards page's, on the shared type scale: a
+ * 16px medium section title, 13px titles over 12px descriptions, the prize a 13px row figure (so the page's points
+ * balance stays its one large figure) and an h-8 13px button.
+ */
+export type QuestCardsVariant = "default" | "compact"
 
 const QUEST_ICON_MAP: Record<RewardsQuestIconId, typeof Wallet> = {
   droplets: Droplets,
@@ -63,11 +79,14 @@ function PointsIcon({ size = 20 }: { size?: number }) {
 function AvanaQuestCard({
   quest,
   onTaskAction,
+  variant = "default",
 }: {
   quest: RewardsQuest & { status?: string; progressLabel?: string }
   onTaskAction: (taskId: string) => Promise<unknown>
+  variant?: QuestCardsVariant
 }) {
   const { t } = useTranslation()
+  const compact = variant === "compact"
   const Icon = QUEST_ICON_MAP[quest.iconId]
   const isClaimable = quest.status === "claimable"
   const isClaimed = quest.status === "claimed"
@@ -100,20 +119,36 @@ function AvanaQuestCard({
 
       <Card className="flex flex-1 flex-col items-center rounded-radius-md border border-border/60 bg-card p-3 text-center shadow-none">
         <h3
-          className={`line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em] text-foreground ${isClaimed ? "opacity-55" : ""}`}
+          className={
+            compact
+              ? cn("line-clamp-2", LIST_TEXT_CLASS, isClaimed && "opacity-55")
+              : `line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em] text-foreground ${isClaimed ? "opacity-55" : ""}`
+          }
         >
           {t(quest.title)}
         </h3>
         {/* Two lines, so a description reads whole instead of stopping mid-sentence. */}
-        <p className={`mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground ${isClaimed ? "opacity-55" : ""}`}>
+        <p
+          className={
+            compact
+              ? cn("line-clamp-2", LIST_CAPTION_CLASS, isClaimed && "opacity-55")
+              : `mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground ${isClaimed ? "opacity-55" : ""}`
+          }
+        >
           {t(metaLine)}
         </p>
 
         {/* The prize — coin + amount, the hero of the card. Pinned to the card's foot so the prizes and buttons of a
             row line up whether a description takes one line or two. */}
         <div className={`mt-auto flex items-center justify-center gap-1.5 pt-2.5 ${isClaimed ? "opacity-55" : ""}`}>
-          <PointsIcon size={22} />
-          <span className="font-data text-[20px] font-normal leading-none tracking-tight text-foreground">
+          <PointsIcon size={compact ? 16 : 22} />
+          <span
+            className={
+              compact
+                ? cn("font-data", LIST_TEXT_NUMERIC_CLASS)
+                : "font-data text-[20px] font-normal leading-none tracking-tight text-foreground"
+            }
+          >
             {rewardValue}
           </span>
         </div>
@@ -126,20 +161,24 @@ function AvanaQuestCard({
             }
           }}
           disabled={isDisabled}
-          className={`mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-radius-sm px-3 text-[13px] font-normal transition-colors [&_svg]:size-4 ${
+          className={cn(
+            "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
+            // The row buttons' h-8 and 13px, across the card.
+            compact && cn(ROW_BUTTON_CLASS, "w-full"),
+            // B2: an open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
             isClaimable
-              ? "bg-brand text-white shadow-sm hover:bg-brand/90"
+              ? "rounded-radius-sm bg-brand text-white shadow-sm hover:bg-brand/90"
               : isDisabled
-                ? "bg-muted/60 text-muted-foreground"
-                : "border border-brand/25 bg-brand/5 text-foreground hover:bg-brand/10"
-          }`}
+                ? "rounded-radius-sm bg-muted/60 text-muted-foreground"
+                : SECONDARY_BUTTON_LOOK_CLASS,
+          )}
         >
           {t(quest.cta)}
           {!isDisabled ? <ArrowRight /> : null}
         </button>
 
         {quest.expiration ? (
-          <div className="mt-2 text-[10px] text-muted-foreground">
+          <div className={compact ? cn(LIST_CAPTION_CLASS, "mt-2") : "mt-2 text-[10px] text-muted-foreground"}>
             {t("Expiration")} · {quest.expiration}
           </div>
         ) : null}
@@ -223,10 +262,13 @@ export function RewardsQuestSection({
   title,
   quests,
   onTaskAction,
+  variant = "default",
 }: {
   title?: string | null
   quests: Array<RewardsQuest & { status?: string; progressLabel?: string }>
   onTaskAction: (taskId: string) => Promise<unknown>
+  /** "compact" on the Rewards page (the shared type scale); the default keeps the section's own look. */
+  variant?: QuestCardsVariant
 }) {
   const { t } = useTranslation()
   const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel()
@@ -236,7 +278,15 @@ export function RewardsQuestSection({
       <div className="flex flex-wrap items-start justify-between gap-3">
         {title ? (
           <div>
-            <h2 className="text-[16px] font-normal tracking-tight text-foreground md:text-[18px]">{title}</h2>
+            <h2
+              className={
+                variant === "compact"
+                  ? SECTION_TITLE_CLASS
+                  : "text-[16px] font-normal tracking-tight text-foreground md:text-[18px]"
+              }
+            >
+              {title}
+            </h2>
             <p className="mt-1 text-[13px] text-muted-foreground">
               {t("{count} rewards").replace("{count}", String(quests.length))}
             </p>
@@ -267,7 +317,7 @@ export function RewardsQuestSection({
                 data-carousel-card
                 className="w-[min(220px,72%)] shrink-0 snap-start sm:w-[calc((100%-0.75rem)/2)] xl:w-[calc((100%-1.5rem)/3)]"
               >
-                <AvanaQuestCard quest={quest} onTaskAction={onTaskAction} />
+                <AvanaQuestCard quest={quest} onTaskAction={onTaskAction} variant={variant} />
               </li>
             ))}
           </ul>

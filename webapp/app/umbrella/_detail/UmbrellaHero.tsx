@@ -2,14 +2,32 @@
 
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { useDisplayPreferences } from "@/app/components/display-preferences"
-import { HowItWorks } from "@/app/components/how-it-works"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { PAGE_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
+
+type Tile = { label: string; hint: string; value: string }
+
+/** A stat's grey bar while it is read: as tall as a 20px stat value. */
+const STAT_BAR_CLASS = "h-5 w-20"
+
+/**
+ * U4: the four stats in one row at one size, thin vertical lines between them. On a phone they sit two by two: the
+ * line stays between the two in a row and a thin horizontal line runs between the rows; from sm one row of four.
+ */
+const STAT_GRID_CLASS = "grid grid-cols-2 sm:grid-cols-4"
+const STAT_CELL_CLASS = cn(
+  "min-w-0 border-border px-4",
+  // Phones: two columns, a line left of the second; the second row under a line across, the two lines meeting.
+  "max-sm:[&:nth-child(odd)]:pl-0 max-sm:[&:nth-child(even)]:border-l max-sm:[&:nth-child(-n+2)]:pb-4",
+  "max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:pt-4",
+  // sm up: one row, a line left of every stat but the first.
+  "sm:[&:nth-child(n+2)]:border-l sm:first:pl-0 sm:last:pr-0",
+)
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
@@ -61,7 +79,7 @@ export function UmbrellaHero() {
           0,
         ) / value
       : null
-  const tiles = [
+  const stats: Tile[] = [
     { label: "Net Value", hint: "Includes your stake during cooldown.", value: formatUsd(value) },
     {
       label: "Weighted APR",
@@ -80,16 +98,29 @@ export function UmbrellaHero() {
     },
   ]
 
+  // A figure's line in each state: a grey bar while it is read, "Not available" when it can't be, else the figure.
+  const statValue = (text: string) => cn(STAT_VALUE_CLASS, statValueSizeClass(text))
+  const figure = (tile: Tile) =>
+    loading ? (
+      <span
+        aria-hidden
+        data-testid="umbrella-value-skeleton"
+        className={cn("inline-block animate-pulse rounded-md bg-muted", STAT_BAR_CLASS)}
+      />
+    ) : unavailable ? (
+      <span title={unavailableReason} className={cn("text-muted-foreground", statValue(notAvailable))}>
+        {notAvailable}
+      </span>
+    ) : (
+      <span className={cn("text-foreground", statValue(tile.value))}>{showDollarAmounts ? tile.value : "••••"}</span>
+    )
+
   return (
     <div>
       {/* As tall as the action card's tab row beside it, so the two rows share one line. */}
-      <div className="mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
-            {t("Your Umbrella")}
-          </h2>
-        </div>
-        <HowItWorks topic="umbrella" />
+      <div className="mb-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+        {/* DS1: the page's title at Rewards' size; the Learn section below explains how Umbrella works. */}
+        <h1 className={PAGE_TITLE_CLASS}>Umbrella</h1>
       </div>
       <section
         className="relative rounded-radius-md bg-card px-4 py-5 dark:bg-white/[0.04] sm:px-5"
@@ -98,37 +129,18 @@ export function UmbrellaHero() {
       >
         <div className="pointer-events-none absolute inset-0 rounded-radius-md opacity-40 [background-image:radial-gradient(circle,rgba(148,163,184,0.16)_1px,transparent_1.2px)] [background-position:18px_18px] [background-size:16px_16px] dark:opacity-20 dark:[background-image:radial-gradient(circle,rgba(255,255,255,0.07)_1px,transparent_1.2px)]" />
         {guest ? (
-          <p className="relative mb-0 text-[14px] text-muted-foreground" data-testid="umbrella-hero-guest">
+          <p className="relative mb-0 text-[13px] text-muted-foreground" data-testid="umbrella-hero-guest">
             {t("Connect a wallet to see your positions.")}
           </p>
         ) : (
-          <div className="relative grid grid-cols-2 gap-5 lg:grid-cols-4 lg:divide-x lg:divide-border">
-            {tiles.map((item) => (
-              <div key={item.label} className="min-w-0 first:lg:pl-0 last:lg:pr-0 lg:px-5">
-                <div className="flex items-center gap-1 text-[13px] text-muted-foreground">
+          <div className={cn("relative", STAT_GRID_CLASS)}>
+            {stats.map((item) => (
+              <div key={item.label} className={STAT_CELL_CLASS}>
+                <div className={cn("flex items-center gap-1", STAT_LABEL_CLASS)}>
                   <span>{t(item.label)}</span>
                   <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
                 </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  {loading ? (
-                    <span
-                      aria-hidden
-                      data-testid="umbrella-value-skeleton"
-                      className="inline-block h-5 w-20 animate-pulse rounded-md bg-muted"
-                    />
-                  ) : unavailable ? (
-                    <span
-                      title={unavailableReason}
-                      className={cn("text-muted-foreground", STAT_VALUE_CLASS, statValueSizeClass(notAvailable))}
-                    >
-                      {notAvailable}
-                    </span>
-                  ) : (
-                    <span className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(item.value))}>
-                      {showDollarAmounts ? item.value : "••••"}
-                    </span>
-                  )}
-                </div>
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">{figure(item)}</div>
               </div>
             ))}
           </div>

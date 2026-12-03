@@ -206,6 +206,55 @@ describe("RecentActivity whole-row navigation", () => {
     expect(container.querySelector(".max-h-80")).toBeNull()
   })
 
+  // H18: the account panel's rows: no rule between them, the amount as the muted caption, the age on the right.
+  it("draws the account panel's rows with no rules, the amount under the title and the age on the right", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity
+          maxRows={8}
+          variant="panel"
+          rows={[makeRow({ id: "panel-0", txHash: "panel-0", kind: "supply", at: new Date().toISOString() })]}
+        />
+      </DisplayPreferencesProvider>,
+    )
+    const list = within(container).getByRole("list", { name: "Activity" })
+    expect(list.className).not.toMatch(/divide-y/)
+    const row = within(container).getByTestId("activity-rail-row")
+    const [, text, age] = [...row.children]
+    expect(text?.children[1]?.textContent).toMatch(/\d/)
+    expect(age?.className).toContain("text-muted-foreground")
+    expect(age?.className).not.toMatch(/tabular|font-data/)
+  })
+
+  // AN-11: the panel names an action as Portfolio's rail does: its verb, then the pool's pair or the asset.
+  it("names a pool pledge by its pair and a supply by its asset in the panel's rows", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity
+          maxRows={8}
+          variant="panel"
+          rows={[
+            makeRow({
+              id: "panel-pledge",
+              txHash: "panel-pledge",
+              product: "pool",
+              kind: "pledge",
+              marketId: "BAL-WEIGHTED-80-20-AURA-WETH",
+              primaryLabel: "AURA / WETH",
+              secondaryLabel: "Pledge",
+              at: new Date(Date.now() - 60_000).toISOString(),
+            }),
+            makeRow({ id: "panel-supply", txHash: "panel-supply", kind: "supply", marketId: "usdc", primaryLabel: "USDC" }),
+          ]}
+        />
+      </DisplayPreferencesProvider>,
+    )
+    const titles = within(container)
+      .getAllByTestId("activity-rail-row")
+      .map((row) => row.querySelector(".truncate")?.textContent)
+    expect(titles).toEqual(["Pledge AURA/WETH", "Supply USDC"])
+  })
+
   it("infers both constituent icons for pool collateral activity", () => {
     expect(
       inferActivityTokenSymbols(

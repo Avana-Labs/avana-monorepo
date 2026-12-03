@@ -110,9 +110,12 @@ describe("Portfolio 2 Borrow tab", () => {
     renderBorrowTab()
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
-    const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
+    const cells = within(tables[0]!).getAllByRole("columnheader")
+    // A header's label from sm: a phone figure's header also names its sub-line on phones (M1, P32).
+    const headers = cells.map((cell) => (cell.querySelector(":scope > span.max-sm\\:hidden") ?? cell).textContent)
     // M1: the columns that fit the page's main column whole; the room to borrow sits under the collateral.
     expect(headers).toEqual(["Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
+    expect(cells[2]!.querySelector("[data-phone-header]")?.textContent).toBe("Debt·Health")
     // Every group starts open: all three accounts show, each in its own row with its two-line name.
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(3)
@@ -120,21 +123,20 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(rows[0]).toHaveTextContent("Fee APR")
   })
 
-  // P28: the page's compact scale through account-table.tsx: a 40px header strip at 13px, 48px rows at 13px, h-8 row
-  // buttons at 13px, and 32px pair icons. /borrow's own table keeps its 72px rows.
-  it("draws its accounts at the page's compact scale", () => {
+  // DS1: every table's size through account-table.tsx: a 34px header strip at 13px, 66px rows at 15px, h-7 row
+  // buttons at 13px, and 32px pair icons.
+  it("draws its accounts at the shared table size", () => {
     renderBorrowTab()
     const table = screen.getAllByRole("table")[0]!
-    expect(table.querySelector("thead tr")!.className).toContain("[&>th]:h-10")
+    expect(table.querySelector("thead tr")!.className).toContain("[&>th]:h-[34px]")
     for (const cell of within(table).getAllByRole("columnheader")) expect(cell.className).toContain("text-[13px]")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
-    expect(row.className).toContain("h-12")
-    expect(row.className).not.toContain("h-[72px]")
-    expect(within(row).getByText("WETH / USDC").className).toContain("text-[13px]")
+    expect(row.className).toContain("h-[66px]")
+    expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")
     const borrow = within(row).getByRole("link", { name: /Borrow/ })
-    expect(borrow.className).toContain("h-8")
+    expect(borrow.className).toContain("h-7")
     expect(borrow.className).toContain("text-[13px]")
-    expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[13px]")
+    expect(within(row).getByText("1.74").parentElement!.className).toContain("text-[15px]")
   })
 
   // M1: no width scrolls the table. Below sm an account keeps its Asset and its debt, right-aligned with the health
@@ -188,7 +190,7 @@ describe("Portfolio 2 Borrow tab", () => {
 
     const health = screen.getByRole("heading", { level: 4, name: "Credit Health" })
     const healthCard = health.closest("section")!
-    expect(healthCard.className).toContain("rounded-radius-lg")
+    expect(healthCard.className).toContain("rounded-radius-card")
     expect(healthCard.className).toContain("border-border")
     expect(healthCard.className).toContain("p-4")
     expect(health.className).toContain("text-[15px]")
@@ -198,7 +200,7 @@ describe("Portfolio 2 Borrow tab", () => {
 
     const power = screen.getByRole("heading", { level: 4, name: "Borrowing Power" })
     const powerCard = power.closest("section")!
-    expect(powerCard.className).toContain("rounded-radius-lg")
+    expect(powerCard.className).toContain("rounded-radius-card")
     expect(power.className).toContain("text-[15px]")
     expect(powerCard).toHaveTextContent("GOOD")
     expect(powerCard).toHaveTextContent("Liq. max")

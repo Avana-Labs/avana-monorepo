@@ -50,7 +50,7 @@ export function SwapStyleField({
         className="origin-center transition-transform duration-200 motion-safe:active:scale-[0.96] [&:has(:is(button,a):active)]:!scale-100"
         style={{ transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)" }}
       >
-        <div className="text-[15px] font-normal leading-5 text-foreground/70">{label}</div>
+        <div className="text-[14px] font-normal leading-5 text-muted-foreground">{label}</div>
         {children}
       </div>
     </div>

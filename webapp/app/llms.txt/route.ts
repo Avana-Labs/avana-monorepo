@@ -22,7 +22,7 @@ without a transaction the user signs in their own wallet.
 - [Lend](${SITE_URL}/lend)
 - [Swap](${SITE_URL}/swap)
 - [Ask AI](${SITE_URL}/ask)
-- [Dashboard](${SITE_URL}/dashboard)
+- [Portfolio](${SITE_URL}/portfolio)
 - [Support](${SITE_URL}/support-center)
 
 ## Resources

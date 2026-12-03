@@ -10,6 +10,7 @@ import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { HERO_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { api } from "@/convex/_generated/api"
 import type { ComboLineId, ComboSeries } from "./chart/combo-chart-model"
 import { heroGreeting } from "./chart/hero-greeting"
@@ -47,6 +48,12 @@ function useDisplayNameWithConvex(): string | null {
 }
 
 const METRICS: readonly ComboLineId[] = ["netValue", "supplied", "borrowed", "healthFactor"]
+
+/** Every detail hero's chart height (PoolHero, AssetHero, LendHero and Loop's MarketHero: `height={310}`). */
+export const DETAIL_HERO_CHART_HEIGHT = 310
+
+/** Where every detail hero draws its figure: over the chart's top-left corner, 2px up (PoolHero's balanceClassName). */
+export const DETAIL_HERO_BALANCE_CLASS = "absolute left-0 top-0 z-10 -translate-y-0.5"
 
 export function PortfolioHero({
   figures,
@@ -98,9 +105,10 @@ export function PortfolioHero({
   return (
     <section>
       {/* P25: a small muted label over the balance, so the balance is the one large figure. */}
-      <h1 className="truncate text-[14px] font-normal leading-5 text-muted-foreground">{greeting}</h1>
+      <h1 className={`truncate ${HERO_LABEL_CLASS}`}>{greeting}</h1>
 
-      <div className="mt-1.5" aria-busy={historyPending || undefined} data-testid="portfolio2-hero-chart">
+      {/* 8px less the figure's 2px lift (DETAIL_HERO_BALANCE_CLASS): the label stays 6px over the balance. */}
+      <div className="mt-2" aria-busy={historyPending || undefined} data-testid="portfolio2-hero-chart">
         <MarketHeroChart
           feed={feed}
           defaultRange="1D"
@@ -109,7 +117,10 @@ export function PortfolioHero({
           hideValue={!showDollarAmounts && shown !== "healthFactor"}
           gradientId="portfolio2HeroFill"
           balanceVariant="hero"
-          height={240}
+          // P31: the detail heroes' compact chart, whatever sits beside it: 310px with the balance over its top-left
+          // corner, in the space the plot leaves above its line, and the ranges and line tabs 8px under it.
+          height={DETAIL_HERO_CHART_HEIGHT}
+          balanceClassName={DETAIL_HERO_BALANCE_CLASS}
           // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
           showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}

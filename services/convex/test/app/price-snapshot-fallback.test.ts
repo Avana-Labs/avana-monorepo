@@ -22,11 +22,20 @@ describe("mergePriceRows", () => {
         { symbol: "eth", priceUsd: 3001, source: "defillama" },
       ],
     )
+    // The protocol's WETH prices ETH too: an external ETH quote never splits the two (AN-4).
     expect(merged.map((r) => [r.symbol, r.priceUsd, r.source])).toEqual([
       ["usdc", 1, "lendSpokeOracle"],
       ["weth", 3000, "lendSpokeOracle"],
+      ["eth", 3000, "lendSpokeOracle"],
       ["op", 2, "defillama"],
-      ["eth", 3001, "defillama"],
+    ])
+    // Only the native feed (no Hub lists WETH): WETH takes the ETH oracle price, not DefiLlama's.
+    expect(
+      mergePriceRows([{ symbol: "eth", priceUsd: 3000, source: "nativeOracle" }], [{ symbol: "weth", priceUsd: 1603.87, source: "defillama" }])
+        .map((r) => [r.symbol, r.priceUsd, r.source]),
+    ).toEqual([
+      ["eth", 3000, "nativeOracle"],
+      ["weth", 3000, "nativeOracle"],
     ])
     expect(mergePriceRows([{ symbol: "weth", priceUsd: 3000 }], []).map((r) => [r.symbol, r.priceUsd])).toEqual([
       ["weth", 3000],

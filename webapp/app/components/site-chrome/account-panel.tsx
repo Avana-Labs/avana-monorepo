@@ -4,59 +4,72 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
-import { ArrowRight, Check, Copy, Droplets, PieChart, Power, Settings } from "@/app/components/icons"
+import { ArrowRight, Check, Copy, Globe2, Power, Sparkles } from "@/app/components/icons"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
 import { truncateAddress, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
 import { Button } from "@/components/ui/button"
 import { chainIds } from "@/app/lib/chains"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
+import { requestConnectAfterSwitch } from "@/app/lib/network-mode/try-testnet"
+import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { activeChainKey } from "@/app/lib/web3/active-chain"
 import { cn } from "@/lib/utils"
 import { useAccountPanelSlotRef } from "./account-panel-slots"
-import { HEADER_ACTION_TILES } from "./header-actions"
+import { QUICK_ACTIONS } from "./header-actions"
 import { HeaderPanel, HeaderPanelClose, type HeaderPanelVariant } from "./header-panel"
-import { HEADER_NAV_LINKS } from "./site-links"
+import { networkSwitchTabs } from "./network-switch"
 
-/** The header's Portfolio page; Recent activity's full list is its Activity column. */
-const PORTFOLIO_HREF = HEADER_NAV_LINKS.find((link) => link.label === "Portfolio")?.href ?? "/dashboard"
-const ACTIVITY_HREF = `${PORTFOLIO_HREF}#dashboard-activity`
-/** Quick actions' Deposit. */
-const DEPOSIT_HREF = HEADER_ACTION_TILES.find((tile) => tile.label === "Deposit")?.href ?? "/lend"
+/** Recent activity's full list: Portfolio's Activity rail. */
+export const ACCOUNT_ACTIVITY_HREF = "/portfolio#portfolio2-activity-title"
+/** View portfolio. */
+export const ACCOUNT_PORTFOLIO_HREF = "/portfolio"
 /** Ethereum and Base mainnet: every other chain the app is built for is a test network. */
 const MAINNET_CHAIN_IDS: ReadonlySet<number> = new Set([1, 8453])
 
-/** Whether the first tile is the testnet faucet: on a test network, never in the Sandbox, whose wallet is simulated. */
-function offersTestFunds(sandbox: boolean): boolean {
-  return !sandbox && !MAINNET_CHAIN_IDS.has(chainIds()[activeChainKey()])
-}
-
-/** Opens Settings: the header's panel on desktop; on a phone, the menu that holds it. */
-function openSettings() {
-  const gear = document.querySelector<HTMLElement>('[data-header-trigger="settings"]')
-  if (gear && gear.offsetParent !== null) gear.click()
-  else document.querySelector<HTMLElement>('[aria-controls="mobile-site-nav"]')?.click()
-}
-
-/** The faucet grant, loaded on the click so its code stays out of the header. Its toast shows the progress. */
-function getTestFunds(address: string) {
-  void import("@/app/lib/onboarding/testnet-funding")
-    .then(({ fundTestnetWallet }) => fundTestnetWallet(address))
-    .catch(() => undefined)
-}
+/** A plain icon button of the panel's top row; on a phone every one has a 40px hit area. */
+const ICON_BUTTON_CLASS =
+  "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
 
 /**
- * The two tiles: the outlined button, its icon over its label, so a long label wraps instead of being cut (the
- * Russian "Get test funds" is twice the English).
+ * A Quick action (H18): a soft tile, the light brand tint with no border and the 6px control corner, its brand icon
+ * over a short label. Three fit across the 340px panel and a 390px phone: 12px labels and 2px side padding leave each
+ * label about 90px, and the longest English one ("Pledge LP") takes 54px.
  */
-const TILE_CLASS =
-  "h-auto w-full flex-col items-start justify-start gap-2 whitespace-normal py-3 text-start leading-4 [&_svg]:size-[18px] [&_svg]:text-brand"
+export const QUICK_ACTION_TILE_CLASS =
+  "flex h-full w-full min-w-0 flex-col items-center justify-center gap-1.5 break-words rounded-radius-control bg-brand-soft px-0.5 py-2.5 text-center text-[12px] leading-4 text-foreground outline-none transition-colors hover:bg-brand/15 focus-visible:ring-2 focus-visible:ring-brand/40 [&_svg]:size-[18px] [&_svg]:shrink-0 [&_svg]:text-brand"
+
+/** The banner at the panel's top: the Sandbox, a test network, or nothing on mainnet. */
+function useModeBanner(sandbox: boolean): { text: string; sandbox: boolean } | null {
+  const { t } = useTranslation()
+  const mode = useDisplayedNetworkMode()
+  if (sandbox || mode === "sandbox") return { text: t("You're in Sandbox mode"), sandbox: true }
+  // Every chain mode (Anvil, Ethereum Sepolia) is a test network; with modes off the build's chain says so.
+  if (mode || !MAINNET_CHAIN_IDS.has(chainIds()[activeChainKey()])) return { text: t("You're on testnet"), sandbox: false }
+  return null
+}
 
 /**
- * The account panel (H15), opened by the connected wallet's header control: the wallet's avatar and address (with
- * copy), Settings and Disconnect at the top right, the portfolio value and its change, Get test funds (Deposit off the
- * testnet and in the Sandbox) and View portfolio, then the last three rows of Activity and View all activity. The
- * value and the rows read the page's providers, so the page tree draws them into the panel's slots
- * (`account-panel-slots.ts`). The header's panel on desktop, a full-screen sheet on phones; a page change closes it.
+ * Leaves the Sandbox the way the header's network switch does (its chain tab), then opens Connect once the switch has
+ * landed (`useConnectAfterSwitch` in the site chrome).
+ */
+function useLeaveSandbox(): () => void {
+  const network = useNetworkMenu()
+  return () => {
+    const chain = networkSwitchTabs(network.current).find((tab) => tab.id !== "sandbox")
+    if (!chain || network.switching) return
+    requestConnectAfterSwitch(chain.id)
+    network.select(chain.id)
+  }
+}
+
+/**
+ * The account panel (H18), opened by the wallet's header control: the mode banner (Sandbox or testnet), the avatar,
+ * short address (with copy) and Log out; the portfolio value with its 24h change; the nine Quick actions as soft tiles,
+ * three across; View portfolio; then the last eight rows of Activity and View all activity. The value and the rows read
+ * the page's providers, so the page tree draws them into the panel's slots (`account-panel-slots.ts`). The header's
+ * panel on desktop, scrolling inside its max height; a full-screen sheet on phones; a page change or a pick closes it.
  */
 export function AccountPanelMenu({
   size,
@@ -78,7 +91,7 @@ export function AccountPanelMenu({
   chip?: boolean
   sandbox?: boolean
   initialOpen?: boolean
-  /** Without it (the Sandbox, the dev wallet) there is nothing to disconnect, and no button. */
+  /** A chain wallet's disconnect, behind Log out. The Sandbox's Log out leaves the Sandbox instead; the dev wallet has none. */
   onDisconnect?: () => void
   testId?: string
 }) {
@@ -112,14 +125,7 @@ export function AccountPanelMenu({
         address={address}
         sandbox={sandbox}
         onClose={() => setOpen(false)}
-        onDisconnect={
-          onDisconnect
-            ? () => {
-                setOpen(false)
-                onDisconnect()
-              }
-            : undefined
-        }
+        onDisconnect={onDisconnect}
       />
     </HeaderPanel>
   )
@@ -144,41 +150,55 @@ function AccountPanelBody({
   const valueSlot = useAccountPanelSlotRef("value")
   const activitySlot = useAccountPanelSlotRef("activity")
   const activityTitleId = useId()
+  const banner = useModeBanner(sandbox)
+  const leaveSandbox = useLeaveSandbox()
+  const logOut = sandbox ? leaveSandbox : onDisconnect
   const sheet = variant === "sheet"
-  // On a phone every icon button has a 40px hit area.
-  const iconButton = cn(
-    "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40",
-    sheet ? "size-10" : "size-8",
-  )
+  const iconButton = cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-8")
+  const BannerIcon = banner?.sandbox ? Sparkles : Globe2
 
   return (
-    <div className={cn("pb-4", sheet ? "pt-2" : "pt-4")}>
-      <div className={cn("flex items-start justify-between gap-3", sheet ? "pe-2 ps-4" : "px-4")}>
-        <span
-          aria-hidden
-          className={cn("size-10 shrink-0 rounded-full ring-1 ring-border", sheet && "mt-1")}
-          style={{ background: walletGradient(address) }}
-        />
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            aria-label={t("Settings")}
-            title={t("Settings")}
-            className={iconButton}
-            onClick={() => {
-              onClose()
-              window.setTimeout(openSettings, 0)
-            }}
-          >
-            <Settings aria-hidden className="size-[18px]" />
-          </button>
-          {onDisconnect ? (
+    <div className="pb-4">
+      {banner ? (
+        <div
+          className="flex items-center gap-2 bg-brand-soft px-4 py-2.5 text-[13px] leading-[18px] text-foreground"
+          data-testid="account-mode-banner"
+        >
+          <BannerIcon aria-hidden className="size-4 shrink-0 text-brand" />
+          <span className="font-medium">{banner.text}</span>
+        </div>
+      ) : null}
+
+      <div className={cn("flex items-start justify-between gap-2 pe-2 ps-4", sheet ? "pt-2" : "pt-3.5")}>
+        <div className="min-w-0">
+          <span
+            aria-hidden
+            className={cn("block size-10 rounded-full ring-1 ring-border", sheet && "mt-1")}
+            style={{ background: walletGradient(address) }}
+          />
+          <div className="mt-2 flex min-w-0 items-center gap-0.5">
+            <h2
+              id={titleId}
+              aria-label={`${t("Account")}: ${truncateAddress(address)}`}
+              className="min-w-0 truncate text-[14px] font-medium leading-5 text-foreground"
+              title={address}
+            >
+              {truncateAddress(address)}
+            </h2>
+            <CopyAddressButton address={address} sheet={sheet} />
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          {logOut ? (
             <button
               type="button"
-              aria-label={t("Disconnect")}
-              title={t("Disconnect")}
+              aria-label={t("Log out")}
+              title={t("Log out")}
               className={iconButton}
-              onClick={onDisconnect}
+              onClick={() => {
+                onClose()
+                logOut()
+              }}
             >
               <Power aria-hidden className="size-[18px]" />
             </button>
@@ -187,62 +207,35 @@ function AccountPanelBody({
         </div>
       </div>
 
-      <div className="flex min-w-0 items-center gap-1 px-4 pt-2">
-        <h2
-          id={titleId}
-          aria-label={`${t("Account")}: ${truncateAddress(address)}`}
-          className="min-w-0 truncate font-data text-[16px] font-medium tabular-nums text-foreground"
-          title={address}
-        >
-          {truncateAddress(address)}
-        </h2>
-        <CopyAddressButton address={address} sheet={sheet} />
-        {sandbox ? (
-          <span className="ms-1 shrink-0 rounded-full border border-border px-2 py-0.5 text-[12px] leading-4 text-muted-foreground">
-            {t("Sandbox")}
-          </span>
-        ) : null}
-      </div>
-
       <div ref={valueSlot} className="px-4 pt-3 empty:hidden" data-account-slot="value" />
 
-      <div className="grid grid-cols-2 gap-2 px-4 pt-4">
-        {offersTestFunds(sandbox) ? (
-          <Button
-            variant="outline"
-            className={TILE_CLASS}
-            onClick={() => {
-              onClose()
-              getTestFunds(address)
-            }}
-          >
-            <Droplets aria-hidden />
-            <span>{t("Get test funds")}</span>
-          </Button>
-        ) : (
-          <Button asChild variant="outline" className={TILE_CLASS}>
-            <Link href={DEPOSIT_HREF} prefetch={false} onClick={onClose}>
-              <ActionIcon label="deposit" />
-              <span>{t("Deposit")}</span>
+      <ul className="grid grid-cols-3 gap-1.5 px-4 pt-4" aria-label={t("Quick actions")} data-testid="account-quick-actions">
+        {QUICK_ACTIONS.map((action) => (
+          <li key={action.href} className="flex min-w-0">
+            <Link href={action.href} prefetch={false} onClick={onClose} className={QUICK_ACTION_TILE_CLASS}>
+              <ActionIcon label={action.icon} />
+              <span>{t(action.label)}</span>
             </Link>
-          </Button>
-        )}
-        <Button asChild variant="outline" className={TILE_CLASS}>
-          <Link href={PORTFOLIO_HREF} prefetch={false} onClick={onClose}>
-            <PieChart aria-hidden />
+          </li>
+        ))}
+      </ul>
+      <div className="px-4 pt-2">
+        <Button asChild variant="secondary" className="h-8 w-full gap-1.5 text-[13px]">
+          <Link href={ACCOUNT_PORTFOLIO_HREF} prefetch={false} onClick={onClose}>
             <span>{t("View portfolio")}</span>
+            <ArrowRight aria-hidden />
           </Link>
         </Button>
       </div>
 
       <section className="pt-5" aria-labelledby={activityTitleId}>
-        <h3 id={activityTitleId} className="px-4 pb-1 text-[13px] font-medium text-foreground">
+        <h3 id={activityTitleId} className={cn(SECTION_TITLE_CLASS, "px-4 pb-1")}>
           {t("Recent activity")}
         </h3>
         <div ref={activitySlot} data-account-slot="activity" />
-        <div className="px-4 pt-3">
-          <Button asChild variant="outline" className="gap-1.5 !rounded-full [&_svg]:size-4">
-            <Link href={ACTIVITY_HREF} prefetch={false} onClick={onClose}>
+        <div className="px-4 pt-2.5">
+          <Button asChild variant="secondary" size="sm" className="gap-1.5 px-3">
+            <Link href={ACCOUNT_ACTIVITY_HREF} prefetch={false} onClick={onClose}>
               <span>{t("View all activity")}</span>
               <ArrowRight aria-hidden />
             </Link>
@@ -271,10 +264,7 @@ function CopyAddressButton({ address, sheet }: { address: string; sheet: boolean
           .then(() => setCopied(true))
           .catch(() => {})
       }}
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40",
-        sheet ? "size-10" : "size-7",
-      )}
+      className={cn(ICON_BUTTON_CLASS, sheet ? "size-10" : "size-7")}
       aria-label={`${t("Copy address")} ${address}`}
     >
       {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}

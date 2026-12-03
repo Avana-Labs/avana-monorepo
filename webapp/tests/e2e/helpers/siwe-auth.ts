@@ -77,7 +77,8 @@ export async function signInLocalWallet(page: Page) {
 /** Enter the testnet from its one onboarding page; the faucet, where one runs, funds the wallet in the background. */
 export async function onboardLocalWallet(page: Page) {
   await signInLocalWallet(page)
-  await page.goto("/dashboard", { waitUntil: "domcontentloaded" })
+  await page.goto("/portfolio", { waitUntil: "domcontentloaded" })
   await page.getByRole("button", { name: /^Enter the (testnet|Sepolia experience)$/ }).click({ timeout: 30_000 })
-  await expect(page.getByRole("tab", { name: "Wallet", exact: true })).toBeVisible({ timeout: 30_000 })
+  // The Portfolio's tabs are named by their label and row count ("Wallet 3").
+  await expect(page.getByRole("tab", { name: /^Wallet\b/ })).toBeVisible({ timeout: 30_000 })
 }

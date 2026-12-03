@@ -1,11 +1,18 @@
 "use client"
 
-import { ActionIcon } from "@/app/components/action-icon"
-import { Hourglass } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { Button } from "@/components/ui/button"
 import { useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import {
+  ROW_BUTTON_CLASS,
+  SECTION_TITLE_CLASS,
+  STAT_LABEL_CLASS,
+  LIST_CAPTION_CLASS,
+  LIST_TEXT_CLASS,
+  LIST_TEXT_NUMERIC_CLASS,
+} from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 import { cooldownStatus, cooldownView } from "./cooldown"
 import { duration } from "./format"
 
@@ -17,13 +24,11 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
   if (!cooling.length) return null
   return (
     <section>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] md:text-[24px]">
-            {t("Umbrella Cooldown")}
-          </h2>
+          <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella Cooldown")}</h2>
           {cooling.length === 1 ? (
-            <p className="mt-2 text-[13px] text-muted-foreground">
+            <p className="mt-1 text-[13px] text-muted-foreground">
               {t("Cooldown period")}: {duration(cooling[0].market!.cooldown)} · {t("Unstake window")}:{" "}
               {duration(cooling[0].market!.window)}
             </p>
@@ -34,48 +39,41 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
         {cooling.map((entry) => {
           const market = entry.market!
           const view = cooldownView(t, market, entry.position)
-          // Before and after a cooldown the button starts one; during it the button unstakes.
-          const startsCooldown = view.status === "idle" || view.status === "expired"
           return (
             <li key={entry.id}>
               {/*
-                M25: the reserve's column is at least as wide as its name and status, so "In cooldown" (91px) is never
-                cut at 1280 and 1440, where an equal third left it 87px; the other columns share what remains.
+                M25: the reserve's column is at least as wide as its name and status, so the status is never cut at
+                1280 and 1440, where an equal third was too narrow; the other columns share what remains. U1: the row
+                is on Portfolio 2's scale, 13px text over 12px captions by a 32px icon, with an h-8 13px button.
               */}
-              <div className="grid gap-4 rounded-radius-md bg-card px-4 py-4 sm:grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <TokenIcon symbol={market.symbol} size="table" />
+              <div className="grid gap-4 rounded-radius-md bg-card px-4 py-3 sm:grid-cols-[minmax(max-content,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
+                <div className="flex min-w-0 items-center gap-3">
+                  <TokenIcon symbol={market.symbol} size="md" />
                   <div className="min-w-0">
-                    <div className="truncate text-[15px] font-semibold tracking-[-0.03em]">
+                    <div className={cn("truncate", LIST_TEXT_CLASS)}>
                       {market.symbol} {t("reserve")}
                     </div>
-                    <div className="mt-0.5 whitespace-nowrap text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      {view.label}
-                    </div>
+                    <div className={cn("whitespace-nowrap", LIST_CAPTION_CLASS)}>{view.label}</div>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:contents">
                   <div>
-                    <div className="text-[13px] text-muted-foreground">{view.cooldownLabel}</div>
-                    <div className="mt-1 text-[20px] font-semibold tracking-[-0.04em] tabular-nums">
-                      {view.cooldown}
-                    </div>
+                    <div className={STAT_LABEL_CLASS}>{view.cooldownLabel}</div>
+                    <div className={cn("mt-0.5", LIST_TEXT_NUMERIC_CLASS)}>{view.cooldown}</div>
                   </div>
                   <div>
-                    <div className="text-[13px] text-muted-foreground">{view.windowLabel}</div>
-                    <div className="mt-1 text-[20px] font-semibold tracking-[-0.04em] tabular-nums">
-                      {view.window}
-                    </div>
+                    <div className={STAT_LABEL_CLASS}>{view.windowLabel}</div>
+                    <div className={cn("mt-0.5", LIST_TEXT_NUMERIC_CLASS)}>{view.window}</div>
                   </div>
                 </div>
                 <Button
                   size="sm"
                   variant="brand"
-                  className="h-10 w-full gap-2 sm:w-auto sm:min-w-[140px]"
+                  className={cn(ROW_BUTTON_CLASS, "w-full sm:w-auto")}
                   disabled={view.status === "cooling"}
                   onClick={() => onAction(entry.id, view.action)}
                 >
-                  {startsCooldown ? <Hourglass aria-hidden="true" strokeWidth={2.1} /> : <ActionIcon label="unstake" />}
+                  {/* B2: secondary row buttons carry no leading icon. */}
                   {view.actionLabel}
                 </Button>
               </div>

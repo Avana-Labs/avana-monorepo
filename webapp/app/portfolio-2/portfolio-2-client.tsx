@@ -14,10 +14,11 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system/wallet-balances"
+import { TAB_CLASS } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
@@ -26,7 +27,6 @@ import { LearnSection } from "./learn-section"
 import { loopEquityUsd, loopKindLabel, loopsNetApyPct, loopsOutsideBorrow } from "./loop-groups"
 import { PortfolioHero, type PortfolioFigures } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
-import { PortfolioSwitchLink } from "./portfolio-switch-link"
 import { BorrowTab } from "./tabs/borrow-tab"
 import { EarnTab, usePortfolioLendData } from "./tabs/earn-tab"
 import { LoopTab, usePortfolioLoops } from "./tabs/loop-tab"
@@ -77,7 +77,7 @@ export function Portfolio2Client() {
   const handleTab = useCallback(
     (next: TabId) => {
       setTab(next)
-      router.replace(`/portfolio-2?tab=${next}`, { scroll: false })
+      router.replace(`/portfolio?tab=${next}`, { scroll: false })
     },
     [router],
   )
@@ -92,7 +92,6 @@ export function Portfolio2Client() {
   const loops = usePortfolioLoops()
   const wallet = useDepositableTokens(walletId)
   const walletBalance = useWalletTabBalance(walletId)
-  const rewards = useWalletRewards(walletId)
 
   // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
   // tab's Debt count every loan.
@@ -181,39 +180,42 @@ export function Portfolio2Client() {
       {/*
         v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
         page is one column that reads For you, the tabs, then Hot markets and Activity, then Learn (M4); from lg Learn
-        stays under the tabs and the rail spans both rows on the right.
+        stays under the tabs and the rail spans both rows on the right, from the top, beside the chart, as a detail
+        page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
+        column leaves its extra height under Learn, never between the tabs and Learn.
       */}
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-12">
-        <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-1">
-          {/* P26: For you sits under the chart, in the slot the four figures had. */}
-          <div className="space-y-[18px]">
-            <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
-            <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
-          </div>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+        {/*
+          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart (310px, the balance over it,
+          the ranges and line tabs 8px under it); For you (P26: in the slot the four figures had) and the tabs each
+          start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
+        */}
+        <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
+          <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
+          <ForYouSection />
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
               <UnderlineTabStrip
-                items={tabs.map((entry) => ({
-                  id: entry.id,
-                  label: (
-                    <span className="inline-flex items-center gap-2">
-                      {entry.label}
-                      <span className="grid min-w-5 place-items-center rounded-full border border-border bg-card px-1.5 text-[11px] leading-4 text-muted-foreground">
-                        {entry.count}
-                      </span>
-                    </span>
-                  ),
-                }))}
+                // The counts in the shared strip's cyan badges, under its cyan underline (P34b).
+                items={tabs}
                 value={tab}
                 onChange={handleTab}
                 ariaLabel={t("Portfolio tabs")}
                 className="border-b-0"
                 listClassName="w-max gap-6 sm:gap-7"
                 // 14px medium, muted until chosen (P28): under the section titles and the balance.
-                tabClassName="text-[14px] font-medium md:text-[14px]"
+                tabClassName={TAB_CLASS}
               />
-              <span className="pb-3 text-[13px] text-muted-foreground sm:pb-4">{tabSummary[tab]}</span>
+              {/* Phones: Wallet's and Earn's own figures under the strip repeat this line, so it shows from sm (P34b). */}
+              <span
+                className={cn(
+                  "pb-3 text-[13px] text-muted-foreground sm:pb-4",
+                  (tab === "wallet" || tab === "lend") && "max-sm:hidden",
+                )}
+              >
+                {tabSummary[tab]}
+              </span>
             </div>
             <div className="mt-[18px] min-w-0">
               {tab === "wallet" ? (
@@ -234,10 +236,6 @@ export function Portfolio2Client() {
 
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           <LearnSection />
-        </div>
-        {/* Below lg the page ends on the switch link, after Learn; from lg it sits under the rail. */}
-        <div className="-mt-5 flex justify-end lg:hidden">
-          <PortfolioSwitchLink to="current" />
         </div>
       </div>
     </>

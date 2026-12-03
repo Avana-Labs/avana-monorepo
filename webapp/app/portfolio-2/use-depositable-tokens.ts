@@ -59,9 +59,30 @@ export function joinDepositableTokens(
     .sort((left, right) => right.valueUsd * right.apyPct - left.valueUsd * left.apyPct)
 }
 
-/** The wallet's depositable tokens, and how many priced holdings the Wallet tab lists. */
+/** A liquid token the wallet holds (no LP tokens), its balances summed. */
+export type WalletHolding = { symbol: string; balance: number; valueUsd: number }
+
+/** The wallet's liquid priced tokens, largest value first (For you's Loop card reads which tokens it holds). */
+export function walletHoldings(rows: readonly DashboardWalletBalanceRow[]): WalletHolding[] {
+  const bySymbol = new Map<string, WalletHolding>()
+  for (const row of rows) {
+    if (row.isLpToken || row.priceUnavailable || !(row.valueUsd > 0)) continue
+    if (row.sourceType !== "wallet" && row.sourceType !== "lend_available") continue
+    const key = row.symbol.toUpperCase()
+    const current = bySymbol.get(key)
+    bySymbol.set(key, {
+      symbol: current?.symbol ?? row.symbol,
+      balance: (current?.balance ?? 0) + row.amount,
+      valueUsd: (current?.valueUsd ?? 0) + row.valueUsd,
+    })
+  }
+  return [...bySymbol.values()].sort((left, right) => right.valueUsd - left.valueUsd)
+}
+
+/** The wallet's depositable tokens, its liquid holdings, and how many priced holdings the Wallet tab lists. */
 export function useDepositableTokens(walletId: string | null | undefined): {
   tokens: DepositableToken[]
+  holdings: WalletHolding[]
   walletRowCount: number
   walletValueUsd: number
 } {
@@ -75,6 +96,7 @@ export function useDepositableTokens(walletId: string | null | undefined): {
     const priced = rows.filter((row) => !row.priceUnavailable && row.valueUsd > 0)
     return {
       tokens: joinDepositableTokens(rows, lendSession.state.markets),
+      holdings: walletHoldings(rows),
       walletRowCount: priced.length,
       walletValueUsd: priced.reduce((sum, row) => sum + row.valueUsd, 0),
     }

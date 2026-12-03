@@ -18,7 +18,7 @@ describe("desktop header links", () => {
       "/lend",
       "/borrow",
       "/loop",
-      "/dashboard",
+      "/portfolio",
       "/rewards",
       "/umbrella",
       "/ask",

@@ -1,10 +1,13 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import {
+  ActionLoadingLabelContext,
+  ActionLoadingPanel,
   ActionSessionLoading,
   ActionSessionUnavailable,
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
+import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 
 describe("ActionSessionLoading", () => {
   afterEach(cleanup)
@@ -14,15 +17,51 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading wallet position")
   })
 
-  // Empty-states spec, state 4 (Josue, 2 Dec 2026): loading never looks like a loaded empty form.
-  it("draws grey bars for the values and a disabled Loading button, never 0, $0.00 or Enter an amount", () => {
+  // A13 (3 Dec 2026): the form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the
+  // action's own button, disabled. No grey bars and no "Loading…" button.
+  it("draws the form with 0, $0.00 and its own disabled button, never bars or Loading…", () => {
+    render(
+      <ActionLoadingLabelContext.Provider value="Deposit">
+        <ActionSessionLoading />
+      </ActionLoadingLabelContext.Provider>,
+    )
+    expect(screen.queryByTestId("action-amount-skeleton")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("action-usd-skeleton")).not.toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Deposit amount" })).toHaveAttribute("placeholder", "0")
+    expect(screen.getByText("$0.00")).toBeInTheDocument()
+    expect(screen.getByText("Deposit", { selector: "[data-testid='action-amount-card'] *" })).toBeInTheDocument()
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Deposit")
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Loading…" })).not.toBeInTheDocument()
+    // A13 part 2: the amount takes typing from the first paint.
+    expect(screen.getByRole("textbox", { name: "Deposit amount" })).toBeEnabled()
+    expect(document.querySelector(".animate-pulse")).toBeNull()
+  })
+
+  it("names the button with the action's verb when the card's label is another word", () => {
+    render(<ActionLoadingPanel label="Collateral" actionLabel="Loop" />)
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Loop")
+  })
+
+  // T3 (3 Dec 2026): in a detail sidebar the loading card holds the loaded card's boxes, so nothing there moves when
+  // the panel loads (the card dropped 12px under the spoken line and was 16px shorter without the token pill).
+  it("keeps the loaded card's boxes in a detail sidebar: the card first, with the token pill's box", () => {
+    render(
+      <DetailSidebarActionCard>
+        <ActionSessionLoading />
+      </DetailSidebarActionCard>,
+    )
+    const panel = screen.getByTestId("action-session-loading")
+    expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
+    expect(panel.querySelector(".h-11.rounded-full")).not.toBeNull()
+    expect(screen.queryByRole("button", { name: /Change asset/ })).not.toBeInTheDocument()
+  })
+
+  it("leaves the pill out elsewhere, with the card still first", () => {
     render(<ActionSessionLoading />)
-    expect(screen.getByTestId("action-amount-skeleton")).toBeInTheDocument()
-    expect(screen.getByTestId("action-usd-skeleton")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled()
-    expect(screen.queryByText("$0.00")).not.toBeInTheDocument()
-    expect(screen.queryByText("Enter an amount")).not.toBeInTheDocument()
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    const panel = screen.getByTestId("action-session-loading")
+    expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
+    expect(panel.querySelector(".h-11.rounded-full")).toBeNull()
   })
 
   // State 5: a failed read is the card's own state, with one status line and Try again.
@@ -30,7 +69,6 @@ describe("ActionSessionLoading", () => {
     render(<ActionSessionUnavailable />)
     expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Can't load$/)
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled()
-    expect(screen.queryByText("$0.00")).not.toBeInTheDocument()
   })
 
   it("never bypasses authoritative hydration for an open-gate action", () => {

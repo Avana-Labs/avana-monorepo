@@ -4,6 +4,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { CollateralBand } from "@/app/lib/detail-page/collateral-bands"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 const UNAVAILABLE = "—"
 
@@ -81,7 +82,7 @@ export function CollateralBandsSection({
   // The range reads in prices only; the contract's raw ticks are not shown.
   const rows = (band: CollateralBand): [string, string, string?][] => [
     [t("Price range"), priceRange(band)],
-    [t("Band TVL"), money(band.tvlUsd)],
+    [t("Total Pledged"), money(band.tvlUsd)],
     [t("Max LTV"), pct(band.ltv)],
     [t("Liquidation threshold"), pct(band.liquidationThreshold)],
     [t("Liquidation bonus"), pct(band.liquidationBonus)],
@@ -96,7 +97,7 @@ export function CollateralBandsSection({
   return (
     <section aria-label={t("Collateral bands")} className="space-y-4" data-testid="collateral-bands">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+        <h2 className={SECTION_TITLE_CLASS}>
           {t("Collateral bands")}
         </h2>
         {venueHref ? (
@@ -130,8 +131,9 @@ export function CollateralBandsSection({
             <dl className="space-y-1.5 text-[13px]">
               {rows(band).map(([label, value, title]) => (
                 <div key={label} className="flex items-baseline justify-between gap-3">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="text-right tabular-nums text-foreground" title={title}>
+                  <dt className="min-w-0 truncate text-muted-foreground">{label}</dt>
+                  {/* D7: a figure stays on one line. */}
+                  <dd className="shrink-0 whitespace-nowrap text-right tabular-nums text-foreground" title={title}>
                     {value}
                   </dd>
                 </div>

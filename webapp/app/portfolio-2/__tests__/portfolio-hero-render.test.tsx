@@ -1,9 +1,16 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { ChartFeed } from "@/app/components/charts/types"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { ComboSeries } from "../chart/combo-chart-model"
-import { PortfolioHero, type PortfolioFigures } from "../portfolio-hero"
+import {
+  DETAIL_HERO_BALANCE_CLASS,
+  DETAIL_HERO_CHART_HEIGHT,
+  PortfolioHero,
+  type PortfolioFigures,
+} from "../portfolio-hero"
 
 const chart = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }))
 
@@ -104,10 +111,53 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.balanceVariant).toBe("hero")
   })
 
+  // P31: the detail heroes' compact chart, read from the Borrow pool hero, so a change there fails here until Portfolio
+  // follows: their 310px height (no taller for the missing axis, nor to fill the rail's height) and their figure over
+  // the chart's top-left corner, in the space the plot leaves above its line.
+  it("draws the detail heroes' compact chart, with the balance over its top-left corner", () => {
+    const poolHero = readFileSync(resolve(__dirname, "../../borrow/_detail/pool-sections/PoolHero.tsx"), "utf8")
+    expect(poolHero).toContain(`height={${DETAIL_HERO_CHART_HEIGHT}}`)
+    expect(poolHero).toContain(`balanceClassName="${DETAIL_HERO_BALANCE_CLASS}"`)
+    renderHero(EMPTY)
+    expect(chart.props?.height).toBe(DETAIL_HERO_CHART_HEIGHT)
+    expect(chart.props?.balanceClassName).toBe(DETAIL_HERO_BALANCE_CLASS)
+  })
+
   // P26: the four figures under the chart are gone; the chart's own tabs show them, and For you takes the slot.
   it("draws no figure strip under the chart", () => {
     renderHero(EMPTY)
     expect(screen.queryByText("Lowest health factor")).toBeNull()
     expect(screen.queryByText("Available to borrow")).toBeNull()
+  })
+})
+
+// P31: the page follows a detail page's vertical rhythm (borrow/markets/[marketId]): after the hero's chart and its
+// ranges, each section starts 48px after the one before, the gap the detail page leaves before About.
+describe("Portfolio 2's vertical rhythm", () => {
+  const read = (path: string) => readFileSync(resolve(__dirname, path), "utf8")
+
+  it("starts For you and the tabs 48px after the section before, as About follows a detail hero", () => {
+    expect(read("../../borrow/markets/[marketId]/pool-detail-client.tsx")).toContain(
+      '<PoolHero detail={detail} hideIdentity className="mb-12" />',
+    )
+    const client = read("../portfolio-2-client.tsx")
+    expect(client).toContain('<div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">')
+    // The hero, For you and the tabs are the column's own sections: For you no longer hangs 18px under the hero.
+    expect(client).not.toContain("space-y-[18px]")
+    // P14 retired the switch link: the page ends on Learn.
+    expect(client).not.toContain("PortfolioSwitchLink")
+  })
+
+  // The chart stays compact; the rail keeps its weight beside it with its rows one step up.
+  it("balances the rail beside the compact chart with the large Hot markets and Activity rows", () => {
+    expect(read("../portfolio-rail.tsx")).toContain('<HotMarketsCard rowSize="large" />')
+    expect(read("../activity-rail.tsx")).toContain('rowSize="large"')
+  })
+
+  it("puts the rail beside the chart from the top, its extra height under Learn as a detail page's sidebar", () => {
+    expect(read("../../borrow/_detail/ui/DetailPageFrame.tsx")).toContain("lg:grid-rows-[auto_1fr]")
+    expect(read("../portfolio-2-client.tsx")).toContain(
+      '<div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">',
+    )
   })
 })

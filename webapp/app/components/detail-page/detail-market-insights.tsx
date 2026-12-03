@@ -10,7 +10,9 @@ import { useTopHolders } from "@/app/lib/detail-page/use-top-holders"
 import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { feedFor, sandboxOracleConfiguration } from "@/app/lib/sandbox-mode/oracle"
+import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
+import { chainOracleConfiguration, type ContractRow } from "@/app/lib/detail-page/oracle-view"
+import { mainnetFeedFor, sandboxOracleConfiguration } from "@/app/lib/sandbox-mode/oracle"
 import { sandboxTopHolders } from "@/app/lib/sandbox-mode/top-holders"
 import { OracleConfigurationSection, type OracleConfiguration } from "./oracle-configuration"
 import { TopHoldersSection, type TopHoldersVariant } from "./top-holders"
@@ -25,13 +27,6 @@ type Scope = "lend" | "asset" | "pool" | "loop"
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
-type AddressRow = { salt?: string; label?: string; address?: string; href?: string }
-
-/** The page's oracle row among its contract addresses (the about card's "oracle" slot). */
-function oracleRowOf(rows: readonly AddressRow[] | undefined): AddressRow | undefined {
-  return rows?.find((row) => row.salt === "oracleRouter")
-}
-
 function useChainOracleRows(scope: Scope, slug: string, enabled: boolean) {
   const lend = useQuery(api.contractAddresses.listLendAddresses, enabled && scope === "lend" ? { marketSlug: slug } : "skip")
   const asset = useQuery(api.contractAddresses.listAssetAddresses, enabled && scope === "asset" ? { assetSlug: slug } : "skip")
@@ -39,7 +34,7 @@ function useChainOracleRows(scope: Scope, slug: string, enabled: boolean) {
     api.contractAddresses.listPoolAddresses,
     enabled && (scope === "pool" || scope === "loop") ? { poolSlug: slug } : "skip",
   )
-  return (lend ?? asset ?? pool) as readonly AddressRow[] | undefined
+  return (lend ?? asset ?? pool) as readonly ContractRow[] | undefined
 }
 
 /** The Convex scope of a page (oracle and holders queries share it). */
@@ -50,9 +45,6 @@ function useChainId(): number | undefined {
   const mode = useNetworkMode()
   return mode && mode !== "sandbox" ? networkModeFor(mode).chainId : undefined
 }
-
-const sameAddress = (a: string | undefined, b: string | null | undefined) =>
-  Boolean(a && b && a.toLowerCase() === b.toLowerCase())
 
 type DetailOracleProps = Parameters<typeof OracleSection>[0]
 type DetailTopHoldersProps = Parameters<typeof TopHolders>[0]
@@ -81,6 +73,8 @@ function OracleSection({
   symbol,
   pairSymbol,
   priceUsd,
+  chain,
+  loanSymbol,
 }: {
   scope: Scope
   /** The page's market/asset/pool slug (for Loop, the LP pool slug). */
@@ -91,24 +85,36 @@ function OracleSection({
   pairSymbol?: string
   /** The price the page shows for it. */
   priceUsd: number | null | undefined
+  /** The market's chain label ("Ethereum", "Base"): in the Sandbox, the mainnet whose feeds it shows. */
+  chain?: string
+  /** A Loop market's debt asset: the table's Loan leg. */
+  loanSymbol?: string
 }) {
   const sandbox = useIsSandbox()
   const chainId = useChainId()
   const priceFor = useCanonicalPriceFor()
   const nowMs = useChainNowMs()
+  // The tab's chain explorer (Sepolia Etherscan on Ethereum Sepolia); null in the Sandbox and on a local chain.
+  const explorerBase = useActiveChainExplorerBase()
   const lp = scope === "pool" || scope === "loop"
   const rows = useChainOracleRows(scope, slug, !sandbox)
   const query = { chainId: sandbox ? undefined : chainId, scope: CHAIN_SCOPE[scope], slug }
   const config = useOracleConfig(query)
+  // While the index answers, the panel keeps every cell with a bar in it, so its height holds when the values land.
+  const loading = !sandbox && query.chainId !== undefined && Boolean(slug) && config === undefined
   const oracle = useMemo<OracleConfiguration | null>(() => {
     const price = priceUsd ?? priceFor(symbol) ?? null
     // LP collateral is priced per vault token, as LPOracle answers on a chain: the fair value of one
     // unit of liquidity from the two token prices (2·√(p0·p1)).
     const pairPrice = lp && pairSymbol ? priceFor(pairSymbol) : null
     const lpPrice = price != null && price > 0 && pairPrice != null && pairPrice > 0 ? 2 * Math.sqrt(price * pairPrice) : null
+    // The side of the market the feeds price, for the table's group row.
+    const role: OracleConfiguration["role"] = lp
+      ? { kind: "collateral", asset: pairSymbol ? `${symbol} / ${pairSymbol} LP` : symbol }
+      : { kind: scope === "lend" ? "supply" : "loan", asset: symbol }
     if (sandbox) {
       if (!(price != null && price > 0)) return null
-      return sandboxOracleConfiguration({
+      const sandboxOracle = sandboxOracleConfiguration({
         slug: `${scope}:${slug}`,
         symbol,
         pairSymbol,
@@ -116,47 +122,21 @@ function OracleSection({
         ...(lpPrice != null ? { unitLabel: `${symbol} / ${pairSymbol} LP` } : {}),
         lp,
         nowSeconds: nowSeconds(),
+        chain,
+        feedPrices: [price, pairPrice ?? null],
       })
+      const loanPrice = loanSymbol ? priceFor(loanSymbol) : null
+      return {
+        ...sandboxOracle,
+        role,
+        ...(loanSymbol ? { loan: { asset: loanSymbol, feeds: [mainnetFeedFor(loanSymbol, chain, loanPrice ?? null)] } } : {}),
+      }
     }
-    const sourceAddress = config ? (config.kind === "lp" ? config.lpOracle : config.aaveOracle) : oracleRowOf(rows)?.address
-    // The about card's oracle slot links the same contract on the chain's explorer.
-    const row = rows?.find((entry) => sameAddress(entry.address, sourceAddress)) ?? oracleRowOf(rows)
-    const feeds =
-      config?.kind === "lp"
-        ? config.tokens.map((token) => ({
-            pair: `${token.symbol ?? "?"} / USD`,
-            provider: token.provider ?? (token.updatedAt == null ? "Fixed price" : "Price feed"),
-          }))
-        : config?.kind === "asset"
-          ? [{ pair: `${symbol} / USD`, provider: config.provider ?? (config.updatedAt == null ? "Fixed price" : "Price feed") }]
-          : []
-    // An LP's price is the LPOracle's answer for one vault token; an asset's, its feed's answer.
-    const lpOraclePrice = config?.kind === "lp" ? config.priceUsd : null
-    // The market price beside it is the live token price the page shows (for an LP, the fair value of one vault token
-    // from the two token prices), in the same unit as the oracle price.
-    // Shown only next to a price the oracle itself answered.
-    const marketPriceUsd = lp
-      ? lpOraclePrice != null
-        ? lpPrice
-        : null
-      : config?.kind === "asset" && config.priceUsd != null
-        ? price
-        : null
-    return {
-      kind: lp ? "lp" : "asset",
-      symbol: lp && lpOraclePrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
-      oraclePriceUsd: lpOraclePrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,
-      oracleUpdatedAt: config?.updatedAt != null ? Math.floor(config.updatedAt / 1000) : null,
-      // The feed's own heartbeat from the release manifest (Sepolia's ETH/USD is 1 h); the panel falls back to a day.
-      heartbeatSeconds: config?.heartbeatSeconds ?? null,
-      marketPriceUsd: marketPriceUsd != null && marketPriceUsd > 0 ? marketPriceUsd : null,
-      oracleContract: sourceAddress ? { address: sourceAddress, href: row?.href || null } : null,
-      feeds: feeds.length ? feeds : lp && pairSymbol ? [feedFor(symbol), feedFor(pairSymbol)] : [feedFor(symbol)],
-    }
-  }, [config, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
+    return { ...chainOracleConfiguration({ config, lp, symbol, pairSymbol, price, lpPrice, rows, explorerBase }), role }
+  }, [chain, config, loanSymbol, explorerBase, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
   if (!oracle) return null
   // The feed's round time is a block time: its age runs on the chain's clock.
-  return <OracleConfigurationSection oracle={oracle} nowMs={nowMs} />
+  return <OracleConfigurationSection oracle={oracle} nowMs={nowMs} loading={loading} />
 }
 
 const VARIANT: Record<Scope, TopHoldersVariant> = {

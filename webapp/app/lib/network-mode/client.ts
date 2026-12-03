@@ -184,3 +184,20 @@ export function useNetworkModeUndeployed(): boolean {
   const mode = useNetworkMode()
   return mode !== null && !isNetworkModeDeployed(mode)
 }
+
+/**
+ * Whether a mode has its deployment data in this build. Sandbox always does; a chain mode needs the build's chain id
+ * for it (`isNetworkModeDeployed`) and a services/convex deployment (NEXT_PUBLIC_CONVEX_URL), which a Sepolia build
+ * lacks until its Convex deployment is set up. Env is read on each call (the bundler inlines it by name).
+ */
+export function isNetworkModeConnected(mode: NetworkModeId): boolean {
+  if (mode === "sandbox") return true
+  const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
+  return isNetworkModeDeployed(mode) && Boolean(convexUrl && /^https?:\/\//.test(convexUrl))
+}
+
+/** The page's chain mode when it has no deployment data in this build, else null (and null with the rollout off). */
+export function useUnconnectedNetworkMode(): NetworkModeId | null {
+  const mode = useNetworkMode()
+  return mode && !isNetworkModeConnected(mode) ? mode : null
+}

@@ -1,16 +1,14 @@
 "use client"
 
-import { useMemo } from "react"
 import { ArrowUpRight, Eye, EyeOff, MoreHorizontal } from "@/app/components/icons"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
-import { mapSwapTransactionHistoryToActivityRows } from "@/app/dashboard/swap-activity"
 import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
+import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
-import { mapTransactionHistoryToActivityRows } from "@/app/lib/borrow-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { buildLendActivityHistory } from "@/app/lib/lend-system/read-model"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
@@ -22,40 +20,27 @@ const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 /**
  * The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card, in v4's compact rows
  * (the token, "Supply WBTC", its age, the amount; P27), paged six rows at a time with the shown range ("1–6 of 24")
- * under the rows. A row opens its receipt.
+ * under the rows. A row opens its receipt. Its rows are the feed's large ones (P31): 36px icons in 64px rows, so the
+ * rail keeps its weight beside the compact chart.
  */
 export function ActivityRail() {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
-  const rows = useMemo(() => {
-    const combined = [
-      ...mapTransactionHistoryToActivityRows(avana.borrow.transactionHistory, avana.borrow.state.markets),
-      ...buildLendActivityHistory(avana.lend.walletId, avana.lend.transactionHistory, avana.lend.state),
-      ...mapSwapTransactionHistoryToActivityRows(avana.swap.transactionHistory),
-    ]
-    const seen = new Set<string>()
-    return combined.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)))
-  }, [
-    avana.borrow.state.markets,
-    avana.borrow.transactionHistory,
-    avana.lend.state,
-    avana.lend.transactionHistory,
-    avana.lend.walletId,
-    avana.swap.transactionHistory,
-  ])
+  // The account panel's Recent activity reads the same rows (AN-11), so both name every action alike.
+  const { rows } = useSessionActivityRows()
 
   return (
-    <section className="border border-border bg-background" aria-labelledby="portfolio2-activity-title">
-      {/* The same 48px header and card-title size as Hot markets above it. */}
+    <section className="overflow-hidden rounded-radius-card border border-border bg-background" aria-labelledby="portfolio2-activity-title">
+      {/* The same 48px header and 16px section title (DS1) as Hot markets above it. */}
       <div className="flex h-12 items-center justify-between gap-3 border-b border-border pl-5 pr-3">
-        <h2 id="portfolio2-activity-title" className="text-[15px] font-medium text-foreground">
+        <h2 id="portfolio2-activity-title" className={SECTION_TITLE_CLASS}>
           {t("Activity")}
         </h2>
         <ActivityMenu walletId={avana.walletId} />
       </div>
-      {/* v4's rows run edge to edge, each padded 12px 18px, over the pager's rule. */}
+      {/* v4's rows run edge to edge, each padded 14px 18px (the large rows), over the pager's rule. */}
       <div>
-        <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} />
+        <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} rowSize="large" />
       </div>
     </section>
   )

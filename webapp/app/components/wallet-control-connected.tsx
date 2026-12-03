@@ -10,7 +10,13 @@ import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { markGetStartedIntent } from "@/app/lib/web3/get-started-intent"
 import { AccountPanelMenu } from "@/app/components/site-chrome/account-panel"
 import { ConnectWalletPanel } from "@/app/components/site-chrome/connect-wallet-panel"
-import { WALLET_CTA_LABEL, walletButtonClasses, type WalletControlSize } from "@/app/components/wallet-control-shared"
+import {
+  WALLET_CTA_BUTTON,
+  WALLET_CTA_LABEL,
+  walletButtonClasses,
+  type WalletControlSize,
+} from "@/app/components/wallet-control-shared"
+import { Button } from "@/components/ui/button"
 
 /** Wallets already auto-prompted this page load; the header mounts this control twice. */
 const autoSignInPrompted = new Set<string>()
@@ -70,7 +76,7 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
     void Promise.resolve(siwe.signIn()).catch(() => undefined)
   }, [accountStatus, accountAddress, isSignedIn, signingIn, isWrongNetwork, siwe])
 
-  const { base, brand, pill } = walletButtonClasses(size)
+  const { base, cta, pill } = walletButtonClasses(size)
 
   // The Connect a wallet panel (H15): the header's panel on desktop, a full-screen sheet on phones.
   const [panelOpen, setPanelOpen] = useState(false)
@@ -110,14 +116,15 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
                 show?.()
               }}
             >
-              <button
+              <Button
                 type="button"
+                {...WALLET_CTA_BUTTON}
                 onClick={() => markGetStartedIntent()}
-                className={brand}
+                className={cta}
                 aria-label={t(WALLET_CTA_LABEL[size])}
               >
                 {t(WALLET_CTA_LABEL[size])}
-              </button>
+              </Button>
             </ConnectWalletPanel>
           )
         }
@@ -142,18 +149,19 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
         }
         if (!isSignedIn) {
           return (
-            <button
+            <Button
               type="button"
+              {...WALLET_CTA_BUTTON}
               onClick={() => {
                 markGetStartedIntent()
                 void siwe?.signIn?.()
               }}
               disabled={signingIn}
-              className={cn(brand, "disabled:opacity-70")}
+              className={cta}
               aria-label={t("Sign in")}
             >
               {signingIn ? t("Signing in…") : t("Sign in")}
-            </button>
+            </Button>
           )
         }
         if (!address) {

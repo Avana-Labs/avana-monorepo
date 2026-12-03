@@ -72,7 +72,7 @@ export function HomeActionContextBar({
             ) : null}
           </div>
         </button>
-        <div className="mt-1 text-[14px] leading-5 text-foreground/60">
+        <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
           <AnimatedTextValue text={approxUsdLabel} />
         </div>
       </SwapStyleField>

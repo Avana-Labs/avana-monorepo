@@ -22,7 +22,7 @@ describe("MobileDetailActionBar", () => {
     const links = screen.getAllByRole("link")
     expect(links).toHaveLength(1)
     expect(links[0]).toHaveTextContent("Enter the testnet")
-    expect(links[0]).toHaveAttribute("href", "/dashboard")
+    expect(links[0]).toHaveAttribute("href", "/portfolio")
   })
 
   it("keeps the product actions for a ready wallet", () => {

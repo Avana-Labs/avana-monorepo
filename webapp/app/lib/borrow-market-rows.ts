@@ -176,6 +176,9 @@ export type BorrowableAsset = {
   trendUp: boolean
   trendValues?: number[]
   category: BorrowableAssetCategory
+  /** The asset's chain and its Spoke's label as the Borrow asset hero names them (T4: the detail shell's chips). */
+  chain?: string
+  contextLabel?: string
 }
 
 export const BORROWABLE_CATEGORIES: { id: BorrowableAssetCategory; label: string; dotClass: string }[] = [

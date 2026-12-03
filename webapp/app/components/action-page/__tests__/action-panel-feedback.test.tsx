@@ -159,7 +159,8 @@ describe("loading placeholder", () => {
         <ActionSessionLoading />
       </ActionLoadingLabelContext.Provider>,
     )
-    expect(screen.getByText("Borrow")).toBeInTheDocument()
+    // The card's label and (A13) the button's, which keeps the action's own name while it waits.
+    expect(screen.getAllByText("Borrow")).toHaveLength(2)
     expect(screen.queryByText("Amount")).toBeNull()
   })
 })

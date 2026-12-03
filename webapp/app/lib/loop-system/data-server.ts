@@ -18,6 +18,7 @@ import {
 } from "./read-model"
 import type { LoopMarket, LoopPageData } from "./types"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
+import { PREVIEW_HISTORY_ARGS, withLoopPreview } from "@/app/lib/preview-series"
 
 /** Sandbox: the Sandbox's Multiply markets as Loop markets (`sandbox-mode/loop-markets`). */
 async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
@@ -35,9 +36,18 @@ async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
  * The Loop list page: one row per (LP market with an approved LoopHook, debt reserve that is one of the pool's tokens).
  * `loop.markets` names the hooked LP markets; the pool and debt figures are the Borrow page's.
  */
+/** The venue and Spoke label of a Sandbox Loop's pool, as its detail page reads them. */
+const SANDBOX_LOOP_VENUE = "Sandbox Loop"
+
 export async function fetchLoopPage(): Promise<LoopPageData> {
   if (await isSandboxRequest()) {
-    const page = buildLoopPageData(await fetchSandboxLoopMarkets(), new Map(), Math.floor(Date.now() / 1000))
+    // A Sandbox Loop's pool is the Sandbox's own (sandbox-mode/loop-detail-server.ts names it "Sandbox Loop").
+    const markets = (await fetchSandboxLoopMarkets()).map((market) => ({
+      ...market,
+      poolVenue: SANDBOX_LOOP_VENUE,
+      poolMarketLabel: SANDBOX_LOOP_VENUE,
+    }))
+    const page = buildLoopPageData(markets, new Map(), Math.floor(Date.now() / 1000))
     return { ...page, featured: await withSandboxFeaturedHistory(page.featured) }
   }
   const client = publicConvexClient()
@@ -47,7 +57,14 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     reportServerFetchSuccess("fetchLoopPage", { product: "loop", query: "loop.markets" }, Date.now() - startedAt)
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
-    return buildLoopPageData(markets, await fetchFeaturedRates(client, markets), Math.floor(Date.now() / 1000))
+    const now = Math.floor(Date.now() / 1000)
+    const page = buildLoopPageData(markets, await fetchFeaturedRates(client, markets), now)
+    // Preview (M34): a market with under 14 days of history shows its preview line and figure (lib/preview-series).
+    return await withLoopPreview(
+      page,
+      (slug) => client.query(api.markets.getPoolHeroSeries, { slug, ...PREVIEW_HISTORY_ARGS }),
+      now,
+    )
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE
@@ -84,7 +101,9 @@ function borrowFigures(borrow: Awaited<ReturnType<typeof fetchBorrowPage>> | nul
   return (slug: string): LoopBorrowData => {
     const pool = borrow?.poolCatalog.find((entry) => entry.id === slug)
     return {
-      pool: pool ? { tvlUsd: pool.tvlUsd, feeTier: pool.feeTier, spoke: pool.spoke } : null,
+      pool: pool
+        ? { tvlUsd: pool.tvlUsd, feeTier: pool.feeTier, spoke: pool.spoke, venue: pool.venue, spokeLabel: pool.spokeLabel }
+        : null,
       assets: borrow?.borrowableAssets ?? [],
     }
   }

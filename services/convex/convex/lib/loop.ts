@@ -193,10 +193,14 @@ export function loopCashflow(ledger: LoopLedger, live: LoopLive, drawnRateRay: (
     const sums = ledger.debt.find((d) => d.reserveId === reserveId);
     const debt = big(live.debts?.find((d) => d.reserveId === reserveId)?.debt);
     const rate = drawnRateRay(reserveId);
+    // Live debt with no net borrow in the ledger yet: the indexed history (finalized blocks only) is behind the live
+    // read, so the interest is unknown, not the whole debt (anvil showed "Borrow interest $8,654.87" right after a
+    // loop that borrowed $8,654.87, AN-10).
+    const behind = debt > 0n && big(sums?.borrowed) - big(sums?.repaid) <= 0n;
     return {
       reserveId,
       currentDebt: s(debt),
-      accrued: ledger.deficitReported ? null : s(accruedInterest(debt, big(sums?.borrowed), big(sums?.repaid))),
+      accrued: ledger.deficitReported || behind ? null : s(accruedInterest(debt, big(sums?.borrowed), big(sums?.repaid))),
       projectedPerYear: rate === null ? null : s(projectedInterest(debt, rate, ledger.riskPremiumBps)),
       projectedApyPct: rate === null ? null : rayToApyPct(accountRateRay(rate, ledger.riskPremiumBps)),
     };

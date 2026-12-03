@@ -3,7 +3,6 @@
 import { HowItWorks } from "@/app/components/how-it-works"
 import Image from "next/image"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
-import { ActionIcon } from "@/app/components/action-icon"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
@@ -27,7 +26,6 @@ import {
   TABLE_CELL_PADDING,
   TABLE_CELL_PADDING_LEADING,
   TABLE_CELL_PADDING_TRAILING,
-  TABLE_CELL_PRIMARY,
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
@@ -57,6 +55,13 @@ import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
+import { chainName } from "@/app/lib/chains"
+import { AssetCell } from "@/app/components/asset-cell"
+import { ASSET_ICON_CLASS, ASSET_ICON_PX, SECTION_COUNT_CLASS, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+
+/** The Lend hero's venue after the row's Hub (lend-detail/detail-base.ts). */
+const LEND_HERO_VENUE = "Avana Earn"
 
 type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   marketId?: string
@@ -107,13 +112,13 @@ const DEFAULT_ASSET_GROUPS: AssetGroup[] = []
 function AssetIcon({ row, eager = false }: { row: AssetRow; eager?: boolean }) {
   if (row.logoSrc) {
     return (
-      <span className="relative flex size-12 shrink-0 items-center justify-center bg-transparent">
+      <span className={cn("relative flex shrink-0 items-center justify-center bg-transparent", ASSET_ICON_CLASS)}>
         <Image
           alt={row.logoAlt ?? `${row.symbol} logo`}
-          src={sizedLocalIconSrc(row.logoSrc, 48)}
-          width={48}
-          height={48}
-          sizes="48px"
+          src={sizedLocalIconSrc(row.logoSrc, ASSET_ICON_PX)}
+          width={ASSET_ICON_PX}
+          height={ASSET_ICON_PX}
+          sizes={`${ASSET_ICON_PX}px`}
           className="h-full w-full object-contain"
           loading={eager ? "eager" : "lazy"}
           fetchPriority={eager ? "high" : undefined}
@@ -123,7 +128,7 @@ function AssetIcon({ row, eager = false }: { row: AssetRow; eager?: boolean }) {
     )
   }
 
-  return <TokenIcon symbol={row.symbol} size="table" eager={eager} />
+  return <TokenIcon symbol={row.symbol} size="md" eager={eager} />
 }
 
 function AssetRowView({
@@ -149,6 +154,13 @@ function AssetRowView({
     subtitle: row.symbol,
     icons: [morphIcon(row.symbol, row.logoSrc)],
     figure: depositsUsd,
+    // T4: the hero's figure as a number and its chips (network and venue as the page derives them), so the detail
+    // page's loading shell draws them as the page does on a first visit.
+    figureUsd: row.totalDepositsValue,
+    identity: {
+      chainLabel: row.chainId ? (chainName(row.chainId) ?? `Chain ${row.chainId}`) : "—",
+      venueLabel: heroVenueLabel(row.hubLabel, LEND_HERO_VENUE),
+    },
   })
   return (
     <tr
@@ -161,25 +173,28 @@ function AssetRowView({
       {index + 1}
     </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
-      <div className="flex min-w-0 items-center gap-3">
-        <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
-          <AssetIcon row={row} eager={index < 2} />
-        </MorphPart>
-        <div className="min-w-0">
+      {/* DS1's asset cell: the 32px icon, the name over the ticker (flipping to the price on hover). */}
+      <AssetCell
+        icon={
+          <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+            <AssetIcon row={row} eager={index < 2} />
+          </MorphPart>
+        }
+        name={
           <MarketDetailLink
             href={detailHref}
             onClick={(event) => event.stopPropagation()}
-            className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}
+            className="block rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
           >
             <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-              <span className="block truncate">{row.name}</span>
+              <span className="block break-words">{row.name}</span>
             </MorphPart>
           </MarketDetailLink>
-          <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
-            <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />
-          </div>
-        </div>
-      </div>
+        }
+        caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
+        // DS1: a long name ("Coinbase Wrapped ETH") wraps on a phone rather than ending in an ellipsis.
+        wrap
+      />
     </td>
 
     {/* Phones keep the APY beside the asset, with the total deposits (USD) under it (M1). */}
@@ -225,7 +240,6 @@ function AssetRowView({
             onDeposit(marketId)
           }}
         >
-          <ActionIcon label="Deposit" />
           {t("Deposit")}
         </Button>
         </HoverActionGroup>
@@ -324,15 +338,8 @@ function AssetSection({
           site header while its own table scrolls, then the next group's title takes over. */}
       <div className="sticky top-16 z-20 flex flex-col gap-3 bg-background py-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2
-            className={cn(
-              "text-[22px] font-normal tracking-[-0.01em] text-foreground dark:text-white md:text-[24px]",
-              title === "Ethereum-Based" ? "md:text-[23px]" : "",
-            )}
-          >
-            {t(title)}
-          </h2>
-          {subtitle ? <p className="mt-1 text-[13px] text-muted-foreground dark:text-white/44">{t(subtitle)}</p> : null}
+          <h2 className={SECTION_TITLE_CLASS}>{t(title)}</h2>
+          {subtitle ? <p className={SECTION_COUNT_CLASS}>{t(subtitle)}</p> : null}
         </div>
       </div>
 

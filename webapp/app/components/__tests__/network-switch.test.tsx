@@ -19,7 +19,6 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (
 vi.mock("@/app/components/lazy-search-command", () => ({ LazySearchCommand: () => null, LazySearchCommandIconOnly: () => null }))
 vi.mock("@/app/components/wallet-control", () => ({ WalletControl: () => null }))
 vi.mock("@/app/components/site-chrome/deferred-panels", () => ({
-  DeferredActionsMenu: () => null,
   DeferredLanguageMenu: () => null,
   DeferredSettingsMenu: () => null,
   NotificationsButton: () => null,
@@ -46,18 +45,31 @@ afterEach(() => {
 })
 
 describe("network switch tabs", () => {
-  it("are Sandbox and the chain mode the one constant names, taken from the build's network-mode list", () => {
-    expect(SWITCH_CHAIN_MODE).toBe("anvil")
+  it("are Sandbox and Sepolia, the chain mode the one constant names, taken from the build's network-mode list", () => {
+    expect(SWITCH_CHAIN_MODE).toBe("ethereum-sepolia")
     expect(availableNetworkModes().map((mode) => mode.id)).toContain(SWITCH_CHAIN_MODE)
-    expect(networkSwitchTabs().map((tab) => tab.label)).toEqual(["Sandbox", "Anvil"])
+    expect(networkSwitchTabs().map((tab) => tab.label)).toEqual(["Sandbox", "Sepolia"])
     expect(networkSwitchTabs().map((tab) => tab.icon)).toEqual(["/avana-icon-32.png", "/asset-icons/eth.png"])
   })
 
-  it("fall back to Sepolia in a hosted build, which lists no Anvil", () => {
-    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
+  it("are Sandbox and Sepolia in the Sepolia build and in a hosted one, neither listing Anvil", () => {
+    for (const hosted of ["", "1"]) {
+      vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", hosted)
+      vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+      expect(networkSwitchTabs().map((tab) => [tab.id, tab.label])).toEqual([
+        ["sandbox", "Sandbox"],
+        ["ethereum-sepolia", "Sepolia"],
+      ])
+      expect(availableNetworkModes().map((mode) => mode.id)).not.toContain("anvil")
+    }
+  })
+
+  it("offer Anvil only in a developer build on the local chain, its one deployment", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
     expect(networkSwitchTabs().map((tab) => [tab.id, tab.label])).toEqual([
       ["sandbox", "Sandbox"],
-      ["ethereum-sepolia", "Sepolia"],
+      ["anvil", "Anvil"],
     ])
   })
 
@@ -71,26 +83,26 @@ describe("network switch", () => {
     render(inMode("sandbox", <NetworkModeSwitch />))
     expect(screen.getByRole("radiogroup", { name: "Network" })).toBeInTheDocument()
     const sandbox = screen.getByRole("radio", { name: "Sandbox" })
-    const anvil = screen.getByRole("radio", { name: "Anvil" })
+    const sepolia = screen.getByRole("radio", { name: "Sepolia" })
     expect(sandbox).toHaveAttribute("aria-checked", "true")
-    expect(anvil).toHaveAttribute("aria-checked", "false")
+    expect(sepolia).toHaveAttribute("aria-checked", "false")
     fireEvent.click(sandbox)
     expect(switchTo).not.toHaveBeenCalled()
-    fireEvent.click(anvil)
-    expect(switchTo).toHaveBeenCalledWith("anvil")
+    fireEvent.click(sepolia)
+    expect(switchTo).toHaveBeenCalledWith("ethereum-sepolia")
   })
 
   // H14: the black active block looked heavy. The track takes the search field's grey, the active tab a raised pill.
   it("raises the active tab as a pill on the search field's grey track, never a black or cyan fill", () => {
-    render(inMode("anvil", <NetworkModeSwitch />))
+    render(inMode("ethereum-sepolia", <NetworkModeSwitch />))
     const track = screen.getByRole("radiogroup", { name: "Network" }).className.split(" ")
     for (const name of ["bg-input", "border-border"]) {
       expect(HEADER_SEARCH_FIELD_CLASS.split(" ")).toContain(name)
       expect(track).toContain(name)
     }
-    const [sandbox, anvil] = screen.getAllByRole("radio")
-    expect(sandbox!.className).toBe(anvil!.className)
-    expect(anvil!.className.split(" ")).toEqual(
+    const [sandbox, sepolia] = screen.getAllByRole("radio")
+    expect(sandbox!.className).toBe(sepolia!.className)
+    expect(sepolia!.className.split(" ")).toEqual(
       expect.arrayContaining([
         // A muted label on the inactive tab, the foreground colour on the active one.
         "text-muted-foreground",
@@ -103,9 +115,9 @@ describe("network switch", () => {
         "min-[1440px]:w-[82px]",
       ]),
     )
-    expect(anvil!.className).not.toMatch(/(^| )(\S+:)?(bg-foreground|text-background)( |$)/)
-    expect(anvil!.className).not.toMatch(/(^| )(\S+:)?(bg|text)-brand( |$)/)
-    for (const tab of [sandbox!, anvil!]) expect(tab.querySelector("img")).not.toBeNull()
+    expect(sepolia!.className).not.toMatch(/(^| )(\S+:)?(bg-foreground|text-background)( |$)/)
+    expect(sepolia!.className).not.toMatch(/(^| )(\S+:)?(bg|text)-brand( |$)/)
+    for (const tab of [sandbox!, sepolia!]) expect(tab.querySelector("img")).not.toBeNull()
   })
 
   it("renders nothing with the network-mode rollout off", () => {
@@ -132,10 +144,10 @@ describe("desktop header across a switch", () => {
     const sandbox = render(inMode("sandbox", <DesktopHeader isSignedIn={false} />))
     const sandboxMarkup = beforeNav(sandbox.container)
     cleanup()
-    const anvil = render(inMode("anvil", <DesktopHeader isSignedIn={false} />))
-    expect(beforeNav(anvil.container)).toBe(sandboxMarkup)
+    const sepolia = render(inMode("ethereum-sepolia", <DesktopHeader isSignedIn={false} />))
+    expect(beforeNav(sepolia.container)).toBe(sandboxMarkup)
     // H14: only the logo link and the switch's wrapper come before the nav; the divider after the switch is gone.
-    const nav = anvil.container.querySelector('nav[aria-label="Primary"]')!
+    const nav = sepolia.container.querySelector('nav[aria-label="Primary"]')!
     const row = [...nav.parentElement!.children]
     const before = row.slice(0, row.indexOf(nav))
     expect(before.map((node) => node.tagName)).toEqual(["A", "DIV"])
@@ -154,7 +166,7 @@ describe("phone menu", () => {
     const { container } = render(inMode("sandbox", <MobileMenu initialOpen />))
     const row = container.querySelector("[data-network-row]")!
     const tabs = [...row.querySelectorAll('[role="radio"]')]
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Sandbox", "Anvil"])
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Sandbox", "Sepolia"])
     expect(tabs.every((tab) => tab.className.split(" ").includes("w-[82px]"))).toBe(true)
     expect(container.textContent).not.toContain("Ethereum Sepolia")
   })

@@ -49,7 +49,7 @@ test.describe("cold visits on slow connections", () => {
     await expect(page.getByRole("option").first()).toContainText("USDC")
   })
 
-  for (const route of ["/lend", "/dashboard", "/swap"]) {
+  for (const route of ["/lend", "/portfolio", "/swap"]) {
     test(`${route} renders on a cold connection`, async ({ page }) => {
       const errors: string[] = []
       page.on("pageerror", (error) => errors.push(error.message))

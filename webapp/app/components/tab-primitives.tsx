@@ -8,6 +8,28 @@ type SharedTabItem<T extends string> = {
   label: ReactNode
 }
 
+/** An underline tab's item: an optional count shows in a badge after its label (Portfolio's "Wallet 11"). */
+type UnderlineTabItem<T extends string> = SharedTabItem<T> & { count?: number }
+
+/**
+ * The active underline of an underline tab: Avana cyan, as the header's active link (P34b). Literal for Tailwind.
+ */
+export const UNDERLINE_TAB_ACTIVE_BAR_CLASS = "after:bg-brand"
+
+/** A tab's count badge: a light Avana-cyan fill with cyan figures (the brand-soft tokens), in both themes (P34b). */
+export const TAB_COUNT_BADGE_CLASS =
+  "grid min-w-5 place-items-center rounded-full bg-brand-soft px-1.5 text-[11px] leading-4 tabular-nums text-brand-soft-foreground"
+
+/** A tab label with its count badge. */
+export function TabCountLabel({ label, count }: { label: ReactNode; count: number }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {label}
+      <span className={TAB_COUNT_BADGE_CLASS}>{count}</span>
+    </span>
+  )
+}
+
 /**
  * Pill tabs use CSS for the active-state and press feedback. Framer-motion used to ship
  * on this path (the home workspace indicator) and pulled ~the motion runtime into the
@@ -70,7 +92,7 @@ export function UnderlineTabStrip<T extends string>({
   listClassName,
   tabClassName,
 }: {
-  items: readonly SharedTabItem<T>[]
+  items: readonly UnderlineTabItem<T>[]
   value: T
   onChange: (value: T) => void
   ariaLabel: string
@@ -105,11 +127,11 @@ export function UnderlineTabStrip<T extends string>({
               data-state={active ? "active" : "inactive"}
               className={cn(
                 "relative h-auto shrink-0 rounded-none border-0 px-0 pb-3 pt-0 text-[15px] font-normal text-muted-foreground transition-colors after:absolute after:bottom-0 after:left-0 after:h-[3px] after:w-full after:rounded-full after:bg-transparent sm:pb-4",
-                active ? "text-[16px] text-foreground after:bg-foreground" : "hover:text-foreground",
+                active ? cn("text-[16px] text-foreground", UNDERLINE_TAB_ACTIVE_BAR_CLASS) : "hover:text-foreground",
                 tabClassName,
               )}
             >
-              {item.label}
+              {item.count != null ? <TabCountLabel label={item.label} count={item.count} /> : item.label}
             </button>
           )
         })}

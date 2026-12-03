@@ -46,3 +46,25 @@ export function changelogDate(date: string, nowMs: number = Date.now()): string 
   const today = new Date(nowMs).toISOString().slice(0, 10)
   return date > today ? today : date
 }
+
+/**
+ * A changelog date for the Governance Activity table (D7): short and on one line, in the page's language, "Apr 1, 2026",
+ * or "Jan 4" in the current year. Clamped to today as `changelogDate`; any other text ("Updated") comes back as is.
+ */
+export function formatChangelogDate(date: string, locale: string, nowMs: number = Date.now()): string {
+  const day = changelogDate(date, nowMs)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return day
+  const at = new Date(`${day}T00:00:00Z`)
+  if (Number.isNaN(at.getTime())) return day
+  const sameYear = Number.isFinite(nowMs) && new Date(nowMs).getUTCFullYear() === at.getUTCFullYear()
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      month: "short",
+      day: "numeric",
+      ...(sameYear ? {} : { year: "numeric" }),
+      timeZone: "UTC",
+    }).format(at)
+  } catch {
+    return day
+  }
+}

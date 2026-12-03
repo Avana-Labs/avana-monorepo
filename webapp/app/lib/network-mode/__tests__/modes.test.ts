@@ -12,10 +12,13 @@ import {
 
 // R7: /onboarding switched a Sandbox tab to Ethereum Sepolia in a build without it; its market pages then 404'd.
 describe("the chain mode a flow switches to on its own", () => {
+  it("is Ethereum Sepolia, the constant's, now that Sepolia is deployed", () => {
+    expect(SWITCH_CHAIN_MODE).toBe("ethereum-sepolia")
+  })
+
   it("is Anvil in a developer build on the local chain, never the listed but undeployed Ethereum Sepolia", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
-    expect(SWITCH_CHAIN_MODE).toBe("anvil")
     expect(deployedChainModes().map((mode) => mode.id)).toEqual(["anvil"])
     expect(defaultChainMode()).toBe("anvil")
   })
@@ -40,9 +43,22 @@ afterEach(() => {
 })
 
 describe("network modes", () => {
-  it("lists Anvil, Sandbox and Ethereum Sepolia in a developer build", () => {
+  it("lists Ethereum Sepolia and Sandbox in a developer build off the local chain, without Anvil", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
-    expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Anvil", "Sandbox", "Ethereum Sepolia"])
+    for (const chainId of ["11155111", "1"]) {
+      vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", chainId)
+      expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Ethereum Sepolia", "Sandbox"])
+      expect(parseNetworkMode("anvil")).toBeNull()
+    }
+  })
+
+  it("keeps Anvil for local development: listed in a developer build on the local chain, never a hosted one", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+    expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Ethereum Sepolia", "Sandbox", "Anvil"])
+    expect(parseNetworkMode("anvil")).toBe("anvil")
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
+    expect(parseNetworkMode("anvil")).toBeNull()
   })
 
   it("lists Ethereum Sepolia and Sandbox in a hosted build, without Anvil", () => {
@@ -87,16 +103,16 @@ describe("network modes", () => {
 
   it("keeps a switch on pages every mode has, and opens the product list from a market of one deployment", () => {
     expect(networkSwitchDestination("/borrow", "sandbox")).toBe("/borrow")
-    expect(networkSwitchDestination("/dashboard", "ethereum-sepolia")).toBe("/dashboard")
+    expect(networkSwitchDestination("/portfolio", "ethereum-sepolia")).toBe("/portfolio")
     expect(networkSwitchDestination("/umbrella", "ethereum-sepolia")).toBe("/umbrella")
     expect(networkSwitchDestination("/borrow/markets/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/borrow/assets/uni-v3-stable:dai", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/lend/markets/usdc", "sandbox")).toBe("/lend")
     expect(networkSwitchDestination("/actions/borrow/supply", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "sandbox")).toBe("/loop")
-    expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/dashboard")
-    // A receipt names a transaction on one network, so a switch leaves it for the Dashboard.
-    expect(networkSwitchDestination(`/transactions/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/dashboard")
-    expect(networkSwitchDestination("/transactions/sim_lend_abc123", "anvil")).toBe("/dashboard")
+    expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/portfolio")
+    // A receipt names a transaction on one network, so a switch leaves it for the Portfolio.
+    expect(networkSwitchDestination(`/transactions/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/portfolio")
+    expect(networkSwitchDestination("/transactions/sim_lend_abc123", "anvil")).toBe("/portfolio")
   })
 })

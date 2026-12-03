@@ -123,6 +123,13 @@
     --radius-md: 12px;
     --radius-lg: 16px;
     --radius-xl: 20px; /* card standard */
+    /* One corner for every button and the header search field (control), and every card (card) (B1). */
+    --radius-control: 6px;
+    --radius-card: 6px;
+    /* Secondary buttons (B2): 8px corners on a light gray fill, a subtle border, a darker gray on hover. */
+    --radius-control-secondary: 8px;
+    --control-secondary: 0 0% 95%; /* #F2F2F2 */
+    --control-secondary-hover: 0 0% 90%; /* #E6E6E6 */
 
     /* Subtle, layered elevation so cards read as distinct surfaces on the bright
        canvas instead of merging into gray-on-gray blocks. */
@@ -202,6 +209,10 @@
     --brand-foreground: 0 0% 100%;
     --brand-soft: 191 55% 18%;
     --brand-soft-foreground: 191 99% 41%;
+
+    /* Secondary buttons (B2): a gray a step above the page, a lighter step on hover. */
+    --control-secondary: 0 0% 15%; /* #262626 */
+    --control-secondary-hover: 0 0% 20%; /* #333333 */
 
     /* Dark elevation: a faint inset top-light hairline gives every raised card a
        crisp edge (so stacked cards stop merging) plus a deeper drop shadow. */
@@ -299,11 +310,7 @@
 .home-reveal-tab {
   background-color: transparent !important;
   color: hsl(var(--muted-foreground)) !important;
-  /* Allow width to animate toward max-content as localized labels expand. */
-  interpolate-size: allow-keywords;
-  transition:
-    width 520ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 520ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  /* No width or padding animation (A13): the active tab is drawn whole at once, never a clipped "Sw" or "Borro". */
 }
 
 .home-reveal-tab:hover {
@@ -333,10 +340,6 @@
   white-space: nowrap;
   transform: translateX(5px) scaleX(0.92);
   transform-origin: left center;
-  transition:
-    max-width 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms ease,
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .home-reveal-tab[data-state="active"] .home-reveal-tab-label {
@@ -389,22 +392,12 @@
 }
 
 @layer base {
-  /* Body font. On 1x screens (an external monitor at 100% Windows scaling) Windows ignores
-     -webkit-font-smoothing and draws Diatype Regular at one pixel per point, so text looks heavier
-     than on a laptop or Retina screen. There, use the Diatype variable font at weight 360. It loads
-     only on 1x screens; until it arrives the preloaded Regular font shows. */
+  /* Body font: the Diatype variable font (preloaded, display: block; see layout.tsx) on every
+     screen, 1x, Retina and phones alike (F1). Weights go through font-weight on its 100-900 axis:
+     body text 360, and tailwind.config.js maps font-medium 450, font-semibold 520, font-bold 620, so
+     headings, active tabs and button labels styled heavier keep a visible step above body text. */
   :root {
-    --font-body: var(--font-diatype-sans);
-  }
-
-  @media (max-resolution: 1dppx) {
-    :root {
-      --font-body: var(--font-diatype-variable), var(--font-diatype-sans);
-    }
-
-    body {
-      font-variation-settings: "wght" 360;
-    }
+    --font-body: var(--font-diatype-variable);
   }
 
   * {
@@ -416,7 +409,7 @@
     background-color: hsl(var(--background)) !important;
     font-family: var(--font-body), sans-serif;
     font-size: 14px;
-    font-weight: 400;
+    font-weight: 360;
     line-height: 1.4;
     letter-spacing: 0;
     /* Render text with grayscale antialiasing instead of the browser default
@@ -427,7 +420,7 @@
   }
 
   :where(h1, h2, h3, h4, h5, h6, strong, b, th, button, label) {
-    font-weight: 400;
+    font-weight: 360;
   }
 
   h1 {

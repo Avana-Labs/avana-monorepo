@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   changelogDate,
+  formatChangelogDate,
   formatPlainAmount,
   isCapParameter,
   reserveStatusKeys,
@@ -27,5 +28,25 @@ describe("governance display", () => {
     expect(changelogDate("2026-12-06", now)).toBe("2026-12-01")
     expect(changelogDate("2026-05-10", now)).toBe("2026-05-10")
     expect(changelogDate("Updated", now)).toBe("Updated")
+  })
+})
+
+// D7: Governance Activity's dates, short and on one line, in the page's language.
+describe("formatChangelogDate", () => {
+  const now = Date.parse("2026-12-03T12:00:00Z")
+  it("drops the year in the current year and keeps it otherwise", () => {
+    expect(formatChangelogDate("2026-01-04", "en", now)).toBe("Jan 4")
+    expect(formatChangelogDate("2025-04-01", "en", now)).toBe("Apr 1, 2025")
+  })
+  it("clamps a future date to today and leaves other text alone", () => {
+    expect(formatChangelogDate("2026-12-09", "en", now)).toBe("Dec 3")
+    expect(formatChangelogDate("Updated", "en", now)).toBe("Updated")
+  })
+  it("writes the date in the page's language", () => {
+    expect(formatChangelogDate("2025-04-01", "fr", now)).toBe(
+      new Intl.DateTimeFormat("fr", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(
+        new Date("2025-04-01T00:00:00Z"),
+      ),
+    )
   })
 })

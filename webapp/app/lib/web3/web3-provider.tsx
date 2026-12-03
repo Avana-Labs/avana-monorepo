@@ -168,13 +168,18 @@ export function Web3Runtime() {
   )
 }
 
-export function Web3Provider({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(() => new QueryClient())
-  // Mirror the app's resolved theme (from our custom ThemeProvider — next-themes is NOT
-  // mounted) so the wallet modal matches the in-app light/dark toggle instead of ConnectKit's
-  // OS-following default. resolvedTheme is always "light" | "dark".
+/**
+ * ConnectKit in the app's resolved theme (from our custom ThemeProvider — next-themes is NOT mounted), so the wallet
+ * modal matches the in-app light/dark toggle instead of ConnectKit's OS-following default. resolvedTheme is always
+ * "light" | "dark".
+ *
+ * Only this component reads the theme: a light/dark switch hands ConnectKit its new `mode` prop, and only ConnectKit and
+ * the components reading its context render again. wagmi, React Query and SIWE are not rendered again, and `children`
+ * keeps its elements, so nothing remounts and the wallet stays connected and signed in (M32).
+ */
+function ThemedConnectKitProvider({ children }: { children: ReactNode }) {
   const { resolvedTheme } = useTheme()
-  const connectKit = (
+  return (
     <ConnectKitProvider
       mode={resolvedTheme}
       customTheme={connectKitTheme}
@@ -200,10 +205,19 @@ export function Web3Provider({ children }: { children: ReactNode }) {
         ),
       }}
     >
+      {children}
+    </ConnectKitProvider>
+  )
+}
+
+export function Web3Provider({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient())
+  const connectKit = (
+    <ThemedConnectKitProvider>
       <WalletGateBridge />
       <WalletDisconnectBridge />
       <WrongNetworkBridge>{children}</WrongNetworkBridge>
-    </ConnectKitProvider>
+    </ThemedConnectKitProvider>
   )
 
   return (

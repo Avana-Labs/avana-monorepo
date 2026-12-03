@@ -9,7 +9,8 @@
  * line to three words and scan the source for a sentence written inline (`__tests__/status-lines.test.ts`).
  */
 export const STATUS_LINES = {
-  // The wallet is on another chain (state 2): the button asks it to switch.
+  // The wallet is on another chain (state 2): the button asks it to switch. Not shown over that button any more, which
+  // names the chain (C29); kept for the translations.
   wrongNetwork: "Wrong network",
   // A read failed (state 5): the button reads again.
   cantLoad: "Can't load",
@@ -19,7 +20,8 @@ export const STATUS_LINES = {
   withdrawalsPaused: "Withdrawals paused",
   noPrice: "No {symbol} price",
 
-  // Nothing eligible (state 7): the button does the next step.
+  // Nothing eligible (state 7): the button does the next step. Since C29 no action card shows one of these over a
+  // button that already says it; they stay as button labels, picker and select-step lines, and for the translations.
   noToken: "No {symbol} yet",
   noLp: "No LP yet",
   lpNotPledged: "LP not pledged",
@@ -43,6 +45,7 @@ export const STATUS_LINES = {
   aboveMaximum: "Maximum {amount}",
   keepGasReserve: "Keep {amount} ETH",
   insufficient: "Insufficient {symbol}",
+  unpledgedLp: "Unpledged LP · {value}",
   sameToken: "Same token",
   depositedInLend: "Deposited in Lend",
   pledgedAsCollateral: "Pledged as collateral",
@@ -52,6 +55,7 @@ export const STATUS_LINES = {
   // An empty picker.
   pickerNoDebt: "No debt",
   pickerNoCollateral: "No collateral",
+  multiplePositions: "Multiple positions",
   nothingToBorrow: "Nothing to borrow",
 
   // The select step of an `/actions` page: the list's title, then the line under it.

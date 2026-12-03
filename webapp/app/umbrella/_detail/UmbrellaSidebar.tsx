@@ -36,6 +36,7 @@ import {
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
 import { cooldownView } from "./cooldown"
+import { umbrellaReceiptMetrics, type ClaimedReward } from "./receipt-metrics"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
 const tabs = [
@@ -136,6 +137,7 @@ export function UmbrellaSidebar({
   // display never leaves dust behind.
   const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
   const [review, setReview] = useState(false)
+  const [claimed, setClaimed] = useState<ClaimedReward[]>([])
   const entry = session.entries.find((item) => item.id === marketId) ?? session.entries[0]
   const market = entry?.market
   const position = entry?.position
@@ -157,7 +159,12 @@ export function UmbrellaSidebar({
   // The tabs and the card stay on screen in every state: the tabs are part of the card.
   const card = (body: ReactNode) => (
     <div className="flex w-full flex-col" aria-label={t("Umbrella actions")}>
-      <DetailActionTabs items={tabs} value={tab} onChange={chooseTab} ariaLabel={t("Umbrella actions")} />
+      <DetailActionTabs
+        items={tabs}
+        value={tab}
+        onChange={chooseTab}
+        ariaLabel={t("Umbrella actions")}
+      />
       <div className="mt-2">
         <ActionPageShell title={title} hideTitle hideClose mode="embedded" density="sidebar">
           {body}
@@ -223,8 +230,9 @@ export function UmbrellaSidebar({
   const allowed =
     access === "ready" && !network.isWrongNetwork && !!session.account && !!position && !blockedReason && !session.busy
   // Why the button can't act and the next useful step (empty-states spec, sections 3 and 4): a read that failed reads
-  // again; Cooldown and Unstake with nothing staked open Stake; Stake with an empty wallet buys the token on /swap. A
-  // guest and a wallet on another chain see their own state first (ActionConfigureStage).
+  // again, with its "Can't load" line; Cooldown and Unstake with nothing staked open Stake; Stake with an empty wallet
+  // buys the token on /swap. Those two have no line: "No stake yet" and "No {symbol} yet" only repeated the button
+  // (C29). A guest and a wallet on another chain see their own state first (ActionConfigureStage).
   const nextStep: ActionNextStep | null =
     entry.marketError || entry.walletError
       ? {
@@ -233,12 +241,10 @@ export function UmbrellaSidebar({
         }
       : position && position.shares === 0n && (tab === "cooldown" || tab === "unstake")
         ? {
-            status: t(STATUS_LINES.noStake),
             action: { label: t("Stake {symbol}").replace("{symbol}", symbol), onSelect: () => chooseTab("stake") },
           }
         : position && position.balance === 0n && tab === "stake" && market.active
           ? {
-              status: t(STATUS_LINES.noToken).replace("{symbol}", symbol),
               action: { label: t("Swap for {symbol}").replace("{symbol}", symbol), href: umbrellaSwapHref(symbol) },
             }
           : null
@@ -315,6 +321,8 @@ export function UmbrellaSidebar({
   async function submit() {
     if (!allowed) return
     resetWalletStepProgress()
+    // The rewards a claim takes, kept for its receipt: once claimed, the position no longer holds them.
+    if (tab === "claim") setClaimed(position?.rewards.map(({ token, amount, decimals }) => ({ token, amount, decimals })) ?? [])
     if (!(await session.act(entry, tab, amount))) setReview(false)
   }
 
@@ -363,7 +371,15 @@ export function UmbrellaSidebar({
                 marketValue: preview.marketValue,
               }
             : undefined,
-          metrics: [],
+          metrics: umbrellaReceiptMetrics({
+            action: currentTransaction.action,
+            amount: currentTransaction.amount,
+            claimed,
+            asset: entry.deployments[0].asset,
+            symbol: market.symbol,
+            decimals,
+            feeBps: frontendFeeBps(UMBRELLA_FEE_ACTIONS[currentTransaction.action] ?? ""),
+          }),
           primaryCtaLabel: "Done",
           primaryCtaHref: "/umbrella",
         }}

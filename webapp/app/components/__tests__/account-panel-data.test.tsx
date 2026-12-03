@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react"
+import { act, cleanup, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const DAY_MS = 86_400_000
@@ -7,6 +7,8 @@ const WALLET = "0x1111222233334444555566667777888899990000"
 const state = vi.hoisted(() => ({
   sandbox: false,
   netValueUsd: 110,
+  ready: true,
+  pathname: "/portfolio",
   snapshots: undefined as unknown,
   sessions: { walletId: "0x1111222233334444555566667777888899990000" } as { walletId: string } | null,
   showDollarAmounts: true,
@@ -18,13 +20,20 @@ vi.mock("convex/react", () => ({
   useQuery: () => state.snapshots,
 }))
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
+vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }))
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
   useIsSandbox: () => state.sandbox,
 }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useOptionalAvanaSessions: () => state.sessions }))
 vi.mock("@/app/dashboard/use-dashboard-portfolio-summary", () => ({
-  useDashboardPortfolioSummary: () => ({ netValueUsd: state.netValueUsd, netApyPct: 0, hasNetApy: false, walletBalanceUsd: 0 }),
+  useDashboardPortfolioSummary: () => ({
+    netValueUsd: state.netValueUsd,
+    netApyPct: 0,
+    hasNetApy: false,
+    walletBalanceUsd: 0,
+    ready: state.ready,
+  }),
 }))
 vi.mock("@/app/lib/activity/use-session-activity-rows", () => ({
   useSessionActivityRows: () => ({ walletId: "0x1111222233334444555566667777888899990000", rows: [] }),
@@ -41,7 +50,12 @@ vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
   useAmountDisplayPreferences: () => ({ showDollarAmounts: state.showDollarAmounts, toggleShowDollarAmounts: vi.fn() }),
 }))
 
-import { AccountPanelData, portfolioDayChange } from "@/app/components/account-panel-data"
+import {
+  AccountPanelData,
+  BALANCE_SETTLE_MS,
+  portfolioDayChange,
+  splitCents,
+} from "@/app/components/account-panel-data"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
 
 const point = (time: number, value: number) => ({ time, value, label: "" })
@@ -66,7 +80,14 @@ function storedDay(netValueUsd: number) {
 }
 
 beforeEach(() => {
-  Object.assign(state, { sandbox: false, netValueUsd: 110, snapshots: storedDay(100), showDollarAmounts: true })
+  Object.assign(state, {
+    sandbox: false,
+    netValueUsd: 110,
+    ready: true,
+    pathname: "/portfolio",
+    snapshots: storedDay(100),
+    showDollarAmounts: true,
+  })
   state.sessions = { walletId: WALLET }
   state.activityProps = null
   window.sessionStorage.clear()
@@ -74,7 +95,18 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   document.body.innerHTML = ""
+  vi.useRealTimers()
 })
+
+/** Renders the panel's parts and lets the total settle (BALANCE_SETTLE_MS). */
+function renderSettled(list: AccountPanelSlot[]) {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  const view = render(<AccountPanelData slots={list} />)
+  act(() => {
+    vi.advanceTimersByTime(BALANCE_SETTLE_MS)
+  })
+  return view
+}
 
 describe("the portfolio value's day change", () => {
   const now = Date.UTC(2026, 11, 3, 12)
@@ -89,19 +121,38 @@ describe("the portfolio value's day change", () => {
 })
 
 describe("account panel data", () => {
-  it("draws the value with its change and the last three Activity rows into the panel's slots", () => {
+  it("draws the value with its change and the last eight Activity rows, in the panel's rows, into the slots", () => {
     const { value, activity, list } = slots()
-    render(<AccountPanelData slots={list} />)
+    renderSettled(list)
     expect(value).toHaveTextContent("$110.00")
     expect(value).toHaveTextContent("$10.00 (10.00%)")
     expect(activity.querySelector('[data-testid="recent-activity"]')).not.toBeNull()
-    expect(state.activityProps).toMatchObject({ maxRows: 3, walletId: WALLET })
+    expect(state.activityProps).toMatchObject({ maxRows: 8, variant: "panel", walletId: WALLET })
+  })
+
+  // H18: a 22px balance in the app's normal figures (no tabular spacing), its cents muted, the 24h change small under it.
+  it("draws the value at 22px with muted cents and its 24h change", () => {
+    const { value, list } = slots()
+    renderSettled(list)
+    const balance = value.querySelector("[data-account-balance]")
+    expect(balance).toHaveTextContent("$110.00")
+    expect(balance?.className.split(" ")).toEqual(expect.arrayContaining(["text-[22px]", "font-normal"]))
+    expect(balance?.className).not.toMatch(/tabular|font-data/)
+    expect(balance?.querySelector(".text-muted-foreground")).toHaveTextContent(/^\.00$/)
+    expect(value).toHaveTextContent("24h")
+  })
+
+  it("splits the cents off with either decimal mark, and leaves other values whole", () => {
+    expect(splitCents("$805,345.61")).toEqual(["$805,345", ".61"])
+    expect(splitCents("805.345,61 €")).toEqual(["805.345,61 €", ""])
+    expect(splitCents("€805.345,61")).toEqual(["€805.345", ",61"])
+    expect(splitCents("$1.2K")).toEqual(["$1.2K", ""])
   })
 
   it("shows the value alone until the Sandbox's history is anchored", () => {
     state.sandbox = true
     const { value, list } = slots()
-    render(<AccountPanelData slots={list} />)
+    renderSettled(list)
     expect(value).toHaveTextContent("$110.00")
     expect(value).not.toHaveTextContent("%")
   })
@@ -109,7 +160,7 @@ describe("account panel data", () => {
   it("masks the value when balances are hidden", () => {
     state.showDollarAmounts = false
     const { value, list } = slots()
-    render(<AccountPanelData slots={list} />)
+    renderSettled(list)
     expect(value).not.toHaveTextContent("$110.00")
     expect(value).toHaveTextContent("••••")
   })
@@ -117,8 +168,56 @@ describe("account panel data", () => {
   it("draws nothing outside the product sessions", () => {
     state.sessions = null
     const { value, activity, list } = slots()
-    render(<AccountPanelData slots={list} />)
+    renderSettled(list)
     expect(value).toBeEmptyDOMElement()
     expect(activity).toBeEmptyDOMElement()
+  })
+})
+
+// AN-11: the panel's total never shows a partial sum, and it is the same whatever page it opens on.
+describe("account panel total", () => {
+  it("holds a fixed-size placeholder until every input has arrived and the total has held still", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    state.ready = false
+    state.netValueUsd = 40
+    const { value, list } = slots()
+    const view = render(<AccountPanelData slots={list} />)
+    expect(value.querySelector("[data-account-balance-placeholder]")).not.toBeNull()
+    expect(value).not.toHaveTextContent("$")
+    // The inputs arrive, and market prices keep moving the sum: still the placeholder.
+    state.ready = true
+    state.netValueUsd = 90
+    view.rerender(<AccountPanelData slots={list} />)
+    act(() => {
+      vi.advanceTimersByTime(BALANCE_SETTLE_MS - 100)
+    })
+    state.netValueUsd = 110
+    view.rerender(<AccountPanelData slots={list} />)
+    act(() => {
+      vi.advanceTimersByTime(BALANCE_SETTLE_MS - 100)
+    })
+    expect(value).not.toHaveTextContent("$")
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    expect(value.querySelector("[data-account-balance]")).toHaveTextContent("$110.00")
+    expect(value).not.toHaveTextContent("$90.00")
+  })
+
+  it.each([false, true])("draws the same total and rows on /portfolio, /lend and /umbrella (Sandbox: %s)", (sandbox) => {
+    const shown = ["/portfolio", "/lend", "/umbrella"].map((pathname) => {
+      state.pathname = pathname
+      state.sandbox = sandbox
+      const { value, activity, list } = slots()
+      renderSettled(list)
+      const result = { value: value.textContent, activity: activity.innerHTML, props: { ...state.activityProps } }
+      cleanup()
+      document.body.innerHTML = ""
+      vi.useRealTimers()
+      return result
+    })
+    expect(shown[1]).toEqual(shown[0])
+    expect(shown[2]).toEqual(shown[0])
+    expect(shown[0]?.value).toContain("$110.00")
   })
 })

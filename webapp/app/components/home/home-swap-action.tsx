@@ -345,7 +345,7 @@ export function HomeSwapAction() {
         receiptChainId: SWAP_CHAIN_ID,
         metrics: swapSuccessMetrics(previewUi.metrics, transaction, t),
         primaryCtaLabel: t("View wallet"),
-        primaryCtaHref: "/dashboard?tab=wallet",
+        primaryCtaHref: "/portfolio?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
         receiptContext: {
           verb: t("Sold"),
@@ -402,10 +402,10 @@ export function HomeSwapAction() {
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
-  const statusLine = accessLabel
-    ? null
-    : networkGuard.isWrongNetwork
-      ? t(STATUS_LINES.wrongNetwork)
+  // A wallet on another chain has none: "Switch to {chain}" already says it (C29).
+  const statusLine =
+    accessLabel || networkGuard.isWrongNetwork
+      ? null
       : swap?.swapsAvailable === false
         ? t(STATUS_LINES.noSwaps)
         : quoteState === "error"
@@ -684,7 +684,7 @@ function HomeSwapAssetField({
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
           <span className="sr-only">{`${label} asset: `}</span>
           {/* Fixed-geometry pill: a size-7 token icon fits inside the stable box so
-              it never resizes between "Select token" and a picked asset. Mirrors the
+              it never resizes between "Select asset" and a picked asset. Mirrors the
               shared ActionAmountCard pill (ASSET_PILL_CLASS) so the box is identical
               across the homepage, action pages, and detail pages. */}
           <span className="inline-flex min-w-0 items-center gap-2">
@@ -694,7 +694,8 @@ function HomeSwapAssetField({
                 <span className="truncate">{asset.symbol}</span>
               </>
             ) : (
-              <span>{t("Select token")}</span>
+              // The empty pill reads as /swap's does ("Select asset"); the button under it keeps "Select token".
+              <span>{t("Select asset")}</span>
             )}
           </span>
           <span aria-hidden className="shrink-0 text-muted-foreground">
@@ -702,8 +703,8 @@ function HomeSwapAssetField({
           </span>
         </button>
       </div>
-      <div className="mt-1 flex items-center justify-between gap-3 text-[14px] leading-5">
-        <span className="min-w-0 truncate text-foreground/60">{fiatLabel}</span>
+      <div className="mt-1 flex items-center justify-between gap-3 text-[13px] leading-5">
+        <span className="min-w-0 truncate text-muted-foreground">{fiatLabel}</span>
         {balanceLabel ? (
           <button
             type="button"

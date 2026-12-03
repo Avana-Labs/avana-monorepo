@@ -7,6 +7,8 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { aggregateLendHeroFromMarkets } from "@/app/lib/lend-system/lend-hero-aggregates"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 
 // Every figure is over the rows of the table below (all its sections); the averages weigh each market by its
 // Total Deposits.
@@ -26,8 +28,8 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
     <section className="mb-4">
       <div className="flex w-full items-start justify-between gap-4 pb-4">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[13px] text-muted-foreground">{t("Total Deposits")}</p>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-data text-[17px] font-medium leading-none tracking-normal tabular-nums text-foreground md:text-[18px]">
+          <p className={STAT_LABEL_CLASS}>{t("Total Deposits")}</p>
+          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
             {showDollarAmounts ? fc.compact(metrics.totalTvl) : "••••••••"}
             <NetworkBadge />
           </p>
@@ -36,11 +38,11 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
         <div className="hidden md:ml-auto md:flex md:gap-8 md:text-right">
           {LEND_METRICS.map((metric) => (
             <div key={metric.key} className="min-w-0 space-y-1.5">
-              <p className="flex items-center justify-end gap-1.5 text-[13px] text-muted-foreground">
+              <p className={cn("flex items-center justify-end gap-1.5", STAT_LABEL_CLASS)}>
                 <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                 {t(metric.label)}
               </p>
-              <p className="font-data text-[17px] md:text-[18px] font-medium leading-none tracking-normal tabular-nums text-foreground">
+              <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
                 {showDollarAmounts
                   ? metric.key === "averageApy"
                     ? `${metrics.weightedApy.toFixed(2)}%`

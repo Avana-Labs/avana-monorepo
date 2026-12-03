@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { cn } from "@/lib/utils"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 export type DetailFaqItem = {
   question: string
@@ -21,7 +22,7 @@ export function DetailFaqSection({ title, items, className, id }: DetailFaqSecti
 
   return (
     <section id={id} className={cn("min-w-0 space-y-2.5", className)}>
-      <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+      <h2 className={SECTION_TITLE_CLASS}>
         {title}
       </h2>
 

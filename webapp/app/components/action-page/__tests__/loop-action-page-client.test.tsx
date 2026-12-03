@@ -176,13 +176,12 @@ describe("Loop action page", () => {
     )
   })
 
-  it("says the LP is missing in the status line, and on the testnet the button gets test funds", () => {
+  it("has no line repeating the missing LP, and on the testnet the button gets test funds", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
 
-    // Empty-states spec (2 Dec 2026): one status line, and the main button is the next step. Status lines are two
-    // words, three at most (3 Dec 2026), so the line drops the pair.
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
+    // Empty-states spec: the main button is the next step, with no "No LP yet" line over it (C29).
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get test funds")
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
     // Nothing under the action card.
@@ -198,10 +197,42 @@ describe("Loop action page", () => {
       state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 5_000_000n } } } },
     }
     try {
-      render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
-      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^LP not pledged$/)
+      render(
+        <LoopActionPageClient
+          kind="loop"
+          embedded
+          sidebar
+          initialMarketId={market.id}
+          closeHref={`/loop/markets/${market.id}`}
+        />,
+      )
+      // D5: the line names the unpledged LP's value, and the pledge comes back to the Loop market page to open the loop.
+      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Unpledged LP · \$5\.00$/)
       const cta = screen.getByRole("link", { name: "Pledge LP" })
-      expect(cta).toHaveAttribute("href", expect.stringContaining(`market=${band.slug}`))
+      const href = new URL(cta.getAttribute("href") ?? "", "https://avana.test")
+      expect(href.pathname).toBe("/actions/borrow/supply")
+      expect(href.searchParams.get("market")).toBe(band.slug)
+      expect(href.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
+    } finally {
+      state.borrowSession = null
+    }
+  })
+
+  // D5: on the full Loop page the pledge returns to this Loop, which keeps its own close target.
+  it("brings the full page's pledge back to the Loop action for the market", () => {
+    const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
+    state.session = { ...sessionWith([]), markets: [{ ...market, bands: [band] }] }
+    state.borrowSession = {
+      state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 2_500_000_000n } } } },
+    }
+    try {
+      render(<LoopActionPageClient kind="loop" initialMarketId={market.id} closeHref={`/loop/markets/${market.id}`} />)
+      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Unpledged LP · \$2,500$/)
+      const href = new URL(screen.getByRole("link", { name: "Pledge LP" }).getAttribute("href") ?? "", "https://avana.test")
+      const back = new URL(href.searchParams.get("return") ?? "", "https://avana.test")
+      expect(back.pathname).toBe("/actions/loop/loop")
+      expect(back.searchParams.get("market")).toBe(market.id)
+      expect(back.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
     } finally {
       state.borrowSession = null
     }
@@ -219,7 +250,7 @@ describe("Loop action page", () => {
       expect(picker.getByText("GHO · Position · $10,000")).toBeInTheDocument()
       fireEvent.click(picker.getByText("USDC / USDT"))
 
-      expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
+      expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.5x")
       expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
       expect(state.previewTransaction).not.toHaveBeenCalled()
     })
@@ -233,7 +264,7 @@ describe("Loop action page", () => {
       expect(shown("$10,000.00")).toHaveLength(1)
       expect(shown("10,000")).toHaveLength(0)
       expect(screen.queryByText(/^Position/)).toBeNull()
-      expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
+      expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.5x")
     })
   })
 })

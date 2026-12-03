@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   subscribed: [] as Array<{ name: string; args: unknown }>,
   readOnce: [] as string[],
   sessions: null as unknown,
+  spanDays: null as number | null,
 }))
 
 const SNAPSHOT_ROWS = [
@@ -41,7 +42,24 @@ const LOOP_ROWS = [
   },
 ]
 
-const rowsFor = (name: string) => (name === "loop:markets" ? LOOP_ROWS : name === "markets:listMarketSnapshots" ? SNAPSHOT_ROWS : [])
+/** A market's daily TVL series (`markets.getPoolHeroSeries`) whose stored days start `days` before today. */
+const daySeries = (days: number) => ({
+  id: "x",
+  label: "tvl",
+  points: Array.from({ length: days + 1 }, (_, index) => ({
+    t: new Date(Date.UTC(2026, 11, 3) - (days - index) * 86_400_000).toISOString().slice(0, 10),
+    v: 1,
+  })),
+})
+
+const rowsFor = (name: string) =>
+  name === "loop:markets"
+    ? LOOP_ROWS
+    : name === "markets:listMarketSnapshots"
+      ? SNAPSHOT_ROWS
+      : name === "markets:getPoolHeroSeries" && state.spanDays !== null
+        ? daySeries(state.spanDays)
+        : []
 
 vi.mock("convex/react", () => ({
   useQuery: (ref: unknown, args: unknown) => {
@@ -78,7 +96,14 @@ vi.mock("../use-umbrella-markets", () => ({
 import { useHotMarkets } from "../use-hot-markets"
 
 beforeEach(() => {
-  Object.assign(state, { pathname: "/lend", mode: "ethereum-sepolia", subscribed: [], readOnce: [], sessions: null })
+  Object.assign(state, {
+    pathname: "/lend",
+    mode: "ethereum-sepolia",
+    subscribed: [],
+    readOnce: [],
+    sessions: null,
+    spanDays: null,
+  })
 })
 afterEach(() => cleanup())
 
@@ -106,6 +131,39 @@ describe("useHotMarkets on a chain", () => {
     // P17: every row has its icon and a trend line, a level one where no history is stored.
     expect(markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
     expect(markets.find((entry) => entry.product === "loop")?.iconSymbols).toEqual(["WETH", "USDC"])
+    // P34b: four rows; a pool's and a Loop's caption is its deposits, so they carry no price.
+    expect(markets).toHaveLength(4)
+    expect(markets.find((entry) => entry.product === "borrow")?.priceUsd).toBeUndefined()
+    expect(markets.find((entry) => entry.product === "loop")?.tvlUsd).toBe(3e6)
+  })
+
+  // M34: until a market has 14 days of history, its Loop or Borrow row shows a preview built from configured rates.
+  it("shows a young Loop and Borrow market's preview line and APY, listed by the APY shown", async () => {
+    state.spanDays = 3
+    const { result } = renderHook(() => useHotMarkets())
+    await act(async () => {})
+    await act(async () => {})
+    expect(state.readOnce).toContain("markets:getPoolHeroSeries")
+    const markets = result.current.markets
+    const loop = markets.find((entry) => entry.product === "loop")
+    const borrow = markets.find((entry) => entry.product === "borrow")
+    expect(loop?.preview).toBe(true)
+    expect(borrow?.preview).toBe(true)
+    // WETH/USDC's configured fee APR (the Sandbox pool table), not the pool's 14.2% of the last 24 h.
+    expect(borrow?.apyPct).toBeCloseTo(29.6, 9)
+    expect(borrow?.series?.at(-1)).toBeCloseTo(29.6, 9)
+    expect(markets.find((entry) => entry.product === "lend")?.preview).toBeUndefined()
+    const apys = markets.map((entry) => entry.apyPct)
+    expect([...apys].sort((a, b) => b - a)).toEqual(apys)
+  })
+
+  it("keeps real data for a market with 14 days of history", async () => {
+    state.spanDays = 14
+    const { result } = renderHook(() => useHotMarkets())
+    await act(async () => {})
+    await act(async () => {})
+    expect(result.current.markets.some((entry) => entry.preview)).toBe(false)
+    expect(result.current.markets.find((entry) => entry.product === "borrow")?.apyPct).toBe(14.2)
   })
 
   it("shares the Loop page's own Loop subscription", async () => {
@@ -141,6 +199,10 @@ describe("useHotMarkets in Sandbox", () => {
     expect(state.subscribed).toEqual([])
     expect([...new Set(state.readOnce)]).toEqual(["markets:getLendSparklines"])
     expect(result.current.markets.map((entry) => entry.id)).toEqual(["p1", "gho", "usdc"])
+    // P34b: the Lend row's caption reads the session's asset price, as the Lend page does.
+    expect(result.current.markets.find((entry) => entry.id === "usdc")?.priceUsd).toBe(1)
     expect(result.current.markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
+    // M34: the Sandbox keeps exactly what it drew; no row reads as a preview.
+    expect(result.current.markets.some((entry) => entry.preview)).toBe(false)
   })
 })

@@ -47,6 +47,17 @@ export function useAccountPanelSlotRef(kind: AccountPanelSlotKind) {
   )
 }
 
+const hasSlots = () => slots.length > 0
+const noSlots = () => false
+
+/**
+ * Whether an account panel is open (its slots are mounted). The session providers then widen their route's scope to
+ * Portfolio's, so the panel's total and Activity read the same sessions on every page (AN-11).
+ */
+export function useAccountPanelOpen(): boolean {
+  return useSyncExternalStore(subscribe, hasSlots, noSlots)
+}
+
 /** The slots open right now (read by the page tree's host). */
 export function useAccountPanelSlots(): AccountPanelSlot[] {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)

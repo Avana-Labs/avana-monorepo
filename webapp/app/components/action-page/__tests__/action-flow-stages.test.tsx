@@ -68,8 +68,8 @@ describe("action stage flow UI", () => {
       />,
     )
 
-    // The market APY rows sit under the summary's Show more.
-    await user.click(screen.getByTestId("action-summary-more-toggle"))
+    // The two market APY rows show flat: two extra lines do not earn "Show more" (A14).
+    expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
     await user.click(screen.getByRole("button", { name: "More information about Collateral APY" }))
     expect(screen.getByRole("tooltip")).toHaveTextContent("Annualized yield earned by the collateral asset")
     await user.click(screen.getByRole("button", { name: "More information about Borrow APY" }))

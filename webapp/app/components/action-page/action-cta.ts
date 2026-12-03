@@ -15,12 +15,13 @@ import { cn } from "@/lib/utils"
  * Secondary        : outlined surface button, matched height/radius.
  *
  * Sizes:
- *   "default" (h-14) — the final confirm/submit button inside an action flow.
- *   "compact" (h-12) — slimmer, for sticky detail-page action bars.
+ *   "default" (h-12, A15) — the final confirm/submit button inside an action flow.
+ *   "compact" (h-12) — the same 48px button, for sticky detail-page action bars.
  */
 type CtaSize = "default" | "compact"
 
-const SIZE_TO_BUTTON = { default: "cta", compact: "compact" } as const
+// A15: both are the 48px CTA (h-12, a 16px medium label, 20px corners).
+const SIZE_TO_BUTTON = { default: "compact", compact: "compact" } as const
 
 export function primaryCtaClass(
   opts: { disabled?: boolean; pending?: boolean; size?: CtaSize; className?: string } = {},

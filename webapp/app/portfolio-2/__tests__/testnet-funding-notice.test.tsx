@@ -9,7 +9,7 @@ vi.mock("@/app/lib/lend-system/use-chain-lend-positions", () => ({ requestLendPo
 vi.mock("@/app/lib/swap-system/use-convex-wallet-balances", () => ({ refreshWalletBalances: vi.fn() }))
 vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => "ethereum-sepolia" }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => ({ wallet: WALLET }) }))
-const route = vi.hoisted(() => ({ pathname: "/portfolio-2" }))
+const route = vi.hoisted(() => ({ pathname: "/portfolio" }))
 vi.mock("next/navigation", () => ({ usePathname: () => route.pathname }))
 
 const WALLET = "0xabc0000000000000000000000000000000000001"
@@ -24,7 +24,7 @@ function startPendingGrant() {
 beforeEach(() => {
   resetTestnetFundingForTests()
   localStorage.clear()
-  route.pathname = "/portfolio-2"
+  route.pathname = "/portfolio"
 })
 afterEach(() => {
   cleanup()
@@ -70,7 +70,7 @@ describe("testnet funding toast on the onboarding page", () => {
     expect(screen.queryByTestId("testnet-funding-toast")).toBeNull()
     onboarding.unmount()
 
-    route.pathname = "/dashboard"
+    route.pathname = "/portfolio"
     render(<TestnetFundingToast />)
     expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Sending test funds to your wallet…")
   })

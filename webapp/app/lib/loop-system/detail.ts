@@ -258,7 +258,7 @@ export function loopFeeModeLabel(
 
 const pct = (fraction: number) => (Number.isFinite(fraction) ? `${(fraction * 100).toFixed(2)}%` : "—")
 
-/** Key Statistics, from the market row; labels through `t()`. */
+/** The Loop group of Key Statistics: the market's size and fee APRs, from the market row; labels through `t()`. */
 export function buildLoopQuickStats(
   detail: LoopMarketDetail,
   t: Translate,
@@ -266,7 +266,8 @@ export function buildLoopQuickStats(
 ): QuickStat[] {
   const { market } = detail
   return [
-    { id: "tvl", label: t("Loop TVL"), value: formatUsd(market.tvlUsd) },
+    // The Lend pages' name for the same figure (their hero and table): the value deposited in this market (L10).
+    { id: "tvl", label: t("Total Deposits"), value: formatUsd(market.tvlUsd) },
     // "Fee APR": the one name of the LP fee APR on Borrow, Lend and Loop pages; the window is in the label. The 24 h
     // figure is the one the Loop table and Net APY quote.
     { id: "swapFeeApr", label: t("Fee APR (24h)"), value: pct(market.swapFeeApr) },
@@ -280,14 +281,16 @@ export function buildLoopQuickStats(
   ]
 }
 
-/** Market Rates: borrow cost, leverage and the pool's fee type. */
+/**
+ * Market Rates: LTV, leverage, Net APY and the pool's fee type. The borrow cost is the debt asset group's Borrow APY,
+ * so it is not repeated here (L10).
+ */
 export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): QuickStat[] {
   const { market } = detail
   return [
-    { id: "borrowApy", label: t("Borrow APY"), value: pct(market.debt.borrowApy) },
     { id: "maxLtv", label: t("Max LTV"), value: pct(market.collateralFactor) },
-    // The leverage the Net APY beside it is quoted at (the table's Leverage); the slider still reaches the max.
-    { id: "maxLeverage", label: t("Leverage"), value: `${(market.targetLeverage ?? market.maxLeverage).toFixed(2)}x` },
+    // The highest leverage the market allows, the slider's end (L10).
+    { id: "maxLeverage", label: t("Max leverage"), value: `${market.maxLeverage.toFixed(2)}x` },
     { id: "netApyAtMax", label: t("Net APY"), value: pct(market.netApyAtMax) },
     {
       id: "feeType",
@@ -295,4 +298,28 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
       value: loopFeeModeLabel(market.feeMode, t, detail.feeConfig),
     },
   ]
+}
+
+/** Pool stats the Loop page leaves out of its Collateral pool group: the price (Oracle Configuration shows it) and the
+ * LTV and risk figures (Max LTV is a top-row figure). */
+const LOOP_POOL_GROUP_HIDDEN = new Set(["price", "oraclePrice", "maxLtv", "collateralFactor", "riskPremium"])
+
+/**
+ * The Loop page's Key Statistics (L10): four top-row figures (Net APY, Max leverage, Max LTV, Total Deposits), then the
+ * card's groups: the fees, the collateral pool's own figures and the debt asset's.
+ */
+export function buildLoopKeyStatistics(
+  detail: LoopMarketDetail,
+  t: Translate,
+  formatUsd: (usd: number) => string,
+): { hero: QuickStat[]; fees: QuickStat[]; pool: QuickStat[]; debt: QuickStat[] } {
+  const all = [...buildLoopMarketRates(detail, t), ...buildLoopQuickStats(detail, t, formatUsd)]
+  const pick = (ids: readonly string[]) =>
+    ids.flatMap((id) => all.filter((stat) => stat.id === id))
+  return {
+    hero: pick(["netApyAtMax", "maxLeverage", "maxLtv", "tvl"]),
+    fees: pick(["swapFeeApr", "swapFeeApr30d", "feeType", "donations24h"]),
+    pool: buildLoopPoolStats(detail.pool?.quickStats ?? []).filter((stat) => !LOOP_POOL_GROUP_HIDDEN.has(stat.id)),
+    debt: buildLoopDebtStats(detail, t, formatUsd),
+  }
 }

@@ -19,6 +19,11 @@ export type HotMarketCandidate = {
   /** Current APY (fee APR for a Borrow pool, reward APR for Umbrella), percent. */
   apyPct: number
   tvlUsd: number
+  /**
+   * The token's price in USD (Lend, Umbrella), as the market pages read it: the session's asset price, else the app's
+   * canonical price. Pools and Loops have none: their caption is their deposits (`hotMarketCaption`).
+   */
+  priceUsd?: number
   /** False for a market that is paused, frozen or not yet live. */
   active: boolean
   /** True when a token of the market trades off its peg. */
@@ -28,6 +33,8 @@ export type HotMarketCandidate = {
   /** The token (Lend, Umbrella) or pair (Borrow pool, Loop) the row's icon shows, as the market lists show it. */
   iconSymbols?: readonly string[]
   href: string
+  /** Preview (M34): the trend and APY are the market's preview (`lib/preview-series`), not its history yet. */
+  preview?: boolean
 }
 
 export type HotMarket = HotMarketCandidate & {
@@ -50,7 +57,8 @@ export function compactPairLabel(label: string): string {
 
 /** Markets below this TVL are too thin for their APY to mean much. */
 export const HOT_MARKET_MIN_TVL_USD = 50_000
-export const HOT_MARKET_LIMIT = 6
+/** Rows on Portfolio's rail (P34b): four, one per kind when every kind has a market. */
+export const HOT_MARKET_LIMIT = 4
 
 const byApy = (left: HotMarketCandidate, right: HotMarketCandidate) =>
   right.apyPct - left.apyPct || right.tvlUsd - left.tvlUsd
@@ -144,4 +152,47 @@ export function hasDepeggedToken(
 export function umbrellaStakeUsd(staked: bigint, decimals: number, priceUsd8: bigint): number {
   if (staked <= 0n || priceUsd8 <= 0n) return 0
   return (Number(staked) / 10 ** decimals) * (Number(priceUsd8) / 1e8)
+}
+
+/** The muted line under a row's name (P34b): the token's price, or the market's deposits where a price means nothing. */
+export type HotMarketCaption = { kind: "price" | "deposits"; usd: number }
+
+/**
+ * A Lend market or an Umbrella stake shows its token's price; a Borrow pool or a Loop (a pair, no one price) and a
+ * token without a price show their deposits (TVL). None when neither is known.
+ */
+export function hotMarketCaption(
+  market: Pick<HotMarketCandidate, "product" | "priceUsd" | "tvlUsd">,
+): HotMarketCaption | null {
+  const tokenMarket = market.product === "lend" || market.product === "umbrella"
+  if (tokenMarket && market.priceUsd !== undefined && Number.isFinite(market.priceUsd) && market.priceUsd > 0) {
+    return { kind: "price", usd: market.priceUsd }
+  }
+  if (Number.isFinite(market.tvlUsd) && market.tvlUsd > 0) return { kind: "deposits", usd: market.tvlUsd }
+  return null
+}
+
+/** One point of a sparkline under the pointer: its index, value and place in the `width` × `height` box. */
+export type SparklinePoint = { index: number; value: number; x: number; y: number }
+
+/**
+ * The series point nearest `ratio` (0 at the left edge, 1 at the right) of a sparkline drawn by `sparklinePath` in the
+ * same box, so the hover dot sits on the line. Null under two points.
+ */
+export function sparklinePointAt(
+  series: readonly number[] | undefined,
+  ratio: number,
+  width: number,
+  height: number,
+  pad = 2,
+): SparklinePoint | null {
+  const points = (series ?? []).filter(Number.isFinite)
+  if (points.length < 2) return null
+  const clamped = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 1))
+  const index = Math.round(clamped * (points.length - 1))
+  const value = points[index] ?? points[points.length - 1] ?? 0
+  const min = Math.min(...points)
+  const max = Math.max(...points)
+  const y = max === min ? height / 2 : pad + (1 - (value - min) / (max - min)) * (height - pad * 2)
+  return { index, value, x: (index * width) / (points.length - 1), y }
 }

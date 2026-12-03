@@ -9,7 +9,7 @@ const axeSource = readFileSync(lighthouseRequire.resolve("axe-core/axe.min.js"),
 type AxeViolation = { id: string; impact: string | null; nodes: { target: string[]; failureSummary?: string }[] }
 type AxeRunner = { run: (root: Document, options: object) => Promise<{ violations: AxeViolation[] }> }
 
-const publicRoutes = ["/borrow", "/lend", "/dashboard"]
+const publicRoutes = ["/borrow", "/lend", "/portfolio"]
 const accessibleRoutes = ["/", ...publicRoutes]
 
 async function assertPageFits(page: Page) {
@@ -121,22 +121,21 @@ for (const width of [390, 1280]) {
     }
   })
 
-  test(`fresh signed wallet can manage every dashboard tab at ${width}px`, async ({ page }) => {
+  test(`fresh signed wallet can manage every Portfolio tab at ${width}px`, async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 900 })
     await onboardLocalWallet(page)
-    if (width === 390) {
-      const summary = page.locator("[data-carousel-card]").first().locator("..").locator("..")
-      await expect(summary).toHaveAttribute("tabindex", "0")
-      await summary.focus()
-      await page.keyboard.press("ArrowRight")
-      await expect.poll(() => summary.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0)
-    }
-    for (const name of ["Lend", "Borrow", "Rewards", "Wallet"]) {
-      const tab = page.getByRole("tab", { name, exact: true })
+    // Each tab is named by its label and row count ("Earn 2"); its ?tab= id is the Portfolio's own.
+    for (const [label, id] of [
+      ["Earn", "lend"],
+      ["Borrow", "borrow"],
+      ["Loop", "loop"],
+      ["Wallet", "wallet"],
+    ] as const) {
+      const tab = page.getByRole("tab", { name: new RegExp(`^${label}\\b`) })
       await tab.click()
       await expect(tab).toHaveAttribute("aria-selected", "true")
-      await expect(page).toHaveURL(new RegExp(`tab=${name.toLowerCase()}`))
+      await expect(page).toHaveURL(new RegExp(`tab=${id}`))
       await assertPageFits(page)
     }
     expect(await accessibilityFailures(page)).toEqual([])

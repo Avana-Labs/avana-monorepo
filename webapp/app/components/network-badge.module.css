@@ -11,7 +11,8 @@
   color: #00758a;
   font-family: var(--font-sans, sans-serif);
   font-size: 0.75rem;
-  font-weight: 600;
+  /* F1: the semibold tier of the Diatype weight axis (520), not a weight outside the tiers. */
+  font-weight: 520;
   line-height: 1;
   letter-spacing: 0.04em;
   text-transform: uppercase;

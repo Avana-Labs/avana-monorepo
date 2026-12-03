@@ -6,16 +6,20 @@ import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { ActionLoadingPanel, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
+import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
+import { PendingAmountScopeContext } from "@/app/components/action-page/pending-amount"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import type { BorrowPoolRow } from "@/app/lib/data/borrow-domain"
-import { ASSET_TAB_ITEMS, DetailRailFrame, RAIL_TOP, SIDEBAR_CLASS } from "./SidebarShell"
+import { ASSET_TAB_ITEMS, DetailRailFrame, RAIL_TOP, SIDEBAR_CLASS, useDetailRailTab } from "./SidebarShell"
 
 type Props = { detail: AssetDetail; className?: string }
 
 type SidebarTab = (typeof ASSET_TAB_ITEMS)[number]["id"]
+
+const ASSET_TAB_IDS: readonly SidebarTab[] = ASSET_TAB_ITEMS.map((item) => item.id)
 
 export function AssetTokenSidebar({ detail, className }: Props) {
   return (
@@ -65,7 +69,7 @@ function TokenRail({
 }) {
   // Borrow-section asset detail: always show the normal Borrow/Repay action card.
   // Missing collateral is handled inline on the card via ActionOutcomeBanner.
-  const [tab, setTab] = React.useState<SidebarTab>("borrow")
+  const [tab, setTab] = useDetailRailTab<SidebarTab>("borrow", ASSET_TAB_IDS)
   const closeHref = `/borrow/assets/${detail.row.id}`
   const session = useBorrowSessionContextOptional()
   const sessionLoad = useMarketsLoadState(!embedActions || !!session, 0)
@@ -79,19 +83,23 @@ function TokenRail({
     return fallbackMarket ? toHomeCollateralPool(fallbackMarket) : null
   }, [detail.row.marketIds, fallbackMarket, session?.collateralPools])
 
-  React.useEffect(() => {
-    setTab("borrow")
-  }, [detail.id])
-
   if (!session && embedActions) {
+    // In the sidebar's card, as the loaded action and the loading shell draw it, so the card keeps its boxes (T3).
     return (
       <AssetRailFrame tab={tab} onTabChange={setTab} className={className}>
         {tab === "swap" ? (
           <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} />
-        ) : sessionLoad === "failed" ? (
-          <ActionSessionUnavailable />
         ) : (
-          <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
+          // Under the action the real form keys its amount by (ResponsiveDetailAction), so what is typed carries over.
+          <PendingAmountScopeContext.Provider value={`borrow:${tab}:${detail.row.id}`}>
+            <DetailSidebarActionCard>
+              {sessionLoad === "failed" ? (
+                <ActionSessionUnavailable />
+              ) : (
+                <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
+              )}
+            </DetailSidebarActionCard>
+          </PendingAmountScopeContext.Provider>
         )}
       </AssetRailFrame>
     )

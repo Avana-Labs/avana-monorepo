@@ -12,9 +12,9 @@ describe("market snapshot hydrator price source", () => {
 })
 
 describe("Loop runtime scope", () => {
-  it("opens the wallet session and the Loop markets on Loop pages, actions and the Dashboard only", async () => {
+  it("opens the wallet session and the Loop markets on Loop pages, actions and the Portfolio only", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop/loop", "/actions/loop/close", "/dashboard"]) {
+    for (const path of ["/loop", "/loop/markets/usdc-usdt", "/actions/loop/loop", "/actions/loop/close", "/portfolio"]) {
       expect(resolveProductRuntimeScope(path)).toMatchObject({
         walletSession: true,
         loopMarkets: true,
@@ -25,10 +25,11 @@ describe("Loop runtime scope", () => {
     expect(resolveProductRuntimeScope("/loopy").loopMarkets).toBe(false)
   })
 
-  it("gives the Portfolio under review the Dashboard's scope", async () => {
+  // /dashboard is the Portfolio's old address, rewritten to /portfolio: the page keeps that pathname.
+  it("gives the Portfolio's old address the Portfolio's scope", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    expect(resolveProductRuntimeScope("/portfolio-2")).toEqual(resolveProductRuntimeScope("/dashboard"))
-    expect(resolveProductRuntimeScope("/portfolio-20").walletSession).toBe(false)
+    expect(resolveProductRuntimeScope("/dashboard")).toEqual(resolveProductRuntimeScope("/portfolio"))
+    expect(resolveProductRuntimeScope("/portfolios").walletSession).toBe(false)
   })
 })
 
@@ -40,5 +41,42 @@ describe("Receipt runtime scope", () => {
       swapTransactions: true,
       loopMarkets: false,
     })
+  })
+})
+
+// AN-11: while the account panel is open, every page opens at least Portfolio's subscriptions (chain and Sandbox), so
+// the panel's total and Activity read the same sessions everywhere; a closed panel leaves the route's scope alone.
+describe("account panel scope", () => {
+  const ROUTES = ["/portfolio", "/lend", "/umbrella", "/borrow", "/loop", "/swap", "/rewards", "/", "/ask"]
+
+  it.each(["chain", "sandbox"] as const)("widens every route to Portfolio's scope while the panel is open (%s)", async (kind) => {
+    const scopes =
+      kind === "chain"
+        ? await import("../product-runtime-scope")
+        : await import("../../../../sandbox/app/lib/avana-session/product-runtime-scope")
+    const portfolio = scopes.resolveProductRuntimeScope("/portfolio") as Record<string, boolean>
+    for (const route of ROUTES) {
+      const own = scopes.resolveProductRuntimeScope(route) as Record<string, boolean>
+      const open = scopes.withAccountPanelScope(scopes.resolveProductRuntimeScope(route) as never, true) as Record<
+        string,
+        boolean
+      >
+      for (const [key, on] of Object.entries(portfolio)) if (on) expect(open[key], `${route} ${key}`).toBe(true)
+      for (const [key, on] of Object.entries(own)) if (on) expect(open[key], `${route} ${key}`).toBe(true)
+      expect(scopes.withAccountPanelScope(scopes.resolveProductRuntimeScope(route) as never, false)).toEqual(own)
+    }
+  })
+
+  it("is read by both session trees", async () => {
+    const { readFileSync } = await import("node:fs")
+    const { resolve } = await import("node:path")
+    for (const file of [
+      "../../../components/chain-session-tree.tsx",
+      "../../../../sandbox/app/lib/avana-session/convex-avana-sessions-provider.tsx",
+    ]) {
+      expect(readFileSync(resolve(__dirname, file), "utf8")).toMatch(
+        /withAccountPanelScope\(resolveProductRuntimeScope\(pathname\), useAccountPanelOpen\(\)\)/,
+      )
+    }
   })
 })
