@@ -244,11 +244,14 @@ export function RecentActivity({
   rows: seedRows,
   walletId,
   pageSize,
+  maxRows,
 }: {
   rows: PortfolioActivityRow[]
   walletId?: string | null
   /** Pages of this many rows, with the numbered pager's footer (the shown range and the pages), in place of "Show more". */
   pageSize?: number
+  /** Without a page size: only the newest this many rows, in the same compact rows, with no pager or "Show more". */
+  maxRows?: number
 }) {
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
@@ -297,12 +300,14 @@ export function RecentActivity({
 
   // Paged mode: the detail tables' pager over the feed; reaching the last page reads the next indexed page.
   const paged = pageSize !== undefined && pageSize > 0
+  // Capped mode (the header's account panel, H15): the newest few rows in the paged mode's compact rows.
+  const capped = !paged && maxRows !== undefined && maxRows > 0
   const pagination = useTablePagination(feed, paged ? pageSize : ACTIVITY_PAGE_SIZE)
   const onLastPage = pagination.page >= pagination.pageCount - 1
   React.useEffect(() => {
     if (paged && onLastPage && hasMore && !isLoadingMore && feed.length < ACTIVITY_MAX) activity.loadMore()
   }, [activity, feed.length, hasMore, isLoadingMore, onLastPage, paged])
-  const shownItems = paged ? pagination.pageItems : feed.slice(0, limit)
+  const shownItems = paged ? pagination.pageItems : capped ? feed.slice(0, maxRows) : feed.slice(0, limit)
 
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
 
@@ -339,9 +344,9 @@ export function RecentActivity({
         <div className="rounded-radius-md border border-border px-4 py-8 text-center text-[13px] text-muted-foreground">
           {t("Loading")}…
         </div>
-      ) : feed.length && paged ? (
+      ) : feed.length && (paged || capped) ? (
         // Paged (Portfolio's Activity rail, P27): v4's compact rows (the token, "Supply WBTC", its age, the amount),
-        // then the numbered pager with the shown range ("1–6 of 24").
+        // then the numbered pager with the shown range ("1–6 of 24"). Capped: the same rows, with no pager.
         <div className="min-w-0">
           <ul aria-label={t("Activity")} className="divide-y divide-border">
             {shownItems.map((item) => {
@@ -402,19 +407,21 @@ export function RecentActivity({
               )
             })}
           </ul>
-          <TablePager
-            variant="numbered"
-            page={pagination.page}
-            pageCount={pagination.pageCount}
-            onPageChange={pagination.setPage}
-            label={t("Activity pages")}
-            rangeLabel={t("{from}–{to} of {total}")
-              .replace("{from}", String(pagination.pageStart + 1))
-              .replace("{to}", String(pagination.pageStart + shownItems.length))
-              // The feed reads older pages as the last one is reached: "24+" while more can load.
-              .replace("{total}", hasMore ? `${feed.length}+` : String(feed.length))}
-            className="border-t border-border px-[18px] py-3"
-          />
+          {paged ? (
+            <TablePager
+              variant="numbered"
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              onPageChange={pagination.setPage}
+              label={t("Activity pages")}
+              rangeLabel={t("{from}–{to} of {total}")
+                .replace("{from}", String(pagination.pageStart + 1))
+                .replace("{to}", String(pagination.pageStart + shownItems.length))
+                // The feed reads older pages as the last one is reached: "24+" while more can load.
+                .replace("{total}", hasMore ? `${feed.length}+` : String(feed.length))}
+              className="border-t border-border px-[18px] py-3"
+            />
+          ) : null}
         </div>
       ) : feed.length ? (
         <div

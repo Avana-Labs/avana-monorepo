@@ -180,6 +180,32 @@ describe("RecentActivity whole-row navigation", () => {
     expect(view.queryByText(/^Supply /)).toBeNull()
   })
 
+  it("shows only the newest rows, in the same compact rows and without a pager, when capped (H15)", () => {
+    const kinds = ["supply", "withdraw", "borrow", "repay", "stake"] as const
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity
+          maxRows={3}
+          rows={kinds.map((kind, index) =>
+            makeRow({
+              id: `cap-${index}`,
+              txHash: `cap-${index}`,
+              kind,
+              at: new Date(Date.UTC(2026, 5, 19, 12, 0, 59 - index)).toISOString(),
+            }),
+          )}
+        />
+      </DisplayPreferencesProvider>,
+    )
+    const view = within(container)
+    const rows = view.getAllByTestId("activity-rail-row")
+    expect(rows.map((row) => row.textContent?.split(" ")[0])).toEqual(["Supply", "Withdraw", "Borrow"])
+    expect(view.queryByRole("navigation")).toBeNull()
+    expect(view.queryByRole("button", { name: "Next page" })).toBeNull()
+    expect(view.queryByText("Show more")).toBeNull()
+    expect(container.querySelector(".max-h-80")).toBeNull()
+  })
+
   it("infers both constituent icons for pool collateral activity", () => {
     expect(
       inferActivityTokenSymbols(
