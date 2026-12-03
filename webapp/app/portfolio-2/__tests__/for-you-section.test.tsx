@@ -83,6 +83,18 @@ describe("For you", () => {
     expect(state.markRead).toHaveBeenCalledWith(["h2", "h1"])
   })
 
+  // P11: acting on a card reads its notifications too, so it leaves For you and the bell's count.
+  it("marks a card's notifications read when its action is taken, and a filler's action reads nothing", () => {
+    state.rows = [row("a")]
+    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 5.22 }]
+    render(section())
+    const [notification, suggestion] = screen.getAllByRole("article")
+    fireEvent.click(suggestion!.querySelector("a")!)
+    expect(state.markRead).not.toHaveBeenCalled()
+    fireEvent.click(notification!.querySelector("a")!)
+    expect(state.markRead).toHaveBeenCalledWith(["a"])
+  })
+
   // P20: always three cards, each with its icon tile, one value or line and an action button, never a bare date.
   it("fills the row with a suggestion, then quests, each ending on its action", () => {
     state.rows = [row("a")]

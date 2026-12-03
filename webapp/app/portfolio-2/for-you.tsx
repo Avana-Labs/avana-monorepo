@@ -221,14 +221,15 @@ export function ForYouSection({
       <div className="relative">
         {/* Grid rows stretch every card to the tallest, so the cards and their buttons line up. */}
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {view.cards.map((card) => (
-            <li key={card.id} className="min-w-0">
-              <ForYouCardView
-                card={card}
-                onDismiss={card.notificationIds.length > 0 ? () => feed.markRead(card.notificationIds) : undefined}
-              />
-            </li>
-          ))}
+          {view.cards.map((card) => {
+            // Acting on a notification's card, or dismissing it, marks the notification read (P11).
+            const markRead = card.notificationIds.length > 0 ? () => feed.markRead(card.notificationIds) : undefined
+            return (
+              <li key={card.id} className="min-w-0">
+                <ForYouCardView card={card} onDismiss={markRead} onAct={markRead} />
+              </li>
+            )
+          })}
         </ul>
         {view.page > 0 ? <EdgeArrow side="previous" label={t("Previous")} onClick={() => setPage(view.page - 1)} /> : null}
         {view.page < view.pageCount - 1 ? (
@@ -295,7 +296,16 @@ function CardIcon({ card }: { card: ForYouCard }): ReactNode {
   )
 }
 
-function ForYouCardView({ card, onDismiss }: { card: ForYouCard; onDismiss?: () => void }) {
+function ForYouCardView({
+  card,
+  onDismiss,
+  onAct,
+}: {
+  card: ForYouCard
+  onDismiss?: () => void
+  /** The card's action was taken. */
+  onAct?: () => void
+}) {
   const { t } = useTranslation()
   const label =
     card.kind === "health"
@@ -345,7 +355,7 @@ function ForYouCardView({ card, onDismiss }: { card: ForYouCard; onDismiss?: () 
         </div>
       ) : null}
       <div className="mt-auto pt-4">
-        <Link href={card.action.href} className={PILL_BUTTON_CLASS}>
+        <Link href={card.action.href} onClick={onAct} className={PILL_BUTTON_CLASS}>
           {card.action.label}
         </Link>
       </div>
