@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { BorrowWorkspace } from "@/app/borrow/components/borrow-workspace"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
@@ -78,6 +78,9 @@ const pageData = {
 } as BorrowWorkspaceData
 
 describe("BorrowWorkspace Borrowable tab", () => {
+  // Unmount after each test: a render React still has pending must not commit after the jsdom window is gone.
+  afterEach(cleanup)
+
   it("lists a borrowable asset under the pool whose Spoke matches its spokeId", () => {
     render(
       <DisplayPreferencesProvider>
