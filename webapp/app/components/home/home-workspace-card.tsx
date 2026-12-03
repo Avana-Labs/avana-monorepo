@@ -26,7 +26,7 @@ export function HomeWorkspaceCard({
   const { t } = useTranslation()
 
   return (
-    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-20 lg:min-h-[calc(100dvh-5rem)] lg:pt-[184px]">
+    <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-5rem)] lg:pt-[128px]">
       <div className="w-full max-w-[480px] lg:max-w-[460px]" data-testid="home-workspace-card">
         <div className="flex items-center justify-between gap-2">
           <ActionWorkspaceTabs
