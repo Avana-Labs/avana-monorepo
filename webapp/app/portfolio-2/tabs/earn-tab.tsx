@@ -1,0 +1,163 @@
+"use client"
+
+import { useMemo } from "react"
+import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
+import { TokenIcon } from "@/app/components/token-icon"
+import { AccountPositionsLoading } from "@/app/dashboard/_rewards-components/account-sections-shared"
+import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
+import { useDashboardLendLive } from "@/app/dashboard/use-dashboard-lend-live"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { formatTokenQuantity } from "@/app/lib/currency/format"
+import { useCurrency } from "@/app/lib/currency/use-currency"
+import type { PortfolioLendTabData } from "@/app/lib/data/providers/portfolio/types"
+import { formatApy } from "@/app/lib/format"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-lend-positions"
+import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { ListHeading, ListRow, ListSurface, RowLinkAction, TabStat } from "../list-primitives"
+import { yearlyEarningsUsd } from "../for-you-model"
+import type { DepositableToken } from "../use-depositable-tokens"
+
+const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
+const MASK = "••••"
+const RETURN_HREF = "/portfolio-2?tab=lend"
+
+/** The Lend data the current Portfolio shows, valued at live prices (the table sums to the headline). */
+export function usePortfolioLendData() {
+  const { walletId } = useAvanaIdentity()
+  const lendSession = useLendSessionContext()
+  const priceFor = useCanonicalPriceFor()
+  const live = useDashboardLendLive(walletId, lendSession)
+  const data = useMemo<PortfolioLendTabData>(() => {
+    const base = live ?? EMPTY_LEND_TAB
+    return {
+      ...base,
+      investments: base.investments.map((inv) => {
+        const price = priceFor(inv.symbol)
+        return price !== undefined ? { ...inv, suppliedUsd: inv.balance * price } : inv
+      }),
+    }
+  }, [live, priceFor])
+  return { data, loaded: Boolean(live), lendSession, walletId }
+}
+
+/** Earn: four figures, the wallet's deposits, then what it can deposit from its wallet. */
+export function EarnTab({
+  lend,
+  depositable,
+}: {
+  lend: ReturnType<typeof usePortfolioLendData>
+  depositable: readonly DepositableToken[]
+}) {
+  const { t } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { exact, summary } = useCurrency()
+  const { data, loaded, lendSession, walletId } = lend
+  const metrics = buildLendBalanceMetrics(data)
+  const undeployed = useNetworkModeUndeployed()
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+
+  if (walletId && (!lendSession.positionsLoaded || !loaded) && !undeployed)
+    return <AccountPositionsLoading onRetry={requestLendPositionsRefresh} />
+
+  const deposits = [...data.investments]
+    .filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0)
+    .sort((left, right) => right.suppliedUsd - left.suppliedUsd)
+
+  return (
+    <div className="space-y-8">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0">
+        <TabStat label={t("Total supplied")} value={m(summary(metrics.totalSuppliedUsd))} />
+        <TabStat label={t("Net APY")} value={formatApy(metrics.netApyPct)} tone="positive" />
+        <TabStat
+          label={t("Interest earned")}
+          value={metrics.interestKnown === false ? "—" : m(exact(metrics.interestEarnedUsd))}
+        />
+        <TabStat label={t("Next 30 days")} value={m(`+${summary(metrics.projectedEarnings30dUsd)}`)} tone="positive" />
+      </div>
+
+      <section>
+        <ListHeading
+          title={t("My deposits")}
+          note={t("{count} assets · Lend Spoke").replace("{count}", String(deposits.length))}
+        />
+        {deposits.length === 0 ? (
+          <EmptyList text={t("No deposits yet. Deposit an asset to start earning.")} />
+        ) : (
+          <ListSurface>
+            {deposits.map((inv) => {
+              const marketId = inv.marketId ?? inv.symbol.toLowerCase()
+              const earned = inv.interestKnown === false ? null : (inv.interestUsd ?? inv.earnedUsd)
+              return (
+                <ListRow
+                  key={inv.id}
+                  icon={<TokenIcon symbol={inv.symbol} size="md" />}
+                  title={inv.symbol}
+                  subtitle={
+                    showDollarAmounts
+                      ? `${formatTokenQuantity(inv.balance, inv.symbol)}${earned != null ? ` · ${t("earned")} ${exact(earned)}` : ""}`
+                      : MASK
+                  }
+                  figure={m(exact(inv.suppliedUsd))}
+                  caption={`${formatApy(inv.apyPct)} APY`}
+                  action={
+                    <RowLinkAction
+                      href={actionPagePath("lend", "withdraw", { market: marketId, return: RETURN_HREF })}
+                      label={t("Withdraw")}
+                    />
+                  }
+                />
+              )
+            })}
+          </ListSurface>
+        )}
+      </section>
+
+      <section>
+        <ListHeading title={t("Available to deposit")} note={t("From your wallet")} />
+        {depositable.length === 0 ? (
+          <EmptyList text={t("No wallet tokens can be deposited right now.")} />
+        ) : (
+          <ListSurface>
+            {depositable.map((token) => (
+              <ListRow
+                key={token.marketId}
+                icon={<TokenIcon symbol={token.symbol} size="md" />}
+                title={token.symbol}
+                subtitle={m(
+                  t("{amount} in wallet").replace(
+                    "{amount}",
+                    formatTokenQuantity(token.balance, "").trim(),
+                  ),
+                )}
+                figure={<span className="text-success">{formatApy(token.apyPct)} APY</span>}
+                caption={m(
+                  t("≈ {amount} a year").replace(
+                    "{amount}",
+                    summary(yearlyEarningsUsd(token.valueUsd, token.apyPct)),
+                  ),
+                )}
+                action={
+                  <RowLinkAction
+                    href={actionPagePath("lend", "deposit", { market: token.marketId, return: RETURN_HREF })}
+                    label={t("Deposit")}
+                  />
+                }
+              />
+            ))}
+          </ListSurface>
+        )}
+      </section>
+    </div>
+  )
+}
+
+export function EmptyList({ text }: { text: string }) {
+  return (
+    <div className="rounded-radius-md border border-dashed border-border px-6 py-8 text-center text-[13px] text-muted-foreground">
+      {text}
+    </div>
+  )
+}
