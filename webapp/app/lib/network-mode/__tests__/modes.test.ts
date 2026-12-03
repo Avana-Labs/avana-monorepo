@@ -12,20 +12,24 @@ afterEach(() => {
 })
 
 describe("network modes", () => {
-  it("lists Anvil, Sandbox, Ethereum Sepolia and Base Sepolia in a developer build", () => {
+  it("lists Anvil, Sandbox and Ethereum Sepolia in a developer build", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
-    expect(availableNetworkModes().map((mode) => mode.label)).toEqual([
-      "Anvil",
-      "Sandbox",
-      "Ethereum Sepolia",
-      "Base Sepolia",
-    ])
+    expect(availableNetworkModes().map((mode) => mode.label)).toEqual(["Anvil", "Sandbox", "Ethereum Sepolia"])
   })
 
-  it("lists Ethereum Sepolia, Base Sepolia and Sandbox in a hosted build, without Anvil", () => {
+  it("lists Ethereum Sepolia and Sandbox in a hosted build, without Anvil", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
-    expect(availableNetworkModes().map((mode) => mode.id)).toEqual(["ethereum-sepolia", "base-sepolia", "sandbox"])
+    expect(availableNetworkModes().map((mode) => mode.id)).toEqual(["ethereum-sepolia", "sandbox"])
     expect(parseNetworkMode("anvil")).toBeNull()
+  })
+
+  // Josue, 2 Dec 2026: the testnet is Sandbox plus Ethereum Sepolia; the Base Sepolia mode stays defined, unlisted.
+  it("no longer lists Base Sepolia, so a saved Base Sepolia mode is not used", () => {
+    for (const hosted of ["", "1"]) {
+      vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", hosted)
+      expect(availableNetworkModes().map((mode) => mode.id)).not.toContain("base-sepolia")
+      expect(parseNetworkMode("base-sepolia")).toBeNull()
+    }
   })
 
   it("opens on Sandbox: new visitors land there (Josue, 2 Dec 2026)", () => {
@@ -55,12 +59,12 @@ describe("network modes", () => {
 
   it("keeps a switch on pages every mode has, and opens the product list from a market of one deployment", () => {
     expect(networkSwitchDestination("/borrow", "sandbox")).toBe("/borrow")
-    expect(networkSwitchDestination("/dashboard", "base-sepolia")).toBe("/dashboard")
+    expect(networkSwitchDestination("/dashboard", "ethereum-sepolia")).toBe("/dashboard")
     expect(networkSwitchDestination("/umbrella", "ethereum-sepolia")).toBe("/umbrella")
     expect(networkSwitchDestination("/borrow/pool/raydium-sol-usdc", "ethereum-sepolia")).toBe("/borrow")
     expect(networkSwitchDestination("/lend/markets/usdc", "sandbox")).toBe("/lend")
     expect(networkSwitchDestination("/actions/borrow/supply", "sandbox")).toBe("/borrow")
-    expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "base-sepolia")).toBe("/loop")
+    expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "sandbox")).toBe("/loop")
     expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/dashboard")
   })
 })

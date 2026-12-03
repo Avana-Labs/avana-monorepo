@@ -76,7 +76,7 @@ const nextConfig = {
   // Inlined for server, edge and client: Sentry reports only from a Vercel deployment.
   env: {
     NEXT_PUBLIC_AVANA_SENTRY_DEPLOYED: sentryDeploymentFlag(process.env),
-    // Hosted (Vercel) builds list Ethereum Sepolia, Base Sepolia and Sandbox; developer builds add Anvil.
+    // Hosted (Vercel) builds list Ethereum Sepolia and Sandbox; developer builds add Anvil.
     NEXT_PUBLIC_AVANA_HOSTED_BUILD: process.env.VERCEL ? "1" : "",
     NEXT_PUBLIC_AVANA_APP_VERSION: appVersion,
     NEXT_PUBLIC_AVANA_COMMIT: buildCommit(),
