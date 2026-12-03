@@ -6,7 +6,6 @@ import { chainIds, chainKey } from "@/app/lib/chains"
 import { chainRpcUrl } from "@/app/lib/web3/target-chain"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { SWAP_NETWORK_FEE_USD } from "@sandbox/app/lib/sandbox-engine/sandbox/swapQuoteEngine"
 import { formatActionNetworkFee } from "./formatters"
 
 /**
@@ -68,9 +67,43 @@ export function networkCostUsd(gasUnits: number, gasPriceWei: bigint, ethUsd: nu
   return (gasUnits * Number(gasPriceWei) * ethUsd) / 1e18
 }
 
-/** Sandbox's network cost of an action: the swap engine's quoted cost, scaled by the action's gas. */
-export function sandboxNetworkCostUsd(action: NetworkCostAction): number {
-  return (SWAP_NETWORK_FEE_USD * ACTION_GAS_UNITS[action]) / ACTION_GAS_UNITS.swap
+/** Sandbox's network cost of an action: the swap engine's quoted cost (`swapFeeUsd`), scaled by the action's gas. */
+export function sandboxNetworkCostUsd(action: NetworkCostAction, swapFeeUsd: number): number {
+  return (swapFeeUsd * ACTION_GAS_UNITS[action]) / ACTION_GAS_UNITS.swap
+}
+
+/**
+ * The Sandbox swap engine's quoted network cost, loaded with `import()` only on Sandbox pages: a static import would
+ * ship the engine to every chain page (tests/unit/sandbox-bundle-boundary.test.ts). Kept once loaded.
+ */
+let sandboxSwapFeeUsd: number | null = null
+let sandboxSwapFeeLoad: Promise<number> | null = null
+
+export function loadSandboxSwapFeeUsd(): Promise<number> {
+  sandboxSwapFeeLoad ??= import("@sandbox/app/lib/sandbox-engine/sandbox/swapQuoteEngine").then((engine) => {
+    sandboxSwapFeeUsd = engine.SWAP_NETWORK_FEE_USD
+    return sandboxSwapFeeUsd
+  })
+  return sandboxSwapFeeLoad
+}
+
+/** The Sandbox swap fee once loaded; null until then (the row shows "—" for that moment). */
+function useSandboxSwapFeeUsd(enabled: boolean): number | null {
+  const [fee, setFee] = useState<number | null>(sandboxSwapFeeUsd)
+  useEffect(() => {
+    if (!enabled || fee !== null) return undefined
+    let cancelled = false
+    loadSandboxSwapFeeUsd().then(
+      (loaded) => {
+        if (!cancelled) setFee(loaded)
+      },
+      () => undefined,
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, fee])
+  return fee
 }
 
 /**
@@ -116,8 +149,13 @@ export function useNetworkCostLabel(action: NetworkCostAction | undefined, chain
   const sandbox = useIsSandbox()
   const priceFor = useCanonicalPriceFor()
   const gasPrice = useGasPrice(chainId ?? chainIds().ethereum, Boolean(action) && !sandbox)
+  const sandboxSwapFee = useSandboxSwapFeeUsd(Boolean(action) && sandbox)
   if (!action) return undefined
-  if (sandbox) return formatActionNetworkFee(sandboxNetworkCostUsd(action))
+  if (sandbox) {
+    return sandboxSwapFee === null
+      ? NETWORK_COST_UNAVAILABLE
+      : formatActionNetworkFee(sandboxNetworkCostUsd(action, sandboxSwapFee))
+  }
   const ethUsd = priceFor("ETH")
   if (gasPrice === null || !ethUsd || !Number.isFinite(ethUsd)) return NETWORK_COST_UNAVAILABLE
   return formatActionNetworkFee(networkCostUsd(ACTION_GAS_UNITS[action], gasPrice, ethUsd))
