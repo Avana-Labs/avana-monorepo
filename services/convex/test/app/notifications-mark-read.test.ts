@@ -34,10 +34,18 @@ function seed(t: ReturnType<typeof harness>, wallet: string, count: number): Pro
   })
 }
 
+/** The id at `index` of what `seed` returned: a clear failure, not an undefined id, if the seed came back short. */
+function idAt(ids: readonly string[], index: number): string {
+  const id = ids[index]
+  if (id === undefined) throw new Error(`seed returned ${ids.length} id(s); expected one at index ${index}`)
+  return id
+}
+
 describe("wallet.notifications.markRead", () => {
   test("marks the listed notifications read and leaves the rest unread", async () => {
     const t = harness()
-    const [first, second, third] = await seed(t, A, 3)
+    const ids = await seed(t, A, 3)
+    const [first, second, third] = [idAt(ids, 0), idAt(ids, 1), idAt(ids, 2)]
     const asA = t.withIdentity({ subject: A })
 
     expect(await asA.mutation(api.wallet.notifications.markRead, { wallet: A, ids: [first, third, first] })).toEqual({ updated: 2 })
@@ -54,8 +62,8 @@ describe("wallet.notifications.markRead", () => {
 
   test("never reads another wallet's notifications, and skips ids that are not notifications", async () => {
     const t = harness()
-    const [mine] = await seed(t, A, 1)
-    const [theirs] = await seed(t, B, 1)
+    const mine = idAt(await seed(t, A, 1), 0)
+    const theirs = idAt(await seed(t, B, 1), 0)
 
     expect(await t.withIdentity({ subject: A }).mutation(api.wallet.notifications.markRead, { wallet: A, ids: [theirs, "not-an-id", mine] })).toEqual({
       updated: 1,
@@ -65,7 +73,7 @@ describe("wallet.notifications.markRead", () => {
 
   test("requires the wallet's own session and caps the ids per call", async () => {
     const t = harness()
-    const [mine] = await seed(t, A, 1)
+    const mine = idAt(await seed(t, A, 1), 0)
 
     await expect(t.mutation(api.wallet.notifications.markRead, { wallet: A, ids: [mine] })).rejects.toThrow(/UNAUTHENTICATED/)
     await expect(t.withIdentity({ subject: B }).mutation(api.wallet.notifications.markRead, { wallet: A, ids: [mine] })).rejects.toThrow(/WALLET_MISMATCH/)
