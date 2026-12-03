@@ -56,23 +56,34 @@ export function readGroupedDecimalInput(next: string, previous: string): string 
   return sanitizeDecimalInput(text.replace(/,/g, ""))
 }
 
+// A non-negative decimal as String(number) or formatUnits writes it: "570.67", ".5", "5e-7", "1e+21".
+const DECIMAL_TEXT_PATTERN = /^(\d*)(?:\.(\d*))?(?:e([+-]?\d{1,3}))?$/i
+
 /**
  * The amount a Max button fills in: rounded DOWN to at most `maxDecimals` places (so it never exceeds the
  * balance it came from) with trailing zeros dropped. 19980.01998001998 → "19980.01998"; an 18-decimal unit
- * string ("19980.019980019980019980") → "19980.01998".
+ * string ("19980.019980019980019980") → "19980.01998"; 570.67 at 2 decimals → "570.67"; 1.239 → "1.23".
+ *
+ * The floor cuts decimal digits; it never floors `value * 10 ** maxDecimals`, a float product that can land just
+ * under a whole number (570.67 × 100 = 57066.99999999999) and lose a cent. A number is cut at the digits it prints
+ * as (String(570.67) is "570.67", which parses back to the same number), so the fill never parses above it. A
+ * decimal string (formatUnits) is cut exactly, to the last unit. Zero, a negative, or text that is not a decimal
+ * fills "0".
  */
 export function maxFillAmount(value: number | string, maxDecimals = 6): string {
-  let text: string
-  if (typeof value === "number") {
-    if (!Number.isFinite(value) || value <= 0) return "0"
-    const scale = 10 ** maxDecimals
-    text = (Math.floor(value * scale) / scale).toFixed(maxDecimals)
-  } else {
-    text = value.trim()
-  }
-  const [whole = "0", fraction = ""] = text.split(".")
-  const kept = fraction.slice(0, maxDecimals).replace(/0+$/, "")
-  return kept ? `${whole}.${kept}` : whole
+  if (typeof value === "number" && (!Number.isFinite(value) || value <= 0)) return "0"
+  const match = DECIMAL_TEXT_PATTERN.exec(typeof value === "number" ? String(value) : value.trim())
+  if (!match) return "0"
+  const [, whole = "", fraction = "", exponent = "0"] = match
+  const digits = `${whole}${fraction}`
+  if (!digits) return "0"
+  // Where the decimal point sits in `digits` once the exponent moves it; zeros fill the gap on either side.
+  const point = whole.length + Number(exponent)
+  const padded = point < 1 ? `${"0".repeat(1 - point)}${digits}` : digits.padEnd(point, "0")
+  const wholeEnd = Math.max(1, point)
+  const wholeText = padded.slice(0, wholeEnd).replace(/^0+(?=\d)/, "")
+  const kept = padded.slice(wholeEnd, wholeEnd + Math.max(0, maxDecimals)).replace(/0+$/, "")
+  return kept ? `${wholeText}.${kept}` : wholeText
 }
 
 /**

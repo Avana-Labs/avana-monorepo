@@ -1,3 +1,4 @@
+import { formatUnits } from "viem"
 import { describe, expect, it } from "vitest"
 import * as amountInput from "@/app/lib/action-system/amount-input"
 import {
@@ -73,6 +74,123 @@ describe("maxFillAmount", () => {
     expect(amountInput.tokenInputDecimals(3_000)).toBe(6)
     expect(amountInput.tokenInputDecimals(90_000, 8)).toBe(7)
     expect(amountInput.tokenInputDecimals(undefined)).toBe(6)
+  })
+
+  it("fills a cent balance as itself at 2 decimals, not a cent low", () => {
+    const { maxFillAmount } = amountInput
+    // 570.67 × 100 is 57066.99999999999 in floats; flooring that product filled "570.66".
+    expect(maxFillAmount(570.67, 2)).toBe("570.67")
+    expect(maxFillAmount(19.99, 2)).toBe("19.99")
+    expect(maxFillAmount(20 - 0.01, 2)).toBe("19.99")
+    // Every cent from 0.01 to 2,000.00 (the float floor got 9,174 of them a cent low).
+    const wrong: string[] = []
+    for (let cents = 1; cents <= 200_000; cents += 1) {
+      const balance = cents / 100
+      const filled = maxFillAmount(balance, 2)
+      if (filled !== String(balance)) wrong.push(`${balance} → ${filled}`)
+    }
+    expect(wrong).toEqual([])
+  })
+
+  it("floors a float sum at the number it reaches, never above it", () => {
+    const { maxFillAmount } = amountInput
+    expect(maxFillAmount(0.1 + 0.2, 2)).toBe("0.3")
+    expect(maxFillAmount(1.1 + 2.2, 2)).toBe("3.3")
+    expect(maxFillAmount(0.1 + 0.2, 18)).toBe("0.30000000000000004")
+    // 0.7 + 0.1 is 0.7999999999999999, under 0.8, so "0.8" would fill above it.
+    expect(maxFillAmount(0.7 + 0.1, 2)).toBe("0.79")
+  })
+
+  it("fills 6- and 18-decimal balances", () => {
+    const { maxFillAmount } = amountInput
+    // A 6-decimal wallet balance as the app reads it: Number(formatUnits(units, 6)).
+    expect(maxFillAmount(Number(formatUnits(570_670_000n, 6)), 6)).toBe("570.67")
+    expect(maxFillAmount(Number(formatUnits(19_989_999n, 6)), 6)).toBe("19.989999")
+    expect(maxFillAmount(Number(formatUnits(19_989_999n, 6)), 2)).toBe("19.98")
+    // Every micro-unit from 0.000001 to 1.
+    const wrong: string[] = []
+    for (let units = 1; units <= 1_000_000; units += 1) {
+      const balance = units / 1e6
+      const filled = maxFillAmount(balance, 6)
+      if (filled !== String(balance)) wrong.push(`${balance} → ${filled}`)
+    }
+    expect(wrong).toEqual([])
+    // 18-decimal formatUnits text is cut digit by digit, exact to the last unit.
+    expect(maxFillAmount(formatUnits(570_670_000_000_000_000_000n, 18), 2)).toBe("570.67")
+    expect(maxFillAmount(formatUnits(570_669_999_999_999_999_999n, 18), 2)).toBe("570.66")
+    expect(maxFillAmount(formatUnits(1_000_000_000_000_000_001n, 18), 18)).toBe("1.000000000000000001")
+    expect(maxFillAmount(formatUnits(1_000_000_000_000_000_001n, 18), 6)).toBe("1")
+    // A number holds about 16 digits: an 18-decimal balance read as a number fills as that number prints.
+    expect(maxFillAmount(Number(formatUnits(1_234_567_890_123_456_789n, 18)), 18)).toBe("1.2345678901234567")
+  })
+
+  it("fills a whole-number balance as a whole number", () => {
+    const { maxFillAmount } = amountInput
+    expect(maxFillAmount(570, 2)).toBe("570")
+    expect(maxFillAmount("570", 2)).toBe("570")
+    expect(maxFillAmount(5, 0)).toBe("5")
+    expect(maxFillAmount(570.67, 0)).toBe("570")
+    // Past 1e21, String(number) switches to an exponent ("1e+21"); the fill still reads as plain digits.
+    expect(maxFillAmount(1e21, 2)).toBe("1000000000000000000000")
+  })
+
+  it("fills 0 for a balance below one unit of the last decimal", () => {
+    const { maxFillAmount } = amountInput
+    expect(maxFillAmount(0.009, 2)).toBe("0")
+    expect(maxFillAmount("0.009999", 2)).toBe("0")
+    expect(maxFillAmount(0.0000009, 6)).toBe("0")
+    expect(maxFillAmount(5e-7, 6)).toBe("0")
+    // String(5e-7) is "5e-7": the exponent moves the point instead of being cut off.
+    expect(maxFillAmount(5e-7, 8)).toBe("0.0000005")
+    expect(maxFillAmount(1.5e-7, 8)).toBe("0.00000015")
+  })
+
+  it("still floors the digits past the field's decimals", () => {
+    const { maxFillAmount } = amountInput
+    expect(maxFillAmount(1.239, 2)).toBe("1.23")
+    expect(maxFillAmount(19.999999, 2)).toBe("19.99")
+    expect(maxFillAmount(1.2399999999999998, 2)).toBe("1.23")
+    expect(maxFillAmount("19.989999999999999999", 2)).toBe("19.98")
+    expect(maxFillAmount(1.23456789, 7)).toBe("1.2345678")
+  })
+
+  it("fills 0 for zero, a negative, or text that is not a decimal", () => {
+    const { maxFillAmount } = amountInput
+    for (const value of [0, -0, -1, Number.NaN, Number.POSITIVE_INFINITY, "", "-5", "abc"]) {
+      expect(maxFillAmount(value, 2)).toBe("0")
+    }
+    expect(maxFillAmount(".5", 6)).toBe("0.5")
+  })
+
+  it("never fills above the balance, and one more unit always would", () => {
+    const { maxFillAmount } = amountInput
+    // The fill plus one unit of its last decimal: "1.23" at 2 → "1.24", "0" at 6 → "0.000001".
+    const oneUnitMore = (text: string, decimals: number) => {
+      const [whole = "0", fraction = ""] = text.split(".")
+      const units = (BigInt(`${whole}${fraction.padEnd(decimals, "0")}`) + 1n).toString().padStart(decimals + 1, "0")
+      return decimals > 0 ? `${units.slice(0, -decimals)}.${units.slice(-decimals)}` : units
+    }
+    const failures: string[] = []
+    for (let step = 1; step <= 5_000; step += 1) {
+      const cents = step / 100
+      for (const balance of [
+        cents + 0.1,
+        cents * 3,
+        cents / 3,
+        cents * 0.9998,
+        cents - 0.004,
+        step / 7,
+        step * 1.000001,
+      ]) {
+        for (const decimals of [0, 2, 6, 8]) {
+          const filled = maxFillAmount(balance, decimals)
+          if (!(Number(filled) <= balance) || !(Number(oneUnitMore(filled, decimals)) > balance)) {
+            failures.push(`${balance} at ${decimals}: ${filled}`)
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([])
   })
 })
 
