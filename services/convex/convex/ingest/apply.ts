@@ -99,15 +99,17 @@ export function needsWrite(existing: { readonly updatedAt: number }, row: { read
  * the first failure, so the pages show "Price unavailable" for that asset only; a row seen for the first time has no last
  * price and is written at 0, stale.
  */
+type KeptPrice<K extends string> = Partial<Record<K, string>> & { priceStaleSince?: number };
+
 export function keptPrice<K extends "priceUsd8" | "debtPrice">(
   failed: boolean | undefined,
   existing: ({ readonly priceStaleSince?: number } & Record<K, string>) | null,
   field: K,
   now: number,
-): Partial<Record<K, string>> & { priceStaleSince?: number } {
-  if (!failed) return {};
-  if (!existing) return { priceStaleSince: now };
-  return { [field]: existing[field], priceStaleSince: existing.priceStaleSince ?? now } as Partial<Record<K, string>> & { priceStaleSince: number };
+): KeptPrice<K> {
+  if (!failed) return {} as KeptPrice<K>;
+  if (!existing) return { priceStaleSince: now } as KeptPrice<K>;
+  return { [field]: existing[field], priceStaleSince: existing.priceStaleSince ?? now } as KeptPrice<K>;
 }
 
 /**

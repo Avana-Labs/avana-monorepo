@@ -428,7 +428,7 @@ export function SwapPageClient({
     hasOutput: Boolean(outputAsset),
     hasBalance: Boolean(inputBalance),
     amountValid: validation.valid,
-    amountMissing: validation.reason === "invalid_amount",
+    amountMissing: !validation.valid && "reason" in validation && validation.reason === "invalid_amount",
     quoteState,
   })
 
