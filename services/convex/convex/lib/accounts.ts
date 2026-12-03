@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// One wallet's account in one market as the app shows it, from Lens `getAccount` (AccountView, REQ-LENS-009/010):
+// One wallet's account in one market as the app shows it, from its Spoke's `getUserAccountData` and debt reads:
 // health factor (null with no debt), collateral and debt in USD, each debt in base units, and the gates that stop
 // an action. Aave values are USD × 1e26 and the debt value that × RAY; the average collateral factor is WAD and the
 // risk premium basis points (Aave V4 `ISpoke.UserAccountData`).

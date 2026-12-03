@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-/** Aave V4: a market's liquidation threshold equals its collateral factor (REQ-LENS-045). */
+/** Aave V4: one collateral factor serves as a market's borrow limit and its liquidation threshold. */
 const liquidationThresholdPctFromMaxLtvPct = (maxLtvPct: number) => maxLtvPct
 
 /**

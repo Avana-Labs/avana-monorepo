@@ -224,7 +224,7 @@ export interface PoolBorrowable {
   readonly borrowAprPct: number;
   /**
    * "Available to borrow now" (BOR-024): what fits both speed windows, the market's and the (Hub, asset)'s, in whole
-   * tokens and USD at the asset's price; null when the Lens refused the read.
+   * tokens and USD at the asset's price; null when the read failed.
    */
   readonly availableNow: number | null;
   readonly availableNowUsd: number | null;

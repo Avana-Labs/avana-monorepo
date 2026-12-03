@@ -168,7 +168,7 @@ export function poolSnapshot(
     premiumBps: market.collateralRiskBps,
     suppliedUsd: collateralUsd,
     borrowedUsd: debtUsd,
-    // What the market can borrow now: Σ over its Spoke's debt reserves of Lens.getBorrowSpeed's availableNow (not the cap headroom).
+    // What the market can borrow now: Σ over its Spoke's debt reserves of what both speed windows allow (not the cap headroom).
     availableUsd: poolBorrowables(market, reserves, assets, () => "", slices).reduce((acc, b) => acc + (b.availableNowUsd ?? 0), 0),
     utilizationPct: collateralUsd > 0 ? Math.min(100, (debtUsd / collateralUsd) * 100) : 0,
     // The LP fee APR of the market's range over the last 24 h (lib/windows.ts); 0 before the pool's first swap.
