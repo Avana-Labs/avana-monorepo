@@ -10,6 +10,7 @@ import type {
 import { RAY, clampMax, clampMin, parseFixed } from "@sandbox/app/lib/credit-engine"
 import {
   BORROW_POOL_CATALOG,
+  borrowSpokeChain,
   poolLpTokenPriceUsd,
   type BorrowAssetVisual,
   type BorrowPoolRow,
@@ -148,7 +149,8 @@ function buildMarketRecord(pool: BorrowPoolRow, borrowAssetIdsBySymbol: Map<stri
       name: pool.name,
       lpSymbol: `${pool.venue.toUpperCase()} ${pool.name}`,
       venue: pool.venue,
-      chain: "Ethereum",
+      // The pool's chain names its Hub ("Base Hub" for Aerodrome), so it comes from the Spoke's DEX.
+      chain: borrowSpokeChain(pool.spoke),
       feeTier: pool.feeTier,
       subtitle: `${pool.name} LP collateral market on ${pool.venue}.`,
       visuals: pool.visuals.map(normalizeVisual) as [BorrowVisual, BorrowVisual],
@@ -231,7 +233,7 @@ function buildAssetRecord(asset: SpokeBorrowableRecord): BorrowAssetRecord {
     display: {
       name: asset.name,
       subtitle: asset.subtitle,
-      chain: "Ethereum",
+      chain: borrowSpokeChain(asset.spokeId),
       category: asset.category,
       visual: normalizeVisual(asset.visual),
     },

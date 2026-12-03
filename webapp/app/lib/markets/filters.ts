@@ -104,6 +104,8 @@ export type BorrowMarketId =
   | "uniswap-v3"
   | "uniswap-v4"
   | "aerodrome-slipstream"
+  | "balancer"
+  | "curve"
   | "raydium"
   | "meteora"
   | "orca"
@@ -114,6 +116,9 @@ export const BORROW_MARKET_OPTIONS: ReadonlyArray<FilterOption<BorrowMarketId>> 
   { id: "uniswap-v3", label: "Uniswap V3", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "uniswap-v4", label: "Uniswap V4", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "aerodrome-slipstream", label: "Aerodrome Slipstream", brand: true, iconSrc: "/asset-icons/aero.png" },
+  // Sandbox Ethereum DEX Spokes. Like UNI and AERO above, each logo is the protocol's own token mark (BAL, CRV).
+  { id: "balancer", label: "Balancer", brand: true, iconSrc: "/asset-icons/bal.png" },
+  { id: "curve", label: "Curve", brand: true, iconSrc: "/asset-icons/crv.png" },
   // Solana DEXes (Sandbox Solana DEX Spokes).
   { id: "raydium", label: "Raydium", brand: true, iconSrc: "/asset-icons/raydium.png" },
   { id: "meteora", label: "Meteora", brand: true, iconSrc: "/asset-icons/meteora.png" },
@@ -148,6 +153,8 @@ export function borrowMarketForSpoke(spokeOrDex: string): BorrowMarketId | null 
   if (key.includes("meteora")) return "meteora"
   if (key.includes("orca")) return "orca"
   if (key.includes("pumpswap")) return "pumpswap"
+  if (key.includes("balancer") || key.startsWith("bal-")) return "balancer"
+  if (key.includes("curve")) return "curve"
   if (key.includes("uni")) return /v\s*4/.test(key) ? "uniswap-v4" : /v\s*2/.test(key) ? "uniswap-v2" : "uniswap-v3"
   if (key.includes("aero") || key.includes("slipstream")) return "aerodrome-slipstream"
   return null

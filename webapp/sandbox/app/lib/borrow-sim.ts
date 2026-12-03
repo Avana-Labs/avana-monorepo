@@ -676,6 +676,7 @@ function v(symbol: keyof typeof VISUALS): BorrowAssetVisual {
 
 // ----- DEX + Spoke taxonomy -------------------------------------------------
 
+// Each DEX's logo is its own governance token's mark (UNI, CRV, BAL, AERO), the same files the app's venue list uses.
 export const BORROW_DEXES: BorrowDex[] = [
   {
     id: "uniswap",
@@ -684,6 +685,7 @@ export const BORROW_DEXES: BorrowDex[] = [
     dotClass: "bg-pink-500",
     pillBgClass: "bg-pink-50",
     pillTextClass: "text-pink-700",
+    iconUrl: "/asset-icons/uni.png",
   },
   {
     id: "curve",
@@ -692,6 +694,7 @@ export const BORROW_DEXES: BorrowDex[] = [
     dotClass: "bg-rose-500",
     pillBgClass: "bg-rose-50",
     pillTextClass: "text-rose-700",
+    iconUrl: "/asset-icons/crv.png",
   },
   {
     id: "balancer",
@@ -700,6 +703,7 @@ export const BORROW_DEXES: BorrowDex[] = [
     dotClass: "bg-slate-700",
     pillBgClass: "bg-muted",
     pillTextClass: "text-foreground",
+    iconUrl: "/asset-icons/bal.png",
   },
   {
     id: "aerodrome",
@@ -708,6 +712,7 @@ export const BORROW_DEXES: BorrowDex[] = [
     dotClass: "bg-blue-500",
     pillBgClass: "bg-blue-50",
     pillTextClass: "text-blue-700",
+    iconUrl: "/asset-icons/aero.png",
   },
   // Solana DEXes. TVL reads the sum of the Spokes' captured liquidity, the same basis as the other DEXes.
   {
@@ -751,6 +756,29 @@ export const BORROW_DEXES: BorrowDex[] = [
 const DEX_BY_ID = {} as Record<BorrowDexId, BorrowDex>
 for (const dex of BORROW_DEXES) {
   DEX_BY_ID[dex.id] = dex
+}
+
+export type BorrowChain = "Ethereum" | "Base" | "Solana"
+
+/**
+ * The chain each DEX's Spokes list on. Avana runs one Hub per chain, so this is also the Hub a pool's group shows:
+ * Aerodrome is Base-only, the Sandbox's Solana DEX Spokes read Solana, and the other DEXes here are on Ethereum.
+ */
+export const BORROW_DEX_CHAIN: Readonly<Record<BorrowDexId, BorrowChain>> = {
+  uniswap: "Ethereum",
+  curve: "Ethereum",
+  balancer: "Ethereum",
+  aerodrome: "Base",
+  raydium: "Solana",
+  meteora: "Solana",
+  orca: "Solana",
+  pumpswap: "Solana",
+}
+
+/** The chain of a Spoke's pools and debt assets, from its DEX. */
+export function borrowSpokeChain(spokeId: BorrowSpokeId): BorrowChain {
+  const spoke = BORROW_SPOKES.find((candidate) => candidate.id === spokeId)
+  return spoke ? BORROW_DEX_CHAIN[spoke.dex] : "Ethereum"
 }
 
 export const BORROW_SPOKES: BorrowSpoke[] = [
