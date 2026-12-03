@@ -6,6 +6,7 @@ import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/act
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { useTransactAccessCta } from "@/app/lib/transact-access"
+import { usePendingAmount, usePendingAmountKey, writePendingAmount } from "@/app/components/action-page/pending-amount"
 
 /**
  * The amount card's label of the action being loaded ("Borrow", "Deposit", "Collateral"), so the placeholder card
@@ -54,6 +55,28 @@ function StaticAmountCard({ label }: { label: string }) {
 }
 
 /**
+ * The waiting form's amount card: a real input from the first paint (A13). What is typed is kept under the action and
+ * the card's label, and the real form's card takes it over with the caret where it was (pending-amount.ts).
+ */
+function WaitingAmountCard({ label }: { label: string }) {
+  const keepPill = useContext(KeepTokenPillContext)
+  const key = usePendingAmountKey(label)
+  const amount = usePendingAmount(key)
+  return (
+    <ActionAmountCard
+      label={label}
+      amount={amount}
+      onAmountChange={(value) => writePendingAmount(key, value)}
+      approxUsdLabel={ZERO_USD}
+      assetLabel="Asset"
+      hideAssetSelector={!keepPill}
+      unitLabel={keepPill ? EMPTY_PILL : undefined}
+      pendingSource
+    />
+  )
+}
+
+/**
  * The card when its market data can't be read (empty-states spec, state 5): the same card, one status line and a
  * "Try again" button that reads again. Reads also retry on their own in the background.
  */
@@ -95,8 +118,9 @@ export function ActionAccessPanel({ label }: { label?: string }) {
 }
 
 /**
- * The action panel before its market and wallet session are ready, drawn as the form itself (A13): the amount card at
- * "0" and "$0.00" and the action's own button, disabled until the data lands. No grey bars, no "Loading…" button.
+ * The action panel before its market and wallet session are ready, drawn as the form itself (A13): an amount input
+ * that takes typing from the first paint, "$0.00" and the action's own button, disabled until the data lands. No grey
+ * bars, no "Loading…" button.
  */
 export function ActionSessionLoading() {
   return <ActionLoadingPanel />
@@ -115,7 +139,7 @@ export function ActionLoadingPanel({ label, actionLabel }: { label?: string; act
   const cardLabel = label ?? contextLabel ?? "Amount"
   return (
     <div role="status" aria-live="polite" aria-busy="true" className="space-y-3" data-testid="action-session-loading">
-      <StaticAmountCard label={cardLabel} />
+      <WaitingAmountCard label={cardLabel} />
       <ActionFooter
         primaryLabel={actionLabel ?? contextVerb ?? contextLabel ?? label ?? "Continue"}
         primaryDisabled

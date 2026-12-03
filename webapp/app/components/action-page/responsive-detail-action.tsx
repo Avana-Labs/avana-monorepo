@@ -9,6 +9,7 @@ import {
   ActionLoadingPanel,
   ActionLoadingVerbContext,
 } from "@/app/components/action-page/action-session-loading"
+import { PendingAmountScopeContext } from "@/app/components/action-page/pending-amount"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { getActionDescriptor, type ActionKind, type ActionProduct } from "@/app/lib/action-system/contracts"
 
@@ -53,11 +54,16 @@ export function ResponsiveDetailAction({
   const verb = getActionDescriptor(product, kind).primaryVerb
   const placeholderLabel = loadingLabel ?? verb
 
+  // The amount typed while the form waits is kept per action (A13): a sidebar's tabs share the page's route.
+  const scope = `${product}:${kind}:${asset ?? market ?? ""}`
+
   if (sidebar && (!viewportKnown || (isDesktop && !session))) {
     return (
-      <DetailSidebarActionCard>
-        <ActionLoadingPanel label={placeholderLabel} actionLabel={verb} />
-      </DetailSidebarActionCard>
+      <PendingAmountScopeContext.Provider value={scope}>
+        <DetailSidebarActionCard>
+          <ActionLoadingPanel label={placeholderLabel} actionLabel={verb} />
+        </DetailSidebarActionCard>
+      </PendingAmountScopeContext.Provider>
     )
   }
 
@@ -76,10 +82,12 @@ export function ResponsiveDetailAction({
   }
 
   return (
-    <ActionLoadingLabelContext.Provider value={placeholderLabel}>
-      <ActionLoadingVerbContext.Provider value={verb}>
-        {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
-      </ActionLoadingVerbContext.Provider>
-    </ActionLoadingLabelContext.Provider>
+    <PendingAmountScopeContext.Provider value={scope}>
+      <ActionLoadingLabelContext.Provider value={placeholderLabel}>
+        <ActionLoadingVerbContext.Provider value={verb}>
+          {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
+        </ActionLoadingVerbContext.Provider>
+      </ActionLoadingLabelContext.Provider>
+    </PendingAmountScopeContext.Provider>
   )
 }

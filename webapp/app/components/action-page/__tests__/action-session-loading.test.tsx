@@ -18,7 +18,7 @@ describe("ActionSessionLoading", () => {
   })
 
   // A13 (3 Dec 2026): the form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the
-  // action's own button, disabled. No grey bars, no "Loading…" button, and nothing to type into until the form loads.
+  // action's own button, disabled. No grey bars and no "Loading…" button.
   it("draws the form with 0, $0.00 and its own disabled button, never bars or Loading…", () => {
     render(
       <ActionLoadingLabelContext.Provider value="Deposit">
@@ -27,13 +27,14 @@ describe("ActionSessionLoading", () => {
     )
     expect(screen.queryByTestId("action-amount-skeleton")).not.toBeInTheDocument()
     expect(screen.queryByTestId("action-usd-skeleton")).not.toBeInTheDocument()
-    expect(screen.getAllByText("0").length).toBeGreaterThan(0)
+    expect(screen.getByRole("textbox", { name: "Deposit amount" })).toHaveAttribute("placeholder", "0")
     expect(screen.getByText("$0.00")).toBeInTheDocument()
     expect(screen.getByText("Deposit", { selector: "[data-testid='action-amount-card'] *" })).toBeInTheDocument()
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Deposit")
     expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
     expect(screen.queryByRole("button", { name: "Loading…" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    // A13 part 2: the amount takes typing from the first paint.
+    expect(screen.getByRole("textbox", { name: "Deposit amount" })).toBeEnabled()
     expect(document.querySelector(".animate-pulse")).toBeNull()
   })
 

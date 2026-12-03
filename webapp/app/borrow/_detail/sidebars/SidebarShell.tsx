@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react"
+import { usePathname } from "next/navigation"
 import { Skeleton } from "@/components/ui/skeleton"
 import { preloadProductSessionRuntime } from "@/app/components/action-page/product-session-runtime-loader"
 import { cn } from "@/lib/utils"
@@ -61,6 +62,59 @@ export const POOL_SWAP_TAB = { id: "swap", label: "Swap" } as const
 
 /** The pool's tab row for a wallet with nothing pledged there (Increase joins it once there is a pledged position). */
 export const POOL_START_TAB_ITEMS = [...POOL_TAB_ITEMS, POOL_SWAP_TAB] as const
+
+/**
+ * The detail page's selected sidebar tab, shared by every copy of its sidebar (A13): a guest's sidebar draws a copy
+ * without a session first and the session's copy then takes its place (DetailSidebarSession), so a tab picked before
+ * the swap stays picked. Kept per page while a sidebar shows it; a new visit opens on the default tab.
+ */
+const railTabs = new Map<string, { tab: string | null; users: number }>()
+const railListeners = new Set<() => void>()
+let railVersion = 0
+
+function subscribeRailTabs(listener: () => void) {
+  railListeners.add(listener)
+  return () => {
+    railListeners.delete(listener)
+  }
+}
+
+function railTabsVersion() {
+  return railVersion
+}
+
+function notifyRailTabs() {
+  railVersion += 1
+  for (const listener of railListeners) listener()
+}
+
+export function useDetailRailTab<T extends string>(defaultTab: T, ids: readonly T[]): [T, (tab: T) => void] {
+  const key = usePathname() ?? ""
+  useSyncExternalStore(subscribeRailTabs, railTabsVersion, railTabsVersion)
+  useLayoutEffect(() => {
+    const entry = railTabs.get(key)
+    if (entry) entry.users += 1
+    else railTabs.set(key, { tab: null, users: 1 })
+    return () => {
+      const current = railTabs.get(key)
+      if (!current) return
+      current.users -= 1
+      if (current.users <= 0) railTabs.delete(key)
+    }
+  }, [key])
+  const stored = railTabs.get(key)?.tab
+  const tab = ids.find((id) => id === stored) ?? defaultTab
+  const setTab = useCallback(
+    (next: T) => {
+      const entry = railTabs.get(key)
+      if (entry) entry.tab = next
+      else railTabs.set(key, { tab: next, users: 0 })
+      notifyRailTabs()
+    },
+    [key],
+  )
+  return [tab, setTab]
+}
 
 /** A sidebar's tab row and the panel under it. */
 export function DetailRailFrame<T extends string>({

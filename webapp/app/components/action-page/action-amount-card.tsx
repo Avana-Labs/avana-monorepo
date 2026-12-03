@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -15,6 +15,18 @@ import { AnimatedTextValue } from "@/app/components/action-page/action-live-valu
 import { TokenPickerDialog } from "@/app/components/home/token-picker-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { groupDecimalInput, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
+import {
+  closePendingAmountSource,
+  freshPendingSelection,
+  isFreshPendingAmount,
+  openPendingAmountSource,
+  pendingAmountsVersion,
+  readPendingAmount,
+  subscribePendingAmounts,
+  takePendingAmount,
+  usePendingAmountKey,
+  type PendingSelection,
+} from "@/app/components/action-page/pending-amount"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
@@ -117,6 +129,11 @@ type ActionAmountCardProps = {
   /** Shown under the amount when the wallet holds nothing to act on here, e.g. "No Uniswap v4 USDC / USDT
    *  positions in this wallet" (already translated). */
   assetEmptyHint?: string
+  /**
+   * The form waiting for its data (A13): this card keeps what is typed for the real form, which takes it over with
+   * the caret where it was (pending-amount.ts). Every other editable card takes over a waiting card's value.
+   */
+  pendingSource?: boolean
 }
 
 export function ActionAmountCard({
@@ -149,6 +166,7 @@ export function ActionAmountCard({
   onAssetPickerBlocked,
   allowAssetSwitchWhenReadOnly = false,
   assetEmptyHint,
+  pendingSource = false,
 }: ActionAmountCardProps) {
   const { t } = useTranslation()
   const symbol = assetSymbol ?? assetLabel.split(" ").slice(-1)[0] ?? "Asset"
@@ -168,6 +186,7 @@ export function ActionAmountCard({
     }
     input.setSelectionRange(position, position)
   }, [displayAmount])
+  usePendingAmountHandover({ label, amount, onAmountChange, inputRef, source: pendingSource, editable: !readOnly && !loading })
   const fit = useFitAmountFontSize(displayAmount || "0")
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
   // "Select token" call-to-action (and drop the neutral "?" glyph) instead.
@@ -673,4 +692,88 @@ export function ActionFooter({
       )}
     </div>
   )
+}
+
+/**
+ * The amount's hand-over between a form waiting for its data and the form that replaces it (A13, pending-amount.ts).
+ * A waiting card (source) registers while mounted and, when it leaves, records its input's selection if it had focus.
+ * An editable card (target) follows a waiting card's value while one is there and, once none is left, takes the value
+ * over, then the focus and caret, in a layout effect, so no frame shows the value missing or the caret elsewhere.
+ */
+function usePendingAmountHandover({
+  label,
+  amount,
+  onAmountChange,
+  inputRef,
+  source,
+  editable,
+}: {
+  label: string
+  amount: string
+  onAmountChange: (value: string) => void
+  inputRef: RefObject<HTMLInputElement | null>
+  source: boolean
+  editable: boolean
+}) {
+  const key = usePendingAmountKey(label)
+  const version = useSyncExternalStore(subscribePendingAmounts, pendingAmountsVersion, pendingAmountsVersion)
+  const restoreSelection = useRef<{ selection: PendingSelection; amount: string } | null>(null)
+
+  useLayoutEffect(() => {
+    if (!source) return undefined
+    openPendingAmountSource(key)
+    const input = inputRef.current
+    // A waiting card that replaces another (a sidebar's own waiting form after the page's) takes its focus and caret.
+    const left = freshPendingSelection(readPendingAmount(key))
+    if (left && input) {
+      input.focus()
+      input.setSelectionRange(Math.min(left.start, input.value.length), Math.min(left.end, input.value.length))
+    }
+    return () => {
+      const focused = input !== null && typeof document !== "undefined" && document.activeElement === input
+      closePendingAmountSource(
+        key,
+        focused && input ? { start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length } : null,
+      )
+    }
+  }, [inputRef, key, source])
+
+  const amountRef = useRef(amount)
+  amountRef.current = amount
+  const onChangeRef = useRef(onAmountChange)
+  onChangeRef.current = onAmountChange
+
+  useLayoutEffect(() => {
+    if (source || !editable) return
+    const entry = readPendingAmount(key)
+    if (!entry) return
+    if (!isFreshPendingAmount(entry)) {
+      takePendingAmount(key)
+      return
+    }
+    if (entry.amount !== "" && entry.amount !== amountRef.current) onChangeRef.current(entry.amount)
+    if (entry.sources > 0) return
+    takePendingAmount(key)
+    const selection = freshPendingSelection(entry)
+    restoreSelection.current = selection ? { selection, amount: entry.amount } : null
+    applySelection()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on each store change; applySelection reads refs only
+  }, [editable, key, source, version])
+
+  // Once the taken value is on screen, the input gets the focus and caret the waiting input had.
+  useLayoutEffect(() => {
+    applySelection()
+  })
+
+  function applySelection() {
+    const pending = restoreSelection.current
+    const input = inputRef.current
+    // Only once the taken value is the input's own (the parent has re-rendered with it).
+    if (!pending || !input || amountRef.current !== pending.amount || input.value !== groupDecimalInput(pending.amount)) return
+    restoreSelection.current = null
+    const { selection } = pending
+    input.focus()
+    const end = Math.min(selection.end, input.value.length)
+    input.setSelectionRange(Math.min(selection.start, end), end)
+  }
 }

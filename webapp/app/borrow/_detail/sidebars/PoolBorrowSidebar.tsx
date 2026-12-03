@@ -20,6 +20,7 @@ import {
   POOL_TAB_ITEMS,
   RAIL_TOP,
   SIDEBAR_CLASS,
+  useDetailRailTab,
 } from "./SidebarShell"
 
 const PledgedLiquidityIncrease = dynamic(() =>
@@ -34,6 +35,8 @@ type Props = {
 }
 
 type SidebarTab = "pledge" | "remove" | "claim" | "increase" | "swap"
+
+const POOL_TAB_IDS: readonly SidebarTab[] = ["pledge", "remove", "claim", "increase", "swap"]
 
 export function PoolBorrowSidebar({ detail, bandSlugs, className }: Props) {
   return (
@@ -139,7 +142,7 @@ function PoolNftPicker({
 }
 
 function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: Props & { embedActions?: boolean }) {
-  const [tab, setTab] = React.useState<SidebarTab>("pledge")
+  const [tab, setTab] = useDetailRailTab<SidebarTab>("pledge", POOL_TAB_IDS)
   const session = useBorrowSessionContextOptional()
   const { authedWallet, pledgedPositions, pledgedValuesUsd } = useIncreasePositions(detail, bandSlugs)
   const band = usePoolBand(detail, bandSlugs)
@@ -169,10 +172,6 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
     const [token0, token1] = pool.visuals ?? []
     return token0?.symbol && token1?.symbol ? ([token0.symbol, token1.symbol] as const) : undefined
   }, [pool.visuals])
-
-  React.useEffect(() => {
-    setTab("pledge")
-  }, [detail.id])
 
   // The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do.
   return (

@@ -11,6 +11,7 @@ import {
   LEND_RAIL_TOP,
   LEND_TAB_ITEMS,
   SIDEBAR_CLASS,
+  useDetailRailTab,
 } from "@/app/borrow/_detail/sidebars/SidebarShell"
 
 export { LEND_TAB_ITEMS }
@@ -18,6 +19,8 @@ export { LEND_TAB_ITEMS }
 type Props = { detail: LendMarketDetail; className?: string }
 
 type SidebarTab = (typeof LEND_TAB_ITEMS)[number]["id"]
+
+const LEND_TAB_IDS: readonly SidebarTab[] = LEND_TAB_ITEMS.map((item) => item.id)
 
 export function LendSidebar({ detail, className }: Props) {
   const { t } = useTranslation()
@@ -35,11 +38,7 @@ export function LendSidebar({ detail, className }: Props) {
 function LendActionRail({ detail, className }: Props) {
   const marketId = detail.row.marketId
   const closeHref = `/lend/markets/${marketId}`
-  const [tab, setTab] = React.useState<SidebarTab>("deposit")
-
-  React.useEffect(() => {
-    setTab("deposit")
-  }, [detail.id])
+  const [tab, setTab] = useDetailRailTab<SidebarTab>("deposit", LEND_TAB_IDS)
 
   return (
     <DetailRailFrame items={LEND_TAB_ITEMS} tab={tab} onTabChange={setTab} ariaLabel="Lend actions" className={className}>
