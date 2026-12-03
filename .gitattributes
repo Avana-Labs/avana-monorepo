@@ -1,3 +1,5 @@
 # Node scripts run directly (shebang): a CRLF after the shebang breaks them on Windows checkouts.
 webapp/scripts/*.mjs text eol=lf
 webapp/scripts/*.mts text eol=lf
+# Shell entrypoints copied into Linux images: a CRLF breaks /bin/sh.
+services/*.sh text eol=lf

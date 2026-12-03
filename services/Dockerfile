@@ -36,8 +36,11 @@ COPY --from=deps /app/node_modules node_modules
 COPY package.json package-lock.json ./
 COPY packages/protocol packages/protocol
 COPY services/common services/common
-# Writable places for the state files, the incident log and the halt flag; mount a volume here.
-RUN mkdir -p /data && chown node:node /data
+# Writable places for the state files, the incident log and the halt flag; mount a volume here. /run/secrets takes
+# the secret files secrets-entrypoint.sh writes from SECRETS_TO_FILES (ECS injects secrets as variables only).
+RUN mkdir -p /data /run/secrets && chown node:node /data /run/secrets
+COPY --chmod=0755 services/secrets-entrypoint.sh /usr/local/bin/secrets-entrypoint
+ENTRYPOINT ["/usr/local/bin/secrets-entrypoint"]
 
 FROM base AS indexer
 COPY --chown=node:node services/indexer services/indexer
