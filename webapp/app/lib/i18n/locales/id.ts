@@ -2166,7 +2166,7 @@ const dict: TranslationDictionary = {
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate.": "Skor 0–100 untuk premi risiko agunan: 0 adalah risiko terendah. Pemeriksaan pasar dinilai terpisah dan tidak mengubah suku bunga pinjaman.",
   "Risk score": "Skor risiko",
   "Pledge collateral first": "Jaminkan agunan terlebih dahulu",
-  "Aave data": "Data Aave",
+  "Aave MCP": "Aave MCP",
   "Account": "Akun",
   "Active fee discounts": "Diskon biaya aktif",
   "Alerts": "Peringatan",

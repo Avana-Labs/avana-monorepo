@@ -2171,7 +2171,7 @@ const dict: TranslationDictionary = {
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate.": "Een score van 0 tot 100 voor de risicopremie van het onderpand: 0 is het laagste risico. Marktcontroles worden apart beoordeeld en veranderen de leenrente niet.",
   "Risk score": "Risicoscore",
   "Pledge collateral first": "Zet eerst onderpand in",
-  "Aave data": "Aave-gegevens",
+  "Aave MCP": "Aave MCP",
   "Account": "Accountgegevens",
   "Active fee discounts": "Actieve kostenkortingen",
   "Alerts": "Meldingen",

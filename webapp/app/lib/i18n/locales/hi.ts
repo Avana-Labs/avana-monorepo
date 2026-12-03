@@ -2156,7 +2156,7 @@ const dict: TranslationDictionary = {
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate.": "संपार्श्विक जोखिम प्रीमियम के लिए 0–100 का स्कोर: 0 सबसे कम जोखिम है। मार्केट जाँचों को अलग से रेट किया जाता है और वे उधार दर नहीं बदलतीं।",
   "Risk score": "जोखिम स्कोर",
   "Pledge collateral first": "पहले कोलैटरल गिरवी रखें",
-  "Aave data": "Aave डेटा",
+  "Aave MCP": "Aave MCP",
   "Account": "खाता",
   "Active fee discounts": "सक्रिय शुल्क छूट",
   "Alerts": "अलर्ट",

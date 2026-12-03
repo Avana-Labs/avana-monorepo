@@ -414,7 +414,8 @@ export function SettingsSections() {
           />
         </Row>
         <SwitchRow
-          label={t("Aave data")}
+          // The Aave MCP server Ask AI reads live Aave data from; a product name, kept in English in every language.
+          label={t("Aave MCP")}
           checked={settings.askAiAaveData}
           onChange={(askAiAaveData) => setAppSettings({ askAiAaveData })}
         />

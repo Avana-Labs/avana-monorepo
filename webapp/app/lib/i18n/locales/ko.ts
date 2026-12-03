@@ -2127,7 +2127,7 @@ const dict: TranslationDictionary = {
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate.": "담보 리스크 프리미엄을 0–100으로 나타낸 점수입니다. 0이 가장 낮은 리스크입니다. 마켓 점검은 별도로 평가되며 대출 금리를 바꾸지 않습니다.",
   "Risk score": "리스크 점수",
   "Pledge collateral first": "먼저 담보를 예치하세요",
-  "Aave data": "Aave 데이터",
+  "Aave MCP": "Aave MCP",
   "Account": "계정",
   "Active fee discounts": "적용 중인 수수료 할인",
   "Alerts": "알림 설정",

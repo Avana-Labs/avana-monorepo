@@ -632,7 +632,7 @@ export function AskAIPageClient({
           setActiveThreadId(threadId)
           setDraftThread(false)
         }
-        // Settings → Ask AI: the model tier and whether the Aave data tools join this turn.
+        // Settings → Ask AI: the model tier and whether the Aave MCP tools join this turn.
         const { askAiModel, askAiAaveData } = getAppSettings()
         const queued = await enqueueTurn({ threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData })
         trackEvent("ask_ai_question")

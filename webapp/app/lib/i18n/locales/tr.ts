@@ -2164,7 +2164,7 @@ const dict: TranslationDictionary = {
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate.": "Teminat risk primi için 0–100 arası bir puan: 0 en düşük risktir. Piyasa kontrolleri ayrı derecelendirilir ve borçlanma oranını değiştirmez.",
   "Risk score": "Risk puanı",
   "Pledge collateral first": "Önce teminat yatırın",
-  "Aave data": "Aave verileri",
+  "Aave MCP": "Aave MCP",
   "Account": "Hesap",
   "Active fee discounts": "Etkin ücret indirimleri",
   "Alerts": "Uyarılar",

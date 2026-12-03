@@ -2220,7 +2220,7 @@ const dict: TranslationDictionary = {
   "A 0–100 score for the collateral risk premium: 0 is the lowest risk. Market checks are rated on their own and do not change the borrow rate.": "Uma pontuação de 0 a 100 para o prêmio de risco da garantia: 0 é o menor risco. As verificações do mercado são avaliadas à parte e não alteram a taxa de empréstimo.",
   "Risk score": "Pontuação de risco",
   "Pledge collateral first": "Primeiro deposite colateral",
-  "Aave data": "Dados da Aave",
+  "Aave MCP": "Aave MCP",
   "Account": "Conta",
   "Active fee discounts": "Descontos de taxa ativos",
   "Alerts": "Alertas",
