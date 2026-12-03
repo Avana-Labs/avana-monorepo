@@ -69,6 +69,8 @@ const contract = {
   address: "0x52e6aA0000000000000000000000000000071Ca1",
   explorerHref: "https://etherscan.io/address/0x52e6aA0000000000000000000000000000071Ca1",
 }
+/** A Sandbox market's contract: its simulated address, with no explorer link (dcea3d3). */
+const simulated = { address: "0xF3B9317EF3B9317EF3B9317EF3B9317EF3B9317E", explorerHref: null }
 const visual = (symbol: string) => ({ symbol, shortLabel: symbol, iconUrl: null, textClass: "", bgClass: "" })
 
 const loopDetail = {
@@ -80,7 +82,7 @@ const loopDetail = {
     venue: "Sandbox Loop",
     feeTier: "",
     explorerUrl: null,
-    contract: null,
+    contract: simulated,
     visuals: [visual("ETH"), visual("USDT")],
   },
   pool: null,
@@ -89,7 +91,7 @@ const loopDetail = {
 const lendDetail = {
   id: "gho",
   row: { marketId: "gho", hubLabel: "Avana Earn", asset: { symbol: "GHO" } },
-  hero: { name: "Gho Token", symbol: "GHO", chain: "Ethereum", venue: "Avana", contract: null, explorerUrl: null, visual: visual("GHO") },
+  hero: { name: "Gho Token", symbol: "GHO", chain: "Ethereum", venue: "Avana", contract: simulated, explorerUrl: null, visual: visual("GHO") },
 } as unknown as LendMarketDetail
 
 const poolDetail = {
@@ -101,7 +103,7 @@ const poolDetail = {
     venue: "Uniswap v3 Blue-Chip · 0.30%",
     marketLabel: "Uniswap v3 Blue-Chip",
     feeTier: "0.30%",
-    contract: null,
+    contract: simulated,
     explorerUrl: null,
     xUrl: null,
     visuals: [visual("WETH"), visual("USDT")],
@@ -115,7 +117,7 @@ const assetDetail = {
     name: "USD Coin",
     symbol: "USDC",
     chain: "Ethereum",
-    contract: null,
+    contract: simulated,
     websiteUrl: null,
     xUrl: null,
     visual: visual("USDC"),
@@ -172,12 +174,13 @@ describe("detail shell identity row", () => {
 })
 
 describe("detail shell contract line", () => {
-  // Each page's identity row as the Sandbox draws it (measured 3 Dec 2026), beside the shell's row for that page.
+  // Each page's identity row as the Sandbox draws it (measured 3 Dec 2026, with the simulated address chip of dcea3d3),
+  // beside the shell's row for that page: the same chips, the address chip without an explorer link.
   it.each<[DetailProduct, ComponentProps<typeof HeroContractLine>]>([
-    ["lend", { venueLabel: "Avana Earn", chainLabel: "Ethereum", contract: null }],
-    ["asset", { venueLabel: null, chainLabel: "Ethereum", contract: null }],
-    ["pool", { chainLabel: "Ethereum", meta: ["Uniswap v3 Blue-Chip", "0.30%"], contract: null }],
-    ["loop", { chainLabel: "Ethereum", meta: ["Sandbox Loop"], contract: null }],
+    ["lend", { venueLabel: "Avana Earn", chainLabel: "Ethereum", contract: simulated }],
+    ["asset", { venueLabel: null, chainLabel: "Ethereum", contract: simulated }],
+    ["pool", { chainLabel: "Ethereum", meta: ["Uniswap v3 Blue-Chip", "0.30%"], contract: simulated }],
+    ["loop", { chainLabel: "Ethereum", meta: ["Sandbox Loop"], contract: simulated }],
   ])("%s: the identity row and every chip of it", (product, props) => {
     const page = render(<HeroContractLine {...props} />).container.firstElementChild!
     const shell = render(<HeroContractLinePlaceholder product={product} />).container.firstElementChild!
@@ -187,6 +190,9 @@ describe("detail shell contract line", () => {
     )
     // The network chip names the network, as the page's does.
     expect(shell.firstElementChild!.textContent).toBe(page.firstElementChild!.textContent)
+    // The address chip: the short address and the copy button, with no explorer link on the Sandbox.
+    expect(shell.lastElementChild!.children).toHaveLength(page.lastElementChild!.children.length)
+    expect(shell.lastElementChild!.children).toHaveLength(2)
   })
 
   it("adds the address chip, its copy button and its explorer link on a chain network", () => {

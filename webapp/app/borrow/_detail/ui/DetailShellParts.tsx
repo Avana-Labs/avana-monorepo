@@ -48,8 +48,8 @@ const SHORT_ADDRESS_SHAPE = "0x0000...0000"
 
 /**
  * The address chip before the address is known: its short address laid out but not shown (the text's own width), the
- * copy button's box and, on a network with an explorer, the explorer link's box. A Sandbox market's simulated address
- * has no explorer link, nor does Anvil.
+ * copy button's box and, on a network with an explorer, the explorer link's box. Every detail page has the chip; a
+ * Sandbox market's simulated address has no explorer link, nor has Anvil's.
  */
 function AddressChipPlaceholder({ explorer }: { explorer: boolean }) {
   return (
@@ -63,8 +63,13 @@ function AddressChipPlaceholder({ explorer }: { explorer: boolean }) {
   )
 }
 
-/** The networks whose contracts have a public explorer page (the address chip then ends with its link). */
-const EXPLORER_NETWORKS: ReadonlySet<string> = new Set(["ethereum-sepolia", "base-sepolia"])
+/**
+ * Whether the page's address chip ends with an explorer link: on the public testnets, and on real chains (no network
+ * modes); never on the Sandbox, whose addresses are simulated, or on Anvil.
+ */
+function hasExplorer(mode: string | null) {
+  return mode === null || mode === "ethereum-sepolia" || mode === "base-sepolia"
+}
 
 /**
  * The fact chips each page's identity row lists after the network, as the pages draw them (measured at 390px on the
@@ -81,12 +86,11 @@ export const FACT_CHIP_BARS: Record<DetailProduct, readonly string[]> = {
 
 /**
  * HeroContractLine, the identity row: the network chip (the selected mode is known before the data; the market's
- * chain icon is not, so the generic network mark stands in), the fact chips, then on a chain network the address
- * chip (a Sandbox market has none). Every chip and the row are one chip tall (h-6, min-h-6), as on the page, so the
- * panel and the chart under the row start where the page's do. On a phone the row wraps chip by chip: the chips here
- * are the pages' own widths, so the row wraps where the page's does (QA, 3 Dec 2026: the shell's wider bars and an
- * address chip the Sandbox pages do not have wrapped its row onto a second line at 390px, and everything under it
- * moved up 30px when the page came in).
+ * chain icon is not, so the generic network mark stands in), the fact chips, then the address chip. Every chip and the
+ * row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart under the row start where the
+ * page's do. On a phone the row wraps chip by chip: the chips here are the pages' own widths, so the row wraps where
+ * the page's does (QA, 3 Dec 2026: the shell's wider bars wrapped its row onto a second line at 390px where the page's
+ * fit on one, and everything under it moved up 30px when the page came in).
  */
 export function HeroContractLinePlaceholder({ product }: { product: DetailProduct }) {
   const network = useIdentityNetworkName("")
@@ -101,7 +105,7 @@ export function HeroContractLinePlaceholder({ product }: { product: DetailProduc
       {FACT_CHIP_BARS[product].map((width) => (
         <IdentityChipBar key={width} className={width} />
       ))}
-      {mode && mode !== "sandbox" ? <AddressChipPlaceholder explorer={EXPLORER_NETWORKS.has(mode)} /> : null}
+      <AddressChipPlaceholder explorer={hasExplorer(mode)} />
     </div>
   )
 }
