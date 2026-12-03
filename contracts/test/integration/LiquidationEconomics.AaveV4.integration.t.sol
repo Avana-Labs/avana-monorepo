@@ -819,6 +819,8 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         assertEq(t0.balanceOf(who) - r0, r.amount0);
         assertEq(t1.balanceOf(who) - r1, r.amount1);
         if (spoke.getUserSuppliedAssets(vtReserveId, account) != 0) {
+            // An account Aave did not empty loses at most the units seized, exactly (security review S-01).
+            assertLe(r.creditUnwound, r.seized, "never more credit than seized");
             // Worth at the module's own unit value: Aave's vault-token price is that value cut to 8 decimals, so Aave
             // seizes up to 1e-8 more units than the debt's worth, and those units are the borrower's to give.
             uint256 paid = _usd(r.amount0 + r.fee0, r.amount1 + r.fee1);
