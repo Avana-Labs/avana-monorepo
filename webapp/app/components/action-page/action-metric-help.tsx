@@ -5,7 +5,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { fillFeeRate, statedFeeBps } from "@/app/lib/fees/front-end-fee"
-import { useFrontendFeeRules } from "@/app/lib/fees/front-end-fee-sync"
+import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 
 // useLayoutEffect warns during SSR; positioning only ever runs client-side after an open.
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect

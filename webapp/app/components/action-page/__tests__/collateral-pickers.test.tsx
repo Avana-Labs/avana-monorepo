@@ -30,7 +30,7 @@ vi.mock("@/app/lib/web3/wallet-gate", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/lib/web3/wallet-gate")>()),
   useWarmActionWallet: () => undefined,
 }))
-vi.mock("@/app/lib/fees/front-end-fee-sync", () => ({ useFrontendFeeRules: () => undefined }))
+vi.mock("@/app/lib/fees/use-frontend-fee-rules", () => ({ useFrontendFeeRules: () => undefined }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
 }))

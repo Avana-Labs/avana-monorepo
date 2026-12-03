@@ -1,7 +1,7 @@
 "use client"
 
 import { feeActionForKind, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
-import { useFrontendFeeRules } from "@/app/lib/fees/front-end-fee-sync"
+import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useCurrency } from "@/app/lib/currency/use-currency"

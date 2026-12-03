@@ -1,7 +1,7 @@
 "use client"
 
 import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
-import { useFrontendFeeRules } from "@/app/lib/fees/front-end-fee-sync"
+import { useFrontendFeeRules } from "@/app/lib/fees/use-frontend-fee-rules"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
