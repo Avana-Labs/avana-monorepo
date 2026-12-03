@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { usePaginatedQuery, useQuery } from "convex/react"
@@ -20,7 +19,7 @@ import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provide
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
-import { detailSectionStackClass, MobileDetailActionBar } from "@/app/components/detail-page-primitives"
+import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
 import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
@@ -427,18 +426,6 @@ export function RewardsPageClient() {
         markets={pinOptions}
         onPin={(slug) => pinMarket(dialog === "pin-lend" ? "lend" : "pool", slug).then(() => undefined)}
       />
-
-      <MobileDetailActionBar>
-        {redeemHref ? (
-          <Link href={redeemHref} className={primaryCtaClass({ size: "compact", className: "w-full" })}>
-            {t("Claim Rewards")}
-          </Link>
-        ) : (
-          <button type="button" disabled className={primaryCtaClass({ size: "compact", disabled: true, className: "w-full" })}>
-            {t("No rewards ready")}
-          </button>
-        )}
-      </MobileDetailActionBar>
     </>
   )
 }

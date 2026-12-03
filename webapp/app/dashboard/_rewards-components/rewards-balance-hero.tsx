@@ -20,6 +20,8 @@ function formatPoints(amount: number, template: string): string {
   return template.replace("{points}", formatPointsValue(amount))
 }
 
+const CLAIM_BUTTON_CLASS = "w-auto shrink-0 gap-2 font-normal [&_svg]:size-4"
+
 /** The rewards illustration of stacked coins that stands for points. */
 function PointsIcon() {
   return (
@@ -117,15 +119,16 @@ export function PortfolioRewardsCards({
           hidden={!showDollarAmounts}
           help={t("Points you can redeem for a temporary fee discount.")}
           action={
+            // The page's one Claim button at every width (no sticky phone bar repeats it): Avana cyan, white text.
             claimHref ? (
-              <Button asChild size="sm" className="shrink-0 gap-2 font-normal [&_svg]:size-4">
+              <Button asChild variant="brand" size="sm" className={CLAIM_BUTTON_CLASS}>
                 <Link href={claimHref}>
                   <CircleDollarSign className="size-4" />
                   {t("Claim Rewards")}
                 </Link>
               </Button>
             ) : (
-              <Button type="button" size="sm" disabled className="shrink-0 gap-2 font-normal [&_svg]:size-4">
+              <Button type="button" variant="brand" size="sm" disabled className={CLAIM_BUTTON_CLASS}>
                 <CircleDollarSign className="size-4" />
                 {redeemMinPoints && claimableAmount < redeemMinPoints
                   ? formatPoints(redeemMinPoints, t("Redeem at {points} pts"))

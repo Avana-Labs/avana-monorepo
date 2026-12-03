@@ -111,6 +111,27 @@ describe("Rewards in Sandbox", () => {
     expect(screen.getAllByText("Earned").length).toBeGreaterThanOrEqual(3)
   })
 
+  it("has one Claim button, the Claimable card's, in brand style, and no sticky phone bar repeating it", () => {
+    const { container } = renderPage()
+    const claims = screen.getAllByText("Claim Rewards")
+    expect(claims).toHaveLength(1)
+    const link = claims[0]?.closest("a")
+    expect(link?.getAttribute("href")).toMatch(/^\/actions\/rewards\/claim/)
+    expect(link?.className).toMatch(/(^|\s)bg-brand(\s|$)/)
+    expect(link?.className).toMatch(/(^|\s)text-brand-foreground(\s|$)/)
+    expect(container.querySelector('[data-frame="mobile-bar"]')).toBeNull()
+  })
+
+  it("gives each quest card's description two lines", () => {
+    const { container } = renderPage()
+    const descriptions = [...container.querySelectorAll("[data-carousel-card] p")]
+    expect(descriptions.length).toBeGreaterThan(0)
+    for (const description of descriptions) {
+      expect(description.className).toContain("line-clamp-2")
+      expect(description.className).not.toContain("line-clamp-1")
+    }
+  })
+
   it("lists the points history and never asks for a wallet", () => {
     renderPage("history")
     expect(screen.queryByText(/Connect a wallet/)).toBeNull()
