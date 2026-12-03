@@ -20,9 +20,9 @@ const RAIL_PAGE_SIZE = 6
 const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 
 /**
- * The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card, in the detail pages'
- * transaction table (time, type, the token and its amount, the value; P21), paged six rows at a time with the shown
- * range ("1–6 of 24") under the rows. A row opens its receipt.
+ * The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card, in v4's compact rows
+ * (the token, "Supply WBTC", its age, the amount; P27), paged six rows at a time with the shown range ("1–6 of 24")
+ * under the rows. A row opens its receipt.
  */
 export function ActivityRail() {
   const { t } = useTranslation()
@@ -53,7 +53,8 @@ export function ActivityRail() {
         </h2>
         <ActivityMenu walletId={avana.walletId} />
       </div>
-      <div className="px-1 py-3">
+      {/* v4's rows run edge to edge, each padded 12px 18px, over the pager's rule. */}
+      <div>
         <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} />
       </div>
     </section>

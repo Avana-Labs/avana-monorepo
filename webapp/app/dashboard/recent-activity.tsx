@@ -23,30 +23,19 @@ import { activityReceiptLink, useActiveChainExplorerBase } from "@/app/lib/activ
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
-import { DetailTransactionRows } from "@/app/components/detail-transaction-table/DetailTransactionTable"
-import {
-  activityKindLabelKey,
-  PORTFOLIO_ACTIVITY_KIND_CONFIG,
-  type DetailTransactionColumnId,
-} from "@/app/components/detail-transaction-table/kind-configs"
-import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
+import { activityKindLabelKey, PORTFOLIO_ACTIVITY_KIND_CONFIG } from "@/app/components/detail-transaction-table/kind-configs"
 
 const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
 const ACTIVITY_MAX = 200
 
 /**
- * The feed's kind names, the ones its table rows use too. A Borrow fee claim reads "Collect fees", not the "Claim" it
+ * The feed's kind names, the ones Portfolio's rail rows use too. A Borrow fee claim reads "Collect fees", not the "Claim" it
  * shares with Umbrella's reward claim (`activityKindLabelKey`).
  */
 function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): string {
   return PORTFOLIO_ACTIVITY_KIND_CONFIG.labels[activityKindLabelKey(row.kind, row.product)] ?? row.kind
 }
-
-/** The detail tables' columns Portfolio's Activity rail has room for: no "#" and no wallet (it is the user's own). */
-const RAIL_TABLE_COLUMNS: readonly DetailTransactionColumnId[] = ["time", "type", "for", "usd"]
-/** Their widths in the 340px rail: room for an age or "Pending", a type, a compact token amount and value. */
-const RAIL_TABLE_WIDTHS = ["21%", "25%", "34%", "20%"] as const
 
 /** A candidate resolves to a real logo only when the icon registry has an image for it. */
 function resolvesToLogo(symbol: string | undefined): symbol is string {
@@ -211,42 +200,9 @@ function useWalletIntents(walletId: string | null | undefined, sandbox: boolean)
   return intents ?? NO_INTENTS
 }
 
-export type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "intent"; row: IntentActivityRow }
+type FeedItem = { type: "activity"; row: PortfolioActivityRow } | { type: "intent"; row: IntentActivityRow }
 
 const shortHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`
-
-/**
- * A feed row in the detail tables' shape: its time (or Pending), its type, the token it moved with the amount, and its
- * value. The feed records a USD value, so the amount is read at the live price, as the Borrow asset tables do; an LP
- * row names its pair. It carries no hash: the row opens its receipt instead.
- */
-export function activityTableRow(item: FeedItem, timeLabel: string): DetailTransactionRow {
-  if (item.type === "intent") {
-    const intent = item.row
-    // The table labels a row by its kind: a fee claim's key reads "Collect fees" (`activityKindLabelKey`).
-    const kind = activityKindLabelKey(intent.kind, undefined)
-    return { id: intent.id, at: intent.at, timeLabel, kind, amountLabel: "—", txHashShort: "" }
-  }
-  const row = item.row
-  const pair = inferActivityTokenSymbols(row)
-  const rewards = row.product === "rewards"
-  const usd = row.amountUsd === undefined ? undefined : Math.abs(row.amountUsd)
-  // Rewards count points in the amount; a row older than the indexed window has only its token amount ("1,500 USDC").
-  const recordedAmount =
-    rewards && usd !== undefined ? formatPointsValue(usd) : row.tokenAmountLabel?.trim().replace(/\s+\S+$/, "")
-  return {
-    id: row.id,
-    at: row.at,
-    timeLabel,
-    kind: activityKindLabelKey(row.kind, row.product),
-    amountLabel: !rewards && usd !== undefined ? formatCompactUsd(usd) : (row.tokenAmountLabel ?? "—"),
-    ...(!rewards && usd !== undefined ? { amountUsd: usd } : {}),
-    tokenSymbol: pair ? pair[0] : inferActivityTokenSymbol(row),
-    ...(pair ? { tokenSymbolSecondary: pair[1], lpPair: true } : {}),
-    ...(recordedAmount ? { tokenAmountLabel: recordedAmount } : {}),
-    txHashShort: "",
-  }
-}
 
 /** The ping dot of a transaction sent and not mined yet. */
 function PendingDot() {
@@ -384,38 +340,68 @@ export function RecentActivity({
           {t("Loading")}…
         </div>
       ) : feed.length && paged ? (
-        // Paged (Portfolio's Activity rail): the detail pages' transaction table, then the numbered pager with the
-        // shown range ("1–6 of 24").
+        // Paged (Portfolio's Activity rail, P27): v4's compact rows (the token, "Supply WBTC", its age, the amount),
+        // then the numbered pager with the shown range ("1–6 of 24").
         <div className="min-w-0">
-          <DetailTransactionRows
-            rows={shownItems.map((item) =>
-              activityTableRow(
-                item,
-                (item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash))
-                  ? t("Pending")
-                  : // The feed's compact age ("2h", "Oct 3"), which the rail has room for.
-                    formatRelativeTime(
-                      item.row.at,
-                      item.type === "activity" && indexedIds.has(item.row.id) ? chainNowMs : Date.now(),
-                    ),
-              ),
-            )}
-            kindConfig={PORTFOLIO_ACTIVITY_KIND_CONFIG}
-            label={t("Activity")}
-            columns={RAIL_TABLE_COLUMNS}
-            columnWidths={RAIL_TABLE_WIDTHS}
-            showIndex={false}
-            compactAmounts
-            dense
-            reconcileTokenToLiveUsd
-            masked={!showDollarAmounts}
-            minWidthClassName="min-w-0"
-            onRowSelect={(tableRow) => {
-              const item = shownItems.find((entry) => entry.row.id === tableRow.id)
-              if (item?.type === "intent") openIntent(item.row)
-              else if (item) openReceipt(item.row.txHash)
-            }}
-          />
+          <ul aria-label={t("Activity")} className="divide-y divide-border">
+            {shownItems.map((item) => {
+              const pending = item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)
+              const age = formatRelativeTime(
+                item.row.at,
+                item.type === "activity" && indexedIds.has(item.row.id) ? chainNowMs : Date.now(),
+              )
+              const open = () => (item.type === "intent" ? openIntent(item.row) : openReceipt(item.row.txHash))
+              const pair = item.type === "activity" ? inferActivityTokenSymbols(item.row) : null
+              const title =
+                item.type === "intent"
+                  ? t(item.row.label)
+                  : `${t(kindLabel(item.row))} ${pair ? `${pair[0]}/${pair[1]}` : inferActivityTokenSymbol(item.row)}`
+              return (
+                <li
+                  key={item.row.id}
+                  role="link"
+                  tabIndex={0}
+                  aria-label={`${t("View transaction")}: ${title}`}
+                  onClick={open}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault()
+                      open()
+                    }
+                  }}
+                  data-testid="activity-rail-row"
+                  className="grid cursor-pointer grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 px-[18px] py-3 transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+                >
+                  {pair ? (
+                    <span className="relative size-8" aria-hidden>
+                      <TokenIcon symbol={pair[0]} size="sm" className="absolute left-0 top-0 size-[22px]" />
+                      <TokenIcon
+                        symbol={pair[1]}
+                        size="sm"
+                        className="absolute bottom-0 right-0 size-[22px] rounded-full ring-2 ring-background"
+                      />
+                    </span>
+                  ) : item.type === "activity" ? (
+                    <TokenIcon symbol={inferActivityTokenSymbol(item.row)} size="md" className="size-8" />
+                  ) : (
+                    <span className="grid size-8 place-items-center rounded-full bg-muted" aria-hidden>
+                      {pending ? <PendingDot /> : <span className="size-2 rounded-full bg-muted-foreground/50" />}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate text-[14px] leading-5 text-foreground">{title}</div>
+                    <div className="flex min-w-0 items-center gap-1.5 text-[12.5px] leading-4 text-muted-foreground">
+                      {pending && item.type === "activity" ? <PendingDot /> : null}
+                      <span className="truncate">{pending ? t("Pending") : age}</span>
+                    </div>
+                  </div>
+                  <span className="font-data text-[14px] tabular-nums text-foreground">
+                    {item.type === "intent" ? shortHash(item.row.txHash) : amount(item.row)}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
           <TablePager
             variant="numbered"
             page={pagination.page}
@@ -427,7 +413,7 @@ export function RecentActivity({
               .replace("{to}", String(pagination.pageStart + shownItems.length))
               // The feed reads older pages as the last one is reached: "24+" while more can load.
               .replace("{total}", hasMore ? `${feed.length}+` : String(feed.length))}
-            className="-mx-1 -mb-3 mt-3 border-t border-border px-[18px] py-3"
+            className="border-t border-border px-[18px] py-3"
           />
         </div>
       ) : feed.length ? (

@@ -85,9 +85,9 @@ describe("Portfolio 2's rail", () => {
       </DisplayPreferencesProvider>,
     )
     expect(container.querySelector('[class*="overflow-y-auto"]')).toBeNull()
-    expect(container.querySelectorAll("tbody tr")).toHaveLength(6)
+    expect(within(container).getAllByTestId("activity-rail-row")).toHaveLength(6)
     const pager = within(container).getByRole("navigation", { name: "Activity pages" })
     expect(pager.parentElement?.lastElementChild).toBe(pager)
-    expect(pager.previousElementSibling?.querySelector("table")).not.toBeNull()
+    expect(pager.previousElementSibling?.tagName).toBe("UL")
   })
 })

@@ -1,15 +1,7 @@
 import { fireEvent, render, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import {
-  activityTableRow,
-  AMOUNT_SIGN_BY_KIND,
-  inferActivityTokenSymbols,
-  RecentActivity,
-} from "@/app/dashboard/recent-activity"
-import {
-  PORTFOLIO_ACTIVITY_KIND_CONFIG,
-  resolveTransactionKindLabel,
-} from "@/app/components/detail-transaction-table/kind-configs"
+import { AMOUNT_SIGN_BY_KIND, inferActivityTokenSymbols, RecentActivity } from "@/app/dashboard/recent-activity"
+import { intentLabel } from "@/app/lib/activity/intent-rows"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 
@@ -155,7 +147,7 @@ describe("RecentActivity whole-row navigation", () => {
     expect(panel?.className).toMatch(/border/)
   })
 
-  it("pages the feed in the detail tables' transaction table when given a page size (P21)", () => {
+  it("pages the feed in v4's compact rows when given a page size (P27)", () => {
     // One kind per row, so each row reads by its type.
     const kinds = ["supply", "withdraw", "borrow", "repay", "stake", "unstake", "swap", "loop", "deleverage", "close", "open", "reduce", "interest", "rebalance"] as const
     const { container } = render(
@@ -175,17 +167,17 @@ describe("RecentActivity whole-row navigation", () => {
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    const panel = container.querySelector('[role="region"]')
-    expect(panel?.className).not.toMatch(/max-h-80/)
+    expect(container.querySelector(".max-h-80")).toBeNull()
     expect(view.queryByText("Show more")).toBeNull()
-    expect(view.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Time", "Type", "For", "USD"])
-    expect(container.querySelectorAll("tbody tr")).toHaveLength(6)
-    expect(view.getByText("Supply")).toBeInTheDocument()
-    expect(view.getByText("Unstake")).toBeInTheDocument()
-    expect(view.queryByText("Swap")).toBeNull()
+    // P27: Portfolio's rail draws v4's compact rows, titled by their action and token.
+    expect(view.queryAllByRole("columnheader")).toHaveLength(0)
+    expect(view.getAllByTestId("activity-rail-row")).toHaveLength(6)
+    expect(view.getByText(/^Supply /)).toBeInTheDocument()
+    expect(view.getByText(/^Unstake /)).toBeInTheDocument()
+    expect(view.queryByText(/^Swap /)).toBeNull()
     fireEvent.click(view.getByRole("button", { name: "Next page" }))
-    expect(view.getByText("Swap")).toBeInTheDocument()
-    expect(view.queryByText("Supply")).toBeNull()
+    expect(view.getByText(/^Swap /)).toBeInTheDocument()
+    expect(view.queryByText(/^Supply /)).toBeNull()
   })
 
   it("infers both constituent icons for pool collateral activity", () => {
@@ -360,21 +352,37 @@ describe("RecentActivity amount sign convention (#F2)", () => {
 // A6 (3 Dec 2026): every fee claim reads "Collect fees". The feed records Borrow's fee claim, the reward claims and the
 // onboarding grant all as "claim", and only the fee claim is renamed (decision 10 keeps Umbrella's "Claim").
 describe("Activity labels of a claim", () => {
-  const label = (kind: string) => resolveTransactionKindLabel(PORTFOLIO_ACTIVITY_KIND_CONFIG, kind)
+  /** The rail rows' titles ("Collect fees ETH"), read from each row's accessible name. */
+  const railTitles = (rows: PortfolioActivityRow[]) => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity pageSize={6} rows={rows} />
+      </DisplayPreferencesProvider>,
+    )
+    return within(container)
+      .getAllByTestId("activity-rail-row")
+      .map((row) => row.getAttribute("aria-label")?.replace(/^View transaction: /, "") ?? "")
+  }
 
   it("names a Borrow or pool fee claim, and an in-flight one, Collect fees", () => {
-    for (const product of ["borrow", "pool"] as const) {
-      const row = makeRow({ id: `fees-${product}`, txHash: "0x01", product, kind: "claim" })
-      expect(label(activityTableRow({ type: "activity", row }, "now").kind)).toBe("Collect fees")
-    }
-    const intent = { id: "intent", chainId: 1, txHash: "0x02", kind: "claim", label: "Collect fees", status: "pending", at: "" }
-    expect(label(activityTableRow({ type: "intent", row: intent } as never, "now").kind)).toBe("Collect fees")
+    const titles = railTitles(
+      (["borrow", "pool"] as const).map((product, index) =>
+        makeRow({ id: `fees-${product}`, txHash: `0x0${index + 1}`, product, kind: "claim" }),
+      ),
+    )
+    expect(titles).toHaveLength(2)
+    for (const title of titles) expect(title).toMatch(/^Collect fees /)
+    // An in-flight fee claim (`claimFees`) is titled by its intent's label.
+    expect(intentLabel("claimFees")).toBe("Collect fees")
   })
 
   it("keeps Claim for a rewards claim and the onboarding grant", () => {
-    for (const product of ["rewards", "onboarding"] as const) {
-      const row = makeRow({ id: `claim-${product}`, txHash: "0x03", product: product as never, kind: "claim" })
-      expect(label(activityTableRow({ type: "activity", row }, "now").kind)).toBe("Claim")
-    }
+    const titles = railTitles(
+      (["rewards", "onboarding"] as const).map((product, index) =>
+        makeRow({ id: `claim-${product}`, txHash: `0x0${index + 3}`, product: product as never, kind: "claim" }),
+      ),
+    )
+    expect(titles).toHaveLength(2)
+    for (const title of titles) expect(title).toMatch(/^Claim /)
   })
 })

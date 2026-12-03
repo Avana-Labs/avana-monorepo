@@ -88,8 +88,9 @@ describe("Activity feed pager", () => {
 
     fireEvent.click(within(pager).getByRole("button", { name: "2" }))
     expect(view.getByTestId("table-pager-range")).toHaveTextContent("7–12 of 14")
-    expect(view.getByText(TYPE_LABELS[6]!)).toBeInTheDocument()
-    expect(view.queryByText(TYPE_LABELS[0]!)).toBeNull()
+    // P27: each row is titled by its action and token ("Swap ETH").
+    expect(view.getByText(new RegExp(`^${TYPE_LABELS[6]} `))).toBeInTheDocument()
+    expect(view.queryByText(new RegExp(`^${TYPE_LABELS[0]} `))).toBeNull()
 
     fireEvent.click(within(pager).getByRole("button", { name: "Next page" }))
     expect(view.getByTestId("table-pager-range")).toHaveTextContent("13–14 of 14")
@@ -103,7 +104,7 @@ describe("Activity feed pager", () => {
 })
 
 // P21: the rail's rows are the detail pages' transaction table, with the columns a rail has room for.
-describe("Activity rail rows in the detail tables' format", () => {
+describe("Activity rail rows as v4's compact list", () => {
   beforeEach(() => {
     nav.push.mockReset()
     setCanonicalPrices({ USDC: 1, WETH: 3_000, WBTC: 100_000 })
@@ -113,7 +114,7 @@ describe("Activity rail rows in the detail tables' format", () => {
     resetCanonicalPrices()
   })
 
-  it("shows Time, Type, For and USD: the token and its amount, an LP row's pair, and opens the receipt", () => {
+  it("shows each row's token, action, age and amount, an LP row's pair, and opens the receipt", () => {
     const supply: PortfolioActivityRow = {
       id: "sim-usdc",
       txHash: "sim-usdc",
@@ -156,13 +157,13 @@ describe("Activity rail rows in the detail tables' format", () => {
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    expect(view.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Time", "Type", "For", "USD"])
+    // P27: v4's compact rows, with no header row or type column: the action and its token, the age, the amount.
+    expect(view.queryAllByRole("columnheader")).toHaveLength(0)
     const [supplyRow, pledgeRow, withdrawRow] = view.getAllByRole("link", { name: /View transaction/ })
-    expect(supplyRow).toHaveTextContent("Supply")
-    expect(supplyRow).toHaveTextContent("1K USDC")
-    expect(withdrawRow).toHaveTextContent("0.96 WBTC")
-    expect(pledgeRow).toHaveTextContent("Pledge")
-    expect(pledgeRow).toHaveTextContent("WETH/USDC")
+    expect(supplyRow).toHaveTextContent("Supply USDC")
+    expect(supplyRow).toHaveTextContent("$1")
+    expect(withdrawRow).toHaveTextContent("Withdraw WBTC")
+    expect(pledgeRow).toHaveTextContent("Pledge WETH/USDC")
     fireEvent.click(supplyRow!)
     expect(nav.push).toHaveBeenCalledWith(expect.stringContaining("sim-usdc"))
   })
