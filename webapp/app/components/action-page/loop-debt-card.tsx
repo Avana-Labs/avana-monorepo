@@ -7,6 +7,18 @@ import { formatActionInputAmount, formatActionUsd } from "@/app/lib/action-syste
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isStableSymbol } from "@/app/lib/tokens/stable-symbols"
 
+/**
+ * The debt in its token at the amount fields' precision (M17): two decimals for a stablecoin, about a cent's worth for
+ * any other token (six for ETH). It read "99.989495 USDT". Null without the token's price. The card and Review use it.
+ */
+export function loopDebtTokenAmount(debtUsd: number, debtPriceUsd: number | null, debtSymbol: string): string | null {
+  if (debtPriceUsd == null || !(debtPriceUsd > 0)) return null
+  return formatActionInputAmount(
+    Math.max(0, debtUsd / debtPriceUsd),
+    isStableSymbol(debtSymbol) ? 2 : tokenInputDecimals(debtPriceUsd),
+  )
+}
+
 /** Deleverage's input on the debt card: the debt to repay, in the debt token (USD when it has no price). */
 export type LoopDebtRepayInput = {
   amount: string
@@ -46,20 +58,14 @@ export function LoopDebtCard({
   repay?: LoopDebtRepayInput
 }) {
   const { t } = useTranslation()
-  const priced = debtPriceUsd != null && debtPriceUsd > 0
-  const tokens = priced ? debtUsd / debtPriceUsd : 0
-  // The debt token at the amount fields' precision (M17): two decimals for a stablecoin, about a cent's worth for any
-  // other token (six for ETH). It read "99.989495 USDT".
-  const tokenAmount = formatActionInputAmount(
-    Math.max(0, tokens),
-    isStableSymbol(debtSymbol) ? 2 : tokenInputDecimals(debtPriceUsd),
-  )
+  const tokenAmount = loopDebtTokenAmount(debtUsd, debtPriceUsd, debtSymbol)
+  const priced = tokenAmount != null
   const showLeverage = leverage != null && Number.isFinite(leverage)
   const usd = formatActionUsd(Math.max(0, debtUsd), { exact: true })
 
   if (repay) {
     // The field takes the debt token; without its price it takes USD, so the unit always matches the figure.
-    const owed = priced ? tokenAmount : formatActionInputAmount(Math.max(0, debtUsd), 2)
+    const owed = tokenAmount ?? formatActionInputAmount(Math.max(0, debtUsd), 2)
     return (
       <div data-testid="loop-debt-card">
         <ActionConfigureAmountSection
@@ -86,7 +92,7 @@ export function LoopDebtCard({
 
   // Without the token's price the quantity is unknown: the field says so instead of a misleading "0", and the
   // line under it names the USD figure it states.
-  const fieldAmount = priced ? tokenAmount : debtUsd > 0 ? "—" : "0"
+  const fieldAmount = tokenAmount ?? (debtUsd > 0 ? "—" : "0")
   const usdLabel = !priced && currentDebt && debtUsd > 0 ? `${t("Current debt")}: ${usd}` : usd
   return (
     <div data-testid="loop-debt-card">

@@ -1,6 +1,6 @@
 "use client"
 
-import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
@@ -34,6 +34,7 @@ export function ActionReviewStage({
   amountLabel,
   networkCost,
   buy,
+  leadRows,
 }: {
   title: string
   preview: ActionPreviewUi
@@ -58,6 +59,8 @@ export function ActionReviewStage({
   networkCost?: NetworkCostAction
   /** A swap's other side: what it buys, shown under the amount it sells with the arrow between. */
   buy?: { label: string; amount: string; assetSymbol: string; approxUsdLabel: string }
+  /** What the form showed under its amount card (Loop's Debt and Leverage), as rows above the health factor. */
+  leadRows?: ActionMetricRow[]
 }) {
   const { t } = useTranslation()
   const networkCostLabel = useNetworkCostLabel(networkCost)
@@ -116,6 +119,8 @@ export function ActionReviewStage({
       ) : (
         sellCard
       )}
+
+      {leadRows && leadRows.length > 0 ? <ActionSummary rows={leadRows} /> : null}
 
       {/* The same summary as on the configure screen: the key rows and the fees, the rest under "Show more". */}
       <ActionSummary rows={isClaimReview ? claimSummaryRows(summaryPreview) : actionSummaryRows(summaryPreview)} />
