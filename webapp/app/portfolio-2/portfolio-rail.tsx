@@ -15,15 +15,18 @@ import { PortfolioSwitchLink } from "./portfolio-switch-link"
 export const RAIL_STICKY_CLASS =
   "lg:sticky lg:top-[88px] lg:z-10 lg:max-h-[calc(100dvh-136px)] lg:overflow-y-auto lg:overscroll-contain"
 
-/** The right rail: Hot markets, then Activity, both at full height; the switch link sits under the sticky part. */
-export function PortfolioRail() {
+/**
+ * The right rail: Hot markets, then Activity, both at full height; from lg the switch link sits under the sticky part
+ * (below lg the page ends on it, after Learn). `className` places the rail in the page's grid.
+ */
+export function PortfolioRail({ className }: { className?: string }) {
   return (
-    <aside className="min-w-0">
+    <aside className={cn("min-w-0", className)}>
       <div className={cn("space-y-5", RAIL_STICKY_CLASS)} data-testid="portfolio2-rail">
         <HotMarketsCard />
         <ActivityRail />
       </div>
-      <div className="mt-5 flex justify-end">
+      <div className="mt-5 hidden justify-end lg:flex">
         <PortfolioSwitchLink to="current" />
       </div>
     </aside>

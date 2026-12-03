@@ -26,6 +26,7 @@ import { LearnSection } from "./learn-section"
 import { loopEquityUsd, loopKindLabel, loopsNetApyPct, loopsOutsideBorrow } from "./loop-groups"
 import { PortfolioHero, type PortfolioFigures } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
+import { PortfolioSwitchLink } from "./portfolio-switch-link"
 import { BorrowTab } from "./tabs/borrow-tab"
 import { EarnTab, usePortfolioLendData } from "./tabs/earn-tab"
 import { LoopTab, usePortfolioLoops } from "./tabs/loop-tab"
@@ -177,9 +178,13 @@ export function Portfolio2Client() {
       <DashboardAccessNotice />
       {/* The test-funds status in the page's flow: the floating toast covered the right rail. */}
       <TestnetFundingNotice className="mb-8" />
-      {/* v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. */}
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
-        <div className="min-w-0 space-y-10">
+      {/*
+        v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
+        page is one column that reads For you, the tabs, then Hot markets and Activity, then Learn (M4); from lg Learn
+        stays under the tabs and the rail spans both rows on the right.
+      */}
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-12">
+        <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-1">
           {/* P26: For you sits under the chart, in the slot the four figures had. */}
           <div className="space-y-[18px]">
             <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
@@ -222,12 +227,18 @@ export function Portfolio2Client() {
               )}
             </div>
           </section>
-
-          <LearnSection />
         </div>
 
-        {/* The grid stretches the rail to the main column's height, so its sticky part can follow the page. */}
-        <PortfolioRail />
+        {/* The grid stretches the rail over both rows, so its sticky part can follow the whole page. */}
+        <PortfolioRail className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <LearnSection />
+        </div>
+        {/* Below lg the page ends on the switch link, after Learn; from lg it sits under the rail. */}
+        <div className="-mt-5 flex justify-end lg:hidden">
+          <PortfolioSwitchLink to="current" />
+        </div>
       </div>
     </>
   )
