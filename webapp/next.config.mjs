@@ -76,7 +76,7 @@ const nextConfig = {
   // Inlined for server, edge and client: Sentry reports only from a Vercel deployment.
   env: {
     NEXT_PUBLIC_AVANA_SENTRY_DEPLOYED: sentryDeploymentFlag(process.env),
-    // Hosted (Vercel) builds list Ethereum Sepolia, Base Sepolia and Sandbox; developer builds add Anvil.
+    // Hosted (Vercel) builds list Ethereum Sepolia and Sandbox; developer builds add Anvil.
     NEXT_PUBLIC_AVANA_HOSTED_BUILD: process.env.VERCEL ? "1" : "",
     NEXT_PUBLIC_AVANA_APP_VERSION: appVersion,
     NEXT_PUBLIC_AVANA_COMMIT: buildCommit(),
@@ -113,6 +113,9 @@ const nextConfig = {
       // the retired route (and any old bookmarks) there at the edge rather than dead-ending on a
       // 404. Guarded by the portfolio-routing e2e smoke. /rewards is a page again.
       { source: "/portfolio", destination: "/dashboard", permanent: true },
+      // The Audits & Proofs page was retired. Old links and search results land on the contract addresses on the
+      // docs site, which the footer and the More menu link to.
+      { source: "/audits", destination: "https://www.avana.cc/developers/reference/addresses", permanent: true },
     ]
   },
   async rewrites() {

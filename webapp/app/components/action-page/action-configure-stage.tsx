@@ -18,7 +18,9 @@ import {
 import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
+import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
+import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
+import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
 import {
   isConfigureVisibleStage,
@@ -138,8 +140,12 @@ type ActionConfigureStageProps = {
   /** Reason shown on the CTA when there is no position to act on and the preview is therefore
    *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
-  /** The next step when the wallet lacks what the action needs (e.g. get the LP to loop), under the CTA. */
-  emptyAction?: ActionEmptyLink | null
+  /**
+   * Why the action can't run, and the next useful step (empty-states spec, Josue 2 Dec 2026): the status line sits
+   * right above the main button, and the button does the step ("Swap for USDC", "Deposit USDC"). Without a step the
+   * button stays disabled with `emptyReason`. Nothing renders under the card.
+   */
+  nextStep?: ActionNextStep | null
   /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
   amountRequired?: boolean
   /** A secondary card right under the amount card (e.g. the position an exit acts on). */
@@ -149,22 +155,13 @@ type ActionConfigureStageProps = {
 /** A link to the next step out of an empty state (already translated). External links open a new tab. */
 export type ActionEmptyLink = { label: string; href: string; external?: boolean }
 
-/** The empty state's next-step link, styled as a secondary button. */
-export function ActionEmptyLinkButton({ link, className }: { link: ActionEmptyLink; className?: string }) {
-  const classes = cn(
-    "block w-full rounded-radius-xl border border-border/70 px-4 py-3 text-center text-[15px] font-semibold text-foreground transition-colors hover:bg-hover",
-    className,
-  )
-  return link.external ? (
-    <a href={link.href} target="_blank" rel="noopener noreferrer" className={classes} data-testid="action-empty-link">
-      {link.label} ↗
-    </a>
-  ) : (
-    <Link href={link.href} className={classes} data-testid="action-empty-link">
-      {link.label}
-    </Link>
-  )
+/** A card's status line and the main button's next step (already translated). */
+export type ActionNextStep = {
+  status: string
+  action?: { label: string; onSelect?: () => void; href?: string } | null
 }
+
+export { ActionStatusLine }
 
 export function ActionConfigureAmountSection({
   verb,
@@ -325,7 +322,7 @@ export function ActionConfigureStage({
   animateDetails = true,
   allowAssetSwitchWhenReadOnly = false,
   emptyReason,
-  emptyAction,
+  nextStep,
   amountRequired,
   assetEmptyHint,
   belowAmountSlot,
@@ -383,7 +380,25 @@ export function ActionConfigureStage({
   // A guest (or a wallet still onboarding) keeps the form to explore quotes, but the CTA sends
   // them to the dashboard onboarding instead of submitting.
   const accessCta = useTransactAccessCta()
+  // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
+  const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
+  // A wallet on another chain sees that first (spec section 3, state 2), on every card from the first screen: the
+  // button asks the wallet to switch, and stays if the prompt is rejected.
+  const network = useActionNetworkGuard()
+  const wrongNetwork = network.isWrongNetwork && !accessLabel
+  const statusLine = wrongNetwork
+    ? network.walletChainName
+      ? t("Your wallet is on {chain}.").replace("{chain}", network.walletChainName)
+      : null
+    : (nextStep?.status ?? null)
+  // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
+  const nextAction = wrongNetwork
+    ? {
+        label: t("Switch to {chain}").replace("{chain}", network.targetShortName),
+        onSelect: () => void network.switchToTarget(),
+      }
+    : (nextStep?.action ?? null)
   // The full page is the sidebar's panel at a larger size: one primary button. "Cancel" only repeated the page's
   // close button, so the footer keeps a second button only for a real step back (to the picker).
   const secondaryLabel = canGoBack ? secondaryCtaLabel(stage, { canGoBack }) : null
@@ -452,7 +467,7 @@ export function ActionConfigureStage({
           assetPickerVariant={assetPickerVariant}
           pickerTokens={pickerTokens}
           amountFooter={amountFooter}
-          showBalance={showBalance}
+          showBalance={showBalance && !guest}
           onMax={onMax}
           balanceLabel={balanceLabel}
           balanceValue={balanceValue}
@@ -539,13 +554,11 @@ export function ActionConfigureStage({
 
       {outcome ? <ActionOutcomeBanner tone={outcome.tone} title={outcome.title} message={outcome.message} /> : null}
 
-      {!outcome && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
+      {!outcome && !nextAction && !statusLine && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
         <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedMessage} />
       ) : null}
 
-      {emptyAction && !accessLabel && isConfigureVisibleStage(stage) && !(homeLayout || singlePrimaryCta) ? (
-        <ActionEmptyLinkButton link={emptyAction} />
-      ) : null}
+      {statusLine && !accessLabel && isConfigureVisibleStage(stage) ? <ActionStatusLine>{statusLine}</ActionStatusLine> : null}
 
       {isConfigureVisibleStage(stage) ? (
         accessLabel && (homeLayout || singlePrimaryCta) ? (
@@ -562,6 +575,36 @@ export function ActionConfigureStage({
             primaryLabel={accessLabel}
             primaryHref={TRANSACT_ACCESS_HREF}
             onPrimary={accessCta.onClick}
+            secondaryLabel={secondaryLabel}
+            onSecondary={onSecondary}
+            secondaryHref={secondaryHref}
+            sticky
+          />
+        ) : nextAction && (homeLayout || singlePrimaryCta) ? (
+          nextAction.href ? (
+            <Link
+              href={nextAction.href}
+              onClick={nextAction.onSelect}
+              className={primaryCtaClass({ className: "mt-1" })}
+              data-testid="action-footer-primary"
+            >
+              {nextAction.label}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={nextAction.onSelect}
+              className={primaryCtaClass({ className: "mt-1" })}
+              data-testid="action-footer-primary"
+            >
+              {nextAction.label}
+            </button>
+          )
+        ) : nextAction ? (
+          <ActionFooter
+            primaryLabel={nextAction.label}
+            primaryHref={nextAction.href}
+            onPrimary={nextAction.onSelect}
             secondaryLabel={secondaryLabel}
             onSecondary={onSecondary}
             secondaryHref={secondaryHref}
@@ -594,12 +637,6 @@ export function ActionConfigureStage({
             sticky
           />
         )
-      ) : null}
-
-      {/* The sticky footer stays last on a full page, so there the link sits above it. A detail page's panel
-          (singlePrimaryCta) shows the action alone, with nothing under it (Josue, 2 Dec 2026). */}
-      {emptyAction && !accessLabel && isConfigureVisibleStage(stage) && homeLayout && !singlePrimaryCta ? (
-        <ActionEmptyLinkButton link={emptyAction} className="mt-3" />
       ) : null}
 
       {preview && walletStage && shouldShowWalletToast(walletStage) ? (

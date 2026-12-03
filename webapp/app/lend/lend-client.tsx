@@ -17,7 +17,7 @@ export function LendClient({ pageData }: { pageData: LendPageData }) {
   // empty context and pin every price to the fixture.
   return (
     <div className="bg-background">
-      <main className="py-8">
+      <main className="pb-8 pt-6 md:pt-10">
         <h1 className="sr-only">Earn</h1>
         <div className="container mx-auto px-4">
           <div className="mx-auto max-w-[1120px]">

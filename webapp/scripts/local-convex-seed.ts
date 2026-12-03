@@ -52,7 +52,6 @@ function run(fn: string, args: unknown) {
 const dep = fixtureHubsDeployment
 run("deployments:setDeployment", {
   chainId: dep.chainId,
-  lens: dep.lens,
   hubs: dep.hubs.map((hub, tier) => ({ address: hub.address, label: hub.label ?? `Hub ${tier + 1}`, tier })),
   lendSpokes: [...dep.lendSpokes],
   cdpSpokes: [...dep.cdpSpokes],

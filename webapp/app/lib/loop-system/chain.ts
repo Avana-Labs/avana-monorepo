@@ -1054,11 +1054,6 @@ async function previewUnwind(
   }
 }
 
-const LENS_FEES_ABI = parseAbi([
-  "struct PositionFeesView { uint256 blockNumber; uint256 timestamp; uint256 marketId; bytes32 positionKey; bool supported; bool inCustody; address depositor; uint128 liquidity; uint256[] tokensOwed; uint256[] amounts; }",
-  "function getAccountFees(address wallet, uint256 marketId) view returns (PositionFeesView[])",
-])
-
 /** What `loop.position` takes as `live`, and the LPVault it is keyed by. */
 export type LoopLiveReads = {
   lpVault: string
@@ -1067,8 +1062,9 @@ export type LoopLiveReads = {
 
 /**
  * The chain reads a position's cash flow needs: the account's current debt in the loop's reserve and the NFT's
- * claimable fees (what `collectFees` would pay, from the Lens). Fees already held count inside the claimable figure,
- * so `held` is left out; the baseline is unknown here and counts as 0 on the server.
+ * claimable fees (what `collectFees` would pay: the LP vault's `feesOf`, the pool's uncollected fees plus those the
+ * vault holds). Fees already held count inside the claimable figure, so `held` is left out; the baseline is unknown
+ * here and counts as 0 on the server.
  */
 export async function readLoopLive(
   deps: Pick<LoopExecutionDeps, "refs" | "chain">,
@@ -1082,25 +1078,21 @@ export async function readLoopLive(
   const chainRefs = refs ? marketRefs(refs, market) : null
   const chain = deps.chain(market.chainId)
   if (!refs || !chainRefs || !chain) return null
-  const lens = refs.lenses.find((entry) => entry.chainId === market.chainId)?.lens as Address | undefined
   const [debt, fees] = await Promise.all([
     readDebt(chain, chainRefs.account, market.debt.reserveId),
-    lens
-      ? (
-          chain.readContract({
-            address: lens,
-            abi: LENS_FEES_ABI,
-            functionName: "getAccountFees",
-            args: [wallet as Address, BigInt(market.marketId)],
-          }) as Promise<readonly { positionKey: Hex; supported: boolean; amounts: readonly bigint[] }[]>
-        ).catch(() => null)
-      : Promise.resolve(null),
+    (
+      chain.readContract({
+        address: chainRefs.lpVault,
+        abi: lpVaultAbi,
+        functionName: "feesOf",
+        args: [position.positionKey as Hex],
+      }) as Promise<readonly [bigint, bigint]>
+    ).catch(() => null),
   ])
-  const own = fees?.find((view) => view.supported && lower(view.positionKey) === lower(position.positionKey))
   return {
     lpVault: chainRefs.lpVault,
     live: {
-      ...(own ? { uncollected: [String(own.amounts[0] ?? 0n), String(own.amounts[1] ?? 0n)] as [string, string] } : {}),
+      ...(fees ? { uncollected: [String(fees[0] ?? 0n), String(fees[1] ?? 0n)] as [string, string] } : {}),
       debts: [{ reserveId: market.debt.reserveId, debt: debt.toString() }],
     },
   }

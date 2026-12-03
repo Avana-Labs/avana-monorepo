@@ -15,7 +15,9 @@ import { UmbrellaHero } from "./_detail/UmbrellaHero"
 import { UmbrellaPositions } from "./_detail/UmbrellaPositions"
 import { UmbrellaCooldown } from "./_detail/UmbrellaCooldown"
 import { UmbrellaOverview, UmbrellaSurfaceDetails } from "./_detail/UmbrellaCoverage"
+import { UmbrellaLearn } from "./_detail/UmbrellaLearn"
 import { UmbrellaSidebar } from "./_detail/UmbrellaSidebar"
+import { UmbrellaSuppliedShares } from "./_detail/SuppliedShares"
 import { UmbrellaMobileSidebarSheet } from "./_detail/UmbrellaMobileSidebarSheet"
 
 /** The sandbox Umbrella page layout, with live coverage and per-wallet positions. */
@@ -50,6 +52,7 @@ export function UmbrellaWorkspace() {
             <div className={cn(detailSectionStackClass, "min-w-0")}>
               <div className="space-y-10">
                 <UmbrellaHero />
+                <UmbrellaSuppliedShares entries={entries} />
                 <UmbrellaPositions
                   onSelectMarket={(id) => {
                     if (!busy && id !== selectedId) {
@@ -71,6 +74,7 @@ export function UmbrellaWorkspace() {
                   <div className={detailSectionStackClass}>
                     <UmbrellaOverview />
                     <UmbrellaSurfaceDetails selectedId={surface || selectedId} onSelect={setSurface} />
+                    <UmbrellaLearn />
                   </div>
                 </DeferredDetailContent>
               ) : null}

@@ -97,3 +97,26 @@ describe("SuppliesPanel column scope", () => {
     expect(view.queryByText(/Max Borrow/)).not.toBeInTheDocument()
   })
 })
+
+describe("SuppliesPanel: an account whose price feed fails (F-052)", () => {
+  it("says Price unavailable and shows no $0 figures for it", () => {
+    const { getByTestId, container } = render(
+      <SuppliesPanel
+        rows={[
+          {
+            ...tinyRow,
+            pool: { ...tinyRow.pool, collateralUsd: 0, borrowPowerUsd: 0, liquidationUsd: 0 },
+            remainingBorrowPowerUsd: 0,
+            liquidationThresholdUsd: 0,
+            healthFactor: null,
+            priceUnavailable: true,
+          },
+        ]}
+        totals={{ collateral: 0, borrowed: 0, available: 0, fees: 0, averageHf: null }}
+        showSummary={false}
+      />,
+    )
+    expect(getByTestId("supply-price-unavailable")).toHaveTextContent("Price unavailable")
+    expect(container.textContent).not.toMatch(/\$0(\.00)?(?!\d)/)
+  })
+})

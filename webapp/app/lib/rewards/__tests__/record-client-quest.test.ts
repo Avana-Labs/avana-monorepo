@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
   hasClient: true,
+  sandbox: false,
   session: null as { wallet: string } | null,
   mutation: vi.fn(async (..._args: unknown[]) => ({ awarded: true })),
   client: true,
@@ -16,13 +17,19 @@ vi.mock("@/app/lib/siwe/auth-store", () => ({ getSiweSession: () => state.sessio
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({
   getSiweConvexClient: () => (state.client ? { mutation: state.mutation } : null),
 }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  isSandboxPage: () => state.sandbox,
+}))
 
 import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
+import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 
 const WALLET = "0x00000000000000000000000000000000000000aa"
 
 beforeEach(() => {
   state.hasClient = true
+  state.sandbox = false
   state.client = true
   state.session = { wallet: WALLET }
   state.mutation.mockReset()
@@ -51,6 +58,17 @@ describe("recording a client quest", () => {
   it("swallows a failed mutation", async () => {
     state.mutation.mockRejectedValue(new Error("INVALID_QUEST"))
     await expect(recordClientQuest("connect-wallet")).resolves.toBeUndefined()
+  })
+
+  it("records for the Sandbox wallet on a Sandbox page, which needs no sign-in", async () => {
+    state.sandbox = true
+    state.session = null
+    await recordClientQuest("review-risk-basics")
+    expect(await pinMarket("pool", "ethereum-usdc-usdt")).toBe(true)
+    expect(state.mutation.mock.calls.map((call) => call[1])).toEqual([
+      { wallet: SANDBOX_WALLET_ADDRESS, questId: "review-risk-basics" },
+      { wallet: SANDBOX_WALLET_ADDRESS, scope: "pool", slug: "ethereum-usdc-usdt" },
+    ])
   })
 })
 

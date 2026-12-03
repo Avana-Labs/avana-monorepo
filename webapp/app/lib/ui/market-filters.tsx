@@ -215,7 +215,7 @@ function OptionRow({
         className={cn(
           "inline-flex size-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors",
           checked
-            ? "border-brand bg-brand text-white dark:text-[#0b0b0b]"
+            ? "border-brand bg-brand text-white"
             : "border-foreground/20 text-transparent dark:border-white/20",
           disabled && "opacity-40",
         )}

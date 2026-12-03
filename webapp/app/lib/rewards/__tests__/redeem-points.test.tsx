@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
   hasClient: true,
+  sandbox: false,
   session: null as { wallet: string } | null,
   mutation: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ points: 1000, bps: 2, endsAt: 99 })),
 }))
@@ -13,14 +14,20 @@ vi.mock("@/app/lib/convex/has-convex-client", () => ({
 }))
 vi.mock("@/app/lib/siwe/auth-store", () => ({ getSiweSession: () => state.session }))
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: () => ({ mutation: state.mutation }) }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  isSandboxPage: () => state.sandbox,
+}))
 
 import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
+import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 
 const RULES = { pointsPerStep: 1000, bpsPerStep: 2, days: 30, maxBps: 4 }
 const WALLET = "0x00000000000000000000000000000000000000aa"
 
 beforeEach(() => {
   state.hasClient = true
+  state.sandbox = false
   state.session = { wallet: WALLET }
   state.mutation.mockReset()
   state.mutation.mockResolvedValue({ points: 1000, bps: 2, endsAt: 99 })
@@ -54,5 +61,13 @@ describe("redeeming", () => {
     state.mutation.mockRejectedValue(new Error("REDEMPTION_CAP"))
     expect(await redeemPoints(1)).toEqual({ ok: false })
     expect(state.mutation).toHaveBeenCalledTimes(1)
+  })
+
+  it("redeems for the Sandbox wallet on a Sandbox page, with no sign-in and no deployment", async () => {
+    state.sandbox = true
+    state.session = null
+    state.hasClient = false
+    expect(await redeemPoints(1)).toEqual({ ok: true, points: 1000, bps: 2, endsAt: 99 })
+    expect(state.mutation.mock.calls[0]![1]).toEqual({ wallet: SANDBOX_WALLET_ADDRESS, steps: 1 })
   })
 })

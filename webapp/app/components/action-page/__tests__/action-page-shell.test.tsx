@@ -77,10 +77,14 @@ describe("ActionPageShell", () => {
       </ActionPageShell>,
     )
 
-    // The phone header and the desktop step row both carry the step; CSS shows one per breakpoint.
-    expect(screen.getAllByText("Step 2 of 4 · Configure")).toHaveLength(2)
+    // Only the phone bar carries the step and Close (Josue, 2 Dec 2026): from md up the card shows without a stepper,
+    // and there is no desktop step row.
+    expect(screen.getAllByText("Step 2 of 4 · Configure")).toHaveLength(1)
+    expect(screen.getByTestId("action-flow-step")).toHaveClass("md:hidden")
     expect(screen.getByLabelText("Home")).toBeInTheDocument()
-    expect(screen.getAllByLabelText("Close")).toHaveLength(2)
+    const close = screen.getAllByLabelText("Close")
+    expect(close).toHaveLength(1)
+    expect(close[0]).toHaveClass("md:hidden")
   })
 
   it("renders overlay mode on the shell root", async () => {

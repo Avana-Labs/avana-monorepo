@@ -19,6 +19,8 @@ export type WrongNetworkState = {
   /** The chain the app requires (e.g. "Ethereum"). */
   targetChainName: string
   targetChainId: number
+  /** The chain the connected wallet is on, by name ("Base", "Chain 10" when unknown), or null without a wallet. */
+  walletChainName: string | null
   /** A switch request is in flight (wallet prompt open). */
   isSwitching: boolean
   /** Human-readable reason the last switch attempt failed, or null. */
@@ -31,6 +33,7 @@ const INERT: WrongNetworkState = {
   isWrongNetwork: false,
   targetChainName: TARGET_CHAIN_NAME,
   targetChainId: TARGET_CHAIN_ID,
+  walletChainName: null,
   isSwitching: false,
   switchError: null,
   switchToTargetChain: async () => false,

@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { sampleManifest } from "@avana/protocol/manifest/sample";
-import { deploymentOfManifest } from "../convex/deployments.ts";
+import { deploymentOfManifest, feedsOfManifest } from "../convex/deployments.ts";
 import { chainDeployment } from "../convex/ingest/sampler.ts";
 
 const settings = { explorerUrl: "https://sepolia.etherscan.io", nativeUsdFeed: "0x00000000000000000000000000000000000000f9" };
@@ -36,6 +36,19 @@ describe("deploymentOfManifest", () => {
       actionRouter: "0x00000000000000000000000000000000000000a1",
       permit2: "0x000000000022d473030f116ddee9f6b43ac78ba3",
     });
+  });
+
+  it("records each price feed's heartbeat once, keeping the shorter of two", () => {
+    const feeds = feedsOfManifest({
+      markets: [{ feeds: [{ feed: "0xAA", heartbeatSeconds: 86_400 }, { feed: "0xbb", heartbeatSeconds: 3_600 }] }],
+      debtReserves: [{ feeds: [{ feed: "0xaa", heartbeatSeconds: 3_600 }] }, { feeds: [] }],
+    });
+    expect(feeds).toEqual([
+      { feed: "0xaa", heartbeatSeconds: 3_600 },
+      { feed: "0xbb", heartbeatSeconds: 3_600 },
+    ]);
+    const fromSample = deploymentOfManifest(JSON.parse(JSON.stringify(sampleManifest())), settings).feeds ?? [];
+    for (const f of fromSample) expect(f.heartbeatSeconds).toBeGreaterThan(0);
   });
 
   it("refuses a manifest of the replaced schema", () => {

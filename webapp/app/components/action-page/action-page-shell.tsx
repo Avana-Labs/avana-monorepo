@@ -5,10 +5,11 @@ import { useEffect, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ActionFlowHeader, ActionFlowSteps } from "@/app/components/action-page/action-flow-header"
+import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { MorphScope } from "@/app/components/morph"
+import { ActionPageTabRow } from "@/app/components/action-page/action-page-tabs"
 
 type ActionPageShellProps = {
   mode?: ActionPageMode
@@ -20,7 +21,6 @@ type ActionPageShellProps = {
   flowHeaderStage?: ActionStage
   /** False for flows with no Select stage, so the header reads "Step 1 of 3". */
   flowHeaderHasSelectStep?: boolean
-  flowHeaderMobileOnly?: boolean
   onClose?: () => void
   closeHref?: string
   children: ReactNode
@@ -37,7 +37,6 @@ export function ActionPageShell({
   hideClose = false,
   flowHeaderStage,
   flowHeaderHasSelectStep = true,
-  flowHeaderMobileOnly = false,
   onClose,
   closeHref,
   children,
@@ -75,7 +74,8 @@ export function ActionPageShell({
       className={cn(
         "group/action flex min-h-0 w-full flex-col bg-background text-foreground",
         // Desktop: under the site header and above the footer, so the page fills what is between them.
-        mode === "page" && "min-h-[100dvh] lg:min-h-[calc(100dvh-5rem)]",
+        // The page's first line sits where every page's does (Umbrella's top padding).
+        mode === "page" && "min-h-[100dvh] lg:min-h-[calc(100dvh-5rem)] lg:pt-10",
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
         mode === "embedded" && density === "sidebar" && "rounded-none border-0 bg-transparent shadow-none",
         mode === "embedded" && density === "home" && "rounded-none border-0 bg-transparent shadow-none",
@@ -88,12 +88,7 @@ export function ActionPageShell({
       data-density={density}
     >
       {showFlowHeader ? (
-        <ActionFlowHeader
-          stage={flowHeaderStage}
-          onClose={handleClose}
-          mobileOnly={flowHeaderMobileOnly}
-          hasSelectStep={flowHeaderHasSelectStep}
-        />
+        <ActionFlowHeader stage={flowHeaderStage} onClose={handleClose} hasSelectStep={flowHeaderHasSelectStep} />
       ) : null}
 
       {showChrome && !hideClose && !showFlowHeader ? (
@@ -120,9 +115,7 @@ export function ActionPageShell({
           showFlowHeader && density === "default" && "pt-12 lg:pt-0",
         )}
       >
-        {showFlowHeader && !flowHeaderMobileOnly && density === "default" && flowHeaderStage != null ? (
-          <ActionFlowSteps stage={flowHeaderStage} onClose={handleClose} hasSelectStep={flowHeaderHasSelectStep} />
-        ) : null}
+        {/* No step row on desktop: the stepper and its Close are phone-only (ActionFlowHeader). */}
         {showTitleBlock ? (
           <div className="pb-5">
             <div className="flex items-center justify-between gap-3">
@@ -136,6 +129,7 @@ export function ActionPageShell({
             ) : null}
           </div>
         ) : null}
+        {mode === "page" ? <ActionPageTabRow /> : null}
 
         {/* One consistent gap between the stacked cards on every surface — the tight
             homepage rhythm (gap-2), not the roomier gap-4 the sidebar/full action

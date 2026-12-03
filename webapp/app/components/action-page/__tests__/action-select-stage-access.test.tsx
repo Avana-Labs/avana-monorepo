@@ -29,13 +29,13 @@ function renderPicker(access: TransactAccess, items = ITEMS, emptyAction?: { lab
 describe("ActionSelectStage empty state access", () => {
   afterEach(() => cleanup())
 
-  it("offers Get Started to a guest with an empty list", () => {
+  it("offers Enter the testnet to a guest with an empty list", () => {
     render(
       <TransactAccessContext.Provider value="guest">
         <ActionSelectStage items={[]} onSelect={() => {}} emptyTitle="No assets in your wallet" />
       </TransactAccessContext.Provider>,
     )
-    expect(screen.getByRole("link", { name: "Get Started" })).toHaveAttribute("href", "/dashboard")
+    expect(screen.getByRole("link", { name: "Enter the testnet" })).toHaveAttribute("href", "/dashboard")
   })
 
   it("shows no CTA to a signed-in wallet", () => {
@@ -43,10 +43,12 @@ describe("ActionSelectStage empty state access", () => {
     expect(screen.queryByRole("link")).toBeNull()
   })
 
-  it("keeps the empty list's next step for a ready wallet", () => {
+  it("makes the empty list's next step the main button for a ready wallet", () => {
     renderPicker("ready", [], { label: "Get LP on Swap", href: "/swap" })
     expect(screen.getByText("No assets in your wallet")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Get LP on Swap" })).toHaveAttribute("href", "/swap")
+    const cta = screen.getByTestId("action-footer-primary")
+    expect(cta).toHaveTextContent("Get LP on Swap")
+    expect(cta).toHaveAttribute("href", "/swap")
     expect(screen.queryByTestId("action-select-setup-notice")).toBeNull()
   })
 })
@@ -56,21 +58,21 @@ describe("ActionSelectStage empty state access", () => {
 describe("ActionSelectStage before onboarding is finished", () => {
   afterEach(() => cleanup())
 
-  it("says setup is unfinished, with a Finish setup button, and still lists the wallet's assets", () => {
+  // Empty-states spec, state 3 (Josue, 2 Dec 2026): no notice above the list; one "Enter the testnet" main button.
+  it("gives an unfinished setup one Enter the testnet button under the list, and still lists the wallet's assets", () => {
     renderPicker("needs-onboarding")
-    const notice = screen.getByTestId("action-select-setup-notice")
-    expect(notice).toHaveAttribute("role", "status")
-    expect(notice).toHaveTextContent("Finish setting up your wallet to start transacting.")
-    expect(screen.getByRole("link", { name: "Finish setup" })).toHaveAttribute("href", TRANSACT_ACCESS_HREF)
+    expect(screen.queryByTestId("action-select-setup-notice")).toBeNull()
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter the testnet")
+    expect(screen.getByRole("link", { name: "Enter the testnet" })).toHaveAttribute("href", TRANSACT_ACCESS_HREF)
     expect(screen.getByRole("button", { name: /GHO/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /USD Coin/ })).toBeInTheDocument()
     expect(screen.queryByText("No assets in your wallet")).toBeNull()
   })
 
-  it("gives an empty wallet one Finish setup button, not a second onboarding CTA", () => {
+  it("gives an empty wallet one Enter the testnet button, not a second onboarding CTA", () => {
     renderPicker("needs-onboarding", [], { label: "Get LP on Swap", href: "/swap" })
     expect(screen.getByText("No assets in your wallet")).toBeInTheDocument()
-    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Finish setup"])
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Enter the testnet"])
   })
 
   it("shows no setup notice to a ready wallet or a guest", () => {
@@ -94,11 +96,11 @@ describe("ActionSelectStage search", () => {
     expect(screen.queryByText(/You need to hold a supported asset/)).toBeNull()
   })
 
-  it("keeps the notice and its button while searching before setup", () => {
+  it("keeps the Enter the testnet button while searching before setup", () => {
     renderPicker("needs-onboarding")
     fireEvent.change(screen.getByPlaceholderText("Search assets"), { target: { value: "1000" } })
     expect(screen.getByTestId("action-select-no-matches")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Finish setup" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Enter the testnet" })).toBeInTheDocument()
   })
 
   it("filters by symbol", () => {

@@ -865,7 +865,7 @@
       "fingerprint": "247ddc6c24038f60",
       "check": "Some tokens may revert when zero value transfers are made",
       "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
-      "function": "AvanaUmbrellaLogic.addPayment",
+      "function": "AvanaUmbrellaLogic.coverFromCaller",
       "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
     },
     {

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { mobileHeaderLinks } from "@/app/components/site-nav"
 import { HEADER_NAV_LINKS, isNavLinkActive, MORE_MENU_ITEMS } from "@/app/components/site-chrome/site-links"
 
 describe("desktop header links", () => {
@@ -34,10 +33,11 @@ describe("desktop header links", () => {
     expect(isNavLinkActive("/borrow/x", HEADER_NAV_LINKS[2]!)).toBe(true)
   })
 
-  it("lists the More menu flat, with internal Audits & Proofs", () => {
+  // Josue, 2 Dec 2026: /audits is gone; More links to the contract addresses on the docs site instead.
+  it("lists the More menu flat, every item opening outside the app", () => {
     expect(MORE_MENU_ITEMS.map((item) => item.label)).toEqual([
       "Read the ARFC",
-      "Audits & Proofs",
+      "Contract addresses",
       "Explorer",
       "Developers",
       "GitHub",
@@ -45,10 +45,9 @@ describe("desktop header links", () => {
       "FAQ",
       "Brand Kit",
     ])
-    expect(MORE_MENU_ITEMS.filter((item) => !item.external).map((item) => item.href)).toEqual(["/audits"])
-  })
-
-  it("keeps the mobile menu order and adds Rewards", () => {
-    expect(mobileHeaderLinks.map((link) => link.label)).toEqual(["Dashboard", "Earn", "Borrow", "Swap", "Umbrella", "Rewards"])
+    expect(MORE_MENU_ITEMS.filter((item) => !item.external)).toEqual([])
+    expect(MORE_MENU_ITEMS.find((item) => item.label === "Contract addresses")?.href).toBe(
+      "https://www.avana.cc/developers/reference/addresses",
+    )
   })
 })

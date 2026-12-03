@@ -68,6 +68,15 @@ describe("network mode bootstrap", () => {
     expect(replace).not.toHaveBeenCalled()
   })
 
+  it("opens a tab still saved on Base Sepolia, no longer listed, as a new tab would", () => {
+    sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "base-sepolia")
+    localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, "base-sepolia")
+    run("sandbox")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
+    expect(cookieMode()).toBe("sandbox")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
   it("reloads a new tab once when the server rendered another tab's mode", () => {
     run("ethereum-sepolia")
     expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
@@ -88,7 +97,7 @@ describe("network mode bootstrap", () => {
     expect(reload).not.toHaveBeenCalled()
 
     // The tab switched again on a later page: the restored page reloads into the tab's mode.
-    sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "base-sepolia")
+    sessionStorage.setItem(NETWORK_MODE_STORAGE_KEY, "ethereum-sepolia")
     window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
     expect(reload).toHaveBeenCalled()
   })

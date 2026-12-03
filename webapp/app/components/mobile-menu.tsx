@@ -1,6 +1,8 @@
 "use client"
 
-import { mobileHeaderLinks } from "./site-nav"
+// One list drives both menus: the phone menu shows the desktop header's items, in its order, and its More items.
+import { HEADER_NAV_LINKS, MORE_MENU_ITEMS, SITE_LINKS, isNavLinkActive } from "./site-chrome/site-links"
+import { explorerHrefFor } from "./site-chrome/network-label"
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -9,12 +11,10 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  CircleHelp,
   Coins,
   Bell,
   Globe2,
   Settings,
-  Shield,
   SunMedium,
 } from "@/app/components/icons"
 import type { ReactNode } from "react"
@@ -173,13 +173,23 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     })
   }
 
-  const mainLinks = mobileHeaderLinks
+  const mainLinks = HEADER_NAV_LINKS
 
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]
   const network = useNetworkMenu()
   const unreadNotifications = useUnreadNotifications()
   const currentNetwork = networkMenuLabel(network.options, network.current)
+  // The desktop More menu's items (the explorer is the current network's), then the help and privacy links.
+  const moreLinks = [
+    ...MORE_MENU_ITEMS.map((item) => ({
+      label: item.label,
+      href: item.href === "explorer" ? explorerHrefFor(network.current) : item.href,
+      external: item.external,
+    })),
+    { label: "Help Center", href: SITE_LINKS.support, external: false },
+    { label: "Security & privacy", href: AVANA_EXTERNAL_LINKS.privacy, external: true },
+  ]
   const lightModeEnabled = mounted ? resolvedTheme === "light" : false
   const isVisible = open && isShown
   const isSelectorSheetOpen = view !== "root"
@@ -272,7 +282,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
       <>
         <ol>
           {mainLinks.map((link, index) => {
-            const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`)
+            const isActive = isNavLinkActive(pathname, link)
 
             return (
               <li
@@ -323,6 +333,18 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             </button>
           </li>
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 1)}>
+            <button type="button" onClick={() => setView("network")} className={rootSettingsClass}>
+              <span className={rootSettingsLabelClass}>
+                <Globe2 className={rootSettingsIconClass} />
+                <span>{t("Network")}</span>
+              </span>
+              <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
+                <span>{currentNetwork}</span>
+                <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
+              </span>
+            </button>
+          </li>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 2)}>
             <button type="button" onClick={() => setView("settings")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 <Settings className={rootSettingsIconClass} />
@@ -331,7 +353,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
             </button>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 2)}>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 3)}>
             <button type="button" onClick={() => setView("language")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 <Globe2 className={rootSettingsIconClass} />
@@ -343,7 +365,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               </span>
             </button>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 3)}>
+          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 4)}>
             <button type="button" onClick={() => setView("currency")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 <Coins className={rootSettingsIconClass} />
@@ -351,18 +373,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               </span>
               <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
                 {currentCurrency.code}
-                <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
-              </span>
-            </button>
-          </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 4)}>
-            <button type="button" onClick={() => setView("network")} className={rootSettingsClass}>
-              <span className={rootSettingsLabelClass}>
-                <Globe2 className={rootSettingsIconClass} />
-                <span>{t("Network")}</span>
-              </span>
-              <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
-                <span>{currentNetwork}</span>
                 <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
               </span>
             </button>
@@ -381,31 +391,33 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               />
             </div>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 6)}>
-            <Link href="/support-center" prefetch={false} onClick={onClose} className={rootSettingsClass}>
-              <span className={rootSettingsLabelClass}>
-                <CircleHelp className={rootSettingsIconClass} />
-                <span>{t("Help Center")}</span>
-              </span>
-              <ArrowUpRight className="h-[1.1rem] w-[1.1rem] text-[#01AACF]" />
-            </Link>
-          </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 7)}>
-            <a
-              href={AVANA_EXTERNAL_LINKS.privacy}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={onClose}
-              className={rootSettingsClass}
-            >
-              <span className={rootSettingsLabelClass}>
-                <Shield className={rootSettingsIconClass} />
-                <span>{t("Security & privacy")}</span>
-              </span>
-              <ArrowUpRight className="h-[1.1rem] w-[1.1rem] text-[#01AACF]" />
-            </a>
-          </li>
         </ul>
+
+        <section className="mt-8" style={settingsIntroStyle(mainLinks.length + 6)} aria-label={t("More")}>
+          <h2 className="text-[0.82rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("More")}</h2>
+          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3" data-testid="mobile-menu-more">
+            {moreLinks.map((item) => (
+              <li key={item.label}>
+                {item.external ? (
+                  <a
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={onClose}
+                    className="inline-flex items-center gap-1 text-[1rem] text-foreground"
+                  >
+                    {t(item.label)}
+                    <ArrowUpRight aria-hidden className="h-[0.95rem] w-[0.95rem] text-[#01AACF]" />
+                  </a>
+                ) : (
+                  <Link href={item.href} prefetch={false} onClick={onClose} className="text-[1rem] text-foreground">
+                    {t(item.label)}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       </>
     )
   }

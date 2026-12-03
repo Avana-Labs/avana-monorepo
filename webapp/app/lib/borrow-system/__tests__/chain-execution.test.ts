@@ -44,7 +44,6 @@ const market = {
 }
 const refs: ChainBorrowRefs = {
   wallet: WALLET,
-  lenses: [],
   adapters: [{ chainId: 31337, integrationId: 1, aaveAdapter: ADAPTER, lpVault: VAULT, riskModule: RISK }],
   accounts: [{ chainId: 31337, integrationId: 1, marketId: "7", spoke: SPOKE, proxy: PROXY, poolSlug: "weth-usdc-30" }],
   markets: [market],

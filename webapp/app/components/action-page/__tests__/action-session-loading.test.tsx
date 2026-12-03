@@ -1,14 +1,36 @@
-import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it } from "vitest"
 import {
   ActionSessionLoading,
+  ActionSessionUnavailable,
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 
 describe("ActionSessionLoading", () => {
+  afterEach(cleanup)
+
   it("announces wallet hydration without rendering seeded position values", () => {
     render(<ActionSessionLoading />)
     expect(screen.getByRole("status")).toHaveTextContent("Loading wallet position")
+  })
+
+  // Empty-states spec, state 4 (Josue, 2 Dec 2026): loading never looks like a loaded empty form.
+  it("draws grey bars for the values and a disabled Loading button, never 0, $0.00 or Enter an amount", () => {
+    render(<ActionSessionLoading />)
+    expect(screen.getByTestId("action-amount-skeleton")).toBeInTheDocument()
+    expect(screen.getByTestId("action-usd-skeleton")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled()
+    expect(screen.queryByText("$0.00")).not.toBeInTheDocument()
+    expect(screen.queryByText("Enter an amount")).not.toBeInTheDocument()
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+  })
+
+  // State 5: a failed read is the card's own state, with one status line and Try again.
+  it("shows a read that failed inside the card, with Try again", () => {
+    render(<ActionSessionUnavailable />)
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Can't load market data right now.")
+    expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled()
+    expect(screen.queryByText("$0.00")).not.toBeInTheDocument()
   })
 
   it("never bypasses authoritative hydration for an open-gate action", () => {

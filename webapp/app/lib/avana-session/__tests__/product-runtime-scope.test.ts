@@ -24,12 +24,18 @@ describe("Loop runtime scope", () => {
     expect(resolveProductRuntimeScope("/borrow").loopMarkets).toBe(false)
     expect(resolveProductRuntimeScope("/loopy").loopMarkets).toBe(false)
   })
+
+  it("gives the Portfolio under review the Dashboard's scope", async () => {
+    const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
+    expect(resolveProductRuntimeScope("/portfolio-2")).toEqual(resolveProductRuntimeScope("/dashboard"))
+    expect(resolveProductRuntimeScope("/portfolio-20").walletSession).toBe(false)
+  })
 })
 
-describe("Sandbox receipt runtime scope", () => {
-  it("opens the wallet session and the swap records on the Sandbox receipt page", async () => {
+describe("Receipt runtime scope", () => {
+  it("opens the wallet session and the swap records on the receipt page", async () => {
     const { resolveProductRuntimeScope } = await import("../product-runtime-scope")
-    expect(resolveProductRuntimeScope("/sandbox/transactions/sim-abc")).toMatchObject({
+    expect(resolveProductRuntimeScope("/transactions/sim-abc")).toMatchObject({
       walletSession: true,
       swapTransactions: true,
       loopMarkets: false,

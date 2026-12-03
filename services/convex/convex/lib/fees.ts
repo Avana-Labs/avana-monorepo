@@ -129,7 +129,7 @@ export interface AmountBasis {
 /** Basis of pledge and withdraw collateral: a USD value, fee paid in the debt stablecoin. */
 export interface LpValueBasis {
   readonly kind: "lpValue";
-  /** The position's LPOracle value as Lens reports it, USD with 8 decimals. */
+  /** The position's LPOracle value, USD with 8 decimals. */
   readonly valueUsd8: bigint;
   /** Decimals of the stablecoin the fee is paid in. */
   readonly decimals: number;

@@ -1,0 +1,324 @@
+"use client"
+
+import { useQuery } from "convex/react"
+import { api } from "@/convex/_generated/api"
+import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
+import { DesktopTableSurface, ScrollableTable } from "@/app/components/market-table-primitives"
+import { TokenIcon } from "@/app/components/token-icon"
+import { AccountPositionsLoading } from "@/app/dashboard/_rewards-components/account-sections-shared"
+import {
+  WALLET_TOKENS_LAYOUT,
+  SwapAction,
+  ValueWithPnl,
+  WalletMetricHeader,
+  formatMemberSince,
+  lpPairVisuals,
+  sumWalletPnl,
+  supportRequestHref,
+} from "@/app/dashboard/dashboard-wallet-tab"
+import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
+import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { useCurrency } from "@/app/lib/currency/use-currency"
+import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
+import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
+import { formatPercent, formatTokenAmount } from "@/app/lib/format"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
+import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { readablePoolName } from "@/app/lib/pool-names"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
+import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
+import {
+  refreshWalletBalances,
+  useConvexClaimBasis,
+  useConvexProductWalletBalances,
+  useConvexWalletOnboardingSummary,
+} from "@/app/lib/swap-system/use-convex-wallet-balances"
+import {
+  buildDashboardWalletBalanceRows,
+  selectDashboardWalletValueRows,
+  type DashboardWalletBalanceRow,
+} from "@/app/lib/swap-system/wallet-balances"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import {
+  TABLE_BODY_ROW,
+  TABLE_CELL_INDEX,
+  TABLE_CELL_NUMERIC,
+  TABLE_CELL_PADDING,
+  TABLE_CELL_PADDING_TRAILING,
+  TABLE_CELL_PRIMARY,
+  TABLE_CELL_SECONDARY,
+  TABLE_DASHBOARD_INDEX_PADDING,
+  TABLE_HEADER_CELL,
+  TABLE_HEADER_ROW,
+  TABLE_INDEX_PHONE_HIDDEN,
+  TABLE_ROW_HOVER_BG,
+  TABLE_ROW_HOVER_RIGHT,
+  tableStickyCell,
+} from "@/app/lib/ui/table-row-hover"
+import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
+import { cn } from "@/lib/utils"
+import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
+import { ListHeading, ListRow, ListSurface, PairIcon, RowLinkAction, TabStat } from "../list-primitives"
+import { EmptyList } from "./earn-tab"
+import { walletPoolFacts, walletTabFigures, type WalletPoolFacts } from "./wallet-tab-model"
+
+const RETURN_HREF = "/portfolio-2?tab=wallet"
+const MASK = "••••"
+const DASH = "—"
+const NO_BANDS: readonly CollateralMarketDoc[] = []
+
+/** The listed band markets (`collateralMarkets.list`), read only while the wallet holds an LP to describe. */
+function useBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
+  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
+  if (!hasConvexClient) return NO_BANDS
+  return useListedBandMarkets(needed)
+}
+
+function useListedBandMarkets(needed: boolean): readonly CollateralMarketDoc[] {
+  const docs = useQuery(api.collateralMarkets.list, needed ? {} : "skip")
+  return (docs as unknown as CollateralMarketDoc[] | undefined) ?? NO_BANDS
+}
+
+/**
+ * Portfolio 2's Wallet tab: four stats, the wallet's tokens, then its unpledged LPs. It reads the same balances, P/L
+ * basis and membership as the current Portfolio's Wallet tab; `balances`, when given, replaces the live read.
+ */
+export function WalletTab({ walletId, balances }: { walletId: string; balances?: UserAssetBalance[] }) {
+  const { t, language } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { summary } = useCurrency()
+  const borrowSession = useBorrowSessionContextOptional()
+  const live = balances === undefined ? walletId : null
+  const liveBalances = useConvexProductWalletBalances(live)
+  const effectiveBalances = balances ?? liveBalances ?? undefined
+  const claimBasis = useConvexClaimBasis(live)
+  const basisFor = (assetId: string) => claimBasis?.[assetId.toLowerCase()]
+  const priceFor = useCanonicalPriceFor()
+  const rows = selectDashboardWalletValueRows(
+    buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
+  )
+  // Sandbox: the wallet's Umbrella stake tokens sit with its other tokens, as on the current Portfolio.
+  const sandboxUmbrella = (
+    useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined
+  )?.umbrella
+  const tokens = [...rows.filter((row) => !row.isLpToken), ...sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor)]
+  // Pledged LPs are left out by `selectDashboardWalletValueRows`: they are on the Borrow tab.
+  const pools = rows.filter((row) => row.isLpToken)
+  const bands = useBandMarkets(pools.length > 0)
+  const onboarding = useConvexWalletOnboardingSummary(live)
+  const undeployed = useNetworkModeUndeployed()
+  if (walletId && effectiveBalances === undefined && !undeployed)
+    return <AccountPositionsLoading onRetry={refreshWalletBalances} />
+
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+  const figures = walletTabFigures(tokens, pools)
+  const walletPnl = sumWalletPnl(rows, basisFor)
+  // A hidden P/L stays neutral: its color would give its sign away.
+  const pnlTone =
+    !showDollarAmounts || !walletPnl || walletPnl.pnlUsd === 0
+      ? "default"
+      : walletPnl.pnlUsd > 0
+        ? "positive"
+        : "negative"
+  const pnlSign = walletPnl && walletPnl.pnlUsd > 0 ? "+" : walletPnl && walletPnl.pnlUsd < 0 ? "-" : ""
+  const discountBps = typeof onboarding?.discountBps === "number" ? onboarding.discountBps : null
+  const memberSince = typeof onboarding?.sinceMs === "number" ? formatMemberSince(onboarding.sinceMs) : null
+  const tokenCount =
+    tokens.length === 1 ? t("1 asset") : t("{count} assets").replace("{count}", String(tokens.length))
+
+  return (
+    <section className="space-y-8" aria-label={t("Wallet balances")} data-testid="portfolio2-wallet-tab">
+      {/* Every stat shows, so the row keeps its four columns; one with no figure yet reads as a dash. */}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-0">
+        <TabStat label={t("Wallet balance")} value={m(summary(figures.balanceUsd))} />
+        <TabStat
+          label={t("Unrealized P/L")}
+          value={walletPnl ? m(`${pnlSign}${summary(Math.abs(walletPnl.pnlUsd))}`) : DASH}
+          tone={pnlTone}
+        />
+        <TabStat
+          label={t("Fee discount")}
+          value={discountBps != null ? fillFeeRate(t("{bps} bps off"), discountBps, language) : DASH}
+        />
+        <TabStat label={t("Member since")} value={memberSince ?? DASH} />
+      </div>
+
+      <section>
+        <ListHeading title={t("Tokens")} note={`${tokenCount} · ${m(summary(figures.tokensUsd))}`} />
+        {tokens.length === 0 ? (
+          <EmptyList text={t("No wallet balances found.")} />
+        ) : (
+          <TokensTable rows={tokens} basisFor={basisFor} />
+        )}
+      </section>
+
+      <section>
+        <ListHeading
+          title={t("Pools")}
+          note={t("Unpledged LP · {value}").replace("{value}", m(summary(figures.poolsUsd)))}
+        />
+        {pools.length === 0 ? (
+          <EmptyList text={t("No LP positions in this wallet.")} />
+        ) : (
+          <ListSurface>
+            {pools.map((row) => (
+              <PoolRow
+                key={row.id}
+                row={row}
+                facts={walletPoolFacts(row, { markets: borrowSession?.state.markets, bands })}
+              />
+            ))}
+          </ListSurface>
+        )}
+      </section>
+    </section>
+  )
+}
+
+/** The ticker a token row leads with. An Umbrella stake row carries its staked asset's symbol for the icon. */
+function rowTicker(row: DashboardWalletBalanceRow) {
+  const ticker = formatTokenDisplaySymbol(row.symbol)
+  return row.sourceLabel === "Umbrella" ? `stk${ticker}` : ticker
+}
+
+/** The wallet's tokens in the current Portfolio's table: ticker over name, balance, value over P/L, then Swap. */
+function TokensTable({
+  rows,
+  basisFor,
+}: {
+  rows: readonly DashboardWalletBalanceRow[]
+  basisFor: (assetId: string) => number | undefined
+}) {
+  const { t } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { exact, price } = useCurrency()
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+  return (
+    <DesktopTableSurface className="!rounded-none">
+      <ScrollableTable layout={WALLET_TOKENS_LAYOUT}>
+        <thead>
+          <tr className={TABLE_HEADER_ROW}>
+            <th className={cn(TABLE_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
+            <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
+              <WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />
+            </th>
+            <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+              <WalletMetricHeader label={t("Balance")} help={t("The amount of this token in your wallet.")} />
+            </th>
+            <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+              <WalletMetricHeader label={t("Value")} help={t("The token balance valued at its live price.")} />
+            </th>
+            <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+              <span className="sr-only">{t("Swap")}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border dark:divide-white/6">
+          {rows.map((row, index) => {
+            const unitPrice = row.valueUsd > 0 && row.amount > 0 ? m(price(row.valueUsd / row.amount)) : undefined
+            return (
+              <tr key={row.id} className={`${TABLE_BODY_ROW} group`} data-testid="portfolio2-wallet-token">
+                <td
+                  className={cn(
+                    TABLE_DASHBOARD_INDEX_PADDING,
+                    TABLE_CELL_INDEX,
+                    TABLE_INDEX_PHONE_HIDDEN,
+                    TABLE_ROW_HOVER_BG,
+                  )}
+                >
+                  {index + 1}
+                </td>
+                <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <TokenIcon symbol={row.symbol} pixelSize={36} />
+                    <div className="min-w-0">
+                      <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{rowTicker(row)}</div>
+                      {/* The name, turning to the unit price while the row is hovered, as the ticker does today. */}
+                      <div className={cn(TABLE_CELL_SECONDARY, "truncate")} title={row.name}>
+                        {unitPrice ? <HoverFlip front={row.name} back={unitPrice} touch={row.name} /> : row.name}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+                  {m(formatTokenAmount(row.amount))}
+                </td>
+                <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+                  {row.priceUnavailable ? (
+                    // A failed or zero feed: the token's value is unknown, never "$0.00".
+                    <span className={cn(TABLE_CELL_NUMERIC, "text-muted-foreground")}>{t("Price unavailable")}</span>
+                  ) : (
+                    <ValueWithPnl
+                      row={row}
+                      priceUsdAtClaim={basisFor(row.assetId)}
+                      exact={exact}
+                      showBalance={showDollarAmounts}
+                    />
+                  )}
+                </td>
+                <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+                  <SwapAction assetId={row.assetId} label={t("Swap")} />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </ScrollableTable>
+    </DesktopTableSurface>
+  )
+}
+
+/** One unpledged LP: venue · range · LTV · risk premium, its value over its range status, then Pledge. */
+function PoolRow({ row, facts }: { row: DashboardWalletBalanceRow; facts: WalletPoolFacts }) {
+  const { t } = useTranslation()
+  const { showDollarAmounts } = useAmountDisplayPreferences()
+  const { exact } = useCurrency()
+  const m = (value: string) => (showDollarAmounts ? value : MASK)
+  const name = readablePoolName(row.name)
+  const title = /\bLP$/i.test(name) ? name : `${name} LP`
+  const visuals = lpPairVisuals({ ...row, name })
+  const icon = visuals ? <PairIcon visuals={visuals} /> : <TokenIcon symbol={row.symbol} size="md" />
+
+  // An LP NFT no Avana market accepts cannot be pledged: it says so and links to a support request for its pool.
+  if (row.unsupportedLp) {
+    return (
+      <ListRow
+        icon={icon}
+        title={title}
+        subtitle={[facts.venue, t("Not supported yet")].filter(Boolean).join(" · ")}
+        action={<RowLinkAction href={supportRequestHref(row)} label={t("Request support")} />}
+      />
+    )
+  }
+
+  const subtitle = [
+    facts.venue,
+    facts.range ? translateLoopRangeLabel(t, facts.range) : null,
+    // Masked with the amounts, as the current Portfolio's LTV and risk premium cells are.
+    facts.ltvPct != null ? `${t("LTV")} ${m(formatLtvPct(facts.ltvPct))}` : null,
+    facts.riskPremiumBps != null ? `${t("Risk premium")} ${m(formatPercent(facts.riskPremiumBps / 100))}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+  const status = facts.inRange === true ? t("In range") : facts.inRange === false ? t("Out of range") : undefined
+  return (
+    <ListRow
+      icon={icon}
+      title={title}
+      subtitle={subtitle}
+      // A failed or zero feed: the LP's value is unknown, never "$0.00".
+      figure={row.priceUnavailable ? t("Price unavailable") : m(exact(row.valueUsd))}
+      caption={status}
+      action={
+        <RowLinkAction
+          href={actionPagePath("borrow", "supply", { market: facts.marketId, return: RETURN_HREF })}
+          label={t("Pledge")}
+        />
+      }
+    />
+  )
+}

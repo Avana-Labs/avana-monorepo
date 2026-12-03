@@ -85,7 +85,7 @@ describe("cap room and shared liquidity", () => {
 });
 
 describe("rates and display", () => {
-  it("computes utilization and the supply rate as the Lens does", () => {
+  it("computes utilization and the supply rate as the Hub does", () => {
     expect(utilizationBps(600n, 1_000n)).toBe(6_000);
     expect(utilizationBps(1n, 0n)).toBe(0);
     // 8 % drawn rate, 600 owed of 1,000 added, 10 % liquidity fee → 4.32 %.

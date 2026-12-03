@@ -9,6 +9,29 @@ function normalizeBorrowAssetKey(value: string) {
   return value.trim().toLowerCase()
 }
 
+/**
+ * The borrow asset once the collateral changes to `poolId`: the same base asset on the new pool's Spoke when that
+ * collateral can lend it; none when it cannot, with the asset's symbol so the page can ask for another one (it must
+ * never switch silently: USDC became GHO and the GHO borrow was executed, anvil-qa F-056); and the market's first
+ * borrowable token when nothing was chosen.
+ */
+export function borrowAssetForPool(
+  state: BorrowSystemState,
+  currentAssetId: string,
+  poolId: string,
+  firstTokenId?: string,
+): { assetId: string; unavailableSymbol: string | null } {
+  const chosen = currentAssetId.trim()
+  if (chosen) {
+    // A scoped id (`spoke:gho`) never matches another Spoke: look the asset up by its base asset there too.
+    const base = state.assets[chosen]?.baseAssetId ?? chosen
+    const kept = resolveBorrowAssetId(state, chosen, poolId) || resolveBorrowAssetId(state, base, poolId)
+    if (kept) return { assetId: kept, unavailableSymbol: null }
+    return { assetId: "", unavailableSymbol: state.assets[chosen]?.symbol ?? chosen }
+  }
+  return { assetId: firstTokenId ? resolveBorrowAssetId(state, firstTokenId, poolId) : "", unavailableSymbol: null }
+}
+
 /** Map short route params (`usdc`) to scoped engine asset ids (`uni-v3-bluechip:usdc`). */
 export function resolveBorrowAssetId(state: BorrowSystemState, rawAssetId: string, marketId?: string) {
   const trimmed = rawAssetId.trim()

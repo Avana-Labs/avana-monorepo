@@ -48,8 +48,9 @@ export function primaryCtaLabel(options: {
   if (options.blockedReason) {
     const label =
       options.blockedCta ?? blockedCtaLabel(options.blockedReason, { symbol: options.blockedSymbol }).label
-    // "Try a smaller amount" before anything is typed reads like a bug: ask for the amount instead.
-    if (label === "Try a smaller amount" && options.amountExpected && !options.amountEntered) return "Enter an amount"
+    // Before anything is typed, an amount-size or unknown block reads like a bug: ask for the amount instead.
+    if ((label === "Reduce amount" || label === "Not available") && options.amountExpected && !options.amountEntered)
+      return "Enter an amount"
     return label
   }
   if (!options.isValid) {

@@ -1,0 +1,42 @@
+/**
+ * The swap card's main button, one function for the Swap page and every Swap tab (empty-states spec, Josue
+ * 2 Dec 2026): the first state that matches wins. Labels are translation keys; "{symbol}" is the token the swap
+ * spends, filled in at render.
+ */
+export function swapPrimaryLabel(state: {
+  swapsAvailable: boolean
+  hasInput: boolean
+  hasOutput: boolean
+  hasBalance: boolean
+  amountValid: boolean
+  /** The amount is missing or not a positive number (`validation.reason === "invalid_amount"`). */
+  amountMissing: boolean
+  quoteState: string
+}): string {
+  if (!state.swapsAvailable) return "Swap unavailable"
+  if (!state.hasInput || !state.hasOutput) return "Select token"
+  if (!state.hasBalance) return "Insufficient {symbol}"
+  if (!state.amountValid) return state.amountMissing ? "Enter an amount" : "Swap unavailable"
+  if (state.quoteState === "loading") return "Getting quote…"
+  if (state.quoteState === "error") return "Try again"
+  return "Review"
+}
+
+/** An existing key whose form is "Auto" in several locales by design; looked up as is. */
+const AUTO_LABEL = "Auto"
+
+/**
+ * The review's Max slippage value: the percent the quote's minimum uses, marked Auto while Settings → Max slippage is
+ * left on Auto (the gear in the form is gone, so the review is where the user sees which value applies).
+ */
+export function slippageValueLabel(bps: number, auto: boolean, t: (key: string) => string): string {
+  const pct = `${Number((bps / 100).toFixed(2))}%`
+  return auto ? `${t(AUTO_LABEL)} · ${pct}` : pct
+}
+
+/** Why the last quote failed, as the status line's reason (a translation key): "Couldn't get a quote: {reason}." */
+export function quoteFailureReason(status: string | null): string {
+  if (status === "unsupported") return "this pair can't be swapped here"
+  if (status === "stale" || status === "expired") return "the quote expired"
+  return "the quote service did not answer"
+}

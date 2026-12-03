@@ -18,6 +18,8 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
     return { label: "Wait for cooldown" }
   if (r.includes("coverage scope is inactive")) return { label: "Coverage inactive" }
   if (r.includes("no rewards to claim")) return { label: "Nothing to claim" }
+  if (r.includes("no fees")) return { label: "No fees yet" }
+  if (r.includes("select fees")) return { label: "Select fees" }
 
   if (r.includes("no collateral") || (r.includes("deposit") && (r.includes("before") || r.includes("collateral")))) {
     return { label: "No collateral" }
@@ -42,9 +44,11 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
     r.includes("safely support") ||
     r.includes("at risk") ||
     r.includes("liquidation") ||
-    r.includes("insolvent")
+    r.includes("insolvent") ||
+    r.includes("maximum") ||
+    r.includes("health factor")
   ) {
-    return { label: "Try a smaller amount" }
+    return { label: "Reduce amount" }
   }
   if (r.includes("supply cap")) return { label: "Supply cap reached" }
   if (r.includes("paused")) return { label: "Market paused" }
@@ -52,7 +56,7 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
     return { label: "Price unavailable" }
   }
   if (r.includes("not supported") || r.includes("unavailable") || r.includes("disabled")) {
-    return { label: "Not available here" }
+    return { label: "Not available" }
   }
   if (r.includes("nothing to claim")) return { label: "Nothing to claim" }
   if (r.includes("not enough points")) return { label: "Not enough points" }
@@ -66,6 +70,6 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   if (r.includes("nothing to withdraw")) return { label: "Nothing to withdraw" }
   if (r.includes("positive") || r.includes("greater than zero")) return { label: "Enter an amount" }
 
-  // Non-alarming catch-all — most remaining blocks are "amount is too big".
-  return { label: "Try a smaller amount" }
+  // An unknown block reads "Not available", never "Reduce amount" (empty-states spec, Josue 2 Dec 2026).
+  return { label: "Not available" }
 }

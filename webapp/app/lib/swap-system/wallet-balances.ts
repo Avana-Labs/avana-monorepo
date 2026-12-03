@@ -21,6 +21,8 @@ export type DashboardWalletBalanceRow = {
   unitPriceUsd?: number
   ltvPct?: number
   unsupportedLp?: UnsupportedLp
+  /** Held, but no price values it (a failed or zero feed): shown as "Price unavailable", left out of totals. */
+  priceUnavailable?: boolean
 }
 
 function sourceLabel(sourceType: UserAssetBalance["sourceType"]) {
@@ -105,13 +107,20 @@ export function buildDashboardWalletBalanceRows({
     .map((balance) => {
       const asset = getSwapAsset(balance.assetId)
       const eligibility = getSwapEligibility(balance, context)
-      const storedValueUsd = balance.valueUsd ?? balance.amount * (asset?.priceUsd ?? 0)
+      // The catalog's price is a placeholder (0 for ETH): only a real one values a row without a live price.
+      const catalogValueUsd = asset?.priceUsd ? balance.amount * asset.priceUsd : null
+      const storedValueUsd = balance.valueUsd ?? catalogValueUsd
       // Reprice NON-LP tokens off the live oracle when available so the wallet is reactive
       // and never pinned to a frozen stored value. LP rows keep the canonical stored basis.
       const isLpToken = balance.isLpToken ?? asset?.isLpToken ?? false
       const livePrice = !isLpToken ? priceFor?.(asset?.symbol ?? balance.assetId) : undefined
       const hasLivePrice = livePrice != null && Number.isFinite(livePrice) && livePrice > 0
-      const valueUsd = hasLivePrice ? balance.amount * livePrice : storedValueUsd
+      const valueUsd = hasLivePrice ? balance.amount * livePrice : (storedValueUsd ?? 0)
+      // A held token (or LP) nothing prices: a failed or zero feed reads "Price unavailable", never "$0.00".
+      const priceUnavailable =
+        balance.amount > 0 &&
+        !balance.unsupportedLp &&
+        (isLpToken ? !(valueUsd > 0) : !hasLivePrice && !(storedValueUsd! > 0))
       const amount = balance.amount
       const symbol = asset?.symbol ?? balance.symbol ?? formatTokenDisplaySymbol(balance.assetId)
       // Tokens outside the swap catalog (e.g. OP from rewards) are stored with name = ticker;
@@ -134,6 +143,7 @@ export function buildDashboardWalletBalanceRows({
         restrictionReason: eligibility.eligible ? null : eligibility.reason,
         sourcePositionId: balance.sourcePositionId,
         ...(balance.unsupportedLp ? { unsupportedLp: balance.unsupportedLp } : {}),
+        ...(priceUnavailable ? { priceUnavailable } : {}),
       }
     })
     .sort((left, right) => right.valueUsd - left.valueUsd)

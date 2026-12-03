@@ -68,6 +68,9 @@ export default defineSchema({
     external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address, standIn: v.boolean() }))),
     /** The manifest's `routers` (step 13): every app action is one call to one of them, with Permit2 for its pulls. */
     routers: v.optional(v.object({ borrowRouter: address, actionRouter: address, permit2: address })),
+    // The manifest's price feeds with their heartbeats (markets[].feeds, debtReserves[].feeds): a price older than its
+    // feed's heartbeat is stale. Absent before a manifest that lists them.
+    feeds: v.optional(v.array(v.object({ feed: address, heartbeatSeconds: v.number() }))),
     /** The manifest's Aave governance executor (`roles.aaveGovernanceExecutor`): checked as the price-source role holder (oracle.ts). */
     aaveGovernanceExecutor: v.optional(address),
   }).index("by_chain", ["chainId"]),
@@ -96,6 +99,8 @@ export default defineSchema({
     underlying: address,
     decimals: v.number(),
     priceUsd8: dec,
+    // When the oracle's price read has been failing: `priceUsd8` is the last good price, stale since this time (ms).
+    priceStaleSince: v.optional(v.number()),
     added: dec,
     addedShares: dec,
     drawn: dec,
@@ -156,6 +161,8 @@ export default defineSchema({
     asset: address,
     decimals: v.number(),
     debtPrice: dec,
+    // When the oracle's price read has been failing: `debtPrice` is the last good price, stale since this time (ms).
+    priceStaleSince: v.optional(v.number()),
     fixedPrice: v.boolean(),
     paused: v.boolean(),
     frozen: v.boolean(),
@@ -894,6 +901,22 @@ export default defineSchema({
     slug: v.string(),
     pinnedAt: v.number(),
   }).index("by_wallet_slug", ["wallet", "slug"]),
+
+  /**
+   * A wallet's Portfolio figures once a day (`wallet/snapshots.ts`): net value, supplied, borrowed (USD) and the lowest
+   * health factor (null without debt), as the app showed the signed-in wallet; one row per wallet and UTC day, the
+   * day's last write kept. Portfolio 2's chart draws them.
+   */
+  walletSnapshots: defineTable({
+    wallet: address,
+    /** Start of the UTC day, ms. */
+    day: v.number(),
+    netValueUsd: v.number(),
+    suppliedUsd: v.number(),
+    borrowedUsd: v.number(),
+    lowestHealthFactor: v.union(v.number(), v.null()),
+    recordedAt: v.number(),
+  }).index("by_wallet_day", ["wallet", "day"]),
 
   /** A wallet's older history read once per chain for the rewards (`wallet/backfill.ts`); `truncated` when it was longer than the pages read. */
   historyBackfills: defineTable({

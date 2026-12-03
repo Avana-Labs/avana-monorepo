@@ -14,8 +14,23 @@ The bug bounty has not started. It will be announced. Until then, report a vulne
 |---|---|
 | Certora confs, one per verified contract or harness | [`contracts/certora/conf/`](../../contracts/certora/conf/), specs in [`contracts/certora/specs/`](../../contracts/certora/specs/), rules and proof rule in [`contracts/certora/README.md`](../../contracts/certora/README.md) |
 | Floor-credit proof | The LP-vault credit design record, [`contracts/design/vault.md`](../../contracts/design/vault.md) |
+| Halmos checks | [`contracts/test/halmos/`](../../contracts/test/halmos/): the unwind arithmetic (`LPVaultUnwind`), the floor credit against its formula (`FloorCreditMath`) and the LoopHook fee (`LoopHookFee`); `halmos-bounds.json` lists no check cut short by a bound |
 
 The Prover runs locally in WSL, not in CI; CI runs only the methods check (`certora/check-methods.py`, the `cvl` step of the fast security tier). `certoraMutate` also runs locally (`contracts/script/certora-mutate-local.sh`).
+
+### Latest local runs (2 Dec 2026)
+
+After the fixes for internal security review findings S-01 (an unwind never removes more credit than the liquidation seized) and S-02 (the deficit a paid cover is worth is reserved in the Umbrella before the settlement):
+
+| Run | Result |
+|---|---|
+| Certora `LPVaultV2`, `LPVaultV3` | 15 of 15, 8 of 8 |
+| Certora `LiquidationValue`, `LiquidationRemainder`, `LiquidationSettlement` | 3 of 3, 2 of 2, 3 of 3 |
+| Certora `AvanaUmbrella` | 14 of 14 |
+| Halmos `LPVaultUnwind` | 4 of 4: two lemmas on products and two final steps in linear arithmetic, each final step shown non-vacuous; `DIV` and `MOD` are taken as the EVM defines them |
+| Halmos `FloorCreditMath` | 1 of 1 |
+
+Every other conf's status is in its row of [`contracts/certora/README.md`](../../contracts/certora/README.md).
 
 ## CI gates
 

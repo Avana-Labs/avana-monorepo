@@ -1,15 +1,18 @@
 "use client"
 
 import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { formatUnits, parseUnits } from "viem"
-import { ActionIcon } from "@/app/components/action-icon"
-import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
-import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
+import { ActionConfigureStage, type ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
+import {
+  ActionAccessPanel,
+  ActionLoadingPanel,
+  ActionSessionUnavailable,
+} from "@/app/components/action-page/action-session-loading"
 import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-page/action-success-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
@@ -19,6 +22,9 @@ import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
+import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
+import { useTransactAccess } from "@/app/lib/transact-access"
+import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import {
   assetAmount,
   rewardValueUsd,
@@ -27,7 +33,6 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
-import { Button } from "@/components/ui/button"
 import { UmbrellaRiskMetrics } from "./UmbrellaCoverage"
 import { cooldownView } from "./cooldown"
 import { duration, formatPct, formatUsd, tokenAmount } from "./format"
@@ -52,6 +57,13 @@ export function enteredAmount(value: string, decimals: number) {
   return parseUnits(value || "0", decimals)
 }
 
+/** `/swap` buying the reserve's token (this panel has no Swap tab), back to Umbrella when it closes. */
+export function umbrellaSwapHref(symbol: string) {
+  const asset = SWAP_ASSETS.find((item) => item.symbol === symbol)
+  const params = new URLSearchParams(asset ? { to: asset.id, return: "/umbrella" } : { return: "/umbrella" })
+  return `/swap?${params}`
+}
+
 /** The sandbox's inline four-tab action rail using the deployed V4 contracts. */
 export function UmbrellaSidebar({
   marketId,
@@ -64,6 +76,9 @@ export function UmbrellaSidebar({
 }) {
   const { t } = useTranslation()
   const session = useUmbrella()
+  // A guest or a wallet still onboarding gets the access button on the card (ActionConfigureStage) and never submits.
+  const access = useTransactAccess()
+  const network = useActionNetworkGuard()
   const [tab, setTab] = useState<UmbrellaActionKind>(initialTab)
   const [input, setInput] = useState("")
   // The text a Max click filled in: while the field still reads it, the action uses the exact limit, so the rounded
@@ -87,12 +102,35 @@ export function UmbrellaSidebar({
     session.clearTransaction()
   }
 
-  if (!entry || !market)
-    return (
-      <p role="status" className="py-4 text-sm text-muted-foreground">
-        {t("Market data is unavailable. Retrying automatically.")}
-      </p>
+  const retry = () => void session.refresh()
+  // The tabs and the card stay on screen in every state: the tabs are part of the card.
+  const card = (body: ReactNode) => (
+    <div className="flex w-full flex-col" aria-label={t("Umbrella actions")}>
+      <DetailActionTabs items={tabs} value={tab} onChange={chooseTab} ariaLabel={t("Umbrella actions")} />
+      <div className="mt-2">
+        <ActionPageShell title={title} hideTitle hideClose mode="embedded" density="sidebar">
+          {body}
+        </ActionPageShell>
+      </div>
+    </div>
+  )
+
+  // Empty-states spec, states 4 and 5 (Josue, 2 Dec 2026): grey bars and a disabled "Loading…" until the reserve and
+  // the wallet's position in it are read; a reserve that could not be read is the card's own state, "Can't load market
+  // data right now." with "Try again", which reads again (reads also retry on their own).
+  const walletPending = !!session.account && !!market && !position && !entry?.walletError
+  if (!entry || !market || walletPending)
+    return card(
+      // A guest or a wallet still onboarding sees "Enter the testnet" first, even while the reserve can't be read.
+      access !== "ready" ? (
+        <ActionAccessPanel label={title} />
+      ) : session.loaded && (!entry || !market) ? (
+        <ActionSessionUnavailable label={title} onRetry={retry} />
+      ) : (
+        <ActionLoadingPanel label={title} />
+      ),
     )
+  const symbol = market.symbol
   const decimals = market.decimals
   // A stake pays its front-end fee in the hub asset on top of the amount, so the wallet must hold both.
   const stakeFeeBps = BigInt(frontendFeeBps("stake"))
@@ -131,7 +169,28 @@ export function UmbrellaSidebar({
                   ? "Enter a positive amount within the token precision."
                   : "Amount exceeds the available balance."
                 : null
-  const allowed = !!session.account && !!position && !blockedReason && !session.busy
+  const allowed =
+    access === "ready" && !network.isWrongNetwork && !!session.account && !!position && !blockedReason && !session.busy
+  // Why the button can't act and the next useful step (empty-states spec, sections 3 and 4): a read that failed reads
+  // again; Cooldown and Unstake with nothing staked open Stake; Stake with an empty wallet buys the token on /swap. A
+  // guest and a wallet on another chain see their own state first (ActionConfigureStage).
+  const nextStep: ActionNextStep | null =
+    entry.marketError || entry.walletError
+      ? {
+          status: entry.walletError ? t("Can't load your balances right now.") : t("Can't load market data right now."),
+          action: { label: t("Try again"), onSelect: retry },
+        }
+      : position && position.shares === 0n && (tab === "cooldown" || tab === "unstake")
+        ? {
+            status: t("You have no {symbol} stake here.").replace("{symbol}", symbol),
+            action: { label: t("Stake {symbol}").replace("{symbol}", symbol), onSelect: () => chooseTab("stake") },
+          }
+        : position && position.balance === 0n && tab === "stake" && market.active
+          ? {
+              status: t("No {symbol} in this wallet.").replace("{symbol}", symbol),
+              action: { label: t("Swap for {symbol}").replace("{symbol}", symbol), href: umbrellaSwapHref(symbol) },
+            }
+          : null
   const amountUsd = tab === "claim" ? claimValue : assetAmount(amount, decimals) * price
   const underlyingRewards = position?.rewards.every(
     (reward) => reward.token.toLowerCase() === entry.deployments[0].asset.toLowerCase(),
@@ -221,115 +280,107 @@ export function UmbrellaSidebar({
     return messages[action].replace("{amount}", tokenAmount(amount, decimals, market.symbol))
   }
 
-  return (
-    <div className="flex w-full flex-col" aria-label={t("Umbrella actions")}>
-      <DetailActionTabs items={tabs} value={tab} onChange={chooseTab} ariaLabel={t("Umbrella actions")} />
-      {!review && (!currentTransaction || currentTransaction.phase === "error") ? (
-        <SuppliedShares entry={entry} />
-      ) : null}
-      <div className="mt-2">
-        <ActionPageShell title={title} hideTitle hideClose mode="embedded" density="sidebar">
-          {session.busy && currentTransaction ? (
-            <ActionProcessingStage
-              verb={activeTitle}
-              preview={preview}
-              closeHref="/umbrella"
-              stage={currentTransaction.phase === "wallet" ? "wallet_sign" : "submitted"}
-            />
-          ) : currentTransaction?.phase === "confirmed" ? (
-            <ActionSuccessStage
-              success={{
-                title: confirmedTitle(currentTransaction),
-                description: isSimulatedHash(currentTransaction.hash)
-                  ? "Your simulated transaction was recorded in Sandbox."
-                  : "Your transaction was confirmed on-chain.",
-                receiptHash: currentTransaction.hash ?? null,
-                receiptChainId: entry.deployments[0].chainId,
-                receiptContext: currentTransaction.amount
-                  ? {
-                      verb: activeTitle,
-                      amountLabel: tokenAmount(currentTransaction.amount, decimals, market.symbol),
-                      amountUsd: assetAmount(currentTransaction.amount, decimals) * price,
-                      rateLabel: "",
-                      rateValue: "",
-                      marketValue: preview.marketValue,
-                    }
-                  : undefined,
-                metrics: [],
-                primaryCtaLabel: "Done",
-                primaryCtaHref: "/umbrella",
-              }}
-              onPrimary={reset}
-            />
-          ) : review ? (
-            <ActionReviewStage
-              title={`Review ${title.toLowerCase()}`}
-              subtitle="Confirm the details below before signing."
-              preview={preview}
-              primaryLabel={title}
-              onPrimary={() => void submit()}
-              onSecondary={() => setReview(false)}
-              blockedReason={blockedReason}
-              primaryPending={session.busy}
-            />
+  return card(
+    session.busy && currentTransaction ? (
+      <ActionProcessingStage
+        verb={activeTitle}
+        preview={preview}
+        closeHref="/umbrella"
+        stage={currentTransaction.phase === "wallet" ? "wallet_sign" : "submitted"}
+      />
+    ) : currentTransaction?.phase === "confirmed" ? (
+      <ActionSuccessStage
+        success={{
+          title: confirmedTitle(currentTransaction),
+          description: isSimulatedHash(currentTransaction.hash)
+            ? "Your simulated transaction was recorded in Sandbox."
+            : "Your transaction was confirmed on-chain.",
+          receiptHash: currentTransaction.hash ?? null,
+          receiptChainId: entry.deployments[0].chainId,
+          receiptContext: currentTransaction.amount
+            ? {
+                verb: activeTitle,
+                amountLabel: tokenAmount(currentTransaction.amount, decimals, market.symbol),
+                amountUsd: assetAmount(currentTransaction.amount, decimals) * price,
+                rateLabel: "",
+                rateValue: "",
+                marketValue: preview.marketValue,
+              }
+            : undefined,
+          metrics: [],
+          primaryCtaLabel: "Done",
+          primaryCtaHref: "/umbrella",
+        }}
+        onPrimary={reset}
+      />
+    ) : review ? (
+      <ActionReviewStage
+        title={`Review ${title.toLowerCase()}`}
+        subtitle="Confirm the details below before signing."
+        preview={preview}
+        primaryLabel={title}
+        onPrimary={() => void submit()}
+        onSecondary={() => setReview(false)}
+        // A wallet that moved to another chain after opening the review can't sign here.
+        blockedReason={network.blockedReason ?? blockedReason}
+        primaryPending={session.busy}
+      />
+    ) : (
+      <ActionConfigureStage
+        stage="configure"
+        verb={title}
+        inputLabel={title}
+        amount={displayAmount}
+        onAmountChange={setInput}
+        preview={preview}
+        nextStep={nextStep}
+        assetSymbol={market.symbol}
+        assetOptions={session.entries
+          .filter((item) => item.market)
+          .map((item) => ({ id: item.id, label: item.market!.symbol, symbol: item.market!.symbol }))}
+        selectedAssetId={entry.id}
+        onAssetSelect={(id) => {
+          if (!session.busy) {
+            onMarketChange(id)
+            setInput("")
+            setReview(false)
+            session.clearTransaction()
+          }
+        }}
+        onPrimary={() => {
+          if (allowed) setReview(true)
+        }}
+        onSecondary={() => setInput("")}
+        singlePrimaryCta
+        amountReadOnly={tab === "claim" || tab === "cooldown"}
+        showBalance
+        balanceLabel={preview.balanceLabel}
+        balanceValue={preview.balanceValue}
+        onMax={() => {
+          const filled = maxFillAmount(formatUnits(limit, decimals), tokenInputDecimals(price, decimals))
+          setInput(filled)
+          setMaxFilled({ text: filled, amount: limit })
+        }}
+        detailsSlot={
+          tab === "cooldown" || tab === "unstake" ? (
+            <div className="space-y-3">
+              <CooldownState entry={entry} />
+              <UmbrellaRiskMetrics entry={entry} />
+            </div>
           ) : (
-            <ActionConfigureStage
-              stage="configure"
-              verb={title}
-              inputLabel={title}
-              amount={displayAmount}
-              onAmountChange={setInput}
-              preview={preview}
-              assetSymbol={market.symbol}
-              assetOptions={session.entries
-                .filter((item) => item.market)
-                .map((item) => ({ id: item.id, label: item.market!.symbol, symbol: item.market!.symbol }))}
-              selectedAssetId={entry.id}
-              onAssetSelect={(id) => {
-                if (!session.busy) {
-                  onMarketChange(id)
-                  setInput("")
-                  setReview(false)
-                  session.clearTransaction()
-                }
-              }}
-              onPrimary={() => {
-                if (allowed) setReview(true)
-              }}
-              onSecondary={() => setInput("")}
-              singlePrimaryCta
-              amountReadOnly={tab === "claim" || tab === "cooldown"}
-              showBalance
-              balanceLabel={preview.balanceLabel}
-              balanceValue={preview.balanceValue}
-              onMax={() => {
-                const filled = maxFillAmount(formatUnits(limit, decimals), tokenInputDecimals(price, decimals))
-                setInput(filled)
-                setMaxFilled({ text: filled, amount: limit })
-              }}
-              detailsSlot={
-                tab === "cooldown" || tab === "unstake" ? (
-                  <div className="space-y-3">
-                    <CooldownState entry={entry} />
-                    <UmbrellaRiskMetrics entry={entry} />
-                  </div>
-                ) : (
-                  <UmbrellaRiskMetrics entry={entry} />
-                )
-              }
-              deferDetailsUntilAmount
-              animateDetails={false}
-              allowAssetSwitchWhenReadOnly
-              outcome={
-                currentTransaction?.error
-                  ? { tone: "error", title: "Transaction failed", message: currentTransaction.error }
-                  : null
-              }
-            />
-          )}
-        </ActionPageShell>
-      </div>
-    </div>
+            <UmbrellaRiskMetrics entry={entry} />
+          )
+        }
+        deferDetailsUntilAmount
+        animateDetails={false}
+        allowAssetSwitchWhenReadOnly
+        outcome={
+          currentTransaction?.error
+            ? { tone: "error", title: "Transaction failed", message: currentTransaction.error }
+            : null
+        }
+      />
+    ),
   )
 }
 
@@ -356,7 +407,14 @@ function useUmbrellaWalletSteps(
     let cancelled = false
     void import("@/app/lib/umbrella/chain")
       .then((chain) =>
-        chain.planUmbrellaWalletSteps(entry.deployments[0], account as `0x${string}`, tab, amount, market.symbol, BigInt(market.priceUsd8 ?? 0)),
+        chain.planUmbrellaWalletSteps(
+          entry.deployments[0],
+          account as `0x${string}`,
+          tab,
+          amount,
+          market.symbol,
+          BigInt(market.priceUsd8 ?? 0),
+        ),
       )
       .then((steps) => {
         if (!cancelled) setPlanned({ key, steps })
@@ -391,49 +449,3 @@ function CooldownState({ entry }: { entry: UmbrellaEntry }) {
 }
 
 /** TokenizationSpoke supply shares in the wallet that are not staked, with actions to stake or redeem them. */
-function SuppliedShares({ entry }: { entry: UmbrellaEntry }) {
-  const { t } = useTranslation()
-  const session = useUmbrella()
-  const market = entry.market!
-  const idle = entry.position?.idle ?? 0n
-  if (!idle) return null
-  const disabled = !session.account || session.busy
-  return (
-    <div className="mt-2 rounded-radius-xl bg-field-bottom px-4 py-4" data-testid="umbrella-supplied-shares">
-      <div className="flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5 text-[14px] text-muted-foreground">
-          {t("Supplied, not staked")}
-          <ActionMetricHelp
-            text={t("Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.")}
-            topic={t("Supplied, not staked")}
-          />
-        </span>
-        <span className="text-[15px] font-semibold tabular-nums">
-          {tokenAmount(idle, market.decimals, market.symbol)}
-        </span>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button
-          size="sm"
-          variant="brand-secondary"
-          className="gap-2"
-          disabled={disabled}
-          onClick={() => void session.act(entry, "withdrawSupply", idle)}
-        >
-          <ActionIcon label="withdraw" />
-          {t("Withdraw")}
-        </Button>
-        <Button
-          size="sm"
-          variant="brand"
-          className="gap-2"
-          disabled={disabled || !market.active || idle > (entry.position?.maxDeposit ?? 0n)}
-          onClick={() => void session.act(entry, "stakeSupply", idle)}
-        >
-          <ActionIcon label="stake" />
-          {t("Stake")}
-        </Button>
-      </div>
-    </div>
-  )
-}

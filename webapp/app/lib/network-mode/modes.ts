@@ -61,11 +61,14 @@ function isHostedBuild(): boolean {
   return process.env.NEXT_PUBLIC_AVANA_HOSTED_BUILD === "1"
 }
 
-/** The modes this build lists, in menu order. */
+/**
+ * The modes this build lists, in menu order. The testnet runs on Ethereum Sepolia only, so Base Sepolia is not
+ * listed (its mode stays defined above); a tab that still has it saved opens as a new tab would.
+ */
 export function availableNetworkModes(): readonly NetworkMode[] {
   const ids: NetworkModeId[] = isHostedBuild()
-    ? ["ethereum-sepolia", "base-sepolia", "sandbox"]
-    : ["anvil", "sandbox", "ethereum-sepolia", "base-sepolia"]
+    ? ["ethereum-sepolia", "sandbox"]
+    : ["anvil", "sandbox", "ethereum-sepolia"]
   return ids.map((id) => networkModeFor(id))
 }
 
@@ -102,7 +105,6 @@ export function isSandboxMode(id: NetworkModeId): boolean {
  */
 const MODE_SCOPED_ROUTES = [
   "/actions/",
-  "/borrow/asset/",
   "/borrow/assets/",
   "/borrow/markets/",
   "/borrow/pool/",

@@ -94,6 +94,25 @@ export function needsWrite(existing: { readonly updatedAt: number }, row: { read
 }
 
 /**
+ * The price fields of a row whose sample may have failed to read the price (F-052, Josue's call: partial pricing). A
+ * good read writes the new price and drops any stale mark. A failed read keeps the row's last price, marked stale since
+ * the first failure, so the pages show "Price unavailable" for that asset only; a row seen for the first time has no last
+ * price and is written at 0, stale.
+ */
+type KeptPrice<K extends string> = Partial<Record<K, string>> & { priceStaleSince?: number };
+
+export function keptPrice<K extends "priceUsd8" | "debtPrice">(
+  failed: boolean | undefined,
+  existing: ({ readonly priceStaleSince?: number } & Record<K, string>) | null,
+  field: K,
+  now: number,
+): KeptPrice<K> {
+  if (!failed) return {} as KeptPrice<K>;
+  if (!existing) return { priceStaleSince: now } as KeptPrice<K>;
+  return { [field]: existing[field], priceStaleSince: existing.priceStaleSince ?? now } as KeptPrice<K>;
+}
+
+/**
  * Writes the current rows of one snapshot: Hubs (a Hub recorded since the last run is inserted), Hub assets, slices,
  * reserves and markets. Rows of reserves and slices that left the chain's views are removed. An existing row is replaced only when `needsWrite` says so.
  */
@@ -117,8 +136,10 @@ export const applySnapshot = internalMutation({
     }
     for (const a of s.hubAssets) {
       const slug = (await contentSlug(ctx, "lend", s.chainId, `${a.hub}:${a.assetId}`)) ?? defaultSlug.lend(s.chainId, labelOf(a.hub), await symbol(a.underlying));
-      const row = { ...a, lendReserves: [...a.lendReserves], slug, updatedAt: now };
       const existing = await ctx.db.query("hubAssets").withIndex("by_key", (q) => q.eq("chainId", a.chainId).eq("hub", a.hub).eq("assetId", a.assetId)).unique();
+      const { priceFailed, ...fields } = a;
+      const price = keptPrice(priceFailed, existing, "priceUsd8", now);
+      const row = { ...fields, ...price, lendReserves: [...a.lendReserves], slug, updatedAt: now };
       if (existing) {
         if (needsWrite(existing, row, PRICE_REWRITE_MS)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("hubAssets", row);
@@ -151,8 +172,10 @@ export const applySnapshot = internalMutation({
     );
     for (const r of s.spokeReserves) {
       const slug = (await contentSlug(ctx, "asset", s.chainId, `${r.spoke}:${r.reserveId}`)) ?? defaults.get(`${r.spoke}:${r.reserveId}`)!;
-      const row = { ...r, slug, updatedAt: now };
       const existing = await ctx.db.query("spokeReserves").withIndex("by_key", (q) => q.eq("chainId", r.chainId).eq("spoke", r.spoke).eq("reserveId", r.reserveId)).unique();
+      const { priceFailed, ...fields } = r;
+      const price = keptPrice(priceFailed, existing, "debtPrice", now);
+      const row = { ...fields, ...price, slug, updatedAt: now };
       if (existing) {
         if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
       } else await ctx.db.insert("spokeReserves", row);

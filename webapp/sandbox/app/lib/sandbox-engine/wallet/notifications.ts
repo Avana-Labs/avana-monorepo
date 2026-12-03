@@ -1,0 +1,587 @@
+/**
+ * The Sandbox wallet's notification feed, served under the backend's function names (`wallet/notifications:list`,
+ * `unreadCount`, `markRead`, `markAllRead` and `clearAll`), so the header bell, its panel and Portfolio 2's For you
+ * read the Sandbox the way they read a chain.
+ *
+ * The feed is rebuilt from the engine's own records on every read: the history the starter wallet opens with, one
+ * item per Sandbox action (the `transactions` ledger), Umbrella cooldowns as they start and end, and health alerts
+ * when an action leaves an account below the alert level. Nothing has to write a notification while an action runs,
+ * so the action code stays as it is, and a session saved before this feed existed still gets its history. The one
+ * stored row per wallet (`notificationState`) holds what the visitor read or cleared.
+ *
+ * Titles are the backend's English phrases, which the app translates (site-chrome/notification-feed.ts). Bodies are
+ * names, amounts and health factors, so they read the same in every language.
+ */
+
+import { v } from "../values"
+import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
+import { requireSandboxWallet } from "../sandbox/auth"
+
+export type NotificationCategory = "earn" | "borrow" | "loop" | "rewards" | "positions"
+
+/** A row of `wallet/notifications:list`, in the backend's shape. */
+export type NotificationRow = {
+  id: string
+  category: NotificationCategory
+  kind: string
+  title: string
+  body: string
+  href?: string
+  createdAt: number
+  read: boolean
+}
+
+/** A feed item before the visitor's read and clear marks apply. */
+export type FeedItem = Omit<NotificationRow, "read"> & {
+  /** History starts read, except the items a first visit should notice. */
+  readByDefault?: boolean
+}
+
+export type FeedTransaction = {
+  id: string
+  intentId?: string
+  product: string
+  kind: string
+  status: string
+  marketSlug?: string
+  assetId?: string
+  amountUsd: number
+  multiplierBefore?: number
+  multiplierAfter?: number
+  swapInputSymbol?: string
+  swapOutputSymbol?: string
+  swapInputAmount?: number
+  swapOutputAmount?: number
+  at: number
+}
+
+export type FeedTranche = {
+  id: string
+  marketId: string
+  amountUsd6: string
+  startedAt: number
+  endsAt: number
+  status: string
+  updatedAt: number
+}
+
+export type FeedRiskSnapshot = { at: number; spokes: ReadonlyArray<{ spokeId: string; healthFactorWad: string | null }> }
+
+export type FeedLoop = {
+  marketSlug: string
+  status: string
+  healthFactor?: number | "infinity"
+  openedAt: number
+  lastUpdatedAt: number
+}
+
+/** Display names from the engine's `markets` catalog. */
+export type FeedNames = {
+  /** A token symbol (lend, asset), a pair (pool) or a loop's name (multiply). */
+  market(scope: "lend" | "asset" | "pool" | "multiply", slug: string | undefined): string | undefined
+  /** A Borrow venue by spoke id, such as "Uniswap v3 Stable LPs". */
+  spoke(spokeId: string): string | undefined
+}
+
+export type FeedRecords = {
+  transactions: readonly FeedTransaction[]
+  tranches: readonly FeedTranche[]
+  riskSnapshots: readonly FeedRiskSnapshot[]
+  loops: readonly FeedLoop[]
+  names: FeedNames
+}
+
+/** What the visitor did with the feed: single reads, and the times of the last "Mark all read" and "Clear All". */
+export type FeedState = { readIds: readonly string[]; readThrough: number; clearedThrough: number }
+
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+
+/**
+ * The backend's alert levels (services/convex lib/preferences.ts and alerts.ts): the default health alert, the
+ * liquidation-risk alert, and how far health must recover before an alert can fire again.
+ */
+export const HEALTH_ALERT_BELOW = 1.5
+export const LIQUIDATION_RISK_BELOW = 1.05
+const REARM_MARGIN = 0.1
+
+/** The backend's `list` limits and unread cap. */
+const DEFAULT_LIMIT = 50
+const MAX_LIMIT = 100
+const UNREAD_CAP = 100
+/** Single read marks kept per wallet; older ones have left the feed or are covered by "Mark all read". */
+const MAX_READ_IDS = 500
+/** Ids one `markRead` call takes (one card can stand for a few notifications). */
+const MAX_MARK_IDS = 50
+
+/** Rows the session wrote when it opened: the starter portfolio (`onboarding-…`) and demo fixtures (`seed-…`). */
+const STARTER_INTENT = /^(onboarding|seed)-/
+
+/** Every fixed phrase the feed writes (its titles and one fixed body); the app has a translation for each. */
+export const FEED_PHRASES = [
+  "Supply confirmed",
+  "Withdrawal confirmed",
+  "Position pledged",
+  "Position withdrawn",
+  "Borrow confirmed",
+  "Repayment confirmed",
+  "Transaction confirmed",
+  "Transaction failed",
+  "Loop opened",
+  "Loop increased",
+  "Loop deleveraged",
+  "Loop closed",
+  "Swap filled",
+  "Stake confirmed",
+  "Unstake confirmed",
+  "Rewards claimed",
+  "Cooldown started",
+  "Cooldown complete",
+  "Health factor is low",
+  "Liquidation risk",
+  "Rewards ready to redeem",
+  "From your Lend, Borrow and Loop activity",
+] as const
+type Phrase = (typeof FEED_PHRASES)[number]
+
+const usdFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+const usd = (value: number) => usdFormat.format(Number.isFinite(value) ? value : 0)
+const tokens = (value: number) =>
+  new Intl.NumberFormat("en-US", { maximumFractionDigits: Math.abs(value) >= 1 ? 2 : 6 }).format(value)
+const leverage = (value: number) => `${value.toFixed(1)}×`
+const line = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(" · ")
+
+/** A token symbol from an id such as "gho" or "uni-v2:gho". */
+function symbolOf(id: string | undefined): string | undefined {
+  return id ? id.slice(id.lastIndexOf(":") + 1).toUpperCase() : undefined
+}
+
+/**
+ * When the session opened, which is when its demo fixtures were written (`seed-…`); without them, its last starter
+ * row. Everything up to then is the wallet's history. The fixtures come first because sessions saved before the
+ * starter dates were fixed can hold a starter loop dated after the claim.
+ */
+export function sessionStartAt(transactions: readonly FeedTransaction[]): number | null {
+  let seeded: number | null = null
+  let starter: number | null = null
+  for (const tx of transactions) {
+    if (tx.intentId?.startsWith("seed-")) seeded = Math.max(seeded ?? 0, tx.at)
+    else if (tx.intentId && STARTER_INTENT.test(tx.intentId)) starter = Math.max(starter ?? 0, tx.at)
+  }
+  return seeded ?? starter
+}
+
+type Copy = { category: NotificationCategory; title: Phrase; body: string; href: string }
+
+function transactionCopy(tx: FeedTransaction, names: FeedNames): Copy {
+  const amount = usd(tx.amountUsd)
+  switch (tx.product) {
+    case "lend": {
+      const titles: Record<string, Phrase> = {
+        deposit: "Supply confirmed",
+        withdraw: "Withdrawal confirmed",
+        claim: "Rewards claimed",
+      }
+      const token = names.market("lend", tx.marketSlug) ?? symbolOf(tx.marketSlug)
+      return { category: "earn", title: titles[tx.kind] ?? "Transaction confirmed", body: line(token, amount), href: "/lend" }
+    }
+    case "borrow": {
+      const titles: Record<string, Phrase> = {
+        deposit: "Position pledged",
+        withdraw: "Position withdrawn",
+        borrow: "Borrow confirmed",
+        repay: "Repayment confirmed",
+        claim: "Rewards claimed",
+      }
+      const pool = names.market("pool", tx.marketSlug)
+      // Borrow and repay name the debt token first; the other kinds move the pledged pool itself.
+      const debt = tx.kind === "borrow" || tx.kind === "repay" ? (names.market("asset", tx.assetId) ?? symbolOf(tx.assetId)) : null
+      return { category: "borrow", title: titles[tx.kind] ?? "Transaction confirmed", body: line(debt, pool, amount), href: "/borrow" }
+    }
+    case "multiply": {
+      const name = names.market("multiply", tx.marketSlug) ?? tx.marketSlug
+      const before = tx.multiplierBefore
+      const after = tx.multiplierAfter
+      // A loop that had no leverage before this action was opened by it.
+      const opened = tx.kind === "multiply" && !(before !== undefined && before > 1.001)
+      const title: Phrase =
+        tx.kind === "deleverage"
+          ? "Loop deleveraged"
+          : tx.kind === "close"
+            ? "Loop closed"
+            : opened
+              ? "Loop opened"
+              : "Loop increased"
+      const change =
+        tx.kind === "close"
+          ? null
+          : opened
+            ? after !== undefined && leverage(after)
+            : before !== undefined && after !== undefined && `${leverage(before)} → ${leverage(after)}`
+      return { category: "loop", title, body: line(name, change), href: "/loop" }
+    }
+    case "swap": {
+      const body =
+        tx.swapInputSymbol && tx.swapOutputSymbol
+          ? `${tokens(tx.swapInputAmount ?? 0)} ${tx.swapInputSymbol} → ${tokens(tx.swapOutputAmount ?? 0)} ${tx.swapOutputSymbol}`
+          : amount
+      return { category: "earn", title: "Swap filled", body, href: "/swap" }
+    }
+    case "umbrella": {
+      const titles: Record<string, Phrase> = {
+        stake: "Stake confirmed",
+        unstake: "Unstake confirmed",
+        claim: "Rewards claimed",
+      }
+      return {
+        category: "earn",
+        title: titles[tx.kind] ?? "Transaction confirmed",
+        body: line(symbolOf(tx.marketSlug), amount),
+        href: "/umbrella",
+      }
+    }
+    case "rewards":
+      // Sandbox rewards pay AVA at $1 each, so the amount is the token count.
+      return { category: "rewards", title: "Rewards claimed", body: `${tokens(tx.amountUsd)} AVA`, href: "/rewards" }
+    default:
+      return { category: "earn", title: "Transaction confirmed", body: amount, href: "/dashboard" }
+  }
+}
+
+function transactionItem(tx: FeedTransaction, names: FeedNames): FeedItem | null {
+  // A pending row has no outcome yet, and demo fixtures are written when the session opens, not by the visitor.
+  if (tx.status === "pending" || tx.intentId?.startsWith("seed-")) return null
+  // A cooldown's start comes from its tranche, which also tells when it ends.
+  if (tx.product === "umbrella" && tx.kind === "startCooldown") return null
+  const copy = transactionCopy(tx, names)
+  const failed = tx.status === "failed"
+  const title: Phrase = failed ? "Transaction failed" : copy.title
+  return {
+    id: `tx:${tx.id}`,
+    category: copy.category,
+    kind: failed ? "tx-failed" : "tx",
+    title,
+    body: copy.body,
+    href: copy.href,
+    createdAt: tx.at,
+    // The starter portfolio is history, whatever its dates.
+    ...(tx.intentId && STARTER_INTENT.test(tx.intentId) ? { readByDefault: true } : {}),
+  }
+}
+
+function cooldownItems(tranches: readonly FeedTranche[], now: number): FeedItem[] {
+  const items: FeedItem[] = []
+  for (const tranche of tranches) {
+    const body = line(symbolOf(tranche.marketId), usd(Number(tranche.amountUsd6) / 1_000_000))
+    const base = { category: "earn" as const, kind: "cooldown", body, href: "/umbrella" }
+    const started: Phrase = "Cooldown started"
+    items.push({ ...base, id: `cooldown:${tranche.id}:started`, title: started, createdAt: tranche.startedAt })
+    // A tranche unstaked or slashed away before its cooldown ended never became withdrawable.
+    const goneEarly = tranche.status === "consumed" && tranche.updatedAt < tranche.endsAt
+    if (now >= tranche.endsAt && !goneEarly) {
+      const complete: Phrase = "Cooldown complete"
+      items.push({ ...base, id: `cooldown:${tranche.id}:ready`, title: complete, createdAt: tranche.endsAt })
+    }
+  }
+  return items
+}
+
+/** A WAD (1e18) health factor; no debt reads as no limit. */
+function healthOf(wad: string | null): number {
+  if (wad === null) return Number.POSITIVE_INFINITY
+  const value = Number(wad) / 1e18
+  return Number.isFinite(value) ? value : Number.POSITIVE_INFINITY
+}
+
+type Notified = { health: boolean; risk: boolean }
+const NOTHING_NOTIFIED: Notified = { health: false, risk: false }
+
+/**
+ * The backend's alert rule (alerts.ts `nextHealthState`): each alert fires when health crosses below its level, and
+ * fires again only after health has recovered past the level plus the margin.
+ */
+export function stepHealthAlerts(prev: Notified, hf: number): { next: Notified; health: boolean; risk: boolean } {
+  const next = { ...prev }
+  let health = false
+  let risk = false
+  if (hf < HEALTH_ALERT_BELOW) {
+    health = !prev.health
+    next.health = true
+  } else if (hf >= HEALTH_ALERT_BELOW + REARM_MARGIN) next.health = false
+  if (hf < LIQUIDATION_RISK_BELOW) {
+    risk = !prev.risk
+    next.risk = true
+  } else if (hf >= LIQUIDATION_RISK_BELOW + REARM_MARGIN) next.risk = false
+  return { next, health, risk }
+}
+
+function healthItem(id: string, kind: "health" | "liquidation-risk", body: string, href: string, at: number): FeedItem {
+  const title: Phrase = kind === "health" ? "Health factor is low" : "Liquidation risk"
+  return {
+    id,
+    category: "positions",
+    kind,
+    title,
+    body,
+    href,
+    createdAt: at,
+  }
+}
+
+/** Borrow alerts from the risk history every Borrow action appends, one Borrow venue (spoke) at a time. */
+function borrowHealthItems(snapshots: readonly FeedRiskSnapshot[], names: FeedNames): FeedItem[] {
+  const items: FeedItem[] = []
+  const notified = new Map<string, Notified>()
+  for (const snapshot of [...snapshots].sort((a, b) => a.at - b.at)) {
+    const seen = new Set<string>()
+    for (const spoke of snapshot.spokes) {
+      seen.add(spoke.spokeId)
+      const hf = healthOf(spoke.healthFactorWad)
+      const step = stepHealthAlerts(notified.get(spoke.spokeId) ?? NOTHING_NOTIFIED, hf)
+      notified.set(spoke.spokeId, step.next)
+      const body = line(names.spoke(spoke.spokeId) ?? spoke.spokeId, hf.toFixed(2))
+      if (step.health) items.push(healthItem(`health:${spoke.spokeId}:${snapshot.at}`, "health", body, "/dashboard", snapshot.at))
+      if (step.risk) {
+        items.push(healthItem(`liquidation-risk:${spoke.spokeId}:${snapshot.at}`, "liquidation-risk", body, "/dashboard", snapshot.at))
+      }
+    }
+    // A venue missing from a snapshot holds no debt any more, so its alerts can fire again.
+    for (const spokeId of [...notified.keys()]) if (!seen.has(spokeId)) notified.delete(spokeId)
+  }
+  return items
+}
+
+/** Loop alerts from each open loop's health after its last action. */
+function loopHealthItems(loops: readonly FeedLoop[], names: FeedNames): FeedItem[] {
+  const items: FeedItem[] = []
+  for (const loop of loops) {
+    if (loop.status !== "open" || typeof loop.healthFactor !== "number" || loop.healthFactor >= HEALTH_ALERT_BELOW) continue
+    const kind = loop.healthFactor < LIQUIDATION_RISK_BELOW ? "liquidation-risk" : "health"
+    const body = line(names.market("multiply", loop.marketSlug) ?? loop.marketSlug, loop.healthFactor.toFixed(2))
+    items.push(healthItem(`${kind}:loop:${loop.marketSlug}:${loop.lastUpdatedAt}`, kind, body, "/loop", loop.lastUpdatedAt))
+  }
+  return items
+}
+
+/**
+ * The history a new Sandbox wallet opens with, besides its starter rows (pledges, supplies and loops dated up to three
+ * weeks back) and its Umbrella cooldown: a health alert from a past dip on a starter loop, a filled swap and points
+ * ready to redeem. The last two start unread, so the bell and For you have something to show on a first visit.
+ */
+function starterHistory(startAt: number, loops: readonly FeedLoop[], names: FeedNames): FeedItem[] {
+  const items: FeedItem[] = [
+    {
+      id: `history:${startAt}:rewards`,
+      category: "rewards",
+      kind: "rewards-ready",
+      title: "Rewards ready to redeem" satisfies Phrase,
+      body: "From your Lend, Borrow and Loop activity" satisfies Phrase,
+      href: "/rewards",
+      createdAt: startAt - 3 * HOUR_MS,
+      readByDefault: false,
+    },
+    {
+      id: `history:${startAt}:fill`,
+      category: "earn",
+      kind: "tx",
+      title: "Swap filled" satisfies Phrase,
+      body: "2,500 USDC → 2,497.10 USDT",
+      href: "/swap",
+      createdAt: startAt - 9 * HOUR_MS,
+      readByDefault: false,
+    },
+  ]
+  const firstLoop = [...loops].sort((a, b) => a.openedAt - b.openedAt)[0]
+  if (firstLoop) {
+    items.push({
+      ...healthItem(
+        `history:${startAt}:health`,
+        "health",
+        line(names.market("multiply", firstLoop.marketSlug) ?? firstLoop.marketSlug, "1.46"),
+        "/loop",
+        startAt - 2 * DAY_MS - 5 * HOUR_MS,
+      ),
+      readByDefault: true,
+    })
+  }
+  return items
+}
+
+/** Every item of the wallet's feed at `now`; `applyFeedState` orders them and applies the read marks. */
+export function buildFeed(records: FeedRecords, now: number): FeedItem[] {
+  const startAt = sessionStartAt(records.transactions)
+  const items: FeedItem[] = [
+    ...records.transactions.flatMap((tx) => transactionItem(tx, records.names) ?? []),
+    ...cooldownItems(records.tranches, now),
+    ...borrowHealthItems(records.riskSnapshots, records.names),
+    ...loopHealthItems(records.loops, records.names),
+    ...(startAt === null ? [] : starterHistory(startAt, records.loops, records.names)),
+  ]
+  return items
+    .filter((item) => item.createdAt <= now)
+    .map((item) => ({ ...item, readByDefault: item.readByDefault ?? (startAt !== null && item.createdAt <= startAt) }))
+}
+
+/** The rows `list` returns: cleared items dropped, read marks applied, newest first. */
+export function applyFeedState(items: readonly FeedItem[], state: FeedState | null): NotificationRow[] {
+  const readIds = new Set(state?.readIds ?? [])
+  const readThrough = state?.readThrough ?? 0
+  const clearedThrough = state?.clearedThrough ?? 0
+  return items
+    .filter((item) => item.createdAt > clearedThrough)
+    .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+    .map(({ readByDefault, ...item }) => ({
+      ...item,
+      read: Boolean(readByDefault) || readIds.has(item.id) || item.createdAt <= readThrough,
+    }))
+}
+
+type Ctx = QueryCtx | MutationCtx
+
+async function readRecords(ctx: Ctx, wallet: string): Promise<FeedRecords> {
+  const [transactions, tranches, riskSnapshots, loops, markets] = await Promise.all([
+    ctx.db
+      .query("transactions")
+      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
+      .collect(),
+    ctx.db
+      .query("umbrellaCooldownTranches")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .collect(),
+    ctx.db
+      .query("riskSnapshots")
+      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
+      .collect(),
+    ctx.db
+      .query("positions")
+      .withIndex("by_wallet_product", (q) => q.eq("wallet", wallet).eq("product", "multiply"))
+      .collect(),
+    ctx.db.query("markets").collect(),
+  ])
+  const marketNames = new Map<string, string>()
+  const venues = new Map<string, string>()
+  for (const market of markets) {
+    marketNames.set(`${market.scope}:${market.slug}`, market.scope === "multiply" ? market.name : market.symbol)
+    if (market.scope === "pool" && market.spokeId && market.venueLabel && !venues.has(market.spokeId)) {
+      venues.set(market.spokeId, market.venueLabel)
+    }
+  }
+  return {
+    transactions: transactions.map((row) => ({ ...row, id: String(row._id) })),
+    tranches: tranches.map((row) => ({ ...row, id: String(row._id) })),
+    riskSnapshots,
+    loops,
+    names: {
+      market: (scope, slug) => (slug ? marketNames.get(`${scope}:${slug}`) : undefined),
+      spoke: (spokeId) => venues.get(spokeId),
+    },
+  }
+}
+
+async function readState(ctx: Ctx, wallet: string) {
+  return ctx.db
+    .query("notificationState")
+    .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+    .unique()
+}
+
+async function readRows(ctx: Ctx, wallet: string) {
+  const [records, state] = await Promise.all([readRecords(ctx, wallet), readState(ctx, wallet)])
+  return { rows: applyFeedState(buildFeed(records, Date.now()), state), state }
+}
+
+async function writeState(ctx: MutationCtx, wallet: string, current: { _id: string } | null, next: FeedState) {
+  const fields = {
+    readIds: [...next.readIds].slice(-MAX_READ_IDS),
+    readThrough: next.readThrough,
+    clearedThrough: next.clearedThrough,
+    updatedAt: Date.now(),
+  }
+  if (current) await ctx.db.patch(current._id, fields)
+  else await ctx.db.insert("notificationState", { wallet, ...fields })
+}
+
+/** The wallet's notifications, newest first: `limit` defaults to 50 and is at most 100. */
+export const list = query({
+  args: {
+    wallet: v.string(),
+    category: v.optional(v.string()),
+    search: v.optional(v.string()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args): Promise<NotificationRow[]> => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    const { rows } = await readRows(ctx, wallet)
+    const requested = Number.isFinite(args.limit) ? Math.floor(args.limit as number) : DEFAULT_LIMIT
+    const limit = Math.min(Math.max(requested, 1), MAX_LIMIT)
+    const needle = args.search?.trim().toLowerCase().slice(0, 100) ?? ""
+    return rows
+      .filter(
+        (row) =>
+          (!args.category || row.category === args.category) &&
+          (!needle || row.title.toLowerCase().includes(needle) || row.body.toLowerCase().includes(needle)),
+      )
+      .slice(0, limit)
+  },
+})
+
+export const unreadCount = query({
+  args: { wallet: v.string() },
+  handler: async (ctx, args): Promise<number> => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    const { rows } = await readRows(ctx, wallet)
+    return Math.min(rows.filter((row) => !row.read).length, UNREAD_CAP)
+  },
+})
+
+/** Marks the given notifications read (a dismissed For you card, or a notification opened from the panel). */
+export const markRead = mutation({
+  args: { wallet: v.string(), ids: v.array(v.string()) },
+  handler: async (ctx, args): Promise<{ updated: number }> => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    const ids = args.ids.filter((id) => typeof id === "string" && id.length > 0 && id.length <= 200).slice(0, MAX_MARK_IDS)
+    if (ids.length === 0) return { updated: 0 }
+    const current = await readState(ctx, wallet)
+    const known = new Set<string>(current?.readIds ?? [])
+    const added = ids.filter((id) => !known.has(id))
+    if (added.length === 0) return { updated: 0 }
+    await writeState(ctx, wallet, current, {
+      readIds: [...known, ...added],
+      readThrough: current?.readThrough ?? 0,
+      clearedThrough: current?.clearedThrough ?? 0,
+    })
+    return { updated: added.length }
+  },
+})
+
+/** Marks every notification up to now read; returns how many were unread. */
+export const markAllRead = mutation({
+  args: { wallet: v.string() },
+  handler: async (ctx, args): Promise<{ updated: number }> => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    const { rows, state } = await readRows(ctx, wallet)
+    await writeState(ctx, wallet, state, {
+      readIds: [],
+      readThrough: Date.now(),
+      clearedThrough: state?.clearedThrough ?? 0,
+    })
+    return { updated: rows.filter((row) => !row.read).length }
+  },
+})
+
+/** Hides every notification up to now; later ones still arrive. Returns how many were hidden. */
+export const clearAll = mutation({
+  args: { wallet: v.string() },
+  handler: async (ctx, args): Promise<{ deleted: number }> => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    const { rows, state } = await readRows(ctx, wallet)
+    const now = Date.now()
+    await writeState(ctx, wallet, state, { readIds: [], readThrough: now, clearedThrough: now })
+    return { deleted: rows.length }
+  },
+})

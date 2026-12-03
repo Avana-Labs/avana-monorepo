@@ -1,0 +1,118 @@
+import {
+  isHealthAlert,
+  type NotificationCategory,
+  type NotificationRow,
+} from "@/app/components/site-chrome/notification-feed"
+
+/**
+ * "For you": highlights of the wallet's notification feed. Each card stands for unread notifications and carries the
+ * newest one's id; dismissing it marks them read, so For you and the bell's panel always agree. Health alerts share
+ * one card and rewards notices another, and when the wallet's live state allows, those two say what to do now (the
+ * repayment that lifts health, the points ready to redeem) instead of the notification's own text.
+ */
+
+export type ForYouKind = "health" | "rewards" | "notification"
+
+export type ForYouCard = {
+  /** The newest notification the card stands for. */
+  id: string
+  kind: ForYouKind
+  /** The newest notification's category, which names a plain notification card. */
+  category: NotificationCategory
+  /** The newest notification's kind, which picks the card's icon. */
+  notificationKind: string
+  /** Every notification the card stands for: dismissing the card marks them all read. */
+  notificationIds: string[]
+  /** Token symbol for the card's icon; none draws the notification's own icon. */
+  iconSymbol?: string
+  title: string
+  /** The starred reason line. */
+  reason: string
+  /** The big figure, such as "1.74" or "1,240 pts"; `figureAfter` draws "before → after". Empty draws none. */
+  figure: string
+  figureAfter?: string
+  figureTone?: "positive" | "warning" | "danger" | "default"
+  caption: string
+  href: string
+}
+
+/** What a health or rewards card says when the wallet's live state allows. */
+export type ForYouLive = Omit<ForYouCard, "id" | "kind" | "category" | "notificationKind" | "notificationIds">
+
+/** A notification as a plain card shows it. */
+export type ForYouText = Pick<ForYouCard, "title" | "reason" | "caption" | "href">
+
+/** Three pages of three. */
+export const MAX_FOR_YOU_CARDS = 9
+
+/** A repay nudge appears below this health factor (the top of the Watch band). */
+export const REPAY_NUDGE_BELOW_HF = 1.75
+/** The health factor the nudge's repayment lifts the account to. */
+export const REPAY_NUDGE_TARGET_HF = 2.25
+
+/**
+ * The repayment (USD) that lifts an account from `borrowedUsd` debt to `targetHf`, given its liquidation value.
+ * HF = liquidation value ÷ debt, so the debt after is liquidation value ÷ target. Rounded up to two significant
+ * figures so the card names a plain amount; null when no repayment is needed or the account has no liquidation value.
+ */
+export function repayToReachHealthFactor(
+  liquidationValueUsd: number,
+  borrowedUsd: number,
+  targetHf = REPAY_NUDGE_TARGET_HF,
+): { repayUsd: number; healthFactorAfter: number } | null {
+  if (!(liquidationValueUsd > 0) || !(borrowedUsd > 0) || !(targetHf > 0)) return null
+  const exact = borrowedUsd - liquidationValueUsd / targetHf
+  if (!(exact > 0)) return null
+  const repayUsd = Math.min(borrowedUsd, roundUpSignificant(exact, 2))
+  const remaining = borrowedUsd - repayUsd
+  return { repayUsd, healthFactorAfter: remaining > 0 ? liquidationValueUsd / remaining : Number.POSITIVE_INFINITY }
+}
+
+export function roundUpSignificant(value: number, digits: number): number {
+  if (!(value > 0)) return 0
+  const magnitude = 10 ** (Math.floor(Math.log10(value)) - digits + 1)
+  return Math.ceil(value / magnitude) * magnitude
+}
+
+/** Yearly earnings of `amountUsd` at `apyPct`. */
+export function yearlyEarningsUsd(amountUsd: number, apyPct: number): number {
+  return amountUsd > 0 && apyPct > 0 ? (amountUsd * apyPct) / 100 : 0
+}
+
+/**
+ * The cards for the feed's unread rows (newest first): the health alerts' card, the rewards card, then one card per
+ * other notification, newest first.
+ */
+export function buildForYouCards(
+  rows: readonly NotificationRow[],
+  live: { health: ForYouLive | null; rewards: ForYouLive | null },
+  text: (row: NotificationRow) => ForYouText,
+): ForYouCard[] {
+  const unread = rows.filter((row) => !row.read)
+  const card = (kind: ForYouKind, group: readonly NotificationRow[], content: ForYouLive | ForYouText): ForYouCard => ({
+    id: group[0].id,
+    kind,
+    category: group[0].category,
+    notificationKind: group[0].kind,
+    notificationIds: group.map((row) => row.id),
+    figure: "",
+    ...content,
+  })
+  const cards: ForYouCard[] = []
+  const alerts = unread.filter(isHealthAlert)
+  if (alerts.length > 0) cards.push(card("health", alerts, live.health ?? text(alerts[0])))
+  const ready = unread.filter((row) => row.kind === "rewards-ready")
+  if (ready.length > 0) cards.push(card("rewards", ready, live.rewards ?? text(ready[0])))
+  for (const row of unread) {
+    if (!isHealthAlert(row) && row.kind !== "rewards-ready") cards.push(card("notification", [row], text(row)))
+  }
+  return cards.slice(0, MAX_FOR_YOU_CARDS)
+}
+
+/** One page of cards, with the page clamped to the cards there are (a dismissal can empty the last page). */
+export function forYouPage<T>(cards: readonly T[], page: number, perPage: number) {
+  const size = Math.max(1, Math.floor(perPage))
+  const pageCount = Math.max(1, Math.ceil(cards.length / size))
+  const current = Math.min(Math.max(0, Math.floor(page)), pageCount - 1)
+  return { cards: cards.slice(current * size, current * size + size), page: current, pageCount }
+}

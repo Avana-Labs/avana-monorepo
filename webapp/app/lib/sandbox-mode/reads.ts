@@ -11,12 +11,18 @@ import {
 import { isSnapshotPath } from "@sandbox/app/lib/sandbox-data/snapshot-resolver"
 import { resolveEngineFunction } from "@sandbox/app/lib/sandbox-engine/runtime/registry"
 import { reportSandboxFailure } from "./session-signals"
-import { SANDBOX_NOOP_MUTATIONS, SANDBOX_TRANSLATIONS, type SandboxReadContext } from "./translations"
+import {
+  SANDBOX_MUTATION_TRANSLATIONS,
+  SANDBOX_NOOP_MUTATIONS,
+  SANDBOX_TRANSLATIONS,
+  type SandboxReadContext,
+  type SandboxWriteContext,
+} from "./translations"
 
 /**
- * Browser reads of Sandbox pages (loaded on demand by the Sandbox Convex client): translated app
- * paths first, then the Sandbox snapshot and engine under their own paths. A path neither serves
- * answers null, the same "nothing here" the screens show for an empty deployment.
+ * Browser reads and writes of Sandbox pages (loaded on demand by the Sandbox Convex client):
+ * translated app paths first, then the Sandbox snapshot and engine under their own paths. A path
+ * neither serves answers null, the same "nothing here" the screens show for an empty deployment.
  */
 
 const warned = new Set<string>()
@@ -31,6 +37,11 @@ const context: SandboxReadContext = {
   read: (path, args = {}) => runSandboxQuery(path, args),
 }
 
+const writeContext: SandboxWriteContext = {
+  read: (path, args = {}) => runSandboxQuery(path, args),
+  write: (path, args = {}) => runSandboxMutation(path, args),
+}
+
 export async function sandboxQuery(path: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const translation = SANDBOX_TRANSLATIONS[path]
   if (translation) return translation(args, context)
@@ -43,6 +54,8 @@ export async function sandboxQuery(path: string, args: Record<string, unknown> =
 }
 
 export async function sandboxMutation(path: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const translation = SANDBOX_MUTATION_TRANSLATIONS[path]
+  if (translation) return translation(args, writeContext)
   if (SANDBOX_NOOP_MUTATIONS.has(path)) return null
   if (engineOrSnapshot(path)) return runSandboxMutation(path, args)
   return null

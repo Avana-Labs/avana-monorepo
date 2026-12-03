@@ -1,5 +1,6 @@
 import {
   calculateHealthFactorWad,
+  calculateMarketCreditMetrics,
   calculateSpokeCreditMetrics,
   collateralInterestEarnedUsd6,
   currentDebtValueUsd6,
@@ -23,15 +24,14 @@ function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))
 }
 
-function spokeHealthFactor(state: BorrowSystemState, walletId: string, marketId: string) {
+/** The health factor of the wallet's account on this market: the chain's own, else computed from that account alone. */
+function accountHealthFactor(state: BorrowSystemState, walletId: string, marketId: string) {
   const liveDebts = state.accounts[walletId]?.debtPositions.filter((debt) => debt.marketId === marketId) ?? []
   const live = liveDebts.find((debt) => debt.accountHealthFactorWad !== undefined)?.accountHealthFactorWad
   if (live !== undefined) return fixedToNumber(live, 18)
-  if (liveDebts.length === 0 && state.accounts[walletId]?.debtPositions.some((debt) => debt.accountHealthFactorWad !== undefined)) return Number.POSITIVE_INFINITY
-  const spokeId = state.markets[marketId]?.spokeId
-  if (!spokeId) return Number.POSITIVE_INFINITY
-  const healthFactorWad = calculateHealthFactorWad(state, walletId, spokeId)
-  return healthFactorWad != null ? fixedToNumber(healthFactorWad, 18) : Number.POSITIVE_INFINITY
+  if (liveDebts.length === 0) return Number.POSITIVE_INFINITY
+  const metrics = calculateMarketCreditMetrics(state, walletId, marketId)
+  return metrics.totalBorrowedUsd6 > 0n ? fixedToNumber(metrics.healthFactorWad, 18) : Number.POSITIVE_INFINITY
 }
 
 export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: string): SupplyRowContext[] {
@@ -39,7 +39,26 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
   const debts = selectInitialBorrowDebts(state, walletId)
   const account = state.accounts[walletId]
 
-  return pools.map((pool) => {
+  // An account that could not be read keeps its row, marked "Price unavailable", instead of vanishing or reading $0.
+  const listed = new Set(pools.map((pool) => pool.id))
+  const unreadable = (account?.unavailableMarketIds ?? []).filter((id) => !listed.has(id) && state.markets[id])
+  const unavailableRows: SupplyRowContext[] = unreadable.length
+    ? selectAllAvailableCollateralPools(state, walletId)
+        .filter((pool) => unreadable.includes(pool.id))
+        .map((pool) => ({
+          pool: { ...pool, collateralUsd: 0, ownCollateralUsd: 0, borrowPowerUsd: 0, liquidationUsd: 0 },
+          borrowedUsd: 0,
+          remainingBorrowPowerUsd: 0,
+          liquidationThresholdUsd: 0,
+          healthFactor: null,
+          pairApr: pool.pairApr,
+          feesUsd: 0,
+          feesLabel: "—",
+          priceUnavailable: true,
+        }))
+    : []
+
+  const rows = pools.map((pool) => {
     const position = account?.collateralPositions.find((entry) => entry.marketId === pool.id)
     const market = state.markets[pool.id]
     const feesUsd = position && market ? fixedToNumber(collateralInterestEarnedUsd6(position, market), 6) : 0
@@ -58,18 +77,18 @@ export function selectPortfolioSupplyRows(state: BorrowSystemState, walletId: st
       borrowedUsd,
       remainingBorrowPowerUsd,
       liquidationThresholdUsd: pool.liquidationUsd,
-      healthFactor: spokeHealthFactor(state, walletId, pool.id),
+      healthFactor: accountHealthFactor(state, walletId, pool.id),
       pairApr: pool.pairApr,
       feesUsd,
       feesLabel: formatUsdExact(feesUsd),
     }
   })
+  return [...rows, ...unavailableRows]
 }
 
-// Health factor for a debt row. Uses the debt position's OWN spoke — which
-// provably contains this debt — rather than a matched collateral pool's spoke.
-// Falls back to the wallet-wide health factor if the debt has no resolvable
-// spoke, so a debt row can never falsely read ∞ ("safe") while the wallet owes.
+// Health factor for a debt row: the chain's own for the debt's account, else computed from that account (its market)
+// alone. Without a market, the debt's Spoke; failing that, the wallet-wide health factor, so a debt row can never
+// falsely read ∞ ("safe") while the wallet owes.
 function debtHealthFactor(
   state: BorrowSystemState,
   walletId: string,
@@ -77,6 +96,10 @@ function debtHealthFactor(
   walletHealthFactor: number | null,
 ): number | null {
   if (position.accountHealthFactorWad !== undefined) return fixedToNumber(position.accountHealthFactorWad, 18)
+  if (position.marketId && state.markets[position.marketId]) {
+    const metrics = calculateMarketCreditMetrics(state, walletId, position.marketId)
+    if (metrics.totalBorrowedUsd6 > 0n) return fixedToNumber(metrics.healthFactorWad, 18)
+  }
   const spokeId = position.spokeId ?? (position.marketId ? state.markets[position.marketId]?.spokeId : undefined)
   if (spokeId) {
     const healthFactorWad = calculateHealthFactorWad(state, walletId, spokeId)
@@ -88,10 +111,8 @@ function debtHealthFactor(
 export function selectPortfolioDebtRows(state: BorrowSystemState, walletId: string): DebtRowContext[] {
   const account = state.accounts[walletId]
   if (!account) return []
-  // Resolve against the FULL market catalog, not just pledged pools. A debt can
-  // exist against a market the wallet has not pledged collateral in (borrowed
-  // against spoke-shared collateral); keying on pledged pools only would silently
-  // drop that debt from the table while "Total Borrowed" still counts it.
+  // Resolve against the FULL market catalog, not just pledged pools: a debt whose account has since released its
+  // collateral must still show while "Total Borrowed" counts it.
   const poolById = new Map(selectAllAvailableCollateralPools(state, walletId).map((pool) => [pool.id, pool]))
   const walletHealthFactor = selectWalletBorrowSnapshot(state, walletId).healthFactor
   const rows: DebtRowContext[] = []
@@ -110,7 +131,11 @@ export function selectPortfolioDebtRows(state: BorrowSystemState, walletId: stri
         ? debtBorrowAprPct(
             asset.borrowConfig.baseBorrowAprWad,
             position.marketId ? state.markets[position.marketId] : undefined,
-            () => calculateSpokeCreditMetrics(state, walletId, position.spokeId).riskPremiumWad,
+            () =>
+              (position.marketId && state.markets[position.marketId]
+                ? calculateMarketCreditMetrics(state, walletId, position.marketId)
+                : calculateSpokeCreditMetrics(state, walletId, position.spokeId)
+              ).riskPremiumWad,
           )
         : fixedToNumber(position.borrowRateWad, 18) * 100
     rows.push({
@@ -186,6 +211,34 @@ export function selectBorrowSnapshot(state: BorrowSystemState, walletId: string)
     currentLtvPct: totalCollateralUsd > 0 ? (totalBorrowedUsd / totalCollateralUsd) * 100 : 0,
     spokeBreakdown,
   }
+}
+
+/**
+ * The summary's health factor: the weakest account's. Each account is liquidated on its own, so a wallet-wide ratio
+ * (all liquidation value over all debt) would hide an account close to 1. Null without debt.
+ */
+export function weakestAccountHealthFactor(
+  rows: ReadonlyArray<{ borrowedUsd: number; healthFactor: number | null }>,
+): number | null {
+  const owing = rows.filter((row) => row.borrowedUsd > 0 && row.healthFactor != null && !Number.isNaN(row.healthFactor))
+  return owing.length ? Math.min(...owing.map((row) => row.healthFactor as number)) : null
+}
+
+/**
+ * Collateral and liquidation value over the debt rows, each account counted once (an account with two debts has two
+ * rows that carry the same account figures).
+ */
+export function accountSummaryTotals(
+  rows: ReadonlyArray<{ pool: { id: string; collateralUsd: number }; liquidationThresholdUsd: number }>,
+): { collateralUsd: number; liquidationValueUsd: number } {
+  const accounts = new Map(rows.map((row) => [row.pool.id, row]))
+  let collateralUsd = 0
+  let liquidationValueUsd = 0
+  for (const row of accounts.values()) {
+    collateralUsd += row.pool.collateralUsd
+    liquidationValueUsd += row.liquidationThresholdUsd
+  }
+  return { collateralUsd, liquidationValueUsd }
 }
 
 /**

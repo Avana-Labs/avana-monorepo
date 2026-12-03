@@ -51,7 +51,7 @@ export const quote = query({
     token: v.string(),
     /** Action amount in base units, decimal string; every action except pledge and withdraw collateral. An LP fee claim is quoted once per claimed token, each with its own `token` and `amount`. */
     amount: v.optional(v.string()),
-    /** The position's LPOracle value from Lens, USD with 8 decimals, decimal string; pledge and withdraw collateral. */
+    /** The position's LPOracle value, USD with 8 decimals, decimal string; pledge and withdraw collateral. */
     positionValueUsd8: v.optional(v.string()),
     /** Gas of the whole batch (action and fee transfer) from the wallet's simulation. */
     gasUnits: v.string(),

@@ -93,21 +93,26 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
   const reserveKeys = [...lendKeys, ...debtKeys.map((k) => ({ ...k, oracle: cdpOracle.get(k.spoke)! }))];
   const reads = await all(client, [
     ...oracles.map((o): ContractCall => ({ address: o, abi: aaveOracleAbi, functionName: "decimals" })),
-    ...reserveKeys.flatMap((k) => [
-      spokeCall(k.spoke, "getReserve", [k.reserveId]),
-      spokeCall(k.spoke, "getReserveConfig", [k.reserveId]),
-      { address: k.oracle, abi: aaveOracleAbi, functionName: "getReservePrice", args: [k.reserveId] },
-    ]),
+    ...reserveKeys.flatMap((k) => [spokeCall(k.spoke, "getReserve", [k.reserveId]), spokeCall(k.spoke, "getReserveConfig", [k.reserveId])]),
   ]);
+  // Each price on its own: an oracle that reverts (its feed answers 0) loses that asset's price in this sample only, and
+  // the writer keeps the asset's last price, marked stale. One zero feed must not stop every other price.
+  const reservePrices = await some(
+    client,
+    reserveKeys.map((k): ContractCall => ({ address: k.oracle, abi: aaveOracleAbi, functionName: "getReservePrice", args: [k.reserveId] })),
+  );
   const O = oracles.length;
   const oracleDecimals = new Map(oracles.map((o, i) => [o, Number(reads[i] as number)]));
-  const reserveAt = (i: number) => ({
-    reserve: reads[O + i * 3] as DecodedReserve,
-    config: reads[O + i * 3 + 1] as DecodedReserveConfig,
-    priceUsd8: toUsd8(reads[O + i * 3 + 2] as bigint, oracleDecimals.get(reserveKeys[i]!.oracle)!),
-  });
+  const reserveAt = (i: number) => {
+    const price = reservePrices[i] as bigint | null;
+    return {
+      reserve: reads[O + i * 2] as DecodedReserve,
+      config: reads[O + i * 2 + 1] as DecodedReserveConfig,
+      priceUsd8: price != null && price > 0n ? toUsd8(price, oracleDecimals.get(reserveKeys[i]!.oracle)!) : null,
+    };
+  };
   const infoOf = new Map(topo.assets.map((a) => [`${a.hub}:${a.assetId}`, a]));
-  const grouped = new Map<string, { info: HubAssetInfo; reserves: LendReserve[]; priceUsd8: bigint }>();
+  const grouped = new Map<string, { info: HubAssetInfo; reserves: LendReserve[]; priceUsd8: bigint | null }>();
   lendKeys.forEach((k, i) => {
     const { reserve, config, priceUsd8 } = reserveAt(i);
     const key = `${lower(reserve.hub)}:${BigInt(reserve.assetId)}`;
@@ -115,8 +120,11 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
     if (!info) throw new Error(`Lend Spoke ${k.spoke} reserve ${k.reserveId} is on Hub ${lower(reserve.hub)}, which the manifest does not list`);
     const entry = { spoke: k.spoke, reserveId: s(k.reserveId), paused: config.paused, frozen: config.frozen };
     const found = grouped.get(key);
-    if (found) found.reserves.push(entry);
-    else grouped.set(key, { info, reserves: [entry], priceUsd8 });
+    if (found) {
+      found.reserves.push(entry);
+      // Another Lend Spoke's oracle can still price the asset when the first one's read failed.
+      if (found.priceUsd8 == null) found.priceUsd8 = priceUsd8;
+    } else grouped.set(key, { info, reserves: [entry], priceUsd8 });
   });
   const lendAssets = [...grouped.values()];
   const spokeReserves: SpokeReserveRow[] = debtKeys.map((k, j) => {
@@ -129,7 +137,8 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
       assetId: s(BigInt(reserve.assetId)),
       asset: lower(reserve.underlying),
       decimals: Number(reserve.decimals),
-      debtPrice: s(priceUsd8),
+      debtPrice: s(priceUsd8 ?? 0n),
+      ...(priceUsd8 == null ? { priceFailed: true } : {}),
       fixedPrice: k.fixedPrice,
       paused: config.paused,
       frozen: config.frozen,
@@ -210,7 +219,8 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
       assetId: s(a.assetId),
       underlying: a.underlying,
       decimals: a.decimals,
-      priceUsd8: s(t.priceUsd8),
+      priceUsd8: s(t.priceUsd8 ?? 0n),
+      ...(t.priceUsd8 == null ? { priceFailed: true } : {}),
       added: s(t.added),
       addedShares: s(t.addedShares),
       drawn: s(t.drawn),

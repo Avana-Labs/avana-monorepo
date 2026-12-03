@@ -5,6 +5,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { useGetStarted } from "@/app/lib/web3/get-started-intent"
 import { onboardingPath } from "@/app/lib/route-access"
+import { markEnterTestnetIntent } from "@/app/lib/onboarding/enter-testnet-intent"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isNetworkModeDeployed, networkModeFor } from "@/app/lib/network-mode/modes"
 
@@ -12,9 +13,9 @@ const BUTTON =
   "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
 
 /**
- * The read-only Dashboard's call to action on a chain network: Get Started (the header's connect flow) for a guest, Finish
- * setup for a wallet still onboarding, and a note when this build has no deployment of the
- * selected network. Nothing for a ready wallet or in Sandbox.
+ * The read-only Dashboard's call to action on a chain network: "Enter the testnet" for a guest (the header's connect
+ * flow) and for a wallet still onboarding, one name for the one-click setup (empty-states spec, Josue 2 Dec 2026), and a
+ * note when this build has no deployment of the selected network. Nothing for a ready wallet or in Sandbox.
  */
 export function DashboardAccessNotice() {
   const { t } = useTranslation()
@@ -31,8 +32,15 @@ export function DashboardAccessNotice() {
   if (access === "guest") {
     return (
       <Notice text={t("Connect a wallet to see your balances and positions.")}>
-        <button type="button" className={BUTTON} onClick={() => getStarted()}>
-          {t("Get Started")}
+        <button
+          type="button"
+          className={BUTTON}
+          onClick={() => {
+            markEnterTestnetIntent()
+            getStarted()
+          }}
+        >
+          {t("Enter the testnet")}
         </button>
       </Notice>
     )
@@ -40,8 +48,8 @@ export function DashboardAccessNotice() {
   if (access === "needs-onboarding") {
     return (
       <Notice text={t("Finish setting up your wallet to start transacting.")}>
-        <Link href={onboardingPath()} className={BUTTON}>
-          {t("Finish setup")}
+        <Link href={onboardingPath()} className={BUTTON} onClick={() => markEnterTestnetIntent()}>
+          {t("Enter the testnet")}
         </Link>
       </Notice>
     )

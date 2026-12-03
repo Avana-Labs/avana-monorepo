@@ -161,6 +161,7 @@ export function NotificationsButton() {
           label={t("Notifications")}
           icon={<Bell className="size-[18px]" />}
           dot={unread > 0}
+          name="notifications"
           onClick={() => setRequested(true)}
           onIntent={() => void loadNotifications()}
         />

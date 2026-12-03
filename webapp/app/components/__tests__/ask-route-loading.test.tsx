@@ -44,4 +44,15 @@ describe("Focused route loading", () => {
     expect(getByTestId(testId)).toBeInTheDocument()
     expect(queryByTestId("product-route-pending")).not.toBeInTheDocument()
   })
+
+  // QA window (2 Dec 2026): the loaded header's contract line is as tall as its address slot (min-h-8), the shell's was
+  // one 15px line, so the panel and the chart moved 19px down when the page replaced the shell.
+  it.each(["/borrow/markets/uni-v3-bluechip-weth-usdt", "/lend/markets/eth", "/loop/markets/v4-usdc-usdt--gho"])(
+    "reserves the contract line's address slot in the %s shell",
+    (pathname) => {
+      navigation.pathname = pathname
+      const { getByTestId } = render(<RouteContentSkeleton />)
+      expect(getByTestId("detail-contract-line-skeleton").querySelector(".min-h-8")).not.toBeNull()
+    },
+  )
 })

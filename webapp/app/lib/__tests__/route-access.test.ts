@@ -24,7 +24,6 @@ describe("requiresOnboarding", () => {
     "/loop",
     "/umbrella",
     "/rewards",
-    "/audits",
     "/actions/borrow/borrow",
     "/swap",
     "/support-center",

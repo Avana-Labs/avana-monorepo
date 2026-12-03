@@ -91,6 +91,8 @@ type ActionAmountCardProps = {
   balanceValue?: string
   onMax?: () => void
   readOnly?: boolean
+  /** Values not read yet: grey bars where the amount and its USD value go, never "0" or "$0.00" (empty-states spec). */
+  loading?: boolean
   receiveWeth?: boolean
   onReceiveWethChange?: (value: boolean) => void
   showReceiveWethToggle?: boolean
@@ -130,6 +132,7 @@ export function ActionAmountCard({
   balanceValue,
   onMax,
   readOnly = false,
+  loading = false,
   receiveWeth = false,
   onReceiveWethChange,
   showReceiveWethToggle = false,
@@ -167,14 +170,14 @@ export function ActionAmountCard({
   }, [displayAmount])
   const fit = useFitAmountFontSize(displayAmount || "0")
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
-  // "Select Asset" call-to-action (and drop the neutral "?" glyph) instead.
+  // "Select token" call-to-action (and drop the neutral "?" glyph) instead.
   const isAssetPlaceholder = /^asset$/i.test(assetLabel.trim())
   // LP collateral is labeled with its pair name ("WETH / USDC"); shorten it to a
   // uniform "LP" so every collateral selector reads the same as the context pill
   // (ActionContextSelectorCard / HomeActionContextBar). Single-asset labels — a
   // ticker like "USDC", or a leveraged collateral like "WSTETH" — are left as-is.
   const isLpPair = assetLabel.includes("/")
-  const displayAssetLabel = isAssetPlaceholder ? t("Select Asset") : isLpPair ? "LP" : assetLabel
+  const displayAssetLabel = isAssetPlaceholder ? t("Select token") : isLpPair ? "LP" : assetLabel
   const useDialogPicker = assetPickerVariant === "dialog" && Boolean(pickerTokens && pickerTokens.length > 1)
   const switchable = Boolean(
     !hideAssetSelector &&
@@ -322,34 +325,43 @@ export function ActionAmountCard({
         </div>
       ) : (
         <div ref={fit.containerRef} className="relative min-w-0 flex-1 overflow-hidden max-[360px]:w-full">
-          <input
-            type="text"
-            inputMode="decimal"
-            // aria-label (not a wrapping <label>) so the measuring mirror below can
-            // live in this container without polluting the input's accessible name.
-            aria-label={t("{label} amount").replace("{label}", t(label))}
-            // Numbers-only: numeric keypad on mobile (never the alphabet), and no
-            // OS autofill/spellcheck that could inject letters. Any non-digit is
-            // stripped on change (covers typing AND paste) by readGroupedDecimalInput.
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            ref={inputRef}
-            value={displayAmount}
-            onChange={(event) => {
-              const { value, selectionStart } = event.target
-              const beforeCaret = value.slice(0, selectionStart ?? value.length)
-              caretDigits.current = beforeCaret.replace(/,/g, "").length
-              onAmountChange(readGroupedDecimalInput(value, displayAmount))
-            }}
-            style={{ fontSize: `${fit.fontPx}px` }}
-            className={cn(
-              "w-full border-0 bg-transparent p-0 font-medium leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/60",
-              amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/60",
-            )}
-            placeholder="0"
-          />
+          {loading ? (
+            <div
+              aria-hidden
+              data-testid="action-amount-skeleton"
+              className="h-[1em] w-24 max-w-full animate-pulse rounded-md bg-muted"
+              style={{ fontSize: `${fit.fontPx}px` }}
+            />
+          ) : (
+            <input
+              type="text"
+              inputMode="decimal"
+              // aria-label (not a wrapping <label>) so the measuring mirror below can
+              // live in this container without polluting the input's accessible name.
+              aria-label={t("{label} amount").replace("{label}", t(label))}
+              // Numbers-only: numeric keypad on mobile (never the alphabet), and no
+              // OS autofill/spellcheck that could inject letters. Any non-digit is
+              // stripped on change (covers typing AND paste) by readGroupedDecimalInput.
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              ref={inputRef}
+              value={displayAmount}
+              onChange={(event) => {
+                const { value, selectionStart } = event.target
+                const beforeCaret = value.slice(0, selectionStart ?? value.length)
+                caretDigits.current = beforeCaret.replace(/,/g, "").length
+                onAmountChange(readGroupedDecimalInput(value, displayAmount))
+              }}
+              style={{ fontSize: `${fit.fontPx}px` }}
+              className={cn(
+                "w-full border-0 bg-transparent p-0 font-medium leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/60",
+                amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/60",
+              )}
+              placeholder="0"
+            />
+          )}
           <span
             ref={fit.mirrorRef}
             aria-hidden
@@ -434,7 +446,15 @@ export function ActionAmountCard({
   const usdRow = (
     <div className="mt-1 flex items-center justify-between gap-3 text-[14px]">
       <div className="min-w-0 truncate text-foreground/60">
-        <AnimatedTextValue text={approxUsdLabel} />
+        {loading ? (
+          <span
+            aria-hidden
+            data-testid="action-usd-skeleton"
+            className="inline-block h-3.5 w-14 animate-pulse rounded bg-muted align-middle"
+          />
+        ) : (
+          <AnimatedTextValue text={approxUsdLabel} />
+        )}
       </div>
       {balanceInline}
     </div>

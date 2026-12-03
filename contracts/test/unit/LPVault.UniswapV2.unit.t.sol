@@ -265,7 +265,9 @@ contract LPVaultUniswapV2UnitTest is UniswapV2TestBase {
         MintableToken(t1).mint(address(vault), 11e18);
         (uint112 r0, uint112 r1,) = pair.getReserves();
         vm.prank(adapter);
-        (,, uint256 a0, uint256 a1) = vault.unwind(key, credit / 2, 0, 0, recipient);
+        (, uint128 removed, uint256 a0, uint256 a1) = vault.unwind(key, credit / 2, 0, 0, recipient);
+        assertEq(removed, credit / 2, "a band-wide record removes exactly the credit asked");
+        assertEq(vault.getPosition(key).credit, credit - removed);
         (uint112 s0, uint112 s1,) = pair.getReserves();
         assertGt(a0, 0);
         assertGt(a1, 0);
@@ -326,13 +328,15 @@ contract LPVaultUniswapV2UnitTest is UniswapV2TestBase {
     }
 
     function test_unwind_dustOnASkewedPairPaysNothingInsteadOfReverting() public {
-        (bytes32 key,) = _position(user, 100e18, 100e18);
+        (bytes32 key, uint128 credit) = _position(user, 100e18, 100e18);
         // A price pushed to an extreme leaves so little token1 that one LP wei redeems none of it; `burn` would revert
         // and block the liquidation, so the dust stays in the position instead.
         _swap(attacker, true, 1e33);
         uint256 held = _held(key);
         vm.prank(adapter);
-        (,, uint256 a0, uint256 a1) = vault.unwind(key, 1, 0, 0, recipient);
+        (, uint128 removed, uint256 a0, uint256 a1) = vault.unwind(key, 1, 0, 0, recipient);
+        assertLe(removed, 1, "never more credit than asked");
+        assertEq(vault.getPosition(key).credit, credit - removed);
         assertEq(a0 + a1, 0);
         assertEq(_held(key), held);
     }
@@ -347,8 +351,9 @@ contract LPVaultUniswapV2UnitTest is UniswapV2TestBase {
         uint256 heldB = _held(keyB);
         uint256 expected = _lpFor(credit / 4);
         vm.prank(adapter);
-        (uint128 l,, uint256 a0, uint256 a1) = vault.unwind(key, credit / 4, 0, 0, recipient);
+        (uint128 l, uint128 removed, uint256 a0, uint256 a1) = vault.unwind(key, credit / 4, 0, 0, recipient);
         assertEq(l, credit / 4, "a band-wide record: one liquidity unit per credit unit");
+        assertEq(removed, credit / 4, "exactly the credit asked");
         // The LP burned holds exactly the unwound liquidity at today's √k (rounded up), less than the record's share,
         // which also holds the fee growth since the pledge.
         assertEq(held - _held(key), expected);

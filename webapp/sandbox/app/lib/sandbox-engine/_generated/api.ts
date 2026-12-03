@@ -20,6 +20,7 @@ import type * as umbrella from "../sandbox/umbrella"
 import type * as claimPositions from "../wallet/claimPositions"
 import type * as collateralPositions from "../wallet/collateralPositions"
 import type * as debts from "../wallet/debts"
+import type * as notifications from "../wallet/notifications"
 import type * as productBalances from "../wallet/productBalances"
 import type * as profiles from "../wallet/profiles"
 
@@ -79,6 +80,7 @@ export type SandboxApi = {
     claimPositions: Refs<typeof claimPositions>
     collateralPositions: Refs<typeof collateralPositions>
     debts: Refs<typeof debts>
+    notifications: Refs<typeof notifications>
     productBalances: Refs<typeof productBalances>
     profiles: Refs<typeof profiles>
   }

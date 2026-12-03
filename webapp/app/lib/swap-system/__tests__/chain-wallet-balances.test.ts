@@ -268,3 +268,46 @@ describe("readChainWalletBalances", () => {
     ])
   })
 })
+
+// QA window (2 Dec 2026): the testnet grant mints the same LP twice and pledges one, so Portfolio 2 showed equal
+// "Pools" and "Collateral" values. They were two NFTs; this keeps the wallet's LP to the NFTs it still owns.
+describe("readWalletLpPositions on a Uniswap v4 market", () => {
+  const V4_NPM = "0x0000000000000000000000000000000000000d04"
+  const V4_VAULT = "0x0000000000000000000000000000000000000e04"
+  const RISK = "0x0000000000000000000000000000000000000e05"
+  const POOL_ID = `0x${"ab".repeat(32)}`
+  const v4Market = market({
+    marketId: "1",
+    slug: "usdc-usdt-v4",
+    integrationId: 3,
+    tokens: [USDC, WETH],
+    tickLower: -887272,
+    tickUpper: 887272,
+    lpVault: V4_VAULT,
+    riskModule: RISK,
+    integrationKind: "uniswap-v4",
+    pool: POOL_ID,
+  })
+  const transfer = (tokenId: bigint) => ({ args: { from: "0x0000000000000000000000000000000000000000", to: WALLET, tokenId } })
+
+  it("counts an NFT the wallet owns and leaves out one it received and pledged (now held by the vault)", async () => {
+    const client: BalanceChainClient = {
+      getBalance: async () => 0n,
+      getLogs: (async () => [transfer(9n), transfer(10n)]) as unknown as BalanceChainClient["getLogs"],
+      readContract: async ({ address, functionName, args = [] }) => {
+        const a = address.toLowerCase()
+        if (functionName === "POSITION_MANAGER" && a === V4_VAULT) return V4_NPM
+        if (functionName === "balanceOf" && a === V4_NPM) return 1n
+        if (functionName === "ownerOf" && a === V4_NPM) return args[0] === 9n ? WALLET : V4_VAULT
+        if (functionName === "positionInfo" && a === V4_VAULT) return [POOL_ID, -887272, 887272, 21_656_250_000n]
+        if (functionName === "routeOf" && a === RISK) return 1n
+        if (functionName === "previewCredit" && a === V4_VAULT) return 21_656_250_000n
+        if (functionName === "symbol") return a === USDC ? "USDC" : "WETH"
+        throw new Error(`unexpected ${functionName} on ${a}`)
+      },
+    }
+    const positions = await readWalletLpPositions({ client, chainId: 31337, wallet: WALLET, markets: [v4Market] })
+    expect(positions.map((position) => position.tokenId)).toEqual([9n])
+    expect(positions[0]!.market).toMatchObject({ poolSlug: "usdc-usdt-v4", units: 21_656_250_000n })
+  })
+})

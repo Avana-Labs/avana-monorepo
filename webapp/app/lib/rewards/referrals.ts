@@ -1,6 +1,7 @@
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { getSiweSession } from "@/app/lib/siwe/auth-store"
+import { rewardsWriteTarget } from "./rewards-write-target"
 
 /**
  * The referral link and its two halves in the app: a visitor who arrives with `?ref=<code>` keeps the code (the first one
@@ -70,16 +71,15 @@ export async function attributeReferral(code: string): Promise<AttributionResult
   }
 }
 
-/** The signed-in wallet's own invite code, created on first use (Convex `wallet.referrals.myCode`); null when unavailable. */
+/**
+ * The signed-in wallet's own invite code, created on first use (Convex `wallet.referrals.myCode`), or the Sandbox
+ * wallet's code on a Sandbox page; null when unavailable.
+ */
 export async function fetchMyReferralCode(): Promise<string | null> {
   try {
-    if (!hasConvexClient) return null
-    const session = getSiweSession()
-    if (!session) return null
-    const { getSiweConvexClient } = await import("@/app/lib/convex/siwe-convex-provider")
-    const client = getSiweConvexClient()
-    if (!client) return null
-    return (await client.mutation(api.wallet.referrals.myCode, { wallet: session.wallet })).code
+    const target = await rewardsWriteTarget()
+    if (!target) return null
+    return (await target.client.mutation(api.wallet.referrals.myCode, { wallet: target.wallet })).code ?? null
   } catch {
     return null
   }

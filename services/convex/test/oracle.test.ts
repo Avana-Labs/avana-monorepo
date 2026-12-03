@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { convexTest } from "convex-test";
 import { sampleManifest } from "@avana/protocol/manifest/sample";
 import { FIXTURE_LEND, FIXTURE_U, FIXTURE_USDC, fixtureHubAsset, fixtureMarkets, fixtureSpokeReserves } from "@avana/services-common/fixtures";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import { deploymentOfManifest } from "../convex/deployments.ts";
 import { LP_METHOD, olderRound, providerOf } from "../convex/oracle.ts";
 import { contractPools, heldTvlUsd, poolAddressOfKey, poolHeldAmounts } from "../convex/poolBalances.ts";
@@ -76,6 +76,32 @@ describe("oracle queries", () => {
     return t;
   }
 
+  // Sepolia's ETH/USD is a 1 h feed: the manifest's heartbeat, not a day, decides when its price is stale.
+  it("serves each source's heartbeat from the release manifest, and an LP's shortest leg", async () => {
+    const t = await seeded();
+    await t.mutation(internal.deployments.setDeployment, {
+      chainId: 1,
+      hubs: [{ address: FIXTURE_LEND, label: "Stable LP Hub", tier: 1 }],
+      lendSpokes: [FIXTURE_LEND],
+      cdpSpokes: [],
+      explorerUrl: "https://etherscan.io",
+      nativeUsdFeed: FEED,
+      release: "v1.0.0",
+      feeds: [
+        { feed: FEED.toLowerCase(), heartbeatSeconds: 3_600 },
+        { feed: FEED1.toLowerCase(), heartbeatSeconds: 86_400 },
+      ],
+    });
+    expect(await t.query(api.oracle.config, { chainId: 1, scope: "lend", slug: "lend-usdc" })).toMatchObject({
+      heartbeatSeconds: 3_600,
+    });
+    const lp = await t.query(api.oracle.config, { chainId: 1, scope: "loop", slug: market.slug ?? "" });
+    if (lp && lp.kind === "lp") {
+      expect(lp.heartbeatSeconds).toBe(3_600);
+      expect(lp.tokens.map((x) => x.heartbeatSeconds)).toEqual([3_600, 86_400]);
+    }
+  });
+
   it("describes an asset's price source on its Spoke's AaveOracle", async () => {
     const t = await seeded();
     expect(await t.query(api.oracle.config, { chainId: 1, scope: "lend", slug: "lend-usdc" })).toEqual({
@@ -86,6 +112,8 @@ describe("oracle queries", () => {
       description: "USDC / USD primary",
       priceUsd: 1.0001,
       updatedAt: 1_700_000_000_000,
+      // No deployment lists this feed: the app falls back to its default heartbeat.
+      heartbeatSeconds: null,
       governedBy,
     });
     // The debt reserve's source has not been read yet.

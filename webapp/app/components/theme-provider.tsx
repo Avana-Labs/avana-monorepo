@@ -60,11 +60,17 @@ function applyThemeWithoutTransitions(resolvedTheme: "light" | "dark") {
 
   applyThemeClass(resolvedTheme)
 
-  // Force the new theme to compute while transitions are disabled, then remove
-  // the guard synchronously. Leaving this style mounted disables every animation
-  // in the app, including the global skeleton shimmer.
-  void document.documentElement.offsetHeight
-  style.remove()
+  // As next-themes' disableTransitionOnChange: compute the new theme with transitions off, and keep them off until a
+  // frame showing it has painted. Removed in the same task, the guard can lift before the browser's next style pass,
+  // and color transitions (the header's links and buttons) then run on the switch. It stays two frames only: left
+  // mounted it would stop every animation in the app, including the skeleton shimmer.
+  void window.getComputedStyle(document.body).backgroundColor
+  const remove = () => style.remove()
+  if (typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(remove))
+  } else {
+    window.setTimeout(remove, 1)
+  }
 }
 
 type ThemeProviderProps = React.PropsWithChildren<{

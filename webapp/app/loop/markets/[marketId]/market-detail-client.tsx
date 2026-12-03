@@ -90,7 +90,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
 
   return (
     <div className="bg-background">
-      <main className="pb-24 pt-12 md:pb-12 md:pt-14">
+      <main className="pb-24 pt-6 md:pb-12 md:pt-10">
         <div className="container mx-auto px-4">
           <DetailPageWidth>
             <nav

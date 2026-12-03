@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowUpRight, BadgeDollarSign, Layers3, Repeat, Search, Sparkles } from "@/app/components/icons"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
@@ -223,45 +224,6 @@ function SectionIcon({ tab }: { tab: SearchResult["tab"] }) {
   return <Sparkles className="h-3.5 w-3.5" />
 }
 
-function isTypingTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) return false
-  const tagName = target.tagName
-  return target.isContentEditable || tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT"
-}
-
-// Every breakpoint renders its own <SearchCommand /> (desktop pill, compact icon,
-// phone icon) and all of them stay mounted at once — only CSS hides the inactive
-// ones. A per-instance "/" listener therefore opened one dialog PER mounted
-// instance, stacking 2–3 portaled overlays that each needed a separate click to
-// dismiss. Share ONE global "/" handler across instances so a single dialog opens.
-const slashShortcutOpeners = new Set<() => void>()
-let slashShortcutListening = false
-
-function handleSlashShortcut(event: KeyboardEvent) {
-  if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) {
-    return
-  }
-  const open = slashShortcutOpeners.values().next().value
-  if (!open) return
-  event.preventDefault()
-  open()
-}
-
-function registerSlashShortcut(open: () => void) {
-  slashShortcutOpeners.add(open)
-  if (!slashShortcutListening && typeof window !== "undefined") {
-    window.addEventListener("keydown", handleSlashShortcut)
-    slashShortcutListening = true
-  }
-  return () => {
-    slashShortcutOpeners.delete(open)
-    if (slashShortcutOpeners.size === 0 && slashShortcutListening && typeof window !== "undefined") {
-      window.removeEventListener("keydown", handleSlashShortcut)
-      slashShortcutListening = false
-    }
-  }
-}
-
 export function SearchCommand({
   iconOnly = false,
   tone = "nav",
@@ -314,8 +276,9 @@ export function SearchCommand({
     setResults(null)
   }, [compact])
 
+  // "/" and Ctrl/Cmd+K: one listener shared with every other mounted trigger, so a key press opens one palette.
   useEffect(() => {
-    return registerSlashShortcut(() => {
+    return registerSearchShortcut(() => {
       void loadResults()
       setOpen(true)
     })

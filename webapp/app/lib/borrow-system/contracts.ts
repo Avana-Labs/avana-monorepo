@@ -15,6 +15,11 @@ export type TransactionMetricsSnapshot = {
   totalBorrowedUsd6: bigint
   currentLtvWad: bigint
   healthFactorWad: bigint | null
+  /**
+   * The account's liquidation value (USD, 6 decimals): collateral × the Spoke's collateral factor for this account, the
+   * health factor's numerator. Set by the chain preview from the Spoke's own account data; absent elsewhere.
+   */
+  liquidationValueUsd6?: bigint
 }
 
 export type TransactionIntent = {

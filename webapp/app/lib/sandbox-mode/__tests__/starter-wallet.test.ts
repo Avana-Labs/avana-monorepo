@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest"
 import seed from "@sandbox/app/lib/sandbox-data/engine-seed.json"
 import { bootEngine } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
 import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
-import { starterUnpledgedLpIndex } from "@sandbox/app/lib/sandbox-engine/sandbox/onboarding"
+import { starterHistoryAt, starterUnpledgedLpIndex } from "@sandbox/app/lib/sandbox-engine/sandbox/onboarding"
+import { resolveProductRuntimeScope } from "@sandbox/app/lib/avana-session/product-runtime-scope"
 import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
 
 /** The Sandbox wallet as the starter claim opens it: what a new Sandbox user can do first. */
@@ -24,6 +25,23 @@ describe("Sandbox starter wallet", () => {
     expect(unpledged[0].amount).toBeGreaterThan(0)
     expect(pledged.length).toBeGreaterThan(0)
     expect(pledged.map((row: any) => row.marketId)).not.toContain(unpledged[0].marketId)
+  })
+
+  // The sixth starter Loop was dated a day after the claim: every starter leg sits before it, in order.
+  it("dates every starter leg before the claim, oldest first", () => {
+    const now = Date.UTC(2026, 11, 2, 12)
+    for (const bucket of ["asset", "pool", "lend", "multiply"] as const) {
+      const times = Array.from({ length: 8 }, (_, index) => starterHistoryAt(now, bucket, index))
+      expect(times.every((at) => at < now)).toBe(true)
+      expect(times.every((at, index) => index === 0 || at > times[index - 1]!)).toBe(true)
+    }
+  })
+
+  // A fresh tab opened on these pages loads the wallet's Sandbox sessions, so its Activity is there at once.
+  it("loads the wallet's sessions on /portfolio-2 and /rewards", () => {
+    expect(resolveProductRuntimeScope("/portfolio-2")).toMatchObject({ walletSession: true, rewards: true })
+    expect(resolveProductRuntimeScope("/portfolio-2")).toEqual(resolveProductRuntimeScope("/dashboard"))
+    expect(resolveProductRuntimeScope("/rewards")).toMatchObject({ walletSession: true, rewards: true })
   })
 
   it("seeds an unpledged LP only when another leg stays pledged", () => {

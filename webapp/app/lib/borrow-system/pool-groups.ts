@@ -4,7 +4,7 @@
  * its canonical band (Full range when listed), and an action runs in the band of the NFT it acts on.
  */
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
-import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
+import type { CollateralBandFigures, CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
 import type { BorrowAccountState } from "@/app/lib/borrow-system/model/types"
 
 type BandDoc = Pick<CollateralMarketDoc, "chainId" | "slug" | "marketId" | "kind" | "pool">
@@ -72,6 +72,27 @@ export function groupBorrowPoolRows(rows: readonly BorrowPoolRow[], docs: readon
       ...(events.length > 0 ? { events: [...new Map(events.map((event) => [event.label, event])).values()] } : {}),
     }
   })
+}
+
+/**
+ * The Borrow figures (TVL, capacity filled) of each band market, by slug, for the Collateral bands section. A chain lists
+ * every band market as a Borrow row of its own. The Sandbox lists one row per pool and cuts both bands from it
+ * (`sandbox-mode/collateral-bands`), so its Custom band has no row: with `poolRowFallback`, a band without a row reads
+ * its pool's capacity filled, and so carries the same share of the pool's debt as of its TVL. Its TVL stays the band's
+ * own. Without the option a band without a row has no figures, so a chain never shows one band's debt for another.
+ */
+export function bandFiguresFromRows(
+  rows: readonly Pick<BorrowPoolRow, "id" | "tvlUsd" | "capacityFilledPct">[],
+  docs: readonly BandDoc[],
+  options: { poolRowFallback?: boolean } = {},
+): (slug: string) => CollateralBandFigures | null {
+  return (slug) => {
+    const own = rows.find((row) => row.id === slug)
+    if (own) return { tvlUsd: own.tvlUsd, capacityFilledPct: own.capacityFilledPct }
+    if (!options.poolRowFallback) return null
+    const pool = rows.find((row) => row.id === canonicalBandSlug(slug, docs))
+    return pool?.capacityFilledPct != null ? { capacityFilledPct: pool.capacityFilledPct } : null
+  }
 }
 
 /** An NFT the pool sidebar can act on, and the band market it runs in. */

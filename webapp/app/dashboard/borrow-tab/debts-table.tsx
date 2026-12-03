@@ -283,7 +283,7 @@ export function CurrentLtvCard({
   borrowedUsd: number
   collateralUsd: number
   showBalance: boolean
-  /** The account's liquidation threshold (= collateral factor in Aave V4), from Lens; 0 when unknown. */
+  /** The account's liquidation threshold (= collateral factor in Aave V4), from its Spoke; 0 when unknown. */
   liquidationThresholdPct?: number
   // Borrowing cost. Optional so callers that only have the LTV inputs render the card unchanged.
   dailyInterestUsd?: number

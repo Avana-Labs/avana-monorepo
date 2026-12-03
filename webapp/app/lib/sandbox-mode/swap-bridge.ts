@@ -1,0 +1,45 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { SWAP_CHAIN_ID as SANDBOX_SWAP_CHAIN_ID } from "@sandbox/app/lib/swap-system/catalog"
+
+/** The Sandbox swap session's calls the app's swap forms use. */
+type SandboxSwapCalls = {
+  getQuote(request: any): Promise<any>
+  getIndicativeQuote(request: any): Promise<any>
+  executeSwap(quote: any, options?: any): Promise<any>
+}
+
+/**
+ * The Sandbox swap session in the app's terms, for the app's swap forms (/swap, the home card and every Swap tab).
+ *
+ * - Chain: the Sandbox's swap engine trades on its own chain (its catalog's id), while the app's forms ask on this
+ *   network's Ethereum id (31337 or 11155111 on a local or test stack). Asked on the app's id, the engine found no pair
+ *   and every quote came back unsupported, so a Swap tab's "Try again" never resolved. Requests go to the Sandbox on
+ *   its chain, and quotes come back on the app's.
+ * - Fee: the Sandbox quotes its fee in the output token; the app's Swap screen reads it in the input token. Quotes are
+ *   handed over in the app's terms and handed back unchanged to execute.
+ */
+export function sandboxSwapCalls(session: SandboxSwapCalls): SandboxSwapCalls {
+  const onSandboxChain = (request: any) => ({ ...request, chainId: SANDBOX_SWAP_CHAIN_ID })
+  const toApp = (quote: any, appChainId: number) => {
+    if (!quote || typeof quote !== "object") return quote
+    const onAppChain = { ...quote, chainId: appChainId }
+    return typeof quote.feeBps === "number" && typeof quote.inputAmount === "number"
+      ? { ...onAppChain, feeAmount: (quote.inputAmount * quote.feeBps) / 10_000, sandboxFeeAmount: quote.feeAmount }
+      : onAppChain
+  }
+  const toSandbox = (quote: any) => {
+    if (!quote || typeof quote !== "object") return quote
+    const { sandboxFeeAmount, ...rest } = quote
+    return {
+      ...rest,
+      chainId: SANDBOX_SWAP_CHAIN_ID,
+      ...(sandboxFeeAmount !== undefined ? { feeAmount: sandboxFeeAmount } : {}),
+    }
+  }
+  return {
+    getQuote: async (request) => toApp(await session.getQuote(onSandboxChain(request)), request.chainId),
+    getIndicativeQuote: async (request) =>
+      toApp(await session.getIndicativeQuote(onSandboxChain(request)), request.chainId),
+    executeSwap: (quote, options) => session.executeSwap(toSandbox(quote), options),
+  }
+}

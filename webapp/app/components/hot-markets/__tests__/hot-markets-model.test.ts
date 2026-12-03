@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest"
+import {
+  hasDepeggedToken,
+  rankHotMarkets,
+  sparklinePath,
+  umbrellaStakeUsd,
+  type HotMarketCandidate,
+} from "../hot-markets-model"
+
+const market = (overrides: Partial<HotMarketCandidate>): HotMarketCandidate => ({
+  id: "m",
+  product: "lend",
+  name: "USDC Lend",
+  subtitle: "",
+  apyPct: 5,
+  tvlUsd: 1_000_000,
+  active: true,
+  href: "/",
+  ...overrides,
+})
+
+describe("rankHotMarkets", () => {
+  const candidates = [
+    market({ id: "a", product: "loop", apyPct: 18.6, series: [17.7, 18.6] }),
+    market({ id: "b", product: "borrow", apyPct: 14.2 }),
+    market({ id: "c", product: "lend", apyPct: 30, tvlUsd: 1_000 }),
+    market({ id: "d", product: "lend", apyPct: 40, active: false }),
+    market({ id: "e", product: "borrow", apyPct: 50, depegged: true }),
+    market({ id: "f", product: "lend", apyPct: 5.22 }),
+    market({ id: "g", product: "lend", apyPct: 0 }),
+    market({ id: "h", product: "umbrella", apyPct: 7.8 }),
+    market({ id: "i", product: "lend", apyPct: -1 }),
+  ]
+
+  it("ranks active, liquid, pegged markets by APY, one earning nothing yet after the rest", () => {
+    const ranked = rankHotMarkets(candidates)
+    expect(ranked.map((entry) => entry.id)).toEqual(["a", "b", "h", "f", "g"])
+    expect(ranked[0].changePct).toBeCloseTo(0.9)
+    expect(ranked[1].changePct).toBeNull()
+  })
+
+  // Josue (2 Dec 2026): Portfolio 2 ranks every kind of market, top 6, as on the v4 mockup.
+  it("gives each product's best market a place before filling the rest by APY", () => {
+    const loops = [30, 29, 28, 27, 26, 25].map((apyPct, index) => market({ id: `loop-${index}`, product: "loop", apyPct }))
+    const ranked = rankHotMarkets([
+      ...loops,
+      market({ id: "pool", product: "borrow", apyPct: 9.8 }),
+      market({ id: "umbrella", product: "umbrella", apyPct: 7.8 }),
+      market({ id: "usdc", product: "lend", apyPct: 5.22 }),
+    ])
+    expect(ranked.map((entry) => entry.id)).toEqual(["loop-0", "loop-1", "loop-2", "pool", "umbrella", "usdc"])
+  })
+
+  it("ranks only the products asked for, capped at the limit", () => {
+    expect(rankHotMarkets(candidates, { products: ["lend"] }).map((entry) => entry.id)).toEqual(["f", "g"])
+    expect(rankHotMarkets(candidates, { limit: 1 })).toHaveLength(1)
+  })
+})
+
+describe("umbrellaStakeUsd", () => {
+  it("values the staked units at the 8-decimal price", () => {
+    expect(umbrellaStakeUsd(2_500n * 10n ** 18n, 18, 100_000_000n)).toBeCloseTo(2_500)
+    expect(umbrellaStakeUsd(0n, 18, 100_000_000n)).toBe(0)
+    expect(umbrellaStakeUsd(10n ** 6n, 6, 0n)).toBe(0)
+  })
+})
+
+describe("hasDepeggedToken", () => {
+  it("flags a USD stablecoin more than 2% off $1", () => {
+    const prices: Record<string, number> = { USDC: 0.97, USDT: 1.001, WETH: 3_000 }
+    expect(hasDepeggedToken(["USDC", "WETH"], (symbol) => prices[symbol])).toBe(true)
+    expect(hasDepeggedToken(["USDT", "WETH"], (symbol) => prices[symbol])).toBe(false)
+    expect(hasDepeggedToken(["GHO"], () => undefined)).toBe(false)
+  })
+})
+
+describe("sparklinePath", () => {
+  it("draws two or more distinct points and nothing otherwise", () => {
+    expect(sparklinePath([1, 2], 10, 10)).toBe("M0.00,8.00L10.00,2.00")
+    expect(sparklinePath([1, 1], 10, 10)).toBe("")
+    expect(sparklinePath(undefined, 10, 10)).toBe("")
+  })
+})

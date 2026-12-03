@@ -47,13 +47,31 @@ const deploymentArgs = {
   external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address: addr, standIn: v.boolean() }))),
   // The manifest's routers (contracts/design/routers.md); absent before step 13 has run.
   routers: v.optional(v.object({ borrowRouter: addr, actionRouter: addr, permit2: addr })),
+  // The manifest's price feeds and their heartbeats, for the app's stale-price check.
+  feeds: v.optional(v.array(v.object({ feed: addr, heartbeatSeconds: v.number() }))),
   // The manifest's `roles.aaveGovernanceExecutor`: the Aave governance executor, checked as the holder of the price-source role (oracle.ts).
   aaveGovernanceExecutor: v.optional(addr),
   // The replaced core's addresses, which older callers (the web app's local seed) still pass; accepted and not stored.
-  lens: v.optional(addr),
   marketRegistry: v.optional(addr),
   timelock: v.optional(addr),
 };
+
+/**
+ * Every price feed the manifest lists with its heartbeat (markets[].feeds, debtReserves[].feeds), once per feed: a feed
+ * listed twice keeps the shorter heartbeat, so a price is never called fresh longer than its feed promises.
+ */
+export function feedsOfManifest(m: Json): { feed: string; heartbeatSeconds: number }[] {
+  const out = new Map<string, number>();
+  for (const owner of [...(m.markets ?? []), ...(m.debtReserves ?? [])] as Json[]) {
+    for (const f of (owner.feeds ?? []) as Json[]) {
+      const feed = lower(String(f.feed));
+      const heartbeat = Number(f.heartbeatSeconds);
+      if (!Number.isFinite(heartbeat) || heartbeat <= 0) continue;
+      out.set(feed, Math.min(heartbeat, out.get(feed) ?? heartbeat));
+    }
+  }
+  return [...out].map(([feed, heartbeatSeconds]) => ({ feed, heartbeatSeconds }));
+}
 
 type DeploymentArgs = {
   chainId: number;
@@ -71,6 +89,7 @@ type DeploymentArgs = {
   spokeOracles?: { spoke: string; oracle: string }[];
   external?: { group: string; name: string; address: string; standIn: boolean }[];
   routers?: { borrowRouter: string; actionRouter: string; permit2: string };
+  feeds?: { feed: string; heartbeatSeconds: number }[];
   aaveGovernanceExecutor?: string;
 };
 
@@ -102,6 +121,7 @@ async function write(ctx: MutationCtx, a: DeploymentArgs) {
     ...(a.spokeOracles ? { spokeOracles: a.spokeOracles.map((x) => ({ spoke: lower(x.spoke), oracle: lower(x.oracle) })) } : {}),
     ...(a.external ? { external: a.external.map((x) => ({ group: x.group, name: x.name, address: lower(x.address), standIn: x.standIn })) } : {}),
     ...(a.routers ? { routers: { borrowRouter: lower(a.routers.borrowRouter), actionRouter: lower(a.routers.actionRouter), permit2: lower(a.routers.permit2) } } : {}),
+    ...(a.feeds?.length ? { feeds: a.feeds.map((f) => ({ feed: lower(f.feed), heartbeatSeconds: f.heartbeatSeconds })) } : {}),
     ...(a.aaveGovernanceExecutor ? { aaveGovernanceExecutor: lower(a.aaveGovernanceExecutor) } : {}),
   };
   const existing = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", a.chainId)).unique();
@@ -111,7 +131,7 @@ async function write(ctx: MutationCtx, a: DeploymentArgs) {
 
 export const setDeployment = internalMutation({
   args: deploymentArgs,
-  handler: async (ctx, { lens: _l, marketRegistry: _m, timelock: _t, ...a }) => write(ctx, a),
+  handler: async (ctx, { marketRegistry: _m, timelock: _t, ...a }) => write(ctx, a),
 });
 
 type Json = Record<string, any>;
@@ -153,6 +173,7 @@ export function deploymentOfManifest(m: Json, settings: { explorerUrl: string; n
     nativeUsdFeed: settings.nativeUsdFeed,
     release: m.release,
     ...(settings.spokeOracles ? { spokeOracles: settings.spokeOracles } : {}),
+    ...(feedsOfManifest(m).length ? { feeds: feedsOfManifest(m) } : {}),
     external: m.external.map((e: Json) => ({ group: e.group, name: e.name, address: e.address, standIn: e.standIn })),
     ...(m.routers ? { routers: { borrowRouter: m.routers.borrowRouter.address, actionRouter: m.routers.actionRouter.address, permit2: m.routers.permit2 } } : {}),
     ...(m.roles?.aaveGovernanceExecutor ? { aaveGovernanceExecutor: m.roles.aaveGovernanceExecutor } : {}),
@@ -176,10 +197,13 @@ export const explorers = query({
 
 /**
  * How far each served chain's clock runs ahead of the wall clock, ms (`{ chainId, aheadMs }`), for ages the app shows
- * ("5 min ago"): a local chain whose time was advanced stamps its blocks in the future, and an age against the wall
- * clock would read as zero. Measured on the chain's newest stored log as its block time minus the time Convex stored
- * it, so it never exceeds the real lead; 0 on a live network, whose blocks are stored after they are made, and for a
- * chain without logs. The app adds it to the wall clock.
+ * ("5 min ago", an oracle's "Last price"): a local chain whose time was advanced stamps its blocks in the future, and
+ * an age against the wall clock would read as zero. Measured on the chain's most recent observation, its block time
+ * minus the time Convex stored it, so it never exceeds the real lead: the newest stored log, or the sampler's last read
+ * of the head block (every Hub asset row carries that block's time, rewritten at least every few minutes). The sampler's
+ * read keeps the lead current when the chain's time is advanced with no new logs, which otherwise left every age small
+ * and a stale price unflagged (anvil-qa F-053). 0 on a live network, whose blocks are stored after they are made, and
+ * for a chain with neither. The app adds it to the wall clock.
  */
 const CLOCK_SCAN = 500;
 export const clocks = query({
@@ -191,10 +215,14 @@ export const clocks = query({
       if (!newest.has(l.chainId)) newest.set(l.chainId, { at: l.at, storedAt: l._creationTime });
       if (newest.size === chains.length) break;
     }
-    return chains.map((chainId) => {
-      const n = newest.get(chainId);
-      return { chainId, aheadMs: n ? Math.max(0, Math.round(n.at - n.storedAt)) : 0 };
-    });
+    return Promise.all(chains.map(async (chainId) => {
+      const sampled = (await ctx.db.query("hubAssets").withIndex("by_hub", (q) => q.eq("chainId", chainId)).collect()).reduce<
+        { at: number; storedAt: number } | null
+      >((latest, row) => (!latest || row.updatedAt > latest.storedAt ? { at: row.timestamp * 1000, storedAt: row.updatedAt } : latest), null);
+      const log = newest.get(chainId);
+      const observed = sampled && (!log || sampled.storedAt > log.storedAt) ? sampled : log;
+      return { chainId, aheadMs: observed ? Math.max(0, Math.round(observed.at - observed.storedAt)) : 0 };
+    }));
   },
 });
 /**

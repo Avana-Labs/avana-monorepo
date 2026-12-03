@@ -15,13 +15,15 @@ import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-conte
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
+import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
 import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
+import { quoteFailureReason, slippageValueLabel, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -58,10 +60,15 @@ export function HomeSwapAction() {
   const [inputAssetId, setInputAssetId] = useState(DEFAULT_SELL_ASSET_ID)
   const [outputAssetId, setOutputAssetId] = useState("")
   const [amount, setAmount] = useState("")
-  const slippageBps = effectiveSlippageBps(useAppSettings())
+  // Max slippage comes from Settings in the header: the value set there, or Auto.
+  const appSettings = useAppSettings()
+  const slippageBps = effectiveSlippageBps(appSettings)
+  const autoSlippage = appSettings.slippageBps == null
   /** The latest quote, the key of the request it answers, and whether it is the local estimate shown first. */
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote; indicative: boolean } | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
+  // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
+  const [quoteFailure, setQuoteFailure] = useState<string | null>(null)
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
   const [stage, setStage] = useState<ActionStage>("configure")
@@ -103,6 +110,7 @@ export function HomeSwapAction() {
           outputAssetId,
           inputAmount: validation.amount,
           slippageBps,
+          autoSlippage,
         })
       : null
   const current = quoted && quoted.key === requestKey ? quoted : null
@@ -129,10 +137,12 @@ export function HomeSwapAction() {
       outputAssetId,
       inputAmount: validation.amount,
       slippageBps,
+      autoSlippage,
     }
     const key = swapQuoteKey(request)
     setQuoted(null)
     setQuoteState("loading")
+    setQuoteFailure(null)
 
     // Update the Buy card from the local shared swap engine immediately. Convex remains
     // authoritative: review stays disabled until the server quote replaces this estimate, and an
@@ -149,10 +159,13 @@ export function HomeSwapAction() {
         .then((nextQuote) => {
           if (cancelled) return
           if (nextQuote.status === "valid") setQuoted({ key, quote: nextQuote, indicative: false })
+          else setQuoteFailure(nextQuote.status)
           setQuoteState(nextQuote.status === "valid" ? "valid" : "error")
         })
         .catch(() => {
-          if (!cancelled) setQuoteState("error")
+          if (cancelled) return
+          setQuoteFailure("error")
+          setQuoteState("error")
         })
     }, 250)
 
@@ -161,6 +174,7 @@ export function HomeSwapAction() {
       window.clearTimeout(timeout)
     }
   }, [
+    autoSlippage,
     getIndicativeQuote,
     getQuote,
     inputAsset,
@@ -175,7 +189,7 @@ export function HomeSwapAction() {
   useEffect(() => {
     setOutcome(null)
     if (stage === "review" || stage === "error") setStage("configure")
-  }, [amount, inputAssetId, outputAssetId, slippageBps])
+  }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
@@ -212,6 +226,8 @@ export function HomeSwapAction() {
           tone: priceImpactPct >= 3 ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
+        // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
+        { id: "max-slippage", label: t("Max slippage"), value: slippageValueLabel(quote.slippageBps, autoSlippage, t) },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
       risk:
@@ -231,7 +247,20 @@ export function HomeSwapAction() {
         { id: "submit", label: t("Submit") },
       ],
     }
-  }, [amount, exact, inputAsset, inputPriceUsd, networkGuard.blockedReason, outputAsset, priceImpactPct, quote, swap, t, validation])
+  }, [
+    amount,
+    autoSlippage,
+    exact,
+    inputAsset,
+    inputPriceUsd,
+    networkGuard.blockedReason,
+    outputAsset,
+    priceImpactPct,
+    quote,
+    swap,
+    t,
+    validation,
+  ])
 
   const submitSwap = useCallback(async () => {
     if (
@@ -351,7 +380,21 @@ export function HomeSwapAction() {
 
   // Guests keep the quote form but are sent to the dashboard onboarding instead of review.
   const accessCta = useTransactAccessCta()
+  // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
+  const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
+  // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
+  const statusLine = accessLabel
+    ? null
+    : networkGuard.isWrongNetwork
+      ? networkGuard.walletChainName
+        ? t("Your wallet is on {chain}.").replace("{chain}", networkGuard.walletChainName)
+        : null
+      : swap?.swapsAvailable === false
+        ? t("Swaps are not available here right now.")
+        : quoteState === "error"
+          ? t("Couldn't get a quote: {reason}.").replace("{reason}", t(quoteFailureReason(quoteFailure)))
+          : null
   const inputAmount = Number(amount)
   const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&
     /^\d*(?:\.\d+)?$/.test(amount.trim()) && Number.isFinite(inputAmount) && inputAmount > 0 &&
@@ -360,25 +403,17 @@ export function HomeSwapAction() {
     : null
   const outputAmount = quote?.estimatedOutputAmount ?? oracleEstimate
 
-  // With Sell prefilled, ask for the Buy asset first: a wallet without ETH should see
-  // "Select Asset", not "Insufficient balance", before it has picked anything.
-  const primaryLabel = swap?.swapsAvailable === false
-    ? "Swap unavailable"
-    : !outputAssetId
-    ? "Select Asset"
-    : !inputBalance
-      ? inputAssetId
-        ? "Insufficient balance"
-        : "Select Asset"
-      : !validation.valid
-        ? validation.reason === "invalid_amount"
-          ? "Enter an amount"
-          : "Swap unavailable"
-        : quoteState === "loading"
-          ? "Loading quote"
-          : quoteState === "error"
-            ? "Refresh quote"
-            : "Review swap"
+  // With Sell prefilled, ask for the Buy token first: a wallet without ETH should see
+  // "Select token", not "Insufficient ETH", before it has picked anything.
+  const primaryLabel = swapPrimaryLabel({
+    swapsAvailable: swap?.swapsAvailable !== false,
+    hasInput: Boolean(inputAssetId),
+    hasOutput: Boolean(outputAssetId),
+    hasBalance: Boolean(inputBalance),
+    amountValid: validation.valid,
+    amountMissing: !validation.valid && "reason" in validation && validation.reason === "invalid_amount",
+    quoteState,
+  })
 
   const isTransactionStage = [
     "approve_allowance",
@@ -433,7 +468,7 @@ export function HomeSwapAction() {
               assetId={inputAssetId}
               onOpenAssetPicker={() => setPickerSide("input")}
               fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
-              balanceLabel={inputBalanceLabel}
+              balanceLabel={guest ? undefined : inputBalanceLabel}
               onBalanceClick={
                 inputBalance
                   ? () => {
@@ -446,10 +481,17 @@ export function HomeSwapAction() {
             <div>
               <HomeSwapAssetField
                 label={t("Buy")}
-                amount={outputAmount === null ? "0" : formatAmount(outputAmount)}
+                // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
+                amount={outputAmount === null ? (quoteState === "error" ? "" : "0") : formatAmount(outputAmount)}
                 assetId={outputAssetId}
                 onOpenAssetPicker={() => setPickerSide("output")}
-                fiatLabel={outputAmount === null ? exact(0) : exact(outputAmount * outputPriceUsd)}
+                fiatLabel={
+                  outputAmount === null
+                    ? quoteState === "error"
+                      ? t("Not available")
+                      : exact(0)
+                    : exact(outputAmount * outputPriceUsd)
+                }
                 readOnly
                 tone="inset"
               />
@@ -465,6 +507,7 @@ export function HomeSwapAction() {
             </div>
           ) : null}
 
+          {statusLine ? <ActionStatusLine>{statusLine}</ActionStatusLine> : null}
           {accessLabel ? (
             <Link
               href={TRANSACT_ACCESS_HREF}
@@ -478,14 +521,21 @@ export function HomeSwapAction() {
           ) : (
             <button
               type="button"
+              // A wallet on another chain is asked to switch first; a rejected prompt leaves the button (spec, state 2).
               disabled={
-                swap?.swapsAvailable === false ||
-                !validation.valid ||
-                quoteState === "loading" ||
-                (!quoteReviewable && quoteState !== "error") ||
-                isPending
+                networkGuard.isWrongNetwork
+                  ? networkGuard.isSwitching
+                  : swap?.swapsAvailable === false ||
+                    !validation.valid ||
+                    quoteState === "loading" ||
+                    (!quoteReviewable && quoteState !== "error") ||
+                    isPending
               }
               onClick={() => {
+                if (networkGuard.isWrongNetwork) {
+                  void networkGuard.switchToTarget()
+                  return
+                }
                 if (quoteState === "error") {
                   setQuoteRetry((current) => current + 1)
                   return
@@ -496,17 +546,22 @@ export function HomeSwapAction() {
                 }
               }}
               className={primaryCtaClass({
-                disabled:
-                  swap?.swapsAvailable === false ||
-                  !validation.valid ||
-                  quoteState === "loading" ||
-                  (!quoteReviewable && quoteState !== "error"),
+                disabled: networkGuard.isWrongNetwork
+                  ? networkGuard.isSwitching
+                  : swap?.swapsAvailable === false ||
+                    !validation.valid ||
+                    quoteState === "loading" ||
+                    (!quoteReviewable && quoteState !== "error"),
                 pending: isPending,
                 className: "mt-1",
               })}
               data-testid="action-footer-primary"
             >
-              {isPending ? t("Processing…") : t(primaryLabel)}
+              {isPending
+                ? t("Processing…")
+                : networkGuard.isWrongNetwork
+                  ? t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName)
+                  : t(primaryLabel).replace("{symbol}", inputAsset?.symbol ?? "")}
             </button>
           )}
         </>
@@ -591,7 +646,7 @@ function HomeSwapAssetField({
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
           <span className="sr-only">{`${label} asset: `}</span>
           {/* Fixed-geometry pill: a size-7 token icon fits inside the stable box so
-              it never resizes between "Select Asset" and a picked asset. Mirrors the
+              it never resizes between "Select token" and a picked asset. Mirrors the
               shared ActionAmountCard pill (ASSET_PILL_CLASS) so the box is identical
               across the homepage, action pages, and detail pages. */}
           <span className="inline-flex min-w-0 items-center gap-2">
@@ -601,7 +656,7 @@ function HomeSwapAssetField({
                 <span className="truncate">{asset.symbol}</span>
               </>
             ) : (
-              <span>{t("Select Asset")}</span>
+              <span>{t("Select token")}</span>
             )}
           </span>
           <span aria-hidden className="shrink-0 text-muted-foreground">

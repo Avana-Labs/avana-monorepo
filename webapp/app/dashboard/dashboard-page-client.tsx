@@ -21,6 +21,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { RewardsPromoContent } from "@/app/dashboard/_rewards-components/quests-tab"
 import { DashboardAccessNotice } from "./dashboard-access-notice"
+import { PortfolioSwitchLink } from "@/app/portfolio-2/portfolio-switch-link"
 
 type DashboardAccountTabId = Extract<RewardsPromoTabId, "lend" | "borrow">
 type DashboardTabId = "wallet" | DashboardAccountTabId | "loop"
@@ -115,6 +116,10 @@ export function DashboardPageClient() {
   return (
     <>
       <DashboardAccessNotice />
+      {/* While both Portfolio pages are up for review; removed with whichever is dropped. */}
+      <div className="mb-4 flex justify-end">
+        <PortfolioSwitchLink to="new" />
+      </div>
       <div className={detailSectionStackClass}>
         <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
           <div className="min-w-0 pb-8 lg:col-span-2">

@@ -28,7 +28,7 @@ function renderSwap() {
 
 describe("SwapPageClient", () => {
   // Prod 2026-09-23: a guest on /swap saw only a disabled "Select assets" button.
-  it("offers a guest Get Started instead of a disabled button", () => {
+  it("offers a guest Enter the testnet instead of a disabled button", () => {
     render(
       <TransactAccessContext.Provider value="guest">
         <AvanaSessionsProvider walletId="demo-wallet" persistLocalState={false}>
@@ -36,7 +36,9 @@ describe("SwapPageClient", () => {
         </AvanaSessionsProvider>
       </TransactAccessContext.Provider>,
     )
-    expect(screen.getByRole("button", { name: "Get Started" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Enter the testnet" })).toBeEnabled()
+    // A guest has no wallet: no balance line, never "Balance: 0".
+    expect(screen.queryByText(/Balance:/)).toBeNull()
   })
 
   it("starts Sell on ETH like the homepage, with Buy empty, on the standalone swap route", () => {
@@ -48,7 +50,7 @@ describe("SwapPageClient", () => {
 
     expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveTextContent("ETH")
     expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveTextContent("Select asset")
-    expect(screen.getByRole("button", { name: "Select assets" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Select token" })).toBeDisabled()
     expect(screen.getAllByText(/Step 1 of 3/).length).toBeGreaterThan(0)
   })
 

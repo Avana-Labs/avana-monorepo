@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, type ComponentType } from "react"
+import { registerSearchShortcut } from "./search-shortcut"
 import { SearchTrigger } from "./search-trigger"
 
 type SearchComponent = ComponentType<{ iconOnly?: boolean; tone?: "nav" | "brand" | "header"; initialOpen?: boolean }>
@@ -10,50 +11,15 @@ const loadSearchCommand = () => {
   return searchPromise
 }
 
-const shortcutOpeners = new Set<() => void>()
-let shortcutListening = false
-
-function onSlash(event: KeyboardEvent) {
-  const target = event.target
-  if (
-    event.key !== "/" ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    (target instanceof HTMLElement &&
-      (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)))
-  ) {
-    return
-  }
-  const open = shortcutOpeners.values().next().value
-  if (!open) return
-  event.preventDefault()
-  open()
-}
-
-function registerShortcut(open: () => void) {
-  shortcutOpeners.add(open)
-  if (!shortcutListening) {
-    window.addEventListener("keydown", onSlash)
-    shortcutListening = true
-  }
-  return () => {
-    shortcutOpeners.delete(open)
-    if (shortcutOpeners.size === 0 && shortcutListening) {
-      window.removeEventListener("keydown", onSlash)
-      shortcutListening = false
-    }
-  }
-}
-
 function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boolean; tone?: "nav" | "brand" | "header" }) {
   const [requested, setRequested] = useState(false)
   const [Loaded, setLoaded] = useState<SearchComponent | null>(null)
   const request = () => setRequested(true)
 
+  // Until the palette's code loads, "/" and Ctrl/Cmd+K load it and open it; the loaded palette then takes the keys.
   useEffect(() => {
     if (requested) return
-    return registerShortcut(request)
+    return registerSearchShortcut(request)
   }, [requested])
 
   useEffect(() => {
@@ -71,8 +37,9 @@ function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boo
   return <SearchTrigger iconOnly={iconOnly} tone={tone} onIntent={() => void loadSearchCommand()} onClick={request} />
 }
 
-export function LazySearchCommand() {
-  return <IntentLoadedSearch />
+/** The full search trigger. In the desktop header (`tone="header"`) it is a field that turns into the icon when the header is narrow. */
+export function LazySearchCommand({ tone = "nav" }: { tone?: "nav" | "header" } = {}) {
+  return <IntentLoadedSearch tone={tone} />
 }
 
 export function LazySearchCommandIconOnly({ tone = "nav" }: { tone?: "nav" | "brand" | "header" } = {}) {

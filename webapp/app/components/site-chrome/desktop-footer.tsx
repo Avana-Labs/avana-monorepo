@@ -1,29 +1,77 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import Link from "next/link"
-import { ArrowRight, ArrowUpRight, MessageSquare, XLogo } from "@/app/components/icons"
+import { useEffect, useState } from "react"
+import { ArrowUpRight, MessageSquare, XLogo } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useNetworkMode, useNetworkModeGeneration } from "@/app/lib/network-mode/client"
+import type { SiteHealth } from "@/app/lib/site-health"
+import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { useMediaQuery } from "@/app/lib/use-media-query"
+import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
+import { cn } from "@/lib/utils"
 import { SITE_LINKS } from "./site-links"
+
+// The health signal reads the shared Convex client and the wallet's chain, so it loads apart from the footer, which is in
+// every page's first load.
+const SiteHealthSource = dynamic(() => import("@/app/lib/site-health").then((mod) => mod.SiteHealthSource), {
+  ssr: false,
+})
 
 const FOOTER_LINK_CLASS =
   "inline-flex h-full items-center gap-1 whitespace-nowrap leading-none text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40"
+
+const STATUS_DOT_CLASS: Record<SiteHealth, string> = {
+  operational: "bg-emerald-500",
+  degraded: "bg-amber-500",
+  outage: "bg-danger",
+}
 
 function Divider() {
   return <span aria-hidden className="h-3.5 w-px shrink-0 bg-border" />
 }
 
+/**
+ * Whether the footer reads the site's health: only where it shows (desktop), once the page is idle, and never in the
+ * Lighthouse audit build.
+ */
+function useReadsHealth() {
+  const desktop = useMediaQuery("(min-width: 1024px)", false, true)
+  const [idle, setIdle] = useState(false)
+  useEffect(() => scheduleIdle(() => setIdle(true)), [])
+  return desktop && idle && !isLighthouseAuditMode()
+}
+
 /** The desktop footer: fixed, 32px, a top border; status, help and the operator line left, social and legal right. */
 export function DesktopFooter() {
   const { t } = useTranslation()
+  const readsHealth = useReadsHealth()
+  const mode = useNetworkMode()
+  const generation = useNetworkModeGeneration()
+  const [health, setHealth] = useState<SiteHealth | null>(null)
+  // The site's health (empty-states spec, section 5): "Operational" only when markets, wallet reads and prices load.
+  // Until the signal is known, and in the server render, the status keeps its default look.
+  const status = health ?? "operational"
+  const statusLabel = status === "outage" ? t("Outage") : status === "degraded" ? t("Degraded") : t("Operational")
 
   return (
     <footer className="fixed inset-x-0 bottom-0 z-30 hidden h-8 items-center justify-between gap-4 border-t border-border bg-background px-4 text-[12px] leading-none lg:flex xl:px-5">
       <div className="flex h-full min-w-0 items-center gap-3">
-        <a href={SITE_LINKS.status} target="_blank" rel="noopener noreferrer" className={FOOTER_LINK_CLASS}>
-          <span aria-hidden className="size-1.5 rounded-full bg-emerald-500" />
-          {t("Operational")}
+        <a
+          href={SITE_LINKS.status}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={FOOTER_LINK_CLASS}
+          data-testid="footer-status"
+          data-health={status}
+        >
+          <span aria-hidden className={cn("size-1.5 rounded-full", STATUS_DOT_CLASS[status])} />
+          {statusLabel}
           <ArrowUpRight className="size-3" aria-hidden />
         </a>
+        {/* A network switch or a Retry reads the new mode's health from scratch. */}
+        {readsHealth ? <SiteHealthSource key={`${mode ?? "app"}:${generation}`} onChange={setHealth} /> : null}
         <Divider />
         <Link href={SITE_LINKS.support} prefetch={false} className={FOOTER_LINK_CLASS}>
           <MessageSquare className="size-3.5" aria-hidden />
@@ -33,16 +81,18 @@ export function DesktopFooter() {
         {/* One flex row (a div: the global p rule adds a margin) so the sentence and its link share the icons' centre line. */}
         <div className="flex h-full min-w-0 items-center gap-1.5 text-muted-foreground">
           <span className="min-w-0 truncate">
-            {t("This site is operated by Avana Labs. Contracts are open source and formally verified.")}
+            {t("This site is operated by Avana Labs. Contracts are open source.")}
           </span>
-          <Link
-            href={SITE_LINKS.audits}
-            prefetch={false}
+          {/* The contract addresses live on the docs site, so the link opens a new tab and keeps the app open. */}
+          <a
+            href={SITE_LINKS.contractAddresses}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-brand hover:text-brand/80"
           >
             {t("Learn more")}
-            <ArrowRight className="size-3" aria-hidden />
-          </Link>
+            <ArrowUpRight className="size-3" aria-hidden />
+          </a>
         </div>
       </div>
       <nav aria-label={t("Footer")} className="flex h-full shrink-0 items-center gap-4">

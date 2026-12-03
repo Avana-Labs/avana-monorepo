@@ -1,0 +1,105 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { SidebarSwapAction } from "@/app/components/action-page/sidebar-swap-action"
+import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { sandboxSwapCalls } from "@/app/lib/sandbox-mode/swap-bridge"
+import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
+import { MockSwapProvider } from "@sandbox/app/lib/swap-system/quote-provider"
+
+vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (value: string) => value }) }))
+vi.mock("@/app/lib/currency/use-currency", () => ({
+  useCurrency: () => ({ exact: (value: number) => `$${value.toFixed(2)}` }),
+}))
+
+const WALLET = "sandbox-wallet"
+
+/** The Sandbox's swap session as the app's screens get it (`SandboxSessionProviders`). */
+function sandboxSwapSession(balances: Record<string, number>) {
+  const engine = new MockSwapProvider()
+  const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: WALLET }))
+  return {
+    walletId: WALLET,
+    isHydrated: true,
+    swapsAvailable: true,
+    walletBalances: Object.entries(balances).map(([assetId, amount]) => ({
+      id: `${WALLET}:${assetId}`,
+      walletId: WALLET,
+      assetId,
+      amount,
+      sourceType: "wallet",
+    })),
+    transactionHistory: [],
+    requiresApproval: () => false,
+    approve: vi.fn(),
+    hydrateBalances: vi.fn(),
+    ...sandboxSwapCalls({ getQuote: quote, getIndicativeQuote: quote, executeSwap: vi.fn() }),
+  } as never
+}
+
+/** The Sandbox oracle's prices, keyed as the price context keys them. */
+const PRICES = { eth: 3_000, usdc: 1, gho: 1, wbtc: 90_000 }
+
+function renderTab(symbols: string[], balances: Record<string, number>) {
+  return render(
+    <TokenPricesContext.Provider value={PRICES}>
+      <SwapSessionContext.Provider value={sandboxSwapSession(balances)}>
+        <SidebarSwapAction symbols={symbols} returnHref="/lend/markets/test" />
+      </SwapSessionContext.Provider>
+    </TokenPricesContext.Provider>,
+  )
+}
+
+const sellAsset = () => screen.getByRole("button", { name: /^Sell asset/ })
+const buyAsset = () => screen.getByRole("button", { name: /^Buy asset/ })
+
+afterEach(cleanup)
+
+// Josue, 2 Dec 2026, Sandbox on the local stack: the detail pages' Swap tab.
+describe("a detail page's Swap tab", () => {
+  it("buys the market's asset and sells another token, with an empty amount and no error", () => {
+    renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
+    expect(buyAsset()).toHaveTextContent("ETH")
+    expect(sellAsset()).toHaveTextContent("USDC")
+    expect(screen.getByLabelText("Sell")).toHaveValue("")
+    expect(screen.getByLabelText("Sell")).toHaveAttribute("placeholder", "0")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    expect(screen.queryByText(/Enter a valid/)).toBeNull()
+  })
+
+  it("sells the wallet's largest other balance when it holds no USDC", () => {
+    renderTab(["ETH"], { eth: 7.526554, gho: 300, wbtc: 0.5 })
+    expect(buyAsset()).toHaveTextContent("ETH")
+    expect(sellAsset()).toHaveTextContent("WBTC")
+  })
+
+  it("leaves Sell at 0 on a market whose token the Swap form does not trade", () => {
+    renderTab(["EURC"], { eth: 7.528554 })
+    expect(buyAsset()).toHaveTextContent("Select asset")
+    expect(sellAsset()).toHaveTextContent("ETH")
+    // The balance is a line under the field, never the field's value.
+    expect(screen.getByRole("button", { name: /^Balance:/ })).toHaveTextContent("7.5286")
+    expect(screen.getByLabelText("Sell")).toHaveValue("")
+  })
+
+  it("fills the balance less the gas reserve only when Balance is clicked, and never fills 0", () => {
+    renderTab(["EURC"], { eth: 7.528554 })
+    fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
+    expect(screen.getByLabelText("Sell")).toHaveValue("7.526554")
+    cleanup()
+
+    // ETH under its gas reserve has nothing to fill: the field stays empty and states no error.
+    renderTab(["EURC"], { eth: 0.001 })
+    fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
+    expect(screen.getByLabelText("Sell")).toHaveValue("")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+  })
+
+  it("quotes as the user types, with no button to press", async () => {
+    renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
+    fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
+    await waitFor(() => expect(screen.getByLabelText("Buy")).not.toHaveValue("0"))
+    expect(Number((screen.getByLabelText("Buy") as HTMLInputElement).value)).toBeGreaterThan(0)
+    expect(screen.getByRole("button", { name: "Review" })).toBeEnabled()
+    expect(screen.queryByText("Try again")).toBeNull()
+  })
+})

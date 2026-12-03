@@ -1,4 +1,5 @@
 import {
+  calculateMarketCreditMetrics,
   calculateSpokeCreditMetrics,
   currentCollateralValueUsd6,
   currentDebtValueUsd6,
@@ -77,12 +78,13 @@ function collateralPositionForMarket(
   return state.accounts[walletId]?.collateralPositions.find((position) => position.marketId === marketId) ?? null
 }
 
-function debtPositionsForSpoke(state: BorrowSystemState, walletId: string, spokeId: string): UserDebtPosition[] {
-  return state.accounts[walletId]?.debtPositions.filter((position) => position.spokeId === spokeId) ?? []
+/** The debts of the wallet's account on this market; other markets of its Spoke are other accounts. */
+function debtPositionsForMarket(state: BorrowSystemState, walletId: string, marketId: string): UserDebtPosition[] {
+  return state.accounts[walletId]?.debtPositions.filter((position) => position.marketId === marketId) ?? []
 }
 
-function totalSpokeDebtUsd(state: BorrowSystemState, walletId: string, spokeId: string) {
-  return debtPositionsForSpoke(state, walletId, spokeId).reduce(
+function totalMarketDebtUsd(state: BorrowSystemState, walletId: string, marketId: string) {
+  return debtPositionsForMarket(state, walletId, marketId).reduce(
     (sum, position) => sum + fixedToNumber(currentDebtValueUsd6(position), 6),
     0,
   )
@@ -125,8 +127,7 @@ export function selectHomeRepayTokensForMarket(
 export function selectHomeDebtMap(state: BorrowSystemState, walletId: string) {
   const debtMap: Record<string, number> = {}
   for (const pool of selectBorrowCollateralPools(state, walletId)) {
-    const spokeId = state.markets[pool.id]?.spokeId
-    debtMap[pool.id] = spokeId ? totalSpokeDebtUsd(state, walletId, spokeId) : 0
+    debtMap[pool.id] = totalMarketDebtUsd(state, walletId, pool.id)
   }
   return debtMap
 }
@@ -142,7 +143,7 @@ export function buildHomeBorrowPreview(
   if (!market) {
     throw new Error(`Unknown market ${marketId}`)
   }
-  const currentMetrics = calculateSpokeCreditMetrics(state, walletId, market.spokeId)
+  const currentMetrics = calculateMarketCreditMetrics(state, walletId, marketId)
   const currentAvailableCreditUsd = fixedToNumber(currentMetrics.availableCreditUsd6, 6)
 
   if (amountUsd <= 0) {
@@ -220,8 +221,13 @@ export function buildHomeRepayPreview(
     ? (state.accounts[walletId]?.debtPositions.find((position) => position.id === debtPositionId) ?? null)
     : null
   const currentDebtUsd = debtPosition ? fixedToNumber(currentDebtValueUsd6(debtPosition), 6) : 0
+  // The debt's own account (its market); a debt without one falls back to its Spoke.
   const spokeId = debtPosition?.spokeId
-  const currentMetrics = spokeId ? calculateSpokeCreditMetrics(state, walletId, spokeId) : null
+  const currentMetrics = debtPosition?.marketId
+    ? calculateMarketCreditMetrics(state, walletId, debtPosition.marketId)
+    : spokeId
+      ? calculateSpokeCreditMetrics(state, walletId, spokeId)
+      : null
   const currentHealthFactor = currentMetrics
     ? healthFactorToNumber(currentMetrics.healthFactorWad, currentMetrics.totalBorrowedUsd6)
     : Number.POSITIVE_INFINITY
@@ -307,7 +313,7 @@ export function buildHomeRemovePreview(
     }
   }
 
-  const currentMetrics = calculateSpokeCreditMetrics(state, walletId, market.spokeId)
+  const currentMetrics = calculateMarketCreditMetrics(state, walletId, marketId)
   const currentValueUsd = fixedToNumber(currentCollateralValueUsd6(position, market), 6)
   const removeUsd = Math.round((currentValueUsd * percent) / 100)
   const afterCollateralUsd = Math.max(0, currentValueUsd - removeUsd)

@@ -8,7 +8,7 @@ import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-pa
 import Link from "next/link"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
-import { ActionEmptyLinkButton, type ActionEmptyLink } from "@/app/components/action-page/action-configure-stage"
+import type { ActionEmptyLink } from "@/app/components/action-page/action-configure-stage"
 
 type ActionSelectItem = {
   id: string
@@ -58,40 +58,14 @@ export function ActionSelectStage({
   // A search that matches nothing is not an empty wallet: its copy ("No assets in your wallet") misled when an amount
   // was typed into the search box (QA F-036).
   const noMatches = filtered.length === 0 && items.length > 0
-  // The wallet still onboarding gets one Finish setup button, in the notice above the list.
-  const emptyCta = searching ? null : access === "guest" && accessLabel ? (
-    <Link
-      href={TRANSACT_ACCESS_HREF}
-      onClick={accessCta.onClick}
-      className={primaryCtaClass({ size: "compact", className: "mt-4 inline-flex px-6 font-normal" })}
-    >
-      {t(accessLabel)}
-    </Link>
-  ) : access === "ready" && emptyAction ? (
-    <ActionEmptyLinkButton link={emptyAction} className="mt-4 inline-block w-auto max-w-full px-6" />
-  ) : null
+  // One main button under the list (empty-states spec, states 1, 3 and 7): a guest or a wallet still onboarding gets
+  // "Enter the testnet"; a ready wallet with nothing to pick gets the next step. No notice above the list, no link
+  // under an empty one.
+  const guest = access === "guest"
+  const nextStep = accessLabel ? null : filtered.length === 0 && !searching ? emptyAction : null
 
   return (
     <div data-testid="action-select-stage">
-      {access === "needs-onboarding" ? (
-        // A signed-in wallet that has not finished onboarding cannot submit yet: say so before it picks an asset,
-        // with the button to the last setup step (the same notice as the Dashboard's).
-        <div
-          role="status"
-          data-testid="action-select-setup-notice"
-          className="mb-4 flex flex-col gap-3 rounded-radius-xl border border-border bg-surface px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="text-[14px] leading-5 text-foreground">
-            {t("Finish setting up your wallet to start transacting.")}
-          </p>
-          <Link
-            href={TRANSACT_ACCESS_HREF}
-            className={primaryCtaClass({ size: "compact", className: "inline-flex shrink-0 px-5 font-normal" })}
-          >
-            {t("Finish setup")}
-          </Link>
-        </div>
-      ) : null}
       <label className="relative block">
         <span className="sr-only">{t(searchPlaceholder)}</span>
         <Search
@@ -115,7 +89,6 @@ export function ActionSelectStage({
           <div className="px-4 py-8 text-center">
             <div className="text-[14px] font-medium">{t(emptyTitle)}</div>
             <div className="mt-1 text-[13px] text-muted-foreground">{t(emptyDescription)}</div>
-            {emptyCta}
           </div>
         ) : (
           filtered.map((item) => (
@@ -144,12 +117,15 @@ export function ActionSelectStage({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2.5">
-                <div className="text-right">
-                  <div className="text-[14px] font-medium text-foreground">{item.trailingLabel}</div>
-                  {item.trailingSublabel ? (
-                    <div className="mt-0.5 text-[13px] text-muted-foreground">{item.trailingSublabel}</div>
-                  ) : null}
-                </div>
+                {/* A guest has no wallet: the list shows market values only, never a "$0.00" balance. */}
+                {guest ? null : (
+                  <div className="text-right">
+                    <div className="text-[14px] font-medium text-foreground">{item.trailingLabel}</div>
+                    {item.trailingSublabel ? (
+                      <div className="mt-0.5 text-[13px] text-muted-foreground">{item.trailingSublabel}</div>
+                    ) : null}
+                  </div>
+                )}
                 <ChevronRight
                   className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
                   aria-hidden
@@ -159,6 +135,25 @@ export function ActionSelectStage({
           ))
         )}
       </div>
+      {accessLabel ? (
+        <Link
+          href={TRANSACT_ACCESS_HREF}
+          onClick={accessCta.onClick}
+          className={primaryCtaClass({ className: "mt-4" })}
+          data-testid="action-footer-primary"
+        >
+          {t(accessLabel)}
+        </Link>
+      ) : nextStep ? (
+        <Link
+          href={nextStep.href}
+          className={primaryCtaClass({ className: "mt-4" })}
+          data-testid="action-footer-primary"
+          {...(nextStep.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        >
+          {nextStep.label}
+        </Link>
+      ) : null}
     </div>
   )
 }

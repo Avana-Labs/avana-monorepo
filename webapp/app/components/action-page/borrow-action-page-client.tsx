@@ -43,13 +43,15 @@ import {
 } from "@/app/components/action-page/action-session-loading"
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
-import { isSandboxPage } from "@/app/lib/network-mode/client"
+import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
+import { isTestNetwork, usePoolVenueHref } from "@/app/lib/borrow-system/lp-source"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { actionErrorMessage, humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { formatBorrowLpSymbolLabel, formatBorrowMarketLabel } from "@/app/lib/borrow-system/market-labels"
 import {
   assetAvailableUsd,
+  borrowAssetForPool,
   borrowSelectItemsForMarket,
   claimSelectItemsForWallet,
   repaySelectItemsForWallet,
@@ -69,6 +71,10 @@ import {
 import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
+import { useActionStep } from "@/app/components/action-page/action-page-tabs"
+import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
+import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 
 export function BorrowActionPageClient({
   kind,
@@ -185,6 +191,15 @@ export function BorrowActionPageClient({
     return "configure"
   })
   const [assetId, setAssetId] = useState(resolvedInitialAsset)
+  /**
+   * The asset the user chose that the current collateral cannot lend (anvil-qa F-056): the page asks for another one
+   * instead of switching it silently (USDC became GHO, and the GHO borrow was executed).
+   */
+  const [unavailableAsset, setUnavailableAsset] = useState<string | null>(null)
+  const chooseAsset = useCallback((id: string) => {
+    setUnavailableAsset(null)
+    setAssetId(id)
+  }, [])
   const [marketId, setMarketId] = useState(
     isHomeZeroState
       ? ""
@@ -201,6 +216,10 @@ export function BorrowActionPageClient({
   const deferredPercent = useDeferredValue(percent)
   const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
+  // F-055: a borrow past the safe maximum is signed only once this box is ticked at Review.
+  const [riskAccepted, setRiskAccepted] = useState(false)
+  const riskAcceptedRef = useRef(false)
+  riskAcceptedRef.current = riskAccepted
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [claimPositionId, setClaimPositionId] = useState(initialPositionId ?? "")
   const [removePositionId, setRemovePositionId] = useState(initialPositionId ?? "")
@@ -322,6 +341,16 @@ export function BorrowActionPageClient({
     (isConfigureVisibleStage(stage) || stage === "review") &&
     (activePool != null || isHomeZeroState)
 
+  // The full page's address follows the collateral and asset the form now holds, so it never names another asset.
+  const replaceBorrowUrl = useCallback(
+    (market: string, asset: string) => {
+      if (embedded || typeof window === "undefined") return
+      const url = actionPagePath("borrow", "borrow", { market, ...(asset ? { asset } : {}), ...actionReturnParams() })
+      window.history.replaceState(window.history.state, "", url)
+    },
+    [embedded],
+  )
+
   const handlePoolChange = useCallback(
     (poolId: string) => {
       // Asset detail: switching collateral navigates to that pool's market page so
@@ -335,16 +364,13 @@ export function BorrowActionPageClient({
       setAmount("")
       setPercent(kind === "remove" ? initialAmount : "25")
       if (kind === "borrow") {
-        // Prefer keeping the same base asset on the new pool's spoke (GHO stays GHO)
-        // instead of blindly taking the market's first borrowable token.
-        const preferred = assetId.trim().length > 0 ? resolveBorrowAssetId(session.state, assetId, poolId) : ""
-        if (preferred) {
-          setAssetId(preferred)
-          return
-        }
-        const tokens = selectHomeBorrowTokensForMarket(session.state, walletId, poolId)
-        const nextAssetId = tokens[0]?.id ?? ""
-        setAssetId(nextAssetId ? resolveBorrowAssetId(session.state, nextAssetId, poolId) : "")
+        // Keep the same base asset on the new pool's spoke (GHO stays GHO), or, when the new collateral cannot lend
+        // it, ask for another asset rather than switching to the market's first borrowable token.
+        const firstToken = selectHomeBorrowTokensForMarket(session.state, walletId, poolId)[0]?.id
+        const next = borrowAssetForPool(session.state, assetId, poolId, firstToken)
+        setUnavailableAsset(next.unavailableSymbol)
+        setAssetId(next.assetId)
+        if (assetId.trim()) replaceBorrowUrl(poolId, next.assetId)
         return
       }
       if (kind === "repay") {
@@ -365,9 +391,11 @@ export function BorrowActionPageClient({
     [
       activeMarketId,
       assetId,
+      chooseAsset,
       debtPositions,
       initialAmount,
       kind,
+      replaceBorrowUrl,
       router,
       scopeCollateralToAsset,
       session.state,
@@ -493,6 +521,12 @@ export function BorrowActionPageClient({
     return t("No LP to pledge")
   }, [marketId, pinnedSupplyMarketId, session.positionsLoaded, session.state.markets, supplyItems, t, walletId])
 
+  // Where this pool's LP comes from when the wallet has none: the faucet on a test network, the pool's venue on
+  // mainnet. Sandbox's simulated wallet is never funded, so its card offers neither.
+  const networkMode = useNetworkMode()
+  const lpSource = networkMode === "sandbox" ? null : isTestNetwork(networkMode) ? "faucet" : "venue"
+  const venueHref = usePoolVenueHref(marketId, lpSource === "venue" && Boolean(supplyEmptyHint))
+
   // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, floored to
   // cents so it never exceeds what the wallet holds).
   const selectSupplyMarket = useCallback(
@@ -546,12 +580,13 @@ export function BorrowActionPageClient({
     setStage((current) => (current === "select" ? "configure" : current))
   }, [linkedRewardMarket])
 
+  // The share to remove is left as it is (0% unless the link gives one): like every sidebar input, it starts at 0 and
+  // the user sets it, rather than a full withdrawal being one click from Review.
   useEffect(() => {
     if (kind !== "remove" || !removePosition?.positionKey) return
     setMarketId(removePosition.marketId)
-    if (!initialAmount) setPercent("100")
     setStage((current) => (current === "select" ? "configure" : current))
-  }, [initialAmount, kind, removePosition?.id, removePosition?.marketId, removePosition?.positionKey])
+  }, [kind, removePosition?.id, removePosition?.marketId, removePosition?.positionKey])
 
   useEffect(() => {
     if (initialDebtId) setDebtPositionId(initialDebtId)
@@ -601,9 +636,12 @@ export function BorrowActionPageClient({
 
   useEffect(() => {
     if (kind !== "borrow" || !activeMarketId || borrowTokens.length === 0) return
+    // Waiting for the user to choose another asset: never pick one for them.
+    if (!assetId && unavailableAsset) return
 
     // Keep a user/route selection that is valid on the active market.
-    const currentResolved = assetId ? resolveBorrowAssetId(session.state, assetId, activeMarketId) : ""
+    // The same base asset on this market's Spoke counts as the same choice (GHO stays GHO).
+    const currentResolved = assetId ? borrowAssetForPool(session.state, assetId, activeMarketId).assetId : ""
     if (currentResolved && borrowTokens.some((token) => token.id === currentResolved)) {
       if (assetId !== currentResolved) setAssetId(currentResolved)
       return
@@ -617,8 +655,14 @@ export function BorrowActionPageClient({
       return
     }
 
+    // A chosen asset this market cannot lend: ask for another one instead of switching it (anvil-qa F-056).
+    if (assetId) {
+      setUnavailableAsset(session.state.assets[assetId]?.symbol ?? assetId)
+      setAssetId("")
+      return
+    }
     setAssetId(borrowTokens[0]!.id)
-  }, [activeMarketId, assetId, borrowTokens, initialAssetId, kind, session.state])
+  }, [activeMarketId, assetId, borrowTokens, initialAssetId, kind, session.state, unavailableAsset])
 
   useEffect(() => {
     if (embedded || !initialMarketId) return
@@ -897,8 +941,8 @@ export function BorrowActionPageClient({
           blockedReason: claimPreview.hasSelection
             ? null
             : collateralPoolOptions.length === 0
-              ? "Nothing to claim"
-              : "Select rewards to claim",
+              ? "No fees yet"
+              : "Select fees",
         }),
       )
     }
@@ -1043,12 +1087,14 @@ export function BorrowActionPageClient({
     }
     if (stage === "configure") {
       if (!previewUi?.allowed) return
+      setRiskAccepted(false)
       setReviewPreviewUi(previewUi)
       setStage("review")
       return
     }
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!submittedPreviewUi?.allowed) return
+    if (submittedPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) return
     if (isPending) return // guard against double-submit (rapid double-click)
     if (networkGuardRef.current.isWrongNetwork) {
       // Hard gate: never submit against a chain the app doesn't support (the banner alone
@@ -1193,6 +1239,14 @@ export function BorrowActionPageClient({
         })
       }
 
+      // A price that moved since Review can take the amount past the safe maximum, or past what the account can take.
+      if (kind === "borrow" && executionPreviewUi) {
+        if (!executionPreviewUi.allowed) throw new Error(executionPreviewUi.blockedReason ?? "Action unavailable")
+        if (executionPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) {
+          throw new Error("Accept the liquidation risk at Review to continue.")
+        }
+      }
+
       // Sandbox actions are simulated in this tab and keep the paced wallet and processing stages.
       const simulated = isSandboxPage()
       const result = await runActionSubmitFlow({
@@ -1278,6 +1332,9 @@ export function BorrowActionPageClient({
     setAmount(maxFillAmount(max, kind === "borrow" ? tokenInputDecimals(borrowPriceUsd) : 6))
   }, [kind, previewUi?.maxAmount, repayDebtHint?.maxTokens, resolvedBorrowAssetId, session.state.assets])
 
+  // On /actions, the Swap tab opens on the pool's tokens (pledge, remove) or the borrowed asset.
+  useReportActionSwapSymbols(supplyPairSymbols ?? [assetSymbol])
+  const step = useActionStep()
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
   if (shouldShowActionSessionLoading(session.isHydrated) || loadingPositions) {
     return (
@@ -1344,6 +1401,13 @@ export function BorrowActionPageClient({
       : claimAssetOptions
   // A wallet with no collateral behind this borrow: the button says so and links to pledging, instead of asking
   // for an amount it can never borrow.
+  const pledgedHere = (session.state.accounts[walletId]?.collateralPositions ?? []).some(
+    (position) => position.marketId === marketId,
+  )
+  const pledgeStep = (market: string) => ({
+    label: t("Pledge LP"),
+    ...step("pledge", actionPagePath("borrow", "supply", { market, return: closeHref })),
+  })
   const borrowWithoutCollateral =
     kind === "borrow" &&
     isAddress(walletId) &&
@@ -1394,7 +1458,7 @@ export function BorrowActionPageClient({
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)
             if (!selection) return
-            setAssetId(selection.assetId)
+            chooseAsset(selection.assetId)
             setMarketId(selection.marketId)
             setAmount("")
           }}
@@ -1410,6 +1474,46 @@ export function BorrowActionPageClient({
         />
       )
     ) : null
+
+  // One status line and the button's next step when there is nothing to act on (empty-states spec, section 4).
+  const actionAssetId = kind === "repay" ? (debtPosition?.assetId ?? resolvedBorrowAssetId) : resolvedBorrowAssetId
+  const actionAssetUnpriced =
+    (kind === "borrow" || kind === "repay") &&
+    actionAssetId != null &&
+    session.state.assets[actionAssetId] != null &&
+    !(session.state.assets[actionAssetId]!.snapshot.priceUsd6 > 0n)
+  const borrowNextStep: ActionNextStep | null = actionAssetUnpriced
+    ? { status: t("The {symbol} price is not available.").replace("{symbol}", assetSymbol), action: null }
+    : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
+      ? {
+          status: t("You have no {symbol} debt here.").replace("{symbol}", assetSymbol),
+          action: {
+            label: t("Borrow {symbol}").replace("{symbol}", assetSymbol),
+            ...step("borrow", actionPagePath("borrow", "borrow", { ...(marketId ? { market: marketId } : {}), return: closeHref })),
+          },
+        }
+      : kind === "supply" && supplyEmptyHint
+        ? {
+            status: t("No {pair} LP in this wallet.").replace("{pair}", supplyPairSymbols?.join(" / ") ?? assetSymbol),
+            // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
+            action:
+              lpSource === "faucet"
+                ? testFundsStep(walletId, t("Get test funds"))
+                : lpSource === "venue" && venueHref
+                  ? {
+                      label: t("Add liquidity"),
+                      onSelect: () => void window.open(venueHref, "_blank", "noopener,noreferrer"),
+                    }
+                  : null,
+          }
+        : borrowWithoutCollateral && activePool
+          ? { status: t("You have no pledged LP here."), action: pledgeStep(activePool.id) }
+          : (kind === "remove" || kind === "claim") && marketId && isAddress(walletId) && session.positionsLoaded && !pledgedHere
+            ? { status: t("You have no pledged LP here."), action: pledgeStep(marketId) }
+            : // Pledged, no fees yet: nothing to do until fees accrue, so one line and a disabled button, no error banner.
+              kind === "claim" && pledgedHere && !collateralPoolOptions.some((pool) => pool.id === marketId)
+              ? { status: t("No fees to collect yet."), action: null }
+              : null
 
   return (
     <ActionPageShell
@@ -1465,7 +1569,7 @@ export function BorrowActionPageClient({
             kind === "repay"
               ? "No debt found"
               : kind === "claim"
-                ? "Nothing to claim"
+                ? "No fees yet"
                 : kind === "remove"
                   ? "No collateral found"
                   : kind === "supply"
@@ -1476,7 +1580,7 @@ export function BorrowActionPageClient({
             kind === "repay"
               ? "Borrow first, then repay from here."
               : kind === "claim"
-                ? "You have no claimable rewards right now. Supply collateral and earn fees before claiming."
+                ? "No fees to collect yet."
                 : kind === "remove"
                   ? "Pledge collateral before trying to remove it."
                   : kind === "supply"
@@ -1525,7 +1629,8 @@ export function BorrowActionPageClient({
               const selectedMarket = position?.marketId ?? id
               if (position) setRemovePositionId(position.id)
               setMarketId(selectedMarket)
-              setPercent(position?.positionKey ? "100" : "")
+              // A picked position starts at 0%, never at all of it.
+              setPercent("")
               setStage("configure")
               router.replace(
                 actionPagePath("borrow", "remove", {
@@ -1538,7 +1643,7 @@ export function BorrowActionPageClient({
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)
             if (selection) {
-              setAssetId(selection.assetId)
+              chooseAsset(selection.assetId)
               setMarketId(selection.marketId)
               setStage("configure")
             }
@@ -1576,6 +1681,11 @@ export function BorrowActionPageClient({
           onSecondary={handleBack}
           primaryPending={isPending}
           blockedReason={networkGuard.blockedReason}
+          confirmationGate={
+            reviewPreviewUi.riskAcknowledgement
+              ? { label: reviewPreviewUi.riskAcknowledgement, checked: riskAccepted, onCheckedChange: setRiskAccepted }
+              : undefined
+          }
         />
       ) : null}
 
@@ -1591,25 +1701,29 @@ export function BorrowActionPageClient({
           preview={previewUi}
           // The button agrees with the card: no LP in this market means nothing to pledge, not "Enter an amount".
           emptyReason={
-            kind === "repay" && !debtPosition
+            kind === "claim" && pledgedHere && !collateralPoolOptions.some((pool) => pool.id === marketId)
+              ? "No fees yet"
+              : actionAssetUnpriced
+              ? "Price unavailable"
+              : kind === "repay" && !debtPosition
               ? "Nothing to repay"
               : kind === "supply" && supplyEmptyHint
                 ? "No LP to pledge"
                 : borrowWithoutCollateral
                   ? "No collateral"
-                  : undefined
+                  : kind === "borrow" && unavailableAsset && !assetId
+                    ? "Select asset"
+                    : undefined
           }
-          // A full page's next step above its footer; a detail page's panel shows the action alone (the pool tokens are
-          // its Swap tab).
-          emptyAction={
-            borrowWithoutCollateral && activePool
-              ? {
-                  label: t("Pledge collateral first"),
-                  href: actionPagePath("borrow", "supply", { market: activePool.id, return: closeHref }),
-                }
-              : undefined
+          // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
+          nextStep={borrowNextStep}
+          assetEmptyHint={
+            kind === "supply"
+              ? supplyEmptyHint
+              : kind === "borrow" && unavailableAsset && !assetId
+                ? t("{symbol} can't be borrowed against this collateral").replace("{symbol}", unavailableAsset)
+                : undefined
           }
-          assetEmptyHint={kind === "supply" ? supplyEmptyHint : undefined}
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display
           // name ("WETH / USDC"), which made the left bubble render pair-initials ("WU") instead
           // of the WETH icon on the Pledge/supply amount card. The pill TEXT keeps the pair
@@ -1657,7 +1771,7 @@ export function BorrowActionPageClient({
             }
             const selection = resolveBorrowTokenSelection(session, id, selectMarketId)
             if (!selection) return
-            setAssetId(selection.assetId)
+            chooseAsset(selection.assetId)
             setMarketId(selection.marketId)
             setAmount("")
           }}

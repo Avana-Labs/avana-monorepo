@@ -1420,6 +1420,19 @@ export default defineSchema({
   }).index("by_wallet", ["wallet"]),
 
   /**
+   * What a wallet read or cleared in its notification feed (`wallet/notifications.ts`). The feed itself is built from
+   * the engine's records on each read; `readThrough` and `clearedThrough` are the times of the last "Mark all read"
+   * and "Clear All", and `readIds` the notifications read one at a time since.
+   */
+  notificationState: defineTable({
+    wallet: v.string(),
+    readIds: v.array(v.string()),
+    readThrough: v.number(),
+    clearedThrough: v.number(),
+    updatedAt: v.number(),
+  }).index("by_wallet", ["wallet"]),
+
+  /**
    * Live per-market umbrella state that mutates outside the frozen catalog. Source of
    * truth once `simulateDeficit` / `simulateSlash` populates it; the UMBRELLA_MARKETS
    * constant in `convex/sandbox/umbrella.ts` is the fallback.

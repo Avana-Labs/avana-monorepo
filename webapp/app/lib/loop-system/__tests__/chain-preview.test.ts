@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { avanaBorrowRouterAbi } from "@avana/protocol/abis"
 import { decodeFunctionData, encodeFunctionResult, maxUint256, type Address, type Hex } from "viem"
-import { LOOP_LEVERAGE_TOO_HIGH, LOOP_NO_ROUTE, loopPositionId, previewLoopOnChain, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
+import { LOOP_LEVERAGE_TOO_HIGH, LOOP_NO_ROUTE, loopPositionId, previewLoopOnChain, readLoopLive, type LoopChain, type LoopExecutionDeps } from "@/app/lib/loop-system/chain"
 import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
 import type { LoopIntent } from "@/app/lib/loop-system/contracts"
 import type { LoopMarket } from "@/app/lib/loop-system/types"
@@ -24,7 +24,6 @@ const KEY = `0x${"0".repeat(62)}2a` as Hex
 
 const refs: ChainBorrowRefs = {
   wallet: WALLET,
-  lenses: [],
   adapters: [{ chainId: 1, integrationId: 4, aaveAdapter: ADAPTER, lpVault: VAULT, riskModule: VAULT }],
   accounts: [{ chainId: 1, integrationId: 4, marketId: "7", spoke: SPOKE, proxy: PROXY, poolSlug: "v4-usdc-usdt" }],
   debtReserves: [
@@ -297,5 +296,40 @@ describe("previewLoopOnChain", () => {
     expect(isFeeAction("close")).toBe(true)
     expect(isFeeAction("deleverage")).toBe(true)
     expect(frontendFeeAmount("close", 10_000_000_000n, 6, frontendFeeRules(), 100_000_000n)).toBeGreaterThan(0n)
+  })
+})
+
+describe("a loop position's live reads", () => {
+  type Call = { address: string; functionName: string; args?: readonly unknown[] }
+  const reader = (fees: () => unknown) => {
+    const calls: Call[] = []
+    const chain = {
+      readContract: async (call: Call) => {
+        calls.push(call)
+        if (call.functionName === "feesOf") return fees()
+        if (call.functionName === "getUserTotalDebt") return 7_000_000n
+        throw new Error(`unexpected read ${call.functionName}`)
+      },
+    }
+    return { calls, deps: { refs: () => refs, chain: () => chain as never } }
+  }
+
+  it("reads the NFT's claimable fees from the LP vault and the debt from the Spoke", async () => {
+    const { calls, deps } = reader(() => [1_500_000n, 2_000_000n])
+    expect(await readLoopLive(deps, WALLET, market, { positionKey: KEY, marketId: "7" })).toEqual({
+      lpVault: VAULT,
+      live: { uncollected: ["1500000", "2000000"], debts: [{ reserveId: "2", debt: "7000000" }] },
+    })
+    expect(calls.find((c) => c.functionName === "feesOf")).toMatchObject({ address: VAULT, args: [KEY] })
+  })
+
+  it("leaves the fees out when the vault cannot read them", async () => {
+    const { deps } = reader(() => {
+      throw new Error("execution reverted")
+    })
+    expect(await readLoopLive(deps, WALLET, market, { positionKey: KEY, marketId: "7" })).toEqual({
+      lpVault: VAULT,
+      live: { debts: [{ reserveId: "2", debt: "7000000" }] },
+    })
   })
 })

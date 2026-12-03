@@ -95,6 +95,8 @@ export type ActionPreviewUi = {
   warnings: string[]
   /** The wallet prompts sending it asks for, in order; the review lists them when there is more than the transaction. */
   walletSteps?: WalletStep[]
+  /** A risk the user must accept at Review before signing (a borrow past the safe maximum): the checkbox's label. */
+  riskAcknowledgement?: string
 }
 
 export type ActionSuccessUi = {
@@ -161,9 +163,9 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
     claim: {
       product: "borrow",
       kind: "claim",
-      title: "Claim",
-      subtitle: "Configure and review your claim.",
-      primaryVerb: "Claim",
+      title: "Collect fees",
+      subtitle: "Collect the fees your LP earned.",
+      primaryVerb: "Collect fees",
     },
   },
   lend: {

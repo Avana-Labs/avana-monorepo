@@ -36,6 +36,10 @@ vi.mock("@/app/lib/sandbox-mode/convex-client", () => ({ resetSandboxConvexClien
 vi.mock("@/app/lib/sandbox-mode/sandbox-session-providers", () => ({
   SandboxSessionProviders: ({ children }: { children: ReactNode }) => children,
 }))
+// A switch to a chain mode loads the chain session tree ahead; the real module brings viem and the chain readers.
+vi.mock("@/app/components/chain-session-tree", () => ({
+  ChainSessionProviders: ({ children }: { children: ReactNode }) => children,
+}))
 
 import { ConditionalSiteChrome } from "@/app/components/conditional-site-chrome"
 import { NetworkSwitchStatus } from "@/app/components/network-mode/network-switch-status"
@@ -101,13 +105,13 @@ describe("in-place network switch", () => {
 
   it("saves the mode to the tab and the cookie and refreshes the server render without leaving the page", () => {
     const { result } = renderHook(() => useSwitchNetworkMode(), {
-      wrapper: ({ children }) => <NetworkModeProvider mode="ethereum-sepolia">{children}</NetworkModeProvider>,
+      wrapper: ({ children }) => <NetworkModeProvider mode="sandbox">{children}</NetworkModeProvider>,
     })
-    act(() => result.current.switchTo("base-sepolia"))
+    act(() => result.current.switchTo("ethereum-sepolia"))
 
-    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("base-sepolia")
-    expect(cookieMode()).toBe("base-sepolia")
-    expect(networkSwitchState()).toMatchObject({ target: "base-sepolia", from: "ethereum-sepolia", phase: "loading" })
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("ethereum-sepolia")
+    expect(cookieMode()).toBe("ethereum-sepolia")
+    expect(networkSwitchState()).toMatchObject({ target: "ethereum-sepolia", from: "sandbox", phase: "loading" })
     expect(nav.router.refresh).toHaveBeenCalledTimes(1)
     expect(nav.router.push).not.toHaveBeenCalled()
     expect(assign).not.toHaveBeenCalled()
@@ -147,55 +151,55 @@ describe("in-place network switch", () => {
   })
 
   it("mounts the page's client tree again when the new mode arrives, keeping the header", () => {
-    const view = render(<App mode="ethereum-sepolia" />)
+    const view = render(<App mode="sandbox" />)
     expect(mounts.page).toBe(1)
     expect(mounts.header).toBe(1)
 
     act(() => {
-      beginNetworkSwitch("base-sepolia", "ethereum-sepolia")
+      beginNetworkSwitch("ethereum-sepolia", "sandbox")
     })
     // Until the refreshed server render arrives, the page stays as it is.
     expect(mounts.page).toBe(1)
 
-    view.rerender(<App mode="base-sepolia" />)
+    view.rerender(<App mode="ethereum-sepolia" />)
     expect(mounts.page).toBe(2)
     expect(mounts.header).toBe(1)
-    expect(currentNetworkMode()).toBe("base-sepolia")
+    expect(currentNetworkMode()).toBe("ethereum-sepolia")
   })
 
   it("shows the switch status and the target mode's notice while it loads, and keeps that notice once it lands", () => {
-    const view = render(<App mode="ethereum-sepolia" />)
+    const view = render(<App mode="sandbox" />)
     expect(screen.getByTestId("network-notice")).toBeTruthy()
 
     act(() => {
-      beginNetworkSwitch("base-sepolia", "ethereum-sepolia")
+      beginNetworkSwitch("ethereum-sepolia", "sandbox")
     })
-    expect(screen.getByTestId("network-switch-status").textContent).toContain("Switching to Base Sepolia…")
+    expect(screen.getByTestId("network-switch-status").textContent).toContain("Switching to Ethereum Sepolia…")
     // The notice stays through the switch and already names the target mode.
     expect(screen.getByTestId("network-notice").textContent).toBe(
-      "You're on {network}. Testnet tokens have no real value.".replace("{network}", "Base Sepolia"),
+      "You're on {network}. Testnet tokens have no real value.".replace("{network}", "Ethereum Sepolia"),
     )
 
-    view.rerender(<App mode="base-sepolia" />)
+    view.rerender(<App mode="ethereum-sepolia" />)
     expect(networkSwitchState()).toBeNull()
     expect(screen.queryByTestId("network-switch-status")).toBeNull()
     expect(screen.getByTestId("network-notice").textContent).toBe(
-      "You're on {network}. Testnet tokens have no real value.".replace("{network}", "Base Sepolia"),
+      "You're on {network}. Testnet tokens have no real value.".replace("{network}", "Ethereum Sepolia"),
     )
   })
 
   // QA F-046: a fade from opacity 0 on page load kept the notice, the largest text on a phone, out of the Largest
   // Contentful Paint until after hydration (mobile LCP 4.2–7.4 s).
   it("paints the page-load notice at once and fades the notice in only for a switch", () => {
-    const view = render(<App mode="ethereum-sepolia" />)
+    const view = render(<App mode="sandbox" />)
     expect(screen.getByTestId("network-notice-slot").className).not.toContain("network-notice-swap")
 
     act(() => {
-      beginNetworkSwitch("base-sepolia", "ethereum-sepolia")
+      beginNetworkSwitch("ethereum-sepolia", "sandbox")
     })
     expect(screen.getByTestId("network-notice-slot").className).toContain("network-notice-swap")
 
-    view.rerender(<App mode="base-sepolia" />)
+    view.rerender(<App mode="ethereum-sepolia" />)
     expect(networkSwitchState()).toBeNull()
     expect(screen.getByTestId("network-notice-slot").className).toContain("network-notice-swap")
   })

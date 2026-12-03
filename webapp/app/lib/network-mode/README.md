@@ -2,7 +2,7 @@
 
 The Network menu in Preferences (desktop) and the mobile menu switch the app between **network modes**:
 
-- **Chain modes** (Anvil, Ethereum Sepolia, Base Sepolia) run against a deployment of the Avana contracts, with a connected wallet.
+- **Chain modes** (Anvil, Ethereum Sepolia) run against a deployment of the Avana contracts, with a connected wallet. The testnet runs on Ethereum Sepolia only: the Base Sepolia mode stays defined in `modes.ts` but no build lists it.
 - **Sandbox** runs every product on a simulated $1M portfolio in the browser tab. It needs no wallet, sign-in or signature, and nothing is sent to a chain.
 
 ## Running it
@@ -11,7 +11,7 @@ The Network menu in Preferences (desktop) and the mobile menu switch the app bet
 |---|---|
 | `NEXT_PUBLIC_AVANA_SANDBOX_MODE=1` | Shows the network-mode list, including Sandbox. Unset, the app keeps its plain chain list. |
 
-Development builds list Anvil, Sandbox, Ethereum Sepolia and Base Sepolia; production builds list Ethereum Sepolia, Base Sepolia and Sandbox. Sandbox is the default: a new visitor lands there. A new tab opens on the chain mode a wallet last finished onboarding on in this browser (`avana.network-mode.last-chain` in localStorage), else on Sandbox. A chain mode with no deployment configured renders read-only empty states.
+Development builds list Anvil, Sandbox and Ethereum Sepolia; production builds list Ethereum Sepolia and Sandbox. Sandbox is the default: a new visitor lands there. A new tab opens on the chain mode a wallet last finished onboarding on in this browser (`avana.network-mode.last-chain` in localStorage), else on Sandbox. A chain mode with no deployment configured renders read-only empty states.
 
 ## How it works
 
@@ -22,7 +22,7 @@ Development builds list Anvil, Sandbox, Ethereum Sepolia and Base Sepolia; produ
   3. when that render arrives, `ConditionalSiteChrome` mounts the page's client tree again under a key of the mode, so Convex clients and subscriptions, product sessions, the Sandbox session providers and unsubmitted reviews start fresh; the header stays mounted.
 
   A page that names a market of one deployment (market details, action flows) or a Sandbox receipt opens the Dashboard instead. Submitted transactions keep tracking on their own chain.
-- **Switch progress.** A slim brand line runs along the top of the viewport and a short status sits under the wallet pill ("Switching to Base Sepolia…", or "Funding your Sandbox…" when a tab first opens Sandbox and funds its $1M portfolio). Sections show their own loading states, and the new tree fades in. The switch lands once the new server render is on screen and, in Sandbox, the tab's engine is up. After 20 seconds, or when the Sandbox engine fails to start, an inline banner offers Retry (the tree mounts again, with a fresh Sandbox engine) and a way back to the previous mode.
+- **Switch progress.** A slim brand line runs along the top of the viewport and a short status sits under the wallet pill ("Switching to Ethereum Sepolia…", or "Funding your Sandbox…" when a tab first opens Sandbox and funds its $1M portfolio). Sections show their own loading states, and the new tree fades in. The switch lands once the new server render is on screen and, in Sandbox, the tab's engine is up. After 20 seconds, or when the Sandbox engine fails to start, an inline banner offers Retry (the tree mounts again, with a fresh Sandbox engine) and a way back to the previous mode.
 - **Module-level readers.** `currentNetworkMode()` reads `<html data-network-mode>`, which `NetworkModeProvider` keeps equal to the mode being rendered. A store derived from the mode subscribes with `onNetworkModeChange` (the active chain view does).
 - **One screen per product.** The Sandbox engine, catalog and product engines live in `webapp/sandbox/` (alias `@sandbox/`). Screens are shared:
   - browser reads go through a Sandbox Convex client (`sandbox-mode/convex-client.ts`) that answers `useQuery(api.…)` from the tab's engine;
@@ -32,4 +32,3 @@ Development builds list Anvil, Sandbox, Ethereum Sepolia and Base Sepolia; produ
 
   A change to a shared screen therefore applies to every mode.
 - **Notice.** Each page load, and each switch as it lands, shows the mode's notice: "You're in Sandbox. All activity is simulated." in Sandbox, "You're on Ethereum Sepolia. Testnet tokens have no real value." on a testnet (Anvil has none). Its close button or Escape dismisses it, and the header keeps the active mode visible. In Sandbox it offers "Try the real testnet on Ethereum Sepolia": the tab switches to Ethereum Sepolia and, once the switch lands, the wallet's connect opens, which leads into the testnet's one onboarding page.
-- **Invitation.** After about a minute and a half in Sandbox with no wallet signed in, a small card invites the visitor once to the real testnet on Ethereum Sepolia ("Enter the real experience", the same action as the notice's). It never shows again in that browser once dismissed or accepted, or after any visit to a Sepolia network, and never while a wallet is signed in, a switch runs or another dialog is open (`sandbox-testnet-invite.tsx`).

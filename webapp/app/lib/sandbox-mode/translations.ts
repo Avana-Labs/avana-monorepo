@@ -19,6 +19,18 @@ type Translation = (args: Record<string, any>, ctx: SandboxReadContext) => Promi
 
 const SPARKLINE_POINTS = 24
 
+/** What the rewards reads answer before the engine has (a server render) or when it cannot. */
+const NO_POINTS = {
+  earnedPoints: 0,
+  completedQuests: [] as string[],
+  historyChecked: true,
+  availablePoints: 0,
+  redemption: DEFAULT_REDEMPTION,
+  activeRedemptions: [] as { bps: number; endsAt: number }[],
+}
+const NO_PAGE = { page: [], isDone: true, continueCursor: "" }
+const NO_REFERRALS = { code: null, invited: 0, active: 0, invitees: [] }
+
 export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
   /** Lend list sparklines: the tail of each market's supply-APY history. */
   "markets:getLendSparklines": async ({ slugs }, ctx) => {
@@ -55,43 +67,41 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
   "wallet/history:older": () => ({ status: "ok", next: null, rows: [] }),
 
   /**
-   * Rewards on the Dashboard: the Sandbox's reward tasks, earned and claimable amounts from its
-   * rewards engine (the same figures the Sandbox engine computes).
+   * Rewards: the Sandbox wallet's points, completed quests and fee discounts. The Sandbox engine works them out from
+   * the wallet's simulated history the way services/convex awards them on a chain (sandbox-engine
+   * sandbox/rewardsPoints.ts), so the Rewards page, the Dashboard and the Redeem page read real figures.
    */
-  "wallet/rewards:summary": async ({ wallet }, ctx) => {
-    const none = {
-      earnedPoints: 0,
-      completedQuests: [] as string[],
-      historyChecked: true,
-      availablePoints: 0,
-      redemption: DEFAULT_REDEMPTION,
-      activeRedemptions: [] as { bps: number; endsAt: number }[],
-    }
-    if (!ctx.hasEngine) return none
-    const row = await ctx.read("sandbox/rewards:getState", { wallet }).catch(() => null)
-    if (!row?.stateJson) return none
-    const state = JSON.parse(row.stateJson)
-    const [{ calculateRewardSummary }, { buildDefaultRewardsCatalog }] = await Promise.all([
-      import("@sandbox/app/lib/rewards-engine/evaluate"),
-      import("@sandbox/app/lib/rewards-engine/catalog"),
-    ])
-    const summary = calculateRewardSummary({
-      tasks: buildDefaultRewardsCatalog(),
-      wallet,
-      events: state.events ?? [],
-      claims: state.claims ?? [],
-      now: Date.now(),
-      firstLoginAt: state.firstLoginAt,
-    } as any)
-    return { ...none, earnedPoints: summary.totalEarnedAmount, availablePoints: summary.totalClaimableAmount }
-  },
+  "wallet/rewards:summary": async ({ wallet }, ctx) =>
+    (ctx.hasEngine ? await ctx.read("sandbox/rewards:getPoints", { wallet }).catch(() => null) : null) ?? NO_POINTS,
+  /** The awards and redemptions behind those points, newest first, in the pages `usePaginatedQuery` reads. */
+  "wallet/rewards:history": async ({ wallet, paginationOpts }, ctx) =>
+    (ctx.hasEngine
+      ? await ctx.read("sandbox/rewards:listPointsHistory", { wallet, paginationOpts }).catch(() => null)
+      : null) ?? NO_PAGE,
+  /** The Sandbox wallet's invite code (its Sandbox referral link), the friends it invited and what they did. */
+  "wallet/referrals:summary": async ({ wallet }, ctx) =>
+    (ctx.hasEngine ? await ctx.read("sandbox/rewards:getReferrals", { wallet }).catch(() => null) : null) ??
+    NO_REFERRALS,
+  /** The referral leaderboard: seeded referrers, with the Sandbox wallet's own rank. */
+  "wallet/referrals:leaderboard": async ({ wallet }, ctx) =>
+    (ctx.hasEngine
+      ? await ctx.read("sandbox/rewards:getReferralLeaderboard", wallet ? { wallet } : {}).catch(() => null)
+      : null) ?? { rows: [], me: null },
 
-  // "Member since": the Sandbox wallet's first visit (its rewards state's first login). No fee discount in the Sandbox.
+  /**
+   * "Member since": the Sandbox wallet's first visit (its rewards state's first login). Its fee discount is what it
+   * redeemed points for in this tab, so a simulated redemption lowers the fee rows the way one on a chain does.
+   */
   "wallet/membership:get": async ({ wallet }, ctx) => {
     if (!ctx.hasEngine) return null
     const row = await ctx.read("sandbox/rewards:getState", { wallet }).catch(() => null)
     const firstLoginAt = row?.stateJson ? Number(JSON.parse(row.stateJson).firstLoginAt) : NaN
-    return Number.isFinite(firstLoginAt) && firstLoginAt > 0 ? { sinceMs: firstLoginAt, discountBps: null } : null
+    if (!(Number.isFinite(firstLoginAt) && firstLoginAt > 0)) return null
+    const points = await ctx.read("sandbox/rewards:getPoints", { wallet }).catch(() => null)
+    const held = Array.isArray(points?.activeRedemptions)
+      ? points.activeRedemptions.reduce((sum: number, redemption: { bps: number }) => sum + redemption.bps, 0)
+      : 0
+    return { sinceMs: firstLoginAt, discountBps: held > 0 ? held : null }
   },
   /**
    * The band markets of the Sandbox Borrow pools: a Full range and a Custom range market per pool, built from the
@@ -105,11 +115,34 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
   "frontendFee:getConfig": () => null,
 }
 
-/** Mutations of the app that have no Sandbox effect (synced preferences, quests, intents). */
+/** Mutations of the app that have no Sandbox effect (synced preferences, a referral attribution, intents). */
 export const SANDBOX_NOOP_MUTATIONS = new Set([
   "wallet/profiles:savePreferences",
-  "wallet/clientQuests:record",
-  "wallet/pinnedMarkets:pin",
   "wallet/referrals:attribute",
   "intents:submit",
 ])
+
+export type SandboxWriteContext = {
+  /** Snapshot or engine read under the Sandbox's own path. */
+  read(path: string, args?: Record<string, unknown>): Promise<any>
+  /** Engine mutation under the Sandbox's own path. */
+  write(path: string, args?: Record<string, unknown>): Promise<any>
+}
+
+type WriteTranslation = (args: Record<string, any>, ctx: SandboxWriteContext) => Promise<unknown>
+
+/**
+ * The app's rewards writes, run as simulated actions on the Sandbox engine for the Sandbox wallet: redeeming points for
+ * a fee discount, a quest the Rewards page saw (the risk primer, the invite link), pinning a market, and the invite code.
+ */
+export const SANDBOX_MUTATION_TRANSLATIONS: Record<string, WriteTranslation> = {
+  "wallet/redemptions:redeem": ({ wallet, steps }, ctx) => ctx.write("sandbox/rewards:redeemPoints", { wallet, steps }),
+  "wallet/clientQuests:record": ({ wallet, questId }, ctx) =>
+    ctx.write("sandbox/rewards:recordQuest", { wallet, questId }),
+  "wallet/pinnedMarkets:pin": ({ wallet, scope, slug }, ctx) =>
+    ctx.write("sandbox/rewards:pinMarket", { wallet, scope, slug }),
+  // The Sandbox wallet's code never changes, so asking for it is a read: no write, no re-render of every screen.
+  "wallet/referrals:myCode": async ({ wallet }, ctx) => ({
+    code: (await ctx.read("sandbox/rewards:getReferrals", { wallet }))?.code ?? null,
+  }),
+}

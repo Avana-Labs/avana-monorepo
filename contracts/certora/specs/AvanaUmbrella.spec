@@ -39,7 +39,7 @@
  * offset rules above quantify over every non-view method, so they cover `reserveDeficit` and `setReservationWindow`,
  * which move neither (no change to `escrowPath` or `offsetPayDown`).
  *
- * The settlement of slashed funds (`settle`, `coverDeficitOffset`) burns the Hub shares bought with them against the
+ * The settlement of slashed funds (`settle`, `slash`) burns the Hub shares bought with them against the
  * pending deficit (`AvanaUmbrellaLogic.eliminateMinted`, NONDET here). Their value is what eliminating the slashed
  * amount needs, rounded up, so the burn can exceed the slashed amount by rounding and eat that dust out of a
  * reservation; it lowers the Hub's deficit by the same amount, so the slashable deficit is unchanged. Those two
@@ -127,14 +127,16 @@ definition MAX_UINT40() returns mathint = 2^40 - 1;
 ghost sharesValue(uint256) returns uint256;
 ghost spokeDeficitRay(address, uint256, address) returns uint256;
 
+// The methods that run `_expireReservation`: `reserveDeficit` and both entry points to `_slash`.
 definition reservationExpires(method f) returns bool =
     f.selector == sig:reserveDeficit(address, uint256, address, uint256).selector
     || f.selector == sig:settle(address, uint256, address).selector
-    || f.selector == sig:coverDeficitOffset(address, uint256, address, uint256).selector;
+    || f.selector == sig:slash(address, uint256, address).selector;
 
+// The entry points to `_slash`, which settles slashed funds against the pending deficit (`_settleSlashed`).
 definition slashedFundsSettlement(method f) returns bool =
     f.selector == sig:settle(address, uint256, address).selector
-    || f.selector == sig:coverDeficitOffset(address, uint256, address, uint256).selector;
+    || f.selector == sig:slash(address, uint256, address).selector;
 
 definition escrowPath(method f) returns bool =
     f.selector == sig:fundDeficitOffset(address, uint256, uint256).selector

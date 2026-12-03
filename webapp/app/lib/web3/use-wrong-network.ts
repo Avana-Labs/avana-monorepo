@@ -16,7 +16,7 @@ export type { WrongNetworkState }
  * there is no live wagmi connection, so wrong-network detection is disabled.
  */
 export function useWrongNetwork(): WrongNetworkState {
-  const { isConnected, chainId } = useAccount()
+  const { isConnected, chainId, chain } = useAccount()
   const { switchChainAsync, isPending } = useSwitchChain()
   const [switchError, setSwitchError] = useState<string | null>(null)
   // The chain picked in the Network preference; the wallet adds it from env when it does not know it.
@@ -44,6 +44,7 @@ export function useWrongNetwork(): WrongNetworkState {
     isWrongNetwork,
     targetChainName,
     targetChainId,
+    walletChainName: isConnected && chainId != null ? (chain?.name ?? `Chain ${chainId}`) : null,
     isSwitching: isPending,
     switchError,
     switchToTargetChain,

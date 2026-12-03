@@ -60,7 +60,9 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
     </TransactAccessContext.Provider>,
   )
   const cta = screen.getByTestId("action-footer-primary")
-  expect(cta).toHaveTextContent("Get Started")
+  expect(cta).toHaveTextContent("Enter the testnet")
+  // A guest has no wallet: no balance line, never "Balance: 0".
+  expect(screen.queryByText(/Balance:/)).toBeNull()
   expect(cta).toHaveAttribute("href", "/dashboard")
   fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
   const picker = await screen.findByRole("dialog")
@@ -78,5 +80,5 @@ it("names each asset picker with its visible text, so voice control can target i
   )
   // Sell starts on ETH; Buy starts empty.
   expect(screen.getByRole("button", { name: /^Sell asset/ })).toHaveAccessibleName(/^Sell asset:\s*ETH$/)
-  expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*Select Asset$/)
+  expect(screen.getByRole("button", { name: /^Buy asset/ })).toHaveAccessibleName(/^Buy asset:\s*Select token$/)
 })

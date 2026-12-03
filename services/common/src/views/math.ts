@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Exact integer math on snapshot rows (Hub accounting identities, cap room, borrowable headroom) and the one
-// conversion each page uses for USD and percentages. Integer results round the way the Hub and the Lens round,
+// conversion each page uses for USD and percentages. Integer results round the way the Hub and the Spoke round,
 // so a figure shown never overstates what a lender can withdraw or a borrower can draw.
 
 import type { DecimalString } from "../export.ts";
@@ -25,7 +25,7 @@ export function utilizationBps(owed: bigint, added: bigint): number {
   return added === 0n ? 0 : Number((owed * 10_000n) / added);
 }
 
-/** Supply rate, RAY: ⌊drawnRate × owed × (10⁴ − liquidityFee) / (added × 10⁴)⌋ (REQ-LENS-046). */
+/** Supply rate, RAY: ⌊drawnRate × owed × (10⁴ − liquidityFee) / (added × 10⁴)⌋, as the Hub accrues it. */
 export function supplyRateRay(drawnRateRay: bigint, owed: bigint, added: bigint, liquidityFeeBps: number): bigint {
   if (added === 0n) return 0n;
   return (drawnRateRay * owed * (10_000n - BigInt(liquidityFeeBps))) / (added * 10_000n);
@@ -157,7 +157,7 @@ export function bpsToPct(bps: number | bigint): number {
   return Number(bps) / 100;
 }
 
-/** A borrower's rate on a market: `drawnRate × (1 + collateralRisk)`, rounded up as the Lens rounds it. */
+/** A borrower's rate on a market: `drawnRate × (1 + collateralRisk)`, rounded up as Aave V4 rounds it. */
 export function marketBorrowRateRay(drawnRateRay: DecimalString | bigint, collateralRiskBps: number): bigint {
   return ceilDiv(big(drawnRateRay) * (10_000n + BigInt(collateralRiskBps)), 10_000n);
 }

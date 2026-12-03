@@ -58,8 +58,8 @@ export const aaveWalletForTurn = internalQuery({
 
 /**
  * The wallet tools (portfolio, engine snapshot, borrow capacity, position risk, borrow simulation,
- * stress) read a wallet's positions. Those will come from live chain reads (Lens `getAccount`, the
- * Lend Spoke's supplied assets) in a Convex action; until that lands each tool answers that the
+ * stress) read a wallet's positions. Those will come from live chain reads (each account's Spoke
+ * `getUserAccountData` and the LP vault's positions, the Lend Spoke's supplied assets) in a Convex action; until that lands each tool answers that the
  * data is not available yet, never with figures from another source.
  */
 const WALLET_DATA_UNAVAILABLE = "Wallet positions are not available yet in Ask AI. Avana reads them from the chain, which is coming soon."

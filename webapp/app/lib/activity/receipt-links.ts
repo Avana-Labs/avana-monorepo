@@ -15,9 +15,12 @@ export function isSimulatedTxHash(txHash: string) {
   return !REAL_TX_HASH.test(txHash)
 }
 
-/** The in-app receipt of a simulated Sandbox transaction. */
-export function sandboxReceiptPath(txHash: string) {
-  return `/sandbox/transactions/${encodeURIComponent(txHash)}`
+/**
+ * The in-app receipt page of a transaction. One route serves every mode: Sandbox reads the tab's Sandbox engine, so
+ * a simulated hash is encoded to stay one path segment.
+ */
+export function transactionReceiptPath(txHash: string) {
+  return `/transactions/${encodeURIComponent(txHash)}`
 }
 
 export type ReceiptLink = { href: string; external: boolean }
@@ -32,7 +35,7 @@ export function activityReceiptLink(
   { sandbox, explorerBase }: { sandbox: boolean; explorerBase: string | null },
 ): ReceiptLink | null {
   if (!txHash) return null
-  if (sandbox) return { href: sandboxReceiptPath(txHash), external: false }
+  if (sandbox) return { href: transactionReceiptPath(txHash), external: false }
   if (isSimulatedTxHash(txHash) || !explorerBase) return null
   return { href: `${explorerBase.replace(/\/+$/, "")}/tx/${txHash.toLowerCase()}`, external: true }
 }

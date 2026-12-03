@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Typed stub. A wallet's balances are read live by the app over RPC at a stated block (Lend Spoke
-// `getUserSuppliedAssets`, `Lens.getAccount`, ERC-20 balances), never served from Convex (README, "Live values").
+// `getUserSuppliedAssets`, the CDP Spoke's `getUserAccountData`, ERC-20 balances), never served from Convex (README, "Live values").
 // The query keeps the dashboard's shape and returns empty buckets.
 
 import { v } from "convex/values";

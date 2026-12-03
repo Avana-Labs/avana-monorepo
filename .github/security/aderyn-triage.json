@@ -414,7 +414,7 @@
       "fingerprint": "d01248e5875d2fb4",
       "check": "unchecked-return",
       "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
-      "function": "AvanaUmbrellaLogic.addPayment",
+      "function": "AvanaUmbrellaLogic.coverFromCaller",
       "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
     },
     {

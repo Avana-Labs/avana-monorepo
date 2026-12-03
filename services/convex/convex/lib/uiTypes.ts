@@ -110,6 +110,8 @@ export interface MarketSnapshotRow {
   readonly lpPriceUsd?: number;
   readonly assetPriceUsd?: number;
   readonly priceUpdatedAt?: number;
+  /** The asset's oracle price read keeps failing: `assetPriceUsd` is 0 and the pages show "Price unavailable". */
+  readonly priceUnavailable?: boolean;
   readonly liquidationThresholdPct?: number;
 }
 
@@ -222,7 +224,7 @@ export interface PoolBorrowable {
   readonly borrowAprPct: number;
   /**
    * "Available to borrow now" (BOR-024): what fits both speed windows, the market's and the (Hub, asset)'s, in whole
-   * tokens and USD at the asset's price; null when the Lens refused the read.
+   * tokens and USD at the asset's price; null when the read failed.
    */
   readonly availableNow: number | null;
   readonly availableNowUsd: number | null;

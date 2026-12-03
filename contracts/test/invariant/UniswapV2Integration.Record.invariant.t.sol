@@ -41,6 +41,9 @@ contract UniswapV2RecordHandler is Test {
 
     /// @dev Unwinds or removals that burned more than the record or than its share `rec · l / (rest + l)`.
     uint256 public overBurns;
+    /// @dev Unwinds that removed more credit than asked, or whose reported credit removed is not what the record lost
+    /// (security review S-01).
+    uint256 public overUnwinds;
     uint256[9] public hits;
 
     constructor(
@@ -169,7 +172,8 @@ contract UniswapV2RecordHandler is Test {
         (uint256 rec, uint256 before, uint128 liqBefore) = (recordOf(key), held(key), VAULT.getPosition(key).liquidity);
         (uint256 rootK, uint256 supply) = _pairState();
         vm.prank(ADAPTER);
-        try VAULT.unwind(key, c, 0, 0, RECIPIENT) {
+        try VAULT.unwind(key, c, 0, 0, RECIPIENT) returns (uint128, uint128 creditRemoved, uint256, uint256) {
+            if (creditRemoved > c || VAULT.getPosition(key).credit != credit - creditRemoved) ++overUnwinds;
             _afterBurn(key, rec, before, liqBefore, rootK, supply);
             ++hits[3];
         } catch {}
@@ -316,6 +320,12 @@ contract UniswapV2IntegrationRecordInvariantTest is UniswapV2TestBase {
         assertEq(handler.overBurns(), 0);
     }
 
+    /// @notice Bug hunted (security review S-01): an unwind that removes more credit than the liquidation asked for, or
+    /// that reports a credit removed other than what the record lost.
+    function invariant_unwindNeverRemovesMoreCreditThanAsked() public view {
+        assertEq(handler.overUnwinds(), 0);
+    }
+
     /// @notice Bug hunted: a credit above the liquidity of the record's LP. The liquidity is read with the protocol fee
     /// pending since `kLast` minted, whether `feeTo` is on or off: what the LP is worth after the next mint or burn
     /// with the fee switched on (v2-core's `_mintFee`, which floors the fee).
@@ -364,6 +374,7 @@ contract UniswapV2IntegrationRecordInvariantTest is UniswapV2TestBase {
         invariant_recordIsPledgedPlusTopUpsLessBurns();
         invariant_directLpIsNeverBurned();
         invariant_unwindNeverBurnsMoreThanTheRecordShare();
+        invariant_unwindNeverRemovesMoreCreditThanAsked();
         invariant_creditNeverAboveTheRecordsLiquidityFeeOnOrOff();
         // A full removal burns only the LP that held the liquidity: the fee growth from the swaps stays in the record
         // and goes back with the NFT (#382).

@@ -33,7 +33,7 @@ import {
 
 /**
  * Borrow state of one wallet: the markets services/convex reports and the wallet's account, whose
- * collateral and debt positions come from the chain (Lens `getAccounts`, see
+ * collateral and debt positions come from the chain (the Spoke and the LP vault, see
  * `use-chain-borrow-positions`). Actions go through the production transaction adapter.
  */
 export function useBorrowSession({
@@ -96,6 +96,7 @@ export function useBorrowSession({
               collateralPositions: positions.collateralPositions,
               debtPositions: positions.debtPositions,
               ...(positions.rewardPositions ? { rewardPositions: positions.rewardPositions } : {}),
+              unavailableMarketIds: positions.unavailableMarketIds ?? [],
               lastUpdatedAt: Date.now(),
             },
           },

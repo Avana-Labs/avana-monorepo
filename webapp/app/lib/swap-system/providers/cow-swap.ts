@@ -10,7 +10,9 @@ import type { SwapQuoteProvider } from "./types"
  * (`metadata.partnerFee { volumeBps, recipient }`), order class `market` and the slippage in `metadata.quote`. The
  * quote keeps the SDK's result, so the order sent is the order quoted (`swap-execution.ts`).
  *
- * Slippage: CoW's suggestion for the pair, at least the request's slippage; 100 bps when CoW suggests none.
+ * Slippage: a value the user set in Settings → Max slippage is the order's slippage, exactly (as CoW Swap and Uniswap
+ * apply a custom value). On Auto it is CoW's suggestion for the pair, at least the request's slippage; 100 bps when
+ * CoW suggests none.
  *
  * The SDK is loaded on first use, so pages without a swap do not download it.
  */
@@ -173,8 +175,14 @@ export function createCowSwapProvider(
   const quotes = new Map<string, CowOrderQuote>()
   let sequence = 0
 
-  async function quoteAt(params: CowQuoteParams, floorBps: number): Promise<CowOrderQuote> {
-    // CoW's suggestion first; quoted again at the target when the suggestion is missing or under the floor.
+  async function quoteAt(params: CowQuoteParams, floorBps: number, auto: boolean): Promise<CowOrderQuote> {
+    // A value set in Settings is the user's limit: one quote at exactly that slippage, so the minimum received is
+    // the one they asked for, even when it is tighter than CoW's suggestion.
+    if (!auto) {
+      const fixed = { ...params, slippageBps: floorBps }
+      return { params: fixed, results: await client.quote(fixed) }
+    }
+    // Auto: CoW's suggestion first; quoted again at the target when the suggestion is missing or under the floor.
     const results = await client.quote({ ...params, slippageBps: undefined })
     const suggested = results.tradeParameters.slippageBps
     const target = targetSlippageBps(suggested, floorBps)
@@ -210,7 +218,11 @@ export function createCowSwapProvider(
       const owner = /^0x[0-9a-fA-F]{40}$/.test(request.walletId) ? (request.walletId as Address) : zeroAddress
       let quote: CowOrderQuote
       try {
-        quote = await quoteAt({ chainId: config.chainId, owner, sell, buy, amount, partnerFee: config.partnerFee() }, request.slippageBps)
+        quote = await quoteAt(
+          { chainId: config.chainId, owner, sell, buy, amount, partnerFee: config.partnerFee() },
+          request.slippageBps,
+          request.autoSlippage !== false,
+        )
       } catch {
         // No route for the pair or amount (CoW answers NoLiquidity, SellAmountDoesNotCoverFee, …).
         return emptyQuote(request, now, "unsupported")

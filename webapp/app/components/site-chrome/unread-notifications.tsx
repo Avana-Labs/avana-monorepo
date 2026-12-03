@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic"
 import { useSyncExternalStore } from "react"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { IS_DEV_SHORTCUT_MODE } from "@/app/lib/test-mode"
 
@@ -34,9 +35,15 @@ export function useUnreadNotifications(): number {
 
 const ConnectedUnreadSource = dynamic(() => import("./unread-notifications-connected"), { ssr: false })
 
-/** Mounts the unread subscription for the signed-in wallet; resets the count when there is none. */
+/**
+ * Mounts the unread subscription for the signed-in wallet; resets the count when there is none. The Sandbox answers
+ * in this tab from its engine, so it needs neither a Convex deployment nor a real session (the dev shortcut's wallet
+ * has none on a chain).
+ */
 export function UnreadNotificationsSource() {
   const { authedWallet, isSignedIn } = useSiweAuth()
-  if (!hasConvexClient || IS_DEV_SHORTCUT_MODE || !isSignedIn || !authedWallet) return null
+  const sandbox = useIsSandbox()
+  if (!sandbox && (!hasConvexClient || IS_DEV_SHORTCUT_MODE)) return null
+  if (!isSignedIn || !authedWallet) return null
   return <ConnectedUnreadSource wallet={authedWallet} />
 }

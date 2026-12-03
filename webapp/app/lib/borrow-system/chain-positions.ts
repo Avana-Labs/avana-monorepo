@@ -32,7 +32,7 @@ export type ChainDebtReserveRef = {
   priceUsd8: string | null
 }
 
-/** The Lens `AccountView` fields read here, as viem decodes them. */
+/** An account as `readChainAccountViews` reads it: its Spoke's `getUserAccountData`, its debts and its pledged positions. */
 export type AccountViewLike = {
   marketId: bigint
   spoke: string
@@ -49,8 +49,10 @@ export type AccountViewLike = {
 export type ChainBorrowPositions = {
   collateralPositions: UserCollateralPosition[]
   debtPositions: UserDebtPosition[]
-  /** The accounts' uncollected LP fees (chainRewardPositions); left as they are when absent. */
+  /** The pledged positions' uncollected LP fees (`readPositionFees`); left as they are when absent. */
   rewardPositions?: UserRewardPosition[]
+  /** Markets whose account could not be read (`readChainAccountViews`). */
+  unavailableMarketIds?: string[]
 }
 
 export type IndexedBorrowPrincipal = { key: string; shares: string; principal: string; openedAt: number }
@@ -61,7 +63,7 @@ const VALUE_TO_USD6 = 10n ** 20n
 const lower = (value: string) => value.toLowerCase()
 
 /**
- * The engine's collateral and debt positions of a wallet, from the Lens accounts of its markets. Values are the chain's:
+ * The engine's collateral and debt positions of a wallet, from the accounts of its markets. Values are the chain's:
  * each collateral position is sized so the engine values it at the account's collateral value at the market's LP price,
  * and each debt at its reserve's total owed at the Hub price, so health, credit and rates read the chain's numbers.
  * Accounts of markets the Borrow list does not show are left out.

@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from "vitest"
 import { zeroAddress, type PublicClient } from "viem"
 import { rememberConfirmedPledge } from "@/app/lib/borrow-system/chain-refs"
-import { createBorrowAccountDiscovery, rewardsDeps, rewardsMarkets } from "@/app/lib/borrow-system/use-chain-borrow-positions"
+import {
+  createBorrowAccountDiscovery,
+  readPositionFees,
+  rewardsDeps,
+  type ChainAccountView,
+} from "@/app/lib/borrow-system/use-chain-borrow-positions"
 
 const USDC = "0x00000000000000000000000000000000000000E1"
 const refs = {
-  lenses: [{ chainId: 31337, lens: "0x00000000000000000000000000000000000000d1" }],
   accounts: [],
   debtReserves: [],
   markets: [
@@ -16,16 +20,46 @@ const refs = {
 }
 
 describe("rewards inputs from borrowAccounts", () => {
-  it("lists only markets with their pool tokens", () => {
-    expect(rewardsMarkets(refs)).toEqual([{ chainId: 31337, marketId: "7", tokens: ["0xweth", USDC], tokenDecimals: [18, 6] }])
-  })
-
   it("prices a pool token on its chain, case-insensitively, and nothing else", () => {
     const deps = rewardsDeps(refs)
     expect(deps.priceUsd8(31337, USDC)).toBe(100_000_000n)
     expect(deps.priceUsd8(31338, USDC)).toBeNull()
     expect(deps.priceUsd8(31337, "0xweth")).toBeNull()
-    expect(deps.lenses).toBe(refs.lenses)
+  })
+})
+
+describe("the pledged positions' uncollected fees, from the LP vault", () => {
+  const KEY_A = `0x${"0".repeat(62)}0a` as const
+  const KEY_B = `0x${"0".repeat(62)}0b` as const
+  const PROXY = "0x0000000000000000000000000000000000000002"
+  const pool = { chainId: 31337, integrationId: 4, marketId: "7", spoke: "0xaa", poolSlug: "weth-usdc", tokens: ["0xweth", USDC], tokenDecimals: [18, 6] }
+  const feeRefs = {
+    ...refs,
+    adapters: [{ chainId: 31337, integrationId: 4, aaveAdapter: "0xAda4", lpVault: "0x00000000000000000000000000000000000000f1", riskModule: "0x2" }],
+    accounts: [{ ...pool, proxy: PROXY }],
+    markets: [pool],
+  }
+  const views = [{ chainId: 31337, view: { proxy: PROXY, positions: [{ key: KEY_A }, { key: KEY_B }] } }] as unknown as ChainAccountView[]
+
+  it("values what collectFees would pay per NFT (feesOf), leaving out NFTs with nothing to collect", async () => {
+    const reads: { address: string; functionName: string; args?: readonly unknown[] }[] = []
+    const deps = {
+      ...rewardsDeps(feeRefs),
+      chain: () => ({
+        readContract: async (call: { address: string; functionName: string; args?: readonly unknown[] }) => {
+          reads.push(call)
+          // 1 WETH (unpriced: counts 0) and 2 USDC on A; nothing on B.
+          return call.args?.[0] === KEY_A ? [10n ** 18n, 2_000_000n] : [0n, 0n]
+        },
+      }),
+    }
+    expect(await readPositionFees(feeRefs, views, deps)).toEqual([
+      { id: `fees:31337:4:7:${KEY_A}`, positionKey: KEY_A, marketId: "weth-usdc", claimableUsd6: 2_000_000n, earnedUsd6: 2_000_000n },
+    ])
+    expect(reads.map((r) => [r.address, r.functionName])).toEqual([
+      ["0x00000000000000000000000000000000000000f1", "feesOf"],
+      ["0x00000000000000000000000000000000000000f1", "feesOf"],
+    ])
   })
 })
 

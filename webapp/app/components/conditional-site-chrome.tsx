@@ -10,14 +10,10 @@ import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switc
 import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
 import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
 
-// Out of every page's first-load JS: neither paints anything on first load (the toast follows a grant a click starts,
-// the invitation waits a minute and a half), so both load after hydration.
+// Out of every page's first-load JS: it paints nothing on first load (the toast follows a grant a click starts), so it
+// loads after hydration.
 const TestnetFundingToast = dynamic(
   () => import("@/app/components/onboarding/testnet-funding-toast").then((mod) => mod.TestnetFundingToast),
-  { ssr: false },
-)
-const SandboxTestnetInvite = dynamic(
-  () => import("@/app/components/network-mode/sandbox-testnet-invite").then((mod) => mod.SandboxTestnetInvite),
   { ssr: false },
 )
 import { useNetworkMode, useNetworkModeGeneration, useNetworkSwitch } from "@/app/lib/network-mode/client"
@@ -69,9 +65,8 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
       </div>
       {/* Desktop only, fixed: the wrapper's lg:pb-8 keeps the last row of every page above it. */}
       <DesktopFooter />
-      {/* Outside the page tree, so they outlive the onboarding page and a network switch. */}
+      {/* Outside the page tree, so it outlives the onboarding page and a network switch. */}
       <TestnetFundingToast />
-      <SandboxTestnetInvite />
     </div>
   )
 }

@@ -24,4 +24,6 @@ export type SupplyRowContext = {
   pairApr: number
   feesUsd: number
   feesLabel: string
+  /** The account could not be read (a price feed it depends on fails): its figures are unknown, never $0. */
+  priceUnavailable?: boolean
 }

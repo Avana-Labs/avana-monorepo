@@ -147,6 +147,8 @@ function OracleSection({
       symbol: lp && lpOraclePrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
       oraclePriceUsd: lpOraclePrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,
       oracleUpdatedAt: config?.updatedAt != null ? Math.floor(config.updatedAt / 1000) : null,
+      // The feed's own heartbeat from the release manifest (Sepolia's ETH/USD is 1 h); the panel falls back to a day.
+      heartbeatSeconds: config?.heartbeatSeconds ?? null,
       marketPriceUsd: marketPriceUsd != null && marketPriceUsd > 0 ? marketPriceUsd : null,
       oracleContract: sourceAddress ? { address: sourceAddress, href: row?.href || null } : null,
       feeds: feeds.length ? feeds : lp && pairSymbol ? [feedFor(symbol), feedFor(pairSymbol)] : [feedFor(symbol)],

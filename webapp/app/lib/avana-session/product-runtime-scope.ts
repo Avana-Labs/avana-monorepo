@@ -74,8 +74,8 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/sandbox/transactions")) {
-    // A Sandbox receipt: the swap session's own records back the engine's stored transactions.
+  if (pathPrefix(pathname, "/transactions")) {
+    // A receipt: in Sandbox the swap session's own records back the engine's stored transactions.
     return { ...IDLE, walletSession: true, swapTransactions: true }
   }
 
@@ -91,7 +91,8 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
-  if (pathPrefix(pathname, "/dashboard")) {
+  // /portfolio-2 is the redesigned Portfolio under review beside /dashboard: it reads the same sessions.
+  if (pathPrefix(pathname, "/dashboard") || pathPrefix(pathname, "/portfolio-2")) {
     // Consolidated portfolio surface: hydrate the Borrow/Lend sessions plus the rewards remote.
     // Borrow markets too: without the live LP price the Borrow tab valued collateral at the
     // catalog estimate (cbBTC/USDC $37.5K vs $48.6K elsewhere). Swap history remains off here.

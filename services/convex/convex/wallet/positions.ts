@@ -25,8 +25,8 @@ export const listForWallet = query({
 
 /**
  * What the app needs to read a wallet's Borrow accounts from the chain and act on them: each account's market (with
- * the Borrow list's pool slug), every listed market with its Spoke (a first pledge opens an account), the Lens of each
- * chain (`getAccounts`, `ADAPTER`), and the debt reserves of the markets' Spokes (with the Borrow list's asset slug,
+ * the Borrow list's pool slug), every listed market with its Spoke (a first pledge opens an account), each chain's
+ * adapters and LP vaults (`accountOf`, `positionsOf`, `feesOf`), and the debt reserves of the markets' Spokes (with the Borrow list's asset slug,
  * decimals and USD price) to value each debt and pay the fee.
  */
 export const borrowAccounts = query({
@@ -101,7 +101,7 @@ async function borrowContext(ctx: QueryCtx, rows: readonly AccountRow[]) {
     lpVault: x.lpVault, riskModule: x.riskModule,
   })));
   const feeRecipients = deployments.flatMap((d) => d.feeRecipient ? [{ chainId: d.chainId, recipient: d.feeRecipient }] : []);
-  return { lenses: [] as { chainId: number; lens: string }[], adapters, feeRecipients, ...borrowAccountRefs(w, rows) };
+  return { adapters, feeRecipients, ...borrowAccountRefs(w, rows) };
 }
 
 type AccountRow = { readonly chainId: number; readonly integrationId: number; readonly marketId: string; readonly spoke: string; readonly proxy: string };

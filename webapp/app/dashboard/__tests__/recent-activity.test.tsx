@@ -73,7 +73,7 @@ describe("RecentActivity whole-row navigation", () => {
       </DisplayPreferencesProvider>,
     )
     fireEvent.click(container.querySelector('[role="link"]') as HTMLElement)
-    expect(push).toHaveBeenCalledWith("/sandbox/transactions/sim_lend_abc123")
+    expect(push).toHaveBeenCalledWith("/transactions/sim_lend_abc123")
   })
 
   it("keeps a row without a receipt non-clickable (Anvil has no explorer)", () => {
@@ -133,6 +133,34 @@ describe("RecentActivity whole-row navigation", () => {
     expect(panel?.className).toMatch(/lg:max-h-\[560px\]/)
     expect(panel?.className).toMatch(/overflow-y-auto/)
     expect(panel?.className).toMatch(/border/)
+  })
+
+  it("pages the feed with the detail tables' pager when given a page size", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity
+          pageSize={6}
+          rows={Array.from({ length: 14 }, (_, index) =>
+            makeRow({
+              id: `sim-${index}`,
+              txHash: `sim-${index}`,
+              primaryLabel: `Row ${index}`,
+              at: new Date(Date.UTC(2026, 5, 19, 12, 0, 59 - index)).toISOString(),
+            }),
+          )}
+        />
+      </DisplayPreferencesProvider>,
+    )
+    const view = within(container)
+    const panel = container.querySelector('[role="region"]')
+    expect(panel?.className).not.toMatch(/max-h-80/)
+    expect(view.queryByText("Show more")).toBeNull()
+    expect(view.getByText("Row 0")).toBeInTheDocument()
+    expect(view.getByText("Row 5")).toBeInTheDocument()
+    expect(view.queryByText("Row 6")).toBeNull()
+    fireEvent.click(view.getByRole("button", { name: "Next page" }))
+    expect(view.getByText("Row 6")).toBeInTheDocument()
+    expect(view.queryByText("Row 0")).toBeNull()
   })
 
   it("infers both constituent icons for pool collateral activity", () => {
