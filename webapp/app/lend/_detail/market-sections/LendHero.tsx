@@ -43,7 +43,6 @@ export function LendHeroIdentity({
   actions?: React.ReactNode
   className?: string
 }) {
-  const { t } = useTranslation()
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const { visual } = detail.hero
