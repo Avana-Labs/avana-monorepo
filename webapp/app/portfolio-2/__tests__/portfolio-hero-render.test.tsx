@@ -87,6 +87,15 @@ describe("Portfolio 2 hero", () => {
     expect(total.className).not.toMatch(/text-\[34px\]|text-\[40px\]/)
   })
 
+  // Josue, 3 Dec 2026 (P15): the header's "+" menu replaces the hero's Deposit, Borrow and Swap buttons.
+  it("has no Deposit, Borrow or Swap buttons", () => {
+    renderHero(EMPTY)
+    expect(screen.queryByRole("group", { name: "Quick actions" })).toBeNull()
+    for (const name of ["Deposit", "Borrow", "Swap"]) {
+      expect(screen.queryByRole("link", { name })).toBeNull()
+    }
+  })
+
   it("counts Spokes in the singular and the plural", () => {
     renderHero(EMPTY, { spokeCount: 1 })
     expect(screen.getByText("Across 1 Spoke")).toBeInTheDocument()

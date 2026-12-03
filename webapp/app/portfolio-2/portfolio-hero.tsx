@@ -1,6 +1,5 @@
 "use client"
 
-import Link from "next/link"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useConvexAuth, useQuery } from "convex/react"
 import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector"
@@ -8,8 +7,6 @@ import { formatChartPointLabel } from "@/app/components/charts/format"
 import type { ChartPoint, ChartRangeOption } from "@/app/components/charts/types"
 import { HealthFactorPositionBar } from "@/app/components/action-page/action-health-factor-bar"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { CircleArrowOutDownRight, EnteringGeoFence, Repeat2 } from "@/app/components/icons"
-import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -33,12 +30,7 @@ import {
 } from "./chart/combo-chart-model"
 import { heroGreeting } from "./chart/hero-greeting"
 
-const RETURN_HREF = "/portfolio-2"
 const MASK = "••••"
-
-function withReturn(href: string) {
-  return `${href}${href.includes("?") ? "&" : "?"}return=${encodeURIComponent(RETURN_HREF)}`
-}
 
 /** Live figures for the headline and readout; the chart's history comes in `history`. */
 export type PortfolioFigures = {
@@ -147,17 +139,6 @@ export function PortfolioHero({
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const netValueText = m(exact(netValue))
 
-  const actions = [
-    { id: "deposit", label: t("Deposit"), icon: EnteringGeoFence, href: withReturn(actionPagePath("lend", "deposit")) },
-    {
-      id: "borrow",
-      label: t("Borrow"),
-      icon: CircleArrowOutDownRight,
-      href: withReturn(actionPagePath("borrow", "borrow")),
-    },
-    { id: "swap", label: t("Swap"), icon: Repeat2, href: withReturn("/swap") },
-  ]
-
   const hfBand = healthFactorBand(at("healthFactor", figures.lowestHealthFactor))
   const hfValue = at("healthFactor", figures.lowestHealthFactor)
   const supplied = m(exact(at("supplied", figures.suppliedUsd) ?? 0))
@@ -198,18 +179,7 @@ export function PortfolioHero({
             )}
           </div>
         </div>
-        <div role="group" aria-label={t("Quick actions")} className="flex gap-2">
-          {actions.map(({ id, label, icon: Icon, href }) => (
-            <Link
-              key={id}
-              href={href}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-[13px] text-foreground transition-colors hover:bg-muted [&_svg]:size-3.5"
-            >
-              <Icon aria-hidden />
-              {label}
-            </Link>
-          ))}
-        </div>
+        {/* No Deposit, Borrow or Swap buttons here: the header's "+" menu holds every action, on every page. */}
       </div>
 
       <div className="mt-7" aria-busy={historyPending || undefined}>
