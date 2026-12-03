@@ -30,15 +30,19 @@ export function SearchTrigger({
   onClick,
   onIntent,
   onAskClick,
+  open = false,
 }: {
   iconOnly?: boolean
   tone?: "nav" | "brand" | "header"
   onClick?: () => void
   onIntent?: () => void
   onAskClick?: () => void
+  /** Whether the palette is open: the header's icon then stays cyan until it closes, like the other header panels. */
+  open?: boolean
 }) {
   const { t } = useTranslation()
   const hydrated = useHydrated()
+  const dialogState = { "aria-haspopup": "dialog", "aria-expanded": open, "data-state": open ? "open" : "closed" } as const
 
   if (tone === "header" && !iconOnly) {
     // The desktop header's search: a muted field from 2xl (1536px), the icon button below it. Under 1536px the nav,
@@ -51,6 +55,7 @@ export function SearchTrigger({
           data-search-field=""
           aria-label={t("Search")}
           aria-keyshortcuts="/ Control+K Meta+K"
+          {...dialogState}
           disabled={!hydrated}
           onClick={onClick}
           onPointerEnter={onIntent}
@@ -71,6 +76,7 @@ export function SearchTrigger({
           data-search-icon=""
           aria-label={t("Explore Avana")}
           aria-keyshortcuts="/ Control+K Meta+K"
+          {...dialogState}
           disabled={!hydrated}
           onClick={onClick}
           onPointerEnter={onIntent}

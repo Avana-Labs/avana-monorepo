@@ -60,6 +60,19 @@ describe("desktop header search field", () => {
     expect(screen.getAllByRole("dialog")).toHaveLength(1)
   })
 
+  it("keeps the icon in its open state (cyan) while the palette is open", async () => {
+    const { container } = render(<SearchCommand tone="header" />)
+    const iconButton = container.querySelector("[data-search-icon]")!
+    expect(iconButton).toHaveAttribute("data-state", "closed")
+    expect(iconButton.className).toContain("data-[state=open]:text-brand")
+    fireEvent.click(iconButton)
+    await screen.findByRole("dialog", { name: "Explore Avana" })
+    expect(iconButton).toHaveAttribute("data-state", "open")
+    expect(iconButton).toHaveAttribute("aria-expanded", "true")
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" })
+    expect(iconButton).toHaveAttribute("data-state", "closed")
+  })
+
   it("loads and opens the palette from the field before its code is loaded", async () => {
     render(<LazySearchCommand tone="header" />)
     fireEvent.click(field())

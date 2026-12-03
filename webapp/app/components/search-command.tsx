@@ -375,6 +375,7 @@ export function SearchCommand({
       <SearchTrigger
         iconOnly={iconOnly}
         tone={tone}
+        open={open}
         onClick={() => {
           void loadResults()
           setOpen(true)
