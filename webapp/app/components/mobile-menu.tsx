@@ -30,6 +30,8 @@ import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
 import { useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { ActionIcon } from "./action-icon"
+import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES } from "./site-chrome/header-actions"
 import { NetworkModeSwitch } from "./site-chrome/network-switch"
 import { useUnreadNotifications } from "./site-chrome/unread-notifications"
 
@@ -391,6 +393,50 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             </div>
           </li>
         </ul>
+
+        {/* The header "+" menu's actions, from the same list, each opening its existing flow. */}
+        <section
+          className="mt-8"
+          style={settingsIntroStyle(mainLinks.length + 6)}
+          aria-label={t("Actions")}
+          data-testid="mobile-menu-actions"
+        >
+          <h2 className="text-[0.82rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("Actions")}</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {HEADER_ACTION_TILES.map((tile) => (
+              <Link
+                key={tile.href}
+                href={tile.href}
+                prefetch={false}
+                onClick={onClose}
+                className="flex flex-col items-start gap-2 rounded-lg border border-border px-3 py-3 text-[1rem] text-foreground [&_svg]:size-5 [&_svg]:text-[#01AACF]"
+              >
+                <ActionIcon label={tile.icon} />
+                <span>{t(tile.label)}</span>
+              </Link>
+            ))}
+          </div>
+          {HEADER_ACTION_GROUPS.map((group) => (
+            <div key={group.label} className="mt-3 border-t border-border pt-3">
+              <h3 className="text-[0.78rem] text-muted-foreground">{t(group.label)}</h3>
+              <ul className="mt-1">
+                {group.actions.map((action) => (
+                  <li key={action.href}>
+                    <Link
+                      href={action.href}
+                      prefetch={false}
+                      onClick={onClose}
+                      className="flex items-center gap-3 py-2 text-[1rem] text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground"
+                    >
+                      <ActionIcon label={action.icon} />
+                      <span>{t(action.label)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
       </>
     )
   }

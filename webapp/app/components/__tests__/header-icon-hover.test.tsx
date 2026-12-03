@@ -19,6 +19,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (
 vi.mock("@/app/components/lazy-search-command", () => ({ LazySearchCommand: () => null, LazySearchCommandIconOnly: () => null }))
 vi.mock("@/app/components/wallet-control", () => ({ WalletControl: () => null }))
 vi.mock("@/app/components/site-chrome/deferred-panels", () => ({
+  DeferredActionsMenu: () => null,
   DeferredLanguageMenu: () => null,
   DeferredSettingsMenu: () => null,
   NotificationsButton: () => null,

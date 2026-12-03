@@ -57,6 +57,7 @@ import {
   MoveUpRight as _MoveUpRight,
   Orbit as _Orbit,
   PieChart as _PieChart,
+  PlusSignCircleIcon as _PlusCircle,
   Repeat as _Repeat,
   Repeat2 as _Repeat2,
   Rocket as _Rocket,
@@ -173,6 +174,8 @@ export const MoreHorizontal: IconComponent = /*#__PURE__*/ makeIcon(_MoreHorizon
 export const MoveUpRight: IconComponent = /*#__PURE__*/ makeIcon(_MoveUpRight)
 export const Orbit: IconComponent = /*#__PURE__*/ makeIcon(_Orbit)
 export const PieChart: IconComponent = /*#__PURE__*/ makeIcon(_PieChart)
+/** A plus in a circle: the header's actions menu. */
+export const PlusCircle: IconComponent = /*#__PURE__*/ makeIcon(_PlusCircle)
 export const Repeat: IconComponent = /*#__PURE__*/ makeIcon(_Repeat)
 export const Repeat2: IconComponent = /*#__PURE__*/ makeIcon(_Repeat2)
 export const Rocket: IconComponent = /*#__PURE__*/ makeIcon(_Rocket)

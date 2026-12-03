@@ -1,0 +1,117 @@
+import type { AnchorHTMLAttributes } from "react"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ isSignedIn: false }), useHydrated: () => true }))
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}))
+vi.mock("next/link", () => ({
+  default: ({ prefetch: _prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: unknown }) => (
+    <a {...props} />
+  ),
+}))
+vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
+vi.mock("@/app/components/theme-provider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }))
+vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/components/display-preferences")>()),
+  useLocaleDisplayPreferences: () => ({ language: "EN", currency: "USD", setLanguage: vi.fn(), setCurrency: vi.fn() }),
+}))
+
+import { ActionIcon } from "@/app/components/action-icon"
+import { MobileMenu } from "@/app/components/mobile-menu"
+import { ActionsMenu } from "@/app/components/site-chrome/actions-menu"
+import { HEADER_ICON_BUTTON_CLASS, HEADER_PANEL_CLASS } from "@/app/components/site-chrome/chrome-styles"
+import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES } from "@/app/components/site-chrome/header-actions"
+import { isValidAction } from "@/app/lib/action-system/contracts"
+
+const ORDER = [
+  "Deposit",
+  "Borrow",
+  "Withdraw",
+  "Pledge LP",
+  "Remove collateral",
+  "Repay",
+  "Collect fees",
+  "Open loop",
+  "Deleverage",
+  "Close loop",
+  "Swap",
+  "Stake",
+  "Redeem points",
+]
+const ALL = [...HEADER_ACTION_TILES, ...HEADER_ACTION_GROUPS.flatMap((group) => group.actions)]
+const source = (path: string) => readFileSync(resolve(__dirname, path), "utf8")
+
+afterEach(() => cleanup())
+
+describe("header actions list", () => {
+  it("has the Deposit and Borrow tiles, then the actions by product", () => {
+    expect(HEADER_ACTION_TILES.map((tile) => tile.label)).toEqual(["Deposit", "Borrow"])
+    expect(HEADER_ACTION_GROUPS.map((group) => group.label)).toEqual(["Earn", "Borrow", "Loop", "Trade", "Umbrella", "Rewards"])
+    expect(ALL.map((action) => action.label)).toEqual(ORDER)
+  })
+
+  it("opens only flows that already exist", () => {
+    for (const { href } of ALL) {
+      const action = /^\/actions\/([^/?]+)\/([^/?]+)$/.exec(href)
+      if (action) expect(isValidAction(action[1]!, action[2]!), href).toBe(true)
+      else expect(["/swap", "/umbrella"]).toContain(href)
+    }
+  })
+
+  it("draws every entry with one of ActionIcon's icons", () => {
+    for (const { icon } of ALL) {
+      const { container } = render(<ActionIcon label={icon} />)
+      expect(container.querySelector("svg"), icon).not.toBeNull()
+      cleanup()
+    }
+  })
+})
+
+describe("header actions menu", () => {
+  it("is a header icon button that turns its + on hover", () => {
+    expect(HEADER_ICON_BUTTON_CLASS).toContain("motion-safe:[&_svg]:hover:data-[header-trigger=actions]:rotate-90")
+    render(<ActionsMenu />)
+    const trigger = screen.getByRole("button", { name: "Quick actions" })
+    expect(trigger).toHaveAttribute("data-header-trigger", "actions")
+    expect(trigger.className.split(" ")).toEqual(expect.arrayContaining(HEADER_ICON_BUTTON_CLASS.split(" ")))
+  })
+
+  it("lists the tiles and every action in the Settings panel's style, and closes on Escape", () => {
+    render(<ActionsMenu initialOpen />)
+    const menu = screen.getByRole("menu", { name: "Quick actions" })
+    // The panel's own padding is the one class it sets differently, as the Settings panel does.
+    const panelClasses = HEADER_PANEL_CLASS.split(" ").filter((name) => !/^p-\d/.test(name))
+    expect(menu.className.split(" ")).toEqual(expect.arrayContaining(panelClasses))
+    const items = within(menu).getAllByRole("menuitem")
+    expect(items.map((item) => item.textContent)).toEqual(ORDER)
+    expect(items.map((item) => item.getAttribute("href"))).toEqual(ALL.map((action) => action.href))
+    expect(items.every((item) => item.querySelector("svg"))).toBe(true)
+    // No brand-filled tile, so no text has to turn white.
+    expect(menu.innerHTML).not.toMatch(/(^|[\s"])bg-brand/)
+    fireEvent.keyDown(menu, { key: "Escape" })
+    expect(screen.queryByRole("menu")).toBeNull()
+  })
+
+  it("sits right after the search in the header and loads its menu on intent", () => {
+    const header = source("../site-chrome/desktop-header.tsx")
+    expect(header).toMatch(/<LazySearchCommand tone="header" \/>\s*<DeferredActionsMenu \/>/)
+    expect(source("../site-chrome/deferred-panels.tsx")).toMatch(/import\("\.\/actions-menu"\)/)
+  })
+})
+
+describe("phone menu", () => {
+  it("lists the same actions under an Actions heading", () => {
+    const { container } = render(<MobileMenu initialOpen />)
+    const section = container.querySelector('[data-testid="mobile-menu-actions"]') as HTMLElement
+    expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("Actions")
+    const links = within(section).getAllByRole("link")
+    expect(links.map((link) => link.textContent)).toEqual(ORDER)
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(ALL.map((action) => action.href))
+  })
+})

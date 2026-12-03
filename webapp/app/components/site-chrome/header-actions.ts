@@ -1,0 +1,50 @@
+import { actionPagePath } from "@/app/lib/action-system/contracts"
+
+export type HeaderAction = {
+  /** Translated at the call site. */
+  label: string
+  /** ActionIcon's name for the row's icon. */
+  icon: string
+  /** The action's existing flow: its /actions page (which asks for the asset when none is given) or its product page. */
+  href: string
+}
+
+export type HeaderActionGroup = {
+  /** The product, translated at the call site like the header's menu. */
+  label: string
+  actions: readonly HeaderAction[]
+}
+
+/**
+ * The "+" menu's two tiles, then its groups, as one list the desktop panel and the phone menu both render. Every
+ * entry opens a flow that already exists. Umbrella's Cooldown, Unstake and Claim rewards are left out: they are tabs
+ * of the /umbrella sidebar with no link of their own, so only Stake (the tab /umbrella opens on) is listed.
+ */
+export const HEADER_ACTION_TILES: readonly HeaderAction[] = [
+  { label: "Deposit", icon: "deposit", href: actionPagePath("lend", "deposit") },
+  { label: "Borrow", icon: "borrow", href: actionPagePath("borrow", "borrow") },
+]
+
+export const HEADER_ACTION_GROUPS: readonly HeaderActionGroup[] = [
+  { label: "Earn", actions: [{ label: "Withdraw", icon: "withdraw", href: actionPagePath("lend", "withdraw") }] },
+  {
+    label: "Borrow",
+    actions: [
+      { label: "Pledge LP", icon: "pledge", href: actionPagePath("borrow", "supply") },
+      { label: "Remove collateral", icon: "remove", href: actionPagePath("borrow", "remove") },
+      { label: "Repay", icon: "repay", href: actionPagePath("borrow", "repay") },
+      { label: "Collect fees", icon: "collect fees", href: actionPagePath("borrow", "claim") },
+    ],
+  },
+  {
+    label: "Loop",
+    actions: [
+      { label: "Open loop", icon: "loop", href: actionPagePath("loop", "loop") },
+      { label: "Deleverage", icon: "deleverage", href: actionPagePath("loop", "deleverage") },
+      { label: "Close loop", icon: "close", href: actionPagePath("loop", "close") },
+    ],
+  },
+  { label: "Trade", actions: [{ label: "Swap", icon: "swap", href: "/swap" }] },
+  { label: "Umbrella", actions: [{ label: "Stake", icon: "stake", href: "/umbrella" }] },
+  { label: "Rewards", actions: [{ label: "Redeem points", icon: "claim", href: actionPagePath("rewards", "claim") }] },
+]

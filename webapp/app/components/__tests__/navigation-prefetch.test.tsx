@@ -26,6 +26,7 @@ vi.mock("../lazy-mobile-menu", () => ({ LazyMobileMenu: () => null }))
 vi.mock("../lazy-search-command", () => ({ LazySearchCommand: () => null, LazySearchCommandIconOnly: () => null }))
 vi.mock("../wallet-control", () => ({ WalletControl: () => null }))
 vi.mock("../site-chrome/deferred-panels", () => ({
+  DeferredActionsMenu: () => null,
   DeferredLanguageMenu: () => null,
   DeferredSettingsMenu: () => null,
   NotificationsButton: () => null,

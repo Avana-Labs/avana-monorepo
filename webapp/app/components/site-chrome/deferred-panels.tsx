@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic"
 import { useState } from "react"
-import { Bell, GlobeOutline, Settings } from "@/app/components/icons"
+import { Bell, GlobeOutline, PlusCircle, Settings } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { IconTrigger } from "./chrome-triggers"
 import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-notifications"
@@ -12,6 +12,7 @@ import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-noti
  * a click mounts it already open. The loading state renders the same trigger, so nothing shifts.
  */
 
+const loadActions = () => import("./actions-menu").then((mod) => mod.ActionsMenu)
 const loadLanguage = () => import("./language-menu").then((mod) => mod.LanguageMenu)
 const loadSettings = () => import("./settings-menu").then((mod) => mod.SettingsMenu)
 const loadNotifications = () => import("./notifications-drawer").then((mod) => mod.NotificationsDrawer)
@@ -45,6 +46,27 @@ function IconPlaceholder({
       {icon}
       {dot ? <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand" /> : null}
     </IconTrigger>
+  )
+}
+
+const ActionsPanel = dynamic(loadActions, {
+  ssr: false,
+  loading: () => <IconPlaceholder label="" name="actions" icon={<PlusCircle className="size-[18px]" />} />,
+})
+
+/** The "+": every action, one click from any page. */
+export function DeferredActionsMenu() {
+  const { t } = useTranslation()
+  const [requested, setRequested] = useState(false)
+  if (requested) return <ActionsPanel initialOpen />
+  return (
+    <IconPlaceholder
+      label={t("Quick actions")}
+      name="actions"
+      icon={<PlusCircle className="size-[18px]" />}
+      onClick={() => setRequested(true)}
+      onIntent={() => void loadActions()}
+    />
   )
 }
 
