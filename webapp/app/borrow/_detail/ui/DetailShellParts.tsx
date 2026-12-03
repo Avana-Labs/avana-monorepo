@@ -5,10 +5,14 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import {
   chainIconSrc,
-  IDENTITY_CHIP_CLASS,
+  IDENTITY_LOGO_CLASS,
+  IDENTITY_NEUTRAL_CHIP_CLASS,
   IDENTITY_ROW_CLASS,
+  IDENTITY_TONED_CHIP_CLASS,
   useIdentityNetworkName,
+  useIdentityNetworkTone,
 } from "@/app/components/hero-contract-line"
+import { identityToneStyle } from "@/app/lib/detail-page/identity-tones"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
 import type { DetailProduct } from "./DetailPageFrame"
 import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector"
@@ -34,10 +38,21 @@ function TextBar({ className, flush = false }: { className?: string; flush?: boo
   return <Skeleton className={cn("inline-block rounded-xs", flush ? "align-top" : "align-middle", className)} />
 }
 
-/** A chip of the identity row with a grey bar where its text goes. */
-function IdentityChipBar({ className }: { className: string }) {
+/**
+ * A fact chip of the identity row with a grey bar where its text goes. A venue chip is a tinted chip with its logo's
+ * box first, as the page's (its colour is not known yet, so the tint is grey); a fee tier chip is neutral.
+ */
+function IdentityChipBar({ kind, className }: { kind: FactChipBar["kind"]; className: string }) {
+  if (kind === "fee") {
+    return (
+      <span className={IDENTITY_NEUTRAL_CHIP_CLASS}>
+        <Skeleton className={cn("h-3 rounded-xs", className)} />
+      </span>
+    )
+  }
   return (
-    <span className={IDENTITY_CHIP_CLASS}>
+    <span className={IDENTITY_TONED_CHIP_CLASS} style={identityToneStyle("neutral")}>
+      <Skeleton className={IDENTITY_LOGO_CLASS} />
       <Skeleton className={cn("h-3 rounded-xs", className)} />
     </span>
   )
@@ -53,7 +68,7 @@ const SHORT_ADDRESS_SHAPE = "0x0000...0000"
  */
 function AddressChipPlaceholder({ explorer }: { explorer: boolean }) {
   return (
-    <span className={cn(IDENTITY_CHIP_CLASS, "pr-1")}>
+    <span className={cn(IDENTITY_NEUTRAL_CHIP_CLASS, "pr-1")}>
       <span className="font-data tabular-nums">
         <SkeletonText>{SHORT_ADDRESS_SHAPE}</SkeletonText>
       </span>
@@ -71,39 +86,47 @@ function hasExplorer(mode: string | null) {
   return mode === null || mode === "ethereum-sepolia" || mode === "base-sepolia"
 }
 
+/** One fact chip of the shell's identity row: a venue (logo, then text) or a fee tier, and its text's width. */
+type FactChipBar = { kind: "venue" | "fee"; width: string }
+
 /**
- * The fact chips each page's identity row lists after the network, as the pages draw them (measured at 390px on the
- * Sandbox, 3 Dec 2026): Lend's market ("Avana Earn", 75px), a Borrow pool's venue and fee tier ("Uniswap v3 Blue-Chip",
- * 133px, and "0.30%", 49px), a Loop's venue ("Sandbox Loop", 92px); a Borrow asset shows the network alone. Each bar is
- * its chip's text: the chip adds 8px on each side.
+ * The fact chips each page's identity row lists after the network, as the pages draw them on the Sandbox (3 Dec 2026):
+ * Lend's market (Avana's mark, then "Earn"), a Borrow pool's venue and fee tier (Uniswap's mark, then "v3 Blue-Chip";
+ * "0.30%"), a Loop's venue (Avana's mark, then "Sandbox Loop"); a Borrow asset shows the network alone. Each bar is its
+ * chip's text, in the row's 12px Diatype (24, 68, 33 and 76px): the chip adds 8px on each side, and a venue its 14px
+ * logo and a 4px gap.
  */
-export const FACT_CHIP_BARS: Record<DetailProduct, readonly string[]> = {
-  lend: ["w-[59px]"],
+export const FACT_CHIP_BARS: Record<DetailProduct, readonly FactChipBar[]> = {
+  lend: [{ kind: "venue", width: "w-[24px]" }],
   asset: [],
-  pool: ["w-[117px]", "w-[33px]"],
-  loop: ["w-[76px]"],
+  pool: [
+    { kind: "venue", width: "w-[68px]" },
+    { kind: "fee", width: "w-[33px]" },
+  ],
+  loop: [{ kind: "venue", width: "w-[76px]" }],
 }
 
 /**
- * HeroContractLine, the identity row: the network chip (the selected mode is known before the data; the market's
- * chain icon is not, so the generic network mark stands in), the fact chips, then the address chip. Every chip and the
- * row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart under the row start where the
- * page's do. On a phone the row wraps chip by chip: the chips here are the pages' own widths, so the row wraps where
- * the page's does (QA, 3 Dec 2026: the shell's wider bars wrapped its row onto a second line at 390px where the page's
- * fit on one, and everything under it moved up 30px when the page came in).
+ * HeroContractLine, the identity row: the network chip (the selected mode is known before the data, and with it the
+ * chip's name and colour; the market's chain icon is not, so the generic network mark stands in), the fact chips, then
+ * the address chip. Every chip and the row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart
+ * under the row start where the page's do. On a phone the row wraps chip by chip: the chips here are the pages' own
+ * widths, so the row wraps where the page's does (QA, 3 Dec 2026: the shell's wider bars wrapped its row onto a second
+ * line at 390px where the page's fit on one, and everything under it moved up 30px when the page came in).
  */
 export function HeroContractLinePlaceholder({ product }: { product: DetailProduct }) {
   const network = useIdentityNetworkName("")
+  const tone = useIdentityNetworkTone("")
   const mode = useNetworkMode()
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-contract-line-skeleton">
-      <span className={IDENTITY_CHIP_CLASS}>
+      <span className={IDENTITY_TONED_CHIP_CLASS} style={identityToneStyle(tone)}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local network mark at a fixed box */}
-        <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className="size-3.5 rounded-full" />
+        <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
         {network ? <span>{network}</span> : <Skeleton className="h-3 w-12 rounded-xs" />}
       </span>
-      {FACT_CHIP_BARS[product].map((width) => (
-        <IdentityChipBar key={width} className={width} />
+      {FACT_CHIP_BARS[product].map((bar) => (
+        <IdentityChipBar key={bar.width} kind={bar.kind} className={bar.width} />
       ))}
       <AddressChipPlaceholder explorer={hasExplorer(mode)} />
     </div>

@@ -7,19 +7,39 @@ import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
 import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
+import {
+  identityToneStyle,
+  isFeeTierLabel,
+  networkToneId,
+  venueIdentity,
+  type IdentityToneId,
+} from "@/app/lib/detail-page/identity-tones"
 import { cn } from "@/lib/utils"
 
 /**
- * A detail page's identity row, one line of small muted chips under the title, as Uniswap's pool page has
+ * A detail page's identity row, one line of small chips under the title, as Uniswap's pool page has
  * ("[icon] Sepolia | v3 | 0.05% | 0x1640…3adf"): the network (the market's chain icon and the network's name), the
- * venue and its fee tier for a pool or a Loop, or the Spoke or market for a Lend or Borrow asset, then the contract's
- * short address with a copy button. It wraps chip by chip on a phone. The full address chips with the explorer stay
- * in the About section further down.
+ * venue (its logo and the rest of its name) and its fee tier for a pool or a Loop, or the Spoke or market for a Lend or
+ * Borrow asset, then the contract's short address with a copy button. The network and venue chips each wear their own
+ * colour (identity-tones.ts, one map for every detail page); the fee tier and the address stay neutral. It wraps chip
+ * by chip on a phone. The full address chips with the explorer stay in the About section further down.
  */
 
-/** Every chip of the row: the same height as the row, so the row is one chip tall wherever it wraps. */
+/** Every chip's box: the same height as the row, so the row is one chip tall wherever it wraps. */
 export const IDENTITY_CHIP_CLASS =
-  "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-surface-inset px-2 text-[12px] font-medium leading-none text-muted-foreground"
+  "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[12px] font-medium leading-none"
+
+/**
+ * A chip in its own colour, the network's or the venue's: a light tint with the name in that colour. The colours come
+ * from the CSS variables `identityToneStyle` sets on the chip, one pair per theme.
+ */
+export const IDENTITY_TONED_CHIP_CLASS = `${IDENTITY_CHIP_CLASS} bg-[color:var(--identity-tint)] text-[color:var(--identity-text)] dark:bg-[color:var(--identity-tint-dark)] dark:text-[color:var(--identity-text-dark)]`
+
+/** A neutral chip, the fee tier's and the address's: the inset grey, with the text in the foreground colour. */
+export const IDENTITY_NEUTRAL_CHIP_CLASS = `${IDENTITY_CHIP_CLASS} bg-surface-inset text-foreground`
+
+/** The logo at the start of the network and venue chips. */
+export const IDENTITY_LOGO_CLASS = "size-3.5 rounded-full"
 
 /** The row: chips side by side, wrapping cleanly on a phone; never shorter than one chip, loaded or loading. */
 export const IDENTITY_ROW_CLASS = "mt-0 flex min-h-6 flex-wrap items-center gap-1.5"
@@ -47,6 +67,11 @@ export function useIdentityNetworkName(chainLabel: string): string {
   return mode ? NETWORK_NAMES[mode] : chainLabel
 }
 
+/** The network chip's colour: the Sandbox's, the chain mode's, or the market's chain with network modes off. */
+export function useIdentityNetworkTone(chainLabel: string): IdentityToneId {
+  return networkToneId(useNetworkMode(), chainLabel)
+}
+
 /**
  * The venue a hero line names: the first label given, with a Borrow section's " LPs" suffix dropped
  * ("Balancer Stable LPs" → "Balancer Stable"). Null when none is given.
@@ -59,14 +84,42 @@ export function heroVenueLabel(...labels: readonly (string | null | undefined)[]
   return null
 }
 
-/** The network chip: the market's chain icon and the network's name. */
+/** The network chip: the market's chain icon and the network's name, in the network's colour. */
 export function IdentityNetworkChip({ chainLabel }: { chainLabel: string }) {
   const name = useIdentityNetworkName(chainLabel)
+  const tone = useIdentityNetworkTone(chainLabel)
   return (
-    <span className={IDENTITY_CHIP_CLASS} data-testid="identity-network-chip">
+    <span
+      className={IDENTITY_TONED_CHIP_CLASS}
+      style={identityToneStyle(tone)}
+      data-testid="identity-network-chip"
+      data-tone={tone}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local chain icon at a fixed box */}
-      <img src={chainIconSrc(chainLabel)} alt="" aria-hidden="true" width={14} height={14} className="size-3.5 rounded-full" />
+      <img src={chainIconSrc(chainLabel)} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
       <span>{name}</span>
+    </span>
+  )
+}
+
+/**
+ * A venue chip: the venue's logo and the rest of its name ("v3 Stable" after Uniswap's mark), in the venue's colour.
+ * The brand name the logo stands for is still read out.
+ */
+function IdentityVenueChip({ label }: { label: string }) {
+  const venue = venueIdentity(label)
+  return (
+    <span
+      className={IDENTITY_TONED_CHIP_CLASS}
+      style={identityToneStyle(venue.tone)}
+      data-testid="identity-fact-chip"
+      data-kind="venue"
+      data-tone={venue.tone}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local logo at a fixed box, as the market filters draw it */}
+      <img src={venue.logoSrc} alt="" aria-hidden="true" width={14} height={14} className={IDENTITY_LOGO_CLASS} />
+      {venue.lead ? <span className="sr-only">{`${venue.lead} `}</span> : null}
+      <span>{venue.text}</span>
     </span>
   )
 }
@@ -81,7 +134,7 @@ function IdentityAddressChip({ contract }: { contract: HeroContract }) {
     return () => window.clearTimeout(id)
   }, [copied])
   return (
-    <span className={cn(IDENTITY_CHIP_CLASS, "pr-1")} data-testid="identity-address-chip">
+    <span className={cn(IDENTITY_NEUTRAL_CHIP_CLASS, "pr-1")} data-testid="identity-address-chip">
       {/* The same short form as the About chips: "0x7573...abcd", or "7xKX…9fQa" for a Solana address. */}
       <span className="font-data tabular-nums" title={contract.address}>
         {shortContractAddress(contract.address)}
@@ -141,11 +194,15 @@ export function HeroContractLine({
   return (
     <div className={IDENTITY_ROW_CLASS} data-testid="detail-identity-row">
       <IdentityNetworkChip chainLabel={chainLabel} />
-      {facts.map((fact) => (
-        <span key={fact} className={IDENTITY_CHIP_CLASS} data-testid="identity-fact-chip">
-          {fact}
-        </span>
-      ))}
+      {facts.map((fact) =>
+        isFeeTierLabel(fact) ? (
+          <span key={fact} className={IDENTITY_NEUTRAL_CHIP_CLASS} data-testid="identity-fact-chip" data-kind="fee">
+            {fact}
+          </span>
+        ) : (
+          <IdentityVenueChip key={fact} label={fact} />
+        ),
+      )}
       {contract ? <IdentityAddressChip contract={contract} /> : null}
     </div>
   )

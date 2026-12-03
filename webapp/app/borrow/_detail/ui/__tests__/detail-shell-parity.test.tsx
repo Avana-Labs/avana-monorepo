@@ -173,6 +173,11 @@ describe("detail shell identity row", () => {
   })
 })
 
+/** Which chips of a row start with a logo's 14px box (the network's and the venue's). */
+function logoBoxes(row: Element) {
+  return Array.from(row.children).map((chip) => /\bsize-3\.5\b/.test(chip.firstElementChild?.getAttribute("class") ?? ""))
+}
+
 describe("detail shell contract line", () => {
   // Each page's identity row as the Sandbox draws it (measured 3 Dec 2026, with the simulated address chip of dcea3d3),
   // beside the shell's row for that page: the same chips, the address chip without an explorer link.
@@ -188,8 +193,11 @@ describe("detail shell contract line", () => {
     expect(Array.from(shell.children).map((chip) => chip.className)).toEqual(
       Array.from(page.children).map((chip) => chip.className),
     )
-    // The network chip names the network, as the page's does.
+    // The network chip names the network in the network's colour, as the page's does.
     expect(shell.firstElementChild!.textContent).toBe(page.firstElementChild!.textContent)
+    expect(shell.firstElementChild!.getAttribute("style")).toBe(page.firstElementChild!.getAttribute("style"))
+    // The network and venue chips start with their logo's box, the shell's where the page's do.
+    expect(logoBoxes(shell)).toEqual(logoBoxes(page))
     // The address chip: the short address and the copy button, with no explorer link on the Sandbox.
     expect(shell.lastElementChild!.children).toHaveLength(page.lastElementChild!.children.length)
     expect(shell.lastElementChild!.children).toHaveLength(2)
@@ -200,6 +208,8 @@ describe("detail shell contract line", () => {
     const page = render(<HeroContractLine venueLabel="Avana Earn" chainLabel="Ethereum" contract={contract} />).container
       .firstElementChild!
     const shell = render(<HeroContractLinePlaceholder product="lend" />).container.firstElementChild!
+    // The chain network's colour is known before the data, as its name is.
+    expect(shell.firstElementChild!.getAttribute("style")).toBe(page.firstElementChild!.getAttribute("style"))
     const address = (row: Element) => row.lastElementChild!
     expect(address(shell).className).toBe(address(page).className)
     expect(Array.from(address(shell).children).map((part) => /\bsize-5\b/.test(part.getAttribute("class") ?? ""))).toEqual(
