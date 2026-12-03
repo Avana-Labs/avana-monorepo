@@ -10,6 +10,7 @@ import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { mapTransactionHistoryToActivityRows } from "@/app/lib/borrow-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { buildLendActivityHistory } from "@/app/lib/lend-system/read-model"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -47,9 +48,9 @@ export function ActivityRail() {
 
   return (
     <section className="overflow-hidden rounded-radius-card border border-border bg-background" aria-labelledby="portfolio2-activity-title">
-      {/* The same 48px header and card-title size as Hot markets above it. */}
+      {/* The same 48px header and 16px section title (DS1) as Hot markets above it. */}
       <div className="flex h-12 items-center justify-between gap-3 border-b border-border pl-5 pr-3">
-        <h2 id="portfolio2-activity-title" className="text-[15px] font-medium text-foreground">
+        <h2 id="portfolio2-activity-title" className={SECTION_TITLE_CLASS}>
           {t("Activity")}
         </h2>
         <ActivityMenu walletId={avana.walletId} />

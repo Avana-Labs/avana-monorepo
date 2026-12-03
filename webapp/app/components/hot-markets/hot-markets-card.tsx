@@ -6,7 +6,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { LIST_CAPTION_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { LIST_CAPTION_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import {
@@ -92,8 +92,8 @@ function HotMarketsFrame({
     >
       <div className="flex h-12 items-center border-b border-border px-5">
         <div className="flex min-w-0 items-baseline gap-2">
-          {/* The app's card-title size (as the Activity card below it): a card header, not a page section heading. */}
-          <h2 id="hot-markets-title" className="text-[15px] font-medium text-foreground">
+          {/* The shared 16px section title (DS1), as the Activity card below it. */}
+          <h2 id="hot-markets-title" className={SECTION_TITLE_CLASS}>
             {t("Hot markets")}
           </h2>
           <span className="whitespace-nowrap text-[12px] text-muted-foreground">
