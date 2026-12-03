@@ -259,7 +259,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
               {/* Collateral and Debt keep fixed widths side by side; the figure columns share the rest, and
                   Capacity Filled gets room for its label and ring. Phones drop the Debt column (the debt
                   token moves under the pair name) and give Leverage and Net APY fixed widths, so neither
-                  figure runs into the other. */}
+                  figure runs into the other. With no CF column (its figure is the Collateral sub-line), the
+                  four figure columns share the room from xl: about 128px each in the 1120px table. */}
               {/* Collateral is sized to its pair name and icons (about 220px), so no empty band opens before Debt. */}
               <col className="sm:w-[34%] md:w-[30%] lg:w-[220px]" />
               {/* Debt: icon, ticker and the token's name ("Wrapped Bitcoin") or price, whole from lg up. */}
@@ -268,19 +269,41 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
               <col className="w-[92px] sm:w-auto" />
               <col className="hidden md:table-column" />
               <col className="hidden lg:table-column" />
-              <col className="hidden xl:table-column" />
               <col className="hidden xl:table-column xl:w-[156px]" />
             </colgroup>
             <thead>
               <tr className={TABLE_HEADER_ROW}>
                 <th className={TABLE_INDEX_HEADER}>#</th>
-                {header("protocol", t("Collateral"), "rounded-l-lg sm:rounded-none")}
+                <th
+                  className="rounded-l-lg px-3 sm:rounded-none"
+                  aria-sort={tableAriaSort(sortKey === "protocol" || sortKey === "collateralFactor", sortDirection)}
+                >
+                  {/* CF has no column: it is the Collateral sub-line's figure, so it sorts from this header. */}
+                  <span className="inline-flex items-center gap-1.5">
+                    <SortHeaderButton
+                      label={t("Collateral")}
+                      active={sortKey === "protocol"}
+                      direction={sortDirection}
+                      onClick={() => toggleSort("protocol")}
+                    />
+                    <span aria-hidden className="hidden text-muted-foreground/50 sm:inline">
+                      ·
+                    </span>
+                    <span className="hidden sm:inline-flex">
+                      <SortHeaderButton
+                        label={t("CF")}
+                        active={sortKey === "collateralFactor"}
+                        direction={sortDirection}
+                        onClick={() => toggleSort("collateralFactor")}
+                      />
+                    </span>
+                  </span>
+                </th>
                 {header("asset", t("Debt"), "hidden sm:table-cell")}
                 {header("leverage", t("Leverage"), "text-right max-sm:overflow-hidden max-sm:px-2")}
                 {header("apy", t("Net APY"), "text-right max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2")}
                 {header("borrowApy", t("Borrow APY"), "hidden text-right md:table-cell max-lg:rounded-r-lg")}
                 {header("swapFeeApr", t("Fee APR (24h)"), "hidden text-right lg:table-cell lg:rounded-r-lg lg:pr-4 xl:rounded-none xl:pr-3")}
-                {header("collateralFactor", t("CF"), "hidden text-right xl:table-cell")}
                 {header("capacityFilled", t("Utilization"), "hidden rounded-r-lg pr-4 xl:table-cell")}
               </tr>
             </thead>
@@ -308,6 +331,8 @@ export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true
 const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: LoopRow; index: number }) {
   const { t } = useTranslation()
   const subline = row.category ? loopCategoryLabel(t, row.category) : loopFeeModeLabel(row.fee, t)
+  const collateralFactorLabel =
+    row.collateralFactor != null ? `${formatLtvPct(row.collateralFactor * 100)} ${t("CF")}` : null
   const morph = useMorphSource({
     href: row.href,
     // The detail hero's own title, so the hero-first loading state already shows the final text.
@@ -347,7 +372,15 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
             <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
               <span className="block truncate text-foreground">{row.protocol}</span>
             </MorphPart>
-            <span className="hidden truncate text-[13px] text-muted-foreground sm:block">{subline}</span>
+            {/* The collateral factor ("73% CF"), flipping to the loop type on row hover as the Debt cell's name flips
+                to its price; a touch screen keeps the CF, which has no column of its own. */}
+            <span className="hidden truncate text-[13px] text-muted-foreground sm:block" data-collateral-subline="">
+              {collateralFactorLabel ? (
+                <HoverFlip front={collateralFactorLabel} back={subline} touch={collateralFactorLabel} />
+              ) : (
+                subline
+              )}
+            </span>
             {/* Phones have no Debt column: the debt token takes the sub-line. */}
             <span className="block truncate text-[13px] text-muted-foreground sm:hidden">
               {t("Debt")} · {formatTokenDisplaySymbol(row.asset)}
@@ -385,9 +418,6 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
     <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
     <td className="hidden p-0 text-right tabular-nums lg:table-cell">
       {cell(row.swapFeeApr ?? "—", "justify-end lg:pr-4 xl:pr-3")}
-    </td>
-    <td className="hidden p-0 text-right tabular-nums xl:table-cell">
-      {cell(row.collateralFactor != null ? formatLtvPct(row.collateralFactor * 100) : "—", "justify-end")}
     </td>
     <td className="hidden p-0 xl:table-cell">
       {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />, "pr-4")}
