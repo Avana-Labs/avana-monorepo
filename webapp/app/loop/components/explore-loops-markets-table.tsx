@@ -21,6 +21,7 @@ import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
 import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
 import type { LoopPageData } from "@/app/lib/loop-system/types"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
@@ -180,6 +181,7 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
     resetKey: `${tab}|${chain}|${query}|${sortKey}|${sortDirection}`,
   })
   const visibleRows = sortedRows.slice(0, visibleCount)
+  const tabRail = useRailFade<HTMLDivElement>({ activeKey: tab, activeSelector: '[role="tab"][aria-selected="true"]' })
 
   const toggleSort = (key: LoopSortKey) => {
     if (key === sortKey) {
@@ -203,9 +205,16 @@ export function ExploreLoopsMarketsTable({ pageSize, rows }: ExploreLoopsMarkets
   return (
     <section id="markets" className="mt-10 scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Phones: the tabs stay on one line and scroll sideways instead of wrapping. */}
+        {/* Phones: the tabs stay on one line and scroll sideways, edge to edge of the screen, instead of wrapping;
+            each edge with more tabs past it fades, and the selected tab scrolls into view (M2). From sm they wrap. */}
         <div
-          className="flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+          ref={tabRail.ref}
+          data-fade={tabRail.fade}
+          className={cn(
+            "flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden",
+            "max-sm:-mx-3 max-sm:w-[calc(100%+24px)] max-sm:overscroll-x-contain max-sm:px-3",
+            RAIL_FADE_CLASS.sm,
+          )}
           role="tablist"
           aria-label={t("Loop categories")}
         >

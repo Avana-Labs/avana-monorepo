@@ -24,6 +24,7 @@ import { TokenIcon } from "@/app/components/token-icon"
 import type { LoopMarketRow } from "@/app/lib/loop-system/types"
 import { ExploreLoopsMarketsTable, LOOP_COLUMN_CLASS, loopMarketIdOf } from "../explore-loops-markets-table"
 import { TABLE_ACTION_BUTTON } from "@/app/lib/ui/table-row-hover"
+import { RAIL_FADE_CLASS } from "@/app/lib/ui/use-rail-fade"
 
 const row = (overrides: Partial<LoopMarketRow> = {}): LoopMarketRow => ({
   href: "/loop/markets/usdc-usdt",
@@ -195,6 +196,39 @@ describe("Loop markets table columns and row action", () => {
   it("reads the market's id from its page link", () => {
     expect(loopMarketIdOf("/loop/markets/eth-usdt--usdt")).toBe("eth-usdt--usdt")
     expect(loopMarketIdOf("/loop/markets/a%3Ab--c")).toBe("a:b--c")
+  })
+})
+
+// M2 (3 Dec 2026): the category tabs ran off a phone's edge ("Smart Loop") as if cut.
+describe("Loop category tabs on phones", () => {
+  it("scroll on one line edge to edge, fading the edges with more tabs, and wrap from sm", () => {
+    const { container } = render(
+      <ExploreLoopsMarketsTable
+        rows={[row(), row({ href: "/b", category: "blue-chip" }), row({ href: "/c", category: "smart" })]}
+        pageSize={12}
+      />,
+    )
+    const tabs = container.querySelector('[role="tablist"]')!
+    expect(classesOf(tabs)).toEqual(
+      expect.arrayContaining([
+        "flex-nowrap",
+        "overflow-x-auto",
+        "[scrollbar-width:none]",
+        "max-sm:-mx-3",
+        "max-sm:px-3",
+        "max-sm:w-[calc(100%+24px)]",
+        "sm:flex-wrap",
+        "sm:overflow-visible",
+        ...RAIL_FADE_CLASS.sm.split(" "),
+      ]),
+    )
+    // jsdom lays nothing out, so every tab fits and no edge fades.
+    expect(tabs.getAttribute("data-fade")).toBe("none")
+    const labels = [...tabs.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)
+    expect(labels).toEqual(["All", "Stable Loops", "Blue-chip Loops", "Smart Loops"])
+    for (const tab of tabs.querySelectorAll('[role="tab"]')) {
+      expect(classesOf(tab)).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]))
+    }
   })
 })
 
