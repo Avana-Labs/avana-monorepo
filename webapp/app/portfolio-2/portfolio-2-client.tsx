@@ -204,13 +204,7 @@ export function Portfolio2Client() {
             </div>
           </section>
 
-          <ForYouSection
-            borrowGroups={borrow.groups}
-            loopRows={loops.rows}
-            loopAvailable={loops.available}
-            depositable={wallet.tokens}
-            rewards={rewards}
-          />
+          <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
 
           <LearnSection />
         </div>

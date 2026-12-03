@@ -45,35 +45,37 @@ function renderFeed(count: number, pageSize?: number) {
   return within(container)
 }
 
-// Josue (2 Dec 2026): Portfolio 2's Activity rail gets v4's footer, "1–6 of N" beside the pager.
+// Josue (2 Dec 2026), P13: Portfolio 2's Activity rail gets v4's footer, "1–6 of N" beside numbered pages.
 describe("Activity feed pager", () => {
-  it("keeps the current Portfolio's feed as it was: ten rows, then Show more, no range", () => {
+  it("keeps the current Portfolio's feed as it was: ten rows, then Show more, no pager", () => {
     const view = renderFeed(14)
     expect(view.getByText("Row 9")).toBeInTheDocument()
     expect(view.queryByText("Row 10")).toBeNull()
     expect(view.getByRole("button", { name: "Show more" })).toBeInTheDocument()
-    expect(view.queryByTestId("activity-page-range")).toBeNull()
+    expect(view.queryByTestId("table-pager-range")).toBeNull()
     expect(view.queryByRole("navigation")).toBeNull()
   })
 
-  it("pages the rail six rows at a time with the shown range beside the pager", () => {
+  it("pages the rail six rows at a time with the shown range beside numbered pages", () => {
     const view = renderFeed(14, 6)
-    expect(view.getByTestId("activity-page-range")).toHaveTextContent("1–6 of 14")
-    expect(view.getByRole("navigation", { name: "Activity pages" })).toBeInTheDocument()
+    const pager = view.getByRole("navigation", { name: "Activity pages" })
+    expect(view.getByTestId("table-pager-range")).toHaveTextContent("1–6 of 14")
+    expect(within(pager).getByRole("button", { name: "1" })).toHaveAttribute("aria-current", "page")
+    expect(within(pager).getByRole("button", { name: "3" })).toBeInTheDocument()
     expect(view.queryByText("Show more")).toBeNull()
 
-    fireEvent.click(view.getByRole("button", { name: "Next page" }))
-    expect(view.getByTestId("activity-page-range")).toHaveTextContent("7–12 of 14")
+    fireEvent.click(within(pager).getByRole("button", { name: "2" }))
+    expect(view.getByTestId("table-pager-range")).toHaveTextContent("7–12 of 14")
     expect(view.getByText("Row 6")).toBeInTheDocument()
     expect(view.queryByText("Row 0")).toBeNull()
 
-    fireEvent.click(view.getByRole("button", { name: "Next page" }))
-    expect(view.getByTestId("activity-page-range")).toHaveTextContent("13–14 of 14")
+    fireEvent.click(within(pager).getByRole("button", { name: "Next page" }))
+    expect(view.getByTestId("table-pager-range")).toHaveTextContent("13–14 of 14")
   })
 
   it("shows the range without page buttons when one page holds every row", () => {
     const view = renderFeed(3, 6)
-    expect(view.getByTestId("activity-page-range")).toHaveTextContent("1–3 of 3")
-    expect(view.queryByRole("navigation")).toBeNull()
+    expect(view.getByTestId("table-pager-range")).toHaveTextContent("1–3 of 3")
+    expect(view.queryByRole("button", { name: "Next page" })).toBeNull()
   })
 })
