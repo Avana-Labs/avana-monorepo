@@ -250,7 +250,7 @@ describe("Loop action page", () => {
       expect(picker.getByText("GHO · Position · $10,000")).toBeInTheDocument()
       fireEvent.click(picker.getByText("USDC / USDT"))
 
-      expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
+      expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.5x")
       expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
       expect(state.previewTransaction).not.toHaveBeenCalled()
     })
@@ -264,7 +264,7 @@ describe("Loop action page", () => {
       expect(shown("$10,000.00")).toHaveLength(1)
       expect(shown("10,000")).toHaveLength(0)
       expect(screen.queryByText(/^Position/)).toBeNull()
-      expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
+      expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("1.5x")
     })
   })
 })

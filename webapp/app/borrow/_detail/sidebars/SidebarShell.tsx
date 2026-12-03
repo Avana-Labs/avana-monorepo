@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
+import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -167,19 +168,14 @@ const RULER_TICKS = 5
 
 /**
  * The Loop panel's leverage ruler (ActionLeverageRuler, embedded, in the configure stage's wrapper), with bars for its
- * value and scale: its label, the value pill, the track, and the tick labels under it.
+ * scale: its label (no value pill since L9), the track, and the tick labels under it, on the ruler's card inset.
  */
 export function SidebarShellLeverage({ label }: { label: string }) {
   const { t } = useTranslation()
   return (
     <div>
-      <div>
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">{t(label)}</div>
-          <div className="rounded-full bg-muted px-3 py-1 font-data text-[14px] font-medium tabular-nums text-foreground">
-            <LineBar className="h-3.5 w-9" />
-          </div>
-        </div>
+      <div className={ACTION_INSET_CLASS}>
+        <div className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">{t(label)}</div>
         <div className="relative px-2 mt-6">
           <div className="pointer-events-none absolute inset-x-2 top-1/2 z-0 h-1.5 -translate-y-1/2 rounded-full bg-border/70" />
           <div className="relative z-20 h-7 w-full" />

@@ -13,6 +13,7 @@ import {
   type WalletStepStatus,
 } from "@/app/lib/routers/wallet-steps"
 import { cn } from "@/lib/utils"
+import { ACTION_INSET_CLASS } from "@/app/components/action-page/action-surface-tokens"
 
 type Translate = (key: string) => string
 
@@ -93,7 +94,7 @@ export function ActionWalletSteps({
   return (
     // Plain lines under a thin divider, as the summary above them (A12): no filled box on the review.
     <div className="border-t border-border/70 pt-1" data-testid="action-wallet-steps">
-      <div className="px-4 pb-1 pt-3.5 text-[14px] text-muted-foreground">{t("Wallet steps")}</div>
+      <div className={cn(ACTION_INSET_CLASS, "pb-1 pt-3.5 text-[14px] text-muted-foreground")}>{t("Wallet steps")}</div>
       <ol className="pb-2">
         {steps.map((step, index) => {
           const { prefix, text } = walletStepLabel(step, actionLabel, t)
@@ -104,7 +105,8 @@ export function ActionWalletSteps({
               data-testid="action-wallet-step"
               data-status={status ?? "planned"}
               className={cn(
-                "flex items-center gap-2.5 px-4 py-2 text-[14px]",
+                "flex items-center gap-2.5 py-2 text-[14px]",
+                ACTION_INSET_CLASS,
                 status === "done" ? "text-muted-foreground" : "text-foreground",
                 status === "waiting" && "font-medium",
               )}

@@ -205,7 +205,7 @@ describe("Remove collateral", () => {
     render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
     await act(async () => undefined)
 
-    expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("0%")
+    expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("0%")
   })
 })
 

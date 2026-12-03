@@ -4,6 +4,7 @@ import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "
 import { ChevronDown, Heart } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import {
+  ACTION_INSET_CLASS,
   ACTION_FIELD_RADIUS_CLASS,
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
@@ -264,7 +265,7 @@ export function ActionSummary({
 
   return (
     // The rows line up with the input card's text (its padding at each density).
-    <div className={cn("space-y-2 px-4 group-data-[density=default]/action:px-5", className)} data-testid="action-summary">
+    <div className={cn("space-y-2", ACTION_INSET_CLASS, className)} data-testid="action-summary">
       {hfRow ? (
         <div className="pb-1 pt-1" data-testid="action-health-factor-card">
           <ActionHealthFactorBar value={hfValue} label={hfRow.label} />
@@ -335,7 +336,7 @@ export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
   if (!closedLine && rows.length === 0) return null
 
   return (
-    <div className="px-4 group-data-[density=default]/action:px-5" data-testid="swap-quote-summary">
+    <div className={ACTION_INSET_CLASS} data-testid="swap-quote-summary">
       <button
         type="button"
         className="flex w-full items-center justify-between gap-3 py-1.5 text-start text-[13px] leading-5 text-foreground transition-colors hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -364,7 +364,7 @@ describe("detail shell sidebar", () => {
     )
   })
 
-  it("draws the leverage ruler's label row, track and scale", () => {
+  it("draws the leverage ruler's label, track and scale on the same card inset", () => {
     const ruler = render(
       <ActionLeverageRuler value="2" onChange={() => {}} min={1} max={5} step={0.1} label="Leverage" />,
     ).getByTestId("action-leverage-ruler")
@@ -372,9 +372,9 @@ describe("detail shell sidebar", () => {
     const parts = (root: Element) => {
       const [head, track, scale] = Array.from(root.children)
       return {
+        // The inset that lines the label up with the cards above (L9); the label has no value pill since L9.
+        root: root.className,
         head: head!.className,
-        label: head!.children[0]!.className,
-        pill: head!.children[1]!.className,
         track: track!.className,
         trackBar: track!.firstElementChild!.className,
         scale: scale!.className,
