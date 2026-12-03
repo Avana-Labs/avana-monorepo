@@ -68,6 +68,9 @@ export default defineSchema({
     external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address, standIn: v.boolean() }))),
     /** The manifest's `routers` (step 13): every app action is one call to one of them, with Permit2 for its pulls. */
     routers: v.optional(v.object({ borrowRouter: address, actionRouter: address, permit2: address })),
+    // The manifest's price feeds with their heartbeats (markets[].feeds, debtReserves[].feeds): a price older than its
+    // feed's heartbeat is stale. Absent before a manifest that lists them.
+    feeds: v.optional(v.array(v.object({ feed: address, heartbeatSeconds: v.number() }))),
     /** The manifest's Aave governance executor (`roles.aaveGovernanceExecutor`): checked as the price-source role holder (oracle.ts). */
     aaveGovernanceExecutor: v.optional(address),
   }).index("by_chain", ["chainId"]),

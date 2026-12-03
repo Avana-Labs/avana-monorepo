@@ -47,12 +47,31 @@ const deploymentArgs = {
   external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address: addr, standIn: v.boolean() }))),
   // The manifest's routers (contracts/design/routers.md); absent before step 13 has run.
   routers: v.optional(v.object({ borrowRouter: addr, actionRouter: addr, permit2: addr })),
+  // The manifest's price feeds and their heartbeats, for the app's stale-price check.
+  feeds: v.optional(v.array(v.object({ feed: addr, heartbeatSeconds: v.number() }))),
   // The manifest's `roles.aaveGovernanceExecutor`: the Aave governance executor, checked as the holder of the price-source role (oracle.ts).
   aaveGovernanceExecutor: v.optional(addr),
   // The replaced core's addresses, which older callers (the web app's local seed) still pass; accepted and not stored.
   marketRegistry: v.optional(addr),
   timelock: v.optional(addr),
 };
+
+/**
+ * Every price feed the manifest lists with its heartbeat (markets[].feeds, debtReserves[].feeds), once per feed: a feed
+ * listed twice keeps the shorter heartbeat, so a price is never called fresh longer than its feed promises.
+ */
+export function feedsOfManifest(m: Json): { feed: string; heartbeatSeconds: number }[] {
+  const out = new Map<string, number>();
+  for (const owner of [...(m.markets ?? []), ...(m.debtReserves ?? [])] as Json[]) {
+    for (const f of (owner.feeds ?? []) as Json[]) {
+      const feed = lower(String(f.feed));
+      const heartbeat = Number(f.heartbeatSeconds);
+      if (!Number.isFinite(heartbeat) || heartbeat <= 0) continue;
+      out.set(feed, Math.min(heartbeat, out.get(feed) ?? heartbeat));
+    }
+  }
+  return [...out].map(([feed, heartbeatSeconds]) => ({ feed, heartbeatSeconds }));
+}
 
 type DeploymentArgs = {
   chainId: number;
@@ -70,6 +89,7 @@ type DeploymentArgs = {
   spokeOracles?: { spoke: string; oracle: string }[];
   external?: { group: string; name: string; address: string; standIn: boolean }[];
   routers?: { borrowRouter: string; actionRouter: string; permit2: string };
+  feeds?: { feed: string; heartbeatSeconds: number }[];
   aaveGovernanceExecutor?: string;
 };
 
@@ -101,6 +121,7 @@ async function write(ctx: MutationCtx, a: DeploymentArgs) {
     ...(a.spokeOracles ? { spokeOracles: a.spokeOracles.map((x) => ({ spoke: lower(x.spoke), oracle: lower(x.oracle) })) } : {}),
     ...(a.external ? { external: a.external.map((x) => ({ group: x.group, name: x.name, address: lower(x.address), standIn: x.standIn })) } : {}),
     ...(a.routers ? { routers: { borrowRouter: lower(a.routers.borrowRouter), actionRouter: lower(a.routers.actionRouter), permit2: lower(a.routers.permit2) } } : {}),
+    ...(a.feeds?.length ? { feeds: a.feeds.map((f) => ({ feed: lower(f.feed), heartbeatSeconds: f.heartbeatSeconds })) } : {}),
     ...(a.aaveGovernanceExecutor ? { aaveGovernanceExecutor: lower(a.aaveGovernanceExecutor) } : {}),
   };
   const existing = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", a.chainId)).unique();
@@ -152,6 +173,7 @@ export function deploymentOfManifest(m: Json, settings: { explorerUrl: string; n
     nativeUsdFeed: settings.nativeUsdFeed,
     release: m.release,
     ...(settings.spokeOracles ? { spokeOracles: settings.spokeOracles } : {}),
+    ...(feedsOfManifest(m).length ? { feeds: feedsOfManifest(m) } : {}),
     external: m.external.map((e: Json) => ({ group: e.group, name: e.name, address: e.address, standIn: e.standIn })),
     ...(m.routers ? { routers: { borrowRouter: m.routers.borrowRouter.address, actionRouter: m.routers.actionRouter.address, permit2: m.routers.permit2 } } : {}),
     ...(m.roles?.aaveGovernanceExecutor ? { aaveGovernanceExecutor: m.roles.aaveGovernanceExecutor } : {}),

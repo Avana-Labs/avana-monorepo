@@ -268,6 +268,8 @@ export interface OracleSourceView {
   readonly priceUsd: number | null;
   /** The source's latest round time, ms; null for a fixed source or before the first read. */
   readonly updatedAt: number | null;
+  /** The feed's heartbeat from the release manifest, seconds; null when the manifest does not list the feed. */
+  readonly heartbeatSeconds: number | null;
 }
 
 export interface AssetOracleConfig extends OracleSourceView {
@@ -288,6 +290,8 @@ export interface LpOracleConfig {
   readonly method: typeof LP_METHOD;
   /** The older of the two sources' latest round times, ms. */
   readonly updatedAt: number | null;
+  /** The shortest heartbeat of the LP's leg feeds (release manifest), seconds; null when none is listed. */
+  readonly heartbeatSeconds: number | null;
   readonly governedBy: GovernedBy | null;
 }
 
@@ -298,14 +302,28 @@ const priceOf = (r: Doc<"oracleRounds"> | null | undefined): number | null => (r
 const ms = (sec: number | null | undefined) => (sec === null || sec === undefined ? null : sec * 1000);
 const roundOf = (ctx: QueryCtx, chainId: number, address: string) => ctx.db.query("oracleRounds").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("address", address)).unique();
 
-function sourceView(address: string, r: Doc<"oracleRounds"> | null): OracleSourceView {
-  return { priceSource: address, provider: r?.provider ?? null, description: r?.description ?? null, priceUsd: priceOf(r), updatedAt: ms(r?.roundUpdatedAt) };
+/** The manifest's heartbeat of each price feed on the chain, seconds, by lower-case address. */
+async function heartbeatsOf(ctx: QueryCtx, chainId: number): Promise<Map<string, number>> {
+  const d = await ctx.db.query("deployments").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+  return new Map((d?.feeds ?? []).map((f) => [f.feed.toLowerCase(), f.heartbeatSeconds]));
+}
+
+function sourceView(address: string, r: Doc<"oracleRounds"> | null, heartbeats: Map<string, number>): OracleSourceView {
+  return {
+    priceSource: address,
+    provider: r?.provider ?? null,
+    description: r?.description ?? null,
+    priceUsd: priceOf(r),
+    updatedAt: ms(r?.roundUpdatedAt),
+    heartbeatSeconds: heartbeats.get(address.toLowerCase()) ?? null,
+  };
 }
 
 async function assetConfig(ctx: QueryCtx, chainId: number, spoke: string, reserveId: string): Promise<AssetOracleConfig | null> {
   const src = await ctx.db.query("oracleSources").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", spoke).eq("reserveId", reserveId)).unique();
   if (!src) return null;
-  return { kind: "asset", aaveOracle: src.aaveOracle, ...sourceView(src.source, await roundOf(ctx, chainId, src.source)), governedBy: src.governedBy };
+  const view = sourceView(src.source, await roundOf(ctx, chainId, src.source), await heartbeatsOf(ctx, chainId));
+  return { kind: "asset", aaveOracle: src.aaveOracle, ...view, governedBy: src.governedBy };
 }
 
 async function scopeRow(ctx: QueryCtx, chainId: number, scope: OracleScope, slug: string) {
@@ -315,6 +333,11 @@ async function scopeRow(ctx: QueryCtx, chainId: number, scope: OracleScope, slug
   return { scope, row: own(await ctx.db.query("markets").withIndex("by_slug", (q) => q.eq("slug", slug)).collect()) } as const;
 }
 
+const minHeartbeat = (values: readonly (number | null)[]) => {
+  const known = values.filter((v): v is number => v != null);
+  return known.length ? Math.min(...known) : null;
+};
+
 export async function oracleConfig(ctx: QueryCtx, a: { chainId: number; scope: OracleScope; slug: string }): Promise<OracleConfig | null> {
   const hit = await scopeRow(ctx, a.chainId, a.scope, a.slug);
   if (!hit.row) return null;
@@ -323,10 +346,11 @@ export async function oracleConfig(ctx: QueryCtx, a: { chainId: number; scope: O
   const m = hit.row as Doc<"markets">;
   const round = await roundOf(ctx, a.chainId, m.lpOracle);
   if (!round) return null;
+  const heartbeats = await heartbeatsOf(ctx, a.chainId);
   const tokens = [];
   for (const leg of round.legs ?? []) {
     const symbol = (await ctx.db.query("marketContent").withIndex("by_key", (q) => q.eq("scope", "token").eq("chainId", a.chainId).eq("key", leg.token)).unique())?.symbol ?? null;
-    tokens.push({ token: leg.token, symbol, reserveId: leg.reserveId, ...sourceView(leg.source, await roundOf(ctx, a.chainId, leg.source)) });
+    tokens.push({ token: leg.token, symbol, reserveId: leg.reserveId, ...sourceView(leg.source, await roundOf(ctx, a.chainId, leg.source), heartbeats) });
   }
   return {
     kind: "lp",
@@ -337,6 +361,8 @@ export async function oracleConfig(ctx: QueryCtx, a: { chainId: number; scope: O
     tokens,
     method: LP_METHOD,
     updatedAt: ms(round.roundUpdatedAt),
+    // The LP price is as fresh as its stalest leg: the shortest of the legs' heartbeats.
+    heartbeatSeconds: minHeartbeat(tokens.map((t) => t.heartbeatSeconds)),
     governedBy: round.governedBy ?? null,
   };
 }
