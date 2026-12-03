@@ -2,6 +2,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
+import { fetchSandboxLoopMarketDetail } from "@/app/lib/sandbox-mode/loop-detail-server"
+import { resolveActionCloseHref } from "@sandbox/app/lib/action-system/contracts"
+import { MULTIPLY_MARKET_ROWS } from "@sandbox/app/lib/multiply-sim"
+import { MULTIPLY_MARKET_CATALOG } from "@sandbox/app/lib/multiply-system/catalog"
+import { buildMultiplyTrendingSnapshots, catalogMarketToRow } from "@sandbox/app/lib/multiply-system/read-model"
+import { REWARD_TASK_DEEP_LINKS } from "@sandbox/app/lib/rewards-engine/catalog"
 
 /**
  * The old routes are gone: /multiply (Loop lives at /loop), /borrow/asset (asset pages are /borrow/assets/<id>) and
@@ -52,5 +58,25 @@ describe("old routes", () => {
 
   it("are linked from no Sandbox code", () => {
     expect(linksIn("sandbox", OLD_BORROW_LINK)).toEqual([])
+    expect(linksIn("sandbox", OLD_MULTIPLY_LINK)).toEqual([])
   })
+
+  it("leave every Sandbox Loop link on a real Loop page", async () => {
+    const links = [
+      ...MULTIPLY_MARKET_ROWS.map((row) => row.href),
+      ...MULTIPLY_MARKET_CATALOG.map((market) => catalogMarketToRow(market).href),
+      ...buildMultiplyTrendingSnapshots([...MULTIPLY_MARKET_CATALOG]).map((snapshot) => snapshot.href),
+      REWARD_TASK_DEEP_LINKS["first-multiply"]!,
+      REWARD_TASK_DEEP_LINKS["first-deleverage"]!,
+      resolveActionCloseHref("multiply"),
+    ]
+    expect(links.length).toBeGreaterThan(MULTIPLY_MARKET_CATALOG.length)
+    for (const href of new Set(links)) {
+      if (href === "/loop") continue
+      expect(href, href).toMatch(/^\/loop\/markets\/[^/]+$/)
+      // The Loop detail route's own Sandbox lookup (app/loop/markets/[marketId] in Sandbox) finds the market.
+      const detail = await fetchSandboxLoopMarketDetail(href.slice("/loop/markets/".length))
+      expect(detail?.id, href).toBe(href.slice("/loop/markets/".length))
+    }
+  }, 60_000)
 })

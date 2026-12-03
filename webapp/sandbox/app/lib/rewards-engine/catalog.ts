@@ -239,9 +239,9 @@ export function buildDefaultRewardsCatalog(now = Date.now()): RewardTask[] {
 export const REWARD_TASK_DEEP_LINKS: Record<string, string> = {
   "first-lend-deposit": "/lend",
   "first-borrow": "/borrow",
-  "first-multiply": "/multiply",
+  "first-multiply": "/loop",
   "first-repay": "/borrow",
-  "first-deleverage": "/multiply",
+  "first-deleverage": "/loop",
   "supply-5k-lend": "/lend",
 }
 

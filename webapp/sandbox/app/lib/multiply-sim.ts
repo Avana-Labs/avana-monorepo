@@ -3,6 +3,7 @@ import { getLocalAssetIcon } from "@sandbox/app/lib/local-asset-icons"
 import { calculateMaxLeverageApy } from "@sandbox/app/lib/multiply-engine/formulas"
 import { MULTIPLY_ACTION_MAX_LEVERAGE } from "@sandbox/app/lib/multiply-system/leverage-limits"
 import { formatPercent } from "@sandbox/app/lib/format"
+import { sandboxLoopMarketHref } from "@sandbox/app/lib/multiply-system/loop-links"
 
 export const MULTIPLY_TOKEN_LOGOS = {
   ETH: getLocalAssetIcon("ETH"),
@@ -215,7 +216,7 @@ export function buildMultiplyMarketRow(
   const id = `${collateral}-${borrowable}`
 
   return {
-    href: `/multiply/markets/${id}`,
+    href: sandboxLoopMarketHref(id, borrowable),
     protocol: collateral,
     protocolLogo: MULTIPLY_TOKEN_LOGOS[collateral],
     asset: borrowable,

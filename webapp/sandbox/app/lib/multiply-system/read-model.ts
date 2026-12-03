@@ -9,6 +9,7 @@ import { MULTIPLY_TOKEN_LOGOS } from "@sandbox/app/lib/multiply-sim"
 import { resolveMultiplyTokenLogo } from "@sandbox/lib/multiply-token-logo"
 import type { MultiplyMarketRow } from "@sandbox/app/lib/multiply-sim"
 import { MULTIPLY_MARKET_CATALOG } from "./catalog"
+import { sandboxLoopMarketHref } from "./loop-links"
 import { resolveMultiplyCollateralPriceUsd } from "./collateral-limits"
 import { formatMultiplyActivityMarketLabel, formatMultiplyLoopPairLabel } from "./market-labels"
 import type { MultiplyTransactionHistoryItem, MultiplyTransactionResult, MultiplyWalletReadSnapshot } from "./contracts"
@@ -55,7 +56,7 @@ export function buildMultiplyTrendingSnapshots(markets: MultiplyMarketRecord[]):
         snapshot: {
           marketId: market.id,
           label: `${collateralSymbol}-${borrowSymbol}`,
-          href: `/multiply/markets/${market.id}`,
+          href: sandboxLoopMarketHref(market.id, borrowSymbol),
           maxLeverageLabel: formatFactor(maxMultiplier),
           apyPct: maxLeverageApy * 100,
           apyLabel: formatPercent(maxLeverageApy * 100),
@@ -80,7 +81,7 @@ export function catalogMarketToRow(market: MultiplyMarketRecord): MultiplyMarket
   const collateralLogo = resolveMultiplyTokenLogo(collateralSymbol)
   const maxLeverage = resolveMultiplyMarketDisplayMaxLeverage(market.risk.publicMaxMultiplier)
   return {
-    href: `/multiply/markets/${market.id}`,
+    href: sandboxLoopMarketHref(market.id, borrowSymbol),
     protocol: collateralSymbol,
     protocolName: market.collateralAsset.name,
     protocolLogo: collateralLogo,
