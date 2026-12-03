@@ -10,7 +10,11 @@
 
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createPublicClient, http } from "viem";
+import { readFileSync } from "node:fs";
+import { type PublicClient, createPublicClient, createWalletClient, http } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { decryptKeystore } from "@avana/services-common/keystore";
+import { FeedMirror, type MirrorConfig, OCR2_ABI } from "./feedMirror.ts";
 import { AccountSet, CowInventory, LiquidationBot, loadSigner, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
 import { HealthBook, healthPoster, recordingChain } from "./healthSink.ts";
@@ -97,6 +101,9 @@ async function main(): Promise<void> {
   }
 
   const client = createPublicClient({ transport: http(settings.rpcUrl) });
+  const mirror = config.feedMirror ? await feedMirrorOf(config.feedMirror, client as PublicClient, settings.rpcUrl) : null;
+  const mainnetUrl = config.feedMirror?.sourceRpcUrl ?? "";
+  const redactMainnet = (m: string) => (mainnetUrl.length >= 8 ? m.split(mainnetUrl).join("<RPC_MAINNET>") : m);
   log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, health: config.health !== null, cow: settings.cow?.apiUrl ?? null, supplySync: config.supplySync });
   for (;;) {
     try {
@@ -106,6 +113,8 @@ async function main(): Promise<void> {
       counters.lastBlock = block.number;
       // Not awaited: a slow or failing report never holds up the next pass.
       if (health && healthBook) void health.post(settings.chainId, block.number, healthBook.take());
+      // Not awaited either: the feed mirror runs at most once a minute and logs its own failures.
+      if (mirror) void mirror.step().catch((e) => log("feed mirror failed", { message: redactMainnet(e instanceof Error ? e.message : String(e)) }));
       for (const o of report.outcomes) {
         if ((o as { hash?: string }).hash) counters.liquidations++;
         if (o.decision.kind === "error") counters.failures++;
@@ -120,6 +129,33 @@ async function main(): Promise<void> {
     }
     await sleep(settings.pollMs);
   }
+}
+
+/**
+ * The feed mirror: the four oracles decrypted from their keystores (in memory only), reports sent by oracle 0 with a
+ * real transaction's gas (the aggregator books its reimbursement from `uint32(gasleft())`) and awaited until mined.
+ */
+async function feedMirrorOf(c: MirrorConfig, chain: PublicClient, rpcUrl: string): Promise<FeedMirror> {
+  const password = readFileSync(c.ocrPasswordFile, "utf8").replace(/\r?\n$/, "");
+  const accounts = await Promise.all(c.ocrKeystores.map(async (f) => privateKeyToAccount(await decryptKeystore(readFileSync(f, "utf8"), password))));
+  const wallet = createWalletClient({ account: accounts[0]!, transport: http(rpcUrl) });
+  const source = createPublicClient({ transport: http(c.sourceRpcUrl) }) as PublicClient;
+  log("feed mirror", { feeds: c.feeds.length, transmitter: accounts[0]!.address, deviationBps: c.deviationBps, heartbeatSeconds: c.heartbeatSeconds });
+  // RPC_MAINNET is the operator's endpoint (an API key in its path): never in a log line.
+  const redact = (m: string) => (c.sourceRpcUrl.length >= 8 ? m.split(c.sourceRpcUrl).join("<RPC_MAINNET>") : m);
+  return new FeedMirror(c, {
+    redact,
+    chain,
+    source,
+    signers: accounts.map((a) => (hash: `0x${string}`) => a.sign({ hash })),
+    send: async (aggregator, args) => {
+      const hash = await wallet.writeContract({ chain: null, address: aggregator, abi: OCR2_ABI, functionName: "transmit", args, gas: 1_000_000n });
+      const r = await chain.waitForTransactionReceipt({ hash });
+      if (r.status !== "success") throw new Error(`transmit ${hash} reverted`);
+      return hash;
+    },
+    log,
+  });
 }
 
 main().catch((e) => {
