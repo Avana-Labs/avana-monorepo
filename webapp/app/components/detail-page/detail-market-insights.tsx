@@ -105,9 +105,13 @@ function OracleSection({
     // unit of liquidity from the two token prices (2·√(p0·p1)).
     const pairPrice = lp && pairSymbol ? priceFor(pairSymbol) : null
     const lpPrice = price != null && price > 0 && pairPrice != null && pairPrice > 0 ? 2 * Math.sqrt(price * pairPrice) : null
+    // The side of the market the feeds price, for the table's group row.
+    const role: OracleConfiguration["role"] = lp
+      ? { kind: "collateral", asset: pairSymbol ? `${symbol} / ${pairSymbol} LP` : symbol }
+      : { kind: scope === "lend" ? "supply" : "loan", asset: symbol }
     if (sandbox) {
       if (!(price != null && price > 0)) return null
-      return sandboxOracleConfiguration({
+      const sandboxOracle = sandboxOracleConfiguration({
         slug: `${scope}:${slug}`,
         symbol,
         pairSymbol,
@@ -116,9 +120,11 @@ function OracleSection({
         lp,
         nowSeconds: nowSeconds(),
         chain,
+        feedPrices: [price, pairPrice ?? null],
       })
+      return { ...sandboxOracle, role }
     }
-    return chainOracleConfiguration({ config, lp, symbol, pairSymbol, price, lpPrice, rows, explorerBase })
+    return { ...chainOracleConfiguration({ config, lp, symbol, pairSymbol, price, lpPrice, rows, explorerBase }), role }
   }, [chain, config, explorerBase, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
   if (!oracle) return null
   // The feed's round time is a block time: its age runs on the chain's clock.

@@ -31,6 +31,9 @@ function chainFeed(source: OracleSourceView, token: string, explorerBase: string
   return {
     pair: feedPair(source.description) ?? `${token} / USD`,
     provider: source.provider ?? (source.updatedAt == null ? "Fixed price" : "Price feed"),
+    // A fixed source answers no rounds (the sampler stores no round time for it).
+    source: source.provider === "Fixed price" || (source.provider == null && source.updatedAt == null) ? "fixed" : "feed",
+    priceUsd: source.priceUsd,
     token,
     address: source.priceSource,
     href: explorerAddressUrl(explorerBase, source.priceSource),

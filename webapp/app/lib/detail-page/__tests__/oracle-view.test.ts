@@ -54,6 +54,8 @@ describe("chainOracleConfiguration", () => {
       {
         pair: "WETH / USD",
         provider: "Chainlink",
+        source: "feed",
+        priceUsd: 3_000,
         token: "WETH",
         address: WETH_FEED,
         href: `${SEPOLIA}/address/${WETH_FEED}`,
@@ -65,6 +67,8 @@ describe("chainOracleConfiguration", () => {
       {
         pair: "USDC / USD",
         provider: "Chainlink",
+        source: "feed",
+        priceUsd: 1,
         token: "USDC",
         address: USDC_FEED,
         href: `${SEPOLIA}/address/${USDC_FEED}`,

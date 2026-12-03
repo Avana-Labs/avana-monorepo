@@ -2381,6 +2381,21 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "보유한 {pair} LP로",
   "Lowest borrow rate": "최저 차입 금리",
+  "Feed": "피드",
+  "Heartbeat / Deviation": "하트비트 / 편차",
+  "Latest price": "최신 가격",
+  "Collateral · {asset}": "담보 · {asset}",
+  "Loan · {asset}": "대출 · {asset}",
+  "Supply · {asset}": "공급 · {asset}",
+  "Fixed price": "고정 가격",
+  "Fixed 1:1": "고정 1:1",
+  "Market price": "시장 가격",
+  "Not on chain": "온체인 아님",
+  "Not read yet": "아직 읽지 않음",
+  "Last updated {age} · Reported by {provider}": "{age} 업데이트 · {provider} 보고",
+  "Reported by {provider}": "{provider} 보고",
+  "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Avana의 LP 오라클은 풀 자체 가격이 아니라 아래 두 토큰 가격으로 LP 토큰 1개를 공정 가격으로 평가하고, 마켓의 밴드 안에 유지합니다.",
+  "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Aave V4 오라클은 Aave 거버넌스가 정한 아래 소스에서 이 자산의 가격을 읽습니다.",
 }
 
 export default dict

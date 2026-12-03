@@ -2418,6 +2418,21 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "{pair} LP'nizle",
   "Lowest borrow rate": "En düşük borç faizi",
+  "Feed": "Besleme",
+  "Heartbeat / Deviation": "Heartbeat / Sapma",
+  "Latest price": "Son fiyat",
+  "Collateral · {asset}": "Teminat · {asset}",
+  "Loan · {asset}": "Borç · {asset}",
+  "Supply · {asset}": "Yatırma · {asset}",
+  "Fixed price": "Sabit fiyat",
+  "Fixed 1:1": "Sabit 1:1",
+  "Market price": "Piyasa fiyatı",
+  "Not on chain": "Zincirde değil",
+  "Not read yet": "Henüz okunmadı",
+  "Last updated {age} · Reported by {provider}": "{age} güncellendi · Bildiren: {provider}",
+  "Reported by {provider}": "Bildiren: {provider}",
+  "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Avana'nın LP oracle'ı bir LP tokenini havuzun kendi fiyatıyla değil, aşağıdaki iki token fiyatından adil bir fiyatla değerler ve piyasanın bandı içinde tutar.",
+  "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Aave V4 oracle'ı bu varlığın fiyatını Aave yönetişiminin belirlediği aşağıdaki kaynaktan okur.",
 }
 
 export default dict

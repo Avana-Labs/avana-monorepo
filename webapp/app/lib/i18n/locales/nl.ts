@@ -2425,6 +2425,21 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · {apy} rendement",
   "With your {pair} LP": "Met je {pair}-LP",
   "Lowest borrow rate": "Laagste leenrente",
+  "Feed": "Feedbron",
+  "Heartbeat / Deviation": "Heartbeat / Afwijking",
+  "Latest price": "Laatste prijs",
+  "Collateral · {asset}": "Onderpand · {asset}",
+  "Loan · {asset}": "Lening · {asset}",
+  "Supply · {asset}": "Inleg · {asset}",
+  "Fixed price": "Vaste prijs",
+  "Fixed 1:1": "Vast 1:1",
+  "Market price": "Marktprijs",
+  "Not on chain": "Niet on-chain",
+  "Not read yet": "Nog niet gelezen",
+  "Last updated {age} · Reported by {provider}": "Bijgewerkt {age} · Gemeld door {provider}",
+  "Reported by {provider}": "Gemeld door {provider}",
+  "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Avana's LP-oracle waardeert één LP-token tegen een eerlijke prijs uit de twee tokenprijzen hieronder, niet de eigen prijs van de pool, en houdt die binnen de band van de markt.",
+  "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Het oracle van Aave V4 leest de prijs van dit asset uit de bron hieronder, die Aave-governance instelt.",
 }
 
 export default dict

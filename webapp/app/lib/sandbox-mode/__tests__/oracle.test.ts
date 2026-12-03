@@ -52,15 +52,19 @@ describe("sandboxOracleConfiguration", () => {
       unitLabel: "crvUSD / USDC LP",
       lp: true,
       chain: "Ethereum",
+      feedPrices: [0.999, 1],
     })
     expect(oracle.symbol).toBe("crvUSD / USDC LP")
     // The Sandbox's contract rows are synthetic: no oracle contract is named.
     expect(oracle.oracleContract).toBeNull()
     const [crvusd, usdc] = oracle.feeds
-    expect(crvusd).toEqual({ pair: "crvUSD / USD", provider: "Chainlink", token: "crvUSD" })
+    // No crvUSD feed is recorded: the row names the Sandbox's own market price, never an invented feed.
+    expect(crvusd).toEqual({ pair: "crvUSD / USD", provider: "Avana Sandbox", token: "crvUSD", source: "sandbox", priceUsd: 0.999 })
     expect(usdc).toMatchObject({
       pair: "USDC / USD",
       provider: "Chainlink",
+      source: "feed",
+      priceUsd: 1,
       address: "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
       href: "https://etherscan.io/address/0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
       heartbeatSeconds: 86_400,
@@ -85,9 +89,15 @@ describe("sandboxOracleConfiguration", () => {
     )
   })
 
-  it("names no feed address where the repo records none: GHO's fixed price, a Solana market", () => {
-    expect(mainnetFeedFor("GHO", "Ethereum")).toEqual({ pair: "GHO / USD", provider: "Fixed $1 price", token: "GHO" })
-    expect(mainnetFeedFor("USDC", "Solana")).toEqual({ pair: "USDC / USD", provider: "Chainlink", token: "USDC" })
+  it("names the source for what it is where the repo records no feed: GHO's fixed price, a Solana market", () => {
+    expect(mainnetFeedFor("GHO", "Ethereum")).toEqual({ pair: "GHO / USD", provider: "Aave", token: "GHO", source: "fixed", priceUsd: 1 })
+    expect(mainnetFeedFor("USDC", "Solana", 1)).toEqual({
+      pair: "USDC / USD",
+      provider: "Avana Sandbox",
+      token: "USDC",
+      source: "sandbox",
+      priceUsd: 1,
+    })
     const asset = sandboxOracleConfiguration({ ...base, slug: "asset:x", symbol: "DAI" })
     expect(asset.feeds).toHaveLength(1)
     expect(asset.feeds[0]?.href).toBe("https://etherscan.io/address/0xAed0c38402a5d19df6E4c03F4E2DceD6e29c1ee9")

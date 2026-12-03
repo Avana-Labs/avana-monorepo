@@ -2386,6 +2386,21 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · عائد سنوي {apy}",
   "With your {pair} LP": "بـ LP {pair} الخاص بك",
   "Lowest borrow rate": "أدنى معدل اقتراض",
+  "Feed": "التغذية",
+  "Heartbeat / Deviation": "النبضة / الانحراف",
+  "Latest price": "آخر سعر",
+  "Collateral · {asset}": "ضمان · {asset}",
+  "Loan · {asset}": "قرض · {asset}",
+  "Supply · {asset}": "إيداع · {asset}",
+  "Fixed price": "سعر ثابت",
+  "Fixed 1:1": "ثابت 1:1",
+  "Market price": "سعر السوق",
+  "Not on chain": "ليس على السلسلة",
+  "Not read yet": "لم يُقرأ بعد",
+  "Last updated {age} · Reported by {provider}": "آخر تحديث {age} · أبلغ عنه {provider}",
+  "Reported by {provider}": "أبلغ عنه {provider}",
+  "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "يقيّم أوراكل LP من Avana رمز LP واحدًا بسعر عادل من سعري الرمزين أدناه، لا بسعر المجمع نفسه، ويبقيه ضمن نطاق السوق.",
+  "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "يقرأ أوراكل Aave V4 سعر هذا الأصل من المصدر أدناه، الذي تحدده حوكمة Aave.",
 }
 
 export default dict

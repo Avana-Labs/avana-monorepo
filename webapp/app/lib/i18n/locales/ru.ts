@@ -2425,6 +2425,21 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "С вашим LP {pair}",
   "Lowest borrow rate": "Самая низкая ставка займа",
+  "Feed": "Фид",
+  "Heartbeat / Deviation": "Heartbeat / Отклонение",
+  "Latest price": "Последняя цена",
+  "Collateral · {asset}": "Залог · {asset}",
+  "Loan · {asset}": "Заём · {asset}",
+  "Supply · {asset}": "Депозит · {asset}",
+  "Fixed price": "Фиксированная цена",
+  "Fixed 1:1": "Фиксировано 1:1",
+  "Market price": "Рыночная цена",
+  "Not on chain": "Не в сети",
+  "Not read yet": "Ещё не прочитано",
+  "Last updated {age} · Reported by {provider}": "Обновлено {age} · Источник: {provider}",
+  "Reported by {provider}": "Источник: {provider}",
+  "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "LP-оракул Avana оценивает один LP-токен по справедливой цене из двух цен токенов ниже, а не по цене самого пула, и держит её в пределах диапазона рынка.",
+  "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Оракул Aave V4 берёт цену этого актива из источника ниже, который задаёт управление Aave.",
 }
 
 export default dict

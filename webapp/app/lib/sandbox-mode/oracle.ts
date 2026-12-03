@@ -114,7 +114,7 @@ function mainnetOf(chain: string | null | undefined): { key: "ethereum" | "base"
 /** The feed Aave's oracle reads for a token (GHO is priced at a fixed $1): its pair and provider only. */
 export function feedFor(symbol: string): OracleFeed {
   return symbol.toUpperCase() === "GHO"
-    ? { pair: "GHO / USD", provider: "Fixed $1 price", token: symbol }
+    ? { pair: "GHO / USD", provider: "Fixed $1 price", token: symbol, source: "fixed" }
     : { pair: `${symbol} / USD`, provider: "Chainlink", token: symbol }
 }
 
@@ -122,13 +122,15 @@ export function feedFor(symbol: string): OracleFeed {
  * The feed a Sandbox market's token mirrors on its mainnet: the recorded Chainlink feed with its explorer link, or the
  * pair alone when the repo records none for the token on that chain.
  */
-export function mainnetFeedFor(symbol: string, chain?: string | null): OracleFeed {
-  const plain = feedFor(symbol)
+export function mainnetFeedFor(symbol: string, chain?: string | null, priceUsd: number | null = null): OracleFeed {
   const upper = symbol.toUpperCase()
-  if (upper === "GHO") return plain
+  // GHO: Aave's fixed GHO price source (contracts/script/deploy/local/FixedPriceSource.sol is its test-network stand-in).
+  if (upper === "GHO") return { pair: "GHO / USD", provider: "Aave", token: symbol, source: "fixed", priceUsd: 1 }
   const mainnet = mainnetOf(chain)
   const feed = mainnet ? MAINNET_FEEDS[mainnet.key][upper === "WETH" ? "ETH" : upper] : undefined
-  if (!mainnet || !feed) return plain
+  // No feed recorded for the token: the Sandbox prices it from its own market price, and says so.
+  if (!mainnet || !feed) return { pair: `${symbol} / USD`, provider: "Avana Sandbox", token: symbol, source: "sandbox", priceUsd }
+  const plain: OracleFeed = { pair: feed.pair, provider: "Chainlink", token: symbol, source: "feed", priceUsd }
   const explorer = chainExplorerBase(mainnet.chainId, undefined)
   return {
     ...plain,
@@ -151,6 +153,7 @@ export function sandboxOracleConfiguration({
   lp = false,
   nowSeconds,
   chain,
+  feedPrices = [null, null],
 }: {
   slug: string
   symbol: string
@@ -164,6 +167,8 @@ export function sandboxOracleConfiguration({
   nowSeconds: number
   /** The market's chain label ("Ethereum", "Base"): the mainnet whose feeds it mirrors. */
   chain?: string | null
+  /** The Sandbox prices of the feeds' tokens (symbol, then pairSymbol): each feed row's latest price. */
+  feedPrices?: readonly [number | null, number | null]
 }): OracleConfiguration {
   const seed = hash(`${slug}:${symbol}`)
   const next = sequence(seed)
@@ -181,7 +186,7 @@ export function sandboxOracleConfiguration({
     oracleContract: null,
     feeds:
       lp && pairSymbol
-        ? [mainnetFeedFor(symbol, chain), mainnetFeedFor(pairSymbol, chain)]
-        : [mainnetFeedFor(symbol, chain)],
+        ? [mainnetFeedFor(symbol, chain, feedPrices[0]), mainnetFeedFor(pairSymbol, chain, feedPrices[1])]
+        : [mainnetFeedFor(symbol, chain, feedPrices[0])],
   }
 }

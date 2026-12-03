@@ -2420,6 +2420,21 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "Dengan LP {pair} Anda",
   "Lowest borrow rate": "Bunga pinjaman terendah",
+  "Feed": "Sumber feed",
+  "Heartbeat / Deviation": "Heartbeat / Deviasi",
+  "Latest price": "Harga terbaru",
+  "Collateral · {asset}": "Jaminan · {asset}",
+  "Loan · {asset}": "Pinjaman · {asset}",
+  "Supply · {asset}": "Simpanan · {asset}",
+  "Fixed price": "Harga tetap",
+  "Fixed 1:1": "Tetap 1:1",
+  "Market price": "Harga pasar",
+  "Not on chain": "Tidak on-chain",
+  "Not read yet": "Belum dibaca",
+  "Last updated {age} · Reported by {provider}": "Diperbarui {age} · Dilaporkan oleh {provider}",
+  "Reported by {provider}": "Dilaporkan oleh {provider}",
+  "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Oracle LP Avana menilai satu token LP pada harga wajar dari dua harga token di bawah, bukan harga pool itu sendiri, dan menjaganya di dalam rentang pasar.",
+  "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Oracle Aave V4 membaca harga aset ini dari sumber di bawah, yang ditetapkan oleh tata kelola Aave.",
 }
 
 export default dict

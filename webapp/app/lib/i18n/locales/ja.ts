@@ -2445,6 +2445,21 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "保有中の {pair} LP で",
   "Lowest borrow rate": "最低借入金利",
+  "Feed": "フィード",
+  "Heartbeat / Deviation": "ハートビート / 乖離",
+  "Latest price": "最新価格",
+  "Collateral · {asset}": "担保 · {asset}",
+  "Loan · {asset}": "借入 · {asset}",
+  "Supply · {asset}": "供給 · {asset}",
+  "Fixed price": "固定価格",
+  "Fixed 1:1": "固定 1:1",
+  "Market price": "市場価格",
+  "Not on chain": "オンチェーン外",
+  "Not read yet": "未取得",
+  "Last updated {age} · Reported by {provider}": "{age}に更新 · {provider} が報告",
+  "Reported by {provider}": "{provider} が報告",
+  "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Avana の LP オラクルは、プール自体の価格ではなく下の 2 つのトークン価格から LP トークン 1 枚を公正価格で評価し、マーケットのバンド内に保ちます。",
+  "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Aave V4 のオラクルは、Aave ガバナンスが設定した下のソースからこの資産の価格を読み取ります。",
 }
 
 export default dict

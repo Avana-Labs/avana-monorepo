@@ -2430,6 +2430,21 @@ const dict: TranslationDictionary = {
   "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
   "With your {pair} LP": "使用你的 {pair} LP",
   "Lowest borrow rate": "最低借款利率",
+  "Feed": "喂价源",
+  "Heartbeat / Deviation": "心跳 / 偏差",
+  "Latest price": "最新价格",
+  "Collateral · {asset}": "抵押品 · {asset}",
+  "Loan · {asset}": "借款 · {asset}",
+  "Supply · {asset}": "存入 · {asset}",
+  "Fixed price": "固定价格",
+  "Fixed 1:1": "固定 1:1",
+  "Market price": "市场价格",
+  "Not on chain": "不在链上",
+  "Not read yet": "尚未读取",
+  "Last updated {age} · Reported by {provider}": "{age}更新 · 由 {provider} 报告",
+  "Reported by {provider}": "由 {provider} 报告",
+  "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Avana 的 LP 预言机根据下方两个代币价格以公允价格为一枚 LP 代币估值，而非资金池自身价格，并将其保持在市场区间内。",
+  "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Aave V4 预言机从下方由 Aave 治理设定的来源读取该资产价格。",
 }
 
 export default dict
