@@ -45,7 +45,7 @@ import {
 import { formatActionAmount, formatActionUsd } from "@/app/lib/action-system/formatters"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
 import { isSandboxPage, useNetworkMode } from "@/app/lib/network-mode/client"
-import { isTestNetwork, usePoolVenueHref } from "@/app/lib/borrow-system/lp-source"
+import { isTestNetwork, usePoolVenueHref, venuePoolsPageHref } from "@/app/lib/borrow-system/lp-source"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { actionErrorMessage, humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
@@ -548,20 +548,22 @@ export function BorrowActionPageClient({
     return options.length > 1 || (options.length === 1 && options[0]!.id !== marketId) ? options : undefined
   }, [kind, marketId, session.state.markets, supplyItems])
 
-  // The wallet holds no LP in the shown market: say so in the card ("Nothing to pledge", the same words as the
-  // button) instead of an empty amount that can never pledge.
-  const supplyEmptyHint = useMemo(() => {
-    if (!pinnedSupplyMarketId || !isAddress(walletId) || !session.positionsLoaded) return undefined
-    if (supplyItems.some((item) => item.id === marketId)) return undefined
-    if (!session.state.markets[marketId]) return undefined
-    return t(STATUS_LINES.nothingToPledge)
-  }, [marketId, pinnedSupplyMarketId, session.positionsLoaded, session.state.markets, supplyItems, t, walletId])
+  // The wallet holds no LP in the shown market: one status line says so and the main button gets LP (C20), instead of
+  // an empty amount that can never pledge.
+  const lpMissing = useMemo(() => {
+    if (!pinnedSupplyMarketId || !isAddress(walletId) || !session.positionsLoaded) return false
+    if (supplyItems.some((item) => item.id === marketId)) return false
+    return Boolean(session.state.markets[marketId])
+  }, [marketId, pinnedSupplyMarketId, session.positionsLoaded, session.state.markets, supplyItems, walletId])
 
-  // Where this pool's LP comes from when the wallet has none: the faucet on a test network, the pool's venue on
-  // mainnet. Sandbox's simulated wallet is never funded, so its card offers neither.
+  // Where this pool's LP comes from when the wallet has none: the faucet on a test network, the pool's page on its
+  // venue on mainnet. Sandbox shows the mainnet step; its simulated pools have no address, so the link opens the
+  // venue's own pools page (C20).
   const networkMode = useNetworkMode()
-  const lpSource = networkMode === "sandbox" ? null : isTestNetwork(networkMode) ? "faucet" : "venue"
-  const venueHref = usePoolVenueHref(marketId, lpSource === "venue" && Boolean(supplyEmptyHint))
+  const lpSource = networkMode === "sandbox" ? "venue-pools" : isTestNetwork(networkMode) ? "faucet" : "venue"
+  const poolHref = usePoolVenueHref(marketId, lpSource === "venue" && lpMissing)
+  const venueHref =
+    lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
 
   // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, floored to
   // cents so it never exceeds what the wallet holds).
@@ -1536,14 +1538,14 @@ export function BorrowActionPageClient({
             ...step("borrow", actionPagePath("borrow", "borrow", { ...(marketId ? { market: marketId } : {}), return: closeHref })),
           },
         }
-      : kind === "supply" && supplyEmptyHint
+      : kind === "supply" && lpMissing
         ? {
             status: t(STATUS_LINES.noLp),
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
               lpSource === "faucet"
                 ? testFundsStep(walletId, t("Get test funds"))
-                : lpSource === "venue" && venueHref
+                : venueHref
                   ? {
                       label: t("Add liquidity"),
                       onSelect: () => void window.open(venueHref, "_blank", "noopener,noreferrer"),
@@ -1756,7 +1758,7 @@ export function BorrowActionPageClient({
               ? "Price unavailable"
               : kind === "repay" && !debtPosition
               ? "Nothing to repay"
-              : kind === "supply" && supplyEmptyHint
+              : kind === "supply" && lpMissing
                 ? STATUS_LINES.nothingToPledge
                 : borrowWithoutCollateral
                   ? "No collateral"
@@ -1766,12 +1768,11 @@ export function BorrowActionPageClient({
           }
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
           nextStep={borrowNextStep}
+          // A Pledge card without LP has its status line, so no hint repeats it under the amount (C20).
           assetEmptyHint={
-            kind === "supply"
-              ? supplyEmptyHint
-              : kind === "borrow" && unavailableAsset && !assetId
-                ? t(STATUS_LINES.cantBorrow).replace("{symbol}", unavailableAsset)
-                : undefined
+            kind === "borrow" && unavailableAsset && !assetId
+              ? t(STATUS_LINES.cantBorrow).replace("{symbol}", unavailableAsset)
+              : undefined
           }
           // Pass the base COLLATERAL symbol (visuals[0]) for the ICON — not the pool display
           // name ("WETH / USDC"), which made the left bubble render pair-initials ("WU") instead
