@@ -20,6 +20,7 @@ export type AboutTokenLinks = { websiteUrl?: string | null; xUrl?: string | null
 type Props = {
   about: AboutCardData
   title?: string
+  /** Kept for callers; the title has one size since the section titles share SECTION_TITLE_CLASS. */
   compact?: boolean
   plain?: boolean
   links?: AboutTokenLinks
@@ -106,8 +107,6 @@ function translateAboutDescription(description: string, t: (key: string) => stri
 
   return t(description)
 }
-
-type AboutStat = AboutCardData["stats"][number]
 
 /**
  * The row's full address: the one services/convex sent (EVM or Solana base58), else the one in its explorer link
@@ -228,7 +227,7 @@ export function AddressChip({
   )
 }
 
-export function AboutCard({ about, title = "About", compact = false, plain = false, template }: Props) {
+export function AboutCard({ about, title = "About", plain = false, template }: Props) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = React.useState(false)
 
