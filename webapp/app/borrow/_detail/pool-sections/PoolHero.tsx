@@ -27,8 +27,8 @@ type PoolHeroProps = {
 }
 
 /**
- * The pool's address chips (Contract, Vault, Risk manager, Oracle). The identity row shows them from `sm` up; on
- * phones the page puts them at the end of the breadcrumb row (DetailPageFrame's `crumbLinks`).
+ * The pool's address chips (Contract, Vault, Risk manager, Oracle). The identity row shows them at its end from `sm`
+ * up and on a row under the title on phones (HeroIdentityFrame).
  */
 export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
   return <HeroAddressChips rows={detail.about?.stats} />

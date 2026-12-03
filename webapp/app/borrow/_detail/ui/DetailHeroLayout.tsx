@@ -51,12 +51,19 @@ export const POOL_SHARE_ICON_CLASS = "h-3.5 w-3.5"
 export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
 
 /**
- * Where the identity row shows its round links: from `lg` up on most pages; from `sm` up on the Borrow pool page,
- * whose phones show them at the end of the breadcrumb row instead (DetailPageFrame's `crumbLinks`).
+ * Where the identity row shows its links (the address chips, D6) at its end: from `lg` up on most pages, from `sm` up
+ * on the Borrow pool page. Below that the chips take a left-aligned row of their own under the title (LINKS_ROW_CLASS),
+ * so every width shows them once: the breadcrumb row is too narrow for them on a phone.
  */
 const LINKS_CLASS = {
   sm: "hidden shrink-0 items-center gap-2 self-center pl-5 sm:flex",
   lg: "hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex",
+} as const
+
+/** The same chips under the title below the row's breakpoint, wrapping from the left; hidden when a page has none. */
+const LINKS_ROW_CLASS = {
+  sm: "mt-3 empty:hidden has-[>div:empty]:hidden sm:hidden [&>div]:justify-start",
+  lg: "mt-3 empty:hidden has-[>div:empty]:hidden lg:hidden [&>div]:justify-start",
 } as const
 
 /** The identity row: token icons, the title with the contract line under it, and the round links at the end. */
@@ -121,6 +128,9 @@ export function HeroIdentityFrame({
           {links}
           {actions}
         </div>
+      </div>
+      <div className={LINKS_ROW_CLASS[linksFrom]} data-frame="links-row">
+        {links}
       </div>
     </header>
   )

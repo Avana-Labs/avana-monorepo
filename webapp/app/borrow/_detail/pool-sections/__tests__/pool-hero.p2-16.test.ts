@@ -8,9 +8,9 @@ describe("PoolHero share actions", () => {
     expect(source).not.toMatch(/hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex/)
     // The identity row shows the round links from `sm` up (DetailHeroLayout.tsx)...
     expect(source).toMatch(/^\s+linksFrom="sm"$/m)
-    // ...and phones show the same links at the end of the breadcrumb row (M5, 3 Dec 2026), not on a row of their own.
+    // ...and phones show the address chips on a row under the title (D6): the breadcrumb row is too narrow for them.
     const page = readFileSync(resolve(__dirname, "../../../markets/[marketId]/pool-detail-client.tsx"), "utf8")
-    expect(page).toMatch(/crumbLinks=\{<PoolHeroLinks detail=\{detail\} \/>\}/)
+    expect(page).not.toMatch(/crumbLinks=/)
     expect(source).not.toMatch(/google\.com\/search/)
     expect(source).not.toMatch(/x\.com\/search/)
     // D6: the header's links are the pool's address chips, from its own contract rows.
