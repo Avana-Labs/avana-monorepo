@@ -5,19 +5,29 @@ import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
-import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
-import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, PAGE_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { PAGE_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
 
 type Tile = { label: string; hint: string; value: string }
 
-/** Net Value, the page's one large figure (U1), at P25's hero size; its grey bar is as tall as the figure's line. */
-const NET_VALUE_CLASS = cn(HERO_FIGURE_CLASS, "leading-none tabular-nums")
-const NET_VALUE_BAR_CLASS = "h-[26px] w-40 md:h-[30px]"
-/** The other figures, on Portfolio 2's stat row: 12px labels over 20px values, a bar as tall as a 20px value. */
+/** A stat's grey bar while it is read: as tall as a 20px stat value. */
 const STAT_BAR_CLASS = "h-5 w-20"
+
+/**
+ * U4: the four stats in one row at one size, thin vertical lines between them. On a phone they sit two by two: the
+ * line stays between the two in a row and a thin horizontal line runs between the rows; from sm one row of four.
+ */
+const STAT_GRID_CLASS = "grid grid-cols-2 sm:grid-cols-4"
+const STAT_CELL_CLASS = cn(
+  "min-w-0 border-border px-4",
+  // Phones: two columns, a line left of the second; the second row under a line across, the two lines meeting.
+  "max-sm:[&:nth-child(odd)]:pl-0 max-sm:[&:nth-child(even)]:border-l max-sm:[&:nth-child(-n+2)]:pb-4",
+  "max-sm:[&:nth-child(n+3)]:border-t max-sm:[&:nth-child(n+3)]:pt-4",
+  // sm up: one row, a line left of every stat but the first.
+  "sm:[&:nth-child(n+2)]:border-l sm:first:pl-0 sm:last:pr-0",
+)
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
@@ -69,8 +79,8 @@ export function UmbrellaHero() {
           0,
         ) / value
       : null
-  const netValue: Tile = { label: "Net Value", hint: "Includes your stake during cooldown.", value: formatUsd(value) }
   const stats: Tile[] = [
+    { label: "Net Value", hint: "Includes your stake during cooldown.", value: formatUsd(value) },
     {
       label: "Weighted APR",
       hint: "Current reward emissions, weighted by the value of your stake. Rates can change.",
@@ -89,21 +99,21 @@ export function UmbrellaHero() {
   ]
 
   // A figure's line in each state: a grey bar while it is read, "Not available" when it can't be, else the figure.
-  const figure = (tile: Tile, sizeClass: (text: string) => string, barClass: string) =>
+  const statValue = (text: string) => cn(STAT_VALUE_CLASS, statValueSizeClass(text))
+  const figure = (tile: Tile) =>
     loading ? (
       <span
         aria-hidden
         data-testid="umbrella-value-skeleton"
-        className={cn("inline-block animate-pulse rounded-md bg-muted", barClass)}
+        className={cn("inline-block animate-pulse rounded-md bg-muted", STAT_BAR_CLASS)}
       />
     ) : unavailable ? (
-      <span title={unavailableReason} className={cn("text-muted-foreground", sizeClass(notAvailable))}>
+      <span title={unavailableReason} className={cn("text-muted-foreground", statValue(notAvailable))}>
         {notAvailable}
       </span>
     ) : (
-      <span className={cn("text-foreground", sizeClass(tile.value))}>{showDollarAmounts ? tile.value : "••••"}</span>
+      <span className={cn("text-foreground", statValue(tile.value))}>{showDollarAmounts ? tile.value : "••••"}</span>
     )
-  const statValue = (text: string) => cn(STAT_VALUE_CLASS, statValueSizeClass(text))
 
   return (
     <div>
@@ -123,32 +133,16 @@ export function UmbrellaHero() {
             {t("Connect a wallet to see your positions.")}
           </p>
         ) : (
-          <div className="relative">
-            {/* P25's hero: the 14px muted label right over the page's one large figure. */}
-            <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
-              <span>{t(netValue.label)}</span>
-              <ActionMetricHelp text={t(netValue.hint)} topic={t(netValue.label)} />
-            </div>
-            <div className="mt-1.5 flex" data-testid="umbrella-net-value">
-              {figure(netValue, () => NET_VALUE_CLASS, NET_VALUE_BAR_CLASS)}
-            </div>
-            {/* Portfolio 2's row of figures under its tabs: two columns on a phone, one line from sm. */}
-            <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-0">
-              {stats.map((item) => (
-                <div
-                  key={item.label}
-                  className="min-w-0 border-border sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0"
-                >
-                  <div className={cn("flex items-center gap-1", STAT_LABEL_CLASS)}>
-                    <span>{t(item.label)}</span>
-                    <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    {figure(item, statValue, STAT_BAR_CLASS)}
-                  </div>
+          <div className={cn("relative", STAT_GRID_CLASS)}>
+            {stats.map((item) => (
+              <div key={item.label} className={STAT_CELL_CLASS}>
+                <div className={cn("flex items-center gap-1", STAT_LABEL_CLASS)}>
+                  <span>{t(item.label)}</span>
+                  <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
                 </div>
-              ))}
-            </div>
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">{figure(item)}</div>
+              </div>
+            ))}
           </div>
         )}
       </section>

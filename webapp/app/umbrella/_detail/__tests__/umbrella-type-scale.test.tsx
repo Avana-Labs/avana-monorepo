@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { UmbrellaContext, type UmbrellaEntry, type UmbrellaSession } from "@/app/lib/umbrella/session"
 import {
-  HERO_FIGURE_CLASS,
-  HERO_LABEL_CLASS,
   PAGE_TITLE_CLASS,
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
@@ -119,44 +117,59 @@ const classes = (element: Element | null | undefined) => (element?.className ?? 
 // U1 (3 Dec 2026): /umbrella takes Portfolio 2's type scale (P25, P28) from lib/ui/type-scale: one large figure,
 // 16px section titles, 14px tabs, 12px stat labels, and rows in 13px text over 12px captions with h-7 13px buttons.
 describe("Umbrella's type scale", () => {
-  it("makes Net Value the page's one large figure, under P25's 14px muted label", () => {
-    const { container } = renderUmbrella(<MainColumn />)
-    const figure = screen.getByTestId("umbrella-net-value").firstElementChild
-    expect(classes(figure)).toEqual(expect.arrayContaining(HERO_FIGURE_CLASS.split(" ")))
-    expect(classes(screen.getByText("Net Value").parentElement)).toEqual(
-      expect.arrayContaining(HERO_LABEL_CLASS.split(" ")),
+  // U4 (3 Dec 2026): the summary is four stats in one row at one size, with no large figure above them.
+  it("draws Net Value, Weighted APR, In cooldown and Ready to unstake as four equal stats in one row", () => {
+    renderUmbrella(<UmbrellaHero />)
+    const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
+    const grid = hero.querySelector(".grid")
+    expect(classes(grid)).toEqual(expect.arrayContaining(["grid-cols-2", "sm:grid-cols-4"]))
+    const cells = Array.from(grid?.children ?? [])
+    expect(cells.map((cell) => cell.firstElementChild?.textContent)).toEqual([
+      "Net Value",
+      "Weighted APR",
+      "In cooldown",
+      "Ready to unstake",
+    ])
+    for (const cell of cells) {
+      expect(classes(cell.firstElementChild)).toEqual(expect.arrayContaining(STAT_LABEL_CLASS.split(" ")))
+      expect(classes(cell.firstElementChild?.nextElementSibling?.firstElementChild)).toContain("text-[20px]")
+      expect(cell.className).toBe(cells[0]?.className)
+    }
+    expect(screen.queryByTestId("umbrella-net-value")).toBeNull()
+  })
+
+  it("puts thin lines between the stats: one row from sm, two by two on a phone with a line across", () => {
+    renderUmbrella(<UmbrellaHero />)
+    const cell = classes(screen.getByText("Net Value").parentElement?.parentElement)
+    expect(cell).toEqual(
+      expect.arrayContaining([
+        "border-border",
+        "sm:[&:nth-child(n+2)]:border-l",
+        "sm:first:pl-0",
+        "max-sm:[&:nth-child(even)]:border-l",
+        "max-sm:[&:nth-child(n+3)]:border-t",
+      ]),
     )
-    // Nothing else on the page is drawn at the large size (26px, 30px from md since P29), and no figure keeps the old
-    // 18-24px sizes or P25's 34/40px: only the page's title (DS1) is 22/24px.
-    expect(container.querySelectorAll('[class*="text-[26px]"]')).toHaveLength(1)
-    expect(container.querySelectorAll('[class*="md:text-[30px]"]')).toHaveLength(1)
+  })
+
+  it("draws no large figure anywhere on the page", () => {
+    const { container } = renderUmbrella(<MainColumn />)
+    // Only the page's title (DS1) is 22/24px; no figure keeps the hero's 26/30px or older 18px and 34/40px sizes.
     for (const size of ["text-[22px]", "md:text-[24px]"]) {
       expect([...container.querySelectorAll(`[class*="${size}"]`)].map((element) => element.tagName)).toEqual(["H1"])
     }
-    for (const size of ["text-[18px]", "text-[34px]", "text-[40px]"]) {
+    for (const size of ["text-[18px]", "text-[26px]", "md:text-[30px]", "text-[34px]", "text-[40px]"]) {
       expect(container.querySelectorAll(`[class*="${size}"]`)).toHaveLength(0)
     }
   })
 
-  it("steps the hero's other figures down to the stat row: 12px muted labels over 20px values", () => {
-    renderUmbrella(<UmbrellaHero />)
-    const hero = screen.getByRole("region", { name: "Umbrella portfolio summary" })
-    for (const label of ["Weighted APR", "In cooldown", "Ready to unstake"]) {
-      const labelRow = within(hero).getByText(label).parentElement
-      expect(classes(labelRow)).toEqual(expect.arrayContaining(STAT_LABEL_CLASS.split(" ")))
-      expect(classes(labelRow?.nextElementSibling?.firstElementChild)).toContain("text-[20px]")
-    }
-  })
-
-  it("keeps the loading bars as tall as the figures they stand in for", () => {
+  it("keeps every stat's loading bar as tall as a 20px stat value", () => {
     renderUmbrella(<UmbrellaHero />, { loaded: false, entries: [entry({ position: undefined })] })
-    const [netValue, ...stats] = screen.getAllByTestId("umbrella-value-skeleton")
-    expect(classes(netValue)).toEqual(expect.arrayContaining(["h-[26px]", "md:h-[30px]"]))
-    expect(stats).toHaveLength(3)
-    for (const bar of stats) expect(classes(bar)).toContain("h-5")
+    const bars = screen.getAllByTestId("umbrella-value-skeleton")
+    expect(bars).toHaveLength(4)
+    for (const bar of bars) expect(classes(bar)).toEqual(expect.arrayContaining(["h-5", "w-20"]))
   })
 
-  // DS1: the page's title is "Umbrella" at Rewards' title size, with no "How it works" beside it (Learn covers it).
   it("titles the page at the page-title size and every section at 16px medium", () => {
     renderUmbrella(<MainColumn />)
     const pageTitle = screen.getByRole("heading", { level: 1 })
