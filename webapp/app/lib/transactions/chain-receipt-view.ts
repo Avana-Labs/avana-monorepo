@@ -78,10 +78,15 @@ export function chainReceiptView(input: {
   const [first, second] = amounts
   const pair = action?.market?.pair ?? null
   const swap = kind === "swap" && first && second
+  // The LP itself is what a pledge, an LP change or an LP fee claim moved: its pair names and pictures it. A borrow,
+  // repay or loop on the same market moved the debt token, which the market row already places in its pool.
+  const showsPair =
+    pair !== null &&
+    (kind === "pledge" || kind === "add-liquidity" || kind === "remove" || (kind === "claim" && amounts.length === 2))
 
   let title = verb
   if (swap) title = `Swap ${first.token.symbol} for ${second.token.symbol}`
-  else if (pair && (kind === "pledge" || kind === "add-liquidity" || kind === "remove")) title = `${verb} ${pair[0]} / ${pair[1]}`
+  else if (showsPair) title = `${verb} ${pair[0]} / ${pair[1]}`
   else if (first) title = `${verb} ${first.token.symbol}`
 
   // A swap's value is what it sold; a two-token LP amount is worth both tokens.
@@ -103,8 +108,8 @@ export function chainReceiptView(input: {
         : facts.status === "reverted"
           ? "The transaction reverted."
           : null,
-    symbol: pair && !swap ? pair[0] : (first?.token.symbol ?? ""),
-    ...(pair && !swap ? { pairSymbol: pair[1] } : {}),
+    symbol: showsPair ? pair[0] : (first?.token.symbol ?? ""),
+    ...(showsPair ? { pairSymbol: pair[1] } : {}),
     amountRowLabel,
     ...(amountLabel ? { amountLabel } : {}),
     amountUsd: valued.length ? usdOf(valued, priceOf) : null,
