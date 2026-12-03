@@ -1,3 +1,4 @@
+import { getAddress } from "viem"
 import { describe, expect, it } from "vitest"
 import { isPlaceholderHeroContractAddress, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { heroContractFromRows } from "@/app/lib/detail-page/hero-contract"
@@ -68,9 +69,28 @@ describe("heroContractFromRows", () => {
     expect(heroContractFromRows([], "Pool")).toBeNull()
     expect(heroContractFromRows(undefined, "Token")).toBeNull()
     expect(heroContractFromRows([row()], "Token")).toBeNull()
-    expect(heroContractFromRows([row({ isSynthetic: true })], "Pool")).toBeNull()
     expect(heroContractFromRows([row({ address: "0x1234" })], "Pool")).toBeNull()
     expect(heroContractFromRows([row({ address: "0x0000000000000000000000000000000000000000" })], "Pool")).toBeNull()
+  })
+
+  it("shows a Sandbox market's simulated address, the one its About section lists, with no explorer link", () => {
+    // The Sandbox snapshot's rows repeat one 8-hex chunk and link an explorer that has no such contract.
+    const address = "0xF3B9317EF3B9317EF3B9317EF3B9317EF3B9317E"
+    const simulated = row({ address, isSynthetic: true, href: `https://basescan.org/address/${address}` })
+    expect(heroContractFromRows([simulated], "Pool")).toEqual({ address: getAddress(address), explorerHref: null })
+    const solana = "7vfC2Jf2voxsMDMw8y2oXmEBnzeMBNGDLy5S2nFvtkqU"
+    const simulatedSolana = row({
+      salt: "token",
+      address: solana,
+      isSynthetic: true,
+      href: `https://solscan.io/account/${solana}`,
+    })
+    expect(heroContractFromRows([simulatedSolana], "Token")).toEqual({ address: solana, explorerHref: null })
+    // A real row wins over a simulated one.
+    expect(heroContractFromRows([simulated, row({ salt: "token" })], "Pool")).toEqual({
+      address: checksummed,
+      explorerHref: `https://etherscan.io/address/${checksummed}`,
+    })
   })
 
   it("drops an explorer link that is not https or names another address", () => {

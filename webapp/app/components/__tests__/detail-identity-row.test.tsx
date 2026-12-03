@@ -58,6 +58,15 @@ describe("detail identity row (C13)", () => {
     expect(screen.getByRole("link", { name: "View on explorer" })).toHaveAttribute("href", contract.explorerHref)
   })
 
+  it("shows a Sandbox market's simulated address with its copy button and no explorer link", () => {
+    const simulated = { address: "0xF3B9317EF3B9317EF3B9317EF3B9317EF3B9317E", explorerHref: null }
+    render(<HeroContractLine chainLabel="Base" meta={["Aerodrome", "Stable"]} contract={simulated} />)
+    expect(screen.getByTestId("identity-network-chip")).toHaveTextContent("Sandbox")
+    expect(screen.getByTestId("identity-address-chip")).toHaveTextContent("0xF3B9...317E")
+    expect(screen.getByRole("button", { name: `Copy address ${simulated.address}` })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "View on explorer" })).toBeNull()
+  })
+
   it("keeps every chip and the row one chip tall", () => {
     const { container } = render(<HeroContractLine chainLabel="Ethereum" meta={["Uniswap v4", "0.30%"]} contract={contract} />)
     const row = container.firstElementChild!

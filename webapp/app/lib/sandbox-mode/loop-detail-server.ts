@@ -4,6 +4,7 @@ import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
 import { buildPoolDetail } from "@/app/lib/borrow-detail/detail-base"
 import type { PoolDetail, QuickStat, RiskAssessment } from "@/app/lib/borrow-detail/types"
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
+import { heroContractFromRows } from "@/app/lib/detail-page/hero-contract"
 import { applyDetailContentOverlay } from "@/app/lib/detail-page/live-detail-helpers"
 import { parseLoopMarketSlug } from "@/app/lib/loop-system/data"
 import { visual, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
@@ -24,6 +25,7 @@ import {
 
 type Points = ReadonlyArray<{ t: string; v: number }>
 type Series = { points?: Points } | null
+type ContractRows = Parameters<typeof heroContractFromRows>[0]
 
 // The Sandbox snapshot's reads of one Multiply market (`snapshot/multiply/<slug>.json`).
 type SnapshotContent = NonNullable<Parameters<typeof applyDetailContentOverlay>[1]>
@@ -98,7 +100,8 @@ async function sandboxLoopPool(market: LoopMarket): Promise<{ pool: PoolDetail; 
 /**
  * A Sandbox Loop market's detail page: the Sandbox Multiply market read as a Loop market, with its
  * supply, borrowed and utilization history, collateral market (stats, risk, risk parameters,
- * changelog), recent activity from the Sandbox snapshot, and its two collateral bands.
+ * changelog), recent activity from the Sandbox snapshot, and its two collateral bands. The hero's
+ * contract chip shows the market's vault, the simulated address its About section lists.
  */
 export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMarketDetail | null> {
   const parsed = parseLoopMarketSlug(slug)
@@ -113,7 +116,7 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     (await sandboxServerQuery("markets:getMultiplyHeroSeries", { slug: market.poolSlug, metric, range: "ALL" }).catch(
       () => null,
     )) as Series
-  const [supply, utilization, supplyBorrow, { pool, parameters }, activity] = await Promise.all([
+  const [supply, utilization, supplyBorrow, { pool, parameters }, activity, contractRows] = await Promise.all([
     series("supply"),
     series("utilization"),
     sandboxServerQuery("markets:getMultiplySupplyBorrow", { slug: market.poolSlug }).catch(() => null) as Promise<{
@@ -123,6 +126,9 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
     sandboxServerQuery("markets:getRecentTransactions", { scope: "multiply", slug: market.poolSlug }).catch(
       () => [],
     ) as Promise<SandboxSnapshotTransaction[] | null>,
+    sandboxServerQuery("contractAddresses:listMultiplyAddresses", { marketSlug: market.poolSlug }).catch(
+      () => null,
+    ) as Promise<ContractRows>,
   ])
   const heroFeed = buildHeroFeedFromConvexSeries(supply?.points ?? [], "usdCompact") ?? undefined
   const heroBorrowedFeed = buildHeroFeedFromConvexSeries(supplyBorrow?.borrowed?.points ?? [], "usdCompact") ?? undefined
@@ -134,7 +140,7 @@ export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMa
       visuals: [visual(market.token0.symbol), visual(market.token1.symbol)],
       name: market.pairLabel,
       chain: "Sandbox",
-      contract: null,
+      contract: heroContractFromRows(contractRows, "Pool"),
     },
     ...(heroFeed ? { heroFeed } : {}),
     ...(heroBorrowedFeed ? { heroBorrowedFeed } : {}),

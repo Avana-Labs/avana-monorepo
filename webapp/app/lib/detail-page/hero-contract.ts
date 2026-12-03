@@ -30,25 +30,29 @@ const HERO_SLOTS: Record<HeroContractLabel, readonly string[]> = {
 }
 
 /**
- * The hero contract from the services/convex contract rows, or null when there is no real
- * address. An EVM address is checksummed and its explorer link is kept only when it is an https URL
- * whose path ends in `/address/<that address>`. A Solana (base58) address keeps a Solscan
- * `/account/<that address>` link.
+ * The hero contract from the services/convex contract rows, or null when there is no address. A real row wins. A
+ * Sandbox market has only simulated rows (`isSynthetic`, the addresses its About section lists): the hero shows that
+ * address too, so every detail page has its contract chip, but with no explorer link, since no chain has it. An EVM
+ * address is checksummed and its explorer link is kept only when it is an https URL whose path ends in
+ * `/address/<that address>`. A Solana (base58) address keeps a Solscan `/account/<that address>` link.
  */
 export function heroContractFromRows(
   rows: readonly ContractRow[] | null | undefined,
   label: HeroContractLabel,
 ): HeroContract | null {
-  const real = rows?.filter((candidate) => candidate.isSynthetic !== true) ?? []
-  const row = HERO_SLOTS[label].map((slot) => real.find((candidate) => candidate.salt === slot)).find(Boolean)
+  const pick = (candidates: readonly ContractRow[]) =>
+    HERO_SLOTS[label].map((slot) => candidates.find((candidate) => candidate.salt === slot)).find(Boolean)
+  const all = rows ?? []
+  const row = pick(all.filter((candidate) => candidate.isSynthetic !== true)) ?? pick(all)
   if (!row) return null
+  const simulated = row.isSynthetic === true
   if (isBase58Address(row.address)) {
-    return { address: row.address, explorerHref: solscanAccountHref(row.href, row.address) }
+    return { address: row.address, explorerHref: simulated ? null : solscanAccountHref(row.href, row.address) }
   }
   if (!isAddress(row.address, { strict: false })) return null
   const address = getAddress(row.address)
   if (address === zeroAddress) return null
-  return { address, explorerHref: explorerAddressHref(row.href, address) }
+  return { address, explorerHref: simulated ? null : explorerAddressHref(row.href, address) }
 }
 
 function solscanAccountHref(href: string, address: string): string | null {
