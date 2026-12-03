@@ -54,9 +54,10 @@
 # signs from its encrypted Foundry keystore when AVANA_DEPLOYER_KEYSTORE and AVANA_DEPLOYER_PASSWORD_FILE are set
 # (AVANA_DEPLOYER is its address); the governance roles stay unlocked senders.
 # Elsewhere, with AVANA_KEYSTORE_PATHS (encrypted keystore files, `;`-separated) and AVANA_KEYSTORE_PASSWORD_FILE (their
-# shared password), every account a step signs as is loaded from those keystores, AVANA_DEPLOYER is the default sender,
-# and with AVANA_SCHEDULE_OPERATIONS=1 the timelock operations are scheduled by the governance Safe's keystore, as on
-# anvil (the operator test-network deploy sets all four).
+# shared password; AVANA_KEYSTORE_PASSWORD_FILES, in the same order, gives a keystore its own), every account a step
+# signs as is loaded from those keystores, AVANA_DEPLOYER is the default sender, and with AVANA_SCHEDULE_OPERATIONS=1
+# the timelock operations are scheduled by the governance Safe's keystore, as on anvil (the operator test-network deploy
+# sets all four).
 # The RPC reaches forge through the foundry.toml endpoint avana_step (AVANA_RPC_URL) and cast through ETH_RPC_URL,
 # never a command-line argument. AVANA_VERIFY=1 verifies each step's contracts on the explorer after its broadcast
 # (forge script --resume --verify, ETHERSCAN_API_KEY); a failed verification is reported and does not fail the step.
@@ -124,7 +125,12 @@ elif [ -n "${AVANA_KEYSTORE_PATHS:-}" ]; then
   : "${AVANA_KEYSTORE_PASSWORD_FILE:?set AVANA_KEYSTORE_PASSWORD_FILE}"
   signer=(--sender "$deployer")
   IFS=';' read -r -a keystores <<< "$AVANA_KEYSTORE_PATHS"
-  for k in "${keystores[@]}"; do signer+=(--keystore "$k" --password-file "$AVANA_KEYSTORE_PASSWORD_FILE"); done
+  # AVANA_KEYSTORE_PASSWORD_FILES (optional, `;`-separated, in AVANA_KEYSTORE_PATHS' order) gives a keystore its own
+  # password file (the keeper top-up wallet's); an empty or missing entry is AVANA_KEYSTORE_PASSWORD_FILE.
+  IFS=';' read -r -a passwords <<< "${AVANA_KEYSTORE_PASSWORD_FILES:-}"
+  for i in "${!keystores[@]}"; do
+    signer+=(--keystore "${keystores[$i]}" --password-file "${passwords[$i]:-$AVANA_KEYSTORE_PASSWORD_FILE}")
+  done
   [ $schedule -eq 1 ] && [ "${AVANA_SCHEDULE_OPERATIONS:-0}" = 1 ] && envs+=(AVANA_SCHEDULE=1)
 else
   read -r -a signer <<< "${AVANA_SIGNER_FLAGS:?set AVANA_SIGNER_FLAGS, for example --account deployer --sender 0x…}"
