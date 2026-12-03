@@ -1534,7 +1534,8 @@ export function BorrowActionPageClient({
       )
     ) : null
 
-  // One status line and the button's next step when there is nothing to act on (empty-states spec, section 4).
+  // The button's next step when there is nothing to act on (empty-states spec, section 4). Only a missing price keeps a
+  // status line: "No debt yet", "No LP yet", "No LP pledged" and "Nothing to collect" only repeated the button (C29).
   const actionAssetId = kind === "repay" ? (debtPosition?.assetId ?? resolvedBorrowAssetId) : resolvedBorrowAssetId
   const actionAssetUnpriced =
     (kind === "borrow" || kind === "repay") &&
@@ -1545,7 +1546,6 @@ export function BorrowActionPageClient({
     ? { status: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
       ? {
-          status: t(STATUS_LINES.noDebt),
           action: {
             label: t("Borrow {symbol}").replace("{symbol}", assetSymbol),
             ...step("borrow", actionPagePath("borrow", "borrow", { ...(marketId ? { market: marketId } : {}), return: closeHref })),
@@ -1553,7 +1553,6 @@ export function BorrowActionPageClient({
         }
       : kind === "supply" && lpMissing
         ? {
-            status: t(STATUS_LINES.noLp),
             // The venue opens in a new tab, as the Collateral bands section's link does, so the pledge card stays.
             action:
               lpSource === "faucet"
@@ -1566,12 +1565,12 @@ export function BorrowActionPageClient({
                   : null,
           }
         : borrowWithoutCollateral
-          ? { status: t(STATUS_LINES.noLpPledged), action: pledgeStep(activePool?.id ?? "") }
+          ? { action: pledgeStep(activePool?.id ?? "") }
           : (kind === "remove" || kind === "claim") && marketId && isAddress(walletId) && session.positionsLoaded && !pledgedHere
-            ? { status: t(STATUS_LINES.noLpPledged), action: pledgeStep(marketId) }
-            : // Pledged, no fees yet: nothing to do until fees accrue, so one line and a disabled button, no error banner.
+            ? { action: pledgeStep(marketId) }
+            : // Pledged, no fees yet: nothing to do until fees accrue, so a disabled "No fees yet" button, no error banner.
               kind === "claim" && pledgedHere && !collateralPoolOptions.some((pool) => pool.id === marketId)
-              ? { status: t(STATUS_LINES.nothingToCollect), action: null }
+              ? { action: null }
               : null
 
   const collateralContextBar = showCollateralContextBar ? (
@@ -1786,7 +1785,7 @@ export function BorrowActionPageClient({
           }
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
           nextStep={borrowNextStep}
-          // A Pledge card without LP has its status line, so no hint repeats it under the amount (C20).
+          // A Pledge card without LP has its button only, so no hint under the amount (C20, C29).
           assetEmptyHint={
             kind === "borrow" && unavailableAsset && !assetId
               ? t(STATUS_LINES.cantBorrow).replace("{symbol}", unavailableAsset)

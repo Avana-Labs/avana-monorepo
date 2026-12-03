@@ -134,7 +134,8 @@ describe("C15 Borrow pickers, chain accounts", () => {
     // LP in the wallet but none pledged: kept, and its next step is to pledge it.
     await renderAction(borrowState, "borrow", CHAIN_MARKETS.wallet.slug)
     expect(card()).toHaveTextContent(name(CHAIN_MARKETS.wallet.slug))
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No LP pledged")
+    // The button pledges it; no "No LP pledged" line repeats that (C29).
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
   })
 
   it("choosing LP in the wallet opens Pledge on its market", async () => {
@@ -168,7 +169,7 @@ describe("C15 Borrow pickers, chain accounts", () => {
     expect(card()).toHaveTextContent(name(opened))
   })
 
-  it("a wallet with nothing pledged and no LP lists nothing, links to every market, and says so", async () => {
+  it("a wallet with nothing pledged and no LP lists nothing, links to every market, and its picker says so", async () => {
     const empty: BorrowSystemState = {
       ...borrowState,
       accounts: {
@@ -184,7 +185,7 @@ describe("C15 Borrow pickers, chain accounts", () => {
     await renderAction(empty, "borrow")
     // The card names no market: its placeholder reads 0.
     expect(card().textContent).not.toMatch(/\//)
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("No LP pledged")
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     const { dialog } = openPicker("Choose collateral")
     expect(within(dialog).getByText("No LP yet")).toBeInTheDocument()
     expect(within(dialog).getByRole("link", { name: "Browse all markets" })).toBeInTheDocument()

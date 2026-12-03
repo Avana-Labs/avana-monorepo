@@ -159,10 +159,12 @@ describe("Borrow pool card with no LP in the wallet", () => {
     state.session = sessionWith({ pledged: false })
     renderPledge()
 
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
     const button = await screen.findByRole("button", { name: "Add liquidity" })
+    // C29: the button alone, no "No LP yet" line over it.
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
+    expect(screen.queryByText("No LP yet")).toBeNull()
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
-    // C20: one status line and one button, no "Nothing to pledge" under the amount or on the button.
+    // C20: no "Nothing to pledge" under the amount or on the button.
     expect(screen.queryByText("Nothing to pledge")).toBeNull()
     fireEvent.click(button)
     expect(open).toHaveBeenCalledWith(VENUE, "_blank", "noopener,noreferrer")
@@ -188,7 +190,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     renderPledge()
     await act(async () => undefined)
 
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
     expect(screen.queryByText("Nothing to pledge")).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "Add liquidity" }))

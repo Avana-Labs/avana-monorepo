@@ -402,10 +402,10 @@ export function HomeSwapAction() {
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
-  const statusLine = accessLabel
-    ? null
-    : networkGuard.isWrongNetwork
-      ? t(STATUS_LINES.wrongNetwork)
+  // A wallet on another chain has none: "Switch to {chain}" already says it (C29).
+  const statusLine =
+    accessLabel || networkGuard.isWrongNetwork
+      ? null
       : swap?.swapsAvailable === false
         ? t(STATUS_LINES.noSwaps)
         : quoteState === "error"

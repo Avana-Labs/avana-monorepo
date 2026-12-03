@@ -22,7 +22,6 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
-import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
 import {
   isConfigureVisibleStage,
@@ -142,9 +141,10 @@ type ActionConfigureStageProps = {
    *  null (e.g. "Nothing to repay"). Mapped to a short label via blockedCtaLabel. */
   emptyReason?: string | null
   /**
-   * Why the action can't run, and the next useful step (empty-states spec, Josue 2 Dec 2026): the status line sits
-   * right above the main button, and the button does the step ("Swap for USDC", "Deposit USDC"). Without a step the
-   * button stays disabled with `emptyReason`. Nothing renders under the card.
+   * Why the action can't run, and the next useful step (empty-states spec): the button does the step ("Swap for USDC",
+   * "Deposit USDC"); without a step it stays disabled with `emptyReason`. A status line sits right above the button only
+   * when it says what the button doesn't (a pause, a missing price, a failed read): an empty state the button already
+   * names has none (C29). Nothing renders under the card.
    */
   nextStep?: ActionNextStep | null
   /** Whether the CTA waits for a typed amount; defaults to an editable, visible amount field. */
@@ -158,9 +158,9 @@ type ActionConfigureStageProps = {
 /** A link to the next step out of an empty state (already translated). External links open a new tab. */
 export type ActionEmptyLink = { label: string; href: string; external?: boolean }
 
-/** A card's status line and the main button's next step (already translated). */
+/** A card's status line, if it says more than the button, and the main button's next step (already translated). */
 export type ActionNextStep = {
-  status: string
+  status?: string | null
   action?: { label: string; onSelect?: () => void; href?: string } | null
 }
 
@@ -394,10 +394,11 @@ export function ActionConfigureStage({
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   // A wallet on another chain sees that first (spec section 3, state 2), on every card from the first screen: the
-  // button asks the wallet to switch, and stays if the prompt is rejected.
+  // button asks the wallet to switch, and stays if the prompt is rejected. "Switch to {chain}" says it all, so no
+  // status line repeats it (C29).
   const network = useActionNetworkGuard()
   const wrongNetwork = network.isWrongNetwork && !accessLabel
-  const statusLine = wrongNetwork ? t(STATUS_LINES.wrongNetwork) : (nextStep?.status ?? null)
+  const statusLine = wrongNetwork ? null : (nextStep?.status ?? null)
   // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
   const nextAction = wrongNetwork
     ? {
@@ -545,7 +546,7 @@ export function ActionConfigureStage({
 
       {outcome ? <ActionOutcomeBanner tone={outcome.tone} title={outcome.title} message={outcome.message} /> : null}
 
-      {!outcome && !nextAction && !statusLine && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
+      {!outcome && !nextAction && !nextStep && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
         <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedMessage} />
       ) : null}
 

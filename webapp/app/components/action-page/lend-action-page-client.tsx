@@ -572,7 +572,8 @@ export function LendActionPageClient({
                 ? "Nothing to deposit"
                 : undefined
           }
-          // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
+          // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec). A pause or a
+          // missing price keeps its status line; "No deposit yet" and "No {symbol} yet" only repeated the button (C29).
           nextStep={
             market.status === "paused"
               ? {
@@ -586,7 +587,6 @@ export function LendActionPageClient({
                   }
                 : kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
               ? {
-                  status: t(STATUS_LINES.noDeposit),
                   action: {
                     label: t("Deposit {symbol}").replace("{symbol}", market.asset.symbol),
                     ...step("deposit", actionPagePath("lend", "deposit", { market: market.marketId })),
@@ -594,7 +594,6 @@ export function LendActionPageClient({
                 }
               : kind === "deposit" && spendableBalanceAmount <= 0
                 ? {
-                    status: t(STATUS_LINES.noToken).replace("{symbol}", market.asset.symbol),
                     action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", "/swap") },
                   }
                 : null

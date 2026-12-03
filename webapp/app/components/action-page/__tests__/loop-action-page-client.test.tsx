@@ -176,13 +176,12 @@ describe("Loop action page", () => {
     )
   })
 
-  it("says the LP is missing in the status line, and on the testnet the button gets test funds", () => {
+  it("has no line repeating the missing LP, and on the testnet the button gets test funds", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
 
-    // Empty-states spec (2 Dec 2026): one status line, and the main button is the next step. Status lines are two
-    // words, three at most (3 Dec 2026), so the line drops the pair.
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
+    // Empty-states spec: the main button is the next step, with no "No LP yet" line over it (C29).
+    expect(screen.queryByTestId("action-status-line")).toBeNull()
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get test funds")
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
     // Nothing under the action card.

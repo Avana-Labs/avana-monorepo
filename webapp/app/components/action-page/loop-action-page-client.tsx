@@ -918,13 +918,13 @@ export function LoopActionPageClient({
           : market
             ? t(STATUS_LINES.noLp)
             : t("No position")
-  // One status line and the button's next step when there is nothing to act on (empty-states spec, section 4).
+  // The button's next step when there is nothing to act on (empty-states spec, section 4). Only unpledged LP keeps a
+  // status line, for its value; "No loop yet" and "No LP yet" only repeated the button (C29).
   const nextStep: ActionNextStep | null =
     openingNew || position != null || !session.positionsLoaded
       ? null
       : isExitKind
         ? {
-            status: t(STATUS_LINES.noLoop),
             action: {
               label: t("Open a loop"),
               ...step("loop", actionPagePath("loop", "loop", market ? { market: market.id } : undefined)),
@@ -940,7 +940,6 @@ export function LoopActionPageClient({
             }
           : market
             ? {
-                status: t(STATUS_LINES.noLp),
                 action: testFundsStep(walletId, t("Get test funds")),
               }
             : null

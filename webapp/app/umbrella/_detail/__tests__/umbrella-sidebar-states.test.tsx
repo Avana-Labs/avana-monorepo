@@ -97,9 +97,10 @@ const mainButton = () => screen.getByTestId("action-footer-primary")
 
 // Empty-states spec (Josue, 2 Dec 2026), sections 3 and 4, on Umbrella's action card.
 describe("Umbrella action card states", () => {
-  it("Stake with no GHO in the wallet says so and buys GHO on /swap, with nothing under the button", () => {
+  it("Stake with no GHO in the wallet buys GHO on /swap, with no line over the button and nothing under it", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
-    expect(statusLine()).toHaveTextContent(/^No GHO yet$/)
+    // C29: "Swap for GHO" says it; no "No GHO yet" line repeats it.
+    expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Swap for GHO")
     expect(mainButton()).toHaveAttribute("href", umbrellaSwapHref("GHO"))
     expect(umbrellaSwapHref("GHO")).toBe("/swap?to=gho&return=%2Fumbrella")
@@ -111,7 +112,7 @@ describe("Umbrella action card states", () => {
     "%s with nothing staked offers Stake GHO, which opens the Stake tab",
     (tab) => {
       renderSidebar(session([entry({ position: position({ shares: 0n, staked: 0n }) })]), { tab })
-      expect(statusLine()).toHaveTextContent(/^No stake yet$/)
+      expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
       expect(mainButton()).toHaveTextContent("Stake GHO")
       expect(screen.queryByText("Wait for cooldown")).not.toBeInTheDocument()
       fireEvent.click(mainButton())
@@ -189,7 +190,8 @@ describe("Umbrella action card states", () => {
         </WrongNetworkStateProvider>
       ),
     })
-    expect(statusLine()).toHaveTextContent(/^Wrong network$/)
+    // C29: the button names the network, so no "Wrong network" line repeats it.
+    expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
     expect(mainButton()).toHaveTextContent("Switch to Sepolia")
     fireEvent.click(mainButton())
     expect(switchToTargetChain).toHaveBeenCalledTimes(1)
