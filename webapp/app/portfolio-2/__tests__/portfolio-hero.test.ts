@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { pointsInRange, rangeLine, rangeStart, todayNetValueChange } from "../chart/combo-chart-model"
+import { pointsInRange, rangeLine, rangeStart } from "../chart/combo-chart-model"
 import { heroGreeting } from "../chart/hero-greeting"
+import { portfolioChartFeed } from "../chart/portfolio-feed"
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 11, 2, 12)
@@ -39,22 +40,28 @@ describe("rangeLine", () => {
   })
 })
 
-// Josue (2 Dec 2026): v4's "▲ $x (y%) Today" against the last net value at least a day old.
-describe("todayNetValueChange", () => {
-  it("measures the live net value against the last point at least a day old", () => {
-    const history = [point(NOW - 3 * DAY, 900), point(NOW - 2 * DAY, 1_000), point(NOW - 12 * 3_600_000, 5_000)]
-    const change = todayNetValueChange(history, 1_100, NOW)
-    expect(change?.amountUsd).toBeCloseTo(100)
-    expect(change?.pct).toBeCloseTo(10)
+// P18: the hero uses the detail pages' chart; each range ends on today's figure and an empty line runs flat.
+describe("portfolioChartFeed", () => {
+  it("gives every range its points, ending on today's value, and carries the meta and format", () => {
+    const feed = portfolioChartFeed({
+      history: [point(NOW - 2 * DAY, 1_000)],
+      today: 1_100,
+      valueFormat: "usd",
+      nowMs: NOW,
+      meta: "Net APY 2.23%",
+    })
+    expect(Object.keys(feed.rangeData).sort()).toEqual(["1D", "1M", "1W", "1Y", "3M", "All"])
+    expect(feed.rangeData["1D"].at(-1)?.value).toBe(1_100)
+    expect(feed.rangeData["1D"][0]?.value).toBe(1_000)
+    expect(feed.headlineMeta).toBe("Net APY 2.23%")
+    expect(feed.valueFormat).toBe("usd")
   })
 
-  it("is null without a point a day old", () => {
-    expect(todayNetValueChange([point(NOW - 3_600_000, 1_000)], 1_100, NOW)).toBeNull()
-    expect(todayNetValueChange([], 1_100, NOW)).toBeNull()
-  })
-
-  it("gives no percentage from a zero net value", () => {
-    expect(todayNetValueChange([point(NOW - 2 * DAY, 0)], 50, NOW)).toEqual({ amountUsd: 50, pct: null })
+  it("draws a line with no history flat at today's value in every range", () => {
+    const feed = portfolioChartFeed({ history: [], today: 42, valueFormat: "usd", nowMs: NOW })
+    for (const points of Object.values(feed.rangeData)) {
+      expect(points.map((entry) => entry.value)).toEqual([42, 42])
+    }
   })
 })
 

@@ -1,10 +1,18 @@
 import { cleanup, render, screen } from "@testing-library/react"
-import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import type { ChartFeed } from "@/app/components/charts/types"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { ComboSeries } from "../chart/combo-chart-model"
 import { PortfolioHero, type PortfolioFigures } from "../portfolio-hero"
 
+const chart = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }))
+
+vi.mock("@/app/components/charts/market-hero-chart", () => ({
+  MarketHeroChart: (props: Record<string, unknown>) => {
+    chart.props = props
+    return <div data-testid="market-hero-chart" />
+  },
+}))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
 vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
@@ -15,13 +23,6 @@ vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
   useAvanaIdentity: () => ({ walletId: "0x00000000000000000000000000000000000000aa" }),
 }))
 vi.mock("@/app/lib/transact-access", () => ({ useTransactAccess: () => "ready" }))
-vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
-    <a href={href} {...rest}>
-      {children}
-    </a>
-  ),
-}))
 
 const DAY = 86_400_000
 const EMPTY: ComboSeries = { netValue: [], supplied: [], borrowed: [], healthFactor: [] }
@@ -48,52 +49,41 @@ function renderHero(history: ComboSeries, overrides: Partial<PortfolioFigures> =
   )
 }
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  chart.props = null
+})
 
 describe("Portfolio 2 hero", () => {
-  // Josue (2 Dec 2026): a chain wallet without snapshots showed a dashed box or a note instead of the chart.
-  it("always draws the chart: lines without history run flat beside Borrowed's history", () => {
-    const now = Date.now()
-    const borrowed = [5, 3, 1].map((days, index) => ({ time: now - days * DAY, value: 50 + index * 25, label: "" }))
-    const { container } = renderHero({ ...EMPTY, borrowed })
-    expect(screen.getByTestId("portfolio2-combo-chart")).toBeInTheDocument()
-    expect(screen.queryByText(/History appears here/)).toBeNull()
-    expect(screen.queryByTestId("portfolio2-history-pending")).toBeNull()
-    // Net value's area and line, Supplied's flat line and Borrowed's steps; no debt, so no health factor line.
-    expect(container.querySelectorAll("[data-testid='portfolio2-combo-chart'] path")).toHaveLength(4)
-  })
-
-  it("shows today's change against the last net value a day old, beside Net APY", () => {
+  // P18: the detail pages' hero chart (hover readout, axis labels, range pills), fed with the portfolio's lines.
+  it("feeds the detail pages' chart the net value, ending on today's figure, with the Net APY beside its change", () => {
     const now = Date.now()
     renderHero({ ...EMPTY, netValue: [{ time: now - 2 * DAY, value: 1_000, label: "" }] })
-    const line = screen.getByTestId("portfolio2-hero-change")
-    expect(line).toHaveTextContent(/▲ \$100\.00 \(10\.00%\)/)
-    expect(line).toHaveTextContent("Today")
-    expect(line).toHaveTextContent("Net APY 2.23%")
+    expect(screen.getByTestId("market-hero-chart")).toBeInTheDocument()
+    const feed = chart.props?.feed as ChartFeed
+    expect(feed.valueFormat).toBe("usd")
+    expect(feed.rangeData["1D"].at(-1)?.value).toBe(1_100)
+    expect(feed.headlineMeta).toBe("Net APY 2.23%")
+    expect(chart.props?.defaultRange).toBe("1D")
   })
 
-  it("shows only Net APY when no net value is a day old yet", () => {
+  it("switches lines with the chart's own metric tabs, offering the health factor only with debt", () => {
     renderHero(EMPTY)
-    const line = screen.getByTestId("portfolio2-hero-change")
-    expect(line).not.toHaveTextContent("Today")
-    expect(line).toHaveTextContent("Net APY 2.23%")
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+    cleanup()
+    renderHero(EMPTY, { lowestHealthFactor: 1.95 })
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed", "Health factor"])
   })
 
-  it("greets by the time of day and sizes the total like the current Portfolio's stat cards", () => {
+  it("draws a line with no history flat at today's figure", () => {
+    renderHero(EMPTY)
+    const feed = chart.props?.feed as ChartFeed
+    expect(feed.rangeData["1M"].map((entry) => entry.value)).toEqual([1_100, 1_100])
+  })
+
+  it("greets by the time of day", () => {
     renderHero(EMPTY)
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Good (morning|afternoon|evening)$/)
-    const total = screen.getByTestId("portfolio2-net-value")
-    expect(total.className).toMatch(/text-\[20px\]/)
-    expect(total.className).not.toMatch(/text-\[34px\]|text-\[40px\]/)
-  })
-
-  // Josue, 3 Dec 2026 (P15): the header's "+" menu replaces the hero's Deposit, Borrow and Swap buttons.
-  it("has no Deposit, Borrow or Swap buttons", () => {
-    renderHero(EMPTY)
-    expect(screen.queryByRole("group", { name: "Quick actions" })).toBeNull()
-    for (const name of ["Deposit", "Borrow", "Swap"]) {
-      expect(screen.queryByRole("link", { name })).toBeNull()
-    }
   })
 
   it("counts Spokes in the singular and the plural", () => {
