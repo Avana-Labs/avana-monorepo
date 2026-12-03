@@ -30,6 +30,16 @@ function indexMap(): IndexMap {
   return out
 }
 
+/**
+ * Repairs, in place, what an older build saved, so a returning tab keeps its progress (no PERSIST_VERSION bump): WETH
+ * quoted apart from ETH, and the Umbrella seed's balances at its reference prices (WETH at $1,934 a token). A repair
+ * that fails leaves the session as it was saved.
+ */
+async function healRestoredSession(engine: SandboxEngine, wallet: string) {
+  await engine.runMutation("prices:requoteAliases", {}).catch(() => undefined)
+  await engine.runMutation("sandbox/umbrella:healSeedBalances", { wallet }).catch(() => undefined)
+}
+
 /** Quote rows stamped "now" so validated-price reads treat them as fresh until the live refresh. */
 function freshPriceRows(seed: EngineSeed, now: number) {
   return seed.tokenPrices.map((row) => ({
@@ -56,6 +66,7 @@ export async function bootEngine(options: {
 
   if (options.persisted?.version === PERSIST_VERSION) {
     db.restoreTables(options.persisted)
+    await healRestoredSession(engine, wallet)
     db.startTracking()
     return engine
   }

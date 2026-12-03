@@ -1,6 +1,7 @@
 import "server-only"
 import { api } from "@sandbox/app/lib/sandbox-engine/_generated/api"
 import { TOKEN_LLAMA_IDS, isPlausibleTokenPrice, PRICE_MIN_CONFIDENCE } from "@sandbox/app/lib/sandbox-engine/prices"
+import { withPriceAliases } from "@sandbox/app/lib/sandbox-engine/priceAliases"
 import { publicConvexClient } from "@sandbox/app/lib/convex/server-client"
 import { reportServerFetchFailure } from "@sandbox/app/lib/detail-page/report-server-fetch-failure"
 import { validatedConvexPriceMap } from "./validated-convex-price"
@@ -10,8 +11,8 @@ const LIVE_TIMEOUT_MS = 1_500
 type LlamaCoins = { coins: Record<string, { price: number; confidence?: number }> }
 
 /**
- * Live token prices from DefiLlama — the same source and validation the in-browser engine uses —
- * so server-rendered values match what the browser shows once it is running.
+ * Live token prices from DefiLlama — the same source, validation and aliases (WETH as ETH) the
+ * in-browser engine uses — so server-rendered values match what the browser shows once it is running.
  */
 export async function fetchLiveTokenPrices(): Promise<Record<string, number> | null> {
   const entries = Object.entries(TOKEN_LLAMA_IDS)
@@ -29,7 +30,7 @@ export async function fetchLiveTokenPrices(): Promise<Record<string, number> | n
     if (typeof coin.confidence === "number" && coin.confidence < PRICE_MIN_CONFIDENCE) continue
     prices[symbol.toLowerCase()] = coin.price
   }
-  return Object.keys(prices).length > 0 ? prices : null
+  return Object.keys(prices).length > 0 ? withPriceAliases(prices) : null
 }
 
 /** Live prices, falling back to the captured market snapshot when the provider is unreachable. */

@@ -9,6 +9,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "@sandbox/app/lib/sandbox-engine/_generated/api"
+import { aliasPriceRows } from "@sandbox/app/lib/sandbox-engine/priceAliases"
 import { MARKET_SNAPSHOT_LOADERS } from "./snapshot/index"
 import { withSandboxRiskModule } from "./risk-module"
 import {
@@ -124,7 +125,7 @@ function loadMarket(scope: MarketScope, slug: string): Promise<Record<string, an
 /**
  * Captured quotes carry their capture time, which every price reader would treat as stale.
  * Server renders use them as the opening quotes (the browser engine then refreshes them live),
- * so they are stamped as current.
+ * so they are stamped as current. WETH reads ETH's quote, as in the engine.
  */
 function restampPrices(key: string, value: any) {
   if (!value) return value
@@ -132,7 +133,7 @@ function restampPrices(key: string, value: any) {
   if (key === "prices.getPriceStatus") return { ...value, updatedAt: now, checkedAt: now }
   return {
     ...value,
-    prices: (value.prices ?? []).map((row: any) => ({ ...row, updatedAt: now, status: "fresh" })),
+    prices: aliasPriceRows<any>(value.prices ?? []).map((row: any) => ({ ...row, updatedAt: now, status: "fresh" })),
     status: { ...value.status, updatedAt: now },
   }
 }

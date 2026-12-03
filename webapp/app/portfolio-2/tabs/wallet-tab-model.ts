@@ -7,6 +7,7 @@ import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail
 import { loopRangeOf } from "@/app/lib/loop-system/data"
 import type { LoopRange } from "@/app/lib/loop-system/types"
 import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/filters"
+import { getSwapAsset } from "@/app/lib/swap-system/catalog"
 import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
 import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
 
@@ -29,15 +30,42 @@ export function walletTabFigures(
 }
 
 /**
+ * How far from a token's live price a recorded unit price may sit and still be a price the token traded at: half,
+ * either way. A balance row carries no time, so the live price stands in for the price when it was recorded: a Sandbox
+ * session lives in one tab, where the market moves a few percent, while a recording error (USD booked as tokens, a
+ * decimals slip) lands far outside.
+ */
+export const RECORDED_PRICE_BAND = 0.5
+
+/** A wallet token's live price by asset id, as the token rows value it: its catalog symbol's price. */
+export function livePriceByAssetId(priceFor: (symbol: string) => number | undefined) {
+  return (assetId: string) => priceFor(getSwapAsset(assetId)?.symbol ?? assetId)
+}
+
+/**
  * Each token's cost basis per unit (by lowercased asset id) from the value its balance rows were recorded at. The
  * Sandbox engine records a token's USD value when it enters the wallet (the grant, a swap), and the app revalues the
  * same rows at today's price, so the recorded value is what the wallet paid: the basis of its unrealized P/L.
+ *
+ * With `livePriceOf`, a row whose recorded unit price sits more than `RECORDED_PRICE_BAND` from the token's live price
+ * is left out, so one bad row cannot skew the basis; a token left with no row shows no P/L rather than a wrong one.
  */
-export function recordedUnitBasis(balances: readonly UserAssetBalance[] | undefined): Record<string, number> {
+export function recordedUnitBasis(
+  balances: readonly UserAssetBalance[] | undefined,
+  livePriceOf?: (assetId: string) => number | undefined,
+): Record<string, number> {
   const totals = new Map<string, { amount: number; valueUsd: number }>()
   for (const row of balances ?? []) {
     const valueUsd = row.valueUsd ?? 0
     if (row.sourceType !== "wallet" || !(row.amount > 0) || !(valueUsd > 0)) continue
+    const livePrice = livePriceOf?.(row.assetId)
+    if (
+      livePrice !== undefined &&
+      Number.isFinite(livePrice) &&
+      livePrice > 0 &&
+      Math.abs(valueUsd / row.amount / livePrice - 1) > RECORDED_PRICE_BAND
+    )
+      continue
     const key = row.assetId.toLowerCase()
     const total = totals.get(key) ?? { amount: 0, valueUsd: 0 }
     totals.set(key, { amount: total.amount + row.amount, valueUsd: total.valueUsd + valueUsd })

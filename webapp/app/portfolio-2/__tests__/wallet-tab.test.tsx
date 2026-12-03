@@ -65,7 +65,7 @@ vi.mock("convex/react", async (importOriginal) => {
 })
 
 import { WalletTab } from "../tabs/wallet-tab"
-import { recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
+import { livePriceByAssetId, recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
 import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 
 const WALLET = "wallet-live"
@@ -373,6 +373,25 @@ describe("Portfolio 2 WalletTab in the Sandbox", () => {
         lp(),
       ]),
     ).toEqual({ weth: 1_600 })
+  })
+
+  // M30: a recorded unit price far from the token's live one is a recording error, not a trade: it stays out.
+  it("leaves a row recorded far from the token's live price out of its basis", () => {
+    const live: Record<string, number> = { WETH: 2_000, USDC: 1 }
+    const livePrice = livePriceByAssetId((symbol) => live[symbol.toUpperCase()])
+    const rows: UserAssetBalance[] = [
+      // 2 WETH bought at $1,800: 10% from the live $2,000, a real move.
+      { ...weth, valueUsd: 3_600 },
+      // USD booked as tokens ($1 a WETH) and a decimals slip ($2 trillion a WETH).
+      { ...weth, id: "usd-as-tokens", amount: 900, valueUsd: 900 },
+      { ...weth, id: "decimals-slip", amount: 1, valueUsd: 2_000_000_000_000 },
+      { ...usdc, valueUsd: 300 },
+    ]
+    expect(recordedUnitBasis(rows, livePrice)).toEqual({ weth: 1_800, usdc: 1 })
+    // Averaged in, they would have put WETH's basis at $2.2 billion.
+    expect(recordedUnitBasis(rows).weth).toBeGreaterThan(2_000_000_000)
+    // Only the token's own bad rows leave: a token with none left shows no P/L rather than a wrong one.
+    expect(recordedUnitBasis([{ ...weth, amount: 900, valueUsd: 900 }], livePrice)).toEqual({})
   })
 
   it("shows the wallet's P/L and each token's P/L line from the recorded values", () => {

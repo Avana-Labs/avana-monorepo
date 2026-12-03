@@ -5,6 +5,7 @@ import { internalMutation, internalQuery, mutation, query } from "../_generated/
 import type { Doc, Id } from "../_generated/dataModel"
 import { requireSandboxWallet } from "./auth"
 import { readWalletLiquidBalance, upsertLiquidWalletBalance } from "../wallet/balances"
+import { priceSourceSymbol } from "../priceAliases"
 import { validatedTokenPriceUsd } from "./oraclePrice"
 
 const SECONDS_PER_YEAR = 365 * 24 * 60 * 60
@@ -114,9 +115,10 @@ const UMBRELLA_MARKETS = {
 type UmbrellaMarketId = keyof typeof UMBRELLA_MARKETS
 
 /**
- * Single source of truth for the onboarding wallet seed's per-token prices — onboarding and
- * ensureTestWalletFixtures must reference these, never hard-code their own. Consistency with
- * the app fixture is enforced by convex/__tests__/price-copy-drift.test.ts.
+ * Single source of truth for the onboarding wallet seed's fallback per-token prices — onboarding and
+ * ensureTestWalletFixtures must reference these, never hard-code their own. The seed records each balance at the
+ * live quote and falls back to these only without one (`seedUmbrellaWallet`). Consistency with the app fixture is
+ * enforced by convex/__tests__/price-copy-drift.test.ts.
  */
 export const UMBRELLA_ONBOARDING_TOKEN_PRICES: Record<UmbrellaMarketId, number> = {
   gho: UMBRELLA_MARKETS.gho.priceUsd,
@@ -875,7 +877,18 @@ export async function seedUmbrellaWallet(ctx: MutationCtx, wallet: string, now: 
   const receiptHashes: string[] = []
 
   for (const balance of UMBRELLA_TEST_FIXTURE.balances) {
-    await upsertLiquidBalance(ctx, wallet, balance.assetSlug, balance.amount, now)
+    // Recorded at the live quote the claim prices every token at (WETH quotes as ETH), so a seeded balance's P/L
+    // starts at zero like the rest of the wallet; the reference price stands in only without a quote. At the $1,934
+    // reference, WETH read 22% down on the Wallet tab from the first minute while ETH sat near zero.
+    const livePriceUsd = await validatedTokenPriceUsd(ctx, balance.symbol, now)
+    await upsertLiquidBalance(
+      ctx,
+      wallet,
+      balance.assetSlug,
+      balance.amount,
+      now,
+      livePriceUsd ?? UMBRELLA_MARKETS[balance.assetSlug].priceUsd,
+    )
   }
 
   for (const position of UMBRELLA_TEST_FIXTURE.positions) {
@@ -981,6 +994,38 @@ export const ensureTestWalletFixtures = mutation({
     const now = Date.now()
     await seedUmbrellaWallet(ctx, wallet, now)
     return { seeded: true }
+  },
+})
+
+/**
+ * Re-values, in place, the seed balances a session saved before the seed priced at the live quote: a row still at
+ * its market's reference price (WETH at $1,934 a token while the claim priced ETH near $1,500) takes the claim's own
+ * price for its token, from the starter basket (WETH as ETH), so its P/L reads from the grant like every other token
+ * and the session keeps its progress. A swap keeps a row's unit price, so a swapped seed balance heals too; a row a
+ * stake, payout or Lend move re-priced is left as it is. Run when a saved session is restored.
+ */
+export const healSeedBalances = internalMutation({
+  args: { wallet: v.string() },
+  handler: async (ctx, args) => {
+    const wallet = args.wallet.toLowerCase()
+    const profile = await ctx.db
+      .query("sandboxProfiles")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .unique()
+    const basket: Array<{ tokenId: string; priceUsdAtClaim: number }> = profile?.basketSnapshot ?? []
+    const claimPriceUsd = new Map(basket.map((leg) => [leg.tokenId.toLowerCase(), leg.priceUsdAtClaim]))
+    const now = Date.now()
+    let healed = 0
+    for (const balance of UMBRELLA_TEST_FIXTURE.balances) {
+      const referenceUsd = UMBRELLA_MARKETS[balance.assetSlug].priceUsd
+      const row = await readWalletLiquidBalance(ctx, wallet, balance.assetSlug)
+      if (!row || !(row.amount > 0) || Math.abs(row.valueUsd / row.amount / referenceUsd - 1) > 1e-9) continue
+      const claimUsd = claimPriceUsd.get(priceSourceSymbol(balance.assetSlug)) ?? claimPriceUsd.get(balance.assetSlug)
+      if (claimUsd === undefined || !Number.isFinite(claimUsd) || !(claimUsd > 0)) continue
+      await upsertLiquidBalance(ctx, wallet, balance.assetSlug, row.amount, now, claimUsd)
+      healed += 1
+    }
+    return { healed }
   },
 })
 
