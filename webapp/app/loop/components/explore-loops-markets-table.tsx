@@ -339,12 +339,8 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
               <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
             </MorphPart>
             <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
-              <TokenIcon
-                symbol={row.token1Symbol}
-                size="md"
-                eager={index < 4}
-                className="-ml-2 ring-2 ring-background"
-              />
+              {/* Bare like the Debt column's icon: a ring in the page colour showed as a line, and on a hovered row. */}
+              <TokenIcon symbol={row.token1Symbol} size="md" eager={index < 4} className="-ml-2" />
             </MorphPart>
           </span>
           <span className="min-w-0">

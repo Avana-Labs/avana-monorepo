@@ -42,19 +42,15 @@ export function TokenBubble({
   return (
     <span
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center font-medium",
+        // Round even around a bare icon, so any ring or background a caller adds to an overlapped pair is a circle,
+        // never a square box (TokenIcon does the same).
+        "relative inline-flex shrink-0 items-center justify-center rounded-full font-medium",
         box,
         // A real token icon renders bare — no plate, background, ring or clip.
         // Only the initials fallback keeps the colored avatar circle.
         showIcon
           ? null
-          : cn(
-              "overflow-hidden rounded-full",
-              ring && "ring-2 ring-background",
-              visual.bgClass,
-              visual.textClass,
-              text,
-            ),
+          : cn("overflow-hidden", ring && "ring-2 ring-background", visual.bgClass, visual.textClass, text),
         className,
       )}
     >
