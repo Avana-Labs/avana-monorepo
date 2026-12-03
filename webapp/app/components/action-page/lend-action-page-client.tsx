@@ -577,7 +577,11 @@ export function LendActionPageClient({
           onAmountChange={setAmount}
           preview={previewUi}
           emptyReason={
-            kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
+            market.status === "paused"
+              ? "Market paused"
+              : !(assetPriceUsd > 0)
+                ? "Price unavailable"
+                : kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
               ? "Nothing to withdraw"
               : kind === "deposit" && spendableBalanceAmount <= 0
                 ? t("No {symbol} to deposit").replace("{symbol}", market.asset.symbol)
@@ -585,7 +589,20 @@ export function LendActionPageClient({
           }
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
           nextStep={
-            kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
+            market.status === "paused"
+              ? {
+                  status: (kind === "withdraw"
+                    ? t("{symbol} withdrawals are paused.")
+                    : t("{symbol} deposits are paused.")
+                  ).replace("{symbol}", market.asset.symbol),
+                  action: null,
+                }
+              : !(assetPriceUsd > 0)
+                ? {
+                    status: t("The {symbol} price is not available.").replace("{symbol}", market.asset.symbol),
+                    action: null,
+                  }
+                : kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
               ? {
                   status: t("You have no {symbol} deposit here.").replace("{symbol}", market.asset.symbol),
                   action: {

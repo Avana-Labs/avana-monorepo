@@ -2334,6 +2334,9 @@ const dict: TranslationDictionary = {
   "this pair can't be swapped here": "pasangan ini tidak dapat ditukar di sini",
   "the quote expired": "kuotasi telah kedaluwarsa",
   "the quote service did not answer": "layanan kuotasi tidak merespons",
+  "{symbol} deposits are paused.": "Deposit {symbol} sedang dijeda.",
+  "{symbol} withdrawals are paused.": "Penarikan {symbol} sedang dijeda.",
+  "The {symbol} price is not available.": "Harga {symbol} tidak tersedia.",
 }
 
 export default dict

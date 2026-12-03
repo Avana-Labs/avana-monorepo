@@ -2345,6 +2345,9 @@ const dict: TranslationDictionary = {
   "this pair can't be swapped here": "此交易对无法在此兑换",
   "the quote expired": "报价已过期",
   "the quote service did not answer": "报价服务未响应",
+  "{symbol} deposits are paused.": "{symbol} 存款已暂停。",
+  "{symbol} withdrawals are paused.": "{symbol} 提款已暂停。",
+  "The {symbol} price is not available.": "{symbol} 价格不可用。",
 }
 
 export default dict

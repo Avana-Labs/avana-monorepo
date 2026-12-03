@@ -2359,6 +2359,9 @@ const dict: TranslationDictionary = {
   "this pair can't be swapped here": "このペアはここではスワップできません",
   "the quote expired": "見積もりの有効期限が切れました",
   "the quote service did not answer": "見積もりサービスが応答しませんでした",
+  "{symbol} deposits are paused.": "{symbol}の預け入れは一時停止中です。",
+  "{symbol} withdrawals are paused.": "{symbol}の引き出しは一時停止中です。",
+  "The {symbol} price is not available.": "{symbol}の価格を取得できません。",
 }
 
 export default dict

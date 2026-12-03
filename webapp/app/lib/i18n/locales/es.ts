@@ -2436,6 +2436,9 @@ const dict: TranslationDictionary = {
   "this pair can't be swapped here": "este par no se puede intercambiar aquí",
   "the quote expired": "la cotización caducó",
   "the quote service did not answer": "el servicio de cotizaciones no respondió",
+  "{symbol} deposits are paused.": "Los depósitos de {symbol} están en pausa.",
+  "{symbol} withdrawals are paused.": "Los retiros de {symbol} están en pausa.",
+  "The {symbol} price is not available.": "El precio de {symbol} no está disponible.",
 }
 
 export default dict

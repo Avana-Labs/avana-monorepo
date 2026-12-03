@@ -2295,6 +2295,9 @@ const dict: TranslationDictionary = {
   "this pair can't be swapped here": "이 쌍은 여기서 스왑할 수 없습니다",
   "the quote expired": "견적이 만료되었습니다",
   "the quote service did not answer": "견적 서비스가 응답하지 않았습니다",
+  "{symbol} deposits are paused.": "{symbol} 예치가 일시 중지되었습니다.",
+  "{symbol} withdrawals are paused.": "{symbol} 출금이 일시 중지되었습니다.",
+  "The {symbol} price is not available.": "{symbol} 가격을 사용할 수 없습니다.",
 }
 
 export default dict

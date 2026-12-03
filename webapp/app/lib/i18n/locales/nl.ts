@@ -2339,6 +2339,9 @@ const dict: TranslationDictionary = {
   "this pair can't be swapped here": "dit paar kan hier niet worden geswapt",
   "the quote expired": "de offerte is verlopen",
   "the quote service did not answer": "de offertedienst gaf geen antwoord",
+  "{symbol} deposits are paused.": "{symbol}-stortingen zijn gepauzeerd.",
+  "{symbol} withdrawals are paused.": "{symbol}-opnames zijn gepauzeerd.",
+  "The {symbol} price is not available.": "De prijs van {symbol} is niet beschikbaar.",
 }
 
 export default dict

@@ -1468,8 +1468,15 @@ export function BorrowActionPageClient({
     ) : null
 
   // One status line and the button's next step when there is nothing to act on (empty-states spec, section 4).
-  const borrowNextStep: ActionNextStep | null =
-    kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
+  const actionAssetId = kind === "repay" ? (debtPosition?.assetId ?? resolvedBorrowAssetId) : resolvedBorrowAssetId
+  const actionAssetUnpriced =
+    (kind === "borrow" || kind === "repay") &&
+    actionAssetId != null &&
+    session.state.assets[actionAssetId] != null &&
+    !(session.state.assets[actionAssetId]!.snapshot.priceUsd6 > 0n)
+  const borrowNextStep: ActionNextStep | null = actionAssetUnpriced
+    ? { status: t("The {symbol} price is not available.").replace("{symbol}", assetSymbol), action: null }
+    : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
       ? {
           status: t("You have no {symbol} debt here.").replace("{symbol}", assetSymbol),
           action: {
@@ -1673,7 +1680,9 @@ export function BorrowActionPageClient({
           preview={previewUi}
           // The button agrees with the card: no LP in this market means nothing to pledge, not "Enter an amount".
           emptyReason={
-            kind === "repay" && !debtPosition
+            actionAssetUnpriced
+              ? "Price unavailable"
+              : kind === "repay" && !debtPosition
               ? "Nothing to repay"
               : kind === "supply" && supplyEmptyHint
                 ? "No LP to pledge"

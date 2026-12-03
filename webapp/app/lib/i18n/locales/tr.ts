@@ -2332,6 +2332,9 @@ const dict: TranslationDictionary = {
   "this pair can't be swapped here": "bu çift burada takas edilemez",
   "the quote expired": "teklifin süresi doldu",
   "the quote service did not answer": "teklif hizmeti yanıt vermedi",
+  "{symbol} deposits are paused.": "{symbol} yatırımları duraklatıldı.",
+  "{symbol} withdrawals are paused.": "{symbol} çekimleri duraklatıldı.",
+  "The {symbol} price is not available.": "{symbol} fiyatı mevcut değil.",
 }
 
 export default dict

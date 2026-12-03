@@ -2324,6 +2324,9 @@ const dict: TranslationDictionary = {
   "this pair can't be swapped here": "यह जोड़ी यहाँ स्वैप नहीं की जा सकती",
   "the quote expired": "कोट की अवधि समाप्त हो गई",
   "the quote service did not answer": "कोट सेवा ने जवाब नहीं दिया",
+  "{symbol} deposits are paused.": "{symbol} जमा रोके गए हैं।",
+  "{symbol} withdrawals are paused.": "{symbol} निकासी रोकी गई है।",
+  "The {symbol} price is not available.": "{symbol} की कीमत उपलब्ध नहीं है।",
 }
 
 export default dict
