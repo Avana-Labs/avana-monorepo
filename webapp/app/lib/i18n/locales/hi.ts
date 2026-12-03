@@ -2383,6 +2383,10 @@ const dict: TranslationDictionary = {
   "Detected": "पहचाना गया",
   "Other wallets": "अन्य वॉलेट",
   "Connection failed": "कनेक्शन विफल",
+  "View portfolio": "पोर्टफोलियो देखें",
+  "View all activity": "सारी गतिविधि देखें",
+  "Recent activity": "हाल की गतिविधि",
+  "Disconnect": "डिस्कनेक्ट करें",
 }
 
 export default dict

@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from "react"
 import { ConnectKitButton, useSIWE } from "connectkit"
-import { useAccount } from "wagmi"
+import { useAccount, useDisconnect } from "wagmi"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { useWrongNetwork } from "@/app/lib/web3/use-wrong-network"
 import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { markGetStartedIntent } from "@/app/lib/web3/get-started-intent"
+import { AccountPanelMenu } from "@/app/components/site-chrome/account-panel"
 import { ConnectWalletPanel } from "@/app/components/site-chrome/connect-wallet-panel"
-import { WALLET_CTA_LABEL, walletButtonClasses, walletGradient, type WalletControlSize } from "@/app/components/wallet-control-shared"
+import { WALLET_CTA_LABEL, walletButtonClasses, type WalletControlSize } from "@/app/components/wallet-control-shared"
 
 /** Wallets already auto-prompted this page load; the header mounts this control twice. */
 const autoSignInPrompted = new Set<string>()
@@ -29,8 +30,8 @@ function isOnScreen(size: WalletControlSize): boolean {
  * it must never be on the critical path for a guest. wagmi + SIWE drive a three-state flow:
  *   not connected  → "Connect" (opens the Connect a wallet panel; its Other wallets opens the ConnectKit modal)
  *   connected only → "Sign in" (runs the SIWE signature once)
- *   signed in      → an account pill that opens the modal (switch / disconnect)
- * Clicking the signed-in pill opens the account view — it never silently signs you out.
+ *   signed in      → the avatar and short address, opening the account panel (its Disconnect signs out)
+ * Clicking the signed-in control opens the account panel — it never silently signs you out.
  *
  * Connecting during the session chains straight into the SIWE signature, so the user does not
  * have to find and click "Sign in" as a second step. A wallet restored on reload is not prompted
@@ -155,19 +156,22 @@ export function ConnectedWalletControl({ size }: { size: WalletControlSize }) {
             </button>
           )
         }
-        return (
-          <button type="button" onClick={show} className={pill} title={address}>
-            {address ? (
-              <span
-                aria-hidden
-                className="size-5 shrink-0 rounded-full ring-1 ring-border"
-                style={{ background: walletGradient(address) }}
-              />
-            ) : null}
-            <span className="max-w-[110px] truncate font-data tabular-nums">{ensName ?? truncatedAddress}</span>
-          </button>
-        )
+        if (!address) {
+          // Signed in with no account address yet (a reconnect still landing): the account's frame, nothing to open.
+          return (
+            <span className={pill} aria-hidden>
+              {ensName ?? truncatedAddress}
+            </span>
+          )
+        }
+        return <SignedInAccountMenu size={size} address={address} label={ensName ?? undefined} />
       }}
     </ConnectKitButton.Custom>
   )
+}
+
+/** A signed-in wallet's account panel (H15), whose Disconnect disconnects the wallet (and so signs out). */
+function SignedInAccountMenu({ size, address, label }: { size: WalletControlSize; address: string; label?: string }) {
+  const { disconnect } = useDisconnect()
+  return <AccountPanelMenu size={size} address={address} label={label} onDisconnect={() => disconnect()} />
 }

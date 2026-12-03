@@ -2391,6 +2391,10 @@ const dict: TranslationDictionary = {
   "Detected": "Algılandı",
   "Other wallets": "Diğer cüzdanlar",
   "Connection failed": "Bağlantı başarısız",
+  "View portfolio": "Portföyü gör",
+  "View all activity": "Tüm etkinlikleri gör",
+  "Recent activity": "Son etkinlikler",
+  "Disconnect": "Bağlantıyı kes",
 }
 
 export default dict

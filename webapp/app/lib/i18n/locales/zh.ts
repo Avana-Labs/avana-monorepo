@@ -2403,6 +2403,10 @@ const dict: TranslationDictionary = {
   "Detected": "已检测到",
   "Other wallets": "其他钱包",
   "Connection failed": "连接失败",
+  "View portfolio": "查看投资组合",
+  "View all activity": "查看全部活动",
+  "Recent activity": "最近活动",
+  "Disconnect": "断开连接",
 }
 
 export default dict

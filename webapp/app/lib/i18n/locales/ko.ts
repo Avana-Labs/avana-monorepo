@@ -2354,6 +2354,10 @@ const dict: TranslationDictionary = {
   "Detected": "감지됨",
   "Other wallets": "다른 지갑",
   "Connection failed": "연결 실패",
+  "View portfolio": "포트폴리오 보기",
+  "View all activity": "모든 활동 보기",
+  "Recent activity": "최근 활동",
+  "Disconnect": "연결 해제",
 }
 
 export default dict

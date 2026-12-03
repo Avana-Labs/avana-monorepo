@@ -30,6 +30,7 @@ export function HeaderPanel({
   open,
   onOpenChange,
   trigger,
+  title,
   labelledBy,
   testId,
   children,
@@ -38,7 +39,9 @@ export function HeaderPanel({
   open: boolean
   onOpenChange: (open: boolean) => void
   trigger: ReactNode
-  /** The id of the panel's title. */
+  /** The sheet's dialog title, read by screen readers (the panel shows its own heading). */
+  title: string
+  /** The id of the heading that names the desktop panel. */
   labelledBy: string
   testId: string
   children: ReactNode
@@ -55,12 +58,12 @@ export function HeaderPanel({
         <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Content
-            aria-labelledby={labelledBy}
             aria-describedby={undefined}
             onOpenAutoFocus={(event) => event.preventDefault()}
             className={SHEET_FRAME_CLASS}
             data-testid={testId}
           >
+            <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
             {children}
           </DialogPrimitive.Content>
         </DialogPrimitive.Portal>

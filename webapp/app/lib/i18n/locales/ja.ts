@@ -2418,6 +2418,10 @@ const dict: TranslationDictionary = {
   "Detected": "検出済み",
   "Other wallets": "その他のウォレット",
   "Connection failed": "接続に失敗",
+  "View portfolio": "ポートフォリオを表示",
+  "View all activity": "すべてのアクティビティを表示",
+  "Recent activity": "最近のアクティビティ",
+  "Disconnect": "切断",
 }
 
 export default dict

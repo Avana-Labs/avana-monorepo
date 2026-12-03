@@ -6,7 +6,7 @@ import { useTheme } from "@/app/components/theme-provider"
 import { ConnectedWalletControl } from "@/app/components/wallet-control-connected"
 import { WrongNetworkBannerInner } from "@/app/components/wrong-network-banner-inner"
 import { useWalletSlots } from "@/app/lib/web3/wallet-slots"
-import { WagmiProvider, createConfig, http } from "wagmi"
+import { WagmiProvider, createConfig, http, useAccount, useDisconnect } from "wagmi"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { ConnectKitProvider, SIWEProvider, getDefaultConfig, useModal, useSIWE } from "connectkit"
 import { siweConfig } from "@/app/lib/siwe/connectkit-siwe"
@@ -16,6 +16,7 @@ import { APP_CHAINS } from "@/app/lib/web3/target-chain"
 import { useWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useWrongNetwork } from "@/app/lib/web3/use-wrong-network"
 import { publishWrongNetworkState, WrongNetworkStateProvider } from "@/app/lib/web3/wrong-network-context"
+import { clearWalletDisconnectRequest, useWalletDisconnectRequested } from "@/app/lib/web3/wallet-disconnect-request"
 
 const walletConnectProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ?? ""
 // The headless QA harness seeds a SIWE token without a live wagmi connection, so the
@@ -101,6 +102,29 @@ function WalletGateBridge() {
 }
 
 /**
+ * Runs a disconnect the account panel asked for before this SDK mounted (`wallet-disconnect-request.ts`): once wagmi
+ * has restored the saved connection it disconnects it. A wallet with nothing to restore, or a new connect started in
+ * the meantime, drops the ask.
+ */
+function WalletDisconnectBridge() {
+  const requested = useWalletDisconnectRequested()
+  const { status } = useAccount()
+  const { disconnect } = useDisconnect()
+  const sawRestore = useRef(false)
+  useEffect(() => {
+    if (status === "reconnecting") sawRestore.current = true
+    if (!requested) return
+    if (status === "connected") {
+      clearWalletDisconnectRequest()
+      disconnect()
+    } else if (status === "connecting" || (status === "disconnected" && sawRestore.current)) {
+      clearWalletDisconnectRequest()
+    }
+  }, [disconnect, requested, status])
+  return null
+}
+
+/**
  * Publishes wagmi-backed wrong-network state into the wagmi-free context that the action-page
  * submit guard reads. Runs only inside the mounted provider, so the guard stays wagmi-free
  * (and inert) for guests who never load the wallet SDK.
@@ -177,6 +201,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
       }}
     >
       <WalletGateBridge />
+      <WalletDisconnectBridge />
       <WrongNetworkBridge>{children}</WrongNetworkBridge>
     </ConnectKitProvider>
   )

@@ -2495,6 +2495,10 @@ const dict: TranslationDictionary = {
   "Detected": "Detectada",
   "Other wallets": "Otras billeteras",
   "Connection failed": "Error de conexión",
+  "View portfolio": "Ver portafolio",
+  "View all activity": "Ver toda la actividad",
+  "Recent activity": "Actividad reciente",
+  "Disconnect": "Desconectar",
 }
 
 export default dict

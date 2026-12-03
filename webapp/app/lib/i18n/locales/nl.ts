@@ -2398,6 +2398,10 @@ const dict: TranslationDictionary = {
   "Detected": "Gedetecteerd",
   "Other wallets": "Andere wallets",
   "Connection failed": "Verbinding mislukt",
+  "View portfolio": "Portefeuille bekijken",
+  "View all activity": "Alle activiteit bekijken",
+  "Recent activity": "Recente activiteit",
+  "Disconnect": "Verbinding verbreken",
 }
 
 export default dict

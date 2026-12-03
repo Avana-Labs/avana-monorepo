@@ -2393,6 +2393,10 @@ const dict: TranslationDictionary = {
   "Detected": "Terdeteksi",
   "Other wallets": "Dompet lain",
   "Connection failed": "Koneksi gagal",
+  "View portfolio": "Lihat portofolio",
+  "View all activity": "Lihat semua aktivitas",
+  "Recent activity": "Aktivitas terbaru",
+  "Disconnect": "Putuskan",
 }
 
 export default dict

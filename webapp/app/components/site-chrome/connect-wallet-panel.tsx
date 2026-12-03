@@ -70,6 +70,7 @@ export function ConnectWalletPanel({
       open={open}
       onOpenChange={onOpenChange}
       trigger={children}
+      title={t("Connect a wallet")}
       labelledBy="connect-wallet-title"
       testId="connect-wallet-panel"
     >

@@ -39,9 +39,18 @@ export function walletButtonClasses(size: WalletControlSize) {
     size === "mobile"
       ? "inline-flex h-9 min-w-[96px] items-center justify-center whitespace-nowrap rounded-full px-4 text-[14px] font-normal transition-colors"
       : "inline-flex h-8 max-w-full shrink-0 items-center justify-center truncate whitespace-nowrap rounded-md px-3 font-sans text-[13px] font-medium transition-colors"
+  // A connected wallet (H15): its avatar and short address, with no box or border, turning Avana cyan on
+  // hover and while its account panel is open, as the header's icon buttons do. As wide as the address: the
+  // desktop header reserves the control's width (WalletControl), and the rare address wider than it truncates.
+  const account =
+    size === "mobile"
+      ? "inline-flex h-9 max-w-[140px] shrink-0 items-center gap-2 rounded-md text-[14px] font-normal text-foreground outline-none transition-colors hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:text-brand"
+      : "inline-flex h-8 max-w-full shrink-0 items-center gap-1.5 rounded-md font-sans text-[13px] font-normal text-foreground outline-none transition-colors hover:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:text-brand"
   return {
     base,
     brand: cn(brandBase, "bg-brand text-brand-foreground hover:bg-brand/90"),
-    pill: cn(base, "gap-2 border border-border bg-transparent text-foreground hover:bg-surface-inset"),
+    // The Sandbox's chip: its avatar and "Sandbox" in a thin frame, at the wallet control's full width.
+    chip: cn(base, "gap-2 border border-border bg-transparent text-foreground hover:bg-surface-inset"),
+    pill: account,
   }
 }

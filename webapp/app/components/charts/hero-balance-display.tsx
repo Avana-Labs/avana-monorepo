@@ -4,7 +4,8 @@ import { HereMorph } from "@/app/components/morph"
 
 type HeroBalanceDisplayProps = {
   value: string
-  delta: string
+  /** The change line under the value; without one, the value stands alone (the account panel before its history). */
+  delta?: string
   deltaTone?: "positive" | "negative"
   /** Muted text shown after the delta (e.g. a date). */
   meta?: string
@@ -107,7 +108,7 @@ export function HeroBalanceDisplay({
       </div>
       {hidden ? (
         <span className="text-[13px] text-muted-foreground">••••••••</span>
-      ) : (
+      ) : delta === undefined ? null : (
         <HeroDeltaText
           value={delta}
           tone={deltaTone}
