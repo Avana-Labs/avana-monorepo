@@ -1,5 +1,6 @@
 /**
- * Canonical desktop table geometry and typography — matches lend discovery tables.
+ * Canonical desktop table geometry and typography: the app's one table format (DS1), the Loop markets table's: a 44px
+ * header strip with 14px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
  * Callers add horizontal padding (px-4 / pl-6 / pr-5) and `text-right` for numeric columns.
  */
 export const TABLE_BASE = "text-[12px]"
@@ -33,9 +34,10 @@ export function formatTableHeaderLabel(label: string): string {
   return label
 }
 
-export const TABLE_BODY_ROW = "h-[72px]"
+/** A body row: the Loop table's 66px, room for a 32px icon beside two lines of text. */
+export const TABLE_BODY_ROW = "h-[66px]"
 
-/** Primary body text — 15px regular, same as lend page rows. */
+/** Primary body text: 15px regular, in the foreground colour (the Loop table's). */
 export const TABLE_CELL_PRIMARY =
   "text-[15px] font-normal tracking-normal text-foreground dark:text-white md:text-[15px]"
 
@@ -68,14 +70,14 @@ export const TABLE_INDEX_COL = "hidden w-12 sm:table-column"
 export const TABLE_INDEX_HEADER = "hidden pl-4 pr-2 sm:table-cell"
 export const TABLE_INDEX_BODY = `hidden pl-4 pr-2 sm:table-cell ${TABLE_CELL_INDEX}`
 
-/** Standard data cell padding. */
-export const TABLE_CELL_PADDING = "py-3 px-4"
+/** Standard data cell padding, for a 66px row. */
+export const TABLE_CELL_PADDING = "py-2 px-4"
 
 /** First column padding when it holds row identity. */
-export const TABLE_CELL_PADDING_LEADING = "py-3 pl-6 pr-3"
+export const TABLE_CELL_PADDING_LEADING = "py-2 pl-6 pr-3"
 
 /** Trailing data column padding. */
-export const TABLE_CELL_PADDING_TRAILING = "py-3 px-4 pr-5"
+export const TABLE_CELL_PADDING_TRAILING = "py-2 px-4 pr-5"
 
 /** Shared table row hover treatment for lend, borrow, and dashboard tables. */
 export const TABLE_ROW_HOVER_BG = "transition-colors group-hover:bg-hover"

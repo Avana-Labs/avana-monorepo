@@ -10,9 +10,9 @@ import {
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
   STAT_LABEL_CLASS,
-  TABLE_CAPTION_CLASS,
-  TABLE_CELL_CLASS,
-  TABLE_CELL_NUMERIC_CLASS,
+  LIST_CAPTION_CLASS,
+  LIST_TEXT_CLASS,
+  LIST_TEXT_NUMERIC_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, cooldownView } from "./cooldown"
@@ -54,20 +54,20 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                 <div className="flex min-w-0 items-center gap-3">
                   <TokenIcon symbol={market.symbol} size="md" />
                   <div className="min-w-0">
-                    <div className={cn("truncate", TABLE_CELL_CLASS)}>
+                    <div className={cn("truncate", LIST_TEXT_CLASS)}>
                       {market.symbol} {t("reserve")}
                     </div>
-                    <div className={cn("whitespace-nowrap", TABLE_CAPTION_CLASS)}>{view.label}</div>
+                    <div className={cn("whitespace-nowrap", LIST_CAPTION_CLASS)}>{view.label}</div>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:contents">
                   <div>
                     <div className={STAT_LABEL_CLASS}>{view.cooldownLabel}</div>
-                    <div className={cn("mt-0.5", TABLE_CELL_NUMERIC_CLASS)}>{view.cooldown}</div>
+                    <div className={cn("mt-0.5", LIST_TEXT_NUMERIC_CLASS)}>{view.cooldown}</div>
                   </div>
                   <div>
                     <div className={STAT_LABEL_CLASS}>{view.windowLabel}</div>
-                    <div className={cn("mt-0.5", TABLE_CELL_NUMERIC_CLASS)}>{view.window}</div>
+                    <div className={cn("mt-0.5", LIST_TEXT_NUMERIC_CLASS)}>{view.window}</div>
                   </div>
                 </div>
                 <Button

@@ -30,9 +30,9 @@ import { formatPointsValue } from "@/app/lib/format"
 import {
   ROW_BUTTON_CLASS,
   SECTION_TITLE_CLASS,
-  TABLE_CAPTION_CLASS,
-  TABLE_CELL_CLASS,
-  TABLE_CELL_NUMERIC_CLASS,
+  LIST_CAPTION_CLASS,
+  LIST_TEXT_CLASS,
+  LIST_TEXT_NUMERIC_CLASS,
 } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
@@ -120,7 +120,7 @@ function AvanaQuestCard({
         <h3
           className={
             compact
-              ? cn("line-clamp-2", TABLE_CELL_CLASS, isClaimed && "opacity-55")
+              ? cn("line-clamp-2", LIST_TEXT_CLASS, isClaimed && "opacity-55")
               : `line-clamp-2 text-[13px] font-normal leading-4 tracking-[-0.02em] text-foreground ${isClaimed ? "opacity-55" : ""}`
           }
         >
@@ -130,7 +130,7 @@ function AvanaQuestCard({
         <p
           className={
             compact
-              ? cn("line-clamp-2", TABLE_CAPTION_CLASS, isClaimed && "opacity-55")
+              ? cn("line-clamp-2", LIST_CAPTION_CLASS, isClaimed && "opacity-55")
               : `mt-1 line-clamp-2 text-[13px] leading-4 text-muted-foreground ${isClaimed ? "opacity-55" : ""}`
           }
         >
@@ -144,7 +144,7 @@ function AvanaQuestCard({
           <span
             className={
               compact
-                ? cn("font-data", TABLE_CELL_NUMERIC_CLASS)
+                ? cn("font-data", LIST_TEXT_NUMERIC_CLASS)
                 : "font-data text-[20px] font-normal leading-none tracking-tight text-foreground"
             }
           >
@@ -176,7 +176,7 @@ function AvanaQuestCard({
         </button>
 
         {quest.expiration ? (
-          <div className={compact ? cn(TABLE_CAPTION_CLASS, "mt-2") : "mt-2 text-[10px] text-muted-foreground"}>
+          <div className={compact ? cn(LIST_CAPTION_CLASS, "mt-2") : "mt-2 text-[10px] text-muted-foreground"}>
             {t("Expiration")} · {quest.expiration}
           </div>
         ) : null}

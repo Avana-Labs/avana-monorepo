@@ -1,13 +1,29 @@
 import { BUTTON_CONTROL_SIZE_CLASS } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { TABLE_ACTION_BUTTON, TABLE_CELL_INDEX, TABLE_HEADER_CELL, TABLE_HEADER_ROW } from "./table-row-hover"
+import {
+  TABLE_ACTION_BUTTON,
+  TABLE_BODY_ROW,
+  TABLE_CELL_INDEX,
+  TABLE_CELL_PADDING,
+  TABLE_CELL_PADDING_LEADING,
+  TABLE_CELL_PADDING_TRAILING,
+  TABLE_HEADER_CELL,
+  TABLE_HEADER_ROW,
+} from "./table-row-hover"
+
+export { STAT_VALUE_CLASS, statValueSizeClass } from "./stat-value-size"
 
 /**
- * The type scale Portfolio 2 set (P25, P28), for every page that takes it, so nothing competes with the page's one
- * large figure: that figure under its small muted label, 16px medium section titles, 14px medium tabs, 12px muted stat
- * labels (their figures are `STAT_VALUE_CLASS` and `statValueSizeClass` from stat-value-size), and tables and lists in
- * 13px text over 12px captions, in 48px rows with 32px icons and h-7 13px row buttons.
+ * The app's one type scale (DS1), taken from the Rewards page, so nothing competes with a page's one large figure: a
+ * 22/24px page title, 16px medium section titles over a 13px muted count, 14px medium tabs, one hero figure under its
+ * 14px muted label, 20px stat figures under 12px muted labels (`STAT_VALUE_CLASS` and `statValueSizeClass`, re-exported
+ * here), every table in the Loop table's format (15px text over 13px muted captions in 66px rows, 32px icons, a 44px
+ * header strip), lists and cards in 13px text over 12px captions, and h-7 13px row buttons.
+ * Primary values are in the foreground colour, secondary and derived values (USD under an amount, captions) muted.
  */
+
+/** A page's title (Rewards' "Rewards"): 22px, 24px from md, medium. */
+export const PAGE_TITLE_CLASS = "text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
 
 /** The page's one large figure (Portfolio 2's balance): 26px, 30px from md, regular weight (P29, from P25's 34/40px). */
 export const HERO_FIGURE_CLASS = "text-[26px] font-normal tracking-[-0.02em] md:text-[30px]"
@@ -18,45 +34,93 @@ export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-fo
 /** A section's title: 16px medium, under the large figure and over the tabs. */
 export const SECTION_TITLE_CLASS = "text-[16px] font-medium text-foreground"
 
+/** The count or note under a section's title (Rewards' "3 rewards"): 13px muted, 4px under it. */
+export const SECTION_COUNT_CLASS = "mt-1 text-[13px] font-normal text-muted-foreground"
+
 /** A tab's label: 14px medium. The tab strip keeps it muted until it is chosen. */
 export const TAB_CLASS = "text-[14px] font-medium md:text-[14px]"
+
+/** The underline tab strip's list (Rewards' Season 1 / Referral / Leaderboard): 24px gaps, 28px from sm. */
+export const TAB_LIST_CLASS = "w-max min-w-full gap-6 px-2 sm:gap-7 sm:px-0"
 
 /** A stat's label over its figure: 12px muted. */
 export const STAT_LABEL_CLASS = "text-[12px] text-muted-foreground"
 
-/** A table's header strip: the shared strip (table-row-hover) at 40px with 13px labels. */
-export const TABLE_HEADER_ROW_CLASS = cn(TABLE_HEADER_ROW, "h-10 text-[13px] [&>th]:h-10 [&>th]:text-[13px]")
+/** A primary value (an amount, a rate, a name): the foreground colour. */
+export const VALUE_PRIMARY_CLASS = "text-foreground"
+
+/** A secondary or derived value (USD under an amount, a caption): muted. */
+export const VALUE_SECONDARY_CLASS = "text-muted-foreground"
+
+/*
+ * Tables (DS1): every table takes the Loop markets table's format, the shared strip and cells of table-row-hover: a
+ * 44px header strip of 14px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
+ */
+
+/** A table's header strip: the shared 44px strip with 14px muted labels. */
+export const TABLE_HEADER_ROW_CLASS = TABLE_HEADER_ROW
 
 /** A header cell of that strip. */
-export const TABLE_HEADER_CELL_CLASS = cn(TABLE_HEADER_CELL, "text-[13px]")
+export const TABLE_HEADER_CELL_CLASS = TABLE_HEADER_CELL
 
-/** A table's body row: 48px. */
-export const TABLE_ROW_CLASS = "h-12"
+/** A table's body row: 66px. */
+export const TABLE_ROW_CLASS = TABLE_BODY_ROW
 
-/** A cell's padding in a 48px row (table-row-hover's TABLE_CELL_PADDING is the 72px rows' py-3). */
-export const TABLE_CELL_PADDING_CLASS = "px-4 py-1.5"
+/** A cell's padding in a 66px row. */
+export const TABLE_CELL_PADDING_CLASS = TABLE_CELL_PADDING
 
 /** The first cell's padding when it holds the row's identity. */
-export const TABLE_CELL_PADDING_LEADING_CLASS = "py-1.5 pl-6 pr-3"
+export const TABLE_CELL_PADDING_LEADING_CLASS = TABLE_CELL_PADDING_LEADING
 
 /** The last cell's padding. */
-export const TABLE_CELL_PADDING_TRAILING_CLASS = "px-4 py-1.5 pr-5"
+export const TABLE_CELL_PADDING_TRAILING_CLASS = TABLE_CELL_PADDING_TRAILING
 
-/** A numbered table's # cell: 13px muted. */
-export const TABLE_CELL_INDEX_CLASS = cn(TABLE_CELL_INDEX, "text-[13px]")
+/** A numbered table's # cell: 15px muted. */
+export const TABLE_CELL_INDEX_CLASS = TABLE_CELL_INDEX
 
-/** A row's text: 13px. */
-export const TABLE_CELL_CLASS = "text-[13px] font-normal leading-[18px] tracking-normal text-foreground dark:text-white"
+/** A row's text: 15px, in the foreground colour. */
+export const TABLE_CELL_CLASS = "text-[15px] font-normal tracking-normal text-foreground dark:text-white"
 
 /** A row's figure: the row's text, with tabular digits on one line. */
 export const TABLE_CELL_NUMERIC_CLASS = `${TABLE_CELL_CLASS} tabular-nums whitespace-nowrap`
 
-/** The caption under a row's text or figure: 12px muted. */
-export const TABLE_CAPTION_CLASS =
-  "mt-0.5 text-[12px] leading-4 tracking-normal text-muted-foreground dark:text-white/40"
+/** The caption under a row's text or figure: 13px muted. */
+export const TABLE_CAPTION_CLASS = "mt-0.5 text-[13px] tracking-normal text-muted-foreground dark:text-white/40"
+
+/*
+ * Lists and cards that are not tables (quest cards, Umbrella's cooldown and supplied cards, a detail page's compact
+ * feed list): 13px text over 12px muted captions.
+ */
+
+/** A list's or card's text: 13px. */
+export const LIST_TEXT_CLASS = "text-[13px] font-normal leading-[18px] tracking-normal text-foreground dark:text-white"
+
+/** A list's figure: its text, with tabular digits on one line. */
+export const LIST_TEXT_NUMERIC_CLASS = `${LIST_TEXT_CLASS} tabular-nums whitespace-nowrap`
+
+/** The caption under a list's text: 12px muted. */
+export const LIST_CAPTION_CLASS = "mt-0.5 text-[12px] leading-4 tracking-normal text-muted-foreground dark:text-white/40"
 
 /**
  * A row's button: the shared button's 28px control size (h-7, 13px; B1), with one minimum width so the buttons of a
  * list line up.
  */
 export const ROW_BUTTON_CLASS = cn(TABLE_ACTION_BUTTON, BUTTON_CONTROL_SIZE_CLASS, "min-w-[88px]")
+
+/** A table's asset icon: 32px (the Loop table's), single or in an overlapped pair. */
+export const ASSET_ICON_PX = 32
+
+/** The asset icon's box, for icons that take a class (TokenBubble, a plain image). */
+export const ASSET_ICON_CLASS = "size-8"
+
+/** The space between the asset icon and its two lines: 12px. */
+export const ASSET_CELL_GAP_CLASS = "gap-3"
+
+/** How far a pair's second icon overlaps the first: 8px. */
+export const ASSET_PAIR_OVERLAP_CLASS = "-ml-2"
+
+/** The asset cell's primary line: the name or pair, in the row's 15px foreground text, on one line. */
+export const ASSET_CELL_NAME_CLASS = cn("block truncate", TABLE_CELL_CLASS)
+
+/** The asset cell's secondary line: the 13px muted caption, on one line. */
+export const ASSET_CELL_CAPTION_CLASS = cn("block truncate", TABLE_CAPTION_CLASS)

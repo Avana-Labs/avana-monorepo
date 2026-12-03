@@ -24,14 +24,16 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 
 describe("desktop table geometry", () => {
+  // DS1: the Loop markets table's format for every table: a 44px strip of 14px labels, 66px rows, 15px text.
   it("uses one header strip (height, rounded ends, sentence case) and row height", () => {
     expect(TABLE_HEADER_ROW).toContain("[&>th]:h-11")
+    expect(TABLE_HEADER_ROW).toContain("[&>th]:text-[14px]")
     expect(TABLE_HEADER_ROW).toContain("[&>th]:bg-table-header")
     expect(TABLE_HEADER_ROW).toContain("[&>th:first-child]:rounded-l-lg")
     expect(TABLE_HEADER_ROW).toContain("[&>th:last-child]:rounded-r-lg")
     expect(TABLE_HEADER_ROW).toContain("[&>th]:!normal-case")
     expect(TABLE_HEADER_ROW).toContain("font-normal")
-    expect(TABLE_BODY_ROW).toBe("h-[72px]")
+    expect(TABLE_BODY_ROW).toBe("h-[66px]")
     expect(TABLE_BASE).toBe("text-[12px]")
     expect(TABLE_CELL_PRIMARY).toContain("text-[15px]")
     expect(TABLE_CELL_PRIMARY).toContain("font-normal")
