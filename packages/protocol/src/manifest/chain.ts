@@ -97,6 +97,21 @@ export function broadcastBlocks(contractsDir: string, chainId: number): Map<stri
   return blocks;
 }
 
+/**
+ * The start block of a Uniswap v4 PoolManager: its broadcast block when this deploy created it, else the deploy's
+ * first broadcast block; undefined when no broadcast is recorded (the caller then searches for the first block with
+ * code). The indexer scans the PoolManager from max(startBlock, the AccessManager's) (services/indexer sources.ts
+ * `poolManagerOf`), so for a PoolManager that was there before the deploy (Sepolia's, mainnet's) any block at or before
+ * the deploy's first scans the same, and this one needs no archive read.
+ */
+export function poolManagerStartBlock(blocks: ReadonlyMap<string, number>, address: string): number | undefined {
+  const own = blocks.get(address.toLowerCase());
+  if (own !== undefined) return own;
+  let first: number | undefined;
+  for (const b of blocks.values()) if (first === undefined || b < first) first = b;
+  return first;
+}
+
 /** First block at which `address` has code, by binary search (used when no broadcast file names it). */
 export async function firstBlockWithCode(client: PublicClient, address: Address): Promise<number> {
   let hi = await client.getBlockNumber();

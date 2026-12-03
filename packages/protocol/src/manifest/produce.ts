@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Address, type Hex, type PublicClient, getAddress, parseAbi, zeroAddress } from "viem";
 import { ABI_HASH, lpOracleAbi, lpVaultAbi, riskModuleAbi } from "../abis/index.ts";
-import { broadcastBlocks, codeHash, firstBlockWithCode, implementationOf } from "./chain.ts";
+import { broadcastBlocks, codeHash, firstBlockWithCode, implementationOf, poolManagerStartBlock } from "./chain.ts";
 import { validate } from "./schema.ts";
 import type { DebtReserve, External, FlashLiquidator, Immutable, Integration, Market, Pool, ReleaseManifest, Routers, Upgradeable } from "./types.ts";
 
@@ -187,7 +187,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
   const keepers = (registries[0] ?? []).map((k) => getAddress(k)).filter((k) => registries.every((r) => r.some((x) => getAddress(x) === k)));
   // The top-up wallet as 11_FundKeepers reads it: KEEPER_TOPUP_WALLET when set, else the config's keeperTopUp.wallet.
   const topUpWallet = process.env.KEEPER_TOPUP_WALLET || (at(config, "keeperTopUp.wallet") as string | undefined);
-  const uniswapV4 = await uniswapV4PoolManager(client, integrations, imm);
+  const uniswapV4 = await uniswapV4PoolManager(client, integrations, imm, blocks);
   const routers = has("routers") ? await deployedRouters(outputs("routers"), imm) : null;
   const pools = world ? worldPools(config, world, has("loop-hook") ? outputs("loop-hook") : null) : [];
   const gov = (k: string) => cfgAddr(`governance.${k}`);
@@ -415,6 +415,7 @@ async function uniswapV4PoolManager(
   client: PublicClient,
   integrations: readonly Integration[],
   imm: (a: unknown, artifact: string | null) => Promise<Immutable>,
+  blocks: ReadonlyMap<string, number>,
 ): Promise<{ poolManager: Immutable } | null> {
   const abi = parseAbi(["function POOL_MANAGER() view returns (address)"]);
   let poolManager: Address | null = null;
@@ -424,7 +425,11 @@ async function uniswapV4PoolManager(
     if (poolManager && pm !== poolManager) throw new Error(`Uniswap v4 LPVaults name two PoolManagers: ${poolManager}, ${pm}`);
     poolManager = pm;
   }
-  return poolManager ? { poolManager: await imm(poolManager, null) } : null;
+  if (!poolManager) return null;
+  // The deploy's own blocks, not an archive search (poolManagerStartBlock); the search only without broadcasts.
+  const startBlock = poolManagerStartBlock(blocks, poolManager);
+  if (startBlock === undefined) return { poolManager: await imm(poolManager, null) };
+  return { poolManager: { address: poolManager, codeHash: await codeHash(client, poolManager), startBlock, artifact: null } };
 }
 
 /** Both routers from routers.json (13_DeployRouters), their Permit2 and fee source. */
