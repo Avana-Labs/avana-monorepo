@@ -25,7 +25,7 @@ export function NotificationsDrawer({ initialOpen = false }: { initialOpen?: boo
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen} modal={false}>
       <DialogPrimitive.Trigger asChild>
-        <IconTrigger label={t("Notifications")}>
+        <IconTrigger label={t("Notifications")} data-header-trigger="notifications">
           <Bell className="size-[18px]" />
           {unread > 0 ? <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand" /> : null}
         </IconTrigger>
