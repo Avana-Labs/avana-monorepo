@@ -1,9 +1,20 @@
 import { codedError } from "../codedError"
 import { v } from "../values"
-import { mutation, query } from "../_generated/server"
-import { requireSandboxWallet } from "./auth"
+import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server"
+import { getAuthedWallet, requireSandboxWallet } from "./auth"
 import { requireSandboxWalletForWrite } from "../writeRateLimit"
 import { deriveClaimAmountUsd } from "./rewards_catalog"
+import { referralMilestones, sandboxInvitees, sandboxLeaderboard, sandboxReferralCode } from "./referralNetwork"
+import {
+  SANDBOX_CLIENT_QUESTS,
+  SANDBOX_PIN_QUESTS,
+  SANDBOX_QUEST_POINTS,
+  SANDBOX_REDEMPTION,
+  sandboxPointAwards,
+  sandboxPointsHistory,
+  sandboxPointsSummary,
+  type PointsRedemption,
+} from "./rewardsPoints"
 
 const MAX_REWARD_EVENTS = 10_000
 const MAX_REWARD_CLAIMS = 64
@@ -151,5 +162,179 @@ export const saveState = mutation({
       revision: 0,
     })
     return { id, revision: 0, stale: false }
+  },
+})
+
+// ---- Points: the app's Rewards page ------------------------------------------------------------------------------
+// The state above holds the Sandbox's own AVA reward tasks. The app's Rewards page reads points instead, kept the way
+// services/convex keeps them on a chain (wallet/rewards.ts, wallet/referrals.ts, wallet/redemptions.ts); the functions
+// below answer it for the Sandbox wallet (app/lib/sandbox-mode/translations.ts maps the app's paths to them).
+
+const DAY_MS = 86_400_000
+
+/**
+ * The two tables the Rewards page writes. `sandboxPointAwards` holds a quest the page completed itself (reading the
+ * risk primer, copying the invite link, pinning a market): { wallet, questId, points, at }, once per quest.
+ * `sandboxRedemptions` holds points spent on a fee discount: { wallet, points, bps, startsAt, endsAt }. A wallet has a
+ * handful of rows in each, so they are read by a filter, without an index. The points of the wallet's product actions
+ * and seeded referrals are worked out from its history, so they need no row.
+ */
+const POINT_AWARDS = "sandboxPointAwards"
+const REDEMPTIONS = "sandboxRedemptions"
+
+/** What the wallet's points are worked out from: its history, its seeded referrals and its Rewards page actions. */
+async function readPointsLedger(ctx: Pick<QueryCtx, "db">, wallet: string, nowMs: number) {
+  const [transactions, firstActivity, profile, questAwards, redemptionRows] = await Promise.all([
+    ctx.db
+      .query("transactions")
+      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
+      .collect(),
+    ctx.db
+      .query("sandboxActivity")
+      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet))
+      .first(),
+    ctx.db
+      .query("sandboxProfiles")
+      .withIndex("by_wallet", (q) => q.eq("wallet", wallet))
+      .unique(),
+    ctx.db
+      .query(POINT_AWARDS)
+      .filter((q) => q.eq(q.field("wallet"), wallet))
+      .collect(),
+    ctx.db
+      .query(REDEMPTIONS)
+      .filter((q) => q.eq(q.field("wallet"), wallet))
+      .collect(),
+  ])
+  // The starter history is dated over the weeks before the session began, so the wallet joined at its first action.
+  const firsts = [transactions[0]?.at, firstActivity?.at, profile?.createdAt].filter(
+    (at): at is number => typeof at === "number" && Number.isFinite(at) && at > 0,
+  )
+  const sinceMs = firsts.length > 0 ? Math.min(...firsts) : null
+  const sessionStart = Math.min(profile?.onboardedAt ?? nowMs, nowMs)
+  const invitees = sinceMs === null ? [] : sandboxInvitees(wallet, sinceMs, sessionStart)
+  const redemptions: PointsRedemption[] = redemptionRows.map((row) => ({
+    id: String(row._id),
+    points: row.points,
+    bps: row.bps,
+    startsAt: row.startsAt,
+    endsAt: row.endsAt,
+  }))
+  const awards = sandboxPointAwards({
+    sinceMs,
+    // No action happens after it was recorded, so a row dated later than it was written counts from when it was
+    // written: the starter history's last Loop is dated about a day after the session starts, which would put a
+    // future row in the history and let a redemption made today discount its fee.
+    transactions: transactions.map((row) => ({ ...row, at: Math.min(row.at, Math.floor(row._creationTime)) })),
+    questAwards: questAwards.map((row) => ({ questId: row.questId, at: row.at })),
+    redemptions,
+    referrals: referralMilestones(invitees),
+  })
+  return { sinceMs, invitees, redemptions, awards, summary: sandboxPointsSummary(awards, redemptions, sinceMs, nowMs) }
+}
+
+function referralCounts(invitees: ReadonlyArray<{ activatedAt: number | null }>) {
+  return { invited: invitees.length, active: invitees.filter((invitee) => invitee.activatedAt !== null).length }
+}
+
+/** The wallet's points for the Rewards page (`wallet.rewards.summary`). */
+export const getPoints = query({
+  args: { wallet: v.string() },
+  handler: async (ctx, args) => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    return (await readPointsLedger(ctx, wallet, Date.now())).summary
+  },
+})
+
+/** The wallet's point awards and redemptions, newest first, a page at a time (`wallet.rewards.history`). */
+export const listPointsHistory = query({
+  args: {
+    wallet: v.string(),
+    paginationOpts: v.object({ numItems: v.number(), cursor: v.union(v.string(), v.null()) }),
+  },
+  handler: async (ctx, args) => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    const ledger = await readPointsLedger(ctx, wallet, Date.now())
+    return sandboxPointsHistory(ledger.awards, ledger.redemptions, args.paginationOpts)
+  },
+})
+
+/** The wallet's invite code and the friends it invited, newest first, with what each did (`wallet.referrals.summary`). */
+export const getReferrals = query({
+  args: { wallet: v.string() },
+  handler: async (ctx, args) => {
+    const wallet = await requireSandboxWallet(ctx, args.wallet)
+    const { invitees } = await readPointsLedger(ctx, wallet, Date.now())
+    return { code: sandboxReferralCode(wallet), ...referralCounts(invitees), invitees: [...invitees].reverse() }
+  },
+})
+
+/** The referral leaderboard, the Sandbox wallet ranked among the seeded referrers (`wallet.referrals.leaderboard`). */
+export const getReferralLeaderboard = query({
+  args: { wallet: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const wallet = await getAuthedWallet(ctx)
+    if (!wallet) return { rows: [], me: null }
+    const { invitees } = await readPointsLedger(ctx, wallet, Date.now())
+    return sandboxLeaderboard(wallet, referralCounts(invitees), args.wallet ?? null)
+  },
+})
+
+/** Records a quest once; false when the wallet already completed it, by its history or an earlier record. */
+async function awardQuestOnce(ctx: Pick<MutationCtx, "db">, wallet: string, questId: string): Promise<boolean> {
+  const now = Date.now()
+  const { summary } = await readPointsLedger(ctx, wallet, now)
+  if (summary.completedQuests.includes(questId)) return false
+  await ctx.db.insert(POINT_AWARDS, { wallet, questId, points: SANDBOX_QUEST_POINTS[questId]!, at: now })
+  return true
+}
+
+/** A quest the Rewards page saw (`wallet.clientQuests.record`): reading the risk primer, copying the invite link. */
+export const recordQuest = mutation({
+  args: { wallet: v.string(), questId: v.string() },
+  handler: async (ctx, args) => {
+    const wallet = await requireSandboxWalletForWrite(ctx, args.wallet)
+    if (!SANDBOX_CLIENT_QUESTS.has(args.questId)) throw codedError("INVALID_QUEST: unknown quest")
+    return { awarded: await awardQuestOnce(ctx, wallet, args.questId) }
+  },
+})
+
+/**
+ * A market pinned to watch (`wallet.pinnedMarkets.pin`): the first pin of each kind completes its quest. The Sandbox
+ * keeps no watchlist, so nothing else is stored.
+ */
+export const pinMarket = mutation({
+  args: { wallet: v.string(), scope: v.union(v.literal("lend"), v.literal("pool")), slug: v.string() },
+  handler: async (ctx, args) => {
+    const wallet = await requireSandboxWalletForWrite(ctx, args.wallet)
+    const questId = SANDBOX_PIN_QUESTS[args.scope]
+    if (!questId) throw codedError("INVALID_PIN: market scope")
+    if (args.slug.length === 0 || args.slug.length > 96) throw codedError("INVALID_PIN: market slug")
+    return { awarded: await awardQuestOnce(ctx, wallet, questId) }
+  },
+})
+
+/**
+ * Spends points for the temporary fee discount (`wallet.redemptions.redeem`), within the wallet's points and the cap
+ * on the discount it may hold at once, by the same rules as services/convex lib/redemption.ts.
+ */
+export const redeemPoints = mutation({
+  args: { wallet: v.string(), steps: v.number() },
+  handler: async (ctx, args) => {
+    const wallet = await requireSandboxWalletForWrite(ctx, args.wallet)
+    const { steps } = args
+    if (!Number.isInteger(steps) || steps < 1 || steps > 100) throw codedError("INVALID_REDEMPTION: steps")
+    const now = Date.now()
+    const { sinceMs, summary } = await readPointsLedger(ctx, wallet, now)
+    if (sinceMs === null) throw codedError("NO_MEMBERSHIP: a first action is needed before points can be redeemed")
+    const rules = SANDBOX_REDEMPTION
+    const points = steps * rules.pointsPerStep
+    const bps = steps * rules.bpsPerStep
+    if (points > summary.availablePoints) throw codedError("INSUFFICIENT_POINTS: not enough points")
+    const held = summary.activeRedemptions.reduce((sum, redemption) => sum + redemption.bps, 0)
+    if (held + bps > rules.maxBps) throw codedError("REDEMPTION_CAP: the discount limit is reached")
+    const endsAt = now + rules.days * DAY_MS
+    await ctx.db.insert(REDEMPTIONS, { wallet, points, bps, startsAt: now, endsAt })
+    return { points, bps, endsAt }
   },
 })

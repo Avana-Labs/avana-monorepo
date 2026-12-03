@@ -10,13 +10,14 @@ import { questDialog, questHref, questsByTab as buildQuestsByTab, type QuestDial
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useHistoryBackfill } from "@/app/lib/rewards/use-history-backfill"
 import { pinMarket, recordClientQuest } from "@/app/lib/rewards/record-client-quest"
-import { useReferralDialogData } from "@/app/lib/rewards/use-referral-dialog-data"
+import { useReferralDialogData, type ReferralInvitee } from "@/app/lib/rewards/use-referral-dialog-data"
+import { useRewardsWallet } from "@/app/lib/rewards/use-rewards-wallet"
 import { maxRedeemSteps } from "@/app/lib/rewards/redeem-points"
 import { formatPointsValue } from "@/app/lib/format"
+import { formatCompactUsd } from "@/app/lib/borrow-market-rows"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
-import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { detailSectionStackClass, MobileDetailActionBar } from "@/app/components/detail-page-primitives"
@@ -55,6 +56,14 @@ const HISTORY_KIND_LABELS: Record<string, string> = {
   quest: "Quest",
   fee: "Fees paid",
   redemption: "Fee discount",
+}
+
+/** An invited friend's first action, by kind; a kind not listed shows its amount only. */
+const INVITEE_ACTION_LABELS: Record<string, string> = {
+  supply: "Supply",
+  pledge: "Pledge",
+  borrow: "Borrow",
+  repay: "Repay",
 }
 
 type LeaderboardRow = { rank: number; owner: string; invited: number; active: number }
@@ -113,7 +122,44 @@ function ReferralPanel({ wallet, onCopied }: { wallet: string | null; onCopied: 
           <dd className="mt-1 text-[22px] tabular-nums text-foreground">{referral.active}</dd>
         </div>
       </dl>
+      {referral.invitees.length > 0 ? <InviteesTable invitees={referral.invitees} /> : null}
     </div>
+  )
+}
+
+/** The invited friends, newest first: when each joined, its first action and whether it is active. */
+function InviteesTable({ invitees }: { invitees: readonly ReferralInvitee[] }) {
+  const { t } = useTranslation()
+  return (
+    <table className="w-full max-w-[640px] text-[14px]" aria-label={t("Invited")}>
+      <thead>
+        <tr className="border-b border-border text-[12px] text-muted-foreground">
+          <th className="py-2 text-start font-normal">{t("Wallet")}</th>
+          <th className="py-2 text-start font-normal">{t("Date")}</th>
+          <th className="py-2 text-start font-normal">{t("Action")}</th>
+          <th className="py-2 text-end font-normal">{t("Status")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {invitees.map((invitee) => {
+          const label = invitee.action ? INVITEE_ACTION_LABELS[invitee.action.kind] : undefined
+          return (
+            <tr key={invitee.wallet} className="border-b border-border last:border-b-0">
+              <td className="py-2.5 font-data">{truncateAddress(invitee.wallet)}</td>
+              <td className="py-2.5 text-muted-foreground">{formatDate(invitee.joinedAt)}</td>
+              <td className="py-2.5 text-foreground">
+                {invitee.action
+                  ? [label ? t(label) : null, formatCompactUsd(invitee.action.amountUsd)].filter(Boolean).join(" · ")
+                  : "—"}
+              </td>
+              <td className={cn("py-2.5 text-end", invitee.activatedAt === null && "text-muted-foreground")}>
+                {invitee.activatedAt === null ? t("Invited") : t("Active")}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 
@@ -237,8 +283,8 @@ export function RewardsPageClient() {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
   const walletId = avana.walletId
-  const session = useSiweToken()
-  const signedWallet = session?.wallet ?? null
+  // The Sandbox wallet on a Sandbox page, else the signed-in wallet: the Sandbox never asks for a wallet.
+  const wallet = useRewardsWallet()
   const [tab, setTab] = useState<RewardsTab>(() => resolveTab(searchParams.get("tab")))
   useEffect(() => setTab(resolveTab(searchParams.get("tab"))), [searchParams])
 
@@ -313,7 +359,7 @@ export function RewardsPageClient() {
             ) : null}
             {tab === "referral" ? (
               <div className={detailSectionStackClass}>
-                <ReferralPanel wallet={signedWallet} onCopied={() => recordClientQuest("share-referral-link")} />
+                <ReferralPanel wallet={wallet} onCopied={() => recordClientQuest("share-referral-link")} />
                 {(questsByTab.referrals ?? []).length > 0 ? (
                   <RewardsQuestSection title={t("Referral Rewards")} quests={questsByTab.referrals} onTaskAction={openQuest} />
                 ) : null}
@@ -321,16 +367,18 @@ export function RewardsPageClient() {
             ) : null}
             {tab === "leaderboard" ? (
               hasConvexClient ? (
-                <LeaderboardPanel wallet={signedWallet} />
+                <LeaderboardPanel wallet={wallet} />
               ) : (
                 <p className="text-[14px] text-muted-foreground">{t("The leaderboard is not available on this network.")}</p>
               )
             ) : null}
             {tab === "history" ? (
-              signedWallet && hasConvexClient ? (
-                <HistoryPanel wallet={signedWallet} />
-              ) : (
+              !wallet ? (
                 <p className="text-[14px] text-muted-foreground">{t("Connect a wallet to see your points history.")}</p>
+              ) : hasConvexClient ? (
+                <HistoryPanel wallet={wallet} />
+              ) : (
+                <p className="text-[14px] text-muted-foreground">{t("Not available")}</p>
               )
             ) : null}
           </div>

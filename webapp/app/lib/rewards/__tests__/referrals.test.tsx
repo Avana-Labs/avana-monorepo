@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
   hasClient: true,
+  sandbox: false,
   session: null as { wallet: string } | null,
   mutation: vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ result: "attributed" })),
 }))
@@ -15,6 +16,10 @@ vi.mock("@/app/lib/convex/has-convex-client", () => ({
 vi.mock("@/app/lib/siwe/auth-store", () => ({ getSiweSession: () => state.session }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => state.session }))
 vi.mock("@/app/lib/convex/siwe-convex-provider", () => ({ getSiweConvexClient: () => ({ mutation: state.mutation }) }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  isSandboxPage: () => state.sandbox,
+}))
 
 import { ReferralCapture } from "@/app/components/referral-capture"
 import { ReferralAttributionSync } from "@/app/lib/rewards/referral-attribution-sync"
@@ -27,11 +32,13 @@ import {
   referralLink,
   storeReferralCode,
 } from "@/app/lib/rewards/referrals"
+import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 
 const WALLET = "0x00000000000000000000000000000000000000aa"
 
 beforeEach(() => {
   state.hasClient = true
+  state.sandbox = false
   state.session = null
   state.mutation.mockReset()
   state.mutation.mockResolvedValue({ result: "attributed" })
@@ -121,5 +128,12 @@ describe("calls to Convex", () => {
     state.hasClient = false
     expect(await attributeReferral("abcd2345")).toBeNull()
     expect(await fetchMyReferralCode()).toBeNull()
+  })
+
+  it("reads the Sandbox wallet's code on a Sandbox page, which needs no sign-in", async () => {
+    state.sandbox = true
+    state.mutation.mockResolvedValueOnce({ code: "wxyz2345" })
+    expect(await fetchMyReferralCode()).toBe("wxyz2345")
+    expect(state.mutation.mock.calls[0]![1]).toEqual({ wallet: SANDBOX_WALLET_ADDRESS })
   })
 })
