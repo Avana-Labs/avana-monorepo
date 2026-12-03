@@ -55,4 +55,18 @@ describe("Focused route loading", () => {
       expect(getByTestId("detail-contract-line-skeleton").querySelector(".min-h-8")).not.toBeNull()
     },
   )
+
+  // The list pages render Hot markets at a fixed height between the featured row and the filters; the route skeleton
+  // holds the same frame there, so nothing moves when the page replaces it.
+  it.each([
+    ["/lend", "lend-skeleton-carousel", "lend-skeleton-filters"],
+    ["/borrow", "borrow-skeleton-carousel", "borrow-skeleton-filters"],
+  ])("holds Hot markets' frame between the featured row and the filters on %s", (pathname, above, below) => {
+    navigation.pathname = pathname
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const card = getByTestId("hot-markets-skeleton")
+
+    expect(getByTestId(above).compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(card.compareDocumentPosition(getByTestId(below)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })
