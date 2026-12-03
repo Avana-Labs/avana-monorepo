@@ -5,7 +5,12 @@ import type { ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
-import { readDetailHandoff, writeDetailHandoff } from "@/app/lib/detail-page/detail-handoff"
+import {
+  readDetailHandoff,
+  writeDetailHandoff,
+  writeDetailHandoffIdentity,
+  type DetailHandoffIdentity,
+} from "@/app/lib/detail-page/detail-handoff"
 
 /**
  * Shared-element morphs between a list and a detail page.
@@ -55,6 +60,8 @@ export type MorphTarget = {
   icons: MorphIcon[]
   /** The row's headline figure (TVL / deposits), shown in the hero's balance line. */
   figure?: string
+  /** The identity row's chips; the detail page gives them (a row does not know them). */
+  identity?: DetailHandoffIdentity
 }
 
 type Armed = MorphTarget & { key: string; instance: string }
@@ -148,8 +155,10 @@ const HANDOFF_INSTANCE = "handoff"
 export function useArmedMorph(): Armed | null {
   React.useSyncExternalStore(subscribe, snapshot, () => 0)
   const here = morphKey(usePathname() ?? "")
-  if (!here || (armed && armed.key === here)) return armed
+  if (!here) return armed
   const entry = readDetailHandoff(here)
+  // The pressed row's morph, with the chips this page left on an earlier visit (T4).
+  if (armed && armed.key === here) return armed.identity || !entry?.identity ? armed : { ...armed, identity: entry.identity }
   return entry ? { ...entry, key: here, instance: HANDOFF_INSTANCE } : armed
 }
 
@@ -306,7 +315,11 @@ export function useHereMorphTarget(target: Omit<MorphTarget, "href">) {
   const signature = JSON.stringify(target)
   React.useEffect(() => {
     // A row's entry stays: it is what the next press writes again anyway.
-    if (key) writeDetailHandoff(key, { ...targetRef.current, href: pathname }, { replace: false })
+    if (key) {
+      writeDetailHandoff(key, { ...targetRef.current, href: pathname }, { replace: false })
+      const identity = targetRef.current.identity
+      if (identity) writeDetailHandoffIdentity(key, identity)
+    }
     if (!key || (armed && armed.key === key)) return
     armed = { ...targetRef.current, href: pathname, key, instance: HERE_INSTANCE }
     notify()

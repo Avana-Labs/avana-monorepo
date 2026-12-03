@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MorphHandoff, MorphPart, morphKey, useArmedMorph } from "@/app/components/morph"
+import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
 import {
   ASSET_SHORT_LABEL_CLASS,
@@ -483,7 +484,19 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                 )
               }
               subtitle={subtitle}
-              contractLine={<HeroContractLinePlaceholder product={product} />}
+              contractLine={
+                // The page's own chips when an earlier visit handed them over (T4); otherwise the chips' boxes.
+                hero?.identity ? (
+                  <HeroContractLine
+                    chainLabel={hero.identity.chainLabel}
+                    venueLabel={hero.identity.venueLabel}
+                    meta={hero.identity.meta}
+                    contract={hero.identity.contract ?? null}
+                  />
+                ) : (
+                  <HeroContractLinePlaceholder product={product} />
+                )
+              }
               links={links}
             />
           }

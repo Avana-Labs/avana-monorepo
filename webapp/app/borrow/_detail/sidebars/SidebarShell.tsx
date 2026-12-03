@@ -206,10 +206,23 @@ export function SidebarShellAmountCard({
   )
 }
 
-/** The main button (the sidebar's single full-width button) under its own label, disabled until the page's form is in. */
+/**
+ * The main button's box (the sidebar's single full-width button), without a label (T4): the page's button reads what
+ * the wallet allows ("Deposit", "Swap for EURC"), which the shell cannot know, so no label is shown to be swapped.
+ */
 function SidebarShellButton({ label }: { label: string }) {
   const { t } = useTranslation()
-  return <div className={primaryCtaClass({ disabled: true, className: "mt-1" })}>{t(label)}</div>
+  return (
+    <div
+      className={primaryCtaClass({ disabled: true, className: "mt-1" })}
+      aria-label={t(label)}
+      data-testid="action-footer-primary"
+    >
+      <span aria-hidden className="invisible">
+        {t(label)}
+      </span>
+    </div>
+  )
 }
 
 /** A grey bar inside a line of text, centred on it so the line keeps its height. */

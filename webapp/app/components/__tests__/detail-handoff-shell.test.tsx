@@ -9,7 +9,14 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { RouteContentSkeleton } from "@/app/components/loading-states"
-import { morphKey, useMorphSource, type MorphTarget } from "@/app/components/morph"
+import {
+  MorphHandoff,
+  morphKey,
+  useHereMorphTarget,
+  useMorphPartName,
+  useMorphSource,
+  type MorphTarget,
+} from "@/app/components/morph"
 import { readDetailHandoff } from "@/app/lib/detail-page/detail-handoff"
 import { HERO_AVATAR_CLASS, HERO_TITLE_CLASS } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 import { HERO_FIGURE_CLASS } from "@/app/borrow/_detail/ui/DetailShellParts"
@@ -141,5 +148,82 @@ describe("detail hand-over from a list row", () => {
     expect([icon?.tagName, icon?.className]).toEqual(filledIconBox)
     expect(icon?.className).toBe(HERO_AVATAR_CLASS)
     expect(icon?.firstElementChild?.className).toMatch(/\bsize-12\b/)
+  })
+})
+
+function HereHero({ target }: { target: Omit<MorphTarget, "href"> }) {
+  useHereMorphTarget(target)
+  return null
+}
+
+// T4 (3 Dec 2026): the shell draws the page's own chips, which the page hands over on its visit (a row has none).
+describe("the identity chips in the hand-over", () => {
+  it("draws the page's chips in the shell of a later visit, after a row press", () => {
+    const href = "/lend/markets/handoff-chips"
+    navigation.pathname = href
+    const page = render(
+      <HereHero
+        target={{
+          title: "Euro Coin",
+          subtitle: "EURC",
+          icons: [{ label: "EURC", url: "/icons/eurc.png" }],
+          identity: { chainLabel: "Ethereum", venueLabel: "Earn", contract: null },
+        }}
+      />,
+    )
+    page.unmount()
+
+    navigation.pathname = "/lend"
+    const row = render(<Row target={{ ...GHO, href, title: "Euro Coin", subtitle: "EURC" }} testId="row" />)
+    fireEvent.pointerDown(screen.getByTestId("row"))
+    row.unmount()
+
+    navigation.pathname = href
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const shell = getByTestId("lend-market-detail-skeleton")
+    expect(shell.querySelector('[data-testid="detail-contract-line-skeleton"]')).toBeNull()
+    const chips = shell.querySelector('[data-testid="detail-identity-row"]')
+    expect(chips).not.toBeNull()
+    expect(chips?.textContent).toContain("Earn")
+  })
+})
+
+function NameProbe({ partKey, testId, on }: { partKey: string; testId: string; on?: boolean }) {
+  const name = useMorphPartName(partKey, "title", on)
+  return <span data-testid={testId} data-name={name ?? ""} />
+}
+
+function ListRow({ href }: { href: string }) {
+  const morph = useMorphSource({ href, title: "Euro Coin", icons: [{ label: "EURC" }] })
+  return (
+    <button type="button" data-testid="list-row" {...morph.handlers}>
+      <NameProbe partKey={morph.morphKey} testId="row-title" on={morph.on} />
+    </button>
+  )
+}
+
+// T4: the reverse morph needs the detail hero and its list row both named when going back. The hand-over (keyed cache,
+// click capture) must leave that as it was.
+describe("the morph back into the list row", () => {
+  it("names the detail hero and the pressed row once the arrival has landed", () => {
+    const href = "/lend/markets/morph-back"
+    const key = morphKey(href)
+    navigation.pathname = "/lend"
+    const list = render(<ListRow href={href} />)
+    fireEvent.pointerDown(screen.getByTestId("list-row"))
+    fireEvent.click(screen.getByTestId("list-row"))
+
+    navigation.pathname = href
+    const detail = render(
+      <MorphHandoff>
+        <NameProbe partKey={key} testId="shell-title" />
+      </MorphHandoff>,
+    )
+    detail.rerender(<NameProbe partKey={key} testId="hero-title" />)
+    expect(screen.getByTestId("hero-title").dataset.name).toBe(`morph-title-${key}`)
+
+    navigation.pathname = "/lend"
+    list.rerender(<ListRow href={href} />)
+    expect(screen.getByTestId("row-title").dataset.name).toBe(`morph-title-${key}`)
   })
 })

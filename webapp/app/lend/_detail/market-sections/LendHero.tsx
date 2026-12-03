@@ -52,10 +52,17 @@ export function LendHeroIdentity({
     ? detail.hero.explorerUrl
     : `https://www.google.com/search?q=${encodeURIComponent(detail.hero.name)}`
   const { visual } = detail.hero
+  // The identity row's chips, also handed to this page's next loading shell (T4).
+  const identity = {
+    venueLabel: heroVenueLabel(detail.row?.hubLabel, detail.hero.venue),
+    chainLabel: detail.hero.chain,
+    contract,
+  }
   useHereMorphTarget({
     title: detail.hero.name,
     subtitle: detail.hero.symbol,
     icons: [{ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass }],
+    identity,
   })
 
   return (
@@ -80,11 +87,7 @@ export function LendHeroIdentity({
       }
       subtitle={<span className={HERO_SUBTITLE_CLASS}>{detail.hero.symbol}</span>}
       contractLine={
-        <HeroContractLine
-          venueLabel={heroVenueLabel(detail.row?.hubLabel, detail.hero.venue)}
-          chainLabel={detail.hero.chain}
-          contract={contract}
-        />
+        <HeroContractLine {...identity} />
       }
       links={
         <HeroLinks

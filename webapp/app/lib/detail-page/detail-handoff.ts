@@ -6,7 +6,17 @@
  * live in memory for the tab's life, keyed by the detail page's path (`morphKey`).
  */
 
+import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
+
 export type DetailHandoffIcon = { url?: string | null; label: string; textClass?: string }
+
+/** The identity row's chips as the page draws them (HeroContractLine's props): network, venue or facts, and address. */
+export type DetailHandoffIdentity = {
+  chainLabel: string
+  venueLabel?: string | null
+  meta?: readonly string[]
+  contract?: HeroContract | null
+}
 
 export type DetailHandoff = {
   /** The detail page's path. */
@@ -18,6 +28,8 @@ export type DetailHandoff = {
   icons: DetailHandoffIcon[]
   /** The row's headline figure (TVL or deposits), drawn in the hero figure's box. */
   figure?: string
+  /** The identity row's chips, from the page itself (T4): a row knows the market, not its venue or contract. */
+  identity?: DetailHandoffIdentity
 }
 
 /** Enough for every row a session presses; the oldest entry goes first. */
@@ -31,8 +43,10 @@ const entries = new Map<string, DetailHandoff>()
  */
 export function writeDetailHandoff(key: string, entry: DetailHandoff, { replace = true }: { replace?: boolean } = {}) {
   if (!key) return
-  if (!replace && entries.has(key)) return
-  // Re-inserted, so the entry counts as the newest.
+  const previous = entries.get(key)
+  if (!replace && previous) return
+  // Re-inserted, so the entry counts as the newest. A row's press keeps the chips the page left (the row has none).
+  const identity = entry.identity ?? previous?.identity
   entries.delete(key)
   entries.set(key, {
     href: entry.href,
@@ -40,12 +54,28 @@ export function writeDetailHandoff(key: string, entry: DetailHandoff, { replace 
     subtitle: entry.subtitle,
     icons: entry.icons.map((icon) => ({ ...icon })),
     figure: entry.figure,
+    ...(identity ? { identity: copyIdentity(identity) } : {}),
   })
   while (entries.size > DETAIL_HANDOFF_LIMIT) {
     const oldest = entries.keys().next()
     if (oldest.done) break
     entries.delete(oldest.value)
   }
+}
+
+function copyIdentity(identity: DetailHandoffIdentity): DetailHandoffIdentity {
+  return {
+    chainLabel: identity.chainLabel,
+    venueLabel: identity.venueLabel,
+    ...(identity.meta ? { meta: [...identity.meta] } : {}),
+    contract: identity.contract ? { ...identity.contract } : identity.contract,
+  }
+}
+
+/** The page's own chips for its next loading shell (T4): always the page's, over whatever was there. */
+export function writeDetailHandoffIdentity(key: string, identity: DetailHandoffIdentity) {
+  const entry = entries.get(key)
+  if (entry) entry.identity = copyIdentity(identity)
 }
 
 /** The hand-over of the page under `key`, or null when no row or visit left one. */

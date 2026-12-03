@@ -96,11 +96,26 @@ const SCREENS = [
 
 type Screen = (typeof SCREENS)[number]
 
+/** What a person reads in the hero and the sidebar card: frame 0 must already say what the loaded page says (T4). */
+type HeroSnapshot = {
+  title: string
+  /** The symbol's text bottom minus the title's text bottom: equal when both sit on one baseline. */
+  baselineOffset: number | null
+  chips: { label: string; icon: string | null }[]
+  priceText: string | null
+  priceX: number | null
+  ctaText: string | null
+  ctaWidth: number | null
+  ctaHeight: number | null
+}
+
 type Recorded = {
   shifts: { value: number; startTime: number; sources: string[] }[]
   problems: string[]
   frames: number
   firstPaintAt: number | null
+  first: HeroSnapshot | null
+  last: HeroSnapshot | null
 }
 
 /**
@@ -119,6 +134,7 @@ function installRecorder(config: {
     problems: [] as string[],
     frames: 0,
     firstPaintAt: null as number | null,
+    first: null as HeroSnapshot | null,
     stopped: false,
   }
   ;(window as unknown as { __t3: typeof state }).__t3 = state
@@ -166,6 +182,48 @@ function installRecorder(config: {
     return { x: rect.x + scrollX, y: rect.y + scrollY, width: rect.width, height: rect.height }
   }
 
+  /** The hero's and the sidebar card's readable parts, read the same way in the shell and on the page. */
+  const snapshot = () => {
+    const scope = 'main:has([data-frame="identity"])'
+    const visibleIn = (selector: string) => Array.from(document.querySelectorAll(selector)).find(visible) ?? null
+    const titleRow = visibleIn(`${scope} [data-frame="title"]`)
+    const h1 = titleRow?.querySelector("h1") ?? null
+    const symbol = h1?.nextElementSibling ?? null
+    const textBottom = (element: Element | null) => {
+      if (!element) return null
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const rects = Array.from(range.getClientRects())
+      const lastRect = rects.at(-1)
+      return lastRect ? lastRect.bottom : null
+    }
+    const titleBottom = textBottom(h1)
+    const symbolBottom = textBottom(symbol)
+    const chipRow = titleRow?.nextElementSibling ?? null
+    const chips = chipRow
+      ? Array.from(chipRow.children).map((chip) => ({
+          label: (chip.textContent ?? "").trim(),
+          icon: chip.querySelector("img")?.getAttribute("src") ?? null,
+        }))
+      : []
+    const chart = visibleIn(`${scope} [data-frame="chart-card"]`)
+    const price = chart?.querySelector(".absolute span") ?? null
+    const priceRect = price?.getBoundingClientRect()
+    const cta = visibleIn(`${scope} [data-frame="sidebar"] [data-testid="action-footer-primary"]`)
+    const ctaRect = cta?.getBoundingClientRect()
+    return {
+      title: (h1?.textContent ?? "").trim(),
+      baselineOffset: titleBottom !== null && symbolBottom !== null ? Math.round((symbolBottom - titleBottom) * 10) / 10 : null,
+      chips,
+      priceText: price ? (price.textContent ?? "").trim() : null,
+      priceX: priceRect ? Math.round(priceRect.x * 10) / 10 : null,
+      ctaText: cta ? (cta instanceof HTMLElement ? cta.innerText : cta.textContent ?? "").trim() : null,
+      ctaWidth: ctaRect ? Math.round(ctaRect.width) : null,
+      ctaHeight: ctaRect ? Math.round(ctaRect.height) : null,
+    }
+  }
+  ;(window as unknown as { __t3snapshot: typeof snapshot }).__t3snapshot = snapshot
+
   const last = new Map<string, Box>()
   const firstFrame = new Map<string, number>()
   const gone = new Set<string>()
@@ -180,6 +238,7 @@ function installRecorder(config: {
         if (identityFrame === null) {
           identityFrame = state.frames
           state.firstPaintAt = Math.round(performance.now())
+          state.first = snapshot()
         }
         for (const spec of config.boxes) {
           const box = read(spec.selector, spec.fixed)
@@ -293,11 +352,49 @@ async function skipUnlessModeIsServed(page: Page, mode: Mode) {
 
 async function results(page: Page): Promise<Recorded> {
   return page.evaluate(() => {
-    const state = (window as unknown as { __t3?: Recorded & { stopped: boolean } }).__t3
-    if (!state) return { shifts: [], problems: ["the recorder did not run"], frames: 0, firstPaintAt: null }
+    const host = window as unknown as {
+      __t3?: Recorded & { stopped: boolean }
+      __t3snapshot?: () => HeroSnapshot
+    }
+    const state = host.__t3
+    if (!state)
+      return { shifts: [], problems: ["the recorder did not run"], frames: 0, firstPaintAt: null, first: null, last: null }
     state.stopped = true
-    return { shifts: state.shifts, problems: state.problems, frames: state.frames, firstPaintAt: state.firstPaintAt }
+    return {
+      shifts: state.shifts,
+      problems: state.problems,
+      frames: state.frames,
+      firstPaintAt: state.firstPaintAt,
+      first: state.first,
+      last: host.__t3snapshot ? host.__t3snapshot() : null,
+    }
   })
+}
+
+/**
+ * T4: what frame 0 of a row-click arrival says is what the loaded page says: the title and the symbol on one baseline,
+ * the same chips with the same icons, the price at the same place in the same format, and a button of the same size
+ * whose label is the page's or not shown at all (the shell cannot know what the wallet allows).
+ */
+function compareFrameZero(label: string, recorded: Recorded) {
+  const { first, last } = recorded
+  expect(first, `${label}: no frame 0 was read`).not.toBeNull()
+  expect(last, `${label}: the loaded page was not read`).not.toBeNull()
+  if (!first || !last) return
+  expect(first.title, `${label}: title`).toBe(last.title)
+  if (first.baselineOffset !== null && last.baselineOffset !== null) {
+    expect(Math.abs(first.baselineOffset - last.baselineOffset), `${label}: symbol baseline`).toBeLessThanOrEqual(0.5)
+  }
+  expect(first.chips, `${label}: identity chips`).toEqual(last.chips)
+  expect(first.priceText, `${label}: price text`).toBe(last.priceText)
+  if (first.priceX !== null && last.priceX !== null) {
+    expect(Math.abs(first.priceX - last.priceX), `${label}: price x`).toBeLessThanOrEqual(0.5)
+  }
+  if (first.ctaText !== null && last.ctaText !== null) {
+    expect([last.ctaText, ""], `${label}: button label`).toContain(first.ctaText)
+    expect(first.ctaWidth, `${label}: button width`).toBe(last.ctaWidth)
+    expect(first.ctaHeight, `${label}: button height`).toBe(last.ctaHeight)
+  }
 }
 
 function check(label: string, recorded: Recorded) {
@@ -385,7 +482,9 @@ for (const mode of ["sandbox", "anvil"] as const) {
               timeout: 45_000,
             })
             await waitForQuietNetwork(page)
-            check(`${type.name} ${mode} ${screen.name}px click → ${href ?? page.url()}`, await results(page))
+            const recorded = await results(page)
+            check(`${type.name} ${mode} ${screen.name}px click → ${href ?? page.url()}`, recorded)
+            compareFrameZero(`${type.name} ${mode} ${screen.name}px click → ${href ?? page.url()}`, recorded)
           })
 
           test(`${type.name}: direct visit, cold cache`, async ({ context, page, baseURL }) => {

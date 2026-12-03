@@ -64,11 +64,26 @@ export function PoolHeroIdentity({
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
   const [first, second] = detail.hero.visuals
+  // The identity row's chips, also handed to this page's next loading shell (T4).
+  const identity = {
+    chainLabel: detail.hero.chain,
+    meta: [
+      heroVenueLabel(
+        detail.hero.venue.split(" · ")[0],
+        detail.hero.marketLabel,
+        detail.row.spokeLabel,
+        detail.row.dexLabel,
+      ) ?? "",
+      detail.hero.feeTier ?? "",
+    ].filter(Boolean),
+    contract,
+  }
   useHereMorphTarget({
     title: detail.hero.name,
     icons: [first, second]
       .filter(Boolean)
       .map((visual) => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
+    identity,
   })
 
   return (
@@ -92,19 +107,7 @@ export function PoolHeroIdentity({
         </MorphPart>
       }
       contractLine={
-        <HeroContractLine
-          chainLabel={detail.hero.chain}
-          meta={[
-            heroVenueLabel(
-              detail.hero.venue.split(" · ")[0],
-              detail.hero.marketLabel,
-              detail.row.spokeLabel,
-              detail.row.dexLabel,
-            ) ?? "",
-            detail.hero.feeTier ?? "",
-          ].filter(Boolean)}
-          contract={contract}
-        />
+        <HeroContractLine {...identity} />
       }
       links={<PoolHeroLinks detail={detail} />}
       actions={actions}

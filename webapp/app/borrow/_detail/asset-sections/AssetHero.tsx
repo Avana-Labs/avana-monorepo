@@ -46,10 +46,21 @@ export function AssetHeroIdentity({
     detail.hero.symbol.trim().length > 0 &&
     detail.hero.symbol.trim().toLowerCase() !== detail.hero.name.trim().toLowerCase()
   const { visual } = detail.hero
+  // The identity row's chips, also handed to this page's next loading shell (T4). The Spoke the asset is borrowed
+  // from ("Uniswap v4 · Stable"); a raw Spoke id is not a name.
+  const identity = {
+    venueLabel: heroVenueLabel(
+      detail.row?.contextLabel,
+      detail.row?.spokeLabel && detail.row.spokeLabel !== detail.row.spokeId ? detail.row.spokeLabel : null,
+    ),
+    chainLabel: detail.hero.chain,
+    contract,
+  }
   useHereMorphTarget({
     title: detail.hero.name,
     subtitle: showSymbol ? detail.hero.symbol : undefined,
     icons: [{ url: visual.iconUrl, label: detail.hero.symbol, textClass: visual.textClass }],
+    identity,
   })
 
   return (
@@ -74,15 +85,7 @@ export function AssetHeroIdentity({
       }
       subtitle={showSymbol ? <span className={HERO_SUBTITLE_CLASS}>{detail.hero.symbol}</span> : null}
       contractLine={
-        <HeroContractLine
-          // The Spoke the asset is borrowed from ("Uniswap v4 · Stable"); a raw Spoke id is not a name.
-          venueLabel={heroVenueLabel(
-            detail.row?.contextLabel,
-            detail.row?.spokeLabel && detail.row.spokeLabel !== detail.row.spokeId ? detail.row.spokeLabel : null,
-          )}
-          chainLabel={detail.hero.chain}
-          contract={contract}
-        />
+        <HeroContractLine {...identity} />
       }
       links={
         <HeroLinks

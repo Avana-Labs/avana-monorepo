@@ -43,6 +43,16 @@ async function unpairedOldMorphLayers(page: Page): Promise<string[]> {
   })
 }
 
+/** Morph names that showed both an old and a new layer: the detail part flew into its list row (T4). */
+async function pairedMorphLayers(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const seen = [...((window as unknown as { __layers?: Set<string> }).__layers ?? new Set<string>())]
+    const name = (pseudo: string) => pseudo.slice(pseudo.indexOf("(") + 1, -1)
+    const newNames = new Set(seen.filter((p) => p.startsWith("::view-transition-new(morph-")).map(name))
+    return seen.filter((p) => p.startsWith("::view-transition-old(morph-")).map(name).filter((n) => newNames.has(n))
+  })
+}
+
 async function openFirstDetail(page: Page, flow: Flow) {
   await page.goto(flow.list, { waitUntil: "load", timeout: 60_000 })
   if (flow.reveal) {
@@ -98,6 +108,11 @@ for (const flow of flows) {
       await page.waitForTimeout(1200)
 
       expect(await unpairedOldMorphLayers(page), `${flow.name} (${back}): a detail part had no partner and stayed painted`).toEqual([])
+      // T4: going back morphs: the hero's title flies back into its row (an old and a new layer under one name).
+      expect(
+        (await pairedMorphLayers(page)).some((layer) => layer.startsWith("morph-title-")),
+        `${flow.name} (${back}): the detail title did not morph back into its row`,
+      ).toBe(true)
       expect(
         await titleStillPaintedWhereItWas(page, detail.text, detail.box!),
         `${flow.name} (${back}): "${detail.text}" is still painted where the detail title was`,

@@ -51,11 +51,22 @@ export function MarketHeroIdentity({
     : `https://x.com/search?q=${encodeURIComponent(detail.market.pairLabel)}`
   const title = translateLoopMarketTitle(t, detail.market.pairLabel, detail.market.debt.symbol)
   const [first, second] = detail.hero.visuals
+  // The identity row's chips, also handed to this page's next loading shell (T4). Every Loop pool is a Uniswap v4
+  // pool with the LoopHook.
+  const identity = {
+    chainLabel: detail.hero.chain,
+    meta: [
+      heroVenueLabel(detail.hero.venue, detail.pool?.hero.marketLabel, "Uniswap v4") ?? "",
+      detail.hero.feeTier ?? "",
+    ].filter(Boolean),
+    contract,
+  }
   useHereMorphTarget({
     title,
     icons: [first, second]
       .filter(Boolean)
       .map((visual) => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
+    identity,
   })
 
   return (
@@ -81,15 +92,7 @@ export function MarketHeroIdentity({
         </MorphPart>
       }
       contractLine={
-        <HeroContractLine
-          chainLabel={detail.hero.chain}
-          // Every Loop pool is a Uniswap v4 pool with the LoopHook.
-          meta={[
-            heroVenueLabel(detail.hero.venue, detail.pool?.hero.marketLabel, "Uniswap v4") ?? "",
-            detail.hero.feeTier ?? "",
-          ].filter(Boolean)}
-          contract={contract}
-        />
+        <HeroContractLine {...identity} />
       }
       // The same three links as the Borrow and Lend detail heroes: website, X and share.
       links={
