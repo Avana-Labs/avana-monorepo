@@ -131,6 +131,10 @@ describe("useHotMarkets on a chain", () => {
     // P17: every row has its icon and a trend line, a level one where no history is stored.
     expect(markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
     expect(markets.find((entry) => entry.product === "loop")?.iconSymbols).toEqual(["WETH", "USDC"])
+    // P34b: four rows; a pool's and a Loop's caption is its deposits, so they carry no price.
+    expect(markets).toHaveLength(4)
+    expect(markets.find((entry) => entry.product === "borrow")?.priceUsd).toBeUndefined()
+    expect(markets.find((entry) => entry.product === "loop")?.tvlUsd).toBe(3e6)
   })
 
   // M34: until a market has 14 days of history, its Loop or Borrow row shows a preview built from configured rates.
@@ -195,6 +199,8 @@ describe("useHotMarkets in Sandbox", () => {
     expect(state.subscribed).toEqual([])
     expect([...new Set(state.readOnce)]).toEqual(["markets:getLendSparklines"])
     expect(result.current.markets.map((entry) => entry.id)).toEqual(["p1", "gho", "usdc"])
+    // P34b: the Lend row's caption reads the session's asset price, as the Lend page does.
+    expect(result.current.markets.find((entry) => entry.id === "usdc")?.priceUsd).toBe(1)
     expect(result.current.markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
     // M34: the Sandbox keeps exactly what it drew; no row reads as a preview.
     expect(result.current.markets.some((entry) => entry.preview)).toBe(false)
