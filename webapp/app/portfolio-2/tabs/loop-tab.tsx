@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useMemo } from "react"
+import { HfNumber } from "@/app/borrow/components/atoms"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TokenIcon } from "@/app/components/token-icon"
 import { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
@@ -16,6 +17,7 @@ import { useAvanaIdentity, useBorrowSessionContext, useLoopSessionContext } from
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { formatHealthFactor, healthFactorToneClass } from "@/app/lib/data/borrow-domain"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { loopMarketHref } from "@/app/lib/loop-system/read-model"
@@ -27,7 +29,8 @@ import { ListHeading, ListRow, ListSurface, PILL_BUTTON_CLASS, RowLinkAction } f
 import { marketPlacement } from "../use-portfolio-borrow"
 import { EmptyList } from "./earn-tab"
 import { BorrowingPowerCard, CreditHealthCard } from "./account-cards"
-import { ExpandableRow, GroupFooter, GroupTitle, HealthChip, RowFigure, SpokeGroupCard } from "./group-primitives"
+import { AccountAction, AccountFigure, AccountTable, AccountTableRow, type AccountTableColumn } from "./account-table"
+import { GroupFooter, GroupTitle, HealthChip, SpokeGroupCard } from "./group-primitives"
 import { SpokeTabLoading } from "./tab-loading"
 
 const RETURN_HREF = "/portfolio-2?tab=loop"
@@ -116,8 +119,16 @@ function LoopSpokeCard({ group }: { group: LoopSpokeGroup }) {
   const several = group.loops.length > 1
   const riskiest = group.loops[0]
   const netApy = loopsNetApyPct(group.loops)
+  const columns: AccountTableColumn[] = [
+    { id: "collateral", label: t("Collateral"), kind: "metric" },
+    { id: "debt", label: t("Debt"), kind: "metric" },
+    { id: "leverage", label: t("Leverage"), kind: "compact" },
+    { id: "net", label: t("Net APY"), kind: "compact" },
+    { id: "health", label: t("Health factor"), kind: "compact" },
+  ]
   return (
     <SpokeGroupCard
+      defaultOpen
       header={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <GroupTitle
@@ -155,14 +166,17 @@ function LoopSpokeCard({ group }: { group: LoopSpokeGroup }) {
         />
       }
     >
-      {group.loops.map((row) => (
-        <LoopAccountRows key={row.position.id} row={row} />
-      ))}
+      <AccountTable columns={columns}>
+        {group.loops.map((row, index) => (
+          <LoopAccountRow key={row.position.id} row={row} index={index} />
+        ))}
+      </AccountTable>
     </SpokeGroupCard>
   )
 }
 
-function LoopAccountRows({ row }: { row: DashboardLoopRow }) {
+/** One loop: its pair, collateral, debt, leverage, net APY and health, then Loop and Deleverage. */
+function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
@@ -172,75 +186,81 @@ function LoopAccountRows({ row }: { row: DashboardLoopRow }) {
   const swapFeeApr = band?.swapFeeApr ?? market.swapFeeApr
   const thresholdPct = (market.liquidationThreshold ?? position.collateralFactor ?? market.collateralFactor) * 100
   return (
-    <div className="divide-y divide-border dark:divide-white/6" data-testid="portfolio2-loop-account">
-      <ExpandableRow
-        label={t("Show Credit Health for {name}").replace("{name}", market.pairLabel)}
-        icon={<TokenIcon symbol={loopCollateralSymbol(market)} size="md" />}
-        summary={
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[15px] text-foreground">
-                {loopKindLabel(market)} · {market.pairLabel} · {position.leverage.toFixed(1)}×
-              </div>
-              <div className="mt-0.5 truncate text-[13px] text-muted-foreground">{t("Collateral")}</div>
-            </div>
-            <RowFigure
-              value={m(exact(position.collateralValueUsd))}
-              caption={`${t("Fee APR")} ${formatApy(swapFeeApr * 100)} × ${position.leverage.toFixed(1)}`}
+    <AccountTableRow
+      index={index}
+      icon={
+        <>
+          <span className="relative z-[1]">
+            <TokenIcon symbol={market.token0.symbol} size="md" className="size-10 max-md:size-9" />
+          </span>
+          <span className="-ml-3 max-md:-ml-2">
+            <TokenIcon symbol={market.token1.symbol} size="md" className="size-10 max-md:size-9" />
+          </span>
+        </>
+      }
+      title={loopPairLabel(market)}
+      subtitle={loopKindLabel(market)}
+      detailLabel={t("Show Credit Health for {name}").replace("{name}", market.pairLabel)}
+      cells={[
+        <AccountFigure
+          key="collateral"
+          value={m(exact(position.collateralValueUsd))}
+          caption={`${t("Fee APR")} ${formatApy(swapFeeApr * 100)}`}
+        />,
+        <AccountFigure
+          key="debt"
+          value={m(exact(position.debtValueUsd))}
+          caption={`${market.debt.symbol} · ${formatApy(market.debt.borrowApy * 100)} APR`}
+        />,
+        <AccountFigure key="leverage" value={`${position.leverage.toFixed(1)}×`} />,
+        <AccountFigure key="net" value={formatApy(row.netApyPct)} toneClassName="text-success" />,
+        <AccountFigure
+          key="health"
+          value={
+            position.healthFactor == null ? (
+              t("No debt")
+            ) : (
+              <HfNumber
+                size="table"
+                value={formatHealthFactor(position.healthFactor)}
+                tone={healthFactorToneClass(position.healthFactor)}
+              />
+            )
+          }
+        />,
+      ]}
+      actions={
+        <>
+          <AccountAction href={loopPositionActionHref(row, "loop", RETURN_HREF)} icon="loop" label={t("Loop")} primary />
+          <AccountAction
+            href={loopPositionActionHref(row, "deleverage", RETURN_HREF)}
+            icon="deleverage"
+            label={t("Deleverage")}
+          />
+        </>
+      }
+      detail={
+        <div className="space-y-3">
+          <div className="grid gap-3 lg:grid-cols-2">
+            <CreditHealthCard
+              healthFactor={position.healthFactor}
+              help={t("This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.")}
+            />
+            <BorrowingPowerCard
+              borrowedUsd={position.debtValueUsd}
+              collateralUsd={position.collateralValueUsd}
+              masked={!showDollarAmounts}
+              liquidationThresholdPct={thresholdPct > 0 ? thresholdPct : undefined}
             />
           </div>
-        }
-        detail={
-          <CreditHealthCard
-            healthFactor={position.healthFactor}
-            help={t("This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.")}
-          />
-        }
-      />
-      <ExpandableRow
-        label={t("Show Borrowing Power for {name}").replace("{name}", market.debt.symbol)}
-        icon={<TokenIcon symbol={market.debt.symbol} size="md" />}
-        summary={
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[15px] text-foreground">{market.debt.symbol}</div>
-              <div className="mt-0.5 truncate text-[13px] text-muted-foreground">
-                {t("Debt")} · {formatApy(market.debt.borrowApy * 100)} APR
-              </div>
-            </div>
-            <RowFigure value={m(`−${exact(position.debtValueUsd)}`)} />
-          </div>
-        }
-        detail={
-          <BorrowingPowerCard
-            borrowedUsd={position.debtValueUsd}
-            collateralUsd={position.collateralValueUsd}
-            masked={!showDollarAmounts}
-            liquidationThresholdPct={thresholdPct > 0 ? thresholdPct : undefined}
-          />
-        }
-      />
-      <GroupFooter
-        note={
-          <>
-            {t("Equity")} <span className="ml-2 font-data text-foreground">{m(exact(loopEquityUsd(row)))}</span> ·{" "}
-            {t("Net APR")} <span className="text-success">{formatApy(row.netApyPct)}</span>
-          </>
-        }
-        actions={
-          <>
-            <Link className={PILL_BUTTON_CLASS} href={loopPositionActionHref(row, "loop", RETURN_HREF)}>
-              {t("Loop more")}
-            </Link>
-            <Link className={PILL_BUTTON_CLASS} href={loopPositionActionHref(row, "deleverage", RETURN_HREF)}>
-              {t("Deleverage")}
-            </Link>
+          {/* Closing unwinds the whole loop: the one action the row's two buttons leave out. */}
+          <div className="flex justify-end">
             <Link className={PILL_BUTTON_CLASS} href={loopPositionActionHref(row, "close", RETURN_HREF)}>
               {t("Close")}
             </Link>
-          </>
-        }
-      />
-    </div>
+          </div>
+        </div>
+      }
+    />
   )
 }

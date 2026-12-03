@@ -165,68 +165,6 @@ export function GroupTitle({ venue, details, dex }: { venue: string; details: st
   )
 }
 
-/**
- * A row (collateral or debt) that opens a band under it holding the account's card (Credit Health, Borrowing Power).
- * The icon sits in a fixed 44px column, so on wider screens the band starts where the row's text does, and the
- * chevron takes the width of a list row's action, so figures line up with the lists under them. The card keeps the
- * page's own card frame (`account-cards.tsx`).
- */
-export function ExpandableRow({
-  icon,
-  summary,
-  detail,
-  label,
-  defaultOpen = false,
-}: {
-  icon: ReactNode
-  summary: ReactNode
-  detail: ReactNode
-  label: string
-  defaultOpen?: boolean
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  const detailId = useId()
-  return (
-    <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={detailId}
-        aria-label={label}
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 md:px-[18px]"
-      >
-        <span className="flex w-11 shrink-0 items-center">{icon}</span>
-        <div className="min-w-0 flex-1">{summary}</div>
-        <span className="flex shrink-0 justify-end md:w-[64px]">
-          <ChevronDown
-            aria-hidden
-            className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180 text-foreground")}
-          />
-        </span>
-      </button>
-      {open ? (
-        <div
-          id={detailId}
-          className="border-t border-border bg-card px-4 pb-[18px] pt-4 md:pl-[76px] md:pr-[18px]"
-        >
-          {detail}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-/** The figure on the right of a row, over its caption. */
-export function RowFigure({ value, caption }: { value: ReactNode; caption?: ReactNode }) {
-  return (
-    <div className="shrink-0 text-right">
-      <div className="font-data text-[15px] text-foreground">{value}</div>
-      {caption != null ? <div className="mt-0.5 text-[13px] text-muted-foreground">{caption}</div> : null}
-    </div>
-  )
-}
-
 /** The line that closes a group or account: a note on the left, its actions on the right. */
 export function GroupFooter({ note, actions }: { note?: ReactNode; actions: ReactNode }) {
   return (

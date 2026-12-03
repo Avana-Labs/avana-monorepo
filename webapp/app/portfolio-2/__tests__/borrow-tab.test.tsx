@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
@@ -90,27 +90,55 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(screen.getByText(byText("Lowest health 2.11 · Moderate"))).toBeTruthy()
   })
 
-  it("opens the existing Credit Health and Borrowing Power cards under their rows", () => {
+  it("opens an account's Credit Health and Borrowing Power cards under its row", () => {
     renderBorrowTab()
     expect(screen.queryByText("Credit Health")).toBeNull()
     expect(screen.queryByText("Borrowing Power")).toBeNull()
 
-    const collateral = screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" })
-    expect(collateral.getAttribute("aria-expanded")).toBe("false")
-    fireEvent.click(collateral)
-    expect(collateral.getAttribute("aria-expanded")).toBe("true")
-    expect(screen.getByText("Credit Health")).toBeTruthy()
-    expect(screen.getByText("WETH / USDC LP")).toBeTruthy()
+    const row = screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" })
+    expect(row.getAttribute("aria-expanded")).toBe("false")
+    fireEvent.click(row)
+    expect(row.getAttribute("aria-expanded")).toBe("true")
+    expect(screen.getByRole("heading", { level: 4, name: "Credit Health" })).toBeTruthy()
+    expect(screen.getByRole("heading", { level: 4, name: "Borrowing Power" })).toBeTruthy()
+    fireEvent.click(row)
+    expect(screen.queryByText("Credit Health")).toBeNull()
+  })
 
-    fireEvent.click(screen.getByRole("button", { name: "Show Borrowing Power for GHO" }))
-    expect(screen.getByText("Borrowing Power")).toBeTruthy()
+  // P23: each Spoke's accounts in the /borrow list table: its header strip, a row per account, its actions.
+  it("lists each Spoke's accounts in the /borrow table, under its header row", () => {
+    renderBorrowTab()
+    const tables = screen.getAllByRole("table")
+    expect(tables).toHaveLength(2)
+    const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
+    expect(headers).toEqual(["#", "Asset", "Collateral", "Debt", "Health factor", "Available to borrow", "Quick actions"])
+    // Every group starts open: all three accounts show, each in its own row with its two-line name.
+    const rows = screen.getAllByTestId("portfolio2-account-row")
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent("WETH / USDC")
+    expect(rows[0]).toHaveTextContent("Fee APR")
+  })
+
+  it("ends each account row on Borrow and Repay", () => {
+    renderBorrowTab()
+    const row = screen.getAllByTestId("portfolio2-account-row")[0]!
+    expect(within(row).getByRole("link", { name: /Borrow/ }).getAttribute("href")).toContain("/actions/borrow/borrow?market=c")
+    expect(within(row).getByRole("link", { name: /Repay/ }).getAttribute("href")).toContain("/actions/borrow/repay?market=c")
+  })
+
+  it("folds a Spoke to its summary line from its header's chevron", () => {
+    renderBorrowTab()
+    const [first] = screen.getAllByRole("button", { name: "Collapse" })
+    fireEvent.click(first!)
+    expect(screen.getAllByTestId("portfolio2-account-row")).toHaveLength(2)
+    expect(screen.getAllByRole("button", { name: "Expand" })).toHaveLength(1)
+    expect(screen.getByRole("link", { name: "Borrow more" })).toBeTruthy()
   })
 
   // P22: the two cards take the page's own card frame, title, figure and pill, not the current Portfolio's.
   it("draws Credit Health and Borrowing Power as the page's cards", () => {
     renderBorrowTab()
     fireEvent.click(screen.getByRole("button", { name: "Show Credit Health for WETH / USDC" }))
-    fireEvent.click(screen.getByRole("button", { name: "Show Borrowing Power for GHO" }))
 
     const health = screen.getByRole("heading", { level: 4, name: "Credit Health" })
     const healthCard = health.closest("section")!
