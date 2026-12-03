@@ -17,11 +17,13 @@ const BAND_FILL: Readonly<Record<string, string>> = {
   danger: "bg-rose-500/10",
 }
 
-/** "Health 1.74 · Watch" (one account) or "Lowest health 2.11 · Moderate" (several), tinted by its band. */
+/**
+ * "Health 1.74 · Watch" (one account) or "Lowest health 2.11 · Moderate" (several), tinted by its band. A group whose
+ * accounts owe nothing has no health factor: it reads "No debt", in the safe band's tint, so every group keeps a pill.
+ */
 export function HealthChip({ value, lowest = false }: { value: number | null; lowest?: boolean }) {
   const { t } = useTranslation()
-  if (value == null) return null
-  const band = healthFactorBand(value)
+  const band = healthFactorBand(value ?? Number.POSITIVE_INFINITY)
   return (
     <span
       className={cn(
@@ -29,9 +31,12 @@ export function HealthChip({ value, lowest = false }: { value: number | null; lo
         band.status.textClass,
         BAND_FILL[band.id] ?? "bg-muted",
       )}
+      data-testid="health-chip"
     >
       <span className={cn("size-1.5 rounded-full", band.status.dotClass)} />
-      {lowest ? t("Lowest health") : t("Health")} {formatHealthFactor(value)} · {t(band.label)}
+      {value == null
+        ? t("No debt")
+        : `${lowest ? t("Lowest health") : t("Health")} ${formatHealthFactor(value)} · ${t(band.label)}`}
     </span>
   )
 }
