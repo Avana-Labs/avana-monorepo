@@ -344,6 +344,17 @@ export function SwapPageClient({
     walletBalanceAmount,
   ])
 
+  // The review's Buy side (C14): what the quote gives, under what it sells, as Uniswap's "You're swapping".
+  const reviewBuy =
+    quote && outputAsset
+      ? {
+          label: t("Buy"),
+          amount: formatAmount(quote.estimatedOutputAmount),
+          assetSymbol: outputAsset.symbol,
+          approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
+        }
+      : undefined
+
   const submitSwap = useCallback(async () => {
     if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
     if (networkGuard.isWrongNetwork) return
@@ -522,7 +533,10 @@ export function SwapPageClient({
         <ActionReviewStage
           title={t("Review swap")}
           subtitle={t("Confirm the details below before signing.")}
+          // A detail page's Swap tab sits under the page's own title: no second heading inside its panel (C14).
+          hideHeader={embedded}
           preview={previewUi}
+          buy={reviewBuy}
           primaryLabel={t("Swap")}
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}

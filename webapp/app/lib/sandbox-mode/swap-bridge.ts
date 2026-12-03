@@ -1,6 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { SWAP_CHAIN_ID as SANDBOX_SWAP_CHAIN_ID } from "@sandbox/app/lib/swap-system/catalog"
 
+/** The provider a Sandbox quote names: the Sandbox fills every swap itself. */
+export const SANDBOX_PROVIDER_NAME = "Sandbox"
+
 /** The Sandbox swap session's calls the app's swap forms use. */
 type SandboxSwapCalls = {
   getQuote(request: any): Promise<any>
@@ -17,12 +20,14 @@ type SandboxSwapCalls = {
  *   its chain, and quotes come back on the app's.
  * - Fee: the Sandbox quotes its fee in the output token; the app's Swap screen reads it in the input token. Quotes are
  *   handed over in the app's terms and handed back unchanged to execute.
+ * - Provider: a Sandbox quote names "Sandbox", since nothing is sent to CoW or Uniswap.
  */
 export function sandboxSwapCalls(session: SandboxSwapCalls): SandboxSwapCalls {
   const onSandboxChain = (request: any) => ({ ...request, chainId: SANDBOX_SWAP_CHAIN_ID })
   const toApp = (quote: any, appChainId: number) => {
     if (!quote || typeof quote !== "object") return quote
-    const onAppChain = { ...quote, chainId: appChainId }
+    // A Sandbox swap is simulated, never sent to CoW or Uniswap: its review and receipt name the Sandbox (C14).
+    const onAppChain = { ...quote, chainId: appChainId, provider: SANDBOX_PROVIDER_NAME }
     return typeof quote.feeBps === "number" && typeof quote.inputAmount === "number"
       ? { ...onAppChain, feeAmount: (quote.inputAmount * quote.feeBps) / 10_000, sandboxFeeAmount: quote.feeAmount }
       : onAppChain

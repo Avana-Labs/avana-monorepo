@@ -452,6 +452,17 @@ export function HomeSwapAction() {
           title={t("Review swap")}
           subtitle={t("Confirm the details below before signing.")}
           preview={(reviewPreviewUi ?? previewUi)!}
+          // Both sides of the swap, as on /swap and the Swap tabs (C14).
+          buy={
+            quote && outputAsset
+              ? {
+                  label: t("Buy"),
+                  amount: formatAmount(quote.estimatedOutputAmount),
+                  assetSymbol: outputAsset.symbol,
+                  approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
+                }
+              : undefined
+          }
           primaryLabel={t("Swap")}
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}

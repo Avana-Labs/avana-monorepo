@@ -4,6 +4,7 @@ import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { resolveActionAmountCardProps } from "@/app/lib/action-system/action-amount-display"
 import { ActionOutcomeBanner, ActionRiskBanner } from "@/app/components/action-page/action-banners"
 import { ActionAmountCard } from "@/app/components/action-page/action-amount-card"
+import { SwapStyleFieldStack } from "@/app/components/action-page/swap-style-field"
 import {
   ActionCard,
   ActionInfoRow,
@@ -32,6 +33,7 @@ export function ActionReviewStage({
   amountVariant = "raised",
   amountLabel,
   networkCost,
+  buy,
 }: {
   title: string
   subtitle?: string
@@ -55,6 +57,8 @@ export function ActionReviewStage({
   amountLabel?: string
   /** The action whose network cost the summary states (`useNetworkCostLabel`); none for an action without one. */
   networkCost?: NetworkCostAction
+  /** A swap's other side: what it buys, shown under the amount it sells with the arrow between. */
+  buy?: { label: string; amount: string; assetSymbol: string; approxUsdLabel: string }
 }) {
   const { t } = useTranslation()
   const networkCostLabel = useNetworkCostLabel(networkCost)
@@ -68,6 +72,20 @@ export function ActionReviewStage({
   // duplicate "Note" row when it repeats the message the banner is showing.
   const noteWarning =
     preview.warnings[0] && !(riskShown && preview.warnings[0] === preview.risk?.message) ? preview.warnings[0] : null
+  const sellCard = (
+    <ActionAmountCard
+      label={amountLabel ?? preview.amountTitle ?? "Amount"}
+      amount={amountDisplay.amount}
+      onAmountChange={() => undefined}
+      approxUsdLabel={preview.amountUsdLabel}
+      assetLabel={amountDisplay.assetLabel}
+      assetSymbol={amountDisplay.assetSymbol}
+      borrowSymbol={amountDisplay.borrowSymbol}
+      unitLabel={preview.amountUnitLabel}
+      readOnly
+      variant={amountVariant}
+    />
+  )
 
   return (
     <div className="space-y-4" data-testid="action-review-stage">
@@ -78,24 +96,29 @@ export function ActionReviewStage({
         </div>
       ) : null}
 
-      {isClaimReview ? null : (
-        <ActionAmountCard
-          label={amountLabel ?? preview.amountTitle ?? "Amount"}
-          amount={amountDisplay.amount}
-          onAmountChange={() => undefined}
-          approxUsdLabel={preview.amountUsdLabel}
-          assetLabel={amountDisplay.assetLabel}
-          assetSymbol={amountDisplay.assetSymbol}
-          borrowSymbol={amountDisplay.borrowSymbol}
-          unitLabel={preview.amountUnitLabel}
-          readOnly
-          variant={amountVariant}
-        />
+      {isClaimReview ? null : buy ? (
+        // A swap's two sides, Sell then Buy with the arrow between, as Uniswap's "You're swapping" (C14).
+        <SwapStyleFieldStack>
+          {sellCard}
+          <div data-testid="action-review-buy">
+            <ActionAmountCard
+              label={buy.label}
+              amount={buy.amount}
+              onAmountChange={() => undefined}
+              approxUsdLabel={buy.approxUsdLabel}
+              assetLabel={buy.assetSymbol}
+              assetSymbol={buy.assetSymbol}
+              readOnly
+              variant="inset"
+            />
+          </div>
+        </SwapStyleFieldStack>
+      ) : (
+        sellCard
       )}
 
       {/* The same summary as on the configure screen: the key rows and the fees, the rest under "Show more". */}
       <ActionSummary rows={isClaimReview ? claimSummaryRows(summaryPreview) : actionSummaryRows(summaryPreview)} />
-
 
       {riskShown ? (
         <ActionRiskBanner level={preview.risk!.level} title={preview.risk!.title!} message={preview.risk!.message!} />
