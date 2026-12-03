@@ -348,7 +348,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "सप्लाई सीमा पूरी",
   "Market paused": "मार्केट रुका हुआ",
   "Price unavailable": "मूल्य उपलब्ध नहीं",
-  "Not available here": "यहाँ उपलब्ध नहीं",
   "Nothing to claim": "दावा करने को कुछ नहीं",
   "Select rewards": "रिवॉर्ड चुनें",
   "No collateral": "कोई कोलैटरल नहीं",
@@ -1595,7 +1594,6 @@ const dict: TranslationDictionary = {
   "Avana Platform Fee": "Avana प्लेटफ़ॉर्म शुल्क",
   "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.":
     "Avana प्लेटफ़ॉर्म के माध्यम से शुरू किए गए लेनदेन पर {bps} बीपीएस ({pct}%) का अग्रिम Avana इंटरफ़ेस शुल्क लागू होता है। ब्याज दरें, रिटर्न और अन्य लेनदेन लागतें बाज़ार, पोज़िशन और निष्पादन मार्ग के आधार पर भिन्न हो सकती हैं।",
-  "Complete onboarding": "ऑनबोर्डिंग पूरी करें",
   "Get Started": "शुरू करें",
   "Too many new Ask AI sessions from this network. Try again later.":
     "इस नेटवर्क से बहुत सारे नए Ask AI सत्र। बाद में फिर से प्रयास करें।",
@@ -2300,6 +2298,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "मैं समझता/समझती हूँ कि यह उधार मेरे हेल्थ फ़ैक्टर को 1.10 से नीचे ले जाता है और मेरी पोज़िशन को लिक्विडेशन के जोखिम में डालता है।",
   "Above the maximum safe borrow": "अधिकतम सुरक्षित उधार से ऊपर",
   "Accept the liquidation risk at Review to continue.": "जारी रखने के लिए समीक्षा में लिक्विडेशन का जोखिम स्वीकार करें।",
+  "Getting quote…": "कोट लिया जा रहा है…",
+  "Reduce amount": "राशि कम करें",
+  "Not available": "उपलब्ध नहीं",
+  "Collect fees": "शुल्क एकत्र करें",
+  "No fees yet": "अभी कोई शुल्क नहीं",
+  "Select fees": "शुल्क चुनें",
+  "No fees to collect yet.": "अभी एकत्र करने के लिए कोई शुल्क नहीं है।",
+  "Collect the fees your LP earned.": "अपने LP द्वारा अर्जित शुल्क एकत्र करें।",
+  "Swap unavailable": "स्वैप उपलब्ध नहीं",
 }
 
 export default dict

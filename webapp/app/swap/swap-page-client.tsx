@@ -33,6 +33,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
+import { swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
 import { formatTokenAmount } from "@/app/lib/format"
 
 const ActionReviewStage = dynamic(
@@ -398,21 +399,15 @@ export function SwapPageClient({
 
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
-  const primaryLabel = !swap.swapsAvailable
-    ? "Swap unavailable"
-    : !inputAsset || !outputAsset
-      ? "Select assets"
-      : !inputBalance
-        ? "Insufficient balance"
-        : !validation.valid
-          ? validation.reason === "invalid_amount"
-            ? "Enter an amount"
-            : "Swap unavailable"
-          : quoteState === "loading"
-            ? "Loading quote"
-            : quoteState === "error"
-              ? "Refresh quote"
-              : "Review swap"
+  const primaryLabel = swapPrimaryLabel({
+    swapsAvailable: swap.swapsAvailable,
+    hasInput: Boolean(inputAsset),
+    hasOutput: Boolean(outputAsset),
+    hasBalance: Boolean(inputBalance),
+    amountValid: validation.valid,
+    amountMissing: validation.reason === "invalid_amount",
+    quoteState,
+  })
 
   const isTransactionStage = [
     "approve_allowance",
@@ -519,21 +514,21 @@ export function SwapPageClient({
               {outcome.message}
             </div>
           ) : null}
-          {/* A guest saw a disabled "Select assets" with no way forward; match the configure stage. */}
+          {/* A guest saw a disabled "Select assets" with no way forward; match the configure stage. One action
+              button only: the page's close (x) leaves it (decision 11). */}
           {accessLabel ? (
             <ActionFooter
               primaryLabel={t(accessLabel)}
               primaryHref={TRANSACT_ACCESS_HREF}
               onPrimary={accessCta.onClick}
-              secondaryLabel={embedded ? null : undefined}
-              secondaryHref={returnHref}
+              secondaryLabel={null}
               sticky={!embedded}
             />
           ) : (
             <ActionFooter
               primaryLabel={primaryLabel}
-              secondaryLabel={embedded ? null : undefined}
-              secondaryHref={returnHref}
+              primaryLabelSymbol={inputAsset?.symbol}
+              secondaryLabel={null}
               sticky={!embedded}
               primaryDisabled={
                 !swap.swapsAvailable ||

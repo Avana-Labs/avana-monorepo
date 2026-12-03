@@ -118,7 +118,7 @@ describe("Loop action page", () => {
     render(<LoopActionPageClient kind="deleverage" />)
 
     const picker = screen.getByTestId("action-select-stage")
-    expect(screen.queryByText("Try a smaller amount")).not.toBeInTheDocument()
+    expect(screen.queryByText("Reduce amount")).not.toBeInTheDocument()
     fireEvent.click(within(picker).getByText("USDC / USDT · #1"))
 
     expect(screen.queryByTestId("action-select-stage")).not.toBeInTheDocument()

@@ -163,9 +163,9 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
     claim: {
       product: "borrow",
       kind: "claim",
-      title: "Claim",
-      subtitle: "Configure and review your claim.",
-      primaryVerb: "Claim",
+      title: "Collect fees",
+      subtitle: "Collect the fees your LP earned.",
+      primaryVerb: "Collect fees",
     },
   },
   lend: {

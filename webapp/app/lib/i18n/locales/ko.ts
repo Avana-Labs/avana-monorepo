@@ -339,7 +339,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "공급 한도 도달",
   "Market paused": "마켓 일시중지",
   "Price unavailable": "가격 사용 불가",
-  "Not available here": "여기서는 사용할 수 없음",
   "Nothing to claim": "청구할 항목 없음",
   "Select rewards": "리워드 선택",
   "No collateral": "담보 없음",
@@ -1572,7 +1571,6 @@ const dict: TranslationDictionary = {
   "Avana Platform Fee": "Avana 플랫폼 수수료",
   "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.":
     "Avana 플랫폼을 통해 시작된 거래에는 {bps}bps({pct}%)의 선불 Avana 인터페이스 수수료가 적용됩니다. 이자율, 수익률 및 기타 거래 비용은 시장, 포지션, 실행 경로에 따라 달라질 수 있습니다.",
-  "Complete onboarding": "온보딩 완료하기",
   "Get Started": "시작하기",
   "Too many new Ask AI sessions from this network. Try again later.":
     "이 네트워크에서 새 Ask AI 세션이 너무 많습니다. 나중에 다시 시도하세요.",
@@ -2271,6 +2269,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "이 대출로 건전성 지수가 1.10 아래로 내려가고 포지션이 청산될 위험이 있다는 것을 이해합니다.",
   "Above the maximum safe borrow": "안전한 최대 대출액 초과",
   "Accept the liquidation risk at Review to continue.": "계속하려면 검토 단계에서 청산 위험에 동의하세요.",
+  "Getting quote…": "견적 가져오는 중…",
+  "Reduce amount": "금액 줄이기",
+  "Not available": "사용할 수 없음",
+  "Collect fees": "수수료 수령",
+  "No fees yet": "아직 수수료 없음",
+  "Select fees": "수수료 선택",
+  "No fees to collect yet.": "아직 수령할 수수료가 없습니다.",
+  "Collect the fees your LP earned.": "LP가 벌어들인 수수료를 수령하세요.",
+  "Swap unavailable": "스왑을 사용할 수 없음",
 }
 
 export default dict

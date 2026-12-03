@@ -40,7 +40,12 @@ describe("blockedCtaLabel", () => {
     expect(blockedCtaLabel("There isn't enough liquidity for this amount right now.").label).toBe(
       "Insufficient liquidity",
     )
-    expect(blockedCtaLabel("You don't have enough borrowing power for this amount.").label).toBe("Try a smaller amount")
+    expect(blockedCtaLabel("You don't have enough borrowing power for this amount.").label).toBe("Reduce amount")
+    expect(blockedCtaLabel("Maximum safe borrow is $8,141.41, limited by a health factor of 1.10.").label).toBe(
+      "Reduce amount",
+    )
+    // An unknown block reads "Not available", never "Reduce amount".
+    expect(blockedCtaLabel("Something unexpected happened.").label).toBe("Not available")
     expect(blockedCtaLabel("Borrowing unavailable").label).toBe("Borrowing unavailable")
     expect(blockedCtaLabel("Market is paused.").label).toBe("Market paused")
     expect(blockedCtaLabel("Deposit would exceed the market supply cap.").label).toBe("Supply cap reached")
@@ -50,6 +55,9 @@ describe("blockedCtaLabel", () => {
   it("handles claim and empty-amount reasons", () => {
     expect(blockedCtaLabel("Nothing to claim").label).toBe("Nothing to claim")
     expect(blockedCtaLabel("Select rewards to claim").label).toBe("Select rewards")
+    // Borrow LP fees: "Collect fees" with nothing to collect, or nothing selected.
+    expect(blockedCtaLabel("No fees yet").label).toBe("No fees yet")
+    expect(blockedCtaLabel("Select fees").label).toBe("Select fees")
     expect(blockedCtaLabel("Amount must be positive.").label).toBe("Enter an amount")
   })
 })

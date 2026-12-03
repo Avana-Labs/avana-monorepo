@@ -929,8 +929,8 @@ export function BorrowActionPageClient({
           blockedReason: claimPreview.hasSelection
             ? null
             : collateralPoolOptions.length === 0
-              ? "Nothing to claim"
-              : "Select rewards to claim",
+              ? "No fees yet"
+              : "Select fees",
         }),
       )
     }
@@ -1507,7 +1507,7 @@ export function BorrowActionPageClient({
             kind === "repay"
               ? "No debt found"
               : kind === "claim"
-                ? "Nothing to claim"
+                ? "No fees yet"
                 : kind === "remove"
                   ? "No collateral found"
                   : kind === "supply"
@@ -1518,7 +1518,7 @@ export function BorrowActionPageClient({
             kind === "repay"
               ? "Borrow first, then repay from here."
               : kind === "claim"
-                ? "You have no claimable rewards right now. Supply collateral and earn fees before claiming."
+                ? "No fees to collect yet."
                 : kind === "remove"
                   ? "Pledge collateral before trying to remove it."
                   : kind === "supply"

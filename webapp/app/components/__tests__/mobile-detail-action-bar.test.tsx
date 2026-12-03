@@ -17,11 +17,11 @@ const renderBar = (access: TransactAccess) =>
   )
 
 describe("MobileDetailActionBar", () => {
-  it("collapses to one Get Started button for a guest", () => {
+  it("collapses to one Enter the testnet button for a guest", () => {
     renderBar("guest")
     const links = screen.getAllByRole("link")
     expect(links).toHaveLength(1)
-    expect(links[0]).toHaveTextContent("Get Started")
+    expect(links[0]).toHaveTextContent("Enter the testnet")
     expect(links[0]).toHaveAttribute("href", "/dashboard")
   })
 

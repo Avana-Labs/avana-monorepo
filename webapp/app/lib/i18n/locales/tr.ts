@@ -351,7 +351,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "Arz limitine ulaşıldı",
   "Market paused": "Piyasa duraklatıldı",
   "Price unavailable": "Fiyat kullanılamıyor",
-  "Not available here": "Burada kullanılamıyor",
   "Nothing to claim": "Talep edilecek bir şey yok",
   "Select rewards": "Ödülleri seçin",
   "No collateral": "Teminat yok",
@@ -1605,7 +1604,6 @@ const dict: TranslationDictionary = {
   "Avana Platform Fee": "Avana Platform Ücreti",
   "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.":
     "Avana platformu üzerinden başlatılan işlemlere önceden %{pct} ({bps} baz puan) tutarında Avana arayüz ücreti uygulanır. Faiz oranları, getiriler ve diğer işlem maliyetleri piyasaya, pozisyona ve işlem rotasına göre değişebilir.",
-  "Complete onboarding": "Katılımı tamamla",
   "Get Started": "Başla",
   "Too many new Ask AI sessions from this network. Try again later.":
     "Bu ağdan çok fazla yeni Ask AI oturumu açıldı. Daha sonra tekrar deneyin.",
@@ -2308,6 +2306,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "Bu borçlanmanın sağlık faktörümü 1,10'un altına düşürdüğünü ve pozisyonumu tasfiye riskine soktuğunu anlıyorum.",
   "Above the maximum safe borrow": "Azami güvenli borcun üzerinde",
   "Accept the liquidation risk at Review to continue.": "Devam etmek için incelemede tasfiye riskini kabul edin.",
+  "Getting quote…": "Teklif alınıyor…",
+  "Reduce amount": "Tutarı azalt",
+  "Not available": "Kullanılamıyor",
+  "Collect fees": "Ücretleri topla",
+  "No fees yet": "Henüz ücret yok",
+  "Select fees": "Ücretleri seç",
+  "No fees to collect yet.": "Henüz toplanacak ücret yok.",
+  "Collect the fees your LP earned.": "LP'nizin kazandığı ücretleri toplayın.",
+  "Swap unavailable": "Takas kullanılamıyor",
 }
 
 export default dict

@@ -345,7 +345,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "Aanbodlimiet bereikt",
   "Market paused": "Markt gepauzeerd",
   "Price unavailable": "Prijs niet beschikbaar",
-  "Not available here": "Hier niet beschikbaar",
   "Nothing to claim": "Niets te claimen",
   "Select rewards": "Beloningen selecteren",
   "No collateral": "Geen onderpand",
@@ -1610,7 +1609,6 @@ const dict: TranslationDictionary = {
   "Avana Platform Fee": "Avana-platformkosten",
   "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.":
     "Voor transacties die via het Avana-platform worden gestart, geldt vooraf een Avana-interfacekosten van {bps} bps ({pct}%). Rentetarieven, rendementen en andere transactiekosten kunnen variëren afhankelijk van de markt, positie en uitvoeringsroute.",
-  "Complete onboarding": "Onboarding voltooien",
   "Get Started": "Aan de slag",
   "Too many new Ask AI sessions from this network. Try again later.":
     "Te veel nieuwe Ask AI-sessies vanaf dit netwerk. Probeer het later opnieuw.",
@@ -2315,6 +2313,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "Ik begrijp dat deze lening mijn gezondheidsfactor onder 1,10 brengt en mijn positie het risico van liquidatie geeft.",
   "Above the maximum safe borrow": "Boven de maximale veilige lening",
   "Accept the liquidation risk at Review to continue.": "Accepteer het liquidatierisico bij de controle om door te gaan.",
+  "Getting quote…": "Offerte ophalen…",
+  "Reduce amount": "Bedrag verlagen",
+  "Not available": "Niet beschikbaar",
+  "Collect fees": "Kosten innen",
+  "No fees yet": "Nog geen kosten",
+  "Select fees": "Kosten selecteren",
+  "No fees to collect yet.": "Nog geen kosten om te innen.",
+  "Collect the fees your LP earned.": "Int de kosten die je LP heeft verdiend.",
+  "Swap unavailable": "Swap niet beschikbaar",
 }
 
 export default dict

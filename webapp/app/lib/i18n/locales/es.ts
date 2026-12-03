@@ -612,7 +612,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "Límite de suministro alcanzado",
   "Market paused": "Mercado en pausa",
   "Price unavailable": "Precio no disponible",
-  "Not available here": "No disponible aquí",
   "Nothing to claim": "Nada que reclamar",
   "Select rewards": "Selecciona recompensas",
   "No collateral": "Sin colateral",
@@ -1710,7 +1709,6 @@ const dict: TranslationDictionary = {
   "Support request": "Solicitud de soporte",
   "If something looks off, send the details and our team can help you triage the issue.":
     "Si algo parece incorrecto, envía los detalles y nuestro equipo puede ayudarte a clasificar el problema.",
-  "Complete onboarding": "Completar la incorporación",
   "Get Started": "Empezar",
   "Too many new Ask AI sessions from this network. Try again later.":
     "Demasiadas sesiones nuevas de Ask AI desde esta red. Inténtalo más tarde.",
@@ -2412,6 +2410,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "Entiendo que este préstamo baja mi factor de salud por debajo de 1,10 y pone mi posición en riesgo de liquidación.",
   "Above the maximum safe borrow": "Por encima del préstamo máximo seguro",
   "Accept the liquidation risk at Review to continue.": "Acepta el riesgo de liquidación en la revisión para continuar.",
+  "Getting quote…": "Obteniendo cotización…",
+  "Reduce amount": "Reduce el importe",
+  "Not available": "No disponible",
+  "Collect fees": "Cobrar comisiones",
+  "No fees yet": "Aún sin comisiones",
+  "Select fees": "Selecciona comisiones",
+  "No fees to collect yet.": "Aún no hay comisiones que cobrar.",
+  "Collect the fees your LP earned.": "Cobra las comisiones que ganó tu LP.",
+  "Swap unavailable": "Intercambio no disponible",
 }
 
 export default dict

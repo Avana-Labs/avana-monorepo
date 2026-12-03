@@ -94,7 +94,7 @@ describe("ActionConfigureStage", () => {
     expect(screen.queryByTestId("action-health-factor-card")).not.toBeInTheDocument()
     expect(screen.getByText("This borrow exceeds your available credit.")).toBeInTheDocument()
     // The gate is the CTA itself: a disabled button with a short in-place reason.
-    const cta = screen.getByRole("button", { name: "Try a smaller amount" })
+    const cta = screen.getByRole("button", { name: "Reduce amount" })
     expect(cta).toBeInTheDocument()
     expect(cta).toBeDisabled()
   })
@@ -275,7 +275,7 @@ describe("ActionConfigureStage", () => {
       />,
     )
 
-    // Not the catch-all "Try a smaller amount": the button says what is missing.
+    // Not the catch-all "Not available": the button says what is missing.
     const cta = screen.getByTestId("action-footer-primary")
     expect(cta).toHaveTextContent("No USDC to deposit")
     expect(cta).toBeDisabled()
@@ -315,7 +315,7 @@ describe("ActionConfigureStage", () => {
     )
 
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter an amount")
-    expect(screen.queryByText("Try a smaller amount")).not.toBeInTheDocument()
+    expect(screen.queryByText("Not available")).not.toBeInTheDocument()
   })
 
   it("opens an external next step in a new tab", () => {
@@ -365,11 +365,11 @@ describe("ActionConfigureStage without a transacting wallet", () => {
   it.each([
     ["footer", {}],
     ["home", { homeLayout: true }],
-  ])("starts Get Started for a guest from the %s CTA", (_layout, props) => {
+  ])("starts Enter the testnet for a guest from the %s CTA", (_layout, props) => {
     window.sessionStorage.clear()
     const onPrimary = renderWith("guest", props)
     const cta = screen.getByTestId("action-footer-primary")
-    expect(cta).toHaveTextContent("Get Started")
+    expect(cta).toHaveTextContent("Enter the testnet")
     fireEvent.click(cta)
     // Records the intent (connect, then onboarding only if needed) instead of submitting.
     expect(window.sessionStorage.getItem("avana_get_started_intent")).not.toBeNull()
@@ -378,7 +378,7 @@ describe("ActionConfigureStage without a transacting wallet", () => {
 
   it("keeps the guest CTA even when the preview is blocked", () => {
     renderWith("guest", { preview: { ...preview, allowed: false, blockedReason: "Insufficient balance" } })
-    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Get Started")
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter the testnet")
   })
 
   it("keeps the normal Review CTA for a ready wallet", () => {

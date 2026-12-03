@@ -354,7 +354,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "Angebotsgrenze erreicht",
   "Market paused": "Markt pausiert",
   "Price unavailable": "Preis nicht verfügbar",
-  "Not available here": "Hier nicht verfügbar",
   "Nothing to claim": "Nichts zu beanspruchen",
   "Select rewards": "Belohnungen auswählen",
   "No collateral": "Keine Sicherheit",
@@ -1661,7 +1660,6 @@ const dict: TranslationDictionary = {
   "Support request": "Support-Anfrage",
   "If something looks off, send the details and our team can help you triage the issue.":
     "Wenn etwas nicht stimmt, sende die Details — unser Team hilft dir, das Problem einzuordnen.",
-  "Complete onboarding": "Onboarding abschließen",
   "Get Started": "Loslegen",
   "Too many new Ask AI sessions from this network. Try again later.":
     "Zu viele neue Ask-AI-Sitzungen aus diesem Netzwerk. Versuche es später erneut.",
@@ -2367,6 +2365,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "Ich verstehe, dass dieser Kredit meinen Health Factor unter 1,10 senkt und meine Position dem Risiko einer Liquidation aussetzt.",
   "Above the maximum safe borrow": "Über dem maximal sicheren Kredit",
   "Accept the liquidation risk at Review to continue.": "Akzeptiere das Liquidationsrisiko bei der Überprüfung, um fortzufahren.",
+  "Getting quote…": "Angebot wird abgerufen…",
+  "Reduce amount": "Betrag verringern",
+  "Not available": "Nicht verfügbar",
+  "Collect fees": "Gebühren einziehen",
+  "No fees yet": "Noch keine Gebühren",
+  "Select fees": "Gebühren auswählen",
+  "No fees to collect yet.": "Noch keine Gebühren zum Einziehen.",
+  "Collect the fees your LP earned.": "Ziehe die Gebühren ein, die deine LP-Position verdient hat.",
+  "Swap unavailable": "Swap nicht verfügbar",
 }
 
 export default dict

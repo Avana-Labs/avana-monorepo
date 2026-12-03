@@ -128,6 +128,6 @@ export function loopBlockedCta(t: Translate, reason: string | undefined): string
   if (r.includes("paused")) return t("Market paused")
   if (r.includes("still loading")) return t("Loading accounts")
   if (r.includes("position") || r.includes("pledge")) return t("Choose a position")
-  if (r.includes("not available")) return t("Not available here")
+  if (r.includes("not available")) return t("Not available")
   return t("Action unavailable")
 }

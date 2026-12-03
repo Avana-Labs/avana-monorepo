@@ -349,7 +349,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "Batas pasokan tercapai",
   "Market paused": "Pasar dijeda",
   "Price unavailable": "Harga tidak tersedia",
-  "Not available here": "Tidak tersedia di sini",
   "Nothing to claim": "Tidak ada yang bisa diklaim",
   "Select rewards": "Pilih hadiah",
   "No collateral": "Tidak ada jaminan",
@@ -1606,7 +1605,6 @@ const dict: TranslationDictionary = {
   "Avana Platform Fee": "Biaya Platform Avana",
   "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.":
     "Biaya antarmuka Avana sebesar {bps} bps ({pct}%) berlaku di muka untuk transaksi yang dimulai melalui platform Avana. Suku bunga, imbal hasil, dan biaya transaksi lainnya dapat bervariasi tergantung pada pasar, posisi, dan jalur eksekusi.",
-  "Complete onboarding": "Selesaikan orientasi",
   "Get Started": "Mulai",
   "Too many new Ask AI sessions from this network. Try again later.":
     "Terlalu banyak sesi Ask AI baru dari jaringan ini. Coba lagi nanti.",
@@ -2310,6 +2308,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "Saya memahami bahwa pinjaman ini menurunkan faktor kesehatan saya di bawah 1,10 dan membuat posisi saya berisiko dilikuidasi.",
   "Above the maximum safe borrow": "Di atas pinjaman aman maksimum",
   "Accept the liquidation risk at Review to continue.": "Terima risiko likuidasi saat peninjauan untuk melanjutkan.",
+  "Getting quote…": "Mengambil kuotasi…",
+  "Reduce amount": "Kurangi jumlah",
+  "Not available": "Tidak tersedia",
+  "Collect fees": "Kumpulkan biaya",
+  "No fees yet": "Belum ada biaya",
+  "Select fees": "Pilih biaya",
+  "No fees to collect yet.": "Belum ada biaya untuk dikumpulkan.",
+  "Collect the fees your LP earned.": "Kumpulkan biaya yang diperoleh LP Anda.",
+  "Swap unavailable": "Swap tidak tersedia",
 }
 
 export default dict

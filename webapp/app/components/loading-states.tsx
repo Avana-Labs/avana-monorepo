@@ -131,7 +131,7 @@ export function HomeWorkspaceSkeleton() {
                     0
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-surface-raised px-3 py-1.5 text-[14px] font-normal text-foreground max-[360px]:self-end">
-                    {t("Select Asset")}
+                    {t("Select token")}
                     <span aria-hidden className="text-muted-foreground">
                       ▾
                     </span>
@@ -149,7 +149,7 @@ export function HomeWorkspaceSkeleton() {
               className="mt-1 inline-flex h-14 w-full items-center justify-center rounded-radius-xl bg-field-bottom text-[16px] font-normal text-muted-foreground"
               data-testid="action-footer-primary"
             >
-              {t("Select Asset")}
+              {t("Select token")}
             </button>
           </div>
         </div>

@@ -348,7 +348,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "Достигнут лимит предложения",
   "Market paused": "Рынок приостановлен",
   "Price unavailable": "Цена недоступна",
-  "Not available here": "Здесь недоступно",
   "Nothing to claim": "Нечего получать",
   "Select rewards": "Выберите награды",
   "No collateral": "Нет залога",
@@ -1610,7 +1609,6 @@ const dict: TranslationDictionary = {
   "Avana Platform Fee": "Комиссия платформы Avana",
   "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.":
     "К транзакциям, инициированным через платформу Avana, применяется предварительная комиссия за интерфейс Avana в размере {bps} б.п. ({pct}%). Процентные ставки, доходность и прочие расходы по транзакциям могут различаться в зависимости от рынка, позиции и маршрута исполнения.",
-  "Complete onboarding": "Завершить онбординг",
   "Get Started": "Начать",
   "Too many new Ask AI sessions from this network. Try again later.":
     "Слишком много новых сеансов Ask AI из этой сети. Повторите попытку позже.",
@@ -2315,6 +2313,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "Я понимаю, что этот заём опускает мой фактор здоровья ниже 1,10 и подвергает позицию риску ликвидации.",
   "Above the maximum safe borrow": "Выше максимального безопасного займа",
   "Accept the liquidation risk at Review to continue.": "Чтобы продолжить, примите риск ликвидации на шаге проверки.",
+  "Getting quote…": "Получение котировки…",
+  "Reduce amount": "Уменьшите сумму",
+  "Not available": "Недоступно",
+  "Collect fees": "Собрать комиссии",
+  "No fees yet": "Комиссий пока нет",
+  "Select fees": "Выберите комиссии",
+  "No fees to collect yet.": "Пока нет комиссий для сбора.",
+  "Collect the fees your LP earned.": "Соберите комиссии, заработанные вашей LP-позицией.",
+  "Swap unavailable": "Обмен недоступен",
 }
 
 export default dict

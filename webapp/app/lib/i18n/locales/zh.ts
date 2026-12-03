@@ -596,7 +596,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "已达供应上限",
   "Market paused": "市场已暂停",
   "Price unavailable": "价格不可用",
-  "Not available here": "此处不可用",
   "Nothing to claim": "暂无可领取",
   "Select rewards": "选择奖励",
   "No collateral": "无抵押品",
@@ -1631,7 +1630,6 @@ const dict: TranslationDictionary = {
   "Support request": "支持请求",
   "If something looks off, send the details and our team can help you triage the issue.":
     "若发现异常，请发送详情，我们的团队可协助排查问题。",
-  "Complete onboarding": "完成新手引导",
   "Get Started": "开始",
   "Too many new Ask AI sessions from this network. Try again later.": "来自此网络的新 Ask AI 会话过多。请稍后再试。",
   "Ask AI is temporarily unavailable. Try again in a moment.": "Ask AI 暂时不可用。请稍后重试。",
@@ -2321,6 +2319,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "我了解这笔借款会使我的健康因子低于 1.10，并使我的仓位面临清算风险。",
   "Above the maximum safe borrow": "超过最高安全借款额",
   "Accept the liquidation risk at Review to continue.": "请在确认步骤中接受清算风险后继续。",
+  "Getting quote…": "正在获取报价…",
+  "Reduce amount": "减少金额",
+  "Not available": "不可用",
+  "Collect fees": "领取手续费",
+  "No fees yet": "暂无手续费",
+  "Select fees": "选择手续费",
+  "No fees to collect yet.": "暂无可领取的手续费。",
+  "Collect the fees your LP earned.": "领取您的 LP 赚取的手续费。",
+  "Swap unavailable": "兑换不可用",
 }
 
 export default dict

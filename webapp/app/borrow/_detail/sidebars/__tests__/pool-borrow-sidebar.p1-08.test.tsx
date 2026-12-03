@@ -25,21 +25,21 @@ const detail = {
 } as never
 
 describe("PoolBorrowSidebar", () => {
-  it("a collateral-pool detail exposes Pledge, Remove, and Claim (not Borrow/Repay)", () => {
+  it("a collateral-pool detail exposes Pledge, Remove, and Collect fees (not Borrow/Repay)", () => {
     render(<PoolBorrowActions detail={detail} />)
     expect(screen.getByRole("tab", { name: "Pledge" })).toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "Remove" })).toBeInTheDocument()
-    expect(screen.getByRole("tab", { name: "Claim" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Collect fees" })).toBeInTheDocument()
     expect(screen.queryByRole("tab", { name: "Borrow" })).not.toBeInTheDocument()
     expect(screen.queryByRole("tab", { name: "Repay" })).not.toBeInTheDocument()
   })
 
-  it("Remove and Claim say there is nothing to act on when the wallet has no pledge in this pool", () => {
+  it("Remove and Collect fees say there is nothing to act on when the wallet has no pledge in this pool", () => {
     render(<PoolBorrowActions detail={detail} />)
     fireEvent.click(screen.getAllByRole("tab", { name: "Remove" })[0])
     expect(screen.getAllByText("Nothing to withdraw").length).toBeGreaterThan(0)
     expect(screen.queryByText("launch:remove")).not.toBeInTheDocument()
-    fireEvent.click(screen.getAllByRole("tab", { name: "Claim" })[0])
+    fireEvent.click(screen.getAllByRole("tab", { name: "Collect fees" })[0])
     expect(screen.getAllByText("Nothing to claim").length).toBeGreaterThan(0)
     expect(screen.queryByText("launch:claim")).not.toBeInTheDocument()
   })

@@ -167,14 +167,14 @@ export function ActionAmountCard({
   }, [displayAmount])
   const fit = useFitAmountFontSize(displayAmount || "0")
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
-  // "Select Asset" call-to-action (and drop the neutral "?" glyph) instead.
+  // "Select token" call-to-action (and drop the neutral "?" glyph) instead.
   const isAssetPlaceholder = /^asset$/i.test(assetLabel.trim())
   // LP collateral is labeled with its pair name ("WETH / USDC"); shorten it to a
   // uniform "LP" so every collateral selector reads the same as the context pill
   // (ActionContextSelectorCard / HomeActionContextBar). Single-asset labels — a
   // ticker like "USDC", or a leveraged collateral like "WSTETH" — are left as-is.
   const isLpPair = assetLabel.includes("/")
-  const displayAssetLabel = isAssetPlaceholder ? t("Select Asset") : isLpPair ? "LP" : assetLabel
+  const displayAssetLabel = isAssetPlaceholder ? t("Select token") : isLpPair ? "LP" : assetLabel
   const useDialogPicker = assetPickerVariant === "dialog" && Boolean(pickerTokens && pickerTokens.length > 1)
   const switchable = Boolean(
     !hideAssetSelector &&

@@ -86,9 +86,9 @@ describe("detail pages: Swap is a tab, the action stays alone", () => {
     expectActionAlone("swap-action")
   })
 
-  it("Borrow pool: Pledge | Remove | Claim | Swap, the Swap tab prefilled with the pool's tokens", async () => {
+  it("Borrow pool: Pledge | Remove | Collect fees | Swap, the Swap tab prefilled with the pool's tokens", async () => {
     render(<PoolBorrowSidebar detail={poolDetail} />)
-    expect(tabLabels()).toEqual(["Pledge", "Remove", "Claim", "Swap"])
+    expect(tabLabels()).toEqual(["Pledge", "Remove", "Collect fees", "Swap"])
     expectActionAlone("borrow-supply")
 
     fireEvent.click(screen.getByRole("tab", { name: "Swap" }))

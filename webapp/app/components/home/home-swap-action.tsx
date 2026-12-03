@@ -22,6 +22,7 @@ import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
+import { swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -360,25 +361,17 @@ export function HomeSwapAction() {
     : null
   const outputAmount = quote?.estimatedOutputAmount ?? oracleEstimate
 
-  // With Sell prefilled, ask for the Buy asset first: a wallet without ETH should see
-  // "Select Asset", not "Insufficient balance", before it has picked anything.
-  const primaryLabel = swap?.swapsAvailable === false
-    ? "Swap unavailable"
-    : !outputAssetId
-    ? "Select Asset"
-    : !inputBalance
-      ? inputAssetId
-        ? "Insufficient balance"
-        : "Select Asset"
-      : !validation.valid
-        ? validation.reason === "invalid_amount"
-          ? "Enter an amount"
-          : "Swap unavailable"
-        : quoteState === "loading"
-          ? "Loading quote"
-          : quoteState === "error"
-            ? "Refresh quote"
-            : "Review swap"
+  // With Sell prefilled, ask for the Buy token first: a wallet without ETH should see
+  // "Select token", not "Insufficient ETH", before it has picked anything.
+  const primaryLabel = swapPrimaryLabel({
+    swapsAvailable: swap?.swapsAvailable !== false,
+    hasInput: Boolean(inputAssetId),
+    hasOutput: Boolean(outputAssetId),
+    hasBalance: Boolean(inputBalance),
+    amountValid: validation.valid,
+    amountMissing: validation.reason === "invalid_amount",
+    quoteState,
+  })
 
   const isTransactionStage = [
     "approve_allowance",
@@ -506,7 +499,7 @@ export function HomeSwapAction() {
               })}
               data-testid="action-footer-primary"
             >
-              {isPending ? t("Processing…") : t(primaryLabel)}
+              {isPending ? t("Processing…") : t(primaryLabel).replace("{symbol}", inputAsset?.symbol ?? "")}
             </button>
           )}
         </>
@@ -591,7 +584,7 @@ function HomeSwapAssetField({
           {/* Accessible name = "Sell asset: <visible text>" so it contains what is on screen. */}
           <span className="sr-only">{`${label} asset: `}</span>
           {/* Fixed-geometry pill: a size-7 token icon fits inside the stable box so
-              it never resizes between "Select Asset" and a picked asset. Mirrors the
+              it never resizes between "Select token" and a picked asset. Mirrors the
               shared ActionAmountCard pill (ASSET_PILL_CLASS) so the box is identical
               across the homepage, action pages, and detail pages. */}
           <span className="inline-flex min-w-0 items-center gap-2">
@@ -601,7 +594,7 @@ function HomeSwapAssetField({
                 <span className="truncate">{asset.symbol}</span>
               </>
             ) : (
-              <span>{t("Select Asset")}</span>
+              <span>{t("Select token")}</span>
             )}
           </span>
           <span aria-hidden className="shrink-0 text-muted-foreground">

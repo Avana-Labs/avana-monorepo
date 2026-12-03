@@ -343,7 +343,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "تم بلوغ حد التوريد",
   "Market paused": "السوق متوقف",
   "Price unavailable": "السعر غير متاح",
-  "Not available here": "غير متاح هنا",
   "Nothing to claim": "لا شيء للمطالبة",
   "Select rewards": "اختر المكافآت",
   "No collateral": "لا يوجد ضمان",
@@ -1575,7 +1574,6 @@ const dict: TranslationDictionary = {
   "Avana Platform Fee": "رسوم منصة Avana",
   "A {bps} bps ({pct}%) upfront Avana interface fee applies to transactions initiated through the Avana platform. Interest rates, returns, and other transaction costs may vary depending on the market, position, and execution route.":
     "تُطبَّق رسوم واجهة Avana بنسبة {bps} نقطة أساس ({pct}%) مقدمًا على المعاملات التي تبدأ عبر منصة Avana. قد تختلف أسعار الفائدة والعوائد وتكاليف المعاملات الأخرى حسب السوق والمركز ومسار التنفيذ.",
-  "Complete onboarding": "أكمل الإعداد",
   "Get Started": "ابدأ",
   "Too many new Ask AI sessions from this network. Try again later.":
     "عدد كبير جدًا من جلسات Ask AI الجديدة من هذه الشبكة. حاول مرة أخرى لاحقًا.",
@@ -2276,6 +2274,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "أدرك أن هذا الاقتراض يخفض عامل الصحة لدي إلى أقل من 1.10 ويعرّض مركزي لخطر التصفية.",
   "Above the maximum safe borrow": "أعلى من الحد الأقصى الآمن للاقتراض",
   "Accept the liquidation risk at Review to continue.": "اقبل خطر التصفية في خطوة المراجعة للمتابعة.",
+  "Getting quote…": "جارٍ جلب عرض السعر…",
+  "Reduce amount": "خفّض المبلغ",
+  "Not available": "غير متاح",
+  "Collect fees": "تحصيل الرسوم",
+  "No fees yet": "لا رسوم بعد",
+  "Select fees": "اختر الرسوم",
+  "No fees to collect yet.": "لا توجد رسوم للتحصيل بعد.",
+  "Collect the fees your LP earned.": "حصّل الرسوم التي كسبها مركز السيولة لديك.",
+  "Swap unavailable": "المبادلة غير متاحة",
 }
 
 export default dict

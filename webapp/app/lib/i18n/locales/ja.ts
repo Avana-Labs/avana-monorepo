@@ -341,7 +341,6 @@ const dict: TranslationDictionary = {
   "Supply cap reached": "供給上限に達しました",
   "Market paused": "マーケットは一時停止中",
   "Price unavailable": "価格を取得できません",
-  "Not available here": "ここでは利用できません",
   "Nothing to claim": "受け取るものはありません",
   "Select rewards": "報酬を選択",
   "No collateral": "担保がありません",
@@ -1634,7 +1633,6 @@ const dict: TranslationDictionary = {
   "Support request": "サポート依頼",
   "If something looks off, send the details and our team can help you triage the issue.":
     "おかしなものがあれば詳細を送ってください。チームが問題の切り分けをお手伝いします。",
-  "Complete onboarding": "オンボーディングを完了",
   "Get Started": "はじめる",
   "Too many new Ask AI sessions from this network. Try again later.":
     "このネットワークからの新しい Ask AI セッションが多すぎます。後でもう一度お試しください。",
@@ -2335,6 +2333,15 @@ const dict: TranslationDictionary = {
   "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "この借入によりヘルスファクターが1.10を下回り、ポジションが清算されるリスクがあることを理解しています。",
   "Above the maximum safe borrow": "安全な最大借入額を超えています",
   "Accept the liquidation risk at Review to continue.": "続行するには、確認画面で清算リスクに同意してください。",
+  "Getting quote…": "見積もりを取得中…",
+  "Reduce amount": "金額を減らす",
+  "Not available": "利用できません",
+  "Collect fees": "手数料を回収",
+  "No fees yet": "手数料はまだありません",
+  "Select fees": "手数料を選択",
+  "No fees to collect yet.": "回収できる手数料はまだありません。",
+  "Collect the fees your LP earned.": "LPが獲得した手数料を回収します。",
+  "Swap unavailable": "スワップは利用できません",
 }
 
 export default dict

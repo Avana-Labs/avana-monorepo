@@ -31,7 +31,7 @@ type SidebarTab = "pledge" | "remove" | "claim" | "increase" | "swap"
 const POOL_TAB_ITEMS = [
   { id: "pledge", label: "Pledge" },
   { id: "remove", label: "Remove" },
-  { id: "claim", label: "Claim" },
+  { id: "claim", label: "Collect fees" },
 ] as const
 
 /** Swap ends the tab row: the action stays alone in its panel, and the pool's tokens come from this tab. */
