@@ -60,9 +60,10 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
             </div>
           </dl>
         </div>
+        {/* A primary CTA: the brand fill with white text in both themes (B2), like every other primary button. */}
         <Link
           href={actionPagePath("lend", "deposit", { market: gho.marketId })}
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-foreground px-6 text-[15px] font-medium text-background transition-opacity hover:opacity-90"
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-brand px-6 text-[15px] font-medium text-brand-foreground transition-colors hover:bg-brand/90"
         >
           {t("Deposit")}
         </Link>
