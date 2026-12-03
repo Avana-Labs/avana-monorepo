@@ -8,6 +8,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MorphHandoff, MorphPart, morphKey, useArmedMorph } from "@/app/components/morph"
 import { HeroContractLine } from "@/app/components/hero-contract-line"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
+import { formatChartValue } from "@/app/components/charts/format"
 import {
   ASSET_SHORT_LABEL_CLASS,
   HERO_SUBTITLE_CLASS,
@@ -463,13 +464,12 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                   shortLabelClassName={shortLabelClassName}
                 />
               }
+              titleMorphKey={hero ? key : undefined}
               title={
                 hero ? (
-                  <MorphPart morphKey={key} part="title">
-                    <h1 className={HERO_TITLE_CLASS}>
-                      {spec.twoPartTitle ? <HeroTwoPartTitle title={hero.title} /> : hero.title}
-                    </h1>
-                  </MorphPart>
+                  <h1 className={HERO_TITLE_CLASS}>
+                    {spec.twoPartTitle ? <HeroTwoPartTitle title={hero.title} /> : hero.title}
+                  </h1>
                 ) : (
                   <h1 className={HERO_TITLE_CLASS}>
                     <LineBar className="h-6 w-48" />
@@ -490,7 +490,8 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
                     chainLabel={hero.identity.chainLabel}
                     venueLabel={hero.identity.venueLabel}
                     meta={hero.identity.meta}
-                    contract={hero.identity.contract ?? null}
+                    contract={hero.identity.contract}
+                    addressPending
                   />
                 ) : (
                   <HeroContractLinePlaceholder product={product} />
@@ -508,9 +509,12 @@ export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
               <HeroChartPlaceholder
                 ranges={spec.ranges}
                 figure={
-                  hero?.figure ? (
+                  hero && (hero.figureUsd !== undefined || hero.figure) ? (
                     <MorphPart morphKey={key} part="figure">
-                      <span className={HERO_FIGURE_CLASS}>{hero.figure}</span>
+                      {/* The page's own format when the row gave the number (T4), else the row's text. */}
+                      <span className={HERO_FIGURE_CLASS}>
+                        {hero.figureUsd !== undefined ? formatChartValue("usdCompact", hero.figureUsd) : hero.figure}
+                      </span>
                     </MorphPart>
                   ) : undefined
                 }

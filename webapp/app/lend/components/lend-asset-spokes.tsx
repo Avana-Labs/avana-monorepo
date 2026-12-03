@@ -55,8 +55,13 @@ import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
+import { chainName } from "@/app/lib/chains"
 import { AssetCell } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS, ASSET_ICON_PX, SECTION_COUNT_CLASS, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+
+/** The Lend hero's venue after the row's Hub (lend-detail/detail-base.ts). */
+const LEND_HERO_VENUE = "Avana Earn"
 
 type AssetRow = LendPageData["assetGroups"][number]["rows"][number] & {
   marketId?: string
@@ -149,6 +154,13 @@ function AssetRowView({
     subtitle: row.symbol,
     icons: [morphIcon(row.symbol, row.logoSrc)],
     figure: depositsUsd,
+    // T4: the hero's figure as a number and its chips (network and venue as the page derives them), so the detail
+    // page's loading shell draws them as the page does on a first visit.
+    figureUsd: row.totalDepositsValue,
+    identity: {
+      chainLabel: row.chainId ? (chainName(row.chainId) ?? `Chain ${row.chainId}`) : "—",
+      venueLabel: heroVenueLabel(row.hubLabel, LEND_HERO_VENUE),
+    },
   })
   return (
     <tr

@@ -101,11 +101,8 @@ export function PoolHeroIdentity({
           </MorphPart>
         </HeroAvatarPair>
       }
-      title={
-        <MorphPart morphKey={heroMorphKey} part="title">
-          <h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>
-        </MorphPart>
-      }
+      titleMorphKey={heroMorphKey}
+      title={<h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>}
       contractLine={
         <HeroContractLine {...identity} />
       }

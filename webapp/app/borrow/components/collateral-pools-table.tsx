@@ -49,6 +49,7 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
 import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
 
@@ -179,6 +180,16 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     title: formatBorrowPairLabel(pool),
     icons: pool.visuals.map((visual): MorphIcon => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
     figure: compact(pool.tvlUsd),
+    // T4: the hero's figure as a number and its chips as PoolHero derives them from the same row, for the detail
+    // page's loading shell on a first visit.
+    figureUsd: pool.tvlUsd,
+    identity: {
+      chainLabel: pool.chain ?? "—",
+      meta: [
+        heroVenueLabel(pool.venue.split(" · ")[0], pool.spokeLabel, pool.spokeLabel, pool.dexLabel) ?? "",
+        pool.feeTier ?? "",
+      ].filter(Boolean),
+    },
   })
   return (
     <tr

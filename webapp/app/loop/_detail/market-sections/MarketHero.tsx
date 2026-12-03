@@ -83,13 +83,12 @@ export function MarketHeroIdentity({
           </MorphPart>
         </HeroAvatarPair>
       }
+      titleMorphKey={heroMorphKey}
       title={
-        <MorphPart morphKey={heroMorphKey} part="title">
-          {/* Phones: the pair on the title line, "Borrow GHO" on the line under it. */}
-          <h1 className={HERO_TITLE_CLASS}>
-            <HeroTwoPartTitle title={title} />
-          </h1>
-        </MorphPart>
+        // Phones: the pair on the title line, "Borrow GHO" on the line under it.
+        <h1 className={HERO_TITLE_CLASS}>
+          <HeroTwoPartTitle title={title} />
+        </h1>
       }
       contractLine={
         <HeroContractLine {...identity} />

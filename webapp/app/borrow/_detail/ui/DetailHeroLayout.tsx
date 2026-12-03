@@ -5,6 +5,7 @@ import { Globe, MessageSquare } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { MorphPart } from "@/app/components/morph"
 
 /**
  * The detail heroes' layout (Lend, Borrow pool, Borrow asset and Loop), shared with the pages' loading shell
@@ -70,6 +71,7 @@ export function HeroIdentityFrame({
   links,
   actions,
   linksFrom = "lg",
+  titleMorphKey,
   className,
 }: {
   icons: ReactNode
@@ -82,6 +84,11 @@ export function HeroIdentityFrame({
   actions?: ReactNode
   /** The smallest screen the row shows its round links on (LINKS_CLASS). */
   linksFrom?: keyof typeof LINKS_CLASS
+  /**
+   * The morph key of the title row (T4): the title and the symbol after it fly as one part ("title"), so the symbol
+   * never sits off the title's baseline while the title moves.
+   */
+  titleMorphKey?: string
   className?: string
 }) {
   return (
@@ -94,10 +101,19 @@ export function HeroIdentityFrame({
           </div>
 
           <div className="min-w-0">
-            <div className={TITLE_ROW_CLASS[titleRow]} data-frame="title">
-              {title}
-              {subtitle}
-            </div>
+            {titleMorphKey ? (
+              <MorphPart morphKey={titleMorphKey} part="title">
+                <div className={TITLE_ROW_CLASS[titleRow]} data-frame="title">
+                  {title}
+                  {subtitle}
+                </div>
+              </MorphPart>
+            ) : (
+              <div className={TITLE_ROW_CLASS[titleRow]} data-frame="title">
+                {title}
+                {subtitle}
+              </div>
+            )}
             {contractLine}
           </div>
         </div>

@@ -20,6 +20,7 @@ import {
 import { readDetailHandoff } from "@/app/lib/detail-page/detail-handoff"
 import { HERO_AVATAR_CLASS, HERO_TITLE_CLASS } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 import { HERO_FIGURE_CLASS } from "@/app/borrow/_detail/ui/DetailShellParts"
+import { formatChartValue } from "@/app/components/charts/format"
 
 afterEach(cleanup)
 
@@ -225,5 +226,52 @@ describe("the morph back into the list row", () => {
     navigation.pathname = "/lend"
     list.rerender(<ListRow href={href} />)
     expect(screen.getByTestId("row-title").dataset.name).toBe(`morph-title-${key}`)
+  })
+})
+
+// T4 part 2: a first visit's shell holds the page's chips and figure format, and the symbol flies with the title.
+describe("a first visit's shell from the row's data", () => {
+  it("draws the row's chips without placeholder bars, keeps the address chip's box, and formats the figure as the page", () => {
+    const href = "/lend/markets/handoff-first-visit"
+    navigation.pathname = "/lend"
+    const row = render(
+      <Row
+        target={{
+          href,
+          title: "Euro Coin",
+          subtitle: "EURC",
+          icons: [{ label: "EURC", url: "/icons/eurc.png" }],
+          figure: "$78.1K",
+          figureUsd: 78_060,
+          identity: { chainLabel: "Ethereum", venueLabel: "Avana Earn" },
+        }}
+        testId="row"
+      />,
+    )
+    fireEvent.pointerDown(screen.getByTestId("row"))
+    row.unmount()
+
+    navigation.pathname = href
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const shell = getByTestId("lend-market-detail-skeleton")
+    expect(shell.querySelector('[data-testid="detail-contract-line-skeleton"]')).toBeNull()
+    const chips = shell.querySelector('[data-testid="detail-identity-row"]')
+    expect(chips?.textContent).toContain("Avana Earn")
+    expect(chips?.querySelector('[data-testid="identity-address-pending"]')).not.toBeNull()
+    expect(within(shell).getByText(formatChartValue("usdCompact", 78_060))).toBeTruthy()
+    expect(within(shell).queryByText("$78.1K")).toBeNull()
+  })
+
+  it("makes the whole title row, title and symbol, the one title part", () => {
+    navigation.pathname = "/lend"
+    const href = "/lend/markets/handoff-title-row"
+    const row = render(<Row target={{ ...GHO, href }} testId="row" />)
+    fireEvent.pointerDown(screen.getByTestId("row"))
+    row.unmount()
+    navigation.pathname = href
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const titleRow = getByTestId("lend-market-detail-skeleton").querySelector('[data-frame="title"]')
+    expect(titleRow?.querySelector("h1")?.textContent).toBe("Gho Token")
+    expect(titleRow?.textContent).toContain("GHO")
   })
 })

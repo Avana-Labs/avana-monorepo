@@ -80,11 +80,8 @@ export function LendHeroIdentity({
         </MorphPart>
       }
       titleRow="wide"
-      title={
-        <MorphPart morphKey={heroMorphKey} part="title">
-          <h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>
-        </MorphPart>
-      }
+      titleMorphKey={heroMorphKey}
+      title={<h1 className={HERO_TITLE_CLASS}>{detail.hero.name}</h1>}
       subtitle={<span className={HERO_SUBTITLE_CLASS}>{detail.hero.symbol}</span>}
       contractLine={
         <HeroContractLine {...identity} />

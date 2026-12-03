@@ -28,7 +28,12 @@ export type DetailHandoff = {
   icons: DetailHandoffIcon[]
   /** The row's headline figure (TVL or deposits), drawn in the hero figure's box. */
   figure?: string
-  /** The identity row's chips, from the page itself (T4): a row knows the market, not its venue or contract. */
+  /** The same figure as a number (USD), for the shell to format with the page's own formatter (T4). */
+  figureUsd?: number
+  /**
+   * The identity row's chips (T4): a row gives the network and the venue or facts; the contract (`undefined` when not
+   * known) comes from the page's own visit, as only the page reads it.
+   */
   identity?: DetailHandoffIdentity
 }
 
@@ -45,8 +50,13 @@ export function writeDetailHandoff(key: string, entry: DetailHandoff, { replace 
   if (!key) return
   const previous = entries.get(key)
   if (!replace && previous) return
-  // Re-inserted, so the entry counts as the newest. A row's press keeps the chips the page left (the row has none).
-  const identity = entry.identity ?? previous?.identity
+  // Re-inserted, so the entry counts as the newest. A row's press keeps what the page left that the row does not know.
+  const identity = entry.identity
+    ? {
+        ...entry.identity,
+        contract: entry.identity.contract !== undefined ? entry.identity.contract : previous?.identity?.contract,
+      }
+    : previous?.identity
   entries.delete(key)
   entries.set(key, {
     href: entry.href,
@@ -54,6 +64,7 @@ export function writeDetailHandoff(key: string, entry: DetailHandoff, { replace 
     subtitle: entry.subtitle,
     icons: entry.icons.map((icon) => ({ ...icon })),
     figure: entry.figure,
+    ...(entry.figureUsd !== undefined ? { figureUsd: entry.figureUsd } : {}),
     ...(identity ? { identity: copyIdentity(identity) } : {}),
   })
   while (entries.size > DETAIL_HANDOFF_LIMIT) {

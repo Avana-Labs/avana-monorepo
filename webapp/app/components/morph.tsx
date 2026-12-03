@@ -60,7 +60,9 @@ export type MorphTarget = {
   icons: MorphIcon[]
   /** The row's headline figure (TVL / deposits), shown in the hero's balance line. */
   figure?: string
-  /** The identity row's chips; the detail page gives them (a row does not know them). */
+  /** The figure as a number (USD), which the loading shell formats as the page does. */
+  figureUsd?: number
+  /** The identity row's chips: a row gives the network and venue, the detail page the contract too. */
   identity?: DetailHandoffIdentity
 }
 
@@ -158,7 +160,10 @@ export function useArmedMorph(): Armed | null {
   if (!here) return armed
   const entry = readDetailHandoff(here)
   // The pressed row's morph, with the chips this page left on an earlier visit (T4).
-  if (armed && armed.key === here) return armed.identity || !entry?.identity ? armed : { ...armed, identity: entry.identity }
+  if (armed && armed.key === here) {
+    const identity = entry?.identity ?? armed.identity
+    return identity === armed.identity ? armed : { ...armed, identity }
+  }
   return entry ? { ...entry, key: here, instance: HANDOFF_INSTANCE } : armed
 }
 
