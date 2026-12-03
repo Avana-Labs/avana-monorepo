@@ -757,7 +757,7 @@ function usePendingAmountHandover({
     const selection = freshPendingSelection(entry)
     restoreSelection.current = selection ? { selection, amount: entry.amount } : null
     applySelection()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on each store change; applySelection reads refs only
+    // Runs on each store change; applySelection reads refs only, so it is not a dependency.
   }, [editable, key, source, version])
 
   // Once the taken value is on screen, the input gets the focus and caret the waiting input had.
