@@ -289,8 +289,8 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
   const { market } = detail
   return [
     { id: "maxLtv", label: t("Max LTV"), value: pct(market.collateralFactor) },
-    // The leverage the Net APY beside it is quoted at (the table's Leverage); the slider still reaches the max.
-    { id: "maxLeverage", label: t("Leverage"), value: `${(market.targetLeverage ?? market.maxLeverage).toFixed(2)}x` },
+    // The highest leverage the market allows, the slider's end (L10).
+    { id: "maxLeverage", label: t("Max leverage"), value: `${market.maxLeverage.toFixed(2)}x` },
     { id: "netApyAtMax", label: t("Net APY"), value: pct(market.netApyAtMax) },
     {
       id: "feeType",
@@ -298,4 +298,28 @@ export function buildLoopMarketRates(detail: LoopMarketDetail, t: Translate): Qu
       value: loopFeeModeLabel(market.feeMode, t, detail.feeConfig),
     },
   ]
+}
+
+/** Pool stats the Loop page leaves out of its Collateral pool group: the price (Oracle Configuration shows it) and the
+ * LTV and risk figures (Max LTV is a top-row figure). */
+const LOOP_POOL_GROUP_HIDDEN = new Set(["price", "oraclePrice", "maxLtv", "collateralFactor", "riskPremium"])
+
+/**
+ * The Loop page's Key Statistics (L10): four top-row figures (Net APY, Max leverage, Max LTV, Total Deposits), then the
+ * card's groups: the fees, the collateral pool's own figures and the debt asset's.
+ */
+export function buildLoopKeyStatistics(
+  detail: LoopMarketDetail,
+  t: Translate,
+  formatUsd: (usd: number) => string,
+): { hero: QuickStat[]; fees: QuickStat[]; pool: QuickStat[]; debt: QuickStat[] } {
+  const all = [...buildLoopMarketRates(detail, t), ...buildLoopQuickStats(detail, t, formatUsd)]
+  const pick = (ids: readonly string[]) =>
+    ids.flatMap((id) => all.filter((stat) => stat.id === id))
+  return {
+    hero: pick(["netApyAtMax", "maxLeverage", "maxLtv", "tvl"]),
+    fees: pick(["swapFeeApr", "swapFeeApr30d", "feeType", "donations24h"]),
+    pool: buildLoopPoolStats(detail.pool?.quickStats ?? []).filter((stat) => !LOOP_POOL_GROUP_HIDDEN.has(stat.id)),
+    debt: buildLoopDebtStats(detail, t, formatUsd),
+  }
 }

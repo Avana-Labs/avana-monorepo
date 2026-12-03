@@ -86,12 +86,12 @@ describe("detail page loading shell", () => {
     expect(within(sidebar).getByText("Collateral")).toBeTruthy()
     expect(within(sidebar).getByText("Debt")).toBeTruthy()
     expect(within(sidebar).getByText("Leverage")).toBeTruthy()
-    // L10: the figures moved to Key Statistics after About, the Loop group's eight first.
+    // L10: the figures moved to Key Statistics after About: four top figures, then the card's three groups.
     const page = getByTestId("loop-market-detail-skeleton")
     expect(page.querySelectorAll("section.mb-12 article")).toHaveLength(0)
-    const group = page.querySelector("h3")!
-    expect(group.textContent).toBe("Loop")
-    expect(group.nextElementSibling!.querySelectorAll("article")).toHaveLength(8)
+    const card = page.querySelector("h3")!.closest("section")!.parentElement!
+    expect(card.previousElementSibling!.querySelectorAll("article")).toHaveLength(4)
+    expect(card.querySelectorAll("h3")).toHaveLength(3)
   })
 })
 

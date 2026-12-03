@@ -19,7 +19,14 @@ import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { HERO_LABEL_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { STAT_VALUE_CLASS } from "@/app/lib/ui/stat-value-size"
+import {
+  KEY_STATS_CARD_CLASS,
+  KEY_STATS_GROUP_COLUMNS,
+  KEY_STATS_HERO_GRID_CLASS,
+  KEY_STATS_ROW_CLASS,
+} from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
 
 /**
  * The detail pages' loading-shell copies of the parts that live outside the detail sections: the contract line
@@ -311,13 +318,52 @@ const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
  */
 const ABOUT_CHIP_WIDTHS = ["w-36", "w-24", "w-56", "w-64"]
 
-/** A detail page's Key Statistics in the shell: its title class, and its first group's label on Loop (L10). */
+/**
+ * A detail page's Key Statistics in the shell: its title class and figure count, and, on a page with more than four
+ * figures (KeyStatisticsPanel, L10), the rows of each group in the card under the top row of four.
+ */
 export type DetailStatisticsShell = {
   count: number
   titleClassName: string
   columns?: 3 | 4
-  /** Loop groups its figures under small labels; the shell draws the first group, whose size is fixed. */
-  groupLabel?: string
+  cardGroups?: readonly number[]
+}
+
+/** KeyStatisticsPanel in the shell: the top row's figures, then the card's group labels and rows. */
+function KeyStatsPanelPlaceholder({ count, cardGroups }: { count: number; cardGroups: readonly number[] }) {
+  return (
+    <>
+      <div className={KEY_STATS_HERO_GRID_CLASS}>
+        {Array.from({ length: count }, (_, index) => (
+          <article key={index} className="min-w-0">
+            <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
+              <TextBar className="h-[1em] w-20" />
+            </div>
+            <div className={cn("mt-2 text-foreground text-[20px]", STAT_VALUE_CLASS)}>
+              <TextBar flush className="h-[1em] w-16" />
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className={cn(KEY_STATS_CARD_CLASS, KEY_STATS_GROUP_COLUMNS[Math.min(cardGroups.length, 3)])}>
+        {cardGroups.map((rows, group) => (
+          <section key={group} className="min-w-0">
+            <h3 className={cn("mb-1", STAT_LABEL_CLASS)}>
+              <TextBar className="h-[1em] w-24" />
+            </h3>
+            <div>
+              {Array.from({ length: rows }, (_, row) => (
+                <div key={row} className={KEY_STATS_ROW_CLASS}>
+                  <TextBar className="h-3 w-24" />
+                  <TextBar className="h-3 w-12" />
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  )
 }
 
 /**
@@ -352,13 +398,8 @@ export function DetailAboutPlaceholder({ statistics }: { statistics?: DetailStat
       {statistics ? (
         <section className="space-y-6">
           <h2 className={statistics.titleClassName}>{t("Key Statistics")}</h2>
-          {statistics.groupLabel ? (
-            <div className="space-y-8">
-              <section className="space-y-4">
-                <h3 className={SECTION_TITLE_CLASS}>{t(statistics.groupLabel)}</h3>
-                <StatsGridPlaceholder count={statistics.count} columns={statistics.columns} />
-              </section>
-            </div>
+          {statistics.cardGroups ? (
+            <KeyStatsPanelPlaceholder count={statistics.count} cardGroups={statistics.cardGroups} />
           ) : (
             <div className="space-y-10">
               <StatsGridPlaceholder count={statistics.count} columns={statistics.columns} />

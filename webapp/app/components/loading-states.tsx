@@ -286,10 +286,8 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: EVERY_RANGE,
     twoPartTitle: false,
-    statistics: {
-      count: 6,
-      titleClassName: SECTION_TITLE_CLASS,
-    },
+    // Four top figures and the card's Market group (L10).
+    statistics: { count: 4, titleClassName: SECTION_TITLE_CLASS, cardGroups: [2] },
     stickySidebar: false,
   },
   asset: {
@@ -318,8 +316,9 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     heroBottom: "mb-12",
     ranges: DAILY_RANGES,
     twoPartTitle: true,
-    // About right under the chart, then Key Statistics (L10): the Loop group's eight figures in four columns.
-    statistics: { count: 8, titleClassName: KEY_STATISTICS_TITLE, columns: 4, groupLabel: "Loop" },
+    // About right under the chart, then Key Statistics (L10): four top figures, then the card's Fees, Collateral pool
+    // and Debt asset groups.
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE, cardGroups: [4, 2, 3] },
     stickySidebar: false,
   },
 }

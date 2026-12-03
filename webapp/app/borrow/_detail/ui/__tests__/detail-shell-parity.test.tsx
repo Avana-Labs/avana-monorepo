@@ -3,7 +3,13 @@ import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
-import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import {
+  KEY_STATS_CARD_CLASS,
+  KEY_STATS_HERO_GRID_CLASS,
+  KEY_STATS_ROW_CLASS,
+} from "@/app/borrow/_detail/pool-sections/KeyStatisticsPanel"
+import { cn } from "@/lib/utils"
 import type { AssetDetail, PoolDetail } from "@/app/lib/borrow-detail"
 
 const navigation = vi.hoisted(() => ({ pathname: "/loop/markets/eth-usdt--usdt" }))
@@ -387,16 +393,19 @@ describe("detail shell sidebar", () => {
 })
 
 describe("detail Loop Key Statistics (L10)", () => {
-  it("draws Key Statistics after About with the Loop group's label and eight figures", () => {
+  it("draws Key Statistics after About as the page's panel: four top figures, then the card's groups and rows", () => {
     const shell = render(
-      <DetailAboutPlaceholder statistics={{ count: 8, titleClassName: "title", columns: 4, groupLabel: "Loop" }} />,
+      <DetailAboutPlaceholder statistics={{ count: 4, titleClassName: "title", cardGroups: [4, 2, 3] }} />,
     ).container
     expect(shell.querySelectorAll("h2")[1]?.textContent).toBe("Key Statistics")
-    const group = shell.querySelector("h3")!
-    expect(group.textContent).toBe("Loop")
-    expect(group.className).toBe(SECTION_TITLE_CLASS)
-    expect(group.nextElementSibling!.children).toHaveLength(8)
-    expect(group.nextElementSibling!.className).toContain("sm:grid-cols-4")
+    const hero = shell.querySelector(`[class="${KEY_STATS_HERO_GRID_CLASS}"]`)!
+    expect(hero.children).toHaveLength(4)
+    const card = hero.nextElementSibling!
+    expect(card.className).toBe(cn(KEY_STATS_CARD_CLASS, "md:grid-cols-3"))
+    expect(Array.from(card.children).map((group) => group.querySelectorAll(`[class="${KEY_STATS_ROW_CLASS}"]`).length)).toEqual([
+      4, 2, 3,
+    ])
+    expect(card.querySelector("h3")!.className).toBe(cn("mb-1", STAT_LABEL_CLASS))
   })
 })
 
