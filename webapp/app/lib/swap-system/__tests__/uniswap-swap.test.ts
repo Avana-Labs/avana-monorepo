@@ -142,6 +142,18 @@ describe("Uniswap quotes", () => {
     expect(order.minAmountOut).toBe((99_900_000_000_000_000_000n * 9_950n) / 10_000n)
   })
 
+  it("quotes exactly the amount asked: 0.1 GHO is 10^17 base units, not toFixed's 6 more", async () => {
+    const reads = quoters({ v4: 99_000n, v3: null })
+    const provider = createUniswapSwapProvider(config(), reads, () => 1_000)
+    await provider.quote({ ...request, inputAssetId: "gho", outputAssetId: "usdc", inputAmount: 0.1 })
+    expect(reads.readContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: V4_QUOTER,
+        args: [expect.objectContaining({ exactCurrency: GHO, exactAmount: 100_000_000_000_000_000n })],
+      }),
+    )
+  })
+
   it("answers unsupported off Sepolia, without a route, or when every quoter reverts; idle for zero", async () => {
     const reads = quoters({ v4: null, v3: null })
     const provider = createUniswapSwapProvider(config(), reads)

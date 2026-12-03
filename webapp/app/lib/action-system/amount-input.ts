@@ -87,6 +87,17 @@ export function maxFillAmount(value: number | string, maxDecimals = 6): string {
 }
 
 /**
+ * A whole-token amount in base units, built from the digits the amount prints as and floored at the token's
+ * `decimals`, so it is never above the amount. parseUnits(amount.toFixed(decimals)) reads the float's binary digits
+ * instead: (0.1).toFixed(18) is "0.100000000000000006", 6 wei over 0.1. Zero, a negative or a non-number gives 0n.
+ */
+export function amountToUnits(amount: number | string, decimals: number): bigint {
+  const places = Number.isInteger(decimals) && decimals > 0 ? decimals : 0
+  const [whole = "0", fraction = ""] = maxFillAmount(amount, places).split(".")
+  return BigInt(`${whole}${fraction.padEnd(places, "0")}`)
+}
+
+/**
  * The decimal places a token amount needs so one step of its last digit is worth about one cent: USDC ($1) 2,
  * ETH ($3,000) 6, WBTC ($90,000) 7; capped by the token's own decimals and at 8. Without a price: 6.
  * Max buttons fill at this precision, so a stablecoin balance fills "19980.01", not "19980.01998".

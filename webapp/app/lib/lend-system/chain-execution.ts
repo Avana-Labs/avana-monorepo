@@ -1,5 +1,6 @@
 import { avanaActionRouterAbi } from "@avana/protocol/abis"
-import { encodeFunctionData, formatUnits, isAddress, maxUint256, parseAbi, parseUnits, type Address, type Hex } from "viem"
+import { encodeFunctionData, formatUnits, isAddress, maxUint256, parseAbi, type Address, type Hex } from "viem"
+import { amountToUnits } from "@/app/lib/action-system/amount-input"
 import { frontendFeeAmount, frontendFeeRules, type FeeRules } from "@/app/lib/fees/front-end-fee"
 import { isUserRejection } from "@/app/lib/routers/user-rejection"
 import { recordSentHashes, recordSubmittedIntent, type IntentRecorder } from "@/app/lib/intents/record-intent"
@@ -44,10 +45,20 @@ export const WITHDRAW_ONE_SPOKE = "The amount is spread over several Lend Spokes
 
 class ActionError extends Error {}
 
-/** A whole-token amount in base units (float input from the action page). */
+/** A whole-token amount in base units (float input from the action page), from the digits it prints as. */
 function toUnits(amount: number, decimals: number): bigint {
-  if (!Number.isFinite(amount) || amount <= 0) return 0n
-  return parseUnits(amount.toFixed(decimals), decimals)
+  return amountToUnits(amount, decimals)
+}
+
+/**
+ * Whether a withdrawal of `requested` takes the whole of a `supplied` amount. The action page sends a number, which
+ * keeps about 16 digits, so a request within that precision of the supply (a few wei either side on an 18-decimal
+ * token) is all of it. A 6-decimal amount must match exactly.
+ */
+function takesWholeSupply(requested: bigint, supplied: bigint): boolean {
+  if (supplied <= 0n) return false
+  const gap = requested > supplied ? requested - supplied : supplied - requested
+  return gap * 10n ** 15n <= supplied
 }
 
 /** The one lend reserve a supply goes to: the asset's reserve that is neither paused nor frozen; an error when none or several are. */
@@ -83,15 +94,17 @@ async function planWithdraw(chain: BorrowChain, asset: LendHubAssetRef, account:
   const order = held.filter((r) => r.supplied > 0n).sort((a, b) => (a.supplied < b.supplied ? -1 : a.supplied > b.supplied ? 1 : 0))
   if (order.length === 0) throw new ActionError("Nothing is supplied to withdraw.")
   const total = order.reduce((sum, r) => sum + r.supplied, 0n)
-  if (requested > total) throw new ActionError("The amount exceeds your supplied balance.")
-  const reserve = order.find((r) => r.supplied >= requested)
+  // The reserve the request empties comes first: a request equal to its supply, to a float's last digits.
+  const emptied = order.find((r) => takesWholeSupply(requested, r.supplied))
+  if (!emptied && requested > total) throw new ActionError("The amount exceeds your supplied balance.")
+  const reserve = emptied ?? order.find((r) => r.supplied >= requested)
   if (!reserve) throw new ActionError(WITHDRAW_ONE_SPOKE)
   return {
     feeAction: "withdraw",
     spoke: reserve.spoke as Address,
     reserveId: BigInt(reserve.reserveId),
-    amount: requested === reserve.supplied ? maxUint256 : requested,
-    feeBasis: requested,
+    amount: reserve === emptied ? maxUint256 : requested,
+    feeBasis: reserve === emptied ? reserve.supplied : requested,
   }
 }
 
@@ -198,6 +211,8 @@ export async function previewLendOnChain(deps: LendExecutionDeps, intent: LendTr
     let after = before
     const validationErrors: string[] = []
     const maxWithdrawable = Math.min(tokens(supplied), market?.availableLiquidity ?? 0)
+    // A withdrawal within a float's last digits of the supply takes all of it (`takesWholeSupply`).
+    const withdrawn = takesWholeSupply(requested, supplied) ? supplied : requested
     if (intent.actionType === "deposit") {
       supplyReserve(asset)
       const balance = await chain.readContract({
@@ -205,10 +220,10 @@ export async function previewLendOnChain(deps: LendExecutionDeps, intent: LendTr
       }) as bigint
       if (requested > balance) validationErrors.push("The amount exceeds your wallet balance.")
       else after = metrics(supplied + requested, principal + tokens(requested))
-    } else if (requested > supplied || tokens(requested) > maxWithdrawable) {
+    } else if (withdrawn > supplied || tokens(withdrawn) > maxWithdrawable) {
       validationErrors.push("The amount exceeds your available withdrawal.")
     } else {
-      const remaining = supplied - requested
+      const remaining = supplied - withdrawn
       after = metrics(remaining, principal * tokens(remaining) / tokens(supplied))
     }
     const allowed = validationErrors.length === 0

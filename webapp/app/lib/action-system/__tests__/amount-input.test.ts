@@ -194,6 +194,42 @@ describe("maxFillAmount", () => {
   })
 })
 
+describe("amountToUnits", () => {
+  const { amountToUnits } = amountInput
+
+  it("turns 0.1 of an 18-decimal token into exactly 10^17 base units", () => {
+    // toFixed reads the float's binary digits: 6 wei over 0.1, which a wallet holding exactly 0.1 cannot send.
+    expect((0.1).toFixed(18)).toBe("0.100000000000000006")
+    expect(amountToUnits(0.1, 18)).toBe(100_000_000_000_000_000n)
+    expect(amountToUnits(0.1 + 0.2, 18)).toBe(300_000_000_000_000_040n)
+    expect(amountToUnits(0.8, 18)).toBe(800_000_000_000_000_000n)
+    expect(amountToUnits("0.100000000000000001", 18)).toBe(100_000_000_000_000_001n)
+  })
+
+  it("converts 6-decimal stablecoin amounts exactly", () => {
+    expect(amountToUnits(570.67, 6)).toBe(570_670_000n)
+    expect(amountToUnits(19.99, 6)).toBe(19_990_000n)
+    expect(amountToUnits(0.000001, 6)).toBe(1n)
+    // Digits past the token's decimals are cut, never rounded up past the amount.
+    expect(amountToUnits(1.2345678, 6)).toBe(1_234_567n)
+    expect(amountToUnits(0.0000009, 6)).toBe(0n)
+  })
+
+  it("converts large and whole amounts", () => {
+    expect(amountToUnits(123_456_789.123456, 6)).toBe(123_456_789_123_456n)
+    expect(amountToUnits(1e15, 18)).toBe(10n ** 33n)
+    expect(amountToUnits(1e21, 18)).toBe(10n ** 39n)
+    expect(amountToUnits(20_000, 6)).toBe(20_000_000_000n)
+    expect(amountToUnits(5, 0)).toBe(5n)
+  })
+
+  it("gives 0 for zero, a negative or a non-number", () => {
+    for (const value of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, "", "abc"]) {
+      expect(amountToUnits(value, 18)).toBe(0n)
+    }
+  })
+})
+
 describe("grouped amount field", () => {
   it("groups the whole part and reads a typed comma as the decimal key", () => {
     const { groupDecimalInput, readGroupedDecimalInput } = amountInput

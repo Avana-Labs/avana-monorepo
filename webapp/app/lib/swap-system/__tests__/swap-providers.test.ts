@@ -138,6 +138,15 @@ describe("CoW swap provider", () => {
     expect(calls[0]!.sell.address).toBe(COW_NATIVE_TOKEN)
   })
 
+  it("sells exactly the amount asked: 0.1 WETH is 10^17 wei, not toFixed's 6 wei more", async () => {
+    const { client, calls } = fakeClient(80)
+    await createCowSwapProvider(config, client).quote({ ...request, inputAmount: 0.1 })
+    expect(calls[0]!.amount).toBe(100_000_000_000_000_000n)
+    const stablecoin = { ...request, inputAssetId: "usdc", outputAssetId: "weth", inputAmount: 570.67 }
+    await createCowSwapProvider(config, client).quote(stablecoin)
+    expect(calls[1]!.amount).toBe(570_670_000n)
+  })
+
   it("answers unsupported off CoW's chains, for unknown tokens, the same token, or a failed quote; idle for zero", async () => {
     const { client, calls } = fakeClient(80)
     const provider = createCowSwapProvider({ ...config, chainId: 31337 }, client)
