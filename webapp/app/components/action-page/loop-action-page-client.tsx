@@ -932,7 +932,7 @@ export function LoopActionPageClient({
           }
         : market && unpledgedBand
           ? {
-              status: t("Unpledged LP · {value}").replace("{value}", formatActionUsd(unpledgedUsd)),
+              status: t(STATUS_LINES.unpledgedLp).replace("{value}", formatActionUsd(unpledgedUsd)),
               action: {
                 label: t("Pledge LP"),
                 href: actionPagePath("borrow", "supply", { market: unpledgedBand.slug, return: pledgeReturnHref }),

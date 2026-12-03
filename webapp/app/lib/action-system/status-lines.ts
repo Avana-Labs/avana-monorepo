@@ -45,6 +45,7 @@ export const STATUS_LINES = {
   aboveMaximum: "Maximum {amount}",
   keepGasReserve: "Keep {amount} ETH",
   insufficient: "Insufficient {symbol}",
+  unpledgedLp: "Unpledged LP · {value}",
   sameToken: "Same token",
   depositedInLend: "Deposited in Lend",
   pledgedAsCollateral: "Pledged as collateral",

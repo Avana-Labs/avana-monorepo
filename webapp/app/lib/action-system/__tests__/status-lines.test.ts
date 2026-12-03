@@ -19,7 +19,9 @@ const REGISTERED = new Set(LINES)
 const NON_EN = Object.keys(TRANSLATIONS).filter((lang) => lang !== "EN") as Array<keyof typeof TRANSLATIONS>
 
 /** A placeholder such as `{symbol}` is one word: it stands for one token or one amount. */
-const wordCount = (line: string) => line.trim().split(/\s+/).filter(Boolean).length
+// A "·" separator joins a label to its value and is not a word.
+const wordCount = (line: string) =>
+  line.trim().split(/\s+/).filter((word) => word && word !== "·").length
 
 describe("the status-line registry", () => {
   it("keeps every line to three words at most", () => {
