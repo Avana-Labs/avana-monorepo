@@ -4,6 +4,7 @@ import { createContext, useContext } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
+import { useTransactAccessCta } from "@/app/lib/transact-access"
 
 /**
  * The amount card's label of the action being loaded ("Borrow", "Deposit", "Collateral"), so the placeholder card
@@ -37,6 +38,35 @@ export function ActionSessionUnavailable({ label, onRetry }: { label?: string; o
       <ActionFooter
         primaryLabel="Try again"
         onPrimary={onRetry ?? (() => window.location.reload())}
+        secondaryLabel={null}
+      />
+    </div>
+  )
+}
+
+/**
+ * The card of a viewer who can't transact yet (a guest, a wallet still onboarding) while its data is loading or could
+ * not be read: the access button comes first (empty-states spec, section 3: state 1 before 4 and 5), never "Loading…"
+ * or "Try again" in its place.
+ */
+export function ActionAccessPanel({ label }: { label?: string }) {
+  const contextLabel = useContext(ActionLoadingLabelContext)
+  const access = useTransactAccessCta()
+  return (
+    <div className="space-y-3" data-testid="action-access-panel">
+      <ActionAmountCard
+        label={label ?? contextLabel ?? "Amount"}
+        amount=""
+        onAmountChange={noop}
+        approxUsdLabel=""
+        assetLabel="Asset"
+        hideAssetSelector
+        loading
+      />
+      <ActionFooter
+        primaryLabel={access.label ?? "Enter the testnet"}
+        primaryHref={access.href}
+        onPrimary={access.onClick}
         secondaryLabel={null}
       />
     </div>

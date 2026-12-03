@@ -8,7 +8,11 @@ import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { ActionConfigureStage, type ActionNextStep } from "@/app/components/action-page/action-configure-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
-import { ActionLoadingPanel, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
+import {
+  ActionAccessPanel,
+  ActionLoadingPanel,
+  ActionSessionUnavailable,
+} from "@/app/components/action-page/action-session-loading"
 import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-page/action-success-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
@@ -117,7 +121,10 @@ export function UmbrellaSidebar({
   const walletPending = !!session.account && !!market && !position && !entry?.walletError
   if (!entry || !market || walletPending)
     return card(
-      session.loaded && (!entry || !market) ? (
+      // A guest or a wallet still onboarding sees "Enter the testnet" first, even while the reserve can't be read.
+      access !== "ready" ? (
+        <ActionAccessPanel label={title} />
+      ) : session.loaded && (!entry || !market) ? (
         <ActionSessionUnavailable label={title} onRetry={retry} />
       ) : (
         <ActionLoadingPanel label={title} />

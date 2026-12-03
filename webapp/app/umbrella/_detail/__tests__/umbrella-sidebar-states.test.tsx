@@ -197,6 +197,17 @@ describe("Umbrella action card states", () => {
     expect(mainButton()).toHaveTextContent("Switch to Sepolia")
   })
 
+  // The window's capture (2 Dec 2026): a guest saw "Can't load market data right now." where "Enter the testnet" goes.
+  it.each<TransactAccess>(["guest", "needs-onboarding"])(
+    "gives a %s Enter the testnet even when the reserve can't be read",
+    (access) => {
+      renderSidebar(session([entry({ market: undefined, marketError: true })], { account: undefined }), { access })
+      expect(mainButton()).toHaveTextContent("Enter the testnet")
+      expect(screen.queryByText("Can't load market data right now.")).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument()
+    },
+  )
+
   it("gives a guest the access button instead of the action", () => {
     renderSidebar(session([entry({ wallet: null, position: undefined })], { account: null }), { access: "guest" })
     expect(mainButton()).toHaveTextContent("Enter the testnet")
