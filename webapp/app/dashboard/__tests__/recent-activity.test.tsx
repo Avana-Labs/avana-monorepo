@@ -49,7 +49,7 @@ describe("RecentActivity whole-row navigation", () => {
     network.explorerBase = null
   })
 
-  it("routes a mined row to the active network's explorer instead of the in-app router", () => {
+  it("opens a mined row's in-app receipt, not the explorer", () => {
     network.explorerBase = "https://sepolia.etherscan.io"
     const realHash = `0x${"b".repeat(64)}`
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
@@ -60,8 +60,8 @@ describe("RecentActivity whole-row navigation", () => {
     )
     const row = container.querySelector('[role="link"]') as HTMLElement
     fireEvent.click(row)
-    expect(push).not.toHaveBeenCalled()
-    expect(openSpy).toHaveBeenCalledWith(`https://sepolia.etherscan.io/tx/${realHash}`, "_blank", "noopener,noreferrer")
+    expect(push).toHaveBeenCalledWith(`/transactions/${realHash}`)
+    expect(openSpy).not.toHaveBeenCalled()
     openSpy.mockRestore()
   })
 
@@ -76,10 +76,21 @@ describe("RecentActivity whole-row navigation", () => {
     expect(push).toHaveBeenCalledWith("/transactions/sim_lend_abc123")
   })
 
-  it("keeps a row without a receipt non-clickable (Anvil has no explorer)", () => {
+  it("opens a mined row's receipt on Anvil too, where there is no explorer", () => {
+    const realHash = `0x${"c".repeat(64)}`
     const { container } = render(
       <DisplayPreferencesProvider>
-        <RecentActivity rows={[makeRow({ id: "real-2", txHash: `0x${"c".repeat(64)}` })]} />
+        <RecentActivity rows={[makeRow({ id: "real-2", txHash: realHash })]} />
+      </DisplayPreferencesProvider>,
+    )
+    fireEvent.click(container.querySelector('[role="link"]') as HTMLElement)
+    expect(push).toHaveBeenCalledWith(`/transactions/${realHash}`)
+  })
+
+  it("keeps a row without a receipt non-clickable (a simulated hash outside Sandbox)", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[makeRow({ id: "sim-2", txHash: "sim-outside" })]} />
       </DisplayPreferencesProvider>,
     )
     expect(container.querySelector('[role="link"]')).toBeNull()
