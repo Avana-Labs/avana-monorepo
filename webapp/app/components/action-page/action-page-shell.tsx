@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ActionFlowHeader, ActionFlowSteps } from "@/app/components/action-page/action-flow-header"
+import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { MorphScope } from "@/app/components/morph"
@@ -21,7 +21,6 @@ type ActionPageShellProps = {
   flowHeaderStage?: ActionStage
   /** False for flows with no Select stage, so the header reads "Step 1 of 3". */
   flowHeaderHasSelectStep?: boolean
-  flowHeaderMobileOnly?: boolean
   onClose?: () => void
   closeHref?: string
   children: ReactNode
@@ -38,7 +37,6 @@ export function ActionPageShell({
   hideClose = false,
   flowHeaderStage,
   flowHeaderHasSelectStep = true,
-  flowHeaderMobileOnly = false,
   onClose,
   closeHref,
   children,
@@ -90,12 +88,7 @@ export function ActionPageShell({
       data-density={density}
     >
       {showFlowHeader ? (
-        <ActionFlowHeader
-          stage={flowHeaderStage}
-          onClose={handleClose}
-          mobileOnly={flowHeaderMobileOnly}
-          hasSelectStep={flowHeaderHasSelectStep}
-        />
+        <ActionFlowHeader stage={flowHeaderStage} onClose={handleClose} hasSelectStep={flowHeaderHasSelectStep} />
       ) : null}
 
       {showChrome && !hideClose && !showFlowHeader ? (
@@ -122,9 +115,7 @@ export function ActionPageShell({
           showFlowHeader && density === "default" && "pt-12 lg:pt-0",
         )}
       >
-        {showFlowHeader && !flowHeaderMobileOnly && density === "default" && flowHeaderStage != null ? (
-          <ActionFlowSteps stage={flowHeaderStage} onClose={handleClose} hasSelectStep={flowHeaderHasSelectStep} />
-        ) : null}
+        {/* No step row on desktop: the stepper and its Close are phone-only (ActionFlowHeader). */}
         {showTitleBlock ? (
           <div className="pb-5">
             <div className="flex items-center justify-between gap-3">
