@@ -6,6 +6,8 @@ import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LendFeaturedGho } from "@/app/lib/lend-system/read-model"
+import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 
 /**
  * The Lend page's featured card: GHO savings, with GHO's live supply APY and the GHO supplied, and a Deposit button
@@ -39,7 +41,7 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
 
       <div className="relative mt-4 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
-          <h2 className="text-[22px] font-normal tracking-[-0.01em] text-foreground md:text-[24px]">
+          <h2 className={SECTION_TITLE_CLASS}>
             {t("GHO Savings")}
           </h2>
           <p className="mt-1 max-w-[560px] text-[14px] leading-relaxed text-muted-foreground">
@@ -47,12 +49,12 @@ export function FeaturedGhoCard({ gho }: { gho: LendFeaturedGho | null }) {
           </p>
           <dl className="mt-4 flex gap-8">
             <div>
-              <dt className="text-[13px] text-muted-foreground">{t("APY")}</dt>
-              <dd className="text-[18px] tabular-nums text-foreground">{apy}</dd>
+              <dt className={STAT_LABEL_CLASS}>{t("APY")}</dt>
+              <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>{apy}</dd>
             </div>
             <div>
-              <dt className="text-[13px] text-muted-foreground">{t("Deposited")}</dt>
-              <dd className="text-[18px] tabular-nums text-foreground">
+              <dt className={STAT_LABEL_CLASS}>{t("Deposited")}</dt>
+              <dd className={cn("mt-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
                 {Number.isFinite(supplied) ? compact(supplied) : "—"}
               </dd>
             </div>

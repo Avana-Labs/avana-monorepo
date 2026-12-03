@@ -5,7 +5,7 @@ import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LoopHeroMetrics } from "@/app/lib/loop-system/types"
-import { STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 const HIDDEN = "••••••"
@@ -32,8 +32,8 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
     <section className="mb-4">
       <div className="flex w-full items-start justify-between gap-4 pb-4">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[13px] text-muted-foreground">{t("Loop TVL")}</p>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-data text-[17px] font-medium leading-none tracking-normal tabular-nums text-foreground md:text-[18px]">
+          <p className={STAT_LABEL_CLASS}>{t("Total Deposits")}</p>
+          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
             {showDollarAmounts ? fc.compact(metrics.totalLiquidityUsd) : HIDDEN}
             <NetworkBadge />
           </p>
@@ -42,11 +42,11 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
         <div className="hidden md:ml-auto md:flex md:gap-8 md:text-right">
           {stats.map((metric) => (
             <div key={metric.label} className="min-w-0 space-y-1.5">
-              <p className="flex items-center justify-end gap-1.5 text-[13px] text-muted-foreground">
+              <p className={cn("flex items-center justify-end gap-1.5", STAT_LABEL_CLASS)}>
                 <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                 {metric.label}
               </p>
-              <p className="whitespace-nowrap font-data text-[17px] md:text-[18px] font-medium leading-none tracking-normal tabular-nums text-foreground">
+              <p className={cn("whitespace-nowrap text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
                 {metric.preview ? (
                   <span className={cn(STAT_LABEL_CLASS, "mr-1.5 font-sans font-normal")} data-preview-label="">
                     {t("Preview")}

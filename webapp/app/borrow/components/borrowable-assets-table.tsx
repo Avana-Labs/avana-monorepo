@@ -18,6 +18,8 @@ import {
 import type { BorrowableAsset } from "@/app/lib/data/borrow-domain"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import { TokenBubble } from "./atoms"
+import { AssetCell } from "@/app/components/asset-cell"
+import { ASSET_ICON_CLASS } from "@/app/lib/ui/type-scale"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { cn } from "@/lib/utils"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
@@ -31,7 +33,6 @@ import {
   TABLE_CELL_PADDING,
   TABLE_CELL_PADDING_LEADING,
   TABLE_CELL_PADDING_TRAILING,
-  TABLE_CELL_PRIMARY,
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
@@ -100,22 +101,34 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
       <MarketDetailLink
         href={borrowAssetDetailPath(asset.id)}
         onClick={(event) => event.stopPropagation()}
-        className="flex min-w-0 items-center gap-4 rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
-          <TokenBubble visual={asset.visual} size="table" ring={false} className="bg-transparent" eager={index < 2} />
-        </MorphPart>
-        <div className="min-w-0">
-          <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-            <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{asset.name}</div>
-          </MorphPart>
-          <div className={cn("truncate tabular-nums", TABLE_CELL_SECONDARY)}>
+        {/* DS1's asset cell: the 32px icon, the name over the ticker (flipping to the supply on hover). */}
+        <AssetCell
+          icon={
+            <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+              <TokenBubble
+                visual={asset.visual}
+                size="lg"
+                ring={false}
+                className={cn("bg-transparent", ASSET_ICON_CLASS)}
+                eager={index < 2}
+              />
+            </MorphPart>
+          }
+          name={
+            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+              <span className="block truncate">{asset.name}</span>
+            </MorphPart>
+          }
+          caption={
             <TickerPriceFlip
               symbol={asset.symbol}
               detail={`${compact(asset.totalBorrowedUsd + asset.availableUsd)} ${t("Supply")}`}
             />
-          </div>
-        </div>
+          }
+          captionClassName="tabular-nums"
+        />
       </MarketDetailLink>
     </td>
     {/* Phones keep the borrow APR beside the asset, with what is still available (USD) under it (M1). */}

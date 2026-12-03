@@ -7,6 +7,7 @@ import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
 import { cn } from "@/lib/utils"
 import { HeroMarketCard } from "./borrow-hero-market-card"
@@ -107,7 +108,7 @@ export function BorrowPageHero({ pageData }: { pageData: BorrowCatalogData }) {
 
       <div className="mt-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="mt-1 text-[22px] font-medium tracking-[-0.03em] text-foreground md:text-[24px]">Trending</h2>
+          <h2 className={SECTION_TITLE_CLASS}>Trending</h2>
           <div className="flex items-center gap-2.5">
             <CarouselArrowButtons
               canPrev={canPrev}

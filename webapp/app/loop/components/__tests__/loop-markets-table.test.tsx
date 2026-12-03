@@ -64,7 +64,8 @@ describe("overlapped pair icons", () => {
     expect(collateralIcons).toHaveLength(2)
     const second = collateralIcons[1]!
     expect(classesOf(second).filter((name) => /^(ring|bg-|border)/.test(name))).toEqual([])
-    expect(classesOf(second)).toContain("-ml-2")
+    // DS1: the shared asset cell's pair (AssetPairIcons) overlaps the second icon by 8px.
+    expect(second.closest('[class~="-ml-2"]')).not.toBeNull()
   })
 
   it("keeps any ring a caller adds round, on both shared token icons", () => {

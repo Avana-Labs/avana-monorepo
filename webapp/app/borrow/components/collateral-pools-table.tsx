@@ -49,6 +49,8 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
+import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
+import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS, TAB_CLASS } from "@/app/lib/ui/type-scale"
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -87,7 +89,7 @@ function SectionTabs({
           type="button"
           onClick={() => onTabChange(tab.id as SectionTabId)}
           className={[
-            "border-b-2 pb-2 text-left text-[15px] font-normal tracking-normal transition-colors md:text-[17px]",
+            cn("border-b-2 pb-2 text-left transition-colors", TAB_CLASS),
             activeTab === tab.id
               ? "border-foreground text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground",
@@ -101,35 +103,36 @@ function SectionTabs({
 }
 
 function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { on: boolean; morphKey: string } }) {
-  const { compact } = useCurrency()
   const { t } = useTranslation()
-  // Sub-label: TVL, flipping to the risk premium on desktop row hover (the premium has no column
-  // of its own). Phones show the premium alone: both on one line did not fit the phone's asset
-  // column, and the TVL keeps its Total Pledged column from lg. Phones also use smaller pair icons,
-  // so the pair name has room.
-  // The figure is the collateral pledged to the market (the Total Pledged column), not the venue pool's TVL
-  // (the detail page's Pool TVL), so it is labelled as pledged.
-  const tvl = `${compact(pool.tvlUsd)} ${t("pledged")}`
+  // DS1's asset cell: the overlapped 32px pair, the pair's name over its protocol and fee tier ("Uniswap v3 · 0.05%"),
+  // flipping to the risk premium on desktop row hover (the premium has no column of its own). The pledged total has
+  // its own column (Total Pledged; the phone figure's sub-line).
+  const venue = [pool.venue, pool.feeTier].filter(Boolean).join(" · ")
   const premium = Number.isFinite(pool.riskPremiumBps)
     ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
     : `${t("Premium")}: —`
+  const icon = (visual: BorrowPoolRow["visuals"][number]) => (
+    <TokenBubble visual={visual} size="lg" ring={false} className={cn("bg-transparent", ASSET_ICON_CLASS)} />
+  )
   return (
-    <div className="flex min-w-0 items-center gap-4 max-md:gap-2">
-      <div className="flex shrink-0 items-center">
-        <MorphPart morphKey={morph?.morphKey ?? ""} part="icon" on={morph?.on ?? false}>
-          <span className="relative z-[1]">
-            <TokenBubble visual={pool.visuals[0]} size="table" ring={false} className="bg-transparent max-md:size-9" />
-          </span>
-        </MorphPart>
-        <MorphPart morphKey={morph?.morphKey ?? ""} part="icon-2" on={morph?.on ?? false}>
-          <span className="-ml-3 max-md:-ml-2">
-            <TokenBubble visual={pool.visuals[1]} size="table" ring={false} className="bg-transparent max-md:size-9" />
-          </span>
-        </MorphPart>
-      </div>
-      <div className="min-w-0">
+    <AssetCell
+      icon={
+        <AssetPairIcons
+          first={
+            <MorphPart morphKey={morph?.morphKey ?? ""} part="icon" on={morph?.on ?? false}>
+              {icon(pool.visuals[0])}
+            </MorphPart>
+          }
+          second={
+            <MorphPart morphKey={morph?.morphKey ?? ""} part="icon-2" on={morph?.on ?? false}>
+              {icon(pool.visuals[1])}
+            </MorphPart>
+          }
+        />
+      }
+      name={
         <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
-          <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-normal tracking-normal text-foreground dark:text-white">
+          <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate">{formatBorrowPairLabel(pool)}</span>
             {/* The product name: a LoopHook pool next to a plain pool of the same pair. */}
             {pool.loopPool ? (
@@ -137,13 +140,11 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
                 Loop
               </span>
             ) : null}
-          </div>
+          </span>
         </MorphPart>
-        <div className="mt-1 truncate text-[13px] font-normal tracking-normal text-muted-foreground dark:text-white/38">
-          <HoverFlip front={tvl} back={premium} touch={premium} />
-        </div>
-      </div>
-    </div>
+      }
+      caption={venue ? <HoverFlip front={venue} back={premium} touch={venue} /> : premium}
+    />
   )
 }
 
@@ -470,7 +471,7 @@ function SpokeDesktopSection({
           <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
           {/* Phones: title first (left), tabs on the right; desktop: tabs left, title right. A long
               title wraps to a second line on phones instead of being cut. */}
-          <h3 className="min-w-0 text-[16px] max-md:line-clamp-2 max-md:flex-1 md:truncate font-normal tracking-[-0.01em] text-foreground max-md:order-first dark:text-white md:text-[24px]">
+          <h3 className={cn("min-w-0 max-md:order-first max-md:line-clamp-2 max-md:flex-1 md:truncate", SECTION_TITLE_CLASS)}>
             {spoke.label}
           </h3>
         </div>

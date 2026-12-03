@@ -3,6 +3,8 @@
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { STAT_LABEL_CLASS, STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 
 type BorrowHeroMetrics = {
   totalTvlUsd: number
@@ -20,8 +22,8 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
       <div className="flex w-full items-start justify-between gap-4">
         <div className="min-w-0 space-y-1.5">
           {/* Σ of every market's pledged collateral: the Total Pledged column summed over all sections. */}
-          <p className="text-[13px] text-muted-foreground">{t("Total Pledged")}</p>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-data text-[17px] font-medium leading-none tracking-normal tabular-nums text-foreground md:text-[18px]">
+          <p className={STAT_LABEL_CLASS}>{t("Total Pledged")}</p>
+          <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
             {fc.compact(metrics.totalTvlUsd)}
             <NetworkBadge />
           </p>
@@ -29,21 +31,21 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
 
         <div className="hidden md:ml-auto md:flex md:gap-8 md:text-right">
           <div className="min-w-0 space-y-1.5">
-            <p className="flex items-center justify-end gap-1.5 text-[13px] text-muted-foreground">
+            <p className={cn("flex items-center justify-end gap-1.5", STAT_LABEL_CLASS)}>
               <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
               {t("Available Credit")}
             </p>
-            <p className="font-data text-[17px] md:text-[18px] font-medium leading-none tracking-normal tabular-nums text-foreground">
+            <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
               {fc.compact(metrics.availableCreditUsd)}
             </p>
           </div>
 
           <div className="min-w-0 space-y-1.5">
-            <p className="flex items-center justify-end gap-1.5 text-[13px] text-muted-foreground">
+            <p className={cn("flex items-center justify-end gap-1.5", STAT_LABEL_CLASS)}>
               <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
               {t("Outstanding Loans")}
             </p>
-            <p className="font-data text-[17px] md:text-[18px] font-medium leading-none tracking-normal tabular-nums text-foreground">
+            <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
               {fc.compact(metrics.outstandingLoansUsd)}
             </p>
           </div>
@@ -55,20 +57,20 @@ function MetricsView({ metrics }: { metrics: BorrowHeroMetrics }) {
       condensed row that keeps all three numbers present at phone width. */}
       <div className="mt-3 grid grid-cols-2 gap-4 md:hidden">
         <div className="min-w-0 space-y-1">
-          <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <p className={cn("flex items-center gap-1.5", STAT_LABEL_CLASS)}>
             <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
             {t("Available Credit")}
           </p>
-          <p className="font-data text-[15px] font-medium leading-none tabular-nums text-foreground">
+          <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
             {fc.compact(metrics.availableCreditUsd)}
           </p>
         </div>
         <div className="min-w-0 space-y-1">
-          <p className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <p className={cn("flex items-center gap-1.5", STAT_LABEL_CLASS)}>
             <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
             {t("Outstanding Loans")}
           </p>
-          <p className="font-data text-[15px] font-medium leading-none tabular-nums text-foreground">
+          <p className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))}>
             {fc.compact(metrics.outstandingLoansUsd)}
           </p>
         </div>
