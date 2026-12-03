@@ -402,23 +402,10 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           data-testid="mobile-menu-actions"
         >
           <h2 className="text-[0.82rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("Actions")}</h2>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {HEADER_ACTION_TILES.map((tile) => (
-              <Link
-                key={tile.href}
-                href={tile.href}
-                prefetch={false}
-                onClick={onClose}
-                className="flex flex-col items-start gap-2 rounded-lg border border-border px-3 py-3 text-[1rem] text-foreground [&_svg]:size-5 [&_svg]:text-[#01AACF]"
-              >
-                <ActionIcon label={tile.icon} />
-                <span>{t(tile.label)}</span>
-              </Link>
-            ))}
-          </div>
-          {HEADER_ACTION_GROUPS.map((group) => (
-            <div key={group.label} className="mt-3 border-t border-border pt-3">
-              <h3 className="text-[0.78rem] text-muted-foreground">{t(group.label)}</h3>
+          {/* The desktop panel's rows (H13): Deposit and Borrow lead as plain rows, then each product's under its label. */}
+          {[{ label: null as string | null, actions: HEADER_ACTION_TILES }, ...HEADER_ACTION_GROUPS].map((group, index) => (
+            <div key={group.label ?? "shortcuts"} className={index === 0 ? "mt-2" : "mt-3 border-t border-border pt-3"}>
+              {group.label ? <h3 className="text-[0.78rem] text-muted-foreground">{t(group.label)}</h3> : null}
               <ul className="mt-1">
                 {group.actions.map((action) => (
                   <li key={action.href}>

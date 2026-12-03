@@ -138,20 +138,45 @@ describe("header actions menu", () => {
     expect(motion.filter((name) => !name.startsWith("motion-safe:"))).toEqual([])
   })
 
-  it("lists the tiles and every action in the Settings panel's style, and closes on Escape", () => {
+  // H13: the same right-anchored panel as Settings, with Notifications' header row.
+  it("opens the Settings panel's frame with a titled header and a close button", () => {
     render(<ActionsMenu initialOpen />)
-    const menu = screen.getByRole("menu", { name: "Quick actions" })
-    // The panel's own padding is the one class it sets differently, as the Settings panel does.
-    const panelClasses = HEADER_PANEL_CLASS.split(" ").filter((name) => !/^p-\d/.test(name))
-    expect(menu.className.split(" ")).toEqual(expect.arrayContaining(panelClasses))
-    const items = within(menu).getAllByRole("menuitem")
-    expect(items.map((item) => item.textContent)).toEqual(ORDER)
-    expect(items.map((item) => item.getAttribute("href"))).toEqual(ALL.map((action) => action.href))
-    expect(items.every((item) => item.querySelector("svg"))).toBe(true)
-    // No brand-filled tile, so no text has to turn white.
-    expect(menu.innerHTML).not.toMatch(/(^|[\s"])bg-brand/)
-    fireEvent.keyDown(menu, { key: "Escape" })
-    expect(screen.queryByRole("menu")).toBeNull()
+    const panel = screen.getByTestId("quick-actions-panel")
+    // The Settings panel's classes: its frame (with its own padding), width and scrolling.
+    const settingsPanel = source("../site-chrome/settings-menu.tsx").match(/"(z-50 max-h-\[[^"]+)"/)![1]!.split(" ")
+    const frame = HEADER_PANEL_CLASS.split(" ").filter((name) => !/^p-\d/.test(name))
+    expect(panel.className.split(" ")).toEqual(expect.arrayContaining([...frame, ...settingsPanel]))
+    expect(within(panel).getByRole("heading", { level: 2 })).toHaveTextContent("Quick actions")
+    expect(panel).toHaveAccessibleName("Quick actions")
+    fireEvent.click(within(panel).getByRole("button", { name: "Close" }))
+    expect(screen.queryByTestId("quick-actions-panel")).toBeNull()
+  })
+
+  it("lists Deposit and Borrow as plain rows, then each product's actions under its label", () => {
+    render(<ActionsMenu initialOpen />)
+    const panel = screen.getByTestId("quick-actions-panel")
+    const rows = within(panel).getAllByRole("link")
+    expect(rows.map((row) => row.textContent)).toEqual(ORDER)
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual(ALL.map((action) => action.href))
+    for (const row of rows) {
+      expect(row.className.split(" ")).toEqual(expect.arrayContaining(["min-h-9", "px-3", "py-1", "text-[13px]"]))
+      expect(row.querySelector("svg")).not.toBeNull()
+    }
+    expect(within(panel).getAllByRole("heading", { level: 3 }).map((label) => label.textContent)).toEqual(
+      HEADER_ACTION_GROUPS.map((group) => group.label),
+    )
+    // No tiles and no brand fill: rows only.
+    expect(panel.innerHTML).not.toMatch(/(^|[\s"])bg-brand|grid-cols-2/)
+  })
+
+  it("closes on Escape and on a pick", () => {
+    render(<ActionsMenu initialOpen />)
+    fireEvent.keyDown(screen.getByTestId("quick-actions-panel"), { key: "Escape" })
+    expect(screen.queryByTestId("quick-actions-panel")).toBeNull()
+    cleanup()
+    render(<ActionsMenu initialOpen />)
+    fireEvent.click(within(screen.getByTestId("quick-actions-panel")).getByRole("link", { name: "Repay" }))
+    expect(screen.queryByTestId("quick-actions-panel")).toBeNull()
   })
 
   it("sits right after the search in the header and loads its menu on intent", () => {
