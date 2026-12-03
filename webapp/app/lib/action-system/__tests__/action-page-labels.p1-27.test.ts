@@ -6,4 +6,8 @@ describe("getProcessingTitle", () => {
     expect(getProcessingTitle("Pledge", "$1.00")).toBe("Pledging $1.00")
     expect(getProcessingTitle("Pledge", "$1.00")).not.toMatch(/Pledgeing/)
   })
+
+  it("A6: names a fee claim by its Collect fees verb", () => {
+    expect(getProcessingTitle("Collect fees", "$1.00")).toBe("Collecting fees $1.00")
+  })
 })
