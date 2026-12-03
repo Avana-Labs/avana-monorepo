@@ -8,6 +8,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
   DesktopTableSurface,
   HoverActionGroup,
+  PhoneFigureHeader,
+  PhoneSubline,
   ScrollableTable,
   SortHeaderButton,
 } from "@/app/components/market-table-primitives"
@@ -40,11 +42,11 @@ import {
   TABLE_CELL_PADDING_TRAILING,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
+  TABLE_PHONE_FIGURE_CELL,
   tableAriaSort,
-  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
-  tableColumnLayout,
+  fittedTableLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
@@ -103,9 +105,9 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
   const { compact } = useCurrency()
   const { t } = useTranslation()
   // Sub-label: TVL, flipping to the risk premium on desktop row hover (the premium has no column
-  // of its own). Phones show the premium alone: the TVL is the Total deposits column, and both on
-  // one line did not fit the phone's pinned column. Phones also use smaller pair icons, so the
-  // pair name has room.
+  // of its own). Phones show the premium alone: both on one line did not fit the phone's asset
+  // column, and the TVL keeps its Total Pledged column from lg. Phones also use smaller pair icons,
+  // so the pair name has room.
   // The figure is the collateral pledged to the market (the Total Pledged column), not the venue pool's TVL
   // (the detail page's Pool TVL), so it is labelled as pledged.
   const tvl = `${compact(pool.tvlUsd)} ${t("pledged")}`
@@ -184,7 +186,7 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
     onClick={() => onViewMarket(pool)}
     {...morph.handlers}
     >
-    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, COLLATERAL_TABLE_LAYOUT.cell.index, TABLE_ROW_HOVER_BG)}>
       {index + 1}
     </td>
     <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
@@ -198,15 +200,17 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         <CollateralAssetCell pool={pool} morph={morph} />
       </MarketDetailLink>
     </td>
-    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+    {/* Phones keep the pool's fee APR beside the pair, with its max LTV under it (M1). */}
+    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_PHONE_FIGURE_CELL, TABLE_ROW_HOVER_BG)}>
       {formatApy((pool.aprMin + pool.aprMax) / 2)}
+      <PhoneSubline>{formatLtvPct(pool.ltv)}</PhoneSubline>
     </td>
-    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, COLLATERAL_TABLE_LAYOUT.cell.pledged, TABLE_ROW_HOVER_BG)}>
       <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
         <span className="inline-block">{compact(pool.tvlUsd)}</span>
       </MorphPart>
     </td>
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.ltv, TABLE_ROW_HOVER_BG)}>
       <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatLtvPct(pool.ltv)}</div>
       {liquidationThresholdCaption(pool) ? (
         <div className={cn(TABLE_CELL_CAPTION, "font-data tabular-nums")}>
@@ -214,10 +218,12 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
         </div>
       ) : null}
     </td>
-    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+    <td className={cn(TABLE_CELL_PADDING, COLLATERAL_TABLE_LAYOUT.cell.utilization, TABLE_ROW_HOVER_BG)}>
       <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} />
     </td>
-    <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+    <td
+      className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", COLLATERAL_TABLE_LAYOUT.cell.action, TABLE_ROW_HOVER_RIGHT)}
+    >
       <HoverActionGroup className="gap-2">
       {onUseAsCollateral ? (
         <Button
@@ -240,15 +246,20 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
   )
 })
 
-const COLLATERAL_TABLE_LAYOUT = tableColumnLayout([
-  "index",
-  "identity",
-  "compact", // Pool APR
-  "metric", // Total deposits
-  "compact", // Max LTV
-  "gauge", // Capacity filled
-  "action",
-])
+/**
+ * The Collateral table's columns (M1): the full table from xl, and below it only what fits whole. Phones keep the pair
+ * and its fee APR, with the max LTV under it; sm adds Max LTV, md the Pledge action, lg Total pledged and
+ * Utilization, xl the # column. A phone reaches Pledge on the market's page, which the row opens.
+ */
+export const COLLATERAL_TABLE_LAYOUT = fittedTableLayout({
+  index: { kind: "index", from: "xl" },
+  asset: { kind: "identity" },
+  apr: { kind: "compact", phonePx: 168 },
+  pledged: { kind: "metric", from: "lg" },
+  ltv: { kind: "compact", from: "sm" },
+  utilization: { kind: "gauge", from: "lg" },
+  action: { kind: "action", from: "md" },
+})
 
 function CollateralDesktopTable({
   rows,
@@ -301,13 +312,14 @@ function CollateralDesktopTable({
     })
   }, [rows, sortDirection, sortKey])
 
-  const sortHeader = (key: typeof sortKey, label: string, hint?: string) => (
+  const sortHeader = (key: typeof sortKey, label: string, hint?: string, truncate?: boolean) => (
     <SortHeaderButton
       label={label}
       hint={hint}
       active={sortKey === key}
       direction={sortDirection}
       onClick={() => toggleSort(key)}
+      truncate={truncate}
     />
   )
 
@@ -315,18 +327,30 @@ function CollateralDesktopTable({
     <ScrollableTable layout={COLLATERAL_TABLE_LAYOUT}>
       <thead>
         <tr className={TABLE_HEADER_ROW}>
-          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
+          <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", COLLATERAL_TABLE_LAYOUT.header.index)}>#</th>
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}
+            className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"), COLLATERAL_TABLE_LAYOUT.header.asset)}
             aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
           >
             {sortHeader("asset", t("Asset"), t("The liquidity pool you can pledge as collateral to borrow against."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")} aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}>
-            {sortHeader("apy", t("Fee APR (24h)"), t("Annual trading-fee yield earned by this liquidity pool."))}
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4", TABLE_PHONE_FIGURE_CELL, COLLATERAL_TABLE_LAYOUT.header.apr)}
+            aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}
+          >
+            {/* Phones: "Fee APR (24h) · Max LTV", the max LTV being the fee APR's sub-line there. */}
+            <PhoneFigureHeader
+              primary={sortHeader(
+                "apy",
+                t("Fee APR (24h)"),
+                t("Annual trading-fee yield earned by this liquidity pool."),
+                true,
+              )}
+              secondary={sortHeader("cf", t("Max LTV"), undefined, true)}
+            />
           </th>
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4")}
+            className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.pledged)}
             aria-sort={tableAriaSort(sortKey === "deposits", sortDirection)}
           >
             {sortHeader(
@@ -335,11 +359,14 @@ function CollateralDesktopTable({
               t("Total value of LP positions pledged to this market by all users."),
             )}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")} aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}>
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.ltv)}
+            aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}
+          >
             {sortHeader("cf", t("Max LTV"), t("The most you can borrow as a share of your collateral value."))}
           </th>
           <th
-            className={cn(TABLE_HEADER_CELL, "px-4")}
+            className={cn(TABLE_HEADER_CELL, "px-4", COLLATERAL_TABLE_LAYOUT.header.utilization)}
             aria-sort={tableAriaSort(sortKey === "capacityFilled", sortDirection)}
           >
             {sortHeader(
@@ -348,7 +375,7 @@ function CollateralDesktopTable({
               t("Share of supplied funds currently borrowed. Higher usage raises rates and can delay withdrawals."),
             )}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>
+          <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right", COLLATERAL_TABLE_LAYOUT.header.action)}>
             <span className="sr-only">{t("Quick actions")}</span>
           </th>
         </tr>

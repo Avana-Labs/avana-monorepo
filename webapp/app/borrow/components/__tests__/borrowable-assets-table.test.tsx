@@ -51,6 +51,29 @@ describe("BorrowableAssetsPanel loan variant", () => {
     expect(within(cells[4]).getByRole("img", { name: "Utilization 62%" })).toBeInTheDocument()
   })
 
+  // M1 (3 Dec 2026): phones keep the asset and its borrow APR, with what is still available under it.
+  it("keeps the borrow APR on phones with Available as its sub-line, and hides the other columns", () => {
+    const { container } = render(<BorrowableAssetsPanel rows={[wbtc]} onBorrow={vi.fn()} />)
+    const cells = [...container.querySelectorAll("tbody tr:first-child td")]
+    const headers = [...container.querySelectorAll("thead th")]
+    const classesOf = (element: Element | undefined) => (element?.getAttribute("class") ?? "").split(/\s+/)
+
+    expect(cells[2]).toHaveTextContent("3.40%$4.2M")
+    expect(classesOf(cells[2])).toContain("max-sm:text-right")
+    const subline = cells[2]?.querySelector("div")
+    expect(subline).toHaveTextContent("$4.2M")
+    expect(subline).toHaveClass("sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums")
+    expect(headers[2]?.querySelector("[data-phone-header]")?.textContent).toBe("Borrow APR·Available")
+
+    const hiddenBelow = ["max-xl:hidden", null, null, "max-lg:hidden", "max-lg:hidden", "max-sm:hidden", "max-md:hidden"]
+    hiddenBelow.forEach((hidden, index) => {
+      for (const cell of [cells[index], headers[index]]) {
+        if (hidden) expect(classesOf(cell)).toContain(hidden)
+        else expect(classesOf(cell).some((name) => name.endsWith(":hidden"))).toBe(false)
+      }
+    })
+  })
+
   it("renders capacity filled as the rounded utilization gauge with the Borrow row action", () => {
     const raw: BorrowableAsset = { ...wbtc, utilization: 69.68000215736105 }
     const { getAllByRole, queryAllByRole } = render(<BorrowableAssetsPanel rows={[raw]} onBorrow={vi.fn()} />)

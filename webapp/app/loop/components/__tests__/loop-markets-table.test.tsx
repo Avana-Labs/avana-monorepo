@@ -17,7 +17,7 @@ vi.mock("next/link", () => ({
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
 
-import { fireEvent, screen } from "@testing-library/react"
+import { fireEvent, screen, within } from "@testing-library/react"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -90,14 +90,15 @@ describe("Loop markets table without a CF column", () => {
 
   it("has no CF column, header or cell", () => {
     const { container } = renderTable([row()])
-    // The sort arrow is left out: it marks Net APY, the default sort.
+    // The sort arrow is left out: it marks Net APY, the default sort. The Net APY header holds its own label and the
+    // phones' "Net APY · Leverage" (M1).
     const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent?.replace(/[\s↑↓]+/g, ""))
     expect(headers).toEqual([
       "#",
       "Collateral·CF",
       "Debt",
       "Leverage",
-      "NetAPY",
+      "NetAPYNetAPY·Leverage",
       "BorrowAPY",
       "FeeAPR(24h)",
       "Utilization",
@@ -194,5 +195,41 @@ describe("Loop markets table columns and row action", () => {
   it("reads the market's id from its page link", () => {
     expect(loopMarketIdOf("/loop/markets/eth-usdt--usdt")).toBe("eth-usdt--usdt")
     expect(loopMarketIdOf("/loop/markets/a%3Ab--c")).toBe("a:b--c")
+  })
+})
+
+// M1 (3 Dec 2026): phones keep one figure beside the asset, as the Lend and Borrow tables do: the Net APY, with the
+// leverage as its sub-line, under a "Net APY · Leverage" header.
+describe("Loop markets table on phones", () => {
+  const renderTable = (rows: LoopMarketRow[]) => render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
+
+  it("drops the Leverage column below sm and puts the leverage under the Net APY", () => {
+    const { container } = renderTable([row({ apy: "28.40%", partnerRewards: "5.00x" })])
+    expect(LOOP_COLUMN_CLASS.leverage).toBe("hidden sm:table-column")
+    const leverageHeader = container.querySelectorAll("thead th")[3]
+    const leverageCell = container.querySelectorAll("tbody tr:first-child td")[3]
+    expect(classesOf(leverageHeader!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
+    expect(classesOf(leverageCell!)).toEqual(expect.arrayContaining(["hidden", "sm:table-cell"]))
+
+    const netApy = container.querySelectorAll("tbody tr:first-child td")[4]!
+    expect(netApy.textContent).toBe("28.40%5.00x")
+    const subline = [...netApy.querySelectorAll("span")].find((span) => span.textContent === "5.00x")!
+    expect(classesOf(subline)).toEqual(expect.arrayContaining(["sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums"]))
+  })
+
+  it("labels the Net APY column with both figures on phones, each sorting its own column", () => {
+    const { container } = renderTable([
+      row({ href: "/a", protocol: "A / A", apy: "12.00%", partnerRewards: "2.00x" }),
+      row({ href: "/b", protocol: "B / B", apy: "20.00%", partnerRewards: "1.50x" }),
+    ])
+    const phoneHeader = container.querySelector("thead th:nth-child(5) [data-phone-header]")!
+    expect(phoneHeader.textContent).toBe("Net APY↓·Leverage")
+    expect(classesOf(phoneHeader)).toContain("sm:hidden")
+    const order = () =>
+      [...container.querySelectorAll("tbody tr")].map((tr) => tr.querySelector("td:nth-child(2) a")!.getAttribute("href"))
+    expect(order()).toEqual(["/b", "/a"])
+    fireEvent.click(within(phoneHeader as HTMLElement).getByRole("button", { name: /^Leverage/ }))
+    expect(order()).toEqual(["/a", "/b"])
+    expect(container.querySelector("thead th:nth-child(5) [data-phone-header]")!.textContent).toBe("Net APY·Leverage↓")
   })
 })
