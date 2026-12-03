@@ -116,6 +116,13 @@ export function HeroAvatarPair({ children }: { children: ReactNode }) {
   return <div className="flex -space-x-2.5">{children}</div>
 }
 
+/**
+ * The 48px icon box. It is inline, so in the identity row's icon cell it sits on a text line, and the cell is that
+ * line's height (53.6px with the 14px body text), not 48px. The loading shell's grey circle sits in the same box, so
+ * the cell is the same height before and after the page comes in (T3).
+ */
+export const HERO_AVATAR_CLASS = "inline-flex size-12 items-center justify-center"
+
 /** One 48px token icon, or its short label when the token has no icon. */
 export function HeroTokenAvatar({
   label,
@@ -134,7 +141,7 @@ export function HeroTokenAvatar({
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const showIcon = Boolean(iconUrl) && failedUrl !== iconUrl
   return (
-    <span role="img" className={cn("inline-flex size-12 items-center justify-center", textClass)} aria-label={label}>
+    <span role="img" className={cn(HERO_AVATAR_CLASS, textClass)} aria-label={label}>
       {showIcon && iconUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img

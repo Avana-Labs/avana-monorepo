@@ -10,6 +10,7 @@ import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/cha
 import {
   ASSET_SHORT_LABEL_CLASS,
   HERO_SUBTITLE_CLASS,
+  HERO_AVATAR_CLASS,
   HERO_TITLE_CLASS,
   HeroAvatarPair,
   HeroChartCard,
@@ -368,7 +369,10 @@ function ShellHeroIcons({
         <Skeleton className="size-12 rounded-full" />
       </HeroAvatarPair>
     ) : (
-      <Skeleton className="size-12 rounded-full" />
+      // In the page's own icon box (an inline box on the cell's text line), so the cell is the page's height (T3).
+      <span className={HERO_AVATAR_CLASS}>
+        <Skeleton className="size-12 rounded-full" />
+      </span>
     )
   }
   const avatars = hero.icons.slice(0, paired ? 2 : 1).map((icon, index) => (

@@ -11,7 +11,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 import { RouteContentSkeleton } from "@/app/components/loading-states"
 import { morphKey, useMorphSource, type MorphTarget } from "@/app/components/morph"
 import { readDetailHandoff } from "@/app/lib/detail-page/detail-handoff"
-import { HERO_TITLE_CLASS } from "@/app/borrow/_detail/ui/DetailHeroLayout"
+import { HERO_AVATAR_CLASS, HERO_TITLE_CLASS } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 import { HERO_FIGURE_CLASS } from "@/app/borrow/_detail/ui/DetailShellParts"
 
 afterEach(cleanup)
@@ -121,6 +121,8 @@ describe("detail hand-over from a list row", () => {
     const filledClasses = frameClasses(filled.container)
     const filledTitle = filled.container.querySelector("h1")?.className
     const filledFigure = within(filled.container).getByText("$9.80M").className
+    const filledIcon = filled.container.querySelector('[data-frame="icons"]')?.firstElementChild
+    const filledIconBox = [filledIcon?.tagName, filledIcon?.className]
     filled.unmount()
 
     // A direct visit: no row left an entry for this page.
@@ -133,8 +135,11 @@ describe("detail hand-over from a list row", () => {
     // The figure's text box is the same span with or without the figure in it, so its line is the same height.
     expect(filledFigure).toBe(HERO_FIGURE_CLASS)
     expect(empty.container.querySelector(`[data-frame="chart-card"] span[class="${HERO_FIGURE_CLASS}"]`)).not.toBeNull()
-    // The icon is the page's 48px box either way.
-    const icons = empty.container.querySelector('[data-frame="icons"]')
-    expect(icons?.firstElementChild?.className).toMatch(/\bsize-12\b/)
+    // The icon is the page's inline 48px box either way: in a block box the cell was 48px, the page's 53.6px (its
+    // inline box sits on the cell's text line), and the icon moved 2.8px when the page came in (T3, direct visits).
+    const icon = empty.container.querySelector('[data-frame="icons"]')?.firstElementChild
+    expect([icon?.tagName, icon?.className]).toEqual(filledIconBox)
+    expect(icon?.className).toBe(HERO_AVATAR_CLASS)
+    expect(icon?.firstElementChild?.className).toMatch(/\bsize-12\b/)
   })
 })
