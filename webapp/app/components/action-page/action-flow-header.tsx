@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
-import { X } from "@/app/components/icons"
+import { PageCloseButton } from "@/app/components/page-close-button"
 import type { ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
@@ -64,14 +64,7 @@ export function ActionFlowHeader({
         </div>
       </div>
 
-      <button
-        type="button"
-        aria-label={t("Close")}
-        onClick={onClose}
-        className="ml-auto inline-flex size-11 items-center justify-center rounded-full border border-brand/25 bg-brand text-brand-foreground shadow-elev-1 transition-colors hover:bg-brand/90 md:hidden"
-      >
-        <X className="size-5" />
-      </button>
+      <PageCloseButton onClick={onClose} className="ml-auto md:hidden" />
     </header>
   )
 }

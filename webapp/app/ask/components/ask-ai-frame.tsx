@@ -3,7 +3,7 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
 import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
-import { X } from "@/app/components/icons"
+import { PageCloseButton } from "@/app/components/page-close-button"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 /**
@@ -21,12 +21,9 @@ export const ASK_AI_ROOT_CLASS = "flex min-h-[100dvh] flex-col bg-background tex
 export const ASK_AI_MAIN_CLASS =
   "flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-[calc(100dvh-80px)] [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0"
 
-const CLOSE_CLASS =
-  "ml-auto inline-flex size-11 items-center justify-center rounded-full border border-brand/25 bg-brand text-white shadow-elev-1 transition-colors hover:bg-brand/90"
-
 /**
- * The phones' header: home, the thread's title in the middle, and Close (white on Avana cyan). The loading state has no
- * close handler yet: its Close is a link home.
+ * The phones' header: home, the thread's title in the middle, and Close (the plain × every full-page flow uses). The
+ * loading state has no close handler yet: its Close is a link home.
  */
 export function AskAIMobileHeader({ title, onClose }: { title: ReactNode; onClose?: () => void }) {
   const { t } = useTranslation()
@@ -41,15 +38,7 @@ export function AskAIMobileHeader({ title, onClose }: { title: ReactNode; onClos
         {title}
       </div>
 
-      {onClose ? (
-        <button type="button" aria-label={t("Close")} onClick={onClose} className={CLOSE_CLASS}>
-          <X className="size-5" />
-        </button>
-      ) : (
-        <Link href="/" aria-label={t("Close")} className={CLOSE_CLASS}>
-          <X className="size-5" />
-        </Link>
-      )}
+      <PageCloseButton onClick={onClose} href="/" className="ml-auto" />
     </header>
   )
 }

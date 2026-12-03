@@ -1,7 +1,7 @@
 "use client"
 
-import { X } from "@/app/components/icons"
 import { useEffect, type ReactNode } from "react"
+import { PageCloseButton } from "@/app/components/page-close-button"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -89,14 +89,7 @@ export function ActionPageShell({
         // Close is a phone control, as in the step bar (C17, Josue 3 Dec 2026): from md up a full-page action and /swap
         // show no ×, and the site header leads away.
         <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6 md:hidden" data-testid="action-page-close-row">
-          <button
-            type="button"
-            aria-label={t("Close")}
-            onClick={handleClose}
-            className="inline-flex size-11 items-center justify-center rounded-full border border-border/60 bg-surface-2/60 text-muted-foreground shadow-elev-1 backdrop-blur-md transition-colors hover:bg-hover hover:text-foreground"
-          >
-            <X className="size-5" />
-          </button>
+          <PageCloseButton onClick={handleClose} />
         </div>
       ) : null}
 
