@@ -125,6 +125,27 @@ export async function upsertLiquidWalletBalance(
   ])
 }
 
+/**
+ * A liquid row's cost (`valueUsd`, the USD paid for the tokens held) after `delta` tokens move, as the Lend ledger
+ * keeps its own (`adjustLendTokenRow`). Tokens in are added at `entryPriceUsd`, the price the action paid, so the cost
+ * per unit becomes the weighted average of the held and the new: (held × cost per unit + received × entry price) /
+ * new amount. Tokens out leave the cost per unit as it was. Held tokens with no cost recorded take the entry price;
+ * with no price at all, $1 a token, as before.
+ */
+export function liquidCostAfterMove(
+  held: { amount: number; valueUsd: number } | null | undefined,
+  delta: number,
+  entryPriceUsd?: number | null,
+): number {
+  const heldAmount = held && held.amount > 0 ? held.amount : 0
+  const heldCostUsd = held && heldAmount > 0 && held.valueUsd > 0 ? held.valueUsd : undefined
+  const heldUnitCostUsd = heldCostUsd !== undefined ? heldCostUsd / heldAmount : undefined
+  const entryUsd =
+    entryPriceUsd != null && Number.isFinite(entryPriceUsd) && entryPriceUsd > 0 ? entryPriceUsd : undefined
+  if (delta > 0) return (heldCostUsd ?? heldAmount * (entryUsd ?? 1)) + delta * (entryUsd ?? heldUnitCostUsd ?? 1)
+  return Math.max(0, heldAmount + delta) * (heldUnitCostUsd ?? entryUsd ?? 1)
+}
+
 export function liquidBalanceView(row: {
   wallet: string
   assetId: string

@@ -19,7 +19,12 @@ import { ConvexError, v, type Infer } from "../values"
 import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { mutation, query } from "../_generated/server"
 import { appendLiquidityDelta } from "../liquidity"
-import { liquidBalanceView, readWalletLiquidBalance, upsertLiquidWalletBalance } from "../wallet/balances"
+import {
+  liquidBalanceView,
+  liquidCostAfterMove,
+  readWalletLiquidBalance,
+  upsertLiquidWalletBalance,
+} from "../wallet/balances"
 import { requireSandboxWallet } from "./auth"
 import { computeSwapQuoteMath, getSwapEngineAsset, isSwapPairRoutable } from "./swapQuoteEngine"
 import { tokenNotionalToUsd } from "./collateralUsd"
@@ -46,7 +51,12 @@ import {
 type ProductBalanceTable =
   "walletLendBalances" | "walletBorrowBalances" | "walletMultiplyBalances" | "walletLiquidBalances"
 
-/** Apply a successful swap to the canonical liquid and aggregate wallet ledgers. */
+/**
+ * Apply a successful swap to the canonical liquid and aggregate wallet ledgers, keeping each token's cost basis
+ * (`liquidCostAfterMove`). The tokens received cost what the swap paid for them (its USD over the amount received,
+ * fees included), averaged into a held row's cost per unit; the tokens sold leave their row's cost per unit as it was.
+ * A held row used to keep its first cost per unit through every later buy.
+ */
 async function applySwapBalanceDelta(
   ctx: MutationCtx,
   wallet: string,
@@ -68,28 +78,23 @@ async function applySwapBalanceDelta(
 
   for (const leg of legs) {
     const liquid = await readWalletLiquidBalance(ctx, wallet, leg.assetId)
-    const nextAmount = Math.max(0, (liquid?.amount ?? 0) + leg.delta)
-    const priceUsd =
-      liquid && liquid.amount > 0
-        ? liquid.valueUsd / liquid.amount
-        : leg.assetId === args.inputAssetId && args.inputAmount > 0
-          ? args.amountUsd / args.inputAmount
-          : leg.assetId === args.outputAssetId && args.outputAmount > 0
-            ? args.amountUsd / args.outputAmount
-            : 1
-    const valueUsd = nextAmount * priceUsd
+    const swapPriceUsd = leg.delta !== 0 ? args.amountUsd / Math.abs(leg.delta) : undefined
     await upsertLiquidWalletBalance(ctx, {
       wallet,
       assetId: leg.assetId,
       symbol: leg.symbol,
-      amount: nextAmount,
-      valueUsd,
+      amount: Math.max(0, (liquid?.amount ?? 0) + leg.delta),
+      valueUsd: liquidCostAfterMove(liquid, leg.delta, swapPriceUsd),
       updatedAt: now,
     })
   }
 }
 
-/** Debit/credit one liquid asset in the canonical wallet ledgers. */
+/**
+ * Debit/credit one liquid asset in the canonical wallet ledgers, keeping its cost basis (`liquidCostAfterMove`):
+ * tokens in are added at `entryPriceUsd`, the price the action booked them at, averaged into the row's cost per unit;
+ * tokens out leave the cost per unit as it was.
+ */
 export async function applyLiquidAssetDelta(
   ctx: MutationCtx,
   wallet: string,
@@ -97,18 +102,12 @@ export async function applyLiquidAssetDelta(
   symbol: string,
   delta: number,
   now: number,
-  priceUsdOverride?: number,
+  entryPriceUsd?: number,
 ) {
   if (!Number.isFinite(delta) || delta === 0) return
   const liquid = await readWalletLiquidBalance(ctx, wallet, assetId)
-  const priceUsd =
-    priceUsdOverride && Number.isFinite(priceUsdOverride) && priceUsdOverride > 0
-      ? priceUsdOverride
-      : liquid && liquid.amount > 0 && liquid.valueUsd > 0
-        ? liquid.valueUsd / liquid.amount
-        : 1
   const nextAmount = Math.max(0, (liquid?.amount ?? 0) + delta)
-  const valueUsd = nextAmount * priceUsd
+  const valueUsd = liquidCostAfterMove(liquid, delta, entryPriceUsd)
   await upsertLiquidWalletBalance(ctx, { wallet, assetId, symbol, amount: nextAmount, valueUsd, updatedAt: now })
 }
 
@@ -1547,8 +1546,9 @@ export const recordTransaction = mutation({
               : args.amountUsd / priceUsd
           const signed = args.kind === "deposit" || args.kind === "repay" ? -tokenAmount : tokenAmount
           // Affordability: a deposit/repay debit must be backed by an existing authenticated-wallet
-          // liquid row with enough USD value. Never fail open when the row is absent: clamping that
-          // nonexistent source to zero while crediting the product bucket mints net worth.
+          // liquid row holding the tokens it debits. Never fail open when the row is absent: clamping
+          // that nonexistent source to zero while crediting the product bucket mints net worth. Tokens,
+          // not USD: the row's `valueUsd` is what the tokens cost, not what they are worth today.
           if (
             args.product === "lend" &&
             args.kind === "deposit" &&
@@ -1559,11 +1559,21 @@ export const recordTransaction = mutation({
           if (
             signed < 0 &&
             !(args.product === "lend" && args.kind === "deposit") &&
-            (!liquid || liquid.valueUsd + 1e-6 < args.amountUsd)
+            (!liquid || liquid.amount + 1e-9 < tokenAmount)
           ) {
             throw codedError("INSUFFICIENT_BALANCE: not enough liquid balance for this action.")
           }
-          await applyLiquidAssetDelta(ctx, wallet, assetId, canonicalTokenSymbolOrUpper(assetId), signed, now, priceUsd)
+          // Tokens in (a withdraw, a borrow) cost the action's own price, averaged into the row's cost.
+          const entryPriceUsd = tokenAmount > 0 && args.amountUsd > 0 ? args.amountUsd / tokenAmount : priceUsd
+          await applyLiquidAssetDelta(
+            ctx,
+            wallet,
+            assetId,
+            canonicalTokenSymbolOrUpper(assetId),
+            signed,
+            now,
+            entryPriceUsd,
+          )
         }
         if (multiplyDebit) {
           await applyLiquidAssetDelta(

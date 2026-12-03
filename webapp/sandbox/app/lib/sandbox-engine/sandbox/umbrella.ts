@@ -4,7 +4,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server"
 import { internalMutation, internalQuery, mutation, query } from "../_generated/server"
 import type { Doc, Id } from "../_generated/dataModel"
 import { requireSandboxWallet } from "./auth"
-import { readWalletLiquidBalance, upsertLiquidWalletBalance } from "../wallet/balances"
+import { liquidCostAfterMove, readWalletLiquidBalance, upsertLiquidWalletBalance } from "../wallet/balances"
 import { priceSourceSymbol } from "../priceAliases"
 import { validatedTokenPriceUsd } from "./oraclePrice"
 
@@ -193,6 +193,30 @@ async function upsertLiquidBalance(
     symbol: market.symbol,
     amount,
     valueUsd,
+    updatedAt: now,
+  })
+}
+
+/**
+ * Moves `delta` tokens of a market's liquid balance, keeping its cost basis (`liquidCostAfterMove`): tokens in (an
+ * unstake, a reward payout) cost `priceUsd`, averaged into the row's cost per unit; tokens out (a stake) leave the
+ * cost per unit as it was. Both used to re-price the whole balance at the action's price.
+ */
+async function moveLiquidBalance(
+  ctx: MutationCtx,
+  wallet: string,
+  marketId: UmbrellaMarketId,
+  delta: number,
+  now: number,
+  priceUsd: number | null,
+) {
+  const row = await readWalletLiquidBalance(ctx, wallet, marketId)
+  await upsertLiquidWalletBalance(ctx, {
+    wallet,
+    assetId: marketId,
+    symbol: UMBRELLA_MARKETS[marketId].symbol,
+    amount: Math.max(0, (row?.amount ?? 0) + delta),
+    valueUsd: liquidCostAfterMove(row, delta, priceUsd),
     updatedAt: now,
   })
 }
@@ -679,7 +703,7 @@ export const recordAction = mutation({
 
     if (args.kind === "stake") {
       if (amount > liquid) throw codedError("INSUFFICIENT_BALANCE")
-      await upsertLiquidBalance(ctx, wallet, args.marketId, liquid - amount, now, livePriceUsd!)
+      await moveLiquidBalance(ctx, wallet, args.marketId, -amount, now, livePriceUsd)
       const nextSuppliedUsd = suppliedUsd + amountUsd
       const payload = {
         wallet,
@@ -717,7 +741,7 @@ export const recordAction = mutation({
       // "Claim N GHO"); before, the rewards were zeroed but never credited anywhere.
       const claimedTokens = tokensFromLedgerUsd(args.marketId, earnedUsd)
       const payoutPriceUsd = (await validatedTokenPriceUsd(ctx, market.symbol, now)) ?? market.priceUsd
-      await upsertLiquidBalance(ctx, wallet, args.marketId, liquid + claimedTokens, now, payoutPriceUsd)
+      await moveLiquidBalance(ctx, wallet, args.marketId, claimedTokens, now, payoutPriceUsd)
     } else if (args.kind === "startCooldown") {
       if (!position) throw codedError("INVALID_COOLDOWN_AMOUNT")
       // A wallet may hold several concurrent tranches per market, each on its own 20-day /
@@ -793,7 +817,7 @@ export const recordAction = mutation({
           })
         }
       }
-      await upsertLiquidBalance(ctx, wallet, args.marketId, liquid + amount, now, livePriceUsd!)
+      await moveLiquidBalance(ctx, wallet, args.marketId, amount, now, livePriceUsd)
       const nextSuppliedUsd = Math.max(0, suppliedUsd - amountUsd)
       await ctx.db.patch(position._id, {
         status: nextSuppliedUsd > 0 ? "open" : "closed",
