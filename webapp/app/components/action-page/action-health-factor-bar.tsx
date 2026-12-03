@@ -14,6 +14,10 @@ import {
   healthFactorStatusLabel,
 } from "@/app/lib/action-system/health-factor-ui"
 import { formatActionHealthFactor } from "@/app/lib/action-system/formatters"
+import {
+  ACTION_FIELD_SURFACE_CLASS,
+  ACTION_PRIMARY_SURFACE_CLASS,
+} from "@/app/components/action-page/action-surface-tokens"
 
 export function HealthFactorPositionBar({
   value,
@@ -138,6 +142,28 @@ export function ActionHealthFactorBar({
           </span>
         ))}
       </div>
+    </div>
+  )
+}
+
+/**
+ * The health factor block in its own card (A16): the amount card's page-colored surface, 1px border, radius and
+ * padding (not the grey fill of the Debt card), so it reads apart from the slider above it and the summary rows below.
+ */
+export const ACTION_HEALTH_FACTOR_CARD_CLASS = cn(ACTION_FIELD_SURFACE_CLASS, ACTION_PRIMARY_SURFACE_CLASS, "text-card-foreground")
+
+export function ActionHealthFactorCard({
+  value,
+  label,
+  className,
+}: {
+  value: number | null
+  label?: string
+  className?: string
+}) {
+  return (
+    <div className={cn(ACTION_HEALTH_FACTOR_CARD_CLASS, className)} data-testid="action-health-factor-card">
+      <ActionHealthFactorBar value={value} label={label} />
     </div>
   )
 }

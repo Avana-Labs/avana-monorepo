@@ -8,7 +8,7 @@ import {
   ACTION_FIELD_RADIUS_CLASS,
   ACTION_SECONDARY_SURFACE_CLASS,
 } from "@/app/components/action-page/action-surface-tokens"
-import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
+import { ActionHealthFactorCard } from "@/app/components/action-page/action-health-factor-bar"
 import { SUMMARY_MIN_COLLAPSED, summaryVisibility } from "@/app/lib/action-system/summary-visibility"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
@@ -273,13 +273,11 @@ export function ActionSummary({
   if (!hfRow && shownRows.length === 0 && !hasMore && !flatMore) return null
 
   return (
-    // The rows line up with the input card's text (its padding at each density).
-    <div className={cn("space-y-2", ACTION_INSET_CLASS, className)} data-testid="action-summary">
-      {hfRow ? (
-        <div className="pb-1 pt-1" data-testid="action-health-factor-card">
-          <ActionHealthFactorBar value={hfValue} label={hfRow.label} />
-        </div>
-      ) : null}
+    <div className="space-y-3" data-testid="action-summary">
+      {/* The health factor in its own bordered card, full width as the cards above it (A16). */}
+      {hfRow ? <ActionHealthFactorCard value={hfValue} label={hfRow.label} /> : null}
+      {/* The rows line up with the input card's text (its padding at each density). */}
+      <div className={cn("space-y-2 empty:hidden", ACTION_INSET_CLASS, className)} data-testid="action-summary-body">
       {shownRows.length > 0 ? (
         <div data-testid="action-summary-rows">
           {shownRows.map((row) => (
@@ -320,6 +318,7 @@ export function ActionSummary({
           </div>
         </div>
       ) : null}
+      </div>
     </div>
   )
 }
@@ -550,9 +549,7 @@ export function ActionMetricsBlock({ rows, more }: { rows: ActionMetricRow[]; mo
   return (
     <div className="space-y-3" data-testid="action-metrics-block">
       {hfRow ? (
-        <ActionCard className="p-4" data-testid="action-health-factor-card">
-          <ActionHealthFactorBar value={hfValue} label={hfRow.label} />
-        </ActionCard>
+        <ActionHealthFactorCard value={hfValue} label={hfRow.label} />
       ) : null}
 
       {shownRows.length > 0 || hasMore || more ? (

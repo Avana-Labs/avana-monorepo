@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it } from "vitest"
 import { ActionSummary, actionSummaryRows, claimSummaryRows } from "@/app/components/action-page/action-metrics"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
+import { ACTION_HEALTH_FACTOR_CARD_CLASS } from "@/app/components/action-page/action-health-factor-bar"
 import {
   mapLendDepositPreviewToActionUi,
   mapLendWithdrawPreviewToActionUi,
@@ -345,14 +346,19 @@ describe("summary surface", () => {
     fireEvent.click(screen.getByTestId("action-summary-more-toggle"))
     const summary = screen.getByTestId("action-summary")
     const classes = [summary, ...summary.querySelectorAll<HTMLElement>("*")]
-      // The health factor's own gauge keeps its colored track.
-      .filter((element) => !element.closest('[data-testid="action-health-factor-bar"]'))
+      // The health factor sits in its own bordered card (A16), its gauge with its colored track.
+      .filter((element) => !element.closest('[data-testid="action-health-factor-card"]'))
       .map((element) => element.getAttribute("class") ?? "")
       .join(" ")
     for (const forbidden of ["bg-field-bottom", "bg-field-top", "bg-card", "bg-muted", "divide-y", "divide-background", "rounded-radius-xl"]) {
       expect(classes).not.toContain(forbidden)
     }
-    expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
+    // A16: the health factor's card is the amount card's surface, outside the rows' inset.
+    const healthCard = screen.getByTestId("action-health-factor-card")
+    expect(healthCard.className).toBe(ACTION_HEALTH_FACTOR_CARD_CLASS)
+    expect(healthCard.className).toContain("border-border")
+    expect(healthCard.className).toContain("bg-field-top")
+    expect(healthCard.closest('[data-testid="action-summary-body"]')).toBeNull()
     const toggle = screen.getByTestId("action-summary-more-toggle")
     expect(toggle.querySelectorAll("span.h-px")).toHaveLength(2)
   })

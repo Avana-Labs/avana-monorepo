@@ -10,13 +10,12 @@ import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
 import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
 import { ActionOutcomeBanner, ActionRiskBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
 import {
-  ActionCard,
   ActionSummary,
   actionSummaryRows,
   claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
 import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
-import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
+import { ActionHealthFactorCard } from "@/app/components/action-page/action-health-factor-bar"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
@@ -510,9 +509,7 @@ export function ActionConfigureStage({
 
       {showConfigureHealthFactor ? (
         <div className={previewMotionClassName}>
-          <ActionCard className="p-4" data-testid="action-health-factor-card">
-            <ActionHealthFactorBar value={healthFactorValue} label={healthFactorRow?.label ?? "Health factor"} />
-          </ActionCard>
+          <ActionHealthFactorCard value={healthFactorValue} label={healthFactorRow?.label ?? "Health factor"} />
         </div>
       ) : null}
 
