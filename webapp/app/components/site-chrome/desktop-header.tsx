@@ -12,12 +12,8 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
 import { HEADER_DIVIDER_CLASS, HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
-import {
-  DeferredLanguageMenu,
-  DeferredNetworkPicker,
-  DeferredSettingsMenu,
-  NotificationsButton,
-} from "./deferred-panels"
+import { DeferredLanguageMenu, DeferredSettingsMenu, NotificationsButton } from "./deferred-panels"
+import { NetworkModeSwitch } from "./network-switch"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
 const NAV_LINK_CLASS =
@@ -55,8 +51,8 @@ export function ThemeToggleButton() {
 }
 
 /**
- * The desktop header (lg and up): 48px, a solid full-width bottom line. Wordmark, the network picker between two
- * full-height dividers, the product menu with a 2px brand underline on the current page, then the icon buttons and
+ * The desktop header (lg and up): 48px, a solid full-width bottom line. Wordmark, the Sandbox | chain network switch
+ * and a full-height divider, the product menu with a 2px brand underline on the current page, then the icon buttons and
  * the wallet control.
  */
 export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
@@ -77,8 +73,10 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
         <BrandIcon className="xl:hidden" />
       </Link>
 
-      <span aria-hidden className={HEADER_DIVIDER_CLASS} />
-      <DeferredNetworkPicker />
+      {/* Sandbox | chain mode. Its size is fixed (see NetworkModeSwitch), so a switch never moves what follows. */}
+      <div className="flex shrink-0 items-center pe-3" data-header-network>
+        <NetworkModeSwitch />
+      </div>
       <span aria-hidden className={HEADER_DIVIDER_CLASS} />
 
       <nav aria-label={t("Primary")} className="flex min-w-0 items-stretch ps-1 xl:ps-3">

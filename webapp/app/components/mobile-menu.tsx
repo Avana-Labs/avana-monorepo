@@ -29,7 +29,8 @@ import { useTheme } from "./theme-provider"
 import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
 import { useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
-import { networkMenuLabel, useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { NetworkModeSwitch } from "./site-chrome/network-switch"
 import { useUnreadNotifications } from "./site-chrome/unread-notifications"
 
 // The Notifications and Settings sheets share the desktop panels' content, loaded when a sheet opens.
@@ -40,7 +41,7 @@ const SettingsSections = lazy(() =>
   import("./site-chrome/settings-sections").then((mod) => ({ default: mod.SettingsSections })),
 )
 
-type MobileMenuView = "root" | "language" | "currency" | "network" | "notifications" | "settings"
+type MobileMenuView = "root" | "language" | "currency" | "notifications" | "settings"
 
 type MobileMenuProps = {
   initialOpen?: boolean
@@ -177,9 +178,9 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]
-  const network = useNetworkMenu()
+  // With the network-mode rollout off there is nothing to switch, so the Network row is left out.
+  const networkMode = useNetworkMode()
   const unreadNotifications = useUnreadNotifications()
-  const currentNetwork = networkMenuLabel(network.options, network.current)
   const lightModeEnabled = mounted ? resolvedTheme === "light" : false
   const isVisible = open && isShown
   const isSelectorSheetOpen = view !== "root"
@@ -324,18 +325,18 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               </span>
             </button>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 1)}>
-            <button type="button" onClick={() => setView("network")} className={rootSettingsClass}>
-              <span className={rootSettingsLabelClass}>
-                <Globe2 className={rootSettingsIconClass} />
-                <span>{t("Network")}</span>
-              </span>
-              <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
-                <span>{currentNetwork}</span>
-                <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
-              </span>
-            </button>
-          </li>
+          {networkMode ? (
+            <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 1)}>
+              {/* The header's two tabs instead of a list: Sandbox | chain mode, with the same in-place switch. */}
+              <div className={rootSettingsClass} data-network-row="">
+                <span className={rootSettingsLabelClass}>
+                  <Globe2 className={rootSettingsIconClass} />
+                  <span>{t("Network")}</span>
+                </span>
+                <NetworkModeSwitch variant="menu" />
+              </div>
+            </li>
+          ) : null}
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 2)}>
             <button type="button" onClick={() => setView("settings")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
@@ -508,55 +509,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     )
   }
 
-  function renderNetworkList() {
-    return renderSelectorSheet(
-      "Network",
-      "root",
-      <ul className="space-y-1">
-        <li>
-          <button
-            type="button"
-            className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start"
-            onClick={closeSelectorSheet}
-          >
-            <span className="text-[1.15rem] font-medium leading-tight text-foreground">{currentNetwork}</span>
-            <Check className="h-6 w-6 text-brand" />
-          </button>
-        </li>
-        {network.options
-          .filter((option) => option.code !== network.current)
-          .map((option) =>
-            option.unavailable ? (
-              <li key={option.code}>
-                <div className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start opacity-70">
-                  <span className="text-[1.15rem] font-medium leading-tight text-foreground">{option.label}</span>
-                  <span className="text-[0.82rem] text-muted-foreground">{t("Unavailable")}</span>
-                </div>
-              </li>
-            ) : (
-              <li key={option.code}>
-                <button
-                  type="button"
-                  disabled={network.switching}
-                  className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start disabled:opacity-60"
-                  onClick={() => {
-                    network.select(option.code)
-                    closeSelectorSheet()
-                  }}
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-[1.15rem] font-medium leading-tight text-foreground">{option.label}</span>
-                    {option.hint ? (
-                      <span className="text-[0.82rem] text-muted-foreground">{t(option.hint)}</span>
-                    ) : null}
-                  </span>
-                </button>
-              </li>
-            ),
-          )}
-      </ul>,
-    )
-  }
 
   return (
     <>
@@ -600,7 +552,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
           {view === "language" ? renderLanguageList() : null}
           {view === "currency" ? renderCurrencyList() : null}
-          {view === "network" ? renderNetworkList() : null}
           {view === "notifications"
             ? renderSelectorSheet(
                 "Notifications",

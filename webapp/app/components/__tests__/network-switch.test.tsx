@@ -1,0 +1,135 @@
+import type { AnchorHTMLAttributes, ReactNode } from "react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+const switchTo = vi.hoisted(() => vi.fn())
+vi.mock("@/app/lib/network-mode/use-switch-network-mode", () => ({ useSwitchNetworkMode: () => ({ switchTo, retry: vi.fn() }) }))
+vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ isSignedIn: false }), useHydrated: () => true }))
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}))
+vi.mock("next/link", () => ({
+  default: ({ prefetch: _prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: unknown }) => (
+    <a {...props} />
+  ),
+}))
+vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
+vi.mock("@/app/components/lazy-search-command", () => ({ LazySearchCommand: () => null, LazySearchCommandIconOnly: () => null }))
+vi.mock("@/app/components/wallet-control", () => ({ WalletControl: () => null }))
+vi.mock("@/app/components/site-chrome/deferred-panels", () => ({
+  DeferredLanguageMenu: () => null,
+  DeferredSettingsMenu: () => null,
+  NotificationsButton: () => null,
+}))
+vi.mock("@/app/components/theme-provider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }))
+vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/components/display-preferences")>()),
+  useLocaleDisplayPreferences: () => ({ language: "EN", currency: "USD", setLanguage: vi.fn(), setCurrency: vi.fn() }),
+}))
+
+import { MobileMenu } from "@/app/components/mobile-menu"
+import { DesktopHeader } from "@/app/components/site-chrome/desktop-header"
+import { NetworkModeSwitch, networkSwitchTabs, SWITCH_CHAIN_MODE } from "@/app/components/site-chrome/network-switch"
+import { NetworkModeProvider } from "@/app/lib/network-mode/client"
+import { availableNetworkModes, type NetworkModeId } from "@/app/lib/network-mode/modes"
+
+const inMode = (mode: NetworkModeId, children: ReactNode) => <NetworkModeProvider mode={mode}>{children}</NetworkModeProvider>
+
+afterEach(() => {
+  cleanup()
+  switchTo.mockReset()
+  vi.unstubAllEnvs()
+})
+
+describe("network switch tabs", () => {
+  it("are Sandbox and the chain mode the one constant names, taken from the build's network-mode list", () => {
+    expect(SWITCH_CHAIN_MODE).toBe("anvil")
+    expect(availableNetworkModes().map((mode) => mode.id)).toContain(SWITCH_CHAIN_MODE)
+    expect(networkSwitchTabs().map((tab) => tab.label)).toEqual(["Sandbox", "Anvil"])
+    expect(networkSwitchTabs().map((tab) => tab.icon)).toEqual(["/avana-icon-32.png", "/asset-icons/eth.png"])
+  })
+
+  it("fall back to Sepolia in a hosted build, which lists no Anvil", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
+    expect(networkSwitchTabs().map((tab) => [tab.id, tab.label])).toEqual([
+      ["sandbox", "Sandbox"],
+      ["ethereum-sepolia", "Sepolia"],
+    ])
+  })
+
+  it("name the chain mode on screen when it isn't the constant's, so the active network is always a tab", () => {
+    expect(networkSwitchTabs("ethereum-sepolia").map((tab) => tab.label)).toEqual(["Sandbox", "Sepolia"])
+  })
+})
+
+describe("network switch", () => {
+  it("marks the current mode and switches in place to the other tab", () => {
+    render(inMode("sandbox", <NetworkModeSwitch />))
+    expect(screen.getByRole("radiogroup", { name: "Network" })).toBeInTheDocument()
+    const sandbox = screen.getByRole("radio", { name: "Sandbox" })
+    const anvil = screen.getByRole("radio", { name: "Anvil" })
+    expect(sandbox).toHaveAttribute("aria-checked", "true")
+    expect(anvil).toHaveAttribute("aria-checked", "false")
+    fireEvent.click(sandbox)
+    expect(switchTo).not.toHaveBeenCalled()
+    fireEvent.click(anvil)
+    expect(switchTo).toHaveBeenCalledWith("anvil")
+  })
+
+  it("fills the active tab with the theme's inverse, never cyan, and sizes every tab the same", () => {
+    render(inMode("anvil", <NetworkModeSwitch />))
+    const [sandbox, anvil] = screen.getAllByRole("radio")
+    expect(sandbox!.className).toBe(anvil!.className)
+    expect(anvil!.className.split(" ")).toEqual(
+      expect.arrayContaining(["aria-checked:bg-foreground", "aria-checked:text-background", "w-[30px]", "xl:w-[82px]"]),
+    )
+    expect(anvil!.className).not.toMatch(/(^| )(\S+:)?(bg|text)-brand( |$)/)
+  })
+
+  it("renders nothing with the network-mode rollout off", () => {
+    const { container } = render(<NetworkModeSwitch />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe("desktop header across a switch", () => {
+  /** Everything before the nav, with the one attribute a switch may change taken out. */
+  function beforeNav(container: HTMLElement): string {
+    const nav = container.querySelector('nav[aria-label="Primary"]')!
+    const before: string[] = []
+    for (const node of [...nav.parentElement!.children]) {
+      if (node === nav) break
+      const copy = node.cloneNode(true) as Element
+      for (const marked of copy.querySelectorAll("[aria-checked]")) marked.removeAttribute("aria-checked")
+      before.push(copy.outerHTML)
+    }
+    return before.join("")
+  }
+
+  it("keeps the logo, the switch and the divider identical, so the nav's left edge can't move", () => {
+    const sandbox = render(inMode("sandbox", <DesktopHeader isSignedIn={false} />))
+    const sandboxMarkup = beforeNav(sandbox.container)
+    cleanup()
+    const anvil = render(inMode("anvil", <DesktopHeader isSignedIn={false} />))
+    expect(beforeNav(anvil.container)).toBe(sandboxMarkup)
+    const group = screen.getByRole("radiogroup", { name: "Network" })
+    expect(group.className.split(" ")).toEqual(expect.arrayContaining(["h-8", "shrink-0"]))
+    for (const tab of screen.getAllByRole("radio")) {
+      expect(tab.className.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "w-[30px]", "xl:w-[82px]"]))
+    }
+    expect(screen.queryByRole("button", { name: "Network" })).toBeNull()
+  })
+})
+
+describe("phone menu", () => {
+  it("shows the same two tabs in the Network row, with no list of networks", () => {
+    const { container } = render(inMode("sandbox", <MobileMenu initialOpen />))
+    const row = container.querySelector("[data-network-row]")!
+    const tabs = [...row.querySelectorAll('[role="radio"]')]
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Sandbox", "Anvil"])
+    expect(tabs.every((tab) => tab.className.split(" ").includes("w-[82px]"))).toBe(true)
+    expect(container.textContent).not.toContain("Ethereum Sepolia")
+  })
+})
