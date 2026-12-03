@@ -73,7 +73,7 @@ function HotMarketsFrame({
           <h2 id="hot-markets-title" className="text-[15px] font-medium text-foreground">
             {t("Hot markets")}
           </h2>
-          <span className="truncate text-[12px] text-muted-foreground">
+          <span className="whitespace-nowrap text-[12px] text-muted-foreground">
             {t("Top {count} by APY").replace("{count}", String(loading ? limit : markets.length || limit))}
           </span>
         </div>
@@ -101,14 +101,13 @@ function HotMarketsFrame({
   )
 }
 
-/** One row's placeholder while the markets load: the icon, name over subtitle, the trend, the APY. */
+/** One row's placeholder while the markets load: the icon, the name, the trend, the APY. */
 function HotMarketRowSkeleton() {
   return (
     <div className={ROW_CLASS}>
       <Skeleton className="size-8 shrink-0 rounded-full" />
-      <div className="min-w-0 flex-1 space-y-2">
-        <Skeleton className="h-3.5 w-24 rounded-xs" />
-        <Skeleton className="h-3 w-16 rounded-xs" />
+      <div className="min-w-0 flex-1">
+        <Skeleton className="h-3.5 w-20 rounded-xs" />
       </div>
       <Skeleton className="h-[22px] w-14 rounded-xs" />
       <Skeleton className="h-3.5 w-11 rounded-xs" />
@@ -129,16 +128,18 @@ function MarketIcon({ symbols }: { symbols: readonly string[] }) {
   )
 }
 
-/** One market: its icon, name over one short line, its trend, then its APY. The trend's tone says up or down. */
+/**
+ * One market on one line: its icon, its name (the pair or token alone), its trend, then its APY. The trend's tone
+ * says up or down. The name is short by design (`HotMarket.name`), so it fits the rail and a phone with no ellipsis.
+ */
 function HotMarketRow({ market }: { market: HotMarket }) {
   const up = (market.changePct ?? 0) >= 0
   const path = sparklinePath(market.series, SPARK_WIDTH, SPARK_HEIGHT)
   return (
     <Link href={market.href} className={cn(ROW_CLASS, "transition-colors hover:bg-muted/40")}>
       <MarketIcon symbols={market.iconSymbols ?? []} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[14px] text-foreground">{market.name}</div>
-        <div className="truncate text-[12px] text-muted-foreground">{market.subtitle}</div>
+      <div className="min-w-0 flex-1 whitespace-nowrap text-[14px] text-foreground" data-hot-market-name="">
+        {market.name}
       </div>
       <svg
         aria-hidden
@@ -149,7 +150,9 @@ function HotMarketRow({ market }: { market: HotMarket }) {
       >
         {path ? <path d={path} fill="none" stroke={up ? TONE_UP : TONE_DOWN} strokeWidth="1.25" /> : null}
       </svg>
-      <div className="w-[52px] shrink-0 text-right font-data text-[14px] text-foreground">{formatApy(market.apyPct)}</div>
+      <div className="w-[52px] shrink-0 whitespace-nowrap text-right font-data text-[14px] text-foreground">
+        {formatApy(market.apyPct)}
+      </div>
     </Link>
   )
 }

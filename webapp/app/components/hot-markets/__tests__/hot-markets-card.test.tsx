@@ -27,8 +27,7 @@ import { HotMarketsCard } from "../hot-markets-card"
 const market = (id: string, apyPct: number): HotMarket => ({
   id,
   product: "lend",
-  name: `${id} Lend`,
-  subtitle: "Ethereum Hub",
+  name: id.toUpperCase(),
   apyPct,
   tvlUsd: 1_000_000,
   active: true,
@@ -75,6 +74,26 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(within(row).queryByAltText("USDC") ?? within(row).queryByText("U")).not.toBeNull()
     expect(row.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/)
     expect(within(row).queryByText("+0.11")).toBeNull()
+  })
+
+  // P17 (Chrome check of 6d966d9): rows read "WBTC/USDT · US…" and "WETH / USDT … Uniswap v3 Blue-…".
+  it("keeps each row to one line, the name alone, with nothing cut by an ellipsis", () => {
+    state.result = {
+      markets: [
+        { ...market("pool", 14.2), product: "borrow", name: "WETH/USDT", iconSymbols: ["WETH", "USDT"] },
+        market("usdc", 5.22),
+      ],
+      loading: false,
+    }
+    render(<HotMarketsCard />)
+    const card = screen.getByTestId("hot-markets")
+    const rows = within(card).getAllByRole("link")
+    expect(rows.map((row) => row.querySelector("[data-hot-market-name]")?.textContent)).toEqual(["WETH/USDT", "USDC"])
+    for (const row of rows) {
+      // Icon, name, trend and APY, side by side: no second line of text under the name.
+      expect(row.textContent).toBe(`${row.querySelector("[data-hot-market-name]")!.textContent}${row.lastElementChild!.textContent}`)
+    }
+    expect(card.querySelectorAll(".truncate, .text-ellipsis, .line-clamp-1")).toHaveLength(0)
   })
 
   it("shows its empty state, not a broken page, when a read fails", () => {
