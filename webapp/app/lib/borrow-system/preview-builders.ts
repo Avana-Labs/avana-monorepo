@@ -1,10 +1,13 @@
 import {
+  calculateMarketCreditMetrics,
+  calculateSpokeCreditMetrics,
   currentCollateralValueUsd6,
   currentDebtValueUsd6,
   formatFixed,
   type BorrowSystemState,
 } from "@/app/lib/borrow-system/model"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
+import { debtBorrowAprPct } from "@/app/lib/borrow-system/selectors"
 
 // Local models of the Borrow flows, for the figures a page shows beside its preview (a repay's
 // remaining debt, a withdrawal's safe share). The action previews themselves, with the after-action
@@ -43,13 +46,28 @@ export function buildRepayPreviewModel(
     ? (state.accounts[walletId]?.debtPositions.find((position) => position.id === debtPositionId) ?? null)
     : null
   const currentDebtUsd = debtPosition ? fixedToNumber(currentDebtValueUsd6(debtPosition), 6) : 0
+  // The debt's APR from the one source the debt row and the Borrow list use (debtBorrowAprPct); it read $0.00 for a
+  // 500 GHO repay at 5.31% on anvil (AN-6).
+  const asset = debtPosition ? state.assets[debtPosition.assetId] : undefined
+  const marketId = debtPosition?.marketId
+  const aprPct =
+    debtPosition && asset
+      ? debtBorrowAprPct(asset.borrowConfig.baseBorrowAprWad, marketId ? state.markets[marketId] : undefined, () =>
+          (marketId && state.markets[marketId]
+            ? calculateMarketCreditMetrics(state, walletId, marketId)
+            : calculateSpokeCreditMetrics(state, walletId, debtPosition.spokeId)
+          ).riskPremiumWad,
+        )
+      : 0
+  const repaidUsd = Math.min(Math.max(0, amountUsd), currentDebtUsd)
+  const yearlyInterestSavedUsd = Number.isFinite(aprPct) && aprPct > 0 ? (repaidUsd * aprPct) / 100 : 0
   return {
     isEmpty: amountUsd <= 0,
     isValid: false,
     exceedsDebt: amountUsd > currentDebtUsd,
     remainingDebtUsd: currentDebtUsd,
     healthFactorAfter: null as number | null,
-    yearlyInterestSavedUsd: 0,
+    yearlyInterestSavedUsd,
     warningMessage: debtPosition ? (amountUsd > 0 ? TRANSACTIONS_UNAVAILABLE : null) : "No debt selected",
   }
 }
