@@ -91,7 +91,9 @@ export function ActionPageShell({
       ) : null}
 
       {showChrome && !hideClose && !showFlowHeader ? (
-        <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6">
+        // Close is a phone control, as in the step bar (C17, Josue 3 Dec 2026): from md up a full-page action and /swap
+        // show no ×, and the site header leads away.
+        <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6 md:hidden" data-testid="action-page-close-row">
           <button
             type="button"
             aria-label={t("Close")}
