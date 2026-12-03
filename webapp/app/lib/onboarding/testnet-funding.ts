@@ -1,16 +1,15 @@
 import { useSyncExternalStore } from "react"
 import { refreshBorrowAccountsAfterFunding } from "@/app/lib/borrow-system/chain-refs"
-import { enabledChainKeys } from "@/app/lib/chains"
 
 /**
  * Test funds for a wallet entering the testnet ("Enter the testnet", one click). The grant runs in the background
  * while the app opens, so its state lives here, outside the onboarding page that starts it; the site chrome shows it
  * (`TestnetFundingToast`).
  *
- * One call asks the faucet for every network it serves: `POST /api/faucet/grant` with no chain, which the webapp
- * forwards to the faucet's `POST /v1/grant` for the session's wallet. The faucet grants each network once and is safe
- * to repeat: 201 when the call granted a network, 200 when all were granted already, 500 when one failed (the next
- * call retries only that one), 404 from the webapp when this deployment has no faucet.
+ * One call per network the testnet runs on (`TESTNET_GRANT_CHAINS`): `POST /api/faucet/grant { chain }`, which the
+ * webapp forwards to the faucet's `POST /v1/grant` for the session's wallet. The faucet grants each network once and is
+ * safe to repeat: 201 when the call granted it, 200 when it was granted already, 500 when it failed (the next call
+ * retries it), 404 from the webapp when this deployment has no faucet.
  *
  * A grant that is running or failed is remembered in this browser (localStorage), so a reload resumes it or offers
  * Retry again.
@@ -25,6 +24,11 @@ export type TestnetFunding =
 
 export const TESTNET_FUNDING_STORAGE_KEY = "avana.testnet-funding"
 export const TESTNET_GRANT_URL = "/api/faucet/grant"
+/**
+ * The faucet networks onboarding asks for: the testnet is Sandbox and Ethereum Sepolia (Josue, 2 Dec 2026). The faucet
+ * may still serve Base Sepolia, whose grant the app no longer requests.
+ */
+export const TESTNET_GRANT_CHAINS: readonly string[] = ["ethereum"]
 
 const IDLE: TestnetFunding = { status: "idle" }
 
@@ -103,7 +107,7 @@ async function grantOutcome(response: Response, wallet: string, chains: readonly
 export function fundTestnetWallet(
   wallet: string,
   request: typeof fetch = fetch,
-  chains: readonly string[] = enabledChainKeys(),
+  chains: readonly string[] = TESTNET_GRANT_CHAINS,
 ): Promise<TestnetFunding> {
   const key = wallet.toLowerCase()
   if (inFlight && inFlight.wallet === key) return inFlight.done
@@ -112,12 +116,21 @@ export function fundTestnetWallet(
   entry.done = (async () => {
     let next: TestnetFunding
     try {
-      const response = await request(TESTNET_GRANT_URL, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}",
-      })
-      next = await grantOutcome(response, key, chains)
+      const outcomes = await Promise.all(
+        chains.map(async (chain) => {
+          const response = await request(TESTNET_GRANT_URL, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ chain }),
+          })
+          return grantOutcome(response, key, chains)
+        }),
+      )
+      // Funded only when every network the app runs on is; no faucet at all reads unavailable.
+      next =
+        outcomes.find((outcome) => outcome.status === "failed") ??
+        outcomes.find((outcome) => outcome.status === "unavailable") ??
+        { status: "funded", wallet: key }
     } catch {
       next = { status: "failed", wallet: key }
     }

@@ -35,14 +35,19 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe("testnet funding (Enter the testnet)", () => {
-  it("asks the webapp's faucet route once, with no chain, and lands funded on 201", async () => {
+  it("asks the webapp's faucet route once, for Ethereum Sepolia only, and lands funded on 201", async () => {
     const request = faucet(201)
     const done = fundTestnetWallet(WALLET, request)
     expect(testnetFundingState()).toEqual({ status: "funding", wallet: KEY })
     expect(saved()).toEqual({ wallet: KEY, status: "funding" })
     expect(await done).toEqual({ status: "funded", wallet: KEY })
     expect(request).toHaveBeenCalledTimes(1)
-    expect(request).toHaveBeenCalledWith("/api/faucet/grant", expect.objectContaining({ method: "POST", body: "{}" }))
+    // Only the testnet's network: Base Sepolia's grant is no longer requested (Josue, 2 Dec 2026).
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledWith(
+      "/api/faucet/grant",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ chain: "ethereum" }) }),
+    )
     expect(saved()).toBeNull()
   })
 
@@ -59,7 +64,7 @@ describe("testnet funding (Enter the testnet)", () => {
   })
 
   it("fails on 500 or a failed network, and Retry asks again", async () => {
-    expect(await fundTestnetWallet(WALLET, faucet(500, { wallet: KEY, grants: [], failed: ["base"] }))).toEqual({
+    expect(await fundTestnetWallet(WALLET, faucet(500, { wallet: KEY, grants: [], failed: ["ethereum"] }))).toEqual({
       status: "failed",
       wallet: KEY,
     })

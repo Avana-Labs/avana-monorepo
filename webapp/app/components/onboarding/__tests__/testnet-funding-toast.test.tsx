@@ -67,13 +67,13 @@ describe("testnet funding toast", () => {
     )
     render(<TestnetFundingToast />)
     await act(async () => {
-      await fundTestnetWallet(WALLET, vi.fn(async () => response(500, ["base"])) as unknown as typeof fetch)
+      await fundTestnetWallet(WALLET, vi.fn(async () => response(500, ["ethereum"])) as unknown as typeof fetch)
     })
     expect(screen.getByTestId("testnet-funding-toast")).toHaveTextContent("Test funds could not be sent.")
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }))
     })
-    expect(fetch).toHaveBeenCalledWith("/api/faucet/grant", expect.objectContaining({ body: "{}" }))
+    expect(fetch).toHaveBeenCalledWith("/api/faucet/grant", expect.objectContaining({ body: JSON.stringify({ chain: "ethereum" }) }))
     expect(testnetFundingState().status).toBe("funded")
   })
 

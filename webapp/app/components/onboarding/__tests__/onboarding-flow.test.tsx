@@ -128,13 +128,16 @@ describe("testnet onboarding: one page", () => {
 })
 
 describe("testnet onboarding: one click", () => {
-  it("finishes a new wallet's setup and asks the faucet for every network, with no chain named", async () => {
+  it("finishes a new wallet's setup and asks the faucet for Ethereum Sepolia only", async () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
     fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
 
     await waitFor(() => expect(claim).toHaveBeenCalledWith({ wallet: WALLET, useExistingFunds: true }))
     expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
-    expect(grant).toHaveBeenCalledWith("/api/faucet/grant", expect.objectContaining({ method: "POST", body: "{}" }))
+    expect(grant).toHaveBeenCalledWith(
+      "/api/faucet/grant",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ chain: "ethereum" }) }),
+    )
     await waitFor(() => expect(testnetFundingState()).toEqual({ status: "funded", wallet: WALLET }))
   })
 
