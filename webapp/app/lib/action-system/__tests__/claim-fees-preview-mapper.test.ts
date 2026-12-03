@@ -1,10 +1,30 @@
 import { describe, expect, it } from "vitest"
 import {
+  CLAIM_FEES_TOTAL_LABEL,
   claimFeesPlatformFeeUsd,
   mapBorrowRewardsClaimPreviewToActionUi,
 } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 import { setFrontendFeeRules } from "@/app/lib/fees/front-end-fee"
+import { translate, TRANSLATIONS } from "@/app/lib/i18n/translations"
 import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
+
+// A6 (3 Dec 2026): a fee claim reads "Collect fees" everywhere, so its summary total is "Total fees", not "Claim total".
+describe("LP fee claim total", () => {
+  it("is Total fees, translated in every locale", () => {
+    const ui = mapBorrowRewardsClaimPreviewToActionUi({
+      allowed: true,
+      claimUsd: 10,
+      marketLabel: "WETH / USDC",
+      tokenTotals: { USDC: 10 },
+    })
+    expect(ui.rateLabel).toBe("Total fees")
+    expect(CLAIM_FEES_TOTAL_LABEL).toBe("Total fees")
+    // The summary translates its labels at render, so the key-parity scan does not see this one.
+    for (const lang of Object.keys(TRANSLATIONS).filter((code) => code !== "EN")) {
+      expect(translate(lang as keyof typeof TRANSLATIONS, "Total fees"), lang).not.toBe("Total fees")
+    }
+  })
+})
 
 describe("LP fee claim preview", () => {
   it("charges each claimed token on its own, as the borrow router takes the fee in each token", () => {

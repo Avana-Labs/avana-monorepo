@@ -1,6 +1,15 @@
 import { fireEvent, render, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { AMOUNT_SIGN_BY_KIND, inferActivityTokenSymbols, RecentActivity } from "@/app/dashboard/recent-activity"
+import {
+  activityTableRow,
+  AMOUNT_SIGN_BY_KIND,
+  inferActivityTokenSymbols,
+  RecentActivity,
+} from "@/app/dashboard/recent-activity"
+import {
+  PORTFOLIO_ACTIVITY_KIND_CONFIG,
+  resolveTransactionKindLabel,
+} from "@/app/components/detail-transaction-table/kind-configs"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 
@@ -345,5 +354,27 @@ describe("RecentActivity amount sign convention (#F2)", () => {
     expect(view.getByText("$1.0M")).toBeInTheDocument()
     expect(view.getByRole("img", { name: "Into your wallet" })).toBeInTheDocument()
     expect(view.queryByText(/AVA/)).not.toBeInTheDocument()
+  })
+})
+
+// A6 (3 Dec 2026): every fee claim reads "Collect fees". The feed records Borrow's fee claim, the reward claims and the
+// onboarding grant all as "claim", and only the fee claim is renamed (decision 10 keeps Umbrella's "Claim").
+describe("Activity labels of a claim", () => {
+  const label = (kind: string) => resolveTransactionKindLabel(PORTFOLIO_ACTIVITY_KIND_CONFIG, kind)
+
+  it("names a Borrow or pool fee claim, and an in-flight one, Collect fees", () => {
+    for (const product of ["borrow", "pool"] as const) {
+      const row = makeRow({ id: `fees-${product}`, txHash: "0x01", product, kind: "claim" })
+      expect(label(activityTableRow({ type: "activity", row }, "now").kind)).toBe("Collect fees")
+    }
+    const intent = { id: "intent", chainId: 1, txHash: "0x02", kind: "claim", label: "Collect fees", status: "pending", at: "" }
+    expect(label(activityTableRow({ type: "intent", row: intent } as never, "now").kind)).toBe("Collect fees")
+  })
+
+  it("keeps Claim for a rewards claim and the onboarding grant", () => {
+    for (const product of ["rewards", "onboarding"] as const) {
+      const row = makeRow({ id: `claim-${product}`, txHash: "0x03", product: product as never, kind: "claim" })
+      expect(label(activityTableRow({ type: "activity", row }, "now").kind)).toBe("Claim")
+    }
   })
 })

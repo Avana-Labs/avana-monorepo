@@ -188,7 +188,8 @@ describe("Borrow summaries", () => {
     })
   })
 
-  it("Collect fees: the claim total, each token and the fees; the market under Show more", () => {
+  // A6: a fee claim's total reads "Total fees"; Umbrella keeps "Claim total" (decision 10).
+  it("Collect fees: Total fees, each token and the fees; the market under Show more", () => {
     const preview = mapBorrowRewardsClaimPreviewToActionUi({
       allowed: true,
       claimUsd: 111.1,
@@ -196,7 +197,7 @@ describe("Borrow summaries", () => {
       tokenTotals: { USDC: 68.99, WETH: 42.11 },
     })
     expectSummary(claimSummaryRows(withNetwork(preview)), {
-      always: ["Claim total", "USDC", "WETH", "Avana Platform Fee", "Network cost"],
+      always: ["Total fees", "USDC", "WETH", "Avana Platform Fee", "Network cost"],
       more: ["Market"],
     })
   })

@@ -2428,6 +2428,7 @@ const dict: TranslationDictionary = {
   "No matching markets": "一致するマーケットなし",
   "Open one first": "先に開始してください",
   "Nothing to deposit": "預け入れるものなし",
+  "Total fees": "手数料合計",
 }
 
 export default dict

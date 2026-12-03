@@ -2401,6 +2401,7 @@ const dict: TranslationDictionary = {
   "No matching markets": "Eşleşen piyasa yok",
   "Open one first": "Önce bir tane açın",
   "Nothing to deposit": "Yatırılacak varlık yok",
+  "Total fees": "Toplam ücret",
 }
 
 export default dict

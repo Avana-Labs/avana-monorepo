@@ -2403,6 +2403,7 @@ const dict: TranslationDictionary = {
   "No matching markets": "Tak ada pasar yang cocok",
   "Open one first": "Buka satu dulu",
   "Nothing to deposit": "Tak ada yang disetor",
+  "Total fees": "Total biaya",
 }
 
 export default dict

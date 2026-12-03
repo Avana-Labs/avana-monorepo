@@ -2413,6 +2413,7 @@ const dict: TranslationDictionary = {
   "No matching markets": "无匹配市场",
   "Open one first": "请先开启一个",
   "Nothing to deposit": "无可存入",
+  "Total fees": "手续费总额",
 }
 
 export default dict

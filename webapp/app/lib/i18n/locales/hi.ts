@@ -2393,6 +2393,7 @@ const dict: TranslationDictionary = {
   "No matching markets": "कोई मेल खाता मार्केट नहीं",
   "Open one first": "पहले एक खोलें",
   "Nothing to deposit": "जमा करने को कुछ नहीं",
+  "Total fees": "कुल शुल्क",
 }
 
 export default dict

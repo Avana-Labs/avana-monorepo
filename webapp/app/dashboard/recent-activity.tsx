@@ -25,6 +25,7 @@ import { formatPointsValue } from "@/app/lib/format"
 import { TablePager, useTablePagination } from "@/app/components/table-pager"
 import { DetailTransactionRows } from "@/app/components/detail-transaction-table/DetailTransactionTable"
 import {
+  activityKindLabelKey,
   PORTFOLIO_ACTIVITY_KIND_CONFIG,
   type DetailTransactionColumnId,
 } from "@/app/components/detail-transaction-table/kind-configs"
@@ -34,8 +35,13 @@ const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
 const ACTIVITY_MAX = 200
 
-/** The feed's kind names, the ones its table rows use too. */
-const KIND_LABEL = PORTFOLIO_ACTIVITY_KIND_CONFIG.labels as Record<PortfolioActivityRow["kind"], string>
+/**
+ * The feed's kind names, the ones its table rows use too. A Borrow fee claim reads "Collect fees", not the "Claim" it
+ * shares with Umbrella's reward claim (`activityKindLabelKey`).
+ */
+function kindLabel(row: Pick<PortfolioActivityRow, "kind" | "product">): string {
+  return PORTFOLIO_ACTIVITY_KIND_CONFIG.labels[activityKindLabelKey(row.kind, row.product)] ?? row.kind
+}
 
 /** The detail tables' columns Portfolio's Activity rail has room for: no "#" and no wallet (it is the user's own). */
 const RAIL_TABLE_COLUMNS: readonly DetailTransactionColumnId[] = ["time", "type", "for", "usd"]
@@ -217,7 +223,9 @@ const shortHash = (hash: string) => `${hash.slice(0, 6)}...${hash.slice(-4)}`
 export function activityTableRow(item: FeedItem, timeLabel: string): DetailTransactionRow {
   if (item.type === "intent") {
     const intent = item.row
-    return { id: intent.id, at: intent.at, timeLabel, kind: intent.kind, amountLabel: "—", txHashShort: "" }
+    // The table labels a row by its kind: a fee claim's key reads "Collect fees" (`activityKindLabelKey`).
+    const kind = activityKindLabelKey(intent.kind, undefined)
+    return { id: intent.id, at: intent.at, timeLabel, kind, amountLabel: "—", txHashShort: "" }
   }
   const row = item.row
   const pair = inferActivityTokenSymbols(row)
@@ -230,7 +238,7 @@ export function activityTableRow(item: FeedItem, timeLabel: string): DetailTrans
     id: row.id,
     at: row.at,
     timeLabel,
-    kind: row.kind,
+    kind: activityKindLabelKey(row.kind, row.product),
     amountLabel: !rewards && usd !== undefined ? formatCompactUsd(usd) : (row.tokenAmountLabel ?? "—"),
     ...(!rewards && usd !== undefined ? { amountUsd: usd } : {}),
     tokenSymbol: pair ? pair[0] : inferActivityTokenSymbol(row),
@@ -550,9 +558,9 @@ export function RecentActivity({
                       <span className="truncate">
                         {[
                           pending ? t("Pending") : null,
-                          t(KIND_LABEL[row.kind]),
+                          t(kindLabel(row)),
                           // A sub-label repeating the kind read "Claim · Claim".
-                          row.secondaryLabel && row.secondaryLabel.toLowerCase() !== KIND_LABEL[row.kind].toLowerCase()
+                          row.secondaryLabel && row.secondaryLabel.toLowerCase() !== kindLabel(row).toLowerCase()
                             ? row.secondaryLabel
                             : null,
                           formatRelativeTime(row.at, indexedIds.has(row.id) ? chainNowMs : Date.now()),

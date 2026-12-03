@@ -2364,6 +2364,7 @@ const dict: TranslationDictionary = {
   "No matching markets": "일치하는 마켓 없음",
   "Open one first": "먼저 하나 여세요",
   "Nothing to deposit": "예치할 항목 없음",
+  "Total fees": "총 수수료",
 }
 
 export default dict

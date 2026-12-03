@@ -2457,6 +2457,7 @@ const dict: TranslationDictionary = {
   "No matching markets": "Nenhum mercado correspondente",
   "Open one first": "Abra um primeiro",
   "Nothing to deposit": "Nada para depositar",
+  "Total fees": "Total de taxas",
 }
 
 export default dict
