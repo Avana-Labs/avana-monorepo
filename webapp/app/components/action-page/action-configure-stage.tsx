@@ -163,23 +163,6 @@ export type ActionNextStep = {
 
 export { ActionStatusLine }
 
-/** The empty state's next-step link, styled as a secondary button. */
-export function ActionEmptyLinkButton({ link, className }: { link: ActionEmptyLink; className?: string }) {
-  const classes = cn(
-    "block w-full rounded-radius-xl border border-border/70 px-4 py-3 text-center text-[15px] font-semibold text-foreground transition-colors hover:bg-hover",
-    className,
-  )
-  return link.external ? (
-    <a href={link.href} target="_blank" rel="noopener noreferrer" className={classes} data-testid="action-empty-link">
-      {link.label} ↗
-    </a>
-  ) : (
-    <Link href={link.href} className={classes} data-testid="action-empty-link">
-      {link.label}
-    </Link>
-  )
-}
-
 export function ActionConfigureAmountSection({
   verb,
   amount,
