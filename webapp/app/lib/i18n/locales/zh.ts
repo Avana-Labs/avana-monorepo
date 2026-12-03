@@ -2340,6 +2340,11 @@ const dict: TranslationDictionary = {
   "You have no loop here.": "您在这里没有循环仓位。",
   "Your wallet is on {chain}.": "您的钱包在 {chain} 上。",
   "Can't load market data right now.": "暂时无法加载市场数据。",
+  "Swaps are not available here right now.": "此处暂时无法兑换。",
+  "Couldn't get a quote: {reason}.": "无法获取报价：{reason}。",
+  "this pair can't be swapped here": "此交易对无法在此兑换",
+  "the quote expired": "报价已过期",
+  "the quote service did not answer": "报价服务未响应",
 }
 
 export default dict

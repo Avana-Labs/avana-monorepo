@@ -2354,6 +2354,11 @@ const dict: TranslationDictionary = {
   "You have no loop here.": "ここにループはありません。",
   "Your wallet is on {chain}.": "ウォレットは{chain}に接続されています。",
   "Can't load market data right now.": "現在、マーケットデータを読み込めません。",
+  "Swaps are not available here right now.": "現在ここではスワップを利用できません。",
+  "Couldn't get a quote: {reason}.": "見積もりを取得できませんでした: {reason}。",
+  "this pair can't be swapped here": "このペアはここではスワップできません",
+  "the quote expired": "見積もりの有効期限が切れました",
+  "the quote service did not answer": "見積もりサービスが応答しませんでした",
 }
 
 export default dict

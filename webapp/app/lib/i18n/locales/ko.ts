@@ -2290,6 +2290,11 @@ const dict: TranslationDictionary = {
   "You have no loop here.": "여기에 루프가 없습니다.",
   "Your wallet is on {chain}.": "지갑이 {chain}에 있습니다.",
   "Can't load market data right now.": "지금은 시장 데이터를 불러올 수 없습니다.",
+  "Swaps are not available here right now.": "지금은 여기서 스왑을 사용할 수 없습니다.",
+  "Couldn't get a quote: {reason}.": "견적을 받지 못했습니다: {reason}.",
+  "this pair can't be swapped here": "이 쌍은 여기서 스왑할 수 없습니다",
+  "the quote expired": "견적이 만료되었습니다",
+  "the quote service did not answer": "견적 서비스가 응답하지 않았습니다",
 }
 
 export default dict

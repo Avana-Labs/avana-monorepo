@@ -21,3 +21,10 @@ export function swapPrimaryLabel(state: {
   if (state.quoteState === "error") return "Try again"
   return "Review"
 }
+
+/** Why the last quote failed, as the status line's reason (a translation key): "Couldn't get a quote: {reason}." */
+export function quoteFailureReason(status: string | null): string {
+  if (status === "unsupported") return "this pair can't be swapped here"
+  if (status === "stale" || status === "expired") return "the quote expired"
+  return "the quote service did not answer"
+}

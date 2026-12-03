@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { quoteFailureReason, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
 
 const ready = {
   swapsAvailable: true,
@@ -23,5 +23,15 @@ describe("the swap card's main button", () => {
     expect(swapPrimaryLabel({ ...ready, quoteState: "loading" })).toBe("Getting quote…")
     expect(swapPrimaryLabel({ ...ready, quoteState: "error" })).toBe("Try again")
     expect(swapPrimaryLabel(ready)).toBe("Review")
+  })
+})
+
+describe("the status line's reason for a failed quote", () => {
+  it("names why the quote failed", () => {
+    expect(quoteFailureReason("unsupported")).toBe("this pair can't be swapped here")
+    expect(quoteFailureReason("expired")).toBe("the quote expired")
+    expect(quoteFailureReason("stale")).toBe("the quote expired")
+    expect(quoteFailureReason("error")).toBe("the quote service did not answer")
+    expect(quoteFailureReason(null)).toBe("the quote service did not answer")
   })
 })

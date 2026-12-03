@@ -2329,6 +2329,11 @@ const dict: TranslationDictionary = {
   "You have no loop here.": "Anda tidak punya loop di sini.",
   "Your wallet is on {chain}.": "Dompet Anda ada di {chain}.",
   "Can't load market data right now.": "Data pasar tidak dapat dimuat saat ini.",
+  "Swaps are not available here right now.": "Swap tidak tersedia di sini saat ini.",
+  "Couldn't get a quote: {reason}.": "Gagal mendapatkan kuotasi: {reason}.",
+  "this pair can't be swapped here": "pasangan ini tidak dapat ditukar di sini",
+  "the quote expired": "kuotasi telah kedaluwarsa",
+  "the quote service did not answer": "layanan kuotasi tidak merespons",
 }
 
 export default dict

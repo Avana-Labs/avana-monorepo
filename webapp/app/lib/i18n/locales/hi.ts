@@ -2319,6 +2319,11 @@ const dict: TranslationDictionary = {
   "You have no loop here.": "यहाँ आपका कोई लूप नहीं है।",
   "Your wallet is on {chain}.": "आपका वॉलेट {chain} पर है।",
   "Can't load market data right now.": "अभी बाज़ार डेटा लोड नहीं हो सकता।",
+  "Swaps are not available here right now.": "अभी यहाँ स्वैप उपलब्ध नहीं हैं।",
+  "Couldn't get a quote: {reason}.": "कोट नहीं मिल सका: {reason}।",
+  "this pair can't be swapped here": "यह जोड़ी यहाँ स्वैप नहीं की जा सकती",
+  "the quote expired": "कोट की अवधि समाप्त हो गई",
+  "the quote service did not answer": "कोट सेवा ने जवाब नहीं दिया",
 }
 
 export default dict

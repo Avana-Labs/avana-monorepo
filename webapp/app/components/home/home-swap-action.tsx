@@ -22,7 +22,8 @@ import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
-import { swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { quoteFailureReason, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -63,6 +64,8 @@ export function HomeSwapAction() {
   /** The latest quote, the key of the request it answers, and whether it is the local estimate shown first. */
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote; indicative: boolean } | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
+  // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
+  const [quoteFailure, setQuoteFailure] = useState<string | null>(null)
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [pickerSide, setPickerSide] = useState<"input" | "output" | null>(null)
   const [stage, setStage] = useState<ActionStage>("configure")
@@ -134,6 +137,7 @@ export function HomeSwapAction() {
     const key = swapQuoteKey(request)
     setQuoted(null)
     setQuoteState("loading")
+    setQuoteFailure(null)
 
     // Update the Buy card from the local shared swap engine immediately. Convex remains
     // authoritative: review stays disabled until the server quote replaces this estimate, and an
@@ -150,10 +154,13 @@ export function HomeSwapAction() {
         .then((nextQuote) => {
           if (cancelled) return
           if (nextQuote.status === "valid") setQuoted({ key, quote: nextQuote, indicative: false })
+          else setQuoteFailure(nextQuote.status)
           setQuoteState(nextQuote.status === "valid" ? "valid" : "error")
         })
         .catch(() => {
-          if (!cancelled) setQuoteState("error")
+          if (cancelled) return
+          setQuoteFailure("error")
+          setQuoteState("error")
         })
     }, 250)
 
@@ -355,6 +362,18 @@ export function HomeSwapAction() {
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
+  // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
+  const statusLine = accessLabel
+    ? null
+    : networkGuard.isWrongNetwork
+      ? networkGuard.walletChainName
+        ? t("Your wallet is on {chain}.").replace("{chain}", networkGuard.walletChainName)
+        : null
+      : swap?.swapsAvailable === false
+        ? t("Swaps are not available here right now.")
+        : quoteState === "error"
+          ? t("Couldn't get a quote: {reason}.").replace("{reason}", t(quoteFailureReason(quoteFailure)))
+          : null
   const inputAmount = Number(amount)
   const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&
     /^\d*(?:\.\d+)?$/.test(amount.trim()) && Number.isFinite(inputAmount) && inputAmount > 0 &&
@@ -441,10 +460,17 @@ export function HomeSwapAction() {
             <div>
               <HomeSwapAssetField
                 label={t("Buy")}
-                amount={outputAmount === null ? "0" : formatAmount(outputAmount)}
+                // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
+                amount={outputAmount === null ? (quoteState === "error" ? "" : "0") : formatAmount(outputAmount)}
                 assetId={outputAssetId}
                 onOpenAssetPicker={() => setPickerSide("output")}
-                fiatLabel={outputAmount === null ? exact(0) : exact(outputAmount * outputPriceUsd)}
+                fiatLabel={
+                  outputAmount === null
+                    ? quoteState === "error"
+                      ? t("Not available")
+                      : exact(0)
+                    : exact(outputAmount * outputPriceUsd)
+                }
                 readOnly
                 tone="inset"
               />
@@ -460,6 +486,7 @@ export function HomeSwapAction() {
             </div>
           ) : null}
 
+          {statusLine ? <ActionStatusLine>{statusLine}</ActionStatusLine> : null}
           {accessLabel ? (
             <Link
               href={TRANSACT_ACCESS_HREF}

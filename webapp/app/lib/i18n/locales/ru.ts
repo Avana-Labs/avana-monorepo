@@ -2334,6 +2334,11 @@ const dict: TranslationDictionary = {
   "You have no loop here.": "У вас нет лупа здесь.",
   "Your wallet is on {chain}.": "Ваш кошелёк в сети {chain}.",
   "Can't load market data right now.": "Сейчас не удаётся загрузить данные рынка.",
+  "Swaps are not available here right now.": "Обмен сейчас здесь недоступен.",
+  "Couldn't get a quote: {reason}.": "Не удалось получить котировку: {reason}.",
+  "this pair can't be swapped here": "эту пару здесь нельзя обменять",
+  "the quote expired": "срок котировки истёк",
+  "the quote service did not answer": "сервис котировок не ответил",
 }
 
 export default dict

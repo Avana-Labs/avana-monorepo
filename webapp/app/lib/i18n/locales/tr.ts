@@ -2327,6 +2327,11 @@ const dict: TranslationDictionary = {
   "You have no loop here.": "Burada döngünüz yok.",
   "Your wallet is on {chain}.": "Cüzdanınız {chain} ağında.",
   "Can't load market data right now.": "Piyasa verileri şu anda yüklenemiyor.",
+  "Swaps are not available here right now.": "Takaslar şu anda burada kullanılamıyor.",
+  "Couldn't get a quote: {reason}.": "Teklif alınamadı: {reason}.",
+  "this pair can't be swapped here": "bu çift burada takas edilemez",
+  "the quote expired": "teklifin süresi doldu",
+  "the quote service did not answer": "teklif hizmeti yanıt vermedi",
 }
 
 export default dict

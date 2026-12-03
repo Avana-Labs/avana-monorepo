@@ -33,7 +33,8 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
-import { swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { quoteFailureReason, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { formatTokenAmount } from "@/app/lib/format"
 
 const ActionReviewStage = dynamic(
@@ -119,6 +120,8 @@ export function SwapPageClient({
   /** The latest quote and the key of the request it answers (`swapQuoteKey`). */
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote } | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
+  // The failed quote's status ("unsupported", "expired", "error"), for the status line's reason.
+  const [quoteFailure, setQuoteFailure] = useState<string | null>(null)
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [stage, setStage] = useState<ActionStage>("configure")
   const [isPending, setIsPending] = useState(false)
@@ -185,16 +188,20 @@ export function SwapPageClient({
     }
     setQuoted(null)
     setQuoteState("loading")
+    setQuoteFailure(null)
 
     const timeout = window.setTimeout(() => {
       void getQuote(request)
         .then((nextQuote) => {
           if (cancelled) return
           if (nextQuote.status === "valid") setQuoted({ key: swapQuoteKey(request), quote: nextQuote })
+          else setQuoteFailure(nextQuote.status)
           setQuoteState(nextQuote.status === "valid" ? "valid" : "error")
         })
         .catch(() => {
-          if (!cancelled) setQuoteState("error")
+          if (cancelled) return
+          setQuoteFailure("error")
+          setQuoteState("error")
         })
     }, 250)
 
@@ -401,6 +408,20 @@ export function SwapPageClient({
   // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
   const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
+  // One status line right above the button, only when the button can't do the swap (empty-states spec, section 2).
+  const statusLine = accessLabel
+    ? null
+    : networkGuard.isWrongNetwork
+      ? networkGuard.walletChainName
+        ? t("Your wallet is on {chain}.").replace("{chain}", networkGuard.walletChainName)
+        : null
+      : !swap.swapsAvailable
+        ? t("Swaps are not available here right now.")
+        : amount.trim() && inputAsset && !validation.valid && validation.reason
+          ? swapValidationMessage(validation.reason, inputAsset)
+          : quoteState === "error"
+            ? t("Couldn't get a quote: {reason}.").replace("{reason}", t(quoteFailureReason(quoteFailure)))
+            : null
   const primaryLabel = swapPrimaryLabel({
     swapsAvailable: swap.swapsAvailable,
     hasInput: Boolean(inputAsset),
@@ -489,22 +510,21 @@ export function SwapPageClient({
 
             <SwapAssetField
               label={t("Buy")}
-              amount={quote ? formatAmount(quote.estimatedOutputAmount) : "0"}
+              // A failed quote reads "Not available", never "0" or "$0.00" (spec, section 5).
+              amount={quote ? formatAmount(quote.estimatedOutputAmount) : quoteState === "error" ? "" : "0"}
               readOnly
               assetId={outputAssetId}
               onOpenAssetPicker={() => setPickerSide("output")}
-              fiatLabel={quote ? exact(quote.estimatedOutputAmount * outputPriceUsd) : exact(0)}
+              fiatLabel={
+                quote
+                  ? exact(quote.estimatedOutputAmount * outputPriceUsd)
+                  : quoteState === "error"
+                    ? t("Not available")
+                    : exact(0)
+              }
               tone="inset"
             />
           </div>
-          {amount.trim() && inputAsset && !validation.valid && validation.reason ? (
-            <div
-              className="rounded-radius-xl border border-danger/30 bg-danger/10 px-4 py-3 text-[14px] text-foreground"
-              data-testid="swap-validation-message"
-            >
-              {swapValidationMessage(validation.reason, inputAsset)}
-            </div>
-          ) : null}
           {outcome ? (
             <div
               className={`rounded-radius-xl border p-4 text-[14px] ${
@@ -516,6 +536,7 @@ export function SwapPageClient({
               {outcome.message}
             </div>
           ) : null}
+          {statusLine ? <ActionStatusLine>{statusLine}</ActionStatusLine> : null}
           {/* A guest saw a disabled "Select assets" with no way forward; match the configure stage. One action
               button only: the page's close (x) leaves it (decision 11). */}
           {accessLabel ? (
