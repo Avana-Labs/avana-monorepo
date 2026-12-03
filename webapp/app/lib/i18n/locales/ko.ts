@@ -1879,6 +1879,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "기존 부채",
   "I understand the large price impact.": "큰 가격 영향을 이해합니다.",
   "Max slippage": "최대 슬리피지",
+  "Network cost": "네트워크 비용",
   "Net equity": "순자산",
   "Position APY": "포지션 APY",
   "Price difference": "가격 차이",

@@ -1923,6 +1923,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "Существующий долг",
   "I understand the large price impact.": "Я понимаю сильное влияние на цену.",
   "Max slippage": "Макс. проскальзывание",
+  "Network cost": "Комиссия сети",
   "Net equity": "Чистый капитал",
   "Position APY": "APY позиции",
   "Price difference": "Разница в цене",

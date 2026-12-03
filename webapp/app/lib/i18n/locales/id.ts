@@ -1918,6 +1918,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "Utang yang ada",
   "I understand the large price impact.": "Saya memahami dampak harga yang besar.",
   "Max slippage": "Slippage maks",
+  "Network cost": "Biaya jaringan",
   "Net equity": "Ekuitas bersih",
   "Position APY": "APY posisi",
   "Price difference": "Selisih harga",

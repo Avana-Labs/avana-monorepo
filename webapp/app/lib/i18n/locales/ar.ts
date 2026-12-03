@@ -1884,6 +1884,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "دين قائم",
   "I understand the large price impact.": "أفهم التأثير الكبير على السعر.",
   "Max slippage": "أقصى انزلاق",
+  "Network cost": "تكلفة الشبكة",
   "Net equity": "صافي حقوق الملكية",
   "Position APY": "العائد السنوي للمركز",
   "Price difference": "فرق السعر",

@@ -1923,6 +1923,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "Bestaande schuld",
   "I understand the large price impact.": "Ik begrijp de grote prijsimpact.",
   "Max slippage": "Max. slippage",
+  "Network cost": "Netwerkkosten",
   "Net equity": "Netto eigen vermogen",
   "Position APY": "Positie-APY",
   "Price difference": "Prijsverschil",

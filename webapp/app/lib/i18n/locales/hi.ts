@@ -1908,6 +1908,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "मौजूदा ऋण",
   "I understand the large price impact.": "मैं कीमत पर बड़े असर को समझता हूँ।",
   "Max slippage": "अधिकतम स्लिपेज",
+  "Network cost": "नेटवर्क लागत",
   "Net equity": "शुद्ध इक्विटी",
   "Position APY": "पोज़िशन APY",
   "Price difference": "कीमत का अंतर",

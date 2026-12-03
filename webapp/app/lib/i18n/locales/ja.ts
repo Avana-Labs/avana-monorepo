@@ -1943,6 +1943,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "既存の負債",
   "I understand the large price impact.": "価格への大きな影響を理解しました。",
   "Max slippage": "最大スリッページ",
+  "Network cost": "ネットワークコスト",
   "Net equity": "純資産",
   "Position APY": "ポジションAPY",
   "Price difference": "価格差",

@@ -1929,6 +1929,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "现有债务",
   "I understand the large price impact.": "我了解较大的价格影响。",
   "Max slippage": "最大滑点",
+  "Network cost": "网络费用",
   "Net equity": "净权益",
   "Position APY": "头寸 APY",
   "Price difference": "价格差异",

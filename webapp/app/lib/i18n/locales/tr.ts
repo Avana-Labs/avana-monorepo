@@ -1916,6 +1916,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "Mevcut borç",
   "I understand the large price impact.": "Büyük fiyat etkisini anlıyorum.",
   "Max slippage": "Maks. kayma",
+  "Network cost": "Ağ maliyeti",
   "Net equity": "Net özsermaye",
   "Position APY": "Pozisyon getirisi",
   "Price difference": "Fiyat farkı",

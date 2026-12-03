@@ -1975,6 +1975,7 @@ const dict: TranslationDictionary = {
   "Existing debt": "Bestehende Schulden",
   "I understand the large price impact.": "Ich verstehe die große Preisauswirkung.",
   "Max slippage": "Max. Slippage",
+  "Network cost": "Netzwerkkosten",
   "Net equity": "Nettoeigenkapital",
   "Position APY": "Positions-APY",
   "Price difference": "Preisabweichung",
