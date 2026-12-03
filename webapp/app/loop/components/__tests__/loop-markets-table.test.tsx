@@ -2,10 +2,11 @@ import type { AnchorHTMLAttributes } from "react"
 import { cleanup, render } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+const router = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => "/loop",
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: router.push, replace: vi.fn(), prefetch: vi.fn() }),
 }))
 vi.mock("next/link", () => ({
   default: ({
@@ -21,7 +22,8 @@ import { TokenBubble } from "@/app/borrow/components/atoms"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { TokenIcon } from "@/app/components/token-icon"
 import type { LoopMarketRow } from "@/app/lib/loop-system/types"
-import { ExploreLoopsMarketsTable } from "../explore-loops-markets-table"
+import { ExploreLoopsMarketsTable, LOOP_COLUMN_CLASS, loopMarketIdOf } from "../explore-loops-markets-table"
+import { TABLE_ACTION_BUTTON } from "@/app/lib/ui/table-row-hover"
 
 const row = (overrides: Partial<LoopMarketRow> = {}): LoopMarketRow => ({
   href: "/loop/markets/usdc-usdt",
@@ -90,9 +92,19 @@ describe("Loop markets table without a CF column", () => {
     const { container } = renderTable([row()])
     // The sort arrow is left out: it marks Net APY, the default sort.
     const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent?.replace(/[\s↑↓]+/g, ""))
-    expect(headers).toEqual(["#", "Collateral·CF", "Debt", "Leverage", "NetAPY", "BorrowAPY", "FeeAPR(24h)", "Utilization"])
-    expect(container.querySelectorAll("colgroup col")).toHaveLength(8)
-    expect(container.querySelectorAll("tbody tr:first-child td")).toHaveLength(8)
+    expect(headers).toEqual([
+      "#",
+      "Collateral·CF",
+      "Debt",
+      "Leverage",
+      "NetAPY",
+      "BorrowAPY",
+      "FeeAPR(24h)",
+      "Utilization",
+      "Quickactions",
+    ])
+    expect(container.querySelectorAll("colgroup col")).toHaveLength(9)
+    expect(container.querySelectorAll("tbody tr:first-child td")).toHaveLength(9)
   })
 
   it("shows the CF under the pair, and the loop type on row hover with the Debt cell's flip", () => {
@@ -123,5 +135,64 @@ describe("Loop markets table without a CF column", () => {
     expect(order()).toEqual(["/b", "/a", "/c"])
     fireEvent.click(screen.getByRole("button", { name: /^CF/ }))
     expect(order()).toEqual(["/c", "/a", "/b"])
+  })
+})
+
+// C28 (3 Dec 2026): the columns were uneven, with an empty band after Utilization at the right edge. The figure
+// columns now share the room evenly and each row ends on its Loop button, as Lend's Deposit and Borrow's Pledge do.
+describe("Loop markets table columns and row action", () => {
+  const renderTable = (rows: LoopMarketRow[]) => render(<ExploreLoopsMarketsTable rows={rows} pageSize={12} />)
+  /** A px width a column class sets from `lg` up (an `lg:w-[...]`), or 0 when the column shares the rest. */
+  const lgWidth = (className: string) => Number(/\blg:w-\[(\d+)px\]/.exec(className)?.[1] ?? 0)
+
+  it("lays the columns out in order, the figures sharing the room evenly and the action last", () => {
+    const { container } = renderTable([row()])
+    const cols = [...container.querySelectorAll("colgroup col")].map((col) => col.getAttribute("class") ?? "")
+    expect(cols.slice(1)).toEqual([
+      LOOP_COLUMN_CLASS.collateral,
+      LOOP_COLUMN_CLASS.debt,
+      LOOP_COLUMN_CLASS.leverage,
+      LOOP_COLUMN_CLASS.netApy,
+      LOOP_COLUMN_CLASS.borrowApy,
+      LOOP_COLUMN_CLASS.feeApr,
+      LOOP_COLUMN_CLASS.utilization,
+      LOOP_COLUMN_CLASS.action,
+    ])
+    // Leverage, Net APY, Borrow APY and Utilization keep no width of their own from sm: they share the rest.
+    for (const shared of [LOOP_COLUMN_CLASS.leverage, LOOP_COLUMN_CLASS.netApy, LOOP_COLUMN_CLASS.borrowApy, LOOP_COLUMN_CLASS.utilization]) {
+      expect(shared).not.toMatch(/\b(sm|md|lg|xl):w-\[/)
+    }
+    // In the 1120px table (xl), the 48px index and the fixed columns leave about 112px for each shared column, as
+    // wide as Fee APR's column within a few pixels: no figure column is much wider than the others.
+    const fixed = 48 + [LOOP_COLUMN_CLASS.collateral, LOOP_COLUMN_CLASS.debt, LOOP_COLUMN_CLASS.feeApr, LOOP_COLUMN_CLASS.action]
+      .map(lgWidth)
+      .reduce((sum, width) => sum + width, 0)
+    const shared = (1120 - fixed) / 4
+    expect(shared).toBeGreaterThanOrEqual(104)
+    expect(Math.abs(lgWidth(LOOP_COLUMN_CLASS.feeApr) - shared)).toBeLessThanOrEqual(16)
+    // The action column, and its header, show from lg with the figure columns; the header row ends on it.
+    expect(LOOP_COLUMN_CLASS.action).toMatch(/^hidden lg:table-column\b/)
+    const lastHeader = container.querySelector("thead tr")!.lastElementChild!
+    expect(lastHeader.getAttribute("class")).toContain("lg:table-cell")
+    expect(lastHeader.getAttribute("class")).toContain("rounded-r-lg")
+    expect(lastHeader.textContent).toBe("Quick actions")
+  })
+
+  it("ends each row on a Loop button styled as Lend's Deposit and Borrow's Pledge, opening that market's Loop", () => {
+    router.push.mockClear()
+    const { container } = renderTable([row({ href: "/loop/markets/usdc-usdt--gho" })])
+    const cell = container.querySelector("tbody tr")!.lastElementChild!
+    expect(cell.getAttribute("class")).toContain("lg:table-cell")
+    const button = cell.querySelector("button")!
+    expect(button.textContent).toBe("Loop")
+    for (const name of TABLE_ACTION_BUTTON.split(" ")) expect(button.getAttribute("class")).toContain(name)
+    expect(button.querySelector("svg")).not.toBeNull()
+    fireEvent.click(button)
+    expect(router.push).toHaveBeenCalledWith("/actions/loop/loop?market=usdc-usdt--gho")
+  })
+
+  it("reads the market's id from its page link", () => {
+    expect(loopMarketIdOf("/loop/markets/eth-usdt--usdt")).toBe("eth-usdt--usdt")
+    expect(loopMarketIdOf("/loop/markets/a%3Ab--c")).toBe("a:b--c")
   })
 })
