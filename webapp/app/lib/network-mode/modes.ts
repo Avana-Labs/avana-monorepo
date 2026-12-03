@@ -100,8 +100,8 @@ export function isSandboxMode(id: NetworkModeId): boolean {
 }
 
 /**
- * Market detail and action routes name a market of one deployment, and Sandbox receipts exist only
- * in Sandbox: a switch from one of these opens the Dashboard instead of staying on the page.
+ * Market detail and action routes name a market of one deployment, and a receipt names a transaction on one
+ * network: a switch from one of these leaves the page (a market for its product's list, a receipt for the Dashboard).
  */
 const MODE_SCOPED_ROUTES = [
   "/actions/",
@@ -110,6 +110,7 @@ const MODE_SCOPED_ROUTES = [
   "/borrow/pool/",
   "/lend/markets/",
   "/loop/markets/",
+  "/transactions/",
 ]
 
 /** Where a switch to `target` leaves the user: the current page when it exists in that mode, else the Dashboard. */

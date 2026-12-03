@@ -66,5 +66,8 @@ describe("network modes", () => {
     expect(networkSwitchDestination("/actions/borrow/supply", "sandbox")).toBe("/borrow")
     expect(networkSwitchDestination("/loop/markets/usdc-gho--gho", "sandbox")).toBe("/loop")
     expect(networkSwitchDestination("/sandbox/transactions/0xabc", "ethereum-sepolia")).toBe("/dashboard")
+    // A receipt names a transaction on one network, so a switch leaves it for the Dashboard.
+    expect(networkSwitchDestination(`/transactions/0x${"a".repeat(64)}`, "ethereum-sepolia")).toBe("/dashboard")
+    expect(networkSwitchDestination("/transactions/sim_lend_abc123", "anvil")).toBe("/dashboard")
   })
 })
