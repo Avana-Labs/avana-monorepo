@@ -400,22 +400,16 @@
 }
 
 @layer base {
-  /* Body font. On 1x screens (an external monitor at 100% Windows scaling) Windows ignores
-     -webkit-font-smoothing and draws Diatype Regular at one pixel per point, so text looks heavier
-     than on a laptop or Retina screen. There, use the Diatype variable font at weight 360. It loads
-     only on 1x screens; until it arrives the preloaded Regular font shows. */
+  /* Body font: the Diatype variable font (preloaded, display: block; see layout.tsx) drawn at
+     "wght" 330 on every screen, 1x, Retina and phones alike (F1). The weight is set on the variation
+     axis and inherited, so headings, numbers, buttons and labels draw at the same 330 as body text,
+     as they all drew at one weight before. */
   :root {
-    --font-body: var(--font-diatype-sans);
+    --font-body: var(--font-diatype-variable);
   }
 
-  @media (max-resolution: 1dppx) {
-    :root {
-      --font-body: var(--font-diatype-variable), var(--font-diatype-sans);
-    }
-
-    body {
-      font-variation-settings: "wght" 360;
-    }
+  body {
+    font-variation-settings: "wght" 330;
   }
 
   * {

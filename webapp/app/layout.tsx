@@ -39,33 +39,13 @@ const enableProductionAnalytics = process.env.NODE_ENV === "production" && Boole
 const enableInpReporter = process.env.NODE_ENV !== "production" || process.env.ENABLE_WEB_VITALS_LOGS === "1"
 const enableWebVitalsBeacon = process.env.ENABLE_WEB_VITALS_LOGS === "1"
 
-const diatypeSans = localFont({
-  src: [
-    {
-      path: "../public/fonts/diatype/core/ABCDiatype-Regular-Trial.woff2",
-      weight: "400",
-      style: "normal",
-    },
-  ],
-  variable: "--font-diatype-sans",
-  // preload puts the font on the critical path so it is fetched well before first paint (~170ms
-  // vs ~800ms when it was off the critical path). With the font already available when text paints,
-  // `swap` renders directly in Diatype — no fallback→Diatype swap flash. preload (not `optional`) is
-  // what fixes the flash; `swap` keeps the preload "used" so there is no "preloaded but not used"
-  // console warning (which `optional` produced whenever the font missed its short block window) and
-  // guarantees the brand font always applies. CLS stays 0 via the metric-matched fallback.
-  display: "swap",
-  preload: true,
-  // Metric-matched fallback so the preload+swap path does not double-paint the hero
-  // (fallback glyphs and Diatype occupy the same boxes; CLS stays 0).
-  adjustFontFallback: "Arial",
-})
-
-// Lighter weight of Diatype for 1x screens only (see --font-body in globals.css). Not preloaded:
-// the browser fetches it only when the 1x media query uses it. `optional`, not `swap`: on a first
-// visit it arrived after the page had painted in Diatype Regular, and the swap to its other widths
-// moved every title and wrapped line (T3). Now a font that is not there at first paint waits for
-// the next page load (it is cached by then), and the page keeps Regular, the 2x screens' font.
+// Body font: the Diatype variable font, drawn at "wght" 330 on every screen by globals.css (F1).
+// preload puts the file on the critical path, so it is there before first paint on a normal
+// connection. `block`, not `swap`: text waits for that short fetch instead of painting a fallback
+// and swapping to Diatype's own widths, which moved titles and wrapped lines (T3). A metric-matched
+// Arial fallback can't match every glyph's width, so `swap` could still move a wrapped line;
+// `block` paints once. The size-adjusted Arial fallback only shows if the font takes over 3s.
+// preload with `block` keeps the preload used, so there is no "preloaded but not used" warning.
 const diatypeVariable = localFont({
   src: [
     {
@@ -75,9 +55,9 @@ const diatypeVariable = localFont({
     },
   ],
   variable: "--font-diatype-variable",
-  display: "optional",
-  preload: false,
-  adjustFontFallback: false,
+  display: "block",
+  preload: true,
+  adjustFontFallback: "Arial",
 })
 
 const themeBootstrapScript = `(()=>{const storageKey="avana-theme";const root=document.documentElement;const storedTheme=window.localStorage.getItem(storageKey);const theme=storedTheme==="light"||storedTheme==="dark"||storedTheme==="system"?storedTheme:"light";const systemTheme=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";const resolvedTheme=theme==="system"?systemTheme:theme;root.classList.toggle("dark",resolvedTheme==="dark");root.style.colorScheme=resolvedTheme})()`
@@ -190,7 +170,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="en"
-      className={`${diatypeSans.variable} ${diatypeVariable.variable}`}
+      className={diatypeVariable.variable}
       data-lighthouse-audit={isAuditMode ? "true" : undefined}
       data-network-mode={networkMode ?? undefined}
       suppressHydrationWarning
