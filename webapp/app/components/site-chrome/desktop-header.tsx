@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { MoonStar, SunMedium } from "@/app/components/icons"
 import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
-import { LazySearchCommandIconOnly } from "@/app/components/lazy-search-command"
+import { LazySearchCommand } from "@/app/components/lazy-search-command"
 import { useTheme } from "@/app/components/theme-provider"
 import { WalletControl } from "@/app/components/wallet-control"
 import { useNavigationPrefetch } from "@/app/components/navigation-prefetch"
@@ -111,7 +111,8 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
       </nav>
 
       <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1" data-header-end>
-        <LazySearchCommandIconOnly tone="header" />
+        {/* A search field from 2xl, the icon below it: see SearchTrigger for the width it needs. */}
+        <LazySearchCommand tone="header" />
         <NotificationsButton />
         <ThemeToggleButton />
         <DeferredLanguageMenu />

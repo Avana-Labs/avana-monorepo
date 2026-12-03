@@ -3,8 +3,16 @@
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { Search } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { cn } from "@/lib/utils"
 import { AskAssistantTrigger } from "./ask-assistant-trigger"
 import { HEADER_ICON_BUTTON_CLASS } from "./site-chrome/chrome-styles"
+
+/**
+ * The header's search field: as tall as the header's icon buttons, on the muted input background and the hairline
+ * border tokens. It is a button that opens the palette, not an input that searches by itself.
+ */
+export const HEADER_SEARCH_FIELD_CLASS =
+  "hidden h-8 w-[220px] shrink-0 items-center gap-2 rounded-full border border-border bg-input pe-1.5 ps-3 text-[13px] text-muted-foreground outline-none transition-colors hover:border-muted-foreground/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/40 2xl:inline-flex [-webkit-tap-highlight-color:transparent]"
 
 // The single source of truth for the header search trigger's markup. Both the
 // real SearchCommand and the pre-hydration placeholder (search-command is a
@@ -31,6 +39,49 @@ export function SearchTrigger({
 }) {
   const { t } = useTranslation()
   const hydrated = useHydrated()
+
+  if (tone === "header" && !iconOnly) {
+    // The desktop header's search: a muted field from 2xl (1536px), the icon button below it. Under 1536px the nav,
+    // whose labels run up to ~190px longer in Portuguese, Spanish and French, leaves no room for a 220px field.
+    // Both open the same palette; CSS shows one, so only one is ever focusable.
+    return (
+      <>
+        <button
+          type="button"
+          data-search-field=""
+          aria-label={t("Search")}
+          aria-keyshortcuts="/ Control+K Meta+K"
+          disabled={!hydrated}
+          onClick={onClick}
+          onPointerEnter={onIntent}
+          onFocus={onIntent}
+          className={HEADER_SEARCH_FIELD_CLASS}
+        >
+          <Search aria-hidden className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate text-start">{t("Search")}</span>
+          <kbd
+            aria-hidden
+            className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border px-1 font-sans text-[11px] leading-none text-muted-foreground"
+          >
+            /
+          </kbd>
+        </button>
+        <button
+          type="button"
+          data-search-icon=""
+          aria-label={t("Explore Avana")}
+          aria-keyshortcuts="/ Control+K Meta+K"
+          disabled={!hydrated}
+          onClick={onClick}
+          onPointerEnter={onIntent}
+          onFocus={onIntent}
+          className={cn(HEADER_ICON_BUTTON_CLASS, "2xl:hidden")}
+        >
+          <Search className="h-[18px] w-[18px]" />
+        </button>
+      </>
+    )
+  }
 
   if (iconOnly) {
     return (
