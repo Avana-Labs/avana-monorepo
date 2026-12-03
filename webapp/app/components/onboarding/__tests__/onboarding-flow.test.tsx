@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { NetworkModeId } from "@/app/lib/network-mode/modes"
+import type { GrantHoldings } from "@/app/lib/onboarding/grant-progress"
 import {
   markEnterTestnetIntent,
   resetTestnetFundingForTests,
@@ -25,6 +26,9 @@ const claim = vi.fn(async (_args: { wallet: string; useExistingFunds?: boolean }
 })
 const getStarted = vi.fn()
 let mode: NetworkModeId | null = "ethereum-sepolia"
+// What the wallet read shows of the grant; the card reads it only after the click (a null wallet before).
+let holdings: GrantHoldings | undefined
+const readWallets: Array<string | null> = []
 
 vi.mock("convex/react", () => ({
   useMutation: (ref: { fn: () => unknown }) => {
@@ -47,10 +51,11 @@ vi.mock("@/convex/_generated/api", () => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s, language: "en" }) }))
 vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => mode }))
 vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => getStarted }))
-const tryRealTestnet = vi.fn()
-vi.mock("@/app/lib/network-mode/try-testnet", () => ({
-  TESTNET_INVITE_MODE: "ethereum-sepolia",
-  useTryRealTestnet: () => tryRealTestnet,
+vi.mock("@/app/lib/onboarding/use-grant-holdings", () => ({
+  useGrantHoldings: (wallet: string | null) => {
+    readWallets.push(wallet)
+    return wallet ? holdings : undefined
+  },
 }))
 // The balance refreshes after a grant read the chain; they are not under test here.
 vi.mock("@/app/lib/borrow-system/chain-refs", () => ({ refreshBorrowAccountsAfterFunding: vi.fn() }))
@@ -59,8 +64,21 @@ vi.mock("@/app/lib/swap-system/use-convex-wallet-balances", () => ({ refreshWall
 
 const WALLET = "0xabc0000000000000000000000000000000000001"
 const grant = vi.fn(
-  async () => new Response(JSON.stringify({ wallet: WALLET, grants: [], failed: [] }), { status: 201 }),
+  async (_url?: unknown, _init?: unknown) =>
+    new Response(JSON.stringify({ wallet: WALLET, grants: [], failed: [] }), { status: 201 }),
 )
+
+/** Holds the faucet's answer until `release` is called, as a real grant takes minutes. */
+function holdGrant() {
+  let release: () => void = () => undefined
+  grant.mockImplementationOnce(
+    () =>
+      new Promise<Response>((resolve) => {
+        release = () => resolve(new Response(JSON.stringify({ wallet: WALLET, grants: [], failed: [] }), { status: 201 }))
+      }),
+  )
+  return () => release()
+}
 
 function stateAt(step: OnboardingGateState["onboardingStep"]): OnboardingGateState {
   return {
@@ -71,8 +89,14 @@ function stateAt(step: OnboardingGateState["onboardingStep"]): OnboardingGateSta
   }
 }
 
+const row = (id: "gas" | "tokens" | "positions") => screen.getByTestId(`grant-row-${id}`)
+const statuses = () => ["gas", "tokens", "positions"].map((id) => row(id as "gas").getAttribute("data-status"))
+const enterButton = () => screen.getByRole("button", { name: "Enter the testnet" })
+
 beforeEach(() => {
   mode = "ethereum-sepolia"
+  holdings = undefined
+  readWallets.length = 0
   calls.length = 0
   resetTestnetFundingForTests()
   sessionStorage.clear()
@@ -89,29 +113,40 @@ afterEach(() => {
 /** The words the testnet's onboarding must never show (Josue, 2 Dec 2026). */
 const FORBIDDEN = [/claim/i, /allocation/i, /\bseats?\b/i, /share on x/i, /waitlist/i, /\bspot\b/i]
 
-describe("testnet onboarding: one page", () => {
-  it("welcomes the wallet, says the testnet is real, and offers one button", () => {
+describe("testnet onboarding: one card", () => {
+  it("shows the network, the welcome, one line, the three things a wallet gets and one button", () => {
     const { container } = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    expect(screen.getByTestId("testnet-network-pill")).toHaveTextContent("Ethereum Sepolia")
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome to the testnet")
-    expect(
-      screen.getByText(/Every action sends a real transaction, paid with test tokens that have no value/),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/Lend, Borrow, Loop and Umbrella/)).toBeInTheDocument()
-    expect(screen.getByText("Ethereum Sepolia")).toBeInTheDocument()
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Enter the Sepolia experience"])
+    expect(screen.getByText("Every action is a real transaction with free test tokens.")).toBeInTheDocument()
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Test ETH for gas",
+      "Test tokens: USDC, USDT, GHO…",
+      "LP positions to borrow against",
+    ])
+    // Before the click the rows only list the grant, and the wallet's balances are not read.
+    expect(statuses()).toEqual(["listed", "listed", "listed"])
+    expect(readWallets.every((wallet) => wallet === null)).toBe(true)
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Enter the testnet"])
+    expect(screen.getByText("Terms & Conditions")).toHaveAttribute("target", "_blank")
     // No name, language, currency, appearance or DEX question.
     expect(container.querySelectorAll("input, select, [role='combobox'], [aria-pressed]")).toHaveLength(0)
   })
 
-  it.each([
-    ["ethereum-sepolia", "Enter the Sepolia experience"],
-    ["base-sepolia", "Enter the Sepolia experience"],
-    ["anvil", "Enter the testnet"],
-    [null, "Enter the testnet"],
-  ] as const)("labels the button for %s", (current, label) => {
+  it.each(["ethereum-sepolia", "anvil", null] as const)("labels the button Enter the testnet on %s", (current) => {
     mode = current
     render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    expect(screen.getByRole("button", { name: label })).toBeInTheDocument()
+    expect(enterButton()).toBeInTheDocument()
+  })
+
+  it("names the network only when the page runs on one", () => {
+    mode = "anvil"
+    const { unmount } = render(<GuestOnboardingFlow />)
+    expect(screen.getByTestId("testnet-network-pill")).toHaveTextContent("Anvil")
+    unmount()
+    mode = null
+    render(<GuestOnboardingFlow />)
+    expect(screen.queryByTestId("testnet-network-pill")).toBeNull()
   })
 
   it("never shows claim, allocation, seats, waitlist or share wording, signed in or not", () => {
@@ -130,7 +165,7 @@ describe("testnet onboarding: one page", () => {
 describe("testnet onboarding: one click", () => {
   it("finishes a new wallet's setup and asks the faucet for Ethereum Sepolia only", async () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
-    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    fireEvent.click(enterButton())
 
     await waitFor(() => expect(claim).toHaveBeenCalledWith({ wallet: WALLET, useExistingFunds: true }))
     expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
@@ -143,7 +178,7 @@ describe("testnet onboarding: one click", () => {
 
   it("runs the whole setup again on every click, so a step read before a reset never blocks it", async () => {
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
-    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    fireEvent.click(enterButton())
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
     expect(calls).toEqual(["beginAnalysis", "startAnalysis", "finishSetup"])
   })
@@ -151,7 +186,7 @@ describe("testnet onboarding: one click", () => {
   it("shows the real reason with Retry, and Retry runs the setup again", async () => {
     claim.mockRejectedValueOnce(new Error("Connection lost while the request was in flight"))
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
-    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    fireEvent.click(enterButton())
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Connection lost while the request was in flight")
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
@@ -168,7 +203,7 @@ describe("testnet onboarding: one click", () => {
       }),
     )
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
-    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    fireEvent.click(enterButton())
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your wallet's setup did not finish. Retry to run it again.",
     )
@@ -182,7 +217,7 @@ describe("testnet onboarding: one click", () => {
       }),
     )
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
-    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    fireEvent.click(enterButton())
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your session has expired. Reconnect your wallet and sign in to continue.",
@@ -197,7 +232,7 @@ describe("testnet onboarding: one click", () => {
   it("treats a setup that did not reach done as a failure, without waitlist wording", async () => {
     claim.mockResolvedValueOnce({ status: "waitlisted", allocatedUsd: 0 })
     render(<OnboardingFlow wallet={WALLET} state={stateAt("eligible")} />)
-    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    fireEvent.click(enterButton())
     const alert = await screen.findByRole("alert")
     expect(alert).toHaveTextContent("Your wallet's setup did not finish. Retry to run it again.")
     for (const word of FORBIDDEN) expect(alert.textContent).not.toMatch(word)
@@ -228,25 +263,106 @@ describe("testnet onboarding: one click", () => {
   })
 })
 
-describe("testnet onboarding opened in Sandbox", () => {
-  it("is Ethereum Sepolia's page and its button switches the tab there first", () => {
-    mode = "sandbox"
-    render(<GuestOnboardingFlow />)
-    expect(screen.getByText("Ethereum Sepolia")).toBeInTheDocument()
-    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
-    expect(tryRealTestnet).toHaveBeenCalledTimes(1)
-    expect(getStarted).not.toHaveBeenCalled()
-    // The click carries through the switch and the sign-in.
-    expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()
+describe("testnet onboarding: the funds arriving, in the same card", () => {
+  it("checks each row from the wallet's balances, a spinner first, then Start once every row is in", async () => {
+    const releaseGrant = holdGrant()
+    const view = render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    const again = () => view.rerender(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
+    // The setup's last step returns; the grant is still being sent.
+    await act(async () => undefined)
+
+    // The click reads the wallet; the gas row waits first, the others after it, and the button waits too.
+    expect(readWallets).toContain(WALLET)
+    expect(statuses()).toEqual(["waiting", "pending", "pending"])
+    expect(enterButton()).toBeDisabled()
+
+    holdings = { gas: true, tokens: false, positions: false }
+    again()
+    expect(statuses()).toEqual(["done", "waiting", "pending"])
+
+    holdings = { gas: true, tokens: true, positions: false }
+    again()
+    expect(statuses()).toEqual(["done", "done", "waiting"])
+    expect(screen.queryByRole("link", { name: "Start" })).toBeNull()
+
+    holdings = { gas: true, tokens: true, positions: true }
+    again()
+    expect(statuses()).toEqual(["done", "done", "done"])
+    // The same card: no navigation, the button becomes Start and opens the app.
+    expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("href", "/")
+    expect(screen.queryByRole("button", { name: "Enter the testnet" })).toBeNull()
+
+    await act(async () => releaseGrant())
+  })
+
+  it("offers Start once the faucet answered, and leaves a row it could not fill unchecked", async () => {
+    holdings = { gas: true, tokens: true, positions: false }
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+
+    expect(await screen.findByRole("link", { name: "Start" })).toHaveAttribute("href", "/")
+    expect(statuses()).toEqual(["done", "done", "pending"])
+  })
+
+  it("waits for the setup before offering Start, even with every row in", async () => {
+    let finish: (value: { status: string; allocatedUsd: number }) => void = () => undefined
+    claim.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        }),
+    )
+    holdings = { gas: true, tokens: true, positions: true }
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(1))
+    await act(async () => undefined)
+    expect(statuses()).toEqual(["done", "done", "done"])
+    expect(screen.queryByRole("link", { name: "Start" })).toBeNull()
+    expect(enterButton()).toBeDisabled()
+    await act(async () => finish({ status: "done", allocatedUsd: 0 }))
+    expect(screen.getByRole("link", { name: "Start" })).toBeInTheDocument()
+  })
+
+  it("says when the funds could not be sent, and Retry asks the faucet again", async () => {
+    grant.mockResolvedValueOnce(
+      new Response(JSON.stringify({ wallet: WALLET, grants: [], failed: ["ethereum"] }), { status: 500 }),
+    )
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Test funds could not be sent.")
+    expect(statuses()).toEqual(["pending", "pending", "pending"])
+    expect(screen.queryByRole("link", { name: "Start" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(grant).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole("link", { name: "Start" })).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("on a network without a faucet, says so and still offers Start", async () => {
+    holdings = { gas: true, tokens: false, positions: false }
+    grant.mockResolvedValueOnce(new Response(JSON.stringify({ error: "no faucet on this network" }), { status: 404 }))
+    render(<OnboardingFlow wallet={WALLET} state={stateAt("wallet")} />)
+    fireEvent.click(enterButton())
+
+    expect(await screen.findByRole("link", { name: "Start" })).toBeInTheDocument()
+    expect(screen.getByText("This network has no faucet yet.")).toBeInTheDocument()
+    expect(statuses()).toEqual(["done", "pending", "pending"])
   })
 })
 
 describe("testnet onboarding before sign-in", () => {
   it("opens the wallet's connect and sign-in and remembers the click", () => {
     render(<GuestOnboardingFlow />)
-    fireEvent.click(screen.getByRole("button", { name: "Enter the Sepolia experience" }))
+    fireEvent.click(enterButton())
     expect(getStarted).toHaveBeenCalledTimes(1)
     expect(sessionStorage.getItem("avana.enter-testnet-intent")).not.toBeNull()
     expect(grant).not.toHaveBeenCalled()
+    // A guest's rows only list the grant.
+    expect(statuses()).toEqual(["listed", "listed", "listed"])
   })
 })

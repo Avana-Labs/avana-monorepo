@@ -1,35 +1,81 @@
 "use client"
 
 import dynamic from "next/dynamic"
+import { useEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
-import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { networkSwitchState, useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
+import { isTestnetInviteAvailable, TESTNET_INVITE_MODE } from "@/app/lib/network-mode/try-testnet"
+import { useSwitchNetworkMode } from "@/app/lib/network-mode/use-switch-network-mode"
 import { GuestOnboardingFlow } from "@/app/components/onboarding/guest-onboarding-flow"
+import {
+  OnboardingCard,
+  OnboardingFrame,
+  TestnetWelcomeSkeleton,
+} from "@/app/components/onboarding/testnet-welcome"
 
 const OnboardingPageConnected = dynamic(
   () => import("./onboarding-page-connected").then((mod) => mod.OnboardingPageConnected),
-  { ssr: false },
+  // The card's outline holds its place while the signed-in part loads, so the page never flashes empty.
+  { ssr: false, loading: () => <TestnetWelcomeSkeleton /> },
 )
+
+/**
+ * /onboarding is the real testnet's page. Opened in Sandbox, it switches this tab to Ethereum Sepolia in place, with
+ * the switch the Sandbox notice's "Try the real testnet" makes; the page mounts again on that network and shows the
+ * welcome there, so it never shows under the Sandbox header. Where the switch cannot happen (a build without Ethereum
+ * Sepolia, or a visitor who went back to Sandbox), it sends the visitor home.
+ *
+ * It switches without opening the wallet's connect (as the notice's link does): the welcome's own button connects.
+ */
+function SwitchToTestnet() {
+  const router = useRouter()
+  const { switchTo } = useSwitchNetworkMode()
+  // Read so the effect runs again when a switch starts, lands or is abandoned.
+  const pending = useNetworkSwitch()
+  const asked = useRef(false)
+
+  useEffect(() => {
+    // The store, not `pending`: a switch this effect started is already in it when the effect runs again.
+    const switching = networkSwitchState()
+    // On its way to a chain: this page mounts again on that network when the switch lands.
+    if (switching && switching.target !== "sandbox") return
+    if (!switching && !asked.current && isTestnetInviteAvailable()) {
+      asked.current = true
+      switchTo(TESTNET_INVITE_MODE)
+      return
+    }
+    router.replace("/")
+  }, [pending, router, switchTo])
+
+  return <TestnetWelcomeSkeleton />
+}
 
 export function OnboardingPageClient() {
   const { t } = useTranslation()
   const token = useLiveSiweToken()
-  // Sandbox has no onboarding: the page offers the switch to the real testnet, signed in or not.
   const sandbox = useNetworkMode() === "sandbox"
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] px-5 py-6 sm:px-8">
-      {!hasConvexClient ? (
-        <div className="mx-auto w-full max-w-md rounded-radius-lg border border-border bg-surface p-7 text-center text-[14px] text-muted-foreground">
-          {t("Onboarding requires a Convex connection. Set")} <code>NEXT_PUBLIC_CONVEX_URL</code>{" "}
-          {t("to continue.")}
-        </div>
-      ) : token && !sandbox ? (
-        <OnboardingPageConnected wallet={token.wallet} />
-      ) : (
-        <GuestOnboardingFlow />
-      )}
+    <main className="bg-background">
+      <OnboardingFrame>
+        {sandbox ? (
+          <SwitchToTestnet />
+        ) : !hasConvexClient ? (
+          <OnboardingCard>
+            <p className="text-center text-[14px] leading-6 text-muted-foreground">
+              {t("Onboarding requires a Convex connection. Set")} <code>NEXT_PUBLIC_CONVEX_URL</code>{" "}
+              {t("to continue.")}
+            </p>
+          </OnboardingCard>
+        ) : token ? (
+          <OnboardingPageConnected wallet={token.wallet} />
+        ) : (
+          <GuestOnboardingFlow />
+        )}
+      </OnboardingFrame>
     </main>
   )
 }
