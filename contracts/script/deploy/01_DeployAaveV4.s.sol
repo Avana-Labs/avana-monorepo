@@ -105,6 +105,20 @@ contract DeployAaveV4 is DeployBase {
     string internal spokesJson;
     address internal configEngine;
 
+    /// @notice The base of this network's Aave V4 salts: the sender's address in the high 20 bytes over the hash of
+    /// `AAVE_V4_SALT` and the network name, with `AVANA_DEPLOY_SALT` mixed in when it is set (a second deployment by
+    /// the same sender on a network whose first took the addresses). Unset or empty, it is the salt as before.
+    function _baseSalt(
+        address sender,
+        string memory network
+    ) internal view returns (bytes32) {
+        string memory suffix = vm.envOr("AVANA_DEPLOY_SALT", string(""));
+        bytes32 tag = bytes(suffix).length == 0
+            ? keccak256(abi.encode(AAVE_V4_SALT, keccak256(bytes(network))))
+            : keccak256(abi.encode(AAVE_V4_SALT, keccak256(bytes(network)), keccak256(bytes(suffix))));
+        return bytes32(bytes20(sender)) | (tag >> 160);
+    }
+
     function run() external {
         string memory network = _network();
         require(block.chainid != 1 && block.chainid != 8453, "Aave V4 on Ethereum and Base is the Aave DAO's");
@@ -119,7 +133,7 @@ contract DeployAaveV4 is DeployBase {
 
         vm.startBroadcast();
         (, address sender,) = vm.readCallers();
-        baseSalt = bytes32(bytes20(sender)) | (keccak256(abi.encode(AAVE_V4_SALT, keccak256(bytes(network)))) >> 160);
+        baseSalt = _baseSalt(sender, network);
         _authorityAndConfigurators();
         string[] memory hubs = vm.parseJsonStringArray(cfg, ".aaveLocal.hubs");
         for (uint256 i = 0; i < hubs.length; ++i) {
@@ -154,7 +168,7 @@ contract DeployAaveV4 is DeployBase {
 
         vm.startBroadcast();
         (, address sender,) = vm.readCallers();
-        baseSalt = bytes32(bytes20(sender)) | (keccak256(abi.encode(AAVE_V4_SALT, keccak256(bytes(network)))) >> 160);
+        baseSalt = _baseSalt(sender, network);
         roles = _deploy("AvanaAaveV4Roles", _artifactIn("out-aave", "AvanaAaveV4Roles.sol", "AvanaAaveV4Roles"));
         address[] memory newHubs = _newHubs(cfg, a);
         address[] memory newSpokes = _newSpokes(cfg, a);
