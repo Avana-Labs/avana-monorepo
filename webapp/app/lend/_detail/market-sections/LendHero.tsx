@@ -81,7 +81,6 @@ export function LendHeroIdentity({
       subtitle={<span className={HERO_SUBTITLE_CLASS}>{detail.hero.symbol}</span>}
       contractLine={
         <HeroContractLine
-          contextLabel="Asset on"
           venueLabel={heroVenueLabel(detail.row?.hubLabel, detail.hero.venue)}
           chainLabel={detail.hero.chain}
           contract={contract}

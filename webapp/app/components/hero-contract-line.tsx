@@ -1,16 +1,50 @@
 "use client"
 
-import { ArrowUpRight, Copy } from "@/app/components/icons"
-import { NetworkBadge, useNetworkBadgeLabel } from "@/app/components/network-badge"
+import { useEffect, useState } from "react"
+import { ArrowUpRight, Check, Copy } from "@/app/components/icons"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import type { NetworkModeId } from "@/app/lib/network-mode/modes"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
 import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
+import { cn } from "@/lib/utils"
 
-const ADDRESS_TEXT = "text-[15px] font-medium leading-none text-foreground/75"
+/**
+ * A detail page's identity row, one line of small muted chips under the title, as Uniswap's pool page has
+ * ("[icon] Sepolia | v3 | 0.05% | 0x1640…3adf"): the network (the market's chain icon and the network's name), the
+ * venue and its fee tier for a pool or a Loop, or the Spoke or market for a Lend or Borrow asset, then the contract's
+ * short address with a copy button. It wraps chip by chip on a phone. The full address chips with the explorer stay
+ * in the About section further down.
+ */
 
-/** The dot between meta items. */
-function MetaDot() {
-  return <span aria-hidden className="text-foreground/35">·</span>
+/** Every chip of the row: the same height as the row, so the row is one chip tall wherever it wraps. */
+export const IDENTITY_CHIP_CLASS =
+  "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-surface-inset px-2 text-[12px] font-medium leading-none text-muted-foreground"
+
+/** The row: chips side by side, wrapping cleanly on a phone; never shorter than one chip, loaded or loading. */
+export const IDENTITY_ROW_CLASS = "mt-0 flex min-h-6 flex-wrap items-center gap-1.5"
+
+/** The network's name as Uniswap writes it: the mode a page runs in. */
+const NETWORK_NAMES: Readonly<Record<NetworkModeId, string>> = {
+  sandbox: "Sandbox",
+  "ethereum-sepolia": "Sepolia",
+  anvil: "Anvil",
+  "base-sepolia": "Base Sepolia",
+}
+
+/** The market's chain icon: Base and Solana markets carry their chain's mark, every other chain Ethereum's. */
+export function chainIconSrc(chainLabel: string): string {
+  const chain = chainLabel.trim().toLowerCase()
+  if (chain === "base") return "/asset-icons/w64/base.webp"
+  if (chain === "solana") return "/asset-icons/w64/sol.webp"
+  if (chain === "ethereum") return "/asset-icons/w64/eth.webp"
+  return "/asset-icons/w64/network.webp"
+}
+
+/** The network chip's text: the page's network mode, or the market's chain with network modes off. */
+export function useIdentityNetworkName(chainLabel: string): string {
+  const mode = useNetworkMode()
+  return mode ? NETWORK_NAMES[mode] : chainLabel
 }
 
 /**
@@ -25,103 +59,94 @@ export function heroVenueLabel(...labels: readonly (string | null | undefined)[]
   return null
 }
 
-/**
- * Detail-hero network line: "Uniswap v4 · Ethereum | ⧉ 0x7573...abcd ↗", or the venue with the mode pill
- * ("Uniswap v4 [Sandbox]"). Without a venue it reads "Asset on Ethereum". With `meta`, a market's facts in a row:
- * "Ethereum · Uniswap v4 · 0.30% · ⧉ 0x52e6...71Ca ↗" (the venue joins the facts when they do not name it). The
- * address comes only from services/convex (the release manifest), checksummed; without one the line shows the
- * venue, chain and facts only.
- */
+/** The network chip: the market's chain icon and the network's name. */
+export function IdentityNetworkChip({ chainLabel }: { chainLabel: string }) {
+  const name = useIdentityNetworkName(chainLabel)
+  return (
+    <span className={IDENTITY_CHIP_CLASS} data-testid="identity-network-chip">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local chain icon at a fixed box */}
+      <img src={chainIconSrc(chainLabel)} alt="" aria-hidden="true" width={14} height={14} className="size-3.5 rounded-full" />
+      <span>{name}</span>
+    </span>
+  )
+}
+
+/** The contract chip: the short address, a copy button and, when the chain has an explorer, its link. */
+function IdentityAddressChip({ contract }: { contract: HeroContract }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const id = window.setTimeout(() => setCopied(false), 1500)
+    return () => window.clearTimeout(id)
+  }, [copied])
+  return (
+    <span className={cn(IDENTITY_CHIP_CLASS, "pr-1")} data-testid="identity-address-chip">
+      {/* The same short form as the About chips: "0x7573...abcd", or "7xKX…9fQa" for a Solana address. */}
+      <span className="font-data tabular-nums" title={contract.address}>
+        {shortContractAddress(contract.address)}
+      </span>
+      <button
+        type="button"
+        onClick={() => {
+          void navigator.clipboard
+            ?.writeText(contract.address)
+            .then(() => setCopied(true))
+            .catch(() => {})
+        }}
+        className="inline-flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`${t("Copy address")} ${contract.address}`}
+      >
+        {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+        <span className="sr-only" role="status">
+          {copied ? t("Copied") : ""}
+        </span>
+      </button>
+      {contract.explorerHref ? (
+        <a
+          href={contract.explorerHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("View on explorer")}
+          className="-ml-0.5 inline-flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ArrowUpRight className="size-3.5" aria-hidden />
+        </a>
+      ) : null}
+    </span>
+  )
+}
+
 export function HeroContractLine({
-  contextLabel,
   venueLabel,
   chainLabel,
   contract,
   meta,
 }: {
-  /** Untranslated lead-in used when there is no venue, e.g. "Asset on" or "Market on"; left out when `meta` is given. */
-  contextLabel?: string
-  /** Where the market lives ("Uniswap v4", "Balancer Stable", "Avana Ethereum Hub"); shown in place of the lead-in. */
+  /** The Spoke or market a Lend or Borrow asset is on ("Uniswap v3 Stable", "Avana Ethereum Hub"). */
   venueLabel?: string | null
-  /** A market's facts after the chain, e.g. ["Uniswap v4", "0.30%"]; the address is shortened at both ends. */
+  /** A pool's or a Loop's venue and fee tier, e.g. ["Uniswap v4", "0.30%"]; the venue leads when left out of it. */
   meta?: readonly string[]
-  /** Chain name shown after the lead-in, e.g. "Ethereum". */
+  /** The market's chain ("Ethereum", "Base"), whose icon the network chip shows. */
   chainLabel: string
   /** The real contract, or null when services/convex has none. */
   contract: HeroContract | null | undefined
 }) {
-  const { t } = useTranslation()
-  const badgeLabel = useNetworkBadgeLabel()
   const venue = venueLabel?.trim() || null
-  // With facts, the venue is one of them (first, unless the facts already name it).
-  const facts = meta
-    ? [...(venue && !meta.includes(venue) ? [venue] : []), ...meta.filter(Boolean)]
-    : null
+  const facts = [
+    ...(venue && !meta?.includes(venue) ? [venue] : []),
+    ...(meta ?? []).filter(Boolean),
+  ]
 
   return (
-    <div
-      className={`mt-0 flex flex-wrap items-center gap-y-1 text-[15px] font-medium text-foreground/75 ${meta ? "gap-x-2" : "gap-x-3"}`}
-    >
-      <span className="inline-flex min-w-0 items-center gap-2">
-        {facts ? null : venue ? (
-          <span className="truncate leading-none text-foreground" data-testid="hero-venue">
-            {venue}
-          </span>
-        ) : contextLabel ? (
-          <span className="leading-none">{t(contextLabel)}</span>
-        ) : null}
-        {badgeLabel ? (
-          <NetworkBadge label={badgeLabel} />
-        ) : venue && !facts ? (
-          <span className="leading-none">· {t(chainLabel)}</span>
-        ) : (
-          <span className="leading-none text-foreground">{t(chainLabel)}</span>
-        )}
-      </span>
-      {facts?.map((item) => (
-        <span key={item} className="inline-flex items-center gap-2">
-          <MetaDot />
-          <span className="leading-none">{item}</span>
+    <div className={IDENTITY_ROW_CLASS} data-testid="detail-identity-row">
+      <IdentityNetworkChip chainLabel={chainLabel} />
+      {facts.map((fact) => (
+        <span key={fact} className={IDENTITY_CHIP_CLASS} data-testid="identity-fact-chip">
+          {fact}
         </span>
       ))}
-      {contract ? (
-        <>
-          {facts ? (
-            <MetaDot />
-          ) : (
-            /* The divider only separates the two halves on one line; a wrapped line on a phone drops it. */
-            <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
-          )}
-          <span className="inline-flex min-h-8 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(contract.address)
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full ${ADDRESS_TEXT} transition-colors hover:text-foreground`}
-              aria-label={`${t("Copy")} ${contract.address}`}
-              title={contract.address}
-            >
-              <Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              {/* The same short form as the About chips: "0x7573...abcd", or "7xKX…9fQa" for a Solana address. */}
-              <span className="font-data">{shortContractAddress(contract.address)}</span>
-            </button>
-            {contract.explorerHref ? (
-              <a
-                href={contract.explorerHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={t("View on explorer")}
-                className="inline-flex size-5 items-center justify-center rounded-full text-foreground/75 transition-colors hover:text-foreground"
-              >
-                <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </a>
-            ) : (
-              <ArrowUpRight className="h-4 w-4 text-foreground/45" strokeWidth={1.75} aria-hidden="true" />
-            )}
-          </span>
-        </>
-      ) : null}
+      {contract ? <IdentityAddressChip contract={contract} /> : null}
     </div>
   )
 }

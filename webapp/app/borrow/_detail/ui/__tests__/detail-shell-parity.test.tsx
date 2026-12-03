@@ -131,7 +131,8 @@ function identityFrame(header: Element) {
     subtitle: titleRow.children.length > 1 ? titleRow.children[1]!.className : null,
     contractLine: contractLine.className,
     lead: contractLine.firstElementChild!.className,
-    addressSlot: contractLine.querySelector(".min-h-8")?.className,
+    // The identity row's chips (network, venue, fee, address): each one chip tall, in the same places.
+    chips: Array.from(contractLine.children).map((chip) => chip.className),
     links: links.className,
     linkButtons: Array.from(links.querySelectorAll("button")).map((button) => button.className),
     linkIcons: Array.from(links.querySelectorAll("button > svg")).map((icon) => icon.getAttribute("class")),
@@ -161,14 +162,15 @@ describe("detail shell identity row", () => {
 
 describe("detail shell contract line", () => {
   it.each<[boolean, ComponentProps<typeof HeroContractLine>]>([
-    [true, { chainLabel: "Ethereum", meta: ["Uniswap v4", "Full range"], contract }],
-    [false, { contextLabel: "Asset on", venueLabel: "Avana Ethereum Hub", chainLabel: "Ethereum", contract }],
-  ])("facts=%s: HeroContractLine's line, lead and address slot", (facts, props) => {
+    [true, { chainLabel: "Ethereum", meta: ["Uniswap v4", "0.30%"], contract }],
+    [false, { venueLabel: "Avana Ethereum Hub", chainLabel: "Ethereum", contract }],
+  ])("facts=%s: the identity row and every chip of it", (facts, props) => {
     const page = render(<HeroContractLine {...props} />).container.firstElementChild!
     const shell = render(<HeroContractLinePlaceholder facts={facts} />).container.firstElementChild!
     expect(shell.className).toBe(page.className)
-    expect(shell.firstElementChild!.className).toBe(page.firstElementChild!.className)
-    expect(shell.querySelector(".min-h-8")!.className).toBe(page.querySelector(".min-h-8")!.className)
+    expect(Array.from(shell.children).map((chip) => chip.className)).toEqual(
+      Array.from(page.children).map((chip) => chip.className),
+    )
   })
 })
 

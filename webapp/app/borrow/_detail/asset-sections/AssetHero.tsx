@@ -75,7 +75,6 @@ export function AssetHeroIdentity({
       subtitle={showSymbol ? <span className={HERO_SUBTITLE_CLASS}>{detail.hero.symbol}</span> : null}
       contractLine={
         <HeroContractLine
-          contextLabel="Asset on"
           // The Spoke the asset is borrowed from ("Uniswap v4 · Stable"); a raw Spoke id is not a name.
           venueLabel={heroVenueLabel(
             detail.row?.contextLabel,

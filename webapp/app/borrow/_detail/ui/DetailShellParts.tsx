@@ -3,7 +3,12 @@
 import type { ReactNode } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import { NetworkBadge, useNetworkBadgeLabel } from "@/app/components/network-badge"
+import {
+  chainIconSrc,
+  IDENTITY_CHIP_CLASS,
+  IDENTITY_ROW_CLASS,
+  useIdentityNetworkName,
+} from "@/app/components/hero-contract-line"
 import { ChartRangeSelector } from "@/app/components/charts/chart-range-selector"
 import type { ChartRangeOption } from "@/app/components/charts/types"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
@@ -27,54 +32,42 @@ function TextBar({ className, flush = false }: { className?: string; flush?: boo
   return <Skeleton className={cn("inline-block rounded-xs", flush ? "align-top" : "align-middle", className)} />
 }
 
-/** HeroContractLine's dot between facts. */
-function MetaDot() {
+/** A chip of the identity row with a grey bar where its text goes. */
+function IdentityChipBar({ className }: { className: string }) {
   return (
-    <span aria-hidden className="text-foreground/35">
-      ·
-    </span>
-  )
-}
-
-function MetaFact() {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <MetaDot />
-      <Skeleton className="h-[15px] w-20 rounded-xs" />
+    <span className={IDENTITY_CHIP_CLASS}>
+      <Skeleton className={cn("h-3 rounded-xs", className)} />
     </span>
   )
 }
 
 /**
- * HeroContractLine: the network pill (the selected mode is known before the data) or the chain, the venue and the
- * facts, then the contract's address slot. The slot is 32px tall (min-h-8), more than the 15px text, so it sets the
- * line's height: the panel and the chart under the identity row start where the page's do.
+ * HeroContractLine, the identity row: the network chip (the selected mode is known before the data; the market's
+ * chain icon is not, so the generic network mark stands in), the venue chips, then the address chip. Every chip and
+ * the row are one chip tall (h-6, min-h-6), as on the page, so the panel and the chart under the row start where the
+ * page's do.
  *
- * `facts`: Loop and Borrow pool lines list facts after the pill ("· Uniswap v4 · 0.30% · 0x…"); Lend and Borrow asset
- * lines start with the venue and divide it from the address with a rule.
+ * `facts`: Loop and Borrow pool rows show the venue and the fee tier; Lend and Borrow asset rows one Spoke or market.
  */
 export function HeroContractLinePlaceholder({ facts }: { facts: boolean }) {
-  const badgeLabel = useNetworkBadgeLabel()
+  const network = useIdentityNetworkName("")
   return (
-    <div
-      className={`mt-0 flex flex-wrap items-center gap-y-1 text-[15px] font-medium text-foreground/75 ${facts ? "gap-x-2" : "gap-x-3"}`}
-      data-testid="detail-contract-line-skeleton"
-    >
-      <span className="inline-flex min-w-0 items-center gap-2">
-        {facts ? null : <Skeleton className="h-[15px] w-24 rounded-xs" />}
-        {badgeLabel ? <NetworkBadge label={badgeLabel} /> : <Skeleton className="h-[15px] w-16 rounded-xs" />}
+    <div className={IDENTITY_ROW_CLASS} data-testid="detail-contract-line-skeleton">
+      <span className={IDENTITY_CHIP_CLASS}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a tiny local network mark at a fixed box */}
+        <img src={chainIconSrc("")} alt="" aria-hidden="true" width={14} height={14} className="size-3.5 rounded-full" />
+        {network ? <span>{network}</span> : <Skeleton className="h-3 w-12 rounded-xs" />}
       </span>
       {facts ? (
         <>
-          <MetaFact />
-          <MetaFact />
-          <MetaDot />
+          <IdentityChipBar className="w-16" />
+          <IdentityChipBar className="w-9" />
         </>
       ) : (
-        <span aria-hidden className="hidden h-5 w-px bg-border sm:block" />
+        <IdentityChipBar className="w-24" />
       )}
-      <span className="inline-flex min-h-8 items-center gap-1.5">
-        <Skeleton className="h-[15px] w-28 rounded-xs" />
+      <span className={cn(IDENTITY_CHIP_CLASS, "pr-1")}>
+        <Skeleton className="h-3 w-24 rounded-xs" />
       </span>
     </div>
   )

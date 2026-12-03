@@ -61,8 +61,11 @@ describe("detail page loading shell", () => {
     expect(within(hero).getByRole("tablist", { name: "Time range", hidden: true })).toBeTruthy()
     expect(within(hero).getByText("Deposited")).toBeTruthy()
 
-    // The contract line keeps the address slot's 32px (QA window, 2 Dec 2026: the panel and chart sat 19px low).
-    expect(getByTestId("detail-contract-line-skeleton").querySelector(".min-h-8")).not.toBeNull()
+    // The identity row is one chip tall, as the page's is (C13), so the panel and chart do not move (QA window,
+    // 2 Dec 2026: they sat 19px low when the shell's line was shorter than the page's).
+    const identityRow = getByTestId("detail-contract-line-skeleton")
+    expect(identityRow.className).toMatch(/\bmin-h-6\b/)
+    for (const chip of Array.from(identityRow.children)) expect(chip.className).toMatch(/\bh-6\b/)
 
     // The sidebar: the page's tabs, Swap included, where the page's rail starts.
     const sidebar = getByTestId("detail-sidebar-skeleton")

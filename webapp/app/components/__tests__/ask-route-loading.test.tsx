@@ -12,6 +12,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { RouteContentSkeleton } from "@/app/components/loading-states"
+import { IDENTITY_ROW_CLASS } from "@/app/components/hero-contract-line"
 
 describe("Focused route loading", () => {
   afterEach(cleanup)
@@ -45,14 +46,18 @@ describe("Focused route loading", () => {
     expect(queryByTestId("product-route-pending")).not.toBeInTheDocument()
   })
 
-  // QA window (2 Dec 2026): the loaded header's contract line is as tall as its address slot (min-h-8), the shell's was
-  // one 15px line, so the panel and the chart moved 19px down when the page replaced the shell.
+  // QA window (2 Dec 2026): the panel and the chart moved down when the page replaced a shorter shell line. Since C13
+  // the line is the identity row of chips: the shell's row and every chip in it are one chip tall (min-h-6, h-6), as
+  // the loaded row's are, so the page replaces the shell without moving.
   it.each(["/borrow/markets/uni-v3-bluechip-weth-usdt", "/lend/markets/eth", "/loop/markets/v4-usdc-usdt--gho"])(
-    "reserves the contract line's address slot in the %s shell",
+    "keeps the identity row one chip tall in the %s shell",
     (pathname) => {
       navigation.pathname = pathname
       const { getByTestId } = render(<RouteContentSkeleton />)
-      expect(getByTestId("detail-contract-line-skeleton").querySelector(".min-h-8")).not.toBeNull()
+      const row = getByTestId("detail-contract-line-skeleton")
+      expect(row.className).toBe(IDENTITY_ROW_CLASS)
+      expect(row.className).toMatch(/\bmin-h-6\b/)
+      for (const chip of Array.from(row.children)) expect(chip.className).toMatch(/\bh-6\b/)
     },
   )
 })
