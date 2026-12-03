@@ -41,6 +41,7 @@ import {
 } from "@/app/lib/swap-system/swap-labels"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
+import { SwapQuoteSummary } from "@/app/components/action-page/action-metrics"
 import { formatTokenAmount } from "@/app/lib/format"
 
 const ActionReviewStage = dynamic(
@@ -583,6 +584,8 @@ export function SwapPageClient({
               tone="inset"
             />
           </div>
+          {/* Once the quote is in: its rate and network cost on one line, the rest one click away (C23). */}
+          {previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
           {outcome ? (
             <div
               className={`rounded-radius-xl border p-4 text-[14px] ${

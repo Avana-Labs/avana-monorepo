@@ -52,6 +52,11 @@ const SwapAssetPickerDialog = dynamic(() =>
   import("@/app/swap/swap-asset-picker-dialog").then((mod) => mod.SwapAssetPickerDialog),
 )
 
+// Loaded once a quote is in, so the home page's first load keeps the metrics module (and its fee-rule reads) out.
+const SwapQuoteSummary = dynamic(() =>
+  import("@/app/components/action-page/action-metrics").then((mod) => mod.SwapQuoteSummary),
+)
+
 const formatAmount = (value: number) => formatTokenAmount(value)
 
 export { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
@@ -522,6 +527,10 @@ export function HomeSwapAction() {
               ) : null}
             </div>
           </div>
+
+          {/* Once the server quote is in (not the local estimate shown first): its rate and network cost on one line,
+              the rest one click away, as on /swap and the Swap tabs (C23). */}
+          {quoteReviewable && previewUi ? <SwapQuoteSummary preview={previewUi} /> : null}
 
           {outcome ? (
             <div className="rounded-radius-xl border border-danger/30 bg-danger/10 p-4 text-[14px] text-foreground">

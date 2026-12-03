@@ -313,6 +313,50 @@ export function ActionSummary({
 }
 
 /**
+ * A swap's quote on its configure step, as Uniswap's collapsed row (C23): closed, the rate and the network cost on one
+ * line ("1 ETH = 1,581.84 USDC · $0.29"); opened, the price impact, max slippage, Avana fee and provider, in the
+ * summary's plain rows. Its figures are the ones the review states (the same `ActionPreviewUi`), so the two agree.
+ * The /swap page, the home Swap card and every Swap tab render it once their quote is in.
+ */
+export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
+  const metric = (id: string) => preview.metrics.find((row) => row.id === id)
+  const fee: ActionMetricRow | undefined = preview.platformFeeLabel
+    ? { id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee }
+    : undefined
+  const rows = [metric("price-impact"), metric("max-slippage"), fee, metric("provider")].filter(
+    (row): row is ActionMetricRow => row !== undefined,
+  )
+  // A cost the quote does not state ("—") is left off the closed line rather than shown as a dash after the rate.
+  const cost = preview.networkCostLabel && preview.networkCostLabel !== "—" ? preview.networkCostLabel : null
+  const closedLine = [preview.rateValue, cost].filter(Boolean).join(" · ")
+  if (!closedLine && rows.length === 0) return null
+
+  return (
+    <div className="px-4 group-data-[density=default]/action:px-5" data-testid="swap-quote-summary">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-3 py-1.5 text-start text-[13px] leading-5 text-foreground transition-colors hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={() => setOpen((current) => !current)}
+        data-testid="swap-quote-summary-toggle"
+      >
+        <span className="min-w-0 tabular-nums">{closedLine}</span>
+        <ChevronDown
+          className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-200", open && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+      <div id={detailsId} hidden={!open} data-testid="swap-quote-summary-details">
+        {open ? rows.map((row) => <SummaryRow key={row.id ?? row.label} {...row} />) : null}
+      </div>
+    </div>
+  )
+}
+
+/**
  * A claim's summary (Borrow's Collect fees, a rewards claim): the claim total and the tokens claimed, the platform fee
  * and the network cost always show; the market and any further tokens open under "Show more".
  */

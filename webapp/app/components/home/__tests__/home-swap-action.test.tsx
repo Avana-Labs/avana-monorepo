@@ -5,6 +5,9 @@ import { HomeSwapAction } from "../home-swap-action"
 import { AvanaSessionsProvider } from "@/app/lib/avana-session/avana-sessions-provider"
 import { TransactAccessContext } from "@/app/lib/transact-access"
 import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
+import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
+import { sandboxSwapCalls } from "@/app/lib/sandbox-mode/swap-bridge"
+import { MockSwapProvider } from "@sandbox/app/lib/swap-system/quote-provider"
 
 const { loadPicker } = vi.hoisted(() => ({ loadPicker: vi.fn() }))
 vi.mock("next/dynamic", () => ({
@@ -70,6 +73,43 @@ it("previews a guest swap at oracle prices without loading a wallet session", as
   fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "0.5" } })
   expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500")
   expect(screen.getByText("Estimate at oracle prices")).toBeInTheDocument()
+})
+
+// C23: the home Swap card shows the same collapsed quote row as /swap once its server quote is in.
+it("shows the collapsed quote row after the quote, opening to the four rows", async () => {
+  const engine = new MockSwapProvider()
+  const quote = vi.fn((request: Record<string, unknown>) => engine.getQuote({ ...(request as never), walletId: "w" }))
+  const session = {
+    walletId: "w",
+    isHydrated: true,
+    swapsAvailable: true,
+    walletBalances: [{ id: "w:eth", walletId: "w", assetId: "eth", amount: 7.5, sourceType: "wallet" }],
+    transactionHistory: [],
+    requiresApproval: () => false,
+    approve: vi.fn(),
+    hydrateBalances: vi.fn(),
+    ...sandboxSwapCalls({ getQuote: quote, getIndicativeQuote: quote, executeSwap: vi.fn() }),
+  } as never
+  render(
+    <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
+      <SwapSessionContext.Provider value={session}>
+        <HomeSwapAction />
+      </SwapSessionContext.Provider>
+    </TokenPricesContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
+  const picker = await screen.findByRole("dialog")
+  fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
+  expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
+  fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "1" } })
+  const toggle = await screen.findByTestId("swap-quote-summary-toggle", undefined, { timeout: 3000 })
+  expect(toggle).toHaveTextContent(/^1 ETH = [\d.,]+ USDC/)
+  fireEvent.click(toggle)
+  expect(
+    within(screen.getByTestId("swap-quote-summary-details"))
+      .getAllByTestId(/^metric-/)
+      .map((row) => row.querySelector("span")?.textContent),
+  ).toEqual(["Price impact", "Max slippage", "Avana Platform Fee", "Provider"])
 })
 
 it("names each asset picker with its visible text, so voice control can target it", () => {

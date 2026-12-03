@@ -119,6 +119,43 @@ describe("a detail page's Swap tab", () => {
     expect(within(stage).getByTestId("action-summary-more-toggle")).toHaveTextContent("Show more")
   })
 
+  // C23: once the quote is in, one collapsed row under the form; the review keeps its own summary.
+  it("shows the collapsed quote row only after a quote, opening to the four rows", async () => {
+    renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
+    expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
+    fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
+    const toggle = await screen.findByTestId("swap-quote-summary-toggle")
+    expect(toggle).toHaveTextContent(/^1 USDC = [\d.,]+ ETH( · \$[\d.,]+)?$/)
+    fireEvent.click(toggle)
+    const rows = within(screen.getByTestId("swap-quote-summary-details"))
+      .getAllByTestId(/^metric-/)
+      .map((row) => row.querySelector("span")?.textContent)
+    expect(rows).toEqual(["Price impact", "Max slippage", "Avana Platform Fee", "Provider"])
+    expect(within(screen.getByTestId("swap-quote-summary-details")).getByTestId("metric-provider")).toHaveTextContent(
+      "Sandbox",
+    )
+
+    await import("@/app/components/action-page/action-review-stage")
+    fireEvent.click(screen.getByRole("button", { name: "Review" }))
+    const stage = await screen.findByTestId("action-review-stage")
+    expect(within(stage).queryByTestId("swap-quote-summary")).toBeNull()
+    expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
+  })
+
+  it("shows the same row on the /swap page", async () => {
+    const { SwapPageClient } = await import("@/app/swap/swap-page-client")
+    render(
+      <TokenPricesContext.Provider value={PRICES}>
+        <SwapSessionContext.Provider value={sandboxSwapSession({ eth: 7.526554, usdc: 2_500 })}>
+          <SwapPageClient initialFrom="usdc" initialTo="eth" />
+        </SwapSessionContext.Provider>
+      </TokenPricesContext.Provider>,
+    )
+    expect(screen.queryByTestId("swap-quote-summary")).toBeNull()
+    fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
+    expect(await screen.findByTestId("swap-quote-summary-toggle")).toHaveTextContent(/^1 USDC = /)
+  })
+
   it("quotes as the user types, with no button to press", async () => {
     renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
     fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
