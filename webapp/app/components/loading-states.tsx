@@ -552,6 +552,9 @@ function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
   const armed = useArmedMorph()
   const key = morphKey(pathname ?? "")
   const hero = armed && armed.key === key ? armed : null
+  // Box for box the loaded header (LendHeroIdentity, MarketHeroIdentity, PoolHeroIdentity, AssetHeroIdentity): icons,
+  // the title row, the contract line right under it, and the three round links. The morph's icons and title land
+  // where the loaded page draws them.
   return (
     <div className="flex items-center justify-between gap-6 border-b border-border pb-5">
       <div className="flex min-w-0 items-center gap-4">
@@ -571,9 +574,14 @@ function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
             {paired ? <Skeleton className="absolute left-[38px] top-0 size-12 rounded-full" /> : null}
           </div>
         )}
-        <div className="min-w-0 space-y-2.5">
+        <div className="min-w-0">
           {hero ? (
-            <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
+            <div
+              className={cn(
+                "flex min-w-0 translate-y-1 items-baseline whitespace-nowrap",
+                paired ? "gap-2.5" : "gap-3",
+              )}
+            >
               <MorphPart morphKey={key} part="title">
                 <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
                   {hero.title}
@@ -586,15 +594,18 @@ function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
               ) : null}
             </div>
           ) : (
-            <Skeleton className="h-6 w-48 rounded-xs" />
+            <div className="flex h-8 translate-y-1 items-center">
+              <Skeleton className="h-6 w-48 rounded-xs" />
+            </div>
           )}
-          <div className="flex items-center gap-3">
-            <Skeleton className="h-4 w-20 rounded-xs" />
-            <Skeleton className="h-4 w-28 rounded-xs" />
+          {/* HeroContractLine: one 15px line, no gap above it. */}
+          <div className="flex items-center gap-3 text-[15px] leading-none">
+            <Skeleton className="h-[15px] w-20 rounded-xs" />
+            <Skeleton className="h-[15px] w-28 rounded-xs" />
           </div>
         </div>
       </div>
-      <div className="hidden gap-2 lg:flex">
+      <div className="hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex">
         {Array.from({ length: 3 }).map((_, index) => (
           <Skeleton key={`detail-social-${index}`} className="size-9 rounded-full" />
         ))}
@@ -642,7 +653,7 @@ function DetailActionPanelShell({ pathname, hero }: { pathname: string; hero: Re
   const symbols = hero?.icons.map((icon) => icon.label) ?? []
   const pair = symbols.length > 1
   return (
-    <div className="mt-6" aria-busy="true">
+    <div className={pathname.startsWith("/lend/markets/") ? "mt-9" : "mt-6"} aria-busy="true">
       <DetailActionTabs items={tabs} value={tabs[0]!.id} onChange={() => {}} ariaLabel="Actions" />
       <div className="mt-3 space-y-3">
         {cardLabel ? (
@@ -676,39 +687,45 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
     <Page mainClassName="px-4 pb-24 pt-12 md:pb-12 md:pt-14">
       <MorphHandoff>
       <div data-testid={testId}>
-        <div className="mb-4 flex items-center gap-2">
+        {/* The breadcrumb's line box (15px / 16px text), so everything under it starts where the page's does. */}
+        <div className="mb-4 flex items-center gap-1.5 text-[15px] md:text-[16px]">
           <Skeleton className="h-4 w-16 rounded-xs" />
           <Skeleton className="h-4 w-28 rounded-xs" />
+          <span aria-hidden>&nbsp;</span>
         </div>
         <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
         <div className="min-w-0 lg:col-span-2">
           <DetailIdentitySkeleton paired={paired} />
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          <section className="mb-12 pt-9">
-            {hero?.figure ? (
-              <div className="flex items-center gap-2">
-                <MorphPart morphKey={key} part="figure">
-                  <span className="text-[29px] font-normal leading-none tracking-[-0.015em] text-foreground sm:text-[32px] md:text-[34px]">
-                    {hero.figure}
-                  </span>
-                </MorphPart>
+          <section
+            className={cn("flex flex-col gap-5", pathname.startsWith("/loop/markets/") ? "mb-8" : "mb-12")}
+            data-testid="detail-hero-skeleton"
+          >
+            <div className="pt-4">
+              <div className="relative space-y-2">
+                <div className="absolute left-0 top-0 z-10 -translate-y-0.5 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    {hero?.figure ? (
+                      <MorphPart morphKey={key} part="figure">
+                        <span className="text-[29px] font-normal leading-none tracking-[-0.015em] text-foreground sm:text-[32px] md:text-[34px]">
+                          {hero.figure}
+                        </span>
+                      </MorphPart>
+                    ) : (
+                      <Skeleton className="h-8 w-36 rounded-xs" />
+                    )}
+                  </div>
+                  <Skeleton className="h-3 w-16 rounded-xs" />
+                </div>
+                <div className="relative h-[310px] w-full" data-testid="detail-hero-chart-skeleton">
+                  <ChartSkeleton />
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <Skeleton className="h-7 w-56 rounded-full" />
+                  <Skeleton className="h-7 w-40 rounded-full" />
+                </div>
               </div>
-            ) : (
-              <Skeleton className="h-8 w-36 rounded-xs" />
-            )}
-            <div className="relative mt-5 h-[260px] w-full">
-              <ChartSkeleton />
-            </div>
-            <div className="mt-4 flex gap-5">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <Skeleton key={`detail-range-${index}`} className="h-4 w-8 rounded-xs" />
-              ))}
-            </div>
-            <div className="mt-5 flex gap-5 border-t border-border pt-4">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <Skeleton key={`detail-metric-tab-${index}`} className="h-4 w-20 rounded-xs" />
-              ))}
             </div>
           </section>
           <section className="space-y-10">
