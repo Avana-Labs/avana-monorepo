@@ -28,6 +28,7 @@ import type {
 import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
 import { useSandboxLoopAdapter, type SandboxPriceRow } from "./loop-adapter"
 import { SandboxLoopMarketsHydrator } from "./loop-markets-hydrator"
+import { sandboxSwapCalls } from "./swap-bridge"
 
 const noop = () => undefined
 const NO_UNREAD: readonly string[] = []
@@ -84,26 +85,16 @@ function SandboxContextBridge({ children }: { children: ReactNode }) {
     } as BorrowSession
   }, [sandbox])
 
-  // The Sandbox quotes its fee in the output token; the app's Swap screen reads it in the input
-  // token. Quotes are handed over in the app's terms and handed back unchanged to execute.
+  // The app's swap forms ask on this network's chain and read fees in the input token: `sandboxSwapCalls` hands the
+  // Sandbox's quotes over in those terms.
   const swap = useMemo(() => {
     if (!sandbox) return null
     const session = sandbox.swap as any
-    const toApp = (quote: any) =>
-      quote && typeof quote.feeBps === "number" && typeof quote.inputAmount === "number"
-        ? { ...quote, feeAmount: (quote.inputAmount * quote.feeBps) / 10_000, sandboxFeeAmount: quote.feeAmount }
-        : quote
-    const toSandbox = (quote: any) =>
-      quote && quote.sandboxFeeAmount !== undefined
-        ? (({ sandboxFeeAmount, ...rest }) => ({ ...rest, feeAmount: sandboxFeeAmount }))(quote)
-        : quote
     return {
       ...session,
       // The Sandbox fills every swap itself, on every network.
       swapsAvailable: true,
-      getQuote: async (request: any) => toApp(await session.getQuote(request)),
-      getIndicativeQuote: async (request: any) => toApp(await session.getIndicativeQuote(request)),
-      executeSwap: (quote: any, options?: any) => session.executeSwap(toSandbox(quote), options),
+      ...sandboxSwapCalls(session),
     } as SwapSession
   }, [sandbox])
 

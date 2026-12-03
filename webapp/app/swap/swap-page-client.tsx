@@ -2,7 +2,7 @@
 
 import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
-import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
+import { DEFAULT_SELL_ASSET_ID, defaultSellAssetId } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import dynamic from "next/dynamic"
 
@@ -63,6 +63,21 @@ function fallbackOutput(inputAssetId: string) {
   return inputAssetId === "usdc" ? "eth" : "usdc"
 }
 
+function isSwappableAsset(assetId: string) {
+  return SWAP_ASSETS.some((asset) => asset.id === assetId && asset.isSwapEnabled && !asset.isLpToken)
+}
+
+/**
+ * The tokens the form starts on. A page that names what to buy (a market's Swap tab, `/swap?to=`) buys it, and sells
+ * the token it names when that differs, else the default Sell token (`from: null`). A page that names only what to
+ * sell buys USDC, or ETH for USDC. The Swap page on its own starts on ETH, like the homepage, with Buy empty.
+ */
+function initialAssets(initialFrom?: string, initialTo?: string): { from: string | null; to: string } {
+  if (initialTo) return { from: initialFrom && initialFrom !== initialTo ? initialFrom : null, to: initialTo }
+  if (initialFrom) return { from: initialFrom, to: fallbackOutput(initialFrom) }
+  return { from: DEFAULT_SELL_ASSET_ID, to: "" }
+}
+
 const formatAmount = (value: number) => formatTokenAmount(value)
 
 function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWAP_ASSETS)[number]) {
@@ -106,12 +121,30 @@ export function SwapPageClient({
   const networkGuard = useActionNetworkGuard()
   const canonicalPriceFor = useCanonicalPriceFor()
   const swappableAssets = SWAP_ASSETS.filter((asset) => asset.isSwapEnabled && !asset.isLpToken)
-  // Sell starts on ETH like the homepage swap; Buy stays empty until the user picks it.
-  const [inputAssetId, setInputAssetId] = useState(initialFrom ?? DEFAULT_SELL_ASSET_ID)
-  const [outputAssetId, setOutputAssetId] = useState(
-    initialTo && initialTo !== initialFrom ? initialTo : initialFrom ? fallbackOutput(initialFrom) : "",
+  const [initial] = useState(() => initialAssets(initialFrom, initialTo))
+  // The Sell token the user picked (or the page named). Until then Sell follows `defaultSellAssetId`, which never
+  // repeats the Buy token and settles on the wallet's tokens once its balances load.
+  const [pickedInputAssetId, setPickedInputAssetId] = useState<string | null>(initial.from)
+  const [outputAssetId, setOutputAssetId] = useState(initial.to)
+  const defaultInputAssetId = useMemo(
+    () =>
+      outputAssetId
+        ? defaultSellAssetId(outputAssetId, swap.walletBalances, {
+            swappable: isSwappableAsset,
+            valueUsd: (assetId, held) => {
+              const asset = SWAP_ASSETS.find((item) => item.id === assetId)
+              const price = asset ? canonicalPriceFor(asset.symbol) : null
+              return price == null ? Number.NaN : held * price
+            },
+          })
+        : DEFAULT_SELL_ASSET_ID,
+    [canonicalPriceFor, outputAssetId, swap.walletBalances],
   )
+  const inputAssetId = pickedInputAssetId ?? defaultInputAssetId
+  // The field starts empty (its placeholder reads 0): only the user's typing or a Balance click fills it.
   const [amount, setAmount] = useState("")
+  // Once the user acts on the form, the Sell token stays what they see, even if the wallet's balances move.
+  const keepSellAsset = () => setPickedInputAssetId((current) => current ?? inputAssetId)
   // Max slippage comes from Settings in the header only (Josue, 2 Dec 2026: no gear in the form): the value set there,
   // or Auto. A change there quotes again, since it is part of the quote's key.
   const appSettings = useAppSettings()
@@ -498,12 +531,21 @@ export function SwapPageClient({
             <SwapAssetField
               label={t("Sell")}
               amount={amount}
-              onAmountChange={setAmount}
+              onAmountChange={(value) => {
+                keepSellAsset()
+                setAmount(value)
+              }}
               assetId={inputAssetId}
               onOpenAssetPicker={() => setPickerSide("input")}
               fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
               balanceLabel={guest ? undefined : formatAmount(walletBalanceAmount)}
-              onBalanceClick={() => setAmount(maxFillAmount(maxAmount, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))}
+              onBalanceClick={() => {
+                // Nothing to fill (an empty or ineligible balance, or ETH under its gas reserve): the field stays as
+                // it is instead of reading "0" with an error the user did not cause by typing.
+                if (!(maxAmount > 0)) return
+                keepSellAsset()
+                setAmount(maxFillAmount(maxAmount, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
+              }}
               tone="raised"
             />
 
@@ -593,7 +635,7 @@ export function SwapPageClient({
           selectedAssetId={pickerSide === "input" ? inputAssetId : outputAssetId}
           excludedAssetId={pickerSide === "input" ? outputAssetId : inputAssetId}
           onSelect={(assetId) => {
-            if (pickerSide === "input") setInputAssetId(assetId)
+            if (pickerSide === "input") setPickedInputAssetId(assetId)
             if (pickerSide === "output") setOutputAssetId(assetId)
           }}
         />
