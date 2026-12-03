@@ -14,6 +14,8 @@ import {
   Coins,
   Bell,
   Globe2,
+  GlobeOutline,
+  Moon,
   Settings,
   SunMedium,
 } from "@/app/components/icons"
@@ -356,7 +358,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 3)}>
             <button type="button" onClick={() => setView("language")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
-                <Globe2 className={rootSettingsIconClass} />
+                <GlobeOutline data-language-icon="" className={rootSettingsIconClass} />
                 <span>{t("Language")}</span>
               </span>
               <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
@@ -380,7 +382,9 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 5)}>
             <div className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
-                <SunMedium className={rootSettingsIconClass} />
+                {/* The current theme, as in the desktop header: CSS swaps sun and moon with the class set before paint. */}
+                <SunMedium aria-hidden data-theme-icon="light" className={`${rootSettingsIconClass} dark:hidden`} />
+                <Moon aria-hidden data-theme-icon="dark" className={`${rootSettingsIconClass} hidden dark:block`} />
                 <span>{t("Light Mode")}</span>
               </span>
               <Switch

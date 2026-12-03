@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Globe } from "@/app/components/icons"
+import { Check, GlobeOutline } from "@/app/components/icons"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "@/app/components/display-preferences"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -37,7 +37,7 @@ export function LanguageMenu({ initialOpen = false }: { initialOpen?: boolean })
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <IconTrigger label={t("Language")}>
-          <Globe className="size-[18px]" />
+          <GlobeOutline className="size-[18px]" />
         </IconTrigger>
       </DropdownMenuTrigger>
       <DropdownMenuContent

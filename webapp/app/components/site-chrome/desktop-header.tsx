@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { MoonStar, SunMedium } from "@/app/components/icons"
+import { Moon, SunMedium } from "@/app/components/icons"
 import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
 import { LazySearchCommand } from "@/app/components/lazy-search-command"
 import { useTheme } from "@/app/components/theme-provider"
@@ -24,7 +24,7 @@ import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 const NAV_LINK_CLASS =
   "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1.5 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-2.5 xl:text-[14px]"
 
-function ThemeToggleButton() {
+export function ThemeToggleButton() {
   const { t } = useTranslation()
   const { resolvedTheme, setTheme } = useTheme()
   const hydrated = useHydrated()
@@ -38,7 +38,10 @@ function ThemeToggleButton() {
       className={HEADER_ICON_BUTTON_CLASS}
       onClick={() => setTheme(dark ? "light" : "dark")}
     >
-      {dark ? <SunMedium className="size-[18px]" /> : <MoonStar className="size-[18px]" />}
+      {/* The icon shows the current theme: a sun in light mode, a moon in dark mode. CSS picks it from the class
+          the theme script sets on <html> before paint, so the right one shows on the first frame. */}
+      <SunMedium aria-hidden data-theme-icon="light" className="size-[18px] dark:hidden" />
+      <Moon aria-hidden data-theme-icon="dark" className="hidden size-[18px] dark:block" />
     </button>
   )
 }

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic"
 import { lazy, Suspense, useState } from "react"
-import { Bell, Globe, Settings } from "@/app/components/icons"
+import { Bell, GlobeOutline, Settings } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
 import { IconTrigger, MoreTrigger, NetworkTrigger } from "./chrome-triggers"
@@ -104,7 +104,7 @@ function IconPlaceholder({
 
 const Language = dynamic(loadLanguage, {
   ssr: false,
-  loading: () => <IconPlaceholder label="" icon={<Globe className="size-[18px]" />} />,
+  loading: () => <IconPlaceholder label="" icon={<GlobeOutline className="size-[18px]" />} />,
 })
 
 export function DeferredLanguageMenu() {
@@ -114,7 +114,7 @@ export function DeferredLanguageMenu() {
   return (
     <IconPlaceholder
       label={t("Language")}
-      icon={<Globe className="size-[18px]" />}
+      icon={<GlobeOutline className="size-[18px]" />}
       onClick={() => setRequested(true)}
       onIntent={() => void loadLanguage()}
     />

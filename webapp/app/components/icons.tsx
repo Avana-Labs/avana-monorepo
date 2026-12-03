@@ -51,6 +51,8 @@ import {
   Menu as _Menu,
   MessageSquare as _MessageSquare,
   MoonStar as _MoonStar,
+  Moon02Icon as _Moon,
+  InternetIcon as _GlobeOutline,
   MoreHorizontal as _MoreHorizontal,
   MoveUpRight as _MoveUpRight,
   Orbit as _Orbit,
@@ -72,7 +74,8 @@ import {
   Unlock as _Unlock,
   Wallet as _Wallet,
   X as _X,
-  Notification03Icon as _Bell,
+  // A dome bell with straight sides and a separate clapper, as in the header reference.
+  Notification02Icon as _Bell,
   GithubIcon as _Github,
   NewsIcon as _Newspaper,
   PaintBoardIcon as _Palette,
@@ -162,6 +165,10 @@ export const Mail: IconComponent = /*#__PURE__*/ makeIcon(_Mail)
 export const Menu: IconComponent = /*#__PURE__*/ makeIcon(_Menu)
 export const MessageSquare: IconComponent = /*#__PURE__*/ makeIcon(_MessageSquare)
 export const MoonStar: IconComponent = /*#__PURE__*/ makeIcon(_MoonStar)
+/** A plain crescent outline: the header's dark-mode icon. */
+export const Moon: IconComponent = /*#__PURE__*/ makeIcon(_Moon)
+/** A plain outline globe with a meridian and the equator: the language menu's icon. */
+export const GlobeOutline: IconComponent = /*#__PURE__*/ makeIcon(_GlobeOutline)
 export const MoreHorizontal: IconComponent = /*#__PURE__*/ makeIcon(_MoreHorizontal)
 export const MoveUpRight: IconComponent = /*#__PURE__*/ makeIcon(_MoveUpRight)
 export const Orbit: IconComponent = /*#__PURE__*/ makeIcon(_Orbit)
