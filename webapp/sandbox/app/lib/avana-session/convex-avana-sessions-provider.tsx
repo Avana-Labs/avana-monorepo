@@ -25,7 +25,8 @@ import {
   useSwapSessionContext,
 } from "./avana-sessions-provider"
 import { ConvexMarketSnapshotHydrators } from "./convex-market-snapshot-hydrators"
-import { resolveProductRuntimeScope, type ProductRuntimeScope } from "./product-runtime-scope"
+import { useAccountPanelOpen } from "@/app/components/site-chrome/account-panel-slots"
+import { resolveProductRuntimeScope, withAccountPanelScope, type ProductRuntimeScope } from "./product-runtime-scope"
 import { pendingHydrationIntentIds, shouldApplyHydration } from "./wallet-hydration-guard"
 import {
   advanceRevisionOnSuccess,
@@ -272,7 +273,8 @@ export function ConvexWalletHydrators({
 
 export function ConvexAvanaSessionsProvider({ walletId, children }: { walletId: string; children: ReactNode }) {
   const pathname = usePathname()
-  const scope = resolveProductRuntimeScope(pathname)
+  // While the account panel is open it reads Portfolio's sessions on any page (AN-11).
+  const scope = withAccountPanelScope(resolveProductRuntimeScope(pathname), useAccountPanelOpen())
   const recordTransaction = useMutation(api.sandbox.transactions.recordTransaction)
   const recordSwap = useMutation(api.sandbox.transactions.recordSwap)
   const durableSwapTransactions = useQuery(

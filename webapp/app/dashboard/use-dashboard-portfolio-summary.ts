@@ -20,6 +20,11 @@ type DashboardPortfolioSummary = {
   hasNetApy: boolean
   /** Wallet-accessible funds, including returned available product balances (same scope as the Wallet tab). */
   walletBalanceUsd: number
+  /**
+   * Whether every input has arrived: the wallet's balances and the Lend and Borrow positions. Before that the net value
+   * is a partial sum (the account panel shows a placeholder instead, AN-11).
+   */
+  ready: boolean
 }
 
 /**
@@ -81,5 +86,11 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
     netValueUsd: walletBalanceUsd + clientMetrics.positionEquityUsd,
     netApyPct: resolveDashboardNetApyPct(clientMetrics.netApyPct, undefined),
     hasNetApy: clientMetrics.legCount > 0,
+    ready:
+      hasMounted &&
+      Boolean(walletId) &&
+      balances !== undefined &&
+      Boolean(borrowSession.positionsLoaded) &&
+      Boolean(lendSession.positionsLoaded),
   }
 }

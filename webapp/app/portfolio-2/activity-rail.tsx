@@ -1,17 +1,14 @@
 "use client"
 
-import { useMemo } from "react"
 import { ArrowUpRight, Eye, EyeOff, MoreHorizontal } from "@/app/components/icons"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
-import { mapSwapTransactionHistoryToActivityRows } from "@/app/dashboard/swap-activity"
 import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
+import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
-import { mapTransactionHistoryToActivityRows } from "@/app/lib/borrow-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
-import { buildLendActivityHistory } from "@/app/lib/lend-system/read-model"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
@@ -29,22 +26,8 @@ const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 export function ActivityRail() {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
-  const rows = useMemo(() => {
-    const combined = [
-      ...mapTransactionHistoryToActivityRows(avana.borrow.transactionHistory, avana.borrow.state.markets),
-      ...buildLendActivityHistory(avana.lend.walletId, avana.lend.transactionHistory, avana.lend.state),
-      ...mapSwapTransactionHistoryToActivityRows(avana.swap.transactionHistory),
-    ]
-    const seen = new Set<string>()
-    return combined.filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)))
-  }, [
-    avana.borrow.state.markets,
-    avana.borrow.transactionHistory,
-    avana.lend.state,
-    avana.lend.transactionHistory,
-    avana.lend.walletId,
-    avana.swap.transactionHistory,
-  ])
+  // The account panel's Recent activity reads the same rows (AN-11), so both name every action alike.
+  const { rows } = useSessionActivityRows()
 
   return (
     <section className="overflow-hidden rounded-radius-card border border-border bg-background" aria-labelledby="portfolio2-activity-title">

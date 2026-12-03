@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
@@ -108,9 +108,28 @@ export function splitCents(text: string): [string, string] {
   return /[.,]\d{2}$/.test(text) ? [text.slice(0, -3), text.slice(-3)] : [text, ""]
 }
 
+/** How long the total must hold still, once every input has arrived, before the panel shows it (AN-11). */
+export const BALANCE_SETTLE_MS = 500
+
+/**
+ * True once `ready` has held and `value` has not changed for `settleMs`: the moment market prices finish landing on
+ * the positions. It stays true after that, so later live updates show at once.
+ */
+export function useSettledValue(value: number, ready: boolean, settleMs = BALANCE_SETTLE_MS): boolean {
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!ready || settled) return
+    const id = window.setTimeout(() => setSettled(true), settleMs)
+    return () => window.clearTimeout(id)
+  }, [ready, settled, settleMs, value])
+  return settled
+}
+
 /**
  * The panel's balance (H18): the portfolio value at 22px in the app's normal figures, its cents muted, and its 24h
- * change small under it.
+ * change small under it. It is Portfolio's own summary, read on every page (the session providers widen their scope to
+ * Portfolio's while the panel is open), and a fixed-size placeholder holds its place until the total has settled, so a
+ * partial sum never shows (AN-11).
  */
 function AccountPanelValue({ walletId }: { walletId: string }) {
   const { t } = useTranslation()
@@ -123,7 +142,20 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
     () => (history ? portfolioDayChange(history, summary.netValueUsd, nowMs) : null),
     [history, nowMs, summary.netValueUsd],
   )
+  const settled = useSettledValue(summary.netValueUsd, summary.ready)
   const [whole, cents] = splitCents(formatChartValue("usd", summary.netValueUsd))
+  if (!settled) {
+    return (
+      <div data-testid="account-panel-value" aria-busy="true">
+        <div className="flex h-7 items-center" data-account-balance-placeholder="">
+          <span className="h-6 w-40 animate-pulse rounded-radius-control bg-muted motion-reduce:animate-none" />
+        </div>
+        <div className="mt-0.5 flex h-4 items-center">
+          <span className="h-3 w-28 animate-pulse rounded-radius-control bg-muted motion-reduce:animate-none" />
+        </div>
+      </div>
+    )
+  }
   return (
     <div data-testid="account-panel-value">
       <p className="mb-0 text-[22px] font-normal leading-7 tracking-[-0.01em] text-foreground" data-account-balance="">

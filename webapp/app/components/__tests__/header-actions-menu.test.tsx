@@ -86,3 +86,11 @@ describe("retired header Quick actions", () => {
     expect(hrefs.filter((href) => href.startsWith("/actions/") || href.startsWith("/umbrella?tab="))).toEqual([])
   })
 })
+
+// AN-11: Portfolio's Activity rail and the account panel read one source of rows, so they name every action alike.
+describe("activity rows source", () => {
+  it("is shared by Portfolio's rail and the account panel", () => {
+    expect(source("../../portfolio-2/activity-rail.tsx")).toMatch(/const \{ rows \} = useSessionActivityRows\(\)/)
+    expect(source("../account-panel-data.tsx")).toMatch(/useSessionActivityRows\(\)/)
+  })
+})

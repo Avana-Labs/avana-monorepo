@@ -136,3 +136,18 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
 
   return IDLE
 }
+
+/** Every subscription either scope opens. */
+export function mergeProductRuntimeScopes(a: ProductRuntimeScope, b: ProductRuntimeScope): ProductRuntimeScope {
+  const merged = { ...a }
+  for (const key of Object.keys(b) as (keyof ProductRuntimeScope)[]) merged[key] = a[key] || b[key]
+  return merged
+}
+
+/**
+ * The route's scope, widened to Portfolio's while the header's account panel is open (AN-11): the panel's total and
+ * Activity rows read the same sessions on every page, so they match Portfolio's whatever page it opens on.
+ */
+export function withAccountPanelScope(scope: ProductRuntimeScope, accountPanelOpen: boolean): ProductRuntimeScope {
+  return accountPanelOpen ? mergeProductRuntimeScopes(scope, resolveProductRuntimeScope("/portfolio")) : scope
+}

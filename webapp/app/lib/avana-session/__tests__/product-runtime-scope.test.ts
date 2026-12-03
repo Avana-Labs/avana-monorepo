@@ -43,3 +43,40 @@ describe("Receipt runtime scope", () => {
     })
   })
 })
+
+// AN-11: while the account panel is open, every page opens at least Portfolio's subscriptions (chain and Sandbox), so
+// the panel's total and Activity read the same sessions everywhere; a closed panel leaves the route's scope alone.
+describe("account panel scope", () => {
+  const ROUTES = ["/portfolio", "/lend", "/umbrella", "/borrow", "/loop", "/swap", "/rewards", "/", "/ask"]
+
+  it.each(["chain", "sandbox"] as const)("widens every route to Portfolio's scope while the panel is open (%s)", async (kind) => {
+    const scopes =
+      kind === "chain"
+        ? await import("../product-runtime-scope")
+        : await import("../../../../sandbox/app/lib/avana-session/product-runtime-scope")
+    const portfolio = scopes.resolveProductRuntimeScope("/portfolio") as Record<string, boolean>
+    for (const route of ROUTES) {
+      const own = scopes.resolveProductRuntimeScope(route) as Record<string, boolean>
+      const open = scopes.withAccountPanelScope(scopes.resolveProductRuntimeScope(route) as never, true) as Record<
+        string,
+        boolean
+      >
+      for (const [key, on] of Object.entries(portfolio)) if (on) expect(open[key], `${route} ${key}`).toBe(true)
+      for (const [key, on] of Object.entries(own)) if (on) expect(open[key], `${route} ${key}`).toBe(true)
+      expect(scopes.withAccountPanelScope(scopes.resolveProductRuntimeScope(route) as never, false)).toEqual(own)
+    }
+  })
+
+  it("is read by both session trees", async () => {
+    const { readFileSync } = await import("node:fs")
+    const { resolve } = await import("node:path")
+    for (const file of [
+      "../../../components/chain-session-tree.tsx",
+      "../../../../sandbox/app/lib/avana-session/convex-avana-sessions-provider.tsx",
+    ]) {
+      expect(readFileSync(resolve(__dirname, file), "utf8")).toMatch(
+        /withAccountPanelScope\(resolveProductRuntimeScope\(pathname\), useAccountPanelOpen\(\)\)/,
+      )
+    }
+  })
+})
