@@ -179,7 +179,8 @@ export function UmbrellaPositions({
                   const market = entry.market!
                   const position = entry.position!
                   const price = Number(market.priceUsd8) / 1e8
-                  const cooling = ["cooling", "ready"].includes(cooldownStatus(position)) ? position.cooldownAssets : 0n
+                  const status = cooldownStatus(position)
+                  const cooling = status === "cooling" || status === "ready" ? position.cooldownAssets : 0n
                   const claimable = rewardValueUsd(entry)
                   return (
                     <tr
@@ -224,11 +225,22 @@ export function UmbrellaPositions({
                         </div>
                       </td>
                       <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
-                        <span className={TABLE_CELL_NUMERIC_CLASS}>
-                          <Toned tone={cooling > 0n ? "text-warning" : undefined}>
-                            {masked(formatUsd(assetAmount(cooling, market.decimals) * price))}
-                          </Toned>
-                        </span>
+                        <div className="flex flex-col items-end">
+                          <span className={TABLE_CELL_NUMERIC_CLASS}>
+                            <Toned tone={status === "cooling" ? "text-warning" : undefined}>
+                              {masked(formatUsd(assetAmount(cooling, market.decimals) * price))}
+                            </Toned>
+                          </span>
+                          {/* The same state the summary counts it under (AN-14): it read $1,000 under "In cooldown"
+                              while the summary had it as Ready to unstake. */}
+                          {status === "cooling" || status === "ready" ? (
+                            <span className={TABLE_CAPTION_CLASS}>
+                              <Toned tone={status === "ready" ? "text-success" : "text-warning"}>
+                                {status === "ready" ? t("Ready to unstake") : t("In cooldown")}
+                              </Toned>
+                            </span>
+                          ) : null}
+                        </div>
                       </td>
                       <td className={cn(TABLE_CELL_PADDING_CLASS, "text-right", TABLE_ROW_HOVER_BG)}>
                         <div className="flex flex-col items-end">
