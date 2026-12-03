@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import type { BorrowAccountState } from "@/app/lib/borrow-system/model/types"
 import {
+  bandFiguresFromRows,
   bandForAction,
   canonicalBandSlug,
   groupBorrowPoolRows,
@@ -51,6 +52,18 @@ describe("Borrow pool groups", () => {
     expect(rows[0]).toMatchObject({ tvlUsd: 400, ltv: 90, availableUsd: 1_000, feeTier: "", aprMin: 5 })
     expect(rows[0]!.capacityFilledPct).toBeCloseTo(17.5, 9)
     expect(rows[1]!.feeTier).toBe("Full range")
+  })
+
+  it("gives each band its own Borrow row's figures, and a band without a row its pool's only when asked", () => {
+    const rows = [row("full", { tvlUsd: 100, capacityFilledPct: 40 }), row("other", { capacityFilledPct: 5 })]
+    // A chain lists every band as a row: a missing one has no figures rather than another band's.
+    const chain = bandFiguresFromRows(rows, docs)
+    expect(chain("full")).toEqual({ tvlUsd: 100, capacityFilledPct: 40 })
+    expect(chain("custom")).toBeNull()
+    // The Sandbox lists one row per pool: its Custom band reads the pool's capacity filled, never the pool's TVL.
+    const sandbox = bandFiguresFromRows(rows, docs, { poolRowFallback: true })
+    expect(sandbox("custom")).toEqual({ capacityFilledPct: 40 })
+    expect(sandbox("unlisted")).toBeNull()
   })
 
   it("runs an action in the band of the NFT it acts on", () => {

@@ -3,7 +3,8 @@ import { api } from "@/convex/_generated/api"
 import { publicConvexClient } from "@/app/lib/convex/server-client"
 import { fetchBorrowPage } from "@/app/lib/data/providers/borrow"
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
-import { groupBorrowPoolRows } from "@/app/lib/borrow-system/pool-groups"
+import { bandFiguresFromRows, groupBorrowPoolRows } from "@/app/lib/borrow-system/pool-groups"
+import { isSandboxRequest } from "@/app/lib/network-mode/server"
 import {
   buildCollateralBands,
   type CollateralBand,
@@ -58,7 +59,7 @@ export async function fetchCollateralBands(
 ): Promise<CollateralBand[]> {
   try {
     const client = publicConvexClient()
-    const [docs, borrow, report] = await Promise.all([
+    const [docs, borrow, report, sandbox] = await Promise.all([
       preloaded?.docs ?? fetchCollateralMarketDocs(),
       preloaded?.borrow !== undefined ? preloaded.borrow : fetchBorrowPage().catch(() => null),
       client
@@ -67,6 +68,7 @@ export async function fetchCollateralBands(
             .then((detail) => (detail as { bands?: PoolBandsReport | null } | null)?.bands ?? null)
             .catch(() => null)
         : null,
+      isSandboxRequest(),
     ])
     const market = docs.find((doc) => doc.slug === slug)
     if (!market) return []
@@ -74,10 +76,8 @@ export async function fetchCollateralBands(
       chainId: market.chainId,
       pool: market.pool,
       report,
-      figures: (bandSlug) => {
-        const row = borrow?.poolCatalog.find((entry) => entry.id === bandSlug)
-        return row ? { tvlUsd: row.tvlUsd, capacityFilledPct: row.capacityFilledPct } : null
-      },
+      // The Sandbox's Custom band has no Borrow row of its own: it reads its pool's (see `bandFiguresFromRows`).
+      figures: bandFiguresFromRows(borrow?.poolCatalog ?? [], docs, { poolRowFallback: sandbox }),
     })
   } catch {
     return []
