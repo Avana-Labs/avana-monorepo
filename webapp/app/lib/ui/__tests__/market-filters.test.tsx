@@ -307,6 +307,68 @@ describe("MarketFiltersBar", () => {
   })
 })
 
+// M13 (3 Dec 2026): at 390px the row still cut its third pill ("Asset…") at the screen's edge.
+describe("MarketFiltersBar on phones", () => {
+  it("keeps the chain pill and puts Markets and Assets behind one Filters button below sm", () => {
+    render(<Harness />)
+    const rail = screen.getByTestId("market-filters-rail")
+    expect(rail).toHaveClass("max-sm:[&>[data-facet=markets]]:hidden", "max-sm:[&>[data-facet=assets]]:hidden")
+    // The rule hides the rail's own Markets and Assets pills; the chain pill stays.
+    const pills = [...rail.children].map((child) => child.getAttribute("data-facet")).filter(Boolean)
+    expect(pills).toEqual(["chains", "markets", "assets"])
+    const filters = screen.getByRole("button", { name: "Filters" })
+    expect(filters.parentElement).toBe(rail)
+    expect(filters).toHaveClass("sm:hidden", "shrink-0", "h-9")
+    expect(filters).toHaveAttribute("aria-haspopup", "dialog")
+    expect(filters).toHaveAttribute("aria-expanded", "false")
+  })
+
+  it("opens Markets and Assets in a sheet, applies each choice, counts them on the button, and closes", async () => {
+    const onChange = vi.fn()
+    render(<Harness onChange={onChange} />)
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }))
+    const sheet = await screen.findByRole("dialog", { name: "Filters" })
+    expect(within(sheet).getByText("Markets", { selector: "span" })).toBeInTheDocument()
+    expect(within(sheet).getByText("Assets", { selector: "span" })).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: /Forex Based/ }))
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: /USD Coin/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ ...EMPTY_MARKET_FILTERS, markets: ["forex"], assets: ["USDC"] })
+    expect(screen.getByTestId("market-filters-sheet-trigger")).toHaveTextContent("Filters · 2")
+
+    // One action: a brand button (white text in both themes) whose label is a single word.
+    const done = within(sheet).getByRole("button", { name: "Done" })
+    expect(done).toHaveClass("bg-brand", "text-brand-foreground")
+    fireEvent.click(done)
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    // The plain × closes it too.
+    fireEvent.click(screen.getByRole("button", { name: "Filters · 2" }))
+    const again = await screen.findByRole("dialog", { name: "Filters" })
+    fireEvent.click(within(again).getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  })
+
+  it("clears the sheet's sections from their own headings, and keeps Clear all for wider rows", async () => {
+    const onChange = vi.fn()
+    render(<Harness onChange={onChange} />)
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }))
+    const sheet = await screen.findByRole("dialog", { name: "Filters" })
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: /ETH Based/ }))
+    expect(screen.getByRole("button", { name: "Clear all", hidden: true })).toHaveClass("max-sm:hidden")
+    const [marketsClear] = within(sheet).getAllByRole("button", { name: "Clear" })
+    if (marketsClear) fireEvent.click(marketsClear)
+    expect(onChange).toHaveBeenLastCalledWith(EMPTY_MARKET_FILTERS)
+  })
+
+  it("translates the button and the sheet", async () => {
+    i18n.language = "DE"
+    render(<Harness />)
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }))
+    expect(await screen.findByRole("dialog", { name: "Filter" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Fertig" })).toBeInTheDocument()
+  })
+})
+
 describe("filter labels are translated in every locale", () => {
   const LOCALES: LanguageCode[] = ["AR", "DE", "ES", "FR", "HI", "ID", "JA", "KO", "NL", "PT", "RU", "TR", "ZH"]
   // Option labels are translated at runtime (not as t("…") literals), so the source-key parity

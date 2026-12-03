@@ -1677,6 +1677,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "清除筛选",
   "Clear {facet} filter": "清除{facet}筛选",
   "Filter by": "筛选条件",
+  Filters: "筛选",
   "No matches": "无匹配结果",
   "Search chains": "搜索链",
   "Search hubs": "搜索枢纽",

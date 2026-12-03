@@ -1662,6 +1662,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "Hapus filter",
   "Clear {facet} filter": "Hapus filter {facet}",
   "Filter by": "Filter menurut",
+  Filters: "Filter",
   Hubs: "Hub",
   "No matches": "Tidak ada hasil",
   "Search chains": "Cari jaringan",

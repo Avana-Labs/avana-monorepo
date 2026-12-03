@@ -1688,6 +1688,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "フィルターをクリア",
   "Clear {facet} filter": "{facet}フィルターをクリア",
   "Filter by": "絞り込み",
+  Filters: "フィルター",
   Hubs: "ハブ",
   "No matches": "該当なし",
   "Search chains": "チェーンを検索",

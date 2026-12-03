@@ -1628,6 +1628,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "مسح عوامل التصفية",
   "Clear {facet} filter": "مسح عامل تصفية {facet}",
   "Filter by": "تصفية حسب",
+  Filters: "عوامل التصفية",
   Hubs: "المراكز",
   Markets: "الأسواق",
   "No matches": "لا توجد نتائج",

@@ -1661,6 +1661,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "Filtreleri temizle",
   "Clear {facet} filter": "{facet} filtresini temizle",
   "Filter by": "Filtrele",
+  Filters: "Filtreler",
   Hubs: "Hub'lar",
   "No matches": "Sonuç yok",
   "Search chains": "Ağ ara",

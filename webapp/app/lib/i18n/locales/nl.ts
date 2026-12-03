@@ -1668,6 +1668,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "Filters wissen",
   "Clear {facet} filter": "{facet}-filter wissen",
   "Filter by": "Filteren op",
+  Filters: "Filteren",
   Hubs: "Knooppunten",
   "No matches": "Geen resultaten",
   "Search chains": "Chains zoeken",

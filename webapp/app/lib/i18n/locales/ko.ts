@@ -1624,6 +1624,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "필터 지우기",
   "Clear {facet} filter": "{facet} 필터 지우기",
   "Filter by": "필터 기준",
+  Filters: "필터",
   Hubs: "허브",
   "No matches": "결과 없음",
   "Search chains": "체인 검색",

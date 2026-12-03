@@ -1768,6 +1768,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "Borrar filtros",
   "Clear {facet} filter": "Borrar filtro de {facet}",
   "Filter by": "Filtrar por",
+  Filters: "Filtros",
   "No matches": "Sin resultados",
   "Search chains": "Buscar cadenas",
   "Search hubs": "Buscar hubs",

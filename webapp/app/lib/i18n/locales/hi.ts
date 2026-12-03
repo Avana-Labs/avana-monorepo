@@ -1652,6 +1652,7 @@ const dict: TranslationDictionary = {
   "Clear filters": "फ़िल्टर साफ़ करें",
   "Clear {facet} filter": "{facet} फ़िल्टर साफ़ करें",
   "Filter by": "इसके अनुसार फ़िल्टर करें",
+  Filters: "फ़िल्टर",
   Hubs: "हब",
   Markets: "मार्केट",
   "No matches": "कोई परिणाम नहीं",
