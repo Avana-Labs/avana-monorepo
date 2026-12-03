@@ -29,6 +29,7 @@ export function DetailPageFrame({
   crumbLabel,
   crumbHref,
   name,
+  crumbLinks,
   identity,
   children,
   sidebar,
@@ -45,6 +46,11 @@ export function DetailPageFrame({
   crumbLabel: ReactNode
   crumbHref?: string
   name: ReactNode
+  /**
+   * The page's round links (website, X, share) at the end of the breadcrumb row on phones. From `sm` up the identity
+   * row shows them instead (HeroIdentityFrame's `linksFrom="sm"`). The loading shell passes the same links.
+   */
+  crumbLinks?: ReactNode
   identity: ReactNode
   /** The main column: the hero, then the sections. */
   children: ReactNode
@@ -61,23 +67,33 @@ export function DetailPageFrame({
       <main className="pb-24 pt-6 md:pb-12 md:pt-10" data-testid={mainTestId}>
         <div className="container mx-auto px-4">
           <DetailPageWidth>
-            <nav
-              aria-label={t("Breadcrumb")}
-              className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]"
-              data-frame="crumb"
-            >
-              {crumbHref ? (
-                <Link href={crumbHref} transitionTypes={[NAV_BACK]} className={CRUMB_LINK_CLASS}>
-                  {crumbLabel}
-                </Link>
-              ) : (
-                <span className={CRUMB_LINK_CLASS}>{crumbLabel}</span>
-              )}
-              <span aria-hidden className="font-normal text-muted-foreground">
-                ›
-              </span>
-              <span className="font-normal text-foreground">{name}</span>
-            </nav>
+            {/* The breadcrumb, then on phones the page's round links at the row's end: a long name truncates so the
+                links always fit beside it. */}
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <nav
+                aria-label={t("Breadcrumb")}
+                className="flex min-w-0 items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]"
+                data-frame="crumb"
+              >
+                {crumbHref ? (
+                  <Link href={crumbHref} transitionTypes={[NAV_BACK]} className={CRUMB_LINK_CLASS}>
+                    {crumbLabel}
+                  </Link>
+                ) : (
+                  <span className={CRUMB_LINK_CLASS}>{crumbLabel}</span>
+                )}
+                <span aria-hidden className="font-normal text-muted-foreground">
+                  ›
+                </span>
+                <span className="min-w-0 truncate font-normal text-foreground">{name}</span>
+              </nav>
+              {crumbLinks ? (
+                // The 40px round buttons overhang the text line (-my-2), so the row keeps about its text's height.
+                <div className="-my-2 flex shrink-0 items-center gap-2 sm:hidden" data-frame="crumb-links">
+                  {crumbLinks}
+                </div>
+              ) : null}
+            </div>
 
             <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
               <div className="min-w-0 border-b border-border pb-5 lg:col-span-2" data-frame="identity">

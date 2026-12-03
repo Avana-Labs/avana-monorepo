@@ -15,7 +15,7 @@ import { DetailMobileActions, DetailPageFrame, NARROW_ACTION_CLASS } from "@/app
 import {
   withGovernanceParameterView,
 } from "@/app/borrow/_detail/lib/governance-parameters"
-import { PoolHero, PoolHeroIdentity, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
+import { PoolHero, PoolHeroIdentity, PoolHeroLinks, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions, usePoolBand } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
 import {
@@ -99,6 +99,8 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
       crumbLabel={t("Borrow")}
       crumbHref="/borrow"
       name={detail.hero.name}
+      // Phones show the round links on the breadcrumb row; the identity row shows them from `sm` up.
+      crumbLinks={<PoolHeroLinks detail={detail} />}
       identity={<PoolHeroIdentity detail={detail} className="pb-0" />}
       sidebar={
         <DetailSidebarSession>

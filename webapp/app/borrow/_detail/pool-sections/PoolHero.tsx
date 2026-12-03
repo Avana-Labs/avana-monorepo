@@ -28,6 +28,28 @@ type PoolHeroProps = {
   hideIdentity?: boolean
 }
 
+/**
+ * The pool's round links (website, X, share). The identity row shows them from `sm` up; on phones the page puts them
+ * at the end of the breadcrumb row (DetailPageFrame's `crumbLinks`), so they no longer take a row of their own.
+ */
+export function PoolHeroLinks({ detail }: { detail: PoolDetail }) {
+  const { t } = useTranslation()
+  const contract = detail.hero.contract ?? null
+  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
+    ? detail.hero.explorerUrl
+    : (contract?.explorerHref ?? null)
+  const xHref = isSafeHeroLink(detail.hero.xUrl) ? detail.hero.xUrl : null
+  return (
+    <HeroLinks
+      xLabel={t("X")}
+      onWebsite={() => openExternal(websiteHref)}
+      onX={() => openExternal(xHref)}
+      onShare={() => navigator.clipboard.writeText(window.location.href)}
+      shareIconClassName={POOL_SHARE_ICON_CLASS}
+    />
+  )
+}
+
 export function PoolHeroIdentity({
   detail,
   leading,
@@ -39,13 +61,8 @@ export function PoolHeroIdentity({
   actions?: React.ReactNode
   className?: string
 }) {
-  const { t } = useTranslation()
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
-  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
-    ? detail.hero.explorerUrl
-    : (contract?.explorerHref ?? null)
-  const xHref = isSafeHeroLink(detail.hero.xUrl) ? detail.hero.xUrl : null
   const [first, second] = detail.hero.visuals
   useHereMorphTarget({
     title: detail.hero.name,
@@ -58,7 +75,7 @@ export function PoolHeroIdentity({
     <HeroIdentityFrame
       className={className}
       leading={leading}
-      stacked
+      linksFrom="sm"
       icons={
         <HeroAvatarPair>
           <MorphPart morphKey={heroMorphKey} part="icon">
@@ -89,15 +106,7 @@ export function PoolHeroIdentity({
           contract={contract}
         />
       }
-      links={
-        <HeroLinks
-          xLabel={t("X")}
-          onWebsite={() => openExternal(websiteHref)}
-          onX={() => openExternal(xHref)}
-          onShare={() => navigator.clipboard.writeText(window.location.href)}
-          shareIconClassName={POOL_SHARE_ICON_CLASS}
-        />
-      }
+      links={<PoolHeroLinks detail={detail} />}
       actions={actions}
     />
   )

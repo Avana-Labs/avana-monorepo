@@ -30,9 +30,15 @@ export const POOL_SHARE_ICON_CLASS = "h-3.5 w-3.5"
 export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
 
 /**
- * The identity row: token icons, the title with the contract line under it, and the round links at the end. The
- * Borrow pool page stacks the links under the title on phones (`stacked`); the others hide them below `lg`.
+ * Where the identity row shows its round links: from `lg` up on most pages; from `sm` up on the Borrow pool page,
+ * whose phones show them at the end of the breadcrumb row instead (DetailPageFrame's `crumbLinks`).
  */
+const LINKS_CLASS = {
+  sm: "hidden shrink-0 items-center gap-2 self-center pl-5 sm:flex",
+  lg: "hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex",
+} as const
+
+/** The identity row: token icons, the title with the contract line under it, and the round links at the end. */
 export function HeroIdentityFrame({
   icons,
   leading,
@@ -42,7 +48,7 @@ export function HeroIdentityFrame({
   contractLine,
   links,
   actions,
-  stacked = false,
+  linksFrom = "lg",
   className,
 }: {
   icons: ReactNode
@@ -53,18 +59,13 @@ export function HeroIdentityFrame({
   contractLine: ReactNode
   links: ReactNode
   actions?: ReactNode
-  stacked?: boolean
+  /** The smallest screen the row shows its round links on (LINKS_CLASS). */
+  linksFrom?: keyof typeof LINKS_CLASS
   className?: string
 }) {
   return (
     <header className={cn("pb-5", className)}>
-      <div
-        className={
-          stacked
-            ? "flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-            : "flex items-center justify-between gap-6"
-        }
-      >
+      <div className="flex items-center justify-between gap-6">
         <div className="flex min-w-0 items-center gap-4">
           <div className="relative shrink-0" data-frame="icons">
             {leading}
@@ -80,14 +81,7 @@ export function HeroIdentityFrame({
           </div>
         </div>
 
-        <div
-          className={
-            stacked
-              ? "flex shrink-0 items-center gap-2 self-center sm:pl-5"
-              : "hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex"
-          }
-          data-frame="links"
-        >
+        <div className={LINKS_CLASS[linksFrom]} data-frame="links">
           {links}
           {actions}
         </div>

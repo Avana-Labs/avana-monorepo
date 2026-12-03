@@ -66,17 +66,22 @@ const PAGES: ReadonlyArray<{ product: DetailProduct; path: string; source: strin
 function frameBoxes(root: Element) {
   const main = root.querySelector("main")!
   const width = main.firstElementChild!.firstElementChild!
-  const [nav, grid] = Array.from(width.children)
+  const [crumbRow, grid] = Array.from(width.children)
+  const nav = crumbRow!.querySelector("nav")!
+  const crumbLinks = crumbRow!.querySelector('[data-frame="crumb-links"]')
   const [identity, content, sidebar] = Array.from(grid!.children)
   return {
     root: root.className,
     main: main.className,
     container: main.firstElementChild!.className,
     width: width.className,
-    nav: nav!.className,
-    crumb: [nav!.children[0]!.className, nav!.children[0]!.textContent],
-    separator: nav!.children[1]!.className,
-    name: nav!.children[2]!.className,
+    crumbRow: crumbRow!.className,
+    nav: nav.className,
+    crumb: [nav.children[0]!.className, nav.children[0]!.textContent],
+    separator: nav.children[1]!.className,
+    name: nav.children[2]!.className,
+    // The round links a page shows on phones at the end of the breadcrumb row (the Borrow pool page's).
+    crumbLinks: crumbLinks?.className ?? null,
     grid: grid!.className,
     identity: identity!.className,
     content: content!.className,
@@ -96,6 +101,7 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
   const rootClassName = /rootClassName="([^"]+)"/.exec(frame)?.[1]
   const crumbLabel = /crumbLabel=\{t\("([^"]+)"\)\}/.exec(frame)?.[1]
   const crumbHref = /crumbHref="([^"]+)"/.exec(frame)?.[1]
+  const crumbLinks = /\n\s+crumbLinks=\{/.test(frame)
   expect(crumbLabel, `${source}: crumb label`).toBeTruthy()
   expect(crumbHref, `${source}: crumb link`).toBeTruthy()
   return render(
@@ -104,6 +110,7 @@ function pageFrameFromSource(product: DetailProduct, source: string) {
       crumbLabel={crumbLabel}
       crumbHref={crumbHref}
       name="Name"
+      crumbLinks={crumbLinks ? <span /> : undefined}
       identity={<div />}
       sidebar={<div />}
       stickySidebar={/\n\s+stickySidebar\n/.test(frame)}
@@ -152,10 +159,13 @@ describe("detail page frame", () => {
       main: "pb-24 pt-6 md:pb-12 md:pt-10",
       container: "container mx-auto px-4",
       width: "mx-auto max-w-[1120px]",
-      nav: "mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
+      crumbRow: "mb-4 flex items-center justify-between gap-3",
+      nav: "flex min-w-0 items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
       crumb: ["transition-colors hover:text-foreground", "Earn"],
       separator: "font-normal text-muted-foreground",
-      name: "font-normal text-foreground",
+      // A long name truncates, so a page's round links still fit at the end of the row.
+      name: "min-w-0 truncate font-normal text-foreground",
+      crumbLinks: null,
       grid: "grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20",
       identity: "min-w-0 border-b border-border pb-5 lg:col-span-2",
       content: "min-w-0 lg:col-start-1 lg:row-start-2",
@@ -165,6 +175,40 @@ describe("detail page frame", () => {
       bar: null,
     })
     expect(root.querySelector("nav a")?.getAttribute("href")).toBe("/lend")
+  })
+})
+
+describe("detail round links on phones", () => {
+  /** The shell's frame root for a detail path (the shell draws the page's frame, so the frame test covers the page). */
+  const shellRoot = (path: string, testId: string) => {
+    navigation.pathname = path
+    return render(<RouteContentSkeleton />).getByTestId(testId).parentElement!
+  }
+  const classes = (element: Element | null) => element?.className.split(" ") ?? []
+
+  it("draws the Borrow pool page's round links at the end of the breadcrumb row below sm, in the identity row from sm", () => {
+    // QA, 3 Dec 2026: at 390px the links sat alone on a centred row under the title.
+    const root = shellRoot("/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton")
+    const crumbRow = root.querySelector('[data-frame="crumb"]')!.parentElement!
+    const crumbLinks = crumbRow.querySelector('[data-frame="crumb-links"]')
+    expect(classes(crumbLinks)).toContain("sm:hidden")
+    expect(Array.from(crumbLinks!.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Website",
+      "X",
+      "Share",
+    ])
+    // The identity row keeps them from `sm` up, so a phone shows one set and a wider screen the other.
+    expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "sm:flex"]))
+  })
+
+  it.each([
+    ["/lend/markets/gho", "lend-market-detail-skeleton"],
+    ["/borrow/assets/usdc", "borrow-asset-detail-skeleton"],
+    ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton"],
+  ])("%s keeps its round links for lg up and none on the breadcrumb row", (path, testId) => {
+    const root = shellRoot(path, testId)
+    expect(root.querySelector('[data-frame="crumb-links"]')).toBeNull()
+    expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "lg:flex"]))
   })
 })
 

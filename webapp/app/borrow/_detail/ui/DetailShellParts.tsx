@@ -314,6 +314,14 @@ export function LoopStripPlaceholder() {
 const ABOUT_LINE_WIDTHS = ["w-full", "w-full", "w-11/12", "w-3/5"]
 
 /**
+ * The About link chips as the Sandbox pages draw them (3 Dec 2026): the token's address chip (~150px), the explorer
+ * chip (~100px) and two labelled contract chips ("Vault 0x…", ~230px; "Staking 0x…" or "Risk Manager 0x…", 240px and
+ * up). The row wraps (AboutCard), so the bars are the chips' widths and wrap where the page's chips do: three lines at
+ * 390px, two at 768px and in the desktop column.
+ */
+const ABOUT_CHIP_WIDTHS = ["w-36", "w-24", "w-56", "w-64"]
+
+/**
  * AboutNewsSection's top: the About block (heading, text, link chips) and, on Lend and Borrow pages, Key Statistics
  * after it, in the section stack with its dividers.
  */
@@ -339,8 +347,8 @@ export function DetailAboutPlaceholder({
           ))}
         </div>
         <div>
-          <div className="relative -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {["w-36", "w-24", "w-20"].map((width) => (
+          <div className="relative flex flex-wrap items-center gap-2">
+            {ABOUT_CHIP_WIDTHS.map((width) => (
               <Skeleton key={width} className={cn("h-8 shrink-0 rounded-full", width)} />
             ))}
           </div>

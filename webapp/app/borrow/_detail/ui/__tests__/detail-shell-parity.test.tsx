@@ -315,6 +315,11 @@ describe("detail shell stats and About", () => {
     expect(shellCard.children[2]!.firstElementChild!.className).toBe(
       card.querySelector('[data-testid="about-link-chips"]')!.className,
     )
+    // A narrow column wraps the chips onto more lines, each chip whole, instead of cutting the row at the screen's
+    // edge (QA, 3 Dec 2026: "Vault 0x0E…" was cut at 390px).
+    const row = card.querySelector('[data-testid="about-link-chips"]')!.className.split(" ")
+    expect(row).toContain("flex-wrap")
+    expect(row).not.toContain("overflow-x-auto")
   })
 })
 
