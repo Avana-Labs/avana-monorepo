@@ -377,7 +377,10 @@ export function mapBorrowSupplyPreviewToActionUi(
     quoteId: preview.intent.id,
     allowed: preview.allowed && !exceedsBalance,
     amountLabel: formatActionUsd(pledgeUsd),
-    amountValue: formatActionInputAmount(options.amountUsd, 2),
+    // The whole NFT is pledged, so the review shows its value in USD, not the typed figure under an "LP" pill: a
+    // typed 1,000 read "1,000 LP" while a $43,749 position was pledged (AN-12, F-059).
+    amountValue: formatActionInputAmount(pledgeUsd, 2),
+    amountUnitLabel: "USD",
     assetLabel: options.poolLabel,
     assetSymbol: options.collateralSymbol,
     borrowSymbol: options.borrowSymbol,

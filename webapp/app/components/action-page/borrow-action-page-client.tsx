@@ -1880,7 +1880,8 @@ export function BorrowActionPageClient({
           balanceLabel={repayDebtHint ? "Outstanding debt" : undefined}
           balanceValue={previewUi ? undefined : repayDebtHint?.valueLabel}
           onMax={showActionMax ? handleActionMax : undefined}
-          amountUnitLabel={kind === "remove" ? "%" : undefined}
+          // A pledge's figure is USD (it picks the whole LP position that covers it), never an LP unit count (AN-12).
+          amountUnitLabel={kind === "remove" ? "%" : kind === "supply" ? "USD" : undefined}
           amountVariant={amountVariantUnderCollateral}
           homeLayout={isHomeLayout}
           singlePrimaryCta={sidebar}
