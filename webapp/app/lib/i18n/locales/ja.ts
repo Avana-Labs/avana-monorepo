@@ -2488,6 +2488,9 @@ const dict: TranslationDictionary = {
   "Contract": "コントラクト",
   "Risk manager": "リスクマネージャー",
   "{amount} deposits": "預入 {amount}",
+  "{network} is coming soon": "{network} は近日公開",
+  "This network isn't connected yet. Use Sandbox to try every feature.": "このネットワークはまだ接続されていません。サンドボックスですべての機能をお試しください。",
+  "Use Sandbox": "サンドボックスを使う",
 }
 
 export default dict

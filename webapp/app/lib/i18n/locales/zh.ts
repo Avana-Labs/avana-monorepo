@@ -2473,6 +2473,9 @@ const dict: TranslationDictionary = {
   "Contract": "合约",
   "Risk manager": "风险管理器",
   "{amount} deposits": "存款 {amount}",
+  "{network} is coming soon": "{network} 即将上线",
+  "This network isn't connected yet. Use Sandbox to try every feature.": "该网络尚未连接。使用沙盒体验全部功能。",
+  "Use Sandbox": "使用沙盒",
 }
 
 export default dict

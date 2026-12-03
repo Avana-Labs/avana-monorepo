@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react"
 import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { markGetStartedIntent, useGetStarted } from "@/app/lib/web3/get-started-intent"
-import { useNetworkMode, useNetworkSwitch } from "./client"
+import { isNetworkModeConnected, useNetworkMode, useNetworkSwitch } from "./client"
 import { availableNetworkModes, defaultChainMode, type NetworkModeId } from "./modes"
 import { useSwitchNetworkMode } from "./use-switch-network-mode"
 
@@ -73,7 +73,8 @@ export function useConnectAfterSwitch() {
   useEffect(() => {
     if (!request || pending || mode !== request) return
     setConnectRequest(null)
-    getStarted()
+    // A mode with no deployment data here shows its "coming soon" panel: no wallet connect over it.
+    if (isNetworkModeConnected(mode)) getStarted()
   }, [getStarted, mode, pending, request])
 }
 

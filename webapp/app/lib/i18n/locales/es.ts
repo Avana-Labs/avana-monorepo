@@ -2565,6 +2565,9 @@ const dict: TranslationDictionary = {
   "Contract": "Contrato",
   "Risk manager": "Gestor de riesgo",
   "{amount} deposits": "{amount} en depósitos",
+  "{network} is coming soon": "{network} llega pronto",
+  "This network isn't connected yet. Use Sandbox to try every feature.": "Esta red aún no está conectada. Usa el Sandbox para probar todas las funciones.",
+  "Use Sandbox": "Usar Sandbox",
 }
 
 export default dict

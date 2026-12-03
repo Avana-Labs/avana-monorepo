@@ -2468,6 +2468,9 @@ const dict: TranslationDictionary = {
   "Contract": "Contractadres",
   "Risk manager": "Risicobeheerder",
   "{amount} deposits": "{amount} aan deposito's",
+  "{network} is coming soon": "{network} komt binnenkort",
+  "This network isn't connected yet. Use Sandbox to try every feature.": "Dit netwerk is nog niet verbonden. Gebruik de Sandbox om elke functie te proberen.",
+  "Use Sandbox": "Sandbox gebruiken",
 }
 
 export default dict

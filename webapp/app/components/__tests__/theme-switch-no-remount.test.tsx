@@ -160,6 +160,9 @@ describe("a theme switch swaps classes only (M32)", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_SANDBOX_MODE", "1")
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+    // A developer build with Anvil's deployment data, so its pages render (NS2).
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
+    vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud")
     window.localStorage.clear()
     sessionStorage.clear()
     document.documentElement.classList.remove("dark")

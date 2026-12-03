@@ -2424,6 +2424,9 @@ const dict: TranslationDictionary = {
   "Contract": "컨트랙트",
   "Risk manager": "리스크 매니저",
   "{amount} deposits": "예치 {amount}",
+  "{network} is coming soon": "{network} 곧 출시",
+  "This network isn't connected yet. Use Sandbox to try every feature.": "이 네트워크는 아직 연결되지 않았습니다. 샌드박스에서 모든 기능을 사용해 보세요.",
+  "Use Sandbox": "샌드박스 사용",
 }
 
 export default dict

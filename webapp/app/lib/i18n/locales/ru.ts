@@ -2468,6 +2468,9 @@ const dict: TranslationDictionary = {
   "Contract": "Контракт",
   "Risk manager": "Риск-менеджер",
   "{amount} deposits": "Депозиты: {amount}",
+  "{network} is coming soon": "{network} скоро появится",
+  "This network isn't connected yet. Use Sandbox to try every feature.": "Эта сеть ещё не подключена. Используйте песочницу, чтобы попробовать все функции.",
+  "Use Sandbox": "В песочницу",
 }
 
 export default dict

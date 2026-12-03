@@ -2453,6 +2453,9 @@ const dict: TranslationDictionary = {
   "Contract": "कॉन्ट्रैक्ट",
   "Risk manager": "जोखिम प्रबंधक",
   "{amount} deposits": "{amount} जमा",
+  "{network} is coming soon": "{network} जल्द आ रहा है",
+  "This network isn't connected yet. Use Sandbox to try every feature.": "यह नेटवर्क अभी कनेक्ट नहीं है। हर फ़ीचर आज़माने के लिए सैंडबॉक्स इस्तेमाल करें।",
+  "Use Sandbox": "सैंडबॉक्स इस्तेमाल करें",
 }
 
 export default dict

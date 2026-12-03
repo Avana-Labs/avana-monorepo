@@ -35,6 +35,7 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
   // A build deployed on Ethereum Sepolia; the local-chain case below changes it.
   vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
+  vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud")
   sessionStorage.clear()
   localStorage.clear()
   document.cookie = "avana_network_mode=; max-age=0; path=/"
@@ -86,7 +87,8 @@ describe("Sandbox notice: try the real testnet", () => {
   })
 
   // M14: the notice points at Ethereum Sepolia in a build without the Sepolia deployment too. There the tab shows the
-  // read-only states of a mode with no deployment; a developer build on the local chain keeps Anvil for /onboarding.
+  // coming-soon panel of a mode with no deployment data (NS2), so no wallet connect opens over it; a developer build
+  // on the local chain keeps Anvil for /onboarding.
   it("points at Ethereum Sepolia in a build deployed on the local chain, which keeps Anvil for /onboarding", () => {
     vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
     const view = render(<Chrome mode="sandbox" />)
@@ -97,7 +99,7 @@ describe("Sandbox notice: try the real testnet", () => {
     view.rerender(<Chrome mode="ethereum-sepolia" />)
     act(() => finishNetworkSwitch())
     expect(screen.getByRole("status")).toHaveTextContent("You're on Ethereum Sepolia. Testnet tokens have no real value.")
-    expect(getStarted).toHaveBeenCalledTimes(1)
+    expect(getStarted).not.toHaveBeenCalled()
     expect(testnetInviteMode()).toBe("anvil")
   })
 

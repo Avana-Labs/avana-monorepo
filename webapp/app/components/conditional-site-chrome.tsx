@@ -8,6 +8,7 @@ import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
 import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
 import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
+import { NetworkNotConnected, routeNeedsDeployment } from "@/app/components/network-mode/network-not-connected"
 import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
 
 // Out of every page's first-load JS: it paints nothing on first load (the toast follows a grant a click starts), so it
@@ -16,7 +17,12 @@ const TestnetFundingToast = dynamic(
   () => import("@/app/components/onboarding/testnet-funding-toast").then((mod) => mod.TestnetFundingToast),
   { ssr: false },
 )
-import { useNetworkMode, useNetworkModeGeneration, useNetworkSwitch } from "@/app/lib/network-mode/client"
+import {
+  useNetworkMode,
+  useNetworkModeGeneration,
+  useNetworkSwitch,
+  useUnconnectedNetworkMode,
+} from "@/app/lib/network-mode/client"
 
 /**
  * Key of the page's client tree: the network mode (and Retry's generation). A switch that lands
@@ -39,6 +45,8 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const switching = useNetworkSwitch()?.phase === "loading"
   // The page's first tree paints as served; a tree mounted by a switch fades in.
   const [firstTreeKey] = useState(treeKey)
+  // A chain mode whose deployment data this build lacks shows one "coming soon" panel instead of empty pages and 404s.
+  const unconnected = useUnconnectedNetworkMode()
 
   return (
     <div
@@ -61,7 +69,7 @@ export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
         )}
         aria-busy={switching || undefined}
       >
-        {children}
+        {unconnected && routeNeedsDeployment(pathname) ? <NetworkNotConnected mode={unconnected} /> : children}
       </div>
       {/* Desktop only, fixed: the wrapper's lg:pb-8 keeps the last row of every page above it. */}
       <DesktopFooter />
