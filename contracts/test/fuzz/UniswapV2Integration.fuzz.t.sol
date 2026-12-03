@@ -68,7 +68,9 @@ contract UniswapV2IntegrationFuzzTest is UniswapV2TestBase {
         uint256 heldB = _held(keyB);
         vm.prank(adapter);
         (uint128 l, uint128 removed,,) = vault.unwind(key, uint128(creditPart), 0, 0, recipient);
-        assertLe(removed, credit);
+        // Never more credit than asked (security review S-01), and the record loses exactly what is reported.
+        assertLe(removed, creditPart, "never more credit than asked");
+        assertEq(vault.getPosition(key).credit, credit - removed, "the record loses the credit removed");
         // At most the proportional LP; none when it would redeem zero of a token (the dust stays).
         assertLe(held - _held(key), Math.mulDiv(held, l, credit));
         assertEq(_held(keyB), heldB);
