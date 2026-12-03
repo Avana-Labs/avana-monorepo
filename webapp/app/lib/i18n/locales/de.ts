@@ -661,7 +661,7 @@ const dict: TranslationDictionary = {
   "Challenge tasks": "Challenge-Aufgaben",
   "Refer a friend": "Freund werben",
   "Reward Distribution History": "Belohnungsverteilungsverlauf",
-  Quest: "Quest",
+  Quest: "Aufgabe",
   "No rewards claimed yet — complete quests to start earning AVA.":
     "Noch keine Belohnungen beansprucht – schließe Quests ab, um AVA zu verdienen.",
   "Getting started": "Erste Schritte",

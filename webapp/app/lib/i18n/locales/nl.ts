@@ -651,7 +651,7 @@ const dict: TranslationDictionary = {
   "Challenge tasks": "Uitdagingstaken",
   "Refer a friend": "Nodig een vriend uit",
   "Reward Distribution History": "Beloningsdistributiegeschiedenis",
-  Quest: "Quest",
+  Quest: "Opdracht",
   "No rewards claimed yet — complete quests to start earning AVA.":
     "Nog geen beloningen geclaimd — voltooi quests om AVA te verdienen.",
   "Getting started": "Aan de slag",
