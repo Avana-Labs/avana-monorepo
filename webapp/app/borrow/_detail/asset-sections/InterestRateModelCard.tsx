@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { formatPercent } from "@/app/lib/format"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type Props = {
   utilizationPct: number
@@ -111,7 +112,7 @@ export function InterestRateModelCard(props: Props) {
     return (
       <section className={cn("min-w-0", props.className)} aria-label={t("Interest rate model")}>
         <div className="flex items-center gap-1.5">
-          <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+          <h2 className={SECTION_TITLE_CLASS}>
             {t("Interest rate model")}
           </h2>
         </div>
@@ -201,7 +202,7 @@ function InterestRateModelCardBody({
   return (
     <section className={cn("min-w-0", className)} aria-label={t("Interest rate model")}>
       <div className="flex items-center gap-1.5">
-        <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+        <h2 className={SECTION_TITLE_CLASS}>
           {t("Interest rate model")}
         </h2>
         <ActionMetricHelp text={helpText} topic="Interest rate model" />

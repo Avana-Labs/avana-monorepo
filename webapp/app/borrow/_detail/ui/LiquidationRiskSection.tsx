@@ -6,6 +6,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { redenominateCompactUsd } from "@/app/lib/currency/format"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { cn } from "@/lib/utils"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type Props = {
   stats: LiquidationRiskStat[]
@@ -52,7 +53,7 @@ export function LiquidationRiskSection({ stats, className }: Props) {
   return (
     <section aria-label={t("Risk Monitor")} className={cn("min-w-0", className)}>
       <div className="mb-6 flex items-center gap-1.5">
-        <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+        <h2 className={SECTION_TITLE_CLASS}>
           {t("Risk Monitor")}
         </h2>
         <ActionMetricHelp

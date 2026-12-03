@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type SectionCardProps = {
   title?: React.ReactNode
@@ -67,7 +68,7 @@ export function SectionCard({
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div className="min-w-0">
             {title ? (
-              <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+              <h2 className={SECTION_TITLE_CLASS}>
                 {title}
               </h2>
             ) : null}

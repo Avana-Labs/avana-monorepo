@@ -330,7 +330,7 @@ export function DetailAboutPlaceholder({ statistics }: { statistics?: DetailStat
     <div className={cn(detailSectionStackClass, "pt-10", "pt-0")}>
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+          <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>
             <TextBar flush className="h-[1em] w-56" />
           </h2>
         </div>

@@ -36,6 +36,7 @@ import {
   detailAnalyticsStackClass,
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 const PledgedLiquidityIncrease = dynamic(() =>
   import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
@@ -164,7 +165,7 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
         afterAbout={
           <>
             <section aria-label={t("Key Statistics")} className="space-y-6">
-              <h2 className="text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
+              <h2 className={SECTION_TITLE_CLASS}>
                 {t("Key Statistics")}
               </h2>
               <QuickStatsGrid

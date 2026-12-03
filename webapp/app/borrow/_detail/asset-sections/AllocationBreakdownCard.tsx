@@ -5,6 +5,8 @@ import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { TokenBubble } from "@/app/borrow/components/atoms"
+import { AssetCell, AssetPairIcons } from "@/app/components/asset-cell"
+import { ASSET_ICON_CLASS, SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import {
   DesktopTableSurface,
@@ -17,8 +19,8 @@ import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { resolveCollateralForAsset } from "@/app/lib/borrow-detail/cross-market"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useCurrency } from "@/app/lib/currency/use-currency"
 import {
+  TABLE_BODY_ROW,
   TABLE_HEADER_ROW,
   TABLE_INDEX_BODY,
   TABLE_INDEX_COL,
@@ -75,7 +77,6 @@ function tokenVisual(symbol: string) {
 
 export function AllocationBreakdownCard({ detail, id }: Props) {
   const { t } = useTranslation()
-  const { compact } = useCurrency()
   const router = useRouter()
   const [sortKey, setSortKey] = useState<SortKey>("allocation")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc")
@@ -145,7 +146,7 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
   return (
     <section id={id} aria-label={t("Supported Collateral")} className="space-y-5">
       <div className="flex items-center gap-1.5">
-        <h2 className="text-[22px] font-medium tracking-[-0.01em] text-foreground dark:text-white md:text-[24px]">
+        <h2 className={SECTION_TITLE_CLASS}>
           {t("Supported Collateral")}
         </h2>
         <ActionMetricHelp text={helpText} topic="Supported Collateral" />
@@ -204,30 +205,26 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                 {rows.map((row, index) => (
                   <tr
                     key={row.id}
-                    className="group cursor-pointer transition-colors"
+                    className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
                     onClick={() => router.push(row.href)}
                   >
                     <td className={`py-2.5 ${TABLE_INDEX_BODY} ${TABLE_ROW_HOVER_LEFT}`}>{index + 1}</td>
                     <td className={`min-w-0 py-2.5 px-2 max-sm:pl-4 sm:px-4 ${TABLE_ROW_HOVER_BG}`}>
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex shrink-0 items-center">
-                          <span className="relative z-[1]">
-                            <TokenBubble visual={row.visuals[0]} size="table" ring={false} className="bg-transparent" />
-                          </span>
-                          <span className="-ml-3">
-                            <TokenBubble visual={row.visuals[1]} size="table" ring={false} className="bg-transparent" />
-                          </span>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="truncate text-[15px] font-medium tracking-normal text-foreground dark:text-white">
-                            {row.poolName}
-                          </div>
-                          <div className="mt-1 truncate text-[13px] font-normal tracking-normal tabular-nums text-muted-foreground dark:text-white/38">
-                            {row.feeTier ? `${row.feeTier} · ` : ""}
-                            {row.tvlUsd !== undefined ? `${compact(row.tvlUsd)} ${t("TVL")}` : ""}
-                          </div>
-                        </div>
-                      </div>
+                      {/* DS1's asset cell: the 32px pair, the pool over its fee tier (the caption names the pool). */}
+                      <AssetCell
+                        icon={
+                          <AssetPairIcons
+                            first={
+                              <TokenBubble visual={row.visuals[0]} size="lg" ring={false} className={`bg-transparent ${ASSET_ICON_CLASS}`} />
+                            }
+                            second={
+                              <TokenBubble visual={row.visuals[1]} size="lg" ring={false} className={`bg-transparent ${ASSET_ICON_CLASS}`} />
+                            }
+                          />
+                        }
+                        name={row.poolName}
+                        caption={row.feeTier || null}
+                      />
                     </td>
                     <td
                       className={`py-2.5 px-2 font-data text-[15px] font-normal tracking-normal tabular-nums text-foreground dark:text-white sm:px-4 ${TABLE_ROW_HOVER_BG}`}

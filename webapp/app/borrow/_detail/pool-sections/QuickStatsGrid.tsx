@@ -11,6 +11,7 @@ import { formatTokenPrice } from "@/app/lib/prices/format"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { humanPairRate } from "@/app/lib/borrow-detail/formatters"
 import { cn } from "@/lib/utils"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 type QuickStatLike = {
   id: string
@@ -123,7 +124,7 @@ function QuickStatsGridView({ detail, className, hideRisk = false, columns = 3 }
       {market.length > 0 ? <StatsGrid stats={market} columns={columns} /> : null}
       {!hideRisk && risk.length > 0 ? (
         <section aria-label={t("Risk exposure")} className="space-y-5">
-          <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+          <h2 className={SECTION_TITLE_CLASS}>
             {t("Risk exposure")}
           </h2>
           <StatsGrid stats={risk} columns={4} />

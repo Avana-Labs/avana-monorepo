@@ -15,6 +15,7 @@ import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { isSafeExternalUrl } from "@/app/lib/safe-links"
 import { cn } from "@/lib/utils"
 import { SectionCardCopy } from "../ui"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /** The token's own links, shown as chips only when its metadata has them. */
 export type AboutTokenLinks = { websiteUrl?: string | null; xUrl?: string | null }
@@ -403,11 +404,7 @@ export function AboutCard({ about, title = "About", compact = false, plain = fal
         }
       >
         <h2
-          className={
-            compact
-              ? "truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
-              : "truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
-          }
+          className={cn("truncate", SECTION_TITLE_CLASS)}
         >
           {t(title)}
         </h2>

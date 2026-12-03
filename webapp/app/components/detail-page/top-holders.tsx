@@ -17,6 +17,7 @@ import {
   tableAriaSort,
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /** One holder in a market: an address and its aggregated position. */
 export type TopHolder = {
@@ -54,7 +55,7 @@ const COPY: Record<TopHoldersVariant, { title: string; share: string; amount: st
   loopers: {
     title: "Top Loopers",
     pager: "Top Loopers pagination",
-    share: "Share of loop TVL",
+    share: "Share of deposits",
     amount: "Position size",
   },
 }
@@ -124,7 +125,7 @@ export function TopHoldersSection({
 
   return (
     <section aria-label={t(copy.title)} className="space-y-6" data-testid={`top-holders-${variant}`}>
-      <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+      <h2 className={SECTION_TITLE_CLASS}>
         {t(copy.title)}
       </h2>
 

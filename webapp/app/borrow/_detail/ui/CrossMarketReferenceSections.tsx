@@ -25,6 +25,7 @@ import {
   TABLE_ROW_HOVER_RIGHT,
   tableAriaSort,
 } from "@/app/lib/ui/table-row-hover"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 function ViewDetailButton({ href, label }: { href: string; label: string }) {
   const router = useRouter()
@@ -83,7 +84,7 @@ export function AssetsYouCanBorrowSection({
   return (
     <section aria-label={t("Assets You Can Borrow")} className="space-y-5">
       <div className="flex items-center gap-1.5">
-        <h2 className="text-[22px] font-medium tracking-[-0.01em] text-foreground dark:text-white md:text-[24px]">
+        <h2 className={SECTION_TITLE_CLASS}>
           {t("Assets You Can Borrow")}
         </h2>
         <ActionMetricHelp text={helpText} topic="Assets You Can Borrow" />

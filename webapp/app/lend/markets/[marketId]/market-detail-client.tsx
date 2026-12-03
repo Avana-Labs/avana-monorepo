@@ -22,6 +22,7 @@ import {
 } from "@/app/components/detail-page-primitives"
 import { DetailOracle } from "@/app/components/detail-page/detail-market-insights"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 const RiskSection = dynamic(
   () => import("@/app/borrow/_detail/pool-sections/RiskSection").then((mod) => mod.RiskSection),
@@ -133,7 +134,7 @@ export function LendMarketDetailClient({ detail }: Props) {
         afterAbout={
           <>
             <section aria-label={t("Key Statistics")} className="space-y-6">
-              <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+              <h2 className={SECTION_TITLE_CLASS}>
                 {t("Key Statistics")}
               </h2>
               <QuickStatsGrid detail={supplierDetail} product="lend" />

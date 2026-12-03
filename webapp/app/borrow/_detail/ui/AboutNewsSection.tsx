@@ -22,6 +22,7 @@ import {
   reserveStatusKeys,
 } from "@/app/lib/detail-page/governance-display"
 import { TABLE_HEADER_ROW, TABLE_INDEX_BODY, TABLE_INDEX_COL, TABLE_INDEX_HEADER } from "@/app/lib/ui/table-row-hover"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 /** Trim role suffixes ("executor"/"multisig") so the changelog second line fits on one line. */
 function shortExecutor(executor: string): string {
@@ -94,7 +95,7 @@ export function AboutNewsSection({
           {hideParameters ? null : (
             <section aria-label={t(newsTitle)} className="space-y-5">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+                <h2 className={cn("truncate", SECTION_TITLE_CLASS)}>
                   {t(newsTitle)}
                 </h2>
                 {governanceUrl ? (
@@ -159,7 +160,7 @@ export function AboutNewsSection({
           {beforeGovernance}
 
           <section aria-label={t("Governance Activity")} className="space-y-5">
-            <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+            <h2 className={SECTION_TITLE_CLASS}>
               {t("Governance Activity")}
             </h2>
             {/* Phones fit the table to the screen: the Date column folds under the parameter name, so
