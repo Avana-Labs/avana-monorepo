@@ -57,30 +57,38 @@ export function UmbrellaPositions({
         entry.position.idle > 0n ||
         entry.position.rewards.some((reward) => reward.amount > 0n)),
   )
-  const unavailable = !!account && entries.some((entry) => entry.walletError || !entry.position)
   const header = (label: string, hint: string) => (
     <span className="inline-flex items-center gap-1.5">
       {t(label)}
       <ActionMetricHelp text={t(hint)} topic={t(label)} />
     </span>
   )
-  const empty = !loaded
-    ? t("Loading your positions…")
-    : unavailable
-      ? t("Wallet data is unavailable. Retrying automatically.")
-      : t("You have no Umbrella positions yet.")
+  // Empty-states spec, section 5 (Josue, 2 Dec 2026): a guest gets one line, a read in flight or one that failed says
+  // so, and only a wallet whose reserves all read with nothing in them has "no positions yet", with Stake.
+  const loading = !loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError)
+  const notice = !account
+    ? t("Connect a wallet to see your positions.")
+    : loading
+      ? t("Loading your positions…")
+      : entries.length === 0 || entries.some((entry) => !entry.market)
+        ? t("Can't load market data right now.")
+        : entries.some((entry) => entry.walletError)
+          ? t("Can't load your balances right now.")
+          : null
   const emptyContent = (
     <div className="flex flex-wrap items-center justify-center gap-3">
-      <span className="text-[14px] text-muted-foreground">{empty}</span>
-      <Button
-        size="table"
-        variant="table-primary"
-        className="w-auto"
-        onClick={() => entries[0] && onAction(entries[0].id, "stake")}
-      >
-        <ActionIcon label={t("Stake")} />
-        {t("Stake")}
-      </Button>
+      <span className="text-[14px] text-muted-foreground">{notice ?? t("You have no Umbrella positions yet.")}</span>
+      {notice ? null : (
+        <Button
+          size="table"
+          variant="table-primary"
+          className="w-auto"
+          onClick={() => entries[0] && onAction(entries[0].id, "stake")}
+        >
+          <ActionIcon label={t("Stake")} />
+          {t("Stake")}
+        </Button>
+      )}
     </div>
   )
 

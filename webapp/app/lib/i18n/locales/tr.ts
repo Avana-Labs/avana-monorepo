@@ -2336,6 +2336,12 @@ const dict: TranslationDictionary = {
   "{symbol} withdrawals are paused.": "{symbol} çekimleri duraklatıldı.",
   "The {symbol} price is not available.": "{symbol} fiyatı mevcut değil.",
   "Your {pair} LP is not pledged yet.": "{pair} LP'niz henüz rehin verilmedi.",
+  "Can't load your balances right now.": "Bakiyeleriniz şu anda yüklenemiyor.",
+  "Connect a wallet to see your positions.": "Pozisyonlarınızı görmek için bir cüzdan bağlayın.",
+  "Degraded": "Kısmen çalışıyor",
+  "Outage": "Kesinti",
+  "Stake {symbol}": "{symbol} stake et",
+  "You have no {symbol} stake here.": "Burada {symbol} stake'iniz yok.",
 }
 
 export default dict

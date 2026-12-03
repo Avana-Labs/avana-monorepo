@@ -2343,6 +2343,12 @@ const dict: TranslationDictionary = {
   "{symbol} withdrawals are paused.": "Вывод {symbol} приостановлен.",
   "The {symbol} price is not available.": "Цена {symbol} недоступна.",
   "Your {pair} LP is not pledged yet.": "Ваш LP {pair} ещё не заложен.",
+  "Can't load your balances right now.": "Сейчас не удаётся загрузить ваши балансы.",
+  "Connect a wallet to see your positions.": "Подключите кошелёк, чтобы увидеть свои позиции.",
+  "Degraded": "Частичный сбой",
+  "Outage": "Сбой",
+  "Stake {symbol}": "Стейкать {symbol}",
+  "You have no {symbol} stake here.": "У вас нет стейка {symbol} здесь.",
 }
 
 export default dict

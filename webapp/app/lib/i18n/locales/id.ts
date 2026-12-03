@@ -2338,6 +2338,12 @@ const dict: TranslationDictionary = {
   "{symbol} withdrawals are paused.": "Penarikan {symbol} sedang dijeda.",
   "The {symbol} price is not available.": "Harga {symbol} tidak tersedia.",
   "Your {pair} LP is not pledged yet.": "LP {pair} Anda belum dijaminkan.",
+  "Can't load your balances right now.": "Saldo Anda tidak dapat dimuat saat ini.",
+  "Connect a wallet to see your positions.": "Hubungkan dompet untuk melihat posisi Anda.",
+  "Degraded": "Terganggu sebagian",
+  "Outage": "Gangguan",
+  "Stake {symbol}": "Staking {symbol}",
+  "You have no {symbol} stake here.": "Anda tidak punya stake {symbol} di sini.",
 }
 
 export default dict

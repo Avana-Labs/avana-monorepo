@@ -2363,6 +2363,12 @@ const dict: TranslationDictionary = {
   "{symbol} withdrawals are paused.": "{symbol}の引き出しは一時停止中です。",
   "The {symbol} price is not available.": "{symbol}の価格を取得できません。",
   "Your {pair} LP is not pledged yet.": "{pair}のLPはまだ担保に入れられていません。",
+  "Can't load your balances right now.": "現在、残高を読み込めません。",
+  "Connect a wallet to see your positions.": "ウォレットを接続してポジションを確認しましょう。",
+  "Degraded": "一部障害",
+  "Outage": "障害発生中",
+  "Stake {symbol}": "{symbol}をステーク",
+  "You have no {symbol} stake here.": "ここに{symbol}のステークはありません。",
 }
 
 export default dict

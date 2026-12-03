@@ -2349,6 +2349,12 @@ const dict: TranslationDictionary = {
   "{symbol} withdrawals are paused.": "{symbol} 提款已暂停。",
   "The {symbol} price is not available.": "{symbol} 价格不可用。",
   "Your {pair} LP is not pledged yet.": "您的 {pair} LP 尚未质押。",
+  "Can't load your balances right now.": "暂时无法加载你的余额。",
+  "Connect a wallet to see your positions.": "连接钱包以查看你的仓位。",
+  "Degraded": "部分异常",
+  "Outage": "服务中断",
+  "Stake {symbol}": "质押 {symbol}",
+  "You have no {symbol} stake here.": "您在这里没有 {symbol} 质押。",
 }
 
 export default dict

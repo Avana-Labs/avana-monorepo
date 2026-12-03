@@ -2440,6 +2440,12 @@ const dict: TranslationDictionary = {
   "{symbol} withdrawals are paused.": "Los retiros de {symbol} están en pausa.",
   "The {symbol} price is not available.": "El precio de {symbol} no está disponible.",
   "Your {pair} LP is not pledged yet.": "Tu LP de {pair} aún no está en garantía.",
+  "Can't load your balances right now.": "No se pueden cargar tus saldos ahora.",
+  "Connect a wallet to see your positions.": "Conecta una billetera para ver tus posiciones.",
+  "Degraded": "Degradado",
+  "Outage": "Interrupción",
+  "Stake {symbol}": "Hacer stake de {symbol}",
+  "You have no {symbol} stake here.": "No tienes ningún stake de {symbol} aquí.",
 }
 
 export default dict

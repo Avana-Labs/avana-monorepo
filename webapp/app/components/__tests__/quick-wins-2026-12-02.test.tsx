@@ -14,8 +14,9 @@ vi.mock("@/app/components/how-it-works", () => ({ HowItWorks: () => null }))
 vi.mock("@/app/components/action-page/action-metric-help", () => ({ ActionMetricHelp: () => null }))
 vi.mock("@/app/components/network-mode/network-notice", () => ({ networkNoticeText: () => null }))
 vi.mock("@/app/lib/network-mode/client", () => ({ useNetworkMode: () => "anvil" }))
+// A connected wallet: a guest's "Your Umbrella" stats are one line instead (empty-states spec, section 5).
 vi.mock("@/app/lib/umbrella/session", () => ({
-  useUmbrella: () => ({ entries: [], account: null, loaded: true }),
+  useUmbrella: () => ({ entries: [], account: "0x00000000000000000000000000000000000000aa", loaded: true }),
   assetAmount: () => 0,
 }))
 

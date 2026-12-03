@@ -2299,6 +2299,12 @@ const dict: TranslationDictionary = {
   "{symbol} withdrawals are paused.": "{symbol} 출금이 일시 중지되었습니다.",
   "The {symbol} price is not available.": "{symbol} 가격을 사용할 수 없습니다.",
   "Your {pair} LP is not pledged yet.": "{pair} LP가 아직 담보로 맡겨지지 않았습니다.",
+  "Can't load your balances right now.": "지금은 잔액을 불러올 수 없습니다.",
+  "Connect a wallet to see your positions.": "지갑을 연결하면 포지션을 볼 수 있습니다.",
+  "Degraded": "성능 저하",
+  "Outage": "서비스 장애",
+  "Stake {symbol}": "{symbol} 스테이크",
+  "You have no {symbol} stake here.": "여기에 {symbol} 스테이크가 없습니다.",
 }
 
 export default dict

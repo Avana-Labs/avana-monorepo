@@ -2304,6 +2304,12 @@ const dict: TranslationDictionary = {
   "{symbol} withdrawals are paused.": "سحوبات {symbol} متوقفة مؤقتًا.",
   "The {symbol} price is not available.": "سعر {symbol} غير متاح.",
   "Your {pair} LP is not pledged yet.": "لم يتم رهن LP الخاص بـ {pair} بعد.",
+  "Can't load your balances right now.": "تعذّر تحميل أرصدتك حاليًا.",
+  "Connect a wallet to see your positions.": "اربط محفظة لعرض مراكزك.",
+  "Degraded": "يعمل جزئيًا",
+  "Outage": "متوقف",
+  "Stake {symbol}": "رهن {symbol}",
+  "You have no {symbol} stake here.": "ليس لديك رهن {symbol} هنا.",
 }
 
 export default dict
