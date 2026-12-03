@@ -17,14 +17,14 @@ describe("root layout LCP", () => {
     expect(source).not.toContain("ABCDiatype-Regular-Trial.woff2")
   })
 
-  it("F1: draws body text in the variable font at weight 330 on every screen, with heavier tiers above it", () => {
+  it("F1: draws body text in the variable font at weight 360 on every screen, with heavier tiers above it", () => {
     const globals = readFileSync(resolve(__dirname, "../globals.css"), "utf8")
     expect(globals).toMatch(/--font-body:\s*var\(--font-diatype-variable\);/)
     // Real font-weight on the 100-900 axis, not font-variation-settings, so font-medium and
     // font-semibold are not pinned to the body weight.
     expect(globals).not.toMatch(/font-variation-settings/)
-    expect(globals).toMatch(/body\s*\{[^}]*font-weight:\s*330;/)
-    expect(globals).toMatch(/:where\(h1, h2, h3, h4, h5, h6, strong, b, th, button, label\)\s*\{\s*font-weight:\s*330;/)
+    expect(globals).toMatch(/body\s*\{[^}]*font-weight:\s*360;/)
+    expect(globals).toMatch(/:where\(h1, h2, h3, h4, h5, h6, strong, b, th, button, label\)\s*\{\s*font-weight:\s*360;/)
     expect(globals).not.toMatch(/max-resolution:\s*1dppx/)
     expect(globals).not.toContain("--font-diatype-sans")
 
@@ -32,11 +32,11 @@ describe("root layout LCP", () => {
       theme: { extend: { fontWeight: Record<string, string> } }
     }
     expect(tailwind.theme.extend.fontWeight).toMatchObject({
-      light: "330",
-      normal: "330",
-      medium: "430",
-      semibold: "500",
-      bold: "600",
+      light: "360",
+      normal: "360",
+      medium: "450",
+      semibold: "520",
+      bold: "620",
     })
   })
 })

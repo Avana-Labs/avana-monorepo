@@ -39,7 +39,7 @@ const enableProductionAnalytics = process.env.NODE_ENV === "production" && Boole
 const enableInpReporter = process.env.NODE_ENV !== "production" || process.env.ENABLE_WEB_VITALS_LOGS === "1"
 const enableWebVitalsBeacon = process.env.ENABLE_WEB_VITALS_LOGS === "1"
 
-// Body font: the Diatype variable font, body text at weight 330 on every screen (globals.css, F1).
+// Body font: the Diatype variable font, body text at weight 360 on every screen (globals.css, F1).
 // preload puts the file on the critical path, so it is there before first paint on a normal
 // connection. `block`, not `swap`: text waits for that short fetch instead of painting a fallback
 // and swapping to Diatype's own widths, which moved titles and wrapped lines (T3). A metric-matched

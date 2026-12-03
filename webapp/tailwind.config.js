@@ -27,19 +27,19 @@ module.exports = {
         data: ["var(--font-body)", "sans-serif"],
         brand: ["var(--font-body)", "sans-serif"],
       },
-      // F1: the Diatype variable font's weight axis. Body text is 330 (normal); medium and semibold
+      // F1: the Diatype variable font's weight axis. Body text is 360 (normal); medium and semibold
       // step above it so headings, active tabs and button labels read as a hierarchy. Nothing draws
       // lighter than body text, and nothing heavier than bold.
       fontWeight: {
-        thin: "330",
-        extralight: "330",
-        light: "330",
-        normal: "330",
-        medium: "430",
-        semibold: "500",
-        bold: "600",
-        extrabold: "600",
-        black: "600",
+        thin: "360",
+        extralight: "360",
+        light: "360",
+        normal: "360",
+        medium: "450",
+        semibold: "520",
+        bold: "620",
+        extrabold: "620",
+        black: "620",
       },
       colors: {
         border: "hsl(var(--border))",
