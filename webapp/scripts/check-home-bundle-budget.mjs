@@ -13,7 +13,9 @@ import process from "node:process"
 import { pathToFileURL } from "node:url"
 import { gzipSync } from "node:zlib"
 
-const DEFAULT_MAX_GZIP_BYTES = 250 * 1024
+// 340 KiB since Sandbox mode, the network switcher, the settings menu and notifications joined the root layout
+// (3 Dec 2026, from 250 KiB). Bringing home back toward 250 KiB is open work.
+const DEFAULT_MAX_GZIP_BYTES = 340 * 1024
 const FORBIDDEN_GROUPS = {
   convex: ["ConvexReactClient", "BaseConvexClient"],
   connectkit: ["ConnectKitProvider", "connectkit"],
