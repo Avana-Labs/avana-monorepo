@@ -22,6 +22,7 @@ import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/caro
 import { type RewardsPromoTabId, type RewardsQuestIconId, type RewardsQuest } from "@/app/lib/data/rewards/catalog"
 import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
+import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { LendAccountSection } from "./lend-account-section"
 import { BorrowAccountSection } from "./borrow-account-section"
@@ -161,14 +162,15 @@ function AvanaQuestCard({
           }}
           disabled={isDisabled}
           className={cn(
-            "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-radius-sm px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
+            "mt-3 inline-flex h-9 w-full items-center justify-center gap-1.5 px-3 text-[13px] font-normal transition-colors [&_svg]:size-4",
             // The row buttons' h-8 and 13px, across the card.
             compact && cn(ROW_BUTTON_CLASS, "w-full"),
+            // B2: an open quest's button is the shared gray secondary look, never a cyan tint; only Claim is brand.
             isClaimable
-              ? "bg-brand text-white shadow-sm hover:bg-brand/90"
+              ? "rounded-radius-sm bg-brand text-white shadow-sm hover:bg-brand/90"
               : isDisabled
-                ? "bg-muted/60 text-muted-foreground"
-                : "border border-brand/25 bg-brand/5 text-foreground hover:bg-brand/10",
+                ? "rounded-radius-sm bg-muted/60 text-muted-foreground"
+                : SECONDARY_BUTTON_LOOK_CLASS,
           )}
         >
           {t(quest.cta)}
