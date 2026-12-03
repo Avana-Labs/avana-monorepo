@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Globe, MessageSquare } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
@@ -114,9 +114,12 @@ export function HeroTokenAvatar({
   textClass?: string
   shortLabelClassName?: string
 }) {
+  // A file that fails to load draws the token's letter, never a broken image (C12).
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const showIcon = Boolean(iconUrl) && failedUrl !== iconUrl
   return (
     <span role="img" className={cn("inline-flex size-12 items-center justify-center", textClass)} aria-label={label}>
-      {iconUrl ? (
+      {showIcon && iconUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={sizedLocalIconSrc(iconUrl, 64)}
@@ -125,6 +128,7 @@ export function HeroTokenAvatar({
           width={48}
           height={48}
           fetchPriority="high"
+          onError={() => setFailedUrl(iconUrl)}
         />
       ) : (
         <span className={shortLabelClassName}>{shortLabel}</span>
