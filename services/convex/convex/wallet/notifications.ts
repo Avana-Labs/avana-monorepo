@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The signed-in wallet's notifications (written by lib/notifications.ts): `list` newest first with an optional category
-// and text search, `unreadCount`, `markAllRead` and `clearAll`. Every function is gated on the wallet's own session.
+// and text search, `unreadCount`, `markRead`, `markAllRead` and `clearAll`. Every function is gated on the wallet's own
+// session.
 
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
 import { internalMutation, mutation, query } from "../_generated/server";
+import { codedError } from "../codedError";
 import { consumeWriteBudget } from "../writeRateLimit";
 import { requireWalletSession } from "../walletAuth";
 
@@ -20,6 +22,8 @@ const UNREAD_CAP = 100;
 export const NOTIFICATION_RETENTION_MS = 90 * 86_400_000;
 /** Rows one mark or clear call changes; a larger backlog takes another call. */
 const WRITE_BATCH = 500;
+/** Ids one `markRead` call takes: the app sends one notification, or the few behind one For you card. */
+export const MARK_READ_MAX_IDS = 100;
 
 const category = v.union(v.literal("earn"), v.literal("borrow"), v.literal("loop"), v.literal("rewards"), v.literal("positions"));
 
@@ -70,6 +74,29 @@ export const unreadCount = query({
   handler: async (ctx, { wallet }): Promise<number> => {
     const w = await requireWalletSession(ctx, wallet);
     return (await ctx.db.query("notifications").withIndex("by_wallet_read", (q) => q.eq("wallet", w).eq("readAt", undefined)).take(UNREAD_CAP)).length;
+  },
+});
+
+/**
+ * Marks the given notifications read: a For you card dismissed, or a notification opened from the panel. Ids that are
+ * not the wallet's own notifications, or are already read or gone, are skipped. Returns how many changed.
+ */
+export const markRead = mutation({
+  args: { wallet: v.string(), ids: v.array(v.string()) },
+  handler: async (ctx, { wallet, ids }): Promise<{ updated: number }> => {
+    const w = await requireWalletSession(ctx, wallet);
+    if (ids.length > MARK_READ_MAX_IDS) throw codedError(`TOO_MANY_IDS: at most ${MARK_READ_MAX_IDS} notifications per call.`);
+    await consumeWriteBudget(ctx, `wallet:${w}`);
+    const now = Date.now();
+    let updated = 0;
+    for (const raw of new Set(ids)) {
+      const id = ctx.db.normalizeId("notifications", raw);
+      const row = id ? await ctx.db.get(id) : null;
+      if (!row || row.wallet !== w || row.readAt !== undefined) continue;
+      await ctx.db.patch(row._id, { readAt: now });
+      updated++;
+    }
+    return { updated };
   },
 });
 

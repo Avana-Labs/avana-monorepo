@@ -1,69 +1,32 @@
 "use client"
 
 import { useCallback, useMemo, useSyncExternalStore } from "react"
-import { makeFunctionReference } from "convex/server"
+import type { OptimisticLocalStore } from "convex/browser"
 import { api } from "@/convex/_generated/api"
 import { sharedMutation, useSharedQuery } from "@/app/lib/convex/shared-client-query"
+import { getSiweConvexClient } from "@/app/lib/convex/siwe-convex-provider"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { addReadIds, NOTIFICATION_FEED_LIMIT, withLocalReads, type NotificationRow } from "./notification-feed"
 
-/**
- * Marks single notifications read. The Sandbox engine serves it (sandbox-engine/wallet/notifications.ts). The backend
- * has only `markAllRead` and `clearAll` so far, so on a chain a dismissed card or an opened notification stays read
- * in this browser instead (below), until the backend gains this mutation.
- */
-const markReadRef = makeFunctionReference<"mutation", { wallet: string; ids: string[] }, { updated: number }>(
-  "wallet/notifications:markRead",
-)
+/** The backend's cap on ids per `markRead` call. */
+const MARK_READ_MAX_IDS = 100
 
 /*
- * Reads kept in this browser, per wallet. They apply at once, before the Sandbox engine's answer arrives, and they
- * are the only record of a single read on a chain, where they are saved to localStorage. Sandbox ids restart with
- * each new Sandbox session, so its reads stay in memory and the engine keeps the lasting copy.
+ * Reads made in this tab, per wallet. They show at once, before the backend (or the Sandbox engine) answers, and they
+ * hold for the rest of the visit if a call fails. The lasting record is the backend's (or the engine's).
  */
-const STORAGE_PREFIX = "avana.notifications.read.v1:"
 const EMPTY: ReadonlySet<string> = new Set()
 const localReads = new Map<string, ReadonlySet<string>>()
 const listeners = new Set<() => void>()
 
-function storeKey(wallet: string, persist: boolean) {
-  return `${persist ? "saved" : "memory"}:${wallet.toLowerCase()}`
+function readsFor(wallet: string | null): ReadonlySet<string> {
+  return (wallet && localReads.get(wallet.toLowerCase())) || EMPTY
 }
 
-function loadSaved(wallet: string): ReadonlySet<string> {
-  try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${wallet.toLowerCase()}`)
-    const ids = raw ? (JSON.parse(raw) as unknown) : null
-    return Array.isArray(ids) ? new Set(ids.filter((id): id is string => typeof id === "string")) : EMPTY
-  } catch {
-    // Storage blocked or unreadable: nothing was read in this browser.
-    return EMPTY
-  }
-}
-
-function readsFor(wallet: string | null, persist: boolean): ReadonlySet<string> {
-  if (!wallet) return EMPTY
-  const key = storeKey(wallet, persist)
-  let ids = localReads.get(key)
-  if (!ids) {
-    ids = persist ? loadSaved(wallet) : EMPTY
-    localReads.set(key, ids)
-  }
-  return ids
-}
-
-function addLocalReads(wallet: string, persist: boolean, ids: readonly string[]) {
-  const next = addReadIds(readsFor(wallet, persist), ids)
-  localReads.set(storeKey(wallet, persist), next)
-  if (persist) {
-    try {
-      window.localStorage.setItem(`${STORAGE_PREFIX}${wallet.toLowerCase()}`, JSON.stringify([...next]))
-    } catch {
-      // Kept for this visit only.
-    }
-  }
+function addLocalReads(wallet: string, ids: readonly string[]) {
+  localReads.set(wallet.toLowerCase(), addReadIds(readsFor(wallet), ids))
   for (const listener of [...listeners]) listener()
 }
 
@@ -71,6 +34,31 @@ function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
+  }
+}
+
+/**
+ * The optimistic side of `markRead` on a chain: the wallet's loaded lists show the rows read and the bell's unread
+ * count drops by the rows that were unread, until the backend's answer replaces both.
+ */
+export function markReadOptimistically(store: OptimisticLocalStore, { wallet, ids }: { wallet: string; ids: string[] }) {
+  const wanted = new Set(ids)
+  const newlyRead = new Set<string>()
+  for (const { args, value } of store.getAllQueries(api.wallet.notifications.list)) {
+    if (!value || args.wallet !== wallet || !value.some((row) => wanted.has(row.id) && !row.read)) continue
+    store.setQuery(
+      api.wallet.notifications.list,
+      args,
+      value.map((row) => {
+        if (!wanted.has(row.id) || row.read) return row
+        newlyRead.add(row.id)
+        return { ...row, read: true }
+      }),
+    )
+  }
+  const unread = store.getQuery(api.wallet.notifications.unreadCount, { wallet })
+  if (typeof unread === "number" && newlyRead.size > 0) {
+    store.setQuery(api.wallet.notifications.unreadCount, { wallet }, Math.max(0, unread - newlyRead.size))
   }
 }
 
@@ -90,14 +78,13 @@ export function useNotificationFeed(): NotificationFeed {
   const { authedWallet, isSignedIn } = useSiweAuth()
   // The Sandbox wallet is always connected, so the Sandbox never asks to connect one.
   const wallet = sandbox ? SANDBOX_WALLET_ADDRESS : isSignedIn && authedWallet ? authedWallet : null
-  const persist = !sandbox
   const served = useSharedQuery(
     api.wallet.notifications.list,
     wallet ? { wallet, limit: NOTIFICATION_FEED_LIMIT } : "skip",
   ) as NotificationRow[] | null | undefined
   const local = useSyncExternalStore(
     subscribe,
-    () => readsFor(wallet, persist),
+    () => readsFor(wallet),
     () => EMPTY,
   )
   const rows = useMemo(() => (served ? withLocalReads(served, local) : served), [local, served])
@@ -105,11 +92,17 @@ export function useNotificationFeed(): NotificationFeed {
   const markRead = useCallback(
     (ids: readonly string[]) => {
       if (!wallet || ids.length === 0) return
-      addLocalReads(wallet, persist, ids)
-      // A failed write leaves the local read in place; the notification only shows as unread again after a reload.
-      if (sandbox) void sharedMutation(markReadRef, { wallet, ids: [...ids] }).catch(() => undefined)
+      addLocalReads(wallet, ids)
+      // The Sandbox engine answers the same function in this tab (it takes no optimistic update, and needs none).
+      void getSiweConvexClient()
+        ?.mutation(
+          api.wallet.notifications.markRead,
+          { wallet, ids: ids.slice(0, MARK_READ_MAX_IDS) },
+          { optimisticUpdate: markReadOptimistically },
+        )
+        .catch(() => undefined)
     },
-    [persist, sandbox, wallet],
+    [wallet],
   )
   const markAllRead = useCallback(() => {
     if (wallet) void sharedMutation(api.wallet.notifications.markAllRead, { wallet }).catch(() => undefined)

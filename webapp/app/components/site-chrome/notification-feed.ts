@@ -10,7 +10,7 @@ import {
 
 /*
  * The wallet's notification feed as the header bell, its panel and Portfolio 2's For you show it: the row shape, the
- * icons, the translated titles and the reads kept in this browser. No React here, so each piece is tested directly.
+ * icons, the translated titles and the reads made in this tab. No React here, so each piece is tested directly.
  */
 
 export type NotificationCategory = "earn" | "borrow" | "loop" | "rewards" | "positions"
@@ -138,13 +138,13 @@ export function translateNotificationText(text: string, t: (key: string) => stri
   }
 }
 
-/** The rows with the reads kept in this browser applied (see use-notification-feed.ts). */
+/** The rows with the reads made in this tab applied, ahead of the backend's answer (see use-notification-feed.ts). */
 export function withLocalReads(rows: readonly NotificationRow[], readIds: ReadonlySet<string>): NotificationRow[] {
   if (readIds.size === 0) return rows as NotificationRow[]
   return rows.map((row) => (row.read || !readIds.has(row.id) ? row : { ...row, read: true }))
 }
 
-/** Read ids kept per wallet in this browser; older ones have long left the feed. */
+/** Read ids kept per wallet in this tab; older ones have long left the feed. */
 export const MAX_LOCAL_READS = 300
 
 /** `current` plus `ids`, newest last, at most MAX_LOCAL_READS. */

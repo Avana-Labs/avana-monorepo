@@ -29,7 +29,7 @@ describe("notification text", () => {
   })
 })
 
-describe("reads kept in this browser", () => {
+describe("reads made in this tab", () => {
   it("marks the listed rows read and leaves the rest", () => {
     const rows = [row("a"), row("b"), row("c", true)]
     expect(withLocalReads(rows, new Set(["b", "c"])).map((entry) => entry.read)).toEqual([false, true, true])
