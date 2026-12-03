@@ -77,14 +77,14 @@ export function usePortfolioLoops() {
 }
 
 /**
- * The Loop table's value columns, which its loading frame draws too. A phone keeps the net APY, with the position's
- * value under it; from sm the collateral and health factor join it; from xl, the debt and leverage (M1).
+ * The Loop table's value columns, which its loading frame draws too (M1). A phone keeps the net APY, with the
+ * position's value under it; from sm the collateral and health factor join it; from xl the row ends on its Loop
+ * button. The leverage sits under the net APY, and the debt in the Borrowing Power card the row's tap opens, so every
+ * column fits the page's main column whole.
  */
 function loopColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
-    { id: "debt", label: t("Debt"), kind: "metric", showFrom: "xl" },
-    { id: "leverage", label: t("Leverage"), kind: "compact", showFrom: "xl" },
     { id: "net", label: t("Net APY"), kind: "compact", showFrom: "phone" },
     { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
   ]
@@ -180,8 +180,8 @@ function LoopSpokeCard({ group }: { group: LoopSpokeGroup }) {
       }
     >
       <AccountTable columns={loopColumns(t)}>
-        {group.loops.map((row, index) => (
-          <LoopAccountRow key={row.position.id} row={row} index={index} />
+        {group.loops.map((row) => (
+          <LoopAccountRow key={row.position.id} row={row} />
         ))}
       </AccountTable>
     </SpokeGroupCard>
@@ -189,7 +189,7 @@ function LoopSpokeCard({ group }: { group: LoopSpokeGroup }) {
 }
 
 /** One loop: its pair, collateral, debt, leverage, net APY and health, then Loop and Deleverage. */
-function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }) {
+function LoopAccountRow({ row }: { row: DashboardLoopRow }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
@@ -200,7 +200,6 @@ function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }
   const thresholdPct = (market.liquidationThreshold ?? position.collateralFactor ?? market.collateralFactor) * 100
   return (
     <AccountTableRow
-      index={index}
       icon={
         // The pair at 32px, so the row keeps its compact 48px (P28).
         <>
@@ -222,19 +221,17 @@ function LoopAccountRow({ row, index }: { row: DashboardLoopRow; index: number }
           caption={`${t("Fee APR")} ${formatApy(swapFeeApr * 100)}`}
         />,
         <AccountFigure
-          key="debt"
-          value={m(exact(position.debtValueUsd))}
-          caption={`${market.debt.symbol} · ${formatApy(market.debt.borrowApy * 100)} APR`}
-        />,
-        <AccountFigure key="leverage" value={`${position.leverage.toFixed(1)}×`} />,
-        <AccountFigure
           key="net"
           value={formatApy(row.netApyPct)}
           toneClassName="text-success"
+          caption={`${t("at")} ${position.leverage.toFixed(1)}×`}
           phoneSub={`${t("Position")} ${m(exact(position.collateralValueUsd))}`}
         />,
         <AccountHealthFigure key="health" value={position.healthFactor} />,
       ]}
+      action={
+        <AccountAction href={loopPositionActionHref(row, "loop", RETURN_HREF)} icon="loop" label={t("Loop")} primary />
+      }
       actions={
         <>
           <AccountAction href={loopPositionActionHref(row, "loop", RETURN_HREF)} icon="loop" label={t("Loop")} primary />

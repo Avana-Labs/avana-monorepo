@@ -10,7 +10,6 @@ import {
   AccountTable,
   COMPACT_BODY_ROW,
   COMPACT_CELL_CAPTION,
-  COMPACT_CELL_INDEX,
   COMPACT_CELL_NUMERIC,
   COMPACT_CELL_PADDING,
   COMPACT_CELL_PADDING_LEADING,
@@ -77,7 +76,7 @@ function SpokeCardLoading({ columns }: { columns: readonly AccountTableColumn[] 
     >
       <AccountTable columns={columns}>
         {[0, 1].map((index) => (
-          <AccountRowLoading key={index} index={index} cellCount={columns.length} />
+          <AccountRowLoading key={index} cellCount={columns.length} />
         ))}
       </AccountTable>
     </SpokeGroupCard>
@@ -85,15 +84,14 @@ function SpokeCardLoading({ columns }: { columns: readonly AccountTableColumn[] 
 }
 
 /**
- * An account row as AccountTableRow draws it: its number, a 32px pair over two lines, its figures, a row button, each
+ * An account row as AccountTableRow draws it: a 32px pair over two lines, its figures and, from xl, its button, each
  * at the widths its column shows (M1).
  */
-function AccountRowLoading({ index, cellCount }: { index: number; cellCount: number }) {
+function AccountRowLoading({ cellCount }: { cellCount: number }) {
   const cellClass = useAccountCellClass()
   return (
     <tr className={COMPACT_BODY_ROW} data-testid="portfolio2-account-row-loading">
-      <td className={cn(COMPACT_CELL_PADDING_LEADING, COMPACT_CELL_INDEX, FULL_TABLE_ONLY)}>{index + 1}</td>
-      <td className={cn(COMPACT_CELL_PADDING, tableStickyCell("body"))}>
+      <td className={cn(COMPACT_CELL_PADDING_LEADING, "pr-4", tableStickyCell("body"))}>
         <div className="flex min-w-0 items-center gap-3">
           <Skeleton className="size-8 shrink-0 rounded-full" />
           <div className="min-w-0">

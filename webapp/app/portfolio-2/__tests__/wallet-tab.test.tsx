@@ -192,10 +192,10 @@ describe("Portfolio 2 WalletTab", () => {
     expect(headers[3]).toContain("max-sm:text-right")
     expect(headers[3]).not.toMatch(/max-(sm|xl):hidden/)
     expect(headers[4]).toContain("max-xl:hidden")
-    // The hidden columns' <col>s go with them, and the table drops its desktop min width below xl.
+    // The hidden columns' <col>s go with them, and the table drops its min width: it never scrolls inside itself.
     expect(table.className).toContain("max-sm:[&_col:nth-child(3)]:hidden")
     expect(table.className).toContain("max-xl:[&_col:last-child]:hidden")
-    expect(table.className).toContain("md:max-xl:!min-w-0")
+    expect(table.className.split(/\s+/)).toContain("!min-w-0")
     const token = screen.getByTestId("portfolio2-wallet-token")
     const amount = within(token).getByText("300 USDC").className.split(/\s+/)
     expect(amount).toEqual(expect.arrayContaining(["sm:hidden", "text-xs", "text-muted-foreground", "tabular-nums"]))

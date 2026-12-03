@@ -44,15 +44,15 @@ function repayHref(debt: DebtRowContext) {
 }
 
 /**
- * The Borrow table's value columns, which its loading frame draws too. A phone keeps the debt, with the health factor
- * under it; from sm the collateral and health factor join it; from xl, the room to borrow (M1).
+ * The Borrow table's value columns, which its loading frame draws too (M1). A phone keeps the debt, with the health
+ * factor under it; from sm the collateral (over the room left to borrow) and the health factor join it; from xl the
+ * row ends on its Borrow button. Every column fits the page's main column whole.
  */
 function borrowColumns(t: (key: string) => string): AccountTableColumn[] {
   return [
     { id: "collateral", label: t("Collateral"), kind: "metric", showFrom: "sm" },
     { id: "debt", label: t("Debt"), kind: "metric", showFrom: "phone" },
     { id: "health", label: t("Health factor"), kind: "compact", showFrom: "sm" },
-    { id: "available", label: t("Available to borrow"), kind: "metric", showFrom: "xl" },
   ]
 }
 
@@ -123,8 +123,8 @@ function BorrowSpokeCard({ group }: { group: BorrowSpokeGroup }) {
       }
     >
       <AccountTable columns={borrowColumns(t)}>
-        {group.accounts.map((block, index) => (
-          <BorrowAccountRow key={block.accountId} block={block} index={index} />
+        {group.accounts.map((block) => (
+          <BorrowAccountRow key={block.accountId} block={block} />
         ))}
       </AccountTable>
     </SpokeGroupCard>
@@ -132,7 +132,7 @@ function BorrowSpokeCard({ group }: { group: BorrowSpokeGroup }) {
 }
 
 /** One Borrow account: its pool, collateral, debt, health and room to borrow, then Borrow and Repay. */
-function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: number }) {
+function BorrowAccountRow({ block }: { block: BorrowAccountBlock }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
@@ -153,7 +153,6 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
 
   return (
     <AccountTableRow
-      index={index}
       icon={
         // The pair at 32px, so the row keeps its compact 48px (P28).
         <>
@@ -172,6 +171,7 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
         <AccountFigure
           key="collateral"
           value={supply?.priceUnavailable ? t("Price unavailable") : m(exact(block.collateralUsd))}
+          caption={`${m(exact(block.availableUsd))} ${t("available")}`}
         />,
         <AccountFigure
           key="debt"
@@ -194,8 +194,8 @@ function BorrowAccountRow({ block, index }: { block: BorrowAccountBlock; index: 
             ) : undefined
           }
         />,
-        <AccountFigure key="available" value={m(exact(block.availableUsd))} />,
       ]}
+      action={<AccountAction href={borrowMoreHref(block.accountId)} icon="borrow" label={t("Borrow")} primary />}
       actions={
         <>
           <AccountAction href={borrowMoreHref(block.accountId)} icon="borrow" label={t("Borrow")} primary />

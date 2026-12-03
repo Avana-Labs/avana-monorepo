@@ -56,12 +56,12 @@ describe("Portfolio 2 tab placeholders", () => {
     render(<BorrowTab groups={[]} loaded={false} />)
     const tab = screen.getByTestId("portfolio2-tab-loading")
     const headings = Array.from(tab.querySelectorAll("th")).map((cell) => cell.textContent)
-    expect(headings).toEqual(["#", "Asset", "Collateral", "Debt", "Health factor", "Available to borrow", "Quick actions"])
+    expect(headings).toEqual(["Asset", "Collateral", "Debt", "Health factor", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row-loading")
     expect(rows).toHaveLength(2)
     expect(rows[0]!.className).toBe("h-12")
-    // One cell per column: the number, the asset, four figures and the row button.
-    expect(rows[0]!.querySelectorAll("td")).toHaveLength(7)
+    // One cell per column: the asset, three figures and the row button.
+    expect(rows[0]!.querySelectorAll("td")).toHaveLength(5)
   })
 
   it("offers Try again when the load takes long", async () => {

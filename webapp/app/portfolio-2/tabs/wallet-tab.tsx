@@ -258,7 +258,7 @@ function TokensTable({
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   return (
     <DesktopTableSurface className="!rounded-none">
-      <ScrollableTable layout={WALLET_TOKENS_LAYOUT} className={narrowTableClass(TOKEN_COLUMNS)}>
+      <ScrollableTable layout={WALLET_TOKENS_LAYOUT} className={narrowTableClass(TOKEN_COLUMNS, { indexed: true })}>
         <thead>
           <tr className={COMPACT_HEADER_ROW}>
             <th className={cn(COMPACT_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, FULL_TABLE_ONLY)}>#</th>

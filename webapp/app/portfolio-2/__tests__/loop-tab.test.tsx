@@ -97,39 +97,46 @@ describe("Portfolio 2 Loop tab", () => {
     const tables = screen.getAllByRole("table")
     expect(tables).toHaveLength(2)
     const headers = within(tables[0]!).getAllByRole("columnheader").map((cell) => cell.textContent)
-    expect(headers).toEqual(["#", "Asset", "Collateral", "Debt", "Leverage", "Net APY", "Health factor", "Quick actions"])
+    // M1: the columns that fit the page's main column whole; the leverage sits under the net APY.
+    expect(headers).toEqual(["Asset", "Collateral", "Net APY", "Health factor", "Quick actions"])
     const rows = screen.getAllByTestId("portfolio2-account-row")
     expect(rows).toHaveLength(2)
     expect(rows.map((row) => row.textContent).join(" ")).toContain("USDC / USDT")
     expect(rows.map((row) => row.textContent).join(" ")).toContain("2.0×")
   })
 
-  it("ends each loop row on Loop and Deleverage, and opens its cards with Close under it", () => {
+  it("ends each loop row on Loop, and opens Loop, Deleverage and its cards with Close under them", () => {
     renderLoopTab()
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getByRole("link", { name: /^Loop$/ }).getAttribute("href")).toContain("/actions/loop/loop")
-    expect(within(row).getByRole("link", { name: /Deleverage/ }).getAttribute("href")).toContain("/actions/loop/deleverage")
+    expect(within(row).queryByRole("link", { name: /Deleverage/ })).toBeNull()
     fireEvent.click(within(row).getAllByRole("button")[0]!)
+    const actions = screen.getByTestId("portfolio2-account-actions")
+    expect(within(actions).getByRole("link", { name: /^Loop$/ }).getAttribute("href")).toContain("/actions/loop/loop")
+    expect(within(actions).getByRole("link", { name: /Deleverage/ }).getAttribute("href")).toContain(
+      "/actions/loop/deleverage",
+    )
     expect(screen.getByRole("heading", { level: 4, name: "Credit Health" })).toBeTruthy()
     expect(screen.getByRole("heading", { level: 4, name: "Borrowing Power" })).toBeTruthy()
     expect(screen.getByRole("link", { name: "Close" }).getAttribute("href")).toContain("/actions/loop/close")
   })
 
-  // M1: below sm a loop keeps its Asset and its net APY, right-aligned with the position's value under it; the
-  // collateral and health factor come back from sm; the debt, leverage, # and actions show only from xl.
-  it("fits its loops to a phone: the asset, then the net APY over the position's value", () => {
+  // M1: no width scrolls the table. Below sm a loop keeps its Asset and its net APY, right-aligned with the
+  // position's value under it; the collateral and health factor come back from sm; from xl the row ends on Loop.
+  it("fits its loops whole at every width: on a phone, the asset, then the net APY over the position's value", () => {
     renderLoopTab()
     const table = screen.getAllByRole("table")[0]!
+    expect(table.className).toContain("!min-w-0")
+    expect(Number.parseFloat(table.style.minWidth)).toBeLessThanOrEqual(730)
     const headers = within(table).getAllByRole("columnheader").map((cell) => cell.className)
-    expect(headers[2]).toContain("max-sm:hidden")
-    expect(headers[3]).toContain("max-xl:hidden")
+    expect(headers[1]).toContain("max-sm:hidden")
+    expect(headers[2]).toContain("max-sm:text-right")
+    expect(headers[2]).not.toMatch(/max-(sm|xl):hidden/)
+    expect(headers[3]).toContain("max-sm:hidden")
     expect(headers[4]).toContain("max-xl:hidden")
-    expect(headers[5]).toContain("max-sm:text-right")
-    expect(headers[5]).not.toMatch(/max-(sm|xl):hidden/)
-    expect(headers[6]).toContain("max-sm:hidden")
-    expect(headers[7]).toContain("max-xl:hidden")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(within(row).getByText(/^Position \$/).className).toContain("sm:hidden")
+    expect(within(row).getByText(/^at \d\.\d×$/).className).toContain("max-sm:hidden")
   })
 
   it("folds a Spoke to its summary line from its header's chevron", () => {
