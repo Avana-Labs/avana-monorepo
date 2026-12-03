@@ -526,18 +526,28 @@ export function SwapPageClient({
             />
           ) : (
             <ActionFooter
-              primaryLabel={primaryLabel}
+              // A wallet on another chain is asked to switch first; a rejected prompt leaves the button (spec, state 2).
+              primaryLabel={
+                networkGuard.isWrongNetwork
+                  ? t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName)
+                  : primaryLabel
+              }
               primaryLabelSymbol={inputAsset?.symbol}
               secondaryLabel={null}
               sticky={!embedded}
               primaryDisabled={
-                !swap.swapsAvailable ||
-                Boolean(networkGuard.blockedReason) ||
-                !validation.valid ||
-                quoteState === "loading" ||
-                (!quote && quoteState !== "error")
+                networkGuard.isWrongNetwork
+                  ? networkGuard.isSwitching
+                  : !swap.swapsAvailable ||
+                    !validation.valid ||
+                    quoteState === "loading" ||
+                    (!quote && quoteState !== "error")
               }
               onPrimary={() => {
+                if (networkGuard.isWrongNetwork) {
+                  void networkGuard.switchToTarget()
+                  return
+                }
                 if (quoteState === "error") {
                   setQuoteRetry((current) => current + 1)
                   return

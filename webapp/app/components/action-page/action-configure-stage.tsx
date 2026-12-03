@@ -19,6 +19,7 @@ import { ActionHealthFactorBar } from "@/app/components/action-page/action-healt
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
+import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
 import {
   isConfigureVisibleStage,
@@ -403,8 +404,22 @@ export function ActionConfigureStage({
   // them to the dashboard onboarding instead of submitting.
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
+  // A wallet on another chain sees that first (spec section 3, state 2), on every card from the first screen: the
+  // button asks the wallet to switch, and stays if the prompt is rejected.
+  const network = useActionNetworkGuard()
+  const wrongNetwork = network.isWrongNetwork && !accessLabel
+  const statusLine = wrongNetwork
+    ? network.walletChainName
+      ? t("Your wallet is on {chain}.").replace("{chain}", network.walletChainName)
+      : null
+    : (nextStep?.status ?? null)
   // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
-  const nextAction = nextStep?.action ?? null
+  const nextAction = wrongNetwork
+    ? {
+        label: t("Switch to {chain}").replace("{chain}", network.targetShortName),
+        onSelect: () => void network.switchToTarget(),
+      }
+    : (nextStep?.action ?? null)
   // The full page is the sidebar's panel at a larger size: one primary button. "Cancel" only repeated the page's
   // close button, so the footer keeps a second button only for a real step back (to the picker).
   const secondaryLabel = canGoBack ? secondaryCtaLabel(stage, { canGoBack }) : null
@@ -560,11 +575,11 @@ export function ActionConfigureStage({
 
       {outcome ? <ActionOutcomeBanner tone={outcome.tone} title={outcome.title} message={outcome.message} /> : null}
 
-      {!outcome && !nextStep && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
+      {!outcome && !nextAction && !statusLine && showBlockedBanner && blockedMessage && !bannerRepeatsCta(blockedReason, blockedMessage) ? (
         <ActionOutcomeBanner tone="error" title="Action unavailable" message={blockedMessage} />
       ) : null}
 
-      {nextStep && !accessLabel && isConfigureVisibleStage(stage) ? <ActionStatusLine>{nextStep.status}</ActionStatusLine> : null}
+      {statusLine && !accessLabel && isConfigureVisibleStage(stage) ? <ActionStatusLine>{statusLine}</ActionStatusLine> : null}
 
       {isConfigureVisibleStage(stage) ? (
         accessLabel && (homeLayout || singlePrimaryCta) ? (

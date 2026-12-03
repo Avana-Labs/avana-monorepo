@@ -2338,6 +2338,7 @@ const dict: TranslationDictionary = {
   "You have no pledged LP here.": "您在这里没有质押的 LP。",
   "Pledge LP": "质押 LP",
   "You have no loop here.": "您在这里没有循环仓位。",
+  "Your wallet is on {chain}.": "您的钱包在 {chain} 上。",
 }
 
 export default dict

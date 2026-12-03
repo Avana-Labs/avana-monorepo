@@ -2317,6 +2317,7 @@ const dict: TranslationDictionary = {
   "You have no pledged LP here.": "यहाँ आपका कोई गिरवी रखा LP नहीं है।",
   "Pledge LP": "LP गिरवी रखें",
   "You have no loop here.": "यहाँ आपका कोई लूप नहीं है।",
+  "Your wallet is on {chain}.": "आपका वॉलेट {chain} पर है।",
 }
 
 export default dict

@@ -2383,6 +2383,7 @@ const dict: TranslationDictionary = {
   "You have no pledged LP here.": "Vous n'avez aucun LP nanti ici.",
   "Pledge LP": "Nantir un LP",
   "You have no loop here.": "Vous n'avez aucune boucle ici.",
+  "Your wallet is on {chain}.": "Votre portefeuille est sur {chain}.",
 }
 
 export default dict

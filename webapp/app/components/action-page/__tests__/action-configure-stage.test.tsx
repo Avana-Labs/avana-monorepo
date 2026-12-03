@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { TransactAccessContext, type TransactAccess } from "@/app/lib/transact-access"
+import { WrongNetworkStateProvider } from "@/app/lib/web3/wrong-network-context"
 
 const preview: ActionPreviewUi = {
   allowed: true,
@@ -287,6 +288,40 @@ describe("ActionConfigureStage", () => {
     expect(status.nextElementSibling).toBe(cta)
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
     expect(container.lastElementChild).toBe(cta)
+  })
+
+  // Spec decision 5: a wallet on another chain sees the switch first, on every card, from the first screen.
+  it("shows a wallet on another chain the switch first, and keeps the button after a rejected prompt", () => {
+    const switchToTargetChain = vi.fn(async () => false)
+    render(
+      <WrongNetworkStateProvider
+        value={{
+          isWrongNetwork: true,
+          targetChainName: "Ethereum Sepolia",
+          targetChainId: 11155111,
+          walletChainName: "Base",
+          isSwitching: false,
+          switchError: null,
+          switchToTargetChain,
+        }}
+      >
+        <ActionConfigureStage
+          stage="configure"
+          verb="Deposit"
+          amount=""
+          onAmountChange={() => undefined}
+          preview={null}
+          nextStep={{ status: "No USDC in this wallet.", action: { label: "Swap for USDC" } }}
+          singlePrimaryCta
+        />
+      </WrongNetworkStateProvider>,
+    )
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Your wallet is on Base.")
+    const cta = screen.getByTestId("action-footer-primary")
+    expect(cta).toHaveTextContent("Switch to Sepolia")
+    fireEvent.click(cta)
+    expect(switchToTargetChain).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Switch to Sepolia")
   })
 
   it("links a full page's next step from its footer button", () => {

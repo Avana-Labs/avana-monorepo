@@ -471,14 +471,21 @@ export function HomeSwapAction() {
           ) : (
             <button
               type="button"
+              // A wallet on another chain is asked to switch first; a rejected prompt leaves the button (spec, state 2).
               disabled={
-                swap?.swapsAvailable === false ||
-                !validation.valid ||
-                quoteState === "loading" ||
-                (!quoteReviewable && quoteState !== "error") ||
-                isPending
+                networkGuard.isWrongNetwork
+                  ? networkGuard.isSwitching
+                  : swap?.swapsAvailable === false ||
+                    !validation.valid ||
+                    quoteState === "loading" ||
+                    (!quoteReviewable && quoteState !== "error") ||
+                    isPending
               }
               onClick={() => {
+                if (networkGuard.isWrongNetwork) {
+                  void networkGuard.switchToTarget()
+                  return
+                }
                 if (quoteState === "error") {
                   setQuoteRetry((current) => current + 1)
                   return
@@ -489,17 +496,22 @@ export function HomeSwapAction() {
                 }
               }}
               className={primaryCtaClass({
-                disabled:
-                  swap?.swapsAvailable === false ||
-                  !validation.valid ||
-                  quoteState === "loading" ||
-                  (!quoteReviewable && quoteState !== "error"),
+                disabled: networkGuard.isWrongNetwork
+                  ? networkGuard.isSwitching
+                  : swap?.swapsAvailable === false ||
+                    !validation.valid ||
+                    quoteState === "loading" ||
+                    (!quoteReviewable && quoteState !== "error"),
                 pending: isPending,
                 className: "mt-1",
               })}
               data-testid="action-footer-primary"
             >
-              {isPending ? t("Processing…") : t(primaryLabel).replace("{symbol}", inputAsset?.symbol ?? "")}
+              {isPending
+                ? t("Processing…")
+                : networkGuard.isWrongNetwork
+                  ? t("Switch to {chain}").replace("{chain}", networkGuard.targetShortName)
+                  : t(primaryLabel).replace("{symbol}", inputAsset?.symbol ?? "")}
             </button>
           )}
         </>
