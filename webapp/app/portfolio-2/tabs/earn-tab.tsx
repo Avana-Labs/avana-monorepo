@@ -188,7 +188,7 @@ export function EarnTab({
 
 export function EmptyList({ text }: { text: string }) {
   return (
-    <div className="rounded-radius-lg border border-dashed border-border px-6 py-8 text-center text-[13px] text-muted-foreground">
+    <div className="rounded-radius-card border border-dashed border-border px-6 py-8 text-center text-[13px] text-muted-foreground">
       {text}
     </div>
   )
