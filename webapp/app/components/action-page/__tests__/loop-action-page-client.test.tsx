@@ -198,10 +198,42 @@ describe("Loop action page", () => {
       state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 5_000_000n } } } },
     }
     try {
-      render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
-      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^LP not pledged$/)
+      render(
+        <LoopActionPageClient
+          kind="loop"
+          embedded
+          sidebar
+          initialMarketId={market.id}
+          closeHref={`/loop/markets/${market.id}`}
+        />,
+      )
+      // D5: the line names the unpledged LP's value, and the pledge comes back to the Loop market page to open the loop.
+      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Unpledged LP · \$5\.00$/)
       const cta = screen.getByRole("link", { name: "Pledge LP" })
-      expect(cta).toHaveAttribute("href", expect.stringContaining(`market=${band.slug}`))
+      const href = new URL(cta.getAttribute("href") ?? "", "https://avana.test")
+      expect(href.pathname).toBe("/actions/borrow/supply")
+      expect(href.searchParams.get("market")).toBe(band.slug)
+      expect(href.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
+    } finally {
+      state.borrowSession = null
+    }
+  })
+
+  // D5: on the full Loop page the pledge returns to this Loop, which keeps its own close target.
+  it("brings the full page's pledge back to the Loop action for the market", () => {
+    const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
+    state.session = { ...sessionWith([]), markets: [{ ...market, bands: [band] }] }
+    state.borrowSession = {
+      state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 2_500_000_000n } } } },
+    }
+    try {
+      render(<LoopActionPageClient kind="loop" initialMarketId={market.id} closeHref={`/loop/markets/${market.id}`} />)
+      expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Unpledged LP · \$2,500$/)
+      const href = new URL(screen.getByRole("link", { name: "Pledge LP" }).getAttribute("href") ?? "", "https://avana.test")
+      const back = new URL(href.searchParams.get("return") ?? "", "https://avana.test")
+      expect(back.pathname).toBe("/actions/loop/loop")
+      expect(back.searchParams.get("market")).toBe(market.id)
+      expect(back.searchParams.get("return")).toBe(`/loop/markets/${market.id}`)
     } finally {
       state.borrowSession = null
     }

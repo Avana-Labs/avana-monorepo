@@ -792,6 +792,11 @@ export function LoopActionPageClient({
   // pool's bands is pledged first, instead of the card saying the wallet has none (empty-states capture, 2 Dec 2026).
   const walletLpByMarket = useBorrowSessionContextOptional()?.state.accounts[walletId]?.walletLpBalancesUsd6
   const unpledgedBand = market?.bands.find((band) => (walletLpByMarket?.[band.slug] ?? 0n) > 0n)
+  // D5: the line names that LP's value, as the Borrow pool's picker does, and the pledge comes back to this Loop: the
+  // market page that embeds it, or this full page with its own close target, so the next step opens the loop.
+  const unpledgedUsd = unpledgedBand ? Number(walletLpByMarket?.[unpledgedBand.slug] ?? 0n) / 1e6 : 0
+  const pledgeReturnHref =
+    embedded || !market ? closeHref : actionPagePath("loop", "loop", { market: market.id, return: closeHref })
 
   if (shouldShowActionSessionLoading(session.isHydrated)) {
     return (
@@ -927,10 +932,10 @@ export function LoopActionPageClient({
           }
         : market && unpledgedBand
           ? {
-              status: t(STATUS_LINES.lpNotPledged),
+              status: t("Unpledged LP · {value}").replace("{value}", formatActionUsd(unpledgedUsd)),
               action: {
                 label: t("Pledge LP"),
-                href: actionPagePath("borrow", "supply", { market: unpledgedBand.slug }),
+                href: actionPagePath("borrow", "supply", { market: unpledgedBand.slug, return: pledgeReturnHref }),
               },
             }
           : market
