@@ -335,9 +335,11 @@ export function RecentActivity({
     [receiptLink, router],
   )
 
+  // An in-flight row opens its in-app receipt like a mined row (the page shows it pending, then mined); the
+  // intent's explorer link is only the fallback.
   const openIntent = (row: IntentActivityRow) => {
-    if (row.href) openExternal(row.href)
-    else openReceipt(row.txHash)
+    if (receiptLink(row.txHash)) openReceipt(row.txHash)
+    else if (row.href) openExternal(row.href)
   }
 
   return (

@@ -12,8 +12,10 @@ const state = vi.hoisted(() => ({
   queryArgs: [] as unknown[],
 }))
 
+const push = vi.hoisted(() => vi.fn())
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
   usePathname: () => "/dashboard",
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -90,11 +92,12 @@ beforeEach(() => {
   state.indexed = []
   state.sandbox = false
   state.queryArgs = []
+  push.mockClear()
 })
 afterEach(() => cleanup())
 
 describe("Activity: in-flight transactions are rows (QA F-050)", () => {
-  it("shows a sent transaction no row shows yet as Pending, with its explorer link and a live announcement", () => {
+  it("shows a sent transaction no row shows yet as Pending, opening its in-app receipt, with a live announcement", () => {
     state.intents = [intent(H1, "supply", "pending")]
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
     renderActivity()
@@ -107,7 +110,8 @@ describe("Activity: in-flight transactions are rows (QA F-050)", () => {
     expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Supply: Pending")
 
     fireEvent.click(intentRow)
-    expect(openSpy).toHaveBeenCalledWith(`https://sepolia.etherscan.io/tx/${H1}`, "_blank", expect.any(String))
+    expect(push).toHaveBeenCalledWith(`/transactions/${H1}`)
+    expect(openSpy).not.toHaveBeenCalled()
     openSpy.mockRestore()
   })
 
