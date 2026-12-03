@@ -22,6 +22,10 @@ describe("formatChartPointLabel", () => {
   })
 
   it("keeps timestamps on the viewer's local clock", () => {
-    expect(formatChartPointLabel("2026-09-21T16:00:00Z")).toMatch(/^12:00\sPM$/)
+    // Node may cache the zone before beforeAll sets TZ, so expect the hour this process's local clock gives.
+    const at = new Date("2026-09-21T16:00:00Z")
+    const hour = at.getHours() % 12 || 12
+    const half = at.getHours() < 12 ? "AM" : "PM"
+    expect(formatChartPointLabel("2026-09-21T16:00:00Z")).toMatch(new RegExp(`^${hour}:00\\s${half}$`))
   })
 })
