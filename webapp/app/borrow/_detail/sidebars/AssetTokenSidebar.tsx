@@ -8,17 +8,20 @@ import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-
 import { ActionLoadingPanel, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
+import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import type { BorrowPoolRow } from "@/app/lib/data/borrow-domain"
 
 type Props = { detail: AssetDetail; className?: string }
 
-type SidebarTab = "borrow" | "repay"
+type SidebarTab = "borrow" | "repay" | "swap"
 
+// Every action panel has a Swap tab (empty-states spec, decision 9): the detail pages' Swap form, buying this asset.
 const ASSET_TAB_ITEMS = [
   { id: "borrow", label: "Borrow" },
   { id: "repay", label: "Repay" },
+  { id: "swap", label: "Swap" },
 ] as const
 
 export function AssetTokenSidebar({ detail, className }: Props) {
@@ -67,7 +70,9 @@ function TokenRail({
       <div className={cn("flex w-full flex-col", className)}>
         <DetailActionTabs items={ASSET_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Asset actions" />
         <div className="mt-3">
-          {sessionLoad === "failed" ? (
+          {tab === "swap" ? (
+            <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} />
+          ) : sessionLoad === "failed" ? (
             <ActionSessionUnavailable />
           ) : (
             <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
@@ -121,6 +126,8 @@ function TokenRail({
             />
           )
         ) : null}
+
+        {tab === "swap" ? <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} /> : null}
       </div>
     </div>
   )

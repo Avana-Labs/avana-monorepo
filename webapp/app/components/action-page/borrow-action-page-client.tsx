@@ -70,6 +70,7 @@ import {
 import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
 
 export function BorrowActionPageClient({
   kind,
@@ -1320,6 +1321,8 @@ export function BorrowActionPageClient({
     setAmount(maxFillAmount(max, kind === "borrow" ? tokenInputDecimals(borrowPriceUsd) : 6))
   }, [kind, previewUi?.maxAmount, repayDebtHint?.maxTokens, resolvedBorrowAssetId, session.state.assets])
 
+  // On /actions, the Swap tab opens on the pool's tokens (pledge, remove) or the borrowed asset.
+  useReportActionSwapSymbols(supplyPairSymbols ?? [assetSymbol])
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
   if (shouldShowActionSessionLoading(session.isHydrated) || loadingPositions) {
     return (

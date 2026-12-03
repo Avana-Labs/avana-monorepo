@@ -46,6 +46,7 @@ import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/
 import { parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
+import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
 
 export function lendSuccessMetrics(
   metrics: ActionPreviewUi["metrics"],
@@ -153,6 +154,8 @@ export function LendActionPageClient({
     [marketId, session.state.markets],
   )
   const marketLoad = useMarketsLoadState(!embedded || !!market, 0)
+  // On /actions, the Swap tab opens on this asset.
+  useReportActionSwapSymbols([market?.asset.symbol])
   const assetPriceUsd = market ? (priceFor(market.asset.symbol) ?? market.assetPriceUsd) : 0
 
   const depositAssetOptions = useMemo(() => {

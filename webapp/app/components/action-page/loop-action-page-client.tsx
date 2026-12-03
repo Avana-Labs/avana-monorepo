@@ -61,6 +61,7 @@ import {
   deleverageTargetForRepayUsd,
   deleverageRepayUsdForTarget,
 } from "@/app/lib/loop-system/deleverage-repay"
+import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
 
 /** Deleverage's target-leverage ruler moves in this step, fine enough for a position just above 1x. */
 const DELEVERAGE_STEP = 0.01
@@ -741,6 +742,9 @@ export function LoopActionPageClient({
         : kind === "deleverage"
           ? t("Configure and review your unwind.")
           : t("Review the full unwind and collateral withdrawal.")
+
+  // On /actions, the Swap tab opens on the loop's pair.
+  useReportActionSwapSymbols([market?.token0.symbol, market?.token1.symbol])
 
   if (shouldShowActionSessionLoading(session.isHydrated)) {
     return (

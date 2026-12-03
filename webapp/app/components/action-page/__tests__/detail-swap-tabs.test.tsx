@@ -27,6 +27,7 @@ vi.mock("@/app/lib/currency/use-currency", () => ({ useCurrency: () => ({ compac
 import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
 import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
+import { AssetTokenSidebar } from "@/app/borrow/_detail/sidebars/AssetTokenSidebar"
 
 afterEach(() => cleanup())
 
@@ -95,6 +96,16 @@ describe("detail pages: Swap is a tab, the action stays alone", () => {
     expect(await screen.findByTestId("swap-action")).toHaveAttribute("data-symbols", "WETH,USDC")
     expectActionAlone("swap-action")
   })
+
+  // Empty-states spec, decision 9 (Josue, 2 Dec 2026): the Borrow asset panel gets the same Swap tab.
+  it("Borrow asset: Borrow | Repay | Swap, the Swap tab buying the asset", async () => {
+    render(<AssetTokenSidebar detail={{ id: "usdc", hero: { symbol: "USDC" }, row: { id: "usdc", marketIds: [] } } as never} />)
+    expect(tabLabels()).toEqual(["Borrow", "Repay", "Swap"])
+
+    fireEvent.click(screen.getByRole("tab", { name: "Swap" }))
+    expect(await screen.findByTestId("swap-action")).toHaveAttribute("data-symbols", "USDC")
+    expectActionAlone("swap-action")
+  })
 })
 
 describe("Swap tab prefill", () => {
@@ -118,6 +129,8 @@ describe("Swap tab bundle", () => {
       "app/loop/_detail/sidebars/MarketSidebar.tsx",
       "app/lend/_detail/sidebars/LendSidebar.tsx",
       "app/borrow/_detail/sidebars/PoolBorrowSidebar.tsx",
+      "app/borrow/_detail/sidebars/AssetTokenSidebar.tsx",
+      "app/components/action-page/action-page-client.tsx",
     ]) {
       const source = readFileSync(resolve(__dirname, "../../../..", file), "utf8")
       expect(source, file).not.toMatch(/from "@\/app\/components\/action-page\/sidebar-swap-action"/)
