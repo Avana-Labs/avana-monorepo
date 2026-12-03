@@ -26,6 +26,7 @@ import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import {
   assetAmount,
@@ -35,6 +36,7 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
+import { cn } from "@/lib/utils"
 import { cooldownView } from "./cooldown"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
@@ -44,6 +46,8 @@ const tabs = [
   { id: "cooldown", label: "Cooldown" },
   { id: "unstake", label: "Unstake" },
 ] as const
+/** The tabs on Portfolio 2's scale (U1): 14px medium at every width (the strip's own type grows to 16px from sm). */
+const TAB_TYPE = cn(TAB_CLASS, "sm:text-[14px]")
 const titles: Record<UmbrellaTransaction["action"], string> = {
   stake: "Stake",
   claim: "Claim rewards",
@@ -157,7 +161,13 @@ export function UmbrellaSidebar({
   // The tabs and the card stay on screen in every state: the tabs are part of the card.
   const card = (body: ReactNode) => (
     <div className="flex w-full flex-col" aria-label={t("Umbrella actions")}>
-      <DetailActionTabs items={tabs} value={tab} onChange={chooseTab} ariaLabel={t("Umbrella actions")} />
+      <DetailActionTabs
+        items={tabs}
+        value={tab}
+        onChange={chooseTab}
+        ariaLabel={t("Umbrella actions")}
+        tabClassName={TAB_TYPE}
+      />
       <div className="mt-2">
         <ActionPageShell title={title} hideTitle hideClose mode="embedded" density="sidebar">
           {body}

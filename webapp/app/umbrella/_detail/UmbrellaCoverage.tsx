@@ -6,11 +6,18 @@ import { TokenIcon } from "@/app/components/token-icon"
 import { assetAmount, useUmbrella, type UmbrellaEntry } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { formatPercent } from "@/app/lib/format"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { formatCompactUsd, formatPct } from "./format"
 
 function usd(entry: UmbrellaEntry, value: bigint) {
   return (assetAmount(value, entry.market!.decimals) * Number(entry.market!.priceUsd8)) / 1e8
+}
+
+/** A figure on Portfolio 2's stat row (U1): 20px, a step down as it grows, so Net Value stays the one large figure. */
+function statFigure(text: string) {
+  return cn(STAT_VALUE_CLASS, statValueSizeClass(text))
 }
 
 /** The sandbox coverage overview, showing live stake and recorded deficits. */
@@ -24,23 +31,24 @@ export function UmbrellaOverview() {
   const deficit = available.reduce((sum, entry) => sum + usd(entry, entry.market!.deficit), 0)
   const pending = available.reduce((sum, entry) => sum + usd(entry, entry.market!.pending), 0)
   const display = (value: string) => (showAmounts ? value : "••••")
+  const totalStaked = display(formatCompactUsd(staked))
+  const ofTarget = display(
+    target > 0 ? t("{pct}% of target").replace("{pct}", formatPercent((staked / target) * 100).replace(/%$/, "")) : "—",
+  )
+  const recordedDeficit = display(formatCompactUsd(deficit))
   return (
     <section>
-      <div className="mb-6">
-        <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] md:text-[24px]">
-          {t("Umbrella Overview")}
-        </h2>
+      <div className="mb-3">
+        <h2 className={SECTION_TITLE_CLASS}>{t("Umbrella Overview")}</h2>
         {/* The overview sums every reserve; the reserve card below shows one reserve at a time. */}
-        <p className="mt-2 text-[14px] text-muted-foreground">
+        <p className="mt-1 text-[13px] text-muted-foreground">
           {t("Totals across all {count} reserves").replace("{count}", String(available.length))}
         </p>
       </div>
       <div className="rounded-radius-md bg-card px-4 py-4">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <p className="text-[13px] text-muted-foreground">{t("Total staked")}</p>
-          <p className="font-data text-[22px] font-medium leading-none tracking-tight md:text-[26px]">
-            {display(formatCompactUsd(staked))}
-          </p>
+          <p className={STAT_LABEL_CLASS}>{t("Total staked")}</p>
+          <p className={cn("text-foreground", statFigure(totalStaked))}>{totalStaked}</p>
         </div>
         <div
           className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-muted/60"
@@ -57,39 +65,25 @@ export function UmbrellaOverview() {
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <div className="text-[18px] font-semibold tracking-[-0.04em] text-brand">
-              {display(
-                target > 0
-                  ? t("{pct}% of target").replace(
-                      "{pct}",
-                      formatPercent((staked / target) * 100).replace(/%$/, ""),
-                    )
-                  : "—",
-              )}
-            </div>
-            <div className="mt-2 text-[14px] font-medium leading-5 text-muted-foreground">
+            <div className={cn("text-brand", statFigure(ofTarget))}>{ofTarget}</div>
+            <div className={cn("mt-2 leading-4", STAT_LABEL_CLASS)}>
               {display(formatCompactUsd(staked))} {t("staked")}
               <br />
               {display(formatCompactUsd(target))} {t("target")}
             </div>
           </div>
           <div className="text-left sm:text-right">
-            <div className="text-[13px] text-muted-foreground">{t("Recorded deficit, all reserves")}</div>
-            <div
-              className={cn(
-                "mt-1 text-[18px] font-semibold tracking-[-0.04em]",
-                deficit > 0 ? "text-warning" : "text-foreground",
-              )}
-            >
-              {display(formatCompactUsd(deficit))}
+            <div className={STAT_LABEL_CLASS}>{t("Recorded deficit, all reserves")}</div>
+            <div className={cn("mt-2", deficit > 0 ? "text-warning" : "text-foreground", statFigure(recordedDeficit))}>
+              {recordedDeficit}
             </div>
             {/* The total is the sum of each reserve's recorded deficit, listed here so it can be checked. */}
-            <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
+            <div className={cn("mt-2 leading-4", STAT_LABEL_CLASS)}>
               {available
                 .map((entry) => `${entry.market!.symbol} ${display(formatCompactUsd(usd(entry, entry.market!.deficit)))}`)
                 .join(" · ")}
             </div>
-            <div className="mt-2 text-[14px] font-medium leading-5 text-muted-foreground">
+            <div className={cn("mt-0.5 leading-4", STAT_LABEL_CLASS)}>
               {display(formatCompactUsd(pending))} {t("pending settlement")}
             </div>
           </div>
@@ -205,8 +199,8 @@ export function UmbrellaSurfaceDetails({
   ]
   return (
     <section>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-1.5 text-[22px] font-medium leading-none tracking-[-0.03em] md:text-[24px]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className={cn("flex items-center gap-1.5", SECTION_TITLE_CLASS)}>
           {market.symbol} {t("Hub Reserve")}
           <ActionMetricHelp
             text={t(
@@ -228,7 +222,7 @@ export function UmbrellaSurfaceDetails({
                 key={item.id}
                 onClick={() => onSelect(item.id)}
                 className={cn(
-                  "inline-flex size-10 items-center justify-center rounded-full border border-border transition-colors",
+                  "inline-flex size-8 items-center justify-center rounded-full border border-border transition-colors",
                   item.id === entry.id ? "border-brand bg-brand/5 ring-2 ring-brand/15" : "hover:bg-muted/60",
                 )}
               >
@@ -240,18 +234,13 @@ export function UmbrellaSurfaceDetails({
       <div className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4 lg:gap-x-8">
         {metrics.map(([label, value, help, tone]) => (
           <article key={label} className="min-w-0">
-            <span className="block text-[14px] leading-snug text-muted-foreground">
+            <span className={cn("block leading-snug", STAT_LABEL_CLASS)}>
               {t(label)}
               <span className="ml-1.5 inline-flex align-[-2px]">
                 <ActionMetricHelp text={t(help)} topic={t(label)} />
               </span>
             </span>
-            <span
-              className={cn(
-                "mt-2 block break-words font-data text-[22px] font-normal leading-none tracking-[-0.01em] tabular-nums",
-                tone,
-              )}
-            >
+            <span className={cn("mt-2 block break-words", statFigure(showAmounts ? value : "••••"), tone)}>
               {showAmounts ? value : "••••"}
             </span>
           </article>

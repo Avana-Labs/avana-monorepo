@@ -14,9 +14,18 @@ type Props<T extends string> = {
   onChange: (value: T) => void
   ariaLabel: string
   className?: string
+  /** Each tab's type, over the default 15px (16px from sm), as UnderlineTabStrip's `tabClassName`. */
+  tabClassName?: string
 }
 
-export function DetailActionTabs<T extends string>({ items, value, onChange, ariaLabel, className }: Props<T>) {
+export function DetailActionTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel,
+  className,
+  tabClassName,
+}: Props<T>) {
   const { t } = useTranslation()
 
   return (
@@ -43,6 +52,7 @@ export function DetailActionTabs<T extends string>({ items, value, onChange, ari
             className={cn(
               "shrink-0 rounded-full px-3 py-2 text-[15px] font-normal leading-5 text-muted-foreground transition-[color] hover:text-foreground sm:px-3.5 sm:text-[16px]",
               active && "bg-field-bottom text-foreground",
+              tabClassName,
             )}
           >
             {t(item.label)}

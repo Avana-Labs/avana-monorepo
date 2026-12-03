@@ -51,7 +51,11 @@ export const TABLE_CELL_CLASS = "text-[13px] font-normal leading-[18px] tracking
 export const TABLE_CELL_NUMERIC_CLASS = `${TABLE_CELL_CLASS} tabular-nums whitespace-nowrap`
 
 /** The caption under a row's text or figure: 12px muted. */
-export const TABLE_CAPTION_CLASS = "mt-0.5 text-[12px] leading-4 tracking-normal text-muted-foreground dark:text-white/40"
+export const TABLE_CAPTION_CLASS =
+  "mt-0.5 text-[12px] leading-4 tracking-normal text-muted-foreground dark:text-white/40"
 
 /** A row's button: h-8 and 13px, with one minimum width so the buttons of a list line up. */
-export const ROW_BUTTON_CLASS = cn(TABLE_ACTION_BUTTON, "h-8 min-w-[88px] gap-1.5 px-3 py-0 text-[13px] [&_svg]:size-3.5")
+export const ROW_BUTTON_CLASS = cn(
+  TABLE_ACTION_BUTTON,
+  "h-8 min-w-[88px] gap-1.5 px-3 py-0 text-[13px] [&_svg]:size-3.5",
+)

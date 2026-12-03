@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Circle, Coins, ShieldCheck, Target, Umbrella, Unlock } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 const cards = [
@@ -47,10 +48,8 @@ export function UmbrellaLearn() {
   const { t } = useTranslation()
   return (
     <section className="min-w-0">
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-          {t("Learn Umbrella")}
-        </h2>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className={SECTION_TITLE_CLASS}>{t("Learn Umbrella")}</h2>
       </div>
       <div className="-mx-3 flex snap-x snap-mandatory scroll-px-3 items-start gap-3 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:items-stretch sm:overflow-visible sm:px-0 lg:grid-cols-3">
         {cards.map((card) => (
@@ -67,8 +66,13 @@ function LearnCard({ card }: { card: (typeof cards)[number] }) {
   return (
     <article className="w-[260px] shrink-0 snap-start bg-card px-4 py-4 sm:w-auto">
       <card.icon className="h-6 w-6 text-brand" strokeWidth={1.75} />
-      <h3 className="mt-4 text-[18px] font-normal tracking-[-0.01em]">{t(card.title)}</h3>
-      <p className={cn("mt-2 text-[14px] leading-6 text-muted-foreground sm:line-clamp-none", !expanded && "line-clamp-1")}>
+      <h3 className="mt-3 text-[14px] font-medium">{t(card.title)}</h3>
+      <p
+        className={cn(
+          "mt-1.5 text-[13px] leading-5 text-muted-foreground sm:line-clamp-none",
+          !expanded && "line-clamp-1",
+        )}
+      >
         {t(card.body)}
       </p>
       {/* Phones only: the grid shows every body whole. */}

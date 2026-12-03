@@ -73,7 +73,7 @@ export function UmbrellaWorkspace({ initialAction }: { initialAction?: UmbrellaA
               </div>
               <UmbrellaCooldown onAction={openAction} />
               {loaded && !entries.some((entry) => entry.market) ? (
-                <p role="status" className="text-sm text-muted-foreground">
+                <p role="status" className="text-[13px] text-muted-foreground">
                   {t("Market data is unavailable. Retrying automatically.")}
                 </p>
               ) : null}

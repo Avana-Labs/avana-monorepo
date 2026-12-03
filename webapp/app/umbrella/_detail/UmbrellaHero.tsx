@@ -7,9 +7,18 @@ import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
 import { formatPct, formatUsd } from "./format"
+
+type Tile = { label: string; hint: string; value: string }
+
+/** Net Value, the page's one large figure (U1), at P25's hero size; its grey bar is as tall as the figure's line. */
+const NET_VALUE_CLASS = cn(HERO_FIGURE_CLASS, "leading-none tabular-nums")
+const NET_VALUE_BAR_CLASS = "h-[34px] w-40 md:h-10"
+/** The other figures, on Portfolio 2's stat row: 12px labels over 20px values, a bar as tall as a 20px value. */
+const STAT_BAR_CLASS = "h-5 w-20"
 
 /** The sandbox portfolio summary, valued from the wallet's on-chain stake. */
 export function UmbrellaHero() {
@@ -61,8 +70,8 @@ export function UmbrellaHero() {
           0,
         ) / value
       : null
-  const tiles = [
-    { label: "Net Value", hint: "Includes your stake during cooldown.", value: formatUsd(value) },
+  const netValue: Tile = { label: "Net Value", hint: "Includes your stake during cooldown.", value: formatUsd(value) }
+  const stats: Tile[] = [
     {
       label: "Weighted APR",
       hint: "Current reward emissions, weighted by the value of your stake. Rates can change.",
@@ -80,15 +89,28 @@ export function UmbrellaHero() {
     },
   ]
 
+  // A figure's line in each state: a grey bar while it is read, "Not available" when it can't be, else the figure.
+  const figure = (tile: Tile, sizeClass: (text: string) => string, barClass: string) =>
+    loading ? (
+      <span
+        aria-hidden
+        data-testid="umbrella-value-skeleton"
+        className={cn("inline-block animate-pulse rounded-md bg-muted", barClass)}
+      />
+    ) : unavailable ? (
+      <span title={unavailableReason} className={cn("text-muted-foreground", sizeClass(notAvailable))}>
+        {notAvailable}
+      </span>
+    ) : (
+      <span className={cn("text-foreground", sizeClass(tile.value))}>{showDollarAmounts ? tile.value : "••••"}</span>
+    )
+  const statValue = (text: string) => cn(STAT_VALUE_CLASS, statValueSizeClass(text))
+
   return (
     <div>
       {/* As tall as the action card's tab row beside it, so the two rows share one line. */}
-      <div className="mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
-            {t("Your Umbrella")}
-          </h2>
-        </div>
+      <div className="mb-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className={SECTION_TITLE_CLASS}>{t("Your Umbrella")}</h2>
         <HowItWorks topic="umbrella" />
       </div>
       <section
@@ -98,39 +120,36 @@ export function UmbrellaHero() {
       >
         <div className="pointer-events-none absolute inset-0 rounded-radius-md opacity-40 [background-image:radial-gradient(circle,rgba(148,163,184,0.16)_1px,transparent_1.2px)] [background-position:18px_18px] [background-size:16px_16px] dark:opacity-20 dark:[background-image:radial-gradient(circle,rgba(255,255,255,0.07)_1px,transparent_1.2px)]" />
         {guest ? (
-          <p className="relative mb-0 text-[14px] text-muted-foreground" data-testid="umbrella-hero-guest">
+          <p className="relative mb-0 text-[13px] text-muted-foreground" data-testid="umbrella-hero-guest">
             {t("Connect a wallet to see your positions.")}
           </p>
         ) : (
-          <div className="relative grid grid-cols-2 gap-5 lg:grid-cols-4 lg:divide-x lg:divide-border">
-            {tiles.map((item) => (
-              <div key={item.label} className="min-w-0 first:lg:pl-0 last:lg:pr-0 lg:px-5">
-                <div className="flex items-center gap-1 text-[13px] text-muted-foreground">
-                  <span>{t(item.label)}</span>
-                  <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
+          <div className="relative">
+            {/* P25's hero: the 14px muted label right over the page's one large figure. */}
+            <div className={cn("flex items-center gap-1", HERO_LABEL_CLASS)}>
+              <span>{t(netValue.label)}</span>
+              <ActionMetricHelp text={t(netValue.hint)} topic={t(netValue.label)} />
+            </div>
+            <div className="mt-1.5 flex" data-testid="umbrella-net-value">
+              {figure(netValue, () => NET_VALUE_CLASS, NET_VALUE_BAR_CLASS)}
+            </div>
+            {/* Portfolio 2's row of figures under its tabs: two columns on a phone, one line from sm. */}
+            <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-0">
+              {stats.map((item) => (
+                <div
+                  key={item.label}
+                  className="min-w-0 border-border sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0"
+                >
+                  <div className={cn("flex items-center gap-1", STAT_LABEL_CLASS)}>
+                    <span>{t(item.label)}</span>
+                    <ActionMetricHelp text={t(item.hint)} topic={t(item.label)} />
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    {figure(item, statValue, STAT_BAR_CLASS)}
+                  </div>
                 </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  {loading ? (
-                    <span
-                      aria-hidden
-                      data-testid="umbrella-value-skeleton"
-                      className="inline-block h-5 w-20 animate-pulse rounded-md bg-muted"
-                    />
-                  ) : unavailable ? (
-                    <span
-                      title={unavailableReason}
-                      className={cn("text-muted-foreground", STAT_VALUE_CLASS, statValueSizeClass(notAvailable))}
-                    >
-                      {notAvailable}
-                    </span>
-                  ) : (
-                    <span className={cn("text-foreground", STAT_VALUE_CLASS, statValueSizeClass(item.value))}>
-                      {showDollarAmounts ? item.value : "••••"}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </section>
