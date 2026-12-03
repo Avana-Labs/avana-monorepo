@@ -5,7 +5,8 @@ import { useEffect, useId, useMemo, useState } from "react"
 import { Search, Settings, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { categoryLabel, notificationIcon, relativeTime, translateNotificationText } from "./notification-feed"
+import { NotificationIcon } from "@/app/components/notification-icon"
+import { categoryLabel, relativeTime, translateNotificationText } from "./notification-feed"
 import { usePushNotifications } from "./push-notifications"
 import { useNotificationFeed } from "./use-notification-feed"
 
@@ -157,13 +158,11 @@ export function NotificationsPanel({
         ) : (
           <ul>
             {visible.map(({ row, title, body }) => {
-              const { icon: Icon, tone } = notificationIcon(row)
               const age = relativeTime(row.createdAt, now)
               const content = (
                 <div className="flex gap-3 px-4 py-3">
-                  <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-inset">
-                    <Icon className={cn("size-4", tone)} aria-hidden />
-                  </span>
+                  {/* The row's token or pair, as its Activity row shows it (the shared notification icon resolver). */}
+                  <NotificationIcon row={row} className="mt-0.5" />
                   <div className="min-w-0 flex-1">
                     <p className="mb-0 flex items-center gap-1.5 text-[13px] font-medium text-foreground">
                       <span className="truncate">{title}</span>
