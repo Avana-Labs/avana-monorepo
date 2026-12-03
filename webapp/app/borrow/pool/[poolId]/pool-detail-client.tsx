@@ -213,8 +213,8 @@ export function PoolDetailClient({ detail, bands = [], bandSlugs }: Props) {
           })}
           className={secondaryCtaClass({ size: "compact", className: MOBILE_ACTION_CLASS })}
         >
-          <ActionIcon label="Claim" />
-          {t("Claim")}
+          <ActionIcon label="Collect fees" />
+          {t("Collect fees")}
         </Link>
         {authedWallet && canIncrease ? (
           <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
