@@ -1,4 +1,6 @@
+import { formatUnits } from "viem"
 import type { useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 import { usd6ToNumber } from "@/app/lib/borrow-system/model"
 
 type BorrowSession = ReturnType<typeof useBorrowSessionContext>
@@ -11,6 +13,26 @@ export function repayUsdForTokenAmount(state: BorrowSession["state"], assetId: s
   const priceUsd = usd6ToNumber(state.assets[assetId]?.snapshot.priceUsd6 ?? 0n)
   if (!(priceUsd > 0)) return null
   return { priceUsd, amountUsd: tokenAmount * priceUsd }
+}
+
+/**
+ * What picking an LP position fills on Pledge: the wallet's LP value in that market, in USD, cut to cents from its raw
+ * USD6 value so it never exceeds what the wallet holds. A float floor of `usd × 100` lost a cent (570.67 filled
+ * 570.66, M26). Nothing held fills nothing.
+ */
+export function pledgeFillAmount(lpUsd6: bigint): string {
+  return lpUsd6 > 0n ? maxFillAmount(formatUnits(lpUsd6, 6), 2) : ""
+}
+
+/**
+ * Repay's Max in debt tokens, from the raw USD6 debt and the token's USD6 price: the exact quotient cut at 6 decimals,
+ * never above what is owed (a float quotient could print a last digit above it, M26). Without a price, the debt in
+ * USD, as the Outstanding debt line reads it.
+ */
+export function repayMaxFillAmount(debtUsd6: bigint, priceUsd6: bigint): string {
+  if (debtUsd6 <= 0n) return "0"
+  const owed = priceUsd6 > 0n ? formatUnits((debtUsd6 * 10n ** 18n) / priceUsd6, 18) : formatUnits(debtUsd6, 6)
+  return maxFillAmount(owed, 6)
 }
 
 export function resolveClaimPositions(

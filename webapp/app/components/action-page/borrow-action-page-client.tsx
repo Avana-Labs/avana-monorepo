@@ -70,7 +70,13 @@ import {
   reviewStageTitle,
 } from "@/app/lib/action-system/stage-machine"
 import { parseActionPercentBps, parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
-import { repayUsdForTokenAmount, resolveClaimPositions, selectionsFromPositions } from "./borrow-action-selection"
+import {
+  pledgeFillAmount,
+  repayMaxFillAmount,
+  repayUsdForTokenAmount,
+  resolveClaimPositions,
+  selectionsFromPositions,
+} from "./borrow-action-selection"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
@@ -565,15 +571,14 @@ export function BorrowActionPageClient({
   const venueHref =
     lpSource === "venue-pools" ? venuePoolsPageHref(session.state.markets[marketId]?.display.venue) : poolHref
 
-  // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, floored to
-  // cents so it never exceeds what the wallet holds).
+  // Picking a position pledges all of it: the amount is the wallet's LP value in that market (USD, cut to cents
+  // from the raw value so it never exceeds what the wallet holds, M26).
   const selectSupplyMarket = useCallback(
     (id: string) => {
       const item = supplyItems.find((entry) => entry.id === id)
       if (!item) return
       setMarketId(id)
-      const lpUsd = usd6ToNumber(session.state.accounts[walletId]?.walletLpBalancesUsd6[id] ?? 0n)
-      setAmount(lpUsd > 0 ? String(Math.floor(lpUsd * 100) / 100) : "")
+      setAmount(pledgeFillAmount(session.state.accounts[walletId]?.walletLpBalancesUsd6[id] ?? 0n))
       setStage("configure")
     },
     [session.state.accounts, supplyItems, walletId],
@@ -1363,15 +1368,22 @@ export function BorrowActionPageClient({
   // Borrow fills the safe credit cap; Repay fills the selected debt exactly.
   const showActionMax = kind === "borrow" || kind === "repay"
   const handleActionMax = useCallback(() => {
-    // Repay can fill Max before a preview exists, so fall back to the outstanding debt.
+    // Repay fills the selected debt from its raw USD6 value and price, with or without a preview: the exact amount
+    // owed, floored to 6 dp so it leaves no visible dust and never rounds above the debt (M26).
+    if (kind === "repay" && debtPosition) {
+      const debtUsd6 = currentDebtValueUsd6(debtPosition)
+      if (debtUsd6 <= 0n) return
+      setAmount(repayMaxFillAmount(debtUsd6, session.state.assets[debtPosition.assetId]?.snapshot.priceUsd6 ?? 0n))
+      return
+    }
     const max = previewUi?.maxAmount ?? repayDebtHint?.maxTokens ?? null
     if (max == null || max <= 0) return
-    // Borrow's max is a TOKEN quantity (capacity ÷ price), floored to the token's display precision; repay's is the
-    // exact debt, floored to 6 dp so it leaves no visible dust. Neither rounds above the capacity/debt.
+    // Borrow's max is a TOKEN quantity (the safe capacity ÷ price, a computed cap with no raw balance behind it),
+    // floored to the token's display precision, so it never rounds above the capacity.
     const borrowPriceUsd =
       kind === "borrow" ? usd6ToNumber(session.state.assets[resolvedBorrowAssetId ?? ""]?.snapshot.priceUsd6 ?? 0n) : 0
     setAmount(maxFillAmount(max, kind === "borrow" ? tokenInputDecimals(borrowPriceUsd) : 6))
-  }, [kind, previewUi?.maxAmount, repayDebtHint?.maxTokens, resolvedBorrowAssetId, session.state.assets])
+  }, [debtPosition, kind, previewUi?.maxAmount, repayDebtHint?.maxTokens, resolvedBorrowAssetId, session.state.assets])
 
   const step = useActionStep()
   const loadingPositions = !usesAllMarketPools && isAddress(walletId) && !session.positionsLoaded
