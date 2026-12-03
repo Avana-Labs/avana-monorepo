@@ -88,7 +88,13 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
         vm.setEnv("AVANA_SCHEDULE", "true");
     }
 
+    /// @dev One test, so nothing else rewrites the shared config.json while a step reads it (forge runs tests in
+    /// parallel). It first checks the refusal on a snapshot, then deploys on the untouched state.
     function test_deployLoopHook_deploysApprovesAndRegistersEveryPoolInItsMode() public {
+        uint256 clean = vm.snapshotState();
+        _refusesAPoolInitializedAtAnotherPrice();
+        vm.revertToState(clean);
+
         _run("04_DeployLoopHook.s.sol:DeployLoopHook");
         string memory record = vm.readFile(string.concat(vm.projectRoot(), "/", DIR, "/loop-hook.json"));
         address hook = vm.parseJsonAddress(record, ".hook");
@@ -175,7 +181,7 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
     }
 
     /// @notice A pool someone else initialized at another price before the step stops it before any registration.
-    function test_deployLoopHook_refusesAPoolInitializedAtAnotherPrice() public {
+    function _refusesAPoolInitializedAtAnotherPrice() private {
         address hook = _predictedHook();
         pm.initialize(_poolKey(address(usdc), address(usdt), hook, 1), TickMath.getSqrtPriceAtTick(100));
         address at = makeAddr("04_DeployLoopHook.s.sol:DeployLoopHook");
