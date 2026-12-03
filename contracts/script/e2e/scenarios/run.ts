@@ -49,6 +49,9 @@ const HUB = parseAbi([
   "function getAssetId(address underlying) view returns (uint256)",
   "function getAddedAssets(uint256 assetId) view returns (uint256)",
   "function getAddedShares(uint256 assetId) view returns (uint256)",
+  "function previewRemoveByShares(uint256 assetId, uint256 shares) view returns (uint256)",
+  "function getSpokeAddedAssets(uint256 assetId, address spoke) view returns (uint256)",
+  "function getSpokeConfig(uint256 assetId, address spoke) view returns ((uint40 addCap, uint40 drawCap, uint24 riskPremiumThreshold, bool active, bool halted))",
   "function getAssetLiquidity(uint256 assetId) view returns (uint256)",
 ]);
 const ACCESS_MANAGER = parseAbi([
@@ -78,14 +81,34 @@ const scenarios: Scenario[] = [
           const token = world.tokens[a.symbol] as Address;
           const assetId = await read(hub, HUB, "getAssetId", [token]);
           const reserveId = await read(lend, SPOKE, "getReserveId", [hub, assetId]);
-          const amount = 1_000_000n * 10n ** BigInt(a.decimals);
-          const before = (await read(hub, HUB, "getAddedAssets", [assetId])) as bigint;
+          // 1,000,000 units, or half the Lend Spoke's add-cap headroom when that is less (the world's own Lend supply and
+          // the faucet's grants fill part of the cap). A cap of 2^40 - 1 is no cap.
+          const unit = 10n ** BigInt(a.decimals);
+          const { addCap } = (await read(hub, HUB, "getSpokeConfig", [assetId, lend])) as { addCap: number };
+          const spokeAdded = (await read(hub, HUB, "getSpokeAddedAssets", [assetId, lend])) as bigint;
+          const headroom = BigInt(addCap) === 2n ** 40n - 1n ? 2n ** 255n : BigInt(addCap) * unit - spokeAdded;
+          const half = (headroom / 2n / unit) * unit;
+          const amount = 1_000_000n * unit < half ? 1_000_000n * unit : half;
+          if (amount <= 0n) return { ok: false, detail: `${h.label} ${a.symbol}: no add-cap headroom on ${h.lendSpoke} (cap ${addCap}, added ${spokeAdded})`, numbers };
           const steps = [
             await send(ACTORS.deployer!, token, ERC20, "mint", [ACTORS.lender, amount]),
             await send(ACTORS.lender!, token, ERC20, "approve", [lend, amount]),
             await send(ACTORS.lender!, lend, SPOKE, "supply", [reserveId, amount, ACTORS.lender]),
           ];
-          const after = (await read(hub, HUB, "getAddedAssets", [assetId])) as bigint;
+          // Read at pinned blocks: the block before the supply and the supply's block. The assets added before it earn
+          // interest between the two (open borrows, such as the faucet's starter loans), so the change is the amount
+          // plus that interest: the shares added before, priced at the supply block's index, less their assets before.
+          // What remains is the share rounding of the supply (shares minted rounded down, assets rounded down twice):
+          // 0 to 2 units below the amount while the index is below 2.
+          const at = steps[2].receipt?.blockNumber;
+          if (at === undefined) return { ok: false, detail: `${h.label} ${a.symbol}: supply ${steps[2].error}`, numbers };
+          const readAt = (fn: string, args: readonly unknown[], blockNumber: bigint) =>
+            client.readContract({ address: hub, abi: HUB, functionName: fn as any, args: args as any, blockNumber }) as Promise<bigint>;
+          const before = await readAt("getAddedAssets", [assetId], at - 1n);
+          const sharesBefore = await readAt("getAddedShares", [assetId], at - 1n);
+          const after = await readAt("getAddedAssets", [assetId], at);
+          const interest = (await readAt("previewRemoveByShares", [assetId, sharesBefore], at)) - before;
+          const supplied = after - before - interest;
           // withdraw(amount) right after supply(amount) returns the whole amount; withdraw(max) is the fallback check.
           const exact = await send(ACTORS.lender!, lend, SPOKE, "withdraw", [reserveId, amount, ACTORS.lender]);
           const balBefore = (await read(token, ERC20, "balanceOf", [ACTORS.lender])) as bigint;
@@ -93,9 +116,11 @@ const scenarios: Scenario[] = [
           const bal = (await read(token, ERC20, "balanceOf", [ACTORS.lender])) as bigint;
           const got = bal - balBefore + (exact.ok ? amount : 0n);
           numbers[`${h.label}.${a.symbol}`] =
-            `added ${before} -> ${after}; withdraw(amount) ${exact.ok ? "ok" : exact.error.slice(0, 60)}; withdraw(max) ${w.ok ? "ok" : w.error}; received ${got} of ${amount}`;
-          if (!steps.every((s) => s.ok) || !w.ok || after - before !== amount || got + 1n < amount) {
-            return { ok: false, detail: `${h.label} ${a.symbol}: ${steps.map((s) => s.error).join(" ")} ${w.error}`, numbers };
+            `added ${before} -> ${after} (blocks ${at - 1n}, ${at}); interest ${interest}; supplied ${supplied} of ${amount}; withdraw(amount) ${exact.ok ? "ok" : exact.error.slice(0, 60)}; withdraw(max) ${w.ok ? "ok" : w.error}; received ${got} of ${amount}`;
+          const addedOk = supplied <= amount && supplied + 2n >= amount;
+          if (!steps.every((s) => s.ok) || !w.ok || !addedOk || got + 1n < amount) {
+            const why = addedOk ? "" : `added ${after - before} = interest ${interest} + ${supplied}, not the supplied ${amount}`;
+            return { ok: false, detail: `${h.label} ${a.symbol}: ${why} ${steps.map((s) => s.error).join(" ")} ${w.error}`.trim(), numbers };
           }
         }
       }
