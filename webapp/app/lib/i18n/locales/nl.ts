@@ -2354,6 +2354,7 @@ const dict: TranslationDictionary = {
   "Get test funds": "Testgeld ophalen",
   "Add liquidity": "Liquiditeit toevoegen",
   "Pledge LP": "LP verpanden",
+  "Remove LP": "LP verwijderen",
   "Can't load market data right now.": "Marktgegevens kunnen nu niet worden geladen.",
   "Can't load your balances right now.": "Je saldi kunnen nu niet worden geladen.",
   "Connect a wallet to see your positions.": "Verbind een wallet om je posities te zien.",

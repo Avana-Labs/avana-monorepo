@@ -2407,6 +2407,7 @@ const dict: TranslationDictionary = {
   "Get test funds": "Testguthaben holen",
   "Add liquidity": "Liquidität hinzufügen",
   "Pledge LP": "LP verpfänden",
+  "Remove LP": "LP entfernen",
   "Can't load market data right now.": "Marktdaten können gerade nicht geladen werden.",
   "Can't load your balances right now.": "Deine Guthaben können gerade nicht geladen werden.",
   "Connect a wallet to see your positions.": "Verbinde eine Wallet, um deine Positionen zu sehen.",

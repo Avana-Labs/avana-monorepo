@@ -2347,6 +2347,7 @@ const dict: TranslationDictionary = {
   "Get test funds": "Test fonu al",
   "Add liquidity": "Likidite ekle",
   "Pledge LP": "LP rehin ver",
+  "Remove LP": "LP kaldır",
   "Can't load market data right now.": "Piyasa verileri şu anda yüklenemiyor.",
   "Can't load your balances right now.": "Bakiyeleriniz şu anda yüklenemiyor.",
   "Connect a wallet to see your positions.": "Pozisyonlarınızı görmek için bir cüzdan bağlayın.",

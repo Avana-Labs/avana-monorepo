@@ -2339,6 +2339,7 @@ const dict: TranslationDictionary = {
   "Get test funds": "टेस्ट फंड पाएं",
   "Add liquidity": "लिक्विडिटी जोड़ें",
   "Pledge LP": "LP गिरवी रखें",
+  "Remove LP": "LP हटाएँ",
   "Can't load market data right now.": "अभी बाज़ार डेटा लोड नहीं हो सकता।",
   "Can't load your balances right now.": "अभी आपके बैलेंस लोड नहीं हो सकते।",
   "Connect a wallet to see your positions.": "अपनी पोज़िशन देखने के लिए वॉलेट कनेक्ट करें।",

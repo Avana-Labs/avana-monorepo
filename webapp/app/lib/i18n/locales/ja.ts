@@ -2374,6 +2374,7 @@ const dict: TranslationDictionary = {
   "Get test funds": "テスト資金を受け取る",
   "Add liquidity": "流動性を追加",
   "Pledge LP": "LPを担保に入れる",
+  "Remove LP": "LPを引き出す",
   "Can't load market data right now.": "現在、マーケットデータを読み込めません。",
   "Can't load your balances right now.": "現在、残高を読み込めません。",
   "Connect a wallet to see your positions.": "ウォレットを接続してポジションを確認しましょう。",

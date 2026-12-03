@@ -2349,6 +2349,7 @@ const dict: TranslationDictionary = {
   "Get test funds": "Dapatkan dana uji",
   "Add liquidity": "Tambahkan likuiditas",
   "Pledge LP": "Jaminkan LP",
+  "Remove LP": "Hapus LP",
   "Can't load market data right now.": "Data pasar tidak dapat dimuat saat ini.",
   "Can't load your balances right now.": "Saldo Anda tidak dapat dimuat saat ini.",
   "Connect a wallet to see your positions.": "Hubungkan dompet untuk melihat posisi Anda.",
