@@ -137,4 +137,21 @@ describe("chainReceiptView", () => {
     expect(data.amountUsd).toBeNull()
     expect(data.amountLabel).toBe("1 MYSTERY")
   })
+
+  // A6 (3 Dec 2026): every fee claim reads "Collect fees"; Umbrella's reward claim keeps "Claim" (decision 10).
+  it("names an LP fee claim Collect fees, by its pool, and keeps Umbrella's Claim", () => {
+    const pool = { label: "WETH / USDC", pair: ["WETH", "USDC"] as [string, string], spoke: null }
+    const fees = view(
+      mined,
+      action({ kind: "collect-fees", amounts: [token("WETH", 18, 10n ** 17n), token("USDC", 6, 300_000_000n)], market: pool }),
+    )
+    expect(fees.data.title).toBe("Collect fees WETH / USDC")
+    expect(view({ ...mined, blockNumber: null }, null, "collect-fees").data.title).toBe("Collect fees")
+
+    const rewards = view(
+      mined,
+      action({ kind: "claim", amounts: [token("GHO", 18, 10n ** 18n), token("USDC", 6, 1_000_000n)], market: pool }),
+    )
+    expect(rewards.data.title).toBe("Claim GHO")
+  })
 })

@@ -33,7 +33,9 @@ export type ReceiptActionKind =
   | "stake"
   | "cooldown"
   | "unstake"
+  // Umbrella's reward claim (`claimRewards`); an LP fee claim (`collectFees`) has its own kind, as it has its own name.
   | "claim"
+  | "collect-fees"
   | "transaction"
 
 /** Where a token's address comes from: named in the logs, or a Spoke reserve whose underlying is read on chain. */
@@ -111,7 +113,7 @@ const ROUTER_KIND: Readonly<Record<string, ReceiptActionKind>> = {
   loop: "loop",
   deleverage: "deleverage",
   close: "close",
-  collectFees: "claim",
+  collectFees: "collect-fees",
 }
 
 /** Router function selector → name; `FeePaid.action` is the router call's selector (`msg.sig`). */
@@ -340,15 +342,15 @@ function routerAction(
       }
       break
     }
-    case "claim": {
-      if (functionName === "collectFees") {
-        for (const event of vault) {
-          if (event.eventName !== "FeesCollected") continue
-          addAmount(amounts, sourceFor(erc20, event.args.amount0, null), event.args.amount0)
-          addAmount(amounts, sourceFor(erc20, event.args.amount1, null), event.args.amount1)
-        }
-        break
+    case "collect-fees": {
+      for (const event of vault) {
+        if (event.eventName !== "FeesCollected") continue
+        addAmount(amounts, sourceFor(erc20, event.args.amount0, null), event.args.amount0)
+        addAmount(amounts, sourceFor(erc20, event.args.amount1, null), event.args.amount1)
       }
+      break
+    }
+    case "claim": {
       for (const event of eventsOf(UMBRELLA_EVENTS, logs)) {
         if (event.eventName !== "RewardClaimed" || !same(event.args.user, wallet)) continue
         addAmount(amounts, { token: event.args.reward }, event.args.amount)

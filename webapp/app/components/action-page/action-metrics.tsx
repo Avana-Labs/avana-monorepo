@@ -15,6 +15,7 @@ import { LiveInterestEarnedUsd } from "@/app/dashboard/live-accrual"
 import type { ActionMetricRow, ActionMetricTone, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ACTION_INFO_TOOLTIPS, resolveMetricTooltip } from "@/app/lib/action-system/metric-tooltips"
+import { CLAIM_FEES_TOTAL_LABEL } from "@/app/lib/action-system/adapters/claim-fees-preview-mapper"
 import {
   isHealthFactorMetric,
   parseHealthFactorValue,
@@ -363,7 +364,10 @@ export function SwapQuoteSummary({ preview }: { preview: ActionPreviewUi }) {
 export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
   const rows: ActionMetricRow[] = []
   if (preview.rateLabel && preview.rateValue) {
-    rows.push({ id: "summary-claim-total", label: preview.rateLabel, value: preview.rateValue, tooltip: ACTION_INFO_TOOLTIPS.claimTotal })
+    // A fee claim's "Total fees" is the LP fees it collects, not rewards: it gets its own tooltip.
+    const tooltip =
+      preview.rateLabel === CLAIM_FEES_TOTAL_LABEL ? ACTION_INFO_TOOLTIPS.feesTotal : ACTION_INFO_TOOLTIPS.claimTotal
+    rows.push({ id: "summary-claim-total", label: preview.rateLabel, value: preview.rateValue, tooltip })
   }
   rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
   rows.push({ id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })

@@ -20,6 +20,7 @@ import {
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
 import { mapRewardsRedeemPreviewToActionUi } from "@/app/lib/action-system/adapters/rewards-preview-mapper"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
 import { increaseSummaryRows } from "@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease"
 
@@ -200,6 +201,9 @@ describe("Borrow summaries", () => {
       always: ["Total fees", "USDC", "WETH", "Avana Platform Fee", "Network cost"],
       more: ["Market"],
     })
+    // Its tooltip speaks of the LP fees collected; a rewards claim's "Claim total" keeps the rewards one.
+    expect(claimSummaryRows(preview)[0]?.tooltip).toBe(ACTION_INFO_TOOLTIPS.feesTotal)
+    expect(claimSummaryRows({ ...preview, rateLabel: "Claim total" })[0]?.tooltip).toBe(ACTION_INFO_TOOLTIPS.claimTotal)
   })
 })
 
