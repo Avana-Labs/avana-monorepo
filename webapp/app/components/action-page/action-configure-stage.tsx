@@ -11,10 +11,11 @@ import { ActionLeverageRuler } from "@/app/components/action-page/action-leverag
 import { ActionOutcomeBanner, ActionRiskBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
 import {
   ActionCard,
-  ActionInfoRow,
-  ActionMetricsBlock,
+  ActionSummary,
   actionSummaryRows,
+  claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
+import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -149,6 +150,8 @@ type ActionConfigureStageProps = {
   amountRequired?: boolean
   /** A secondary card right under the amount card (e.g. the position an exit acts on). */
   belowAmountSlot?: ReactNode
+  /** The action whose network cost the summary states (`useNetworkCostLabel`); none for an action without one. */
+  networkCost?: NetworkCostAction
 }
 
 /** A link to the next step out of an empty state (already translated). External links open a new tab. */
@@ -325,8 +328,10 @@ export function ActionConfigureStage({
   amountRequired,
   assetEmptyHint,
   belowAmountSlot,
+  networkCost,
 }: ActionConfigureStageProps) {
   const { t } = useTranslation()
+  const networkCostLabel = useNetworkCostLabel(networkCost)
   const configureStage = stage === "error" ? "configure" : stage
   const amountEntered = parsePositiveActionAmount(amount) != null
   // While a new amount is being quoted the preview is briefly empty. Every block below (the USD line, the health
@@ -343,6 +348,11 @@ export function ActionConfigureStage({
     return () => window.clearTimeout(timer)
   }, [amount, amountEntered, preview])
   const shownPreview = preview ?? (amountEntered ? heldPreview : null)
+  // The summary states the action's network cost; a preview that carries its own (a swap quote's) keeps it.
+  const summaryPreview =
+    shownPreview && networkCostLabel !== undefined && shownPreview.networkCostLabel === undefined
+      ? { ...shownPreview, networkCostLabel }
+      : shownPreview
   // The label follows the held preview; the button stays disabled until the quote for the typed amount lands.
   const isValid = Boolean(shownPreview?.allowed)
   const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
@@ -507,42 +517,30 @@ export function ActionConfigureStage({
 
       {/* Claim: the compact home/sidebar layout hides the generic preview cards, so
           surface the claim total + market + per-token breakdown here directly. */}
-      {homeLayout && claimSummary && shownPreview ? (
-        <div className={cn(previewMotionClassName, "space-y-3")} data-testid="action-claim-summary">
-          <ActionCard>
-            {shownPreview.rateLabel ? (
-              <ActionInfoRow label={shownPreview.rateLabel} value={shownPreview.rateValue} tooltip="fee" />
-            ) : null}
-            {shownPreview.marketValue ? (
-              <ActionInfoRow label="Market" value={shownPreview.marketValue} tooltip="market" />
-            ) : null}
-          </ActionCard>
-          {shownPreview.metrics.length > 0 ? <ActionMetricsBlock rows={shownPreview.metrics} /> : null}
+      {homeLayout && claimSummary && summaryPreview ? (
+        <div className={previewMotionClassName} data-testid="action-claim-summary">
+          <ActionSummary rows={claimSummaryRows(summaryPreview)} />
         </div>
       ) : null}
 
-      {shownPreview && showHomeDetails ? (
+      {summaryPreview && showHomeDetails ? (
         <div className={cn(animateDetails ? previewMotionClassName : undefined, "space-y-3")}>
-          {detailsSlot ? (
+          {previewBlocked ? (
+            // A blocked action has no projection to show: the rate and the fees only, no metrics.
+            <ActionSummary rows={actionSummaryRows(summaryPreview, { showMetrics: false, showFee: showDeferredDetails })} />
+          ) : (
             // A product's own detail content (Umbrella's risk figures) opens under "Show more" with the longer rows.
-            <ActionMetricsBlock
-              rows={actionSummaryRows(shownPreview, { showFee: showDeferredDetails })}
+            <ActionSummary
+              rows={actionSummaryRows(summaryPreview, { showFee: showDeferredDetails })}
               more={detailsSlot}
             />
-          ) : previewBlocked ? (
-            // A blocked action has no projection to show: the rate and the fee only, no metrics.
-            <ActionMetricsSummaryCard
-              rows={actionSummaryRows(shownPreview, { showMetrics: false, showFee: showDeferredDetails })}
-            />
-          ) : (
-            <ActionMetricsBlock rows={actionSummaryRows(shownPreview, { showFee: showDeferredDetails })} />
           )}
 
-          {showDeferredDetails && shownPreview.risk?.title && shownPreview.risk.message ? (
+          {showDeferredDetails && summaryPreview.risk?.title && summaryPreview.risk.message ? (
             <ActionRiskBanner
-              level={shownPreview.risk.level}
-              title={shownPreview.risk.title}
-              message={shownPreview.risk.message}
+              level={summaryPreview.risk.level}
+              title={summaryPreview.risk.title}
+              message={summaryPreview.risk.message}
             />
           ) : null}
         </div>
@@ -639,18 +637,5 @@ export function ActionConfigureStage({
         <ActionWalletToast message={walletToastMessage(walletStage, preview.amountLabel)} />
       ) : null}
     </>
-  )
-}
-
-/** The summary rows of a blocked action (rate, fee), as plain rows: no health factor or Details toggle. */
-function ActionMetricsSummaryCard({ rows }: { rows: ReturnType<typeof actionSummaryRows> }) {
-  const visible = rows.filter((row) => row.priority !== "detail")
-  if (visible.length === 0) return null
-  return (
-    <ActionCard className="overflow-hidden">
-      {visible.map((row) => (
-        <ActionInfoRow key={row.id} label={row.label} value={row.value} tooltip={row.tooltip} />
-      ))}
-    </ActionCard>
   )
 }

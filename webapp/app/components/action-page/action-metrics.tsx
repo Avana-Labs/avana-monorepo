@@ -204,6 +204,137 @@ export function ActionMetricRow({
   )
 }
 
+/** One row of an action's summary: the label muted on the left, the value on the right, in small text, no fill. */
+function SummaryRow({ label, value, before, after, tone = "default", tooltip, id, tokenSymbols, liveUsd }: ActionMetricRow) {
+  const { t } = useTranslation()
+  const tip = resolveMetricTooltip(id, label, tooltip)
+  return (
+    <div
+      className="flex items-center justify-between gap-4 py-1.5 text-[13px] leading-5 max-[360px]:flex-col max-[360px]:items-start max-[360px]:gap-1"
+      data-testid={`metric-${label.toLowerCase().replace(/\s+/g, "-")}`}
+    >
+      <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+        <span>{t(label)}</span>
+        {tip ? <ActionMetricHelp text={tip} topic={label} /> : null}
+      </div>
+      <div className="min-w-0 text-right max-[360px]:w-full max-[360px]:text-left">
+        <MetricValue
+          label={label}
+          value={value}
+          before={before}
+          after={after}
+          tone={tone}
+          id={id}
+          tokenSymbols={tokenSymbols}
+          liveUsd={liveUsd}
+        />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * An action's summary under its input, in Uniswap's "You're swapping" pattern (Josue, 3 Dec 2026): plain rows on the
+ * card's own background, with no fill and no band per row, the label muted on the left and the value on the right in
+ * small text. The health factor's bar comes first, then the rows that always show, then a centered "Show more" between
+ * two thin lines that opens the longer rows (`priority: "detail"`) and any `more` content; "Show less" closes them.
+ */
+export function ActionSummary({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
+  const { t } = useTranslation()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreId = useId()
+  if (rows.length === 0 && !more) return null
+
+  const hfRow = rows.find((row) => isHealthFactorMetric(row.label, row.id))
+  const hfValue = parseHealthFactorValue(hfRow?.after ?? hfRow?.value)
+  const listedRows = rows.filter((row) => !isHealthFactorMetric(row.label, row.id))
+  const shownRows = listedRows.filter((row) => row.priority !== "detail")
+  const moreRows = listedRows.filter((row) => row.priority === "detail")
+  const hasMore = moreRows.length > 0 || Boolean(more)
+
+  return (
+    // The rows line up with the input card's text (its padding at each density).
+    <div className="space-y-2 px-4 group-data-[density=default]/action:px-5" data-testid="action-summary">
+      {hfRow ? (
+        <div className="pb-1 pt-1" data-testid="action-health-factor-card">
+          <ActionHealthFactorBar value={hfValue} label={hfRow.label} />
+        </div>
+      ) : null}
+      {shownRows.length > 0 ? (
+        <div data-testid="action-summary-rows">
+          {shownRows.map((row) => (
+            <SummaryRow key={row.id ?? row.label} {...row} />
+          ))}
+        </div>
+      ) : null}
+      {hasMore ? (
+        <div>
+          <button
+            type="button"
+            className="flex w-full items-center gap-3 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-expanded={moreOpen}
+            aria-controls={moreId}
+            onClick={() => setMoreOpen((open) => !open)}
+            data-testid="action-summary-more-toggle"
+          >
+            <span aria-hidden className="h-px flex-1 bg-border" />
+            <span className="inline-flex items-center gap-1">
+              {moreOpen ? t("Show less") : t("Show more")}
+              <ChevronDown
+                className={cn("size-3.5 transition-transform duration-200", moreOpen && "rotate-180")}
+                aria-hidden
+              />
+            </span>
+            <span aria-hidden className="h-px flex-1 bg-border" />
+          </button>
+          <div id={moreId} hidden={!moreOpen} data-testid="action-summary-more">
+            {moreOpen ? (
+              <>
+                {moreRows.map((row) => (
+                  <SummaryRow key={row.id ?? row.label} {...row} />
+                ))}
+                {more ? <div className="pt-2">{more}</div> : null}
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * A claim's summary (Borrow's Collect fees, a rewards claim): the claim total and the tokens claimed, the platform fee
+ * and the network cost always show; the market and any further tokens open under "Show more".
+ */
+export function claimSummaryRows(preview: ActionPreviewUi): ActionMetricRow[] {
+  const rows: ActionMetricRow[] = []
+  if (preview.rateLabel && preview.rateValue) {
+    rows.push({ id: "summary-claim-total", label: preview.rateLabel, value: preview.rateValue, tooltip: ACTION_INFO_TOOLTIPS.claimTotal })
+  }
+  rows.push(...preview.metrics.filter((row) => row.priority !== "detail"))
+  rows.push({ id: "summary-fee", label: "Avana Platform Fee", value: preview.platformFeeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee })
+  if (preview.networkCostLabel !== undefined) {
+    rows.push({
+      id: "summary-network-cost",
+      label: "Network cost",
+      value: preview.networkCostLabel,
+      tooltip: ACTION_INFO_TOOLTIPS.networkCost,
+    })
+  }
+  if (preview.marketValue) {
+    rows.push({
+      id: "summary-market",
+      label: preview.marketLabel || "Market",
+      value: preview.marketValue,
+      tooltip: ACTION_INFO_TOOLTIPS.market,
+      priority: "detail",
+    })
+  }
+  rows.push(...preview.metrics.filter((row) => row.priority === "detail"))
+  return rows
+}
+
 /** True when the rows carry a "Costs" row, which includes the platform fee: the stages then drop their fee card. */
 export function hasCostsRow(rows: ActionMetricRow[] | undefined) {
   return rows?.some((row) => row.id === "costs") ?? false

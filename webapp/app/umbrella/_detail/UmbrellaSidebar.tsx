@@ -14,8 +14,9 @@ import {
   ActionSessionUnavailable,
 } from "@/app/components/action-page/action-session-loading"
 import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-page/action-success-stage"
-import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
+import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { formatTokenAmount } from "@/app/lib/format"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
@@ -33,9 +34,8 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
-import { UmbrellaRiskMetrics } from "./UmbrellaCoverage"
 import { cooldownView } from "./cooldown"
-import { duration, formatPct, formatUsd, tokenAmount } from "./format"
+import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
 const tabs = [
   { id: "stake", label: "Stake" },
@@ -55,6 +55,56 @@ const titles: Record<UmbrellaTransaction["action"], string> = {
 export function enteredAmount(value: string, decimals: number) {
   if (!/^\d*(?:\.\d+)?$/.test(value) || (value.split(".")[1]?.length ?? 0) > decimals) return 0n
   return parseUnits(value || "0", decimals)
+}
+
+/** The network cost each tab's call states in its summary. */
+const UMBRELLA_NETWORK_COST: Readonly<Record<UmbrellaActionKind, NetworkCostAction>> = {
+  stake: "umbrella-stake",
+  claim: "umbrella-claim",
+  cooldown: "umbrella-cooldown",
+  unstake: "umbrella-unstake",
+}
+
+/**
+ * The reserve's risk figures, the ones the Coverage panel shows, as summary rows under "Show more": the same plain rows
+ * as the rest of the summary, so nothing below the input is a filled box (A12, Josue 3 Dec 2026).
+ */
+export function umbrellaRiskRows(t: (key: string) => string, entry: UmbrellaEntry): ActionMetricRow[] {
+  const market = entry.market
+  if (!market) return []
+  // A figure the reserve's read did not return reads "—" rather than breaking the card.
+  const usd = (value: bigint | undefined) =>
+    value === undefined ? "—" : formatCompactUsd((assetAmount(value, market.decimals) * Number(market.priceUsd8)) / 1e8)
+  return [
+    {
+      id: "umbrella-staked",
+      label: "Staked",
+      value: usd(market.staked),
+      tooltip: "Stake currently held in this Umbrella token, including stake in cooldown.",
+      priority: "detail",
+    },
+    {
+      id: "umbrella-target",
+      label: "Staking target",
+      value: usd(market.target),
+      tooltip: "The configured reward target. It does not restrict borrowing or guarantee protection.",
+      priority: "detail",
+    },
+    {
+      id: "umbrella-offset",
+      label: "Avana Deficits Offset",
+      value: usd(market.offset),
+      tooltip: "Amount paid first for the eligible Spokes from the funded escrow, in the liquidation that records a loss.",
+      priority: "detail",
+    },
+    {
+      id: "umbrella-deficit",
+      label: t("{symbol} reserve deficit").replace("{symbol}", market.symbol),
+      value: usd(market.deficit),
+      tooltip: "Unpaid debt recorded on Aave's Hub for the eligible Spokes.",
+      priority: "detail",
+    },
+  ]
 }
 
 /** `/swap` buying the reserve's token (this panel has no Swap tab), back to Umbrella when it closes. */
@@ -226,19 +276,22 @@ export function UmbrellaSidebar({
       ? tokenAmount(tab === "stake" ? position.balance : position.staked, decimals, market.symbol)
       : "—",
     maxAmount: assetAmount(limit, decimals),
-    // The summary shows the Reward APR and the fee; on Cooldown and Unstake the cooldown's state too, since those
-    // tabs act on it. The rest opens under "Show more" (Josue, 2 Dec 2026).
-    metrics:
-      tab === "cooldown" || tab === "unstake"
+    // The summary shows the Reward APR and the fees; on Cooldown and Unstake the cooldown's state too, since those
+    // tabs act on it. The rest opens under "Show more" as the same plain rows, the reserve's risk figures last
+    // (Josue, 2 and 3 Dec 2026).
+    metrics: [
+      ...(tab === "cooldown" || tab === "unstake"
         ? [
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
-            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" },
-            { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" },
+            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" as const },
+            { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" as const },
           ]
         : [
-            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" },
-            { id: "withdrawal-window", label: "Unstake window", value: duration(market.window), priority: "detail" },
-          ],
+            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" as const },
+            { id: "withdrawal-window", label: "Unstake window", value: duration(market.window), priority: "detail" as const },
+          ]),
+      ...umbrellaRiskRows(t, entry),
+    ],
     // Q-409: 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
     platformFeeLabel: formatActionFeeSummary(UMBRELLA_FEE_ACTIONS[tab] ?? "cooldown", amountUsd ?? 0),
     blockedReason,
@@ -326,6 +379,7 @@ export function UmbrellaSidebar({
         // A wallet that moved to another chain after opening the review can't sign here.
         blockedReason={network.blockedReason ?? blockedReason}
         primaryPending={session.busy}
+        networkCost={UMBRELLA_NETWORK_COST[tab]}
       />
     ) : (
       <ActionConfigureStage
@@ -363,8 +417,7 @@ export function UmbrellaSidebar({
           setInput(filled)
           setMaxFilled({ text: filled, amount: limit })
         }}
-        // The reserve's risk figures open under "Show more", after the cooldown rows the summary lists.
-        detailsSlot={<UmbrellaRiskMetrics entry={entry} />}
+        networkCost={UMBRELLA_NETWORK_COST[tab]}
         deferDetailsUntilAmount
         animateDetails={false}
         allowAssetSwitchWhenReadOnly

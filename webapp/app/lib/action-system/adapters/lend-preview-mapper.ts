@@ -104,9 +104,10 @@ export function mapLendDepositPreviewToActionUi(
       rateValue: formatActionRatioPercent(afterApy),
       amountUsd: Math.max(0, afterSupplied - beforeSupplied),
     }),
-    // Every row the deposit summary had before e67384e and dda9055 left the zero ones out (Josue, 2 Dec 2026). The
-    // summary shows the Deposit APY and the fee; these open under "Show more", after the market.
-    metrics: details([
+    // Every row the deposit summary had before e67384e and dda9055 left the zero ones out (Josue, 2 Dec 2026). Always
+    // shown with the Deposit APY and the fees: the supplied value before → after (A12, 3 Dec 2026). The rest opens
+    // under "Show more", after the market.
+    metrics: [
       {
         id: "supplied-value",
         label: "Supplied value",
@@ -114,23 +115,25 @@ export function mapLendDepositPreviewToActionUi(
         before: formatActionUsd(beforeSupplied),
         after: formatActionUsd(afterSupplied),
       },
-      {
-        id: "apy",
-        label: "APY",
-        value: formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy)),
-        before: formatActionRatioPercent(beforeApy),
-        after: formatActionRatioPercent(afterApy),
-      },
-      { id: "rewards", label: "Rewards APY", value: formatActionRatioPercent(options.rewardsApy) },
-      {
-        id: "rewards-earned",
-        label: "Rewards earned",
-        value: formatActionUsdBeforeAfter(beforeRewards, afterRewards),
-        before: formatActionUsd(beforeRewards),
-        after: formatActionUsd(afterRewards),
-      },
-      { id: "total-earned", label: "Lifetime earnings", value: formatActionUsd(afterEarned, { exact: true }) },
-    ]),
+      ...details([
+        {
+          id: "apy",
+          label: "APY",
+          value: formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy)),
+          before: formatActionRatioPercent(beforeApy),
+          after: formatActionRatioPercent(afterApy),
+        },
+        { id: "rewards", label: "Rewards APY", value: formatActionRatioPercent(options.rewardsApy) },
+        {
+          id: "rewards-earned",
+          label: "Rewards earned",
+          value: formatActionUsdBeforeAfter(beforeRewards, afterRewards),
+          before: formatActionUsd(beforeRewards),
+          after: formatActionUsd(afterRewards),
+        },
+        { id: "total-earned", label: "Lifetime earnings", value: formatActionUsd(afterEarned, { exact: true }) },
+      ]),
+    ],
     risk: null,
   }
 }

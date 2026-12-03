@@ -186,9 +186,17 @@ export function mapBorrowTransactionPreviewToActionUi(
     balanceValue: formatActionUsd(Math.min(options.balanceUsd, maxBorrowUsd)),
     // Max is the safe maximum expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
-    // The summary's key rows (Josue, 2 Dec 2026): the Borrow APR (the position's rate, so no "Position APY" row) and
-    // the fee, with the health factor's bar; the debt, the borrowing power and the rest open under "Show more".
+    // The summary's key rows (A12, Josue 3 Dec 2026): the Borrow APR (the position's rate, so no "Position APY" row),
+    // the debt before → after and the fees, with the health factor's bar; the borrowing power and the rest open under
+    // "Show more".
     metrics: [
+      {
+        id: "total-debt",
+        label: scopedMetricLabel("Total debt", options.creditScopeLabel),
+        value: formatActionUsdBeforeAfter(debtBefore, debtAfter),
+        before: formatActionUsd(debtBefore),
+        after: formatActionUsd(debtAfter),
+      },
       {
         id: "health-factor",
         label: scopedMetricLabel("Health factor", options.creditScopeLabel),
@@ -198,13 +206,6 @@ export function mapBorrowTransactionPreviewToActionUi(
         tone: hfTone(healthAfter),
       },
       ...details([
-        {
-          id: "total-debt",
-          label: scopedMetricLabel("Total debt", options.creditScopeLabel),
-          value: formatActionUsdBeforeAfter(debtBefore, debtAfter),
-          before: formatActionUsd(debtBefore),
-          after: formatActionUsd(debtAfter),
-        },
         {
           id: "borrowing-power",
           label: scopedMetricLabel("Borrowing power", options.creditScopeLabel),
@@ -389,9 +390,17 @@ export function mapBorrowSupplyPreviewToActionUi(
     balanceLabel: maxPledgeUsd > 0 ? "Wallet balance" : "Borrow power",
     balanceValue: maxPledgeUsd > 0 ? formatActionUsd(maxPledgeUsd) : formatActionUsd(borrowPowerAfter),
     maxAmount: maxPledgeUsd > 0 ? maxPledgeUsd : null,
-    // The collateral factor is the rate row already: no metric row repeats it. The summary shows it and the fee with
-    // the health factor's bar; the borrowing power, the assets it unlocks and the rest open under "Show more".
+    // The collateral factor is the rate row already: no metric row repeats it. The summary shows it, the borrowing
+    // power before → after and the fees with the health factor's bar; the assets it unlocks and the rest open under
+    // "Show more".
     metrics: [
+      {
+        id: "borrow-power",
+        label: scopedMetricLabel("Borrowing power", options.creditScopeLabel),
+        value: formatActionUsdBeforeAfter(borrowPowerBefore, borrowPowerAfter),
+        before: formatActionUsd(borrowPowerBefore),
+        after: formatActionUsd(borrowPowerAfter),
+      },
       {
         id: "hf",
         label: scopedMetricLabel("Health factor", options.creditScopeLabel),
@@ -401,13 +410,6 @@ export function mapBorrowSupplyPreviewToActionUi(
         tone: hfTone(healthAfter),
       },
       ...details([
-        {
-          id: "borrow-power",
-          label: scopedMetricLabel("Borrowing power", options.creditScopeLabel),
-          value: formatActionUsdBeforeAfter(borrowPowerBefore, borrowPowerAfter),
-          before: formatActionUsd(borrowPowerBefore),
-          after: formatActionUsd(borrowPowerAfter),
-        },
         {
           id: "borrowable-assets",
           label: "Borrowable assets",

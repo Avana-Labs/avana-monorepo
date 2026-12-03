@@ -52,7 +52,7 @@ async function openReview() {
   fireEvent.click(review)
   const stage = await screen.findByTestId("action-review-stage")
   // Max slippage is one of the longer rows, under "Show more".
-  fireEvent.click(within(stage).getByTestId("action-metrics-more-toggle"))
+  fireEvent.click(within(stage).getByTestId("action-summary-more-toggle"))
   return stage
 }
 

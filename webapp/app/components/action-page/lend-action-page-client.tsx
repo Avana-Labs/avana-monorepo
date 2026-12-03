@@ -564,6 +564,7 @@ export function LendActionPageClient({
           onSecondary={handleBack}
           primaryPending={isPending}
           blockedReason={networkGuard.blockedReason}
+          networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
         />
       ) : null}
 
@@ -571,6 +572,7 @@ export function LendActionPageClient({
 
       {isConfigureVisibleStage(stage) && market ? (
         <ActionConfigureStage
+          networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
           stage={stage === "error" ? "configure" : stage}
           verb={descriptor.primaryVerb}
           amount={amount}

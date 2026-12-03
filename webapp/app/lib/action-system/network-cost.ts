@@ -1,0 +1,122 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { chainIds, chainKey } from "@/app/lib/chains"
+import { chainRpcUrl } from "@/app/lib/web3/target-chain"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { SWAP_NETWORK_FEE_USD } from "@sandbox/app/lib/sandbox-engine/sandbox/swapQuoteEngine"
+import { formatActionNetworkFee } from "./formatters"
+
+/**
+ * The "Network cost" row of an action's summary (A12, Josue 3 Dec 2026): what the network charges to settle the
+ * action's transaction, in USD, shown with the platform fee on every card and review.
+ *
+ * On a chain it is the action's gas times the chain's gas price, valued at the ETH price. The gas is each action's
+ * typical router call: the real call cannot be simulated before the wallet signs its Permit2 pull, so its own
+ * `eth_estimateGas` is not available while the user reviews. In Sandbox it scales the network cost the Sandbox's swap
+ * engine quotes ($0.24 for a swap) by the same gas. A cost that cannot be read shows "—", so the row never disappears.
+ */
+
+export type NetworkCostAction =
+  | "lend-deposit"
+  | "lend-withdraw"
+  | "borrow"
+  | "borrow-repay"
+  | "borrow-pledge"
+  | "borrow-remove"
+  | "borrow-claim"
+  | "loop-open"
+  | "loop-deleverage"
+  | "loop-close"
+  | "umbrella-stake"
+  | "umbrella-cooldown"
+  | "umbrella-unstake"
+  | "umbrella-claim"
+  | "swap"
+
+/** Typical gas of each action's call (an Avana router call with its pull, or a Umbrella call). */
+export const ACTION_GAS_UNITS: Readonly<Record<NetworkCostAction, number>> = {
+  "lend-deposit": 220_000,
+  "lend-withdraw": 180_000,
+  borrow: 320_000,
+  "borrow-repay": 220_000,
+  "borrow-pledge": 420_000,
+  "borrow-remove": 380_000,
+  "borrow-claim": 260_000,
+  "loop-open": 900_000,
+  "loop-deleverage": 750_000,
+  "loop-close": 850_000,
+  "umbrella-stake": 260_000,
+  "umbrella-cooldown": 90_000,
+  "umbrella-unstake": 200_000,
+  "umbrella-claim": 180_000,
+  swap: 180_000,
+}
+
+/** Shown when the cost cannot be read (no RPC, no gas price or no ETH price). */
+export const NETWORK_COST_UNAVAILABLE = "—"
+
+/** How often the gas price is read again while a card is open. */
+const GAS_PRICE_REFRESH_MS = 60_000
+
+/** USD cost of `gasUnits` at `gasPriceWei`, with ETH at `ethUsd`. */
+export function networkCostUsd(gasUnits: number, gasPriceWei: bigint, ethUsd: number): number {
+  return (gasUnits * Number(gasPriceWei) * ethUsd) / 1e18
+}
+
+/** Sandbox's network cost of an action: the swap engine's quoted cost, scaled by the action's gas. */
+export function sandboxNetworkCostUsd(action: NetworkCostAction): number {
+  return (SWAP_NETWORK_FEE_USD * ACTION_GAS_UNITS[action]) / ACTION_GAS_UNITS.swap
+}
+
+/**
+ * The chain's gas price, read when the card opens and every minute; null when it cannot be read. It is read over the
+ * RPC the deployment sets for the chain only, never a public default: a poll every minute from each open card would
+ * run into a public endpoint's rate limits.
+ */
+function useGasPrice(chainId: number, enabled: boolean): bigint | null {
+  const [gasPrice, setGasPrice] = useState<bigint | null>(null)
+  useEffect(() => {
+    if (!enabled) return undefined
+    const key = chainKey(chainId)
+    const client = key && chainRpcUrl(key) ? chainPublicClient(chainId) : null
+    if (!client) {
+      setGasPrice(null)
+      return undefined
+    }
+    let cancelled = false
+    const read = () =>
+      client.getGasPrice().then(
+        (price) => {
+          if (!cancelled) setGasPrice(price)
+        },
+        () => {
+          if (!cancelled) setGasPrice(null)
+        },
+      )
+    void read()
+    const timer = window.setInterval(() => void read(), GAS_PRICE_REFRESH_MS)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [chainId, enabled])
+  return gasPrice
+}
+
+/**
+ * The Network cost row's value for `action` ("~ $0.42"), "—" when it cannot be read, or undefined without an action.
+ * `chainId` is the chain the action is sent on; Ethereum by default.
+ */
+export function useNetworkCostLabel(action: NetworkCostAction | undefined, chainId?: number): string | undefined {
+  const sandbox = useIsSandbox()
+  const priceFor = useCanonicalPriceFor()
+  const gasPrice = useGasPrice(chainId ?? chainIds().ethereum, Boolean(action) && !sandbox)
+  if (!action) return undefined
+  if (sandbox) return formatActionNetworkFee(sandboxNetworkCostUsd(action))
+  const ethUsd = priceFor("ETH")
+  if (gasPrice === null || !ethUsd || !Number.isFinite(ethUsd)) return NETWORK_COST_UNAVAILABLE
+  return formatActionNetworkFee(networkCostUsd(ACTION_GAS_UNITS[action], gasPrice, ethUsd))
+}

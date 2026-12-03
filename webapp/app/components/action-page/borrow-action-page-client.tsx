@@ -75,6 +75,16 @@ import { useReportActionSwapSymbols } from "@/app/components/action-page/action-
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
+import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
+
+/** The network cost each Borrow action's call states in its summary. */
+const BORROW_NETWORK_COST: Readonly<Record<"borrow" | "repay" | "supply" | "remove" | "claim", NetworkCostAction>> = {
+  borrow: "borrow",
+  repay: "borrow-repay",
+  supply: "borrow-pledge",
+  remove: "borrow-remove",
+  claim: "borrow-claim",
+}
 
 export function BorrowActionPageClient({
   kind,
@@ -1686,6 +1696,7 @@ export function BorrowActionPageClient({
               ? { label: reviewPreviewUi.riskAcknowledgement, checked: riskAccepted, onCheckedChange: setRiskAccepted }
               : undefined
           }
+          networkCost={BORROW_NETWORK_COST[kind]}
         />
       ) : null}
 
@@ -1693,6 +1704,7 @@ export function BorrowActionPageClient({
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
+          networkCost={BORROW_NETWORK_COST[kind]}
           stage={stage === "error" ? "configure" : stage}
           verb={descriptor.primaryVerb}
           amount={kind === "remove" ? percent : amount}

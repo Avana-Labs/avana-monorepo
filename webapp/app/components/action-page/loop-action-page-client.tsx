@@ -65,6 +65,7 @@ import { useReportActionSwapSymbols } from "@/app/components/action-page/action-
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
+import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useAvanaIdentity, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 
 /** Deleverage's target-leverage ruler moves in this step, fine enough for a position just above 1x. */
@@ -78,6 +79,13 @@ function shortPositionLabel(position: LoopPosition) {
   const key = BigInt(position.positionKey)
   if (key === 0n) return ""
   return key < 1_000_000_000_000n ? `#${key.toString()}` : `${position.positionKey.slice(0, 8)}…`
+}
+
+/** The network cost each Loop action's call states in its summary. */
+const LOOP_NETWORK_COST: Readonly<Record<"loop" | "deleverage" | "close", NetworkCostAction>> = {
+  loop: "loop-open",
+  deleverage: "loop-deleverage",
+  close: "loop-close",
 }
 
 /** Reviewed rows the receipt's on-chain rows replace. */
@@ -963,6 +971,7 @@ export function LoopActionPageClient({
                 }
               : undefined
           }
+          networkCost={LOOP_NETWORK_COST[kind]}
         />
       ) : null}
 
@@ -981,6 +990,7 @@ export function LoopActionPageClient({
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
+          networkCost={LOOP_NETWORK_COST[kind]}
           stage={stage === "error" ? "configure" : stage}
           verb={primaryVerb}
           inputLabel={t("Collateral")}
