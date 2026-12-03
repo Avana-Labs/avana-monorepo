@@ -51,8 +51,7 @@ async function openReview() {
   await waitFor(() => expect(review).toBeEnabled())
   fireEvent.click(review)
   const stage = await screen.findByTestId("action-review-stage")
-  // Max slippage is one of the longer rows, under "Show more".
-  fireEvent.click(within(stage).getByTestId("action-summary-more-toggle"))
+  // Max slippage is one of the two longer rows, shown flat with no "Show more" (A14).
   return stage
 }
 

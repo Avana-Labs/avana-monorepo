@@ -73,8 +73,8 @@ describe("the redeem page", () => {
     expect(screen.getByTestId("action-review-stage")).toBeTruthy()
     expect(screen.getByText("Review redemption")).toBeTruthy()
     expect(screen.getByText("Valid until")).toBeTruthy()
-    // A12: the points left sit under the summary's "Show more".
-    await user.click(screen.getByTestId("action-summary-more-toggle"))
+    // A14: the points left, the one longer row, show flat with no "Show more".
+    expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
     await waitFor(() => expect(screen.getByTestId("metric-points-left").textContent).toContain("300 pts"))
     await user.click(screen.getByRole("button", { name: "Redeem" }))
 

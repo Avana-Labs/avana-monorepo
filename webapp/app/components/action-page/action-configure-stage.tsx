@@ -335,6 +335,9 @@ export function ActionConfigureStage({
   const networkCostLabel = useNetworkCostLabel(networkCost)
   const configureStage = stage === "error" ? "configure" : stage
   const amountEntered = parsePositiveActionAmount(amount) != null
+  // The summary's rule (A14): before an amount is typed it shows its first key lines only, with no "Show more". An
+  // action with no amount to type (a claim, a read-only amount driven by a ruler) always has its full summary.
+  const summaryHasAmount = amountEntered || hideAmountInput || amountReadOnly
   // While a new amount is being quoted the preview is briefly empty. Every block below (the USD line, the health
   // factor, the summary, the button's label) reads the last preview until the new one lands, so a keystroke never
   // unmounts and remounts them and the health-factor bar moves from its last value instead of jumping.
@@ -525,12 +528,16 @@ export function ActionConfigureStage({
         <div className={cn(animateDetails ? previewMotionClassName : undefined, "space-y-3")}>
           {previewBlocked ? (
             // A blocked action has no projection to show: the rate and the fees only, no metrics.
-            <ActionSummary rows={actionSummaryRows(summaryPreview, { showMetrics: false, showFee: showDeferredDetails })} />
+            <ActionSummary
+              rows={actionSummaryRows(summaryPreview, { showMetrics: false, showFee: showDeferredDetails })}
+              hasAmount={summaryHasAmount}
+            />
           ) : (
             // A product's own detail content (Umbrella's risk figures) opens under "Show more" with the longer rows.
             <ActionSummary
               rows={actionSummaryRows(summaryPreview, { showFee: showDeferredDetails })}
               more={detailsSlot}
+              hasAmount={summaryHasAmount}
             />
           )}
 

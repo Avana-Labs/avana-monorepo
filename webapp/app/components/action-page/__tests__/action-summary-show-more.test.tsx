@@ -42,6 +42,13 @@ const labelsIn = (container: HTMLElement) =>
  */
 function expectSummary(rows: ActionMetricRow[], expected: { always: string[]; more: string[] }) {
   const { unmount } = render(<ActionSummary rows={rows} />)
+  // A14: one or two extra rows show flat under the key rows, with no toggle; three or more earn "Show more".
+  if (expected.more.length < 3) {
+    expect(labelsIn(screen.getByTestId("action-summary-rows"))).toEqual([...expected.always, ...expected.more])
+    expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
+    unmount()
+    return
+  }
   expect(labelsIn(screen.getByTestId("action-summary-rows"))).toEqual(expected.always)
   const toggle = screen.getByTestId("action-summary-more-toggle")
   expect(toggle).toHaveTextContent("Show more")
@@ -348,5 +355,20 @@ describe("summary surface", () => {
     expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
     const toggle = screen.getByTestId("action-summary-more-toggle")
     expect(toggle.querySelectorAll("span.h-px")).toHaveLength(2)
+  })
+})
+
+describe("the summary before an amount (A14)", () => {
+  it("shows its first key lines only, with no Show more", () => {
+    const rows: ActionMetricRow[] = [
+      { id: "summary-rate", label: "Reward APR", value: "4.2%" },
+      { id: "summary-market", label: "Covered reserve", value: "GHO", priority: "detail" },
+      { id: "a", label: "A", value: "1", priority: "detail" },
+      { id: "b", label: "B", value: "2", priority: "detail" },
+      { id: "c", label: "C", value: "3", priority: "detail" },
+    ]
+    render(<ActionSummary rows={rows} hasAmount={false} />)
+    expect(labelsIn(screen.getByTestId("action-summary-rows"))).toEqual(["Reward APR", "Covered reserve"])
+    expect(screen.queryByTestId("action-summary-more-toggle")).toBeNull()
   })
 })

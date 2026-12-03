@@ -14,12 +14,21 @@ const rows: ActionMetricRow[] = [
   { id: "swap-fee-apr", label: "Swap fee APR", value: "8%", priority: "detail" },
 ]
 
+/** Three longer rows past the two shown: enough to earn "Show more" (A14). */
+const longRows: ActionMetricRow[] = [
+  ...rows,
+  { id: "borrow-apr", label: "Borrow APR", value: "5%", priority: "detail" },
+  { id: "net-apy", label: "Net APY", value: "4%", priority: "detail" },
+]
+
 describe("ActionMetricsBlock Show more", () => {
-  it("shows the key rows and keeps the longer rows behind a closed Show more toggle", () => {
-    render(<ActionMetricsBlock rows={rows} more={<div data-testid="extra">Risk figures</div>} />)
+  it("shows the key rows and keeps three or more longer rows behind a closed Show more toggle", () => {
+    render(<ActionMetricsBlock rows={longRows} more={<div data-testid="extra">Risk figures</div>} />)
     expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
     expect(screen.getByTestId("metric-position-debt")).toBeInTheDocument()
-    expect(screen.queryByTestId("metric-ltv")).toBeNull()
+    // Topped up to two shown lines from the longer rows.
+    expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
+    expect(screen.queryByTestId("metric-swap-fee-apr")).toBeNull()
     expect(screen.queryByTestId("extra")).toBeNull()
 
     const toggle = screen.getByTestId("action-metrics-more-toggle")
@@ -35,7 +44,7 @@ describe("ActionMetricsBlock Show more", () => {
 
   it("opens from the keyboard", async () => {
     const user = userEvent.setup()
-    render(<ActionMetricsBlock rows={rows} />)
+    render(<ActionMetricsBlock rows={longRows} />)
     const toggle = screen.getByTestId("action-metrics-more-toggle")
     toggle.focus()
     await user.keyboard("{Enter}")
@@ -47,6 +56,13 @@ describe("ActionMetricsBlock Show more", () => {
   it("renders no toggle when nothing is behind it", () => {
     render(<ActionMetricsBlock rows={rows.filter((row) => row.priority !== "detail")} />)
     expect(screen.queryByTestId("action-metrics-more-toggle")).toBeNull()
+  })
+
+  it("shows one or two longer rows flat instead of behind a toggle", () => {
+    render(<ActionMetricsBlock rows={rows} />)
+    expect(screen.queryByTestId("action-metrics-more-toggle")).toBeNull()
+    expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
+    expect(screen.getByTestId("metric-swap-fee-apr")).toBeInTheDocument()
   })
 })
 
