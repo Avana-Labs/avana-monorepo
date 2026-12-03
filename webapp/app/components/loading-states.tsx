@@ -598,10 +598,16 @@ function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
               <Skeleton className="h-6 w-48 rounded-xs" />
             </div>
           )}
-          {/* HeroContractLine: one 15px line, no gap above it. */}
-          <div className="flex items-center gap-3 text-[15px] leading-none">
+          {/* HeroContractLine, box for box: its address slot (min-h-8) sets the line's height, not the 15px text, so
+              the panel and the chart under the header start where the page's do (QA window, 2 Dec 2026: 19px lower). */}
+          <div
+            className="mt-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-none"
+            data-testid="detail-contract-line-skeleton"
+          >
             <Skeleton className="h-[15px] w-20 rounded-xs" />
-            <Skeleton className="h-[15px] w-28 rounded-xs" />
+            <span className="inline-flex min-h-8 items-center">
+              <Skeleton className="h-[15px] w-28 rounded-xs" />
+            </span>
           </div>
         </div>
       </div>
