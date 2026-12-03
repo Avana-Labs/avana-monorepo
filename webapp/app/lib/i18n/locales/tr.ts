@@ -1909,8 +1909,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "Borç varlığını borç almanın yıllık maliyeti.",
   "Borrowing power": "Borçlanma gücü",
   "Buying": "Alış",
-  "Custom slippage": "Özel kayma",
-  "Enter a value above 0% and up to {max}%.": "%0'ın üzerinde ve en fazla %{max} olan bir değer girin.",
   "Debt asset": "Borç varlığı",
   "Existing debt": "Mevcut borç",
   "I understand the large price impact.": "Büyük fiyat etkisini anlıyorum.",
@@ -2004,13 +2002,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "{network} moduna geçiliyor…",
   "Funding your Sandbox…": "Sandbox'ın fonlanıyor…",
   "Back to {network}": "{network} moduna dön",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "Ayrıntılar",
   "Show details": "Ayrıntıları göster",
   "Hide details": "Ayrıntıları gizle",
   "Costs": "Maliyetler",
-  "Transaction settings": "İşlem ayarları",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "Fiyat aleyhinize bu yüzdeden fazla hareket ederse işleminiz geri alınır.",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "Cüzdan adımları",
   "One-time": "Tek seferlik",

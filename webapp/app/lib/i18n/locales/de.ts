@@ -1969,8 +1969,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "Jährliche Kosten für das Leihen des Schuldtitels.",
   "Borrowing power": "Kreditkraft",
   "Buying": "Kauf",
-  "Custom slippage": "Eigene Slippage",
-  "Enter a value above 0% and up to {max}%.": "Geben Sie einen Wert über 0 % und bis zu {max} % ein.",
   "Debt asset": "Schuldtitel",
   "Existing debt": "Bestehende Schulden",
   "I understand the large price impact.": "Ich verstehe die große Preisauswirkung.",
@@ -2064,13 +2062,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "Wechsel zu {network}…",
   "Funding your Sandbox…": "Deine Sandbox wird finanziert…",
   "Back to {network}": "Zurück zu {network}",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "Details",
   "Show details": "Details anzeigen",
   "Hide details": "Details ausblenden",
   "Costs": "Kosten",
-  "Transaction settings": "Transaktionseinstellungen",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "Deine Transaktion wird rückgängig gemacht, wenn sich der Preis um mehr als diesen Prozentsatz zu deinen Ungunsten bewegt.",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "Wallet-Schritte",
   "One-time": "Einmalig",

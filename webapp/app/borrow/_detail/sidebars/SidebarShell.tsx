@@ -60,16 +60,12 @@ export const POOL_SWAP_TAB = { id: "swap", label: "Swap" } as const
 /** The pool's tab row for a wallet with nothing pledged there (Increase joins it once there is a pledged position). */
 export const POOL_START_TAB_ITEMS = [...POOL_TAB_ITEMS, POOL_SWAP_TAB] as const
 
-/**
- * A sidebar's tab row and the panel under it. With `headerSlotRef` (Loop), the row also holds the action's header
- * controls (the settings gear) at its end.
- */
+/** A sidebar's tab row and the panel under it. */
 export function DetailRailFrame<T extends string>({
   items,
   tab,
   onTabChange,
   ariaLabel,
-  headerSlotRef,
   className,
   children,
 }: {
@@ -77,21 +73,12 @@ export function DetailRailFrame<T extends string>({
   tab: T
   onTabChange: (tab: T) => void
   ariaLabel: string
-  headerSlotRef?: (node: HTMLDivElement | null) => void
   className?: string
   children: ReactNode
 }) {
-  const tabs = <DetailActionTabs items={items} value={tab} onChange={onTabChange} ariaLabel={ariaLabel} />
   return (
     <div className={cn("flex w-full flex-col", className)} data-frame="rail">
-      {headerSlotRef ? (
-        <div className="flex items-center justify-between gap-2">
-          {tabs}
-          <div ref={headerSlotRef} className="flex shrink-0 items-center" />
-        </div>
-      ) : (
-        tabs
-      )}
+      <DetailActionTabs items={items} value={tab} onChange={onTabChange} ariaLabel={ariaLabel} />
       <ActionTabPanel items={items} onSwitch={onTabChange}>
         {children}
       </ActionTabPanel>
@@ -105,8 +92,8 @@ const EMPTY_PILL = " "
 /**
  * The action panel before any input, as the sidebar shows it: the sidebar card, the embedded action shell's two
  * wrappers at the sidebar's density (ActionPageShell: mode "embedded", density "sidebar", no title or close), then
- * the cards and the main button. The wrappers are copied rather than rendered, to keep the action shell's popover
- * and flow header out of the loading shell; the parity test compares them with ActionPageShell.
+ * the cards and the main button. The wrappers are copied rather than rendered, to keep the action shell's flow header
+ * out of the loading shell; the parity test compares them with ActionPageShell.
  */
 export function SidebarShellPanel({ children }: { children: ReactNode }) {
   return (
@@ -242,7 +229,6 @@ export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]
         tab="loop"
         onTabChange={noop}
         ariaLabel="Loop actions"
-        headerSlotRef={noop}
         className={RAIL_TOP}
       >
         <SidebarShellPanel>

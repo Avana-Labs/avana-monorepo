@@ -1901,8 +1901,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "ऋण एसेट उधार लेने की वार्षिक लागत।",
   "Borrowing power": "उधार क्षमता",
   "Buying": "खरीद",
-  "Custom slippage": "कस्टम स्लिपेज",
-  "Enter a value above 0% and up to {max}%.": "0% से अधिक और अधिकतम {max}% तक का मान दर्ज करें।",
   "Debt asset": "ऋण एसेट",
   "Existing debt": "मौजूदा ऋण",
   "I understand the large price impact.": "मैं कीमत पर बड़े असर को समझता हूँ।",
@@ -1996,13 +1994,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "{network} पर स्विच हो रहा है…",
   "Funding your Sandbox…": "आपका सैंडबॉक्स फंड किया जा रहा है…",
   "Back to {network}": "{network} पर वापस जाएं",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "विवरण",
   "Show details": "विवरण दिखाएँ",
   "Hide details": "विवरण छिपाएँ",
   "Costs": "लागत",
-  "Transaction settings": "लेनदेन सेटिंग्स",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "अगर कीमत आपके विरुद्ध इस प्रतिशत से अधिक बदलती है, तो आपका लेनदेन रिवर्ट हो जाता है।",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "वॉलेट चरण",
   "One-time": "एक बार",

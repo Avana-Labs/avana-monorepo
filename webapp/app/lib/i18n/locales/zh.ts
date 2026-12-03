@@ -1922,8 +1922,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "借入债务资产的年化成本。",
   "Borrowing power": "借款能力",
   "Buying": "买入",
-  "Custom slippage": "自定义滑点",
-  "Enter a value above 0% and up to {max}%.": "请输入大于 0% 且不超过 {max}% 的数值。",
   "Debt asset": "债务资产",
   "Existing debt": "现有债务",
   "I understand the large price impact.": "我了解较大的价格影响。",
@@ -2016,13 +2014,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "正在切换到 {network}…",
   "Funding your Sandbox…": "正在为你的沙盒注资…",
   "Back to {network}": "返回 {network}",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "详情",
   "Show details": "显示详情",
   "Hide details": "隐藏详情",
   "Costs": "费用",
-  "Transaction settings": "交易设置",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "如果价格朝不利方向变动超过此百分比，您的交易将被回滚。",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "钱包步骤",
   "One-time": "一次性",

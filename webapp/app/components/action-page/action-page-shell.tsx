@@ -1,13 +1,12 @@
 "use client"
 
 import { X } from "@/app/components/icons"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import type { ActionPageMode, ActionStage } from "@/app/lib/action-system/contracts"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionFlowHeader } from "@/app/components/action-page/action-flow-header"
 import { useActionClose } from "@/app/components/action-page/action-close"
-import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { MorphScope } from "@/app/components/morph"
 
 type ActionPageShellProps = {
@@ -45,8 +44,6 @@ export function ActionPageShell({
   const showChrome = true
   const showTitleBlock = showChrome && !hideTitle
   const showFlowHeader = showChrome && !hideClose && flowHeaderStage != null
-  // The action's header controls (the settings gear) render on the title's line.
-  const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null)
 
   // Full-screen action flows open as their own route (the table/hero "popup" CTAs
   // navigate here), but Next preserves the launching page's window scroll — so the
@@ -118,12 +115,9 @@ export function ActionPageShell({
         {/* The title alone: no description line under it on any step (C24). */}
         {showTitleBlock ? (
           <div className="pb-5">
-            <div className="flex items-center justify-between gap-3">
-              <h1 className="text-[1.5rem] font-semibold tracking-[-0.03em] text-foreground sm:text-[1.625rem]">
-                {t(title)}
-              </h1>
-              <div ref={setTitleSlot} className="flex shrink-0 items-center" />
-            </div>
+            <h1 className="text-[1.5rem] font-semibold tracking-[-0.03em] text-foreground sm:text-[1.625rem]">
+              {t(title)}
+            </h1>
           </div>
         ) : null}
 
@@ -131,13 +125,7 @@ export function ActionPageShell({
             homepage rhythm (gap-2), not the roomier gap-4 the sidebar/full action
             pages used before. */}
         <div className={cn("flex min-h-0 flex-1 flex-col gap-2")}>
-          <MorphScope fromHref={mode === "page" ? closeHref : undefined}>
-            {showTitleBlock ? (
-              <ActionPanelHeaderSlotProvider node={titleSlot}>{children}</ActionPanelHeaderSlotProvider>
-            ) : (
-              children
-            )}
-          </MorphScope>
+          <MorphScope fromHref={mode === "page" ? closeHref : undefined}>{children}</MorphScope>
         </div>
 
         {footer ? <div className="mt-4">{footer}</div> : null}

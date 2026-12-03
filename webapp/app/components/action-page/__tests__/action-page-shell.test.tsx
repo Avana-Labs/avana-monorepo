@@ -42,8 +42,8 @@ describe("ActionPageShell", () => {
 
     const heading = await screen.findByRole("heading", { name: "Borrow" })
     expect(heading).toBeInTheDocument()
-    // C24 (3 Dec 2026): the title stands alone on every step.
-    expect(heading.parentElement?.parentElement?.querySelector("p")).toBeNull()
+    // C24 (3 Dec 2026): the title stands alone on every step, with no description line or controls beside it.
+    expect(heading.parentElement?.children).toHaveLength(1)
     expect(screen.getByLabelText("Close")).toBeInTheDocument()
     // C17 (Josue, 3 Dec 2026): Close is a phone control on every full-page action; none from md up.
     expect(screen.getByTestId("action-page-close-row")).toHaveClass("md:hidden")

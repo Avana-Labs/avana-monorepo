@@ -1911,8 +1911,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "Biaya tahunan untuk meminjam aset utang.",
   "Borrowing power": "Daya pinjam",
   "Buying": "Membeli",
-  "Custom slippage": "Slippage kustom",
-  "Enter a value above 0% and up to {max}%.": "Masukkan nilai di atas 0% dan paling banyak {max}%.",
   "Debt asset": "Aset utang",
   "Existing debt": "Utang yang ada",
   "I understand the large price impact.": "Saya memahami dampak harga yang besar.",
@@ -2006,13 +2004,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "Beralih ke {network}…",
   "Funding your Sandbox…": "Mendanai Sandbox Anda…",
   "Back to {network}": "Kembali ke {network}",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "Detail",
   "Show details": "Tampilkan detail",
   "Hide details": "Sembunyikan detail",
   "Costs": "Biaya",
-  "Transaction settings": "Pengaturan transaksi",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "Transaksi Anda dibatalkan jika harga bergerak melawan Anda lebih dari persentase ini.",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "Langkah di wallet",
   "One-time": "Sekali",

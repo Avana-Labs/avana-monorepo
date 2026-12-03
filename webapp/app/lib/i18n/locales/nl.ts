@@ -1916,8 +1916,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "Jaarlijkse kosten om het schuldactief te lenen.",
   "Borrowing power": "Leenkracht",
   "Buying": "Koop",
-  "Custom slippage": "Eigen slippage",
-  "Enter a value above 0% and up to {max}%.": "Voer een waarde in boven 0% en tot {max}%.",
   "Debt asset": "Schuldactief",
   "Existing debt": "Bestaande schuld",
   "I understand the large price impact.": "Ik begrijp de grote prijsimpact.",
@@ -2011,13 +2009,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "Overschakelen naar {network}…",
   "Funding your Sandbox…": "Je Sandbox wordt gefinancierd…",
   "Back to {network}": "Terug naar {network}",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "Details",
   "Show details": "Details tonen",
   "Hide details": "Details verbergen",
   "Costs": "Kosten",
-  "Transaction settings": "Transactie-instellingen",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "Je transactie wordt teruggedraaid als de prijs meer dan dit percentage in je nadeel beweegt.",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "Walletstappen",
   "One-time": "Eenmalig",

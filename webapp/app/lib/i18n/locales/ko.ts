@@ -1872,8 +1872,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "부채 자산을 빌리는 연간 비용입니다.",
   "Borrowing power": "차입 능력",
   "Buying": "매수",
-  "Custom slippage": "사용자 지정 슬리피지",
-  "Enter a value above 0% and up to {max}%.": "0%보다 크고 {max}% 이하인 값을 입력하세요.",
   "Debt asset": "부채 자산",
   "Existing debt": "기존 부채",
   "I understand the large price impact.": "큰 가격 영향을 이해합니다.",
@@ -1967,13 +1965,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "{network}(으)로 전환 중…",
   "Funding your Sandbox…": "샌드박스에 자금을 준비하는 중…",
   "Back to {network}": "{network}(으)로 돌아가기",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "세부 정보",
   "Show details": "세부 정보 표시",
   "Hide details": "세부 정보 숨기기",
   "Costs": "비용",
-  "Transaction settings": "거래 설정",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "가격이 이 비율보다 더 불리하게 움직이면 거래가 되돌려집니다.",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "지갑 단계",
   "One-time": "1회",

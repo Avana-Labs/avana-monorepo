@@ -1936,8 +1936,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "負債資産を借りる年間コストです。",
   "Borrowing power": "借入力",
   "Buying": "購入",
-  "Custom slippage": "カスタムスリッページ",
-  "Enter a value above 0% and up to {max}%.": "0% より大きく {max}% 以下の値を入力してください。",
   "Debt asset": "負債資産",
   "Existing debt": "既存の負債",
   "I understand the large price impact.": "価格への大きな影響を理解しました。",
@@ -2031,13 +2029,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "{network} に切り替え中…",
   "Funding your Sandbox…": "サンドボックスに資金を用意しています…",
   "Back to {network}": "{network} に戻る",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "詳細",
   "Show details": "詳細を表示",
   "Hide details": "詳細を非表示",
   "Costs": "コスト",
-  "Transaction settings": "取引設定",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "価格がこの割合を超えて不利に動くと、取引はリバートされます。",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "ウォレットの手順",
   "One-time": "初回のみ",

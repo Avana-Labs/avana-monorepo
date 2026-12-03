@@ -1916,8 +1916,6 @@ const dict: TranslationDictionary = {
   "Annualized cost to borrow the debt asset.": "Годовая стоимость займа актива долга.",
   "Borrowing power": "Кредитная сила",
   "Buying": "Покупка",
-  "Custom slippage": "Своё проскальзывание",
-  "Enter a value above 0% and up to {max}%.": "Введите значение больше 0% и не более {max}%.",
   "Debt asset": "Актив долга",
   "Existing debt": "Существующий долг",
   "I understand the large price impact.": "Я понимаю сильное влияние на цену.",
@@ -2011,13 +2009,11 @@ const dict: TranslationDictionary = {
   "Switching to {network}…": "Переключение на {network}…",
   "Funding your Sandbox…": "Пополняем вашу песочницу…",
   "Back to {network}": "Назад к {network}",
-  // Action summary rows and the action settings popover.
+  // Action summary rows.
   "Details": "Подробности",
   "Show details": "Показать подробности",
   "Hide details": "Скрыть подробности",
   "Costs": "Расходы",
-  "Transaction settings": "Настройки транзакции",
-  "Your transaction reverts if the price moves against you by more than this percentage.": "Транзакция отменяется, если цена изменится не в вашу пользу больше чем на этот процент.",
   // Wallet steps of a router action (review and processing).
   "Wallet steps": "Шаги в кошельке",
   "One-time": "Один раз",
