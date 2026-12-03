@@ -88,10 +88,12 @@ contract AaveAdapterFuzzTest is AaveAdapterTestBase {
     ) internal {
         if (keys.length >= MAX_KEYS) return;
         bool full = (op >> 16) % 2 == 0;
-        int24 off = int24(uint24((op >> 24) % 99) + 1) * SPACING;
+        // Each edge moves in on its own, so a Custom position is not always centred on tick 0.
+        int24 offLower = int24(uint24((op >> 24) % 99) + 1) * SPACING;
+        int24 offUpper = int24(uint24((op >> 40) % 99) + 1) * SPACING;
         bytes32 key = full
             ? _mint(w, FULL_LOWER, FULL_UPPER, uint128(amount))
-            : _mint(w, BAND_LOWER + off, BAND_UPPER - off, uint128(amount));
+            : _mint(w, BAND_LOWER + offLower, BAND_UPPER - offUpper, uint128(amount));
         _pledge(w, key);
         keys.push(key);
         ownerOfKey[key] = w;
