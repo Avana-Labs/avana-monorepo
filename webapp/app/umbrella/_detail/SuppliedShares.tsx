@@ -55,7 +55,6 @@ export function SuppliedShares({ entry }: { entry: UmbrellaEntry }) {
           disabled={disabled}
           onClick={() => void session.act(entry, "withdrawSupply", idle)}
         >
-          <ActionIcon label="withdraw" />
           {t("Withdraw")}
         </Button>
         <Button

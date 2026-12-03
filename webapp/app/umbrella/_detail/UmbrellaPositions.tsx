@@ -126,7 +126,6 @@ export function UmbrellaPositions({
           className={ROW_BUTTON_CLASS}
           onClick={() => entries[0] && onAction(entries[0].id, "stake")}
         >
-          <ActionIcon label={t("Stake")} />
           {t("Stake")}
         </Button>
       )}
@@ -256,7 +255,6 @@ export function UmbrellaPositions({
                             disabled={!position.rewards.some((reward) => reward.amount > 0n)}
                             onClick={() => onAction(entry.id, "claim")}
                           >
-                            <ActionIcon label={t("Claim")} />
                             {t("Claim")}
                           </Button>
                         </HoverActionGroup>
@@ -339,7 +337,6 @@ export function UmbrellaPositions({
                       className={CARD_BUTTON_CLASS}
                       onClick={() => onAction(entry.id, "stake")}
                     >
-                      <ActionIcon label={t("Stake")} />
                       {t("Stake")}
                     </Button>
                   </MarketMobileActionFooter>

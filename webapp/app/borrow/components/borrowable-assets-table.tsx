@@ -2,7 +2,6 @@
 
 import { memo, useMemo, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
-import { ActionIcon } from "@/app/components/action-icon"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter } from "next/navigation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -151,7 +150,6 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
           onBorrow(asset)
         }}
       >
-        <ActionIcon label="Borrow" />
         {t("Borrow")}
       </Button>
       </HoverActionGroup>

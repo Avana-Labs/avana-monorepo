@@ -3,7 +3,6 @@
 import { HowItWorks } from "@/app/components/how-it-works"
 import Image from "next/image"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
-import { ActionIcon } from "@/app/components/action-icon"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
@@ -225,7 +224,6 @@ function AssetRowView({
             onDeposit(marketId)
           }}
         >
-          <ActionIcon label="Deposit" />
           {t("Deposit")}
         </Button>
         </HoverActionGroup>

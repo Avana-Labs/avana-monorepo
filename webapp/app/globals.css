@@ -126,6 +126,10 @@
     /* One corner for every button and the header search field (control), and every card (card) (B1). */
     --radius-control: 6px;
     --radius-card: 6px;
+    /* Secondary buttons (B2): 8px corners on a light gray fill, a subtle border, a darker gray on hover. */
+    --radius-control-secondary: 8px;
+    --control-secondary: 0 0% 95%; /* #F2F2F2 */
+    --control-secondary-hover: 0 0% 90%; /* #E6E6E6 */
 
     /* Subtle, layered elevation so cards read as distinct surfaces on the bright
        canvas instead of merging into gray-on-gray blocks. */
@@ -205,6 +209,10 @@
     --brand-foreground: 0 0% 100%;
     --brand-soft: 191 55% 18%;
     --brand-soft-foreground: 191 99% 41%;
+
+    /* Secondary buttons (B2): a gray a step above the page, a lighter step on hover. */
+    --control-secondary: 0 0% 15%; /* #262626 */
+    --control-secondary-hover: 0 0% 20%; /* #333333 */
 
     /* Dark elevation: a faint inset top-light hairline gives every raised card a
        crisp edge (so stacked cards stop merging) plus a deeper drop shadow. */

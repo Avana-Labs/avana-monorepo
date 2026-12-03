@@ -188,7 +188,8 @@ describe("Loop markets table columns and row action", () => {
     const button = cell.querySelector("button")!
     expect(button.textContent).toBe("Loop")
     for (const name of TABLE_ACTION_BUTTON.split(" ")) expect(button.getAttribute("class")).toContain(name)
-    expect(button.querySelector("svg")).not.toBeNull()
+    // B2: secondary row buttons carry no leading icon.
+    expect(button.querySelector("svg")).toBeNull()
     fireEvent.click(button)
     expect(router.push).toHaveBeenCalledWith("/actions/loop/loop?market=usdc-usdt--gho")
   })

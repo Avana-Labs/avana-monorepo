@@ -37,6 +37,7 @@ import {
   RewardsReferralDialog,
 } from "@/app/dashboard/_rewards-components/rewards-task-dialogs"
 import { truncateAddress } from "@/app/components/wallet-control-shared"
+import { SECONDARY_BUTTON_LOOK_CLASS } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 const REWARDS_TABS = ["rewards", "referral", "leaderboard", "history"] as const
@@ -89,9 +90,10 @@ const BODY_ROW_CLASS = cn(TABLE_ROW_CLASS, "border-b border-border last:border-b
 const CELL_CLASS = "py-1.5"
 /** The referral counts: stat figures (20px), under the points balance. A count is never long enough to step down. */
 const REFERRAL_STAT_VALUE_CLASS = cn("mt-2 text-foreground", STAT_VALUE_CLASS, statValueSizeClass(""))
-/** A button: the row buttons' h-7 and 13px, in the shared secondary look and corner (B1); only Claim is brand. */
+/** A button: the row buttons' h-7 and 13px, in the shared secondary look (B2); only Claim is brand. */
 const OUTLINE_BUTTON_CLASS = cn(
-  "inline-flex items-center rounded-radius-control border border-border bg-transparent text-foreground transition-colors hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center transition-colors disabled:pointer-events-none disabled:opacity-50",
+  SECONDARY_BUTTON_LOOK_CLASS,
   ROW_BUTTON_CLASS,
 )
 

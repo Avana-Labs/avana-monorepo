@@ -206,7 +206,8 @@ export function DetailMobileActions<P extends DetailProduct>({
         })
         const content = (
           <>
-            <ActionIcon label={action.label} />
+            {/* Secondary buttons carry no leading icon (B2). */}
+            {action.tone === "primary" ? <ActionIcon label={action.label} /> : null}
             {t(action.label)}
           </>
         )

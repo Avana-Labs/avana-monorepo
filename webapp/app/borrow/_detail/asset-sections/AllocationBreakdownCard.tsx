@@ -6,7 +6,6 @@ import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
-import { ArrowUpRight } from "@/app/components/icons"
 import {
   DesktopTableSurface,
   HoverActionGroup,
@@ -56,7 +55,6 @@ function ViewDetailButton({ href, label }: { href: string; label: string }) {
           router.push(href)
         }}
       >
-        <ArrowUpRight className="size-3.5" aria-hidden />
         {label}
       </Button>
     </HoverActionGroup>

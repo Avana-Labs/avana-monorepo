@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import { createContext, useContext, useId, useMemo, useRef, useState, type ReactNode } from "react"
-import { ActionIcon } from "@/app/components/action-icon"
 import {
   HoverActionGroup,
   PhoneFigureHeader,
@@ -268,13 +267,15 @@ export function AccountHealthFigure({ value, caption }: { value: number | null |
 /** A row's action, as /lend's Deposit and /borrow's Pledge buttons: the table chip with its action icon. */
 export function AccountAction({
   href,
-  icon,
   label,
   primary = false,
 }: {
   href: string
-  /** The action's icon name ("borrow", "repay", "loop", "deleverage", "swap", "withdraw"...). */
-  icon: string
+  /**
+   * The action's icon name ("borrow", "repay", "loop", "deleverage", "swap", "withdraw"...). Row buttons carry no
+   * leading icon (B2); kept so callers need no change.
+   */
+  icon?: string
   label: string
   primary?: boolean
 }) {
@@ -285,9 +286,7 @@ export function AccountAction({
       variant={primary ? "table-primary" : "table-secondary"}
       className={ROW_BUTTON_CLASS}
     >
-      <Link href={href}>
-        <ActionIcon label={icon} />
-        {label}
+      <Link href={href}>{label}
       </Link>
     </Button>
   )

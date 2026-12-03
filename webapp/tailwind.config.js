@@ -93,6 +93,11 @@ module.exports = {
         "surface-hover": "hsl(var(--surface-hover))",
         "surface-raised": "hsl(var(--surface-raised))",
         "surface-inset": "hsl(var(--surface-inset))",
+        // B2: the secondary button's fill and hover fill (its border is the hairline `border-border`).
+        "control-secondary": {
+          DEFAULT: "hsl(var(--control-secondary))",
+          hover: "hsl(var(--control-secondary-hover))",
+        },
         hover: "hsl(var(--hover-overlay))",
         "field-top": "hsl(var(--field-top))",
         "field-bottom": "hsl(var(--field-bottom))",
@@ -125,6 +130,7 @@ module.exports = {
         // B1: `rounded-radius-control` for buttons and the header search field, `rounded-radius-card` for cards.
         "radius-control": "var(--radius-control)",
         "radius-card": "var(--radius-card)",
+        "radius-control-secondary": "var(--radius-control-secondary)",
         "radius-sm": "var(--radius-sm)",
         "radius-md": "var(--radius-md)",
         "radius-lg": "var(--radius-lg)",

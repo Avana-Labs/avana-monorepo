@@ -2,7 +2,6 @@
 
 import { memo, useMemo, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
-import { ActionIcon } from "@/app/components/action-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
@@ -236,7 +235,6 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
             onUseAsCollateral(pool)
           }}
         >
-          <ActionIcon label="Pledge" />
           {t("Pledge")}
         </Button>
       ) : null}

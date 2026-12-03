@@ -105,7 +105,6 @@ export function UmbrellaWorkspace({ initialAction }: { initialAction?: UmbrellaA
               aria-label={t("Unstake from umbrella")}
               className={secondaryCtaClass({ size: "compact", className: "gap-2.5 font-bold [&_svg]:size-5" })}
             >
-              <ActionIcon label={t("Unstake")} />
               {t("Unstake")}
             </button>
             <button
