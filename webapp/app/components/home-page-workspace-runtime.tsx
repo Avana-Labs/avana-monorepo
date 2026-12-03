@@ -5,7 +5,12 @@ import dynamic from "next/dynamic"
 import type { HomeMode } from "@/app/lib/home-view-model"
 import { HomeWorkspaceCard } from "@/app/components/home/home-workspace-card"
 import { HomeSwapAction } from "@/app/components/home/home-swap-action"
-import { ActionSessionLoading, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
+import {
+  ActionLoadingLabelContext,
+  ActionSessionLoading,
+  ActionSessionUnavailable,
+} from "@/app/components/action-page/action-session-loading"
+import { getActionDescriptor } from "@/app/lib/action-system/contracts"
 import { AvanaSessionsProvider, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 
@@ -41,7 +46,14 @@ function HomePageWorkspace({ initialMode }: { initialMode: HomeMode }) {
     <main className="bg-background">
       <h1 className="sr-only">Avana workspace</h1>
       <HomeWorkspaceCard mode={mode} onModeChange={setMode}>
-        {mode === "swap" ? <HomeSwapAction /> : <BorrowWorkspaceAction mode={mode} />}
+        {mode === "swap" ? (
+          <HomeSwapAction />
+        ) : (
+          // The form waiting on its data is drawn with the action's own label and button (A13).
+          <ActionLoadingLabelContext.Provider value={getActionDescriptor("borrow", mode).primaryVerb}>
+            <BorrowWorkspaceAction mode={mode} />
+          </ActionLoadingLabelContext.Provider>
+        )}
       </HomeWorkspaceCard>
     </main>
   )

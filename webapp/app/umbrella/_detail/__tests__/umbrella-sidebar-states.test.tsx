@@ -159,16 +159,19 @@ describe("Umbrella action card states", () => {
     expect(value.refresh).toHaveBeenCalledTimes(1)
   })
 
-  it("draws the loading card until the reserve and the wallet's position are read", () => {
+  // A13: the waiting form is the form, its button disabled under its own label, never "Loading…".
+  it("draws the form with its button disabled until the reserve and the wallet's position are read", () => {
     const { rerender } = renderSidebar(session([entry({ market: undefined, position: undefined })], { loaded: false }))
-    expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled()
+    expect(mainButton()).toBeDisabled()
+    expect(mainButton()).not.toHaveTextContent("Loading")
     expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
     rerender(
       <UmbrellaContext.Provider value={session([entry({ position: undefined })])}>
         <UmbrellaSidebar marketId="umbrella-gho" onMarketChange={() => undefined} />
       </UmbrellaContext.Provider>,
     )
-    expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled()
+    expect(mainButton()).toBeDisabled()
+    expect(mainButton()).not.toHaveTextContent("Loading")
   })
 
   it("asks a wallet on another chain to switch from the first screen, and keeps the button after a rejection", async () => {

@@ -4,7 +4,11 @@ import { useEffect, useState, type ReactNode } from "react"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
-import { ActionLoadingLabelContext, ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
+import {
+  ActionLoadingLabelContext,
+  ActionLoadingPanel,
+  ActionLoadingVerbContext,
+} from "@/app/components/action-page/action-session-loading"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { getActionDescriptor, type ActionKind, type ActionProduct } from "@/app/lib/action-system/contracts"
 
@@ -46,12 +50,13 @@ export function ResponsiveDetailAction({
     setViewportKnown(true)
   }, [])
   const session = useOptionalAvanaSessions()
-  const placeholderLabel = loadingLabel ?? getActionDescriptor(product, kind).primaryVerb
+  const verb = getActionDescriptor(product, kind).primaryVerb
+  const placeholderLabel = loadingLabel ?? verb
 
   if (sidebar && (!viewportKnown || (isDesktop && !session))) {
     return (
       <DetailSidebarActionCard>
-        <ActionLoadingPanel label={placeholderLabel} />
+        <ActionLoadingPanel label={placeholderLabel} actionLabel={verb} />
       </DetailSidebarActionCard>
     )
   }
@@ -72,7 +77,9 @@ export function ResponsiveDetailAction({
 
   return (
     <ActionLoadingLabelContext.Provider value={placeholderLabel}>
-      {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
+      <ActionLoadingVerbContext.Provider value={verb}>
+        {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
+      </ActionLoadingVerbContext.Provider>
     </ActionLoadingLabelContext.Provider>
   )
 }

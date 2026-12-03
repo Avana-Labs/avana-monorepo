@@ -1,6 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import {
+  ActionLoadingLabelContext,
+  ActionLoadingPanel,
   ActionSessionLoading,
   ActionSessionUnavailable,
   shouldShowActionSessionLoading,
@@ -15,15 +17,29 @@ describe("ActionSessionLoading", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Loading wallet position")
   })
 
-  // Empty-states spec, state 4 (Josue, 2 Dec 2026): loading never looks like a loaded empty form.
-  it("draws grey bars for the values and a disabled Loading button, never 0, $0.00 or Enter an amount", () => {
-    render(<ActionSessionLoading />)
-    expect(screen.getByTestId("action-amount-skeleton")).toBeInTheDocument()
-    expect(screen.getByTestId("action-usd-skeleton")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled()
-    expect(screen.queryByText("$0.00")).not.toBeInTheDocument()
-    expect(screen.queryByText("Enter an amount")).not.toBeInTheDocument()
+  // A13 (3 Dec 2026): the form waiting on its data is the form itself: its label, the amount at "0", "$0.00" and the
+  // action's own button, disabled. No grey bars, no "Loading…" button, and nothing to type into until the form loads.
+  it("draws the form with 0, $0.00 and its own disabled button, never bars or Loading…", () => {
+    render(
+      <ActionLoadingLabelContext.Provider value="Deposit">
+        <ActionSessionLoading />
+      </ActionLoadingLabelContext.Provider>,
+    )
+    expect(screen.queryByTestId("action-amount-skeleton")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("action-usd-skeleton")).not.toBeInTheDocument()
+    expect(screen.getAllByText("0").length).toBeGreaterThan(0)
+    expect(screen.getByText("$0.00")).toBeInTheDocument()
+    expect(screen.getByText("Deposit", { selector: "[data-testid='action-amount-card'] *" })).toBeInTheDocument()
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Deposit")
+    expect(screen.getByTestId("action-footer-primary")).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Loading…" })).not.toBeInTheDocument()
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+    expect(document.querySelector(".animate-pulse")).toBeNull()
+  })
+
+  it("names the button with the action's verb when the card's label is another word", () => {
+    render(<ActionLoadingPanel label="Collateral" actionLabel="Loop" />)
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Loop")
   })
 
   // T3 (3 Dec 2026): in a detail sidebar the loading card holds the loaded card's boxes, so nothing there moves when
@@ -52,7 +68,6 @@ describe("ActionSessionLoading", () => {
     render(<ActionSessionUnavailable />)
     expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Can't load$/)
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled()
-    expect(screen.queryByText("$0.00")).not.toBeInTheDocument()
   })
 
   it("never bypasses authoritative hydration for an open-gate action", () => {

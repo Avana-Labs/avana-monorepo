@@ -100,7 +100,7 @@ const EMPTY_PILL = " "
  * While the shell shows, the code of a guest's sidebar session starts loading (DetailSidebarSession), so the page that
  * replaces the shell finds it there (T3).
  */
-export function SidebarShellPanel({ children }: { children: ReactNode }) {
+export function SidebarShellPanel({ children, actionLabel }: { children: ReactNode; actionLabel: string }) {
   useEffect(() => {
     preloadProductSessionRuntime()
   }, [])
@@ -113,7 +113,7 @@ export function SidebarShellPanel({ children }: { children: ReactNode }) {
         <div className="mx-auto flex w-full flex-1 flex-col max-w-none gap-4 px-0 pb-0">
           <div className="flex min-h-0 flex-1 flex-col gap-2">
             {children}
-            <SidebarShellButton />
+            <SidebarShellButton label={actionLabel} />
           </div>
         </div>
       </div>
@@ -121,7 +121,10 @@ export function SidebarShellPanel({ children }: { children: ReactNode }) {
   )
 }
 
-/** One amount card of the panel: its label, a bar for the amount and one for its dollar value, and the token pill. */
+/**
+ * One amount card of the panel as the form draws it before its data (A13): its label, the amount at "0", "$0.00" and
+ * the token pill. No bars.
+ */
 export function SidebarShellAmountCard({
   label,
   symbols = [],
@@ -138,24 +141,21 @@ export function SidebarShellAmountCard({
       label={label}
       amount=""
       onAmountChange={noop}
-      approxUsdLabel=""
+      approxUsdLabel="$0.00"
       assetLabel={first && second ? `${first} / ${second}` : (first ?? "Asset")}
       assetSymbol={first}
       borrowSymbol={second}
       unitLabel={first ? undefined : EMPTY_PILL}
       variant={variant}
-      loading
+      readOnly
     />
   )
 }
 
-/** The main button's box (the sidebar's single full-width button), with a bar where its label goes. */
-function SidebarShellButton() {
-  return (
-    <div className={primaryCtaClass({ disabled: true, className: "mt-1" })}>
-      <Skeleton className="h-4 w-28 rounded-xs" />
-    </div>
-  )
+/** The main button (the sidebar's single full-width button) under its own label, disabled until the page's form is in. */
+function SidebarShellButton({ label }: { label: string }) {
+  const { t } = useTranslation()
+  return <div className={primaryCtaClass({ disabled: true, className: "mt-1" })}>{t(label)}</div>
 }
 
 /** A grey bar inside a line of text, centred on it so the line keeps its height. */
@@ -212,7 +212,7 @@ export function LendSidebarShell({ symbol }: { symbol?: string }) {
         ariaLabel="Lend actions"
         className={LEND_RAIL_TOP}
       >
-        <SidebarShellPanel>
+        <SidebarShellPanel actionLabel="Deposit">
           <SidebarShellAmountCard label="Deposit" symbols={symbol ? [symbol] : []} />
         </SidebarShellPanel>
       </DetailRailFrame>
@@ -234,7 +234,7 @@ export function LoopSidebarShell({ pair = [], debt }: { pair?: readonly string[]
         ariaLabel="Loop actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel>
+        <SidebarShellPanel actionLabel="Loop">
           <SidebarShellAmountCard label="Collateral" symbols={pair} />
           <div>
             <SidebarShellAmountCard label="Debt" symbols={debt ? [debt] : []} variant="inset" />
@@ -257,7 +257,7 @@ export function PoolSidebarShell({ pair = [] }: { pair?: readonly string[] }) {
         ariaLabel="Pool actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel>
+        <SidebarShellPanel actionLabel="Pledge">
           <SidebarShellAmountCard label="Pledge" symbols={pair} />
         </SidebarShellPanel>
       </DetailRailFrame>
@@ -276,7 +276,7 @@ export function AssetSidebarShell({ symbol }: { symbol?: string }) {
         ariaLabel="Asset actions"
         className={RAIL_TOP}
       >
-        <SidebarShellPanel>
+        <SidebarShellPanel actionLabel="Borrow">
           <SidebarShellAmountCard label="Borrow" symbols={symbol ? [symbol] : []} />
         </SidebarShellPanel>
       </DetailRailFrame>

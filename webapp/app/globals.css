@@ -310,11 +310,7 @@
 .home-reveal-tab {
   background-color: transparent !important;
   color: hsl(var(--muted-foreground)) !important;
-  /* Allow width to animate toward max-content as localized labels expand. */
-  interpolate-size: allow-keywords;
-  transition:
-    width 520ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 520ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  /* No width or padding animation (A13): the active tab is drawn whole at once, never a clipped "Sw" or "Borro". */
 }
 
 .home-reveal-tab:hover {
@@ -344,10 +340,6 @@
   white-space: nowrap;
   transform: translateX(5px) scaleX(0.92);
   transform-origin: left center;
-  transition:
-    max-width 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms ease,
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .home-reveal-tab[data-state="active"] .home-reveal-tab-label {

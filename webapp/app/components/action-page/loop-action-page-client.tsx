@@ -809,7 +809,7 @@ export function LoopActionPageClient({
         hideClose={embedded}
         flowHeaderStage={!embedded ? stage : undefined}
       >
-        <ActionLoadingPanel label="Collateral" />
+        <ActionLoadingPanel label="Collateral" actionLabel={descriptor.primaryVerb} />
       </ActionPageShell>
     )
   }
