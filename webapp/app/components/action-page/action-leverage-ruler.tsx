@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useMemo } from "react"
+import { useCallback, useMemo, type KeyboardEvent } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
@@ -11,6 +11,9 @@ import {
 } from "@/app/lib/loop-system/leverage-limits"
 
 const SCALE_TICK_COUNT = 5
+
+/** The thumb's diameter in px: the native slider's (invisible) thumb has the same size, so dragging lands on it. */
+const THUMB_PX = 44
 
 /** Pill / live value — up to 2 decimals, trim trailing zeros (1x, 6.7x, 10x). */
 function formatMultiplier(value: number) {
@@ -28,6 +31,14 @@ function formatRulerValue(value: number, suffix?: string) {
     ? String(rounded)
     : rounded.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")
   return `${formatted}${suffix}`
+}
+
+/** The thumb's value: a multiplier keeps one decimal at least ("2.0x", "2.35x"); a percent stays whole ("25%"). */
+function formatThumbValue(value: number, suffix?: string) {
+  if (suffix) return formatRulerValue(value, suffix)
+  if (!Number.isFinite(value)) return "—x"
+  const rounded = Math.round(value * 100) / 100
+  return `${Number.isInteger(rounded * 10) ? rounded.toFixed(1) : rounded.toFixed(2)}x`
 }
 
 /** Scale labels — same rounding as the mock (3.25x, 5.5x, 7.75x, 10x). */
@@ -74,6 +85,36 @@ function buildScaleTicks(min: number, max: number, count = SCALE_TICK_COUNT): nu
   })
 }
 
+/** The Avana-cyan fill's opacity at the track's start; it rises to full cyan where the fill ends, at the thumb. */
+const FILL_START_ALPHA = 0.4
+
+export type LeverageSegment = { fill: number; startAlpha: number; endAlpha: number }
+
+/**
+ * The track's segments, one between each pair of marks, and how much of each the value fills (0–1). The filled part
+ * is one gradient from light cyan at the start to full cyan at the value, so each segment carries its slice of it.
+ */
+export function leverageSegments(markCount: number, fillFraction: number): LeverageSegment[] {
+  const count = Math.max(1, markCount - 1)
+  const reach = clamp(fillFraction, 0, 1)
+  const alphaAt = (position: number) =>
+    reach > 0 ? FILL_START_ALPHA + (1 - FILL_START_ALPHA) * clamp(position / reach, 0, 1) : FILL_START_ALPHA
+  return Array.from({ length: count }, (_, index) => {
+    const start = index / count
+    const end = (index + 1) / count
+    const fill = clamp((reach - start) * count, 0, 1)
+    return { fill, startAlpha: alphaAt(start), endAlpha: alphaAt(Math.min(end, reach)) }
+  })
+}
+
+const cyan = (alpha: number) => `hsl(var(--brand) / ${Math.round(alpha * 1000) / 1000})`
+
+/**
+ * A slider in Robinhood's pattern (C25): a segmented track with gaps at its marks, the filled segments in one
+ * Avana-cyan gradient from light to full cyan and the rest grey, and a large round cyan thumb holding the value in
+ * white, ringed in the page colour. A native range input under the hood keeps drag, the slider role and its ARIA;
+ * arrows step and Home and End jump to the ends. The Loop page, the Loop sidebar and Borrow's Remove use it.
+ */
 export function ActionLeverageRuler({
   value,
   onChange,
@@ -99,8 +140,10 @@ export function ActionLeverageRuler({
   const { t } = useTranslation()
   const parsed = Number.parseFloat(value)
   const currentValue = Number.isFinite(parsed) ? snapToStep(parsed, min, max, step) : min
-  const fillPct = max > min ? clamp(((currentValue - min) / (max - min)) * 100, 0, 100) : 0
+  const fraction = max > min ? clamp((currentValue - min) / (max - min), 0, 1) : 0
   const ticks = useMemo(() => buildScaleTicks(min, max), [min, max])
+  const segments = useMemo(() => leverageSegments(ticks.length, fraction), [fraction, ticks.length])
+  const thumbLabel = formatThumbValue(currentValue, valueSuffix)
 
   const publishValue = useCallback(
     (next: number) => {
@@ -108,6 +151,23 @@ export function ActionLeverageRuler({
     },
     [max, min, onChange, step],
   )
+
+  // The same keys in every browser (and in tests): an arrow moves one step, Home and End go to the ends.
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const next =
+      event.key === "ArrowRight" || event.key === "ArrowUp"
+        ? currentValue + step
+        : event.key === "ArrowLeft" || event.key === "ArrowDown"
+          ? currentValue - step
+          : event.key === "Home"
+            ? min
+            : event.key === "End"
+              ? max
+              : null
+    if (next === null) return
+    event.preventDefault()
+    publishValue(next)
+  }
 
   return (
     <div data-testid="action-leverage-ruler">
@@ -124,24 +184,54 @@ export function ActionLeverageRuler({
       </div>
 
       <div className={cn("relative px-2", variant === "embedded" ? "mt-6" : "mt-7")}>
+        {/* The track: the loading shell draws this same bar (SidebarShellLeverage); here it holds the segments. */}
         <div
           className="pointer-events-none absolute inset-x-2 top-1/2 z-0 h-1.5 -translate-y-1/2 rounded-full bg-border/70"
+          style={{ background: "transparent" }}
+          data-testid="action-leverage-track"
           aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute left-2 top-1/2 z-[5] h-1.5 -translate-y-1/2 rounded-full bg-brand transition-[width] duration-150 ease-out"
-          style={{ width: `calc((100% - 1rem) * ${fillPct / 100})` }}
-          aria-hidden
-        />
+        >
+          <div className="flex h-full gap-1">
+            {segments.map((segment, index) => (
+              <div
+                key={index}
+                className="relative h-full flex-1 overflow-hidden rounded-full bg-muted"
+                data-testid="action-leverage-segment"
+                data-fill={Math.round(segment.fill * 100)}
+              >
+                {segment.fill > 0 ? (
+                  <div
+                    className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-150 ease-out motion-reduce:transition-none"
+                    style={{
+                      width: `${segment.fill * 100}%`,
+                      backgroundImage: `linear-gradient(to right, ${cyan(segment.startAlpha)}, ${cyan(segment.endAlpha)})`,
+                    }}
+                  />
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
         <Slider
           min={min}
           max={max}
           step={step}
           value={[currentValue]}
           onValueChange={(values) => publishValue(values[0] ?? min)}
+          onKeyDown={onKeyDown}
           aria-label={t(label)}
-          className="relative z-20 h-7 w-full touch-none appearance-none bg-transparent accent-primary [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:-mt-2 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:bg-brand [&::-webkit-slider-thumb]:shadow-elev-2 [&::-webkit-slider-thumb]:ring-2 [&::-webkit-slider-thumb]:ring-brand [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-background [&::-moz-range-thumb]:bg-brand [&::-moz-range-thumb]:shadow-elev-2"
+          aria-valuetext={thumbLabel}
+          className="peer relative z-20 h-7 w-full touch-none appearance-none bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 [&::-webkit-slider-runnable-track]:h-7 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:-mt-2 [&::-webkit-slider-thumb]:h-11 [&::-webkit-slider-thumb]:w-11 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:bg-transparent [&::-webkit-slider-thumb]:opacity-0 [&::-moz-range-track]:h-7 [&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-11 [&::-moz-range-thumb]:w-11 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent [&::-moz-range-thumb]:opacity-0"
         />
+        {/* Where the native thumb sits (its centre runs from half a thumb in at each end), so drag and display agree. */}
+        <div
+          className="pointer-events-none absolute top-1/2 z-10 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-brand font-data text-[13px] font-medium tabular-nums text-brand-foreground shadow-elev-2 ring-4 ring-background transition-[left] duration-150 ease-out motion-reduce:transition-none peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand/60"
+          style={{ left: `calc(0.5rem + ${THUMB_PX / 2}px + (100% - 1rem - ${THUMB_PX}px) * ${fraction})` }}
+          data-testid="action-leverage-thumb"
+          aria-hidden
+        >
+          {thumbLabel}
+        </div>
       </div>
 
       <div
