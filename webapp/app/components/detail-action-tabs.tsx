@@ -14,7 +14,7 @@ type Props<T extends string> = {
   onChange: (value: T) => void
   ariaLabel: string
   className?: string
-  /** Each tab's type, over the default 15px (16px from sm), as UnderlineTabStrip's `tabClassName`. */
+  /** Extra classes for each tab, as UnderlineTabStrip's `tabClassName`. Leave unset: every detail page shares one size. */
   tabClassName?: string
 }
 
@@ -33,7 +33,7 @@ export function DetailActionTabs<T extends string>({
       role="tablist"
       aria-label={t(ariaLabel)}
       className={cn(
-        "flex max-w-full items-center gap-0 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "flex max-w-full items-center gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className,
       )}
     >
@@ -47,11 +47,11 @@ export function DetailActionTabs<T extends string>({
             aria-selected={active}
             data-state={active ? "active" : "inactive"}
             onClick={() => onChange(item.id)}
-            // Uniswap's Swap/Limit/Buy/Sell: plain text, the active tab on a neutral gray pill. One padding for
-            // both states so switching tabs never shifts the row.
+            // B3: the secondary buttons' size and corner (28px, 13px, 8px corners): plain text, the active tab on
+            // their light gray fill, a gray hover. One padding for both states so switching tabs never shifts the row.
             className={cn(
-              "shrink-0 rounded-full px-3 py-2 text-[15px] font-normal leading-5 text-muted-foreground transition-[color] hover:text-foreground sm:px-3.5 sm:text-[16px]",
-              active && "bg-field-bottom text-foreground",
+              "inline-flex h-7 shrink-0 items-center rounded-radius-control-secondary px-2.5 text-[13px] font-normal leading-5 text-muted-foreground transition-colors hover:bg-control-secondary hover:text-foreground",
+              active && "bg-control-secondary text-foreground",
               tabClassName,
             )}
           >

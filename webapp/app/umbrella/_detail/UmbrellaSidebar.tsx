@@ -26,7 +26,6 @@ import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { resetWalletStepProgress, type WalletStep } from "@/app/lib/routers/wallet-steps"
 import { SWAP_ASSETS } from "@/app/lib/swap-system/catalog"
 import { useTransactAccess } from "@/app/lib/transact-access"
-import { TAB_CLASS } from "@/app/lib/ui/type-scale"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import {
   assetAmount,
@@ -36,7 +35,6 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
-import { cn } from "@/lib/utils"
 import { cooldownView } from "./cooldown"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
@@ -46,8 +44,6 @@ const tabs = [
   { id: "cooldown", label: "Cooldown" },
   { id: "unstake", label: "Unstake" },
 ] as const
-/** The tabs on Portfolio 2's scale (U1): 14px medium at every width (the strip's own type grows to 16px from sm). */
-const TAB_TYPE = cn(TAB_CLASS, "sm:text-[14px]")
 const titles: Record<UmbrellaTransaction["action"], string> = {
   stake: "Stake",
   claim: "Claim rewards",
@@ -166,7 +162,6 @@ export function UmbrellaSidebar({
         value={tab}
         onChange={chooseTab}
         ariaLabel={t("Umbrella actions")}
-        tabClassName={TAB_TYPE}
       />
       <div className="mt-2">
         <ActionPageShell title={title} hideTitle hideClose mode="embedded" density="sidebar">
@@ -233,8 +228,9 @@ export function UmbrellaSidebar({
   const allowed =
     access === "ready" && !network.isWrongNetwork && !!session.account && !!position && !blockedReason && !session.busy
   // Why the button can't act and the next useful step (empty-states spec, sections 3 and 4): a read that failed reads
-  // again; Cooldown and Unstake with nothing staked open Stake; Stake with an empty wallet buys the token on /swap. A
-  // guest and a wallet on another chain see their own state first (ActionConfigureStage).
+  // again, with its "Can't load" line; Cooldown and Unstake with nothing staked open Stake; Stake with an empty wallet
+  // buys the token on /swap. Those two have no line: "No stake yet" and "No {symbol} yet" only repeated the button
+  // (C29). A guest and a wallet on another chain see their own state first (ActionConfigureStage).
   const nextStep: ActionNextStep | null =
     entry.marketError || entry.walletError
       ? {
@@ -243,12 +239,10 @@ export function UmbrellaSidebar({
         }
       : position && position.shares === 0n && (tab === "cooldown" || tab === "unstake")
         ? {
-            status: t(STATUS_LINES.noStake),
             action: { label: t("Stake {symbol}").replace("{symbol}", symbol), onSelect: () => chooseTab("stake") },
           }
         : position && position.balance === 0n && tab === "stake" && market.active
           ? {
-              status: t(STATUS_LINES.noToken).replace("{symbol}", symbol),
               action: { label: t("Swap for {symbol}").replace("{symbol}", symbol), href: umbrellaSwapHref(symbol) },
             }
           : null
