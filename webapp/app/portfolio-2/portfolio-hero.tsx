@@ -119,7 +119,7 @@ export function PortfolioHero({
 
   return (
     <section>
-      <h1 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground">
+      <h1 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
         {greeting}
       </h1>
 
