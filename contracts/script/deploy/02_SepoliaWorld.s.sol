@@ -7,7 +7,11 @@ import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
 import {IUniswapV2Pair} from "../../src/dependencies/uniswap-v2/IUniswapV2Pair.sol";
 import {UniswapV4PoolKey} from "../../src/dependencies/uniswap-v4/IUniswapV4PoolManager.sol";
 import {
-    IAaveOracleBinding, IPoolInit, IUniNpm, IUniswapV3FactoryAdmin, IWorldUniswapV2Factory
+    IAaveOracleBinding,
+    IPoolInit,
+    IUniNpm,
+    IUniswapV3FactoryAdmin,
+    IWorldUniswapV2Factory
 } from "./02_DeployWorld.s.sol";
 import {CardinalityGrowth} from "./lib/CardinalityGrowth.sol";
 import {WorldAaveV3} from "./lib/WorldAaveV3.sol";
@@ -325,7 +329,9 @@ contract SepoliaWorld is WorldFeeds, WorldAaveV3, WorldUniswapV4 {
                 (uint256 a0, uint256 a1) = _fund(a, b, vm.parseJsonUint(cfg, string.concat(k, ".usd")), uniNpm);
                 int24 lo = _minTick(IUniswapV3FactoryAdmin(uniFactory).feeAmountTickSpacing(fee));
                 IUniNpm(uniNpm)
-                    .mint(IUniNpm.MintParams(a.token, b.token, fee, lo, -lo, a0, a1, 0, 0, me, block.timestamp + 1 days));
+                    .mint(
+                        IUniNpm.MintParams(a.token, b.token, fee, lo, -lo, a0, a1, 0, 0, me, block.timestamp + 1 days)
+                    );
             }
             list = vm.serializeAddress("uniswapPools", vm.parseJsonString(cfg, string.concat(k, ".name")), pool);
         }
@@ -453,9 +459,7 @@ contract SepoliaWorld is WorldFeeds, WorldAaveV3, WorldUniswapV4 {
         vm.serializeAddress("world", "uniswapV4PositionManager", v4PositionManager);
         vm.serializeAddress("world", "uniswapV4StateView", v4StateView);
         vm.serializeAddress("world", "uniswapV4Quoter", v4Quoter);
-        vm.serializeAddress(
-            "world", "universalRouter", vm.parseJsonAddress(cfg, ".world.real.universalRouter")
-        );
+        vm.serializeAddress("world", "universalRouter", vm.parseJsonAddress(cfg, ".world.real.universalRouter"));
         string memory json = vm.serializeString("world", "external", _externalJson());
         vm.createDir(string.concat(vm.projectRoot(), "/", OUTPUT_DIR, "/", network), true);
         vm.writeJson(json, _outputPath("world"));
@@ -475,9 +479,8 @@ contract SepoliaWorld is WorldFeeds, WorldAaveV3, WorldUniswapV4 {
         _ext("uniswap-v4", "PositionManager", v4PositionManager, false);
         _ext("uniswap-v4", "StateView", v4StateView, false);
         _ext("uniswap-v4", "UniswapV4Quoter", v4Quoter, false);
-        string memory v4 = _ext(
-            "uniswap-v4", "UniversalRouter", vm.parseJsonAddress(cfg, ".world.real.universalRouter"), false
-        );
+        string memory v4 =
+            _ext("uniswap-v4", "UniversalRouter", vm.parseJsonAddress(cfg, ".world.real.universalRouter"), false);
         _ext("aave-v3", "PoolAddressesProvider", aaveV3.poolAddressesProvider, false);
         _ext("aave-v3", "PoolConfigurator", aaveV3.poolConfiguratorProxy, false);
         _ext("aave-v3", "ACLManager", aaveV3.aclManager, false);
