@@ -22,6 +22,7 @@ import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { activityReceiptLink, useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
+import { TablePager, useTablePagination } from "@/app/components/table-pager"
 
 const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
@@ -255,9 +256,12 @@ function formatRelativeTime(iso: string, nowMs: number = Date.now()) {
 export function RecentActivity({
   rows: seedRows,
   walletId,
+  pageSize,
 }: {
   rows: PortfolioActivityRow[]
   walletId?: string | null
+  /** Pages of this many rows with the detail tables' pager, in place of "Show more". */
+  pageSize?: number
 }) {
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
@@ -304,6 +308,15 @@ export function RecentActivity({
     setLimit((current) => Math.min(current + ACTIVITY_PAGE_SIZE, ACTIVITY_MAX))
   }, [activity, feed.length, hasMore, isLoadingMore, limit])
 
+  // Paged mode: the detail tables' pager over the feed; reaching the last page reads the next indexed page.
+  const paged = pageSize !== undefined && pageSize > 0
+  const pagination = useTablePagination(feed, paged ? pageSize : ACTIVITY_PAGE_SIZE)
+  const onLastPage = pagination.page >= pagination.pageCount - 1
+  React.useEffect(() => {
+    if (paged && onLastPage && hasMore && !isLoadingMore && feed.length < ACTIVITY_MAX) activity.loadMore()
+  }, [activity, feed.length, hasMore, isLoadingMore, onLastPage, paged])
+  const shownItems = paged ? pagination.pageItems : feed.slice(0, limit)
+
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
 
   // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
@@ -340,13 +353,16 @@ export function RecentActivity({
       ) : feed.length ? (
         <div
           ref={scrollRef}
-          className="max-h-80 overflow-y-auto overscroll-contain rounded-radius-md border border-border lg:max-h-[560px]"
+          className={cn(
+            "overflow-y-auto overscroll-contain rounded-radius-md border border-border",
+            !paged && "max-h-80 lg:max-h-[560px]",
+          )}
           aria-label={t("Activity")}
           role="region"
           tabIndex={0}
         >
           <div className="divide-y divide-border">
-            {feed.slice(0, limit).map((item) => {
+            {shownItems.map((item) => {
               if (item.type === "intent") {
                 const intent = item.row
                 const label = t(intent.label)
@@ -502,7 +518,15 @@ export function RecentActivity({
             })}
           </div>
           {/* Paged: 10 rows, then "Show more" (the feed used to scroll through every row). */}
-          {hasMore || feed.length > limit ? (
+          {paged ? (
+            <TablePager
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              onPageChange={pagination.setPage}
+              label={t("Activity pages")}
+              className="mb-3"
+            />
+          ) : hasMore || feed.length > limit ? (
             <div className="border-t border-border px-3.5 py-2.5 text-center" aria-live="polite">
               <button
                 type="button"

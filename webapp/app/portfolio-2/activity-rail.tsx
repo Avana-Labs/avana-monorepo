@@ -37,7 +37,7 @@ export function ActivityRail() {
         </h2>
       </div>
       <div className="p-3 [&_[role=region]]:!rounded-none [&_[role=region]]:!border-0">
-        <RecentActivity rows={rows} walletId={avana.walletId} />
+        <RecentActivity rows={rows} walletId={avana.walletId} pageSize={6} />
       </div>
     </section>
   )
