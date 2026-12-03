@@ -62,6 +62,32 @@ describe("detail hand-over from a list row", () => {
     })
   })
 
+  it("fetches the hero's icon files on the press, once", () => {
+    const sources: string[] = []
+    class RecordingImage {
+      decoding = ""
+      set src(value: string) {
+        sources.push(value)
+      }
+    }
+    const original = globalThis.Image
+    Object.defineProperty(globalThis, "Image", { configurable: true, writable: true, value: RecordingImage })
+    try {
+      navigation.pathname = "/lend"
+      render(
+        <Row
+          target={{ ...GHO, href: "/lend/markets/handoff-icons", icons: [{ label: "WRM", url: "/icons/warm-test.png" }] }}
+          testId="row"
+        />,
+      )
+      fireEvent.pointerDown(screen.getByTestId("row"))
+      fireEvent.click(screen.getByTestId("row"))
+      expect(sources).toHaveLength(1)
+    } finally {
+      Object.defineProperty(globalThis, "Image", { configurable: true, writable: true, value: original })
+    }
+  })
+
   it("fills the shell of a page whose row was pressed before another one", () => {
     navigation.pathname = "/lend"
     const rows = render(

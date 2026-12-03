@@ -4,6 +4,7 @@ import * as React from "react"
 import type { ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
+import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { readDetailHandoff, writeDetailHandoff } from "@/app/lib/detail-page/detail-handoff"
 
 /**
@@ -91,10 +92,34 @@ export function morphKey(href: string): string {
   return path.replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "")
 }
 
+/** The source size the detail hero draws its 48px token icons from (HeroTokenAvatar, DetailHeroLayout.tsx). */
+const HERO_ICON_SOURCE_PX = 64
+
+/** Hero icon files already asked for in this tab. */
+const warmedIcons = new Set<string>()
+
+/**
+ * Fetches the hero's icon files on the press, before the navigation, so the hero-first loading state draws them at
+ * once: on a first visit the arrival waited on them (React holds a view transition for images still loading).
+ */
+function warmHeroIcons(icons: readonly MorphIcon[]) {
+  if (typeof window === "undefined" || typeof Image === "undefined") return
+  for (const icon of icons) {
+    if (!icon.url) continue
+    const src = sizedLocalIconSrc(icon.url, HERO_ICON_SOURCE_PX)
+    if (warmedIcons.has(src)) continue
+    warmedIcons.add(src)
+    const image = new Image()
+    image.decoding = "async"
+    image.src = src
+  }
+}
+
 function arm(target: MorphTarget, instance: string) {
   const key = morphKey(target.href)
   // Every press and click refreshes the destination's hand-over with what the row shows now.
   writeDetailHandoff(key, target)
+  warmHeroIcons(target.icons)
   if (armed && armed.key === key && armed.instance === instance) return
   armed = { ...target, key, instance }
   notify()
