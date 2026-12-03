@@ -44,6 +44,10 @@ function applyThemeClass(resolvedTheme: "light" | "dark") {
 function applyThemeWithoutTransitions(resolvedTheme: "light" | "dark") {
   document.head.querySelectorAll('[data-avana-theme-transition="true"]').forEach((node) => node.remove())
 
+  // Transitions only, as next-themes' disableTransitionOnChange. Animations are left alone: `animation: none` here
+  // cancelled every CSS animation on the page and lifting it started each one again from its first frame, so the fade
+  // of a page tree a network switch mounted (`.network-mode-enter`, from opacity 0) replayed on every theme switch and
+  // the whole page under the header flickered (M32).
   const style = document.createElement("style")
   style.setAttribute("data-avana-theme-transition", "true")
   style.textContent = `
@@ -53,17 +57,16 @@ function applyThemeWithoutTransitions(resolvedTheme: "light" | "dark") {
       transition-property: none !important;
       transition-duration: 0s !important;
       transition-delay: 0s !important;
-      animation: none !important;
     }
   `
   document.head.appendChild(style)
 
   applyThemeClass(resolvedTheme)
 
-  // As next-themes' disableTransitionOnChange: compute the new theme with transitions off, and keep them off until a
-  // frame showing it has painted. Removed in the same task, the guard can lift before the browser's next style pass,
-  // and color transitions (the header's links and buttons) then run on the switch. It stays two frames only: left
-  // mounted it would stop every animation in the app, including the skeleton shimmer.
+  // As next-themes: compute the new theme with transitions off, and keep them off until a frame showing it has
+  // painted. Removed in the same task, the guard can lift before the browser's next style pass, and color transitions
+  // (the header's links and buttons) then run on the switch. It stays two frames only: left mounted it would stop every
+  // transition in the app (hover and open states).
   void window.getComputedStyle(document.body).backgroundColor
   const remove = () => style.remove()
   if (typeof window.requestAnimationFrame === "function") {
