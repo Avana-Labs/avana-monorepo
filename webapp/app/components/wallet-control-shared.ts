@@ -36,6 +36,9 @@ export function truncateAddress(address: string): string {
   return address.length > 10 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
 }
 
+/** The pre-connect CTA's shared Button: the secondary (outline) variant at sm, which the button tokens style (B1). */
+export const WALLET_CTA_BUTTON = { variant: "outline", size: "sm" } as const
+
 /** Shared button footprints so every wallet state (and translated label) keeps the same size: WALLET_TRIGGER_WIDTH. */
 export function walletButtonClasses(size: WalletControlSize) {
   const width = WALLET_TRIGGER_WIDTH[size]
@@ -45,14 +48,9 @@ export function walletButtonClasses(size: WalletControlSize) {
       : "inline-flex h-8 shrink-0 items-center justify-center truncate rounded-md px-3 font-sans text-[14px] font-normal transition-colors",
     width,
   )
-  // The pre-connect CTA ("Get Started" / "Connect" / "Sign in") uses a contrasting foreground on the brand
-  // treatment, as tall as the header's icon buttons and as wide as the connected wallet that replaces it.
-  const brandBase = cn(
-    size === "mobile"
-      ? "inline-flex h-9 shrink-0 items-center justify-center truncate whitespace-nowrap rounded-full px-3 text-[14px] font-normal transition-colors"
-      : "inline-flex h-8 shrink-0 items-center justify-center truncate whitespace-nowrap rounded-md px-3 font-sans text-[13px] font-medium transition-colors",
-    width,
-  )
+  // The pre-connect CTA ("Get Started" / "Connect" / "Sign in") is the shared Button (WALLET_CTA_BUTTON): its colour,
+  // border, height and radius come from the button tokens (B1), so only its layout and the shared width are set here.
+  const cta = cn("shrink-0 truncate", width)
   // A connected wallet (H16): its avatar, short address and a small chevron, with no box or border, turning Avana
   // cyan on hover and while its account panel is open, as the header's icon buttons do. It ends where the Connect
   // button ends, and the rare address wider than the control truncates.
@@ -64,7 +62,7 @@ export function walletButtonClasses(size: WalletControlSize) {
   )
   return {
     base,
-    brand: cn(brandBase, "bg-brand text-brand-foreground hover:bg-brand/90"),
+    cta,
     // The Sandbox's chip: its avatar, "Sandbox" and the chevron in a thin frame, at the wallet control's width.
     chip: cn(base, "group/account gap-1.5 border border-border bg-transparent text-foreground hover:bg-surface-inset"),
     pill: account,

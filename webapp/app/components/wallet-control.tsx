@@ -13,11 +13,13 @@ import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
 import {
+  WALLET_CTA_BUTTON,
   WALLET_CTA_LABEL,
   WALLET_TRIGGER_WIDTH,
   walletButtonClasses,
   type WalletControlSize,
 } from "@/app/components/wallet-control-shared"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 /**
@@ -148,11 +150,12 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
-  const { brand } = walletButtonClasses(size)
+  const { cta } = walletButtonClasses(size)
 
   if (!mounted) {
+    // The shared Button's own classes, on a span: the same box as the button that replaces it.
     return (
-      <span className={brand} aria-hidden>
+      <span className={buttonVariants({ ...WALLET_CTA_BUTTON, className: cta })} aria-hidden>
         {t(WALLET_CTA_LABEL[size])}
       </span>
     )
@@ -175,16 +178,17 @@ function IdleWalletControl({ size }: { size: WalletControlSize }) {
 
   // Hover or focus downloads the wallet SDK, so the Connect a wallet panel opens soon after the click.
   return (
-    <button
+    <Button
       type="button"
+      {...WALLET_CTA_BUTTON}
       onClick={getStarted}
       onPointerEnter={preloadWalletSdk}
       onFocus={preloadWalletSdk}
-      className={brand}
+      className={cta}
       aria-label={t(WALLET_CTA_LABEL[size])}
     >
       {t(WALLET_CTA_LABEL[size])}
-    </button>
+    </Button>
   )
 }
 
