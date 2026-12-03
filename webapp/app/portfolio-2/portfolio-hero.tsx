@@ -11,18 +11,27 @@ import { useAmountDisplayPreferences } from "@/app/components/display-preference
 import { CircleArrowOutDownRight, EnteringGeoFence, Repeat2 } from "@/app/components/icons"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
-import { formatAskAIGreeting } from "@/app/lib/ask-ai/greeting"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
-import { formatApy } from "@/app/lib/format"
+import { formatApy, formatPercent } from "@/app/lib/format"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useTransactAccess } from "@/app/lib/transact-access"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { api } from "@/convex/_generated/api"
 import { cn } from "@/lib/utils"
 import { COMBO_LINE_COLOR, PortfolioComboChart } from "./chart/portfolio-combo-chart"
-import { pointsInRange, valueAt, type ComboLineId, type ComboSeries } from "./chart/combo-chart-model"
+import {
+  rangeLine,
+  rangeStart,
+  todayNetValueChange,
+  valueAt,
+  type ComboLineId,
+  type ComboSeries,
+  type NetValueChange,
+} from "./chart/combo-chart-model"
+import { heroGreeting } from "./chart/hero-greeting"
 
 const RETURN_HREF = "/portfolio-2"
 const MASK = "••••"
@@ -74,6 +83,11 @@ function SplitAmount({ text }: { text: string }) {
   )
 }
 
+/** A readout figure in the old Portfolio's stat-card number style, stepping down as the text grows. */
+function statValueClass(value: string, className?: string) {
+  return cn("mt-2 truncate text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value), className)
+}
+
 export function PortfolioHero({
   figures,
   history,
@@ -81,7 +95,7 @@ export function PortfolioHero({
 }: {
   figures: PortfolioFigures
   history: ComboSeries
-  /** The history is still loading: the chart's space stays empty instead of saying there is none. */
+  /** The history is still loading; the chart draws today's figures meanwhile and fills in once it arrives. */
   historyPending?: boolean
 }) {
   const { t } = useTranslation()
@@ -90,10 +104,8 @@ export function PortfolioHero({
   const guest = useTransactAccess() === "guest"
   const displayName = useDisplayName()
   const [greetingNow] = useState(() => new Date())
-  const greeting = useMemo(
-    () => formatAskAIGreeting(displayName, greetingNow, { guest }),
-    [displayName, greetingNow, guest],
-  )
+  // A guest has no wallet, so the greeting never carries a name.
+  const greeting = useMemo(() => heroGreeting(guest ? null : displayName, greetingNow, t), [displayName, greetingNow, guest, t])
   const [range, setRange] = useState<ChartRangeOption>("1M")
   const [visible, setVisible] = useState<Set<ComboLineId>>(
     () => new Set<ComboLineId>(["netValue", "supplied", "borrowed", "healthFactor"]),
@@ -101,19 +113,24 @@ export function PortfolioHero({
   const [scrubTime, setScrubTime] = useState<number | null>(null)
   const [nowMs] = useState(() => Date.now())
 
-  // Every line ends on today's live figure, so a line with history meets the readout's number.
+  // Every line runs across the chosen range and ends on today's live figure; a line with nothing recorded yet is
+  // drawn flat at that figure, so the chart always draws (a new wallet on a chain has only Borrowed's daily debt).
   const series = useMemo<ComboSeries>(() => {
-    const today = (value: number | null): ChartPoint[] =>
-      value == null || !Number.isFinite(value) ? [] : [{ time: nowMs, value, label: formatChartPointLabel(new Date(nowMs).toISOString(), range) }]
-    const withToday = (points: ChartPoint[], value: number | null) =>
-      points.length > 0 ? [...pointsInRange(points, range, nowMs), ...today(value)] : []
+    const label = (time: number) => formatChartPointLabel(new Date(time).toISOString(), range)
+    const start = rangeStart(range, nowMs, [history.netValue, history.supplied, history.borrowed, history.healthFactor])
+    const line = (points: ChartPoint[], value: number | null) => rangeLine(points, value, range, start, nowMs, label)
     return {
-      netValue: withToday(history.netValue, figures.netValueUsd),
-      supplied: withToday(history.supplied, figures.suppliedUsd),
-      borrowed: withToday(history.borrowed, figures.borrowedUsd),
-      healthFactor: withToday(history.healthFactor, figures.lowestHealthFactor),
+      netValue: line(history.netValue, figures.netValueUsd),
+      supplied: line(history.supplied, figures.suppliedUsd),
+      borrowed: line(history.borrowed, figures.borrowedUsd),
+      healthFactor: line(history.healthFactor, figures.lowestHealthFactor),
     }
   }, [figures, history, nowMs, range])
+
+  const change = useMemo(
+    () => todayNetValueChange(history.netValue, figures.netValueUsd, nowMs),
+    [figures.netValueUsd, history.netValue, nowMs],
+  )
 
   const toggle = useCallback((id: ComboLineId) => {
     setVisible((current) => {
@@ -128,14 +145,7 @@ export function PortfolioHero({
     scrubTime != null && series[id].length >= 2 ? valueAt(series[id], scrubTime) : live
   const netValue = at("netValue", figures.netValueUsd) ?? 0
   const m = (value: string) => (showDollarAmounts ? value : MASK)
-  const withHistory = (["netValue", "supplied", "borrowed", "healthFactor"] as const).filter((id) => series[id].length >= 2)
-  const missing = (["netValue", "supplied", "healthFactor"] as const).filter((id) => series[id].length < 2)
-  const lineName: Record<ComboLineId, string> = {
-    netValue: t("Net value"),
-    supplied: t("Supplied"),
-    borrowed: t("Borrowed"),
-    healthFactor: t("health factor"),
-  }
+  const netValueText = m(exact(netValue))
 
   const actions = [
     { id: "deposit", label: t("Deposit"), icon: EnteringGeoFence, href: withReturn(actionPagePath("lend", "deposit")) },
@@ -150,6 +160,10 @@ export function PortfolioHero({
 
   const hfBand = healthFactorBand(at("healthFactor", figures.lowestHealthFactor))
   const hfValue = at("healthFactor", figures.lowestHealthFactor)
+  const supplied = m(exact(at("supplied", figures.suppliedUsd) ?? 0))
+  const borrowed = m(exact(at("borrowed", figures.borrowedUsd) ?? 0))
+  const healthFactor = formatHealthFactor(hfValue)
+  const available = m(exact(figures.availableToBorrowUsd))
 
   return (
     <section>
@@ -158,18 +172,29 @@ export function PortfolioHero({
           <h1 className="truncate text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
             {greeting}
           </h1>
-          <div className="mt-4 font-data text-[34px] leading-none tracking-[-0.02em] text-foreground md:text-[40px]">
-            {showDollarAmounts ? <SplitAmount text={exact(netValue)} /> : MASK}
+          <div
+            className={cn("mt-3.5 truncate text-foreground", STAT_VALUE_CLASS, statValueSizeClass(netValueText))}
+            data-testid="portfolio2-net-value"
+          >
+            {showDollarAmounts ? <SplitAmount text={netValueText} /> : MASK}
           </div>
-          <div className="mt-2 text-[13px] text-muted-foreground">
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted-foreground" data-testid="portfolio2-hero-change">
             {scrubTime != null ? (
               <span>{new Date(scrubTime).toLocaleDateString()}</span>
-            ) : figures.netApyPct != null ? (
-              <span>
-                {t("Net APY")} <span className="text-foreground">{formatApy(figures.netApyPct)}</span>
-              </span>
             ) : (
-              <span>{t("Net value")}</span>
+              <>
+                {change ? <TodayChange change={change} amount={m(exact(Math.abs(change.amountUsd)))} label={t("Today")} /> : null}
+                {change && figures.netApyPct != null ? (
+                  <span aria-hidden className="size-[3px] shrink-0 rounded-full bg-muted-foreground/60" />
+                ) : null}
+                {figures.netApyPct != null ? (
+                  <span>
+                    {t("Net APY")} <span className="text-foreground">{formatApy(figures.netApyPct)}</span>
+                  </span>
+                ) : change ? null : (
+                  <span>{t("Net value")}</span>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -187,36 +212,20 @@ export function PortfolioHero({
         </div>
       </div>
 
-      <div className="mt-8">
-        {withHistory.length > 0 ? (
-          <PortfolioComboChart series={series} visible={visible} onScrubTime={setScrubTime} />
-        ) : historyPending ? (
-          <div aria-busy="true" className="h-[120px] rounded-radius-md border border-dashed border-border" data-testid="portfolio2-history-pending" />
-        ) : (
-          <div className="grid h-[120px] place-items-center rounded-radius-md border border-dashed border-border text-[13px] text-muted-foreground">
-            {t("History appears here once your positions have a few days of activity.")}
-          </div>
-        )}
+      <div className="mt-7" aria-busy={historyPending || undefined}>
+        <PortfolioComboChart series={series} visible={visible} onScrubTime={setScrubTime} />
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <ChartRangeSelector activeRange={range} onRangeChange={setRange} />
         <span className="text-[12px] text-muted-foreground">{t("Tap a figure below to show or hide its line")}</span>
       </div>
-      {missing.length > 0 && withHistory.length > 0 ? (
-        <p className="mt-2 text-[12px] text-muted-foreground" data-testid="portfolio2-history-note">
-          {t("No history recorded yet for: {lines}. Those lines appear once it is.").replace(
-            "{lines}",
-            missing.map((id) => lineName[id]).join(", "),
-          )}
-        </p>
-      ) : null}
 
-      <div className="mt-6 grid grid-cols-2 border-y border-border md:grid-cols-4">
+      <div className="mt-[18px] grid grid-cols-2 border-y border-border md:grid-cols-4">
         <ReadoutFigure
           id="supplied"
           label={t("Supplied")}
-          value={m(exact(at("supplied", figures.suppliedUsd) ?? 0))}
+          value={supplied}
           caption={figures.suppliedApyPct != null ? `${formatApy(figures.suppliedApyPct)} APY` : null}
           visible={visible.has("supplied")}
           onToggle={toggle}
@@ -224,7 +233,7 @@ export function PortfolioHero({
         <ReadoutFigure
           id="borrowed"
           label={t("Borrowed")}
-          value={m(exact(at("borrowed", figures.borrowedUsd) ?? 0))}
+          value={borrowed}
           caption={figures.borrowedCaption}
           visible={visible.has("borrowed")}
           onToggle={toggle}
@@ -232,7 +241,7 @@ export function PortfolioHero({
         <ReadoutFigure
           id="healthFactor"
           label={t("Lowest health factor")}
-          value={formatHealthFactor(hfValue)}
+          value={healthFactor}
           valueClassName={hfValue != null ? hfBand.textClass : undefined}
           caption={
             hfValue != null ? (
@@ -250,15 +259,45 @@ export function PortfolioHero({
         />
         <div className="border-border px-4 py-4 md:border-l">
           <div className="text-[13px] text-muted-foreground">{t("Available to borrow")}</div>
-          <div className="mt-2 font-data text-[22px] leading-none text-foreground">
-            {m(exact(figures.availableToBorrowUsd))}
-          </div>
+          <div className={statValueClass(available)}>{available}</div>
           <div className="mt-2 text-[13px] text-muted-foreground">
-            {t("Across {count} Spokes").replace("{count}", String(figures.spokeCount))}
+            {figures.spokeCount === 1
+              ? t("Across 1 Spoke")
+              : t("Across {count} Spokes").replace("{count}", String(figures.spokeCount))}
           </div>
         </div>
       </div>
     </section>
+  )
+}
+
+/** "▲ $1,284.55 (0.28%) Today": green up, red down, the amount unsigned beside its arrow. */
+function TodayChange({ change, amount, label }: { change: NetValueChange; amount: string; label: string }) {
+  const direction = change.amountUsd > 0 ? "up" : change.amountUsd < 0 ? "down" : "flat"
+  const pct = change.pct != null ? ` (${formatPercent(Math.abs(change.pct))})` : ""
+  return (
+    <>
+      <span
+        className={cn(
+          "font-data tabular-nums",
+          direction === "up" ? "text-success" : direction === "down" ? "text-danger" : "text-muted-foreground",
+        )}
+        data-direction={direction}
+      >
+        {/* The arrow carries the sign on screen; a screen reader hears the signed amount instead. */}
+        <span aria-hidden>
+          {direction === "up" ? "▲ " : direction === "down" ? "▼ " : ""}
+          {amount}
+          {pct}
+        </span>
+        <span className="sr-only">
+          {direction === "down" ? "−" : direction === "up" ? "+" : ""}
+          {amount}
+          {pct}
+        </span>
+      </span>
+      <span>{label}</span>
+    </>
   )
 }
 
@@ -299,7 +338,7 @@ function ReadoutFigure({
         )}
         {label}
       </div>
-      <div className={cn("mt-2 font-data text-[22px] leading-none text-foreground", valueClassName)}>{value}</div>
+      <div className={statValueClass(value, valueClassName)}>{value}</div>
       {caption ? <div className="mt-2 text-[13px] text-muted-foreground">{caption}</div> : null}
     </button>
   )

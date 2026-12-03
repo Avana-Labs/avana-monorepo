@@ -4,7 +4,7 @@ import Link from "next/link"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
-import { sparklinePath, type HotMarket, type HotMarketProduct } from "./hot-markets-model"
+import { HOT_MARKET_LIMIT, sparklinePath, type HotMarket, type HotMarketProduct } from "./hot-markets-model"
 import { useHotMarkets } from "./use-hot-markets"
 
 const SPARK_WIDTH = 64
@@ -13,20 +13,33 @@ const TONE_UP = "#58d89a"
 const TONE_DOWN = "#f0444c"
 
 /**
- * Hot markets: the top active markets by APY, each with its trend. The Portfolio lists every product; the Lend,
- * Borrow and Loop pages pass their own `product` to list only theirs. Square corners, no shadow.
+ * Hot markets: the top active markets by APY, each with its trend. By default it ranks every product (Loop, Borrow
+ * pools, Umbrella and Lend; each product's best first) and lists the top six, as on Portfolio 2: `<HotMarketsCard />`.
+ * `products` narrows the ranking (`products={["lend"]}`), `limit` changes the count. Square corners, no shadow.
  */
-export function HotMarketsCard({ product, className }: { product?: HotMarketProduct; className?: string }) {
+export function HotMarketsCard({
+  products,
+  limit,
+  className,
+}: {
+  products?: readonly HotMarketProduct[]
+  limit?: number
+  className?: string
+}) {
   const { t } = useTranslation()
-  const markets = useHotMarkets(product)
+  const markets = useHotMarkets(products, limit)
   return (
     <section className={cn("border border-border bg-background", className)} aria-labelledby="hot-markets-title">
       <div className="flex items-baseline gap-2 border-b border-border px-5 py-4">
-        <h2 id="hot-markets-title" className="text-[16px] font-medium text-foreground">
+        {/* The current Portfolio's section heading size, as the Activity card beside it. */}
+        <h2
+          id="hot-markets-title"
+          className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
+        >
           {t("Hot markets")}
         </h2>
         <span className="text-[12px] text-muted-foreground">
-          {t("Top {count} by APY").replace("{count}", String(markets.length || 6))}
+          {t("Top {count} by APY").replace("{count}", String(markets.length || (limit ?? HOT_MARKET_LIMIT)))}
         </span>
       </div>
       {markets.length === 0 ? (

@@ -1,18 +1,21 @@
 /**
- * Hot markets: the top active markets by APY across Lend, Borrow pools and Loop, computed in the webapp (no
- * curation). One ranking serves every surface; a product page passes its own product to list only its markets.
+ * Hot markets: the top active markets by APY across Loop, Borrow pools, Umbrella and Lend, computed in the webapp (no
+ * curation). One ranking serves every surface; a caller can narrow it to some products or change the count.
  */
 
-export type HotMarketProduct = "lend" | "borrow" | "loop"
+export type HotMarketProduct = "lend" | "borrow" | "loop" | "umbrella"
+
+/** Every product the card ranks by default, in the approved mockup's (v4) order of kinds. */
+export const HOT_MARKET_PRODUCTS: readonly HotMarketProduct[] = ["loop", "borrow", "umbrella", "lend"]
 
 export type HotMarketCandidate = {
   id: string
   product: HotMarketProduct
-  /** "Blue-chip Loop", "WETH/USDC pool", "USDC Lend". */
+  /** "Blue-chip Loop", "WETH/USDC pool", "Umbrella", "USDC Lend". */
   name: string
-  /** Venue, pair or chain under the name. */
+  /** Venue, pair, stake or chain under the name. */
   subtitle: string
-  /** Current APY (or fee APR for a Borrow pool), percent. */
+  /** Current APY (fee APR for a Borrow pool, reward APR for Umbrella), percent. */
   apyPct: number
   tvlUsd: number
   /** False for a market that is paused, frozen or not yet live. */
@@ -33,26 +36,48 @@ export type HotMarket = HotMarketCandidate & {
 export const HOT_MARKET_MIN_TVL_USD = 50_000
 export const HOT_MARKET_LIMIT = 6
 
+const byApy = (left: HotMarketCandidate, right: HotMarketCandidate) =>
+  right.apyPct - left.apyPct || right.tvlUsd - left.tvlUsd
+
+/**
+ * The top `limit` markets of `products` by APY. A market qualifies when it is active, its tokens hold their peg, its
+ * TVL reaches the floor and its APY is known and not negative; a market earning nothing yet (a new testnet pool with no
+ * fees) ranks after every one that earns. When more than one product is ranked, each product's best market takes a
+ * place first, so every kind shows (v4: Loops, pools, Umbrella and Lend side by side); the rest go by APY. Listed by
+ * APY, highest first.
+ */
 export function rankHotMarkets(
   candidates: readonly HotMarketCandidate[],
-  options: { product?: HotMarketProduct; limit?: number; minTvlUsd?: number } = {},
+  options: { products?: readonly HotMarketProduct[]; limit?: number; minTvlUsd?: number } = {},
 ): HotMarket[] {
-  const { product, limit = HOT_MARKET_LIMIT, minTvlUsd = HOT_MARKET_MIN_TVL_USD } = options
+  const { products = HOT_MARKET_PRODUCTS, limit = HOT_MARKET_LIMIT, minTvlUsd = HOT_MARKET_MIN_TVL_USD } = options
+  const wanted = new Set(products)
   const seen = new Set<string>()
-  return candidates
+  const eligible = candidates
     .filter((market) => {
-      if (product && market.product !== product) return false
+      if (!wanted.has(market.product)) return false
       if (!market.active || market.depegged) return false
-      if (!Number.isFinite(market.apyPct) || market.apyPct <= 0) return false
+      if (!Number.isFinite(market.apyPct) || market.apyPct < 0) return false
       if (!(market.tvlUsd >= minTvlUsd)) return false
       const key = `${market.product}:${market.id}`
       if (seen.has(key)) return false
       seen.add(key)
       return true
     })
-    .sort((left, right) => right.apyPct - left.apyPct || right.tvlUsd - left.tvlUsd)
-    .slice(0, limit)
-    .map((market) => ({ ...market, changePct: seriesChange(market.series) }))
+    .sort(byApy)
+
+  const picked = new Set<HotMarketCandidate>()
+  if (wanted.size > 1) {
+    for (const product of wanted) {
+      const best = eligible.find((market) => market.product === product)
+      if (best && picked.size < limit) picked.add(best)
+    }
+  }
+  for (const market of eligible) {
+    if (picked.size >= limit) break
+    picked.add(market)
+  }
+  return [...picked].sort(byApy).map((market) => ({ ...market, changePct: seriesChange(market.series) }))
 }
 
 function seriesChange(series: readonly number[] | undefined): number | null {
@@ -94,4 +119,10 @@ export function hasDepeggedToken(
     const price = priceFor(symbol)
     return price !== undefined && Number.isFinite(price) && price > 0 && Math.abs(price - 1) > tolerance
   })
+}
+
+/** Umbrella stake TVL in USD from the chain's units: staked asset units at an 8-decimal USD price. */
+export function umbrellaStakeUsd(staked: bigint, decimals: number, priceUsd8: bigint): number {
+  if (staked <= 0n || priceUsd8 <= 0n) return 0
+  return (Number(staked) / 10 ** decimals) * (Number(priceUsd8) / 1e8)
 }

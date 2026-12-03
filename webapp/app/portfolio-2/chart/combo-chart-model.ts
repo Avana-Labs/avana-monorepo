@@ -16,15 +16,70 @@ const RANGE_SPAN_MS: Record<ChartRangeOption, number | null> = {
   All: null,
 }
 
-/** The points inside the range ending at `nowMs`, keeping the last point before it so the line starts at the edge. */
+/**
+ * The points inside the range ending at `nowMs`. The last point before the range is kept and moved to the range's
+ * start, so the line starts at the left edge with the value it held then, and the x axis stays the range's own.
+ */
 export function pointsInRange(points: readonly ChartPoint[], range: ChartRangeOption, nowMs: number): ChartPoint[] {
   const span = RANGE_SPAN_MS[range]
   const sorted = [...points].filter((point) => Number.isFinite(point.value)).sort((a, b) => a.time - b.time)
   if (span == null) return sorted
   const start = nowMs - span
   const firstInside = sorted.findIndex((point) => point.time >= start)
-  if (firstInside === -1) return sorted.slice(-1)
-  return sorted.slice(Math.max(0, firstInside - 1))
+  const kept = firstInside === -1 ? sorted.slice(-1) : sorted.slice(Math.max(0, firstInside - 1))
+  return kept.map((point, index) => (index === 0 && point.time < start ? { ...point, time: start } : point))
+}
+
+/**
+ * Where the shown range starts: its span back from `nowMs`; for All, the earliest recorded point of any line (a month
+ * back when no line has one yet), so every line shares one x axis.
+ */
+export function rangeStart(range: ChartRangeOption, nowMs: number, histories: readonly (readonly ChartPoint[])[]): number {
+  const span = RANGE_SPAN_MS[range]
+  if (span != null) return nowMs - span
+  let earliest = Number.POSITIVE_INFINITY
+  for (const points of histories) {
+    for (const point of points) if (Number.isFinite(point.value) && point.time < earliest) earliest = point.time
+  }
+  return earliest < nowMs ? earliest : nowMs - RANGE_SPAN_MS["1M"]!
+}
+
+/**
+ * One line of the chart over the shown range: its recorded points in the range, ending on today's live value. A line
+ * with nothing recorded yet (a new wallet on a chain, before its first daily snapshot) is drawn flat at today's value
+ * from the range's start, so the chart always draws; without a live value either (no debt, no health factor), no line.
+ */
+export function rangeLine(
+  history: readonly ChartPoint[],
+  today: number | null,
+  range: ChartRangeOption,
+  start: number,
+  nowMs: number,
+  label: (time: number) => string,
+): ChartPoint[] {
+  const live = today != null && Number.isFinite(today) ? [{ time: nowMs, value: today, label: label(nowMs) }] : []
+  const recorded = pointsInRange(history, range, nowMs)
+  if (recorded.length > 0) return [...recorded, ...live]
+  return live.length > 0 ? [{ time: start, value: live[0]!.value, label: label(start) }, ...live] : []
+}
+
+/** Today's move of the net value, in USD and percent of the value it is measured from (null from zero or less). */
+export type NetValueChange = { amountUsd: number; pct: number | null }
+
+/**
+ * Today's change of the net value: the live value against the net value history's last point at least a day old.
+ * Null when the history has no point that old (a new wallet, or a chain whose first snapshot is today's).
+ */
+export function todayNetValueChange(history: readonly ChartPoint[], netValueUsd: number, nowMs: number): NetValueChange | null {
+  if (!Number.isFinite(netValueUsd)) return null
+  const cutoff = nowMs - DAY_MS
+  let base: ChartPoint | null = null
+  for (const point of history) {
+    if (point.time <= cutoff && Number.isFinite(point.value) && (base === null || point.time >= base.time)) base = point
+  }
+  if (base === null) return null
+  const amountUsd = netValueUsd - base.value
+  return { amountUsd, pct: base.value > 0 ? (amountUsd / base.value) * 100 : null }
 }
 
 /** The time span every shown line shares, so the band lines and the main line sit on one x axis. */

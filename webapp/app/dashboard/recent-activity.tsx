@@ -260,7 +260,7 @@ export function RecentActivity({
 }: {
   rows: PortfolioActivityRow[]
   walletId?: string | null
-  /** Pages of this many rows with the detail tables' pager, in place of "Show more". */
+  /** Pages of this many rows, with a footer of the shown range and the detail tables' pager, in place of "Show more". */
   pageSize?: number
 }) {
   const { showDollarAmounts } = useAmountDisplayPreferences()
@@ -517,15 +517,25 @@ export function RecentActivity({
               )
             })}
           </div>
-          {/* Paged: 10 rows, then "Show more" (the feed used to scroll through every row). */}
+          {/* Paged: a footer with the shown range ("1–6 of 24") and the detail tables' pager. Unpaged: 10 rows, then
+              "Show more" (the feed used to scroll through every row). */}
           {paged ? (
-            <TablePager
-              page={pagination.page}
-              pageCount={pagination.pageCount}
-              onPageChange={pagination.setPage}
-              label={t("Activity pages")}
-              className="mb-3"
-            />
+            <div className="flex items-center justify-between gap-3 border-t border-border px-3.5 py-2.5">
+              <span className="font-data text-[12px] tabular-nums text-muted-foreground" data-testid="activity-page-range">
+                {t("{from}–{to} of {total}")
+                  .replace("{from}", String(pagination.pageStart + 1))
+                  .replace("{to}", String(pagination.pageStart + shownItems.length))
+                  // The feed reads older pages as the last one is reached: "24+" while more can load.
+                  .replace("{total}", hasMore ? `${feed.length}+` : String(feed.length))}
+              </span>
+              <TablePager
+                page={pagination.page}
+                pageCount={pagination.pageCount}
+                onPageChange={pagination.setPage}
+                label={t("Activity pages")}
+                className="mt-0 justify-end"
+              />
+            </div>
           ) : hasMore || feed.length > limit ? (
             <div className="border-t border-border px-3.5 py-2.5 text-center" aria-live="polite">
               <button

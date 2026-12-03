@@ -1,14 +1,28 @@
 "use client"
 
 import { useMemo } from "react"
+import { ArrowUpRight, Eye, EyeOff, MoreHorizontal } from "@/app/components/icons"
+import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
+import { HEADER_ICON_BUTTON_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import { mapSwapTransactionHistoryToActivityRows } from "@/app/dashboard/swap-activity"
+import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
 import { mapTransactionHistoryToActivityRows } from "@/app/lib/borrow-system/read-model"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { buildLendActivityHistory } from "@/app/lib/lend-system/read-model"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
-/** The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card. */
+/** Rows per page of the rail, as on the approved mockup (v4): "1–6 of 24". */
+const RAIL_PAGE_SIZE = 6
+
+const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
+
+/**
+ * The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card, paged six rows at a
+ * time with the shown range ("1–6 of 24") and the detail tables' pager under the rows.
+ */
 export function ActivityRail() {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
@@ -31,14 +45,59 @@ export function ActivityRail() {
 
   return (
     <section className="border border-border bg-background" aria-labelledby="portfolio2-activity-title">
-      <div className="border-b border-border px-5 py-4">
-        <h2 id="portfolio2-activity-title" className="text-[16px] font-medium text-foreground">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+        {/* The current Portfolio's Activity heading size. */}
+        <h2
+          id="portfolio2-activity-title"
+          className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
+        >
           {t("Activity")}
         </h2>
+        <ActivityMenu walletId={avana.walletId} />
       </div>
       <div className="p-3 [&_[role=region]]:!rounded-none [&_[role=region]]:!border-0">
-        <RecentActivity rows={rows} walletId={avana.walletId} pageSize={6} />
+        <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} />
       </div>
     </section>
+  )
+}
+
+/**
+ * The card's "⋯" menu: hide or show amounts (the same setting as the settings panel), and the wallet's page on the
+ * network's block explorer, which lists every transfer, including the ones the feed does not index (tokens received,
+ * LP minted). No explorer link in Sandbox or on a network without a public explorer.
+ */
+function ActivityMenu({ walletId }: { walletId: string }) {
+  const { t } = useTranslation()
+  const { showDollarAmounts, toggleShowDollarAmounts } = useAmountDisplayPreferences()
+  const sandbox = useIsSandbox()
+  const explorerBase = useActiveChainExplorerBase()
+  const explorerHref =
+    !sandbox && explorerBase && WALLET_ADDRESS.test(walletId)
+      ? `${explorerBase.replace(/\/+$/, "")}/address/${walletId}`
+      : null
+
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" aria-label={t("Activity options")} className={HEADER_ICON_BUTTON_CLASS}>
+          <MoreHorizontal aria-hidden className="size-[18px]" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onSelect={toggleShowDollarAmounts}>
+          {showDollarAmounts ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          {showDollarAmounts ? t("Hide balances") : t("Show balances")}
+        </DropdownMenuItem>
+        {explorerHref ? (
+          <DropdownMenuItem asChild>
+            <a href={explorerHref} target="_blank" rel="noopener noreferrer">
+              <span className="flex-1">{t("View on explorer")}</span>
+              <ArrowUpRight aria-hidden className="text-muted-foreground" />
+            </a>
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

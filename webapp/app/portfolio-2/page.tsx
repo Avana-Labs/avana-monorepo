@@ -27,8 +27,9 @@ export default async function Portfolio2Page() {
   return (
     <PageTransition>
       <div className="bg-background">
+        {/* The current Portfolio's (/dashboard) container, so both pages share one width and padding. */}
         <main className="container mx-auto px-3 py-6 sm:px-4 md:py-10">
-          <div className="mx-auto max-w-[1200px]">
+          <div className="mx-auto max-w-[1120px]">
             <Portfolio2Content />
           </div>
         </main>

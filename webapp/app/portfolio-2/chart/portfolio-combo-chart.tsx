@@ -27,7 +27,8 @@ const GEOMETRY_TOP = 58
 const GEOMETRY_BOTTOM = 34
 const geometryRight = (width: number) => (width + 58 < 640 ? 40 : 58)
 
-const HEIGHT = 260
+// The approved mockup's (v4) chart height.
+const HEIGHT = 240
 const BAND_GAP = 18
 const BAND_HEIGHT = 74
 

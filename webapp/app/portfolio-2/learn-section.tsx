@@ -55,7 +55,8 @@ export function LearnSection() {
 
   return (
     <section className="min-w-0">
-      <div className="mb-6 flex items-center justify-between">
+      {/* The current Portfolio's heading gap (its Activity heading), as For you above uses. */}
+      <div className="mb-5 flex items-center justify-between">
         <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
           {t("Learn Avana")}
         </h2>

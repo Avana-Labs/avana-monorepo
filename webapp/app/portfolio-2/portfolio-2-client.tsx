@@ -5,16 +5,21 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
 import { HotMarketsCard } from "@/app/components/hot-markets/hot-markets-card"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
+import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
 import { DashboardAccessNotice } from "@/app/dashboard/dashboard-access-notice"
 import { buildLendBalanceMetrics } from "@/app/dashboard/dashboard-tab-metrics"
-import { DashboardWalletTab } from "@/app/dashboard/dashboard-wallet-tab"
 import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-portfolio-summary"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
+import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
+import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
+import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system/wallet-balances"
+import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { ActivityRail } from "./activity-rail"
 import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
@@ -26,6 +31,8 @@ import { PortfolioSwitchLink } from "./portfolio-switch-link"
 import { BorrowTab } from "./tabs/borrow-tab"
 import { EarnTab, usePortfolioLendData } from "./tabs/earn-tab"
 import { LoopTab, usePortfolioLoops } from "./tabs/loop-tab"
+import { WalletTab } from "./tabs/wallet-tab"
+import { walletTabFigures } from "./tabs/wallet-tab-model"
 import { useDepositableTokens } from "./use-depositable-tokens"
 import { usePortfolioBorrow } from "./use-portfolio-borrow"
 
@@ -40,6 +47,26 @@ function resolveTab(tab: string | null): TabId {
 
 const MASK = "••••"
 const historyLabel = (time: number) => formatChartPointLabel(new Date(time).toISOString(), "1M")
+
+/**
+ * The Wallet tab's own total and row count (tabs/wallet-tab.tsx): the same balance rows plus the Sandbox wallet's
+ * Umbrella stake tokens, so the tab strip's "Wallet" figure and count match the tab's "Wallet balance" and its rows.
+ */
+function useWalletTabBalance(walletId: string): { balanceUsd: number; rowCount: number } {
+  const balances = useConvexProductWalletBalances(walletId)
+  const priceFor = useCanonicalPriceFor()
+  const sandboxUmbrella = (
+    useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined
+  )?.umbrella
+  return useMemo(() => {
+    const rows = selectDashboardWalletValueRows(
+      buildDashboardWalletBalanceRows({ walletId, balances: balances ?? undefined, priceFor }),
+    )
+    const tokens = [...rows.filter((row) => !row.isLpToken), ...sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor)]
+    const pools = rows.filter((row) => row.isLpToken)
+    return { balanceUsd: walletTabFigures(tokens, pools).balanceUsd, rowCount: tokens.length + pools.length }
+  }, [balances, priceFor, sandboxUmbrella, walletId])
+}
 
 export function Portfolio2Client() {
   const { t } = useTranslation()
@@ -58,13 +85,14 @@ export function Portfolio2Client() {
 
   const { walletId } = useAvanaIdentity()
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact } = useCurrency()
+  const { exact, summary: summaryAmount } = useCurrency()
   const summary = useDashboardPortfolioSummary(walletId)
   const lend = usePortfolioLendData()
   const lendMetrics = buildLendBalanceMetrics(lend.data)
   const borrow = usePortfolioBorrow()
   const loops = usePortfolioLoops()
   const wallet = useDepositableTokens(walletId)
+  const walletBalance = useWalletTabBalance(walletId)
   const rewards = useWalletRewards(walletId)
 
   const figures = useMemo<PortfolioFigures>(() => {
@@ -117,13 +145,14 @@ export function Portfolio2Client() {
   const loopApy = loopsNetApyPct(loops.rows)
 
   const tabSummary: Record<TabId, string> = {
-    wallet: `${t("Wallet")} ${m(exact(wallet.walletValueUsd))}`,
+    // The Wallet tab's "Wallet balance", in the same format, so the two read the same number.
+    wallet: `${t("Wallet")} ${m(summaryAmount(walletBalance.balanceUsd))}`,
     lend: `${t("Supplied")} ${m(exact(lendMetrics.totalSuppliedUsd))} · ${t("Net APY")} ${formatApy(lendMetrics.netApyPct)}`,
     borrow: `${t("Collateral")} ${m(exact(collateralUsd))} · ${t("Debt")} ${m(exact(figures.borrowedUsd))}`,
     loop: `${t("Equity")} ${m(exact(loopEquity))}${loopApy != null ? ` · ${t("Net APR")} ${formatApy(loopApy)}` : ""}`,
   }
   const tabs: { id: TabId; label: string; count: number }[] = [
-    { id: "wallet", label: t("Wallet"), count: wallet.walletRowCount },
+    { id: "wallet", label: t("Wallet"), count: walletBalance.rowCount },
     { id: "lend", label: t("Earn"), count: depositCount },
     { id: "borrow", label: t("Borrow"), count: accountCount },
     { id: "loop", label: t("Loop"), count: loops.rows.length },
@@ -132,11 +161,11 @@ export function Portfolio2Client() {
   return (
     <>
       <DashboardAccessNotice />
-      <div className="mb-4 flex justify-end">
-        <PortfolioSwitchLink to="current" />
-      </div>
+      {/* The test-funds status in the page's flow: the floating toast covered the right rail. */}
+      <TestnetFundingNotice className="mb-8" />
+      {/* v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. */}
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
-        <div className="min-w-0 space-y-12">
+        <div className="min-w-0 space-y-10">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
 
           <section>
@@ -164,7 +193,7 @@ export function Portfolio2Client() {
             </div>
             <div className="mt-6 min-w-0">
               {tab === "wallet" ? (
-                <DashboardWalletTab walletId={walletId} />
+                <WalletTab walletId={walletId} />
               ) : tab === "lend" ? (
                 <EarnTab lend={lend} depositable={wallet.tokens} />
               ) : tab === "borrow" ? (
@@ -186,9 +215,13 @@ export function Portfolio2Client() {
           <LearnSection />
         </div>
 
-        <aside className="min-w-0 space-y-6 lg:self-start">
+        <aside className="min-w-0 space-y-5 lg:self-start">
           <HotMarketsCard />
           <ActivityRail />
+          {/* Under the rail, where it overlaps nothing (at the top it ran into Hot markets' header). */}
+          <div className="flex justify-end">
+            <PortfolioSwitchLink to="current" />
+          </div>
         </aside>
       </div>
     </>
