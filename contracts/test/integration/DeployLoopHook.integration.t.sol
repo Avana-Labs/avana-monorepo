@@ -82,6 +82,12 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
         vm.writeFile(string.concat(root, "/config.json"), _config());
         create3Factory = new AvanaCreate3Factory();
         vm.writeFile(string.concat(root, "/avana.json"), _avana(address(create3Factory)));
+        _pinEnv();
+    }
+
+    /// @dev Env vars are process-wide and DeployScripts.integration sets the same ones in parallel, so each step run
+    /// sets them again right before it reads them.
+    function _pinEnv() private {
         vm.setEnv("AVANA_NETWORK", NETWORK);
         vm.setEnv("AVANA_CONFIG", string.concat(DIR, "/config.json"));
         vm.setEnv("AVANA_DEPLOYER", vm.toString(deployer));
@@ -176,6 +182,7 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
         flashPool = new MockFlashPool();
         vm.writeFile(string.concat(vm.projectRoot(), "/", DIR, "/config.json"), _config());
         address at = makeAddr("04_DeployLoopHook.s.sol:DeployLoopHook");
+        _pinEnv();
         vm.expectRevert(bytes("LoopExecutor: kept with another loopHook.flashPool"));
         ILoopHookDeployStep(at).run();
     }
@@ -187,6 +194,7 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
         address at = makeAddr("04_DeployLoopHook.s.sol:DeployLoopHook");
         vm.etch(at, vm.getDeployedCode("04_DeployLoopHook.s.sol:DeployLoopHook"));
         vm.allowCheatcodes(at);
+        _pinEnv();
         vm.expectRevert(bytes("USDC-USDT-v4-loop: initialized at another price than its tokens' prices"));
         ILoopHookDeployStep(at).run();
     }
@@ -207,6 +215,7 @@ contract DeployLoopHookIntegrationTest is UniswapV4WorldFixture {
         address at = makeAddr(artifact);
         vm.etch(at, vm.getDeployedCode(artifact));
         vm.allowCheatcodes(at);
+        _pinEnv();
         ILoopHookDeployStep(at).run();
     }
 
