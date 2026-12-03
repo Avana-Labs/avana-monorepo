@@ -178,7 +178,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
     flashLiquidators.push({ ...(await imm(address, "liquidator:FlashLiquidator.sol:FlashLiquidator")), integrationId, operator: getAddress(await read<Address>(address, FLASH, "OPERATOR")) });
   }
 
-  const heartbeat = Number(at(config, "listing.feed.heartbeat") ?? 0);
+  const heartbeat = feedHeartbeats(config, outputs);
   const markets = has("markets") ? await listedMarkets(outputs("markets"), integrations, heartbeat, imm, read) : [];
   const debtReserves = has("markets") ? await listedDebtReserves(config, outputs, heartbeat, read) : [];
 
@@ -289,6 +289,22 @@ export function worldPools(config: Json, world: Json, loopHook: Json | null): Po
   return out;
 }
 
+/**
+ * Each feed's heartbeat for the manifest, seconds: `listing.feed.heartbeats` names a feed's own (by address or deployment
+ * reference, as a test network on real Chainlink feeds beside its own mirrored ones does), else `listing.feed.heartbeat`.
+ */
+export function feedHeartbeats(config: Json, outputs: (file: string) => Json): (feed: Address) => number {
+  const fallback = Number(at(config, "listing.feed.heartbeat") ?? 0);
+  const own = new Map<string, number>();
+  for (const [ref, seconds] of Object.entries((at(config, "listing.feed.heartbeats") as Record<string, number> | undefined) ?? {})) {
+    if (!(Number.isInteger(seconds) && seconds > 0)) throw new Error(`listing.feed.heartbeats ${ref}: ${String(seconds)} is not a whole number of seconds`);
+    own.set(resolveAddress(ref, outputs).toLowerCase(), seconds);
+  }
+  return (feed) => own.get(feed.toLowerCase()) ?? fallback;
+}
+
+const heartbeatOf = (h: number | ((feed: Address) => number), feed: Address) => (typeof h === "number" ? h : h(feed));
+
 type Read = <T>(address: Address, abi: readonly unknown[], functionName: string, args?: readonly unknown[]) => Promise<T>;
 
 /**
@@ -298,7 +314,7 @@ type Read = <T>(address: Address, abi: readonly unknown[], functionName: string,
 export async function listedMarkets(
   out: Json,
   integrations: readonly Integration[],
-  heartbeatSeconds: number,
+  heartbeatSeconds: number | ((feed: Address) => number),
   imm: (a: unknown, artifact: string | null) => Promise<Immutable>,
   read: Read,
 ): Promise<Market[]> {
@@ -351,7 +367,7 @@ export async function listedMarkets(
       bandUpper: Number(uppers[i]),
       ltvBps: Number(ltvBps[i]),
       unitDecimals: Number(unitDecimals[i]),
-      feeds: [...new Set(feeds.map((f) => getAddress(f)))].map((feed) => ({ feed, heartbeatSeconds })),
+      feeds: [...new Set(feeds.map((f) => getAddress(f)))].map((feed) => ({ feed, heartbeatSeconds: heartbeatOf(heartbeatSeconds, feed) })),
     });
   }
   return markets;
@@ -363,7 +379,7 @@ const VIEWS = parseAbi([
 ]);
 
 /** The debt reserves of the config's `listing.debtReserves`, with their IDs read from the chain. */
-async function listedDebtReserves(config: Json, outputs: (file: string) => Json, heartbeatSeconds: number, read: Read): Promise<DebtReserve[]> {
+async function listedDebtReserves(config: Json, outputs: (file: string) => Json, heartbeatSeconds: number | ((feed: Address) => number), read: Read): Promise<DebtReserve[]> {
   const listing = (at(config, "listing") as Json | undefined) ?? {};
   const debtAssets = (listing.debtAssets as Json[]) ?? [];
   const out: DebtReserve[] = [];
@@ -385,7 +401,10 @@ async function listedDebtReserves(config: Json, outputs: (file: string) => Json,
       asset,
       decimals: Number(await read<number>(asset, ERC20, "decimals")),
       isGho: symbol === "GHO",
-      feeds: Object.values((entry.feeds as Record<string, string>) ?? {}).map((f) => ({ feed: resolveAddress(f, outputs), heartbeatSeconds })),
+      feeds: Object.values((entry.feeds as Record<string, string>) ?? {}).map((f) => {
+        const feed = resolveAddress(f, outputs);
+        return { feed, heartbeatSeconds: heartbeatOf(heartbeatSeconds, feed) };
+      }),
     });
   }
   return out;
