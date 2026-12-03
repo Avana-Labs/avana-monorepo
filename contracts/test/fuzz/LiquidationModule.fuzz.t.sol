@@ -89,7 +89,9 @@ contract LiquidationModuleFuzzTest is LiquidationModuleTestBase {
     ) internal view {
         // Health improves (or the account is closed out into a deficit).
         if (spoke.deficit(DEBT_RESERVE) == 0) {
-            assertGe(a.hf, b.hf, "health improves");
+            // The mock Spoke floors its borrowing power to the wei, so a dust repayment can read up to one wei of
+            // power, 1e18 / debt of health, lower.
+            assertGe(a.debt == 0 ? a.hf : a.hf + 1e18 / a.debt + 1, b.hf, "health improves");
             assertEq(b.debt - a.debt, r.debtRepaid, "debt falls by the repayment");
         }
         // Seized units are burned and leave the account's supply.
