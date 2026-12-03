@@ -100,8 +100,13 @@ contract DeployRouters is AccessOperations, CoreRecord, RouterDeployment {
             (t[j], k[j++]) = (lendSpokes[i], IAvanaRouter.TargetKind.LendSpoke);
         }
         if (umbrella) {
-            (t[j], k[j++]) =
-            (vm.parseJsonAddress(vm.readFile(umbrellaPath), ".umbrella"), IAvanaRouter.TargetKind.Umbrella);
+            // umbrella.json is 12_DeployUmbrella's one record or, after a test network's coverage (umbrella-coverage),
+            // one record per covered debt reserve, all naming the same Umbrella.
+            string memory u = vm.readFile(umbrellaPath);
+            address umbrellaAddress = vm.keyExistsJson(u, ".umbrella")
+                ? vm.parseJsonAddress(u, ".umbrella")
+                : vm.parseJsonAddress(u, "[0].umbrella");
+            (t[j], k[j++]) = (umbrellaAddress, IAvanaRouter.TargetKind.Umbrella);
         }
     }
 
