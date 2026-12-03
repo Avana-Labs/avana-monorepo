@@ -176,7 +176,7 @@ test("lists every placeholder and missing value, and writes nothing", () => {
   }
 });
 
-test("refuses deploy output that differs from the manifest, and a governance delay outside 4 to 5 days", () => {
+test("refuses deploy output that differs from the manifest, and a governance delay over 5 days", () => {
   const w = workspace();
   try {
     w.edit("markets.json", (j) => {
@@ -186,7 +186,7 @@ test("refuses deploy output that differs from the manifest, and a governance del
       j.riskModules[1] = "0xf1000000000000000000000000000000000000fe";
     });
     w.edit("operation-listing-activate.json", (j) => {
-      j.delay = 60;
+      j.delay = 6 * 86_400; // over 5 days: refused on every chain (Sepolia takes a shorter one as it is)
     });
     let message = "";
     try {
@@ -196,7 +196,7 @@ test("refuses deploy output that differs from the manifest, and a governance del
     }
     assert.match(message, /the manifest and markets\.json differ: market 1 of integration 1 vault token/);
     assert.match(message, /the manifest and avana\.json differ: integration 3 riskModule/);
-    assert.match(message, /delay 60 s is outside the governance delay's 4 to 5 days/);
+    assert.match(message, /delay 518400 s is outside the governance delay's 4 to 5 days/);
     assert.ok(!existsSync(w.out));
   } finally {
     w.done();

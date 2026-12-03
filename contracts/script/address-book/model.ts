@@ -63,6 +63,8 @@ export const REHEARSAL_MARK = ".rehearsal";
 /** The governance role's execution delay bounds (script/deploy/lib/AvanaAccess.sol `GOVERNANCE_DELAY_MIN`, `_MAX`). */
 export const GOVERNANCE_DELAY_MIN = 4 * 86_400;
 export const GOVERNANCE_DELAY_MAX = 5 * 86_400;
+/** The chains whose governance delay is the configured one as it is, up to 5 days: Ethereum Sepolia and the local chain. */
+export const SHORT_GOVERNANCE_CHAINS: ReadonlySet<number> = new Set([11_155_111, 31_337]);
 
 /** The deploy outputs the pages read beside the manifest (script/deploy/lib/DeploymentOutput.sol, 09). */
 export const OUTPUTS = ["avana", "markets"] as const;
@@ -351,7 +353,9 @@ export function buildModel(d: Deployment, problems: string[]): Model {
     if (!same(d.activation.accessManager, m.avana.accessManager.address)) problems.push("operation-listing-activate.json names another AccessManager than the manifest");
     if (!same(d.activation.scheduler, m.roles.governanceSafe)) problems.push("operation-listing-activate.json is not scheduled by the governance Safe");
     governanceDelay = num("operation-listing-activate.json delay", d.activation.delay);
-    if (governanceDelay < GOVERNANCE_DELAY_MIN || governanceDelay > GOVERNANCE_DELAY_MAX) {
+    // Ethereum Sepolia and the local chain take the configured delay as it is, up to 5 days (AvanaAccess.governanceDelay).
+    const floor = SHORT_GOVERNANCE_CHAINS.has(d.net.chainId) ? 0 : GOVERNANCE_DELAY_MIN;
+    if (governanceDelay < floor || governanceDelay > GOVERNANCE_DELAY_MAX) {
       problems.push(`operation-listing-activate.json delay ${governanceDelay} s is outside the governance delay's 4 to 5 days (AvanaAccess.governanceDelay)`);
     }
   }

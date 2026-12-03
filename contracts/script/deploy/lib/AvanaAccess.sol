@@ -41,22 +41,41 @@ library AvanaAccess {
     /// @notice Highest governance delay: 5 days.
     uint32 internal constant GOVERNANCE_DELAY_MAX = 5 days;
 
-    /// @notice The governance delay: `normalDelay` (the config's `timelockNormalDelay`) when it lies between 4 and 5
-    /// days, else 4 days.
+    /// @notice Ethereum Sepolia's chain id: its governance delay is the configured one as it is.
+    uint256 internal constant SEPOLIA_CHAIN_ID = 11_155_111;
+
+    /// @notice The local chain's id: its governance delay is the configured one as it is.
+    uint256 internal constant LOCAL_CHAIN_ID = 31_337;
+
+    /// @notice The governance delay on this chain: `governanceDelay(normalDelay, block.chainid)`.
     function governanceDelay(
         uint256 normalDelay
+    ) internal view returns (uint32) {
+        return governanceDelay(normalDelay, block.chainid);
+    }
+
+    /// @notice The governance delay on `chainId`. On Ethereum Sepolia and the local chain: `normalDelay` (the config's
+    /// `timelockNormalDelay`) as it is, up to 5 days, so a test network's governance steps take seconds. On every other
+    /// chain, Ethereum and Base mainnet among them: `normalDelay` when it lies between 4 and 5 days, else 4 days. Above
+    /// 5 days it is 4 days on every chain.
+    function governanceDelay(
+        uint256 normalDelay,
+        uint256 chainId
     ) internal pure returns (uint32) {
-        if (normalDelay < GOVERNANCE_DELAY_MIN || normalDelay > GOVERNANCE_DELAY_MAX) return GOVERNANCE_DELAY_MIN;
+        bool asConfigured = chainId == SEPOLIA_CHAIN_ID || chainId == LOCAL_CHAIN_ID;
+        if (normalDelay > GOVERNANCE_DELAY_MAX || (!asConfigured && normalDelay < GOVERNANCE_DELAY_MIN)) {
+            return GOVERNANCE_DELAY_MIN;
+        }
         // Bounded by `GOVERNANCE_DELAY_MAX`.
         // forge-lint: disable-next-line(unsafe-typecast)
         return uint32(normalDelay);
     }
 
-    /// @notice The execution delay a role carries for the governance Safe.
+    /// @notice The execution delay a role carries for the governance Safe on this chain.
     function roleDelay(
         uint64 role,
         uint256 normalDelay
-    ) internal pure returns (uint32) {
+    ) internal view returns (uint32) {
         if (role == AvanaRoles.TIGHTEN_ROLE) return TIGHTEN_DELAY;
         if (role == AvanaRoles.GOVERNANCE_ROLE) return governanceDelay(normalDelay);
         revert("AvanaAccess: unknown role");
