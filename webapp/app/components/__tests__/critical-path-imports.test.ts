@@ -30,7 +30,8 @@ describe("critical-path import guardrails", () => {
     const layout = read("app/layout.tsx")
     expect(layout).not.toMatch(/from ["']convex\/react["']/)
     expect(layout).not.toMatch(/from ["']wagmi["']/)
-    expect(layout).toMatch(/display:\s*"swap"/)
+    // F1: the preloaded variable font paints once at its weight, never swapped in late.
+    expect(layout).toMatch(/display:\s*"block"/)
     expect(layout).toMatch(/preload:\s*true/)
     expect(layout).toMatch(/adjustFontFallback:\s*"Arial"/)
   })
