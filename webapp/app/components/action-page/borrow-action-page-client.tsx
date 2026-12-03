@@ -1546,6 +1546,27 @@ export function BorrowActionPageClient({
               ? { status: t(STATUS_LINES.nothingToCollect), action: null }
               : null
 
+  const collateralContextBar = showCollateralContextBar ? (
+    <ActionBorrowContextBar
+      kind={kind}
+      pool={activePool}
+      pools={collateralPoolOptions}
+      debts={debts}
+      rows={picker?.rows}
+      onPoolChange={handlePoolChange}
+      onPledge={pledgeFromPicker}
+      browseHref={kind === "borrow" ? "/borrow" : undefined}
+      variant={useWorkspaceFields ? "inset" : "card"}
+      workspace={useWorkspaceFields}
+      amountField={stackedAmountField}
+      // Locked from Review on: the quote was built for this collateral, and switching it there
+      // left Review showing a quote for the old pool. A pool page's sidebar acts on that pool only.
+      switchable={
+        !(sidebar && (kind === "claim" || kind === "remove")) && (stage === "configure" || stage === "error")
+      }
+    />
+  ) : null
+
   return (
     <ActionPageShell
       mode={embedded ? "embedded" : "page"}
@@ -1570,26 +1591,10 @@ export function BorrowActionPageClient({
           amountField={stackedAmountField}
           switchable={!initialMarketId && Boolean(supplyAssetOptions) && (stage === "configure" || stage === "error")}
         />
-      ) : showCollateralContextBar ? (
-        <ActionBorrowContextBar
-          kind={kind}
-          pool={activePool}
-          pools={collateralPoolOptions}
-          debts={debts}
-          rows={picker?.rows}
-          onPoolChange={handlePoolChange}
-          onPledge={pledgeFromPicker}
-          browseHref={kind === "borrow" ? "/borrow" : undefined}
-          variant={useWorkspaceFields ? "inset" : "card"}
-          workspace={useWorkspaceFields}
-          amountField={stackedAmountField}
-          // Locked from Review on: the quote was built for this collateral, and switching it there
-          // left Review showing a quote for the old pool. A pool page's sidebar acts on that pool only.
-          switchable={
-            !(sidebar && (kind === "claim" || kind === "remove")) && (stage === "configure" || stage === "error")
-          }
-        />
-      ) : null}
+      ) : stage === "review" ? null : (
+        // Review shows the collateral under its title instead (M21).
+        collateralContextBar
+      )}
 
       {stage === "select" && !embedded ? (
         <ActionSelectStage
@@ -1719,6 +1724,8 @@ export function BorrowActionPageClient({
               : undefined
           }
           networkCost={BORROW_NETWORK_COST[kind]}
+          // Title, then the collateral, then the amount, as Deposit and Loop's reviews read (M21).
+          contextCard={collateralContextBar}
         />
       ) : null}
 

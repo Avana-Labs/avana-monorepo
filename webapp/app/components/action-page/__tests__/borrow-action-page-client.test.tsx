@@ -1,7 +1,10 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { getFunctionName } from "convex/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { SandboxTransactionAdapter } from "@sandbox/app/lib/borrow-system/sandbox-transaction-adapter"
+import { sandboxBorrowState } from "@/app/lib/borrow-system/__tests__/borrow-account-fixtures"
 import { borrowMarketFromSnapshot, emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
+import { buildPortfolioBorrowData } from "@/app/lib/borrow-system/read-model"
 import {
   selectAllAvailableCollateralPools,
   selectBorrowableAssets,
@@ -199,5 +202,63 @@ describe("Remove collateral", () => {
     await act(async () => undefined)
 
     expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("0%")
+  })
+})
+
+/** A Sandbox wallet's Borrow session as the app's screens get it, quoting on the Sandbox's own engine. */
+function sandboxSession(borrowState: BorrowSystemState, { hydrated = true }: { hydrated?: boolean } = {}) {
+  const engine = new SandboxTransactionAdapter({ readState: () => borrowState as never, writeState: () => undefined })
+  return {
+    state: borrowState,
+    marketSummaries: selectBorrowMarketSummaries(borrowState, state.wallet),
+    borrowableAssets: selectBorrowableAssets(borrowState, state.wallet),
+    collateralPools: selectBorrowCollateralPools(borrowState, state.wallet),
+    availableCollateralPools: selectAllAvailableCollateralPools(borrowState, state.wallet),
+    getBorrowableAssetsForMarket: (id?: string) => selectBorrowableAssets(borrowState, state.wallet, id),
+    transactionHistory: [],
+    isPending: false,
+    // In Sandbox, false until the tab's engine has read the wallet.
+    isHydrated: hydrated,
+    positionsLoaded: hydrated,
+    createIntent: (action: never) => engine.createIntent(action),
+    previewTransaction: (intent: never) => engine.previewTransaction(intent),
+    executeTransaction: vi.fn(),
+  }
+}
+
+/** Whether `later` comes after `earlier` in the page. */
+const follows = (earlier: Element, later: Element) =>
+  Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+describe("Borrow Review (M21)", () => {
+  it("reads the title, then the Collateral card, then the Borrow card, as Deposit and Loop's reviews do", async () => {
+    state.mode = "sandbox"
+    const borrowState = sandboxBorrowState()
+    const [largest] = [...buildPortfolioBorrowData(borrowState, state.wallet).collateralPositions]
+      .filter((supply) => supply.pool.collateralUsd > 0)
+      .sort((a, b) => b.pool.collateralUsd - a.pool.collateralUsd)
+    const marketId = largest!.pool.id
+    const assetId = borrowState.markets[marketId]!.relations.supportedBorrowAssetIds[0]!
+    state.session = sandboxSession(borrowState)
+    render(<BorrowActionPageClient kind="borrow" initialMarketId={marketId} initialAssetId={assetId} initialAmount="1" />)
+
+    const reviewButton = await screen.findByRole("button", { name: "Review" })
+    await waitFor(() => expect(reviewButton).toBeEnabled())
+    // The form: the Collateral card above the Borrow card.
+    expect(follows(screen.getByTestId("action-context-selector-card"), screen.getByTestId("action-amount-card"))).toBe(true)
+    fireEvent.click(reviewButton)
+
+    const review = await screen.findByTestId("action-review-stage")
+    const title = within(review).getByRole("heading", { name: "Review borrow" })
+    const collateral = within(review).getByTestId("action-context-selector-card")
+    const amount = within(review).getByTestId("action-amount-card")
+    expect(follows(title, collateral)).toBe(true)
+    expect(follows(collateral, amount)).toBe(true)
+    expect(collateral).toHaveTextContent("Collateral")
+    expect(amount).toHaveTextContent("Borrow")
+    // One Collateral card, under the title: nothing sits above the title.
+    expect(screen.getAllByTestId("action-context-selector-card")).toHaveLength(1)
+    // The two cards keep the form's gap between them.
+    expect(within(review).getByTestId("action-review-context")).toHaveClass("gap-2")
   })
 })
