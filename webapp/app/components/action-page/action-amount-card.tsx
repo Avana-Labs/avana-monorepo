@@ -36,7 +36,7 @@ import { ScopedMorphIcon } from "@/app/components/morph"
 // visible (Uniswap-style), rather than clipping under the asset pill. A hidden
 // mirror measures the value's natural width at max size; the visible element
 // scales to fit the available column width, down to a legible floor.
-const MAX_AMOUNT_FONT_PX = 28
+const MAX_AMOUNT_FONT_PX = 32
 const MIN_AMOUNT_FONT_PX = 15
 
 // Fixed-HEIGHT asset-selector pill: a size-8 icon fits inside the stable h-11
@@ -463,8 +463,8 @@ export function ActionAmountCard({
   )
 
   const usdRow = (
-    <div className="mt-1 flex items-center justify-between gap-3 text-[14px]">
-      <div className="min-w-0 truncate text-foreground/60">
+    <div className="mt-1 flex items-center justify-between gap-3 text-[13px]">
+      <div className="min-w-0 truncate text-muted-foreground">
         {loading ? (
           <span
             aria-hidden

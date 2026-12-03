@@ -702,8 +702,8 @@ function HomeSwapAssetField({
           </span>
         </button>
       </div>
-      <div className="mt-1 flex items-center justify-between gap-3 text-[14px] leading-5">
-        <span className="min-w-0 truncate text-foreground/60">{fiatLabel}</span>
+      <div className="mt-1 flex items-center justify-between gap-3 text-[13px] leading-5">
+        <span className="min-w-0 truncate text-muted-foreground">{fiatLabel}</span>
         {balanceLabel ? (
           <button
             type="button"

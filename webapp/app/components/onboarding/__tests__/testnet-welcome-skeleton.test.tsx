@@ -27,7 +27,7 @@ function boxes(card: Element) {
       row.children[1]!.className.replace(/\btext-foreground\b/, "").trim(),
       row.children[1]!.textContent,
     ]),
-    button: [button!.className.includes("h-14"), button!.className.includes("inline-flex"), button!.textContent],
+    button: [button!.className.includes("h-12"), button!.className.includes("inline-flex"), button!.textContent],
     terms: [terms!.className.replace(/\btext-muted-foreground\b/, "").trim(), terms!.textContent],
   }
 }

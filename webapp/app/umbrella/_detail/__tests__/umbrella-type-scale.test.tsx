@@ -271,13 +271,13 @@ describe("Umbrella's type scale", () => {
     }
   })
 
-  // B3: the shared detail tabs, at the secondary buttons' size: 28px and 13px at every width.
-  it("draws the action card's tabs at 13px and 28px at every width, muted until chosen", () => {
+  // A15: the shared detail tabs in B3's style at 32px, 14px medium at every width.
+  it("draws the action card's tabs at 14px medium and 32px at every width, muted until chosen", () => {
     renderUmbrella(<UmbrellaSidebar marketId="umbrella-gho" onMarketChange={() => undefined} initialTab="stake" />)
     const tabs = within(screen.getByRole("tablist", { name: "Umbrella actions" })).getAllByRole("tab")
     expect(tabs.map((tab) => tab.textContent)).toEqual(["Stake", "Claim", "Cooldown", "Unstake"])
     for (const tab of tabs) {
-      expect(classes(tab)).toEqual(expect.arrayContaining(["text-[13px]", "h-7"]))
+      expect(classes(tab)).toEqual(expect.arrayContaining(["text-[14px]", "font-medium", "h-8"]))
       expect(classes(tab)).not.toContain("sm:text-[16px]")
       expect(classes(tab)).toContain(
         tab.getAttribute("aria-selected") === "true" ? "text-foreground" : "text-muted-foreground",
