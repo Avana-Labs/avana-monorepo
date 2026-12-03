@@ -1,43 +1,48 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { WALLET_CTA_LABEL, walletButtonClasses } from "@/app/components/wallet-control-shared"
+import { WALLET_CTA_LABEL, WALLET_TRIGGER_WIDTH, walletButtonClasses } from "@/app/components/wallet-control-shared"
 
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
+/** Every width class in a class list. */
+const widths = (classes: string) => classes.split(" ").filter((name) => /(^|:)w-/.test(name))
 
 describe("header wallet CTA", () => {
   it.each(["desktop", "mobile"] as const)("uses the theme brand foreground on %s", (size) => {
-    const { brand, chip } = walletButtonClasses(size)
+    const { brand } = walletButtonClasses(size)
     expect(brand).toMatch(/\bbg-brand\b/)
     expect(brand).toMatch(/\btext-brand-foreground\b/)
-    // The Sandbox's chip keeps its fixed width.
-    expect(chip).toMatch(/w-\[/)
   })
 
-  it("reserves the wallet control's width on desktop so the 1440px+ header grid never reflows", () => {
-    const wrapper = /"(inline-flex h-8 w-\[112px\][^"]*)"/.exec(read("wallet-control.tsx"))?.[1]
-    expect(wrapper?.split(" ")).toEqual(expect.arrayContaining(["w-[112px]", "xl:w-[136px]", "shrink-0", "justify-end"]))
-    const width = (classes: string) => /(?:^|\s)w-\[(\d+)px\]/.exec(classes)?.[1]
-    expect(width(walletButtonClasses("desktop").chip)).toBe("112")
+  // H16: one width for every state, so connecting never moves the header: 136px on desktop, 124px on phones below 640px.
+  it("pins the wallet control's one shared width", () => {
+    expect(WALLET_TRIGGER_WIDTH).toEqual({ desktop: "w-[136px]", mobile: "w-[124px] sm:w-[136px]" })
   })
 
-  // H15: a connected wallet is its avatar and short address, with no box or border, cyan on hover and while open.
+  it.each(["desktop", "mobile"] as const)("gives Connect, the connected wallet and the Sandbox chip that width on %s", (size) => {
+    const { base, brand, chip, pill } = walletButtonClasses(size)
+    for (const classes of [base, brand, chip, pill]) expect(widths(classes)).toEqual(WALLET_TRIGGER_WIDTH[size].split(" "))
+  })
+
+  it("reserves the same width around the desktop control, which ends at the header's edge", () => {
+    expect(read("wallet-control.tsx")).toMatch(
+      /cn\("inline-flex h-8 shrink-0 items-center justify-end", WALLET_TRIGGER_WIDTH\.desktop\)/,
+    )
+  })
+
+  // H16: a connected wallet is its avatar, short address and chevron, with no box or border, cyan on hover and while
+  // open, ending where the Connect button ends.
   it.each(["desktop", "mobile"] as const)("draws a connected wallet without a box on %s", (size) => {
     const names = walletButtonClasses(size).pill.split(" ")
     expect(names.filter((name) => /^(border|bg-)/.test(name))).toEqual([])
-    expect(names).toEqual(expect.arrayContaining(["hover:text-brand", "data-[state=open]:text-brand", "text-foreground"]))
-    expect(names.some((name) => /^max-w-/.test(name))).toBe(true)
+    expect(names).toEqual(
+      expect.arrayContaining(["hover:text-brand", "data-[state=open]:text-brand", "text-foreground", "justify-end"]),
+    )
   })
 
-  // H15: the Connect button is a small one, as tall as the header's icon buttons and as wide as its label.
-  it("keeps the desktop Connect button compact, at the end of the reserved width", () => {
-    const { brand } = walletButtonClasses("desktop")
-    expect(brand.split(" ")).toEqual(expect.arrayContaining(["h-8", "px-3", "rounded-md", "max-w-full"]))
-    expect(brand).not.toMatch(/(?:^|\s)(?:xl:)?w-\[/)
-  })
-
-  it("keeps the mobile CTA compact", () => {
-    expect(walletButtonClasses("mobile").brand).not.toMatch(/(?:^|\s)w-\[1(24|36)px\]/)
+  it("keeps the Connect button as tall as the header's icon buttons", () => {
+    expect(walletButtonClasses("desktop").brand.split(" ")).toEqual(expect.arrayContaining(["h-8", "px-3", "rounded-md"]))
+    expect(walletButtonClasses("mobile").brand.split(" ")).toEqual(expect.arrayContaining(["h-9", "rounded-full"]))
   })
 
   it("says Connect in the desktop header and Get Started on phones before a wallet is connected", () => {

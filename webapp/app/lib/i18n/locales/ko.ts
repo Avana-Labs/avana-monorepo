@@ -1993,6 +1993,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "이 지갑에 {venue} {pair} 포지션이 없습니다",
   "Pool TVL": "풀 TVL",
   "Fee APR (24h)": "수수료 APR (24시간)",
+  "24h": "24시간",
   "Fee APR (30d)": "수수료 APR (30일)",
   "Deposit capacity used": "예치 한도 사용률",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "총 담보 예치액이 마켓 예치 한도(공급 한도)에서 차지하는 비율.",

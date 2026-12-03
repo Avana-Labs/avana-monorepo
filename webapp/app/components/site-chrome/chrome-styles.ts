@@ -3,12 +3,11 @@
 /**
  * A header icon button: a grey icon with no box behind it, ever. Hover, keyboard focus (with its ring) and an open
  * panel (`data-state=open` / `aria-expanded`) turn the icon Avana cyan. On hover the icon also moves for 200ms:
- * it grows a little, the bell wiggles, the gear turns (the theme button's sun turns, see ThemeToggleButton; the
- * Quick actions grid fills square by square instead of growing, see QuickActionsIcon, which reads `group/hicon`).
+ * it grows a little, the bell wiggles, the gear turns (the theme button's sun turns, see ThemeToggleButton).
  * Motion is `motion-safe:` only, so with reduced motion the colour change is all that happens.
  */
 export const HEADER_ICON_BUTTON_CLASS =
-  "group/hicon relative inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-200 ease-out hover:text-brand focus-visible:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 aria-expanded:text-brand data-[state=open]:text-brand [-webkit-tap-highlight-color:transparent] [&_svg]:transition-transform [&_svg]:duration-200 [&_svg]:ease-out motion-safe:[&_svg]:hover:scale-[1.08] motion-safe:[&_svg]:hover:data-[header-trigger=notifications]:origin-top motion-safe:[&_svg]:hover:data-[header-trigger=notifications]:animate-icon-wiggle motion-safe:[&_svg]:hover:data-[header-trigger=settings]:rotate-[60deg] motion-safe:[&_svg]:hover:data-[header-trigger=actions]:scale-100"
+  "group/hicon relative inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-200 ease-out hover:text-brand focus-visible:text-brand focus-visible:ring-2 focus-visible:ring-brand/40 aria-expanded:text-brand data-[state=open]:text-brand [-webkit-tap-highlight-color:transparent] [&_svg]:transition-transform [&_svg]:duration-200 [&_svg]:ease-out motion-safe:[&_svg]:hover:scale-[1.08] motion-safe:[&_svg]:hover:data-[header-trigger=notifications]:origin-top motion-safe:[&_svg]:hover:data-[header-trigger=notifications]:animate-icon-wiggle motion-safe:[&_svg]:hover:data-[header-trigger=settings]:rotate-[60deg]"
 
 /**
  * A header panel: hangs straight off the header's bottom line with square top corners, a thin border, no shadow

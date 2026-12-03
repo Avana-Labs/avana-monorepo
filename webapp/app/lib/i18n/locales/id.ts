@@ -2032,6 +2032,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "Tidak ada posisi {venue} {pair} di dompet ini",
   "Pool TVL": "TVL pool",
   "Fee APR (24h)": "APR biaya (24 jam)",
+  "24h": "24 jam",
   "Fee APR (30d)": "APR biaya (30 hari)",
   "Deposit capacity used": "Kapasitas deposit terpakai",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Total dijaminkan sebagai bagian dari kapasitas deposit pasar (batas pasokannya).",

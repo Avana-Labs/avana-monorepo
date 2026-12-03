@@ -30,8 +30,6 @@ import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
 import { useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
 import { useNetworkMode } from "@/app/lib/network-mode/client"
-import { ActionIcon } from "./action-icon"
-import { HEADER_ACTION_GROUPS } from "./site-chrome/header-actions"
 import { NetworkModeSwitch } from "./site-chrome/network-switch"
 import { useUnreadNotifications } from "./site-chrome/unread-notifications"
 
@@ -393,37 +391,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             </div>
           </li>
         </ul>
-
-        {/* The header "+" menu's actions, from the same list, each opening its existing flow. */}
-        <section
-          className="mt-8"
-          style={settingsIntroStyle(mainLinks.length + 6)}
-          aria-label={t("Actions")}
-          data-testid="mobile-menu-actions"
-        >
-          <h2 className="text-[0.82rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("Actions")}</h2>
-          {/* The desktop panel's groups (M20): every action under its product's label, in the same order. */}
-          {HEADER_ACTION_GROUPS.map((group, index) => (
-            <div key={group.label} className={index === 0 ? "mt-2" : "mt-3 border-t border-border pt-3"}>
-              <h3 className="text-[0.78rem] text-muted-foreground">{t(group.label)}</h3>
-              <ul className="mt-1">
-                {group.actions.map((action) => (
-                  <li key={action.href}>
-                    <Link
-                      href={action.href}
-                      prefetch={false}
-                      onClick={onClose}
-                      className="flex items-center gap-3 py-2 text-[1rem] text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground"
-                    >
-                      <ActionIcon label={action.icon} />
-                      <span>{t(action.label)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </section>
+        {/* Quick actions live in one place, the wallet's account panel (H16). */}
       </>
     )
   }

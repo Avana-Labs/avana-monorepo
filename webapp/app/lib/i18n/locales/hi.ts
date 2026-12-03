@@ -2022,6 +2022,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "इस वॉलेट में कोई {venue} {pair} पोज़िशन नहीं है",
   "Pool TVL": "पूल TVL",
   "Fee APR (24h)": "शुल्क APR (24 घंटे)",
+  "24h": "24 घंटे",
   "Fee APR (30d)": "शुल्क APR (30 दिन)",
   "Deposit capacity used": "उपयोग की गई जमा क्षमता",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "कुल गिरवी, मार्केट की जमा क्षमता (उसकी सप्लाई कैप) के हिस्से के रूप में।",

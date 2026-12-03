@@ -15,6 +15,7 @@ import { useDashboardPortfolioSummary } from "@/app/dashboard/use-dashboard-port
 import { useSessionActivityRows } from "@/app/lib/activity/use-session-activity-rows"
 import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { portfolioChartFeed } from "@/app/portfolio-2/chart/portfolio-feed"
 import {
@@ -103,7 +104,9 @@ function useNetValueHistory(walletId: string, sandbox: boolean, nowMs: number): 
   return sandbox ? seeded : stored
 }
 
+/** The panel's one large figure (H16): the portfolio value at Portfolio 2's hero size, its 24h change under it. */
 function AccountPanelValue({ walletId }: { walletId: string }) {
+  const { t } = useTranslation()
   const summary = useDashboardPortfolioSummary(walletId)
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const sandbox = useIsSandbox()
@@ -116,9 +119,11 @@ function AccountPanelValue({ walletId }: { walletId: string }) {
   return (
     <div data-testid="account-panel-value">
       <HeroBalanceDisplay
+        variant="hero"
         value={formatChartValue("usd", summary.netValueUsd)}
         delta={change?.text}
         deltaTone={change?.tone ?? "positive"}
+        meta={change ? t("24h") : undefined}
         hidden={!showDollarAmounts}
       />
     </div>

@@ -2087,6 +2087,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "Aucune position {pair} {venue} dans ce portefeuille",
   "Pool TVL": "TVL du pool",
   "Fee APR (24h)": "APR des frais (24 h)",
+  "24h": "24 h",
   "Fee APR (30d)": "APR des frais (30 j)",
   "Deposit capacity used": "Capacité de dépôt utilisée",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Total engagé en part de la capacité de dépôt du marché (son plafond d'offre).",

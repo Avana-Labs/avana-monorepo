@@ -2037,6 +2037,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "В этом кошельке нет позиций {venue} {pair}",
   "Pool TVL": "TVL пула",
   "Fee APR (24h)": "APR комиссий (24 ч)",
+  "24h": "24 ч",
   "Fee APR (30d)": "APR комиссий (30 д)",
   "Deposit capacity used": "Использовано лимита депозитов",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Всего в залоге как доля лимита депозитов рынка (его лимита предложения).",

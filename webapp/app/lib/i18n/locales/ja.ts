@@ -2057,6 +2057,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "このウォレットには {venue} {pair} のポジションがありません",
   "Pool TVL": "プールTVL",
   "Fee APR (24h)": "手数料APR（24時間）",
+  "24h": "24時間",
   "Fee APR (30d)": "手数料APR（30日）",
   "Deposit capacity used": "預入上限の使用率",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "担保総額が市場の預入上限（供給上限）に占める割合。",

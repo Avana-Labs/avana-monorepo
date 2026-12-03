@@ -43,6 +43,7 @@ vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
 
 import { AccountPanelData, portfolioDayChange } from "@/app/components/account-panel-data"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
+import { HERO_FIGURE_CLASS } from "@/app/lib/ui/type-scale"
 
 const point = (time: number, value: number) => ({ time, value, label: "" })
 
@@ -96,6 +97,15 @@ describe("account panel data", () => {
     expect(value).toHaveTextContent("$10.00 (10.00%)")
     expect(activity.querySelector('[data-testid="recent-activity"]')).not.toBeNull()
     expect(state.activityProps).toMatchObject({ maxRows: 3, walletId: WALLET })
+  })
+
+  // H16: the panel's one large figure, at Portfolio 2's hero size, with its change marked as the last 24 hours'.
+  it("draws the value as the hero figure with its 24h change", () => {
+    const { value, list } = slots()
+    render(<AccountPanelData slots={list} />)
+    const figure = [...value.querySelectorAll("span")].find((span) => span.textContent === "$110.00")
+    expect(figure?.className.split(" ")).toEqual(expect.arrayContaining(HERO_FIGURE_CLASS.split(" ")))
+    expect(value).toHaveTextContent("24h")
   })
 
   it("shows the value alone until the Sandbox's history is anchored", () => {

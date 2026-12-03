@@ -1,6 +1,7 @@
 "use client"
 
 import { forwardRef, type ButtonHTMLAttributes } from "react"
+import { ChevronDown } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 import { truncateAddress, walletButtonClasses, walletGradient, type WalletControlSize } from "./wallet-control-shared"
@@ -15,9 +16,10 @@ type AccountTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 /**
- * The header's control for a connected wallet (H15): its avatar and short address, or the Sandbox's chip, opening the
- * account panel. The SDK-free control and the wallet SDK's control both render it, so nothing moves when one takes
- * over from the other. It has no menu code of its own: the panel's Radix trigger wraps it.
+ * The header's control for a connected wallet (H16): its avatar, short address and a small chevron, or the Sandbox's
+ * chip, opening the account panel. It has the Connect button's width (WALLET_TRIGGER_WIDTH), so connecting moves
+ * nothing. The SDK-free control and the wallet SDK's control both render it, so nothing moves when one takes over from
+ * the other. It has no menu code of its own: the panel's Radix trigger wraps it, and the chevron turns while it is open.
  */
 export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>(function AccountTrigger(
   { size, address, label, chip = false, title, className, ...props },
@@ -41,6 +43,11 @@ export const AccountTrigger = forwardRef<HTMLButtonElement, AccountTriggerProps>
         style={{ background: walletGradient(address) }}
       />
       <span className={cn("min-w-0 truncate", label === undefined && "font-data tabular-nums")}>{text}</span>
+      <ChevronDown
+        aria-hidden
+        data-account-chevron=""
+        className="size-3 shrink-0 motion-safe:transition-transform motion-safe:duration-200 group-data-[state=open]/account:rotate-180"
+      />
     </button>
   )
 })

@@ -2030,6 +2030,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "Bu cüzdanda {venue} {pair} pozisyonu yok",
   "Pool TVL": "Havuz TVL",
   "Fee APR (24h)": "Ücret APR (24 sa)",
+  "24h": "24 sa",
   "Fee APR (30d)": "Ücret APR (30 g)",
   "Deposit capacity used": "Kullanılan mevduat kapasitesi",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "Toplam rehinin, piyasanın mevduat kapasitesine (arz tavanına) oranı.",

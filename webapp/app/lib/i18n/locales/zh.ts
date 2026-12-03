@@ -2042,6 +2042,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "此钱包中没有 {venue} {pair} 仓位",
   "Pool TVL": "资金池 TVL",
   "Fee APR (24h)": "手续费 APR（24 小时）",
+  "24h": "24 小时",
   "Fee APR (30d)": "手续费 APR（30 天）",
   "Deposit capacity used": "存款容量使用率",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "质押总额占市场存款容量（供应上限）的比例。",

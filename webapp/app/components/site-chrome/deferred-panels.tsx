@@ -5,15 +5,14 @@ import { useState } from "react"
 import { Bell, GlobeOutline, Settings } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { IconTrigger } from "./chrome-triggers"
-import { QuickActionsIcon } from "./quick-actions-icon"
 import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-notifications"
 
 /*
  * Each header panel is a plain trigger until the user shows intent: hover or focus downloads the panel's code,
- * a click mounts it already open. The loading state renders the same trigger, so nothing shifts.
+ * a click mounts it already open. The loading state renders the same trigger, so nothing shifts. Quick actions live in
+ * the wallet's account panel (H16), so the header has no panel of its own for them.
  */
 
-const loadActions = () => import("./actions-menu").then((mod) => mod.ActionsMenu)
 const loadLanguage = () => import("./language-menu").then((mod) => mod.LanguageMenu)
 const loadSettings = () => import("./settings-menu").then((mod) => mod.SettingsMenu)
 const loadNotifications = () => import("./notifications-drawer").then((mod) => mod.NotificationsDrawer)
@@ -47,27 +46,6 @@ function IconPlaceholder({
       {icon}
       {dot ? <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand" /> : null}
     </IconTrigger>
-  )
-}
-
-const ActionsPanel = dynamic(loadActions, {
-  ssr: false,
-  loading: () => <IconPlaceholder label="" name="actions" icon={<QuickActionsIcon />} />,
-})
-
-/** Quick actions (the four-square grid): every action, one click from any page. */
-export function DeferredActionsMenu() {
-  const { t } = useTranslation()
-  const [requested, setRequested] = useState(false)
-  if (requested) return <ActionsPanel initialOpen />
-  return (
-    <IconPlaceholder
-      label={t("Quick actions")}
-      name="actions"
-      icon={<QuickActionsIcon />}
-      onClick={() => setRequested(true)}
-      onIntent={() => void loadActions()}
-    />
   )
 }
 

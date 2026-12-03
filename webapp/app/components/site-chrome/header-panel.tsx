@@ -10,7 +10,7 @@ import { headerEndRect } from "./header-end-anchor"
 
 /**
  * Where a wallet panel opens. The desktop header (1024px and up) has room beside its last control for the panel
- * Settings and Quick actions open; the phone and tablet header has none, so there the panel covers the screen.
+ * Settings opens; the phone and tablet header has none, so there the panel covers the screen.
  */
 export type HeaderPanelVariant = "popover" | "sheet"
 
@@ -95,7 +95,7 @@ export function HeaderPanel({
 
 /**
  * A wallet panel's close control: a plain × with a muted icon and no fill. On a phone sheet it has a 40px hit area,
- * as the other phone close buttons; on desktop it is the Quick actions panel's.
+ * as the other phone close buttons; on desktop it is the Notifications panel's 28px ×.
  */
 export function HeaderPanelClose({ variant, onClose }: { variant: HeaderPanelVariant; onClose: () => void }) {
   const { t } = useTranslation()

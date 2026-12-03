@@ -1998,6 +1998,7 @@ const dict: TranslationDictionary = {
   "No {venue} {pair} positions in this wallet": "لا توجد مراكز {venue} {pair} في هذه المحفظة",
   "Pool TVL": "TVL المجمع",
   "Fee APR (24h)": "معدل APR للرسوم (24 ساعة)",
+  "24h": "24 ساعة",
   "Fee APR (30d)": "معدل APR للرسوم (30 يومًا)",
   "Deposit capacity used": "المستخدم من سعة الإيداع",
   "Total Pledged as a share of the market's Deposit capacity (its supply cap).": "إجمالي المرهون كنسبة من سعة الإيداع في السوق (حد العرض).",

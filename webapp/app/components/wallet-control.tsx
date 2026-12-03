@@ -12,7 +12,13 @@ import { useSiweToken } from "@/app/lib/siwe/use-siwe-auth"
 import { useDisplayedNetworkMode } from "@/app/lib/network-mode/client"
 import { SANDBOX_WALLET_ADDRESS } from "@/app/lib/sandbox-mode/identity"
 import { AccountTrigger } from "@/app/components/wallet-account-trigger"
-import { WALLET_CTA_LABEL, walletButtonClasses, type WalletControlSize } from "@/app/components/wallet-control-shared"
+import {
+  WALLET_CTA_LABEL,
+  WALLET_TRIGGER_WIDTH,
+  walletButtonClasses,
+  type WalletControlSize,
+} from "@/app/components/wallet-control-shared"
+import { cn } from "@/lib/utils"
 
 /**
  * Once the wallet SDK is active, the real ConnectKit control is rendered by the SDK runtime
@@ -38,12 +44,13 @@ export function WalletControl({ size = "desktop" }: { size?: WalletControlSize }
   // A switch shows its destination's control as soon as it is picked.
   const sandbox = useDisplayedNetworkMode() === "sandbox"
   // Reserve the desktop footprint even between registering the portal and mounting
-  // its content. Button widths alone cannot prevent that empty-slot layout shift. The
-  // control sits at its end, so the compact Connect button keeps to the header's edge.
+  // its content: the wallet control's one width (WALLET_TRIGGER_WIDTH), which every state fills.
   return (
     <span
       data-wallet-control={size}
-      className={size === "desktop" ? "inline-flex h-8 w-[112px] shrink-0 items-center justify-end xl:w-[136px]" : "contents"}
+      className={
+        size === "desktop" ? cn("inline-flex h-8 shrink-0 items-center justify-end", WALLET_TRIGGER_WIDTH.desktop) : "contents"
+      }
     >
       {sandbox ? (
         <SandboxWalletControl size={size} />

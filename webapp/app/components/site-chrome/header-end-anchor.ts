@@ -1,5 +1,5 @@
 /**
- * Where a right-anchored header panel's corner sits (Settings, Quick actions): the header's right edge (its last
+ * Where a right-anchored header panel's corner sits (Settings, the wallet panels): the header's right edge (its last
  * control, the wallet), at the trigger's height. On a wide screen the panel then opens in the page's corner instead
  * of under its icon, so every such panel lines up on the same edge.
  */
