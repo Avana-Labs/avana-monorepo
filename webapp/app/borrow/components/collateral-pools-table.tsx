@@ -135,7 +135,7 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
       name={
         <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
           <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate">{formatBorrowPairLabel(pool)}</span>
+            <span className="min-w-0 break-words">{formatBorrowPairLabel(pool)}</span>
             {/* The product name: a LoopHook pool next to a plain pool of the same pair. */}
             {pool.loopPool ? (
               <span className="shrink-0 rounded-full border border-border px-1.5 text-[11px] leading-4 text-muted-foreground">
@@ -145,7 +145,9 @@ function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { o
           </span>
         </MorphPart>
       }
-      caption={venue ? <HoverFlip front={venue} back={premium} touch={venue} /> : premium}
+      caption={venue ? <HoverFlip front={venue} back={premium} touch={venue} wrap /> : premium}
+      // DS1: the pair and its venue are never cut ("crvUSD / US…", "Uniswap v3 Stable LPs · 0.…"): they wrap.
+      wrap
     />
   )
 }

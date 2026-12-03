@@ -340,8 +340,8 @@ export function AccountTableRow({
   const { showFrom, indexed } = useAccountTableShape()
   const expandable = detail != null
   const toggle = () => setOpen((value) => !value)
-  // DS1's asset cell: the 32px icon or pair, the name over its caption.
-  const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" />
+  // DS1's asset cell: the 32px icon or pair, the name over its caption, both wrapping rather than cut ("WBTC/WET…").
+  const identity = <AssetCell icon={icon} name={title} caption={subtitle} className="w-full" wrap />
   return (
     <>
       <tr

@@ -6,7 +6,9 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 
 const FACE =
-  "block min-w-0 truncate [grid-area:1/1] transition-[transform,opacity] duration-300 ease-out [backface-visibility:hidden] motion-reduce:transition-none"
+  "block min-w-0 [grid-area:1/1] transition-[transform,opacity] duration-300 ease-out [backface-visibility:hidden] motion-reduce:transition-none"
+/** A face's line: cut with an ellipsis, or with `wrap` onto a further line, never cut (DS1). */
+const LINE = { cut: "truncate", wrap: "break-words" } as const
 
 /**
  * Secondary line in a table row. Touch / phone: `touch` (defaults to `back`). Desktop
@@ -14,14 +16,27 @@ const FACE =
  * must carry Tailwind's `group` class. Both faces share one grid cell, so the line is as wide as
  * the longer face.
  */
-export function HoverFlip({ front, back, touch = back }: { front: string; back: string; touch?: string }) {
+export function HoverFlip({
+  front,
+  back,
+  touch = back,
+  wrap = false,
+}: {
+  front: string
+  back: string
+  touch?: string
+  /** Wrap a long line instead of cutting it (DS1: a pool's venue and fee tier are never cut). */
+  wrap?: boolean
+}) {
+  const line = LINE[wrap ? "wrap" : "cut"]
   return (
     <>
-      <span className="block truncate [@media(hover:hover)_and_(min-width:768px)]:hidden">{touch}</span>
+      <span className={cn("block [@media(hover:hover)_and_(min-width:768px)]:hidden", line)}>{touch}</span>
       <span className="hidden min-w-0 [perspective:240px] [@media(hover:hover)_and_(min-width:768px)]:grid">
         <span
           className={cn(
             FACE,
+            line,
             "origin-top group-hover:opacity-0 group-hover:[transform:translateY(-50%)_rotateX(90deg)] group-focus-within:opacity-0 group-focus-within:[transform:translateY(-50%)_rotateX(90deg)]",
           )}
         >
@@ -30,6 +45,7 @@ export function HoverFlip({ front, back, touch = back }: { front: string; back: 
         <span
           className={cn(
             FACE,
+            line,
             "origin-bottom opacity-0 [transform:translateY(50%)_rotateX(-90deg)] group-hover:opacity-100 group-hover:[transform:none] group-focus-within:opacity-100 group-focus-within:[transform:none]",
           )}
         >

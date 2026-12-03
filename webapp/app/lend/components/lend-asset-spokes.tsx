@@ -184,14 +184,16 @@ function AssetRowView({
           <MarketDetailLink
             href={detailHref}
             onClick={(event) => event.stopPropagation()}
-            className="block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+            className="block rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
           >
             <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
-              <span className="block truncate">{row.name}</span>
+              <span className="block break-words">{row.name}</span>
             </MorphPart>
           </MarketDetailLink>
         }
         caption={<TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />}
+        // DS1: a long name ("Coinbase Wrapped ETH") wraps on a phone rather than ending in an ellipsis.
+        wrap
       />
     </td>
 
