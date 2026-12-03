@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { formatChartPointLabel } from "@/app/components/charts/format"
-import { HotMarketsCard } from "@/app/components/hot-markets/hot-markets-card"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { TestnetFundingNotice } from "@/app/components/onboarding/testnet-funding-toast"
 import { UnderlineTabStrip } from "@/app/components/tab-primitives"
@@ -20,14 +19,13 @@ import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system/wallet-balances"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
-import { ActivityRail } from "./activity-rail"
 import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
 import { loopEquityUsd, loopKindLabel, loopsNetApyPct, loopsOutsideBorrow } from "./loop-groups"
 import { PortfolioHero, type PortfolioFigures } from "./portfolio-hero"
-import { PortfolioSwitchLink } from "./portfolio-switch-link"
+import { PortfolioRail } from "./portfolio-rail"
 import { BorrowTab } from "./tabs/borrow-tab"
 import { EarnTab, usePortfolioLendData } from "./tabs/earn-tab"
 import { LoopTab, usePortfolioLoops } from "./tabs/loop-tab"
@@ -225,14 +223,8 @@ export function Portfolio2Client() {
           <LearnSection />
         </div>
 
-        <aside className="min-w-0 space-y-5 lg:self-start">
-          <HotMarketsCard />
-          <ActivityRail />
-          {/* Under the rail, where it overlaps nothing (at the top it ran into Hot markets' header). */}
-          <div className="flex justify-end">
-            <PortfolioSwitchLink to="current" />
-          </div>
-        </aside>
+        {/* The grid stretches the rail to the main column's height, so its sticky part can follow the page. */}
+        <PortfolioRail />
       </div>
     </>
   )

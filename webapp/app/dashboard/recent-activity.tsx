@@ -366,7 +366,8 @@ export function RecentActivity({
   }
 
   return (
-    <div className="min-w-0 min-h-0">
+    // Paged, it fills the card it sits in, so a card capped to the screen scrolls its rows over the pager.
+    <div className={cn("min-w-0 min-h-0", paged && "flex flex-1 flex-col")}>
       {/* Announces a transaction that is still pending (it was the Pending card's live list). */}
       <p className="sr-only" aria-live="polite">
         {pendingAnnouncement}
@@ -378,7 +379,9 @@ export function RecentActivity({
       ) : feed.length && paged ? (
         // Paged (Portfolio's Activity rail): the detail pages' transaction table, then the numbered pager with the
         // shown range ("1–6 of 24").
-        <div className="min-w-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* The rows scroll when the card is shorter than they are (Portfolio's rail on a short screen). */}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="activity-table-rows">
           <DetailTransactionRows
             rows={shownItems.map((item) =>
               activityTableRow(
@@ -408,6 +411,7 @@ export function RecentActivity({
               else if (item) openReceipt(item.row.txHash)
             }}
           />
+          </div>
           <TablePager
             variant="numbered"
             page={pagination.page}
@@ -419,7 +423,7 @@ export function RecentActivity({
               .replace("{to}", String(pagination.pageStart + shownItems.length))
               // The feed reads older pages as the last one is reached: "24+" while more can load.
               .replace("{total}", hasMore ? `${feed.length}+` : String(feed.length))}
-            className="-mx-1 -mb-3 mt-3 border-t border-border px-[18px] py-3"
+            className="-mx-1 mt-3 shrink-0 border-t border-border px-[18px] py-3"
           />
         </div>
       ) : feed.length ? (

@@ -13,6 +13,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { buildLendActivityHistory } from "@/app/lib/lend-system/read-model"
 import { useIsSandbox } from "@/app/lib/network-mode/client"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { cn } from "@/lib/utils"
 
 /** Rows per page of the rail, as on the approved mockup (v4): "1–6 of 24". */
 const RAIL_PAGE_SIZE = 6
@@ -24,7 +25,7 @@ const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
  * transaction table (time, type, the token and its amount, the value; P21), paged six rows at a time with the shown
  * range ("1–6 of 24") under the rows. A row opens its receipt.
  */
-export function ActivityRail() {
+export function ActivityRail({ className }: { className?: string }) {
   const { t } = useTranslation()
   const avana = useAvanaSessions()
   const rows = useMemo(() => {
@@ -45,15 +46,19 @@ export function ActivityRail() {
   ])
 
   return (
-    <section className="border border-border bg-background" aria-labelledby="portfolio2-activity-title">
+    <section
+      className={cn("flex flex-col border border-border bg-background", className)}
+      aria-labelledby="portfolio2-activity-title"
+    >
       {/* The same 48px header and card-title size as Hot markets above it. */}
-      <div className="flex h-12 items-center justify-between gap-3 border-b border-border pl-5 pr-3">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border pl-5 pr-3">
         <h2 id="portfolio2-activity-title" className="text-[15px] font-medium text-foreground">
           {t("Activity")}
         </h2>
         <ActivityMenu walletId={avana.walletId} />
       </div>
-      <div className="px-1 py-3">
+      {/* In a rail capped to the screen, the rows scroll and the pager stays at the card's foot. */}
+      <div className="flex min-h-0 flex-1 flex-col px-1 pt-3">
         <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} />
       </div>
     </section>
