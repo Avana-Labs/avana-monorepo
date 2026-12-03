@@ -15,6 +15,7 @@ import * as umbrella from "../sandbox/umbrella"
 import * as claimPositions from "../wallet/claimPositions"
 import * as collateralPositions from "../wallet/collateralPositions"
 import * as debts from "../wallet/debts"
+import * as notifications from "../wallet/notifications"
 import * as productBalances from "../wallet/productBalances"
 import * as profiles from "../wallet/profiles"
 
@@ -30,6 +31,7 @@ export const ENGINE_MODULES: Record<string, Record<string, unknown>> = {
   "wallet/claimPositions": claimPositions,
   "wallet/collateralPositions": collateralPositions,
   "wallet/debts": debts,
+  "wallet/notifications": notifications,
   "wallet/productBalances": productBalances,
   "wallet/profiles": profiles,
 }
