@@ -1,0 +1,137 @@
+import type { ChartPoint } from "@/app/components/charts/types"
+import type { ComboSeries } from "./combo-chart-model"
+
+const HOUR_MS = 3_600_000
+const DAY_MS = 86_400_000
+
+/** The figures a history line ends on: the Portfolio headline's net value, supplied, borrowed and lowest health factor. */
+export type HistoryFigures = {
+  netValueUsd: number
+  suppliedUsd: number
+  borrowedUsd: number
+  lowestHealthFactor: number | null
+}
+
+/** One stored day of a wallet (Convex `wallet.snapshots.list`). */
+export type SnapshotRow = HistoryFigures & { day: number }
+
+export const EMPTY_HISTORY: ComboSeries = { netValue: [], supplied: [], borrowed: [], healthFactor: [] }
+
+export function utcDayStart(ms: number): number {
+  return Math.floor(ms / DAY_MS) * DAY_MS
+}
+
+/**
+ * Chain mode: the wallet's stored days as chart lines, the days before today only (the hero ends every line on today's
+ * live figure). Borrowed prefers the accounts' own daily debt, which reaches back before the first snapshot. A day
+ * without debt has no health factor point.
+ */
+export function snapshotHistory(
+  rows: readonly SnapshotRow[],
+  borrowed: readonly ChartPoint[],
+  nowMs: number,
+  label: (time: number) => string,
+): ComboSeries {
+  const today = utcDayStart(nowMs)
+  const past = rows.filter((row) => row.day < today).sort((a, b) => a.day - b.day)
+  const line = (pick: (row: SnapshotRow) => number | null): ChartPoint[] =>
+    past.flatMap((row) => {
+      const value = pick(row)
+      return value == null || !Number.isFinite(value) ? [] : [{ time: row.day, value, label: label(row.day) }]
+    })
+  return {
+    netValue: line((row) => row.netValueUsd),
+    supplied: line((row) => row.suppliedUsd),
+    borrowed: borrowed.length > 0 ? [...borrowed] : line((row) => row.borrowedUsd),
+    healthFactor: line((row) => row.lowestHealthFactor),
+  }
+}
+
+// ─── Sandbox: a seeded year that ends on the wallet's figures ───
+
+/** How far back the seeded Sandbox history reaches, and the last days it draws hour by hour (the 1D and 1W ranges). */
+export const SEEDED_DAYS = 365
+export const SEEDED_HOURLY_DAYS = 7
+
+/**
+ * The seeded history's times: one point a UTC day, then one an hour over the last week, ending on the last full hour
+ * before the anchor's (the hero's live point, taken at the page's first render, always comes after it).
+ */
+export function seededTimeline(anchorAt: number): number[] {
+  const lastHour = Math.floor(anchorAt / HOUR_MS) * HOUR_MS - HOUR_MS
+  const hourlyFrom = lastHour - SEEDED_HOURLY_DAYS * DAY_MS
+  const times: number[] = []
+  for (let day = utcDayStart(lastHour - SEEDED_DAYS * DAY_MS); day < hourlyFrom; day += DAY_MS) times.push(day)
+  for (let hour = hourlyFrom; hour <= lastHour; hour += HOUR_MS) times.push(hour)
+  return times
+}
+
+/** mulberry32 seeded from a string: the same wallet draws the same history on every load. */
+function seededRandom(seed: string): () => number {
+  let h = 1779033703 ^ seed.length
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353)
+    h = (h << 13) | (h >>> 19)
+  }
+  let a = h >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) | 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function gaussian(random: () => number): number {
+  const u = Math.max(random(), 1e-12)
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * random())
+}
+
+/**
+ * A value's ratio to its anchor at each time, walked back from 1 at the anchor: each step back undoes a day's growth
+ * (`drift`) and a random move (`vol`, scaled by the step's length), so a line rises toward today on average.
+ */
+function walkBack(times: readonly number[], random: () => number, drift: number, vol: number): number[] {
+  const ratios = new Array<number>(times.length)
+  ratios[times.length - 1] = 1
+  for (let i = times.length - 1; i > 0; i--) {
+    const days = (times[i]! - times[i - 1]!) / DAY_MS
+    ratios[i - 1] = ratios[i]! / Math.exp(drift * days + vol * Math.sqrt(days) * gaussian(random))
+  }
+  return ratios
+}
+
+/** The seeded health factor never drops under this (or under the anchor's own, when that is lower). */
+const SEEDED_HEALTH_FLOOR = 1.05
+
+/**
+ * Sandbox's Portfolio history: a year of points that ends on the wallet's figures when the session first read them
+ * (`anchor`), drawn from a seeded walk per line so every range is full and the same wallet draws the same past. Supplied
+ * and borrowed walk on their own; net value moves with them plus the rest of the wallet (its tokens and collateral);
+ * the health factor follows collateral against debt. A zero figure stays a flat zero line; no debt, no health factor.
+ */
+export function seededSandboxHistory(
+  anchor: { at: number; figures: HistoryFigures },
+  seed: string,
+  label: (time: number) => string,
+): ComboSeries {
+  const times = seededTimeline(anchor.at)
+  const random = seededRandom(seed)
+  const { netValueUsd, suppliedUsd, borrowedUsd, lowestHealthFactor } = anchor.figures
+  const supplied = walkBack(times, random, 0.0006, 0.008)
+  const borrowed = walkBack(times, random, 0.0008, 0.01)
+  const rest = walkBack(times, random, 0.0005, 0.014)
+  const collateral = walkBack(times, random, 0.0005, 0.016)
+  const restUsd = netValueUsd - suppliedUsd + borrowedUsd
+  const point = (index: number, value: number): ChartPoint => ({ time: times[index]!, value, label: label(times[index]!) })
+  const healthFloor = lowestHealthFactor == null ? 0 : Math.min(SEEDED_HEALTH_FLOOR, lowestHealthFactor)
+  return {
+    netValue: times.map((_, i) => point(i, restUsd * rest[i]! + suppliedUsd * supplied[i]! - borrowedUsd * borrowed[i]!)),
+    supplied: times.map((_, i) => point(i, suppliedUsd * supplied[i]!)),
+    borrowed: times.map((_, i) => point(i, borrowedUsd * borrowed[i]!)),
+    healthFactor:
+      lowestHealthFactor == null || !Number.isFinite(lowestHealthFactor)
+        ? []
+        : times.map((_, i) => point(i, Math.max(healthFloor, (lowestHealthFactor * collateral[i]!) / borrowed[i]!))),
+  }
+}

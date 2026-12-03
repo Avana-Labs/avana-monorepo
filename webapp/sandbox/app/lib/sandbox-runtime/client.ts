@@ -108,6 +108,8 @@ function persist(engine: SandboxEngine, version: number) {
 export function resetSandboxSession() {
   try {
     window.sessionStorage.removeItem(STORAGE_KEY)
+    // Portfolio 2's seeded history ends on the old wallet's figures (`use-portfolio-history.ts`, SANDBOX_ANCHOR_KEY).
+    window.sessionStorage.removeItem("avana.sandbox.portfolio-anchor.v1")
   } catch {
     // Storage blocked: the reload below still starts a fresh in-memory session.
   }

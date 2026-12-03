@@ -17,8 +17,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { ActivityRail } from "./activity-rail"
 import { weakestAccount } from "./borrow-groups"
-import type { ComboSeries } from "./chart/combo-chart-model"
-import { useBorrowHistory } from "./chart/use-borrow-history"
+import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
 import { loopEquityUsd, loopKindLabel, loopsNetApyPct } from "./loop-groups"
@@ -67,7 +66,6 @@ export function Portfolio2Client() {
   const loops = usePortfolioLoops()
   const wallet = useDepositableTokens(walletId)
   const rewards = useWalletRewards(walletId)
-  const borrowHistory = useBorrowHistory(walletId, historyLabel)
 
   const figures = useMemo<PortfolioFigures>(() => {
     const borrowedUsd = borrow.groups.reduce((sum, group) => sum + group.borrowedUsd, 0)
@@ -98,10 +96,17 @@ export function Portfolio2Client() {
     }
   }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, summary])
 
-  // Only the Borrowed line has stored history (per-account daily debt); the others start from today's figure.
-  const history = useMemo<ComboSeries>(
-    () => ({ netValue: [], supplied: [], borrowed: borrowHistory.borrowed, healthFactor: [] }),
-    [borrowHistory.borrowed],
+  // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
+  // in Sandbox. The hero ends each line on today's figure.
+  const { history, pending: historyPending } = usePortfolioHistory(
+    walletId,
+    {
+      netValueUsd: figures.netValueUsd,
+      suppliedUsd: figures.suppliedUsd,
+      borrowedUsd: figures.borrowedUsd,
+      lowestHealthFactor: figures.lowestHealthFactor,
+    },
+    historyLabel,
   )
 
   const accountCount = borrow.groups.reduce((sum, group) => sum + group.accounts.length, 0)
@@ -132,7 +137,7 @@ export function Portfolio2Client() {
       </div>
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
         <div className="min-w-0 space-y-12">
-          <PortfolioHero figures={figures} history={history} />
+          <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">

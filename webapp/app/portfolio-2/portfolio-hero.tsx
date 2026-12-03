@@ -74,7 +74,16 @@ function SplitAmount({ text }: { text: string }) {
   )
 }
 
-export function PortfolioHero({ figures, history }: { figures: PortfolioFigures; history: ComboSeries }) {
+export function PortfolioHero({
+  figures,
+  history,
+  historyPending = false,
+}: {
+  figures: PortfolioFigures
+  history: ComboSeries
+  /** The history is still loading: the chart's space stays empty instead of saying there is none. */
+  historyPending?: boolean
+}) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { exact } = useCurrency()
@@ -181,6 +190,8 @@ export function PortfolioHero({ figures, history }: { figures: PortfolioFigures;
       <div className="mt-8">
         {withHistory.length > 0 ? (
           <PortfolioComboChart series={series} visible={visible} onScrubTime={setScrubTime} />
+        ) : historyPending ? (
+          <div aria-busy="true" className="h-[120px] rounded-radius-md border border-dashed border-border" data-testid="portfolio2-history-pending" />
         ) : (
           <div className="grid h-[120px] place-items-center rounded-radius-md border border-dashed border-border text-[13px] text-muted-foreground">
             {t("History appears here once your positions have a few days of activity.")}
