@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { Header } from "../header"
 import { MobileMenu } from "../mobile-menu"
 import { shouldPrefetchNavigation } from "../navigation-prefetch"
+import { HEADER_NAV_LINKS, MORE_MENU_ITEMS } from "../site-chrome/site-links"
 
 const session = vi.hoisted(() => ({ isSignedIn: false }))
 const route = vi.hoisted(() => ({ pathname: "/" }))
@@ -39,6 +40,20 @@ vi.mock("../display-preferences", async (importOriginal) => ({
 afterEach(() => {
   cleanup()
   route.pathname = "/"
+})
+
+// Josue, 2 Dec 2026: the phone menu carries what the desktop header has, in a clean structure.
+it("shows the desktop header's items in order, the You rows, and every More item", () => {
+  const { container } = render(<MobileMenu initialOpen />)
+  expect([...container.querySelectorAll("ol a")].map((link) => link.getAttribute("href"))).toEqual(
+    HEADER_NAV_LINKS.map((link) => link.href),
+  )
+  const rows = [...container.querySelectorAll("ul button")].map((row) => row.textContent ?? "")
+  expect(rows.findIndex((row) => row.startsWith("Network"))).toBe(
+    rows.findIndex((row) => row.startsWith("Notifications")) + 1,
+  )
+  const more = [...container.querySelectorAll('[data-testid="mobile-menu-more"] li')].map((item) => item.textContent)
+  expect(more).toEqual([...MORE_MENU_ITEMS.map((item) => item.label), "Help Center", "Security & privacy"])
 })
 
 it("keeps the lazy menu open on its first tap and closes it after navigation", () => {

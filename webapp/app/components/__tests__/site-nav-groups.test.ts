@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { mobileHeaderLinks } from "@/app/components/site-nav"
 import { HEADER_NAV_LINKS, isNavLinkActive, MORE_MENU_ITEMS } from "@/app/components/site-chrome/site-links"
 
 describe("desktop header links", () => {
@@ -46,9 +45,5 @@ describe("desktop header links", () => {
       "Brand Kit",
     ])
     expect(MORE_MENU_ITEMS.filter((item) => !item.external).map((item) => item.href)).toEqual(["/audits"])
-  })
-
-  it("keeps the mobile menu order and adds Rewards", () => {
-    expect(mobileHeaderLinks.map((link) => link.label)).toEqual(["Dashboard", "Earn", "Borrow", "Swap", "Umbrella", "Rewards"])
   })
 })
