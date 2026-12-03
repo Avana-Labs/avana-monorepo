@@ -92,7 +92,21 @@ export function chainOracleConfiguration({
     : config?.kind === "asset" && config.priceUsd != null
       ? price
       : null
+  // Who can change the price source: the holder of the Spoke's price-source role (the manifest's Aave governance
+  // executor when it holds it), else the Spoke's AccessManager that grants the role.
+  const governed = config?.governedBy ?? null
+  const adminAddress = governed ? (governed.holder ?? governed.accessManager) : null
+  const aaveOracle = config?.aaveOracle ?? null
   return {
+    createdHref: explorerAddressUrl(explorerBase, sourceAddress),
+    sourceHref: aaveOracle && explorerBase ? `${explorerAddressUrl(explorerBase, aaveOracle)}#events` : null,
+    admin: governed
+      ? {
+          label: governed.holder ? "Aave governance" : "Access manager",
+          address: adminAddress,
+          href: explorerAddressUrl(explorerBase, adminAddress),
+        }
+      : null,
     kind: lp ? "lp" : "asset",
     symbol: lp && lpOraclePrice != null ? `${symbol} / ${pairSymbol ?? "?"} LP` : symbol,
     oraclePriceUsd: lpOraclePrice ?? (config?.kind === "asset" ? config.priceUsd : null) ?? price,

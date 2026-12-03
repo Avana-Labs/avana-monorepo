@@ -2460,6 +2460,18 @@ const dict: TranslationDictionary = {
   "Reported by {provider}": "{provider} が報告",
   "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Avana の LP オラクルは、プール自体の価格ではなく下の 2 つのトークン価格から LP トークン 1 枚を公正価格で評価し、マーケットのバンド内に保ちます。",
   "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Aave V4 のオラクルは、Aave ガバナンスが設定した下のソースからこの資産の価格を読み取ります。",
+  "Details of the price feed powering this market": "このマーケットを支える価格フィードの詳細",
+  "Admin": "管理者",
+  "Oracle contract": "オラクルコントラクト",
+  "Oracle created": "オラクル作成",
+  "Source since": "ソース開始",
+  "Sandbox (simulated)": "Sandbox（シミュレーション）",
+  "None (Sandbox)": "なし（Sandbox）",
+  "Chainlink multisig": "Chainlink マルチシグ",
+  "Access manager": "アクセスマネージャー",
+  "Contract page": "コントラクトページ",
+  "Source events": "ソースのイベント",
+  "Not indexed": "未インデックス",
 }
 
 export default dict

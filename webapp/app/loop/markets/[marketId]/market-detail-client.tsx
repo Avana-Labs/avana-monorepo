@@ -104,7 +104,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
       <MarketHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
-        afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={detail.market.token0.priceUsd} chain={detail.pool?.hero.chain} />}
+        afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={detail.market.token0.priceUsd} chain={detail.pool?.hero.chain} loanSymbol={detail.market.debt.symbol} />}
         about={about}
         aboutLinks={{ xUrl: detail.pool?.hero.xUrl }}
         aboutTitle={t("About {name}").replace("{name}", detail.hero.name)}

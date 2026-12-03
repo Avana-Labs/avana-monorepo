@@ -2445,6 +2445,18 @@ const dict: TranslationDictionary = {
   "Reported by {provider}": "由 {provider} 报告",
   "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Avana 的 LP 预言机根据下方两个代币价格以公允价格为一枚 LP 代币估值，而非资金池自身价格，并将其保持在市场区间内。",
   "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Aave V4 预言机从下方由 Aave 治理设定的来源读取该资产价格。",
+  "Details of the price feed powering this market": "驱动该市场的喂价详情",
+  "Admin": "管理方",
+  "Oracle contract": "预言机合约",
+  "Oracle created": "预言机创建",
+  "Source since": "来源起始",
+  "Sandbox (simulated)": "Sandbox（模拟）",
+  "None (Sandbox)": "无（Sandbox）",
+  "Chainlink multisig": "Chainlink 多签",
+  "Access manager": "访问管理器",
+  "Contract page": "合约页面",
+  "Source events": "来源事件",
+  "Not indexed": "未索引",
 }
 
 export default dict

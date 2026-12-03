@@ -2396,6 +2396,18 @@ const dict: TranslationDictionary = {
   "Reported by {provider}": "{provider} 보고",
   "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Avana의 LP 오라클은 풀 자체 가격이 아니라 아래 두 토큰 가격으로 LP 토큰 1개를 공정 가격으로 평가하고, 마켓의 밴드 안에 유지합니다.",
   "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Aave V4 오라클은 Aave 거버넌스가 정한 아래 소스에서 이 자산의 가격을 읽습니다.",
+  "Details of the price feed powering this market": "이 마켓을 움직이는 가격 피드의 세부 정보",
+  "Admin": "관리자",
+  "Oracle contract": "오라클 컨트랙트",
+  "Oracle created": "오라클 생성",
+  "Source since": "소스 시작",
+  "Sandbox (simulated)": "Sandbox (시뮬레이션)",
+  "None (Sandbox)": "없음 (Sandbox)",
+  "Chainlink multisig": "Chainlink 멀티시그",
+  "Access manager": "접근 관리자",
+  "Contract page": "컨트랙트 페이지",
+  "Source events": "소스 이벤트",
+  "Not indexed": "인덱싱 안 됨",
 }
 
 export default dict

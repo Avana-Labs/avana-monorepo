@@ -12,7 +12,7 @@ import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useActiveChainExplorerBase } from "@/app/lib/activity/receipt-links"
 import { chainOracleConfiguration, type ContractRow } from "@/app/lib/detail-page/oracle-view"
-import { sandboxOracleConfiguration } from "@/app/lib/sandbox-mode/oracle"
+import { mainnetFeedFor, sandboxOracleConfiguration } from "@/app/lib/sandbox-mode/oracle"
 import { sandboxTopHolders } from "@/app/lib/sandbox-mode/top-holders"
 import { OracleConfigurationSection, type OracleConfiguration } from "./oracle-configuration"
 import { TopHoldersSection, type TopHoldersVariant } from "./top-holders"
@@ -74,6 +74,7 @@ function OracleSection({
   pairSymbol,
   priceUsd,
   chain,
+  loanSymbol,
 }: {
   scope: Scope
   /** The page's market/asset/pool slug (for Loop, the LP pool slug). */
@@ -86,6 +87,8 @@ function OracleSection({
   priceUsd: number | null | undefined
   /** The market's chain label ("Ethereum", "Base"): in the Sandbox, the mainnet whose feeds it shows. */
   chain?: string
+  /** A Loop market's debt asset: the table's Loan leg. */
+  loanSymbol?: string
 }) {
   const sandbox = useIsSandbox()
   const chainId = useChainId()
@@ -122,10 +125,15 @@ function OracleSection({
         chain,
         feedPrices: [price, pairPrice ?? null],
       })
-      return { ...sandboxOracle, role }
+      const loanPrice = loanSymbol ? priceFor(loanSymbol) : null
+      return {
+        ...sandboxOracle,
+        role,
+        ...(loanSymbol ? { loan: { asset: loanSymbol, feeds: [mainnetFeedFor(loanSymbol, chain, loanPrice ?? null)] } } : {}),
+      }
     }
     return { ...chainOracleConfiguration({ config, lp, symbol, pairSymbol, price, lpPrice, rows, explorerBase }), role }
-  }, [chain, config, explorerBase, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
+  }, [chain, config, loanSymbol, explorerBase, lp, pairSymbol, priceFor, priceUsd, rows, sandbox, scope, slug, symbol])
   if (!oracle) return null
   // The feed's round time is a block time: its age runs on the chain's clock.
   return <OracleConfigurationSection oracle={oracle} nowMs={nowMs} loading={loading} />

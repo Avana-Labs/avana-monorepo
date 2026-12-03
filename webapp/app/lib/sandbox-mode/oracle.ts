@@ -184,6 +184,7 @@ export function sandboxOracleConfiguration({
     oracleUpdatedAt: updatedAt,
     marketPriceUsd,
     oracleContract: null,
+    sandbox: true,
     feeds:
       lp && pairSymbol
         ? [mainnetFeedFor(symbol, chain, feedPrices[0]), mainnetFeedFor(pairSymbol, chain, feedPrices[1])]

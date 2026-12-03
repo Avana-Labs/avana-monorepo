@@ -2401,6 +2401,18 @@ const dict: TranslationDictionary = {
   "Reported by {provider}": "أبلغ عنه {provider}",
   "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "يقيّم أوراكل LP من Avana رمز LP واحدًا بسعر عادل من سعري الرمزين أدناه، لا بسعر المجمع نفسه، ويبقيه ضمن نطاق السوق.",
   "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "يقرأ أوراكل Aave V4 سعر هذا الأصل من المصدر أدناه، الذي تحدده حوكمة Aave.",
+  "Details of the price feed powering this market": "تفاصيل تغذية الأسعار التي تشغّل هذا السوق",
+  "Admin": "المسؤول",
+  "Oracle contract": "عقد الأوراكل",
+  "Oracle created": "إنشاء الأوراكل",
+  "Source since": "المصدر منذ",
+  "Sandbox (simulated)": "Sandbox (محاكاة)",
+  "None (Sandbox)": "لا أحد (Sandbox)",
+  "Chainlink multisig": "متعدد التوقيع لدى Chainlink",
+  "Access manager": "مدير الصلاحيات",
+  "Contract page": "صفحة العقد",
+  "Source events": "أحداث المصدر",
+  "Not indexed": "غير مفهرس",
 }
 
 export default dict

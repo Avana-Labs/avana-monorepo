@@ -2435,6 +2435,18 @@ const dict: TranslationDictionary = {
   "Reported by {provider}": "Dilaporkan oleh {provider}",
   "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.": "Oracle LP Avana menilai satu token LP pada harga wajar dari dua harga token di bawah, bukan harga pool itu sendiri, dan menjaganya di dalam rentang pasar.",
   "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.": "Oracle Aave V4 membaca harga aset ini dari sumber di bawah, yang ditetapkan oleh tata kelola Aave.",
+  "Details of the price feed powering this market": "Detail feed harga yang menggerakkan pasar ini",
+  "Admin": "Admin feed",
+  "Oracle contract": "Kontrak oracle",
+  "Oracle created": "Oracle dibuat",
+  "Source since": "Sumber sejak",
+  "Sandbox (simulated)": "Sandbox (simulasi)",
+  "None (Sandbox)": "Tidak ada (Sandbox)",
+  "Chainlink multisig": "Multisig Chainlink",
+  "Access manager": "Pengelola akses",
+  "Contract page": "Halaman kontrak",
+  "Source events": "Peristiwa sumber",
+  "Not indexed": "Belum diindeks",
 }
 
 export default dict
