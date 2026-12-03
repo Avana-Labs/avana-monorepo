@@ -149,6 +149,7 @@ import type * as wallet_push from "../wallet/push.js";
 import type * as wallet_redemptions from "../wallet/redemptions.js";
 import type * as wallet_referrals from "../wallet/referrals.js";
 import type * as wallet_rewards from "../wallet/rewards.js";
+import type * as wallet_snapshots from "../wallet/snapshots.js";
 import type * as walletAuth from "../walletAuth.js";
 import type * as windows from "../windows.js";
 import type * as writeRateLimit from "../writeRateLimit.js";
@@ -301,6 +302,7 @@ declare const fullApi: ApiFromModules<{
   "wallet/redemptions": typeof wallet_redemptions;
   "wallet/referrals": typeof wallet_referrals;
   "wallet/rewards": typeof wallet_rewards;
+  "wallet/snapshots": typeof wallet_snapshots;
   walletAuth: typeof walletAuth;
   windows: typeof windows;
   writeRateLimit: typeof writeRateLimit;

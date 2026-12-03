@@ -902,6 +902,22 @@ export default defineSchema({
     pinnedAt: v.number(),
   }).index("by_wallet_slug", ["wallet", "slug"]),
 
+  /**
+   * A wallet's Portfolio figures once a day (`wallet/snapshots.ts`): net value, supplied, borrowed (USD) and the lowest
+   * health factor (null without debt), as the app showed the signed-in wallet; one row per wallet and UTC day, the
+   * day's last write kept. Portfolio 2's chart draws them.
+   */
+  walletSnapshots: defineTable({
+    wallet: address,
+    /** Start of the UTC day, ms. */
+    day: v.number(),
+    netValueUsd: v.number(),
+    suppliedUsd: v.number(),
+    borrowedUsd: v.number(),
+    lowestHealthFactor: v.union(v.number(), v.null()),
+    recordedAt: v.number(),
+  }).index("by_wallet_day", ["wallet", "day"]),
+
   /** A wallet's older history read once per chain for the rewards (`wallet/backfill.ts`); `truncated` when it was longer than the pages read. */
   historyBackfills: defineTable({
     wallet: address,
