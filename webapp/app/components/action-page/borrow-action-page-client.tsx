@@ -1542,6 +1542,11 @@ export function BorrowActionPageClient({
     actionAssetId != null &&
     session.state.assets[actionAssetId] != null &&
     !(session.state.assets[actionAssetId]!.snapshot.priceUsd6 > 0n)
+  const removeChoices =
+    kind === "remove"
+      ? (session.state.accounts[walletId]?.collateralPositions ?? []).filter((position) => position.marketId === marketId)
+          .length
+      : 0
   const borrowNextStep: ActionNextStep | null = actionAssetUnpriced
     ? { status: t(STATUS_LINES.noPrice).replace("{symbol}", assetSymbol), action: null }
     : kind === "repay" && !debtPosition && isAddress(walletId) && session.positionsLoaded
@@ -1568,6 +1573,17 @@ export function BorrowActionPageClient({
           ? { action: pledgeStep(activePool?.id ?? "") }
           : (kind === "remove" || kind === "claim") && marketId && isAddress(walletId) && session.positionsLoaded && !pledgedHere
             ? { action: pledgeStep(marketId) }
+            : // Several pledged LPs in this market and none picked (the sidebar has no picker): the percentage would
+              // apply to no position, and the button sat on "Enter a valid amount" (AN-8). The full page picks one.
+              kind === "remove" && embedded && !removePosition && removeChoices > 1
+              ? {
+                  status: t("Multiple positions"),
+                  action: {
+                    label: t("Remove LP"),
+                    // A link, not this panel's own Remove tab: the full page has the position picker.
+                    href: actionPagePath("borrow", "remove", { market: marketId, return: closeHref }),
+                  },
+                }
             : // Pledged, no fees yet: nothing to do until fees accrue, so a disabled "No fees yet" button, no error banner.
               kind === "claim" && pledgedHere && !collateralPoolOptions.some((pool) => pool.id === marketId)
               ? { action: null }

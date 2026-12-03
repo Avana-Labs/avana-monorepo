@@ -207,6 +207,24 @@ describe("Remove collateral", () => {
 
     expect(screen.getByTestId("action-leverage-thumb")).toHaveTextContent("0%")
   })
+
+  // AN-8: an account with two LPs in the market had no position to remove from, and the sidebar's button sat on
+  // "Enter a valid amount" whatever the percentage. It now links to the full page's position picker.
+  it("with several pledged LPs in the market, links to the full page to choose one", async () => {
+    const session = sessionWith({ pledged: true })
+    const account = session.state.accounts[state.wallet]!
+    const first = account.collateralPositions[0]!
+    account.collateralPositions = [first, { ...first, id: "position-2", positionKey: `0x${"0".repeat(63)}2` }]
+    state.session = session
+    render(<BorrowActionPageClient kind="remove" embedded sidebar initialMarketId={SLUG} closeHref={`/borrow/markets/${SLUG}`} />)
+    await act(async () => undefined)
+
+    expect(screen.getByText("Multiple positions")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Remove LP" })).toHaveAttribute(
+      "href",
+      `/actions/borrow/remove?market=${SLUG}&return=${encodeURIComponent(`/borrow/markets/${SLUG}`)}`,
+    )
+  })
 })
 
 /** A Sandbox wallet's Borrow session as the app's screens get it, quoting on the Sandbox's own engine. */
