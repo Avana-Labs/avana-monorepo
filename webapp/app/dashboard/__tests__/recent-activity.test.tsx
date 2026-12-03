@@ -206,6 +206,26 @@ describe("RecentActivity whole-row navigation", () => {
     expect(container.querySelector(".max-h-80")).toBeNull()
   })
 
+  // H18: the account panel's rows: no rule between them, the amount as the muted caption, the age on the right.
+  it("draws the account panel's rows with no rules, the amount under the title and the age on the right", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity
+          maxRows={8}
+          variant="panel"
+          rows={[makeRow({ id: "panel-0", txHash: "panel-0", kind: "supply", at: new Date().toISOString() })]}
+        />
+      </DisplayPreferencesProvider>,
+    )
+    const list = within(container).getByRole("list", { name: "Activity" })
+    expect(list.className).not.toMatch(/divide-y/)
+    const row = within(container).getByTestId("activity-rail-row")
+    const [, text, age] = [...row.children]
+    expect(text?.children[1]?.textContent).toMatch(/\d/)
+    expect(age?.className).toContain("text-muted-foreground")
+    expect(age?.className).not.toMatch(/tabular|font-data/)
+  })
+
   it("infers both constituent icons for pool collateral activity", () => {
     expect(
       inferActivityTokenSymbols(

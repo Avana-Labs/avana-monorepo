@@ -41,9 +41,8 @@ vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
   useAmountDisplayPreferences: () => ({ showDollarAmounts: state.showDollarAmounts, toggleShowDollarAmounts: vi.fn() }),
 }))
 
-import { AccountPanelData, portfolioDayChange } from "@/app/components/account-panel-data"
+import { AccountPanelData, portfolioDayChange, splitCents } from "@/app/components/account-panel-data"
 import type { AccountPanelSlot } from "@/app/components/site-chrome/account-panel-slots"
-import { HERO_FIGURE_CLASS } from "@/app/lib/ui/type-scale"
 
 const point = (time: number, value: number) => ({ time, value, label: "" })
 
@@ -90,22 +89,32 @@ describe("the portfolio value's day change", () => {
 })
 
 describe("account panel data", () => {
-  it("draws the value with its change and the last three Activity rows into the panel's slots", () => {
+  it("draws the value with its change and the last eight Activity rows, in the panel's rows, into the slots", () => {
     const { value, activity, list } = slots()
     render(<AccountPanelData slots={list} />)
     expect(value).toHaveTextContent("$110.00")
     expect(value).toHaveTextContent("$10.00 (10.00%)")
     expect(activity.querySelector('[data-testid="recent-activity"]')).not.toBeNull()
-    expect(state.activityProps).toMatchObject({ maxRows: 3, walletId: WALLET })
+    expect(state.activityProps).toMatchObject({ maxRows: 8, variant: "panel", walletId: WALLET })
   })
 
-  // H16: the panel's one large figure, at Portfolio 2's hero size, with its change marked as the last 24 hours'.
-  it("draws the value as the hero figure with its 24h change", () => {
+  // H18: a 22px balance in the app's normal figures (no tabular spacing), its cents muted, the 24h change small under it.
+  it("draws the value at 22px with muted cents and its 24h change", () => {
     const { value, list } = slots()
     render(<AccountPanelData slots={list} />)
-    const figure = [...value.querySelectorAll("span")].find((span) => span.textContent === "$110.00")
-    expect(figure?.className.split(" ")).toEqual(expect.arrayContaining(HERO_FIGURE_CLASS.split(" ")))
+    const balance = value.querySelector("[data-account-balance]")
+    expect(balance).toHaveTextContent("$110.00")
+    expect(balance?.className.split(" ")).toEqual(expect.arrayContaining(["text-[22px]", "font-normal"]))
+    expect(balance?.className).not.toMatch(/tabular|font-data/)
+    expect(balance?.querySelector(".text-muted-foreground")).toHaveTextContent(/^\.00$/)
     expect(value).toHaveTextContent("24h")
+  })
+
+  it("splits the cents off with either decimal mark, and leaves other values whole", () => {
+    expect(splitCents("$805,345.61")).toEqual(["$805,345", ".61"])
+    expect(splitCents("805.345,61 €")).toEqual(["805.345,61 €", ""])
+    expect(splitCents("€805.345,61")).toEqual(["€805.345", ",61"])
+    expect(splitCents("$1.2K")).toEqual(["$1.2K", ""])
   })
 
   it("shows the value alone until the Sandbox's history is anchored", () => {

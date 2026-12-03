@@ -15,11 +15,17 @@ vi.mock("next/link", () => ({
   ),
 }))
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (text: string) => text }) }))
+const network = vi.hoisted(() => ({ select: vi.fn(), requestConnect: vi.fn() }))
+vi.mock("@/app/lib/network-mode/use-network-menu", () => ({
+  useNetworkMenu: () => ({ options: [], current: "sandbox", switching: false, select: network.select }),
+}))
+vi.mock("@/app/lib/network-mode/try-testnet", () => ({ requestConnectAfterSwitch: network.requestConnect }))
 
 import {
   ACCOUNT_ACTIVITY_HREF,
   AccountPanelMenu,
-  QUICK_ACTION_CARD_CLASS,
+  ACCOUNT_PORTFOLIO_HREF,
+  QUICK_ACTION_TILE_CLASS,
 } from "@/app/components/site-chrome/account-panel"
 import { useAccountPanelSlots } from "@/app/components/site-chrome/account-panel-slots"
 import { HEADER_PANEL_CLASS } from "@/app/components/site-chrome/chrome-styles"
@@ -52,6 +58,8 @@ const classes = (element: Element) => (element.getAttribute("class") ?? "").spli
 
 beforeEach(() => {
   nav.pathname = "/"
+  network.select.mockClear()
+  network.requestConnect.mockClear()
   // A test network build: Ethereum Sepolia.
   vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
 })
@@ -98,49 +106,63 @@ describe("account trigger", () => {
 })
 
 describe("account panel", () => {
-  it("opens in the header panels' frame: square top corners, Settings' width", () => {
+  it("opens in the header panels' frame, Settings' width, scrolling inside its max height", () => {
     const { panel } = open()
     const frame = HEADER_PANEL_CLASS.split(" ").filter((name) => !/^p-\d/.test(name))
-    expect(classes(panel())).toEqual(expect.arrayContaining([...frame, "w-[340px]"]))
+    expect(classes(panel())).toEqual(expect.arrayContaining([...frame, "w-[340px]", "overflow-y-auto"]))
   })
 
-  it("shows the address with its network, Settings and Disconnect, then the value, Quick actions and Activity", () => {
+  // H18: the mode banner, the avatar, address and Log out; the value; nine soft tiles; View portfolio; then Activity.
+  it("shows the testnet banner, the address with copy and Log out, then the value, tiles, View portfolio and Activity", () => {
     const { panel } = open()
     const content = panel()
     expect(content).toHaveAccessibleName(`Account: ${SHORT}`)
+    expect(within(content).getByTestId("account-mode-banner")).toHaveTextContent("You're on testnet")
     expect(within(content).getByRole("heading", { level: 2 })).toHaveTextContent(SHORT)
-    expect(within(content).getByTestId("account-network")).toHaveTextContent("Ethereum")
-    expect(within(content).getByRole("button", { name: "Settings" })).toBeInTheDocument()
-    expect(within(content).getByRole("button", { name: "Disconnect" })).toBeInTheDocument()
-    // No close button on desktop: Escape or a click outside closes it, as Settings.
+    expect(within(content).getByRole("button", { name: `Copy address ${ADDRESS}` })).toBeInTheDocument()
+    expect(within(content).getByRole("button", { name: "Log out" })).toHaveAttribute("title", "Log out")
+    // No settings gear (Settings stays in the header), no close button on desktop, no Quick actions label.
+    expect(within(content).queryByRole("button", { name: "Settings" })).toBeNull()
     expect(within(content).queryByRole("button", { name: "Close" })).toBeNull()
+    expect(within(content).queryByText("Quick actions")).toBeNull()
     const titles = within(content).getAllByRole("heading", { level: 3 })
-    expect(titles.map((title) => title.textContent)).toEqual(["Quick actions", "Recent activity"])
-    for (const title of titles) expect(classes(title)).toEqual(expect.arrayContaining(SECTION_TITLE_CLASS.split(" ")))
-    expect(within(content).getByRole("link", { name: "View all" })).toHaveAttribute("href", ACCOUNT_ACTIVITY_HREF)
+    expect(titles.map((title) => title.textContent)).toEqual(["Recent activity"])
+    expect(classes(titles[0]!)).toEqual(expect.arrayContaining(SECTION_TITLE_CLASS.split(" ")))
+    const portfolio = within(content).getByRole("link", { name: "View portfolio" })
+    expect(portfolio).toHaveAttribute("href", ACCOUNT_PORTFOLIO_HREF)
+    const all = within(content).getByRole("link", { name: "View all activity" })
+    expect(all).toHaveAttribute("href", ACCOUNT_ACTIVITY_HREF)
     expect(ACCOUNT_ACTIVITY_HREF.startsWith("/portfolio#")).toBe(true)
+    // Both the shared Button's gray secondary look (light gray fill, subtle border; its size sets the corner); the pill
+    // is the small size.
+    for (const link of [portfolio, all]) {
+      expect(classes(link)).toEqual(expect.arrayContaining(["bg-control-secondary", "border", "border-border"]))
+    }
+    expect(classes(all)).toContain("h-7")
     expect(shownSlots.map((slot) => slot.kind).sort()).toEqual(["activity", "value"])
     for (const slot of shownSlots) expect(content.contains(slot.element)).toBe(true)
-    // Top to bottom: the value's slot, Quick actions, then Activity's slot.
     const value = content.querySelector('[data-account-slot="value"]')!
     const grid = within(content).getByTestId("account-quick-actions")
     const activity = content.querySelector('[data-account-slot="activity"]')!
     expect(value.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(grid.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(grid.compareDocumentPosition(portfolio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(portfolio.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it("lays Quick actions out as nine cards, three across, each a brand icon over its label", () => {
+  it("lays all nine Quick actions out as soft tiles, three across: brand tint, no border, icon over label", () => {
     const { panel } = open()
     const grid = within(panel()).getByTestId("account-quick-actions")
     expect(classes(grid)).toEqual(expect.arrayContaining(["grid", "grid-cols-3"]))
-    const cards = within(grid).getAllByRole("link")
-    expect(cards.map((card) => card.textContent)).toEqual(QUICK_ACTIONS.map((action) => action.label))
-    expect(cards.map((card) => card.getAttribute("href"))).toEqual(QUICK_ACTIONS.map((action) => action.href))
-    for (const card of cards) {
-      expect(classes(card)).toEqual(expect.arrayContaining(QUICK_ACTION_CARD_CLASS.split(" ")))
-      expect(classes(card)).toEqual(expect.arrayContaining(["border", "border-border", "[&_svg]:text-brand"]))
-      expect(card.className).not.toMatch(/(^|\s)bg-brand/)
-      expect(card.querySelector("svg")).not.toBeNull()
+    const tiles = within(grid).getAllByRole("link")
+    expect(tiles.map((tile) => tile.textContent)).toEqual(QUICK_ACTIONS.map((action) => action.label))
+    expect(tiles.map((tile) => tile.getAttribute("href"))).toEqual(QUICK_ACTIONS.map((action) => action.href))
+    for (const tile of tiles) {
+      expect(classes(tile)).toEqual(QUICK_ACTION_TILE_CLASS.split(" "))
+      expect(classes(tile)).toEqual(
+        expect.arrayContaining(["bg-brand-soft", "rounded-radius-control", "flex-col", "[&_svg]:text-brand"]),
+      )
+      expect(classes(tile).filter((name) => /^border/.test(name))).toEqual([])
+      expect(tile.querySelector("svg")).not.toBeNull()
     }
   })
 
@@ -150,12 +172,37 @@ describe("account panel", () => {
     expect(screen.queryByTestId("account-panel")).toBeNull()
   })
 
-  it("disconnects and closes", () => {
+  it("logs a chain wallet out by disconnecting it, and closes", () => {
     const { panel, onDisconnect } = open()
-    fireEvent.click(within(panel()).getByRole("button", { name: "Disconnect" }))
+    fireEvent.click(within(panel()).getByRole("button", { name: "Log out" }))
     expect(onDisconnect).toHaveBeenCalledTimes(1)
+    expect(network.select).not.toHaveBeenCalled()
     expect(screen.queryByTestId("account-panel")).toBeNull()
     expect(shownSlots).toEqual([])
+  })
+
+  it("logs the Sandbox out through the header switch's chain tab, then asks for Connect", () => {
+    const { panel } = open({ label: "Sandbox", chip: true, sandbox: true, onDisconnect: undefined })
+    expect(within(panel()).getByTestId("account-mode-banner")).toHaveTextContent("You're in Sandbox mode")
+    expect(within(within(panel()).getByTestId("account-quick-actions")).getAllByRole("link")).toHaveLength(9)
+    fireEvent.click(within(panel()).getByRole("button", { name: "Log out" }))
+    expect(network.select).toHaveBeenCalledTimes(1)
+    const target = network.select.mock.calls[0]?.[0]
+    expect(target).toBeTruthy()
+    expect(target).not.toBe("sandbox")
+    expect(network.requestConnect).toHaveBeenCalledWith(target)
+    expect(screen.queryByTestId("account-panel")).toBeNull()
+  })
+
+  it("has no Log out for the dev wallet, which has nothing to disconnect", () => {
+    const { panel } = open({ onDisconnect: undefined })
+    expect(within(panel()).queryByRole("button", { name: "Log out" })).toBeNull()
+  })
+
+  it("shows no banner on mainnet", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "1")
+    const { panel } = open()
+    expect(within(panel()).queryByTestId("account-mode-banner")).toBeNull()
   })
 
   it("copies the full address", async () => {
@@ -166,13 +213,6 @@ describe("account panel", () => {
     await act(async () => {})
     expect(writeText).toHaveBeenCalledWith(ADDRESS)
     expect(within(panel()).getByRole("status")).toHaveTextContent("Copied")
-  })
-
-  it("opens the Sandbox's simulated wallet on the Sandbox network, with nothing to disconnect", () => {
-    const { panel } = open({ label: "Sandbox", chip: true, sandbox: true, onDisconnect: undefined })
-    expect(within(panel()).queryByRole("button", { name: "Disconnect" })).toBeNull()
-    expect(within(panel()).getByTestId("account-network")).toHaveTextContent("Sandbox")
-    expect(within(within(panel()).getByTestId("account-quick-actions")).getAllByRole("link")).toHaveLength(9)
   })
 
   it("closes on a page change", () => {
@@ -188,12 +228,12 @@ describe("account panel", () => {
     expect(screen.queryByTestId("account-panel")).toBeNull()
   })
 
-  it("covers the whole screen on phones, with a plain 40px × and 40px icon buttons", () => {
+  it("covers the whole screen on phones, with a plain 40px × and a 40px Log out", () => {
     open({ size: "mobile" })
     const content = screen.getByTestId("account-panel")
     expect(content).toHaveAttribute("role", "dialog")
-    expect(classes(content)).toEqual(expect.arrayContaining(["fixed", "inset-0"]))
-    for (const name of ["Close", "Settings", "Disconnect"]) {
+    expect(classes(content)).toEqual(expect.arrayContaining(["fixed", "inset-0", "overflow-y-auto"]))
+    for (const name of ["Close", "Log out"]) {
       const button = within(content).getByRole("button", { name })
       expect(classes(button)).toContain("size-10")
       expect(button.className).not.toMatch(/(^|\s)bg-brand/)

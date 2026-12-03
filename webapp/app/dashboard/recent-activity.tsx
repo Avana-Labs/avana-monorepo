@@ -256,6 +256,7 @@ export function RecentActivity({
   pageSize,
   maxRows,
   rowSize = "default",
+  variant = "rail",
 }: {
   rows: PortfolioActivityRow[]
   walletId?: string | null
@@ -265,7 +266,13 @@ export function RecentActivity({
   maxRows?: number
   /** The paged and capped rows' size (LIST_ROW_SIZES): "large" on Portfolio's rail. */
   rowSize?: keyof typeof LIST_ROW_SIZES
+  /**
+   * "panel" (the header's account panel, H18): the capped rows with no rule between them, the amount as the muted
+   * caption under the title and the age on the right.
+   */
+  variant?: "rail" | "panel"
 }) {
+  const panel = variant === "panel"
   const listRow = LIST_ROW_SIZES[rowSize]
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
@@ -324,6 +331,8 @@ export function RecentActivity({
   const shownItems = paged ? pagination.pageItems : capped ? feed.slice(0, maxRows) : feed.slice(0, limit)
 
   const amount = (row: PortfolioActivityRow) => (showDollarAmounts ? formatRowAmount(row) : MASK)
+  /** A row's figure: an in-flight transaction's short hash, else its amount. */
+  const value = (item: FeedItem) => (item.type === "intent" ? shortHash(item.row.txHash) : amount(item.row))
 
   // Sandbox rows open the in-app receipt; mined hashes open the active network's explorer in a new tab.
   const explorerBase = useActiveChainExplorerBase()
@@ -362,7 +371,7 @@ export function RecentActivity({
         // Paged (Portfolio's Activity rail, P27): v4's compact rows (the token, "Supply WBTC", its age, the amount),
         // then the numbered pager with the shown range ("1–6 of 24"). Capped: the same rows, with no pager.
         <div className="min-w-0">
-          <ul aria-label={t("Activity")} className="divide-y divide-border">
+          <ul aria-label={t("Activity")} className={panel ? "flex flex-col" : "divide-y divide-border"}>
             {shownItems.map((item) => {
               const pending = item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash)
               const age = formatRelativeTime(
@@ -390,8 +399,9 @@ export function RecentActivity({
                   }}
                   data-testid="activity-rail-row"
                   className={cn(
-                    "grid cursor-pointer items-center gap-3 px-[18px] transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+                    "grid cursor-pointer items-center gap-3 transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
                     listRow.row,
+                    panel ? "px-4 py-2" : "px-[18px]",
                   )}
                 >
                   {pair ? (
@@ -411,15 +421,26 @@ export function RecentActivity({
                     </span>
                   )}
                   <div className="min-w-0">
-                    <div className="truncate text-[14px] leading-5 text-foreground">{title}</div>
-                    <div className="flex min-w-0 items-center gap-1.5 text-[12.5px] leading-4 text-muted-foreground">
+                    <div className={cn("truncate text-foreground", panel ? "text-[13px] leading-[18px]" : "text-[14px] leading-5")}>
+                      {title}
+                    </div>
+                    <div
+                      className={cn(
+                        "flex min-w-0 items-center gap-1.5 leading-4 text-muted-foreground",
+                        panel ? "text-[12px]" : "text-[12.5px]",
+                      )}
+                    >
                       {pending && item.type === "activity" ? <PendingDot /> : null}
-                      <span className="truncate">{pending ? t("Pending") : age}</span>
+                      <span className="truncate">
+                        {pending ? t("Pending") : panel ? value(item) : age}
+                      </span>
                     </div>
                   </div>
-                  <span className="font-data text-[14px] tabular-nums text-foreground">
-                    {item.type === "intent" ? shortHash(item.row.txHash) : amount(item.row)}
-                  </span>
+                  {panel ? (
+                    <span className="whitespace-nowrap text-[12px] text-muted-foreground">{age}</span>
+                  ) : (
+                    <span className="font-data text-[14px] tabular-nums text-foreground">{value(item)}</span>
+                  )}
                 </li>
               )
             })}
