@@ -28,6 +28,7 @@ import { ActionsMenu } from "@/app/components/site-chrome/actions-menu"
 import { HEADER_ICON_BUTTON_CLASS, HEADER_PANEL_CLASS } from "@/app/components/site-chrome/chrome-styles"
 import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES } from "@/app/components/site-chrome/header-actions"
 import { isValidAction } from "@/app/lib/action-system/contracts"
+import { parseUmbrellaTab } from "@/app/lib/umbrella/tab-param"
 
 const ORDER = [
   "Deposit",
@@ -42,6 +43,9 @@ const ORDER = [
   "Close loop",
   "Swap",
   "Stake",
+  "Cooldown",
+  "Unstake",
+  "Claim rewards",
   "Redeem points",
 ]
 const ALL = [...HEADER_ACTION_TILES, ...HEADER_ACTION_GROUPS.flatMap((group) => group.actions)]
@@ -59,9 +63,17 @@ describe("header actions list", () => {
   it("opens only flows that already exist", () => {
     for (const { href } of ALL) {
       const action = /^\/actions\/([^/?]+)\/([^/?]+)$/.exec(href)
+      const umbrella = /^\/umbrella\?tab=([a-z]+)$/.exec(href)
       if (action) expect(isValidAction(action[1]!, action[2]!), href).toBe(true)
-      else expect(["/swap", "/umbrella"]).toContain(href)
+      else if (umbrella) expect(parseUmbrellaTab(umbrella[1]), href).toBe(umbrella[1])
+      else expect(href).toBe("/swap")
     }
+    expect(HEADER_ACTION_GROUPS.find((group) => group.label === "Umbrella")?.actions.map((a) => a.href)).toEqual([
+      "/umbrella?tab=stake",
+      "/umbrella?tab=cooldown",
+      "/umbrella?tab=unstake",
+      "/umbrella?tab=claim",
+    ])
   })
 
   it("draws every entry with one of ActionIcon's icons", () => {

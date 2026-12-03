@@ -1,4 +1,5 @@
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 
 export type HeaderAction = {
   /** Translated at the call site. */
@@ -17,8 +18,7 @@ export type HeaderActionGroup = {
 
 /**
  * The "+" menu's two tiles, then its groups, as one list the desktop panel and the phone menu both render. Every
- * entry opens a flow that already exists. Umbrella's Cooldown, Unstake and Claim rewards are left out: they are tabs
- * of the /umbrella sidebar with no link of their own, so only Stake (the tab /umbrella opens on) is listed.
+ * entry opens a flow that already exists; Umbrella's open /umbrella on their sidebar tab (`?tab=`).
  */
 export const HEADER_ACTION_TILES: readonly HeaderAction[] = [
   { label: "Deposit", icon: "deposit", href: actionPagePath("lend", "deposit") },
@@ -45,6 +45,14 @@ export const HEADER_ACTION_GROUPS: readonly HeaderActionGroup[] = [
     ],
   },
   { label: "Trade", actions: [{ label: "Swap", icon: "swap", href: "/swap" }] },
-  { label: "Umbrella", actions: [{ label: "Stake", icon: "stake", href: "/umbrella" }] },
+  {
+    label: "Umbrella",
+    actions: [
+      { label: "Stake", icon: "stake", href: umbrellaTabPath("stake") },
+      { label: "Cooldown", icon: "cooldown", href: umbrellaTabPath("cooldown") },
+      { label: "Unstake", icon: "unstake", href: umbrellaTabPath("unstake") },
+      { label: "Claim rewards", icon: "claim", href: umbrellaTabPath("claim") },
+    ],
+  },
   { label: "Rewards", actions: [{ label: "Redeem points", icon: "claim", href: actionPagePath("rewards", "claim") }] },
 ]

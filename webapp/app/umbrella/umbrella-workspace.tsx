@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { ActionIcon } from "@/app/components/action-icon"
 import { primaryCtaClass, secondaryCtaClass } from "@/app/components/action-page/action-cta"
 import {
@@ -20,15 +20,23 @@ import { UmbrellaSidebar } from "./_detail/UmbrellaSidebar"
 import { UmbrellaSuppliedShares } from "./_detail/SuppliedShares"
 import { UmbrellaMobileSidebarSheet } from "./_detail/UmbrellaMobileSidebarSheet"
 
-/** The sandbox Umbrella page layout, with live coverage and per-wallet positions. */
-export function UmbrellaWorkspace() {
+/**
+ * The sandbox Umbrella page layout, with live coverage and per-wallet positions. `initialAction` (the page's
+ * `?tab=` link) picks the action sidebar's first tab; without it the sidebar opens on Stake.
+ */
+export function UmbrellaWorkspace({ initialAction }: { initialAction?: UmbrellaActionKind } = {}) {
   const { t } = useTranslation()
   const { entries, loaded, busy, clearTransaction } = useUmbrella()
   const [selected, setSelected] = useState("")
   const [surface, setSurface] = useState("")
   const [sheet, setSheet] = useState(false)
-  const [action, setAction] = useState<UmbrellaActionKind>("stake")
+  const [action, setAction] = useState<UmbrellaActionKind>(initialAction ?? "stake")
   const [actionKey, setActionKey] = useState(0)
+
+  // On a phone the sidebar lives in a sheet: a link to a tab opens it there, as the page's own buttons do.
+  useEffect(() => {
+    if (initialAction && window.innerWidth < 1024) setSheet(true)
+  }, [initialAction])
   const selectedId = entries.some((entry) => entry.id === selected) ? selected : (entries[0]?.id ?? "")
 
   function openAction(id: string, next: UmbrellaActionKind) {
