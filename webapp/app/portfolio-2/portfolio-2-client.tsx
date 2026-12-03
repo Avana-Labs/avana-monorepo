@@ -18,6 +18,7 @@ import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system/wallet-balances"
 import { TAB_CLASS } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
@@ -196,17 +197,8 @@ export function Portfolio2Client() {
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
               <UnderlineTabStrip
-                items={tabs.map((entry) => ({
-                  id: entry.id,
-                  label: (
-                    <span className="inline-flex items-center gap-2">
-                      {entry.label}
-                      <span className="grid min-w-5 place-items-center rounded-full border border-border bg-card px-1.5 text-[11px] leading-4 text-muted-foreground">
-                        {entry.count}
-                      </span>
-                    </span>
-                  ),
-                }))}
+                // The counts in the shared strip's cyan badges, under its cyan underline (P34b).
+                items={tabs}
                 value={tab}
                 onChange={handleTab}
                 ariaLabel={t("Portfolio tabs")}
@@ -215,7 +207,15 @@ export function Portfolio2Client() {
                 // 14px medium, muted until chosen (P28): under the section titles and the balance.
                 tabClassName={TAB_CLASS}
               />
-              <span className="pb-3 text-[13px] text-muted-foreground sm:pb-4">{tabSummary[tab]}</span>
+              {/* Phones: Wallet's and Earn's own figures under the strip repeat this line, so it shows from sm (P34b). */}
+              <span
+                className={cn(
+                  "pb-3 text-[13px] text-muted-foreground sm:pb-4",
+                  (tab === "wallet" || tab === "lend") && "max-sm:hidden",
+                )}
+              >
+                {tabSummary[tab]}
+              </span>
             </div>
             <div className="mt-[18px] min-w-0">
               {tab === "wallet" ? (
