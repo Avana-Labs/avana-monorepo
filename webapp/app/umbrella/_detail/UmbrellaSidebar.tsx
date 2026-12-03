@@ -36,6 +36,7 @@ import {
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
 import { cooldownView } from "./cooldown"
+import { umbrellaReceiptMetrics, type ClaimedReward } from "./receipt-metrics"
 import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
 const tabs = [
@@ -136,6 +137,7 @@ export function UmbrellaSidebar({
   // display never leaves dust behind.
   const [maxFilled, setMaxFilled] = useState<{ text: string; amount: bigint } | null>(null)
   const [review, setReview] = useState(false)
+  const [claimed, setClaimed] = useState<ClaimedReward[]>([])
   const entry = session.entries.find((item) => item.id === marketId) ?? session.entries[0]
   const market = entry?.market
   const position = entry?.position
@@ -319,6 +321,8 @@ export function UmbrellaSidebar({
   async function submit() {
     if (!allowed) return
     resetWalletStepProgress()
+    // The rewards a claim takes, kept for its receipt: once claimed, the position no longer holds them.
+    if (tab === "claim") setClaimed(position?.rewards.map(({ token, amount, decimals }) => ({ token, amount, decimals })) ?? [])
     if (!(await session.act(entry, tab, amount))) setReview(false)
   }
 
@@ -367,7 +371,15 @@ export function UmbrellaSidebar({
                 marketValue: preview.marketValue,
               }
             : undefined,
-          metrics: [],
+          metrics: umbrellaReceiptMetrics({
+            action: currentTransaction.action,
+            amount: currentTransaction.amount,
+            claimed,
+            asset: entry.deployments[0].asset,
+            symbol: market.symbol,
+            decimals,
+            feeBps: frontendFeeBps(UMBRELLA_FEE_ACTIONS[currentTransaction.action] ?? ""),
+          }),
           primaryCtaLabel: "Done",
           primaryCtaHref: "/umbrella",
         }}
