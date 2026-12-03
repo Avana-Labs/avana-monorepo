@@ -104,7 +104,8 @@ describe("Portfolio 2's type scale", () => {
   // U1 (3 Dec 2026): the scale moved to a shared module (lib/ui/type-scale) with the same classes, for every page that
   // takes it.
   it("keeps P25's and P28's classes in the shared module", () => {
-    expect(HERO_FIGURE_CLASS).toBe("text-[34px] font-normal tracking-[-0.02em] md:text-[40px]")
+    // P29: the balance a quarter smaller than P25's 34/40px.
+    expect(HERO_FIGURE_CLASS).toBe("text-[26px] font-normal tracking-[-0.02em] md:text-[30px]")
     expect(HERO_LABEL_CLASS).toBe("text-[14px] font-normal leading-5 text-muted-foreground")
     expect(SECTION_TITLE_CLASS).toBe("text-[16px] font-medium text-foreground")
     expect(STAT_LABEL_CLASS).toBe("text-[12px] text-muted-foreground")

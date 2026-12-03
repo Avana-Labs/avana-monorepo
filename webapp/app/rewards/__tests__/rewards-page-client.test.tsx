@@ -217,7 +217,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     const { container } = renderPage()
     const [figure, ...others] = largeFigures(container)
     expect(others).toHaveLength(0)
-    expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[34px]", "md:text-[40px]", "font-normal"]))
+    expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[26px]", "md:text-[30px]", "font-normal"]))
     expect(figure).toHaveTextContent("1,287 pts")
     const label = screen.getByText("Claimable Rewards")
     expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[14px]", "text-muted-foreground"]))

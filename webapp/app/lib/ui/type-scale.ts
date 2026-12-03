@@ -8,8 +8,8 @@ import { TABLE_ACTION_BUTTON, TABLE_CELL_INDEX, TABLE_HEADER_CELL, TABLE_HEADER_
  * 13px text over 12px captions, in 48px rows with 32px icons and h-8 13px row buttons.
  */
 
-/** The page's one large figure (Portfolio 2's balance): 34px, 40px from md, regular weight. */
-export const HERO_FIGURE_CLASS = "text-[34px] font-normal tracking-[-0.02em] md:text-[40px]"
+/** The page's one large figure (Portfolio 2's balance): 26px, 30px from md, regular weight (P29, from P25's 34/40px). */
+export const HERO_FIGURE_CLASS = "text-[26px] font-normal tracking-[-0.02em] md:text-[30px]"
 
 /** The small muted label right over the large figure: 14px. */
 export const HERO_LABEL_CLASS = "text-[14px] font-normal leading-5 text-muted-foreground"

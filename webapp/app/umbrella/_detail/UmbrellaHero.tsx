@@ -16,7 +16,7 @@ type Tile = { label: string; hint: string; value: string }
 
 /** Net Value, the page's one large figure (U1), at P25's hero size; its grey bar is as tall as the figure's line. */
 const NET_VALUE_CLASS = cn(HERO_FIGURE_CLASS, "leading-none tabular-nums")
-const NET_VALUE_BAR_CLASS = "h-[34px] w-40 md:h-10"
+const NET_VALUE_BAR_CLASS = "h-[26px] w-40 md:h-[30px]"
 /** The other figures, on Portfolio 2's stat row: 12px labels over 20px values, a bar as tall as a 20px value. */
 const STAT_BAR_CLASS = "h-5 w-20"
 

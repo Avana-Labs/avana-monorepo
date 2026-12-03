@@ -125,9 +125,11 @@ describe("Umbrella's type scale", () => {
     expect(classes(screen.getByText("Net Value").parentElement)).toEqual(
       expect.arrayContaining(HERO_LABEL_CLASS.split(" ")),
     )
-    // Nothing else on the page is drawn at the large size, and no figure keeps the old 18-26px sizes.
-    expect(container.querySelectorAll('[class*="text-[34px]"]')).toHaveLength(1)
-    for (const size of ["text-[18px]", "text-[22px]", "text-[24px]", "text-[26px]"]) {
+    // Nothing else on the page is drawn at the large size (26px, 30px from md since P29), and no other figure keeps
+    // the old 18-24px sizes or P25's 34/40px.
+    expect(container.querySelectorAll('[class*="text-[26px]"]')).toHaveLength(1)
+    expect(container.querySelectorAll('[class*="md:text-[30px]"]')).toHaveLength(1)
+    for (const size of ["text-[18px]", "text-[22px]", "text-[24px]", "text-[34px]", "text-[40px]"]) {
       expect(container.querySelectorAll(`[class*="${size}"]`)).toHaveLength(0)
     }
   })
@@ -145,7 +147,7 @@ describe("Umbrella's type scale", () => {
   it("keeps the loading bars as tall as the figures they stand in for", () => {
     renderUmbrella(<UmbrellaHero />, { loaded: false, entries: [entry({ position: undefined })] })
     const [netValue, ...stats] = screen.getAllByTestId("umbrella-value-skeleton")
-    expect(classes(netValue)).toEqual(expect.arrayContaining(["h-[34px]", "md:h-10"]))
+    expect(classes(netValue)).toEqual(expect.arrayContaining(["h-[26px]", "md:h-[30px]"]))
     expect(stats).toHaveLength(3)
     for (const bar of stats) expect(classes(bar)).toContain("h-5")
   })
