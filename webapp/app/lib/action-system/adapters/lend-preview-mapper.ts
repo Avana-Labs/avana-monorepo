@@ -86,7 +86,6 @@ export function mapLendDepositPreviewToActionUi(
   // use one price while the before/after position metrics use another.
   const beforeSupplied = preview.before.suppliedValueUsd
   const afterSupplied = preview.after.suppliedValueUsd
-  const beforeApy = preview.before.currentApy
   const afterApy = preview.after.currentApy
   const afterEarned = preview.after.totalEarnedUsd
   const beforeRewards = preview.before.rewardsEarnedUsd
@@ -104,9 +103,9 @@ export function mapLendDepositPreviewToActionUi(
       rateValue: formatActionRatioPercent(afterApy),
       amountUsd: Math.max(0, afterSupplied - beforeSupplied),
     }),
-    // Every row the deposit summary had before e67384e and dda9055 left the zero ones out (Josue, 2 Dec 2026). Always
-    // shown with the Deposit APY and the fees: the supplied value before → after (A12, 3 Dec 2026). The rest opens
-    // under "Show more", after the market.
+    // Every row the deposit summary had before e67384e and dda9055 left the zero ones out (2 Dec 2026). Always shown
+    // with the Deposit APY and the fees: the supplied value before → after (A12, 3 Dec 2026). The rest opens under
+    // "Show more", after the market. No separate APY row there: it repeated the Deposit APY (C22).
     metrics: [
       {
         id: "supplied-value",
@@ -116,13 +115,6 @@ export function mapLendDepositPreviewToActionUi(
         after: formatActionUsd(afterSupplied),
       },
       ...details([
-        {
-          id: "apy",
-          label: "APY",
-          value: formatActionBeforeAfter(formatActionRatioPercent(beforeApy), formatActionRatioPercent(afterApy)),
-          before: formatActionRatioPercent(beforeApy),
-          after: formatActionRatioPercent(afterApy),
-        },
         { id: "rewards", label: "Rewards APY", value: formatActionRatioPercent(options.rewardsApy) },
         {
           id: "rewards-earned",

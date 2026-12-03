@@ -107,9 +107,10 @@ describe("Lend summaries", () => {
       balanceAmount: 7.6969,
       rewardsApy: 0,
     })
+    // C22: no "APY" row under Show more, which only repeated the Deposit APY.
     expectSummary(actionSummaryRows(withNetwork(preview)), {
       always: ["Deposit APY", "Supplied value", "Avana Platform Fee", "Network cost"],
-      more: ["Market", "APY", "Rewards APY", "Rewards earned", "Lifetime earnings"],
+      more: ["Market", "Rewards APY", "Rewards earned", "Lifetime earnings"],
     })
   })
 
