@@ -36,6 +36,10 @@ vi.mock("@/app/lib/sandbox-mode/convex-client", () => ({ resetSandboxConvexClien
 vi.mock("@/app/lib/sandbox-mode/sandbox-session-providers", () => ({
   SandboxSessionProviders: ({ children }: { children: ReactNode }) => children,
 }))
+// A switch to a chain mode loads the chain session tree ahead; the real module brings viem and the chain readers.
+vi.mock("@/app/components/chain-session-tree", () => ({
+  ChainSessionProviders: ({ children }: { children: ReactNode }) => children,
+}))
 
 import { ConditionalSiteChrome } from "@/app/components/conditional-site-chrome"
 import { NetworkSwitchStatus } from "@/app/components/network-mode/network-switch-status"

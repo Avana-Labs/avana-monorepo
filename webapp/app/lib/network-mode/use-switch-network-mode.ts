@@ -15,6 +15,11 @@ function warmSandbox() {
   void import("@/app/lib/sandbox-mode/sandbox-session-providers").catch(() => undefined)
 }
 
+/** Loads the chain-mode session tree alongside the server refresh, which Sandbox pages leave out of their bundle. */
+function warmChain() {
+  void import("@/app/components/chain-session-tree").catch(() => undefined)
+}
+
 /**
  * The one switch handler (desktop Preferences, the mobile menu, the switch banner). A switch
  * happens in place: the tab's mode and cookie are saved, the server render is refreshed for the
@@ -36,6 +41,7 @@ export function useSwitchNetworkMode(): {
       const funding = target === "sandbox" && !hasSavedSandboxSession()
       if (!beginNetworkSwitch(target, mode, { funding })) return
       if (target === "sandbox") warmSandbox()
+      else warmChain()
       const destination = networkSwitchDestination(pathname, target)
       if (destination !== pathname) router.push(destination)
       // A navigation keeps the shared root layout; the refresh renders it (and the page) for the new mode.
@@ -52,6 +58,7 @@ export function useSwitchNetworkMode(): {
       router.refresh()
     }
     if (pending.target !== "sandbox") {
+      warmChain()
       restart()
       return
     }
