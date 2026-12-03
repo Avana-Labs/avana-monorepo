@@ -85,7 +85,7 @@ export type SwapApprovalResult = {
 }
 
 class QuoteChangedError extends Error {}
-class TransactionRevertedError extends Error {}
+export class TransactionRevertedError extends Error {}
 
 const lower = (value: string) => value.toLowerCase()
 
@@ -148,18 +148,21 @@ export async function permitHook(
   }
 }
 
-/** Approves the VaultRelayer for an unlimited amount; a token that refuses a change from a non-zero allowance is reset first. */
-async function approveRelayer(
+/**
+ * Approves `spender` (CoW's VaultRelayer, or Permit2 for a Uniswap swap) for an unlimited amount; a token that refuses
+ * a change from a non-zero allowance is reset first.
+ */
+export async function approveUnlimited(
   chain: SwapChain,
   wallet: SwapWallet,
   token: Address,
-  vaultRelayer: Address,
+  spender: Address,
   current: bigint,
   onSent: (hash: Hex) => void,
 ): Promise<Hex> {
   const approve = (amount: bigint): ContractCall => ({
     to: token,
-    data: encodeFunctionData({ abi: ERC20_PERMIT_ABI, functionName: "approve", args: [vaultRelayer, amount] }),
+    data: encodeFunctionData({ abi: ERC20_PERMIT_ABI, functionName: "approve", args: [spender, amount] }),
   })
   const send = async (call: ContractCall) => {
     const hash = await wallet.sendTransaction(call)
@@ -174,11 +177,12 @@ async function approveRelayer(
   return send(approve(maxUint256))
 }
 
-function defaultId(prefix: string) {
+export function defaultId(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-function swapRecord(
+/** The record of a sent swap, from its quote; `extra` carries the hashes and the outcome. */
+export function swapRecord(
   quote: SwapQuote,
   walletId: string,
   id: string,
@@ -265,7 +269,7 @@ export async function sendSwap(deps: SwapExecutionDeps, quote: SwapQuote, wallet
         const hooked = hook ? await deps.provider.requote(order, { owner: wallet.account, preHooks: [hook] }).catch(() => null) : null
         if (hooked) order = acceptRequote(shown, hooked)
         else {
-          hashes.approvalTransactionHash = await approveRelayer(deps.chain, wallet, token, contracts.vaultRelayer, allowance, (hash) => {
+          hashes.approvalTransactionHash = await approveUnlimited(deps.chain, wallet, token, contracts.vaultRelayer, allowance, (hash) => {
             hashes.approvalTransactionHash = hash
             recordSent("approve")(hash)
           })

@@ -53,6 +53,34 @@ export function groupLoopsBySpoke(
   )
 }
 
+/** A loop debt in one market: its token, its USD value and its borrow rate (percent). */
+export type LoopDebt = { symbol: string; usd: number; aprPct: number }
+
+/**
+ * The loops' debt and collateral that the Borrow accounts do not already hold. On a chain a loop's NFT is pledged in
+ * the wallet's Borrow account for its market, so that account (with debt) already counts it; the Sandbox runs loops in
+ * their own engine, beside its Borrow accounts. A market's loops share one account, whose debt each of them reports, so
+ * each market and debt token counts once; collateral is each loop's own share.
+ */
+export function loopsOutsideBorrow(
+  rows: readonly Pick<DashboardLoopRow, "position" | "market">[],
+  borrowAccountsWithDebt: ReadonlySet<string>,
+): { debtUsd: number; collateralUsd: number; debts: LoopDebt[] } {
+  const debts = new Map<string, LoopDebt>()
+  let collateralUsd = 0
+  for (const { position, market } of rows) {
+    if (borrowAccountsWithDebt.has(position.marketSlug)) continue
+    collateralUsd += Math.max(0, position.collateralValueUsd)
+    const key = `${position.marketSlug}:${market.debt.symbol}`
+    const usd = Math.max(0, position.debtValueUsd)
+    if (usd > (debts.get(key)?.usd ?? 0)) {
+      debts.set(key, { symbol: market.debt.symbol, usd, aprPct: market.debt.borrowApy * 100 })
+    }
+  }
+  const list = [...debts.values()]
+  return { debtUsd: list.reduce((sum, debt) => sum + debt.usd, 0), collateralUsd, debts: list }
+}
+
 /** Equity-weighted net APY of a set of loops, percent. */
 export function loopsNetApyPct(rows: readonly Pick<DashboardLoopRow, "position" | "netApyPct">[]) {
   let weight = 0

@@ -63,38 +63,6 @@ export function rangeLine(
   return live.length > 0 ? [{ time: start, value: live[0]!.value, label: label(start) }, ...live] : []
 }
 
-/** Today's move of the net value, in USD and percent of the value it is measured from (null from zero or less). */
-export type NetValueChange = { amountUsd: number; pct: number | null }
-
-/**
- * Today's change of the net value: the live value against the net value history's last point at least a day old.
- * Null when the history has no point that old (a new wallet, or a chain whose first snapshot is today's).
- */
-export function todayNetValueChange(history: readonly ChartPoint[], netValueUsd: number, nowMs: number): NetValueChange | null {
-  if (!Number.isFinite(netValueUsd)) return null
-  const cutoff = nowMs - DAY_MS
-  let base: ChartPoint | null = null
-  for (const point of history) {
-    if (point.time <= cutoff && Number.isFinite(point.value) && (base === null || point.time >= base.time)) base = point
-  }
-  if (base === null) return null
-  const amountUsd = netValueUsd - base.value
-  return { amountUsd, pct: base.value > 0 ? (amountUsd / base.value) * 100 : null }
-}
-
-/** The time span every shown line shares, so the band lines and the main line sit on one x axis. */
-export function sharedTimeDomain(series: readonly (readonly ChartPoint[])[]): { min: number; max: number } | null {
-  let min = Number.POSITIVE_INFINITY
-  let max = Number.NEGATIVE_INFINITY
-  for (const points of series) {
-    for (const point of points) {
-      if (point.time < min) min = point.time
-      if (point.time > max) max = point.time
-    }
-  }
-  return Number.isFinite(min) && Number.isFinite(max) ? { min, max } : null
-}
-
 export type PlotBox = { left: number; top: number; width: number; height: number }
 
 /** Value → y inside a box, for a [min, max] domain. A flat domain centres the line. */

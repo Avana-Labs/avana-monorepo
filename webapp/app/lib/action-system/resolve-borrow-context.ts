@@ -268,6 +268,8 @@ export function removeSelectItemsForWallet(session: BorrowContextSession, wallet
       }
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item && item.collateralUsd > 0))
+    // C15: the largest pledge first, as every collateral picker lists them.
+    .sort((a, b) => b.collateralUsd - a.collateralUsd)
     .map(({ collateralUsd: _collateralUsd, ...item }) => item)
 }
 
@@ -320,6 +322,7 @@ export function claimSelectItemsForWallet(session: BorrowContextSession, walletI
       }
     })
     .filter((item) => item.claimableUsd > 0)
+    .sort((a, b) => b.claimableUsd - a.claimableUsd)
 }
 
 export function resolveClaimMarketId(marketOrPoolId: string) {
@@ -331,15 +334,21 @@ export function repaySelectItemsForWallet(session: BorrowContextSession, walletI
   const account = session.state.accounts[walletId]
   if (!account) return []
 
-  return account.debtPositions.map((position) => {
-    const asset = session.state.assets[position.assetId]
-    const debtUsd = Number.parseFloat(formatFixed(currentDebtValueUsd6(position), 6))
+  // C15: only the debts still owed, the largest first.
+  return account.debtPositions
+    .map((position) => {
+      const asset = session.state.assets[position.assetId]
+      const debtUsd = Number.parseFloat(formatFixed(currentDebtValueUsd6(position), 6))
 
-    return {
-      id: position.id,
-      name: asset?.display?.name ?? asset?.symbol ?? "Debt position",
-      symbol: asset?.symbol ?? "Asset",
-      trailingLabel: `${formatActionUsd(debtUsd)} owed`,
-    }
-  })
+      return {
+        id: position.id,
+        name: asset?.display?.name ?? asset?.symbol ?? "Debt position",
+        symbol: asset?.symbol ?? "Asset",
+        trailingLabel: `${formatActionUsd(debtUsd)} owed`,
+        debtUsd,
+      }
+    })
+    .filter((item) => item.debtUsd > 0)
+    .sort((a, b) => b.debtUsd - a.debtUsd)
+    .map(({ debtUsd: _debtUsd, ...item }) => item)
 }

@@ -1,23 +1,34 @@
 "use client"
 
-import { useQuery } from "convex/react"
-import { useMemo, useState } from "react"
+import { useConvex, useQuery } from "convex/react"
+import { usePathname } from "next/navigation"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { api } from "@/convex/_generated/api"
-import type { LoopRateHistory } from "@/convex/lib/loop"
+import type { LoopMarketRow as ServerLoopMarketRow, LoopRateHistory } from "@/convex/lib/loop"
 import {
   useBorrowSessionContextOptional,
   useLendSessionContextOptional,
   useLoopSessionContextOptional,
 } from "@/app/lib/avana-session/avana-sessions-context"
+import { resolveProductRuntimeScope } from "@/app/lib/avana-session/product-runtime-scope"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { LOOP_CATEGORIES } from "@/app/lib/loop-system/categories"
-import { loopMarketHref, loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-model"
+import { loopMarketsFromRows } from "@/app/lib/loop-system/data"
+import { loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-model"
+import type { LoopMarket } from "@/app/lib/loop-system/types"
+import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import {
+  lendSessionCandidate,
+  loopCandidate,
+  poolSessionCandidate,
+  snapshotCandidates,
+  umbrellaCandidate,
+  type MarketSnapshotRowLike,
+} from "./hot-market-candidates"
 import {
   HOT_MARKET_LIMIT,
   HOT_MARKET_PRODUCTS,
-  hasDepeggedToken,
   rankHotMarkets,
   type HotMarket,
   type HotMarketCandidate,
@@ -27,84 +38,114 @@ import { useUmbrellaMarkets } from "./use-umbrella-markets"
 
 type SparklineRow = { slug: string; points: number[] }
 
-function loopTitle(category: string | null | undefined) {
-  const title = LOOP_CATEGORIES.find((entry) => entry.id === category)?.title
-  return title ? title.replace(/s$/, "") : "Loop"
+/** The ranked markets, and whether their rows are still on their way (the card holds its rows' space meanwhile). */
+export type HotMarketsState = { markets: HotMarket[]; loading: boolean }
+
+const NO_LOOPS: LoopMarket[] = []
+
+/**
+ * A one-time read, again only when `key` changes; undefined until it answers, `fallback` when it fails. Hot markets
+ * reads this way whatever the page does not already follow, so a list page gains no live subscription for the card.
+ */
+function useReadOnce<T>(load: (() => Promise<T>) | null, key: string, fallback: T): T | undefined {
+  const [result, setResult] = useState<{ key: string; value: T } | null>(null)
+  const loadRef = useRef(load)
+  loadRef.current = load
+  const enabled = load !== null
+  useEffect(() => {
+    if (!enabled || !loadRef.current) return
+    let current = true
+    loadRef.current().then(
+      (value) => current && setResult({ key, value }),
+      () => current && setResult({ key, value: fallback }),
+    )
+    return () => {
+      current = false
+    }
+    // Keyed by `key` alone: `load` is a new closure every render and `fallback` a constant of the caller.
+  }, [enabled, key])
+  return result?.key === key ? result.value : undefined
+}
+
+type ChainRows = { snapshots: MarketSnapshotRowLike[] | undefined; loops: LoopMarket[]; loading: boolean }
+const NO_CHAIN_ROWS: ChainRows = { snapshots: [], loops: NO_LOOPS, loading: false }
+const NO_SNAPSHOTS: MarketSnapshotRowLike[] = []
+const NO_LOOP_ROWS: ServerLoopMarketRow[] = []
+
+/**
+ * A chain network: the public rows every list page already holds or can read in one go. The market snapshots
+ * (`markets.listMarketSnapshots`: Lend markets and Borrow pools) are the query the page's session hydrators follow, so
+ * reading it here shares their subscription; the Loop markets (`loop.markets`) are shared where the route follows them
+ * (Loop, Portfolio) and read once elsewhere. No product session is hydrated for the card.
+ */
+function useChainRows(enabled: boolean): ChainRows {
+  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
+  if (!hasConvexClient) return NO_CHAIN_ROWS
+  return useConvexChainRows(enabled)
+}
+
+function useConvexChainRows(enabled: boolean): ChainRows {
+  const scope = resolveProductRuntimeScope(usePathname())
+  const convex = useConvex()
+  const sharedSnapshots = useQuery(
+    api.markets.listMarketSnapshots,
+    enabled && scope.marketSnapshots ? {} : "skip",
+  ) as MarketSnapshotRowLike[] | undefined
+  const onceSnapshots = useReadOnce(
+    enabled && !scope.marketSnapshots
+      ? () => convex.query(api.markets.listMarketSnapshots, {}) as Promise<MarketSnapshotRowLike[]>
+      : null,
+    "snapshots",
+    NO_SNAPSHOTS,
+  )
+  const sharedLoops = useQuery(api.loop.markets, enabled && scope.loopMarkets ? {} : "skip") as
+    | ServerLoopMarketRow[]
+    | undefined
+  const onceLoops = useReadOnce(
+    enabled && !scope.loopMarkets ? () => convex.query(api.loop.markets, {}) as Promise<ServerLoopMarketRow[]> : null,
+    "loops",
+    NO_LOOP_ROWS,
+  )
+  const snapshots = scope.marketSnapshots ? sharedSnapshots : onceSnapshots
+  const loopRows = scope.loopMarkets ? sharedLoops : onceLoops
+  // The rows alone price a Loop market: each row carries its own borrow rate, collateral factor and swap-fee APR.
+  const loops = useMemo(() => (loopRows ? loopMarketsFromRows(loopRows) : NO_LOOPS), [loopRows])
+  return { snapshots, loops, loading: enabled && (snapshots === undefined || loopRows === undefined) }
 }
 
 /**
- * Every market the page knows, as hot-market candidates: the sessions' Lend markets, Borrow pools and Loop markets
- * (each with its own trend series where the session already carries one: Borrow pools), and the network's Umbrella
- * stake markets. A product the page's sessions do not load (on a chain, each route loads its own products, see
- * product-runtime-scope.ts) has no candidates there.
+ * Every market the page can rank, as hot-market candidates. Sandbox: its product sessions, which it seeds on every page.
+ * A chain network: the public rows (`useChainRows`). Both add the network's Umbrella stake markets.
  */
-function useHotMarketCandidates(): HotMarketCandidate[] {
+function useHotMarketCandidates(): { candidates: HotMarketCandidate[]; loops: readonly LoopMarket[]; loading: boolean } {
   const { t } = useTranslation()
+  const sandbox = useNetworkMode() === "sandbox"
+  const undeployed = useNetworkModeUndeployed()
   const lend = useLendSessionContextOptional()
   const borrow = useBorrowSessionContextOptional()
   const loop = useLoopSessionContextOptional()
+  // A network this build has no deployment for shows no markets, as its list pages do.
+  const chain = useChainRows(!sandbox && !undeployed)
   const umbrella = useUmbrellaMarkets()
   const priceFor = useCanonicalPriceFor()
-  return useMemo(() => {
+  const loops = sandbox ? (loop?.markets ?? NO_LOOPS) : chain.loops
+  const candidates = useMemo(() => {
     const out: HotMarketCandidate[] = []
-    for (const [slug, market] of Object.entries(lend?.state.markets ?? {})) {
-      out.push({
-        id: slug,
-        product: "lend",
-        name: `${market.asset.symbol} Lend`,
-        subtitle: market.hubLabel ?? "",
-        apyPct: market.totalApy * 100,
-        tvlUsd: market.totalSuppliedUsd ?? market.totalSupplied * (market.assetPriceUsd || 0),
-        active: market.status === "active",
-        depegged: hasDepeggedToken([market.asset.symbol], priceFor),
-        href: `/lend/markets/${slug}`,
-      })
+    if (sandbox) {
+      for (const [slug, market] of Object.entries(lend?.state.markets ?? {})) {
+        out.push(lendSessionCandidate(slug, market, priceFor))
+      }
+      for (const pool of borrow?.marketSummaries ?? []) out.push(poolSessionCandidate(pool, priceFor))
+    } else {
+      out.push(...snapshotCandidates(chain.snapshots ?? [], priceFor))
     }
-    for (const pool of borrow?.marketSummaries ?? []) {
-      out.push({
-        id: pool.id,
-        product: "borrow",
-        name: `${pool.name} pool`,
-        subtitle: pool.spokeName ?? pool.spokeLabel ?? pool.venue,
-        apyPct: pool.aprMax,
-        tvlUsd: pool.tvlUsd,
-        active: true,
-        depegged: hasDepeggedToken(
-          pool.constituents.map((entry) => entry.symbol),
-          priceFor,
-        ),
-        series: pool.trendValues,
-        href: `/borrow/markets/${pool.id}`,
-      })
-    }
-    for (const market of loop?.markets ?? []) {
-      out.push({
-        id: market.id,
-        product: "loop",
-        name: loopTitle(market.category),
-        subtitle: `${market.pairLabel.replace(/\s*\/\s*/g, "/")} · ${market.debt.symbol}`,
-        apyPct: market.netApyAtMax * 100,
-        tvlUsd: market.tvlUsd,
-        active: market.status === "active",
-        depegged: hasDepeggedToken([market.token0.symbol, market.token1.symbol, market.debt.symbol], priceFor),
-        href: loopMarketHref(market),
-      })
-    }
+    for (const market of loops) out.push(loopCandidate(market, priceFor))
     for (const market of umbrella) {
-      out.push({
-        id: market.id,
-        product: "umbrella",
-        name: "Umbrella",
-        subtitle: t("Stake {symbol}").replace("{symbol}", market.symbol),
-        apyPct: market.apyPct,
-        tvlUsd: market.tvlUsd,
-        active: market.active,
-        depegged: hasDepeggedToken([market.symbol], priceFor),
-        href: "/umbrella",
-      })
+      out.push(umbrellaCandidate(market, t("Stake {symbol}").replace("{symbol}", market.symbol), priceFor))
     }
     return out
-  }, [borrow?.marketSummaries, lend?.state.markets, loop?.markets, priceFor, t, umbrella])
+  }, [borrow?.marketSummaries, chain.snapshots, lend?.state.markets, loops, priceFor, sandbox, t, umbrella])
+  return { candidates, loops, loading: !sandbox && chain.loading }
 }
 
 /**
@@ -115,8 +156,8 @@ function useHotMarketCandidates(): HotMarketCandidate[] {
 export function useHotMarkets(
   products: readonly HotMarketProduct[] = HOT_MARKET_PRODUCTS,
   limit = HOT_MARKET_LIMIT,
-): HotMarket[] {
-  const candidates = useHotMarketCandidates()
+): HotMarketsState {
+  const { candidates, loops, loading } = useHotMarketCandidates()
   // A caller's inline array is a new one on every render: rank on its contents.
   const productsKey = products.join(",")
   const options = useMemo(
@@ -124,8 +165,8 @@ export function useHotMarkets(
     [limit, productsKey],
   )
   const ranked = useMemo(() => rankHotMarkets(candidates, options), [candidates, options])
-  const series = useHotMarketSeries(ranked)
-  return useMemo(
+  const series = useHotMarketSeries(ranked, loops)
+  const markets = useMemo(
     () =>
       rankHotMarkets(
         candidates.map((candidate) => {
@@ -136,42 +177,108 @@ export function useHotMarkets(
       ),
     [candidates, options, series],
   )
+  return { markets, loading }
 }
 
 const NO_SERIES = new Map<string, number[]>()
+const NO_SPARKLINES: SparklineRow[] = []
+const NO_RATES: LoopRateHistory[] = []
 
-function useHotMarketSeries(ranked: readonly HotMarket[]): Map<string, number[]> {
-  if (!hasConvexClient) return NO_SERIES
-  return useHotMarketSeriesWithConvex(ranked)
+type ReferenceSeries = (index: number, endValue: number) => number[]
+
+/**
+ * Sandbox: the Featured cards' reference lines (`sandbox-mode/featured-reference-paths`), loaded only in the Sandbox,
+ * for the markets whose rate history the Sandbox does not store (its Loops and Umbrella).
+ */
+function useSandboxReferenceSeries(sandbox: boolean): ReferenceSeries | null {
+  const [reference, setReference] = useState<ReferenceSeries | null>(null)
+  useEffect(() => {
+    if (!sandbox) return
+    let current = true
+    void import("@/app/lib/sandbox-mode/featured-reference-paths")
+      .then((module) => {
+        if (current) setReference(() => module.sandboxFeaturedReferenceSeries)
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [sandbox])
+  return sandbox ? reference : null
 }
 
-function useHotMarketSeriesWithConvex(ranked: readonly HotMarket[]): Map<string, number[]> {
-  const loop = useLoopSessionContextOptional()
+/**
+ * A trend for every shown market. Stored series first: Lend's 24 h supply-APY sparklines, the Borrow pool rows' own
+ * trend, Loop's rate history on a chain. The Sandbox's Loops and Umbrella draw its reference lines. A market with no
+ * recorded history draws a level line at today's APY, so every row has its line and none invents a move.
+ */
+function useHotMarketSeries(ranked: readonly HotMarket[], loops: readonly LoopMarket[]): Map<string, number[]> {
+  const sandbox = useNetworkMode() === "sandbox"
+  const reference = useSandboxReferenceSeries(sandbox)
+  const stored = useStoredSeries(ranked, loops, sandbox)
+  return useMemo(() => {
+    const out = new Map(stored)
+    let referenceIndex = 0
+    for (const market of ranked) {
+      const key = `${market.product}:${market.id}`
+      if (out.has(key) || (market.series?.length ?? 0) >= 2) continue
+      if (reference && (market.product === "loop" || market.product === "umbrella")) {
+        out.set(key, reference(referenceIndex++, market.apyPct))
+        continue
+      }
+      out.set(key, [market.apyPct, market.apyPct])
+    }
+    return out
+  }, [ranked, reference, stored])
+}
+
+function useStoredSeries(ranked: readonly HotMarket[], loops: readonly LoopMarket[], sandbox: boolean): Map<string, number[]> {
+  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
+  if (!hasConvexClient) return NO_SERIES
+  return useStoredSeriesWithConvex(ranked, loops, sandbox)
+}
+
+/**
+ * The shown markets' stored trends, read once per set of markets: a sparkline does not need live updates. Lend's
+ * sparklines are answered in the Sandbox too (its runtime serves them); Loop rate history exists only on a chain.
+ */
+function useStoredSeriesWithConvex(
+  ranked: readonly HotMarket[],
+  loops: readonly LoopMarket[],
+  sandbox: boolean,
+): Map<string, number[]> {
+  const convex = useConvex()
   const [nowSeconds] = useState(() => Math.floor(Date.now() / 1000))
   const lendSlugs = ranked.filter((market) => market.product === "lend").map((market) => market.id)
   // Rate history is stored per band (the Borrow market's slug), as the Loop page's Featured cards read it.
-  const loopMarkets = (loop?.markets ?? []).flatMap((market) => {
-    if (!ranked.some((entry) => entry.product === "loop" && entry.id === market.id)) return []
-    const band = loopQuoteBand(market)
-    return band ? [{ market, slug: band.slug }] : []
-  })
-  const lendRows = useQuery(api.markets.getLendSparklines, lendSlugs.length ? { slugs: lendSlugs } : "skip") as
-    | SparklineRow[]
-    | undefined
-  const loopRows = useQuery(
-    api.loop.rateHistory,
-    loopMarkets.length
-      ? { markets: loopMarkets.map(({ market, slug }) => ({ slug, reserveId: market.debt.reserveId })) }
-      : "skip",
-  ) as LoopRateHistory[] | undefined
+  const loopMarkets = sandbox
+    ? []
+    : loops.flatMap((market) => {
+        if (!ranked.some((entry) => entry.product === "loop" && entry.id === market.id)) return []
+        const band = loopQuoteBand(market)
+        return band ? [{ market, slug: band.slug }] : []
+      })
+  const loopKeys = loopMarkets.map(({ market, slug }) => ({ slug, reserveId: market.debt.reserveId }))
+  const lendRows = useReadOnce(
+    lendSlugs.length ? () => convex.query(api.markets.getLendSparklines, { slugs: lendSlugs }) as Promise<SparklineRow[]> : null,
+    lendSlugs.join(","),
+    NO_SPARKLINES,
+  )
+  const loopRows = useReadOnce(
+    loopKeys.length ? () => convex.query(api.loop.rateHistory, { markets: loopKeys }) as Promise<LoopRateHistory[]> : null,
+    loopKeys.map((entry) => `${entry.slug}|${entry.reserveId}`).join(","),
+    NO_RATES,
+  )
+  const marketsKey = loopMarkets.map(({ market }) => market.id).join(",")
   return useMemo(() => {
     const out = new Map<string, number[]>()
-    for (const row of lendRows ?? []) out.set(`lend:${row.slug}`, row.points)
+    for (const row of lendRows ?? []) if (row.points.length >= 2) out.set(`lend:${row.slug}`, row.points)
     for (const { market, slug } of loopMarkets) {
       const history = loopRows?.find((row) => row.slug === slug && row.reserveId === market.debt.reserveId)
-      const netApy = loopNetApySeries(market, history?.points, nowSeconds)
-      if (!netApy.seeded) out.set(`loop:${market.id}`, netApy.values)
+      // A market with fewer than two stored points holds today's Net APY level, as the Loop page's cards draw it.
+      out.set(`loop:${market.id}`, loopNetApySeries(market, history?.points, nowSeconds).values)
     }
     return out
-  }, [lendRows, loopRows, nowSeconds, ranked])
+    // `loopMarkets` is rebuilt every render; its content is keyed by `marketsKey`.
+  }, [lendRows, loopRows, marketsKey, nowSeconds])
 }

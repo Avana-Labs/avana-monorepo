@@ -154,7 +154,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     state.session = sessionWith({ pledged: false })
     renderPledge()
 
-    expect(screen.getByText("No WETH / USDC LP in this wallet.")).toBeInTheDocument()
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
     const button = await screen.findByRole("button", { name: "Add liquidity" })
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
     fireEvent.click(button)
@@ -177,7 +177,7 @@ describe("Borrow pool card with no LP in the wallet", () => {
     renderPledge()
     await act(async () => undefined)
 
-    expect(screen.getByText("No WETH / USDC LP in this wallet.")).toBeInTheDocument()
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^No LP yet$/)
     expect(screen.queryByRole("button", { name: "Get test funds" })).toBeNull()
     expect(screen.queryByRole("button", { name: "Add liquidity" })).toBeNull()
     expect(listing).not.toHaveBeenCalled()

@@ -32,13 +32,13 @@ const field = () => screen.getByRole("button", { name: "Search" })
 const icon = () => screen.getByRole("button", { name: "Explore Avana" })
 
 describe("desktop header search field", () => {
-  it("shows the field from 2xl and the icon below it", () => {
+  it("shows the field from 1600px and the icon below it", () => {
     render(<SearchCommand tone="header" />)
-    expect(field().className.split(" ")).toEqual(expect.arrayContaining(["hidden", "2xl:inline-flex"]))
+    expect(field().className.split(" ")).toEqual(expect.arrayContaining(["hidden", "min-[1600px]:inline-flex"]))
     expect(icon().className.split(" ")).toEqual(
-      expect.arrayContaining([...HEADER_ICON_BUTTON_CLASS.split(" ").filter((name) => name !== "inline-flex"), "2xl:hidden"]),
+      expect.arrayContaining([...HEADER_ICON_BUTTON_CLASS.split(" ").filter((name) => name !== "inline-flex"), "min-[1600px]:hidden"]),
     )
-    expect(field().className).not.toMatch(/(^| )2xl:hidden/)
+    expect(field().className.split(" ")).not.toContain("min-[1600px]:hidden")
     // A muted field with a "/" hint, never the brand colour.
     expect(field().className).toMatch(/\bbg-input\b/)
     expect(field().className).toMatch(/\bborder-border\b/)
@@ -58,6 +58,19 @@ describe("desktop header search field", () => {
     fireEvent.click(icon())
     expect(await screen.findByRole("dialog", { name: "Explore Avana" })).toBeInTheDocument()
     expect(screen.getAllByRole("dialog")).toHaveLength(1)
+  })
+
+  it("keeps the icon in its open state (cyan) while the palette is open", async () => {
+    const { container } = render(<SearchCommand tone="header" />)
+    const iconButton = container.querySelector("[data-search-icon]")!
+    expect(iconButton).toHaveAttribute("data-state", "closed")
+    expect(iconButton.className).toContain("data-[state=open]:text-brand")
+    fireEvent.click(iconButton)
+    await screen.findByRole("dialog", { name: "Explore Avana" })
+    expect(iconButton).toHaveAttribute("data-state", "open")
+    expect(iconButton).toHaveAttribute("aria-expanded", "true")
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" })
+    expect(iconButton).toHaveAttribute("data-state", "closed")
   })
 
   it("loads and opens the palette from the field before its code is loaded", async () => {

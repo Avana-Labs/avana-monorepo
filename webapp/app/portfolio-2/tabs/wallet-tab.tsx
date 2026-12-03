@@ -1,7 +1,10 @@
 "use client"
 
 import { useQuery } from "convex/react"
+import Link from "next/link"
+import { useMemo } from "react"
 import { api } from "@/convex/_generated/api"
+import { ActionIcon } from "@/app/components/action-icon"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { DesktopTableSurface, ScrollableTable } from "@/app/components/market-table-primitives"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -26,7 +29,7 @@ import { fillFeeRate } from "@/app/lib/fees/front-end-fee"
 import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
-import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { isSandboxPage, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { readablePoolName } from "@/app/lib/pool-names"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
@@ -44,6 +47,7 @@ import {
 } from "@/app/lib/swap-system/wallet-balances"
 import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
 import {
+  TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
   TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
@@ -60,11 +64,13 @@ import {
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
+import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 import { ListHeading, ListRow, ListSurface, PairIcon, RowLinkAction, TabStat } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
-import { walletPoolFacts, walletTabFigures, type WalletPoolFacts } from "./wallet-tab-model"
+import { recordedUnitBasis, walletPoolFacts, walletTabFigures, type WalletPoolFacts } from "./wallet-tab-model"
 
 const RETURN_HREF = "/portfolio-2?tab=wallet"
 const MASK = "••••"
@@ -96,7 +102,15 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const liveBalances = useConvexProductWalletBalances(live)
   const effectiveBalances = balances ?? liveBalances ?? undefined
   const claimBasis = useConvexClaimBasis(live)
-  const basisFor = (assetId: string) => claimBasis?.[assetId.toLowerCase()]
+  // Sandbox: the engine records each token's value when it enters the wallet, so the P/L has a real basis there. A
+  // chain has no per-wallet basis yet (`useConvexClaimBasis`), so its P/L stays a dash rather than an invented figure.
+  const sandbox = isSandboxPage()
+  const recordedBasis = useMemo(
+    () => (sandbox ? recordedUnitBasis(effectiveBalances) : undefined),
+    [effectiveBalances, sandbox],
+  )
+  const basisFor = (assetId: string) =>
+    recordedBasis?.[assetId.toLowerCase()] ?? claimBasis?.[assetId.toLowerCase()]
   const priceFor = useCanonicalPriceFor()
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
@@ -176,6 +190,25 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
         )}
       </section>
     </section>
+  )
+}
+
+/** An Umbrella stake token: it cannot be swapped, only unstaked on Umbrella. */
+function isStakeRow(row: DashboardWalletBalanceRow) {
+  return row.sourceLabel === "Umbrella"
+}
+
+/** A stake token's action in place of Swap: the Umbrella page's Unstake tab, in Swap's own button style. */
+function UnstakeAction({ label }: { label: string }) {
+  return (
+    <div className="flex justify-end">
+      <Button asChild size="table" variant="table-secondary" className={TABLE_ACTION_BUTTON}>
+        <Link href={umbrellaTabPath("unstake")} aria-label={label}>
+          <ActionIcon label="unstake" />
+          {label}
+        </Link>
+      </Button>
+    </div>
   )
 }
 
@@ -261,7 +294,11 @@ function TokensTable({
                   )}
                 </td>
                 <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-                  <SwapAction assetId={row.assetId} label={t("Swap")} />
+                  {isStakeRow(row) ? (
+                    <UnstakeAction label={t("Unstake")} />
+                  ) : (
+                    <SwapAction assetId={row.assetId} label={t("Swap")} />
+                  )}
                 </td>
               </tr>
             )

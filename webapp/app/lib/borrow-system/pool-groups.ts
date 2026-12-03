@@ -5,7 +5,8 @@
  */
 import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
 import type { CollateralBandFigures, CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
-import type { BorrowAccountState } from "@/app/lib/borrow-system/model/types"
+import { currentCollateralValueUsd6 } from "@/app/lib/borrow-system/model/valuation"
+import type { BorrowAccountState, BorrowMarketRecord } from "@/app/lib/borrow-system/model/types"
 
 type BandDoc = Pick<CollateralMarketDoc, "chainId" | "slug" | "marketId" | "kind" | "pool">
 
@@ -103,31 +104,51 @@ export type PoolNftOption = {
   source: "pledged" | "wallet"
   positionKey?: `0x${string}`
   walletUsd6?: bigint
+  /** A pledged NFT's collateral value (USD, 6 decimals), when its market is known. */
+  valueUsd6?: bigint
+}
+
+/** Largest first; an NFT whose value is unknown last. */
+const largestFirst = (a?: bigint, b?: bigint) => {
+  const left = a ?? -1n
+  const right = b ?? -1n
+  return right > left ? 1 : right < left ? -1 : 0
 }
 
 /**
  * The wallet's NFTs in a pool's bands: each pledged NFT with its recorded market, and the wallet's unpledged LP per
- * band (the balance reader routes each NFT with routeOf on its ticks).
+ * band (the balance reader routes each NFT with routeOf on its ticks). C15: each kind is listed largest first (a
+ * pledged NFT valued in its market when `markets` is given), so an action's default NFT is the wallet's largest.
  */
-export function poolNftOptions(account: BorrowAccountState | null | undefined, bandSlugs: readonly string[]) {
+export function poolNftOptions(
+  account: BorrowAccountState | null | undefined,
+  bandSlugs: readonly string[],
+  markets?: Readonly<Record<string, BorrowMarketRecord>>,
+) {
   if (!account) return []
   const bands = new Set(bandSlugs)
   const pledged: PoolNftOption[] = (account.collateralPositions ?? [])
     .filter((position) => bands.has(position.marketId) && position.positionKey)
-    .map((position) => ({
-      id: `pledged:${position.positionKey}`,
-      marketId: position.marketId,
-      source: "pledged",
-      positionKey: position.positionKey,
-    }))
+    .map((position) => {
+      const market = markets?.[position.marketId]
+      return {
+        id: `pledged:${position.positionKey}`,
+        marketId: position.marketId,
+        source: "pledged" as const,
+        positionKey: position.positionKey,
+        ...(market ? { valueUsd6: currentCollateralValueUsd6(position, market) } : {}),
+      }
+    })
+    .sort((a, b) => largestFirst(a.valueUsd6, b.valueUsd6))
   const wallet: PoolNftOption[] = bandSlugs
     .filter((slug) => (account.walletLpBalancesUsd6?.[slug] ?? 0n) > 0n)
     .map((slug) => ({
       id: `wallet:${slug}`,
       marketId: slug,
-      source: "wallet",
+      source: "wallet" as const,
       walletUsd6: account.walletLpBalancesUsd6?.[slug],
     }))
+    .sort((a, b) => largestFirst(a.walletUsd6, b.walletUsd6))
   return [...pledged, ...wallet]
 }
 

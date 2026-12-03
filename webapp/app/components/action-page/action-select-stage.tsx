@@ -8,6 +8,7 @@ import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-pa
 import Link from "next/link"
 import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import type { ActionEmptyLink } from "@/app/components/action-page/action-configure-stage"
 
 type ActionSelectItem = {
@@ -24,8 +25,8 @@ export function ActionSelectStage({
   items,
   onSelect,
   searchPlaceholder = "Find an asset",
-  emptyTitle = "No assets found",
-  emptyDescription = "Try adjusting your search",
+  emptyTitle = STATUS_LINES.noResults,
+  emptyDescription = STATUS_LINES.tryAnotherSearch,
   emptyAction,
 }: {
   items: ActionSelectItem[]
@@ -83,7 +84,7 @@ export function ActionSelectStage({
       <div className="mt-3 flex flex-col gap-0.5">
         {noMatches ? (
           <div className="px-4 py-8 text-center" data-testid="action-select-no-matches">
-            <div className="text-[14px] font-medium">{t("No results found")}</div>
+            <div className="text-[14px] font-medium">{t(STATUS_LINES.noResults)}</div>
           </div>
         ) : filtered.length === 0 ? (
           <div className="px-4 py-8 text-center">

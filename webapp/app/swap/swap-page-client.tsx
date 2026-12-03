@@ -32,7 +32,14 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
-import { quoteFailureReason, slippageValueLabel, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import {
+  quoteFailureStatus,
+  SWAP_RESTRICTION_STATUS,
+  slippageValueLabel,
+  swapNetworkCostLabel,
+  swapPrimaryLabel,
+} from "@/app/lib/swap-system/swap-labels"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -80,32 +87,21 @@ function initialAssets(initialFrom?: string, initialTo?: string): { from: string
 
 const formatAmount = (value: number) => formatTokenAmount(value)
 
-function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWAP_ASSETS)[number]) {
-  switch (reason) {
-    case "invalid_amount":
-      return `Enter a valid ${asset.symbol} amount.`
-    case "below_minimum":
-      return `Minimum swap is ${asset.minimumSwapAmount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${asset.symbol}.`
-    case "above_maximum":
-      return `Maximum swap is ${formatAmount(asset.maximumSwapAmount)} ${asset.symbol}.`
-    case "insufficient_native_gas":
-      return `Keep at least ${formatAmount(NATIVE_GAS_RESERVE_ETH)} ETH for network fees.`
-    case "insufficient_balance":
-      return `Insufficient ${asset.symbol} balance.`
-    case "same_asset":
-      return "Choose a different asset to buy."
-    case "unsupported_pair":
-      return "This asset pair is not available. Choose a different asset."
-    case "ineligible_deposited":
-      return `${asset.symbol} is deposited in Lend and cannot be swapped from this wallet flow.`
-    case "ineligible_pledged":
-      return `${asset.symbol} is pledged as collateral and cannot be swapped from this wallet flow.`
-    case "ineligible_protocol_locked":
-      return `${asset.symbol} is locked by the protocol and cannot be swapped here.`
-    case "ineligible_lp_token":
-    case "unsupported_asset":
-      return `${asset.symbol} is not available for swapping.`
-  }
+/** The status line for an amount the swap rules reject (`SWAP_RESTRICTION_STATUS`), with its limit filled in. */
+function swapValidationMessage(
+  reason: SwapRestrictionReason,
+  asset: (typeof SWAP_ASSETS)[number],
+  t: (key: string) => string,
+) {
+  const limit =
+    reason === "below_minimum"
+      ? `${asset.minimumSwapAmount.toLocaleString(undefined, { maximumFractionDigits: 8 })} ${asset.symbol}`
+      : reason === "above_maximum"
+        ? `${formatAmount(asset.maximumSwapAmount)} ${asset.symbol}`
+        : reason === "insufficient_native_gas"
+          ? formatAmount(NATIVE_GAS_RESERVE_ETH)
+          : ""
+  return t(SWAP_RESTRICTION_STATUS[reason]).replace("{amount}", limit).replace("{symbol}", asset.symbol)
 }
 
 export function SwapPageClient({
@@ -276,6 +272,8 @@ export function SwapPageClient({
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
+      // The review's key rows (Josue, 2 Dec 2026): Rate, Minimum received, Price impact, Provider and the fees; the
+      // market and the rest open under "Show more".
       metrics: [
         {
           id: "minimum-received",
@@ -290,9 +288,15 @@ export function SwapPageClient({
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
         // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
-        { id: "max-slippage", label: t("Max slippage"), value: slippageValueLabel(quote.slippageBps, autoSlippage, t) },
+        {
+          id: "max-slippage",
+          label: t("Max slippage"),
+          value: slippageValueLabel(quote.slippageBps, autoSlippage, t),
+          priority: "detail",
+        },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
+      networkCostLabel: swapNetworkCostLabel(quote, inputPriceUsd, exact),
       risk:
         priceImpactPct >= 3
           ? {
@@ -319,6 +323,7 @@ export function SwapPageClient({
     autoSlippage,
     exact,
     inputAsset,
+    inputPriceUsd,
     maxAmount,
     networkGuard.blockedReason,
     outputAsset,
@@ -329,6 +334,17 @@ export function SwapPageClient({
     validation,
     walletBalanceAmount,
   ])
+
+  // The review's Buy side (C14): what the quote gives, under what it sells, as Uniswap's "You're swapping".
+  const reviewBuy =
+    quote && outputAsset
+      ? {
+          label: t("Buy"),
+          amount: formatAmount(quote.estimatedOutputAmount),
+          assetSymbol: outputAsset.symbol,
+          approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
+        }
+      : undefined
 
   const submitSwap = useCallback(async () => {
     if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
@@ -454,15 +470,13 @@ export function SwapPageClient({
   const statusLine = accessLabel
     ? null
     : networkGuard.isWrongNetwork
-      ? networkGuard.walletChainName
-        ? t("Your wallet is on {chain}.").replace("{chain}", networkGuard.walletChainName)
-        : null
+      ? t(STATUS_LINES.wrongNetwork)
       : !swap.swapsAvailable
-        ? t("Swaps are not available here right now.")
+        ? t(STATUS_LINES.noSwaps)
         : amount.trim() && inputAsset && !validation.valid && validation.reason
-          ? swapValidationMessage(validation.reason, inputAsset)
+          ? swapValidationMessage(validation.reason, inputAsset, t)
           : quoteState === "error"
-            ? t("Couldn't get a quote: {reason}.").replace("{reason}", t(quoteFailureReason(quoteFailure)))
+            ? t(quoteFailureStatus(quoteFailure))
             : null
   const primaryLabel = swapPrimaryLabel({
     swapsAvailable: swap.swapsAvailable,
@@ -508,7 +522,10 @@ export function SwapPageClient({
         <ActionReviewStage
           title={t("Review swap")}
           subtitle={t("Confirm the details below before signing.")}
+          // A detail page's Swap tab sits under the page's own title: no second heading inside its panel (C14).
+          hideHeader={embedded}
           preview={previewUi}
+          buy={reviewBuy}
           primaryLabel={t("Swap")}
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}

@@ -5,6 +5,7 @@ import type { HomeBorrowToken } from "@/app/lib/home-view-model"
 import { TokenBubble } from "@/app/components/home-workspace-primitives"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 const TOKEN_ADDRESS_BY_SYMBOL: Record<string, string> = {
@@ -42,6 +43,7 @@ export function TokenPickerDialog({
   tokens?: HomeBorrowToken[]
 }) {
   const { t } = useTranslation()
+  const emptyLabel = t(STATUS_LINES.nothingToBorrow)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -80,7 +82,7 @@ export function TokenPickerDialog({
 
           {tokens.length === 0 ? (
             <div className="mx-4 my-3 rounded-radius-sm border border-dashed border-border px-4 py-6 text-center text-[12px] text-muted-foreground">
-              {t("No borrowable assets for this collateral.")}
+              {emptyLabel}
             </div>
           ) : null}
         </div>

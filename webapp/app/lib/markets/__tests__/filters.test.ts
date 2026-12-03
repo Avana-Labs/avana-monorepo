@@ -68,11 +68,16 @@ describe("market filter model", () => {
     expect(borrowMarketForSpoke("Meteora DLMM")).toBe("meteora")
     expect(borrowMarketForSpoke("orca")).toBe("orca")
     expect(borrowMarketForSpoke("PumpSwap")).toBe("pumpswap")
+    expect(borrowMarketForSpoke("Balancer Stable LPs")).toBe("balancer")
+    expect(borrowMarketForSpoke("bal-weighted")).toBe("balancer")
+    expect(borrowMarketForSpoke("Curve Correlated LPs")).toBe("curve")
     expect(BORROW_MARKET_OPTIONS.map((option) => option.label)).toEqual([
       "Uniswap V2",
       "Uniswap V3",
       "Uniswap V4",
       "Aerodrome Slipstream",
+      "Balancer",
+      "Curve",
       "Raydium",
       "Meteora",
       "Orca",

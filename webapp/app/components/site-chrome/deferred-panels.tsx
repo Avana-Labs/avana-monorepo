@@ -1,12 +1,10 @@
 "use client"
 
 import dynamic from "next/dynamic"
-import { lazy, Suspense, useState } from "react"
-import { Bell, Globe, Settings } from "@/app/components/icons"
+import { useState } from "react"
+import { Bell, GlobeOutline, PlusCircle, Settings } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
-import { IconTrigger, MoreTrigger, NetworkTrigger } from "./chrome-triggers"
-import { useNetworkTriggerLabel } from "./network-label"
+import { IconTrigger } from "./chrome-triggers"
 import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-notifications"
 
 /*
@@ -14,61 +12,10 @@ import { UnreadNotificationsSource, useUnreadNotifications } from "./unread-noti
  * a click mounts it already open. The loading state renders the same trigger, so nothing shifts.
  */
 
-const loadNetwork = () => import("./network-picker").then((mod) => mod.NetworkPickerMenu)
-const loadMore = () => import("./more-menu").then((mod) => mod.MoreMenu)
+const loadActions = () => import("./actions-menu").then((mod) => mod.ActionsMenu)
 const loadLanguage = () => import("./language-menu").then((mod) => mod.LanguageMenu)
 const loadSettings = () => import("./settings-menu").then((mod) => mod.SettingsMenu)
 const loadNotifications = () => import("./notifications-drawer").then((mod) => mod.NotificationsDrawer)
-
-function NetworkPlaceholder(props: { onClick?: () => void; onIntent?: () => void }) {
-  const { t } = useTranslation()
-  const network = useNetworkMenu()
-  const label = useNetworkTriggerLabel()
-  return (
-    <NetworkTrigger
-      code={network.current}
-      label={label}
-      ariaLabel={t("Network")}
-      aria-haspopup="menu"
-      aria-expanded="false"
-      onClick={props.onClick}
-      onPointerEnter={props.onIntent}
-      onFocus={props.onIntent}
-    />
-  )
-}
-
-const NetworkMenu = dynamic(loadNetwork, { ssr: false, loading: () => <NetworkPlaceholder /> })
-
-export function DeferredNetworkPicker() {
-  const [requested, setRequested] = useState(false)
-  if (requested) return <NetworkMenu initialOpen />
-  return <NetworkPlaceholder onClick={() => setRequested(true)} onIntent={() => void loadNetwork()} />
-}
-
-const More = lazy(() => loadMore().then((MoreMenu) => ({ default: MoreMenu })))
-
-export function DeferredMoreMenu({ linkClassName }: { linkClassName: string }) {
-  const { t } = useTranslation()
-  const [requested, setRequested] = useState(false)
-  const placeholder = (
-    <MoreTrigger
-      label={t("More")}
-      linkClassName={linkClassName}
-      aria-haspopup="menu"
-      aria-expanded="false"
-      onClick={() => setRequested(true)}
-      onPointerEnter={() => void loadMore()}
-      onFocus={() => void loadMore()}
-    />
-  )
-  if (!requested) return placeholder
-  return (
-    <Suspense fallback={placeholder}>
-      <More linkClassName={linkClassName} initialOpen />
-    </Suspense>
-  )
-}
 
 function IconPlaceholder({
   label,
@@ -102,9 +49,30 @@ function IconPlaceholder({
   )
 }
 
+const ActionsPanel = dynamic(loadActions, {
+  ssr: false,
+  loading: () => <IconPlaceholder label="" name="actions" icon={<PlusCircle className="size-[18px]" />} />,
+})
+
+/** The "+": every action, one click from any page. */
+export function DeferredActionsMenu() {
+  const { t } = useTranslation()
+  const [requested, setRequested] = useState(false)
+  if (requested) return <ActionsPanel initialOpen />
+  return (
+    <IconPlaceholder
+      label={t("Quick actions")}
+      name="actions"
+      icon={<PlusCircle className="size-[18px]" />}
+      onClick={() => setRequested(true)}
+      onIntent={() => void loadActions()}
+    />
+  )
+}
+
 const Language = dynamic(loadLanguage, {
   ssr: false,
-  loading: () => <IconPlaceholder label="" icon={<Globe className="size-[18px]" />} />,
+  loading: () => <IconPlaceholder label="" icon={<GlobeOutline className="size-[18px]" />} />,
 })
 
 export function DeferredLanguageMenu() {
@@ -114,7 +82,7 @@ export function DeferredLanguageMenu() {
   return (
     <IconPlaceholder
       label={t("Language")}
-      icon={<Globe className="size-[18px]" />}
+      icon={<GlobeOutline className="size-[18px]" />}
       onClick={() => setRequested(true)}
       onIntent={() => void loadLanguage()}
     />

@@ -13,6 +13,7 @@ import { type ServiceManifest, intEnv, loadManifest, optionalEnv, requireEnv } f
 import { type Settings, loadSettings } from "@avana/liquidator/bot";
 import type { Address } from "viem";
 import type { SupplySyncMode } from "./supplySync.ts";
+import { MIRROR_DEFAULTS, type MirrorConfig, ORACLES, loadMirrorFeeds } from "./feedMirror.ts";
 
 export interface RunnerConfig {
   readonly manifest: ServiceManifest;
@@ -27,6 +28,8 @@ export interface RunnerConfig {
   readonly supplySync: SupplySyncMode;
   /** Convex's health report route and its shared secret; null sends no reports. */
   readonly health: { readonly url: string; readonly secret: string } | null;
+  /** The test-network feed mirror (feedMirror.ts); null on every other chain. */
+  readonly feedMirror: MirrorConfig | null;
 }
 
 const SUPPLY_SYNC_MODES: readonly SupplySyncMode[] = ["on", "dry-run", "off"];
@@ -59,6 +62,22 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
     ? { url: requireEnv(e, "KEEPER_HEALTH_URL"), secret: readText(requireEnv(e, "KEEPER_HEALTH_SECRET_FILE")).trim() }
     : null;
   if (health && !health.secret) throw new Error("KEEPER_HEALTH_SECRET_FILE is empty");
+  // The feed mirror of a test network: our OCR2 feeds kept at real prices (feedMirror.ts). The oracles' keystores and
+  // password are files; the mirror file names each feed and its source. Mainnet is read over RPC_MAINNET, the
+  // operator's own variable, which is never logged (main.ts redacts it from every mirror line).
+  const feedMirror = together(env, ["KEEPER_FEED_MIRROR_FILE", "KEEPER_OCR_KEYSTORES", "KEEPER_OCR_PASSWORD_FILE"])
+    ? {
+        feeds: loadMirrorFeeds(requireEnv(e, "KEEPER_FEED_MIRROR_FILE"), readText),
+        sourceRpcUrl: requireEnv(e, "RPC_MAINNET"),
+        ocrKeystores: requireEnv(e, "KEEPER_OCR_KEYSTORES").split(";").filter(Boolean),
+        ocrPasswordFile: requireEnv(e, "KEEPER_OCR_PASSWORD_FILE"),
+        deviationBps: optionalEnv(e, "KEEPER_MIRROR_DEVIATION_BPS") ? intEnv(e, "KEEPER_MIRROR_DEVIATION_BPS") : MIRROR_DEFAULTS.deviationBps,
+        heartbeatSeconds: optionalEnv(e, "KEEPER_MIRROR_HEARTBEAT_SECONDS") ? intEnv(e, "KEEPER_MIRROR_HEARTBEAT_SECONDS") : MIRROR_DEFAULTS.heartbeatSeconds,
+        intervalMs: MIRROR_DEFAULTS.intervalMs,
+      }
+    : null;
+  if (feedMirror && feedMirror.ocrKeystores.length !== ORACLES) throw new Error(`KEEPER_OCR_KEYSTORES must name ${ORACLES} keystores (;-separated)`);
+  if (feedMirror && (settings.chainId === 1 || settings.chainId === 8453)) throw new Error("the feed mirror is for test networks only");
   return {
     manifest,
     settings,
@@ -69,6 +88,7 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
     metricsPort: optionalEnv(e, "KEEPER_METRICS_PORT") ? intEnv(e, "KEEPER_METRICS_PORT") : null,
     supplySync,
     health,
+    feedMirror,
   };
 }
 

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { tenureDiscountBps } from "@/convex/lib/fees"
 import { DEFAULT_REDEMPTION } from "@/convex/lib/redemptionRules"
 import { sandboxCollateralMarketDocs } from "./collateral-bands"
 
@@ -89,8 +90,9 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
       : null) ?? { rows: [], me: null },
 
   /**
-   * "Member since": the Sandbox wallet's first visit (its rewards state's first login). Its fee discount is what it
-   * redeemed points for in this tab, so a simulated redemption lowers the fee rows the way one on a chain does.
+   * "Member since": the Sandbox wallet's first visit (its rewards state's first login). Its fee discount is worked out
+   * as services/convex does on a chain: the tenure discount for that membership plus what it redeemed points for in
+   * this tab, so the Wallet card shows a real figure (0 bps for a new member) and a redemption lowers the fee rows.
    */
   "wallet/membership:get": async ({ wallet }, ctx) => {
     if (!ctx.hasEngine) return null
@@ -101,7 +103,7 @@ export const SANDBOX_TRANSLATIONS: Record<string, Translation> = {
     const held = Array.isArray(points?.activeRedemptions)
       ? points.activeRedemptions.reduce((sum: number, redemption: { bps: number }) => sum + redemption.bps, 0)
       : 0
-    return { sinceMs: firstLoginAt, discountBps: held > 0 ? held : null }
+    return { sinceMs: firstLoginAt, discountBps: tenureDiscountBps(firstLoginAt, Date.now()) + held }
   },
   /**
    * The band markets of the Sandbox Borrow pools: a Full range and a Custom range market per pool, built from the

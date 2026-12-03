@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { SidebarSwapAction } from "@/app/components/action-page/sidebar-swap-action"
 import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-context"
@@ -63,7 +63,7 @@ describe("a detail page's Swap tab", () => {
     expect(screen.getByLabelText("Sell")).toHaveValue("")
     expect(screen.getByLabelText("Sell")).toHaveAttribute("placeholder", "0")
     expect(screen.queryByTestId("action-status-line")).toBeNull()
-    expect(screen.queryByText(/Enter a valid/)).toBeNull()
+    expect(screen.queryByText(/Invalid amount/)).toBeNull()
   })
 
   it("sells the wallet's largest other balance when it holds no USDC", () => {
@@ -92,6 +92,31 @@ describe("a detail page's Swap tab", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Balance:/ }))
     expect(screen.getByLabelText("Sell")).toHaveValue("")
     expect(screen.queryByTestId("action-status-line")).toBeNull()
+  })
+
+  // C14 (Josue, 3 Dec 2026): the Swap tab's review under the page's title.
+  it("reviews both sides with no second heading, the plain summary and the Sandbox as provider", async () => {
+    await import("@/app/components/action-page/action-review-stage")
+    renderTab(["ETH"], { eth: 7.526554, usdc: 2_500 })
+    fireEvent.change(screen.getByLabelText("Sell"), { target: { value: "1000" } })
+    const review = await screen.findByRole("button", { name: "Review" })
+    await waitFor(() => expect(review).toBeEnabled())
+    fireEvent.click(review)
+
+    const stage = await screen.findByTestId("action-review-stage")
+    expect(within(stage).queryByText("Review swap")).toBeNull()
+    expect(within(stage).queryByText("Confirm the details below before signing.")).toBeNull()
+    // Sell, then Buy under it.
+    expect(within(stage).getByText("Sell")).toBeInTheDocument()
+    expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("Buy")
+    expect(within(stage).getByTestId("action-review-buy")).toHaveTextContent("ETH")
+    // The plain summary: its key rows always shown, then Show more.
+    const rows = within(within(stage).getByTestId("action-summary-rows"))
+      .getAllByTestId(/^metric-/)
+      .map((row) => row.querySelector("span")?.textContent)
+    expect(rows).toEqual(["Rate", "Minimum received", "Price impact", "Provider", "Avana Platform Fee", "Network cost"])
+    expect(within(stage).getByTestId("metric-provider")).toHaveTextContent("Sandbox")
+    expect(within(stage).getByTestId("action-summary-more-toggle")).toHaveTextContent("Show more")
   })
 
   it("quotes as the user types, with no button to press", async () => {

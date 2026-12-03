@@ -22,7 +22,13 @@ import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
-import { quoteFailureReason, slippageValueLabel, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import {
+  quoteFailureStatus,
+  slippageValueLabel,
+  swapNetworkCostLabel,
+  swapPrimaryLabel,
+} from "@/app/lib/swap-system/swap-labels"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -213,6 +219,7 @@ export function HomeSwapAction() {
       balanceLabel: t("Balance"),
       balanceValue: `${formatAmount(validation.maxAmount)} ${inputAsset.symbol}`,
       maxAmount: validation.maxAmount,
+      // The review's key rows, as on /swap: Rate, Minimum received, Price impact, Provider and the fees.
       metrics: [
         {
           id: "minimum-received",
@@ -227,9 +234,15 @@ export function HomeSwapAction() {
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
         // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
-        { id: "max-slippage", label: t("Max slippage"), value: slippageValueLabel(quote.slippageBps, autoSlippage, t) },
+        {
+          id: "max-slippage",
+          label: t("Max slippage"),
+          value: slippageValueLabel(quote.slippageBps, autoSlippage, t),
+          priority: "detail",
+        },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
+      networkCostLabel: swapNetworkCostLabel(quote, inputPriceUsd, exact),
       risk:
         priceImpactPct >= 3
           ? {
@@ -387,13 +400,11 @@ export function HomeSwapAction() {
   const statusLine = accessLabel
     ? null
     : networkGuard.isWrongNetwork
-      ? networkGuard.walletChainName
-        ? t("Your wallet is on {chain}.").replace("{chain}", networkGuard.walletChainName)
-        : null
+      ? t(STATUS_LINES.wrongNetwork)
       : swap?.swapsAvailable === false
-        ? t("Swaps are not available here right now.")
+        ? t(STATUS_LINES.noSwaps)
         : quoteState === "error"
-          ? t("Couldn't get a quote: {reason}.").replace("{reason}", t(quoteFailureReason(quoteFailure)))
+          ? t(quoteFailureStatus(quoteFailure))
           : null
   const inputAmount = Number(amount)
   const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&
@@ -440,6 +451,17 @@ export function HomeSwapAction() {
           title={t("Review swap")}
           subtitle={t("Confirm the details below before signing.")}
           preview={(reviewPreviewUi ?? previewUi)!}
+          // Both sides of the swap, as on /swap and the Swap tabs (C14).
+          buy={
+            quote && outputAsset
+              ? {
+                  label: t("Buy"),
+                  amount: formatAmount(quote.estimatedOutputAmount),
+                  assetSymbol: outputAsset.symbol,
+                  approxUsdLabel: exact(quote.estimatedOutputAmount * outputPriceUsd),
+                }
+              : undefined
+          }
           primaryLabel={t("Swap")}
           onPrimary={() => void submitSwap()}
           onSecondary={() => setStage("configure")}

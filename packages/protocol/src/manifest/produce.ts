@@ -12,7 +12,7 @@ import { type Address, type Hex, type PublicClient, getAddress, parseAbi, zeroAd
 import { ABI_HASH, lpOracleAbi, lpVaultAbi, riskModuleAbi } from "../abis/index.ts";
 import { broadcastBlocks, codeHash, firstBlockWithCode, implementationOf } from "./chain.ts";
 import { validate } from "./schema.ts";
-import type { DebtReserve, External, FlashLiquidator, Immutable, Integration, Market, ReleaseManifest, Routers, Upgradeable } from "./types.ts";
+import type { DebtReserve, External, FlashLiquidator, Immutable, Integration, Market, Pool, ReleaseManifest, Routers, Upgradeable } from "./types.ts";
 
 export interface ProduceOptions {
   readonly client: PublicClient;
@@ -178,7 +178,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
     flashLiquidators.push({ ...(await imm(address, "liquidator:FlashLiquidator.sol:FlashLiquidator")), integrationId, operator: getAddress(await read<Address>(address, FLASH, "OPERATOR")) });
   }
 
-  const heartbeat = Number(at(config, "listing.feed.heartbeat") ?? 0);
+  const heartbeat = feedHeartbeats(config, outputs);
   const markets = has("markets") ? await listedMarkets(outputs("markets"), integrations, heartbeat, imm, read) : [];
   const debtReserves = has("markets") ? await listedDebtReserves(config, outputs, heartbeat, read) : [];
 
@@ -189,6 +189,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
   const topUpWallet = process.env.KEEPER_TOPUP_WALLET || (at(config, "keeperTopUp.wallet") as string | undefined);
   const uniswapV4 = await uniswapV4PoolManager(client, integrations, imm);
   const routers = has("routers") ? await deployedRouters(outputs("routers"), imm) : null;
+  const pools = world ? worldPools(config, world, has("loop-hook") ? outputs("loop-hook") : null) : [];
   const gov = (k: string) => cfgAddr(`governance.${k}`);
 
   const manifest: ReleaseManifest = {
@@ -234,11 +235,75 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
     external,
     ...(uniswapV4 ? { uniswapV4 } : {}),
     ...(routers ? { routers } : {}),
+    ...(pools.length ? { pools } : {}),
   };
   const errors = validate(manifest);
   if (errors.length > 0) throw new Error(`produced manifest fails the schema:\n${errors.map((e) => `  ${e.path}: ${e.message}`).join("\n")}`);
   return manifest;
 }
+
+/**
+ * Every Uniswap pool of the test world, for the app's swap route: the v2 pairs and v3 pools step 02 recorded in
+ * world.json (tokens from the config's world lists, sorted), the v4 pools with their PoolKey and ID, and the LoopHook pools
+ * of loop-hook.json. A pool the config lists but world.json lacks (its step has not run) is left out. Slipstream pools
+ * are not Uniswap's and are left out.
+ */
+export function worldPools(config: Json, world: Json, loopHook: Json | null): Pool[] {
+  const tokens = (world.tokens ?? {}) as Record<string, string>;
+  const token = (sym: string, pool: string) => {
+    const t = tokens[sym];
+    if (!t) throw new Error(`world.json has no token ${sym} for pool ${pool}`);
+    return getAddress(t);
+  };
+  const sorted = (a: Address, b: Address): [Address, Address] => (a.toLowerCase() < b.toLowerCase() ? [a, b] : [b, a]);
+  const out: Pool[] = [];
+  const cfgWorld = (at(config, "world") ?? {}) as Json;
+  const listed = (key: string) => (cfgWorld[key] ?? []) as { name: string; a: string; b: string; fee?: number }[];
+  for (const [key, venue] of [["uniswapV2Pools", "uniswap-v2"], ["uniswapPools", "uniswap-v3"]] as const) {
+    const recorded = (world[key] ?? {}) as Record<string, string>;
+    for (const p of listed(key)) {
+      const address = recorded[p.name];
+      if (!address) continue;
+      const [currency0, currency1] = sorted(token(p.a, p.name), token(p.b, p.name));
+      out.push({ name: p.name, venue, address: getAddress(address), currency0, currency1, fee: venue === "uniswap-v2" ? 3000 : Number(p.fee), tickSpacing: null, hooks: null, poolId: null, loop: false });
+    }
+  }
+  const v4 = (entries: Record<string, Json>, loop: boolean) => {
+    for (const [name, k] of Object.entries(entries)) {
+      out.push({
+        name,
+        venue: "uniswap-v4",
+        address: null,
+        currency0: getAddress(k.currency0 as string),
+        currency1: getAddress(k.currency1 as string),
+        fee: Number(k.fee),
+        tickSpacing: Number(k.tickSpacing),
+        hooks: getAddress(k.hooks as string),
+        poolId: k.poolId as Hex,
+        loop,
+      });
+    }
+  };
+  v4((world.uniswapV4Pools ?? {}) as Record<string, Json>, false);
+  if (loopHook) v4((loopHook.pools ?? {}) as Record<string, Json>, true);
+  return out;
+}
+
+/**
+ * Each feed's heartbeat for the manifest, seconds: `listing.feed.heartbeats` names a feed's own (by address or deployment
+ * reference, as a test network on real Chainlink feeds beside its own mirrored ones does), else `listing.feed.heartbeat`.
+ */
+export function feedHeartbeats(config: Json, outputs: (file: string) => Json): (feed: Address) => number {
+  const fallback = Number(at(config, "listing.feed.heartbeat") ?? 0);
+  const own = new Map<string, number>();
+  for (const [ref, seconds] of Object.entries((at(config, "listing.feed.heartbeats") as Record<string, number> | undefined) ?? {})) {
+    if (!(Number.isInteger(seconds) && seconds > 0)) throw new Error(`listing.feed.heartbeats ${ref}: ${String(seconds)} is not a whole number of seconds`);
+    own.set(resolveAddress(ref, outputs).toLowerCase(), seconds);
+  }
+  return (feed) => own.get(feed.toLowerCase()) ?? fallback;
+}
+
+const heartbeatOf = (h: number | ((feed: Address) => number), feed: Address) => (typeof h === "number" ? h : h(feed));
 
 type Read = <T>(address: Address, abi: readonly unknown[], functionName: string, args?: readonly unknown[]) => Promise<T>;
 
@@ -249,7 +314,7 @@ type Read = <T>(address: Address, abi: readonly unknown[], functionName: string,
 export async function listedMarkets(
   out: Json,
   integrations: readonly Integration[],
-  heartbeatSeconds: number,
+  heartbeatSeconds: number | ((feed: Address) => number),
   imm: (a: unknown, artifact: string | null) => Promise<Immutable>,
   read: Read,
 ): Promise<Market[]> {
@@ -302,7 +367,7 @@ export async function listedMarkets(
       bandUpper: Number(uppers[i]),
       ltvBps: Number(ltvBps[i]),
       unitDecimals: Number(unitDecimals[i]),
-      feeds: [...new Set(feeds.map((f) => getAddress(f)))].map((feed) => ({ feed, heartbeatSeconds })),
+      feeds: [...new Set(feeds.map((f) => getAddress(f)))].map((feed) => ({ feed, heartbeatSeconds: heartbeatOf(heartbeatSeconds, feed) })),
     });
   }
   return markets;
@@ -314,7 +379,7 @@ const VIEWS = parseAbi([
 ]);
 
 /** The debt reserves of the config's `listing.debtReserves`, with their IDs read from the chain. */
-async function listedDebtReserves(config: Json, outputs: (file: string) => Json, heartbeatSeconds: number, read: Read): Promise<DebtReserve[]> {
+async function listedDebtReserves(config: Json, outputs: (file: string) => Json, heartbeatSeconds: number | ((feed: Address) => number), read: Read): Promise<DebtReserve[]> {
   const listing = (at(config, "listing") as Json | undefined) ?? {};
   const debtAssets = (listing.debtAssets as Json[]) ?? [];
   const out: DebtReserve[] = [];
@@ -336,7 +401,10 @@ async function listedDebtReserves(config: Json, outputs: (file: string) => Json,
       asset,
       decimals: Number(await read<number>(asset, ERC20, "decimals")),
       isGho: symbol === "GHO",
-      feeds: Object.values((entry.feeds as Record<string, string>) ?? {}).map((f) => ({ feed: resolveAddress(f, outputs), heartbeatSeconds })),
+      feeds: Object.values((entry.feeds as Record<string, string>) ?? {}).map((f) => {
+        const feed = resolveAddress(f, outputs);
+        return { feed, heartbeatSeconds: heartbeatOf(heartbeatSeconds, feed) };
+      }),
     });
   }
   return out;

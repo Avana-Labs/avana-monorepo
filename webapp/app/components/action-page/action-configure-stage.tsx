@@ -11,16 +11,18 @@ import { ActionLeverageRuler } from "@/app/components/action-page/action-leverag
 import { ActionOutcomeBanner, ActionRiskBanner, ActionWalletToast } from "@/app/components/action-page/action-banners"
 import {
   ActionCard,
-  ActionInfoRow,
-  ActionMetricsBlock,
+  ActionSummary,
   actionSummaryRows,
+  claimSummaryRows,
 } from "@/app/components/action-page/action-metrics"
+import { useNetworkCostLabel, type NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
 import {
   isConfigureVisibleStage,
@@ -124,9 +126,8 @@ type ActionConfigureStageProps = {
   onAssetPickerBlocked?: () => void
   /** Shown under the amount when the wallet holds nothing this card can act on (already translated). */
   assetEmptyHint?: string
-  /** Product-specific detail content that replaces the generic rate/market/metrics
-   *  block. The risk banner + network fee row
-   *  still render around it. */
+  /** Product-specific detail content (Umbrella's risk figures): it opens under the summary's "Show more", after the
+   *  longer rows. The key rows and the risk banner render as for every card. */
   detailsSlot?: ReactNode
   /** Progressive disclosure: when true, the risk banner and network-fee row stay
    *  hidden until the user has entered an amount, keeping the empty state clean.
@@ -150,6 +151,8 @@ type ActionConfigureStageProps = {
   amountRequired?: boolean
   /** A secondary card right under the amount card (e.g. the position an exit acts on). */
   belowAmountSlot?: ReactNode
+  /** The action whose network cost the summary states (`useNetworkCostLabel`); none for an action without one. */
+  networkCost?: NetworkCostAction
 }
 
 /** A link to the next step out of an empty state (already translated). External links open a new tab. */
@@ -326,8 +329,10 @@ export function ActionConfigureStage({
   amountRequired,
   assetEmptyHint,
   belowAmountSlot,
+  networkCost,
 }: ActionConfigureStageProps) {
   const { t } = useTranslation()
+  const networkCostLabel = useNetworkCostLabel(networkCost)
   const configureStage = stage === "error" ? "configure" : stage
   const amountEntered = parsePositiveActionAmount(amount) != null
   // While a new amount is being quoted the preview is briefly empty. Every block below (the USD line, the health
@@ -344,6 +349,11 @@ export function ActionConfigureStage({
     return () => window.clearTimeout(timer)
   }, [amount, amountEntered, preview])
   const shownPreview = preview ?? (amountEntered ? heldPreview : null)
+  // The summary states the action's network cost; a preview that carries its own (a swap quote's) keeps it.
+  const summaryPreview =
+    shownPreview && networkCostLabel !== undefined && shownPreview.networkCostLabel === undefined
+      ? { ...shownPreview, networkCostLabel }
+      : shownPreview
   // The label follows the held preview; the button stays disabled until the quote for the typed amount lands.
   const isValid = Boolean(shownPreview?.allowed)
   const quotePending = (amountEntered && !preview && Boolean(heldPreview)) || (previewOutdated && Boolean(preview))
@@ -354,7 +364,7 @@ export function ActionConfigureStage({
   // supplied), the preview is null — surface the caller's reason ("Nothing to repay") on the
   // CTA instead of the generic "Enter a valid amount", which reads like a bug.
   const blockedReason = shownPreview?.blockedReason ?? emptyReason ?? null
-  // The caller's empty reason is already a short, button-sized label ("No USDC to deposit", "Nothing to repay"):
+  // The caller's empty reason is already a short, button-sized label ("Nothing to deposit", "Nothing to repay"):
   // the CTA states it as is, so it says what is missing instead of a mapped guess.
   const primaryLabel = primaryCtaLabel({
     stage: configureStage,
@@ -387,11 +397,7 @@ export function ActionConfigureStage({
   // button asks the wallet to switch, and stays if the prompt is rejected.
   const network = useActionNetworkGuard()
   const wrongNetwork = network.isWrongNetwork && !accessLabel
-  const statusLine = wrongNetwork
-    ? network.walletChainName
-      ? t("Your wallet is on {chain}.").replace("{chain}", network.walletChainName)
-      : null
-    : (nextStep?.status ?? null)
+  const statusLine = wrongNetwork ? t(STATUS_LINES.wrongNetwork) : (nextStep?.status ?? null)
   // Nothing eligible comes before the amount (spec section 3): the next step holds whatever is typed.
   const nextAction = wrongNetwork
     ? {
@@ -508,45 +514,30 @@ export function ActionConfigureStage({
 
       {/* Claim: the compact home/sidebar layout hides the generic preview cards, so
           surface the claim total + market + per-token breakdown here directly. */}
-      {homeLayout && claimSummary && shownPreview ? (
-        <div className={cn(previewMotionClassName, "space-y-3")} data-testid="action-claim-summary">
-          <ActionCard>
-            {shownPreview.rateLabel ? (
-              <ActionInfoRow label={shownPreview.rateLabel} value={shownPreview.rateValue} tooltip="fee" />
-            ) : null}
-            {shownPreview.marketValue ? (
-              <ActionInfoRow label="Market" value={shownPreview.marketValue} tooltip="market" />
-            ) : null}
-          </ActionCard>
-          {shownPreview.metrics.length > 0 ? <ActionMetricsBlock rows={shownPreview.metrics} /> : null}
+      {homeLayout && claimSummary && summaryPreview ? (
+        <div className={previewMotionClassName} data-testid="action-claim-summary">
+          <ActionSummary rows={claimSummaryRows(summaryPreview)} />
         </div>
       ) : null}
 
-      {shownPreview && showHomeDetails ? (
+      {summaryPreview && showHomeDetails ? (
         <div className={cn(animateDetails ? previewMotionClassName : undefined, "space-y-3")}>
-          {detailsSlot ? (
-            <>
-              {detailsSlot}
-              {showDeferredDetails ? (
-                <ActionCard>
-                  <ActionInfoRow label="Avana Platform Fee" value={shownPreview.platformFeeLabel} tooltip="fee" />
-                </ActionCard>
-              ) : null}
-            </>
-          ) : previewBlocked ? (
-            // A blocked action has no projection to show: the rate and the fee only, no metrics.
-            <ActionMetricsSummaryCard
-              rows={actionSummaryRows(shownPreview, { showMetrics: false, showFee: showDeferredDetails })}
-            />
+          {previewBlocked ? (
+            // A blocked action has no projection to show: the rate and the fees only, no metrics.
+            <ActionSummary rows={actionSummaryRows(summaryPreview, { showMetrics: false, showFee: showDeferredDetails })} />
           ) : (
-            <ActionMetricsBlock rows={actionSummaryRows(shownPreview, { showFee: showDeferredDetails })} />
+            // A product's own detail content (Umbrella's risk figures) opens under "Show more" with the longer rows.
+            <ActionSummary
+              rows={actionSummaryRows(summaryPreview, { showFee: showDeferredDetails })}
+              more={detailsSlot}
+            />
           )}
 
-          {showDeferredDetails && shownPreview.risk?.title && shownPreview.risk.message ? (
+          {showDeferredDetails && summaryPreview.risk?.title && summaryPreview.risk.message ? (
             <ActionRiskBanner
-              level={shownPreview.risk.level}
-              title={shownPreview.risk.title}
-              message={shownPreview.risk.message}
+              level={summaryPreview.risk.level}
+              title={summaryPreview.risk.title}
+              message={summaryPreview.risk.message}
             />
           ) : null}
         </div>
@@ -643,18 +634,5 @@ export function ActionConfigureStage({
         <ActionWalletToast message={walletToastMessage(walletStage, preview.amountLabel)} />
       ) : null}
     </>
-  )
-}
-
-/** The summary rows of a blocked action (rate, fee), as plain rows: no health factor or Details toggle. */
-function ActionMetricsSummaryCard({ rows }: { rows: ReturnType<typeof actionSummaryRows> }) {
-  const visible = rows.filter((row) => row.priority !== "detail")
-  if (visible.length === 0) return null
-  return (
-    <ActionCard className="overflow-hidden">
-      {visible.map((row) => (
-        <ActionInfoRow key={row.id} label={row.label} value={row.value} tooltip={row.tooltip} />
-      ))}
-    </ActionCard>
   )
 }

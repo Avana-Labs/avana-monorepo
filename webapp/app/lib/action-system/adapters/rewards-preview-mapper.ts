@@ -1,5 +1,5 @@
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
+import { formatActionFeeSummary, formatActionNetworkFee } from "@/app/lib/action-system/formatters"
 
 /** The texts of the redeem preview, already localized by the page. */
 export type RewardsRedeemLabels = {
@@ -39,13 +39,16 @@ export function mapRewardsRedeemPreviewToActionUi(options: {
     balanceLabel: "Redeemable",
     balanceValue: labels.points,
     maxAmount: options.points,
+    // A12 (Josue, 3 Dec 2026): the discount, when it ends and the fees always show; the points left under "Show more".
     metrics: options.allowed
       ? [
           { id: "redeem-valid-until", label: "Valid until", value: labels.validUntil },
-          { id: "redeem-points-left", label: "Points left", value: labels.pointsLeft },
+          { id: "redeem-points-left", label: "Points left", value: labels.pointsLeft, priority: "detail" },
         ]
       : [],
     platformFeeLabel: formatActionFeeSummary("redeem", 0),
+    // A redemption is recorded off chain and sends no transaction: no network cost.
+    networkCostLabel: formatActionNetworkFee(0),
     risk: null,
     blockedReason: options.allowed ? null : (options.blockedReason ?? "Not enough points to redeem."),
     validationErrors: options.blockedReason ? [options.blockedReason] : [],

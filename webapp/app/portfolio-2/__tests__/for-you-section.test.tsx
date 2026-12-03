@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 const state = vi.hoisted(() => ({
   rows: [] as unknown[] | undefined,
   markRead: vi.fn(),
+  tokens: [] as unknown[],
 }))
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -18,6 +19,10 @@ vi.mock("@/app/components/site-chrome/use-notification-feed", () => ({
     markAllRead: vi.fn(),
     clearAll: vi.fn(),
   }),
+}))
+vi.mock("../use-depositable-tokens", () => ({ useDepositableTokens: () => ({ tokens: state.tokens }) }))
+vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
+  useAvanaIdentity: () => ({ walletId: "0x0000000000000000000000000000000000000a11" }),
 }))
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
@@ -38,6 +43,7 @@ const titles = () => screen.getAllByRole("article").map((card) => card.querySele
 
 beforeEach(() => {
   state.rows = [row("a"), row("b"), row("c"), row("d"), row("e", "tx", true)]
+  state.tokens = []
   state.markRead.mockClear()
 })
 
@@ -70,9 +76,25 @@ describe("For you", () => {
   it("marks a card's notifications read when it is dismissed", () => {
     state.rows = [row("h2", "health"), row("t1"), row("h1", "liquidation-risk")]
     render(section())
-    expect(titles()).toEqual(["Title h2", "Title t1"])
+    expect(titles().slice(0, 2)).toEqual(["Title h2", "Title t1"])
+    // Only a notification card can be dismissed; the filler completing the row cannot.
+    expect(screen.getAllByRole("button", { name: "Dismiss" })).toHaveLength(2)
     fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[0])
     expect(state.markRead).toHaveBeenCalledWith(["h2", "h1"])
+  })
+
+  // P20: always three cards, each with its icon tile, one value or line and an action button, never a bare date.
+  it("fills the row with a suggestion, then quests, each ending on its action", () => {
+    state.rows = [row("a")]
+    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 5.22 }]
+    render(section())
+    const cards = screen.getAllByRole("article")
+    expect(cards.map((card) => card.getAttribute("data-kind"))).toEqual(["notification", "suggestion", "quest"])
+    expect(cards[1].querySelector("h3")?.textContent).toBe("{symbol} Lend".replace("{symbol}", "USDC"))
+    expect(cards[1]).toHaveTextContent("5.22%")
+    expect(cards.map((card) => card.querySelector("a")?.textContent)).toEqual(["View", "Deposit", expect.any(String)])
+    expect(cards[0].querySelector("[data-testid='notification-icon']")).not.toBeNull()
+    expect(cards[0]).not.toHaveTextContent("1970")
   })
 
   it("opens the notifications panel from Show more, and leaves an open panel open", () => {
@@ -92,9 +114,9 @@ describe("For you", () => {
     expect(opened).toHaveBeenCalledTimes(1)
   })
 
-  it("is hidden when every notification is read", () => {
+  it("still shows three cards when every notification is read", () => {
     state.rows = [row("a", "tx", true)]
-    const { container } = render(section())
-    expect(container.innerHTML).toBe("")
+    render(section())
+    expect(screen.getAllByRole("article")).toHaveLength(3)
   })
 })

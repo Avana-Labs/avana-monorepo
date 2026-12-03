@@ -59,7 +59,6 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
 
   // The app's Loop page shows the Sandbox's Multiply markets and positions.
   if (
-    pathPrefix(pathname, "/multiply") ||
     pathPrefix(pathname, "/actions/multiply") ||
     pathPrefix(pathname, "/loop") ||
     pathPrefix(pathname, "/actions/loop")

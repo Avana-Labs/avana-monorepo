@@ -153,10 +153,19 @@ module.exports = {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: 0 },
         },
+        // The header bell's hover: a short swing either way from its top. It ends at the 1.08 scale every hovered
+        // header icon has, so the bell doesn't jump when the swing stops.
+        "icon-wiggle": {
+          "0%": { transform: "rotate(0deg) scale(1)" },
+          "30%": { transform: "rotate(-12deg) scale(1.08)" },
+          "65%": { transform: "rotate(9deg) scale(1.08)" },
+          "100%": { transform: "rotate(0deg) scale(1.08)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "icon-wiggle": "icon-wiggle 0.2s ease-out",
       },
     },
   },

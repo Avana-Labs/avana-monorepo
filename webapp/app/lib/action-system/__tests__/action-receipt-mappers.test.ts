@@ -69,6 +69,20 @@ describe("borrow max and market liquidity", () => {
   })
 })
 
+// A12 (Josue, 3 Dec 2026): the Borrow card's summary shows the Borrow APR, the debt before → after and the fees with
+// the health factor's bar; the borrowing power and the rest open under "Show more".
+describe("borrow summary rows", () => {
+  it("keeps the debt and the health factor up front and puts the borrowing power under Show more", () => {
+    const result = mapBorrowTransactionPreviewToActionUi(borrowPreview(true), { ...borrowOptions, amountUsd: 10_000 })
+    expect(result.rateLabel).toBe("Borrow APR")
+    expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual([
+      "total-debt",
+      "health-factor",
+    ])
+    expect(result.metrics.filter((row) => row.priority === "detail").map((row) => row.id)[0]).toBe("borrowing-power")
+  })
+})
+
 describe("receipt wording", () => {
   const success = (description: string, amountLabel: string) =>
     mapBorrowSuccessToActionUi({
@@ -106,10 +120,19 @@ function lendPreview(beforeApy: number, afterApy: number) {
 const lendOptions = { symbol: "USDC", amount: 1_000, marketLabel: "USDC · Core", balanceAmount: 5_000 }
 
 describe("lend APY rows", () => {
-  it("does not repeat an unchanged deposit APY next to the Deposit APY row", () => {
+  // Josue, 2 and 3 Dec 2026: every row a first deposit used to show is back, the zero ones included; the supplied value
+  // shows with the Deposit APY, the rest under "Show more".
+  it("keeps the APY and earnings rows of a first deposit under Show more, next to the Deposit APY row", () => {
     const result = mapLendDepositPreviewToActionUi(lendPreview(0.0458, 0.0458), { ...lendOptions, rewardsApy: 0 })
     expect(result.rateLabel).toBe("Deposit APY")
-    expect(result.metrics.some((row) => row.id === "apy")).toBe(false)
+    expect(result.metrics.map((row) => row.id)).toEqual([
+      "supplied-value",
+      "apy",
+      "rewards",
+      "rewards-earned",
+      "total-earned",
+    ])
+    expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual(["supplied-value"])
   })
 
   it("keeps the before -> after APY row when the deposit moves the rate", () => {

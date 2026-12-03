@@ -9,7 +9,6 @@ import { ActionFlowHeader } from "@/app/components/action-page/action-flow-heade
 import { useActionClose } from "@/app/components/action-page/action-close"
 import { ActionPanelHeaderSlotProvider } from "@/app/components/action-page/action-settings-popover"
 import { MorphScope } from "@/app/components/morph"
-import { ActionPageTabRow } from "@/app/components/action-page/action-page-tabs"
 
 type ActionPageShellProps = {
   mode?: ActionPageMode
@@ -92,7 +91,9 @@ export function ActionPageShell({
       ) : null}
 
       {showChrome && !hideClose && !showFlowHeader ? (
-        <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6">
+        // Close is a phone control, as in the step bar (C17, Josue 3 Dec 2026): from md up a full-page action and /swap
+        // show no ×, and the site header leads away.
+        <div className="flex items-center justify-end gap-1.5 px-4 pb-1 pt-3 sm:px-6 md:hidden" data-testid="action-page-close-row">
           <button
             type="button"
             aria-label={t("Close")}
@@ -129,7 +130,6 @@ export function ActionPageShell({
             ) : null}
           </div>
         ) : null}
-        {mode === "page" ? <ActionPageTabRow /> : null}
 
         {/* One consistent gap between the stacked cards on every surface — the tight
             homepage rhythm (gap-2), not the roomier gap-4 the sidebar/full action

@@ -35,6 +35,7 @@ import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { lendDepositSelectItems, lendWithdrawSelectItems } from "@/app/lib/action-system/resolve-lend-context"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatLendMarketDropdownSublabel, formatLendMarketValueLabel } from "@/app/lib/lend-system/market-labels"
 import {
   formatActionAmount,
@@ -46,7 +47,6 @@ import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/
 import { parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
-import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 
 export function lendSuccessMetrics(
@@ -155,8 +155,6 @@ export function LendActionPageClient({
     [marketId, session.state.markets],
   )
   const marketLoad = useMarketsLoadState(!embedded || !!market, 0)
-  // On /actions, the Swap tab opens on this asset.
-  useReportActionSwapSymbols([market?.asset.symbol])
   const step = useActionStep()
   const assetPriceUsd = market ? (priceFor(market.asset.symbol) ?? market.assetPriceUsd) : 0
 
@@ -537,12 +535,8 @@ export function LendActionPageClient({
           items={kind === "withdraw" ? withdrawItems : depositItems}
           sectionLabel={kind === "withdraw" ? t("Your positions") : t("Supported assets")}
           searchPlaceholder={kind === "withdraw" ? t("Find an asset") : t("Search assets")}
-          emptyTitle={kind === "withdraw" ? t("No deposits found") : t("No assets in your wallet")}
-          emptyDescription={
-            kind === "withdraw"
-              ? t("Deposit first, then withdraw from here.")
-              : t("You need to hold a supported asset in your wallet before you can deposit.")
-          }
+          emptyTitle={kind === "withdraw" ? STATUS_LINES.noDepositsFound : STATUS_LINES.noTokens}
+          emptyDescription={kind === "withdraw" ? STATUS_LINES.depositFirst : STATUS_LINES.getTokensFirst}
           onSelect={(id) => {
             router.replace(actionPagePath("lend", kind, { market: id, ...actionReturnParams() }))
           }}
@@ -564,6 +558,7 @@ export function LendActionPageClient({
           onSecondary={handleBack}
           primaryPending={isPending}
           blockedReason={networkGuard.blockedReason}
+          networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
         />
       ) : null}
 
@@ -571,6 +566,7 @@ export function LendActionPageClient({
 
       {isConfigureVisibleStage(stage) && market ? (
         <ActionConfigureStage
+          networkCost={kind === "deposit" ? "lend-deposit" : "lend-withdraw"}
           stage={stage === "error" ? "configure" : stage}
           verb={descriptor.primaryVerb}
           amount={amount}
@@ -584,27 +580,24 @@ export function LendActionPageClient({
                 : kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
               ? "Nothing to withdraw"
               : kind === "deposit" && spendableBalanceAmount <= 0
-                ? t("No {symbol} to deposit").replace("{symbol}", market.asset.symbol)
+                ? "Nothing to deposit"
                 : undefined
           }
           // Nothing to act on: the button does the next step, on this panel's own tabs (empty-states spec).
           nextStep={
             market.status === "paused"
               ? {
-                  status: (kind === "withdraw"
-                    ? t("{symbol} withdrawals are paused.")
-                    : t("{symbol} deposits are paused.")
-                  ).replace("{symbol}", market.asset.symbol),
+                  status: kind === "withdraw" ? t(STATUS_LINES.withdrawalsPaused) : t(STATUS_LINES.depositsPaused),
                   action: null,
                 }
               : !(assetPriceUsd > 0)
                 ? {
-                    status: t("The {symbol} price is not available.").replace("{symbol}", market.asset.symbol),
+                    status: t(STATUS_LINES.noPrice).replace("{symbol}", market.asset.symbol),
                     action: null,
                   }
                 : kind === "withdraw" && !withdrawItems.some((item) => item.id === market.marketId)
               ? {
-                  status: t("You have no {symbol} deposit here.").replace("{symbol}", market.asset.symbol),
+                  status: t(STATUS_LINES.noDeposit),
                   action: {
                     label: t("Deposit {symbol}").replace("{symbol}", market.asset.symbol),
                     ...step("deposit", actionPagePath("lend", "deposit", { market: market.marketId })),
@@ -612,7 +605,7 @@ export function LendActionPageClient({
                 }
               : kind === "deposit" && spendableBalanceAmount <= 0
                 ? {
-                    status: t("No {symbol} in this wallet.").replace("{symbol}", market.asset.symbol),
+                    status: t(STATUS_LINES.noToken).replace("{symbol}", market.asset.symbol),
                     action: { label: t("Swap for {symbol}").replace("{symbol}", market.asset.symbol), ...step("swap", "/swap") },
                   }
                 : null

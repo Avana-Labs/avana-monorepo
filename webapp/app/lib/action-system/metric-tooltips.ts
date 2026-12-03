@@ -50,6 +50,7 @@ export const ACTION_INFO_TOOLTIPS: Record<string, string> = {
   collateralApy: "Annualized yield earned by the collateral asset in this position.",
   borrowApy: "Annualized cost to borrow the debt asset in this position.",
   claimTotal: "Total token rewards selected to claim. Network or protocol fees are separate from harvestable rewards.",
+  networkCost: "Estimated cost the network charges to settle this transaction. It is not an Avana fee.",
 }
 
 export function resolveMetricTooltip(id?: string, label?: string, explicit?: string) {

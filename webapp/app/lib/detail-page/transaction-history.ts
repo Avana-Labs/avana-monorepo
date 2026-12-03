@@ -35,6 +35,8 @@ export type DetailTransactionRow = {
   txHashShort: string
   /** The full transaction hash, when known: a session row an indexed row covers is dropped (indexed-session-rows). */
   txHash?: string
+  /** An LP position with no amount of either token on record (the wallet's Activity): the For cell names the pair. */
+  lpPair?: boolean
 }
 
 export function formatWalletLabel(walletAddress?: string): string | undefined {

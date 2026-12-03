@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   markets: {} as Record<string, unknown>,
   bands: [] as unknown[],
   queryArgs: [] as unknown[],
+  sandbox: false,
+  sandboxSessions: null as unknown,
 }))
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
@@ -44,6 +46,13 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", async (importOriginal)
   return { ...actual, useBorrowSessionContextOptional: () => ({ state: { markets: state.markets } }) }
 })
 vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  isSandboxPage: () => state.sandbox,
+}))
+vi.mock("@sandbox/app/lib/avana-session/avana-sessions-context", () => ({
+  useOptionalAvanaSessions: () => state.sandboxSessions,
+}))
 vi.mock("convex/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("convex/react")>()
   return {
@@ -56,7 +65,8 @@ vi.mock("convex/react", async (importOriginal) => {
 })
 
 import { WalletTab } from "../tabs/wallet-tab"
-import { walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
+import { recordedUnitBasis, walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
+import { umbrellaTabPath } from "@/app/lib/umbrella/tab-param"
 
 const WALLET = "wallet-live"
 
@@ -68,6 +78,8 @@ afterEach(() => {
   state.markets = {}
   state.bands = []
   state.queryArgs = []
+  state.sandbox = false
+  state.sandboxSessions = null
 })
 
 function renderTab(node: ReactNode = <WalletTab walletId={WALLET} />) {
@@ -277,5 +289,45 @@ describe("wallet tab model", () => {
       riskPremiumBps: 120,
     })
     expect(walletPoolFacts(lpRow, { bands: [] })).toMatchObject({ venue: null, range: null, inRange: null, riskPremiumBps: null })
+  })
+})
+
+// C2, C4: in the Sandbox the engine records each token's value when it enters the wallet: that is the P/L's basis.
+describe("Portfolio 2 WalletTab in the Sandbox", () => {
+  it("reads each token's recorded value as its cost basis, per unit", () => {
+    expect(
+      recordedUnitBasis([
+        { ...weth, valueUsd: 3_000 },
+        { ...weth, id: "more-weth", amount: 1, valueUsd: 1_800 },
+        { ...usdc, valueUsd: 0 },
+        lp(),
+      ]),
+    ).toEqual({ weth: 1_600 })
+  })
+
+  it("shows the wallet's P/L and each token's P/L line from the recorded values", () => {
+    state.sandbox = true
+    // 2 WETH recorded at $1,500 each, worth $2,000 each now.
+    state.balances = [{ ...weth, valueUsd: 3_000 }, { ...usdc, valueUsd: 300 }]
+    renderTab()
+    expect(statText("Unrealized P/L")).toContain("+$1,000")
+    const tokens = screen.getAllByTestId("portfolio2-wallet-token")
+    expect(tokens[0].textContent).toContain("▲ +$1000.00 · 33.33%")
+  })
+
+  // C5: a staked token cannot be swapped; its row links to Umbrella's Unstake instead.
+  it("gives an Umbrella stake row Unstake in place of Swap", () => {
+    state.sandbox = true
+    state.balances = [usdc]
+    state.sandboxSessions = {
+      umbrella: { markets: { gho: { symbol: "GHO", priceUsd: 1 } }, positions: { gho: { amount: 500 } } },
+    }
+    renderTab()
+    const stake = screen.getAllByTestId("portfolio2-wallet-token").find((row) => row.textContent?.includes("stkGHO"))
+    expect(stake).toBeTruthy()
+    expect(within(stake as HTMLElement).queryByRole("link", { name: "Swap" })).toBeNull()
+    expect(within(stake as HTMLElement).getByRole("link", { name: "Unstake" }).getAttribute("href")).toBe(
+      umbrellaTabPath("unstake"),
+    )
   })
 })

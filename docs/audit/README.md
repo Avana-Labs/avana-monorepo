@@ -18,7 +18,7 @@ The bug bounty has not started. It will be announced. Until then, report a vulne
 
 The Prover runs locally in WSL, not in CI; CI runs only the methods check (`certora/check-methods.py`, the `cvl` step of the fast security tier). `certoraMutate` also runs locally (`contracts/script/certora-mutate-local.sh`).
 
-### Latest local runs (2 Dec 2026)
+### Latest local runs (2 and 3 Dec 2026)
 
 After the fixes for internal security review findings S-01 (an unwind never removes more credit than the liquidation seized) and S-02 (the deficit a paid cover is worth is reserved in the Umbrella before the settlement):
 
@@ -26,6 +26,13 @@ After the fixes for internal security review findings S-01 (an unwind never remo
 |---|---|
 | Certora `LPVaultV2`, `LPVaultV3` | 15 of 15, 8 of 8 |
 | Certora `LiquidationValue`, `LiquidationRemainder`, `LiquidationSettlement` | 3 of 3, 2 of 2, 3 of 3 |
+| Certora `LiquidationAaveCall` (on `2ac985b`) | 2 of 2 |
+| Certora `RiskModuleActivation` (spec `afb542c`, code `2ac985b`, 3 Dec) | 12 of 12, the first recorded proof of this conf. The first run failed 5 rules on spec drift, none a code bug: the spec predated re-listing, `setFee`'s off switch and the fee recipient and deficit settler setters, and did not model Aave V4's reserve asset IDs. Fixed in the spec only |
+| Certora `PlatformFlow` (on `2ac985b`, 3 Dec) | 5 of 6. The first run failed 4 rules on model gaps, none a code bug: the router's wallet suffix, a havoced ghost and the loop callbacks' authorization; fixed in the spec, with the router path covered by the `AvanaBorrowRouter` unit tests. `loopCallbacksKeepSupplyBacked` is pending: vacuous on `withdrawForLoop` at `loop_iter` 1, rerun post-deploy at `loop_iter` 3 |
+| Certora `FloorCreditMath` (on `2ac985b`, 3 Dec) | 7 of 21: the band-edge bounds and monotonicity in L, split into lemma rules after the unsplit rules ran 18 minutes without finishing. The other 14 rules are post-deploy |
+| Not yet run on `2ac985b` (post-deploy) | Certora `VaultToken`, `Hub`, `AaveAdapterRouting`, `AaveAdapterAccounts`, `RiskModuleBands`, `LPOracle`, `LPOracleSummaries`, `LPOracleSummariesPrecise`; reruns of `LiquidationMath` and `LoopHook`, whose last runs predate the code changes of 2 Dec; mutation testing and the slow tier |
+| Fast security tier (on `2ac985b`): format, file sizes, licences, `forge lint`, warnings-denied build with size limits, methods check, solhint, Slither, slither-check-upgradeability, Aderyn, Semgrep, 4naly3er, storage layout | Every step passed; each analyzer 0 blocking with no stale triage entry (Slither 212 accepted, Aderyn 97, Semgrep 26, 4naly3er 159) |
+| Gitleaks over the 302 commits on `test-hardening` since `main` (to `2ac985b`) | No leaks |
 | Certora `AvanaUmbrella` | 14 of 14 |
 | Halmos `LPVaultUnwind` | 4 of 4: two lemmas on products and two final steps in linear arithmetic, each final step shown non-vacuous; `DIV` and `MOD` are taken as the EVM defines them |
 | Halmos `FloorCreditMath` | 1 of 1 |

@@ -46,8 +46,8 @@ export type ActionMetricRow = {
   tokenSymbols?: string[]
   liveUsd?: ActionMetricLiveUsd
   /**
-   * Where the row shows. "primary" rows (the default) are always visible: the few facts the user decides on.
-   * "detail" rows sit behind the closed "Details" toggle of `ActionMetricsBlock`.
+   * Where the row shows. "primary" rows (the default) are always visible: the key facts (the amount, the APY or rate)
+   * that the summary lists with the fee and the network cost. "detail" rows sit behind the summary's "Show more".
    */
   priority?: ActionMetricPriority
 }
@@ -83,6 +83,8 @@ export type ActionPreviewUi = {
   metrics: ActionMetricRow[]
   /** The "Avana Platform Fee" row: the Q-409 front-end fee of the action. */
   platformFeeLabel: string
+  /** The "Network cost" row, when the action has an estimate of it (a swap quote does). */
+  networkCostLabel?: string
   risk: {
     level: ActionRiskLevel
     title: string | null
@@ -254,18 +256,8 @@ const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   rewards: "/rewards",
 }
 
-function normalizeReturnHref(returnHref: string) {
-  if (returnHref.startsWith("/borrow/pool/") && !returnHref.startsWith("/borrow/markets/")) {
-    return returnHref.replace("/borrow/pool/", "/borrow/markets/")
-  }
-  if (returnHref.startsWith("/borrow/asset/") && !returnHref.startsWith("/borrow/assets/")) {
-    return returnHref.replace("/borrow/asset/", "/borrow/assets/")
-  }
-  return returnHref
-}
-
+/** Where an action's Close goes: the same-origin page it was opened from, else its product's list. */
 export function resolveActionCloseHref(product: ActionProduct, returnHref?: string) {
   const fallback = ACTION_CLOSE_HREF[product] ?? "/"
-  const safe = safeInternalHref(returnHref)
-  return safe ? normalizeReturnHref(safe) : fallback
+  return safeInternalHref(returnHref) ?? fallback
 }

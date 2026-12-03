@@ -1,0 +1,75 @@
+/**
+ * Every status line an action surface shows when its button can't do the action (empty-states spec, sections 2 to
+ * 4): the line right above the main button, the hint under an amount card, the line of an empty picker and the
+ * empty list of an `/actions` select step. Each is two words, three at most (3 Dec 2026), because the button
+ * already names the next step.
+ *
+ * The values are English translation keys. Callers pass them through `t()` (the select step translates its own
+ * props) and fill `{symbol}` or `{amount}` with `.replace`. They live in one place so a single test can hold each
+ * line to three words and scan the source for a sentence written inline (`__tests__/status-lines.test.ts`).
+ */
+export const STATUS_LINES = {
+  // The wallet is on another chain (state 2): the button asks it to switch.
+  wrongNetwork: "Wrong network",
+  // A read failed (state 5): the button reads again.
+  cantLoad: "Can't load",
+
+  // The market can't act (state 6): the button is disabled.
+  depositsPaused: "Deposits paused",
+  withdrawalsPaused: "Withdrawals paused",
+  noPrice: "No {symbol} price",
+
+  // Nothing eligible (state 7): the button does the next step.
+  noToken: "No {symbol} yet",
+  noLp: "No LP yet",
+  lpNotPledged: "LP not pledged",
+  noLpPledged: "No LP pledged",
+  nothingToPledge: "Nothing to pledge",
+  noDeposit: "No deposit yet",
+  noDebt: "No debt yet",
+  noLoop: "No loop yet",
+  noStake: "No stake yet",
+  noFees: "No fees yet",
+  nothingToCollect: "Nothing to collect",
+  cantBorrow: "Can't borrow {symbol}",
+
+  // The Swap form: no swap on this chain, a quote that failed, an amount it can't swap.
+  noSwaps: "No swaps here",
+  pairNotSupported: "Pair not supported",
+  quoteExpired: "Quote expired",
+  quoteFailed: "Quote failed",
+  invalidAmount: "Invalid amount",
+  belowMinimum: "Minimum {amount}",
+  aboveMaximum: "Maximum {amount}",
+  keepGasReserve: "Keep {amount} ETH",
+  insufficient: "Insufficient {symbol}",
+  sameToken: "Same token",
+  depositedInLend: "Deposited in Lend",
+  pledgedAsCollateral: "Pledged as collateral",
+  lockedByProtocol: "Locked by protocol",
+  notSwappable: "Not swappable",
+
+  // An empty picker.
+  pickerNoDebt: "No debt",
+  pickerNoCollateral: "No collateral",
+  nothingToBorrow: "Nothing to borrow",
+
+  // The select step of an `/actions` page: the list's title, then the line under it.
+  noResults: "No results found",
+  tryAnotherSearch: "Try another search",
+  noDepositsFound: "No deposits found",
+  depositFirst: "Deposit first",
+  noTokens: "No tokens yet",
+  getTokensFirst: "Get tokens first",
+  borrowFirst: "Borrow first",
+  pledgeFirst: "Pledge first",
+  getLpFirst: "Get LP first",
+  tryAnotherPool: "Try another pool",
+  noMatchingMarkets: "No matching markets",
+  noOpenPosition: "No open position",
+  loadingPosition: "Loading wallet position",
+  openOneFirst: "Open one first",
+} as const
+
+/** One of the status lines above, as its English translation key. */
+export type StatusLineKey = (typeof STATUS_LINES)[keyof typeof STATUS_LINES]

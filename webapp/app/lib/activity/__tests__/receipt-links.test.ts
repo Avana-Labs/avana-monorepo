@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { activityReceiptLink, isSimulatedTxHash, transactionReceiptPath } from "@/app/lib/activity/receipt-links"
+import {
+  activityReceiptLink,
+  explorerButtonLabel,
+  explorerTxUrl,
+  isSimulatedTxHash,
+  transactionReceiptPath,
+} from "@/app/lib/activity/receipt-links"
 
 const MINED = `0x${"A".repeat(64)}`
 
@@ -21,16 +27,22 @@ describe("activity receipt links", () => {
     })
   })
 
-  it("opens a mined hash on the active network's explorer", () => {
-    expect(activityReceiptLink(MINED, { sandbox: false, explorerBase: "https://sepolia.basescan.org/" })).toEqual({
-      href: `https://sepolia.basescan.org/tx/${MINED.toLowerCase()}`,
-      external: true,
-    })
+  it("opens a mined hash in the in-app receipt in a chain mode, with or without an explorer", () => {
+    const inApp = { href: `/transactions/${MINED.toLowerCase()}`, external: false }
+    expect(activityReceiptLink(MINED, { sandbox: false, explorerBase: "https://sepolia.etherscan.io" })).toEqual(inApp)
+    // Anvil has no explorer; its receipt page still reads the chain.
+    expect(activityReceiptLink(MINED, { sandbox: false, explorerBase: null })).toEqual(inApp)
   })
 
-  it("has no receipt without a hash, for a simulated hash in a chain mode, or without an explorer (Anvil)", () => {
+  it("has no receipt without a hash, or for a simulated hash in a chain mode", () => {
     expect(activityReceiptLink("", { sandbox: true, explorerBase: null })).toBeNull()
     expect(activityReceiptLink("sim-abc", { sandbox: false, explorerBase: "https://sepolia.etherscan.io" })).toBeNull()
-    expect(activityReceiptLink(MINED, { sandbox: false, explorerBase: null })).toBeNull()
+  })
+
+  it("builds the explorer's transaction URL and names Etherscan on its button", () => {
+    expect(explorerTxUrl("https://sepolia.etherscan.io/", MINED)).toBe(`https://sepolia.etherscan.io/tx/${MINED.toLowerCase()}`)
+    expect(explorerButtonLabel("https://sepolia.etherscan.io")).toBe("View on Etherscan")
+    expect(explorerButtonLabel("https://etherscan.io")).toBe("View on Etherscan")
+    expect(explorerButtonLabel("https://sepolia.basescan.org")).toBe("View on explorer")
   })
 })

@@ -68,6 +68,8 @@ describe("action stage flow UI", () => {
       />,
     )
 
+    // The market APY rows sit under the summary's Show more.
+    await user.click(screen.getByTestId("action-summary-more-toggle"))
     await user.click(screen.getByRole("button", { name: "More information about Collateral APY" }))
     expect(screen.getByRole("tooltip")).toHaveTextContent("Annualized yield earned by the collateral asset")
     await user.click(screen.getByRole("button", { name: "More information about Borrow APY" }))
@@ -102,7 +104,6 @@ describe("action stage flow UI", () => {
     rerender(
       <ActionReviewStage
         title="Review borrow"
-        subtitle="Confirm the details below before signing."
         preview={preview}
         primaryLabel="Borrow"
         onPrimary={() => undefined}

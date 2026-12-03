@@ -91,7 +91,8 @@ describe("rewards catalog audit", () => {
     expect(getTaskDeepLink("first-lend-deposit")).toBe("/lend")
     expect(getTaskDeepLink("supply-5k-lend")).toBe("/lend")
     expect(getTaskDeepLink("first-borrow")).toBe("/borrow")
-    expect(getTaskDeepLink("first-multiply")).toBe("/multiply")
+    expect(getTaskDeepLink("first-multiply")).toBe("/loop")
+    expect(getTaskDeepLink("first-deleverage")).toBe("/loop")
   })
 
   it("completes every non-timer task through its sandbox audit fixture", () => {

@@ -1,0 +1,146 @@
+import { act, cleanup, renderHook } from "@testing-library/react"
+import { getFunctionName } from "convex/server"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const state = vi.hoisted(() => ({
+  pathname: "/lend",
+  mode: "ethereum-sepolia" as string,
+  subscribed: [] as Array<{ name: string; args: unknown }>,
+  readOnce: [] as string[],
+  sessions: null as unknown,
+}))
+
+const SNAPSHOT_ROWS = [
+  { scope: "lend", slug: "usdc", symbol: "USDC", hubLabel: "Ethereum Hub", supplyApyPct: 5.22, suppliedUsd: 2e6, tvlUsd: 2e6 },
+  { scope: "pool", slug: "weth-usdc", visuals: [{ symbol: "WETH" }, { symbol: "USDC" }], supplyApyPct: 14.2, suppliedUsd: 0, tvlUsd: 3e6 },
+]
+const LOOP_ROWS = [
+  {
+    chainId: 11155111,
+    integrationId: 1,
+    marketId: "7",
+    slug: "weth-usdc",
+    name: "WETH / USDC",
+    kind: "full-range",
+    active: true,
+    poolId: "0x01",
+    hook: "0x02",
+    pair: {
+      tokens: ["0x00000000000000000000000000000000000000a1", "0x00000000000000000000000000000000000000b2"],
+      symbols: ["WETH", "USDC"],
+      decimals: [18, 6],
+    },
+    feeType: "VolatilePair",
+    tvlUsd: 3e6,
+    swapFeeAprPct: 9,
+    donations24hUsd: 0,
+    borrow: [{ reserveId: "3", asset: "0x00000000000000000000000000000000000000c3", symbol: "GHO", borrowApyPct: 4 }],
+    borrowApyPct: 4,
+    maxLtvPct: 75,
+    band: { lower: -887220, upper: 887220 },
+  },
+]
+
+const rowsFor = (name: string) => (name === "loop:markets" ? LOOP_ROWS : name === "markets:listMarketSnapshots" ? SNAPSHOT_ROWS : [])
+
+vi.mock("convex/react", () => ({
+  useQuery: (ref: unknown, args: unknown) => {
+    if (args === "skip") return undefined
+    const name = getFunctionName(ref as never)
+    state.subscribed.push({ name, args })
+    return rowsFor(name)
+  },
+  useConvex: () => ({
+    query: async (ref: unknown) => {
+      const name = getFunctionName(ref as never)
+      state.readOnce.push(name)
+      return rowsFor(name)
+    },
+  }),
+}))
+vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }))
+vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
+vi.mock("@/app/lib/network-mode/client", () => ({
+  useNetworkMode: () => state.mode,
+  useNetworkModeUndeployed: () => false,
+}))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
+  useLendSessionContextOptional: () => (state.sessions as { lend?: unknown } | null)?.lend ?? null,
+  useBorrowSessionContextOptional: () => (state.sessions as { borrow?: unknown } | null)?.borrow ?? null,
+  useLoopSessionContextOptional: () => (state.sessions as { loop?: unknown } | null)?.loop ?? null,
+}))
+vi.mock("@/app/lib/prices/token-prices-context", () => ({ useCanonicalPriceFor: () => () => undefined }))
+vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (s: string) => s }) }))
+vi.mock("../use-umbrella-markets", () => ({
+  useUmbrellaMarkets: () => [{ id: "gho", symbol: "GHO", apyPct: 7.8, tvlUsd: 25e6, active: true }],
+}))
+
+import { useHotMarkets } from "../use-hot-markets"
+
+beforeEach(() => {
+  Object.assign(state, { pathname: "/lend", mode: "ethereum-sepolia", subscribed: [], readOnce: [], sessions: null })
+})
+afterEach(() => cleanup())
+
+// Josue (2 Dec 2026), R9: a list page ranks every kind without hydrating the other products' sessions.
+describe("useHotMarkets on a chain", () => {
+  it("shares the page's market snapshots and reads the Loop markets once on Lend", async () => {
+    const { result } = renderHook(() => useHotMarkets())
+    expect(result.current.loading).toBe(true)
+    await act(async () => {})
+    expect(result.current.loading).toBe(false)
+    expect(state.subscribed.map((entry) => entry.name)).toEqual(
+      expect.arrayContaining(["markets:listMarketSnapshots"]),
+    )
+    expect(state.subscribed.some((entry) => entry.name === "loop:markets")).toBe(false)
+    expect(state.readOnce).toContain("loop:markets")
+    const markets = result.current.markets
+    expect(markets.map((entry) => `${entry.product}:${entry.id}`).sort()).toEqual([
+      "borrow:weth-usdc",
+      "lend:usdc",
+      "loop:weth-usdc--gho",
+      "umbrella:gho",
+    ])
+    const apys = markets.map((entry) => entry.apyPct)
+    expect([...apys].sort((a, b) => b - a)).toEqual(apys)
+    // P17: every row has its icon and a trend line, a level one where no history is stored.
+    expect(markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
+    expect(markets.find((entry) => entry.product === "loop")?.iconSymbols).toEqual(["WETH", "USDC"])
+  })
+
+  it("shares the Loop page's own Loop subscription", async () => {
+    state.pathname = "/loop"
+    renderHook(() => useHotMarkets())
+    await act(async () => {})
+    expect(state.subscribed.some((entry) => entry.name === "loop:markets")).toBe(true)
+    expect(state.readOnce).not.toContain("loop:markets")
+  })
+})
+
+describe("useHotMarkets in Sandbox", () => {
+  it("ranks the Sandbox's own sessions, reading only Lend's sparklines from its runtime", async () => {
+    state.mode = "sandbox"
+    state.sessions = {
+      lend: {
+        state: {
+          markets: {
+            usdc: { asset: { symbol: "USDC" }, totalApy: 0.05, totalSuppliedUsd: 1e6, totalSupplied: 1e6, assetPriceUsd: 1, status: "active" },
+          },
+        },
+      },
+      borrow: {
+        marketSummaries: [
+          { id: "p1", name: "WBTC / USDC", venue: "Uniswap v2", aprMax: 9.8, tvlUsd: 2e6, constituents: [{ symbol: "WBTC" }, { symbol: "USDC" }] },
+        ],
+      },
+      loop: { markets: [] },
+    }
+    const { result } = renderHook(() => useHotMarkets())
+    await act(async () => {})
+    expect(result.current.loading).toBe(false)
+    expect(state.subscribed).toEqual([])
+    expect([...new Set(state.readOnce)]).toEqual(["markets:getLendSparklines"])
+    expect(result.current.markets.map((entry) => entry.id)).toEqual(["p1", "gho", "usdc"])
+    expect(result.current.markets.every((entry) => (entry.series?.length ?? 0) >= 2)).toBe(true)
+  })
+})

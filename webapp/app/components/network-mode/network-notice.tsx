@@ -6,7 +6,7 @@ import { ArrowRight, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
-import { useConnectAfterSwitch, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
+import { testnetInviteMode, useConnectAfterSwitch, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
 import { cn } from "@/lib/utils"
 
 /** The notice's text for a mode, or null for a mode that needs none (the local Anvil chain). */
@@ -68,11 +68,12 @@ export function NetworkNotice({
 }: {
   mode: NetworkModeId
   onDismiss: () => void
-  /** Sandbox only: switch to Ethereum Sepolia and open the wallet's connect. */
+  /** Sandbox only: switch to this build's deployed chain mode and open the wallet's connect. */
   onTryTestnet?: (() => void) | null
 }) {
   const { t } = useTranslation()
   const text = networkNoticeText(mode, t)
+  const inviteMode = testnetInviteMode()
 
   useEffect(() => {
     if (!text) return
@@ -95,14 +96,15 @@ export function NetworkNotice({
         <span role="status" className="min-w-0 text-center text-[13px] font-medium leading-5 text-foreground">
           {text}
         </span>
-        {mode === "sandbox" && onTryTestnet ? (
+        {mode === "sandbox" && onTryTestnet && inviteMode ? (
           <button
             type="button"
             onClick={onTryTestnet}
             data-testid="network-notice-try-testnet"
             className="inline-flex min-h-7 items-center gap-1 rounded-full px-1.5 text-[13px] font-semibold leading-5 text-brand underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {t("Try the real testnet on Ethereum Sepolia")}
+            {/* Names the network the button really opens: this build's deployed chain mode. */}
+            {t("Try the real testnet on {network}").replace("{network}", networkModeFor(inviteMode).label)}
             <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden />
           </button>
         ) : null}

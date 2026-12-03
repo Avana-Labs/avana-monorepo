@@ -1,6 +1,6 @@
 # Network modes
 
-The Network menu in Preferences (desktop) and the mobile menu switch the app between **network modes**:
+The header's Sandbox | chain switch (desktop) and the mobile menu's Network row switch the app between **network modes**:
 
 - **Chain modes** (Anvil, Ethereum Sepolia) run against a deployment of the Avana contracts, with a connected wallet. The testnet runs on Ethereum Sepolia only: the Base Sepolia mode stays defined in `modes.ts` but no build lists it.
 - **Sandbox** runs every product on a simulated $1M portfolio in the browser tab. It needs no wallet, sign-in or signature, and nothing is sent to a chain.
@@ -11,7 +11,7 @@ The Network menu in Preferences (desktop) and the mobile menu switch the app bet
 |---|---|
 | `NEXT_PUBLIC_AVANA_SANDBOX_MODE=1` | Shows the network-mode list, including Sandbox. Unset, the app keeps its plain chain list. |
 
-Development builds list Anvil, Sandbox and Ethereum Sepolia; production builds list Ethereum Sepolia and Sandbox. Sandbox is the default: a new visitor lands there. A new tab opens on the chain mode a wallet last finished onboarding on in this browser (`avana.network-mode.last-chain` in localStorage), else on Sandbox. A chain mode with no deployment configured renders read-only empty states.
+Development builds list Anvil, Sandbox and Ethereum Sepolia; production builds list Ethereum Sepolia and Sandbox. Sandbox is the default: a new visitor lands there. A new tab opens on the chain mode a wallet last finished onboarding on in this browser (`avana.network-mode.last-chain` in localStorage) when this build deploys it, else on Sandbox. A chain mode with no deployment configured renders read-only empty states, so nothing switches to one by itself: the header switch, /onboarding and the Sandbox notice use `SWITCH_CHAIN_MODE` (Anvil until the Sepolia deploy) when it is deployed, else the build's first deployed chain mode (`defaultChainMode` in `modes.ts`).
 
 ## How it works
 
@@ -31,4 +31,4 @@ Development builds list Anvil, Sandbox and Ethereum Sepolia; production builds l
   - reads whose name or shape differs are mapped in `sandbox-mode/translations.ts`.
 
   A change to a shared screen therefore applies to every mode.
-- **Notice.** Each page load, and each switch as it lands, shows the mode's notice: "You're in Sandbox. All activity is simulated." in Sandbox, "You're on Ethereum Sepolia. Testnet tokens have no real value." on a testnet (Anvil has none). Its close button or Escape dismisses it, and the header keeps the active mode visible. In Sandbox it offers "Try the real testnet on Ethereum Sepolia": the tab switches to Ethereum Sepolia and, once the switch lands, the wallet's connect opens, which leads into the testnet's one onboarding page.
+- **Notice.** Each page load, and each switch as it lands, shows the mode's notice: "You're in Sandbox. All activity is simulated." in Sandbox, "You're on Ethereum Sepolia. Testnet tokens have no real value." on a testnet (Anvil has none). Its close button or Escape dismisses it, and the header keeps the active mode visible. In Sandbox it offers "Try the real testnet on {network}", naming the build's deployed chain mode (none is offered when the build deploys no chain mode): the tab switches there and, once the switch lands, the wallet's connect opens, which leads into the testnet's one onboarding page.

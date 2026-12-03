@@ -1,5 +1,6 @@
 "use client"
 
+import { usePathname } from "next/navigation"
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react"
 import { Check, LoaderCircle, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -88,13 +89,16 @@ function FundingStatusLine({ funding }: { funding: Exclude<TestnetFunding, { sta
  * The background grant of "Enter the testnet", in the site chrome so it outlives the onboarding page: sending, landed,
  * failed with Retry, or no faucet on this network. A reload picks up a grant this browser left running or failed.
  * It keeps running the grant's resume and its self-closing notes on every page, and hides itself while the page shows
- * the status in its own flow (`TestnetFundingNotice`).
+ * the status in its own flow (`TestnetFundingNotice`) and on the onboarding page, whose own card shows the grant.
  */
 export function TestnetFundingToast() {
   const funding = useTestnetFunding()
   const mode = useNetworkMode()
   const wallet = useSiweToken()?.wallet
   const inPage = useInPageNoticeShown()
+  // The onboarding page shows the grant's progress in its own card; the toast would repeat it and, on phones, cover it.
+  const pathname = usePathname()
+  const onboarding = pathname === "/onboarding" || Boolean(pathname?.startsWith("/onboarding/"))
 
   useEffect(() => {
     if (wallet && mode !== "sandbox") resumeTestnetFunding(wallet)
@@ -106,7 +110,7 @@ export function TestnetFundingToast() {
     return () => window.clearTimeout(timer)
   }, [funding.status])
 
-  if (funding.status === "idle" || mode === "sandbox" || inPage) return null
+  if (funding.status === "idle" || mode === "sandbox" || inPage || onboarding) return null
   return (
     <div
       role="status"

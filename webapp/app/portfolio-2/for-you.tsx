@@ -1,21 +1,20 @@
 "use client"
 
 import Link from "next/link"
-import { useMemo, useState, useSyncExternalStore } from "react"
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { ChevronLeft, ChevronRight, Sparkles, X } from "@/app/components/icons"
-import { TokenIcon } from "@/app/components/token-icon"
-import {
-  categoryLabel,
-  notificationIcon,
-  translateNotificationText,
-} from "@/app/components/site-chrome/notification-feed"
+import { ChevronLeft, ChevronRight, Gift, X } from "@/app/components/icons"
+import { NotificationIcon } from "@/app/components/notification-icon"
+import { categoryLabel, translateNotificationText } from "@/app/components/site-chrome/notification-feed"
 import { useNotificationFeed } from "@/app/components/site-chrome/use-notification-feed"
-import type { buildLoopAvailableMarketRows } from "@/app/dashboard/_rewards-components/account-sections-shared"
+import { TokenIcon } from "@/app/components/token-icon"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
+import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatHealthFactor } from "@/app/lib/data/borrow-domain"
+import { questHref, questsByTab } from "@/app/lib/data/rewards/quests"
+import { formatApy, formatTokenAmount } from "@/app/lib/format"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { WalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
@@ -27,10 +26,14 @@ import {
   REPAY_NUDGE_BELOW_HF,
   repayToReachHealthFactor,
   type ForYouCard,
+  type ForYouFiller,
   type ForYouLive,
 } from "./for-you-model"
+import { PILL_BUTTON_CLASS } from "./list-primitives"
 import { loopKindLabel } from "./loop-groups"
-import type { DepositableToken } from "./use-depositable-tokens"
+import { useDepositableTokens } from "./use-depositable-tokens"
+
+const RETURN_HREF = "/portfolio-2"
 
 /** Opens the header's notifications panel through its trigger, as the drawer's gear opens Settings; an open panel stays open. */
 function openNotificationsPanel() {
@@ -67,13 +70,12 @@ export function ForYouSection({
   borrowGroups: readonly BorrowSpokeGroup[]
   loopRows: readonly DashboardLoopRow[]
   rewards: WalletRewards | undefined
-  /** No longer read: the cards come from the notifications. The page can stop passing them. */
-  loopAvailable?: ReturnType<typeof buildLoopAvailableMarketRows>
-  depositable?: readonly DepositableToken[]
 }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { compact } = useCurrency()
+  const { walletId } = useAvanaIdentity()
+  const depositable = useDepositableTokens(walletId).tokens
   const feed = useNotificationFeed()
   const perPage = useSyncExternalStore(subscribeToWidth, cardsPerPage, () => 3)
   const [page, setPage] = useState(0)
@@ -102,12 +104,14 @@ export function ForYouSection({
           figure: formatHealthFactor(hf),
           figureAfter: formatHealthFactor(plan.healthFactorAfter),
           figureTone: hf < 1.2 ? "danger" : "warning",
-          caption: t("Health factor after repaying"),
-          href: actionPagePath("borrow", "repay", {
-            market: debt.pool.id,
-            ...(debt.id ? { debt: debt.id } : {}),
-            return: "/portfolio-2",
-          }),
+          action: {
+            label: t("Repay"),
+            href: actionPagePath("borrow", "repay", {
+              market: debt.pool.id,
+              ...(debt.id ? { debt: debt.id } : {}),
+              return: RETURN_HREF,
+            }),
+          },
         }
       }
     }
@@ -125,12 +129,14 @@ export function ForYouSection({
           .replace("{band}", t(healthFactorBand(hf).label)),
         figure: formatHealthFactor(hf),
         figureTone: hf < 1.2 ? "danger" : "warning",
-        caption: t("Health factor now"),
-        href: actionPagePath("loop", "deleverage", {
-          market: riskyLoop.market.id,
-          position: riskyLoop.position.id,
-          return: "/portfolio-2",
-        }),
+        action: {
+          label: t("Deleverage"),
+          href: actionPagePath("loop", "deleverage", {
+            market: riskyLoop.market.id,
+            position: riskyLoop.position.id,
+            return: RETURN_HREF,
+          }),
+        },
       }
     }
     let ready: ForYouLive | null = null
@@ -140,24 +146,63 @@ export function ForYouSection({
         title: t("{points} points ready").replace("{points}", points),
         reason: t("From your Lend, Borrow and Loop activity"),
         figure: `${points} pts`,
-        caption: t("Redeem on Rewards"),
-        href: "/rewards",
+        action: { label: t("Redeem"), href: "/rewards" },
       }
     }
     return { health, rewards: ready }
   }, [borrowGroups, compact, loopRows, rewards, showDollarAmounts, t])
 
+  // Suggestions (the wallet's tokens a Lend market takes, best yearly earnings first), then open quests: what fills
+  // the row when there are fewer than three notifications.
+  const fillers = useMemo<ForYouFiller[]>(() => {
+    const suggestions = depositable.slice(0, 2).map(
+      (token): ForYouFiller => ({
+        id: `suggestion:${token.marketId}`,
+        kind: "suggestion",
+        iconSymbol: token.symbol,
+        title: t("{symbol} Lend").replace("{symbol}", token.symbol),
+        reason: t("You hold {amount} {symbol}")
+          .replace("{amount}", showDollarAmounts ? formatTokenAmount(token.balance) : "••••")
+          .replace("{symbol}", token.symbol),
+        figure: formatApy(token.apyPct),
+        figureTone: "positive",
+        action: {
+          label: t("Deposit"),
+          href: actionPagePath("lend", "deposit", { market: token.marketId, return: RETURN_HREF }),
+        },
+      }),
+    )
+    const quests = Object.values(questsByTab({ earned: t("Earned") }, rewards?.completedQuests ?? new Set()))
+      .flat()
+      .filter((quest) => quest.status === "available")
+      .map(
+        (quest): ForYouFiller => ({
+          id: `quest:${quest.id}`,
+          kind: "quest",
+          title: t(quest.title),
+          reason: t(quest.description),
+          figure: `+${quest.reward}`,
+          action: { label: t(quest.cta), href: questHref(quest.id) ?? "/rewards" },
+        }),
+      )
+    return [...suggestions, ...quests]
+  }, [depositable, rewards?.completedQuests, showDollarAmounts, t])
+
   const cards = useMemo(
     () =>
       feed.rows
-        ? buildForYouCards(feed.rows, live, (row) => ({
-            title: translateNotificationText(row.title, t),
-            reason: translateNotificationText(row.body, t),
-            caption: new Date(row.createdAt).toLocaleDateString(),
-            href: row.href ?? "/portfolio-2",
-          }))
+        ? buildForYouCards(
+            feed.rows,
+            live,
+            (row) => ({
+              title: translateNotificationText(row.title, t),
+              reason: translateNotificationText(row.body, t),
+              action: { label: t("View"), href: row.href ?? RETURN_HREF },
+            }),
+            fillers,
+          )
         : [],
-    [feed.rows, live, t],
+    [feed.rows, fillers, live, t],
   )
 
   if (cards.length === 0) return null
@@ -174,10 +219,14 @@ export function ForYouSection({
         </button>
       </div>
       <div className="relative">
+        {/* Grid rows stretch every card to the tallest, so the cards and their buttons line up. */}
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {view.cards.map((card) => (
             <li key={card.id} className="min-w-0">
-              <ForYouCardView card={card} onDismiss={() => feed.markRead(card.notificationIds)} />
+              <ForYouCardView
+                card={card}
+                onDismiss={card.notificationIds.length > 0 ? () => feed.markRead(card.notificationIds) : undefined}
+              />
             </li>
           ))}
         </ul>
@@ -211,10 +260,13 @@ function EdgeArrow({ side, label, onClick }: { side: "previous" | "next"; label:
   )
 }
 
-const KIND_TONE: Record<ForYouCard["kind"], string> = {
-  health: "bg-amber-500/10 text-amber-600",
-  rewards: "bg-brand/10 text-brand",
-  notification: "bg-muted text-muted-foreground",
+/** Each kind's icon tile and label chip. A brand-coloured chip carries white text, as every brand badge does. */
+const KIND_STYLE: Record<ForYouCard["kind"], { tile: string; chip: string }> = {
+  health: { tile: "bg-amber-500/10", chip: "bg-amber-500/10 text-amber-600" },
+  rewards: { tile: "bg-brand/10", chip: "bg-brand text-brand-foreground" },
+  notification: { tile: "bg-muted", chip: "bg-muted text-muted-foreground" },
+  suggestion: { tile: "bg-emerald-500/10", chip: "bg-emerald-500/10 text-emerald-600" },
+  quest: { tile: "bg-violet-500/10", chip: "bg-violet-500/10 text-violet-600" },
 }
 
 const FIGURE_TONE = {
@@ -224,51 +276,79 @@ const FIGURE_TONE = {
   default: "text-foreground",
 } as const
 
-function ForYouCardView({ card, onDismiss }: { card: ForYouCard; onDismiss: () => void }) {
-  const { t } = useTranslation()
-  const { icon: Icon, tone } = notificationIcon({ kind: card.notificationKind, category: card.category })
-  const label =
-    card.kind === "health" ? t("Health alert") : card.kind === "rewards" ? t("Rewards") : categoryLabel(card.category, t)
+/**
+ * The card's icon, in its kind's tile: a notification's own token or pair (the shared resolver, as the bell's panel
+ * draws it), a suggestion's token, or a quest's gift.
+ */
+function CardIcon({ card }: { card: ForYouCard }): ReactNode {
+  const icon = card.iconRow ? (
+    <NotificationIcon row={card.iconRow} />
+  ) : card.iconSymbol ? (
+    <TokenIcon symbol={card.iconSymbol} size="sm" />
+  ) : (
+    <Gift className="size-4 text-violet-600" aria-hidden />
+  )
   return (
-    <article className="relative flex h-full min-h-[196px] flex-col rounded-radius-md border border-border bg-background p-4">
-      <div className="flex items-start justify-between gap-2 pr-6">
-        {card.iconSymbol ? (
-          <TokenIcon symbol={card.iconSymbol} size="md" />
-        ) : (
-          <span className="grid size-8 place-items-center rounded-full bg-muted">
-            <Icon className={cn("size-4", tone)} aria-hidden />
-          </span>
-        )}
-        <span className={cn("rounded-full px-2 py-0.5 text-[11px]", KIND_TONE[card.kind])}>{label}</span>
-      </div>
-      <button
-        type="button"
-        aria-label={t("Dismiss")}
-        title={t("Dismiss")}
-        onClick={onDismiss}
-        className="absolute right-3 top-3 grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <X className="size-3.5" />
-      </button>
-      <Link href={card.href} className="mt-4 flex flex-1 flex-col">
-        <h3 className="text-[15px] text-foreground">{card.title}</h3>
-        <p className="mt-1 flex items-start gap-1.5 text-[13px] text-muted-foreground">
-          <Sparkles className="mt-0.5 size-3 shrink-0 text-foreground" aria-hidden />
-          <span className="line-clamp-2">{card.reason}</span>
-        </p>
-        {card.figure ? (
-          <div className={cn("mt-3 font-data text-[26px] leading-none", FIGURE_TONE[card.figureTone ?? "default"])}>
-            {card.figure}
-            {card.figureAfter ? (
-              <>
-                <span className="mx-1.5 text-[18px] text-muted-foreground">→</span>
-                <span className="text-success">{card.figureAfter}</span>
-              </>
-            ) : null}
-          </div>
+    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", KIND_STYLE[card.kind].tile)} aria-hidden>
+      {icon}
+    </span>
+  )
+}
+
+function ForYouCardView({ card, onDismiss }: { card: ForYouCard; onDismiss?: () => void }) {
+  const { t } = useTranslation()
+  const label =
+    card.kind === "health"
+      ? t("Health alert")
+      : card.kind === "rewards"
+        ? t("Rewards")
+        : card.kind === "suggestion"
+          ? t("Earn")
+          : card.kind === "quest"
+            ? t("Quest")
+            : card.category
+              ? categoryLabel(card.category, t)
+              : ""
+  return (
+    <article
+      className="relative flex h-full min-h-[212px] flex-col rounded-radius-md border border-border bg-background p-4"
+      data-kind={card.kind}
+    >
+      <div className={cn("flex items-start justify-between gap-2", onDismiss && "pr-7")}>
+        <CardIcon card={card} />
+        {label ? (
+          <span className={cn("rounded-full px-2 py-0.5 text-[11px]", KIND_STYLE[card.kind].chip)}>{label}</span>
         ) : null}
-        <div className="mt-auto pt-3 text-[12px] text-muted-foreground">{card.caption}</div>
-      </Link>
+      </div>
+      {onDismiss ? (
+        <button
+          type="button"
+          aria-label={t("Dismiss")}
+          title={t("Dismiss")}
+          onClick={onDismiss}
+          className="absolute right-3 top-3 grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <X className="size-3.5" />
+        </button>
+      ) : null}
+      <h3 className="mt-4 line-clamp-1 text-[15px] font-medium text-foreground">{card.title}</h3>
+      <p className="mt-1 line-clamp-2 text-[13px] text-muted-foreground">{card.reason}</p>
+      {card.figure ? (
+        <div className={cn("mt-3 font-data text-[24px] leading-none", FIGURE_TONE[card.figureTone ?? "default"])}>
+          {card.figure}
+          {card.figureAfter ? (
+            <>
+              <span className="mx-1.5 text-[16px] text-muted-foreground">→</span>
+              <span className="text-success">{card.figureAfter}</span>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="mt-auto pt-4">
+        <Link href={card.action.href} className={PILL_BUTTON_CLASS}>
+          {card.action.label}
+        </Link>
+      </div>
     </article>
   )
 }

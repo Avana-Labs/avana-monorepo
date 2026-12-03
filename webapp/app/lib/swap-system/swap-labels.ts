@@ -1,3 +1,6 @@
+import { STATUS_LINES, type StatusLineKey } from "@/app/lib/action-system/status-lines"
+import type { SwapRestrictionReason } from "@/app/lib/swap-system/contracts"
+
 /**
  * The swap card's main button, one function for the Swap page and every Swap tab (empty-states spec, Josue
  * 2 Dec 2026): the first state that matches wins. Labels are translation keys; "{symbol}" is the token the swap
@@ -34,9 +37,42 @@ export function slippageValueLabel(bps: number, auto: boolean, t: (key: string) 
   return auto ? `${t(AUTO_LABEL)} · ${pct}` : pct
 }
 
-/** Why the last quote failed, as the status line's reason (a translation key): "Couldn't get a quote: {reason}." */
-export function quoteFailureReason(status: string | null): string {
-  if (status === "unsupported") return "this pair can't be swapped here"
-  if (status === "stale" || status === "expired") return "the quote expired"
-  return "the quote service did not answer"
+/**
+ * The review's Network cost: CoW's network costs, which the order pays from its input (in input-token units), or the
+ * Sandbox engine's estimate in USD. "—" when the quote states no cost or its token has no price: the row stays, so
+ * nothing below it moves (A12).
+ */
+export function swapNetworkCostLabel(
+  quote: { networkFeeAmount?: number; networkFeeUsd: number },
+  inputPriceUsd: number,
+  formatUsd: (value: number) => string,
+): string {
+  const usd = quote.networkFeeAmount !== undefined ? quote.networkFeeAmount * inputPriceUsd : quote.networkFeeUsd
+  return Number.isFinite(usd) && usd > 0 ? formatUsd(usd) : "—"
+}
+
+/** The status line for a quote that failed, from the quote's status: why it failed, in three words at most. */
+export function quoteFailureStatus(status: string | null): StatusLineKey {
+  if (status === "unsupported") return STATUS_LINES.pairNotSupported
+  if (status === "stale" || status === "expired") return STATUS_LINES.quoteExpired
+  return STATUS_LINES.quoteFailed
+}
+
+/**
+ * The status line for an amount the Swap form can't swap, by the reason the swap rules give. `{amount}` is the
+ * limit with its token ("0.001 ETH"); `{symbol}` is the token the swap spends.
+ */
+export const SWAP_RESTRICTION_STATUS: Record<SwapRestrictionReason, StatusLineKey> = {
+  invalid_amount: STATUS_LINES.invalidAmount,
+  below_minimum: STATUS_LINES.belowMinimum,
+  above_maximum: STATUS_LINES.aboveMaximum,
+  insufficient_native_gas: STATUS_LINES.keepGasReserve,
+  insufficient_balance: STATUS_LINES.insufficient,
+  same_asset: STATUS_LINES.sameToken,
+  unsupported_pair: STATUS_LINES.pairNotSupported,
+  ineligible_deposited: STATUS_LINES.depositedInLend,
+  ineligible_pledged: STATUS_LINES.pledgedAsCollateral,
+  ineligible_protocol_locked: STATUS_LINES.lockedByProtocol,
+  ineligible_lp_token: STATUS_LINES.notSwappable,
+  unsupported_asset: STATUS_LINES.notSwappable,
 }

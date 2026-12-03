@@ -40,10 +40,11 @@ function metricValue(id: string, label: string, value: string, tone?: ActionMetr
   return { id, label, value, tone }
 }
 
-/** Moves a row behind the "Details" toggle. */
+/** Moves a row behind the "Show more" toggle. */
 function detail(row: ActionMetricRow): ActionMetricRow {
   return { ...row, priority: "detail" }
 }
+
 
 const exactUsd = (value: number) => formatActionUsd(value, { exact: true })
 
@@ -242,15 +243,10 @@ export function mapLoopPreviewToActionUi(
   const equity = (side: LoopTransactionPreview["before"]) => Math.max(0, side.collateralValueUsd - side.debtValueUsd)
   const power = (side: LoopTransactionPreview["before"]) =>
     Math.max(0, side.collateralValueUsd * preview.collateralFactor - side.debtValueUsd)
-  // Primary: what the LP decides on (leverage, debt, net APY, net equity, health factor, costs). Every other fact
-  // once, behind "Details".
+  // The summary's key rows (Josue, 2 Dec 2026): Loop has no rate row, so the debt (the amount it borrows) and the
+  // Net APY stand in for the amount and the rate, with the health factor's bar and the costs. Every other fact once,
+  // under "Show more".
   const metrics: ActionMetricRow[] = [
-    metricBeforeAfter(
-      "position-leverage",
-      t("Position leverage"),
-      leverageLabel(preview.before.leverage),
-      leverageLabel(preview.after.leverage),
-    ),
     metricBeforeAfter(
       "position-debt",
       t("Position debt"),
@@ -263,15 +259,21 @@ export function mapLoopPreviewToActionUi(
       formatActionRatioPercent(preview.before.netApy),
       formatActionRatioPercent(preview.after.netApy),
     ),
-    metricBeforeAfter(
-      "net-equity",
-      t("Net equity"),
-      formatActionUsd(equity(preview.before)),
-      formatActionUsd(equity(preview.after)),
-    ),
     metricValue("hf", t("Projected health factor"), formatActionHealthFactor(healthAfter), hfTone(healthAfter)),
     loopCostsRow(preview, t),
     ...[
+      metricBeforeAfter(
+        "position-leverage",
+        t("Position leverage"),
+        leverageLabel(preview.before.leverage),
+        leverageLabel(preview.after.leverage),
+      ),
+      metricBeforeAfter(
+        "net-equity",
+        t("Net equity"),
+        formatActionUsd(equity(preview.before)),
+        formatActionUsd(equity(preview.after)),
+      ),
       metricBeforeAfter(
         "position-exposure",
         t("Position exposure"),
@@ -385,12 +387,6 @@ export function mapLoopDeleveragePreviewToActionUi(
     maxAmount: preview.before.leverage,
     metrics: [
       metricBeforeAfter(
-        "leverage",
-        t("Leverage"),
-        leverageLabel(preview.before.leverage),
-        leverageLabel(preview.after.leverage),
-      ),
-      metricBeforeAfter(
         "debt",
         t("Estimated debt"),
         formatActionUsd(preview.before.debtValueUsd),
@@ -411,6 +407,12 @@ export function mapLoopDeleveragePreviewToActionUi(
       ),
       loopCostsRow(preview, t),
       ...[
+        metricBeforeAfter(
+          "leverage",
+          t("Leverage"),
+          leverageLabel(preview.before.leverage),
+          leverageLabel(preview.after.leverage),
+        ),
         metricBeforeAfter(
           "exposure",
           t("Exposure"),

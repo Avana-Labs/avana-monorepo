@@ -1,19 +1,20 @@
 "use client"
 
-// One list drives both menus: the phone menu shows the desktop header's items, in its order, and its More items.
-import { HEADER_NAV_LINKS, MORE_MENU_ITEMS, SITE_LINKS, isNavLinkActive } from "./site-chrome/site-links"
-import { explorerHrefFor } from "./site-chrome/network-label"
+// One list drives both menus: the phone menu shows the desktop header's items, in its order. The reference links
+// sit in the Settings sheet, which renders the desktop gear panel's sections.
+import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-chrome/site-links"
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
-  ArrowUpRight,
   Check,
   ChevronLeft,
   ChevronRight,
   Coins,
   Bell,
   Globe2,
+  GlobeOutline,
+  Moon,
   Settings,
   SunMedium,
 } from "@/app/components/icons"
@@ -24,12 +25,14 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { CurrencyFlag } from "./currency-flag"
 import { CURRENCY_OPTIONS, LANGUAGE_OPTIONS, useLocaleDisplayPreferences } from "./display-preferences"
-import { AVANA_EXTERNAL_LINKS } from "./external-links"
 import { useTheme } from "./theme-provider"
 import { OVERLAY_SCRIM_CLASS } from "./card-surface-tokens"
 import { useNavigationPrefetch } from "./navigation-prefetch"
 import { MenuToggleIcon } from "./menu-toggle-icon"
-import { networkMenuLabel, useNetworkMenu } from "@/app/lib/network-mode/use-network-menu"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { ActionIcon } from "./action-icon"
+import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES } from "./site-chrome/header-actions"
+import { NetworkModeSwitch } from "./site-chrome/network-switch"
 import { useUnreadNotifications } from "./site-chrome/unread-notifications"
 
 // The Notifications and Settings sheets share the desktop panels' content, loaded when a sheet opens.
@@ -40,7 +43,7 @@ const SettingsSections = lazy(() =>
   import("./site-chrome/settings-sections").then((mod) => ({ default: mod.SettingsSections })),
 )
 
-type MobileMenuView = "root" | "language" | "currency" | "network" | "notifications" | "settings"
+type MobileMenuView = "root" | "language" | "currency" | "notifications" | "settings"
 
 type MobileMenuProps = {
   initialOpen?: boolean
@@ -177,19 +180,9 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
   const currentLanguage = LANGUAGE_OPTIONS.find((option) => option.code === language) ?? LANGUAGE_OPTIONS[0]
   const currentCurrency = CURRENCY_OPTIONS.find((option) => option.code === currency) ?? CURRENCY_OPTIONS[0]
-  const network = useNetworkMenu()
+  // With the network-mode rollout off there is nothing to switch, so the Network row is left out.
+  const networkMode = useNetworkMode()
   const unreadNotifications = useUnreadNotifications()
-  const currentNetwork = networkMenuLabel(network.options, network.current)
-  // The desktop More menu's items (the explorer is the current network's), then the help and privacy links.
-  const moreLinks = [
-    ...MORE_MENU_ITEMS.map((item) => ({
-      label: item.label,
-      href: item.href === "explorer" ? explorerHrefFor(network.current) : item.href,
-      external: item.external,
-    })),
-    { label: "Help Center", href: SITE_LINKS.support, external: false },
-    { label: "Security & privacy", href: AVANA_EXTERNAL_LINKS.privacy, external: true },
-  ]
   const lightModeEnabled = mounted ? resolvedTheme === "light" : false
   const isVisible = open && isShown
   const isSelectorSheetOpen = view !== "root"
@@ -260,10 +253,12 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     event.preventDefault()
   }
 
+  // The rows' icons are always cyan and never sit on a box; on hover (a pointer, not a tap) they move as the desktop
+  // header's do: a small grow, the bell wiggles, the gear and the sun turn. Reduced motion keeps them still.
   const rootSettingsClass =
-    "flex w-full items-center justify-between gap-4 text-start text-[1.2rem] font-medium leading-[1.14] text-foreground"
+    "group/row flex w-full items-center justify-between gap-4 text-start text-[1.2rem] font-medium leading-[1.14] text-foreground"
   const rootSettingsLabelClass = "flex items-center gap-3"
-  const rootSettingsIconClass = `h-[1.15rem] w-[1.15rem] stroke-[1.9] ${accentClass}`
+  const rootSettingsIconClass = `h-[1.15rem] w-[1.15rem] stroke-[1.9] ${accentClass} transition-transform duration-200 ease-out motion-safe:group-hover/row:scale-[1.08]`
   const dividerClass = "border-brand/25 dark:border-brand/35"
   const introDelay = (index: number) => `${120 + index * 35}ms`
   const settingsIntroStyle = (index: number) =>
@@ -321,7 +316,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length)}>
             <button type="button" onClick={() => setView("notifications")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
-                <Bell className={rootSettingsIconClass} />
+                <Bell className={`${rootSettingsIconClass} origin-top motion-safe:group-hover/row:animate-icon-wiggle`} />
                 <span>{t("Notifications")}</span>
               </span>
               <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
@@ -332,22 +327,22 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
               </span>
             </button>
           </li>
-          <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 1)}>
-            <button type="button" onClick={() => setView("network")} className={rootSettingsClass}>
-              <span className={rootSettingsLabelClass}>
-                <Globe2 className={rootSettingsIconClass} />
-                <span>{t("Network")}</span>
-              </span>
-              <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
-                <span>{currentNetwork}</span>
-                <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
-              </span>
-            </button>
-          </li>
+          {networkMode ? (
+            <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 1)}>
+              {/* The header's two tabs instead of a list: Sandbox | chain mode, with the same in-place switch. */}
+              <div className={rootSettingsClass} data-network-row="">
+                <span className={rootSettingsLabelClass}>
+                  <Globe2 className={rootSettingsIconClass} />
+                  <span>{t("Network")}</span>
+                </span>
+                <NetworkModeSwitch variant="menu" />
+              </div>
+            </li>
+          ) : null}
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 2)}>
             <button type="button" onClick={() => setView("settings")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
-                <Settings className={rootSettingsIconClass} />
+                <Settings className={`${rootSettingsIconClass} motion-safe:group-hover/row:rotate-[60deg]`} />
                 <span>{t("Settings")}</span>
               </span>
               <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
@@ -356,7 +351,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 3)}>
             <button type="button" onClick={() => setView("language")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
-                <Globe2 className={rootSettingsIconClass} />
+                <GlobeOutline data-language-icon="" className={rootSettingsIconClass} />
                 <span>{t("Language")}</span>
               </span>
               <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
@@ -380,7 +375,13 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 5)}>
             <div className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
-                <SunMedium className={rootSettingsIconClass} />
+                {/* The current theme, as in the desktop header: CSS swaps sun and moon with the class set before paint. */}
+                <SunMedium
+                  aria-hidden
+                  data-theme-icon="light"
+                  className={`${rootSettingsIconClass} motion-safe:group-hover/row:rotate-45 dark:hidden`}
+                />
+                <Moon aria-hidden data-theme-icon="dark" className={`${rootSettingsIconClass} hidden dark:block`} />
                 <span>{t("Light Mode")}</span>
               </span>
               <Switch
@@ -393,30 +394,48 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           </li>
         </ul>
 
-        <section className="mt-8" style={settingsIntroStyle(mainLinks.length + 6)} aria-label={t("More")}>
-          <h2 className="text-[0.82rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("More")}</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3" data-testid="mobile-menu-more">
-            {moreLinks.map((item) => (
-              <li key={item.label}>
-                {item.external ? (
-                  <a
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={onClose}
-                    className="inline-flex items-center gap-1 text-[1rem] text-foreground"
-                  >
-                    {t(item.label)}
-                    <ArrowUpRight aria-hidden className="h-[0.95rem] w-[0.95rem] text-[#01AACF]" />
-                  </a>
-                ) : (
-                  <Link href={item.href} prefetch={false} onClick={onClose} className="text-[1rem] text-foreground">
-                    {t(item.label)}
-                  </Link>
-                )}
-              </li>
+        {/* The header "+" menu's actions, from the same list, each opening its existing flow. */}
+        <section
+          className="mt-8"
+          style={settingsIntroStyle(mainLinks.length + 6)}
+          aria-label={t("Actions")}
+          data-testid="mobile-menu-actions"
+        >
+          <h2 className="text-[0.82rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">{t("Actions")}</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {HEADER_ACTION_TILES.map((tile) => (
+              <Link
+                key={tile.href}
+                href={tile.href}
+                prefetch={false}
+                onClick={onClose}
+                className="flex flex-col items-start gap-2 rounded-lg border border-border px-3 py-3 text-[1rem] text-foreground [&_svg]:size-5 [&_svg]:text-[#01AACF]"
+              >
+                <ActionIcon label={tile.icon} />
+                <span>{t(tile.label)}</span>
+              </Link>
             ))}
-          </ul>
+          </div>
+          {HEADER_ACTION_GROUPS.map((group) => (
+            <div key={group.label} className="mt-3 border-t border-border pt-3">
+              <h3 className="text-[0.78rem] text-muted-foreground">{t(group.label)}</h3>
+              <ul className="mt-1">
+                {group.actions.map((action) => (
+                  <li key={action.href}>
+                    <Link
+                      href={action.href}
+                      prefetch={false}
+                      onClick={onClose}
+                      className="flex items-center gap-3 py-2 text-[1rem] text-foreground [&_svg]:size-4 [&_svg]:text-muted-foreground"
+                    >
+                      <ActionIcon label={action.icon} />
+                      <span>{t(action.label)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </section>
       </>
     )
@@ -536,55 +555,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     )
   }
 
-  function renderNetworkList() {
-    return renderSelectorSheet(
-      "Network",
-      "root",
-      <ul className="space-y-1">
-        <li>
-          <button
-            type="button"
-            className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start"
-            onClick={closeSelectorSheet}
-          >
-            <span className="text-[1.15rem] font-medium leading-tight text-foreground">{currentNetwork}</span>
-            <Check className="h-6 w-6 text-brand" />
-          </button>
-        </li>
-        {network.options
-          .filter((option) => option.code !== network.current)
-          .map((option) =>
-            option.unavailable ? (
-              <li key={option.code}>
-                <div className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start opacity-70">
-                  <span className="text-[1.15rem] font-medium leading-tight text-foreground">{option.label}</span>
-                  <span className="text-[0.82rem] text-muted-foreground">{t("Unavailable")}</span>
-                </div>
-              </li>
-            ) : (
-              <li key={option.code}>
-                <button
-                  type="button"
-                  disabled={network.switching}
-                  className="flex w-full items-center justify-between gap-4 rounded-radius-lg px-3 py-4 text-start disabled:opacity-60"
-                  onClick={() => {
-                    network.select(option.code)
-                    closeSelectorSheet()
-                  }}
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-[1.15rem] font-medium leading-tight text-foreground">{option.label}</span>
-                    {option.hint ? (
-                      <span className="text-[0.82rem] text-muted-foreground">{t(option.hint)}</span>
-                    ) : null}
-                  </span>
-                </button>
-              </li>
-            ),
-          )}
-      </ul>,
-    )
-  }
 
   return (
     <>
@@ -628,7 +598,6 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
 
           {view === "language" ? renderLanguageList() : null}
           {view === "currency" ? renderCurrencyList() : null}
-          {view === "network" ? renderNetworkList() : null}
           {view === "notifications"
             ? renderSelectorSheet(
                 "Notifications",

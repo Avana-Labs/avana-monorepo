@@ -17,7 +17,13 @@ describe("critical-path import guardrails", () => {
     expect(header).not.toMatch(/framer-motion|connectkit|wagmi|@radix-ui\/react-dropdown-menu/)
     expect(header).toMatch(/site-chrome\/desktop-header/)
     // The desktop header renders plain triggers; each panel's Radix code loads on intent.
-    for (const file of ["desktop-header.tsx", "deferred-panels.tsx", "chrome-triggers.tsx", "unread-notifications.tsx"]) {
+    for (const file of [
+      "desktop-header.tsx",
+      "deferred-panels.tsx",
+      "chrome-triggers.tsx",
+      "network-switch.tsx",
+      "unread-notifications.tsx",
+    ]) {
       const source = read(`app/components/site-chrome/${file}`)
       expect(source).not.toMatch(/@radix-ui|from ["']radix-ui["']|from ["']convex\/react["']|connectkit|wagmi/)
     }

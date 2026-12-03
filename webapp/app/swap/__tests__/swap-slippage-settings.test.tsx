@@ -50,7 +50,10 @@ async function openReview() {
   const review = await screen.findByRole("button", { name: "Review" })
   await waitFor(() => expect(review).toBeEnabled())
   fireEvent.click(review)
-  return screen.findByTestId("action-review-stage")
+  const stage = await screen.findByTestId("action-review-stage")
+  // Max slippage is one of the longer rows, under "Show more".
+  fireEvent.click(within(stage).getByTestId("action-summary-more-toggle"))
+  return stage
 }
 
 const minimumFor = async (slippageBps: number) =>

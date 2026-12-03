@@ -99,7 +99,7 @@ const mainButton = () => screen.getByTestId("action-footer-primary")
 describe("Umbrella action card states", () => {
   it("Stake with no GHO in the wallet says so and buys GHO on /swap, with nothing under the button", () => {
     renderSidebar(session([entry({ position: position({ balance: 0n }) })]))
-    expect(statusLine()).toHaveTextContent("No GHO in this wallet.")
+    expect(statusLine()).toHaveTextContent(/^No GHO yet$/)
     expect(mainButton()).toHaveTextContent("Swap for GHO")
     expect(mainButton()).toHaveAttribute("href", umbrellaSwapHref("GHO"))
     expect(umbrellaSwapHref("GHO")).toBe("/swap?to=gho&return=%2Fumbrella")
@@ -111,7 +111,7 @@ describe("Umbrella action card states", () => {
     "%s with nothing staked offers Stake GHO, which opens the Stake tab",
     (tab) => {
       renderSidebar(session([entry({ position: position({ shares: 0n, staked: 0n }) })]), { tab })
-      expect(statusLine()).toHaveTextContent("You have no GHO stake here.")
+      expect(statusLine()).toHaveTextContent(/^No stake yet$/)
       expect(mainButton()).toHaveTextContent("Stake GHO")
       expect(screen.queryByText("Wait for cooldown")).not.toBeInTheDocument()
       fireEvent.click(mainButton())
@@ -141,7 +141,7 @@ describe("Umbrella action card states", () => {
     const value = session([entry({ market: undefined, position: undefined, marketError: true })])
     renderSidebar(value)
     expect(screen.getByRole("tablist", { name: "Umbrella actions" })).toBeInTheDocument()
-    expect(statusLine()).toHaveTextContent("Can't load market data right now.")
+    expect(statusLine()).toHaveTextContent(/^Can't load$/)
     const retry = screen.getByRole("button", { name: "Try again" })
     expect(retry).toBeEnabled()
     fireEvent.click(retry)
@@ -152,7 +152,7 @@ describe("Umbrella action card states", () => {
   it("shows a wallet read that failed with Try again, not Enter an amount", () => {
     const value = session([entry({ position: undefined, walletError: true })])
     renderSidebar(value)
-    expect(statusLine()).toHaveTextContent("Can't load your balances right now.")
+    expect(statusLine()).toHaveTextContent(/^Can't load$/)
     expect(mainButton()).toHaveTextContent("Try again")
     fireEvent.click(mainButton())
     expect(value.refresh).toHaveBeenCalledTimes(1)
@@ -161,7 +161,7 @@ describe("Umbrella action card states", () => {
   it("draws the loading card until the reserve and the wallet's position are read", () => {
     const { rerender } = renderSidebar(session([entry({ market: undefined, position: undefined })], { loaded: false }))
     expect(screen.getByRole("button", { name: "Loading…" })).toBeDisabled()
-    expect(screen.queryByText("Can't load market data right now.")).not.toBeInTheDocument()
+    expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
     rerender(
       <UmbrellaContext.Provider value={session([entry({ position: undefined })])}>
         <UmbrellaSidebar marketId="umbrella-gho" onMarketChange={() => undefined} />
@@ -189,7 +189,7 @@ describe("Umbrella action card states", () => {
         </WrongNetworkStateProvider>
       ),
     })
-    expect(statusLine()).toHaveTextContent("Your wallet is on Base.")
+    expect(statusLine()).toHaveTextContent(/^Wrong network$/)
     expect(mainButton()).toHaveTextContent("Switch to Sepolia")
     fireEvent.click(mainButton())
     expect(switchToTargetChain).toHaveBeenCalledTimes(1)
@@ -203,7 +203,7 @@ describe("Umbrella action card states", () => {
     (access) => {
       renderSidebar(session([entry({ market: undefined, marketError: true })], { account: undefined }), { access })
       expect(mainButton()).toHaveTextContent("Enter the testnet")
-      expect(screen.queryByText("Can't load market data right now.")).not.toBeInTheDocument()
+      expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument()
     },
   )
@@ -212,7 +212,7 @@ describe("Umbrella action card states", () => {
     renderSidebar(session([entry({ wallet: null, position: undefined })], { account: null }), { access: "guest" })
     expect(mainButton()).toHaveTextContent("Enter the testnet")
     expect(screen.queryByTestId("action-status-line")).not.toBeInTheDocument()
-    expect(screen.queryByText("Can't load your balances right now.")).not.toBeInTheDocument()
+    expect(screen.queryByText("Can't load")).not.toBeInTheDocument()
   })
 
   it("never sends a Stake from Review once the wallet is on another chain", () => {

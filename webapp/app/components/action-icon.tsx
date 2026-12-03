@@ -31,6 +31,8 @@ const ACTION_ICONS: Record<string, LucideIcon> = {
   swap: Repeat2,
   stake: CircleArrowUp,
   claim: Gift,
+  // A pool's fee claim reads "Collect fees" (Umbrella keeps "Claim"); same icon.
+  "collect fees": Gift,
   cooldown: Circle,
   unstake: Unlock,
   remove: LayerSendBackward,

@@ -47,13 +47,15 @@ export function TokenIcon({
   return (
     <span
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center font-semibold",
+        // Round even around a bare icon: a ring or background a caller adds (a pair's overlapped icon) is then a
+        // circle, never a square box whose edge shows as a thin line across the icon underneath.
+        "relative inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
         pixelSize == null ? box : null,
         // A real token icon renders as a bare transparent PNG — no circular plate, card
         // background, ring or clip. Only the letter fallback keeps the colored avatar circle.
         showIcon
           ? null
-          : cn("overflow-hidden rounded-full", ring && "ring-2 ring-background", meta.bgClass, meta.textClass, text),
+          : cn("overflow-hidden", ring && "ring-2 ring-background", meta.bgClass, meta.textClass, text),
         className,
       )}
       style={pixelSize == null ? undefined : { width: pixelSize, height: pixelSize }}

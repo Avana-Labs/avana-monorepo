@@ -47,10 +47,11 @@ function buildHeroCards(pageData: BorrowCatalogData, feeAprLabel: string) {
       href: borrowMarketDetailPath(pool.id),
       pool,
       title: formatBorrowPairLabel(pool),
-      // LTV is the headline (more important than availability); the line below is the
-      // pool's own trading-fee APR — "Fee APR (24h)", the name and window the table and detail page use.
+      // One line under the pair (C9): the LTV, then the pool's own trading-fee APR, short; its tooltip names it in
+      // full, "Fee APR (24h)", the name and window the table and detail page use.
       value: `${formatLtvPct(pool.ltv)} LTV`,
-      delta: `${formatApy(averageApr(pool))} ${feeAprLabel}`,
+      delta: `${formatApy(averageApr(pool))} APR`,
+      deltaTitle: feeAprLabel,
       deltaClassName: "text-apy-positive",
     }))
 

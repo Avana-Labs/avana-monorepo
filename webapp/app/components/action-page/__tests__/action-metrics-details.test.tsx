@@ -15,27 +15,29 @@ const rows: ActionMetricRow[] = [
   { id: "swap-fee-apr", label: "Swap fee APR", value: "8%", priority: "detail" },
 ]
 
-describe("ActionMetricsBlock details", () => {
-  it("shows the primary rows and keeps the detail rows behind a closed toggle", () => {
-    render(<ActionMetricsBlock rows={rows} />)
+describe("ActionMetricsBlock Show more", () => {
+  it("shows the key rows and keeps the longer rows behind a closed Show more toggle", () => {
+    render(<ActionMetricsBlock rows={rows} more={<div data-testid="extra">Risk figures</div>} />)
     expect(screen.getByTestId("action-health-factor-card")).toBeInTheDocument()
     expect(screen.getByTestId("metric-position-debt")).toBeInTheDocument()
     expect(screen.queryByTestId("metric-ltv")).toBeNull()
+    expect(screen.queryByTestId("extra")).toBeNull()
 
-    const toggle = screen.getByTestId("action-metrics-details-toggle")
+    const toggle = screen.getByTestId("action-metrics-more-toggle")
     expect(toggle).toHaveAttribute("aria-expanded", "false")
-    expect(toggle).toHaveAccessibleName("Show details")
+    expect(toggle).toHaveAccessibleName("Show more")
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute("aria-expanded", "true")
-    expect(toggle).toHaveAccessibleName("Hide details")
+    expect(toggle).toHaveAccessibleName("Show less")
     expect(screen.getByTestId("metric-ltv")).toBeInTheDocument()
     expect(screen.getByTestId("metric-swap-fee-apr")).toBeInTheDocument()
+    expect(screen.getByTestId("extra")).toBeInTheDocument()
   })
 
   it("opens from the keyboard", async () => {
     const user = userEvent.setup()
     render(<ActionMetricsBlock rows={rows} />)
-    const toggle = screen.getByTestId("action-metrics-details-toggle")
+    const toggle = screen.getByTestId("action-metrics-more-toggle")
     toggle.focus()
     await user.keyboard("{Enter}")
     expect(toggle).toHaveAttribute("aria-expanded", "true")
@@ -43,9 +45,9 @@ describe("ActionMetricsBlock details", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false")
   })
 
-  it("renders no toggle when every row is primary", () => {
+  it("renders no toggle when nothing is behind it", () => {
     render(<ActionMetricsBlock rows={rows.filter((row) => row.priority !== "detail")} />)
-    expect(screen.queryByTestId("action-metrics-details-toggle")).toBeNull()
+    expect(screen.queryByTestId("action-metrics-more-toggle")).toBeNull()
   })
 })
 

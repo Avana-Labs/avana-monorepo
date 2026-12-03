@@ -20,8 +20,9 @@ const RAIL_PAGE_SIZE = 6
 const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 
 /**
- * The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card, paged six rows at a
- * time with the shown range ("1–6 of 24") and the detail tables' pager under the rows.
+ * The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card, in the detail pages'
+ * transaction table (time, type, the token and its amount, the value; P21), paged six rows at a time with the shown
+ * range ("1–6 of 24") under the rows. A row opens its receipt.
  */
 export function ActivityRail() {
   const { t } = useTranslation()
@@ -45,17 +46,14 @@ export function ActivityRail() {
 
   return (
     <section className="border border-border bg-background" aria-labelledby="portfolio2-activity-title">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-        {/* The current Portfolio's Activity heading size. */}
-        <h2
-          id="portfolio2-activity-title"
-          className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
-        >
+      {/* The same 48px header and card-title size as Hot markets above it. */}
+      <div className="flex h-12 items-center justify-between gap-3 border-b border-border pl-5 pr-3">
+        <h2 id="portfolio2-activity-title" className="text-[15px] font-medium text-foreground">
           {t("Activity")}
         </h2>
         <ActivityMenu walletId={avana.walletId} />
       </div>
-      <div className="p-3 [&_[role=region]]:!rounded-none [&_[role=region]]:!border-0">
+      <div className="px-2 py-3">
         <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} />
       </div>
     </section>

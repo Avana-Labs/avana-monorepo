@@ -163,6 +163,32 @@ export interface ReleaseManifest {
    * step 13's routers.json; absent before that step has run.
    */
   readonly routers?: Routers;
+  /**
+   * Every Uniswap pool of a test network's world (step 02's world.json, its LoopHook pools from loop-hook.json), for the
+   * app's swap route: listed or not. Absent where no world was deployed (mainnet).
+   */
+  readonly pools?: readonly Pool[];
+}
+
+/** One Uniswap pool: a v2 pair or v3 pool by address, a v4 pool by its PoolKey and ID. */
+export interface Pool {
+  readonly name: string;
+  readonly venue: "uniswap-v2" | "uniswap-v3" | "uniswap-v4";
+  /** The v2 pair or v3 pool; null for v4 (the PoolManager holds it). */
+  readonly address: Address | null;
+  /** The sorted pair (token0 < token1; v4 currency0 and currency1). */
+  readonly currency0: Address;
+  readonly currency1: Address;
+  /** Hundredths of a basis point: 3000 for v2, the fee tier for v3 and v4, 0x800000 (dynamic) for a LoopHook pool. */
+  readonly fee: number;
+  /** The v4 tick spacing; null for v2 and v3 (the v3 factory pairs it with the fee). */
+  readonly tickSpacing: number | null;
+  /** The v4 hooks contract (0 when hookless); null for v2 and v3. */
+  readonly hooks: Address | null;
+  /** The v4 pool ID (keccak256 of the PoolKey); null for v2 and v3. */
+  readonly poolId: Hex | null;
+  /** True for a LoopHook pool. */
+  readonly loop: boolean;
 }
 
 export interface Routers {

@@ -1,11 +1,14 @@
-import { fireEvent, render, within } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import { RecentActivity } from "@/app/dashboard/recent-activity"
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
+import { resetCanonicalPrices, setCanonicalPrices } from "@/app/lib/prices/canonical"
+
+const nav = vi.hoisted(() => ({ push: vi.fn() }))
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: nav.push }),
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }))
@@ -22,13 +25,32 @@ vi.mock("@/app/lib/activity/receipt-links", async (importOriginal) => ({
   useActiveChainExplorerBase: () => null,
 }))
 
+// One kind per row, so the rail's table rows read by their type.
+const KINDS = [
+  "supply",
+  "withdraw",
+  "borrow",
+  "repay",
+  "stake",
+  "unstake",
+  "swap",
+  "loop",
+  "deleverage",
+  "close",
+  "open",
+  "reduce",
+  "interest",
+  "rebalance",
+] as const
+const TYPE_LABELS = ["Supply", "Withdraw", "Borrow", "Repay", "Stake", "Unstake", "Swap", "Loop", "Deleverage", "Close", "Open", "Reduce", "Interest", "Rebalance"]
+
 function rows(count: number): PortfolioActivityRow[] {
   return Array.from({ length: count }, (_, index) => ({
     id: `sim-${index}`,
     txHash: `sim-${index}`,
     at: new Date(Date.UTC(2026, 5, 19, 12, 0, 59 - index)).toISOString(),
     product: "lend",
-    kind: "supply",
+    kind: KINDS[index % KINDS.length]!,
     status: "confirmed",
     amountUsd: 1_000,
     primaryLabel: `Row ${index}`,
@@ -66,8 +88,8 @@ describe("Activity feed pager", () => {
 
     fireEvent.click(within(pager).getByRole("button", { name: "2" }))
     expect(view.getByTestId("table-pager-range")).toHaveTextContent("7–12 of 14")
-    expect(view.getByText("Row 6")).toBeInTheDocument()
-    expect(view.queryByText("Row 0")).toBeNull()
+    expect(view.getByText(TYPE_LABELS[6]!)).toBeInTheDocument()
+    expect(view.queryByText(TYPE_LABELS[0]!)).toBeNull()
 
     fireEvent.click(within(pager).getByRole("button", { name: "Next page" }))
     expect(view.getByTestId("table-pager-range")).toHaveTextContent("13–14 of 14")
@@ -77,5 +99,57 @@ describe("Activity feed pager", () => {
     const view = renderFeed(3, 6)
     expect(view.getByTestId("table-pager-range")).toHaveTextContent("1–3 of 3")
     expect(view.queryByRole("button", { name: "Next page" })).toBeNull()
+  })
+})
+
+// P21: the rail's rows are the detail pages' transaction table, with the columns a rail has room for.
+describe("Activity rail rows in the detail tables' format", () => {
+  beforeEach(() => {
+    nav.push.mockReset()
+    setCanonicalPrices({ USDC: 1, WETH: 3_000 })
+  })
+  afterEach(() => {
+    cleanup()
+    resetCanonicalPrices()
+  })
+
+  it("shows Time, Type, For and USD: the token and its amount, an LP row's pair, and opens the receipt", () => {
+    const supply: PortfolioActivityRow = {
+      id: "sim-usdc",
+      txHash: "sim-usdc",
+      at: new Date().toISOString(),
+      product: "lend",
+      kind: "supply",
+      status: "confirmed",
+      amountUsd: 1_000,
+      primaryLabel: "Supplied USDC",
+      secondaryLabel: "Lend",
+      marketId: "usdc",
+    }
+    const pledge: PortfolioActivityRow = {
+      id: "sim-lp",
+      txHash: "sim-lp",
+      at: new Date(Date.now() - 60_000).toISOString(),
+      product: "pool",
+      kind: "pledge",
+      status: "confirmed",
+      amountUsd: 18_240,
+      primaryLabel: "WETH / USDC",
+      secondaryLabel: "Pledge",
+    }
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[supply, pledge]} pageSize={6} />
+      </DisplayPreferencesProvider>,
+    )
+    const view = within(container)
+    expect(view.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Time", "Type", "For", "USD"])
+    const [supplyRow, pledgeRow] = view.getAllByRole("link", { name: /View transaction/ })
+    expect(supplyRow).toHaveTextContent("Supply")
+    expect(supplyRow).toHaveTextContent("1,000.00 USDC")
+    expect(pledgeRow).toHaveTextContent("Pledge")
+    expect(pledgeRow).toHaveTextContent("WETH/USDC")
+    fireEvent.click(supplyRow!)
+    expect(nav.push).toHaveBeenCalledWith(expect.stringContaining("sim-usdc"))
   })
 })

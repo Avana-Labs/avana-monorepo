@@ -7,29 +7,46 @@ import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-la
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { ActionLoadingPanel, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
-import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import type { BorrowPoolRow } from "@/app/lib/data/borrow-domain"
-import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
+import { ASSET_TAB_ITEMS, DetailRailFrame, RAIL_TOP, SIDEBAR_CLASS } from "./SidebarShell"
 
 type Props = { detail: AssetDetail; className?: string }
 
-type SidebarTab = "borrow" | "repay" | "swap"
-
-// Every action panel has a Swap tab (empty-states spec, decision 9): the detail pages' Swap form, buying this asset.
-const ASSET_TAB_ITEMS = [
-  { id: "borrow", label: "Borrow" },
-  { id: "repay", label: "Repay" },
-  { id: "swap", label: "Swap" },
-] as const
+type SidebarTab = (typeof ASSET_TAB_ITEMS)[number]["id"]
 
 export function AssetTokenSidebar({ detail, className }: Props) {
   return (
-    <div className={cn("flex w-full flex-col gap-12", className)}>
-      <TokenRail detail={detail} className="mt-6" embedActions />
+    <div className={cn(SIDEBAR_CLASS, className)}>
+      <TokenRail detail={detail} className={RAIL_TOP} embedActions />
     </div>
+  )
+}
+
+/** The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do. */
+function AssetRailFrame({
+  tab,
+  onTabChange,
+  className,
+  children,
+}: {
+  tab: SidebarTab
+  onTabChange: (tab: SidebarTab) => void
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <DetailRailFrame
+      items={ASSET_TAB_ITEMS}
+      tab={tab}
+      onTabChange={onTabChange}
+      ariaLabel="Asset actions"
+      className={className}
+    >
+      {children}
+    </DetailRailFrame>
   )
 }
 
@@ -68,26 +85,20 @@ function TokenRail({
 
   if (!session && embedActions) {
     return (
-      <div className={cn("flex w-full flex-col", className)}>
-        <DetailActionTabs items={ASSET_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Asset actions" />
-        <ActionTabPanel items={ASSET_TAB_ITEMS} onSwitch={setTab}>
-          {tab === "swap" ? (
-            <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} />
-          ) : sessionLoad === "failed" ? (
-            <ActionSessionUnavailable />
-          ) : (
-            <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
-          )}
-        </ActionTabPanel>
-      </div>
+      <AssetRailFrame tab={tab} onTabChange={setTab} className={className}>
+        {tab === "swap" ? (
+          <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} />
+        ) : sessionLoad === "failed" ? (
+          <ActionSessionUnavailable />
+        ) : (
+          <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
+        )}
+      </AssetRailFrame>
     )
   }
 
   return (
-    <div className={cn("flex w-full flex-col", className)}>
-      <DetailActionTabs items={ASSET_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Asset actions" />
-
-      <ActionTabPanel items={ASSET_TAB_ITEMS} onSwitch={setTab}>
+    <AssetRailFrame tab={tab} onTabChange={setTab} className={className}>
         {tab === "borrow" ? (
           embedActions ? (
             <ResponsiveBorrowAction
@@ -129,8 +140,7 @@ function TokenRail({
         ) : null}
 
         {tab === "swap" ? <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} /> : null}
-      </ActionTabPanel>
-    </div>
+    </AssetRailFrame>
   )
 }
 

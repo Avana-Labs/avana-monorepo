@@ -1,1 +1,1 @@
-export type PoolDialogMode = "borrow" | "repay" | "remove"
+export type PoolDialogMode = "borrow" | "repay" | "remove" | "claim"

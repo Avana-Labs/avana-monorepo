@@ -14,8 +14,10 @@ import {
   ActionSessionUnavailable,
 } from "@/app/components/action-page/action-session-loading"
 import { ActionSuccessStage, isSimulatedHash } from "@/app/components/action-page/action-success-stage"
-import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
+import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import { formatActionFeeSummary } from "@/app/lib/action-system/formatters"
+import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { formatTokenAmount } from "@/app/lib/format"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { UMBRELLA_FEE_ACTIONS } from "@/app/lib/umbrella/fees"
@@ -33,9 +35,8 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
-import { UmbrellaRiskMetrics } from "./UmbrellaCoverage"
 import { cooldownView } from "./cooldown"
-import { duration, formatPct, formatUsd, tokenAmount } from "./format"
+import { duration, formatCompactUsd, formatPct, formatUsd, tokenAmount } from "./format"
 
 const tabs = [
   { id: "stake", label: "Stake" },
@@ -55,6 +56,56 @@ const titles: Record<UmbrellaTransaction["action"], string> = {
 export function enteredAmount(value: string, decimals: number) {
   if (!/^\d*(?:\.\d+)?$/.test(value) || (value.split(".")[1]?.length ?? 0) > decimals) return 0n
   return parseUnits(value || "0", decimals)
+}
+
+/** The network cost each tab's call states in its summary. */
+const UMBRELLA_NETWORK_COST: Readonly<Record<UmbrellaActionKind, NetworkCostAction>> = {
+  stake: "umbrella-stake",
+  claim: "umbrella-claim",
+  cooldown: "umbrella-cooldown",
+  unstake: "umbrella-unstake",
+}
+
+/**
+ * The reserve's risk figures, the ones the Coverage panel shows, as summary rows under "Show more": the same plain rows
+ * as the rest of the summary, so nothing below the input is a filled box (A12, Josue 3 Dec 2026).
+ */
+export function umbrellaRiskRows(t: (key: string) => string, entry: UmbrellaEntry): ActionMetricRow[] {
+  const market = entry.market
+  if (!market) return []
+  // A figure the reserve's read did not return reads "—" rather than breaking the card.
+  const usd = (value: bigint | undefined) =>
+    value === undefined ? "—" : formatCompactUsd((assetAmount(value, market.decimals) * Number(market.priceUsd8)) / 1e8)
+  return [
+    {
+      id: "umbrella-staked",
+      label: "Staked",
+      value: usd(market.staked),
+      tooltip: "Stake currently held in this Umbrella token, including stake in cooldown.",
+      priority: "detail",
+    },
+    {
+      id: "umbrella-target",
+      label: "Staking target",
+      value: usd(market.target),
+      tooltip: "The configured reward target. It does not restrict borrowing or guarantee protection.",
+      priority: "detail",
+    },
+    {
+      id: "umbrella-offset",
+      label: "Avana Deficits Offset",
+      value: usd(market.offset),
+      tooltip: "Amount paid first for the eligible Spokes from the funded escrow, in the liquidation that records a loss.",
+      priority: "detail",
+    },
+    {
+      id: "umbrella-deficit",
+      label: t("{symbol} reserve deficit").replace("{symbol}", market.symbol),
+      value: usd(market.deficit),
+      tooltip: "Unpaid debt recorded on Aave's Hub for the eligible Spokes.",
+      priority: "detail",
+    },
+  ]
 }
 
 /** `/swap` buying the reserve's token (this panel has no Swap tab), back to Umbrella when it closes. */
@@ -177,17 +228,17 @@ export function UmbrellaSidebar({
   const nextStep: ActionNextStep | null =
     entry.marketError || entry.walletError
       ? {
-          status: entry.walletError ? t("Can't load your balances right now.") : t("Can't load market data right now."),
+          status: t(STATUS_LINES.cantLoad),
           action: { label: t("Try again"), onSelect: retry },
         }
       : position && position.shares === 0n && (tab === "cooldown" || tab === "unstake")
         ? {
-            status: t("You have no {symbol} stake here.").replace("{symbol}", symbol),
+            status: t(STATUS_LINES.noStake),
             action: { label: t("Stake {symbol}").replace("{symbol}", symbol), onSelect: () => chooseTab("stake") },
           }
         : position && position.balance === 0n && tab === "stake" && market.active
           ? {
-              status: t("No {symbol} in this wallet.").replace("{symbol}", symbol),
+              status: t(STATUS_LINES.noToken).replace("{symbol}", symbol),
               action: { label: t("Swap for {symbol}").replace("{symbol}", symbol), href: umbrellaSwapHref(symbol) },
             }
           : null
@@ -226,17 +277,22 @@ export function UmbrellaSidebar({
       ? tokenAmount(tab === "stake" ? position.balance : position.staked, decimals, market.symbol)
       : "—",
     maxAmount: assetAmount(limit, decimals),
-    metrics:
-      tab === "cooldown" || tab === "unstake"
+    // The summary shows the Reward APR and the fees; on Cooldown and Unstake the cooldown's state too, since those
+    // tabs act on it. The rest opens under "Show more" as the same plain rows, the reserve's risk figures last
+    // (Josue, 2 and 3 Dec 2026).
+    metrics: [
+      ...(tab === "cooldown" || tab === "unstake"
         ? [
             { id: "cooldown-status", label: "Cooldown status", value: cooldown.label },
-            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown },
-            { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window },
+            { id: "cooldown", label: cooldown.cooldownLabel, value: cooldown.cooldown, priority: "detail" as const },
+            { id: "withdrawal-window", label: cooldown.windowLabel, value: cooldown.window, priority: "detail" as const },
           ]
         : [
-            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown) },
-            { id: "withdrawal-window", label: "Unstake window", value: duration(market.window) },
-          ],
+            { id: "cooldown", label: "Cooldown period", value: duration(market.cooldown), priority: "detail" as const },
+            { id: "withdrawal-window", label: "Unstake window", value: duration(market.window), priority: "detail" as const },
+          ]),
+      ...umbrellaRiskRows(t, entry),
+    ],
     // Q-409: 10 bps of the amount staked, unstaked or claimed in the hub asset; the cooldown moves no tokens and is free.
     platformFeeLabel: formatActionFeeSummary(UMBRELLA_FEE_ACTIONS[tab] ?? "cooldown", amountUsd ?? 0),
     blockedReason,
@@ -324,6 +380,7 @@ export function UmbrellaSidebar({
         // A wallet that moved to another chain after opening the review can't sign here.
         blockedReason={network.blockedReason ?? blockedReason}
         primaryPending={session.busy}
+        networkCost={UMBRELLA_NETWORK_COST[tab]}
       />
     ) : (
       <ActionConfigureStage
@@ -361,16 +418,7 @@ export function UmbrellaSidebar({
           setInput(filled)
           setMaxFilled({ text: filled, amount: limit })
         }}
-        detailsSlot={
-          tab === "cooldown" || tab === "unstake" ? (
-            <div className="space-y-3">
-              <CooldownState entry={entry} />
-              <UmbrellaRiskMetrics entry={entry} />
-            </div>
-          ) : (
-            <UmbrellaRiskMetrics entry={entry} />
-          )
-        }
+        networkCost={UMBRELLA_NETWORK_COST[tab]}
         deferDetailsUntilAmount
         animateDetails={false}
         allowAssetSwitchWhenReadOnly
@@ -426,26 +474,6 @@ function useUmbrellaWalletSteps(
     // `key` names the entry, account, action and amount the plan is read for.
   }, [key])
   return planned?.key === key ? planned.steps : null
-}
-
-/** The selected reserve's live cooldown, from the same view as the cooldown card. */
-function CooldownState({ entry }: { entry: UmbrellaEntry }) {
-  const { t } = useTranslation()
-  const view = cooldownView(t, entry.market!, entry.position)
-  return (
-    <div className="space-y-3 rounded-radius-xl bg-field-bottom px-4 py-4" data-testid="umbrella-cooldown-state">
-      {[
-        [t("Cooldown status"), view.label],
-        [view.cooldownLabel, view.cooldown],
-        [view.windowLabel, view.window],
-      ].map(([label, value]) => (
-        <div className="flex items-center justify-between gap-3" key={label}>
-          <span className="text-[14px] text-muted-foreground">{label}</span>
-          <span className="text-[15px] font-semibold tabular-nums">{value}</span>
-        </div>
-      ))}
-    </div>
-  )
 }
 
 /** TokenizationSpoke supply shares in the wallet that are not staked, with actions to stake or redeem them. */

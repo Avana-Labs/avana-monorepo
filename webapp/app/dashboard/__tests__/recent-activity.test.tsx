@@ -49,7 +49,7 @@ describe("RecentActivity whole-row navigation", () => {
     network.explorerBase = null
   })
 
-  it("routes a mined row to the active network's explorer instead of the in-app router", () => {
+  it("opens a mined row's in-app receipt, not the explorer", () => {
     network.explorerBase = "https://sepolia.etherscan.io"
     const realHash = `0x${"b".repeat(64)}`
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
@@ -60,8 +60,8 @@ describe("RecentActivity whole-row navigation", () => {
     )
     const row = container.querySelector('[role="link"]') as HTMLElement
     fireEvent.click(row)
-    expect(push).not.toHaveBeenCalled()
-    expect(openSpy).toHaveBeenCalledWith(`https://sepolia.etherscan.io/tx/${realHash}`, "_blank", "noopener,noreferrer")
+    expect(push).toHaveBeenCalledWith(`/transactions/${realHash}`)
+    expect(openSpy).not.toHaveBeenCalled()
     openSpy.mockRestore()
   })
 
@@ -76,10 +76,21 @@ describe("RecentActivity whole-row navigation", () => {
     expect(push).toHaveBeenCalledWith("/transactions/sim_lend_abc123")
   })
 
-  it("keeps a row without a receipt non-clickable (Anvil has no explorer)", () => {
+  it("opens a mined row's receipt on Anvil too, where there is no explorer", () => {
+    const realHash = `0x${"c".repeat(64)}`
     const { container } = render(
       <DisplayPreferencesProvider>
-        <RecentActivity rows={[makeRow({ id: "real-2", txHash: `0x${"c".repeat(64)}` })]} />
+        <RecentActivity rows={[makeRow({ id: "real-2", txHash: realHash })]} />
+      </DisplayPreferencesProvider>,
+    )
+    fireEvent.click(container.querySelector('[role="link"]') as HTMLElement)
+    expect(push).toHaveBeenCalledWith(`/transactions/${realHash}`)
+  })
+
+  it("keeps a row without a receipt non-clickable (a simulated hash outside Sandbox)", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[makeRow({ id: "sim-2", txHash: "sim-outside" })]} />
       </DisplayPreferencesProvider>,
     )
     expect(container.querySelector('[role="link"]')).toBeNull()
@@ -135,15 +146,18 @@ describe("RecentActivity whole-row navigation", () => {
     expect(panel?.className).toMatch(/border/)
   })
 
-  it("pages the feed with the detail tables' pager when given a page size", () => {
+  it("pages the feed in the detail tables' transaction table when given a page size (P21)", () => {
+    // One kind per row, so each row reads by its type.
+    const kinds = ["supply", "withdraw", "borrow", "repay", "stake", "unstake", "swap", "loop", "deleverage", "close", "open", "reduce", "interest", "rebalance"] as const
     const { container } = render(
       <DisplayPreferencesProvider>
         <RecentActivity
           pageSize={6}
-          rows={Array.from({ length: 14 }, (_, index) =>
+          rows={kinds.map((kind, index) =>
             makeRow({
               id: `sim-${index}`,
               txHash: `sim-${index}`,
+              kind,
               primaryLabel: `Row ${index}`,
               at: new Date(Date.UTC(2026, 5, 19, 12, 0, 59 - index)).toISOString(),
             }),
@@ -155,12 +169,14 @@ describe("RecentActivity whole-row navigation", () => {
     const panel = container.querySelector('[role="region"]')
     expect(panel?.className).not.toMatch(/max-h-80/)
     expect(view.queryByText("Show more")).toBeNull()
-    expect(view.getByText("Row 0")).toBeInTheDocument()
-    expect(view.getByText("Row 5")).toBeInTheDocument()
-    expect(view.queryByText("Row 6")).toBeNull()
+    expect(view.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Time", "Type", "For", "USD"])
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(6)
+    expect(view.getByText("Supply")).toBeInTheDocument()
+    expect(view.getByText("Unstake")).toBeInTheDocument()
+    expect(view.queryByText("Swap")).toBeNull()
     fireEvent.click(view.getByRole("button", { name: "Next page" }))
-    expect(view.getByText("Row 6")).toBeInTheDocument()
-    expect(view.queryByText("Row 0")).toBeNull()
+    expect(view.getByText("Swap")).toBeInTheDocument()
+    expect(view.queryByText("Supply")).toBeNull()
   })
 
   it("infers both constituent icons for pool collateral activity", () => {

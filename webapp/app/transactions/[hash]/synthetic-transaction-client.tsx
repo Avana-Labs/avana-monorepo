@@ -1,12 +1,11 @@
 "use client"
 
-import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import { Skeleton } from "@/components/ui/skeleton"
-import { primaryCtaClass } from "@/app/components/action-page/action-cta"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
+import { ReceiptPageLayout } from "./receipt-page-layout"
 import { syntheticBlockFromTime, syntheticNetworkFeeUsdFromHash } from "@/app/lib/action-system/synthetic-receipt"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -191,8 +190,8 @@ export function swapTransactionToReceiptData(transaction: SwapTransactionRecord)
 
 /**
  * The receipt of a simulated Sandbox transaction: read from the Sandbox engine running in this tab (or the swap
- * session's own record). Outside Sandbox there is no simulated transaction to show; mined transactions open the
- * network's explorer instead.
+ * session's own record). Outside Sandbox there is no simulated transaction to show; the page renders the chain
+ * receipt there instead (`ChainTransactionClient`).
  */
 export function SyntheticTransactionClient({ hash }: { hash: string }) {
   const { t } = useTranslation()
@@ -217,13 +216,7 @@ export function SyntheticTransactionClient({ hash }: { hash: string }) {
   }, [receipt, sandbox])
 
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col px-5 py-12 md:py-16">
-      <header className="mb-6">
-        <h1 className="text-[22px] font-medium leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
-          {t("Transaction receipt")}
-        </h1>
-      </header>
-
+    <ReceiptPageLayout>
       {swapTransaction ? (
         <TransactionReceipt data={swapTransactionToReceiptData(swapTransaction)} />
       ) : !sandbox || receipt === null ? (
@@ -239,12 +232,6 @@ export function SyntheticTransactionClient({ hash }: { hash: string }) {
       ) : (
         <TransactionReceipt data={toReceiptData(receipt)} />
       )}
-
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Link href="/dashboard" className={primaryCtaClass({ size: "compact", className: "w-full sm:flex-1" })}>
-          {t("Back to dashboard")}
-        </Link>
-      </div>
-    </main>
+    </ReceiptPageLayout>
   )
 }

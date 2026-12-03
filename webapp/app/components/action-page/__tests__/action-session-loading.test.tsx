@@ -28,7 +28,7 @@ describe("ActionSessionLoading", () => {
   // State 5: a failed read is the card's own state, with one status line and Try again.
   it("shows a read that failed inside the card, with Try again", () => {
     render(<ActionSessionUnavailable />)
-    expect(screen.getByTestId("action-status-line")).toHaveTextContent("Can't load market data right now.")
+    expect(screen.getByTestId("action-status-line")).toHaveTextContent(/^Can't load$/)
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled()
     expect(screen.queryByText("$0.00")).not.toBeInTheDocument()
   })

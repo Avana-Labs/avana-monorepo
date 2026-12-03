@@ -42,6 +42,8 @@ describe("network mode bootstrap", () => {
   })
 
   it("starts a new tab on the chain mode an onboarded wallet last used in this browser", () => {
+    // A build deployed on Ethereum Sepolia.
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "11155111")
     rememberChainMode("ethereum-sepolia")
     // The server rendered the default for a request without this tab's cookie: one reload into the chain mode.
     run("sandbox")
@@ -56,6 +58,15 @@ describe("network mode bootstrap", () => {
 
     vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "1")
     localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, "anvil")
+    run("sandbox")
+    expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  // R7: a mode remembered from a build that had it (or chosen by mistake) must not open where it has no deployment.
+  it("opens Sandbox, not a remembered chain mode this build lists but does not deploy", () => {
+    vi.stubEnv("NEXT_PUBLIC_AVANA_ETHEREUM_CHAIN_ID", "31337")
+    localStorage.setItem(LAST_CHAIN_MODE_STORAGE_KEY, "ethereum-sepolia")
     run("sandbox")
     expect(sessionStorage.getItem(NETWORK_MODE_STORAGE_KEY)).toBe("sandbox")
     expect(replace).not.toHaveBeenCalled()

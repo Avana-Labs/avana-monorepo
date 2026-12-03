@@ -87,9 +87,54 @@ export const LOOP_KIND_CONFIG: TransactionKindConfig = {
   },
 }
 
+/**
+ * The wallet's own activity across products (Portfolio's Activity rail): every kind the feed records, in the detail
+ * tables' tones (into a market or a debt paid down reads as the inflow, out of it or a new debt as the outflow).
+ */
+export const PORTFOLIO_ACTIVITY_KIND_CONFIG: TransactionKindConfig = {
+  labels: {
+    swap: "Swap",
+    supply: "Supply",
+    withdraw: "Withdraw",
+    borrow: "Borrow",
+    repay: "Repay",
+    pledge: "Pledge",
+    claim: "Claim",
+    stake: "Stake",
+    startCooldown: "Cooldown",
+    unstake: "Unstake",
+    open: "Open",
+    addCollateral: "Add collateral",
+    reduce: "Reduce",
+    close: "Close",
+    rebalance: "Rebalance",
+    interest: "Interest",
+    liquidation: "Liquidation",
+    loop: "Loop",
+    deleverage: "Deleverage",
+  },
+  tones: {
+    supply: INFLOW_TONE,
+    pledge: INFLOW_TONE,
+    repay: INFLOW_TONE,
+    stake: INFLOW_TONE,
+    addCollateral: INFLOW_TONE,
+    claim: INFLOW_TONE,
+    deleverage: INFLOW_TONE,
+    reduce: INFLOW_TONE,
+    close: INFLOW_TONE,
+    withdraw: OUTFLOW_TONE,
+    borrow: OUTFLOW_TONE,
+    unstake: OUTFLOW_TONE,
+    open: OUTFLOW_TONE,
+    loop: OUTFLOW_TONE,
+    liquidation: WARNING_TONE,
+  },
+}
+
 export type DetailTransactionPreset = "standard" | "pool"
 
-type DetailTransactionColumnId = "time" | "type" | "for" | "usd" | "token0" | "token1" | "wallet"
+export type DetailTransactionColumnId = "time" | "type" | "for" | "usd" | "token0" | "token1" | "wallet"
 
 type DetailTransactionColumn = {
   id: DetailTransactionColumnId

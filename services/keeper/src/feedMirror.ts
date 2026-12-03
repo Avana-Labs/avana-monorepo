@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2026 Avana Labs
+// The feed mirror (test networks only): keeps our OCR2 test feeds (script/deploy/lib/WorldFeeds.sol, deployed by
+// 02-sepolia-world) at a real price. Each mirrored feed names its source: mainnet Aave V3's AaveOracle price of a mainnet
+// asset (the assets Sepolia has no Chainlink feed for), or a real feed on this chain (the alternate, standby and second
+// feeds of an asset whose primary is Sepolia's own Chainlink feed). A feed gets a new report when its answer is
+// `deviationBps` or more away from the source, or older than `heartbeatSeconds`, as a Chainlink feed updates.
+// Reports are built the way Chainlink's OCR2 aggregator decodes them (libocr contract2/OCR2Aggregator.sol, as
+// contracts/script/e2e/scenarios/ocr2.ts builds them): f + 1 of the four oracles sign, oracle 0 sends `transmit`.
+// The oracles are encrypted keystores with a password file (KEEPER_OCR_KEYSTORES, KEEPER_OCR_PASSWORD_FILE).
+
+import { readFileSync } from "node:fs";
+import { type Address, type Hex, type PublicClient, encodeAbiParameters, keccak256, parseAbi, parseSignature } from "viem";
+
+/** Where a mirrored feed's price comes from. */
+export type MirrorSource =
+  | { readonly kind: "aaveOracle"; readonly oracle: Address; readonly asset: Address }
+  | { readonly kind: "feed"; readonly address: Address };
+
+export interface MirroredFeed {
+  /** For logs: the token symbol and the feed's role (`USDT primary`). */
+  readonly name: string;
+  /** Our OCR2 aggregator (the feed's `<role>Aggregator` in world.json). */
+  readonly aggregator: Address;
+  readonly source: MirrorSource;
+}
+
+export interface MirrorConfig {
+  readonly feeds: readonly MirroredFeed[];
+  /** The chain the `aaveOracle` sources are read on (mainnet). */
+  readonly sourceRpcUrl: string;
+  readonly ocrKeystores: readonly string[];
+  readonly ocrPasswordFile: string;
+  readonly deviationBps: number;
+  readonly heartbeatSeconds: number;
+  /** The least time between two mirror passes. */
+  readonly intervalMs: number;
+}
+
+/** The deviation and heartbeat of Chainlink's Sepolia ETH / USD feed (0.5 % is GHO / USD's), and one pass a minute. */
+export const MIRROR_DEFAULTS = { deviationBps: 50, heartbeatSeconds: 3_600, intervalMs: 60_000 } as const;
+
+const F = 1;
+export const ORACLES = 4;
+
+export const OCR2_ABI = parseAbi([
+  "function latestConfigDigestAndEpoch() view returns (bool scanLogs, bytes32 configDigest, uint32 epoch)",
+  "function transmit(bytes32[3] reportContext, bytes report, bytes32[] rs, bytes32[] ss, bytes32 rawVs)",
+  "function latestRoundData() view returns (uint80 roundId, int256 answer, uint256 startedAt, uint256 updatedAt, uint80 answeredInRound)",
+]);
+const AAVE_ORACLE_ABI = parseAbi(["function getAssetPrice(address asset) view returns (uint256)"]);
+
+/** Why a feed gets a report now, or null when it is current. */
+export function updateReason(
+  current: { readonly answer: bigint; readonly updatedAt: bigint },
+  source: bigint,
+  nowSeconds: bigint,
+  c: { readonly deviationBps: number; readonly heartbeatSeconds: number },
+): string | null {
+  if (source <= 0n) return null;
+  if (current.answer <= 0n) return "no answer yet";
+  // Measured against the feed's last answer, as Chainlink's deviation threshold is.
+  const diff = current.answer > source ? current.answer - source : source - current.answer;
+  if (diff * 10_000n >= BigInt(c.deviationBps) * current.answer) return `deviation ${(Number((diff * 1_000_000n) / current.answer) / 100).toFixed(2)} bps`;
+  if (nowSeconds - current.updatedAt >= BigInt(c.heartbeatSeconds)) return `heartbeat (${nowSeconds - current.updatedAt} s old)`;
+  return null;
+}
+
+/** One `transmit` call's arguments. */
+export type TransmitArgs = readonly [readonly [Hex, Hex, Hex], Hex, Hex[], Hex[], Hex];
+
+/** Signs a 32-byte hash; an oracle's key. */
+export type HashSigner = (hash: Hex) => Promise<Hex>;
+
+/**
+ * The signed `transmit` arguments of one report whose three observations are `answer`, at `timestamp`, in the epoch
+ * after the aggregator's `epoch` (round 1), under config `digest`; signed by the first f + 1 of `signers`.
+ */
+export async function reportArgs(digest: Hex, epoch: number, timestamp: number, answer: bigint, signers: readonly HashSigner[]): Promise<TransmitArgs> {
+  if (signers.length < F + 1) throw new Error(`a report needs ${F + 1} signatures`);
+  const report = encodeAbiParameters(
+    [{ type: "uint32" }, { type: "bytes32" }, { type: "int192[]" }, { type: "int192" }],
+    [timestamp, `0x000102${"00".repeat(29)}`, [answer, answer, answer], 0n],
+  );
+  const epochAndRound = (BigInt(epoch) + 1n) * 256n + 1n;
+  const ctx = [digest, `0x${epochAndRound.toString(16).padStart(64, "0")}` as Hex, `0x${"00".repeat(32)}` as Hex] as const;
+  const h = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32[3]" }], [keccak256(report), ctx]));
+  const rs: Hex[] = [];
+  const ss: Hex[] = [];
+  let rawVs = 0n;
+  for (let i = 0; i <= F; i++) {
+    const sig = parseSignature(await signers[i]!(h));
+    rs.push(sig.r);
+    ss.push(sig.s);
+    rawVs |= BigInt(sig.yParity ?? Number(sig.v! - 27n)) << BigInt(248 - 8 * i);
+  }
+  return [ctx, report, rs, ss, `0x${rawVs.toString(16).padStart(64, "0")}`];
+}
+
+/** Reads the mirror file (ops writes it from world.json: sepolia-real.ts mirrorFeeds). */
+export function loadMirrorFeeds(path: string, readText: (p: string) => string = (p) => readFileSync(p, "utf8")): MirroredFeed[] {
+  const feeds = JSON.parse(readText(path)) as MirroredFeed[];
+  if (!Array.isArray(feeds) || feeds.length === 0) throw new Error(`${path} lists no feeds`);
+  for (const f of feeds) {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(f.aggregator)) throw new Error(`${path}: ${f.name}: bad aggregator`);
+    if (f.source?.kind !== "aaveOracle" && f.source?.kind !== "feed") throw new Error(`${path}: ${f.name}: unknown source`);
+  }
+  return feeds;
+}
+
+export interface MirrorDeps {
+  /** This chain (our aggregators, and the `feed` sources). */
+  readonly chain: PublicClient;
+  /** The `aaveOracle` sources' chain. */
+  readonly source: PublicClient;
+  readonly signers: readonly HashSigner[];
+  /** Sends `transmit` from oracle 0; returns the transaction hash once mined successfully. */
+  readonly send: (aggregator: Address, args: TransmitArgs) => Promise<Hex>;
+  readonly log: (message: string, fields?: Record<string, unknown>) => void;
+  /** Removes secrets (the source RPC URL) from an error message before it is logged or returned. */
+  readonly redact?: (message: string) => string;
+}
+
+export interface MirrorOutcome {
+  readonly name: string;
+  readonly kind: "current" | "updated" | "failed";
+  readonly detail: string;
+}
+
+/** The mirror: `step` runs a pass when `intervalMs` has passed since the last one, else does nothing. */
+export class FeedMirror {
+  #last = 0;
+  #running = false;
+
+  constructor(
+    private readonly config: Pick<MirrorConfig, "feeds" | "deviationBps" | "heartbeatSeconds" | "intervalMs">,
+    private readonly deps: MirrorDeps,
+  ) {}
+
+  async step(nowMs = Date.now()): Promise<MirrorOutcome[]> {
+    if (this.#running || nowMs - this.#last < this.config.intervalMs) return [];
+    this.#running = true;
+    this.#last = nowMs;
+    try {
+      const block = await this.deps.chain.getBlock();
+      const out: MirrorOutcome[] = [];
+      for (const f of this.config.feeds) out.push(await this.#one(f, block.timestamp));
+      return out;
+    } finally {
+      this.#running = false;
+    }
+  }
+
+  async #price(s: MirrorSource): Promise<bigint> {
+    if (s.kind === "aaveOracle") return this.deps.source.readContract({ address: s.oracle, abi: AAVE_ORACLE_ABI, functionName: "getAssetPrice", args: [s.asset] });
+    const [, answer] = await this.deps.chain.readContract({ address: s.address, abi: OCR2_ABI, functionName: "latestRoundData" });
+    return answer;
+  }
+
+  async #one(f: MirroredFeed, now: bigint): Promise<MirrorOutcome> {
+    try {
+      const source = await this.#price(f.source);
+      const [, answer, , updatedAt] = await this.deps.chain.readContract({ address: f.aggregator, abi: OCR2_ABI, functionName: "latestRoundData" });
+      const why = updateReason({ answer, updatedAt }, source, now, this.config);
+      if (!why) return { name: f.name, kind: "current", detail: `${answer}` };
+      const [, digest, epoch] = await this.deps.chain.readContract({ address: f.aggregator, abi: OCR2_ABI, functionName: "latestConfigDigestAndEpoch" });
+      const args = await reportArgs(digest, epoch, Number(now), source, this.deps.signers);
+      const hash = await this.deps.send(f.aggregator, args);
+      this.deps.log("feed mirrored", { feed: f.name, from: answer.toString(), to: source.toString(), why, hash });
+      return { name: f.name, kind: "updated", detail: `${answer} -> ${source} (${why})` };
+    } catch (e) {
+      const raw = e instanceof Error ? e.message : String(e);
+      const message = this.deps.redact ? this.deps.redact(raw) : raw;
+      this.deps.log("feed mirror failed", { feed: f.name, message });
+      return { name: f.name, kind: "failed", detail: message };
+    }
+  }
+}

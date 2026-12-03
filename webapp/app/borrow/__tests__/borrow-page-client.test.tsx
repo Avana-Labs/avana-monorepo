@@ -1,5 +1,5 @@
 import type { ReactElement } from "react"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { BorrowPageHero } from "@/app/borrow/borrow-page-hero"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
@@ -78,9 +78,13 @@ describe("BorrowPageHero", () => {
     // Available Credit / Outstanding Loans render twice (desktop inline + mobile condensed row).
     expect(screen.getAllByText("$92.7M").length).toBeGreaterThan(0)
     expect(screen.getAllByText("$159.8M").length).toBeGreaterThan(0)
-    expect(screen.getByText("WETH / USDC")).toBeInTheDocument()
-    expect(screen.getByText("5.30% Fee APR (24h)")).toBeInTheDocument()
-    expect(screen.getByText("78% LTV")).toBeInTheDocument()
+    // Each Trending pool reads on two lines (C9): the pair, then "<LTV> · <APR> APR", the fee APR's full name being the
+    // APR's tooltip.
+    const pair = screen.getByText("WETH / USDC")
+    const secondLine = pair.nextElementSibling as HTMLElement
+    expect(Array.from(secondLine.children).map((part) => part.textContent)).toEqual(["78% LTV", "·", "5.30% APR"])
+    expect(within(secondLine).getByText("5.30% APR")).toHaveAttribute("title", "Fee APR (24h)")
+    expect(screen.queryByText("5.30% Fee APR (24h)")).not.toBeInTheDocument()
   })
 
   it("formats billion-scale hero metrics with compact suffix", () => {

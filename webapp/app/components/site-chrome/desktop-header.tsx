@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { MoonStar, SunMedium } from "@/app/components/icons"
+import { Moon, SunMedium } from "@/app/components/icons"
 import { BrandIcon, BrandLogo } from "@/app/components/brand-logo"
 import { LazySearchCommand } from "@/app/components/lazy-search-command"
 import { useTheme } from "@/app/components/theme-provider"
@@ -12,19 +12,18 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
 import { HEADER_DIVIDER_CLASS, HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
-import {
-  DeferredLanguageMenu,
-  DeferredMoreMenu,
-  DeferredNetworkPicker,
-  DeferredSettingsMenu,
-  NotificationsButton,
-} from "./deferred-panels"
+import { DeferredActionsMenu, DeferredLanguageMenu, DeferredSettingsMenu, NotificationsButton } from "./deferred-panels"
+import { NetworkModeSwitch } from "./network-switch"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
+/**
+ * A menu link. Its side padding (4px, 9px from xl) is the most the header can give: with the network switch, the "+"
+ * and every icon, the longest menus (Portuguese, Hindi) fill it to within ~10px at 1024 and 1280px.
+ */
 const NAV_LINK_CLASS =
-  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1.5 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-2.5 xl:text-[14px]"
+  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-[9px] xl:text-[14px]"
 
-function ThemeToggleButton() {
+export function ThemeToggleButton() {
   const { t } = useTranslation()
   const { resolvedTheme, setTheme } = useTheme()
   const hydrated = useHydrated()
@@ -35,17 +34,29 @@ function ThemeToggleButton() {
       type="button"
       aria-label={label}
       title={label}
-      className={HEADER_ICON_BUTTON_CLASS}
+      className={cn(HEADER_ICON_BUTTON_CLASS, "group/theme")}
       onClick={() => setTheme(dark ? "light" : "dark")}
     >
-      {dark ? <SunMedium className="size-[18px]" /> : <MoonStar className="size-[18px]" />}
+      {/* The icon shows the current theme: a sun in light mode, a moon in dark mode. CSS picks it from the class
+          the theme script sets on <html> before paint, so the right one shows on the first frame. On hover the sun
+          turns and the moon tilts (motion-safe only). */}
+      <SunMedium
+        aria-hidden
+        data-theme-icon="light"
+        className="size-[18px] motion-safe:group-hover/theme:rotate-45 dark:hidden"
+      />
+      <Moon
+        aria-hidden
+        data-theme-icon="dark"
+        className="hidden size-[18px] motion-safe:group-hover/theme:-rotate-12 dark:block"
+      />
     </button>
   )
 }
 
 /**
- * The desktop header (lg and up): 48px, a solid full-width bottom line. Wordmark, the network picker between two
- * full-height dividers, the product menu with a 2px brand underline on the current page, then the icon buttons and
+ * The desktop header (lg and up): 48px, a solid full-width bottom line. Wordmark, the Sandbox | chain network switch
+ * and a full-height divider, the product menu with a 2px brand underline on the current page, then the icon buttons and
  * the wallet control.
  */
 export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
@@ -66,8 +77,10 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
         <BrandIcon className="xl:hidden" />
       </Link>
 
-      <span aria-hidden className={HEADER_DIVIDER_CLASS} />
-      <DeferredNetworkPicker />
+      {/* Sandbox | chain mode. Its size is fixed (see NetworkModeSwitch), so a switch never moves what follows. */}
+      <div className="flex shrink-0 items-center pe-3" data-header-network>
+        <NetworkModeSwitch />
+      </div>
       <span aria-hidden className={HEADER_DIVIDER_CLASS} />
 
       <nav aria-label={t("Primary")} className="flex min-w-0 items-stretch ps-1 xl:ps-3">
@@ -81,38 +94,23 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               prefetch={prefetchNavigation(link.href)}
               aria-current={active ? "page" : undefined}
               title={CompactIcon ? t(link.label) : undefined}
-              className={cn(
-                NAV_LINK_CLASS,
-                link.tone === "brand"
-                  ? "gap-1 text-brand hover:text-brand/80"
-                  : active
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-              )}
+              className={cn(NAV_LINK_CLASS, active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
-              {CompactIcon ? (
-                <CompactIcon
-                  className={cn("size-[18px] xl:size-4", link.tone === "brand" ? "" : "xl:hidden")}
-                  aria-hidden
-                />
-              ) : null}
+              {CompactIcon ? <CompactIcon className="size-[18px] xl:hidden" aria-hidden /> : null}
               {/* Below xl a link with a compact icon shows the icon alone; the label stays for screen readers. */}
               <span className={CompactIcon ? "sr-only xl:not-sr-only" : undefined}>{t(link.label)}</span>
               {active ? (
-                <span aria-hidden className="absolute inset-x-1.5 -bottom-px h-0.5 bg-brand xl:inset-x-2.5" />
+                <span aria-hidden className="absolute inset-x-1 -bottom-px h-0.5 bg-brand xl:inset-x-[9px]" />
               ) : null}
             </Link>
           )
         })}
-        {/* More leaves the menu below xl: it lists reference pages; the footer keeps Docs and contract addresses. */}
-        <div className="hidden xl:flex">
-          <DeferredMoreMenu linkClassName={cn(NAV_LINK_CLASS, "text-muted-foreground hover:text-foreground")} />
-        </div>
       </nav>
 
       <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1" data-header-end>
-        {/* A search field from 2xl, the icon below it: see SearchTrigger for the width it needs. */}
+        {/* A search field from 1600px, the icon below it: see SearchTrigger for the width it needs. */}
         <LazySearchCommand tone="header" />
+        <DeferredActionsMenu />
         <NotificationsButton />
         <ThemeToggleButton />
         <DeferredLanguageMenu />

@@ -9,6 +9,7 @@ import {
   poolBandSlugs,
   poolNftOptions,
 } from "@/app/lib/borrow-system/pool-groups"
+import { CHAIN_MARKETS, WALLET, chainBorrowState } from "./borrow-account-fixtures"
 
 const POOL = `0x${"ab".repeat(32)}`
 const docs = [
@@ -72,15 +73,30 @@ describe("Borrow pool groups", () => {
       collateralPositions: [{ id: "p", positionKey: `0x${"0".repeat(63)}a`, marketId: "custom" }],
     } as unknown as BorrowAccountState
     const options = poolNftOptions(account, ["full", "custom"])
+    // C15: the unpledged LP largest first.
     expect(options.map((option) => [option.source, option.marketId])).toEqual([
       ["pledged", "custom"],
-      ["wallet", "full"],
       ["wallet", "custom"],
+      ["wallet", "full"],
     ])
     // Pledge: the largest unpledged LP; remove: the pledged NFT's recorded market; a picked NFT wins.
     expect(bandForAction("supply", options, ["full", "custom"])).toBe("custom")
     expect(bandForAction("remove", options, ["full", "custom"])).toBe("custom")
     expect(bandForAction("supply", options, ["full", "custom"], "wallet:full")).toBe("full")
     expect(bandForAction("claim", [], ["full", "custom"])).toBe("full")
+  })
+
+  it("C15 lists the pledged NFTs largest first with their value, so Remove, Collect fees and Increase open on it", () => {
+    const state = chainBorrowState()
+    const bands = [CHAIN_MARKETS.small.slug, CHAIN_MARKETS.large.slug]
+    const options = poolNftOptions(state.accounts[WALLET], bands, state.markets)
+    const pledged = options.filter((option) => option.source === "pledged")
+    expect(pledged.map((option) => option.marketId)).toEqual([CHAIN_MARKETS.large.slug, CHAIN_MARKETS.small.slug])
+    expect(pledged.map((option) => Number(option.valueUsd6) / 1e6)).toEqual([20_000, 5_000])
+    for (const kind of ["remove", "claim", "increase"] as const) {
+      expect(bandForAction(kind, options, bands)).toBe(CHAIN_MARKETS.large.slug)
+    }
+    // A band the wallet holds nothing in is never listed.
+    expect(poolNftOptions(state.accounts[WALLET], [CHAIN_MARKETS.empty.slug], state.markets)).toEqual([])
   })
 })

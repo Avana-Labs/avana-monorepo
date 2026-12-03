@@ -16,8 +16,8 @@ export function isSimulatedTxHash(txHash: string) {
 }
 
 /**
- * The in-app receipt page of a transaction. One route serves every mode: Sandbox reads the tab's Sandbox engine, so
- * a simulated hash is encoded to stay one path segment.
+ * The in-app receipt page of a transaction. One route serves every mode: Sandbox reads the tab's Sandbox engine, a
+ * chain mode reads the network's RPC. A simulated hash is encoded so it stays one path segment.
  */
 export function transactionReceiptPath(txHash: string) {
   return `/transactions/${encodeURIComponent(txHash)}`
@@ -26,18 +26,40 @@ export function transactionReceiptPath(txHash: string) {
 export type ReceiptLink = { href: string; external: boolean }
 
 /**
- * Where an activity row opens its receipt: in Sandbox, the in-app receipt page (every Sandbox hash is simulated); in a
- * chain mode, the active network's block explorer for a mined hash. Null when there is nowhere to go: an empty hash,
- * a hash no chain mined, or a network without a public explorer (Anvil).
+ * Where an activity row, toast or notification opens its receipt: the in-app receipt page, in every mode. The
+ * network's block explorer is one click further, from that page. Null when there is nothing to show: an empty hash,
+ * or a hash no chain mined outside Sandbox. `explorerBase` is no longer read; callers may still pass it.
  */
 export function activityReceiptLink(
   txHash: string,
-  { sandbox, explorerBase }: { sandbox: boolean; explorerBase: string | null },
+  { sandbox }: { sandbox: boolean; explorerBase?: string | null },
 ): ReceiptLink | null {
   if (!txHash) return null
-  if (sandbox) return { href: transactionReceiptPath(txHash), external: false }
-  if (isSimulatedTxHash(txHash) || !explorerBase) return null
-  return { href: `${explorerBase.replace(/\/+$/, "")}/tx/${txHash.toLowerCase()}`, external: true }
+  if (!sandbox && isSimulatedTxHash(txHash)) return null
+  return { href: transactionReceiptPath(sandbox ? txHash : txHash.toLowerCase()), external: false }
+}
+
+/** A transaction's page on a block explorer. */
+export function explorerTxUrl(explorerBase: string, txHash: string) {
+  return `${explorerBase.replace(/\/+$/, "")}/tx/${txHash.toLowerCase()}`
+}
+
+/** The explorer's own name for its button: Etherscan on its hosts, else the generic "explorer". */
+export function explorerButtonLabel(explorerBase: string) {
+  try {
+    if (/(^|\.)etherscan\.io$/.test(new URL(explorerBase).hostname)) return "View on Etherscan"
+  } catch {
+    // Not a URL: the generic label.
+  }
+  return "View on explorer"
+}
+
+/** The EVM chain id of the tab's network: the chain mode's, or the build's active chain with network modes off. */
+export function useActiveChainId(): number | null {
+  const mode = useNetworkMode()
+  const activeChainKey = useActiveChainKey()
+  if (mode === "sandbox") return null
+  return (mode ? networkModeFor(mode).chainId : chainIds()[activeChainKey]) ?? null
 }
 
 /**
@@ -46,11 +68,8 @@ export function activityReceiptLink(
  * provider.
  */
 export function useActiveChainExplorerBase(): string | null {
-  const mode = useNetworkMode()
-  const activeChainKey = useActiveChainKey()
-  const sandbox = mode === "sandbox"
-  const chainId = mode ? networkModeFor(mode).chainId : chainIds()[activeChainKey]
-  const explorers = useQuery(api.deployments.explorers, sandbox || chainId === undefined ? "skip" : {})
+  const chainId = useActiveChainId()
+  const explorers = useQuery(api.deployments.explorers, chainId === null ? "skip" : {})
   const base = explorers?.find((entry) => entry.chainId === chainId)?.explorerUrl ?? null
   return base && /^https:\/\//.test(base) ? base : null
 }

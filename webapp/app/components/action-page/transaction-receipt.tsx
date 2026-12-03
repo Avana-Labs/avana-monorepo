@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { CheckCircle2, ExternalLink } from "@/app/components/icons"
+import { AlertCircle, CheckCircle2, ExternalLink, LoaderCircle } from "@/app/components/icons"
 import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
 import { ActionCard, ActionInfoRow, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
@@ -20,6 +20,11 @@ import { cn } from "@/lib/utils"
 export type TransactionReceiptData = {
   /** Status pill text; defaults to "Confirmed". */
   statusLabel?: string
+  /**
+   * The status pill's color and icon, and the card's accent: a chain receipt can be pending or reverted, which a
+   * green check would misstate. Defaults to confirmed.
+   */
+  tone?: "confirmed" | "pending" | "failed"
   /** Headline, e.g. "Borrow successful" (composed English keys translate automatically). */
   title: string
   /** Optional subheadline, e.g. "$1,000 processed." */
@@ -86,10 +91,34 @@ function formatReceiptDate(ms: number) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 }
 
+const TONES = {
+  confirmed: {
+    icon: CheckCircle2,
+    accent: "border-t-emerald-500/70",
+    pill: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+    glyph: "bg-emerald-500/10 text-emerald-500",
+  },
+  pending: {
+    icon: LoaderCircle,
+    accent: "border-t-amber-500/70",
+    pill: "border-amber-500/30 bg-amber-500/10 text-amber-500",
+    glyph: "bg-amber-500/10 text-amber-500",
+  },
+  failed: {
+    icon: AlertCircle,
+    accent: "border-t-rose-500/70",
+    pill: "border-rose-500/30 bg-rose-500/10 text-rose-500",
+    glyph: "bg-rose-500/10 text-rose-500",
+  },
+} as const
+
 export function TransactionReceipt({ data, className }: { data: TransactionReceiptData; className?: string }) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
   const animate = data.animate ?? true
+  const tone = TONES[data.tone ?? "confirmed"]
+  const StatusIcon = tone.icon
+  const spin = data.tone === "pending" && "animate-spin motion-reduce:animate-none"
 
   const hashLink = data.hash && data.hashHref
   const linkClass =
@@ -122,17 +151,23 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   ) : null
 
   return (
-    <div data-testid="transaction-receipt" className={cn("space-y-4", className)}>
+    <div data-testid="transaction-receipt" data-status={data.tone ?? "confirmed"} className={cn("space-y-4", className)}>
       <ActionCard
         className={cn(
-          "overflow-hidden border-t-2 border-t-emerald-500/70",
+          "overflow-hidden border-t-2",
+          tone.accent,
           animate && "animate-in fade-in slide-in-from-top-2 duration-500 motion-reduce:animate-none",
         )}
       >
         <div className="relative px-4 pb-2 pt-4">
           <div className="flex items-center justify-between">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
-              <CheckCircle2 className="size-3.5" />
+            <div
+              className={cn(
+                "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium",
+                tone.pill,
+              )}
+            >
+              <StatusIcon className={cn("size-3.5", spin)} />
               {t(data.statusLabel ?? "Confirmed")}
             </div>
             {hashLink && data.hashExternal ? (
@@ -154,8 +189,8 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             ) : data.symbol ? (
               <ActionTokenIcon symbol={data.symbol} className="size-14" />
             ) : (
-              <span className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
-                <CheckCircle2 className="size-7" aria-hidden="true" />
+              <span className={cn("flex size-14 items-center justify-center rounded-full", tone.glyph)}>
+                <StatusIcon className={cn("size-7", spin)} aria-hidden="true" />
               </span>
             )}
             <h2 className="mt-4 text-[1.25rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>

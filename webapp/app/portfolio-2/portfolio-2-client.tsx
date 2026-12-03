@@ -25,7 +25,7 @@ import { weakestAccount } from "./borrow-groups"
 import { usePortfolioHistory } from "./chart/use-portfolio-history"
 import { ForYouSection } from "./for-you"
 import { LearnSection } from "./learn-section"
-import { loopEquityUsd, loopKindLabel, loopsNetApyPct } from "./loop-groups"
+import { loopEquityUsd, loopKindLabel, loopsNetApyPct, loopsOutsideBorrow } from "./loop-groups"
 import { PortfolioHero, type PortfolioFigures } from "./portfolio-hero"
 import { PortfolioSwitchLink } from "./portfolio-switch-link"
 import { BorrowTab } from "./tabs/borrow-tab"
@@ -95,11 +95,27 @@ export function Portfolio2Client() {
   const walletBalance = useWalletTabBalance(walletId)
   const rewards = useWalletRewards(walletId)
 
+  // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
+  // tab's Debt count every loan.
+  const loopsOutside = useMemo(() => {
+    const accountsWithDebt = new Set(
+      borrow.groups.flatMap((group) => group.accounts.filter((block) => block.borrowedUsd > 0).map((block) => block.accountId)),
+    )
+    return loopsOutsideBorrow(loops.rows, accountsWithDebt)
+  }, [borrow.groups, loops.rows])
+
   const figures = useMemo<PortfolioFigures>(() => {
-    const borrowedUsd = borrow.groups.reduce((sum, group) => sum + group.borrowedUsd, 0)
-    const debts = borrow.groups.flatMap((group) => group.accounts.flatMap((block) => block.debts))
-    const symbols = [...new Set(debts.map((debt) => debt.debtAssetSymbol))]
-    const weightedApr = borrowedUsd > 0 ? debts.reduce((sum, debt) => sum + debt.borrowApr * debt.borrowedUsd, 0) / borrowedUsd : 0
+    const debts = [
+      ...borrow.groups.flatMap((group) =>
+        group.accounts.flatMap((block) =>
+          block.debts.map((debt) => ({ symbol: debt.debtAssetSymbol, usd: debt.borrowedUsd, aprPct: debt.borrowApr })),
+        ),
+      ),
+      ...loopsOutside.debts,
+    ].filter((debt) => debt.usd > 0)
+    const borrowedUsd = debts.reduce((sum, debt) => sum + debt.usd, 0)
+    const symbols = [...new Set(debts.map((debt) => debt.symbol))]
+    const weightedApr = borrowedUsd > 0 ? debts.reduce((sum, debt) => sum + debt.aprPct * debt.usd, 0) / borrowedUsd : 0
     const weakest = weakestAccount(borrow.groups)
     const riskyLoop = [...loops.rows]
       .filter((row) => row.position.healthFactor != null && row.position.debtValueUsd > 0)
@@ -122,7 +138,7 @@ export function Portfolio2Client() {
       availableToBorrowUsd: borrow.groups.reduce((sum, group) => sum + group.availableUsd, 0),
       spokeCount: borrow.groups.length,
     }
-  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, summary])
+  }, [borrow.groups, lendMetrics.netApyPct, lendMetrics.totalSuppliedUsd, loops.rows, loopsOutside.debts, summary])
 
   // Every line's past: the wallet's daily snapshots on a chain (Borrowed from its accounts' daily debt), a seeded year
   // in Sandbox. The hero ends each line on today's figure.
@@ -140,7 +156,7 @@ export function Portfolio2Client() {
   const accountCount = borrow.groups.reduce((sum, group) => sum + group.accounts.length, 0)
   const depositCount = lend.data.investments.filter((inv) => inv.status !== "closed" && inv.suppliedUsd > 0).length
   const m = (value: string) => (showDollarAmounts ? value : MASK)
-  const collateralUsd = borrow.groups.reduce((sum, group) => sum + group.collateralUsd, 0)
+  const collateralUsd = borrow.groups.reduce((sum, group) => sum + group.collateralUsd, 0) + loopsOutside.collateralUsd
   const loopEquity = loops.rows.reduce((sum, row) => sum + loopEquityUsd(row), 0)
   const loopApy = loopsNetApyPct(loops.rows)
 

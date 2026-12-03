@@ -29,6 +29,7 @@ import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runti
 import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
+import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { parsePositiveActionAmount, maxFillAmount } from "@/app/lib/action-system/amount-input"
 import {
   LOOP_ACTION_MIN_LEVERAGE,
@@ -61,10 +62,10 @@ import {
   deleverageTargetForRepayUsd,
   deleverageRepayUsdForTarget,
 } from "@/app/lib/loop-system/deleverage-repay"
-import { useReportActionSwapSymbols } from "@/app/components/action-page/action-page-tabs"
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
+import type { NetworkCostAction } from "@/app/lib/action-system/network-cost"
 import { useAvanaIdentity, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 
 /** Deleverage's target-leverage ruler moves in this step, fine enough for a position just above 1x. */
@@ -78,6 +79,13 @@ function shortPositionLabel(position: LoopPosition) {
   const key = BigInt(position.positionKey)
   if (key === 0n) return ""
   return key < 1_000_000_000_000n ? `#${key.toString()}` : `${position.positionKey.slice(0, 8)}…`
+}
+
+/** The network cost each Loop action's call states in its summary. */
+const LOOP_NETWORK_COST: Readonly<Record<"loop" | "deleverage" | "close", NetworkCostAction>> = {
+  loop: "loop-open",
+  deleverage: "loop-deleverage",
+  close: "loop-close",
 }
 
 /** Reviewed rows the receipt's on-chain rows replace. */
@@ -161,14 +169,17 @@ export function LoopActionPageClient({
   const initialPool = validInitialMarketId ? marketsById.get(validInitialMarketId)?.poolSlug : undefined
   const poolsWithMarkets = useMemo(() => new Set(session.markets.map((entry) => entry.poolSlug)), [session.markets])
   // Every Loop action runs on a pledged NFT of the LP market. Exit kinds need debt on it; a loop does not.
+  // C15: the largest first, so a picker lists it first and an exit page opens on it.
   const walletPositions = useMemo(
     () =>
-      session.positions.filter(
-        (position) =>
-          poolsWithMarkets.has(position.marketSlug) &&
-          (!initialPool || !embedded || position.marketSlug === initialPool) &&
-          (!isExitKind || position.debtValueUsd > 0),
-      ),
+      session.positions
+        .filter(
+          (position) =>
+            poolsWithMarkets.has(position.marketSlug) &&
+            (!initialPool || !embedded || position.marketSlug === initialPool) &&
+            (!isExitKind || position.debtValueUsd > 0),
+        )
+        .sort((a, b) => b.collateralValueUsd - a.collateralValueUsd),
     [embedded, initialPool, isExitKind, poolsWithMarkets, session.positions],
   )
   const [selectedPositionId, setSelectedPositionId] = useState<string | undefined>(initialPositionId)
@@ -180,9 +191,12 @@ export function LoopActionPageClient({
   const realPosition = useMemo(() => {
     const selected = selectedPositionId ? walletPositions.find((entry) => entry.id === selectedPositionId) : undefined
     if (selected) return selected
-    if (pinnedPool) return walletPositions.find((entry) => entry.marketSlug === pinnedPool) ?? null
+    const inPinnedPool = pinnedPool ? walletPositions.find((entry) => entry.marketSlug === pinnedPool) : undefined
+    // A full Deleverage or Close page linked to a market where the wallet has no loop opens on its largest loop
+    // instead (C15); Loop keeps the market it opens on, and a market page's sidebar keeps its own.
+    if (pinnedPool && (inPinnedPool || !isExitKind || embedded)) return inPinnedPool ?? null
     return walletPositions[0] ?? null
-  }, [pinnedPool, selectedPositionId, walletPositions])
+  }, [embedded, isExitKind, pinnedPool, selectedPositionId, walletPositions])
   // The Loop market: the selected debt token of the position's LP market, else one it already owes.
   const market = useMemo(() => {
     const chosen = selectedMarketId ? marketsById.get(selectedMarketId) : undefined
@@ -228,13 +242,17 @@ export function LoopActionPageClient({
             : `${entryMarket.pairLabel} LP`,
           symbol: entryMarket.token0.symbol,
           borrowSymbol: entryMarket.token1.symbol,
-          sublabel: formatActionUsd(entry.collateralValueUsd),
+          // Its value and health factor, as every position picker shows them (C15).
+          sublabel:
+            entry.healthFactor != null
+              ? `${formatActionUsd(entry.collateralValueUsd)} · ${t("HF")} ${formatActionHealthFactor(entry.healthFactor)}`
+              : formatActionUsd(entry.collateralValueUsd),
         },
       ]
     })
     if (options.length === 0) return undefined
     return isExitKind || options.length > 1 ? options : undefined
-  }, [isExitKind, session.markets, walletPositions])
+  }, [isExitKind, session.markets, t, walletPositions])
 
   // The ruler spans 1x … the highest leverage the market allows (its public maximum, collateral factor and minimum
   // health factor): it never offers, and the quote never asks for, a leverage past it. Below the current leverage it
@@ -701,7 +719,9 @@ export function LoopActionPageClient({
           name: short ? `${entryMarket.pairLabel} · ${short}` : `${entryMarket.pairLabel} LP`,
           symbol: entryMarket.token0.symbol,
           pairSymbols: [entryMarket.token0.symbol, entryMarket.token1.symbol] as [string, string],
-          sublabel: `${entry.leverage.toFixed(2)}x · ${formatActionUsd(entry.collateralValueUsd)}`,
+          sublabel: `${entry.leverage.toFixed(2)}x · ${formatActionUsd(entry.collateralValueUsd)}${
+            entry.healthFactor != null ? ` · ${t("HF")} ${formatActionHealthFactor(entry.healthFactor)}` : ""
+          }`,
           trailingLabel: formatActionUsd(entry.debtValueUsd),
           trailingSublabel: t("Debt"),
         },
@@ -747,8 +767,6 @@ export function LoopActionPageClient({
           ? t("Configure and review your unwind.")
           : t("Review the full unwind and collateral withdrawal.")
 
-  // On /actions, the Swap tab opens on the loop's pair.
-  useReportActionSwapSymbols([market?.token0.symbol, market?.token1.symbol])
   const step = useActionStep()
   const { walletId } = useAvanaIdentity()
   // The wallet's unpledged LP, by Borrow market: a Loop acts on pledged LP only, so LP the wallet holds in one of this
@@ -867,7 +885,7 @@ export function LoopActionPageClient({
         : isExitKind
           ? t("No open position")
           : market
-            ? t("No {pair} LP in this wallet").replace("{pair}", market.pairLabel)
+            ? t(STATUS_LINES.noLp)
             : t("No position")
   // One status line and the button's next step when there is nothing to act on (empty-states spec, section 4).
   const nextStep: ActionNextStep | null =
@@ -875,7 +893,7 @@ export function LoopActionPageClient({
       ? null
       : isExitKind
         ? {
-            status: t("You have no loop here."),
+            status: t(STATUS_LINES.noLoop),
             action: {
               label: t("Open a loop"),
               ...step("loop", actionPagePath("loop", "loop", market ? { market: market.id } : undefined)),
@@ -883,7 +901,7 @@ export function LoopActionPageClient({
           }
         : market && unpledgedBand
           ? {
-              status: t("Your {pair} LP is not pledged yet.").replace("{pair}", market.pairLabel),
+              status: t(STATUS_LINES.lpNotPledged),
               action: {
                 label: t("Pledge LP"),
                 href: actionPagePath("borrow", "supply", { market: unpledgedBand.slug }),
@@ -891,7 +909,7 @@ export function LoopActionPageClient({
             }
           : market
             ? {
-                status: t("No {pair} LP in this wallet.").replace("{pair}", market.pairLabel),
+                status: t(STATUS_LINES.noLp),
                 action: testFundsStep(walletId, t("Get test funds")),
               }
             : null
@@ -911,13 +929,13 @@ export function LoopActionPageClient({
         <ActionSelectStage
           items={pickerItems}
           searchPlaceholder={t("Search markets")}
-          emptyTitle={kind === "loop" ? t("No results found") : t("No open position")}
+          emptyTitle={kind === "loop" ? STATUS_LINES.noResults : STATUS_LINES.noOpenPosition}
           emptyDescription={
             kind === "loop"
-              ? t("No markets match your filters.")
+              ? STATUS_LINES.noMatchingMarkets
               : !session.positionsLoaded
-                ? t("Loading wallet position")
-                : t("Open a loop first, then reduce or close it here.")
+                ? STATUS_LINES.loadingPosition
+                : STATUS_LINES.openOneFirst
           }
           emptyAction={
             kind !== "loop" && session.positionsLoaded
@@ -963,6 +981,7 @@ export function LoopActionPageClient({
                 }
               : undefined
           }
+          networkCost={LOOP_NETWORK_COST[kind]}
         />
       ) : null}
 
@@ -981,6 +1000,7 @@ export function LoopActionPageClient({
 
       {isConfigureVisibleStage(stage) ? (
         <ActionConfigureStage
+          networkCost={LOOP_NETWORK_COST[kind]}
           stage={stage === "error" ? "configure" : stage}
           verb={primaryVerb}
           inputLabel={t("Collateral")}

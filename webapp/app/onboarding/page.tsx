@@ -13,9 +13,10 @@ export const metadata: Metadata = buildSeoMetadata({
 })
 
 /**
- * Live onboarding entry: the testnet's one page (`TestnetWelcome`, app/components/onboarding/). Before sign-in its
- * button opens the wallet's connect and sign-in (`GuestOnboardingFlow`); after it, the same button finishes the
- * wallet's setup in Convex and sends the test funds in the background (`OnboardingFlow`).
+ * Live onboarding entry: the testnet's one card (`TestnetWelcome`, app/components/onboarding/), where the home Swap
+ * card sits. Before sign-in its button opens the wallet's connect and sign-in (`GuestOnboardingFlow`); after it, the
+ * same button finishes the wallet's setup in Convex and sends the test funds, and the card shows them arriving
+ * (`OnboardingFlow`). Opened in Sandbox, the page first switches the tab to Ethereum Sepolia.
  */
 export default function OnboardingPage() {
   return (

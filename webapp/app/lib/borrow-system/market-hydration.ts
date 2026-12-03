@@ -9,6 +9,7 @@ import {
 } from "@/app/lib/borrow-system/model"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { chainName } from "@/app/lib/chains"
+import { assetIdSymbol, titleIconUrl } from "@/app/lib/detail-page/title-icon"
 
 /**
  * One Borrow row from services/convex `markets.listMarketSnapshots`: a collateral market
@@ -87,9 +88,10 @@ function pairVisuals(snap: ConvexMarketSnapshot): [BorrowVisual, BorrowVisual] {
   const listed = snap.visuals ?? []
   if (listed.length >= 2) {
     const [a, b] = listed
+    // The app's icon file wins over the snapshot's URL, which can name a file the app does not ship (C12).
     return [
-      { ...a, iconUrl: a.iconUrl ?? getTokenIconMeta(a.symbol).iconUrl ?? null },
-      { ...b, iconUrl: b.iconUrl ?? getTokenIconMeta(b.symbol).iconUrl ?? null },
+      { ...a, iconUrl: titleIconUrl(a.symbol, a.iconUrl) },
+      { ...b, iconUrl: titleIconUrl(b.symbol, b.iconUrl) },
     ]
   }
   const parts = (snap.name ?? snap.symbol ?? snap.slug)
@@ -182,7 +184,8 @@ export function borrowAssetFromSnapshot(
   snap: ConvexMarketSnapshot,
   related: readonly ConvexMarketSnapshot[],
 ): BorrowAssetRecord {
-  const symbol = snap.symbol?.trim() || snap.slug.toUpperCase()
+  // A debt reserve's slug is scoped to its Spoke ("uni-v3-stable:dai"): its token is the part after the colon.
+  const symbol = snap.symbol?.trim() || assetIdSymbol(snap.slug)
   const borrowed = usd6(snap.borrowedUsd)
   return {
     id: snap.slug,
@@ -198,7 +201,7 @@ export function borrowAssetFromSnapshot(
       chain: chainLabel(snap.chainId),
       category: category(snap.category, symbol),
       visual: snap.visuals?.[0]
-        ? { ...snap.visuals[0], iconUrl: snap.visuals[0].iconUrl ?? getTokenIconMeta(symbol).iconUrl ?? null }
+        ? { ...snap.visuals[0], iconUrl: titleIconUrl(snap.visuals[0].symbol || symbol, snap.visuals[0].iconUrl) }
         : visualFor(symbol),
     },
     borrowConfig: { baseBorrowAprWad: wadFromPct(snap.borrowAprPct) },

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { OnboardingUnavailable } from "@/app/components/onboarding/onboarding-flow"
+import { OnboardingFrame } from "@/app/components/onboarding/testnet-welcome"
 
 /**
  * Route-level boundary for /onboarding. A JWT-gated Convex query on this page can throw
@@ -16,17 +17,19 @@ export default function OnboardingError({ error, reset }: { error: Error; reset:
 
   const isAuth = /UNAUTHENTICATED|WALLET_MISMATCH|Not authenticated/i.test(error.message)
   return (
-    <main className="min-h-[calc(100vh-4rem)] px-5 py-6 sm:px-8">
-      <OnboardingUnavailable
-        onRetry={reset}
-        headlineMuted={isAuth ? "Your session needs a refresh." : "Something went wrong."}
-        headlineActive={isAuth ? "Reconnect your wallet to continue onboarding." : "We couldn't load onboarding."}
-        note={
-          isAuth
-            ? "Authenticated sessions stay locked until Convex confirms access."
-            : "This is on our side, not your wallet. Try again, and let us know if it keeps happening."
-        }
-      />
+    <main className="bg-background">
+      <OnboardingFrame>
+        <OnboardingUnavailable
+          onRetry={reset}
+          headlineMuted={isAuth ? "Your session needs a refresh." : "Something went wrong."}
+          headlineActive={isAuth ? "Reconnect your wallet to continue onboarding." : "We couldn't load onboarding."}
+          note={
+            isAuth
+              ? "Authenticated sessions stay locked until Convex confirms access."
+              : "This is on our side, not your wallet. Try again, and let us know if it keeps happening."
+          }
+        />
+      </OnboardingFrame>
     </main>
   )
 }

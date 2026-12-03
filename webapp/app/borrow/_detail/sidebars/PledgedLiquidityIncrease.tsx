@@ -18,6 +18,11 @@ import { sendRouterCall } from "@/app/lib/routers/send"
 import type { UserCollateralPosition } from "@/app/lib/borrow-system/model"
 import { useTransactAccess } from "@/app/lib/transact-access"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useCurrency } from "@/app/lib/currency/use-currency"
+import { ActionSummary } from "@/app/components/action-page/action-metrics"
+import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
+import { ACTION_INFO_TOOLTIPS } from "@/app/lib/action-system/metric-tooltips"
+import { NETWORK_COST_UNAVAILABLE, useNetworkCostLabel } from "@/app/lib/action-system/network-cost"
 
 const tokenLabel = (value: bigint, decimals: number) => formatTokenAmount(Number(formatUnits(value, decimals)))
 
@@ -50,6 +55,36 @@ type Quote = {
   min: readonly [string, string]
 }
 
+/**
+ * A reviewed increase's summary rows (A12): each token's amount added and the fees always show; the minimums the call
+ * accepts and the slippage they allow open under "Show more".
+ */
+export function increaseSummaryRows(
+  quote: Pick<Quote, "expected" | "min" | "feeLabel">,
+  symbols: readonly string[] | undefined,
+  networkCostLabel: string | undefined,
+): ActionMetricRow[] {
+  const symbol = (index: number) => symbols?.[index] ?? ""
+  return [
+    { id: "increase-amount0", label: symbol(0), value: `${quote.expected[0]} ${symbol(0)}` },
+    { id: "increase-amount1", label: symbol(1), value: `${quote.expected[1]} ${symbol(1)}` },
+    { id: "summary-fee", label: "Avana Platform Fee", value: quote.feeLabel, tooltip: ACTION_INFO_TOOLTIPS.fee },
+    {
+      id: "summary-network-cost",
+      label: "Network cost",
+      value: networkCostLabel ?? NETWORK_COST_UNAVAILABLE,
+      tooltip: ACTION_INFO_TOOLTIPS.networkCost,
+    },
+    {
+      id: "increase-minimum",
+      label: "Minimum received",
+      value: `${quote.min[0]} ${symbol(0)} · ${quote.min[1]} ${symbol(1)}`,
+      priority: "detail",
+    },
+    { id: "increase-slippage", label: "Max slippage", value: "1%", priority: "detail" },
+  ]
+}
+
 function units(value: string, decimals: number, invalid: string) {
   const input = value.trim()
   if (!input) return 0n
@@ -60,15 +95,22 @@ function units(value: string, decimals: number, invalid: string) {
 }
 
 export function PledgedLiquidityIncrease({
-  wallet, marketId, positions,
+  wallet, marketId, positions, valuesUsd,
 }: {
   wallet: string
   marketId: string
+  /** The wallet's pledged NFTs in the pool, the largest first. */
   positions: readonly UserCollateralPosition[]
+  /** Each NFT's value in USD, by position id. */
+  valuesUsd?: Readonly<Record<string, number>>
 }) {
   const { t } = useTranslation()
+  const { compact } = useCurrency()
   const access = useTransactAccess()
-  const [positionId, setPositionId] = useState(positions.length === 1 ? positions[0]?.id ?? "" : "")
+  const networkCostLabel = useNetworkCostLabel("borrow-increase")
+  // C15: the largest pledged NFT until another is picked.
+  const [pickedId, setPositionId] = useState("")
+  const positionId = positions.some((position) => position.id === pickedId) ? pickedId : (positions[0]?.id ?? "")
   const [amounts, setAmounts] = useState<[string, string]>(["", ""])
   const [quote, setQuote] = useState<Quote | null>(null)
   const [status, setStatus] = useState("")
@@ -192,7 +234,11 @@ export function PledgedLiquidityIncrease({
         <select className="mt-1 w-full rounded-lg border border-border bg-background p-2" disabled={busy} value={positionId} onChange={(event) => { setPositionId(event.target.value); setQuote(null) }}>
           <option value="">{t("Choose a position")}</option>
           {positions.map((position) => (
-            <option key={position.id} value={position.id}>{t("Position …{id}").replace("{id}", position.positionKey?.slice(-6) ?? "")}</option>
+            <option key={position.id} value={position.id}>
+              {`${t("Position …{id}").replace("{id}", position.positionKey?.slice(-6) ?? "")}${
+                valuesUsd?.[position.id] != null ? ` · ${compact(valuesUsd[position.id] ?? 0)}` : ""
+              }`}
+            </option>
           ))}
         </select>
       </label>
@@ -206,19 +252,9 @@ export function PledgedLiquidityIncrease({
         </label>
       ))}
       {quote ? (
-        <p className="text-sm">
-          {t(
-            "Expected to add {amount0} {symbol0} and {amount1} {symbol1}. Minimums at 1% slippage are {min0} and {min1}.",
-          )
-            .replace("{amount0}", quote.expected[0])
-            .replace("{symbol0}", symbols?.[0] ?? "")
-            .replace("{amount1}", quote.expected[1])
-            .replace("{symbol1}", symbols?.[1] ?? "")
-            .replace("{min0}", quote.min[0])
-            .replace("{min1}", quote.min[1])}
-          <br />
-          {t("Avana Platform Fee")}: {quote.feeLabel}
-        </p>
+        // The review's summary in the same plain rows as every action (A12): what each token adds, the fees, then the
+        // minimums and the slippage under "Show more".
+        <ActionSummary className="px-0" rows={increaseSummaryRows(quote, symbols, networkCostLabel)} />
       ) : null}
       {status ? <p role="status" className="text-sm">{status}</p> : null}
       <Button type="submit" className="w-full" disabled={busy || !positionId || access !== "ready"}>

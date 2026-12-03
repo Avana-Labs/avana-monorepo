@@ -474,7 +474,7 @@ function resolveMultiplyRow(id: string): MultiplyMarketRow | null {
     MULTIPLY_MARKET_ROWS.find(
       (market) =>
         `${market.protocol}-${market.asset}`.toLowerCase() === normalized ||
-        market.href.endsWith(`/multiply/markets/${normalized}`),
+        market.href.endsWith(`/loop/markets/${normalized}`),
     ) ?? null
   )
 }

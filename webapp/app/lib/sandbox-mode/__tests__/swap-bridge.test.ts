@@ -26,6 +26,8 @@ describe("Sandbox swap quotes on a local or test stack", () => {
     const quote = await calls.getQuote(request)
     expect(session.getQuote).toHaveBeenLastCalledWith({ ...request, chainId: SANDBOX_SWAP_CHAIN_ID })
     expect(quote).toMatchObject({ status: "valid", chainId: APP_CHAIN_ID, inputAssetId: "usdc", outputAssetId: "eth" })
+    // C14: a simulated swap names the Sandbox as its provider, never CoW or Uniswap.
+    expect(quote.provider).toBe("Sandbox")
     expect(quote.estimatedOutputAmount).toBeGreaterThan(0)
     // The app reads the fee in the input token: 30 bps of 1,000 USDC.
     expect(quote.feeAmount).toBeCloseTo(3, 9)

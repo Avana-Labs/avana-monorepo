@@ -8,39 +8,52 @@ import {
  * "For you": highlights of the wallet's notification feed. Each card stands for unread notifications and carries the
  * newest one's id; dismissing it marks them read, so For you and the bell's panel always agree. Health alerts share
  * one card and rewards notices another, and when the wallet's live state allows, those two say what to do now (the
- * repayment that lifts health, the points ready to redeem) instead of the notification's own text.
+ * repayment that lifts health, the points ready to redeem) instead of the notification's own text. Fewer than three
+ * notifications leave room for suggestions and quests, so the row is always full. Every card ends on one action.
  */
 
-export type ForYouKind = "health" | "rewards" | "notification"
+export type ForYouKind = "health" | "rewards" | "notification" | "suggestion" | "quest"
+
+/** The button at the bottom of a card: a two-word verb ("Repay", "Redeem", "View", "Deposit") and where it goes. */
+export type ForYouAction = { label: string; href: string }
 
 export type ForYouCard = {
-  /** The newest notification the card stands for. */
+  /** The newest notification the card stands for, or the suggestion's or quest's own id. */
   id: string
   kind: ForYouKind
   /** The newest notification's category, which names a plain notification card. */
-  category: NotificationCategory
-  /** The newest notification's kind, which picks the card's icon. */
-  notificationKind: string
-  /** Every notification the card stands for: dismissing the card marks them all read. */
+  category?: NotificationCategory
+  /** The newest notification's kind. */
+  notificationKind?: string
+  /** Every notification the card stands for: dismissing the card marks them all read. None for a suggestion or quest. */
   notificationIds: string[]
-  /** Token symbol for the card's icon; none draws the notification's own icon. */
+  /** The notification the card's icon is drawn from, with the shared resolver (`NotificationIcon`). */
+  iconRow?: Pick<NotificationRow, "kind" | "category" | "body">
+  /** A suggestion's token, for its icon. */
   iconSymbol?: string
   title: string
-  /** The starred reason line. */
+  /** One short line under the title. */
   reason: string
-  /** The big figure, such as "1.74" or "1,240 pts"; `figureAfter` draws "before → after". Empty draws none. */
+  /** The card's one clear value, such as "1.74", "1,240 pts" or "5.22%"; `figureAfter` draws "before → after". */
   figure: string
   figureAfter?: string
   figureTone?: "positive" | "warning" | "danger" | "default"
-  caption: string
-  href: string
+  action: ForYouAction
 }
 
 /** What a health or rewards card says when the wallet's live state allows. */
-export type ForYouLive = Omit<ForYouCard, "id" | "kind" | "category" | "notificationKind" | "notificationIds">
+export type ForYouLive = Omit<ForYouCard, "id" | "kind" | "category" | "notificationKind" | "notificationIds" | "iconRow">
 
 /** A notification as a plain card shows it. */
-export type ForYouText = Pick<ForYouCard, "title" | "reason" | "caption" | "href">
+export type ForYouText = Pick<ForYouCard, "title" | "reason" | "action">
+
+/** A suggestion or quest that fills the row when there are fewer notifications than cards. */
+export type ForYouFiller = Omit<ForYouCard, "notificationIds" | "category" | "notificationKind" | "iconRow"> & {
+  kind: "suggestion" | "quest"
+}
+
+/** The row always holds this many cards, filled from suggestions, then quests, when notifications run short. */
+export const FOR_YOU_MIN_CARDS = 3
 
 /** Three pages of three. */
 export const MAX_FOR_YOU_CARDS = 9
@@ -81,12 +94,13 @@ export function yearlyEarningsUsd(amountUsd: number, apyPct: number): number {
 
 /**
  * The cards for the feed's unread rows (newest first): the health alerts' card, the rewards card, then one card per
- * other notification, newest first.
+ * other notification, newest first. With fewer than three, the fillers (suggestions, then quests) complete the row.
  */
 export function buildForYouCards(
   rows: readonly NotificationRow[],
   live: { health: ForYouLive | null; rewards: ForYouLive | null },
   text: (row: NotificationRow) => ForYouText,
+  fillers: readonly ForYouFiller[] = [],
 ): ForYouCard[] {
   const unread = rows.filter((row) => !row.read)
   const card = (kind: ForYouKind, group: readonly NotificationRow[], content: ForYouLive | ForYouText): ForYouCard => ({
@@ -95,6 +109,7 @@ export function buildForYouCards(
     category: group[0].category,
     notificationKind: group[0].kind,
     notificationIds: group.map((row) => row.id),
+    iconRow: { kind: group[0].kind, category: group[0].category, body: group[0].body },
     figure: "",
     ...content,
   })
@@ -105,6 +120,10 @@ export function buildForYouCards(
   if (ready.length > 0) cards.push(card("rewards", ready, live.rewards ?? text(ready[0])))
   for (const row of unread) {
     if (!isHealthAlert(row) && row.kind !== "rewards-ready") cards.push(card("notification", [row], text(row)))
+  }
+  for (const filler of fillers) {
+    if (cards.length >= FOR_YOU_MIN_CARDS) break
+    cards.push({ ...filler, notificationIds: [] })
   }
   return cards.slice(0, MAX_FOR_YOU_CARDS)
 }
