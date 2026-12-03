@@ -34,13 +34,22 @@ export function ThemeToggleButton() {
       type="button"
       aria-label={label}
       title={label}
-      className={HEADER_ICON_BUTTON_CLASS}
+      className={cn(HEADER_ICON_BUTTON_CLASS, "group/theme")}
       onClick={() => setTheme(dark ? "light" : "dark")}
     >
       {/* The icon shows the current theme: a sun in light mode, a moon in dark mode. CSS picks it from the class
-          the theme script sets on <html> before paint, so the right one shows on the first frame. */}
-      <SunMedium aria-hidden data-theme-icon="light" className="size-[18px] dark:hidden" />
-      <Moon aria-hidden data-theme-icon="dark" className="hidden size-[18px] dark:block" />
+          the theme script sets on <html> before paint, so the right one shows on the first frame. On hover the sun
+          turns and the moon tilts (motion-safe only). */}
+      <SunMedium
+        aria-hidden
+        data-theme-icon="light"
+        className="size-[18px] motion-safe:group-hover/theme:rotate-45 dark:hidden"
+      />
+      <Moon
+        aria-hidden
+        data-theme-icon="dark"
+        className="hidden size-[18px] motion-safe:group-hover/theme:-rotate-12 dark:block"
+      />
     </button>
   )
 }

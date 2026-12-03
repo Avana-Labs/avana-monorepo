@@ -250,10 +250,12 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
     event.preventDefault()
   }
 
+  // The rows' icons are always cyan and never sit on a box; on hover (a pointer, not a tap) they move as the desktop
+  // header's do: a small grow, the bell wiggles, the gear and the sun turn. Reduced motion keeps them still.
   const rootSettingsClass =
-    "flex w-full items-center justify-between gap-4 text-start text-[1.2rem] font-medium leading-[1.14] text-foreground"
+    "group/row flex w-full items-center justify-between gap-4 text-start text-[1.2rem] font-medium leading-[1.14] text-foreground"
   const rootSettingsLabelClass = "flex items-center gap-3"
-  const rootSettingsIconClass = `h-[1.15rem] w-[1.15rem] stroke-[1.9] ${accentClass}`
+  const rootSettingsIconClass = `h-[1.15rem] w-[1.15rem] stroke-[1.9] ${accentClass} transition-transform duration-200 ease-out motion-safe:group-hover/row:scale-[1.08]`
   const dividerClass = "border-brand/25 dark:border-brand/35"
   const introDelay = (index: number) => `${120 + index * 35}ms`
   const settingsIntroStyle = (index: number) =>
@@ -311,7 +313,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length)}>
             <button type="button" onClick={() => setView("notifications")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
-                <Bell className={rootSettingsIconClass} />
+                <Bell className={`${rootSettingsIconClass} origin-top motion-safe:group-hover/row:animate-icon-wiggle`} />
                 <span>{t("Notifications")}</span>
               </span>
               <span className="flex items-center gap-2 text-[1rem] text-muted-foreground">
@@ -337,7 +339,7 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
           <li className="translate-y-0 opacity-100" style={settingsIntroStyle(mainLinks.length + 2)}>
             <button type="button" onClick={() => setView("settings")} className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
-                <Settings className={rootSettingsIconClass} />
+                <Settings className={`${rootSettingsIconClass} motion-safe:group-hover/row:rotate-[60deg]`} />
                 <span>{t("Settings")}</span>
               </span>
               <ChevronRight className="h-[1.1rem] w-[1.1rem] text-muted-foreground" />
@@ -371,7 +373,11 @@ export function MobileMenu({ initialOpen = false }: MobileMenuProps) {
             <div className={rootSettingsClass}>
               <span className={rootSettingsLabelClass}>
                 {/* The current theme, as in the desktop header: CSS swaps sun and moon with the class set before paint. */}
-                <SunMedium aria-hidden data-theme-icon="light" className={`${rootSettingsIconClass} dark:hidden`} />
+                <SunMedium
+                  aria-hidden
+                  data-theme-icon="light"
+                  className={`${rootSettingsIconClass} motion-safe:group-hover/row:rotate-45 dark:hidden`}
+                />
                 <Moon aria-hidden data-theme-icon="dark" className={`${rootSettingsIconClass} hidden dark:block`} />
                 <span>{t("Light Mode")}</span>
               </span>
