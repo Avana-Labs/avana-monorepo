@@ -54,7 +54,8 @@ async function openFirstDetail(page: Page, flow: Flow) {
       }
     }
   }
-  const row = page.locator(`main a[href^="${flow.detailPrefix}"]`).filter({ visible: true }).first()
+  // A list row, not a Featured carousel card: the carousel scrolls on its own, so its cards never hold still for a click.
+  const row = page.locator(`main a[href^="${flow.detailPrefix}"]:not([data-carousel-card])`).filter({ visible: true }).first()
   await expect(row, `${flow.name}: no visible detail link on ${flow.list}`).toBeVisible({ timeout: 20_000 })
   await row.click()
   await page.waitForURL((url) => url.pathname.startsWith(flow.detailPrefix), { timeout: 30_000 })
