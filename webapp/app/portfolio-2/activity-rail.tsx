@@ -45,12 +45,9 @@ export function ActivityRail() {
 
   return (
     <section className="border border-border bg-background" aria-labelledby="portfolio2-activity-title">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-        {/* The current Portfolio's Activity heading size. */}
-        <h2
-          id="portfolio2-activity-title"
-          className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
-        >
+      {/* The same 48px header and card-title size as Hot markets above it. */}
+      <div className="flex h-12 items-center justify-between gap-3 border-b border-border pl-5 pr-3">
+        <h2 id="portfolio2-activity-title" className="text-[15px] font-medium text-foreground">
           {t("Activity")}
         </h2>
         <ActivityMenu walletId={avana.walletId} />

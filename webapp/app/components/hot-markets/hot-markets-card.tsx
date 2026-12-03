@@ -79,11 +79,8 @@ function HotMarketsFrame({
     >
       <div className={HOT_MARKETS_HEADER_CLASS}>
         <div className="flex min-w-0 items-baseline gap-2">
-          {/* The current Portfolio's section heading size, as the Activity card beside it. */}
-          <h2
-            id="hot-markets-title"
-            className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
-          >
+          {/* The app's card-title size (as the Activity card beside it): a card header, not a page section heading. */}
+          <h2 id="hot-markets-title" className="text-[15px] font-medium text-foreground">
             {t("Hot markets")}
           </h2>
           <span className="truncate text-[12px] text-muted-foreground">
