@@ -3,8 +3,6 @@
 import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useEffect, useState } from "react"
 import { formatUnits, parseUnits } from "viem"
-import { ActionIcon } from "@/app/components/action-icon"
-import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
@@ -27,7 +25,6 @@ import {
   type UmbrellaEntry,
   type UmbrellaTransaction,
 } from "@/app/lib/umbrella/session"
-import { Button } from "@/components/ui/button"
 import { UmbrellaRiskMetrics } from "./UmbrellaCoverage"
 import { cooldownView } from "./cooldown"
 import { duration, formatPct, formatUsd, tokenAmount } from "./format"
@@ -224,9 +221,6 @@ export function UmbrellaSidebar({
   return (
     <div className="flex w-full flex-col" aria-label={t("Umbrella actions")}>
       <DetailActionTabs items={tabs} value={tab} onChange={chooseTab} ariaLabel={t("Umbrella actions")} />
-      {!review && (!currentTransaction || currentTransaction.phase === "error") ? (
-        <SuppliedShares entry={entry} />
-      ) : null}
       <div className="mt-2">
         <ActionPageShell title={title} hideTitle hideClose mode="embedded" density="sidebar">
           {session.busy && currentTransaction ? (
@@ -391,49 +385,3 @@ function CooldownState({ entry }: { entry: UmbrellaEntry }) {
 }
 
 /** TokenizationSpoke supply shares in the wallet that are not staked, with actions to stake or redeem them. */
-function SuppliedShares({ entry }: { entry: UmbrellaEntry }) {
-  const { t } = useTranslation()
-  const session = useUmbrella()
-  const market = entry.market!
-  const idle = entry.position?.idle ?? 0n
-  if (!idle) return null
-  const disabled = !session.account || session.busy
-  return (
-    <div className="mt-2 rounded-radius-xl bg-field-bottom px-4 py-4" data-testid="umbrella-supplied-shares">
-      <div className="flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-1.5 text-[14px] text-muted-foreground">
-          {t("Supplied, not staked")}
-          <ActionMetricHelp
-            text={t("Aave V4 supply in your wallet that is not staked. Stake it or withdraw it to your wallet.")}
-            topic={t("Supplied, not staked")}
-          />
-        </span>
-        <span className="text-[15px] font-semibold tabular-nums">
-          {tokenAmount(idle, market.decimals, market.symbol)}
-        </span>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button
-          size="sm"
-          variant="brand-secondary"
-          className="gap-2"
-          disabled={disabled}
-          onClick={() => void session.act(entry, "withdrawSupply", idle)}
-        >
-          <ActionIcon label="withdraw" />
-          {t("Withdraw")}
-        </Button>
-        <Button
-          size="sm"
-          variant="brand"
-          className="gap-2"
-          disabled={disabled || !market.active || idle > (entry.position?.maxDeposit ?? 0n)}
-          onClick={() => void session.act(entry, "stakeSupply", idle)}
-        >
-          <ActionIcon label="stake" />
-          {t("Stake")}
-        </Button>
-      </div>
-    </div>
-  )
-}
