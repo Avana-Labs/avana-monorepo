@@ -6,19 +6,18 @@ import { SandboxMultiplyReadAdapter } from "@sandbox/app/lib/multiply-system/san
 import { SandboxMultiplyTransactionAdapter } from "@sandbox/app/lib/multiply-system/sandbox-transaction-adapter"
 
 describe("SandboxMultiplyReadAdapter", () => {
-  // 11 Loops since C3 kept the Sandbox to Avana's assets (no crvUSD, DAI, EURC, stETH, rETH, cbETH or UNI Loops).
-  it("loads 11 markets and wallet-specific positions", async () => {
+  it("loads 20 markets and wallet-specific positions", async () => {
     const state = makeExampleMultiplySystemState()
     const adapter = new SandboxMultiplyReadAdapter({ state })
 
     const markets = await adapter.readMarkets()
-    expect(markets).toHaveLength(11)
+    expect(markets).toHaveLength(20)
 
     const portfolio = await adapter.readPortfolioMultiply("wallet-1")
     expect(portfolio.positions.length).toBeGreaterThan(0)
 
     const page = await adapter.readMultiplyPage("wallet-1")
-    expect(page.lendRows).toHaveLength(11)
+    expect(page.lendRows).toHaveLength(20)
     expect(page.trendingSnapshots).toHaveLength(3)
   })
 

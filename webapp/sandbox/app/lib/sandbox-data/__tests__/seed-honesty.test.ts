@@ -66,27 +66,16 @@ describe("Sandbox seed: assets", () => {
     expect([...AVANA_ASSET_SYMBOLS].sort()).toEqual([...new Set([...appTokens, "CBBTC"])].sort())
   })
 
-  it("lends and loops only Avana's assets, in the seed, its snapshots and the catalogs", () => {
+  // Every Sandbox market stays listed (Josue, 3 Dec 2026); removing one needs his explicit say-so. Only the starter
+  // wallet's own history keeps to Avana's assets (the starter wallet test below).
+  it("keeps every Sandbox Lend market and Loop listed, in the seed, its snapshots and the catalogs", () => {
     const g = globals as unknown as Record<string, SeedMarket[]>
-    const lend = [
-      ...MARKETS.filter((market) => market.scope === "lend"),
-      ...g["markets.listLendMarketSnapshots"]!,
-      ...g["markets.listMarketSnapshots"]!.filter((market) => market.scope === "lend"),
-    ]
-    const loops = [
-      ...MARKETS.filter((market) => market.scope === "multiply"),
-      ...g["markets.listMultiplyMarketSnapshots"]!,
-      ...g["markets.listMarketSnapshots"]!.filter((market) => market.scope === "multiply"),
-    ]
-    for (const market of lend) expect(isAvanaAsset(market.symbol), market.slug).toBe(true)
-    for (const market of loops) expect(isAvanaPair(market.name), market.slug).toBe(true)
-    for (const row of LEND_ASSET_GROUPS.flatMap((group) => group.rows)) expect(isAvanaAsset(row.symbol), row.symbol).toBe(true)
-    for (const market of MULTIPLY_MARKET_CATALOG) {
-      expect(isAvanaAsset(market.collateralAsset.symbol), market.id).toBe(true)
-      expect(isAvanaAsset(market.borrowAsset.symbol), market.id).toBe(true)
-    }
-    // The starter's Lend bucket takes eight markets: Avana still lists that many.
-    expect(MARKETS.filter((market) => market.scope === "lend").length).toBeGreaterThanOrEqual(8)
+    expect(MARKETS.filter((market) => market.scope === "lend").length).toBeGreaterThanOrEqual(31)
+    expect(MARKETS.filter((market) => market.scope === "multiply").length).toBeGreaterThanOrEqual(20)
+    expect(g["markets.listLendMarketSnapshots"]!.length).toBeGreaterThanOrEqual(31)
+    expect(g["markets.listMultiplyMarketSnapshots"]!.length).toBeGreaterThanOrEqual(20)
+    expect(LEND_ASSET_GROUPS.flatMap((group) => group.rows).length).toBeGreaterThanOrEqual(31)
+    expect(MULTIPLY_MARKET_CATALOG.length).toBeGreaterThanOrEqual(20)
   })
 
   it("has a snapshot file behind every snapshot loader", () => {
