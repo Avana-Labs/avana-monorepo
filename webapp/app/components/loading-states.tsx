@@ -252,8 +252,6 @@ type DetailShellSpec = {
 
 /** Key Statistics' title: the section-title token (DS1), as the pages draw it. */
 const KEY_STATISTICS_TITLE = SECTION_TITLE_CLASS
-/** Loop's Key Statistics title, as its page still draws it until that page takes the section-title token. */
-const LOOP_KEY_STATISTICS_TITLE = "text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
 
 /** The ranges each hero offers: Lend and Borrow pool keep 1D; Borrow asset and Loop drop it for daily data. */
 const EVERY_RANGE = CHART_RANGE_OPTIONS
@@ -320,7 +318,7 @@ const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
     ranges: DAILY_RANGES,
     twoPartTitle: true,
     // About right under the chart, then Key Statistics (L10): the Loop group's eight figures in four columns.
-    statistics: { count: 8, titleClassName: LOOP_KEY_STATISTICS_TITLE, columns: 4, groupLabel: "Loop" },
+    statistics: { count: 8, titleClassName: KEY_STATISTICS_TITLE, columns: 4, groupLabel: "Loop" },
     stickySidebar: false,
   },
 }

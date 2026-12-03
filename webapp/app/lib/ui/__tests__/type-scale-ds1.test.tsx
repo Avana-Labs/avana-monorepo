@@ -75,9 +75,11 @@ describe("the app's type scale", () => {
 
 describe("the one table format", () => {
   // The Loop markets table is the size every table takes.
-  it("draws every table at the Loop table's size: 44px strip of 14px labels, 66px rows, 15px over 13px", () => {
-    expect(words(TABLE_HEADER_ROW)).toEqual(expect.arrayContaining(["h-11", "[&>th]:h-11", "[&>th]:text-[14px]"]))
-    expect(TABLE_HEADER_CELL).toContain("text-[14px]")
+  it("draws every table at one size: 34px strip of 13px labels, 66px rows, 15px over 13px", () => {
+    expect(words(TABLE_HEADER_ROW)).toEqual(
+      expect.arrayContaining(["h-[34px]", "[&>th]:h-[34px]", "[&>th]:py-1.5", "[&>th]:text-[13px]", "[&>th:first-child]:rounded-l-lg"]),
+    )
+    expect(TABLE_HEADER_CELL).toContain("text-[13px]")
     expect(TABLE_BODY_ROW).toBe("h-[66px]")
     expect(TABLE_CELL_PADDING).toContain("py-2")
     expect(TABLE_CELL_PRIMARY).toContain("text-[15px]")

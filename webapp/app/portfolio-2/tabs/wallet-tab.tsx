@@ -68,10 +68,10 @@ const RETURN_HREF = "/portfolio?tab=wallet"
 const MASK = "••••"
 const DASH = "—"
 const NO_BANDS: readonly CollateralMarketDoc[] = []
-/** The value over its P/L in the compact scale: 13px over 12px, the value's 15px from md up overridden too. */
-const WALLET_VALUE_CLASS = "text-[13px] leading-[18px] md:text-[13px]"
+/** The value over its P/L at the shared table size (DS1): 15px over 13px. */
+const WALLET_VALUE_CLASS = "text-[15px] md:text-[15px]"
 /** A phone shows the amount under the value instead of the P/L (M1). */
-const WALLET_PNL_CLASS = "mt-0 text-[12px] leading-4 max-sm:hidden"
+const WALLET_PNL_CLASS = "mt-0 text-[13px] max-sm:hidden"
 
 /**
  * The token table's value columns, which its loading frame draws too (M1). A phone keeps the value, with the amount

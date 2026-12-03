@@ -123,13 +123,13 @@ describe("Portfolio 2 Borrow tab", () => {
     expect(rows[0]).toHaveTextContent("Fee APR")
   })
 
-  // DS1: every table at the Loop table's size through account-table.tsx: a 44px header strip at 14px, 66px rows at
-  // 15px, h-7 row buttons at 13px, and 32px pair icons.
+  // DS1: every table's size through account-table.tsx: a 34px header strip at 13px, 66px rows at 15px, h-7 row
+  // buttons at 13px, and 32px pair icons.
   it("draws its accounts at the shared table size", () => {
     renderBorrowTab()
     const table = screen.getAllByRole("table")[0]!
-    expect(table.querySelector("thead tr")!.className).toContain("[&>th]:h-11")
-    for (const cell of within(table).getAllByRole("columnheader")) expect(cell.className).toContain("text-[14px]")
+    expect(table.querySelector("thead tr")!.className).toContain("[&>th]:h-[34px]")
+    for (const cell of within(table).getAllByRole("columnheader")) expect(cell.className).toContain("text-[13px]")
     const row = screen.getAllByTestId("portfolio2-account-row")[0]!
     expect(row.className).toContain("h-[66px]")
     expect(within(row).getByText("WETH / USDC").className).toContain("text-[15px]")

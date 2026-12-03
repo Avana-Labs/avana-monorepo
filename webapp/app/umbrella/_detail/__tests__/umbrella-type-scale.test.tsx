@@ -191,7 +191,7 @@ describe("Umbrella's type scale", () => {
   it("draws the positions table in 66px rows of 15px text over 13px captions, with h-7 13px row buttons", () => {
     renderUmbrella(<UmbrellaPositions onSelectMarket={() => undefined} onAction={() => undefined} />)
     const table = screen.getByRole("table")
-    // The shared 44px header strip with 14px labels; a longer translation may wrap inside it (M36).
+    // The shared 34px header strip with 13px labels; a longer translation may wrap inside it (M36).
     const headerRow = classes(table.querySelector("thead tr"))
     expect(headerRow).toEqual(
       expect.arrayContaining(TABLE_HEADER_ROW_CLASS.split(" ").filter((name) => name !== "[&>th]:whitespace-nowrap")),

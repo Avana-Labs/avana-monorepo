@@ -121,7 +121,7 @@ describe("Portfolio 2's type scale", () => {
     expect(TABLE_ROW_CLASS).toBe("h-[66px]")
     expect(TABLE_CELL_CLASS).toContain("text-[15px]")
     expect(TABLE_CAPTION_CLASS).toContain("text-[13px]")
-    for (const size of ["h-11", "text-[14px]", "[&>th]:h-11", "[&>th]:text-[14px]"]) {
+    for (const size of ["h-[34px]", "text-[13px]", "[&>th]:h-[34px]", "[&>th]:text-[13px]"]) {
       expect(TABLE_HEADER_ROW_CLASS.split(" ")).toContain(size)
     }
     expect(ROW_BUTTON_CLASS.split(" ")).toEqual(expect.arrayContaining(["h-7", "text-[13px]", "min-w-[88px]"]))

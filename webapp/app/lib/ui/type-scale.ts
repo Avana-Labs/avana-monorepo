@@ -17,7 +17,7 @@ export { STAT_VALUE_CLASS, statValueSizeClass } from "./stat-value-size"
  * The app's one type scale (DS1), taken from the Rewards page, so nothing competes with a page's one large figure: a
  * 22/24px page title, 16px medium section titles over a 13px muted count, 14px medium tabs, one hero figure under its
  * 14px muted label, 20px stat figures under 12px muted labels (`STAT_VALUE_CLASS` and `statValueSizeClass`, re-exported
- * here), every table in the Loop table's format (15px text over 13px muted captions in 66px rows, 32px icons, a 44px
+ * here), every table in the Loop table's format (15px text over 13px muted captions in 66px rows, 32px icons, a 34px
  * header strip), lists and cards in 13px text over 12px captions, and h-7 13px row buttons.
  * Primary values are in the foreground colour, secondary and derived values (USD under an amount, captions) muted.
  */
@@ -53,11 +53,11 @@ export const VALUE_PRIMARY_CLASS = "text-foreground"
 export const VALUE_SECONDARY_CLASS = "text-muted-foreground"
 
 /*
- * Tables (DS1): every table takes the Loop markets table's format, the shared strip and cells of table-row-hover: a
- * 44px header strip of 14px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
+ * Tables (DS1): every table takes the Loop markets table's rows and the shared strip and cells of table-row-hover: a
+ * 34px header strip of 13px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
  */
 
-/** A table's header strip: the shared 44px strip with 14px muted labels. */
+/** A table's header strip: the shared 34px strip with 13px muted labels. */
 export const TABLE_HEADER_ROW_CLASS = TABLE_HEADER_ROW
 
 /** A header cell of that strip. */

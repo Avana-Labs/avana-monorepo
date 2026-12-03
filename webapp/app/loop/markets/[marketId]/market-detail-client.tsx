@@ -116,7 +116,7 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
             {/* One Key Statistics, as on Lend and Borrow (L10): the loop's own figures, then the collateral pool's and
                 the debt asset's, each under a small label. Borrow APY shows once, in the debt asset group. */}
             <section aria-label={t("Key Statistics")} className="space-y-6" data-testid="loop-key-statistics">
-              <h2 className="text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+              <h2 className={SECTION_TITLE_CLASS}>
                 {t("Key Statistics")}
               </h2>
               <div className="space-y-8">

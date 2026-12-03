@@ -291,7 +291,7 @@ describe("Rewards on Portfolio 2's type scale", () => {
     renderPage("history")
     const table = screen.getByRole("table")
     expect(classesOf(table)).toContain("text-[15px]")
-    expect(classesOf(within(table).getAllByRole("row")[0])).toContain("h-11")
+    expect(classesOf(within(table).getAllByRole("row")[0])).toContain("h-[34px]")
     for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-[66px]")
     const more = classesOf(screen.getByRole("button", { name: "Load more" }))
     expect(more).toEqual(expect.arrayContaining(["h-7", "text-[13px]"]))

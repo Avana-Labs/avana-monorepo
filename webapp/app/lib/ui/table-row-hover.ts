@@ -1,16 +1,16 @@
 /**
- * Canonical desktop table geometry and typography: the app's one table format (DS1), the Loop markets table's: a 44px
- * header strip with 14px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
+ * Canonical desktop table geometry and typography: the app's one table format (DS1), the Loop markets table's rows: a
+ * 34px header strip with 13px muted labels, 66px rows, 15px text over 13px muted captions, 32px icons.
  * Callers add horizontal padding (px-4 / pl-6 / pr-5) and `text-right` for numeric columns.
  */
 export const TABLE_BASE = "text-[12px]"
 
 export const TABLE_HEADER_CELL =
-  "bg-table-header text-[14px] font-normal normal-case tracking-normal text-muted-foreground"
+  "bg-table-header text-[13px] font-normal normal-case tracking-normal text-muted-foreground"
 
 /**
- * The one header strip every data table uses (the Loop markets table's): a 44px band with
- * rounded ends and 14px regular sentence-case muted labels that never wrap. Header cells add
+ * The one header strip every data table uses (DS1): a 34px band, 6px over and under its label, with
+ * rounded ends and 13px regular sentence-case muted labels that never wrap. Header cells add
  * only their horizontal padding (the same as their body cells) and `text-right` on numeric
  * columns. When a column hidden at some breakpoint leaves a middle cell at the strip's edge, that
  * cell rounds itself for that breakpoint (e.g. `max-md:rounded-r-lg`). The cells carry the
@@ -18,7 +18,7 @@ export const TABLE_HEADER_CELL =
  * `border-separate border-spacing-0`, since cells of a collapsed table ignore border-radius.
  */
 export const TABLE_HEADER_ROW =
-  "h-11 text-left text-[14px] text-muted-foreground [&>th]:h-11 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[14px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-l-lg [&>th:last-child]:rounded-r-lg"
+  "h-[34px] text-left text-[13px] text-muted-foreground [&>th]:h-[34px] [&>th]:py-1.5 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[13px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-l-lg [&>th:last-child]:rounded-r-lg"
 
 /** Sort direction of a sortable column. */
 export type TableSortDirection = "asc" | "desc"
