@@ -3,10 +3,8 @@
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { HowItWorks } from "@/app/components/how-it-works"
-import { networkNoticeText } from "@/app/components/network-mode/network-notice"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useNetworkMode } from "@/app/lib/network-mode/client"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
@@ -17,9 +15,6 @@ export function UmbrellaHero() {
   const { t } = useTranslation()
   const { showDollarAmounts } = useDisplayPreferences()
   const { entries, account, loaded } = useUmbrella()
-  // Sandbox and testnet pages open with a notice pill below the header; the title row starts below it.
-  const mode = useNetworkMode()
-  const notice = !!mode && networkNoticeText(mode, t) !== null
   const readable = entries.filter((entry) => entry.market && entry.position)
   const unavailable =
     !!account && entries.some((entry) => !entry.market || !entry.position || entry.marketError || entry.walletError)
@@ -80,7 +75,7 @@ export function UmbrellaHero() {
   return (
     <div>
       {/* As tall as the action card's tab row beside it, so the two rows share one line. */}
-      <div className={cn("mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2", notice && "mt-10 md:mt-6")}>
+      <div className="mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-2.5">
           <h2 className="text-[22px] font-medium leading-none tracking-[-0.03em] text-foreground md:text-[24px]">
             {t("Your Umbrella")}

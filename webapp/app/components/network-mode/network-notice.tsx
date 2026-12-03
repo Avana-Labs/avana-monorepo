@@ -1,11 +1,13 @@
 "use client"
 
 import { useEffect, useState, useSyncExternalStore } from "react"
+import { usePathname } from "next/navigation"
 import { ArrowRight, X } from "@/app/components/icons"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkMode, useNetworkSwitch } from "@/app/lib/network-mode/client"
 import { networkModeFor, type NetworkModeId } from "@/app/lib/network-mode/modes"
 import { useConnectAfterSwitch, useTryRealTestnet } from "@/app/lib/network-mode/try-testnet"
+import { cn } from "@/lib/utils"
 
 /** The notice's text for a mode, or null for a mode that needs none (the local Anvil chain). */
 export function networkNoticeText(mode: NetworkModeId, t: (key: string) => string): string | null {
@@ -123,6 +125,8 @@ export function NetworkNotice({
  * under it never jumps while the new mode loads.
  */
 export function NetworkNoticeSlot() {
+  const { t } = useTranslation()
+  const pathname = usePathname() ?? ""
   const mode = useNetworkMode()
   const pending = useNetworkSwitch()
   const visible = useNetworkNoticeVisible()
@@ -135,8 +139,15 @@ export function NetworkNoticeSlot() {
   const [pageLoadMode] = useState(shown)
   const fade = pending !== null || shown !== pageLoadMode
   if (!shown || (!visible && !pending)) return null
+  // Under the notice every page starts its first line at the same distance, Umbrella's (64px with the page's own top
+  // padding). Swap keeps its own layout, and Ask's chat fills the screen.
+  const spaced = networkNoticeText(shown, t) !== null && pathname !== "/swap" && !pathname.startsWith("/ask")
   return (
-    <div key={shown} className={fade ? "network-notice-swap" : undefined} data-testid="network-notice-slot">
+    <div
+      key={shown}
+      className={cn(fade && "network-notice-swap", spaced && "mb-10 md:mb-6")}
+      data-testid="network-notice-slot"
+    >
       <NetworkNotice mode={shown} onDismiss={dismissNetworkNotice} onTryTestnet={pending ? null : tryRealTestnet} />
     </div>
   )

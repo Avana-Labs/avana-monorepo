@@ -55,7 +55,7 @@ export default async function BorrowPage() {
           })}
         />
         <div className="bg-background">
-          <main className="container mx-auto px-4 py-8">
+          <main className="container mx-auto px-4 pb-8 pt-6 md:pt-10">
             <h1 className="sr-only">Borrow markets</h1>
             <div className="mx-auto max-w-[1120px]">
               <BorrowPageClient

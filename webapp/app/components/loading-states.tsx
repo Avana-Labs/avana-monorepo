@@ -301,7 +301,7 @@ function ProductMetricStripSkeleton() {
 
 function BorrowPageSkeleton() {
   return (
-    <Page mainClassName="px-4 py-8">
+    <Page mainClassName="px-4 pb-8 pt-6 md:pt-10">
       <div data-testid="borrow-page-skeleton">
         <ProductMetricStripSkeleton />
 
@@ -407,7 +407,7 @@ function BorrowPageSkeleton() {
 
 function LendPageSkeleton() {
   return (
-    <Page mainClassName="px-4 py-8">
+    <Page mainClassName="px-4 pb-8 pt-6 md:pt-10">
       <div data-testid="lend-page-skeleton">
         <ProductMetricStripSkeleton />
 
@@ -684,7 +684,7 @@ function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolea
   const pathname = usePathname() ?? ""
   const { key, hero } = useHereArmedMorph()
   return (
-    <Page mainClassName="px-4 pb-24 pt-12 md:pb-12 md:pt-14">
+    <Page mainClassName="px-4 pb-24 pt-6 md:pb-12 md:pt-10">
       <MorphHandoff>
       <div data-testid={testId}>
         {/* The breadcrumb's line box (15px / 16px text), so everything under it starts where the page's does. */}

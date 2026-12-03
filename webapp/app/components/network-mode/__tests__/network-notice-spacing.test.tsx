@@ -1,0 +1,58 @@
+import { cleanup, render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const nav = vi.hoisted(() => ({ pathname: "/lend" }))
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  usePathname: () => nav.pathname,
+  useSearchParams: () => new URLSearchParams(),
+}))
+vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock("@/app/lib/web3/get-started-intent", () => ({ useGetStarted: () => vi.fn(), markGetStartedIntent: vi.fn() }))
+vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweToken: () => null }))
+vi.mock("@/app/lib/web3/wallet-gate", () => ({ useOptionalWalletGate: () => ({ modalOpen: false }) }))
+
+import { NetworkNoticeSlot } from "../network-notice"
+import { NetworkModeProvider } from "@/app/lib/network-mode/client"
+import type { NetworkModeId } from "@/app/lib/network-mode/modes"
+
+function renderSlot(mode: NetworkModeId) {
+  return render(
+    <NetworkModeProvider mode={mode}>
+      <NetworkNoticeSlot />
+    </NetworkModeProvider>,
+  )
+}
+
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_AVANA_SANDBOX_MODE", "1")
+  vi.stubEnv("NEXT_PUBLIC_AVANA_HOSTED_BUILD", "")
+  sessionStorage.clear()
+  localStorage.clear()
+  nav.pathname = "/lend"
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllEnvs()
+})
+
+// Josue, 2 Dec 2026: every page's first line sits Umbrella's distance under the header. The notice strip carries the
+// gap Umbrella used to add by hand, so pages need no offset of their own.
+describe("the gap under the network notice", () => {
+  it.each(["/lend", "/borrow", "/loop/markets/x", "/dashboard", "/actions/lend/deposit", "/umbrella", "/"])(
+    "%s: the strip carries the page's top gap",
+    (pathname) => {
+      nav.pathname = pathname
+      renderSlot("sandbox")
+      expect(screen.getByTestId("network-notice-slot").className).toContain("mb-10 md:mb-6")
+    },
+  )
+
+  it.each(["/swap", "/ask"])("%s keeps its own layout", (pathname) => {
+    nav.pathname = pathname
+    renderSlot("sandbox")
+    expect(screen.getByTestId("network-notice-slot").className).not.toContain("mb-10")
+  })
+})

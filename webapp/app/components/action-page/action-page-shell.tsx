@@ -75,7 +75,8 @@ export function ActionPageShell({
       className={cn(
         "group/action flex min-h-0 w-full flex-col bg-background text-foreground",
         // Desktop: under the site header and above the footer, so the page fills what is between them.
-        mode === "page" && "min-h-[100dvh] lg:min-h-[calc(100dvh-5rem)]",
+        // The page's first line sits where every page's does (Umbrella's top padding).
+        mode === "page" && "min-h-[100dvh] lg:min-h-[calc(100dvh-5rem)] lg:pt-10",
         mode === "overlay" && "fixed inset-0 z-50 min-h-[100dvh]",
         mode === "embedded" && density === "sidebar" && "rounded-none border-0 bg-transparent shadow-none",
         mode === "embedded" && density === "home" && "rounded-none border-0 bg-transparent shadow-none",
