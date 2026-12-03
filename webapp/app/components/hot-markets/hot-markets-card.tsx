@@ -4,15 +4,9 @@ import Link from "next/link"
 import { Component, type ReactNode } from "react"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { HOT_MARKET_LIMIT, sparklinePath, type HotMarket, type HotMarketProduct } from "./hot-markets-model"
-import {
-  HOT_MARKETS_HEADER_CLASS,
-  HOT_MARKETS_ROW_CLASS,
-  HotMarketsRowSkeleton,
-  hotMarketsCellClass,
-  hotMarketsListClass,
-} from "./hot-markets-skeleton"
 import { useHotMarkets } from "./use-hot-markets"
 
 const SPARK_WIDTH = 64
@@ -20,21 +14,20 @@ const SPARK_HEIGHT = 22
 const TONE_UP = "#58d89a"
 const TONE_DOWN = "#f0444c"
 
-export type HotMarketsLayout = "rail" | "grid"
+/** One row's fixed height, loaded or not, so the card never changes height when its markets arrive. */
+const ROW_CLASS = "flex h-16 items-center gap-3 px-5"
 
 type HotMarketsCardProps = {
   products?: readonly HotMarketProduct[]
   limit?: number
-  /** "rail": one column (Portfolio 2's right rail). "grid": the rows side by side, for a list page's full width. */
-  layout?: HotMarketsLayout
   className?: string
 }
 
 /**
- * Hot markets: the top active markets by APY, each with its trend. By default it ranks every product (Loop, Borrow
- * pools, Umbrella and Lend; each product's best first) and lists the top six: `<HotMarketsCard />` on Portfolio 2's
- * rail, `<HotMarketsCard layout="grid" />` across a list page. `products` narrows the ranking (`products={["lend"]}`),
- * `limit` changes the count. Square corners, no shadow. A failing read leaves the card empty, never the page broken.
+ * Hot markets, on Portfolio 2's rail: the top active markets by APY, each with its trend. By default it ranks every
+ * product (Loop, Borrow pools, Umbrella and Lend; each product's best first) and lists the top six. `products` narrows
+ * the ranking (`products={["lend"]}`), `limit` changes the count. Square corners, no shadow. A failing read leaves the
+ * card empty, never the page broken.
  */
 export function HotMarketsCard(props: HotMarketsCardProps) {
   return (
@@ -61,15 +54,11 @@ class HotMarketsBoundary extends Component<{ children: ReactNode; fallback: Reac
 
 function HotMarketsFrame({
   limit = HOT_MARKET_LIMIT,
-  layout = "rail",
   className,
   markets,
   loading,
 }: HotMarketsCardProps & { markets: readonly HotMarket[]; loading: boolean }) {
   const { t } = useTranslation()
-  // The grid's 1px lines between cells are the card's border colour showing through a 1px gap.
-  const listClass = hotMarketsListClass(layout)
-  const cellClass = hotMarketsCellClass(layout)
   return (
     <section
       className={cn("border border-border bg-background", className)}
@@ -77,9 +66,9 @@ function HotMarketsFrame({
       aria-busy={loading || undefined}
       data-testid="hot-markets"
     >
-      <div className={HOT_MARKETS_HEADER_CLASS}>
+      <div className="flex h-12 items-center border-b border-border px-5">
         <div className="flex min-w-0 items-baseline gap-2">
-          {/* The app's card-title size (as the Activity card beside it): a card header, not a page section heading. */}
+          {/* The app's card-title size (as the Activity card below it): a card header, not a page section heading. */}
           <h2 id="hot-markets-title" className="text-[15px] font-medium text-foreground">
             {t("Hot markets")}
           </h2>
@@ -89,19 +78,19 @@ function HotMarketsFrame({
         </div>
       </div>
       {loading ? (
-        <ul className={listClass} aria-hidden>
+        <ul className="divide-y divide-border" aria-hidden>
           {Array.from({ length: limit }, (_, index) => (
-            <li key={index} className={cellClass}>
-              <HotMarketsRowSkeleton />
+            <li key={index}>
+              <HotMarketRowSkeleton />
             </li>
           ))}
         </ul>
       ) : markets.length === 0 ? (
         <p className="px-5 py-6 text-[13px] text-muted-foreground">{t("No markets to show yet.")}</p>
       ) : (
-        <ul className={listClass}>
+        <ul className="divide-y divide-border">
           {markets.map((market) => (
-            <li key={`${market.product}:${market.id}`} className={cellClass}>
+            <li key={`${market.product}:${market.id}`}>
               <HotMarketRow market={market} />
             </li>
           ))}
@@ -111,11 +100,25 @@ function HotMarketsFrame({
   )
 }
 
+/** One row's placeholder while the markets load: name over subtitle, the trend, the APY. */
+function HotMarketRowSkeleton() {
+  return (
+    <div className={ROW_CLASS}>
+      <div className="min-w-0 flex-1 space-y-2">
+        <Skeleton className="h-3.5 w-28 rounded-xs" />
+        <Skeleton className="h-3 w-20 rounded-xs" />
+      </div>
+      <Skeleton className="h-[22px] w-16 rounded-xs" />
+      <Skeleton className="h-3.5 w-12 rounded-xs" />
+    </div>
+  )
+}
+
 function HotMarketRow({ market }: { market: HotMarket }) {
   const up = (market.changePct ?? 0) >= 0
   const path = sparklinePath(market.series, SPARK_WIDTH, SPARK_HEIGHT)
   return (
-    <Link href={market.href} className={cn(HOT_MARKETS_ROW_CLASS, "transition-colors hover:bg-muted/40")}>
+    <Link href={market.href} className={cn(ROW_CLASS, "transition-colors hover:bg-muted/40")}>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[14px] text-foreground">{market.name}</div>
         <div className="truncate text-[12px] text-muted-foreground">{market.subtitle}</div>
