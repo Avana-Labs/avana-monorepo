@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { NotificationRow } from "@/app/components/site-chrome/notification-feed"
-import { buildForYouCards, forYouPage, MAX_FOR_YOU_CARDS, type ForYouLive } from "../for-you-model"
+import { buildForYouCards, forYouPage, MAX_FOR_YOU_CARDS, type ForYouFiller, type ForYouLive } from "../for-you-model"
 
 function row(id: string, kind: string, category: NotificationRow["category"], read = false): NotificationRow {
   return { id, kind, category, title: `title ${id}`, body: `body ${id}`, href: `/${id}`, createdAt: 0, read }
@@ -9,8 +9,7 @@ function row(id: string, kind: string, category: NotificationRow["category"], re
 const text = (notification: NotificationRow) => ({
   title: notification.title,
   reason: notification.body,
-  caption: "2 Dec 2026",
-  href: notification.href ?? "/",
+  action: { label: "View", href: notification.href ?? "/" },
 })
 const NO_LIVE = { health: null, rewards: null }
 
@@ -48,13 +47,33 @@ describe("For you cards", () => {
       figure: "1.42",
       figureAfter: "2.27",
       figureTone: "warning",
-      caption: "Health factor after repaying",
-      href: "/actions/borrow/repay",
+      action: { label: "Repay", href: "/actions/borrow/repay" },
     }
     expect(buildForYouCards([row("h", "health", "positions")], { health, rewards: null }, text)).toEqual([
       expect.objectContaining({ id: "h", kind: "health", notificationIds: ["h"], ...health }),
     ])
     expect(buildForYouCards([row("h", "health", "positions", true)], { health, rewards: null }, text)).toEqual([])
+  })
+
+  // P20: the row always holds three cards; suggestions, then quests, fill it when notifications run short.
+  it("fills the row with the fillers when there are fewer than three notifications", () => {
+    const filler = (id: string, kind: "suggestion" | "quest"): ForYouFiller => ({
+      id,
+      kind,
+      title: id,
+      reason: "",
+      figure: "",
+      action: { label: "Deposit", href: "/" },
+    })
+    const fillers = [filler("usdc", "suggestion"), filler("q1", "quest"), filler("q2", "quest")]
+    const cards = buildForYouCards([row("a", "tx", "earn")], NO_LIVE, text, fillers)
+    expect(cards.map((card) => [card.id, card.kind, card.notificationIds])).toEqual([
+      ["a", "notification", ["a"]],
+      ["usdc", "suggestion", []],
+      ["q1", "quest", []],
+    ])
+    expect(cards[0].iconRow).toEqual({ kind: "tx", category: "earn", body: "body a" })
+    expect(buildForYouCards([row("a", "tx", "earn"), row("b", "tx", "earn"), row("c", "tx", "earn")], NO_LIVE, text, fillers)).toHaveLength(3)
   })
 
   it("keeps three pages of three", () => {
