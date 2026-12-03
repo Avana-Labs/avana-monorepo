@@ -993,6 +993,10 @@ button,
 
 ::view-transition-old(.morph-text) {
   animation: calc(var(--morph-duration) * 0.4) ease-out both page-fade reverse;
+  /* As the new side: the old title keeps its own size while the group moves, instead of stretching into a ghost. */
+  height: 100%;
+  object-fit: none;
+  object-position: left center;
 }
 
 ::view-transition-new(.morph-text) {
