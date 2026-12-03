@@ -4,16 +4,19 @@ import * as React from "react"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { ResponsiveLendAction } from "@/app/components/action-page/responsive-lend-action"
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
+import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
 
 type Props = { detail: LendMarketDetail; className?: string }
 
-type SidebarTab = "deposit" | "withdraw"
+type SidebarTab = "deposit" | "withdraw" | "swap"
 
-const LEND_TAB_ITEMS = [
+// The action stays alone in its panel: getting the asset is the Swap tab, never a link under the card.
+export const LEND_TAB_ITEMS = [
   { id: "deposit", label: "Deposit" },
   { id: "withdraw", label: "Withdraw" },
+  { id: "swap", label: "Swap" },
 ] as const
 
 export function LendSidebar({ detail, className }: Props) {
@@ -41,14 +44,16 @@ function LendActionRail({ detail, className }: Props) {
     <div className={cn("flex w-full flex-col", className)}>
       <DetailActionTabs items={LEND_TAB_ITEMS} value={tab} onChange={setTab} ariaLabel="Lend actions" />
 
-      <div className="mt-2">
+      <div className="mt-3">
         {/* Keyed per tab so each form mounts fresh. Unkeyed, React reused one instance: after a
             failed deposit the Withdraw tab inherited the amount and the "error" stage, whose
             in-place retry submitted the withdraw without a review step. */}
         {tab === "deposit" ? (
           <ResponsiveLendAction key="deposit" kind="deposit" market={marketId} closeHref={closeHref} sidebar />
-        ) : (
+        ) : tab === "withdraw" ? (
           <ResponsiveLendAction key="withdraw" kind="withdraw" market={marketId} closeHref={closeHref} sidebar />
+        ) : (
+          <SidebarSwapAction key="swap" symbols={[detail.row.asset.symbol]} returnHref={closeHref} />
         )}
       </div>
     </div>

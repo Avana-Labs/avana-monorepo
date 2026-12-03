@@ -14,7 +14,7 @@ import {
 import type { PreloadedQuickStatRow } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { canonicalPriceMap } from "@/app/lib/prices/canonical"
 import { priceKey } from "@/app/lib/prices/format"
-import { formatOraclePrice, formatPairRate } from "@/app/lib/borrow-detail/formatters"
+import { formatOraclePrice, humanPairRate } from "@/app/lib/borrow-detail/formatters"
 import { allocationVenueLabel } from "@/app/lib/borrow-detail/allocation"
 import { formatBorrowPairLabel, formatRiskPremium } from "@/app/lib/borrow-market-rows"
 import { selectBorrowMarketSummaries } from "@/app/lib/borrow-system/selectors"
@@ -41,6 +41,7 @@ import {
   sortAboutContractAddressRows,
 } from "@/app/lib/detail-page/about-contract-addresses"
 import type { AllocationRow, AssetDetail, PoolDetail, QuickStat } from "./types"
+import { buildPoolKeyStatistics } from "./pool-key-stats"
 
 /**
  * Server-only detail builders. The borrow detail pages call these so their numbers come from
@@ -92,17 +93,17 @@ export function injectPoolOraclePrice(
 ): QuickStat[] {
   const p0 = prices?.[priceKey(symbol0)]
   const p1 = prices?.[priceKey(symbol1)]
-  if (p0 === undefined || p1 === undefined || p1 === 0) {
+  const pair = p0 === undefined || p1 === undefined ? null : humanPairRate(p0, p1, symbol0, symbol1)
+  if (!pair) {
     return quickStats.filter((s) => s.id !== "price" && s.id !== "oraclePrice")
   }
-  // Pool price = the pair spot rate: the base leg priced in the QUOTE leg's units (not USD), so
-  // it differs per pool (cbBTC/WETH ≈ 33.7 WETH vs cbBTC/USDC ≈ 64k USDC) and never mislabels a
-  // non-USD rate with a "$". The tooltip carries the Uniswap-style reference with the USD value.
-  const rate = p0 / p1
-  const value = `${formatPairRate(rate)} ${symbol1}`
+  // Pool price = the pair spot rate: the dearer leg priced in the other leg's units (not USD), so it differs per pool
+  // (cbBTC/WETH ≈ 33.7 WETH vs cbBTC/USDC ≈ 64k USDC), never mislabels a non-USD rate with a "$", and never reads as a
+  // tiny inverted figure ("0.000011 WBTC"). The tooltip carries the USD value.
+  const value = pair.label
   const tooltip =
-    `1 ${symbol0} = ${formatPairRate(rate)} ${symbol1} (${formatOraclePrice(p0)}) — the pair spot rate, ` +
-    `P(${symbol0}) ÷ P(${symbol1}) from the oracle, with the USD value of ${symbol0} shown in parentheses.`
+    `${pair.label} (${formatOraclePrice(pair.baseUsd)}) — the pair spot rate, ` +
+    `P(${pair.base}) ÷ P(${pair.quote}) from the oracle, with the USD value of ${pair.base} shown in parentheses.`
   return quickStats.map((s) => (s.id === "price" || s.id === "oraclePrice" ? { ...s, value, tooltip } : s))
 }
 
@@ -235,15 +236,18 @@ async function enrichAllocationWithCollateralFactors(
   })
 }
 
+type ContractStat = { label: string; value: string; href: string; address: string }
+
 /**
  * Contract-address rows for the About card, from services/convex (manifest addresses). A row's
  * salt maps to a display label when it is one of the known kinds; otherwise its own label shows.
  */
-function contractRowToStat(row: ConvexContractAddressRow): { label: string; value: string; href: string } {
+function contractRowToStat(row: ConvexContractAddressRow): ContractStat {
   return {
     label: aboutContractAddressLabelForSalt(row.salt) ?? row.label,
     value: row.label,
     href: row.href,
+    address: row.address,
   }
 }
 
@@ -261,7 +265,7 @@ function injectContractAddressStats<T extends { about: AssetDetail["about"] | Po
   const contractRows = sortAboutContractAddressRows(rows.filter((row) => Boolean(row.href || row.label)))
   if (contractRows.length === 0) return detail
   const seen = new Set<string>()
-  const contractStats: Array<{ label: string; value: string; href: string }> = []
+  const contractStats: ContractStat[] = []
   for (const stat of contractRows.map(contractRowToStat)) {
     if (seen.has(stat.label)) continue
     seen.add(stat.label)
@@ -316,6 +320,7 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
     liquidationRisk,
     siloedMarket,
     contractAddresses = [],
+    keyStats,
   } = hydration ?? {}
   const snap = snapshot?.scope === "pool" ? (snapshot as ConvexMarketSnapshot) : null
   // The page exists only for a market services/convex reports.
@@ -341,6 +346,10 @@ async function getPoolDetailFromConvexUncached(id: string): Promise<PoolDetail |
     {
       ...detail,
       quickStats: baseQuickStats,
+      keyStatistics: buildPoolKeyStatistics(
+        baseQuickStats.find((stat) => stat.id === "price"),
+        keyStats ?? null,
+      ),
       // heroFeed / heroBorrowedFeed / heroUtilizationFeed are set by the page from the
       // cached hero series loaded by the page.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
@@ -472,9 +481,16 @@ export function applyPoolPreloadedOverlays(
           detail.row.riskPremiumBps,
         )
       : detail.quickStats
+  // The Key Statistics price follows the restated pair rate; its other figures are the pool's own.
+  const price = quickStats.find((stat) => stat.id === "price")
+  const keyStatistics =
+    price && detail.keyStatistics
+      ? detail.keyStatistics.map((stat) => (stat.id === "price" ? price : stat))
+      : detail.keyStatistics
   return {
     ...detail,
     quickStats,
+    ...(keyStatistics ? { keyStatistics } : {}),
   }
 }
 

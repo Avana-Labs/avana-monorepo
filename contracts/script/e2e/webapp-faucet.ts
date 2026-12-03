@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Starts the operator faucet with LP fixtures from the running Ethereum rehearsal.
+// The faucet of the small local Anvil stack (avana-ops local-anvil/faucet.ps1, `--network umbrella-local`). Each first
+// grant gives the wallet:
+// - gas and the world's test tokens;
+// - per AMM venue of the deployment, a free and a pledged LP position (faucet-lp.ts chooses the market);
+// - one free LoopHook position when no venue's market is a Loop market;
+// - two starter loans against the pledged positions;
+// - the Lend positions.
+// The faucet core (grant store, server, token strategy, Lend positions) is the local-anvil tier's own copy in
+// avana-ops (local-anvil/faucet/src; AVANA_OPS_ROOT names another avana-ops folder).
 
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseAbi, parseEventLogs, toHex, type Address, type Hex } from "viem";
 import { aaveAdapterAbi } from "../../../packages/protocol/src/abis/index.ts";
+import { chooseLpMarkets } from "./faucet-lp.ts";
 import { CONTRACTS, ctx, rpc } from "./scenarios/context.ts";
 import { Env, type Market } from "./scenarios/market.ts";
 
@@ -16,15 +26,22 @@ if (rpcUrl.protocol !== "http:" || rpcUrl.hostname !== "127.0.0.1" || await ctx.
   throw new Error("The rehearsal faucet requires local Anvil on chain 31337.");
 }
 
-const ops = resolve(process.env.AVANA_OPS_ROOT ?? resolve(CONTRACTS, "../../avana-ops"), "services/faucet/src");
-const load = (name: string) => import(pathToFileURL(resolve(ops, name + ".ts")).href);
-const [{ Faucet }, { GrantStore }, { faucetServer }, { forkStrategy }, { openStartingPositions, STARTING_POSITIONS }] = await Promise.all(
-  ["faucet", "store", "server", "setup", "positions"].map(load),
-);
+/** The faucet core this script runs: the local-anvil tier's copy. */
+export const FAUCET_SRC = resolve(process.env.AVANA_OPS_ROOT ?? resolve(CONTRACTS, "../../avana-ops"), "local-anvil/faucet/src");
+const MODULES = ["faucet", "store", "server", "setup", "positions"];
+const missing = MODULES.filter((name) => !existsSync(resolve(FAUCET_SRC, `${name}.ts`)));
+if (missing.length) throw new Error(`The faucet core is missing ${missing.map((n) => `${n}.ts`).join(", ")} in ${FAUCET_SRC}: set AVANA_OPS_ROOT to the avana-ops folder`);
+const load = (name: string) => import(pathToFileURL(resolve(FAUCET_SRC, `${name}.ts`)).href);
+const [{ Faucet }, { GrantStore }, { faucetServer }, { forkStrategy }, { openStartingPositions, STARTING_POSITIONS }] = await Promise.all(MODULES.map(load));
 const dataDir = process.env.FAUCET_DATA_DIR;
 if (!dataDir) throw new Error("Set FAUCET_DATA_DIR to the local operator grant store.");
 
 const external = ctx.manifest.external;
+for (const symbol of ["GHO", "USDC", "USDT"]) {
+  if (!external.some((entry: { group: string; name: string }) => entry.group === "token" && entry.name === symbol)) {
+    throw new Error(`The local Umbrella faucet requires ${symbol} in the deployment manifest.`);
+  }
+}
 const base = forkStrategy(ctx.client, [chainId], external);
 const env = new Env(ctx);
 // The operator strategy already funds each wallet's gas. Preserve that allocation.
@@ -80,6 +97,10 @@ async function ensureLendFixtureCapacity() {
   }
 }
 
+// The markets of this deployment: one per AMM venue, and a Loop market when no venue pick is one (faucet-lp.ts).
+const loopHook = ctx.file("loop-hook.json") as { pools?: Record<string, { poolId: string }> } | undefined;
+const chosen = chooseLpMarkets(env.markets, Object.values(loopHook?.pools ?? {}).map((p) => p.poolId), (token) => env.sym(token as Address));
+
 const pairAbi = parseAbi([
   "function getReserves() view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast)",
   "function mint(address to) returns (uint256 liquidity)",
@@ -90,12 +111,12 @@ const wrapperAbi = parseAbi([
   "function approve(address to, uint256 tokenId)",
   "event Wrapped(uint256 indexed tokenId,address indexed pair,address indexed to,uint256 lpAmount)",
 ]);
-const v2Market = env.markets.find((market) => market.integrationKind === "uniswap-v2" && market.kind === "full-range");
-if (!v2Market) throw new Error("The rehearsal has no Full range v2 market.");
-const markets = [...["uni-USDC-USDT-100", "slip-USDC-USDT-cl1", "univ4-USDC-USDT-100"].map((name) => env.market(name)), v2Market];
+// A Uniswap v2 market needs the position wrapper; a deployment without v2 (the small world) has neither.
 const wrapper = external.find((entry: { group: string; name: string }) =>
   entry.group === "uniswap-v2" && entry.name === "UniswapV2Positions")?.address as Address | undefined;
-if (!wrapper || !await ctx.client.getCode({ address: wrapper })) throw new Error("The v2 position wrapper is missing from the rehearsal.");
+if (chosen.venues.some((m) => m.integrationKind === "uniswap-v2") && (!wrapper || !await ctx.client.getCode({ address: wrapper }))) {
+  throw new Error("The v2 position wrapper is missing from the rehearsal.");
+}
 
 async function v2Lp(market: Market, wallet: Address) {
   const [reserve0, reserve1] = await env.read(market.pool, pairAbi, "getReserves") as readonly [bigint, bigint, number];
@@ -127,7 +148,7 @@ async function openLpFixtures(wallet: Address) {
   const pledged: Market[] = [];
   await env.rpc("anvil_impersonateAccount", [wallet]);
   try {
-    for (const market of markets) {
+    for (const market of chosen.venues as Market[]) {
       const name = market.integrationKind;
       try {
         const v2Units = name === "uniswap-v2" ? await v2Lp(market, wallet) / 3n : null;
@@ -147,6 +168,16 @@ async function openLpFixtures(wallet: Address) {
         });
       } catch (error) {
         steps.push({ step: `LP fixture ${name}`, detail: error instanceof Error ? error.message : String(error), failed: true });
+      }
+    }
+    if (chosen.loop) {
+      // The full world's v4 pick is a hookless pool: one free LoopHook position so the wallet can try Loop.
+      const market = chosen.loop as Market;
+      try {
+        const position = await env.mintPosition(market, wallet, 21_875n);
+        steps.push({ step: "LP fixture Loop", detail: `Market ${market.key}: token ${position.tokenId} available` });
+      } catch (error) {
+        steps.push({ step: "LP fixture Loop", detail: error instanceof Error ? error.message : String(error), failed: true });
       }
     }
     for (const [symbol, usd] of [["USDC", 1_200n], ["USDT", 800n]] as const) {
@@ -174,7 +205,7 @@ async function openLpFixtures(wallet: Address) {
 
 const strategy = {
   kind: "fork",
-  async run(wallet: Address, grant: Parameters<typeof base.run>[1]) {
+  async run(wallet: Address, grant: { tokens: { symbol: string }[] } & Record<string, unknown>) {
     await ensureLendFixtureCapacity();
     const tokens = await base.run(wallet, {
       ...grant,
@@ -189,4 +220,5 @@ const strategy = {
   },
 };
 const server = faucetServer(new Faucet({ ethereum: strategy }, new GrantStore(resolve(dataDir))));
-server.listen(Number(process.env.FAUCET_PORT ?? "42080"), "127.0.0.1", () => console.log("Ethereum rehearsal faucet ready"));
+server.listen(Number(process.env.FAUCET_PORT ?? "42080"), "127.0.0.1", () =>
+  console.log(`faucet ready: LP on ${chosen.venues.map((m) => m.name).join(", ")}${chosen.loop ? `, Loop ${chosen.loop.name}` : ""}`));

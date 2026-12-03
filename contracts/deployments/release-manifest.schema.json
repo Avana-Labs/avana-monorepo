@@ -243,10 +243,6 @@
         "isGho": {
           "type": "boolean"
         },
-        "firstLossReserve": {
-          "type": "string",
-          "pattern": "^0x[0-9a-fA-F]{40}$"
-        },
         "feeds": {
           "type": "array",
           "items": {
@@ -275,7 +271,6 @@
         "asset",
         "decimals",
         "isGho",
-        "firstLossReserve",
         "feeds"
       ],
       "additionalProperties": false
@@ -446,136 +441,6 @@
       "items": {
         "$ref": "#/$defs/debtReserve"
       }
-    },
-    "coverage": {
-      "type": "object",
-      "properties": {
-        "firstLossReserves": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "address": {
-                "type": "string",
-                "pattern": "^0x[0-9a-fA-F]{40}$"
-              },
-              "codeHash": {
-                "type": "string",
-                "pattern": "^0x[0-9a-f]{64}$"
-              },
-              "startBlock": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "artifact": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "hub": {
-                "type": "string",
-                "pattern": "^0x[0-9a-fA-F]{40}$"
-              },
-              "hubLabel": {
-                "type": "string"
-              },
-              "asset": {
-                "type": "string",
-                "pattern": "^0x[0-9a-fA-F]{40}$"
-              },
-              "symbol": {
-                "type": "string"
-              },
-              "minimum": {
-                "type": "string",
-                "pattern": "^[0-9]+$"
-              }
-            },
-            "required": [
-              "address",
-              "codeHash",
-              "startBlock",
-              "artifact",
-              "hub",
-              "hubLabel",
-              "asset",
-              "symbol",
-              "minimum"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "daoDeficitOffsets": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "address": {
-                "type": "string",
-                "pattern": "^0x[0-9a-fA-F]{40}$"
-              },
-              "codeHash": {
-                "type": "string",
-                "pattern": "^0x[0-9a-f]{64}$"
-              },
-              "startBlock": {
-                "type": "integer",
-                "minimum": 0
-              },
-              "artifact": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "hub": {
-                "type": "string",
-                "pattern": "^0x[0-9a-fA-F]{40}$"
-              },
-              "hubLabel": {
-                "type": "string"
-              },
-              "asset": {
-                "type": "string",
-                "pattern": "^0x[0-9a-fA-F]{40}$"
-              },
-              "symbol": {
-                "type": "string"
-              },
-              "minimum": {
-                "type": "string",
-                "pattern": "^[0-9]+$"
-              }
-            },
-            "required": [
-              "address",
-              "codeHash",
-              "startBlock",
-              "artifact",
-              "hub",
-              "hubLabel",
-              "asset",
-              "symbol",
-              "minimum"
-            ],
-            "additionalProperties": false
-          }
-        }
-      },
-      "required": [
-        "firstLossReserves",
-        "daoDeficitOffsets"
-      ],
-      "additionalProperties": false
     },
     "aave": {
       "type": "object",
@@ -793,6 +658,32 @@
         "poolManager"
       ],
       "additionalProperties": false
+    },
+    "routers": {
+      "type": "object",
+      "properties": {
+        "borrowRouter": {
+          "$ref": "#/$defs/immutable"
+        },
+        "actionRouter": {
+          "$ref": "#/$defs/immutable"
+        },
+        "permit2": {
+          "type": "string",
+          "pattern": "^0x[0-9a-fA-F]{40}$"
+        },
+        "feeSource": {
+          "type": "string",
+          "pattern": "^0x[0-9a-fA-F]{40}$"
+        }
+      },
+      "required": [
+        "borrowRouter",
+        "actionRouter",
+        "permit2",
+        "feeSource"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -809,7 +700,6 @@
     "avana",
     "markets",
     "debtReserves",
-    "coverage",
     "aave",
     "roles",
     "external"

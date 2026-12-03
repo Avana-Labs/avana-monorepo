@@ -1,0 +1,258 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { avanaActionRouterAbi } from "@avana/protocol/abis"
+import { decodeFunctionData, getAddress, parseAbi, type Address, type Hex } from "viem"
+import type { UmbrellaDeployment } from "../deployment"
+import { setRouterAddresses } from "@/app/lib/routers/router-addresses"
+const mock = vi.hoisted(() => ({ read: vi.fn(), send: vi.fn(), sign: vi.fn(), simulate: vi.fn() }))
+vi.mock("@/app/lib/chain/public-client", () => ({
+  chainPublicClient: () => ({ readContract: mock.read }),
+}))
+vi.mock("@/app/lib/borrow-system/chain-execution-viem", () => ({
+  connectedBorrowWallet: async () => ({
+    account: `0x${"d".repeat(40)}`,
+    chainId: 31337,
+    sendTransaction: mock.send,
+    signTypedData: mock.sign,
+  }),
+  viemRouterChain: () => ({
+    readContract: mock.read,
+    latestBlockTimestamp: async () => 1_000n,
+    call: mock.simulate,
+    waitForReceipt: async () => ({ status: "success", logs: [] }),
+  }),
+}))
+import { readUmbrellaMarketGroup, sendUmbrellaAction } from "../chain"
+const address = (digit: string) => `0x${digit.repeat(40)}` as Address
+const first: UmbrellaDeployment = {
+  chainId: 31337,
+  version: "draft",
+  umbrella: address("1"),
+  rewardsController: address("2"),
+  stakeToken: address("3"),
+  tokenizationSpoke: address("c"),
+  hub: address("4"),
+  asset: address("5"),
+  assetId: 1,
+  spoke: address("6"),
+  riskModule: address("7"),
+  debtReserveId: 1,
+  offsetWallet: address("8"),
+}
+const second = { ...first, spoke: address("9") }
+beforeEach(() => {
+  mock.read
+    .mockReset()
+    .mockImplementation(async ({ functionName, args }: { functionName: string; args?: unknown[] }) => {
+      switch (functionName) {
+        case "symbol":
+          return "USDC"
+        case "name":
+          return "USD Coin"
+        case "decimals":
+          return 6
+        case "asset":
+          return first.tokenizationSpoke
+        case "convertToAssets":
+          // one supply share is worth two units of the hub asset
+          return (args?.[0] as bigint) * 2n
+        case "getEscrowAssets":
+          return 40n
+        case "deficitSettler":
+          return first.umbrella
+        case "totalAssets":
+          return 250_000n
+        case "getCooldown":
+          return 1_728_000n
+        case "getUnstakeWindow":
+          return 172_800n
+        case "getAssetData":
+          return { targetLiquidity: 500_000n }
+        case "getAllRewards":
+          return [first.asset]
+        case "getDeficitOffset":
+          return args?.[2] === first.spoke ? 5n : 7n
+        case "getPendingDeficit":
+          return 1n
+        case "getSpokeDeficitRay":
+          return 0n
+        case "isSpokeCovered":
+          return true
+        case "liquidationFeeRecipient":
+          return first.offsetWallet
+        case "balanceOf":
+          return 100n
+        case "ORACLE":
+          return address("a")
+        case "getReservePrice":
+          return 100_000_000n
+        case "calculateCurrentEmission":
+          return 1n
+        default:
+          throw new Error(functionName)
+      }
+    })
+})
+describe("shared Umbrella staking reserve", () => {
+  it("counts stake and wallet capital once while adding separate Spoke ledgers", async () => {
+    const market = await readUmbrellaMarketGroup([first, second])
+    expect(market.staked).toBe(500_000n)
+    expect(market.target).toBe(1_000_000n)
+    expect(market.offset).toBe(12n)
+    expect(market.pending).toBe(2n)
+    expect(market.offsetBalance).toBe(40n)
+    expect(market.active).toBe(true)
+    expect(mock.read.mock.calls.filter(([call]) => call.functionName === "totalAssets")).toHaveLength(1)
+    expect(mock.read.mock.calls.filter(([call]) => call.functionName === "getEscrowAssets")).toHaveLength(1)
+  })
+  it("is inactive until liquidations settle through this Umbrella", async () => {
+    const base = mock.read.getMockImplementation()!
+    mock.read.mockImplementation(async (call: { functionName: string; args?: unknown[] }) =>
+      call.functionName === "deficitSettler" ? address("0") : base(call),
+    )
+    expect((await readUmbrellaMarketGroup([first, second])).active).toBe(false)
+  })
+  it("rejects a stake of anything but the supply shares", async () => {
+    const base = mock.read.getMockImplementation()!
+    mock.read.mockImplementation(async (call: { functionName: string; args?: unknown[] }) =>
+      call.functionName === "asset" ? first.asset : base(call),
+    )
+    await expect(readUmbrellaMarketGroup([first])).rejects.toThrow("supply shares")
+  })
+  it("does not multiply coverage when configuration repeats a scope", async () => {
+    expect((await readUmbrellaMarketGroup([first, first, second])).offset).toBe(12n)
+  })
+  it("rejects mixed assets before making any RPC read", async () => {
+    await expect(readUmbrellaMarketGroup([first, { ...second, asset: address("b") }])).rejects.toThrow(
+      "one staking asset",
+    )
+    expect(mock.read).not.toHaveBeenCalled()
+  })
+})
+const ROUTER = address("a")
+const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3" as Address
+const SIG = `0x${"11".repeat(32)}${"22".repeat(32)}1b` as Hex
+
+describe("Umbrella actions through the action router", () => {
+  const account = address("d")
+  let sent: { to: Address; data: Hex }[] = []
+  let signed: { primaryType: string; message: Record<string, unknown> }[] = []
+  const routerCall = () => {
+    expect(sent.filter((tx) => tx.to === ROUTER)).toHaveLength(1)
+    return decodeFunctionData({ abi: avanaActionRouterAbi, data: sent.find((tx) => tx.to === ROUTER)!.data })
+  }
+  beforeEach(() => {
+    setRouterAddresses([{ chainId: 31337, borrowRouter: address("b"), actionRouter: ROUTER, permit2: PERMIT2 }])
+    sent = []
+    signed = []
+    mock.send.mockReset().mockImplementation(async (tx: { to: Address; data: Hex }) => {
+      sent.push(tx)
+      return `0x${sent.length.toString(16).padStart(64, "0")}`
+    })
+    mock.sign.mockReset().mockImplementation(async (request: { primaryType: string; message: Record<string, unknown> }) => {
+      signed.push(request)
+      return SIG
+    })
+    mock.simulate.mockReset().mockResolvedValue({ ok: true, data: "0x" })
+    mock.read.mockImplementation(async ({ address: to, functionName, args }: { address: Address; functionName: string; args?: unknown[] }) => {
+      switch (functionName) {
+        case "decimals":
+          return 6
+        case "allowance":
+          // Permit2 holds the hub asset and share allowances; the router holds none.
+          return args?.[1] === PERMIT2 ? 2n ** 255n : 0n
+        case "balanceOf":
+          return 40n
+        case "previewRedeem":
+          // Stake shares and supply shares each redeem for twice their amount.
+          return (args?.[0] as bigint) * 2n
+        case "convertToShares":
+          return 1_000_000_000n
+        case "maxWithdraw":
+          return 750_000_000n
+        case "previewWithdraw":
+          return (args?.[0] as bigint) / 2n
+        case "maxRedeem":
+          return 10n ** 12n
+        case "nonces":
+          return 4n
+        case "DOMAIN_SEPARATOR":
+          throw new Error("none")
+        case "eip712Domain":
+          return to === first.stakeToken ? ["0x0f", "Stake USDC", "1"] : ["0x0f", "RewardsDistributor", "1"]
+        case "calculateCurrentUserRewards":
+          return [
+            [first.asset, address("b")],
+            [3_000_000_000n, 9_000n],
+          ]
+        default:
+          throw new Error(functionName)
+      }
+    })
+  })
+  afterEach(() => setRouterAddresses([]))
+
+  it("stakes in one transaction: the amount and 10 bps of it in the hub asset, one Permit2 signature", async () => {
+    const hash = await sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {}, 100_000_000n)
+    expect(hash).toBe(`0x${"1".padStart(64, "0")}`)
+    expect(sent).toHaveLength(1)
+    expect(signed.map((s) => s.primaryType)).toEqual(["PermitBatchTransferFrom"])
+    const call = routerCall()
+    expect(call.functionName).toBe("stake")
+    const [stakeToken, fromShares, amount, fee, pull] = call.args as readonly [Address, boolean, bigint, bigint, { permit2: { permitted: unknown[] } }]
+    expect([stakeToken, fromShares, amount, fee]).toEqual([first.stakeToken, false, 1_000_000_000n, 1_000_000n])
+    expect(pull.permit2.permitted).toEqual([
+      { token: first.asset, amount: 1_000_000_000n },
+      { token: first.asset, amount: 1_000_000n },
+    ])
+  })
+
+  it("stakes every supply share the wallet holds, the fee in the hub asset they redeem for", async () => {
+    await sendUmbrellaAction(first, account, "stakeSupply", 0n, () => {})
+    const call = routerCall()
+    expect(call.args.slice(0, 4)).toEqual([first.stakeToken, true, 40n, 0n])
+    // 10 bps of the 80 units the shares redeem for rounds down to zero: the fee leg drops out.
+    expect((call.args[4] as { permit2: { permitted: unknown[] } }).permit2.permitted).toEqual([
+      { token: getAddress(first.tokenizationSpoke), amount: 40n },
+    ])
+  })
+
+  it("unstakes with the stake token permit for the router and 10 bps of the hub asset redeemed", async () => {
+    await sendUmbrellaAction(first, account, "unstake", 2_000_000_000n, () => {})
+    expect(signed.map((s) => s.primaryType)).toEqual(["Permit"])
+    expect(signed[0]!.message).toMatchObject({ spender: ROUTER, value: 375_000_000n })
+    const call = routerCall()
+    expect(call.functionName).toBe("unstake")
+    const [stakeToken, stakeShares, toShares, fee, permit] = call.args as readonly [Address, bigint, boolean, bigint, { token: Address; value: bigint }]
+    // maxWithdraw caps the request at 750 supply shares: 375 stake shares, which redeem for 1,500 of the hub asset.
+    expect([stakeToken, stakeShares, toShares, fee]).toEqual([first.stakeToken, 375_000_000n, false, 1_500_000n])
+    expect(permit).toMatchObject({ token: first.stakeToken, value: 375_000_000n })
+  })
+
+  it("claims every reward with the claim permit, the fee from each reward in its own token", async () => {
+    await sendUmbrellaAction(first, account, "claim", 0n, () => {})
+    expect(signed.map((s) => s.primaryType)).toEqual(["ClaimAllRewards"])
+    expect(signed[0]!.message).toMatchObject({ asset: first.stakeToken, user: account, receiver: ROUTER, caller: ROUTER, nonce: 4n })
+    const call = routerCall()
+    expect(call.functionName).toBe("claimRewards")
+    expect(call.args[0]).toBe(first.stakeToken)
+    expect(call.args[3]).toEqual([3_000_000n, 9n])
+  })
+
+  it("sends nothing when the router call does not simulate", async () => {
+    mock.simulate.mockResolvedValue({ ok: false, error: new Error("FeeAboveCap") })
+    await expect(sendUmbrellaAction(first, account, "stake", 1_000_000_000n, () => {})).rejects.toThrow()
+    expect(sent).toEqual([])
+  })
+
+  it("sends the cooldown and a leftover supply redemption as direct calls, with no fee", async () => {
+    await sendUmbrellaAction(first, account, "cooldown", 0n, () => {})
+    await sendUmbrellaAction(first, account, "withdrawSupply", 0n, () => {})
+    expect(sent.map((tx) => tx.to)).toEqual([first.stakeToken, first.tokenizationSpoke])
+    const { functionName, args } = decodeFunctionData({
+      abi: parseAbi(["function redeem(uint256 shares, address receiver, address owner) returns (uint256)"]),
+      data: sent[1]!.data,
+    })
+    expect([functionName, args[0]]).toEqual(["redeem", 40n])
+    expect(signed).toEqual([])
+  })
+})

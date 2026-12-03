@@ -12,6 +12,16 @@ describe("useTablePagination", () => {
     const { result } = renderHook(() => useTablePagination(items))
     expect(result.current.pageCount).toBe(3)
     expect(result.current.pageItems).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(result.current.pageStart).toBe(0)
+  })
+
+  it("reports the list position of the page's first item", () => {
+    const items = Array.from({ length: 23 }, (_, i) => i)
+    const { result, rerender } = renderHook(() => useTablePagination(items))
+    result.current.setPage(2)
+    rerender()
+    expect(result.current.pageStart).toBe(20)
+    expect(result.current.pageItems[0]).toBe(20)
   })
 
   it("clamps the page when the list shrinks below the current page", () => {

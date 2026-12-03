@@ -5,13 +5,9 @@
 // value in the environment is refused, so none can sit in a .env file, a CI variable or a command line.
 
 import { type Address, getAddress, isAddress } from "viem";
-
-export interface SwapLeg {
-  /** Pool token to sell. */
-  readonly token: Address;
-  /** Uniswap v3 fee tier of the pool the router sells it in, in hundredths of a bip (500 = 0.05%). */
-  readonly fee: number;
-}
+import { type CowSettings, cowApiUrl } from "./cow.ts";
+import { parseRoutes } from "./routes.ts";
+import type { Route, V4ExactInput } from "./swaps.ts";
 
 export interface Config {
   readonly rpcUrl: string;
@@ -20,9 +16,18 @@ export interface Config {
   readonly liquidationModule: Address;
   /** The FlashLiquidator; without it the bot liquidates only with its own funds. */
   readonly flashLiquidator?: Address;
-  /** SwapRouter02 the flash path sells through. */
-  readonly swapRouter?: Address;
-  readonly swapLegs: readonly SwapLeg[];
+  /** The Universal Router the flash path sells through. */
+  readonly universalRouter?: Address;
+  /** The v4 `ExactInputParams` that router decodes; set with the router. */
+  readonly v4ExactInput?: V4ExactInput;
+  /** Routes set for a token pair, used before any found by the V4Quoter. */
+  readonly swapRoutes: readonly Route[];
+  /** The V4Quoter that finds a route no setting gives; without it, a token with no set route is not sold. */
+  readonly v4Quoter?: Address;
+  /** Tokens a found route may pass through, beyond the market's tokens and the Spoke's debt assets. */
+  readonly routeConnectors: readonly Address[];
+  /** CoW inventory sales after a direct liquidation; off when unset. */
+  readonly cow?: CowSettings;
   /** Debt reserves to check on every Spoke. */
   readonly debtReserves: readonly bigint[];
   /** Debt reserves per Spoke (lower-case address); a Spoke listed here is checked for these instead of `debtReserves`. */
@@ -62,14 +67,48 @@ export function refuseSecrets(env: Env): void {
   if (bad.length) throw new Error(`refusing secret-bearing variables (${bad.join(", ")}): use LIQUIDATION_BOT_KEYSTORE and LIQUIDATION_BOT_PASSWORD_FILE`);
 }
 
-/** `0xToken:500,0xToken:3000`. */
-export function parseSwapLegs(s: string | undefined): SwapLeg[] {
-  if (!s) return [];
-  return s.split(",").map((part) => {
-    const [token, fee] = part.split(":");
-    if (!token || !isAddress(token) || !fee || !/^\d+$/.test(fee)) throw new Error(`bad swap leg "${part}"`);
-    return { token: getAddress(token), fee: Number(fee) };
+/** `0xToken:amount,…`, per-token amounts in token units. */
+export function parseTokenAmounts(name: string, s: string | undefined): Map<string, bigint> {
+  const out = new Map<string, bigint>();
+  if (!s) return out;
+  for (const part of s.split(",")) {
+    const [token, amount] = part.trim().split(":");
+    if (!token || !isAddress(token) || !amount || !/^\d+$/.test(amount)) throw new Error(`${name}: bad entry "${part}"`);
+    out.set(token.toLowerCase(), BigInt(amount));
+  }
+  return out;
+}
+
+function addresses(env: Env, name: string): Address[] {
+  const v = env[name];
+  if (!v) return [];
+  return v.split(",").map((a) => {
+    if (!isAddress(a.trim())) throw new Error(`${name}: "${a}" is not an address`);
+    return getAddress(a.trim());
   });
+}
+
+function bps(env: Env, name: string, fallback: string): number {
+  const v = Number(env[name] ?? fallback);
+  if (!Number.isInteger(v) || v < 0 || v > 10_000) throw new Error(`${name} is not a basis-point value from 0 to 10,000`);
+  return v;
+}
+
+/** The CoW inventory settings, or undefined when `LIQUIDATION_BOT_COW_ENABLED` is not `true`. */
+export function loadCowSettings(env: Env, chainId: number): CowSettings | undefined {
+  if (env.LIQUIDATION_BOT_COW_ENABLED !== "true") return undefined;
+  const apiUrl = cowApiUrl(chainId, env.LIQUIDATION_BOT_COW_API_URL || undefined);
+  if (!apiUrl) throw new Error(`LIQUIDATION_BOT_COW_ENABLED: CoW Protocol does not trade on chain ${chainId}`);
+  const validitySeconds = Number(env.LIQUIDATION_BOT_COW_VALIDITY_SECONDS ?? "1800");
+  if (!Number.isInteger(validitySeconds) || validitySeconds < 60) throw new Error("LIQUIDATION_BOT_COW_VALIDITY_SECONDS is below 60");
+  return {
+    apiUrl,
+    slippageBps: bps(env, "LIQUIDATION_BOT_COW_SLIPPAGE_BPS", "100"),
+    maxFeeBps: bps(env, "LIQUIDATION_BOT_COW_MAX_FEE_BPS", "100"),
+    validitySeconds,
+    minSell: parseTokenAmounts("LIQUIDATION_BOT_COW_MIN_SELL", env.LIQUIDATION_BOT_COW_MIN_SELL),
+    retryMs: Number(env.LIQUIDATION_BOT_COW_RETRY_MS ?? "300000"),
+  };
 }
 
 /** The settings every instance of the bot on a chain shares; the contracts it calls come from `loadConfig` or a manifest. */
@@ -78,14 +117,25 @@ export type Settings = Omit<Config, "adapter" | "liquidationModule" | "flashLiqu
 /** The shared settings from the environment (the bot runner takes the contracts from the release manifest). */
 export function loadSettings(env: Env): Settings {
   refuseSecrets(env);
-  const swapRouter = address(env, "LIQUIDATION_BOT_SWAP_ROUTER", true);
+  const universalRouter = address(env, "LIQUIDATION_BOT_UNIVERSAL_ROUTER", true);
+  const v4Quoter = address(env, "LIQUIDATION_BOT_V4_QUOTER", true);
+  const v4ExactInput = env.LIQUIDATION_BOT_V4_EXACT_INPUT || undefined;
+  if (v4ExactInput !== undefined && v4ExactInput !== "periphery-1.0" && v4ExactInput !== "min-hop-price") {
+    throw new Error("LIQUIDATION_BOT_V4_EXACT_INPUT is periphery-1.0 or min-hop-price");
+  }
+  if (universalRouter && !v4ExactInput) throw new Error("LIQUIDATION_BOT_V4_EXACT_INPUT is required with LIQUIDATION_BOT_UNIVERSAL_ROUTER");
+  const chainId = Number(need(env, "LIQUIDATION_BOT_CHAIN_ID"));
+  const cow = loadCowSettings(env, chainId);
   const slippage = BigInt(env.LIQUIDATION_BOT_PROFIT_SLIPPAGE_BPS ?? "50");
   if (slippage > 10_000n) throw new Error("LIQUIDATION_BOT_PROFIT_SLIPPAGE_BPS is above 10,000");
   return {
     rpcUrl: need(env, "LIQUIDATION_BOT_RPC_URL"),
-    chainId: Number(need(env, "LIQUIDATION_BOT_CHAIN_ID")),
-    ...(swapRouter ? { swapRouter } : {}),
-    swapLegs: parseSwapLegs(env.LIQUIDATION_BOT_SWAP_LEGS),
+    chainId,
+    ...(universalRouter ? { universalRouter, v4ExactInput: v4ExactInput as V4ExactInput } : {}),
+    swapRoutes: parseRoutes(env.LIQUIDATION_BOT_SWAP_ROUTES),
+    ...(v4Quoter ? { v4Quoter } : {}),
+    routeConnectors: addresses(env, "LIQUIDATION_BOT_ROUTE_CONNECTORS"),
+    ...(cow ? { cow } : {}),
     fromBlock: BigInt(env.LIQUIDATION_BOT_FROM_BLOCK ?? "0"),
     pollMs: Number(env.LIQUIDATION_BOT_POLL_MS ?? "4000"),
     maxTopUp: BigInt(env.LIQUIDATION_BOT_MAX_TOP_UP ?? "0"),
@@ -99,7 +149,7 @@ export function loadSettings(env: Env): Settings {
 export function loadConfig(env: Env): Config {
   const settings = loadSettings(env);
   const flashLiquidator = address(env, "LIQUIDATION_BOT_FLASH_LIQUIDATOR", true);
-  if (flashLiquidator && !settings.swapRouter) throw new Error("LIQUIDATION_BOT_SWAP_ROUTER is required with LIQUIDATION_BOT_FLASH_LIQUIDATOR");
+  if (flashLiquidator && !settings.universalRouter) throw new Error("LIQUIDATION_BOT_UNIVERSAL_ROUTER is required with LIQUIDATION_BOT_FLASH_LIQUIDATOR");
   return {
     ...settings,
     adapter: address(env, "LIQUIDATION_BOT_ADAPTER")!,

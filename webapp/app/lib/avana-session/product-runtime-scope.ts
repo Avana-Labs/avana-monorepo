@@ -14,6 +14,8 @@ export type ProductRuntimeScope = {
   hydrateLendMarkets: boolean
   swapTransactions: boolean
   rewards: boolean
+  /** The Loop markets list (`loop:listMarkets`), for the Loop pages and their actions. */
+  loopMarkets: boolean
 }
 
 const IDLE: ProductRuntimeScope = {
@@ -23,6 +25,7 @@ const IDLE: ProductRuntimeScope = {
   hydrateLendMarkets: false,
   swapTransactions: false,
   rewards: false,
+  loopMarkets: false,
 }
 
 function pathPrefix(pathname: string, route: string) {
@@ -51,11 +54,40 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
     }
   }
 
+  if (pathPrefix(pathname, "/loop") || pathPrefix(pathname, "/actions/loop")) {
+    // Loop runs on a pledged Borrow position: the Borrow markets (pool and debt figures), the wallet's chain
+    // accounts (always read) and the Loop markets.
+    return {
+      ...IDLE,
+      walletSession: true,
+      marketSnapshots: true,
+      hydrateBorrowMarkets: true,
+      loopMarkets: true,
+    }
+  }
+
   if (pathPrefix(pathname, "/swap") || pathPrefix(pathname, "/actions/swap")) {
     return {
       ...IDLE,
       walletSession: true,
       swapTransactions: true,
+    }
+  }
+
+  if (pathPrefix(pathname, "/sandbox/transactions")) {
+    // A Sandbox receipt: the swap session's own records back the engine's stored transactions.
+    return { ...IDLE, walletSession: true, swapTransactions: true }
+  }
+
+  if (pathPrefix(pathname, "/rewards") || pathPrefix(pathname, "/actions/rewards")) {
+    // Points, quests, referrals and the leaderboard; the markets name the pools the pin quest offers.
+    return {
+      ...IDLE,
+      walletSession: true,
+      marketSnapshots: true,
+      hydrateBorrowMarkets: true,
+      hydrateLendMarkets: true,
+      rewards: true,
     }
   }
 
@@ -71,6 +103,8 @@ export function resolveProductRuntimeScope(pathname: string | null | undefined):
       // Lend markets too: the wallet's lend positions (read from the chain) are valued at their market's price.
       hydrateLendMarkets: true,
       rewards: true,
+      // The Loop tab: the wallet's pledged NFTs are only read once the Loop markets name their pools.
+      loopMarkets: true,
     }
   }
 

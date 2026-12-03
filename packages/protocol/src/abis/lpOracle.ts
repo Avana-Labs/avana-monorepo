@@ -142,7 +142,7 @@ export const lpOracleAbi = [
   },
   {
     "type": "function",
-    "name": "priceSpoke",
+    "name": "referenceSpoke",
     "inputs": [],
     "outputs": [
       {

@@ -9,6 +9,8 @@ import {
     MockAaveV3Pool,
     MockLiquidationModule,
     MockMarketReads,
+    MockPermit2,
+    MockPermit2Router,
     MockRouter,
     MockVaultMarkets,
     TestToken
@@ -16,6 +18,13 @@ import {
 import {ILiquidationModule} from "avana/interfaces/ILiquidationModule.sol";
 import {Swap, SwapCalls} from "avana/libraries/SwapCalls.sol";
 import {Test} from "forge-std/Test.sol";
+
+interface IERC20Allowance {
+    function allowance(
+        address owner,
+        address spender
+    ) external view returns (uint256);
+}
 
 /// @notice Unit and fuzz tests of the bot's flash path: loan, liquidation in kind, sale, repayment, profit; the
 /// operator gate, the top-up bound, the profit floor and the callback checks.
@@ -29,6 +38,8 @@ contract FlashLiquidatorTest is Test {
     MockMarketReads internal reads;
     MockLiquidationModule internal module;
     MockRouter internal router;
+    MockPermit2 internal permit2;
+    MockPermit2Router internal permit2Router;
     FlashLiquidator internal liq;
     address internal operator;
     address internal vault;
@@ -45,7 +56,9 @@ contract FlashLiquidatorTest is Test {
         vault = address(new MockVaultMarkets(address(weth), address(usdt)));
         module = new MockLiquidationModule(address(reads), vault, usdc, weth, usdt);
         router = new MockRouter();
-        liq = new FlashLiquidator(address(pool), address(module), operator);
+        permit2 = new MockPermit2();
+        permit2Router = new MockPermit2Router(permit2);
+        liq = new FlashLiquidator(address(pool), address(module), operator, address(permit2));
     }
 
     function _request(
@@ -79,6 +92,31 @@ contract FlashLiquidatorTest is Test {
         });
     }
 
+    function _permit2Sell(
+        address token,
+        uint256 rateBps
+    ) internal view returns (Swap memory) {
+        return Swap({
+            tokenIn: token,
+            target: address(permit2Router),
+            data: abi.encodeCall(MockPermit2Router.swap, (token, address(usdc), 0, rateBps)),
+            amountInOffset: AMOUNT_IN_OFFSET
+        });
+    }
+
+    function _assertNoAllowance(
+        FlashLiquidator l,
+        address target
+    ) internal view {
+        for (uint256 i; i < 2; ++i) {
+            address token = i == 0 ? address(weth) : address(usdt);
+            assertEq(IERC20Allowance(token).allowance(address(l), address(permit2)), 0);
+            assertEq(IERC20Allowance(token).allowance(address(l), target), 0);
+            (uint160 amount,) = permit2.allowance(address(l), token, target);
+            assertEq(amount, 0);
+        }
+    }
+
     function _assertEmpty() internal view {
         assertEq(usdc.balanceOf(address(liq)), 0);
         assertEq(weth.balanceOf(address(liq)), 0);
@@ -91,12 +129,14 @@ contract FlashLiquidatorTest is Test {
         assertEq(liq.RISK_MODULE(), address(reads));
         assertEq(liq.LP_VAULT(), vault);
         assertEq(liq.OPERATOR(), operator);
+        assertEq(liq.PERMIT2(), address(permit2));
         vm.expectRevert(abi.encodeWithSelector(IFlashLiquidator.InvalidAddress.selector, address(0)));
-        new FlashLiquidator(address(0), address(module), operator);
+        new FlashLiquidator(address(0), address(module), operator, address(permit2));
         vm.expectRevert(abi.encodeWithSelector(IFlashLiquidator.InvalidAddress.selector, address(0)));
-        new FlashLiquidator(address(pool), address(0), operator);
+        new FlashLiquidator(address(pool), address(0), operator, address(permit2));
         vm.expectRevert(abi.encodeWithSelector(IFlashLiquidator.InvalidAddress.selector, address(0)));
-        new FlashLiquidator(address(pool), address(module), address(0));
+        new FlashLiquidator(address(pool), address(module), address(0), address(permit2));
+        assertEq(new FlashLiquidator(address(pool), address(module), operator, address(0)).PERMIT2(), address(0));
     }
 
     function test_profitWithPremium() public {
@@ -180,6 +220,46 @@ contract FlashLiquidatorTest is Test {
         r.swaps[0].target = address(pool);
         vm.prank(operator);
         vm.expectRevert(abi.encodeWithSelector(SwapCalls.ForbiddenTarget.selector, address(pool)));
+        liq.flashLiquidate(r);
+    }
+
+    function test_sellsThroughARouterThatPullsWithPermit2() public {
+        IFlashLiquidator.Request memory r = _request(10_000e6, 10_000);
+        r.swaps[0] = _permit2Sell(address(weth), 10_000);
+        r.swaps[1] = _permit2Sell(address(usdt), 10_000);
+        vm.prank(operator);
+        assertEq(liq.flashLiquidate(r), 495e6);
+        _assertEmpty();
+        // Neither allowance outlives the sale.
+        _assertNoAllowance(liq, address(permit2Router));
+    }
+
+    function test_mixesPermit2AndDirectRouters() public {
+        IFlashLiquidator.Request memory r = _request(10_000e6, 10_000);
+        r.swaps[1] = _permit2Sell(address(usdt), 10_000);
+        vm.prank(operator);
+        assertEq(liq.flashLiquidate(r), 495e6);
+        _assertNoAllowance(liq, address(permit2Router));
+        _assertNoAllowance(liq, address(router));
+    }
+
+    function test_withoutPermit2APermit2RouterCannotPull() public {
+        FlashLiquidator plain = new FlashLiquidator(address(pool), address(module), operator, address(0));
+        IFlashLiquidator.Request memory r = _request(10_000e6, 10_000);
+        r.swaps[0] = _permit2Sell(address(weth), 10_000);
+        vm.prank(operator);
+        vm.expectPartialRevert(SwapCalls.SwapFailed.selector);
+        plain.flashLiquidate(r);
+        // A direct router still works.
+        vm.prank(operator);
+        assertEq(plain.flashLiquidate(_request(10_000e6, 10_000)), 495e6);
+    }
+
+    function test_swapsCannotTargetPermit2() public {
+        IFlashLiquidator.Request memory r = _request(10_000e6, 10_000);
+        r.swaps[0].target = address(permit2);
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(SwapCalls.ForbiddenTarget.selector, address(permit2)));
         liq.flashLiquidate(r);
     }
 

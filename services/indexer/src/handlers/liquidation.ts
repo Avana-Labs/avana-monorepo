@@ -6,6 +6,7 @@
 import { ponder } from "ponder:registry";
 import schema from "ponder:schema";
 import { integrationOfFlashLiquidator, stackIntegration } from "../config/integrations.ts";
+import { logOnly } from "../lib/logOnly.ts";
 import { recordLog } from "../lib/record.ts";
 
 ponder.on("LiquidationModule:Liquidated", async ({ event, context }) => {
@@ -99,3 +100,5 @@ ponder.on("FlashloanRepay:RepaidWithCollateral", async ({ event, context }) => {
     })
     .onConflictDoNothing();
 });
+
+logOnly("LiquidationModule", ["DeficitSettlementFailed", "DeficitReservationFailed", "RemainderPaid", "RemainderRefused"]);

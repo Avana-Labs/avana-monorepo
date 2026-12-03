@@ -7,8 +7,6 @@ import { verifySiweSignature } from "@/app/lib/siwe/signature"
 import { APP_CHAIN_IDS } from "@/app/lib/web3/target-chain"
 import { assertSameOrigin, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
-export const dynamic = "force-dynamic"
-
 /**
  * Verify a SIWE signature and establish a server-owned browser session. The
  * session JWT has a distinct audience/scope and is never accepted by Convex.

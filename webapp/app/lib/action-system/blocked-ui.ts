@@ -13,6 +13,12 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   const r = reason.toLowerCase()
   const symbol = options?.symbol?.trim()
 
+  if (r.includes("withdrawal window expired")) return { label: "Restart cooldown" }
+  if (r.includes("start a new cooldown") || r.includes("complete cooldown before"))
+    return { label: "Wait for cooldown" }
+  if (r.includes("coverage scope is inactive")) return { label: "Coverage inactive" }
+  if (r.includes("no rewards to claim")) return { label: "Nothing to claim" }
+
   if (r.includes("no collateral") || (r.includes("deposit") && (r.includes("before") || r.includes("collateral")))) {
     return { label: "No collateral" }
   }
@@ -42,7 +48,9 @@ export function blockedCtaLabel(reason: string, options?: { symbol?: string }): 
   }
   if (r.includes("supply cap")) return { label: "Supply cap reached" }
   if (r.includes("paused")) return { label: "Market paused" }
-  if (r.includes("price")) return { label: "Price unavailable" }
+  if (r.includes("price") && (r.includes("unavailable") || r.includes("stale") || r.includes("missing"))) {
+    return { label: "Price unavailable" }
+  }
   if (r.includes("not supported") || r.includes("unavailable") || r.includes("disabled")) {
     return { label: "Not available here" }
   }

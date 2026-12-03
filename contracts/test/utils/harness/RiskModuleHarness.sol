@@ -17,11 +17,11 @@ contract RiskModuleHarness is RiskModule {
     ) RiskModule(authority, lpVault, liquidationModule) {}
 
     /// @notice The tick of Aave's listing price `listPool` computes for `p`, reading the LPVault's market `marketId`
-    /// for the tokens and the Spoke's price Spoke for their prices.
+    /// for the tokens and the Spoke's reference Spoke for their prices.
     function listingTickOf(
         ListPoolParams calldata p,
         uint256 marketId
     ) external view returns (int24) {
-        return ClTickMath.getTickAtSqrtPrice(_listingPrice(p, _spokes[p.spoke].priceSpoke, marketId).sqrtPriceX96);
+        return ClTickMath.getTickAtSqrtPrice(_listingPrice(p, _spokes[p.spoke].referenceSpoke, marketId).sqrtPriceX96);
     }
 }

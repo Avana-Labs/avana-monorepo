@@ -5,8 +5,10 @@ import type { PoolDetail } from "@/app/lib/borrow-detail"
 
 const state = vi.hoisted(() => ({ positions: [{ id: "alice-position", marketId: "pool", positionKey: "0x1234" }] }))
 vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
+  useOptionalAvanaSessions: () => ({}),
   useBorrowSessionContextOptional: () => ({
-    state: { accounts: { alice: { collateralPositions: state.positions } } }, collateralPools: [],
+    state: { accounts: { alice: { collateralPositions: state.positions } } },
+    collateralPools: [],
   }),
 }))
 vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => ({ authedWallet: "alice" }) }))
@@ -20,7 +22,11 @@ vi.mock("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease", () => ({
 vi.mock("next/dynamic", () => ({
   default: (load: () => Promise<ComponentType>) => {
     const Component = lazy(async () => ({ default: await load() }))
-    return () => <Suspense fallback={null}><Component /></Suspense>
+    return () => (
+      <Suspense fallback={null}>
+        <Component />
+      </Suspense>
+    )
   },
 }))
 
@@ -30,7 +36,9 @@ afterEach(cleanup)
 
 it("keeps the selected Increase panel and its receipt while positions refresh", async () => {
   const detail = {
-    id: "pool", hero: { name: "USDC / USDT", venue: "Uniswap v3", visuals: [{}, {}] }, row: {},
+    id: "pool",
+    hero: { name: "USDC / USDT", venue: "Uniswap v3", visuals: [{}, {}] },
+    row: {},
   } as PoolDetail
   const view = render(<PoolBorrowSidebar detail={detail} />)
   fireEvent.click(screen.getByRole("tab", { name: "Increase" }))

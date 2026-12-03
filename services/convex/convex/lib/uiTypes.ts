@@ -186,6 +186,8 @@ export interface RiskAssessment {
   readonly summary: string;
   readonly breakdown: readonly { readonly id: string; readonly label: string; readonly bps: number; readonly level: RiskLevel; readonly description: string }[];
   readonly metrics: readonly { readonly id: string; readonly label: string; readonly value: string; readonly hint?: string }[];
+  /** The Risk Module rows (lib/riskModule.ts); set by the detail hydration queries. */
+  readonly factors?: readonly import("./riskModule.ts").RiskModuleFactor[];
 }
 
 export interface LiquidationRisk {
@@ -226,12 +228,6 @@ export interface PoolBorrowable {
   readonly availableNowUsd: number | null;
   /** "More from": when the next charges stop counting (ISO time); null when nothing is counting. */
   readonly moreFrom: string | null;
-}
-
-export interface Cashflow {
-  readonly bars: readonly DaySeries[];
-  readonly periodLabel: string;
-  readonly rows: readonly { readonly label: string; readonly reported: string; readonly highlighted?: boolean }[];
 }
 
 export interface ContractAddressRow {

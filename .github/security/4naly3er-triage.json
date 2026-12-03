@@ -50,9 +50,9 @@
     },
     {
       "check": "`decimals()` is not a part of the ERC-20 standard",
-      "reason": "Avana reads decimals() only from tokens it configures through a timelock operation or a deployment: listed tokens (the listing reverts if the call fails, REQ-CONFIG-050; MarketRegistry's credit-line coverage check reads a listed debt asset), the constructor checks of PegModuleRoute (its tokenOut) and AvanaFirstLossReserve (its Hub asset), the LPOracle's guarded static read, and oracle interfaces (Chainlink AggregatorV3, Aave V4 oracle and price feeds, Avana's LPOracle) where decimals() is part of the interface. A token without decimals() makes the configuring call revert (fail closed).",
+      "reason": "Avana reads decimals() only from tokens it configures through a timelock operation or a deployment: listed tokens (the listing reverts if the call fails, REQ-CONFIG-050; MarketRegistry's credit-line coverage check reads a listed debt asset), the constructor check of PegModuleRoute (its tokenOut), the LPOracle's guarded static read, and oracle interfaces (Chainlink AggregatorV3, Aave V4 oracle and price feeds, Avana's LPOracle) where decimals() is part of the interface. A token without decimals() makes the configuring call revert (fail closed).",
       "approval": "approved (Avana Labs, 2026-11-11)",
-      "review": "Excluded detector. Checked 2026-11-11 repo-wide; the reason was incomplete and is corrected: besides listed tokens and oracle interfaces, decimals() is read in constructors of PegModuleRoute (tokenOut) and AvanaFirstLossReserve (Hub asset) and by MarketRegistry's credit-line coverage check, each of which reverts for a token without decimals() (fail closed)."
+      "review": "Excluded detector. Checked 2026-11-11 repo-wide; the reason was incomplete and is corrected: besides listed tokens and oracle interfaces, decimals() is read in the constructor of PegModuleRoute (tokenOut) and by MarketRegistry's credit-line coverage check, each of which reverts for a token without decimals() (fail closed)."
     }
   ],
   "accepted": [
@@ -62,7 +62,7 @@
       "file": "src/libraries/ClTickMath.sol",
       "function": "ClTickMath.getSqrtPriceAtTick",
       "reason": "Division by zero not possible: Uniswap v4-core TickMath.getSqrtPriceAtTick (differential test TEST-037); before the division `price` is the Q128.128 square-root ratio of -|tick|, at least about MIN_SQRT_PRICE * 2^32 > 0 for |tick| <= MAX_TICK (checked on the first line).",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces e8ae241b2aa2f712 (approved by Avana Labs 2026-11-11): the tick math moved from ClPriceMath.sqrtRatioAtTick into the MIT ClTickMath."
     },
     {
@@ -71,7 +71,7 @@
       "file": "src/libraries/ClTickMath.sol",
       "function": "ClTickMath.getSqrtPriceAtTick",
       "reason": "Cannot truncate: Uniswap v4-core TickMath, Q128.128 to Q64.96 rounded up; the result is at most MAX_SQRT_PRICE < 2^160 for every tick in range (checked on the first line); forge-lint unsafe-typecast suppression on the line above states the bound; differential test TEST-037 over every tick bucket.",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces 61d80744e934256e (approved by Avana Labs 2026-11-11): the tick math moved from ClPriceMath into the MIT ClTickMath."
     },
     {
@@ -80,7 +80,7 @@
       "file": "src/libraries/ClTickMath.sol",
       "function": "ClTickMath.getTickAtSqrtPrice",
       "reason": "Cannot truncate: Uniswap v4-core TickMath.getTickAtSqrtPrice; for a sqrt price in [MIN_SQRT_PRICE, MAX_SQRT_PRICE) (checked on the first line) both candidate ticks lie within one tick of the true tick, inside int24; suppression comment on the line above; fuzz TEST-279 inverts sqrtRatioAtTick over every tick.",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces 063afc7243c78431 (approved by Avana Labs 2026-11-11): the tick math moved from ClPriceMath into the MIT ClTickMath."
     },
     {
@@ -89,15 +89,8 @@
       "file": "src/libraries/ClTickMath.sol",
       "function": "ClTickMath.getTickAtSqrtPrice",
       "reason": "Cannot truncate: the second candidate tick of the same TickMath step, within one tick of the true tick (see the line above).",
-      "approval": "pending review (approved pattern)",
+      "approval": "approved by Avana Labs 2026-12-02",
       "review": "Replaces f266c56c5d130aad (approved by Avana Labs 2026-11-11): the tick math moved from ClPriceMath into the MIT ClTickMath."
-    },
-    {
-      "fingerprint": "b40473f7103bede2",
-      "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
-      "file": "src/integrations/UniswapV4Integration.sol",
-      "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId).",
-      "approval": "approved 2026-11-23"
     },
     {
       "fingerprint": "1764f583d2b50583",
@@ -105,16 +98,6 @@
       "file": "src/integrations/UniswapV4Integration.sol",
       "reason": "The PositionManager action named SWEEP, used only for WETH to the recipient of the same batch (REQ-AMM-V4-004); the LPVault keeps no balance-based accounting.",
       "approval": "approved 2026-11-23"
-    },
-    {
-      "fingerprint": "cd82ede2e9f28020",
-      "check": "`abi.encodePacked()` should not be used with dynamic types when passing the result to a hash function such as `keccak256()`",
-      "file": "src/integrations/UniswapV4Integration.sol",
-      "reason": "The only abi.encodePacked in this file is _push's abi.encodePacked(b.actions, action), which appends one action byte to the PositionManager's packed action string as v4-periphery expects; the result goes to modifyLiquidities and is never hashed. 4naly3er reports the instance on a blank line (537, three lines below _push), so the fingerprint is a blank line's; reviewedFiles pins the review to the file as read.",
-      "approval": "approved 2026-11-23",
-      "reviewedFiles": {
-        "src/integrations/UniswapV4Integration.sol": "25adcba7b8ed1cb7d80d443ade61ac3cfbd408438b1061d81a877be86bbd3a35"
-      }
     },
     {
       "fingerprint": "7f7ef24ed082cb20",
@@ -158,30 +141,6 @@
       "check": "Some tokens may revert when zero value transfers are made",
       "file": "src/AaveAdapter.sol",
       "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call; listed tokens are Aave reserves that accept zero transfers, and most sites skip zero."
-    },
-    {
-      "fingerprint": "aecb224700b199a8",
-      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
-      "file": "src/libraries/ClTickMath.sol",
-      "reason": "Each downcast is bounded where it happens: TickMath's tick and price ranges, bps values checked against their maxima, an address widened to bytes32, unit decimals of at most 18, or a credit at most the position's liquidity."
-    },
-    {
-      "fingerprint": "00bebc6b2abce362",
-      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
-      "file": "src/libraries/ClTickMath.sol",
-      "reason": "Each downcast is bounded where it happens: TickMath's tick and price ranges, bps values checked against their maxima, an address widened to bytes32, unit decimals of at most 18, or a credit at most the position's liquidity."
-    },
-    {
-      "fingerprint": "650f5b981e14b0e8",
-      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
-      "file": "src/libraries/ClTickMath.sol",
-      "reason": "Each downcast is bounded where it happens: TickMath's tick and price ranges, bps values checked against their maxima, an address widened to bytes32, unit decimals of at most 18, or a credit at most the position's liquidity."
-    },
-    {
-      "fingerprint": "30a17231ea1542f0",
-      "check": "Division by zero not prevented",
-      "file": "src/libraries/ClTickMath.sol",
-      "reason": "The divisor cannot be zero: TickMath's price is a product of nonzero constants, and the tick spacing is checked > 0 (`InvalidTickSpacing`)."
     },
     {
       "fingerprint": "874244948ad79887",
@@ -253,13 +212,17 @@
       "fingerprint": "99c52e33e2aa3507",
       "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
       "file": "src/integrations/UniswapV4Integration.sol",
-      "reason": "The hash is an identifier (a Uniswap v4 PoolId, the listed feeds), never signed."
+      "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId), an identifier that is never signed.",
+      "approval": "approved by Avana Labs 2026-12-02",
+      "review": "Replaces b40473f7103bede2 (approved by Avana Labs 2026-11-23): the PoolId lines changed with the LoopHook change; the code under review is the same."
     },
     {
       "fingerprint": "8cba65c5cacca799",
       "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
       "file": "src/integrations/UniswapV4Integration.sol",
-      "reason": "The hash is an identifier (a Uniswap v4 PoolId, the listed feeds), never signed."
+      "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId), an identifier that is never signed.",
+      "approval": "approved by Avana Labs 2026-12-02",
+      "review": "Replaces b40473f7103bede2 (approved by Avana Labs 2026-11-23): the PoolId lines changed with the LoopHook change; the code under review is the same."
     },
     {
       "fingerprint": "6146c08da70af77b",
@@ -278,12 +241,6 @@
       "check": "Some tokens may revert when zero value transfers are made",
       "file": "src/integrations/UniswapV4Integration.sol",
       "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call; listed tokens are Aave reserves that accept zero transfers, and most sites skip zero."
-    },
-    {
-      "fingerprint": "1764f583d2b50583",
-      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
-      "file": "src/integrations/UniswapV4Integration.sol",
-      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls."
     },
     {
       "fingerprint": "a08ffc5a563e601e",
@@ -307,13 +264,12 @@
       "fingerprint": "6b7bfa79d53a6eba",
       "check": "`abi.encodePacked()` should not be used with dynamic types when passing the result to a hash function such as `keccak256()`",
       "file": "src/integrations/UniswapV4Integration.sol",
-      "reason": "The packed bytes are Uniswap v4 action codes passed to modifyLiquidities, never hashed."
-    },
-    {
-      "fingerprint": "7f7ef24ed082cb20",
-      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
-      "file": "src/integrations/UniswapV4State.sol",
-      "reason": "Each downcast is bounded where it happens: TickMath's tick and price ranges, bps values checked against their maxima, an address widened to bytes32, unit decimals of at most 18, or a credit at most the position's liquidity."
+      "reason": "The only abi.encodePacked in this file is _push's abi.encodePacked(b.actions, action), which appends one action byte to the PositionManager's packed action string as v4-periphery expects; the result goes to modifyLiquidities and is never hashed. Re-reviewed against the current file (2026-12-02): unchanged.",
+      "approval": "approved by Avana Labs 2026-12-02",
+      "review": "Replaces cd82ede2e9f28020 (approved by Avana Labs 2026-11-23): the LoopHook change moved and reworded the line around _push; the code under review is the same.",
+      "reviewedFiles": {
+        "src/integrations/UniswapV4Integration.sol": "55ecc81194da8d5640872f5ba97a1240b1404dd915062e5f30b35208a58e09f1"
+      }
     },
     {
       "fingerprint": "4a1ac76436a903f8",
@@ -364,24 +320,6 @@
       "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call; listed tokens are Aave reserves that accept zero transfers, and most sites skip zero."
     },
     {
-      "fingerprint": "e673f229082fc3ac",
-      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
-      "file": "src/FlashloanRepay.sol",
-      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls."
-    },
-    {
-      "fingerprint": "4d0f246b0a7aea1e",
-      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
-      "file": "src/FlashloanRepay.sol",
-      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls."
-    },
-    {
-      "fingerprint": "20229ab868a2b712",
-      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
-      "file": "src/FlashloanRepay.sol",
-      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls."
-    },
-    {
       "fingerprint": "9acba15a560f3b11",
       "check": "Sweeping may break accounting if tokens with multiple addresses are used",
       "file": "src/FlashloanRepay.sol",
@@ -398,18 +336,6 @@
       "check": "Unsafe solidity low-level call can cause gas grief attack",
       "file": "src/libraries/SwapCalls.sol",
       "reason": "The swap target is the caller's own route in the caller's own transaction; griefing only costs the caller."
-    },
-    {
-      "fingerprint": "3e40a06ac9ba877e",
-      "check": "Some tokens may revert when zero value transfers are made",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call; listed tokens are Aave reserves that accept zero transfers, and most sites skip zero."
-    },
-    {
-      "fingerprint": "73f806134ccbc37f",
-      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
-      "file": "src/RiskModule.sol",
-      "reason": "Each downcast is bounded where it happens: TickMath's tick and price ranges, bps values checked against their maxima, an address widened to bytes32, unit decimals of at most 18, or a credit at most the position's liquidity."
     },
     {
       "fingerprint": "62fb5834af0f0e57",
@@ -458,12 +384,6 @@
       "check": "Prevent accidentally burning tokens",
       "file": "src/VaultToken.sol",
       "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles."
-    },
-    {
-      "fingerprint": "f9d5f46844cabcbc",
-      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
-      "file": "src/LPVault.sol",
-      "reason": "Each downcast is bounded where it happens: TickMath's tick and price ranges, bps values checked against their maxima, an address widened to bytes32, unit decimals of at most 18, or a credit at most the position's liquidity."
     },
     {
       "fingerprint": "b85278cada526c11",
@@ -548,6 +468,587 @@
       "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
       "file": "src/libraries/FloorCreditMath.sol",
       "reason": "Each downcast is bounded where it happens: TickMath's tick and price ranges, bps values checked against their maxima, an address widened to bytes32, unit decimals of at most 18, or a credit at most the position's liquidity."
+    },
+    {
+      "fingerprint": "da4919ef3790d545",
+      "check": "Missing checks for `address(0)` when assigning values to address state variables",
+      "file": "src/AaveAdapter.sol",
+      "function": "AaveAdapter.constructor",
+      "reason": "Each address is checked to hold code before it is stored (which a zero address does not), or may be zero by design: the AaveAdapter's `router` (no router). Covered by test_constructor_refusesMissingContractsAndMismatchedPairs, test_constructor_rejectsMissingContracts and test_forwarding_onlyFromTheRouter."
+    },
+    {
+      "fingerprint": "e9fb3ef49fafc9e8",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/AaveAdapter.sol",
+      "function": "AaveAdapter._withdraw",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "deb7fdecedcf8fd5",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/AaveAdapter.sol",
+      "function": "AaveAdapter.syncSupply",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "9e4f716740659395",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/AaveAdapter.sol",
+      "function": "AaveAdapter.syncSupply",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "7c42cecfc60a01d8",
+      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
+      "file": "src/AaveAdapter.sol",
+      "function": "AaveAdapter._withdraw",
+      "reason": "Each downcast is bounded where it happens: a liquidity that came in as a uint128, the UNDEFINED_DECAYING_FEE_E12 sentinel (1e12 + 1 < 2^40) and slot0's own uint160 price, each with its forge-lint suppression stating the bound. Covered by test_withdrawCollateral_partToTheWallet and the LoopHookFee Halmos checks (check_decayFactorsFallAndStayAtMostOne)."
+    },
+    {
+      "fingerprint": "a199f9959fb1d9c0",
+      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
+      "file": "src/FlashloanRepay.sol",
+      "function": "FlashloanRepay.onWithdrawAllowed",
+      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls. Covered by test_unsoldTokenGoesBackToTheWallet."
+    },
+    {
+      "fingerprint": "020dc1525cec073b",
+      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
+      "file": "src/FlashloanRepay.sol",
+      "function": "FlashloanRepay._sweepAll",
+      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls. Covered by test_unsoldTokenGoesBackToTheWallet."
+    },
+    {
+      "fingerprint": "6c7e4c64ebbd0fa1",
+      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
+      "file": "src/FlashloanRepay.sol",
+      "function": "FlashloanRepay._sweepAll",
+      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls. Covered by test_unsoldTokenGoesBackToTheWallet."
+    },
+    {
+      "fingerprint": "190050b8df7d13f3",
+      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
+      "file": "src/FlashloanRepay.sol",
+      "function": "FlashloanRepay._sweepAll",
+      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls. Covered by test_unsoldTokenGoesBackToTheWallet."
+    },
+    {
+      "fingerprint": "edfad206147d3ce6",
+      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
+      "file": "src/FlashloanRepay.sol",
+      "function": "FlashloanRepay._sweepAll",
+      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls. Covered by test_unsoldTokenGoesBackToTheWallet."
+    },
+    {
+      "fingerprint": "67f568838eb10d0c",
+      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
+      "file": "src/FlashloanRepay.sol",
+      "function": "FlashloanRepay._sweepAll",
+      "reason": "The sweep sends this contract's balance of the market's tokens or WETH right after its own action; it holds no other user's balance between calls. Covered by test_unsoldTokenGoesBackToTheWallet."
+    },
+    {
+      "fingerprint": "577ced7e102acb3c",
+      "check": "External call recipient may consume all transaction gas",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._trySend",
+      "reason": "The call is a pool token's own `transfer` (a token governance listed), not a call to the recipient; the recipient runs no code. Covered by test_deficitWithoutRecipient_paysTheCoverToTheReceiver."
+    },
+    {
+      "fingerprint": "ad4fae4bfdd0ec38",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.liquidate",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "777a0419e471a22c",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.settleWithdrawal",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "2208913c188156b3",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._settleRemintEntitlement",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "e3df4649d79cd57a",
+      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._plan",
+      "reason": "Not a token sweep: `sweepDust` takes a position's whole credit when what would be left is dust (credit units), so no position is left with an unliquidatable remainder. Covered by test_emptyingAfterPartialLiquidation_keepsTheCreditAboveTheDeficit and test_deficitAboveTheLeftover_unwindsEverything."
+    },
+    {
+      "fingerprint": "9785353b3f1ebfca",
+      "check": "Sweeping may break accounting if tokens with multiple addresses are used",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._plan",
+      "reason": "Not a token sweep: `sweepDust` takes a position's whole credit when what would be left is dust (credit units), so no position is left with an unliquidatable remainder. Covered by test_emptyingAfterPartialLiquidation_keepsTheCreditAboveTheDeficit and test_deficitAboveTheLeftover_unwindsEverything."
+    },
+    {
+      "fingerprint": "7b7595ddb2ec6c07",
+      "check": "Unsafe solidity low-level call can cause gas grief attack",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._trySend",
+      "reason": "The call is a pool token's own `transfer` (a token governance listed), made low-level so a failure is reported instead of reverting; the liquidator, who pays the gas, also chose to liquidate in that market. Covered by test_deficitWithoutRecipient_paysTheCoverToTheReceiver."
+    },
+    {
+      "fingerprint": "9da77c3d1f56b23b",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._leftovers",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "1226685d301b921c",
+      "check": "Missing checks for `address(0)` when assigning values to address state variables",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "Each address is checked to hold code before it is stored (which a zero address does not), or may be zero by design: the AaveAdapter's `router` (no router). Covered by test_constructor_refusesMissingContractsAndMismatchedPairs, test_constructor_rejectsMissingContracts and test_forwarding_onlyFromTheRouter."
+    },
+    {
+      "fingerprint": "4f2acd0dba0e9fad",
+      "check": "Missing checks for `address(0)` when assigning values to address state variables",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "Each address is checked to hold code before it is stored (which a zero address does not), or may be zero by design: the AaveAdapter's `router` (no router). Covered by test_constructor_refusesMissingContractsAndMismatchedPairs, test_constructor_rejectsMissingContracts and test_forwarding_onlyFromTheRouter."
+    },
+    {
+      "fingerprint": "7018aaedccb15903",
+      "check": "Missing checks for `address(0)` when assigning values to address state variables",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "Each address is checked to hold code before it is stored (which a zero address does not), or may be zero by design: the AaveAdapter's `router` (no router). Covered by test_constructor_refusesMissingContractsAndMismatchedPairs, test_constructor_rejectsMissingContracts and test_forwarding_onlyFromTheRouter."
+    },
+    {
+      "fingerprint": "72b8cef2d8c5cbb5",
+      "check": "Missing checks for `address(0)` when assigning values to address state variables",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "Each address is checked to hold code before it is stored (which a zero address does not), or may be zero by design: the AaveAdapter's `router` (no router). Covered by test_constructor_refusesMissingContractsAndMismatchedPairs, test_constructor_rejectsMissingContracts and test_forwarding_onlyFromTheRouter."
+    },
+    {
+      "fingerprint": "46d7d5d931a77b0e",
+      "check": "Division by zero not prevented",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._validateReferenceSqrtPriceX96",
+      "reason": "The divisor cannot be zero: the LoopHook's bound uses a nonzero constant (the square root of 1e6 - MAX_OPTIMAL_FEE_E6, times 1e6), a slash divides by an amount it returned early on when zero, a share unit is 10 ** decimals, and an oracle answer is checked positive first. Covered by the LoopHookFee Halmos checks, test_slashHalfDeficit, test_latestUnderlyingAnswerPricesSupplyShares and test_slashWithDifferentPrices."
+    },
+    {
+      "fingerprint": "5ea8053e457311fb",
+      "check": "Division by zero not prevented",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._validateReferenceSqrtPriceX96",
+      "reason": "The divisor cannot be zero: the LoopHook's bound uses a nonzero constant (the square root of 1e6 - MAX_OPTIMAL_FEE_E6, times 1e6), a slash divides by an amount it returned early on when zero, a share unit is 10 ** decimals, and an oracle answer is checked positive first. Covered by the LoopHookFee Halmos checks, test_slashHalfDeficit, test_latestUnderlyingAnswerPricesSupplyShares and test_slashWithDifferentPrices."
+    },
+    {
+      "fingerprint": "9a5cae346557a123",
+      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.setStableFeeConfig",
+      "reason": "Each downcast is bounded where it happens: a liquidity that came in as a uint128, the UNDEFINED_DECAYING_FEE_E12 sentinel (1e12 + 1 < 2^40) and slot0's own uint160 price, each with its forge-lint suppression stating the bound. Covered by test_withdrawCollateral_partToTheWallet and the LoopHookFee Halmos checks (check_decayFactorsFallAndStayAtMostOne)."
+    },
+    {
+      "fingerprint": "481f2fe0ec688c65",
+      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeSwap",
+      "reason": "Each downcast is bounded where it happens: a liquidity that came in as a uint128, the UNDEFINED_DECAYING_FEE_E12 sentinel (1e12 + 1 < 2^40) and slot0's own uint160 price, each with its forge-lint suppression stating the bound. Covered by test_withdrawCollateral_partToTheWallet and the LoopHookFee Halmos checks (check_decayFactorsFallAndStayAtMostOne)."
+    },
+    {
+      "fingerprint": "690b7ffd0be7d080",
+      "check": "`block.number` means different things on different L2s",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.setStableFeeConfig",
+      "reason": "Uniswap's StablePairHook and VolatilePairHook as written: the fee state is per block of the chain the pool lives on (Ethereum and Base, where block.number is that chain's own monotonic block height), and the temporary-fee gap is set per chain at deployment (MAX_TEMP_FEE_BLOCK_GAP). Covered by test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays, test_volatile_nextBlockLeansTheSpread and the LoopHookFee Halmos checks."
+    },
+    {
+      "fingerprint": "3f26b83ef064c285",
+      "check": "`block.number` means different things on different L2s",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeSwap",
+      "reason": "Uniswap's StablePairHook and VolatilePairHook as written: the fee state is per block of the chain the pool lives on (Ethereum and Base, where block.number is that chain's own monotonic block height), and the temporary-fee gap is set per chain at deployment (MAX_TEMP_FEE_BLOCK_GAP). Covered by test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays, test_volatile_nextBlockLeansTheSpread and the LoopHookFee Halmos checks."
+    },
+    {
+      "fingerprint": "393094549c6cac27",
+      "check": "`block.number` means different things on different L2s",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._stableLoadPrice",
+      "reason": "Uniswap's StablePairHook and VolatilePairHook as written: the fee state is per block of the chain the pool lives on (Ethereum and Base, where block.number is that chain's own monotonic block height), and the temporary-fee gap is set per chain at deployment (MAX_TEMP_FEE_BLOCK_GAP). Covered by test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays, test_volatile_nextBlockLeansTheSpread and the LoopHookFee Halmos checks."
+    },
+    {
+      "fingerprint": "916344797aa38e6e",
+      "check": "`block.number` means different things on different L2s",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._stableDecayingFee",
+      "reason": "Uniswap's StablePairHook and VolatilePairHook as written: the fee state is per block of the chain the pool lives on (Ethereum and Base, where block.number is that chain's own monotonic block height), and the temporary-fee gap is set per chain at deployment (MAX_TEMP_FEE_BLOCK_GAP). Covered by test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays, test_volatile_nextBlockLeansTheSpread and the LoopHookFee Halmos checks."
+    },
+    {
+      "fingerprint": "c6acbd1c8c2bb1d1",
+      "check": "`block.number` means different things on different L2s",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._volatileTopOfBlock",
+      "reason": "Uniswap's StablePairHook and VolatilePairHook as written: the fee state is per block of the chain the pool lives on (Ethereum and Base, where block.number is that chain's own monotonic block height), and the temporary-fee gap is set per chain at deployment (MAX_TEMP_FEE_BLOCK_GAP). Covered by test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays, test_volatile_nextBlockLeansTheSpread and the LoopHookFee Halmos checks."
+    },
+    {
+      "fingerprint": "8566b5735475a18d",
+      "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeAddLiquidity",
+      "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId), an identifier that is never signed. Covered by test_poolAndRangeChecksUseExactPoolIdAndAvanaMarket."
+    },
+    {
+      "fingerprint": "be7cd4fe16843c48",
+      "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._afterAddLiquidity",
+      "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId), an identifier that is never signed. Covered by test_poolAndRangeChecksUseExactPoolIdAndAvanaMarket."
+    },
+    {
+      "fingerprint": "e1d9a3dcc17e06b5",
+      "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._dynamicPool",
+      "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId), an identifier that is never signed. Covered by test_poolAndRangeChecksUseExactPoolIdAndAvanaMarket."
+    },
+    {
+      "fingerprint": "73996645fd638916",
+      "check": "Lack of EIP-712 compliance: using `keccak256()` directly on an array or struct variable",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeSwap",
+      "reason": "Not a signature: keccak256(abi.encode(PoolKey)) is Uniswap v4's PoolId by definition (PoolIdLibrary.toId), an identifier that is never signed. Covered by test_poolAndRangeChecksUseExactPoolIdAndAvanaMarket."
+    },
+    {
+      "fingerprint": "98a84394c6cd4235",
+      "check": "`approve()`/`safeApprove()` may revert if the current approval is not zero",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve` overwrites the allowance (no nonzero-to-nonzero restriction), and each swap clears it to zero afterwards. Covered by invariant_hookHoldsNothingAndOwesNoAllowance and test_routedLoop_borrowsGhoSwapsBothLegsAndTopsUpTheNft."
+    },
+    {
+      "fingerprint": "93f24ad368301769",
+      "check": "`approve()`/`safeApprove()` may revert if the current approval is not zero",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve` overwrites the allowance (no nonzero-to-nonzero restriction), and each swap clears it to zero afterwards. Covered by invariant_hookHoldsNothingAndOwesNoAllowance and test_routedLoop_borrowsGhoSwapsBothLegsAndTopsUpTheNft."
+    },
+    {
+      "fingerprint": "b1142eeade6a4e1b",
+      "check": "Deprecated approve() function",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`; the ERC-20 allowance to Permit2 goes through SafeERC20.forceApprove. Covered by invariant_hookHoldsNothingAndOwesNoAllowance."
+    },
+    {
+      "fingerprint": "dcde158525f6ab6d",
+      "check": "Deprecated approve() function",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`; the ERC-20 allowance to Permit2 goes through SafeERC20.forceApprove. Covered by invariant_hookHoldsNothingAndOwesNoAllowance."
+    },
+    {
+      "fingerprint": "e8d3fe282ad41322",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/libraries/AaveAdapterLogic.sol",
+      "function": "AaveAdapterLogic.syncAmount",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "650d8496e4f42283",
+      "check": "Unsafe ERC20 operation(s)",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`: it returns nothing and reverts on failure. Covered by invariant_hookHoldsNothingAndOwesNoAllowance."
+    },
+    {
+      "fingerprint": "3bf51e4e720da42a",
+      "check": "Unsafe ERC20 operation(s)",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`: it returns nothing and reverts on failure. Covered by invariant_hookHoldsNothingAndOwesNoAllowance."
+    },
+    {
+      "fingerprint": "cbf3e24326f33bc5",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/libraries/AaveAdapterLogic.sol",
+      "function": "AaveAdapterLogic.loopExecutor",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "7dc22feca39abb0e",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/libraries/AaveAdapterLogic.sol",
+      "function": "AaveAdapterLogic.syncAmount",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "d7bfe2799f06a0b4",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._payFee",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "97170671e25d1bd9",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pull",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "6be045a6efae4b2c",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pull",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "ce2a66cd72029184",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._forward",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "765c6e99692b20f5",
+      "check": "Missing checks for `address(0)` when assigning values to address state variables",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase.constructor",
+      "reason": "Each address is checked to hold code before it is stored (which a zero address does not), or may be zero by design: the AaveAdapter's `router` (no router). Covered by test_constructor_refusesMissingContractsAndMismatchedPairs, test_constructor_rejectsMissingContracts and test_forwarding_onlyFromTheRouter."
+    },
+    {
+      "fingerprint": "49cb58b8050cc9c0",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.withdrawCollateral",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "fe3be6f21fc9b44b",
+      "check": "Contracts are vulnerable to fee-on-transfer accounting-related issues",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pull",
+      "reason": "Fee-on-transfer and rebasing tokens are not listed (the hostile-token stand-ins are refused at listing); debt assets are Aave reserves, and a token that arrives short makes the router's exact forward revert, so nothing is credited for tokens not received. Covered by test_permit2_mismatchedLegsRevert and test_allowance_pullsWithoutASignature."
+    },
+    {
+      "fingerprint": "b501e0e14cc57fb3",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addSlashedFunds",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "6ccd0232dbf15d81",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addSlashedFunds",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "6e8f18db4a575b0a",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addSlashedFunds",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "1c0de6fa73c6f188",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addFunding",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "247ddc6c24038f60",
+      "check": "Some tokens may revert when zero value transfers are made",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addPayment",
+      "reason": "A zero-value transfer revert would only fail the caller's own zero-amount call, and these sites skip zero: the executor's dust and the router's legs and fees are sent only when nonzero, the Umbrella's funding and payments are of a nonzero amount (ZeroAmount, ZeroDeficitToCover) and its slashed funds are split only when there is something to add or forward. Covered by test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind, test_addLiquidity_noFeeAndFeeCap, test_coverPendingDeficitZeroAmount and test_unredeemableSharesGoToTheRecipientAndStayPending."
+    },
+    {
+      "fingerprint": "733e479922444404",
+      "check": "Division by zero not prevented",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.amountToSlash",
+      "reason": "The divisor cannot be zero: the LoopHook's bound uses a nonzero constant (the square root of 1e6 - MAX_OPTIMAL_FEE_E6, times 1e6), a slash divides by an amount it returned early on when zero, a share unit is 10 ** decimals, and an oracle answer is checked positive first. Covered by the LoopHookFee Halmos checks, test_slashHalfDeficit, test_latestUnderlyingAnswerPricesSupplyShares and test_slashWithDifferentPrices."
+    },
+    {
+      "fingerprint": "4f49122807beed11",
+      "check": "Use of deprecated chainlink function: `latestAnswer()`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.amountToSlash",
+      "reason": "Aave's Umbrella prices a stake through the oracle interface Aave V4 itself uses (AggregatorInterface `latestAnswer`, IAaveV4PriceFeed), as Aave's UmbrellaSpoke does; the answer is checked positive and its decimals at configuration. Covered by test_updateSlashingConfigsInvalidOraclePrice, test_updateSlashingConfigsOracleDecimalsMismatch and test_slashWithDifferentPrices."
+    },
+    {
+      "fingerprint": "3e558f90fee50643",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.amountToSlash",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "dcf40fe5a14fb961",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.paymentFor",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "550f880ab70a14c6",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addSlashedFunds",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "03c1f86b5895e03f",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addFunding",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "fad5f901913b1b2d",
+      "check": "Division by zero not prevented",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.slash",
+      "reason": "The divisor cannot be zero: the LoopHook's bound uses a nonzero constant (the square root of 1e6 - MAX_OPTIMAL_FEE_E6, times 1e6), a slash divides by an amount it returned early on when zero, a share unit is 10 ** decimals, and an oracle answer is checked positive first. Covered by the LoopHookFee Halmos checks, test_slashHalfDeficit, test_latestUnderlyingAnswerPricesSupplyShares and test_slashWithDifferentPrices."
+    },
+    {
+      "fingerprint": "031e16d698495062",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.eliminateMinted",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "db730a86c8f256a6",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.slash",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "994a52aa83fe748d",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.withdrawStranded",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "9128386eaeec6c82",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.eliminateMinted",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "4fa1757a98a8029b",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.coverFromCaller",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "f75cca04cdd64d75",
+      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
+      "file": "src/LPVault.sol",
+      "function": "LPVault._unwindLiquidity",
+      "reason": "`mulDiv(credit, total, p.credit)` with credit < p.credit is below `total`, the record's uint128 liquidity (security review S-01)."
+    },
+    {
+      "fingerprint": "e8643f37df43189b",
+      "check": "Consider using OpenZeppelin's SafeCast library to prevent unexpected overflows when downcasting",
+      "file": "src/LPVault.sol",
+      "function": "LPVault._unwindLiquidity",
+      "reason": "`back` is cast only when it is below `liquidity`, a uint128 (security review S-01)."
+    },
+    {
+      "fingerprint": "6f3a542fc67c7a4b",
+      "check": "Division by zero not prevented",
+      "file": "src/umbrella/libraries/UmbrellaConfigLogic.sol",
+      "function": "UmbrellaConfigLogic.underlyingAnswer",
+      "reason": "The divisor is `10 ** decimals` of the TokenizationSpoke's shares, at least 1 (moved here from UmbrellaConfigurationV4 for EIP-170)."
+    },
+    {
+      "fingerprint": "9b23305dc061d6c3",
+      "check": "Prevent accidentally burning tokens",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella._settleSlashed",
+      "reason": "Mint, burn and transfer go to Avana-controlled or caller-chosen recipients; VaultToken mint and burn are restricted to the adapter and module roles, and the flagged lines are the remint bookkeeping around them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable and test_withdrawCollateral_feeCapFollowsTheBurn."
+    },
+    {
+      "fingerprint": "bde538f99912faa1",
+      "check": "`symbol()` is not a part of the ERC-20 standard",
+      "file": "src/umbrella/libraries/UmbrellaStakeTokenLogic.sol",
+      "function": "UmbrellaStakeTokenLogic._resolve",
+      "reason": "Aave's UmbrellaStkManager names the stake token after its underlying the same way; the underlying is a Hub asset (an Aave reserve), which implements IERC20Metadata. Covered by test_setup."
+    },
+    {
+      "fingerprint": "6937d9379ed2c9cf",
+      "check": "Use of deprecated chainlink function: `latestAnswer()`",
+      "file": "src/umbrella/libraries/UmbrellaConfigLogic.sol",
+      "function": "UmbrellaConfigLogic.checkSlashingConfig",
+      "reason": "Aave's Umbrella prices a stake through the oracle interface Aave V4 itself uses (AggregatorInterface `latestAnswer`, IAaveV4PriceFeed), as Aave's UmbrellaSpoke does; the answer is checked positive and its decimals at configuration. Covered by test_updateSlashingConfigsInvalidOraclePrice, test_updateSlashingConfigsOracleDecimalsMismatch and test_slashWithDifferentPrices."
+    },
+    {
+      "fingerprint": "932006114e27c465",
+      "check": "Use of deprecated chainlink function: `latestAnswer()`",
+      "file": "src/umbrella/libraries/UmbrellaConfigLogic.sol",
+      "function": "UmbrellaConfigLogic.underlyingAnswer",
+      "reason": "Aave's Umbrella prices a stake through the oracle interface Aave V4 itself uses (AggregatorInterface `latestAnswer`, IAaveV4PriceFeed), as Aave's UmbrellaSpoke does; the answer is checked positive and its decimals at configuration. Covered by test_updateSlashingConfigsInvalidOraclePrice, test_updateSlashingConfigsOracleDecimalsMismatch and test_slashWithDifferentPrices."
+    },
+    {
+      "fingerprint": "f363715d9e67e09b",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.checkOffsetWithdrawal",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "2c008f7d80e22c72",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.openDeficit",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "9d064acbb3defb9a",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/UmbrellaConfigLogic.sol",
+      "function": "UmbrellaConfigLogic.checkSlashingConfig",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "733811bbb2505bcf",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/UmbrellaConfigLogic.sol",
+      "function": "UmbrellaConfigLogic.checkSpokeCoverage",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "0ebc1e64d46f1306",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/UmbrellaConfigLogic.sol",
+      "function": "UmbrellaConfigLogic.underlyingAnswer",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "c764563d9e4341ae",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/UmbrellaStakeTokenLogic.sol",
+      "function": "UmbrellaStakeTokenLogic.deploy",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "7b1d0dd8487701f0",
+      "check": "Library function isn't `internal` or `private`",
+      "file": "src/umbrella/libraries/UmbrellaStakeTokenLogic.sol",
+      "function": "UmbrellaStakeTokenLogic.predict",
+      "reason": "Linked on purpose to keep the AaveAdapter and the AvanaUmbrella within EIP-170 (the security build's size check); the libraries write no storage and are reached only by delegatecall from those contracts, whose callers they act for. AvanaUmbrella carries the OpenZeppelin upgrades allowance for its library. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_loop_requiresAdapterOwnerMarketAndApprovedHook, test_slash and test_coverPendingDeficit."
     }
   ]
 }

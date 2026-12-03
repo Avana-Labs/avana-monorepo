@@ -24,6 +24,38 @@ describe("home bundle budget", () => {
     expect(manifest.entryJSFiles["[project]/app/page"]).toEqual(["static/page.js"])
   })
 
+  it("reads the layout and page entries named from the monorepo root, as every build names them (G-03)", () => {
+    expect(
+      collectInitialFiles({
+        clientManifest: {
+          entryJSFiles: {
+            "[project]/webapp/app/opengraph-image--metadata": ["static/og.js"],
+            "[project]/webapp/app/layout": ["static/layout.js"],
+            "[project]/webapp/app/not-found": ["static/layout.js"],
+            "[project]/webapp/app/page": ["static/layout.js", "static/page.js"],
+          },
+        },
+        routeBuildManifest: { rootMainFiles: ["static/runtime.js"] },
+      }),
+    ).toEqual(["static/runtime.js", "static/layout.js", "static/page.js"])
+  })
+
+  it("fails when the manifest names no layout or page entry instead of counting the runtime alone", () => {
+    const routeBuildManifest = { rootMainFiles: ["static/runtime.js"] }
+    expect(() =>
+      collectInitialFiles({
+        clientManifest: { entryJSFiles: { "[project]/webapp/app/layout": [] } },
+        routeBuildManifest,
+      }),
+    ).toThrow(/no app\/page entry/)
+    expect(() =>
+      collectInitialFiles({
+        clientManifest: { entryJSFiles: { "[project]/webapp/app/page": [] } },
+        routeBuildManifest,
+      }),
+    ).toThrow(/no app\/layout entry/)
+  })
+
   it("deduplicates runtime, layout, and page entry chunks", () => {
     expect(
       collectInitialFiles({

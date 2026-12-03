@@ -3,8 +3,6 @@ import { verifySiweSessionJwt } from "@/app/lib/siwe/jwt"
 import { revokeSiweWallet, sessionIdOf } from "@/app/lib/siwe/session-store"
 import { assertSameOrigin } from "../../_lib/request-guards"
 
-export const dynamic = "force-dynamic"
-
 /** Revokes every open session of the signed-in wallet, then clears this browser's cookie. */
 export async function POST(req: Request) {
   if (!assertSameOrigin(req)) return Response.json({ error: "origin not allowed" }, { status: 403 })

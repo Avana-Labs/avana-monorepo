@@ -1,31 +1,105 @@
-import { aaveAdapterAbi, riskModuleAbi, lpVaultAbi } from "@avana/protocol/abis"
-import { encodeBorrow, encodeCollectFees, encodePledge, encodeRepay, encodeWithdraw } from "@avana/protocol/calldata"
+import { aaveAdapterAbi, avanaBorrowRouterAbi, riskModuleAbi, lpVaultAbi } from "@avana/protocol/abis"
 import { encodeFunctionData, isAddress, maxUint256, parseAbi, zeroAddress, type Address, type Hex } from "viem"
-import type { FeeAction } from "@/app/lib/fees/front-end-fee"
-import type { Call } from "@/app/lib/fees/fee-batch"
+import { quoteFee, quotePerToken } from "@/convex/lib/fees"
+import { frontendFeeAmount, frontendFeeRules, type FeeAction, type FeeRules } from "@/app/lib/fees/front-end-fee"
+import type { NftPermit } from "@/app/lib/routers/permits"
+import type { PullLeg, RouterPull } from "@/app/lib/routers/pull"
 import type { TransactionIntent, TransactionMetricsSnapshot } from "./contracts"
 import type { BorrowExecutionDeps } from "./chain-execution"
 import { adapterFor, type ChainBorrowRefs } from "./chain-refs"
 import { readAccountData, readDebt, readPledgedPositions } from "./current-account"
 import type { ChainDebtReserveRef } from "./chain-positions"
 
-const erc20 = parseAbi([
-  "function approve(address spender, uint256 amount) returns (bool)",
-  "function balanceOf(address owner) view returns (uint256)",
-])
-const nft = parseAbi(["function approve(address spender, uint256 tokenId)"])
+const erc20 = parseAbi(["function balanceOf(address owner) view returns (uint256)"])
 const wad = 1_000_000_000_000_000_000n
 const usdScale = 100_000_000_000_000_000_000n
 const ray = 1_000_000_000_000_000_000_000_000_000n
 const unit = (decimals: number) => BigInt(`1${"0".repeat(decimals)}`)
+const NO_GAS = { gasUnits: 0n, baseFeeWei: 0n, priorityFeeWei: 0n, l1FeeWei: 0n, nativeUsd8: 0n } as const
+
+/**
+ * One Borrow action as the `AvanaBorrowRouter` call that sends it (contracts/design/routers.md): its arguments, the fee
+ * the wallet signs (services/convex/convex/lib/fees.ts) and the token legs its `Pull` takes. A pledge and a collateral
+ * withdrawal pay on the LP value in a debt reserve of the market's Spoke (USDC first); a borrow from the amount drawn; a
+ * repay in the debt token on the amount repaid; an LP fee claim in each claimed token, from what it collects.
+ */
+export type BorrowRouterCall =
+  | { kind: "pledge"; positionKey: Hex; npm: Address; tokenId: bigint; lpVault: Address; feeReserveId: bigint; fee: bigint; feeToken: Address }
+  | { kind: "borrow"; marketId: bigint; reserveId: bigint; amount: bigint; fee: bigint }
+  | { kind: "repay"; marketId: bigint; reserveId: bigint; amount: bigint; fee: bigint; token: Address }
+  | {
+      kind: "withdrawCollateral"
+      positionKey: Hex
+      liquidity: bigint
+      minAmounts: readonly [bigint, bigint]
+      feeReserveId: bigint
+      fee: bigint
+      feeToken: Address
+    }
+  | { kind: "collectFees"; marketId: bigint; positionKeys: readonly Hex[]; fees: readonly [bigint, bigint] }
+
+/** The `Pull` legs of a call, in the order the router function takes them (the amount, then the fee). */
+export function borrowRouterLegs(call: BorrowRouterCall): PullLeg[] {
+  switch (call.kind) {
+    case "pledge":
+    case "withdrawCollateral":
+      return [{ token: call.feeToken, amount: call.fee }]
+    case "repay":
+      return [
+        { token: call.token, amount: call.amount },
+        { token: call.token, amount: call.fee },
+      ]
+    default:
+      return []
+  }
+}
+
+/** The calldata of a call to the borrow router through `adapter`. */
+export function encodeBorrowRouterCall(adapter: Address, call: BorrowRouterCall, pull: RouterPull, nft: NftPermit): Hex {
+  switch (call.kind) {
+    case "pledge":
+      return encodeFunctionData({
+        abi: avanaBorrowRouterAbi,
+        functionName: "pledge",
+        args: [adapter, call.positionKey, nft, call.feeReserveId, call.fee, pull],
+      })
+    case "borrow":
+      return encodeFunctionData({
+        abi: avanaBorrowRouterAbi,
+        functionName: "borrow",
+        args: [adapter, call.marketId, call.reserveId, call.amount, call.fee],
+      })
+    case "repay":
+      return encodeFunctionData({
+        abi: avanaBorrowRouterAbi,
+        functionName: "repay",
+        args: [adapter, call.marketId, call.reserveId, call.amount, call.fee, pull],
+      })
+    case "withdrawCollateral":
+      return encodeFunctionData({
+        abi: avanaBorrowRouterAbi,
+        functionName: "withdrawCollateral",
+        args: [adapter, call.positionKey, call.liquidity, call.minAmounts, call.feeReserveId, call.fee, pull],
+      })
+    case "collectFees":
+      return encodeFunctionData({
+        abi: avanaBorrowRouterAbi,
+        functionName: "collectFees",
+        args: [adapter, call.marketId, call.positionKeys, call.fees],
+      })
+  }
+}
 
 export class CurrentActionError extends Error {
-  constructor(message: string, readonly before?: TransactionMetricsSnapshot) {
+  constructor(
+    message: string,
+    readonly before?: TransactionMetricsSnapshot,
+  ) {
     super(message)
   }
 }
 
-type Inputs = Pick<BorrowExecutionDeps, "state" | "lps"> & {
+type Inputs = Pick<BorrowExecutionDeps, "state" | "lps" | "rules"> & {
   chain(chainId: number): Pick<NonNullable<ReturnType<BorrowExecutionDeps["chain"]>>, "readContract"> | null
 }
 
@@ -39,9 +113,33 @@ function valueOf(units: bigint, reserve: ChainDebtReserveRef) {
   return (units * BigInt(reserve.priceUsd8 ?? "0")) / (100n * unit(reserve.decimals))
 }
 
+/**
+ * The LP-value fee of a pledge, a collateral withdrawal or added liquidity (the value moved, USD): paid in a priced debt
+ * reserve of the market's Spoke, USDC first, as `IAvanaBorrowRouter` caps it on the oracle value. Added liquidity is
+ * charged as the pledge of what it adds. Zero (in the Spoke's first reserve) when no reserve is priced or the value is
+ * zero.
+ */
+export function lpValueFee(rules: FeeRules, action: "pledge" | "withdrawCollateral", valueUsd6: bigint, reserves: readonly ChainDebtReserveRef[]) {
+  const priced = reserves
+    .filter((r) => r.priceUsd8)
+    .sort((a, b) => Number(b.assetSlug.endsWith("usdc")) - Number(a.assetSlug.endsWith("usdc")))
+  const reserve = priced[0] ?? reserves[0]
+  if (!reserve) throw new CurrentActionError("Choose a debt asset for this market.")
+  const fee =
+    reserve.priceUsd8 && valueUsd6 > 0n
+      ? quoteFee(rules, {
+          action,
+          basis: { kind: "lpValue", valueUsd8: valueUsd6 * 100n, decimals: reserve.decimals, priceUsd8: BigInt(reserve.priceUsd8) },
+          gas: NO_GAS,
+        }).feeAmount
+      : 0n
+  return { fee, feeReserveId: BigInt(reserve.reserveId), feeToken: reserve.asset as Address }
+}
+
 export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionIntent, refs: ChainBorrowRefs) {
   if (!isAddress(intent.walletId)) throw new CurrentActionError("Connect a wallet to continue.")
   const wallet = intent.walletId
+  const rules = deps.rules ?? frontendFeeRules()
   const state = deps.state()
   const positions = state.accounts[intent.walletId]
   const collateral = positions?.collateralPositions.find((p) => p.id === intent.positionId)
@@ -56,12 +154,19 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
   if (!adapter || !chain) throw new CurrentActionError("The market's deployment is unavailable.")
   const to = adapter.aaveAdapter as Address
   const lpVault = adapter.lpVault as Address
-  let account = refs.accounts.find((a) => a.chainId === market.chainId && a.integrationId === market.integrationId && a.marketId === market.marketId)
+  let account = refs.accounts.find(
+    (a) => a.chainId === market.chainId && a.integrationId === market.integrationId && a.marketId === market.marketId,
+  )
   const local = state.markets[market.poolSlug]
   if (!local) throw new CurrentActionError("The market is still loading.")
   const marketId = BigInt(market.marketId)
   if (!account && intent.actionType !== "deposit") {
-    const proxy = await chain.readContract({ address: to, abi: aaveAdapterAbi, functionName: "accountOf", args: [wallet, marketId] }) as Address
+    const proxy = (await chain.readContract({
+      address: to,
+      abi: aaveAdapterAbi,
+      functionName: "accountOf",
+      args: [wallet, marketId],
+    })) as Address
     if (proxy !== zeroAddress) account = { ...market, proxy }
   }
   const data = account ? await readAccountData(chain, account) : null
@@ -72,47 +177,75 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
   const metrics = (collateralUsd6: bigint, totalBorrowedUsd6: bigint) => {
     const capacity = (collateralUsd6 * cf) / wad
     return {
-      collateralValueUsd6: collateralUsd6, totalBorrowedUsd6,
-      borrowCapacityUsd6: capacity, availableBorrowCapacityUsd6: capacity > totalBorrowedUsd6 ? capacity - totalBorrowedUsd6 : 0n,
+      collateralValueUsd6: collateralUsd6,
+      totalBorrowedUsd6,
+      borrowCapacityUsd6: capacity,
+      availableBorrowCapacityUsd6: capacity > totalBorrowedUsd6 ? capacity - totalBorrowedUsd6 : 0n,
       currentLtvWad: collateralUsd6 > 0n ? (totalBorrowedUsd6 * wad) / collateralUsd6 : 0n,
       healthFactorWad: totalBorrowedUsd6 > 0n ? (collateralUsd6 * threshold) / totalBorrowedUsd6 : null,
     }
   }
-  const before = { ...metrics(collateralBefore, debtBefore), healthFactorWad: !data || data.healthFactor === maxUint256 ? null : data.healthFactor }
+  const before = {
+    ...metrics(collateralBefore, debtBefore),
+    healthFactorWad: !data || data.healthFactor === maxUint256 ? null : data.healthFactor,
+  }
   let after = before
-  let feeAction: FeeAction | null
-  let feeToken = zeroAddress as Address
-  let feeUnits = 0n
-  let feeReserve: ChainDebtReserveRef | undefined
-  let calls: Call[]
-  const reserves = refs.debtReserves.filter((r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase())
+  let feeAction: FeeAction
+  let call: BorrowRouterCall
+  const reserves = refs.debtReserves.filter(
+    (r) => r.chainId === market.chainId && r.spoke.toLowerCase() === market.spoke.toLowerCase(),
+  )
 
   switch (intent.actionType) {
     case "deposit": {
-      const candidates = deps.lps?.(wallet).filter((p) => p.chainId === market.chainId && p.integrationId === market.integrationId && p.marketId === market.marketId) ?? []
+      const candidates =
+        deps
+          .lps?.(wallet)
+          .filter(
+            (p) =>
+              p.chainId === market.chainId &&
+              p.integrationId === market.integrationId &&
+              p.marketId === market.marketId,
+          ) ?? []
       const lp = intent.positionKey
         ? candidates.find((p) => p.positionKey.toLowerCase() === intent.positionKey?.toLowerCase())
-        : candidates.filter((p) => p.valueUsd6 >= intent.amountUsd6).sort((a, b) => a.valueUsd6 < b.valueUsd6 ? -1 : 1)[0]
+        : candidates
+            .filter((p) => p.valueUsd6 >= intent.amountUsd6)
+            .sort((a, b) => (a.valueUsd6 < b.valueUsd6 ? -1 : 1))[0]
       if (!lp || intent.amountUsd6 <= 0n) throw new CurrentActionError("Select an eligible LP position.")
-      const [pool, lower, upper] = await chain.readContract({
-        address: lpVault, abi: lpVaultAbi, functionName: "positionInfo", args: [lp.positionKey],
-      }) as readonly [Hex, number, number, bigint]
-      const route = await chain.readContract({
-        address: adapter.riskModule as Address, abi: riskModuleAbi, functionName: "routeOf", args: [pool, lower, upper],
-      }) as bigint
+      const [pool, lower, upper] = (await chain.readContract({
+        address: lpVault,
+        abi: lpVaultAbi,
+        functionName: "positionInfo",
+        args: [lp.positionKey],
+      })) as readonly [Hex, number, number, bigint]
+      const route = (await chain.readContract({
+        address: adapter.riskModule as Address,
+        abi: riskModuleAbi,
+        functionName: "routeOf",
+        args: [pool, lower, upper],
+      })) as bigint
       if (route !== marketId) throw new CurrentActionError("This LP position belongs to a different range market.")
-      const credit = await chain.readContract({
-        address: lpVault, abi: lpVaultAbi, functionName: "previewCredit", args: [marketId, lp.positionKey],
-      }) as bigint
+      const credit = (await chain.readContract({
+        address: lpVault,
+        abi: lpVaultAbi,
+        functionName: "previewCredit",
+        args: [marketId, lp.positionKey],
+      })) as bigint
       const price = local.snapshot.lpTokenPriceUsd6
-      if (credit <= 0n || price <= 0n || market.vaultDecimals === undefined) throw new CurrentActionError("Collateral credit is unavailable.")
+      if (credit <= 0n || price <= 0n || market.vaultDecimals === undefined)
+        throw new CurrentActionError("Collateral credit is unavailable.")
       const creditUsd = (credit * price) / unit(market.vaultDecimals)
       after = metrics(collateralBefore + creditUsd, debtBefore)
       feeAction = "pledge"
-      calls = [
-        { to: lp.npm as Address, data: encodeFunctionData({ abi: nft, functionName: "approve", args: [lpVault, lp.tokenId] }) },
-        { to, data: encodePledge({ positionKey: lp.positionKey }) },
-      ]
+      call = {
+        kind: "pledge",
+        positionKey: lp.positionKey,
+        npm: lp.npm as Address,
+        tokenId: lp.tokenId,
+        lpVault,
+        ...lpValueFee(rules, "pledge", creditUsd, reserves),
+      }
       break
     }
     case "borrow":
@@ -123,34 +256,39 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       const reserveId = BigInt(reserve.reserveId)
       const amount = unitsFor(intent.amountUsd6, reserve)
       if (intent.amountUsd6 <= 0n) throw new CurrentActionError("Enter an amount.")
-      feeReserve = reserve
-      feeToken = reserve.asset as Address
+      const token = reserve.asset as Address
+      const feeOn = (action: "borrow" | "repay", units: bigint) =>
+        frontendFeeAmount(action, units, reserve.decimals, rules, BigInt(reserve.priceUsd8 ?? "0"))
       if (intent.actionType === "borrow") {
         if (amount <= 0n) throw new CurrentActionError("Enter a larger amount.")
         const liquidity = state.assets[reserve.assetSlug]?.snapshot.availableLiquidityUsd6
-        if (liquidity !== undefined && liquidity < before.availableBorrowCapacityUsd6) before.availableBorrowCapacityUsd6 = liquidity
-        if (intent.amountUsd6 > before.availableBorrowCapacityUsd6) throw new CurrentActionError("Exceeds available borrowing power.", before)
+        if (liquidity !== undefined && liquidity < before.availableBorrowCapacityUsd6)
+          before.availableBorrowCapacityUsd6 = liquidity
+        if (intent.amountUsd6 > before.availableBorrowCapacityUsd6)
+          throw new CurrentActionError("Exceeds available borrowing power.", before)
         after = metrics(collateralBefore, debtBefore + valueOf(amount, reserve))
         feeAction = "borrow"
-        feeUnits = amount
-        calls = [{ to, data: encodeBorrow({ marketId, reserveId, amount, recipient: wallet }) }]
+        call = { kind: "borrow", marketId, reserveId, amount, fee: feeOn("borrow", amount) }
       } else {
         const owed = await readDebt(chain, account, reserve.reserveId)
         const requested = amount < owed && intent.amountUsd6 < (debt?.debtSharesUsd6 ?? debtBefore) ? amount : owed
         if (requested <= 0n) throw new CurrentActionError("No repayable debt for this amount.")
         const full = requested === owed
         const approval = full ? owed + owed / 200n + 1n : requested
-        const balance = await chain.readContract({ address: feeToken, abi: erc20, functionName: "balanceOf", args: [wallet] }) as bigint
-        if (balance < requested) throw new CurrentActionError("The amount exceeds your wallet balance.", before)
+        const balance = (await chain.readContract({
+          address: token,
+          abi: erc20,
+          functionName: "balanceOf",
+          args: [wallet],
+        })) as bigint
+        const fee = feeOn("repay", requested)
+        if (balance < requested + fee) throw new CurrentActionError("The amount exceeds your wallet balance.", before)
         const repaidUsd6 = valueOf(requested, reserve)
         after = metrics(collateralBefore, debtBefore > repaidUsd6 ? debtBefore - repaidUsd6 : 0n)
         feeAction = "repay"
-        feeUnits = requested
-        const repayLimit = approval < balance ? approval : balance
-        calls = [
-          { to: feeToken, data: encodeFunctionData({ abi: erc20, functionName: "approve", args: [to, repayLimit] }) },
-          { to, data: encodeRepay({ marketId, reserveId, amount: repayLimit, wallet }) },
-        ]
+        // What the debt does not take goes back to the wallet; the fee is pulled on top.
+        const repayLimit = approval < balance - fee ? approval : balance - fee
+        call = { kind: "repay", marketId, reserveId, amount: repayLimit, fee, token }
       }
       break
     }
@@ -159,7 +297,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       const records = await readPledgedPositions(chain, lpVault, account)
       const position = records.find((r) => r.key.toLowerCase() === collateral.positionKey?.toLowerCase())
       if (!position) throw new CurrentActionError("This position is no longer pledged.")
-      const bps = intent.payload?.type === "removeCollateral" ? intent.payload.percentBps ?? 10_000 : 10_000
+      const bps = intent.payload?.type === "removeCollateral" ? (intent.payload.percentBps ?? 10_000) : 10_000
       if (!Number.isInteger(bps) || bps <= 0 || bps > 10_000) {
         throw new CurrentActionError("Enter a valid withdrawal percentage.")
       }
@@ -169,10 +307,13 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       let amount0Min = 0n
       let amount1Min = 0n
       if (liquidity > 0n) {
-        const [removed, amount0, amount1] = await chain.readContract({
-          address: lpVault, abi: lpVaultAbi, functionName: "removeLiquidity", account: to,
+        const [removed, amount0, amount1] = (await chain.readContract({
+          address: lpVault,
+          abi: lpVaultAbi,
+          functionName: "removeLiquidity",
+          account: to,
           args: [position.key, liquidity, 0n, 0n, wallet],
-        }) as readonly [bigint, bigint, bigint]
+        })) as readonly [bigint, bigint, bigint]
         if (amount0 === 0n && amount1 === 0n) throw new CurrentActionError("This withdrawal is too small.")
         creditRemoved = removed
         amount0Min = (amount0 * 99n) / 100n
@@ -185,23 +326,88 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
         throw new CurrentActionError("Repay the debt before withdrawing this position.", before)
       }
       feeAction = "withdrawCollateral"
+      const removedUsd = collateralBefore > remaining ? collateralBefore - remaining : 0n
       if (liquidity > 0n) {
         await chain.readContract({
-          address: to, abi: aaveAdapterAbi, functionName: "withdraw", account: wallet,
+          address: to,
+          abi: aaveAdapterAbi,
+          functionName: "withdraw",
+          account: wallet,
           args: [position.key, liquidity, amount0Min, amount1Min, wallet],
         })
       }
-      calls = [{ to, data: encodeWithdraw({ positionKey: position.key, liquidity, amount0Min, amount1Min, recipient: wallet }) }]
+      call = {
+        kind: "withdrawCollateral",
+        positionKey: position.key,
+        liquidity,
+        minAmounts: [amount0Min, amount1Min],
+        ...lpValueFee(rules, "withdrawCollateral", removedUsd, reserves),
+      }
       break
     }
     case "claim": {
-      if (!account || !reward?.positionKey || rewards.length !== 1) throw new CurrentActionError("Select one LP position to collect fees.")
-      feeAction = null
-      calls = [{ to, data: encodeCollectFees({ marketId, positionKeys: [reward.positionKey] }) }]
+      if (!account || !reward?.positionKey || rewards.length !== 1)
+        throw new CurrentActionError("Select one LP position to collect fees.")
+      feeAction = "claimFees"
+      // What the collection pays now, simulated from the wallet: the fee is taken from each token in that token.
+      const [amounts0, amounts1] = (await chain.readContract({
+        address: to,
+        abi: aaveAdapterAbi,
+        functionName: "collectFees",
+        account: wallet,
+        args: [marketId, [reward.positionKey]],
+      })) as readonly [readonly bigint[], readonly bigint[]]
+      call = {
+        kind: "collectFees",
+        marketId,
+        positionKeys: [reward.positionKey],
+        fees: claimFees(rules, refs, market, [sum(amounts0), sum(amounts1)]),
+      }
       break
     }
     default:
       throw new CurrentActionError("This action is not available here.")
   }
-  return { market, chainId: market.chainId, spoke: market.spoke, calls, feeAction, feeToken, feeUnits, feeReserve, before, after }
+  return {
+    market,
+    chainId: market.chainId,
+    spoke: market.spoke,
+    adapter: to,
+    call,
+    feeAction,
+    before,
+    after,
+  }
+}
+
+const sum = (values: readonly bigint[]) => values.reduce((total, value) => total + value, 0n)
+
+/**
+ * The fee of an LP fee claim, one per pool token, in that token (`quotePerToken`, `AvanaBorrowRouter.collectFees`'
+ * `fees[2]`): the default 10 bps of 120 USDC and 0.05 WETH collected is 0.12 USDC and 0.00005 WETH. Each token's USD cap
+ * uses its served price when there is one.
+ */
+export function claimFees(
+  rules: FeeRules,
+  refs: Pick<ChainBorrowRefs, "tokenPrices">,
+  market: { chainId: number; tokens?: readonly string[]; tokenDecimals?: readonly number[] },
+  collected: readonly [bigint, bigint],
+): readonly [bigint, bigint] {
+  const priceOf = (token: string | undefined) =>
+    BigInt(
+      refs.tokenPrices?.find((p) => p.chainId === market.chainId && p.token.toLowerCase() === token?.toLowerCase())?.priceUsd8 ??
+        "0",
+    )
+  const [fee0, fee1] = quotePerToken(
+    rules,
+    "claimFees",
+    collected.map((amount, i) => ({
+      kind: "amount" as const,
+      amount,
+      decimals: market.tokenDecimals?.[i] ?? 18,
+      priceUsd8: priceOf(market.tokens?.[i]),
+    })),
+    NO_GAS,
+  )
+  return [fee0?.feeAmount ?? 0n, fee1?.feeAmount ?? 0n]
 }

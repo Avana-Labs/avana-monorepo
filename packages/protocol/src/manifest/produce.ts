@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Release manifest producer: reads what the step 9 deploy scripts wrote (contracts/deployments-local/<network>/:
-// avana.json from 03_DeployAvana, markets.json from 09_ListMarkets, coverage.json from 07_DeployFirstLossReserves, and
-// aave.json / world.json on test networks), the network's inputs (contracts/script/deploy/config/<network>.json) and
+// avana.json from 03_DeployAvana, markets.json from 09_ListMarkets, routers.json from 13_DeployRouters when it has run,
+// and aave.json / world.json on test networks), the network's inputs (contracts/script/deploy/config/<network>.json) and
 // the Foundry broadcast receipts, then reads every code hash, the tokens, reserve IDs and feeds of each market and the
 // keeper registry from the chain, and writes a manifest that validates against schema.ts.
 
@@ -12,13 +12,15 @@ import { type Address, type Hex, type PublicClient, getAddress, parseAbi, zeroAd
 import { ABI_HASH, lpOracleAbi, lpVaultAbi, riskModuleAbi } from "../abis/index.ts";
 import { broadcastBlocks, codeHash, firstBlockWithCode, implementationOf } from "./chain.ts";
 import { validate } from "./schema.ts";
-import type { DebtReserve, External, FlashLiquidator, Immutable, Integration, LossLayer, Market, ReleaseManifest, Upgradeable } from "./types.ts";
+import type { DebtReserve, External, FlashLiquidator, Immutable, Integration, Market, ReleaseManifest, Routers, Upgradeable } from "./types.ts";
 
 export interface ProduceOptions {
   readonly client: PublicClient;
   /** contracts/ of the checkout that ran the deployment. */
   readonly contractsDir: string;
   readonly network: string;
+  /** Reads from an isolated local rehearsal instead of the default network directory. */
+  readonly deploymentDir?: string;
   readonly commit: string;
   /** Overrides the release of the deploy output. */
   readonly release?: string;
@@ -75,7 +77,7 @@ const aaveOracleSourceAbi = parseAbi(["function getReserveSource(uint256 reserve
 
 export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifest> {
   const { client, contractsDir, network } = o;
-  const outDir = join(contractsDir, "deployments-local", network);
+  const outDir = o.deploymentDir ?? join(contractsDir, "deployments-local", network);
   const cache = new Map<string, Json>();
   const outputs = (file: string) => {
     if (!cache.has(file)) cache.set(file, readJson(join(outDir, `${file}.json`)));
@@ -178,8 +180,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
 
   const heartbeat = Number(at(config, "listing.feed.heartbeat") ?? 0);
   const markets = has("markets") ? await listedMarkets(outputs("markets"), integrations, heartbeat, imm, read) : [];
-  const debtReserves = has("markets") ? await listedDebtReserves(config, outputs, integrations, heartbeat, read) : [];
-  const coverage = has("coverage") ? await lossLayers(outputs("coverage"), imm) : { firstLossReserves: [], daoDeficitOffsets: [] };
+  const debtReserves = has("markets") ? await listedDebtReserves(config, outputs, heartbeat, read) : [];
 
   // The keeper registry of every RiskModule; the manifest records the keepers registered in all of them.
   const registries = await Promise.all(integrations.map((x) => read<readonly Address[]>(x.riskModule.address, riskModuleAbi, "getKeepers")));
@@ -187,6 +188,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
   // The top-up wallet as 11_FundKeepers reads it: KEEPER_TOPUP_WALLET when set, else the config's keeperTopUp.wallet.
   const topUpWallet = process.env.KEEPER_TOPUP_WALLET || (at(config, "keeperTopUp.wallet") as string | undefined);
   const uniswapV4 = await uniswapV4PoolManager(client, integrations, imm);
+  const routers = has("routers") ? await deployedRouters(outputs("routers"), imm) : null;
   const gov = (k: string) => cfgAddr(`governance.${k}`);
 
   const manifest: ReleaseManifest = {
@@ -207,7 +209,6 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
     },
     markets,
     debtReserves,
-    coverage,
     aave: {
       hubs,
       borrowSpokes,
@@ -232,6 +233,7 @@ export async function produceManifest(o: ProduceOptions): Promise<ReleaseManifes
     },
     external,
     ...(uniswapV4 ? { uniswapV4 } : {}),
+    ...(routers ? { routers } : {}),
   };
   const errors = validate(manifest);
   if (errors.length > 0) throw new Error(`produced manifest fails the schema:\n${errors.map((e) => `  ${e.path}: ${e.message}`).join("\n")}`);
@@ -276,7 +278,7 @@ export async function listedMarkets(
     const v = await read<{ token0: Address; token1: Address }>(integration.lpVault.address, lpVaultAbi, "getMarket", [marketId]);
     const rm = await read<{ reserveId: bigint }>(integration.riskModule.address, riskModuleAbi, "getMarket", [marketId]);
     const lpOracle = getAddress(lpOracles[i]!);
-    // The sources Aave's oracle reads for both tokens' reserves on the market's price Spoke, as set now (Aave
+    // The sources Aave's oracle reads for both tokens' reserves on the market's reference Spoke, as set now (Aave
     // governance may swap a source; the next manifest records the new one).
     const feeds: Address[] = [];
     if (lpOracle !== zeroAddress) {
@@ -311,8 +313,8 @@ const VIEWS = parseAbi([
   "function getReserveId(address hub, uint256 assetId) view returns (uint256)",
 ]);
 
-/** The debt reserves of the config's `listing.debtReserves`, with their IDs and First-Loss Reserves read from the chain. */
-async function listedDebtReserves(config: Json, outputs: (file: string) => Json, integrations: readonly Integration[], heartbeatSeconds: number, read: Read): Promise<DebtReserve[]> {
+/** The debt reserves of the config's `listing.debtReserves`, with their IDs read from the chain. */
+async function listedDebtReserves(config: Json, outputs: (file: string) => Json, heartbeatSeconds: number, read: Read): Promise<DebtReserve[]> {
   const listing = (at(config, "listing") as Json | undefined) ?? {};
   const debtAssets = (listing.debtAssets as Json[]) ?? [];
   const out: DebtReserve[] = [];
@@ -328,36 +330,16 @@ async function listedDebtReserves(config: Json, outputs: (file: string) => Json,
     const asset = resolveAddress(entry.address, outputs);
     const assetId = await read<bigint>(hub, VIEWS, "getAssetId", [asset]);
     const id = await read<bigint>(spoke, VIEWS, "getReserveId", [hub, assetId]);
-    const integration = integrations.find((x) => x.integrationId === Number(spokeEntry.integrationId)) ?? integrations[0];
-    if (!integration) throw new Error("no integration to read the debt reserve's First-Loss Reserve from");
-    const registered = await read<{ firstLossReserve: Address }>(integration.riskModule.address, riskModuleAbi, "getDebtReserve", [spoke, id]);
     out.push({
       spoke,
       debtReserveId: id.toString(),
       asset,
       decimals: Number(await read<number>(asset, ERC20, "decimals")),
       isGho: symbol === "GHO",
-      firstLossReserve: getAddress(registered.firstLossReserve),
       feeds: Object.values((entry.feeds as Record<string, string>) ?? {}).map((f) => ({ feed: resolveAddress(f, outputs), heartbeatSeconds })),
     });
   }
   return out;
-}
-
-/** coverage.json: one Avana First-Loss Reserve and one DAO deficit offset per (Hub, debt asset), aligned. */
-async function lossLayers(out: Json, imm: (a: unknown, artifact: string | null) => Promise<Immutable>): Promise<{ firstLossReserves: LossLayer[]; daoDeficitOffsets: LossLayer[] }> {
-  const hubs = column<string>(out, "hubs");
-  const n = hubs.length;
-  const [labels, symbols, assets, avana, offsets] = ["hubLabels", "symbols", "assets", "avanaLayers", "daoOffsets"].map((k) => column<string>(out, k, n)) as [string[], string[], string[], string[], string[]];
-  const [minimums, offsetMinimums] = ["minimums", "offsetMinimums"].map((k) => column<number | string>(out, k, n)) as [(number | string)[], (number | string)[]];
-  const firstLossReserves: LossLayer[] = [];
-  const daoDeficitOffsets: LossLayer[] = [];
-  for (let i = 0; i < n; i++) {
-    const base = { hub: getAddress(hubs[i]!), hubLabel: labels[i]!, asset: getAddress(assets[i]!), symbol: symbols[i]! };
-    firstLossReserves.push({ ...(await imm(avana[i], art("FirstLossReserve"))), ...base, minimum: BigInt(minimums[i]!).toString() });
-    daoDeficitOffsets.push({ ...(await imm(offsets[i], null)), ...base, minimum: BigInt(offsetMinimums[i]!).toString() });
-  }
-  return { firstLossReserves, daoDeficitOffsets };
 }
 
 /** The PoolManager every Uniswap v4 LPVault reads (`POOL_MANAGER()`), or null without a v4 integration. */
@@ -375,4 +357,14 @@ async function uniswapV4PoolManager(
     poolManager = pm;
   }
   return poolManager ? { poolManager: await imm(poolManager, null) } : null;
+}
+
+/** Both routers from routers.json (13_DeployRouters), their Permit2 and fee source. */
+async function deployedRouters(out: Json, imm: (a: unknown, artifact: string | null) => Promise<Immutable>): Promise<Routers> {
+  return {
+    borrowRouter: await imm(out.borrowRouter, art("AvanaBorrowRouter")),
+    actionRouter: await imm(out.actionRouter, art("AvanaActionRouter")),
+    permit2: getAddress(out.permit2 as string),
+    feeSource: getAddress(out.feeSource as string),
+  };
 }

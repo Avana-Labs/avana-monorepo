@@ -45,17 +45,25 @@ INTERFACE_OF = {
     "LPOracleHarness": ["ILPOracle"],
     "RiskModuleHarness": ["IRiskModule", "IAccessManaged"],
     "LiquidationModuleHarness": ["ILiquidationModule"],
+    "LoopHookHarness": ["ILoopHook", "IAccessManaged"],
+    # Storage mocks of the Liquidation confs: their getters are the RiskModule and LPVault reads the module makes.
+    "LiquidationRiskModuleMock": ["IRiskModule"],
+    "LiquidationLPVaultMock": ["ILPVault"],
     # The LPVault specs verify an AMM part: its own interface, the shared LPVault's and AccessManaged's.
     "UniswapV2Integration": ["IUniswapV2Integration", "ILPVault", "IAccessManaged"],
     "UniswapV3Integration": ["IUniswapV3Integration", "ILPVault", "IAccessManaged"],
 }
 
 # Contracts that inherit OpenZeppelin AccessControl (v5.1.0) and so expose IAccessControl (PROP-034, PROP-070).
-ACCESS_CONTROL: set[str] = set()
+ACCESS_CONTROL: set[str] = {"AvanaUmbrella"}
 
 # Verified contracts that are test harnesses with no interface: their specs call the harness's functions directly and
 # have no methods block, so there is nothing to check against an ABI (the fast tier builds src/ only).
 HARNESS_WITHOUT_METHODS = {"FloorCreditMathHarness", "LPOracleSummariesHarness"}
+
+# Test harnesses with no interface whose methods block holds only internal library summaries from INTERNAL_SUMMARIES:
+# no ABI is needed, and any other entry still fails (it is not internal, or it names no function of an ABI in out/).
+HARNESS_INTERNAL_SUMMARIES_ONLY = {"LiquidationMathHarness"}
 
 OVER_APPROXIMATION = "over-approximation"
 
@@ -65,11 +73,15 @@ OVER_APPROXIMATION = "over-approximation"
 UNRESOLVED_NONDET = {
     "AaveAdapterAccounts.spec": "unresolved external in _._ => DISPATCH [] default NONDET",
     "PlatformFlow.spec": "unresolved external in _._ => DISPATCH [] default NONDET",
+    "AvanaUmbrella.spec": "unresolved external in _._ => DISPATCH [] default NONDET",
 }
 
 # Internal library functions a spec summarises, each with the spec that proves the summary against the library
 # bytecode.
 INTERNAL_SUMMARIES = {
+    # Uniswap's StablePair decaying fee, uninterpreted and bounded by 1e12 (LoopHook.spec header; the bound is the
+    # Halmos check test/halmos/LoopHookFee.halmos.t.sol).
+    "StableFeeCalculation.calculateDecayingFee": OVER_APPROXIMATION,
     "Math.mulDiv": "LPOracleSummaries.spec",
     "FullMath.mulDiv": "LPOracleSummaries.spec",
     "Math.sqrt": "LPOracleSummaries.spec",
@@ -88,6 +100,27 @@ INTERNAL_SUMMARIES = {
     "ClTickMath.getTickAtSqrtPrice": OVER_APPROXIMATION,
     "BandMath.unitDecimals": OVER_APPROXIMATION,
     "LPPriceMath.sqrtPriceX96": OVER_APPROXIMATION,
+    # The LiquidationModule plan's valuation, NONDET (LiquidationModule.spec header, "Plan valuation summaries").
+    "ClTickMath.getSqrtPriceAtTick": OVER_APPROXIMATION,
+    "LPPriceMath.amounts": OVER_APPROXIMATION,
+    "LiquidationMath.value": OVER_APPROXIMATION,
+    "LiquidationMath.capacity": OVER_APPROXIMATION,
+    # floor(units · credit / cap), at most the units and the credit when both are at most the cap (LiquidationMath.spec
+    # unwindCreditAtMostSeizedUnits); the model drops cap == 0, where the library's mulDiv reverts.
+    "LiquidationMath.creditFor": "LiquidationMath.spec",
+    "LiquidationMath.excessRatio": OVER_APPROXIMATION,
+    # The deficit cover's size and its plan's rounding up, NONDET for the same reason (same header).
+    "LiquidationMath.debtValue": OVER_APPROXIMATION,
+    "LiquidationMath.unitsFor": OVER_APPROXIMATION,
+    "LiquidationMath.creditForUp": OVER_APPROXIMATION,
+    # The plan's insertion sort as a no-op: sound because the positionsOf model returns the keys in any order (argued
+    # in the spec header).
+    "LiquidationModule._sort": "LiquidationModule.spec",
+    # The covered-Spoke offset sum as NONDET, so the Prover resolves the escrow read after it (AvanaUmbrella.spec).
+    "UmbrellaConfigurationV4._getTotalDeficitOffset": OVER_APPROXIMATION,
+    # Stake-token creation as NONDET: its external calls are NONDET already and its one write, the stake-token set in
+    # the UmbrellaStkManager namespace, is storage no AvanaUmbrella rule reads (argued in the spec header).
+    "UmbrellaStkManager._createStakeToken": "AvanaUmbrella.spec",
 }
 
 # Specs verified by no conf: the contract whose interface their unqualified entries bind to.
@@ -284,6 +317,8 @@ def main() -> int:
                 if blocks:
                     print(f"ERROR {rel}: {c} has no interface; call its functions directly, without a methods block")
                     errors += 1
+                continue
+            if c in HARNESS_INTERNAL_SUMMARIES_ONLY:
                 continue
             if not any(n in abis for n in iface(c)):
                 print(f"ERROR {rel}: no ABI in {out.name}/ for {c} (looked for {', '.join(iface(c))})")

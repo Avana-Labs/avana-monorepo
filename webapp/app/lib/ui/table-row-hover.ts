@@ -5,15 +5,32 @@
 export const TABLE_BASE = "text-[12px]"
 
 export const TABLE_HEADER_CELL =
-  "bg-table-header pb-2 pt-2.5 text-[11px] font-normal uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58"
+  "bg-table-header text-[14px] font-normal normal-case tracking-normal text-muted-foreground"
 
-/** Canonical 33px desktop header strip and 72px populated row geometry. */
+/**
+ * The one header strip every data table uses (the Loop markets table's): a 44px band with
+ * rounded ends and 14px regular sentence-case muted labels that never wrap. Header cells add
+ * only their horizontal padding (the same as their body cells) and `text-right` on numeric
+ * columns. When a column hidden at some breakpoint leaves a middle cell at the strip's edge, that
+ * cell rounds itself for that breakpoint (e.g. `max-md:rounded-r-lg`). The cells carry the
+ * background (not the row) so the rounded ends stay round; the table needs
+ * `border-separate border-spacing-0`, since cells of a collapsed table ignore border-radius.
+ */
 export const TABLE_HEADER_ROW =
-  "h-[33px] bg-table-header text-left text-muted-foreground [&>th]:whitespace-nowrap [&>th]:pb-2 [&>th]:pt-2.5 [&>th]:text-[11px] [&>th]:font-normal [&>th]:!uppercase [&>th]:tracking-[0.08em] [&>th]:text-muted-foreground [&>th:first-child]:pl-6 [&>th:last-child]:pr-5 dark:[&>th]:text-white/58"
+  "h-11 text-left text-[14px] text-muted-foreground [&>th]:h-11 [&>th]:whitespace-nowrap [&>th]:bg-table-header [&>th]:align-middle [&>th]:text-[14px] [&>th]:font-normal [&>th]:!normal-case [&>th]:tracking-normal [&>th]:text-muted-foreground [&>th:first-child]:rounded-l-lg [&>th:last-child]:rounded-r-lg"
 
-/** Force uppercase labels — CSS alone is overridden in some sortable header buttons. */
+/** Sort direction of a sortable column. */
+export type TableSortDirection = "asc" | "desc"
+
+/** `aria-sort` for a sortable header cell. */
+export function tableAriaSort(active: boolean, direction: TableSortDirection): "ascending" | "descending" | "none" {
+  if (!active) return "none"
+  return direction === "asc" ? "ascending" : "descending"
+}
+
+/** Header labels keep their sentence case (the Loop table's style). */
 export function formatTableHeaderLabel(label: string): string {
-  return label.toLocaleUpperCase("en-US")
+  return label
 }
 
 export const TABLE_BODY_ROW = "h-[72px]"
@@ -39,9 +56,17 @@ export const TABLE_CELL_CAPTION = `${TABLE_CELL_CAPTION_UNCOLORED} text-muted-fo
 /** Inline numeric metric with tabular alignment. Keep amount + symbol on one line. */
 export const TABLE_CELL_NUMERIC = `${TABLE_CELL_PRIMARY} tabular-nums whitespace-nowrap`
 
-/** Index column (#) in numbered tables. */
-export const TABLE_CELL_INDEX =
-  "align-middle font-data text-[14px] font-medium tabular-nums text-muted-foreground dark:text-white/52"
+/** Index column (#) in numbered tables: the 1-based row number in muted text. */
+export const TABLE_CELL_INDEX = "align-middle text-[15px] font-normal tabular-nums text-muted-foreground"
+
+/**
+ * Leading `#` column for tables outside the shared column layout (the Loop table's): 48px wide
+ * and hidden on phones. `TABLE_INDEX_COL` goes on the `<col>`, `TABLE_INDEX_HEADER` on the
+ * `<th>` and `TABLE_INDEX_BODY` on each row's `<td>`.
+ */
+export const TABLE_INDEX_COL = "hidden w-12 sm:table-column"
+export const TABLE_INDEX_HEADER = "hidden pl-4 pr-2 sm:table-cell"
+export const TABLE_INDEX_BODY = `hidden pl-4 pr-2 sm:table-cell ${TABLE_CELL_INDEX}`
 
 /** Standard data cell padding. */
 export const TABLE_CELL_PADDING = "py-3 px-4"
@@ -65,10 +90,17 @@ export const TABLE_ROW_HOVER_RIGHT = TABLE_ROW_HOVER_BG
 export const TABLE_COLUMN_MIN_PX = {
   /** `#` row index. */
   index: 56,
+  /** `#` row index in the narrower dashboard column (pairs with `identityCompactIndexed`). */
+  indexCompact: 48,
   /** Asset / pool / loop identity (icon + two text lines). Pinned while the rest scrolls. */
   identity: 264,
   /** Identity in the narrower dashboard column. Pinned like `identity`. */
   identityCompact: 248,
+  /**
+   * `identityCompact` after a leading `indexCompact` column: the index takes the identity's old
+   * 24px leading inset, so the pair adds only 4px and every dashboard table still fits its column.
+   */
+  identityCompactIndexed: 204,
   /** Short single value: APY, fees, LTV, leverage, premium. */
   compact: 104,
   /** Token amount over a USD sub-line. */
@@ -99,8 +131,10 @@ export type TableColumnKind = keyof typeof TABLE_COLUMN_MIN_PX
  */
 const ANCHOR_KINDS: ReadonlySet<TableColumnKind> = new Set([
   "index",
+  "indexCompact",
   "identity",
   "identityCompact",
+  "identityCompactIndexed",
   "action",
   "actionCompact",
   "actionPhone2",
@@ -111,8 +145,10 @@ const ANCHOR_KINDS: ReadonlySet<TableColumnKind> = new Set([
 /** Smallest width an anchor column may shrink to before the table scrolls instead. */
 const ANCHOR_FLOOR_PX: Partial<Record<TableColumnKind, number>> = {
   index: 44,
+  indexCompact: 44,
   identity: 232,
   identityCompact: 228,
+  identityCompactIndexed: 196,
   action: 144,
   actionCompact: 140,
   actionPhone2: 140,
@@ -120,10 +156,13 @@ const ANCHOR_FLOOR_PX: Partial<Record<TableColumnKind, number>> = {
   arrow: 56,
 }
 
-/** Market pages' content column (`max-w-[1152px]`). */
-export const MARKET_TABLE_REFERENCE_PX = 1152
+/** Market pages' content column (`max-w-[1120px]`). */
+export const MARKET_TABLE_REFERENCE_PX = 1120
 
-/** Dashboard main column beside the activity rail at the 1152px page width. */
+/**
+ * Dashboard main column beside the activity rail at the 1120px page width: 1120 - 360 (rail) - 48 (gap). The Dashboard's
+ * gap is 48px rather than the detail pages' 80px so its widest tables (wallet tokens, LP supplies) fit without scrolling.
+ */
 export const DASHBOARD_TABLE_REFERENCE_PX = 712
 
 export type TableColumnLayout = {
@@ -169,15 +208,17 @@ export function tableColumnLayout(
 
 /**
  * Phone (< md) column widths. Phones show the same tables as desktop, so the percentages above
- * (tuned for a 1152px row) would leave a ~240px pinned column on a 351px screen. Below md each
+ * (tuned for a 1120px row) would leave a ~240px pinned column on a 351px screen. Below md each
  * column takes a fixed px width instead (`!` beats the inline percentage), the identity column
  * narrows so a column and a half of data stays visible beside it, and the `#` column is hidden.
  * Literal class names so Tailwind can see them.
  */
 export const TABLE_COLUMN_PHONE_CLASS: Record<TableColumnKind, string> = {
   index: "max-md:hidden",
+  indexCompact: "max-md:hidden",
   identity: "max-md:!w-[204px]",
   identityCompact: "max-md:!w-[204px]",
+  identityCompactIndexed: "max-md:!w-[204px]",
   compact: "max-md:!w-[104px]",
   metric: "max-md:!w-[136px]",
   metricWide: "max-md:!w-[176px]",
@@ -191,6 +232,9 @@ export const TABLE_COLUMN_PHONE_CLASS: Record<TableColumnKind, string> = {
 
 /** Hides the `#` cells on phones (pair with the `index` column's `max-md:hidden`). */
 export const TABLE_INDEX_PHONE_HIDDEN = "max-md:hidden"
+
+/** `#` header and body padding in an `indexCompact` column (48px: a 24px inset, room for "10"). */
+export const TABLE_DASHBOARD_INDEX_PADDING = "pl-6 pr-1"
 
 /** Row action pill: one minimum width so Pledge / Deposit / Borrow line up. */
 export const TABLE_ACTION_BUTTON = "w-auto min-w-[108px] justify-center"

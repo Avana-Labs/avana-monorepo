@@ -1,0 +1,334 @@
+import { describe, expect, it } from "vitest"
+import {
+  LOOP_PROTOCOL_MIN_HEALTH_FACTOR,
+  loopFeeModeOf,
+  loopRangeOf,
+  loopMarketsFromRow,
+  loopMarketSlug,
+  parseLoopMarketSlug,
+  loopMarketsFromRows,
+  defaultLoopDebtMarket,
+  loopMaxLeverageFromLtv,
+  loopPositionCashflowUsd,
+  type ServerLoopMarketDetail,
+  type ServerLoopMarketRow,
+} from "@/app/lib/loop-system/data"
+import {
+  buildLoopMarketDetail,
+  buildLoopMarketRates,
+  buildLoopPoolStats,
+  buildLoopQuickStats,
+  loopFeeModeLabel,
+} from "@/app/lib/loop-system/detail"
+import { loopAboutDescription, loopFaqs } from "@/app/lib/loop-system/content"
+import { translateLoopMarketTitle, translateLoopRangeLabel } from "@/app/lib/loop-system/market-labels"
+
+const USDC = "0x00000000000000000000000000000000000000c1"
+const USDT = "0x00000000000000000000000000000000000000c2"
+const GHO = "0x00000000000000000000000000000000000000c3"
+
+const row: ServerLoopMarketRow = {
+  chainId: 1,
+  integrationId: 4,
+  marketId: "7",
+  slug: "v4-usdc-usdt",
+  name: "USDC / USDT",
+  kind: "custom-range",
+  active: true,
+  poolId: `0x${"11".repeat(32)}`,
+  hook: "0x00000000000000000000000000000000000000f4",
+  pair: { tokens: [USDC, USDT], symbols: ["USDC", "USDT"], decimals: [6, 6] },
+  feeType: "stable",
+  tvlUsd: 1_000_000,
+  swapFeeAprPct: 8,
+  donations24hUsd: 12,
+  borrow: [
+    { reserveId: "9", asset: GHO, symbol: "GHO", borrowApyPct: 1 },
+    { reserveId: "3", asset: USDT, symbol: "USDT", borrowApyPct: 6 },
+    { reserveId: "2", asset: USDC, symbol: "USDC", borrowApyPct: 5 },
+  ],
+  borrowApyPct: 1,
+  maxLtvPct: 80,
+  band: { lower: -100, upper: 100 },
+}
+
+describe("loop markets from services/convex", () => {
+  it("borrows the cheapest pool-token reserve and derives leverage and net APY", () => {
+    const markets = loopMarketsFromRow(row)
+    // One Loop market per pool token the market lends, plus GHO (routed into both tokens).
+    expect(markets.map((entry) => entry.id)).toEqual(["v4-usdc-usdt--gho", "v4-usdc-usdt--usdt", "v4-usdc-usdt--usdc"])
+    const gho = markets.find((entry) => entry.debt.symbol === "GHO")!
+    expect(gho).toMatchObject({ debtRouted: true, category: "stable" })
+    expect(gho.debt).toMatchObject({ reserveId: "9", decimals: 18 })
+    expect(markets.find((entry) => entry.debt.symbol === "USDT")).toMatchObject({
+      debtRouted: false,
+      category: "smart",
+    })
+    const market = markets.find((entry) => entry.debt.symbol === "USDC")!
+    expect(market.debt).toMatchObject({ reserveId: "2", symbol: "USDC", decimals: 6, borrowApy: 0.05 })
+    expect(market.poolSlug).toBe("v4-usdc-usdt")
+    expect(market.pairLabel).toBe("USDC / USDT")
+    expect(market.feeMode).toBe("stable")
+    expect(market.collateralFactor).toBe(0.8)
+    expect(market.maxLeverage).toBeCloseTo(5, 9)
+    expect(market.minHealthFactor).toBe(LOOP_PROTOCOL_MIN_HEALTH_FACTOR)
+    // Quoted at the Smart Loop's target health factor 1.10: L = 1 / (1 − 0.8 / 1.1) = 3.667, so swap fees on 3.667x
+    // the equity minus interest on 2.667x: 0.08 × 3.667 − 0.05 × 2.667 = 0.16, above the pool's own 8%.
+    expect(market.targetLeverage).toBeCloseTo(1 / (1 - 0.8 / 1.1), 9)
+    expect(market.netApyAtMax).toBeCloseTo(0.16, 9)
+    expect(market.availableLiquidityUsd).toBeNull()
+    expect(market.liquidationThreshold).toBeUndefined()
+    expect(market.tickLower).toBe(-100)
+  })
+
+  it("lists a pool's bands as one market per debt token, read as the Full range band", () => {
+    const full: ServerLoopMarketRow = {
+      ...row,
+      marketId: "8",
+      slug: "v4-usdc-usdt-full",
+      kind: "full-range",
+      maxLtvPct: 50,
+      tvlUsd: 400_000,
+      band: { lower: -887272, upper: 887272 },
+    }
+    const markets = loopMarketsFromRows([row, full])
+    expect(markets.map((entry) => entry.id)).toEqual([
+      "v4-usdc-usdt-full--gho",
+      "v4-usdc-usdt-full--usdt",
+      "v4-usdc-usdt-full--usdc",
+    ])
+    const usdc = markets.find((entry) => entry.debt.symbol === "USDC")!
+    expect(usdc.bands.map((band) => band.marketId)).toEqual(["8", "7"])
+    expect(usdc.marketId).toBe("8")
+    // Up to the best band's leverage; TVL summed over the bands.
+    expect(usdc.maxLeverage).toBeCloseTo(5, 9)
+    expect(usdc.collateralFactor).toBe(0.8)
+    expect(usdc.tvlUsd).toBe(1_400_000)
+  })
+
+  it("leaves out a debt reserve that is neither a pool token nor GHO", () => {
+    // A second band of the same pool whose Spoke lends only another asset adds no market of its own.
+    const noDebt = {
+      ...row,
+      slug: `${row.slug}-band`,
+      marketId: String(Number(row.marketId) + 1),
+      borrow: [{ reserveId: "11", asset: `0x${"0".repeat(38)}d1`, symbol: "DAI", borrowApyPct: 1 }],
+    }
+    expect(loopMarketsFromRow(noDebt)).toEqual([])
+    expect(loopMarketsFromRows([noDebt, row])).toHaveLength(3)
+    expect(loopMarketsFromRows([noDebt, row]).every((market) => market.bands.length === 1)).toBe(true)
+  })
+
+  it("defaults the debt to GHO where the pool offers it", () => {
+    expect(defaultLoopDebtMarket(loopMarketsFromRow(row))?.debt.symbol).toBe("GHO")
+    expect(defaultLoopDebtMarket(loopMarketsFromRow({ ...row, borrow: row.borrow.slice(1) }))?.debt.symbol).toBe("USDT")
+  })
+
+  it("takes the pool and debt figures from the Borrow data", () => {
+    const usdt = loopMarketsFromRow(row, {
+      pool: { tvlUsd: 2_000_000, spoke: "spoke-a" },
+      assets: [{ symbol: "USDT", borrowApr: 4, availableUsd: 750_000, utilization: 60, spokeId: "spoke-a" }],
+    }).find((entry) => entry.debt.symbol === "USDT")
+    expect(usdt).toMatchObject({ tvlUsd: 2_000_000, availableLiquidityUsd: 750_000, utilizationPct: 60 })
+    expect(usdt!.debt.borrowApy).toBeCloseTo(0.04, 9)
+  })
+
+  it("labels the Full range and Custom band markets of a pool apart", () => {
+    const identity = (key: string) => key
+    expect(
+      translateLoopRangeLabel(identity, loopRangeOf({ kind: "full-range", band: { lower: -887272, upper: 887272 } })),
+    ).toBe("Full range")
+    expect(
+      translateLoopRangeLabel(identity, loopRangeOf({ kind: "custom-range", band: { lower: -101, upper: 100 } })),
+    ).toBe("Custom ±1.0%")
+    expect(
+      translateLoopRangeLabel(
+        identity,
+        loopRangeOf({ kind: "custom-range", band: { lower: -206900, upper: -185616 } }),
+      ),
+    ).toBe("Custom −65.5% / +189.8%")
+    expect(translateLoopMarketTitle(identity, "USDC / USDT", "USDC")).toBe("USDC / USDT · Borrow USDC")
+  })
+
+  it("round-trips the market slug", () => {
+    expect(parseLoopMarketSlug(loopMarketSlug("v4-usdc-usdt", "USDC"))).toEqual({
+      poolSlug: "v4-usdc-usdt",
+      debtSymbol: "usdc",
+    })
+    expect(parseLoopMarketSlug("v4-usdc-usdt")).toBeNull()
+  })
+
+  it("reads the pool's fee mode: StablePair for pegged pairs, VolatilePair otherwise", () => {
+    expect(loopFeeModeOf("dynamic-stable-pair")).toBe("stable")
+    expect(loopFeeModeOf("stable")).toBe("stable")
+    expect(loopFeeModeOf("volatile")).toBe("volatile")
+    expect(loopMarketsFromRow({ ...row, feeType: "volatile" as never })[0]!.feeMode).toBe("volatile")
+  })
+
+  it("caps leverage from the max LTV at the action ceiling", () => {
+    expect(loopMaxLeverageFromLtv(0.9)).toBeCloseTo(10, 9)
+    expect(loopMaxLeverageFromLtv(0.95)).toBe(10)
+    expect(loopMaxLeverageFromLtv(0)).toBe(1)
+  })
+})
+
+describe("loop position cash flow", () => {
+  it("values each part apart at the given prices", () => {
+    const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
+    const cashflow = loopPositionCashflowUsd(
+      {
+        position: { pledgedAt: 1_700_000_000_000 } as never,
+        ledger: {
+          collected: ["0", "0"],
+          donations: ["1000000", "0"],
+          donatesUnverified: 1,
+          executionCosts: { swapFees: ["0", "500000"], gasWei: "1000000000000000" },
+          loops: 1,
+          unwinds: 0,
+          debt: [{ reserveId: "2", borrowed: "10000000000", repaid: "2000000000" }],
+          deficitReported: false,
+          riskPremiumBps: 2000,
+        },
+        cashflow: {
+          swapFeesEarned: ["3000000", "4000000"],
+          donationsReceived: ["1000000", "0"],
+          borrowInterest: [
+            {
+              reserveId: "2",
+              currentDebt: "8040000000",
+              accrued: "40000000",
+              projectedPerYear: "482400000",
+              projectedApyPct: 6,
+            },
+          ],
+          executionCosts: { swapFees: ["0", "500000"], gasWei: "1000000000000000" },
+        },
+      },
+      market,
+      { token0: 1, token1: 1, eth: 3_000 },
+    )!
+    expect(cashflow.swapFeesUsd).toBeCloseTo(7, 9)
+    expect(cashflow.donationsUsd).toBeCloseTo(1, 9)
+    expect(cashflow.donationsVerified).toBe(false)
+    expect(cashflow.borrowInterestUsd).toBeCloseTo(40, 9)
+    expect(cashflow.debtPrincipalUsd).toBeCloseTo(8_000, 9)
+    // 0.5 USDT of loop swap fees plus 0.001 ETH of gas at $3,000.
+    expect(cashflow.executionCostsUsd).toBeCloseTo(3.5, 9)
+    expect(cashflow.projectedInterestApyPct).toBe(6)
+  })
+
+  it("is null until the live reads were passed", () => {
+    const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
+    expect(loopPositionCashflowUsd({ cashflow: null } as never, market, { token0: 1, token1: 1, eth: null })).toBeNull()
+  })
+})
+
+describe("loop market detail", () => {
+  const detailDoc: ServerLoopMarketDetail = {
+    ...row,
+    feeConfig: { kind: "stable" },
+    bands: { pool: row.poolId, tick: null, sqrtPriceX96: null, asOf: null, bands: [] },
+    swapFeeApr30dPct: 7.5,
+    donations30dUsd: 300,
+    donatesUnverified30d: 2,
+    recentExecutions: [
+      {
+        kind: "loop",
+        txHash: `0x${"ab".repeat(32)}`,
+        blockNumber: "10",
+        at: 1_700_000_000_000,
+        wallet: "0x00000000000000000000000000000000000000a7",
+        reserveId: "2",
+        amountUsd: 2_500,
+        liquidityDelta: "1000",
+        borrowed: "2500000000",
+        repaid: "0",
+        swappedIn: "1250000000",
+        swappedOut: "1249000000",
+        refundedDebtToken: "0",
+        refundedOtherToken: "0",
+        finalDebt: "2500000000",
+        healthFactorWad: "1500000000000000000",
+      },
+    ],
+  }
+
+  it("builds the page from loop.market without inventing figures", () => {
+    const detail = buildLoopMarketDetail(detailDoc, "usdc")!
+    expect(detail.cashflow).toEqual({
+      swapFeeApr: 0.075,
+      borrowApr: 0.05,
+      donationsUsd30d: 300,
+      swapFeesUsd30d: null,
+      donationsUnverified30d: 2,
+    })
+    expect(detail.transactions).toEqual([
+      expect.objectContaining({
+        kind: "loop",
+        amountLabel: "2,500 USDC",
+        amountUsd: 2_500,
+        tokenSymbol: "USDC",
+        walletLabel: "0x0000…00a7",
+        txHash: `0x${"ab".repeat(32)}`,
+      }),
+    ])
+    // The GHO page covers the same pool: the USDC loop shows in USDC, from the server's debt token.
+    const usdcLoop = { ...detailDoc.recentExecutions[0]!, debtSymbol: "USDC", debtDecimals: 6 }
+    expect(buildLoopMarketDetail({ ...detailDoc, recentExecutions: [usdcLoop] }, "gho")!.transactions).toEqual([
+      expect.objectContaining({ amountLabel: "2,500 USDC", tokenSymbol: "USDC", amountUsd: 2_500 }),
+    ])
+    // A row stored before executions named their reserve has no known token: it is left out, not shown as GHO.
+    const { reserveId: _reserveId, ...unnamed } = detailDoc.recentExecutions[0]!
+    expect(buildLoopMarketDetail({ ...detailDoc, recentExecutions: [unnamed] }, "gho")!.transactions).toEqual([])
+    expect(detail.hero.contract?.explorerHref).toBeNull()
+    const t = (key: string) => key
+    expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).map((stat) => stat.value)).toEqual([
+      "$1000000",
+      "8.00%",
+      "7.50%",
+      "$12",
+    ])
+    // The fee mode reads as words; without a reported fee the mode stands alone.
+    expect(buildLoopMarketRates(detail, t).find((stat) => stat.id === "feeType")?.value).toBe("Stable fee")
+    expect(loopFeeModeLabel("stable", t, { optimalFeeE6: "100" })).toBe("Stable fee 0.01%")
+    expect(loopFeeModeLabel("volatile", t, { restingSpreadE6: "6000" })).toBe("Volatile fee 0.30%")
+    expect(buildLoopQuickStats(detail, t, (usd) => `$${usd}`).find((stat) => stat.id === "donations24h")?.label).toBe(
+      "Donations (24h)",
+    )
+  })
+
+  it("keeps the Collateral pool block to the pool's own figures", () => {
+    const stats = buildLoopPoolStats([
+      { id: "price", label: "Price", value: "1.00 GHO" },
+      { id: "available", label: "Available Liquidity", value: "$2.78M" },
+      { id: "totalSupplied", label: "Total Supplied", value: "$9.77M" },
+      { id: "totalBorrowed", label: "Total Borrowed", value: "$6.99M" },
+      { id: "utilization", label: "Utilization", value: "71.55%" },
+      { id: "supplyApy", label: "Supply APY", value: "5.30%" },
+      { id: "rewardsApy", label: "Rewards APY", value: "—" },
+      { id: "borrowApy", label: "Borrow APR", value: "—" },
+    ])
+    expect(stats.map((stat) => stat.id)).toEqual(["price", "available", "totalSupplied"])
+    expect(stats[1]).toMatchObject({ label: "Available to borrow", tooltip: expect.stringContaining("Spoke lends") })
+  })
+
+  it("fills the static copy with the market", () => {
+    const market = loopMarketsFromRow(row).find((entry) => entry.debt.symbol === "USDC")!
+    expect(loopAboutDescription(market)).toContain("Loop USDC / USDT levers")
+    expect(loopFaqs(market)[0]!.answer).toContain("borrows USDC against your pledged USDC / USDT position")
+  })
+})
+
+describe("loopHeadline", () => {
+  it("never quotes a Loop below the pool's own fee APR", async () => {
+    const { loopHeadline } = await import("../read-model")
+    // Blue-chip at 80% CF and HF 1.20 is 3x: 34.8% fees against GHO 5.31% is 93.8% (design record, worked example).
+    const blue = loopHeadline(0.348, 0.0531, 0.8, "blue-chip", 5)
+    expect(blue.targetLeverage).toBeCloseTo(3, 9)
+    expect(blue.netApy).toBeCloseTo(0.9378, 4)
+    // Fees below the borrow rate: the loop still offers its safe leverage, and its Net APY never reads below the fee APR.
+    const thin = loopHeadline(0.03, 0.0531, 0.85, "blue-chip", 6.67)
+    expect(thin.targetLeverage).toBeCloseTo(1 / (1 - 0.85 / 1.2), 9)
+    expect(thin.netApy).toBe(0.03)
+  })
+})

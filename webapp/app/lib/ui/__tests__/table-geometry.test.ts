@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import {
   TABLE_BASE,
@@ -8,20 +10,30 @@ import {
   TABLE_COLUMN_PHONE_CLASS,
   TABLE_HEADER_ROW,
   MARKET_TABLE_REFERENCE_PX,
+  DASHBOARD_TABLE_REFERENCE_PX,
+  tableAriaSort,
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
 
 describe("desktop table geometry", () => {
-  it("uses one header height, row height, and edge padding", () => {
-    expect(TABLE_HEADER_ROW).toContain("h-[33px]")
-    expect(TABLE_HEADER_ROW).toContain("[&>th:first-child]:pl-6")
-    expect(TABLE_HEADER_ROW).toContain("[&>th:last-child]:pr-5")
+  it("uses one header strip (height, rounded ends, sentence case) and row height", () => {
+    expect(TABLE_HEADER_ROW).toContain("[&>th]:h-11")
+    expect(TABLE_HEADER_ROW).toContain("[&>th]:bg-table-header")
+    expect(TABLE_HEADER_ROW).toContain("[&>th:first-child]:rounded-l-lg")
+    expect(TABLE_HEADER_ROW).toContain("[&>th:last-child]:rounded-r-lg")
+    expect(TABLE_HEADER_ROW).toContain("[&>th]:!normal-case")
     expect(TABLE_HEADER_ROW).toContain("font-normal")
     expect(TABLE_BODY_ROW).toBe("h-[72px]")
     expect(TABLE_BASE).toBe("text-[12px]")
     expect(TABLE_CELL_PRIMARY).toContain("text-[15px]")
     expect(TABLE_CELL_PRIMARY).toContain("font-normal")
+  })
+
+  it("reports aria-sort only for the active column", () => {
+    expect(tableAriaSort(false, "asc")).toBe("none")
+    expect(tableAriaSort(true, "asc")).toBe("ascending")
+    expect(tableAriaSort(true, "desc")).toBe("descending")
   })
 
   it("keeps token amounts on one line in numeric cells", () => {
@@ -70,8 +82,33 @@ describe("shared column layout", () => {
     const layout = tableColumnLayout(["index", "identity", "compact", "action"])
     expect(layout.kinds).toEqual(["index", "identity", "compact", "action"])
     expect(TABLE_COLUMN_PHONE_CLASS.index).toBe("max-md:hidden")
+    expect(TABLE_COLUMN_PHONE_CLASS.indexCompact).toBe("max-md:hidden")
     for (const kind of Object.keys(TABLE_COLUMN_MIN_PX) as Array<keyof typeof TABLE_COLUMN_MIN_PX>) {
-      if (kind !== "index") expect(TABLE_COLUMN_PHONE_CLASS[kind]).toMatch(/^max-md:!w-\[\d+px\]$/)
+      if (kind !== "index" && kind !== "indexCompact") {
+        expect(TABLE_COLUMN_PHONE_CLASS[kind]).toMatch(/^max-md:!w-\[\d+px\]$/)
+      }
     }
+  })
+
+  it("fits every indexed dashboard table in the dashboard column without scrolling", () => {
+    const layouts = [
+      ["indexCompact", "identityCompactIndexed", "metric", "metric", "actionCompact"],
+      ["indexCompact", "identityCompactIndexed", "compact", "metric", "metric", "arrow"],
+      ["indexCompact", "identityCompactIndexed", "metric", "compact", "actionPhone2"],
+      ["indexCompact", "identityCompactIndexed", "metric", "metricWide", "actionCompact"],
+      ["indexCompact", "identityCompactIndexed", "compact", "compact", "metric"],
+      ["indexCompact", "identityCompactIndexed", "metric", "compact", "metric"],
+    ] as const
+    for (const kinds of layouts) {
+      expect(tableColumnLayout(kinds, { referenceWidth: DASHBOARD_TABLE_REFERENCE_PX }).minWidth).toBeLessThanOrEqual(
+        DASHBOARD_TABLE_REFERENCE_PX,
+      )
+    }
+  })
+
+  it("matches the Dashboard reference width to its grid at the 1120px page width", () => {
+    const page = readFileSync(resolve(__dirname, "../../../dashboard/dashboard-page-client.tsx"), "utf8")
+    expect(page).toContain("lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-12")
+    expect(DASHBOARD_TABLE_REFERENCE_PX).toBe(1120 - 360 - 48)
   })
 })

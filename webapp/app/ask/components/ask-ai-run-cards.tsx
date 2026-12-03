@@ -1,6 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import { TABLE_HEADER_ROW, TABLE_INDEX_BODY, TABLE_INDEX_HEADER } from "@/app/lib/ui/table-row-hover"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatPercent } from "@/app/lib/format"
@@ -163,20 +164,20 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
       return (
         <SectionCard title={t(COPY.collateralBreakdown)}>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="text-xs text-muted-foreground">
-                <tr>
-                  <th className="py-1.5 pr-3 font-medium">{t(COPY.asset)}</th>
-                  <th className="px-3 py-1.5 font-medium">{t(COPY.weight)}</th>
-                  <th className="px-3 py-1.5 font-medium">{t(COPY.value)}</th>
-                  <th className="px-3 py-1.5 font-medium">{t(COPY.feeApr)}</th>
-                  <th className="px-3 py-1.5 font-medium">{t(COPY.range)}</th>
+            <table className="w-full border-separate border-spacing-0 text-left text-sm">
+              <thead>
+                <tr className={TABLE_HEADER_ROW}>
+                  <th className="px-3">{t(COPY.asset)}</th>
+                  <th className="px-3">{t(COPY.weight)}</th>
+                  <th className="px-3">{t(COPY.value)}</th>
+                  <th className="px-3">{t(COPY.feeApr)}</th>
+                  <th className="px-3">{t(COPY.range)}</th>
                 </tr>
               </thead>
               <tbody>
                 {widget.legs.map((leg) => (
-                  <tr key={leg.symbol} className="border-t border-border/60">
-                    <td className="py-2 pr-3">
+                  <tr key={leg.symbol} className="[&>td]:border-t [&>td]:border-border/60">
+                    <td className="px-3 py-2">
                       <span className="inline-flex items-center gap-2">
                         <TokenIcon symbol={leg.symbol} size="sm" />
                         <span className="font-medium">{leg.symbol}</span>
@@ -284,19 +285,21 @@ function Widget({ widget, ...fmt }: { widget: AskAiWidget } & Fmt) {
           rightSlot={<span className="text-xs text-muted-foreground">{t(COPY.rankedByNetApy)}</span>}
         >
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="text-xs text-muted-foreground">
-                <tr>
-                  <th className="py-1.5 pr-3 font-medium">{t(COPY.pool)}</th>
-                  <th className="px-3 py-1.5 font-medium">{t(COPY.feeApr)}</th>
-                  <th className="px-3 py-1.5 font-medium">{t(COPY.borrow)}</th>
-                  <th className="px-3 py-1.5 font-medium">{t(COPY.netApy)}</th>
+            <table className="w-full border-separate border-spacing-0 text-left text-sm">
+              <thead>
+                <tr className={TABLE_HEADER_ROW}>
+                  <th className={TABLE_INDEX_HEADER}>#</th>
+                  <th className="px-3 max-sm:rounded-l-lg">{t(COPY.pool)}</th>
+                  <th className="px-3">{t(COPY.feeApr)}</th>
+                  <th className="px-3">{t(COPY.borrow)}</th>
+                  <th className="px-3">{t(COPY.netApy)}</th>
                 </tr>
               </thead>
               <tbody>
-                {widget.rows.map((row) => (
-                  <tr key={row.id} className="border-t border-border/60">
-                    <td className="py-2 pr-3 font-medium">{row.label}</td>
+                {widget.rows.map((row, index) => (
+                  <tr key={row.id} className="[&>td]:border-t [&>td]:border-border/60">
+                    <td className={cn(TABLE_INDEX_BODY, "py-2 text-sm")}>{index + 1}</td>
+                    <td className="px-3 py-2 font-medium">{row.label}</td>
                     <td className="px-3 py-2 tabular-nums">{pct(row.feeApr7dPct)}</td>
                     <td className="px-3 py-2 tabular-nums">{pct(row.borrowApyPct ?? 0)}</td>
                     <td className="px-3 py-2 font-medium tabular-nums">{pct(row.netApyPct)}</td>

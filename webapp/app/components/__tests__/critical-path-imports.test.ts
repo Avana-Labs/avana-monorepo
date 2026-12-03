@@ -15,7 +15,12 @@ describe("critical-path import guardrails", () => {
   it("keeps the layout / header off wallet SDK, Convex, and Radix menus", () => {
     const header = read("app/components/header.tsx")
     expect(header).not.toMatch(/framer-motion|connectkit|wagmi|@radix-ui\/react-dropdown-menu/)
-    expect(header).toMatch(/desktop-preference-trigger/)
+    expect(header).toMatch(/site-chrome\/desktop-header/)
+    // The desktop header renders plain triggers; each panel's Radix code loads on intent.
+    for (const file of ["desktop-header.tsx", "deferred-panels.tsx", "chrome-triggers.tsx", "unread-notifications.tsx"]) {
+      const source = read(`app/components/site-chrome/${file}`)
+      expect(source).not.toMatch(/@radix-ui|from ["']radix-ui["']|from ["']convex\/react["']|connectkit|wagmi/)
+    }
     const layout = read("app/layout.tsx")
     expect(layout).not.toMatch(/from ["']convex\/react["']/)
     expect(layout).not.toMatch(/from ["']wagmi["']/)

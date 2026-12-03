@@ -12,7 +12,8 @@ import {AvanaRoles} from "../../src/AvanaRoles.sol";
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Oracle} from "../../src/dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
-import {IFirstLossReserve} from "../../src/interfaces/IFirstLossReserve.sol";
+import {IAaveAdapter} from "../../src/interfaces/IAaveAdapter.sol";
+import {IAvanaRouter} from "../../src/interfaces/IAvanaRouter.sol";
 import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
 import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {BandMath} from "../../src/libraries/BandMath.sol";
@@ -23,7 +24,7 @@ import {
     CoverageInterestRateData,
     ICoverageHubConfigurator
 } from "../utils/fixtures/CoverageHubFixture.sol";
-import {BandTestPriceSpoke} from "../utils/mocks/BandOracleMocks.sol";
+import {BandTestReferenceSpoke} from "../utils/mocks/BandOracleMocks.sol";
 import {MockDebtAsset} from "../utils/mocks/MockDebtAsset.sol";
 import {Test} from "forge-std/Test.sol";
 import {VmSafe} from "forge-std/Vm.sol";
@@ -114,13 +115,14 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     string internal constant NETWORK = "deploy-test";
     string internal constant DIR = "deployments-local/deploy-test";
     uint40 internal constant GHO_DRAW_CAP = 1_000_000;
-    uint256 internal constant COVERAGE_RATIO_BPS = 1000;
 
     address internal deployer = makeAddr("deployer");
     address internal controller = makeAddr("payloadsController");
     address internal tokenMinter = makeAddr("tokenMinter");
     address internal riskSteward = makeAddr("riskSteward");
     address internal topUpWallet = makeAddr("keeperTopUpWallet");
+    /// @dev Permit2 stand-in for the borrow router 03 deploys (its constructor only checks that Permit2 has code).
+    address internal permit2 = makeAddr("Permit2");
 
     uint256 internal constant KEEPER_MIN = 1 ether;
     uint256 internal constant KEEPER_TARGET = 3 ether;
@@ -136,8 +138,8 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     IClPool internal stablePool;
     IClPool internal daiPool;
     DeployTestFeed internal usdFeed;
-    /// @dev Aave's main V4 Spoke (on the pinned AaveOracle): the CDP Spoke's price Spoke, listing the pool tokens.
-    BandTestPriceSpoke internal priceSpoke;
+    /// @dev Aave's main V4 Spoke (on the pinned AaveOracle): the CDP Spoke's reference Spoke, listing the pool tokens.
+    BandTestReferenceSpoke internal referenceSpoke;
 
     struct StepGas {
         string step;
@@ -156,6 +158,7 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         _deployAaveV4();
         _deployWorld();
         _aaveDeploymentDone();
+        vm.etch(permit2, hex"00");
         string memory root = string.concat(vm.projectRoot(), "/", DIR);
         if (vm.exists(root)) vm.removeDir(root, true);
         vm.createDir(root, true);
@@ -176,15 +179,27 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         assertEq(rm.LIQUIDATION_MODULE(), module, "RiskModule names the LiquidationModule");
         assertEq(rm.LP_VAULT(), vm.parseJsonAddressArray(avana, ".lpVaults")[0], "RiskModule names the LPVault");
         assertTrue(vm.parseJsonAddressArray(avana, ".flashloanRepays")[0].code.length != 0, "FlashloanRepay deployed");
+        // 03 deploys the borrow router the adapter forwards for, in the same run, with the adapter and FlashloanRepay.
+        IAvanaRouter router = IAvanaRouter(IAaveAdapter(adapter).ROUTER());
+        assertTrue(address(router).code.length != 0, "borrow router deployed by 03");
+        assertEq(address(router.PERMIT2()), permit2, "borrow router Permit2");
+        assertEq(router.FEE_SOURCE(), address(rm), "borrow router fee source: the first RiskModule");
+        assertEq(uint8(router.targetKind(adapter)), uint8(IAvanaRouter.TargetKind.Adapter), "adapter registered");
+        assertEq(
+            uint8(router.targetKind(vm.parseJsonAddressArray(avana, ".flashloanRepays")[0])),
+            uint8(IAvanaRouter.TargetKind.Operator),
+            "FlashloanRepay registered as an operator"
+        );
+        assertEq(uint8(router.targetKind(nfpm)), uint8(IAvanaRouter.TargetKind.PositionManagerV3), "NFPM registered");
 
         _checkAccess(manager, rm);
-        _checkCoverage(rm);
+        _checkDebtReserve(rm);
         address[2] memory pools = [address(stablePool), address(daiPool)];
         uint16[2] memory ltvs = [uint16(9000), uint16(8500)];
-        // The higher of the two tokens' max bonus on the price Spoke: USDC/USDT 4.5%, DAI/USDC DAI's 5%.
+        // The higher of the two tokens' max bonus on the reference Spoke: USDC/USDT 4.5%, DAI/USDC DAI's 5%.
         uint32[2] memory bonuses = [uint32(10_450), uint32(10_500)];
         IAaveV4Spoke.LiquidationConfig memory lc = IAaveV4Spoke(aave.cdpSpoke).getLiquidationConfig();
-        assertEq(lc.targetHealthFactor, 1.05e18, "CDP Spoke target health factor copied from the price Spoke");
+        assertEq(lc.targetHealthFactor, 1.05e18, "CDP Spoke target health factor copied from the reference Spoke");
         assertEq(lc.healthFactorForMaxBonus, 0.95e18, "health factor for the max bonus copied");
         assertEq(lc.liquidationBonusFactor, 10_000, "bonus factor copied");
         for (uint256 i = 0; i < 2; ++i) {
@@ -209,11 +224,6 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
     function _runSteps() private {
         _run("00-factories", "00_Factories.s.sol:Factories");
         _run("03-avana", "03_DeployAvana.s.sol:DeployAvana");
-        vm.setEnv("AVANA_COVERAGE_STEP", "deploy");
-        _run("07-deploy-first-loss-reserves", "07_DeployFirstLossReserves.s.sol:DeployFirstLossReserves");
-        _run("08-aave-loss-layers-aip", "08_AaveLossLayersPayload.s.sol:AaveLossLayersPayload");
-        vm.setEnv("AVANA_COVERAGE_STEP", "fund");
-        _run("07-fund-first-loss-reserves", "07_DeployFirstLossReserves.s.sol:DeployFirstLossReserves");
         _governed("setup", "listing-setup");
         _governed("markets", "listing-markets");
         vm.setEnv("AVANA_LISTING_STEP", "vault-tokens");
@@ -324,29 +334,20 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
             AvanaRoles.GOVERNANCE_ROLE,
             "listPool takes the governance role"
         );
+        assertEq(
+            manager.getTargetFunctionRole(address(rm), IRiskModule.setDeficitSettler.selector),
+            AvanaRoles.GOVERNANCE_ROLE,
+            "setDeficitSettler takes the governance role"
+        );
         (bool steward,) = manager.canCall(riskSteward, address(rm), IRiskModule.listPool.selector);
         assertFalse(steward, "the risk steward cannot list");
     }
 
-    function _checkCoverage(
+    function _checkDebtReserve(
         IRiskModule rm
     ) private view {
-        string memory coverage = vm.readFile(_out("coverage"));
-        address flr = vm.parseJsonAddressArray(coverage, ".avanaLayers")[0];
-        address offset = vm.parseJsonAddressArray(coverage, ".daoOffsets")[0];
-        assertEq(IFirstLossReserve(offset).FIRST_LOSS_LAYER(), flr, "the DAO offset stands behind Avana's layer");
-        assertTrue(IFirstLossReserve(flr).isAllowedSpoke(aave.cdpSpoke), "the CDP Spoke is allowed");
-        assertGe(IFirstLossReserve(flr).fundedBalance(), IFirstLossReserve(flr).minimum(), "funded to its minimum");
-        IAccessManagerOps aaveManager = IAccessManagerOps(aave.accessManager);
-        (bool member, uint32 delay) = aaveManager.hasRole(503, address(executor));
-        assertTrue(member, "the executor holds the withdraw role");
-        assertEq(delay, WITHDRAW_DELAY, "withdraw executes 14 days after scheduling");
-        assertEq(aaveManager.getTargetFunctionRole(flr, IFirstLossReserve.withdraw.selector), 503, "withdraw role");
-        (bool eliminator,) = aaveManager.hasRole(HUB_DEFICIT_ELIMINATOR_ROLE, flr);
-        assertTrue(eliminator, "the layer eliminates deficits");
-
         uint256 debtReserve = IAaveV4Spoke(aave.cdpSpoke).getReserveId(aave.hub, ghoAssetId);
-        assertEq(rm.getDebtReserve(aave.cdpSpoke, debtReserve).firstLossReserve, flr, "debt reserve names its layer");
+        assertEq(rm.getDebtReserve(aave.cdpSpoke, debtReserve).hub, aave.hub, "GHO is a registered debt reserve");
         assertTrue(IAaveV4Spoke(aave.cdpSpoke).getReserveConfig(debtReserve).borrowable, "GHO borrowable");
         rm.checkBorrow(aave.cdpSpoke, debtReserve);
     }
@@ -438,16 +439,16 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         nfpm = at;
         usdFeed = new DeployTestFeed(1e8);
         gho = new MockDebtAsset("Gho Token", "GHO", 18);
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
-        uint256 usdcId = priceSpoke.addReserve(address(usdc), 6, address(usdFeed));
-        uint256 usdtId = priceSpoke.addReserve(address(usdt), 6, address(usdFeed));
-        uint256 daiId = priceSpoke.addReserve(address(dai), 18, address(usdFeed));
-        priceSpoke.setDynamicReserveConfig(usdcId, IAaveV4Spoke.DynamicReserveConfig(9000, 10_450, 0));
-        priceSpoke.setDynamicReserveConfig(usdtId, IAaveV4Spoke.DynamicReserveConfig(9000, 10_450, 0));
-        priceSpoke.setDynamicReserveConfig(daiId, IAaveV4Spoke.DynamicReserveConfig(8500, 10_500, 0));
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
+        uint256 usdcId = referenceSpoke.addReserve(address(usdc), 6, address(usdFeed));
+        uint256 usdtId = referenceSpoke.addReserve(address(usdt), 6, address(usdFeed));
+        uint256 daiId = referenceSpoke.addReserve(address(dai), 18, address(usdFeed));
+        referenceSpoke.setDynamicReserveConfig(usdcId, IAaveV4Spoke.DynamicReserveConfig(9000, 10_450, 0));
+        referenceSpoke.setDynamicReserveConfig(usdtId, IAaveV4Spoke.DynamicReserveConfig(9000, 10_450, 0));
+        referenceSpoke.setDynamicReserveConfig(daiId, IAaveV4Spoke.DynamicReserveConfig(8500, 10_500, 0));
         // Aave V4's config-engine default.
-        priceSpoke.setLiquidationConfig(IAaveV4Spoke.LiquidationConfig(1.05e18, 0.95e18, 10_000));
+        referenceSpoke.setLiquidationConfig(IAaveV4Spoke.LiquidationConfig(1.05e18, 0.95e18, 10_000));
     }
 
     function _pool(
@@ -494,8 +495,8 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
             IDeployTestSpokeConfigurator.ReserveConfig(0, false, false, false, false),
             IDeployTestSpokeConfigurator.DynamicReserveConfig(0, 10_000, 0)
         );
-        // 06 copies the price Spoke's liquidation config to the CDP Spoke.
-        IAaveV4Spoke.LiquidationConfig memory lc = priceSpoke.getLiquidationConfig();
+        // 06 copies the reference Spoke's liquidation config to the CDP Spoke.
+        IAaveV4Spoke.LiquidationConfig memory lc = referenceSpoke.getLiquidationConfig();
         sc.updateLiquidationConfig(
             aave.cdpSpoke,
             IDeployTestSpokeConfigurator.LiquidationConfig(
@@ -535,11 +536,11 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
                 _integration(),
                 '],"aavePayload":',
                 _aavePayload(),
-                ',"coverage":{"funder":',
-                _q(avanaLabs),
-                '},"listing":',
+                ',"listing":',
                 _listing(),
-                "}"
+                ',"loopHook":{"permit2":',
+                _q(permit2),
+                "}}"
             )
         );
     }
@@ -614,8 +615,6 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         return string.concat(
             '{"timelockNormalDelay":',
             vm.toString(NORMAL_DELAY),
-            ',"coverageRatioBps":',
-            vm.toString(COVERAGE_RATIO_BPS),
             ',"globals":{"avanaFeeShareBps":2000,"feeRecipient":',
             _q(feeRecipient),
             "}}"
@@ -637,11 +636,9 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
             '{"tokenMinter":',
             _q(tokenMinter),
             ',"hubs":[{"label":"stable","lendSpoke":"lendStable","cdpSpokes":["cdpStable"]}],',
-            '"debtAssets":[{"symbol":"GHO","decimals":18,"coverageMinimum":100000,"offsetMinimum":75000,"token":',
+            '"debtAssets":[{"symbol":"GHO","decimals":18,"token":',
             _q(address(gho)),
-            '}],"lossLayerRoles":{"coverageRole":500,"reserveAdminRole":501,"withdrawRole":503,"coverageCaller":',
-            _q(coverageCaller),
-            "}}"
+            "}]}"
         );
     }
 
@@ -649,8 +646,8 @@ contract DeployScriptsIntegrationTest is AaveV4Fixture, ClPoolFixture {
         string memory spokes = string.concat(
             '{"spokes":[{"label":"cdpStable","hub":"stable","integrationId":1,"tier":1,"spoke":',
             _q(aave.cdpSpoke),
-            ',"priceSpoke":',
-            _q(address(priceSpoke)),
+            ',"referenceSpoke":',
+            _q(address(referenceSpoke)),
             "}]"
         );
         return string.concat(

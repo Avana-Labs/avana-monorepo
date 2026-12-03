@@ -34,12 +34,15 @@ import {
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
+  tableAriaSort,
   TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
+import { NAV_FORWARD } from "@/app/components/page-transition"
+import { MorphPart, useMorphSource } from "@/app/components/morph"
 
 type BorrowableAssetsTableProps = {
   rows: BorrowableAsset[]
@@ -75,67 +78,78 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
   const router = useRouter()
   const { compact } = useCurrency()
   const { t } = useTranslation()
+  const morph = useMorphSource({
+    href: borrowAssetDetailPath(asset.id),
+    title: asset.name,
+    subtitle: asset.symbol.trim().toLowerCase() === asset.name.trim().toLowerCase() ? undefined : asset.symbol,
+    icons: [{ url: asset.visual.iconUrl, label: asset.symbol, textClass: asset.visual.textClass }],
+  })
   return (
     <tr
-      className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-      onClick={() => router.push(borrowAssetDetailPath(asset.id))}
+    className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
+    onClick={() => router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })}
+    {...morph.handlers}
     >
-      <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
-        {index + 1}
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
-        {/* Real anchor on the primary cell: crawlable, copyable, and keyboard-focusable (Enter
-            navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
-        <MarketDetailLink
-          href={borrowAssetDetailPath(asset.id)}
-          onClick={(event) => event.stopPropagation()}
-          className="flex min-w-0 items-center gap-4 rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
+    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
+      {index + 1}
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
+      {/* Real anchor on the primary cell: crawlable, copyable, and keyboard-focusable (Enter
+          navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
+      <MarketDetailLink
+        href={borrowAssetDetailPath(asset.id)}
+        onClick={(event) => event.stopPropagation()}
+        className="flex min-w-0 items-center gap-4 rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
           <TokenBubble visual={asset.visual} size="table" ring={false} className="bg-transparent" eager={index < 2} />
-          <div className="min-w-0">
+        </MorphPart>
+        <div className="min-w-0">
+          <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
             <div className={cn("truncate", TABLE_CELL_PRIMARY)}>{asset.name}</div>
-            <div className={cn("truncate tabular-nums", TABLE_CELL_SECONDARY)}>
-              <TickerPriceFlip
-                symbol={asset.symbol}
-                detail={`${compact(asset.totalBorrowedUsd + asset.availableUsd)} ${t("Supply")}`}
-              />
-            </div>
+          </MorphPart>
+          <div className={cn("truncate tabular-nums", TABLE_CELL_SECONDARY)}>
+            <TickerPriceFlip
+              symbol={asset.symbol}
+              detail={`${compact(asset.totalBorrowedUsd + asset.availableUsd)} ${t("Supply")}`}
+            />
           </div>
-        </MarketDetailLink>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>{asset.borrowApr.toFixed(2)}%</td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <div className={TABLE_CELL_NUMERIC}>
-          {formatTokenQuantity(asset.totalBorrowedUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol)}
         </div>
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.totalBorrowedUsd)}</div>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CapacityFilled value={asset.utilization} />
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <div className={TABLE_CELL_NUMERIC}>
-          {formatTokenQuantity(asset.availableUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol)}
-        </div>
-        <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.availableUsd)}</div>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-        <HoverActionGroup className="gap-2">
-          <Button
-            type="button"
-            size="table"
-            variant="table-secondary"
-            className={TABLE_ACTION_BUTTON}
-            onClick={(event) => {
-              event.stopPropagation()
-              onBorrow(asset)
-            }}
-          >
-            <ActionIcon label="Borrow" />
-            {t("Borrow")}
-          </Button>
-        </HoverActionGroup>
-      </td>
+      </MarketDetailLink>
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>{asset.borrowApr.toFixed(2)}%</td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+      <div className={TABLE_CELL_NUMERIC}>
+        {formatTokenQuantity(asset.totalBorrowedUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol)}
+      </div>
+      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.totalBorrowedUsd)}</div>
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+      <CapacityFilled value={asset.utilization} metricLabel={t("Utilization")} />
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+      <div className={TABLE_CELL_NUMERIC}>
+        {formatTokenQuantity(asset.availableUsd / (priceFor(asset.symbol) ?? Number.NaN), asset.symbol)}
+      </div>
+      <div className={cn(TABLE_CELL_SECONDARY, "tabular-nums")}>{compact(asset.availableUsd)}</div>
+    </td>
+    <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+      <HoverActionGroup className="gap-2">
+      <Button
+        type="button"
+        size="table"
+        variant="table-secondary"
+        className={TABLE_ACTION_BUTTON}
+        onClick={(event) => {
+          event.stopPropagation()
+          onBorrow(asset)
+        }}
+      >
+        <ActionIcon label="Borrow" />
+        {t("Borrow")}
+      </Button>
+      </HoverActionGroup>
+    </td>
     </tr>
   )
 })
@@ -194,7 +208,13 @@ function LoanAssetsSection({
   }, [assets, sortDirection, sortKey])
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string) => (
-    <SortHeaderButton label={label} hint={hint} active={sortKey === key} onClick={() => toggleSort(key)} />
+    <SortHeaderButton
+      label={label}
+      hint={hint}
+      active={sortKey === key}
+      direction={sortDirection}
+      onClick={() => toggleSort(key)}
+    />
   )
 
   const table = (
@@ -202,31 +222,40 @@ function LoanAssetsSection({
       <thead>
         <tr className={TABLE_HEADER_ROW}>
           <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}
+            aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
+          >
             {sortHeader("asset", t("Asset"), t("The token you can borrow against your collateral."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+          <th className={cn(TABLE_HEADER_CELL, "px-4")} aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}>
             {sortHeader(
               "apy",
               t("Borrow APR"),
               t("Annual interest rate you pay on borrowed funds. It moves with utilization."),
             )}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+          <th className={cn(TABLE_HEADER_CELL, "px-4")} aria-sort={tableAriaSort(sortKey === "borrows", sortDirection)}>
             {sortHeader(
               "borrows",
               t("Total Borrows"),
               t("Total amount currently borrowed from this market by all users."),
             )}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4")}
+            aria-sort={tableAriaSort(sortKey === "capacityFilled", sortDirection)}
+          >
             {sortHeader(
               "capacityFilled",
-              t("Capacity Filled"),
+              t("Utilization"),
               t("Share of supplied funds currently borrowed. Higher usage raises rates and can delay withdrawals."),
             )}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4")}
+            aria-sort={tableAriaSort(sortKey === "liquidity", sortDirection)}
+          >
             {sortHeader("liquidity", t("Available"), t("Amount still available to borrow from this market."))}
           </th>
           <th className={cn(TABLE_HEADER_CELL, "px-4 pr-5 text-right")}>

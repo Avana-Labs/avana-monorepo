@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Risk parameters, the market risk premium card, liquidation activity and cashflow, each for the scope its page
-// owns: a supply market shows supply cap, reserve factor and draw-cap coverage (no collateral parameters); a
+// owns: a supply market shows supply cap, reserve factor and draw caps (no collateral parameters); a
 // debt reserve shows its Spoke's draw cap and price status; a collateral market shows its collateral factor, bonus,
 // collateral risk and caps.
 
 import { type HubAssetRow, type HubAssetSpokeRow, type MarketRow, type SpokeReserveRow, MAX_SPOKE_CAP, bpsToPct, capRoom, marketBorrowRateRay, rayToApyPct, rayToAprPct, spokeHeadroom, tokens, usd } from "@avana/services-common/views";
-import { type Values } from "./charts.ts";
 import { compactUsd, liquidationBonusBps, pct } from "./format.ts";
-import type { Cashflow, LiquidationRisk, PageRisk, RiskAssessment, RiskLevel, RiskParameters } from "./uiTypes.ts";
+import type { LiquidationRisk, PageRisk, RiskAssessment, RiskLevel, RiskParameters } from "./uiTypes.ts";
 
 /** The vault-token reserve's state on its Spoke: a depegged Stable or Correlated market is frozen (depeg = freeze). */
 const reserveState = (m: Pick<MarketRow, "paused" | "frozen">) => (m.paused ? "Paused" : m.frozen ? "Frozen" : "Open");
 const priceLabel = (m: Pick<MarketRow, "priceAvailable">) => (m.priceAvailable ? "Live" : "Unpriced");
 const cap = (whole: string) => (BigInt(whole) === MAX_SPOKE_CAP ? "Unlimited" : Number(whole).toLocaleString("en-US"));
-/** The registry counts an unbounded draw cap as 2^128 whole tokens in a draw-cap sum. */
-const capSum = (whole: string) => (BigInt(whole) >= 2n ** 128n ? "Unlimited" : Number(whole).toLocaleString("en-US"));
 const usd8 = (v: string) => compactUsd(Number(BigInt(v)) / 1e8);
 const wadHf = (v: string) => (Number(BigInt(v)) / 1e18).toFixed(2);
 
@@ -30,23 +27,21 @@ export function lendRiskParameters(slug: string, asset: HubAssetRow, slices: rea
   // A Hub asset may have several Lend Spokes: the supply cap is theirs together, unlimited if any one is.
   const lends = slices.filter((s) => s.kind === "lend");
   const supplyCap = lends.some((s) => BigInt(s.addCap) === MAX_SPOKE_CAP) ? MAX_SPOKE_CAP.toString() : lends.reduce((acc, s) => acc + BigInt(s.addCap), 0n).toString();
-  const drawCaps = slices.filter((s) => s.kind === "cdp").reduce((acc, s) => acc + BigInt(s.drawCap), 0n);
+  const cdps = slices.filter((s) => s.kind === "cdp");
+  const drawCaps = cdps.reduce((acc, s) => acc + BigInt(s.drawCap), 0n);
+  const borrowCap = cdps.some((s) => BigInt(s.drawCap) === MAX_SPOKE_CAP) ? MAX_SPOKE_CAP.toString() : drawCaps.toString();
   const status = (r: { paused: boolean; frozen: boolean }) => (r.paused ? "Paused" : r.frozen ? "Frozen" : "Active");
-  const ex = asset.exposure;
   const p = (id: string, label: string, value: string, description?: string) => ({ id, label, value, ...(description ? { description } : {}) });
   return {
     slug,
     kind: "lend",
     parameters: [
       p("depositCapacity", "Deposit capacity", lends.length > 0 ? `${cap(supplyCap)} ${symbol}` : "—", "Most the Lend Spokes accept together on this Hub asset."),
-      p("borrowCapacity", "Borrow capacity", ex ? `${capSum(ex.drawCapSum)} ${symbol}` : "—", "Most the CDP Spokes may draw together: the sum of their draw caps on this Hub asset."),
+      p("borrowCapacity", "Borrow capacity", cdps.length > 0 ? `${cap(borrowCap)} ${symbol}` : "—", "Most the CDP Spokes may draw together: the sum of their draw caps on this Hub asset."),
       p("oracle", "Oracle source", "Aave oracle", "Aave V4's price for the asset, read by the Hub and the Spokes."),
       p("supplyCap", "Supply cap", lends.length > 0 ? `${cap(supplyCap)} ${symbol}` : "—", "Most the Lend Spokes accept together on this Hub asset."),
       p("reserveFactor", "Reserve factor", pct(bpsToPct(asset.liquidityFeeBps)), "Share of interest kept by the Hub as fees."),
       p("drawCaps", "Draw caps (all CDP Spokes)", `${drawCaps.toLocaleString("en-US")} ${symbol}`),
-      p("firstLoss", "First-loss reserve", ex ? `${tokens(ex.fundedBalance, asset.decimals).toLocaleString("en-US")} ${symbol}` : "—", "Funded balance of the First-Loss Reserve, used before lenders."),
-      p("coverageRequired", "Coverage required", ex ? `${tokens(ex.required, asset.decimals).toLocaleString("en-US")} ${symbol}` : "—", "First-loss balance the CDP Spokes' draw caps require at the coverage ratio."),
-      p("coverageBound", "Coverage bound", ex ? (ex.coverageBoundHolds ? "Holds" : "Breached") : "—", "Holds while the First-Loss Reserve's balance covers the required amount; borrowing the asset stops otherwise."),
       p("status", asset.lendReserves.length > 1 ? "Lend reserves" : "Lend reserve", asset.lendReserves.map(status).join(", ")),
     ],
     updatedAt: asset.timestamp * 1000,
@@ -231,7 +226,6 @@ export function poolRiskAssessment(market: MarketRow, risk?: PageRisk, baseRateR
     metrics: [
       { id: "cf", label: "Collateral factor", value: pct(bpsToPct(market.collateralFactorBps)) },
       { id: "bonus", label: "Max liquidation bonus", value: pct(bpsToPct(liquidationBonusBps(market.maxLiquidationBonusBps))) },
-      { id: "price", label: "Price state", value: priceLabel(market) },
     ],
   };
 }
@@ -283,43 +277,6 @@ export function liquidationRisk(slug: string, day: string, last: LiquidationWind
       stat("collateralAtRisk", "Collateral at risk", last.collateralAtRiskUsd, prior.collateralAtRiskUsd, "usd"),
       stat("walletsAtRisk", "Wallets at risk", last.walletsAtRisk, prior.walletsAtRisk, "number"),
       stat("badDebt", "Bad debt", last.badDebtUsd, prior.badDebtUsd, "usd"),
-    ],
-  };
-}
-
-/** Days the cashflow rows total. */
-export const CASHFLOW_ROW_DAYS = 90;
-
-/**
- * Interest paid from daily Hub samples: each day's owed amount × that day's drawn rate / 365, valued at that day's
- * price. Lenders receive it less the reserve factor; the Hub keeps the rest. A Spoke's cashflow uses its own owed
- * amount, so the Spokes' cashflows add up to the Hub's. The bars cover every day given (12 months); the rows are the
- * last 90 days, the period the card's 1D / 30D / 90D columns are scaled from.
- */
-export function cashflow(days: readonly { t: number; hub: Values; owed?: string }[], decimals: number, liquidityFeeBps: number): Cashflow {
-  const monthly = new Map<string, number>();
-  const rowsFrom = (days.at(-1)?.t ?? 0) - CASHFLOW_ROW_DAYS * 86_400;
-  let interest = 0;
-  for (const d of days) {
-    const owed = d.owed ?? d.hub.owed ?? "0";
-    const rateApr = rayToAprPct(d.hub.drawnRateRay ?? "0") / 100;
-    const value = (usd(owed, decimals, d.hub.priceUsd8 ?? "0") * rateApr) / 365;
-    if (d.t > rowsFrom) interest += value;
-    const month = new Date(d.t * 1000).toISOString().slice(0, 7) + "-01";
-    monthly.set(month, (monthly.get(month) ?? 0) + value);
-  }
-  const fee = liquidityFeeBps / 10_000;
-  const months = [...monthly.keys()].sort();
-  return {
-    bars: [
-      { id: "interest", label: "Interest", points: months.map((t) => ({ t, v: monthly.get(t)! })) },
-      { id: "rewards", label: "Rewards", points: months.map((t) => ({ t, v: 0 })) },
-    ],
-    periodLabel: "Last 12 months",
-    rows: [
-      { label: "Interest paid by borrowers", reported: compactUsd(interest) },
-      { label: "Net to suppliers", reported: compactUsd(interest * (1 - fee)), highlighted: true },
-      { label: "Reserve (to the Hub)", reported: compactUsd(interest * fee) },
     ],
   };
 }

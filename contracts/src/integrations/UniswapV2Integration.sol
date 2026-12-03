@@ -85,12 +85,12 @@ contract UniswapV2Integration is LPVault, IUniswapV2Integration {
     /// @dev The pool must be the factory's pair of its own tokens.
     function _poolInfo(
         bytes32 pool
-    ) internal view override returns (address token0, address token1, int24 tickSpacing) {
+    ) internal view override returns (address token0, address token1, int24 spacing) {
         address p = address(uint160(uint256(pool)));
         if (uint256(pool) >> 160 != 0 || p.code.length == 0) revert InvalidPool(pool);
         (token0, token1) = (IUniswapV2Pair(p).token0(), IUniswapV2Pair(p).token1());
         if (IUniswapV2Factory(_FACTORY).getPair(token0, token1) != p) revert InvalidPool(pool);
-        tickSpacing = TICK_SPACING;
+        spacing = TICK_SPACING;
     }
 
     /// @dev The record starts with all the LP the NFT holds, the LP its credit was read from.

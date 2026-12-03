@@ -12,8 +12,7 @@ pragma solidity 0.8.28;
 /// `freezeReserve` on a Lend Spoke, is playbook P-18's procedure.
 /// @dev The role id is outside every range the pinned Aave V4 source uses (aave-v4 a3ef63e,
 /// src/deployments/utils/libraries/Roles.sol: AccessManager 0, Hub 100-199, HubConfigurator 200-299, Spoke 300-399,
-/// SpokeConfigurator 400-499), next to the Avana roles already on the Aave AccessManager (500 and 501, the loss-layer
-/// roles of 08_AaveLossLayersPayload). It is read from the config (`aavePayload.guardianRole`).
+/// SpokeConfigurator 400-499). It is read from the config (`aavePayload.guardianRole`).
 library AaveGuardianRole {
     string internal constant LABEL = "AVANA_RESERVE_GUARDIAN_ROLE";
 

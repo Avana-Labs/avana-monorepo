@@ -1,0 +1,395 @@
+import { getAppSettings } from "@/app/lib/settings/app-settings"
+import {
+  domainSeparator,
+  encodeFunctionData,
+  maxUint256,
+  parseAbi,
+  parseSignature,
+  type Address,
+  type Hex,
+  type Log,
+  type TypedDataDomain,
+} from "viem"
+import { reportWalletStep, TRANSACTION_STEP, type WalletStep } from "./wallet-steps"
+
+/**
+ * How a router call takes the wallet's tokens (`IAvanaRouter.Pull`, contracts/design/routers.md): one Permit2
+ * signature-transfer for every leg, EIP-2612 permits of the router, or allowances the wallet already gave the router.
+ * The legs are the call's non-zero token amounts in the order the router function documents (the amount, then the
+ * fee). One signature at most, except a call that pulls two tokens without Permit2 (one EIP-2612 permit each).
+ *
+ * Choice, per call:
+ * 1. every token's router allowance covers its legs: no signature;
+ * 2. every token's Permit2 allowance covers its legs: one Permit2 `PermitBatchTransferFrom` for the router;
+ * 3. every short token has EIP-2612: its own `permit` for the router, for exactly its total;
+ * 4. otherwise each token without a Permit2 allowance is approved to Permit2 once (the one extra transaction, never
+ *    again for that token on that chain), then 2.
+ *
+ * With Settings → One approval per token on, a short token is instead approved to the router itself once, so this
+ * call and every later one with that token take path 1: one transaction, no signature.
+ */
+
+export type PullLeg = { token: Address; amount: bigint }
+
+export type TokenPermit = { token: Address; value: bigint; deadline: bigint; v: number; r: Hex; s: Hex }
+
+export type RouterPull = {
+  permit2: { permitted: { token: Address; amount: bigint }[]; nonce: bigint; deadline: bigint }
+  signature: Hex
+  permits: TokenPermit[]
+}
+
+/** No pull: a call with no token leg, or one whose tokens the router already has allowances for. */
+export const NO_PULL: RouterPull = { permit2: { permitted: [], nonce: 0n, deadline: 0n }, signature: "0x", permits: [] }
+
+/** An EIP-712 request, as the wallet signs it (`eth_signTypedData_v4`). */
+export type TypedDataRequest = {
+  domain: TypedDataDomain
+  types: Record<string, readonly { name: string; type: string }[]>
+  primaryType: string
+  message: Record<string, unknown>
+}
+
+export type RouterCall = { to: Address; data: Hex; value?: bigint; gas?: bigint }
+
+/** What a router call reads from its chain. */
+export type RouterReads = {
+  readContract(args: {
+    address: Address
+    abi: readonly unknown[]
+    functionName: string
+    args?: readonly unknown[]
+    account?: Address
+  }): Promise<unknown>
+}
+
+/** A chain the app sends router calls on. */
+export type RouterChain = RouterReads & {
+  latestBlockTimestamp(): Promise<bigint>
+  /** `eth_call` from `account`: the return data, or the revert. */
+  call(args: { account: Address } & RouterCall): Promise<{ ok: true; data: Hex } | { ok: false; error: unknown }>
+  /** `eth_estimateGas` from `account`; null when the node cannot estimate. */
+  estimateGas?(args: { account: Address } & RouterCall): Promise<bigint | null>
+  waitForReceipt(hash: Hex): Promise<{ status: "success" | "reverted"; logs: readonly Log[] }>
+}
+
+/** The connected wallet on the call's chain. */
+export type RouterWallet = {
+  account: Address
+  chainId: number
+  sendTransaction(call: RouterCall): Promise<Hex>
+  signTypedData(request: TypedDataRequest): Promise<Hex>
+}
+
+export const ERC20_PERMIT_ABI = parseAbi([
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function approve(address spender, uint256 amount) returns (bool)",
+  "function nonces(address owner) view returns (uint256)",
+  "function DOMAIN_SEPARATOR() view returns (bytes32)",
+  "function name() view returns (string)",
+  "function version() view returns (string)",
+  "function eip712Domain() view returns (bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)",
+])
+
+const PERMIT_TYPES = {
+  Permit: [
+    { name: "owner", type: "address" },
+    { name: "spender", type: "address" },
+    { name: "value", type: "uint256" },
+    { name: "nonce", type: "uint256" },
+    { name: "deadline", type: "uint256" },
+  ],
+} as const
+
+const PERMIT2_BATCH_TYPES = {
+  PermitBatchTransferFrom: [
+    { name: "permitted", type: "TokenPermissions[]" },
+    { name: "spender", type: "address" },
+    { name: "nonce", type: "uint256" },
+    { name: "deadline", type: "uint256" },
+  ],
+  TokenPermissions: [
+    { name: "token", type: "address" },
+    { name: "amount", type: "uint256" },
+  ],
+} as const
+
+const lower = (value: string) => value.toLowerCase()
+
+/** A fresh Permit2 unordered nonce: 248 random bits, so two signatures never share one. */
+export function randomPermit2Nonce(): bigint {
+  const bytes = new Uint8Array(31)
+  globalThis.crypto.getRandomValues(bytes)
+  return BigInt(`0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`)
+}
+
+/** `{ v, r, s }` of a 65-byte signature. */
+export function splitSignature(signature: Hex): { v: number; r: Hex; s: Hex } {
+  const { r, s, v, yParity } = parseSignature(signature)
+  return { v: v !== undefined ? Number(v) : yParity + 27, r, s }
+}
+
+async function tryRead<T>(promise: Promise<unknown>): Promise<T | undefined> {
+  try {
+    return (await promise) as T
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A contract's EIP-712 domain, found by matching candidates against its `DOMAIN_SEPARATOR()`: the ERC-5267
+ * `eip712Domain()` it reports, else its `name()` with its `version()`, "1" or "2", or no version. Without a
+ * `DOMAIN_SEPARATOR()`, the `eip712Domain()` it reports. Null when neither is readable or no candidate matches.
+ */
+export async function eip712DomainOf(chain: RouterReads, contract: Address, chainId: number): Promise<TypedDataDomain | null> {
+  const read = (functionName: string) => chain.readContract({ address: contract, abi: ERC20_PERMIT_ABI, functionName })
+  const separator = await tryRead<Hex>(read("DOMAIN_SEPARATOR"))
+  const reported = await tryRead<readonly [Hex, string, string]>(read("eip712Domain"))
+  const candidates: TypedDataDomain[] = []
+  if (reported) candidates.push({ name: reported[1], version: reported[2], chainId, verifyingContract: contract })
+  // No `DOMAIN_SEPARATOR()` to check against (OpenZeppelin's EIP712 exposes only ERC-5267): trust what it reports.
+  if (!separator) return candidates[0] ?? null
+  const name = await tryRead<string>(read("name"))
+  if (name !== undefined) {
+    const version = await tryRead<string>(read("version"))
+    for (const v of new Set([version, "1", "2"])) if (v) candidates.push({ name, version: v, chainId, verifyingContract: contract })
+    candidates.push({ name, chainId, verifyingContract: contract })
+  }
+  return candidates.find((domain) => lower(domainSeparator({ domain })) === lower(separator)) ?? null
+}
+
+/** The domain and current nonce of a token's EIP-2612 `permit`; null when the token has none. */
+async function permitSupport(chain: RouterReads, token: Address, owner: Address, chainId: number): Promise<PermitSupport | null> {
+  const domain = await eip712DomainOf(chain, token, chainId)
+  if (!domain) return null
+  const nonce = await tryRead<bigint>(
+    chain.readContract({ address: token, abi: ERC20_PERMIT_ABI, functionName: "nonces", args: [owner] }),
+  )
+  return nonce === undefined ? null : { domain, nonce }
+}
+
+/** Whether `signTokenPermit` can sign for `token` (it has an EIP-2612 domain and nonce), from the same reads. */
+export async function hasTokenPermit(chain: RouterReads, token: Address, owner: Address, chainId: number): Promise<boolean> {
+  return (await permitSupport(chain, token, owner, chainId)) !== null
+}
+
+/** Signs a token's EIP-2612 permit of `value` for `spender`; null when the token has no EIP-2612. */
+export async function signTokenPermit(
+  chain: RouterReads,
+  wallet: RouterWallet,
+  token: Address,
+  spender: Address,
+  value: bigint,
+  deadline: bigint,
+): Promise<TokenPermit | null> {
+  const support = await permitSupport(chain, token, wallet.account, wallet.chainId)
+  if (!support) return null
+  return signWithSupport(wallet, token, spender, value, deadline, support)
+}
+
+async function signWithSupport(
+  wallet: RouterWallet,
+  token: Address,
+  spender: Address,
+  value: bigint,
+  deadline: bigint,
+  support: { domain: TypedDataDomain; nonce: bigint },
+): Promise<TokenPermit> {
+  const signature = await wallet.signTypedData({
+    domain: support.domain,
+    types: PERMIT_TYPES,
+    primaryType: "Permit",
+    message: { owner: wallet.account, spender, value, nonce: support.nonce, deadline },
+  })
+  return { token, value, deadline, ...splitSignature(signature) }
+}
+
+/** Sends `approve(spender, amount)` and waits for it; throws when it reverts. */
+async function approve(
+  chain: Pick<RouterChain, "waitForReceipt">,
+  wallet: RouterWallet,
+  token: Address,
+  spender: Address,
+  amount: bigint,
+  step: "reset" | "approve",
+  onApproval?: (hash: Hex) => void,
+) {
+  reportWalletStep({ kind: step, token, phase: "waiting" })
+  const hash = await wallet.sendTransaction({
+    to: token,
+    data: encodeFunctionData({ abi: ERC20_PERMIT_ABI, functionName: "approve", args: [spender, amount] }),
+  })
+  onApproval?.(hash)
+  if ((await chain.waitForReceipt(hash)).status !== "success") throw new Error("The approval reverted.")
+  reportWalletStep({ kind: step, token, phase: "done" })
+}
+
+type PermitSupport = { domain: TypedDataDomain; nonce: bigint }
+
+/**
+ * How a call's legs are pulled (see the module comment for the order of choices), from the chain's allowances and the
+ * tokens' EIP-2612 support. `buildPull` sends it and `planRouterPull` lists its wallet prompts, so both read the same.
+ */
+type PullDecision =
+  | { kind: "none" }
+  | { kind: "router-approvals"; approvals: { token: Address; reset: boolean }[] }
+  | { kind: "permits"; short: { token: Address; total: bigint; support: PermitSupport }[] }
+  | {
+      kind: "permit2"
+      legs: PullLeg[]
+      /** Tokens approved to Permit2 first, in order; `reset` when a non-zero allowance is zeroed before. */
+      approvals: { token: Address; reset: boolean }[]
+    }
+
+async function decidePull(args: {
+  chain: RouterReads
+  owner: Address
+  chainId: number
+  spender: Address
+  permit2: Address
+  legs: readonly PullLeg[]
+  /** Settings → One approval per token; read from the settings when not given. */
+  oneApprovalPerToken?: boolean
+}): Promise<PullDecision> {
+  const { chain, owner, spender, permit2 } = args
+  const legs = args.legs.filter((leg) => leg.amount > 0n)
+  if (legs.length === 0) return { kind: "none" }
+  const totals: { token: Address; total: bigint }[] = []
+  for (const leg of legs) {
+    const entry = totals.find((t) => lower(t.token) === lower(leg.token))
+    if (entry) entry.total += leg.amount
+    else totals.push({ token: leg.token, total: leg.amount })
+  }
+  const allowance = (token: Address, to: Address) =>
+    chain.readContract({ address: token, abi: ERC20_PERMIT_ABI, functionName: "allowance", args: [owner, to] }) as Promise<bigint>
+
+  const routerAllowances = await Promise.all(totals.map((t) => allowance(t.token, spender)))
+  const short = totals.filter((t, i) => routerAllowances[i]! < t.total)
+  if (short.length === 0) return { kind: "none" }
+  if (args.oneApprovalPerToken ?? getAppSettings().oneApprovalPerToken) {
+    // Tokens such as USDT refuse to change a non-zero allowance.
+    return {
+      kind: "router-approvals",
+      approvals: short.map((t) => ({ token: t.token, reset: routerAllowances[totals.indexOf(t)]! > 0n })),
+    }
+  }
+
+  const permit2Allowances = await Promise.all(totals.map((t) => allowance(t.token, permit2)))
+  const approvals: { token: Address; reset: boolean }[] = []
+  if (!totals.every((t, i) => permit2Allowances[i]! >= t.total)) {
+    const supports = await Promise.all(short.map((t) => permitSupport(chain, t.token, owner, args.chainId)))
+    if (supports.every((s) => s !== null)) {
+      return { kind: "permits", short: short.map((t, i) => ({ ...t, support: supports[i]! })) }
+    }
+    for (const [i, t] of totals.entries()) {
+      const current = permit2Allowances[i]!
+      if (current >= t.total) continue
+      // Tokens such as USDT refuse to change a non-zero allowance.
+      approvals.push({ token: t.token, reset: current > 0n })
+    }
+  }
+  return { kind: "permit2", legs, approvals }
+}
+
+/** Builds the `Pull` of a router call (see the module comment for the order of choices). */
+export async function buildPull(args: {
+  chain: RouterReads & Pick<RouterChain, "waitForReceipt">
+  wallet: RouterWallet
+  /** The router. */
+  spender: Address
+  permit2: Address
+  legs: readonly PullLeg[]
+  deadline: bigint
+  nonce?: () => bigint
+  onApproval?: (hash: Hex) => void
+  oneApprovalPerToken?: boolean
+}): Promise<RouterPull> {
+  const { chain, wallet, spender, permit2, deadline } = args
+  const decision = await decidePull({
+    chain,
+    owner: wallet.account,
+    chainId: wallet.chainId,
+    spender,
+    permit2,
+    legs: args.legs,
+    oneApprovalPerToken: args.oneApprovalPerToken,
+  })
+  if (decision.kind === "none") return NO_PULL
+  if (decision.kind === "router-approvals") {
+    for (const { token, reset } of decision.approvals) {
+      if (reset) await approve(chain, wallet, token, spender, 0n, "reset", args.onApproval)
+      await approve(chain, wallet, token, spender, maxUint256, "approve", args.onApproval)
+    }
+    return NO_PULL
+  }
+  if (decision.kind === "permits") {
+    const permits: TokenPermit[] = []
+    for (const t of decision.short) {
+      reportWalletStep({ kind: "permit", token: t.token, phase: "waiting" })
+      permits.push(await signWithSupport(wallet, t.token, spender, t.total, deadline, t.support))
+      reportWalletStep({ kind: "permit", token: t.token, phase: "done" })
+    }
+    return { ...NO_PULL, permits }
+  }
+  for (const { token, reset } of decision.approvals) {
+    if (reset) await approve(chain, wallet, token, permit2, 0n, "reset", args.onApproval)
+    await approve(chain, wallet, token, permit2, maxUint256, "approve", args.onApproval)
+  }
+
+  const permitted = decision.legs.map((leg) => ({ token: leg.token, amount: leg.amount }))
+  const nonce = (args.nonce ?? randomPermit2Nonce)()
+  reportWalletStep({ kind: "signature", phase: "waiting" })
+  const signature = await wallet.signTypedData({
+    domain: { name: "Permit2", chainId: wallet.chainId, verifyingContract: permit2 },
+    types: PERMIT2_BATCH_TYPES,
+    primaryType: "PermitBatchTransferFrom",
+    message: { permitted, spender, nonce, deadline },
+  })
+  reportWalletStep({ kind: "signature", phase: "done" })
+  return { permit2: { permitted, nonce, deadline }, signature, permits: [] }
+}
+
+/**
+ * The wallet prompts `buildPull` would ask for, in order, from the same reads, without sending or signing anything:
+ * each Permit2 approval (a reset first for a non-zero allowance) and the Permit2 signature, or one EIP-2612 permit per
+ * short token, or nothing. `symbolOf` names each token for the review.
+ */
+export async function planPullSteps(args: {
+  chain: RouterReads
+  owner: Address
+  chainId: number
+  /** The router. */
+  spender: Address
+  permit2: Address
+  legs: readonly PullLeg[]
+  symbolOf?: (token: Address) => string | undefined
+  oneApprovalPerToken?: boolean
+}): Promise<WalletStep[]> {
+  const decision = await decidePull(args)
+  const named = (token: Address) => {
+    const symbol = args.symbolOf?.(token)
+    return symbol ? { token, symbol } : { token }
+  }
+  if (decision.kind === "none") return []
+  if (decision.kind === "permits") return decision.short.map((t) => ({ kind: "permit", ...named(t.token) }))
+  const steps: WalletStep[] = []
+  if (decision.kind === "router-approvals") {
+    for (const { token, reset } of decision.approvals) {
+      if (reset) steps.push({ kind: "reset", ...named(token), oneTime: true })
+      steps.push({ kind: "approve", ...named(token), oneTime: true })
+    }
+    return steps
+  }
+  for (const { token, reset } of decision.approvals) {
+    if (reset) steps.push({ kind: "reset", ...named(token), oneTime: true })
+    steps.push({ kind: "approve", ...named(token), oneTime: true })
+  }
+  steps.push({ kind: "signature" })
+  return steps
+}
+
+/** Every wallet prompt of a router call whose only extra prompts are its pull's: `planPullSteps`, then the call. */
+export async function planRouterPull(args: Parameters<typeof planPullSteps>[0]): Promise<WalletStep[]> {
+  return [...(await planPullSteps(args)), TRANSACTION_STEP]
+}

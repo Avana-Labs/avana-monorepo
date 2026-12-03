@@ -274,7 +274,6 @@
       "asset": "0xf100000000000000000000000000000000000027",
       "decimals": 18,
       "isGho": true,
-      "firstLossReserve": "0xf100000000000000000000000000000000000070",
       "feeds": [
         {
           "feed": "0xf100000000000000000000000000000000000060",
@@ -288,7 +287,6 @@
       "asset": "0xf10000000000000000000000000000000000002a",
       "decimals": 6,
       "isGho": false,
-      "firstLossReserve": "0xf100000000000000000000000000000000000072",
       "feeds": [
         {
           "feed": "0xf100000000000000000000000000000000000061",
@@ -302,7 +300,6 @@
       "asset": "0xf100000000000000000000000000000000000027",
       "decimals": 18,
       "isGho": true,
-      "firstLossReserve": "0xf100000000000000000000000000000000000070",
       "feeds": [
         {
           "feed": "0xf100000000000000000000000000000000000060",
@@ -316,7 +313,6 @@
       "asset": "0xf10000000000000000000000000000000000002a",
       "decimals": 6,
       "isGho": false,
-      "firstLossReserve": "0xf100000000000000000000000000000000000072",
       "feeds": [
         {
           "feed": "0xf100000000000000000000000000000000000061",
@@ -325,56 +321,6 @@
       ]
     }
   ],
-  "coverage": {
-    "firstLossReserves": [
-      {
-        "address": "0xf100000000000000000000000000000000000070",
-        "codeHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccc00000070",
-        "startBlock": 7000000,
-        "artifact": "FirstLossReserve.sol:FirstLossReserve",
-        "hub": "0xf100000000000000000000000000000000000040",
-        "hubLabel": "stable",
-        "asset": "0xf100000000000000000000000000000000000027",
-        "symbol": "GHO",
-        "minimum": "100000000000000000000000"
-      },
-      {
-        "address": "0xf100000000000000000000000000000000000072",
-        "codeHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccc00000072",
-        "startBlock": 7000000,
-        "artifact": "FirstLossReserve.sol:FirstLossReserve",
-        "hub": "0xf100000000000000000000000000000000000040",
-        "hubLabel": "stable",
-        "asset": "0xf10000000000000000000000000000000000002a",
-        "symbol": "USDC",
-        "minimum": "1000000000000"
-      }
-    ],
-    "daoDeficitOffsets": [
-      {
-        "address": "0xf100000000000000000000000000000000000071",
-        "codeHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccc00000071",
-        "startBlock": 7000000,
-        "artifact": null,
-        "hub": "0xf100000000000000000000000000000000000040",
-        "hubLabel": "stable",
-        "asset": "0xf100000000000000000000000000000000000027",
-        "symbol": "GHO",
-        "minimum": "75000000000000000000000"
-      },
-      {
-        "address": "0xf100000000000000000000000000000000000073",
-        "codeHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccc00000073",
-        "startBlock": 7000000,
-        "artifact": null,
-        "hub": "0xf100000000000000000000000000000000000040",
-        "hubLabel": "stable",
-        "asset": "0xf10000000000000000000000000000000000002a",
-        "symbol": "USDC",
-        "minimum": "75000000000"
-      }
-    ]
-  },
   "aave": {
     "hubs": [
       {

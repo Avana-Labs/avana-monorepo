@@ -33,7 +33,7 @@ The RiskModule holds Avana's rules. It decides four things:
 4. **The depeg response.** The monitor alerts when a peg is off by more than 1%. The Aave Protocol Guardian then freezes the pool's reserves until the peg returns; it already holds `freezeReserve` on every Spoke, as on Aave today, so there is no new role. There is no lower-LTV market for depegs.
 
 `listPool` makes three checks before it lists anything:
-- The Custom range band contains Aave's price at execution (both tokens' `AaveOracle` prices on the Spoke's price Spoke).
+- The Custom range band contains Aave's price at execution (both tokens' `AaveOracle` prices on the Spoke's reference Spoke).
 - The band is at least `MIN_BAND_SPACINGS` (4) tick spacings wide.
 - The band is strictly narrower than full range.
 
@@ -51,19 +51,17 @@ The RiskModule holds Avana's rules. It decides four things:
 What the contract owns and what it leaves out:
 - **Vault tokens:** the RiskModule picks each market's decimals at listing, the fewest at which a whole token is worth at least $1. The VaultToken itself is deployed outside, because its market ID is known before listing. `activateMarket` then checks it: its market, Hub, LiquidationModule, decimals and AccessManager. Embedding the VaultToken creation code would push the RiskModule past EIP-170 (32.6 kB measured).
 - **Activation check:**
-  - the LPOracle prices this market from the CDP Spoke's price Spoke and the reserves named at listing, with the listed decimals;
+  - the LPOracle prices this market from the CDP Spoke's reference Spoke and the reserves named at listing, with the listed decimals;
   - the Spoke reserve holds the vault token on the Spoke's Hub, with the oracle as its price source;
   - the vault token's draw cap is 0;
   - receive-shares is off;
   - the liquidation fee is 0;
   - the collateral factor equals the market's LTV;
-  - the max liquidation bonus is the higher of the two tokens' on the CDP Spoke's price Spoke, and the CDP Spoke's liquidation config is the price Spoke's (copied from Aave; [liquidation record](liquidation.md), Decision 3).
+  - the max liquidation bonus is the higher of the two tokens' on the CDP Spoke's reference Spoke, and the CDP Spoke's liquidation config is the reference Spoke's (copied from Aave; [liquidation record](liquidation.md), Decision 3).
 - **Borrow-side gate:** the adapter rechecks the live Aave collateral configuration against the listing before every borrow. `checkBorrow` also requires:
   - the debt reserve is registered;
-  - at least one keeper is registered;
-  - the registered First-Loss Reserve still allows the borrowing Spoke;
-  - that reserve holds the required coverage of the summed draw caps of every Spoke it allows on `(hub, asset)`.
-    An inactive reserve counts as zero funding because Aave won't let it cover a deficit.
+  - at least one keeper is registered.
+  Aave enforces the CDP Spoke's draw cap, liquidity and account health. An optional deficit offset and Umbrella scope may be activated later.
 
 ## Decision 1: two markets per pool
 
@@ -191,9 +189,9 @@ The RiskModule keeps governance to one call per pool. That call lists two market
 
 Interface: [IRiskModule.sol](../src/interfaces/IRiskModule.sol). The decisions behind each step are above.
 
-1. **Setup (DAO).** Calls `registerSpoke(spoke, hub, kind)` for each CDP Spoke, `setDebtReserve(spoke, reserveId, firstLossReserve)` for each borrowable asset, then `setCoverageRatio`, `setFee` and `addKeeper`. The AccessManager grants the RiskModule the LPVault's `listMarket`.
-2. **Listing (DAO, one call per pool).** `listPool` lists the Full range and Custom range markets in the LPVault at one LTV, checks that each token's reserve on the Spoke's price Spoke is that token, checks Aave's price against the Custom band, and records each market's vault-token decimals.
+1. **Setup (DAO).** Registers each CDP Spoke and its Aave-approved debt reserves, sets the default fee recipient and registers keepers. Launch uses a zero reserve address. The AccessManager grants the RiskModule the LPVault's `listMarket`.
+2. **Listing (DAO, one call per pool).** `listPool` lists the Full range and Custom range markets in the LPVault at one LTV, checks that each token's reserve on the Spoke's reference Spoke is that token, checks Aave's price against the Custom band, and records each market's vault-token decimals.
 3. **Deployment.** For each market, a VaultToken (market ID, Hub, LiquidationModule, the recorded decimals, the AccessManager) and an LPOracle (the same feeds) are deployed. Aave lists the reserve with the oracle as its source: collateral factor = the market's LTV, draw cap 0, receive-shares off, liquidation fee 0.
 4. **Activation.** `activateMarket(marketId, vaultToken, lpOracle)` checks all of the above and marks the market active.
-5. **Use.** The AaveAdapter routes each position with `routeOf`, reads `creditOf`, and calls `checkBorrow` before each borrow: the debt reserve is registered, a keeper exists, and the First-Loss Reserve covers the draw caps.
+5. **Use.** The AaveAdapter routes each position with `routeOf`, reads `creditOf`, and calls `checkBorrow` before each borrow to verify the reserve and keeper registry.
 6. **Depeg or drift.** The Aave Protocol Guardian freezes the Aave reserves on a depeg. A drifted volatile pool gets a new listing (a new pair). Old markets keep their bands and positions.

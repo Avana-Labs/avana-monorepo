@@ -1,14 +1,35 @@
 "use client"
 
 import * as React from "react"
-import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
-import { ArrowUpRight } from "@/app/components/icons"
+import { ArrowUpRight, Check, Copy, Globe } from "@/app/components/icons"
 import type { AboutCard as AboutCardData } from "@/app/lib/borrow-detail"
 import { ABOUT_CONTRACT_ADDRESS_HELP } from "@/app/lib/detail-page/about-contract-addresses"
+import {
+  isBase58Address,
+  isEvmAddress,
+  shortContractAddress,
+  solscanAccountAddress,
+} from "@/app/lib/detail-page/contract-address"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { isSafeExternalUrl } from "@/app/lib/safe-links"
+import { cn } from "@/lib/utils"
 import { SectionCardCopy } from "../ui"
 
-type Props = { about: AboutCardData; title?: string; compact?: boolean; plain?: boolean }
+/** The token's own links, shown as chips only when its metadata has them. */
+export type AboutTokenLinks = { websiteUrl?: string | null; xUrl?: string | null }
+
+type Props = {
+  about: AboutCardData
+  title?: string
+  compact?: boolean
+  plain?: boolean
+  links?: AboutTokenLinks
+}
+
+/** The token row becomes the address chip; the oracle row is left to Oracle Configuration, which shows it. */
+const TOKEN_ROW_LABEL = "Token Contract Address"
+const ORACLE_ROW_LABEL = "Oracle Router Address"
 
 /** Collapsed description length before a "read more" toggle appears. */
 const DESCRIPTION_CLAMP = 280
@@ -28,19 +49,339 @@ function translateAboutDescription(description: string, t: (key: string) => stri
       .replace("{marketType}", marketType)
   }
 
+  // The Earn page's own text when the listing has none (lend-detail/detail-base.ts).
+  const lendBaseMatch = description.match(
+    /^(.*?) \((.*?)\) is a supply market on Avana\. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed\.$/,
+  )
+  if (lendBaseMatch) {
+    const [, name, symbol] = lendBaseMatch
+    return t(
+      "{name} ({symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.",
+    )
+      .replace("{name}", name)
+      .replace("{symbol}", symbol)
+  }
+
+  const borrowMatch = description.match(
+    /^(.*?) \((.*?)\) is a Hub asset you can borrow on Avana against approved LP collateral\. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime\.$/,
+  )
+  if (borrowMatch) {
+    const [, name, symbol] = borrowMatch
+    return t(
+      "{name} ({symbol}) is a Hub asset you can borrow on Avana against approved LP collateral. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay anytime.",
+    )
+      .replace("{name}", name)
+      .replace("{symbol}", symbol)
+  }
+
+  // LP collateral pools: the listing's generic copy ("… is treated as LP collateral inside the …", or the indexer's
+  // "Full range … liquidity on … can be pledged …") reads as one plain description of what the user can do.
+  const poolMatch =
+    description.match(/^(.+?) on (.+?) is treated as LP collateral inside the .+?\. The pool's depth, fee tier, and pair composition/s) ??
+    // The page's own text when the listing has none (borrow-detail/detail-base.ts).
+    description.match(
+      /^(.+?) liquidity on (.+?) can be pledged as collateral on Avana\. You borrow Hub assets against your position up to the market's max LTV, and the position keeps earning its share of the pool's swap fees\.$/,
+    ) ??
+    description.match(
+      /^(?:Full range|Custom range) (.+?) liquidity on (.+?) can be pledged as collateral in the .+?\. Borrowing capacity depends on the credited value of your position and this market's lending parameters\.$/,
+    )
+  if (poolMatch) {
+    const [, pair, venue] = poolMatch
+    return t(
+      "{pair} liquidity on {venue} can be pledged as collateral on Avana. You borrow Hub assets against your position up to the market's max LTV, and the position keeps earning its share of the pool's swap fees.",
+    )
+      .replace("{pair}", pair)
+      .replace("{venue}", venue)
+  }
+
+  const stockMatch = description.match(
+    /^(.+?) is a tokenized-equity LP position posted as collateral inside the .+? spoke on Avana\. It pairs (.+?) with tokenized (.+?) \((.+?)\) exposure/s,
+  )
+  if (stockMatch) {
+    const [, pair, stable, stock, symbol] = stockMatch
+    return t(
+      "{pair} pairs {stable} with tokenized {stock} ({symbol}) shares, so its value moves with the {stock} share price. You can pledge it as collateral on Avana and borrow Hub assets against it up to the market's max LTV.",
+    )
+      .replace("{pair}", pair)
+      .replace("{stable}", stable)
+      .replaceAll("{stock}", stock)
+      .replace("{symbol}", symbol)
+  }
+
   return t(description)
 }
 
-export function AboutCard({ about, title = "About", compact = false, plain = false }: Props) {
+type AboutStat = AboutCardData["stats"][number]
+
+/**
+ * The row's full address: the one services/convex sent (EVM or Solana base58), else the one in its explorer link
+ * (`/address/0x…`, or a Solscan `/account/<base58>`).
+ */
+function statAddress(stat: AboutStat): string | null {
+  if (isEvmAddress(stat.address) || isBase58Address(stat.address)) return stat.address
+  return stat.href?.match(/\/address\/(0x[0-9a-fA-F]{40})\/?$/)?.[1] ?? solscanAccountAddress(stat.href)
+}
+
+function hostOf(href: string | null): string {
+  if (!href) return ""
+  try {
+    return new URL(href).hostname
+  } catch {
+    return ""
+  }
+}
+
+/** The explorer's own name from its host (Etherscan, Basescan, Solscan), else null for the generic "Explorer". */
+function explorerName(href: string): string | null {
+  const host = hostOf(href)
+  if (/(^|\.)solscan\.io$/.test(host)) return "Solscan"
+  if (/(^|\.)basescan\.org$/.test(host)) return "Basescan"
+  if (/(^|\.)etherscan\.io$/.test(host)) return "Etherscan"
+  return null
+}
+
+/** The chain's icon: from the explorer host, else the network mode, else the generic network mark. */
+function chainIconSrc(explorerHref: string | null, mode: string | null, address?: string | null): string {
+  const host = hostOf(explorerHref)
+  if (/(^|\.)solscan\.io$/.test(host) || (address && !isEvmAddress(address) && isBase58Address(address))) {
+    return "/asset-icons/w64/sol.webp"
+  }
+  if (/(^|\.)basescan\.org$/.test(host) || mode === "base-sepolia") return "/asset-icons/w64/base.webp"
+  if (/(^|\.)etherscan\.io$/.test(host) || mode === "ethereum-sepolia") return "/asset-icons/w64/eth.webp"
+  return "/asset-icons/w64/network.webp"
+}
+
+/** Chip hover: the explorer arrow slides up-right and the copy icon pops, a small cue that the chip acts. */
+const CHIP_ARROW_CLASS = "size-3.5 transition-transform duration-200 group-hover/chip:-translate-y-0.5 group-hover/chip:translate-x-0.5 motion-reduce:transition-none"
+const CHIP_COPY_CLASS = "size-3.5 text-muted-foreground transition-transform duration-200 group-hover/chip:scale-110 motion-reduce:transition-none"
+
+const CHIP_CLASS =
+  "group/chip inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-2.5 text-[13px] font-medium leading-none text-foreground transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+
+/** The About card shows at most this many link chips, on one line. */
+const MAX_ABOUT_CHIPS = 4
+
+function XGlyph() {
+  return (
+    <svg className="size-3.5 fill-current" viewBox="0 0 28 28" aria-hidden="true">
+      <path d="M16.093 12.7389L24.283 3H22.3422L15.2308 11.4562L9.55101 3H3L11.589 15.7872L3 26H4.94088L12.4507 17.07L18.449 26H25L16.0925 12.7389H16.093ZM13.4347 15.8999L12.5644 14.6266L5.6402 4.49462H8.62127L14.2092 12.6714L15.0795 13.9448L22.3431 24.5733H19.3621L13.4347 15.9004V15.8999Z" />
+    </svg>
+  )
+}
+
+/** The chip's short name for a contract row: "Vault Contract Address" reads "Vault". */
+function contractChipLabel(label: string, t: (key: string) => string): string {
+  if (label === "Vault Contract Address") return t("Vault")
+  if (label === "Risk Manager Address") return t("Risk Manager")
+  // A row labelled with its own (shortened) address gets no name: the chip already shows the address.
+  if (/^[0-9A-Za-z]{3,10}(\.\.\.|…)[0-9A-Za-z]{3,10}$/.test(label) || /^(0x)?[0-9A-Za-z]{32,64}$/.test(label)) return ""
+  const short = label.replace(/ (Contract )?Address$/, "")
+  return t(short)
+}
+
+/** True when the About card has at least one chip to show. */
+function hasAboutLinks(token: AboutStat | undefined, others: readonly AboutStat[], links?: AboutTokenLinks): boolean {
+  return (
+    Boolean(token && (statAddress(token) || isSafeExternalUrl(token.href))) ||
+    others.length > 0 ||
+    isSafeExternalUrl(links?.websiteUrl) ||
+    isSafeExternalUrl(links?.xUrl)
+  )
+}
+
+/**
+ * One address chip: a leading chain icon (the token) or a short name ("Vault"), the short address and a copy icon,
+ * then an explorer arrow when the row has an explorer link.
+ */
+function AddressChip({
+  address,
+  label,
+  iconSrc,
+  explorerHref,
+  help,
+  testId,
+}: {
+  address: string
+  label?: string
+  iconSrc?: string
+  explorerHref?: string | null
+  help?: string
+  testId: string
+}) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = React.useState(false)
+  React.useEffect(() => {
+    if (!copied) return
+    const id = window.setTimeout(() => setCopied(false), 1500)
+    return () => window.clearTimeout(id)
+  }, [copied])
+  const short = shortContractAddress(address)
+  const copyButton = (
+    <button
+      type="button"
+      className={explorerHref ? "inline-flex h-full items-center gap-2 focus-visible:outline-none" : CHIP_CLASS}
+      title={help ? `${t(help)}\n${address}` : address}
+      aria-label={`${t("Copy address")}${label ? ` ${label}` : ""} ${address}`}
+      onClick={() => {
+        void navigator.clipboard
+          ?.writeText(address)
+          .then(() => setCopied(true))
+          .catch(() => {})
+      }}
+      data-testid={explorerHref ? undefined : testId}
+    >
+      {iconSrc ? (
+        // eslint-disable-next-line @next/next/no-img-element -- tiny local chain icon at a fixed box
+        <img src={iconSrc} alt="" aria-hidden="true" width={16} height={16} className="size-4 rounded-full" />
+      ) : null}
+      {label ? <span className="text-muted-foreground">{label}</span> : null}
+      <span className="font-data tabular-nums">{short}</span>
+      {copied ? (
+        <Check className="size-3.5 text-muted-foreground" aria-hidden />
+      ) : (
+        <Copy className={CHIP_COPY_CLASS} aria-hidden />
+      )}
+      <span className="sr-only" role="status">
+        {copied ? t("Copied") : ""}
+      </span>
+    </button>
+  )
+  if (!explorerHref) return copyButton
+  return (
+    <span className={CHIP_CLASS} data-testid={testId}>
+      {copyButton}
+      <a
+        href={explorerHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`${t("View on explorer")}${label ? ` ${label}` : ""}`}
+      >
+        <ArrowUpRight className={CHIP_ARROW_CLASS} aria-hidden />
+      </a>
+    </span>
+  )
+}
+
+/**
+ * Uniswap's token links under the About text, on one line: the token address chip (chain icon, short address,
+ * copy), the explorer, then the market's contracts as labelled address chips ("Vault 0x23e6...4020"). At most
+ * four show, in that order (the website and X only fill a free slot: the hero already links them); on a narrow
+ * screen the line scrolls sideways instead of wrapping. Only links the page really has render: no explorer on a
+ * local chain, and the website and X only from the token's metadata.
+ */
+function AboutLinkChips({
+  token,
+  others,
+  links,
+}: {
+  token: AboutStat | undefined
+  others: readonly AboutStat[]
+  links?: AboutTokenLinks
+}) {
+  const { t } = useTranslation()
+  const mode = useNetworkMode()
+
+  const address = token ? statAddress(token) : null
+  const explorerHref = token && isSafeExternalUrl(token.href) ? token.href : null
+  const websiteUrl = isSafeExternalUrl(links?.websiteUrl) ? links.websiteUrl : null
+  const xUrl = isSafeExternalUrl(links?.xUrl) ? links.xUrl : null
+
+  const chips: React.ReactNode[] = []
+  if (address) {
+    chips.push(
+      <AddressChip
+        key="token"
+        address={address}
+        iconSrc={chainIconSrc(explorerHref, mode, address)}
+        help={ABOUT_CONTRACT_ADDRESS_HELP[TOKEN_ROW_LABEL]}
+        testId="about-address-chip"
+      />,
+    )
+  }
+  if (explorerHref) {
+    chips.push(
+      <a
+        key="explorer"
+        href={explorerHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={CHIP_CLASS}
+        aria-label={t("View on explorer")}
+        data-testid="about-explorer-chip"
+      >
+        <span>{explorerName(explorerHref) ?? t("Explorer")}</span>
+        <ArrowUpRight className={cn(CHIP_ARROW_CLASS, "text-muted-foreground")} aria-hidden />
+      </a>,
+    )
+  }
+  for (const stat of others) {
+    const statAddr = statAddress(stat)
+    const href = isSafeExternalUrl(stat.href) ? stat.href : null
+    if (statAddr) {
+      chips.push(
+        <AddressChip
+          key={stat.label}
+          address={statAddr}
+          // The same chain icon as the token's chip, so every contract chip reads the same way.
+          iconSrc={chainIconSrc(href ?? explorerHref, mode, statAddr)}
+          label={contractChipLabel(stat.label, t)}
+          explorerHref={href}
+          help={ABOUT_CONTRACT_ADDRESS_HELP[stat.label]}
+          testId="about-contract-chip"
+        />,
+      )
+    }
+  }
+  if (websiteUrl) {
+    chips.push(
+      <a key="website" href={websiteUrl} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
+        <Globe className="size-3.5 text-muted-foreground" aria-hidden />
+        <span>{t("Website")}</span>
+      </a>,
+    )
+  }
+  if (xUrl) {
+    chips.push(
+      <a key="x" href={xUrl} target="_blank" rel="noopener noreferrer" className={CHIP_CLASS}>
+        <XGlyph />
+        <span>X</span>
+      </a>,
+    )
+  }
+
+  return (
+    <div
+      // `relative` makes the row the containing block of each chip's sr-only status text, so that absolutely
+      // positioned text is clipped by the row instead of widening the page on a narrow screen.
+      className="relative -mx-1 flex flex-nowrap items-center gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      data-testid="about-link-chips"
+    >
+      {chips.slice(0, MAX_ABOUT_CHIPS)}
+    </div>
+  )
+}
+
+export function AboutCard({ about, title = "About", compact = false, plain = false, links }: Props) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = React.useState(false)
 
   const description = translateAboutDescription(about.description, t)
   const isLong = typeof description === "string" && description.length > DESCRIPTION_CLAMP
   const shownDescription = !isLong || expanded ? description : `${description.slice(0, DESCRIPTION_CLAMP).trimEnd()}… `
-  const visibleStats = about.stats.filter((stat) => stat.label !== "Deployed On")
+  const tokenStat = about.stats.find((stat) => stat.label === TOKEN_ROW_LABEL)
+  // Only contract rows (an address the chip can show and copy): figures such as a price, the source DEX, the Spoke or
+  // an LTV belong to Key Statistics and the other sections, not to the About links.
+  const visibleStats = about.stats.filter(
+    (stat) =>
+      stat.label !== "Deployed On" &&
+      stat.label !== TOKEN_ROW_LABEL &&
+      stat.label !== ORACLE_ROW_LABEL &&
+      statAddress(stat) != null,
+  )
+  const showLinks = hasAboutLinks(tokenStat, visibleStats, links)
   const hasBody =
-    (typeof description === "string" ? description.trim().length > 0 : Boolean(description)) || visibleStats.length > 0
+    (typeof description === "string" ? description.trim().length > 0 : Boolean(description)) || showLinks
   if (!hasBody) return null
 
   return (
@@ -71,46 +412,20 @@ export function AboutCard({ about, title = "About", compact = false, plain = fal
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            className="font-medium text-sky-700 transition-colors hover:text-sky-800 dark:text-sky-300 dark:hover:text-sky-200 focus-visible:outline-none focus-visible:underline"
+            aria-expanded={expanded}
+            className="font-medium text-foreground transition-colors hover:text-foreground/70 focus-visible:outline-none focus-visible:underline"
           >
-            {expanded ? t("show less") : t("read more")}
+            {expanded ? t("Show less") : t("Show more")}
           </button>
         ) : null}
       </SectionCardCopy>
 
-      {visibleStats.length > 0 ? (
-        <dl className={plain ? "text-[14px]" : "px-4 pb-2 text-[14px]"}>
-          {visibleStats.map((s) => {
-            const help = ABOUT_CONTRACT_ADDRESS_HELP[s.label]
-            return (
-              <div key={s.label} className="flex items-center justify-between gap-4 py-2.5">
-                <dt className="flex min-w-0 items-center gap-1.5 text-text-low">
-                  <span className={s.href ? "min-w-0 truncate" : "truncate"}>{t(s.label)}</span>
-                  {help ? <ActionMetricHelp text={help} topic={s.label} /> : null}
-                </dt>
-                <dd className="min-w-0 truncate text-right font-data font-medium tabular-nums text-text-extra-high">
-                  {s.href ? (
-                    <a
-                      href={s.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center justify-end gap-2 text-text-extra-high transition-colors hover:text-text-high"
-                    >
-                      <span className="truncate font-data font-medium tabular-nums">{t(s.value)}</span>
-                      <ArrowUpRight
-                        className="size-4 shrink-0 text-text-low transition-colors group-hover:text-text-high"
-                        aria-hidden
-                      />
-                    </a>
-                  ) : (
-                    t(s.value)
-                  )}
-                </dd>
-              </div>
-            )
-          })}
-        </dl>
+      {showLinks ? (
+        <div className={plain ? undefined : "px-4 pb-3"}>
+          <AboutLinkChips token={tokenStat} others={visibleStats} links={links} />
+        </div>
       ) : null}
+
     </section>
   )
 }

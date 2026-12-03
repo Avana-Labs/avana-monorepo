@@ -114,3 +114,34 @@ export function buildHeroFeedFromConvexSeries(
     valueFormat,
   }
 }
+
+type SeriesPoint = { t: string; v: number }
+
+/**
+ * Point-wise sum of several series (the band markets of one pool) on the union of their timestamps: at each timestamp
+ * every series contributes its latest value so far, and nothing before its first point.
+ */
+export function sumConvexSeries(series: ReadonlyArray<ReadonlyArray<SeriesPoint>>): SeriesPoint[] {
+  const sorted = series.map((points) => [...points].sort((a, b) => a.t.localeCompare(b.t)))
+  const times = [...new Set(sorted.flatMap((points) => points.map((point) => point.t)))].sort((a, b) => a.localeCompare(b))
+  const cursor = sorted.map(() => -1)
+  return times.map((t) => {
+    let v = 0
+    sorted.forEach((points, i) => {
+      let at = cursor[i] ?? -1
+      while (at + 1 < points.length && (points[at + 1]?.t ?? "") <= t) at += 1
+      cursor[i] = at
+      if (at >= 0) v += points[at]?.v ?? 0
+    })
+    return { t, v }
+  })
+}
+
+/** Utilization in percent at each timestamp of two summed series (borrowed over supplied, capped at 100). */
+export function utilizationSeries(supplied: ReadonlyArray<SeriesPoint>, borrowed: ReadonlyArray<SeriesPoint>): SeriesPoint[] {
+  const debt = new Map(sumConvexSeries([borrowed, supplied.map((p) => ({ t: p.t, v: 0 }))]).map((p) => [p.t, p.v]))
+  return sumConvexSeries([supplied, borrowed.map((p) => ({ t: p.t, v: 0 }))]).map(({ t, v }) => ({
+    t,
+    v: v > 0 ? Math.min(100, ((debt.get(t) ?? 0) / v) * 100) : 0,
+  }))
+}

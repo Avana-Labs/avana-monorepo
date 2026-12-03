@@ -5,9 +5,19 @@ type ParameterInput = Pick<ProtocolParameterRow, "id" | "label" | "value"> | Pic
 type GovernanceParameters = NonNullable<AboutCard["governanceParameters"]>
 type GovernanceParameter = GovernanceParameters["parameters"][number]
 
+/** The liquidation bonus's one display name; the older names services report map to it. */
+export const LIQUIDATION_BONUS_LABEL = "Liquidation bonus"
+const LIQUIDATION_BONUS_ALIASES = new Set(["liquidation penalty", "liquidation bonus", "max liquidation bonus"])
+
+/** A parameter name as the page shows it: the liquidation bonus under its one name, any other name as reported. */
+export function canonicalParameterName(name: string): string {
+  return LIQUIDATION_BONUS_ALIASES.has(name.trim().toLowerCase()) ? LIQUIDATION_BONUS_LABEL : name
+}
+
 /**
- * Canonical Risk Parameters grid (2×4 on desktop, 2-col on mobile).
- * Morpho-aligned set without Hub/Market.
+ * Canonical Protocol Parameters: the four a user acts on. The collateral risk premium (Risk Module), the
+ * oracle (Oracle Configuration) and the liquidation threshold (equal to the collateral factor in Aave V4)
+ * show elsewhere, so they are not repeated here.
  */
 const LEND_RISK_PARAMETERS = [
   {
@@ -18,10 +28,13 @@ const LEND_RISK_PARAMETERS = [
     fallback: "—",
   },
   {
-    id: "collateralRisk",
-    label: "Collateral risk",
-    aliases: ["collateral risk", "risk premium"],
-    description: "Risk premium adjustment applied to borrows backed by this collateral",
+    // One name on every surface (Protocol Parameters, Governance Activity, Collateral bands): Aave V4's liquidation
+    // bonus. A range runs from the bonus near a health factor of 1.00 up to the max bonus governance sets.
+    id: "liquidationPenalty",
+    label: LIQUIDATION_BONUS_LABEL,
+    aliases: ["liquidation bonus", "liquidation penalty", "max liquidation bonus"],
+    description:
+      "The bonus a liquidator receives. A range runs from the bonus near a health factor of 1.00 up to the max bonus set by governance.",
     fallback: "—",
   },
   {
@@ -32,38 +45,10 @@ const LEND_RISK_PARAMETERS = [
     fallback: "—",
   },
   {
-    id: "liquidationPenalty",
-    label: "Liquidation penalty",
-    aliases: ["liquidation penalty", "liquidation bonus"],
-    description: "The penalty range applied when this position is liquidated",
-    fallback: "—",
-  },
-  {
     id: "borrowCapacity",
     label: "Borrow capacity",
     aliases: ["borrow capacity", "borrow cap"],
     description: "Maximum total borrows allowed before the cap is reached",
-    fallback: "—",
-  },
-  {
-    id: "targetHealthFactor",
-    label: "Target health factor",
-    aliases: ["target health factor"],
-    description: "The ideal health factor to restore during liquidation",
-    fallback: "—",
-  },
-  {
-    id: "liquidationThreshold",
-    label: "Liquidation threshold",
-    aliases: ["liquidation threshold"],
-    description: "Health factor begins breaking down when collateral value crosses this threshold.",
-    fallback: "—",
-  },
-  {
-    id: "oracle",
-    label: "Oracle source",
-    aliases: ["oracle source", "oracle"],
-    description: "Price feed family used by the market risk engine.",
     fallback: "—",
   },
 ] as const
@@ -79,15 +64,6 @@ function isIrmLabel(label: string) {
     normalized.includes("slope above") ||
     normalized.includes("base borrow")
   )
-}
-
-function parsePct(value: string) {
-  const numeric = Number.parseFloat(value.replace(/[^0-9.-]/g, ""))
-  return Number.isFinite(numeric) ? numeric : null
-}
-
-function formatPctValue(value: number, digits = 2) {
-  return `${value.toFixed(digits)}%`
 }
 
 function sourceFor(title: string, index: number) {
@@ -122,11 +98,7 @@ function pickParameter(
   }
 }
 
-function findIndex(id: (typeof LEND_RISK_PARAMETERS)[number]["id"]) {
-  return LEND_RISK_PARAMETERS.findIndex((spec) => spec.id === id)
-}
-
-/** Always eight Morpho-aligned risk parameters. Drops IRM rows and fills any gaps. */
+/** Always the four protocol parameters, in order. Drops IRM rows and fills any gaps. */
 export function normalizeGovernanceParameters(about: AboutCard): GovernanceParameters {
   const incoming = about.governanceParameters?.parameters ?? []
   const usable = incoming.filter((parameter) => !isIrmLabel(parameter.label))
@@ -143,27 +115,19 @@ export function normalizeGovernanceParameters(about: AboutCard): GovernanceParam
 
   const parameters = LEND_RISK_PARAMETERS.map((spec) => pickParameter(spec, byId, byLabel))
 
-  const cfIndex = findIndex("collateralFactor")
-  const ltIndex = findIndex("liquidationThreshold")
-
-  // Aave V4: the liquidation threshold equals the collateral factor (REQ-LENS-045). Slots the
-  // backend does not report stay "—"; nothing else is derived.
-  const cf = parsePct(parameters[cfIndex]?.value ?? "")
-  const ltSpec = LEND_RISK_PARAMETERS[ltIndex]!
-  if (cf != null && parameters[ltIndex]?.value === ltSpec.fallback) {
-    parameters[ltIndex] = { ...parameters[ltIndex]!, value: formatPctValue(cf) }
-  }
-
   // The rich governance changelog (services/convex `parameterChanges`):
   // real previous → current transitions with source/executor/category. This is the
   // authoritative changelog and drives the paginated detail table.
-  const fromGovernance = about.governanceParameters?.changelog.filter((entry) => !isIrmLabel(entry.parameter)) ?? []
+  const fromGovernance =
+    about.governanceParameters?.changelog
+      .filter((entry) => !isIrmLabel(entry.parameter))
+      .map((entry) => ({ ...entry, parameter: canonicalParameterName(entry.parameter) })) ?? []
 
   // Last-resort fallback: the thin `about.history` timeline (title + description only,
   // no real transitions). Used when no rich changelog was seeded.
   const fromHistory = about.history.map((entry, index) => ({
     id: `${entry.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${index}`,
-    parameter: entry.title,
+    parameter: canonicalParameterName(entry.title),
     previous: "—",
     current: entry.description ?? "Updated",
     date: entry.date,
@@ -197,25 +161,4 @@ export function withGovernanceParameterView(about: AboutCard, parameters: readon
   }
 
   return { ...about, governanceParameters: normalizeGovernanceParameters(seeded) }
-}
-
-/**
- * In Aave V4 a market's liquidation threshold equals its collateral factor (REQ-LENS-045).
- * Rewrite that row from the collateral factor so every Borrow surface shows one threshold.
- */
-export function withEngineLiquidationThreshold(about: AboutCard): AboutCard {
-  const parameters = about.governanceParameters?.parameters
-  if (!parameters?.length) return about
-  const cf = parsePct(parameters.find((parameter) => parameter.id === "collateralFactor")?.value ?? "")
-  if (cf == null) return about
-  const lt = formatPctValue(cf)
-  return {
-    ...about,
-    governanceParameters: {
-      ...about.governanceParameters!,
-      parameters: parameters.map((parameter) =>
-        parameter.id === "liquidationThreshold" ? { ...parameter, value: lt } : parameter,
-      ),
-    },
-  }
 }

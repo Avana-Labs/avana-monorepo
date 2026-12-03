@@ -1,7 +1,14 @@
 "use client"
 
 import { createContext, useContext } from "react"
-import type { AvanaIdentity, AvanaSessions, BorrowSession, LendSession, SwapSession } from "./avana-sessions-provider"
+import type {
+  AvanaIdentity,
+  AvanaSessions,
+  BorrowSession,
+  LendSession,
+  LoopSession,
+  SwapSession,
+} from "./avana-sessions-provider"
 
 // These context objects + read hooks live in their own lightweight module (react + type-only
 // imports, which SWC erases) so a component can read a session slice WITHOUT statically pulling in
@@ -16,6 +23,7 @@ export const AvanaIdentityContext = createContext<AvanaIdentity | null>(null)
 export const BorrowSessionContext = createContext<BorrowSession | null>(null)
 export const LendSessionContext = createContext<LendSession | null>(null)
 export const SwapSessionContext = createContext<SwapSession | null>(null)
+export const LoopSessionContext = createContext<LoopSession | null>(null)
 
 export function useAvanaSessions() {
   const context = useContext(AvanaSessionsContext)
@@ -74,4 +82,17 @@ export function useSwapSessionContext() {
     throw new Error("useSwapSessionContext must be used within AvanaSessionsProvider")
   }
   return context
+}
+
+export function useLoopSessionContext() {
+  const context = useContext(LoopSessionContext)
+  if (!context) {
+    throw new Error("useLoopSessionContext must be used within AvanaSessionsProvider")
+  }
+  return context
+}
+
+/** The Loop session when mounted inside AvanaSessionsProvider, null otherwise (guest detail pages). */
+export function useLoopSessionContextOptional() {
+  return useContext(LoopSessionContext)
 }

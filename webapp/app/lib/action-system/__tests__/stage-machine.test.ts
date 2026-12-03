@@ -111,6 +111,23 @@ describe("primaryCtaLabel", () => {
       }),
     ).toBe("Enter a valid amount")
   })
+
+  it("asks for an amount instead of a smaller one when nothing is typed", () => {
+    const base = {
+      stage: "configure" as const,
+      verb: "Deposit",
+      blockedReason: "This action can't be completed right now.",
+      isValid: false,
+    }
+    expect(primaryCtaLabel({ ...base, amountExpected: true, amountEntered: false })).toBe("Enter an amount")
+    // Once an amount is typed, or where the action takes none, the size hint stays.
+    expect(primaryCtaLabel({ ...base, amountExpected: true, amountEntered: true })).toBe("Try a smaller amount")
+    expect(primaryCtaLabel({ ...base, amountExpected: false, amountEntered: false })).toBe("Try a smaller amount")
+    // A block that names what is missing is kept as is.
+    expect(
+      primaryCtaLabel({ ...base, blockedCta: "No USDC to deposit", amountExpected: true, amountEntered: false }),
+    ).toBe("No USDC to deposit")
+  })
 })
 
 describe("secondaryCtaLabel", () => {

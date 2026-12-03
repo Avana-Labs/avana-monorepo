@@ -24,18 +24,6 @@
       "approval": "approved 2026-11-23"
     },
     {
-      "fingerprint": "a0cdb92928bf90b2",
-      "check": "unchecked-return",
-      "file": "src/AaveAdapter.sol",
-      "reason": "Only the values used here are needed: the ignored ones are tuple fields of a pool, position or Aave read, Aave share counts beside the amounts used, LPVault payouts sent straight to the recipient, or the Uniswap v2 burn whose amounts are measured by balance difference (integrations/uniswap-v2/DESIGN.md)."
-    },
-    {
-      "fingerprint": "70f32adada58bd4d",
-      "check": "unchecked-return",
-      "file": "src/AaveAdapter.sol",
-      "reason": "Only the values used here are needed: the ignored ones are tuple fields of a pool, position or Aave read, Aave share counts beside the amounts used, LPVault payouts sent straight to the recipient, or the Uniswap v2 burn whose amounts are measured by balance difference (integrations/uniswap-v2/DESIGN.md)."
-    },
-    {
       "fingerprint": "e33ec6743b92f881",
       "check": "unchecked-return",
       "file": "src/AaveAdapter.sol",
@@ -46,12 +34,6 @@
       "check": "reentrancy-state-change",
       "file": "src/integrations/SlipstreamIntegration.sol",
       "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "d795f3b77986471e",
-      "check": "require-revert-in-loop",
-      "file": "src/integrations/SlipstreamIntegration.sol",
-      "reason": "A failed check reverts the whole call, the intended outcome inside the loop."
     },
     {
       "fingerprint": "d5abe6cad5572a3c",
@@ -84,34 +66,10 @@
       "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
     },
     {
-      "fingerprint": "e4b5d5870f871d17",
-      "check": "reentrancy-state-change",
-      "file": "src/integrations/UniswapV4Integration.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "f5fa6ebd17a3511d",
-      "check": "reentrancy-state-change",
-      "file": "src/integrations/UniswapV4Integration.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
       "fingerprint": "366dea8d6f29a295",
       "check": "require-revert-in-loop",
       "file": "src/LiquidationModule.sol",
       "reason": "A failed check reverts the whole call, the intended outcome inside the loop."
-    },
-    {
-      "fingerprint": "d4977df5e3c125c1",
-      "check": "uninitialized-local-variable",
-      "file": "src/LiquidationModule.sol",
-      "reason": "A loop counter starting at its default 0."
-    },
-    {
-      "fingerprint": "0e9d644a40e99bac",
-      "check": "uninitialized-local-variable",
-      "file": "src/LiquidationModule.sol",
-      "reason": "A loop counter starting at its default 0."
     },
     {
       "fingerprint": "6893b7b3ece168ec",
@@ -150,51 +108,9 @@
       "reason": "A failed check reverts the whole call, the intended outcome inside the loop."
     },
     {
-      "fingerprint": "49018cec69f00fa8",
-      "check": "uninitialized-local-variable",
-      "file": "src/libraries/SwapCalls.sol",
-      "reason": "A loop counter starting at its default 0."
-    },
-    {
       "fingerprint": "2c62eafdd4f1cf8a",
       "check": "uninitialized-local-variable",
       "file": "src/libraries/SwapCalls.sol",
-      "reason": "A loop counter starting at its default 0."
-    },
-    {
-      "fingerprint": "04f51311498b46c9",
-      "check": "reentrancy-state-change",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "b78aba6d61c958f0",
-      "check": "reentrancy-state-change",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "725e698b34dd2415",
-      "check": "reentrancy-state-change",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "ed5c3227c67d87ec",
-      "check": "reentrancy-state-change",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "2575e8276e66be02",
-      "check": "require-revert-in-loop",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "A failed check reverts the whole call, the intended outcome inside the loop."
-    },
-    {
-      "fingerprint": "2fa74ca0797b5215",
-      "check": "uninitialized-local-variable",
-      "file": "src/FirstLossReserve.sol",
       "reason": "A loop counter starting at its default 0."
     },
     {
@@ -217,12 +133,6 @@
     },
     {
       "fingerprint": "8a727dd392e49a80",
-      "check": "reentrancy-state-change",
-      "file": "src/RiskModule.sol",
-      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
-    },
-    {
-      "fingerprint": "3ebfe2e0ff56a3d4",
       "check": "reentrancy-state-change",
       "file": "src/RiskModule.sol",
       "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor, a governance-restricted or a nonReentrant function; no callback can reenter."
@@ -275,6 +185,426 @@
       "file": "src/LPOracle.sol",
       "function": "LPOracle.constructor",
       "reason": "The constructor calls _prices() only for its reverts: both reserves are read once so a source Aave cannot price (none, 0 or below, reverting, above MAX_PRICE) fails the deployment, as AaveOracle.setReserveSource reads a new source once. The values are not stored: the oracle is stateless and every read prices live (design/oracle.md). Covered by test_deadSourceAtDeployment_reverts."
+    },
+    {
+      "fingerprint": "5ca92277339ae933",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "7d1d780f545926a5",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "be20e7d80700ad49",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "8e97c4232d8771a3",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "9bedcaa4c7498bde",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "a54bd7657d9a421c",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "7d756d144317beea",
+      "check": "reentrancy-state-change",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.constructor",
+      "reason": "State written after view reads of trusted contracts (Aave, Uniswap, Aerodrome or Avana's own) in a constructor: the AaveAdapter's RISK_MODULE() and LP_VAULT(), the vault's POOL_MANAGER() and POSITION_MANAGER() and the executor's HOOK() and ADAPTER() fix the immutables; nothing can reenter a contract under construction. Covered by test_constructor_refusesMissingContractsAndMismatchedPairs and test_loop_refusesAnExecutorBuiltForAnotherAdapterOrHook."
+    },
+    {
+      "fingerprint": "29c7258ff2acc1e1",
+      "check": "unsafe-casting",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeSwap",
+      "reason": "Uniswap StablePairHook's casts, kept as written: every stable fee in 1e12 precision is at most 1e12, or the UNDEFINED_DECAYING_FEE_E12 sentinel 1e12 + 1, below 2^40, and the price is slot0's own uint160. Covered by the LoopHookFee Halmos checks (check_decayFactorsFallAndStayAtMostOne, check_stableSameBlockSwapsPayTheSameFee) and test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays."
+    },
+    {
+      "fingerprint": "1375574ad8006e7b",
+      "check": "unsafe-casting",
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook._beforeSwap",
+      "reason": "Uniswap StablePairHook's casts, kept as written: every stable fee in 1e12 precision is at most 1e12, or the UNDEFINED_DECAYING_FEE_E12 sentinel 1e12 + 1, below 2^40, and the price is slot0's own uint160. Covered by the LoopHookFee Halmos checks (check_decayFactorsFallAndStayAtMostOne, check_stableSameBlockSwapsPayTheSameFee) and test_stable_sameBlockSwapsUseTheBlockOpenPriceAndTheFeeDecays."
+    },
+    {
+      "fingerprint": "678eaba535213830",
+      "check": "require-revert-in-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.loop",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_loop_rejectsMalformedSteps, test_routedLoop_refusesMalformedRoutes and test_routedUnwind_refusesMalformedRoutes."
+    },
+    {
+      "fingerprint": "e2d49354d4f1e10a",
+      "check": "require-revert-in-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._step",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_loop_rejectsMalformedSteps, test_routedLoop_refusesMalformedRoutes and test_routedUnwind_refusesMalformedRoutes."
+    },
+    {
+      "fingerprint": "37372acf8c99cb73",
+      "check": "require-revert-in-loop",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._checkLeg",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_loop_rejectsMalformedSteps, test_routedLoop_refusesMalformedRoutes and test_routedUnwind_refusesMalformedRoutes."
+    },
+    {
+      "fingerprint": "39caf88f6f79ae15",
+      "check": "unchecked-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.unwind",
+      "reason": "The results are measured instead: the tokens a removal returns and the debt token left after a repayment are balance deltas, and a close's burned count is not part of the totals. Covered by test_deleverage_repaysFirstAndAccountsForEveryToken, test_deleverage_capsTheRepaymentAtTheDebtAndRefundsTheRest and test_close_repaysAllAndReturnsTheNft."
+    },
+    {
+      "fingerprint": "f51a10ac339fc398",
+      "check": "unchecked-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.executeOperation",
+      "reason": "The results are measured instead: the tokens a removal returns and the debt token left after a repayment are balance deltas, and a close's burned count is not part of the totals. Covered by test_deleverage_repaysFirstAndAccountsForEveryToken, test_deleverage_capsTheRepaymentAtTheDebtAndRefundsTheRest and test_close_repaysAllAndReturnsTheNft."
+    },
+    {
+      "fingerprint": "cfae84ea343435c6",
+      "check": "unchecked-return",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor.executeOperation",
+      "reason": "The results are measured instead: the tokens a removal returns and the debt token left after a repayment are balance deltas, and a close's burned count is not part of the totals. Covered by test_deleverage_repaysFirstAndAccountsForEveryToken, test_deleverage_capsTheRepaymentAtTheDebtAndRefundsTheRest and test_close_repaysAllAndReturnsTheNft."
+    },
+    {
+      "fingerprint": "68476390ec3ea963",
+      "check": "unsafe-erc20-operation",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`: it returns nothing and reverts on failure. The ERC-20 allowance to Permit2 goes through SafeERC20.forceApprove. Covered by invariant_hookHoldsNothingAndOwesNoAllowance and test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind."
+    },
+    {
+      "fingerprint": "b774b221d445e946",
+      "check": "unsafe-erc20-operation",
+      "file": "src/libraries/UniversalRouterCalls.sol",
+      "function": "UniversalRouterCalls.exactInput",
+      "reason": "Permit2's `approve(token, spender, amount, expiration)`, not ERC-20 `approve`: it returns nothing and reverts on failure. The ERC-20 allowance to Permit2 goes through SafeERC20.forceApprove. Covered by invariant_hookHoldsNothingAndOwesNoAllowance and test_loop_topsUpSameNftEmitsTotalsAndLeavesNothingBehind."
+    },
+    {
+      "fingerprint": "be909f72d7157d88",
+      "check": "reentrancy-state-change",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.executeOffsetWithdrawal",
+      "reason": "nonReentrant entry point; the write after the Hub call subtracts the shares the Hub reports burned, known only after the call. Covered by test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_strandedFundsNeverIncludeTheEscrow and the AvanaUmbrella Certora rule escrowMovesOnlyThroughItsPaths."
+    },
+    {
+      "fingerprint": "6660cacb710cc79f",
+      "check": "costly-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.updateSlashingConfigs",
+      "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
+    },
+    {
+      "fingerprint": "29482f008eb7d879",
+      "check": "costly-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.removeSlashingConfigs",
+      "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
+    },
+    {
+      "fingerprint": "f7f99528d71e749f",
+      "check": "costly-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.addCoveredSpokes",
+      "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
+    },
+    {
+      "fingerprint": "a5e4eefef29a1a51",
+      "check": "costly-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.createStakeTokens",
+      "reason": "Storage writes once per entry of governance's own batch (DEFAULT_ADMIN_ROLE setters and stake token creation); governance bounds the batch. Covered by test_updateSlashingConfigsSeveralStakesForOneHubAsset, test_removeSlashingConfigs and test_removeCoveredSpokes."
+    },
+    {
+      "fingerprint": "e98b9161cf002674",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4.updateSlashingConfigs",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "68b64f44802cdfcb",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.setCooldownStk",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "8f3ce379b3e5b603",
+      "check": "require-revert-in-loop",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager.setUnstakeWindowStk",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_updateSlashingConfigsZeroAddresses, test_updateSlashingConfigsInvalidStake and test_escrowWithdrawalBlockedWhileTheOffsetOwesADeficit."
+    },
+    {
+      "fingerprint": "213f8a85609e81b5",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "16640ae792f1bce8",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "3f0a75e40e653aeb",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "d4dc716e80ff4a48",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "96659d30ca689ec6",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaBase.sol",
+      "function": "UmbrellaBase.__UmbrellaBase_init",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "dd0869d19c94bb6e",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaConfigurationV4.sol",
+      "function": "UmbrellaConfigurationV4._updateSlashingConfig",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "bcddf9cb9dd0113b",
+      "check": "unchecked-return",
+      "file": "src/umbrella/UmbrellaStkManager.sol",
+      "function": "UmbrellaStkManager._createStakeToken",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "d01248e5875d2fb4",
+      "check": "unchecked-return",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addPayment",
+      "reason": "Only the effects are needed: `_grantRole` at initialization (a fresh proxy holds no role), EnumerableMap.set and EnumerableSet.add of keys set on purpose, Aave's `getReserveId` called for its revert only, the stake token address already predicted, and the Umbrella's own Hub supply minted by a payment. Covered by test_setup, test_updateSlashingConfigTwoTimes, test_addCoveredSpokesWithoutReserve and test_coverPendingDeficit."
+    },
+    {
+      "fingerprint": "4b2e14861e6bf0d6",
+      "check": "unused-error",
+      "file": "src/umbrella/interfaces/IUmbrellaBase.sol",
+      "function": "IUmbrellaBase",
+      "reason": "Kept from Aave's IUmbrellaBase for interface parity (\"Unreachable error in the current version\"), so ABIs built against Aave's Umbrella decode the same errors."
+    },
+    {
+      "fingerprint": "b0853be27864e325",
+      "check": "unused-state-variable",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella",
+      "reason": "The ERC-7201 slot constant, read by the assembly in _avana(); script/storage-layout.js checks its value against erc7201(\"avana.storage.AvanaUmbrella\"). Covered by the storage-layout snapshot check and every AvanaUmbrella test that writes the escrow (test_offsetIncreaseMustFitTheEscrow)."
+    },
+    {
+      "fingerprint": "a6dfe5c83c3499ba",
+      "check": "require-revert-in-loop",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.claimRewards",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_rejectsWrongFeeListsAndHighFees."
+    },
+    {
+      "fingerprint": "304e4d367d07fc49",
+      "check": "require-revert-in-loop",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pull",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_rejectsWrongFeeListsAndHighFees."
+    },
+    {
+      "fingerprint": "c9d94df5bb245dd8",
+      "check": "require-revert-in-loop",
+      "file": "src/routers/AvanaRouterBase.sol",
+      "function": "AvanaRouterBase._pull",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_permit2_mismatchedLegsRevert, test_supply_erc2612PermitMustMatchTheTotal and test_claimRewards_rejectsWrongFeeListsAndHighFees."
+    },
+    {
+      "fingerprint": "bee73f84b30968e8",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.supply",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "4eeb5cfccae19dbe",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.withdraw",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "92ad1440aac79a02",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.claimRewards",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "5b41800fa1784b60",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter._addFor",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "e7bfee5d9d6cf759",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter._addFor",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "4c64ba318605be37",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.collectFees",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "f58bfd217d110e42",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.borrow",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "e25042748d7c6a4b",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.repay",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "e4aa80ed4a8f7b9d",
+      "check": "unchecked-return",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.repayWithCollateral",
+      "reason": "The results are measured or not needed: adapter calls go through Address.functionCall, which reverts on failure, and what they move is measured by the router's balances (the fee caps use the deltas); a Spoke withdrawal is measured the same way, and the supply shares belong to the wallet. Covered by test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_feeCapFollowsTheBurn, test_withdraw_sendsTheAssetsLessTheFee and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "0c56e0eab9055c2c",
+      "check": "reentrancy-state-change",
+      "file": "src/RiskModule.sol",
+      "function": "RiskModule.setDeficitSettler",
+      "reason": "Restricted to a governance role; the call before the write is a view of the Umbrella governance names (`isSpokeCovered`), which checks the settler covers the Spoke. Covered by test_setDeficitSettler, test_setDeficitSettler_refusesAnUnlistedReserve and test_setDeficitSettler_restricted."
+    },
+    {
+      "fingerprint": "77f599631329cb3a",
+      "check": "require-revert-in-loop",
+      "file": "src/FlashloanRepay.sol",
+      "function": "FlashloanRepay._sweepAll",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_emptiedAccount_recordsDeficitAndPaysEverything and test_aSettlementThatRunsOutOfGasNeverBlocksTheLiquidation, and test_swapCannotTargetATokenTheHelperHolds."
+    },
+    {
+      "fingerprint": "4b58bae797c45c95",
+      "check": "require-revert-in-loop",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.liquidate",
+      "reason": "A failed check reverts the whole call, the intended outcome inside the loop. Covered by test_emptiedAccount_recordsDeficitAndPaysEverything and test_aSettlementThatRunsOutOfGasNeverBlocksTheLiquidation, and test_swapCannotTargetATokenTheHelperHolds."
+    },
+    {
+      "fingerprint": "b8e47b804964de8a",
+      "check": "state-change-without-event",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.consumeRemintEntitlement",
+      "reason": "Bookkeeping the AaveAdapter runs inside its own action, which emits the event: `consumeRemintEntitlement` inside a supply sync (SupplySynced) and `settleWithdrawal` inside a withdrawal (Withdrawn); only the account's adapter may call them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "b6e1db0a45a8a0f8",
+      "check": "state-change-without-event",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.settleWithdrawal",
+      "reason": "Bookkeeping the AaveAdapter runs inside its own action, which emits the event: `consumeRemintEntitlement` inside a supply sync (SupplySynced) and `settleWithdrawal` inside a withdrawal (Withdrawn); only the account's adapter may call them. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "4810b1bfd691f02e",
+      "check": "unchecked-return",
+      "file": "src/AaveAdapter.sol",
+      "function": "AaveAdapter.borrow",
+      "reason": "Only the values used here are needed: a hooked pool's fee quote is called for its revert only (a registered pool must swap), and `borrow` reports the amount drawn in its Borrowed event (the router's `borrow` measures it by balance). Covered by test_registerPool_refusesHookedOrUninitializedPools, test_borrow_checks and test_borrow_sendsTheLoanLessTheFee."
+    },
+    {
+      "fingerprint": "24e7bd9d4a2f0aaf",
+      "check": "unchecked-return",
+      "file": "src/integrations/UniswapV4Integration.sol",
+      "function": "UniswapV4Integration.registerHookedPool",
+      "reason": "Only the values used here are needed: a hooked pool's fee quote is called for its revert only (a registered pool must swap), and `borrow` reports the amount drawn in its Borrowed event (the router's `borrow` measures it by balance). Covered by test_registerPool_refusesHookedOrUninitializedPools, test_borrow_checks and test_borrow_sendsTheLoanLessTheFee."
+    },
+    {
+      "fingerprint": "e90e1dd1a77ce574",
+      "check": "uninitialized-local-variable",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._borrowedReserves",
+      "reason": "A loop counter or sum starting at its default 0. Covered by test_emptiedAccount_recordsDeficitAndPaysEverything."
+    },
+    {
+      "fingerprint": "545cd033efbe9cff",
+      "check": "unsafe-erc20-operation",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._trySend",
+      "reason": "The `transfer` is a low-level call on purpose: a failure (revert, false, no code or a short return) is reported and the tokens go to the receiver instead, so a recipient can never block a liquidation. Covered by test_deficitWithoutRecipient_paysTheCoverToTheReceiver and test_deficitAboveTheLeftover_unwindsEverything."
+    },
+    {
+      "fingerprint": "36f6ec23d217e25e",
+      "check": "require-revert-in-loop",
+      "file": "src/LPVault.sol",
+      "function": "LPVault._unwindLiquidity",
+      "reason": "Security review S-01's keep-back loop: a floor-credit read that reverts (FloorCreditMath outside the band, which a pledged position's band never is) reverts the whole unwind, the intended outcome; the loop runs a few times at most. Covered by invariant_unwindRemovesAtMostTheCreditAsked and the LPVaultUnwind Halmos checks."
+    },
+    {
+      "fingerprint": "36f86acddbea74e7",
+      "check": "require-revert-in-loop",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule._payRemainder",
+      "reason": "Intended: a cover step without COVER_GAS left reverts the whole liquidation, so a liquidator cannot starve the cover and keep the liquidation (security review S-02). Covered by test_theLiquidatorCannotStarveTheCover and test_theLiquidatorCannotStarveTheCoverOrItsReservation."
+    },
+    {
+      "fingerprint": "abc40a3488add46e",
+      "check": "unchecked-return",
+      "file": "src/umbrella/libraries/UmbrellaConfigLogic.sol",
+      "function": "UmbrellaConfigLogic.checkSpokeCoverage",
+      "reason": "Only the values used here are needed: the decimals of a Hub asset read for its underlying, Aave's `getReserveId` called for its revert only, the Hub shares an elimination burns (they come out of the shares just minted or the escrow, which is updated by the burned count where it matters), the Umbrella's own Hub supply minted by a payment, and the EnumerableMap/EnumerableSet add results of entries the code checked or keys it sets on purpose. Covered by test_addCoveredSpokesWithoutReserve, test_coverPendingDeficit, test_coverSpokeDeficit, test_slashOfHubAssetStakeSettlesInTheSameCall and test_tokenForDeficitCoverage."
+    },
+    {
+      "fingerprint": "95d14f4d6c6d769b",
+      "check": "unchecked-return",
+      "file": "src/umbrella/libraries/UmbrellaStakeTokenLogic.sol",
+      "function": "UmbrellaStakeTokenLogic.deploy",
+      "reason": "The proxy's address is resolved before the call (`predictCreateDeterministic` in `_resolve`) and returned from there; `createDeterministic` deploys at that same address, so its return value adds nothing (Aave's UmbrellaStkManager, moved here for EIP-170). Covered by the AvanaUmbrella configuration suite's stake token tests."
     }
   ]
 }

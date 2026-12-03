@@ -14,12 +14,12 @@ import {
 } from "@/app/components/charts"
 import { getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { HeroContractLine } from "@/app/components/hero-contract-line"
+import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
 import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
-import { useLendSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
-import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { usePathname } from "next/navigation"
+import { MorphPart, morphKey } from "@/app/components/morph"
 
 type LendHeroProps = {
   detail: LendMarketDetail
@@ -41,6 +41,7 @@ export function LendHeroIdentity({
   className?: string
 }) {
   const { t } = useTranslation()
+  const heroMorphKey = morphKey(usePathname() ?? "")
   const contract = detail.hero.contract ?? null
   const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
     ? detail.hero.explorerUrl
@@ -52,19 +53,28 @@ export function LendHeroIdentity({
         <div className="flex min-w-0 items-center gap-4">
           <div className="relative shrink-0">
             {leading}
-            <TokenAvatar visual={detail.hero.visual} />
+            <MorphPart morphKey={heroMorphKey} part="icon">
+              <TokenAvatar visual={detail.hero.visual} />
+            </MorphPart>
           </div>
 
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-3 whitespace-nowrap">
-              <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
-                {detail.hero.name}
-              </h1>
-              <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
+              <MorphPart morphKey={heroMorphKey} part="title">
+                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
+                  {detail.hero.name}
+                </h1>
+              </MorphPart>
+              <span className="shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
                 {detail.hero.symbol}
               </span>
             </div>
-            <HeroContractLine contextLabel="Asset on" chainLabel={detail.hero.chain} contract={contract} />
+            <HeroContractLine
+              contextLabel="Asset on"
+              venueLabel={heroVenueLabel(detail.row?.hubLabel, detail.hero.venue)}
+              chainLabel={detail.hero.chain}
+              contract={contract}
+            />
           </div>
         </div>
 
@@ -96,30 +106,13 @@ export function LendHero(props: LendHeroProps) {
 
 function LendHeroView({ detail, leading, actions, className, hideIdentity = false }: LendHeroProps) {
   const { t } = useTranslation()
-  const session = useLendSessionContextOptional()
-  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), ...(session ? [t("Your position")] : [])], [t, session != null])
+  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   const feed = React.useMemo(() => {
     const suppliedFeed = detail.heroFeed ?? getLendMarketHeroFeed(detail.id)
-    if (session && activeMetricTab === metricTabs[3]) {
-      const assetPriceUsd = session?.state.markets[detail.id]?.assetPriceUsd ?? Number.NaN
-      const currentValueUsd = Object.values(session?.state.positions)
-        .filter((position) => position.marketId === detail.id && position.status === "active")
-        .reduce((sum, position) => sum + position.suppliedValueUsd, 0)
-      return buildWalletPositionFeed(
-        currentValueUsd,
-        session?.transactionHistory
-          .filter((item) => item.marketId === detail.id && item.status === "success" && item.kind !== "claim")
-          .map((item) => ({
-            timestamp: item.timestamp,
-            // The history records token amounts: valued at the market's price, as the positions are.
-            deltaUsd: (item.kind === "deposit" ? item.amount : -item.amount) * assetPriceUsd,
-          })),
-      )
-    }
     if (activeMetricTab === metricTabs[1]) {
       return buildLendMetricFeed(detail.supplyBorrow.borrowed, "usdCompact", suppliedFeed)
     }
@@ -137,9 +130,6 @@ function LendHeroView({ detail, leading, actions, className, hideIdentity = fals
     detail.supplyBorrow.borrowed,
     detail.supplyBorrow.utilization,
     metricTabs,
-    session?.state.markets,
-    session?.state.positions,
-    session?.transactionHistory,
   ])
 
   return (
@@ -208,7 +198,7 @@ function TokenAvatar({ visual }: { visual: LendMarketDetail["hero"]["visual"] })
   return (
     <span
       role="img"
-      className={cn("inline-flex size-16 items-center justify-center", visual.textClass)}
+      className={cn("inline-flex size-12 items-center justify-center", visual.textClass)}
       aria-label={visual.symbol}
     >
       {visual.iconUrl ? (
@@ -216,9 +206,9 @@ function TokenAvatar({ visual }: { visual: LendMarketDetail["hero"]["visual"] })
         <img
           src={sizedLocalIconSrc(visual.iconUrl, 64)}
           alt=""
-          className="size-16 object-contain"
-          width={64}
-          height={64}
+          className="size-12 object-contain"
+          width={48}
+          height={48}
           fetchPriority="high"
         />
       ) : (

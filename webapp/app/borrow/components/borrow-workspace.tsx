@@ -31,15 +31,16 @@ import {
 } from "@/app/lib/markets/filters"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 // Curated (protocol-strategy) spokes that belong in "smart" regardless of their tokens.
 export const SMART_SPOKES = new Set<string>([
   "uni-v2",
   "uni-v3-stable",
   "uni-v3-bluechip",
-  "curve-crypto",
+  "pumpswap",
   "bal-weighted",
-  "bal-boosted",
+  "orca-stable",
   "bal-reclamm",
   "aero-slipstream-bluechip",
 ])
@@ -52,6 +53,7 @@ type BorrowWorkspaceProps = {
 }
 
 export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWorkspaceProps) {
+  const { t } = useTranslation()
   const router = useRouter()
   const isDesktop = useMediaQuery("(min-width: 768px)", initialIsDesktop, true)
   const { pendingRows } = pageData
@@ -142,7 +144,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
   const handlePoolsSupply = useCallback(
     (pool: BorrowPoolRow) => {
       triggerPageLoading()
-      router.push(actionPagePath("borrow", "supply", { market: pool.id }))
+      router.push(actionPagePath("borrow", "supply", { market: pool.id }), { transitionTypes: [NAV_FORWARD] })
     },
     [router],
   )
@@ -150,7 +152,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
   const handleMarketDetail = useCallback(
     (pool: BorrowPoolRow) => {
       triggerPageLoading()
-      router.push(borrowMarketDetailPath(pool.id))
+      router.push(borrowMarketDetailPath(pool.id), { transitionTypes: [NAV_FORWARD] })
     },
     [router],
   )
@@ -158,7 +160,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
   const handleAssetBorrowDesktop = useCallback(
     (asset: BorrowableAsset) => {
       triggerPageLoading()
-      router.push(borrowAssetDetailPath(asset.id))
+      router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })
     },
     [router],
   )
@@ -178,7 +180,7 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
       }, null)
       if (!best) {
         triggerPageLoading()
-        router.push(borrowAssetDetailPath(asset.id))
+        router.push(borrowAssetDetailPath(asset.id), { transitionTypes: [NAV_FORWARD] })
         return
       }
       triggerPageLoading()
@@ -209,7 +211,12 @@ export function BorrowWorkspace({ pageData, initialIsDesktop = true }: BorrowWor
       <div className="min-h-[100svh] pt-3 pb-6">
         {/* Prices come from the global seeded TokenPricesProvider (ProductRuntimeProviders); a
             local provider here would shadow that seed with an empty context → fixture prices. */}
-        {visiblePools.length === 0 ? (
+        {pageData.poolCatalog.length === 0 ? (
+          // Nothing listed on this network yet, not a filter that hid every market.
+          <div role="status" className="py-16 text-center text-[14px] text-muted-foreground">
+            {t("No liquidity pools are listed yet.")}
+          </div>
+        ) : visiblePools.length === 0 ? (
           <NoMarketsState query={search.trim()} hasFilters={hasActiveFilters} onClear={clearFilters} />
         ) : (
           <CollateralPoolsTable

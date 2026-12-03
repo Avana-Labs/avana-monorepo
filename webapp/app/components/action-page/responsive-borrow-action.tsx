@@ -2,11 +2,15 @@
 
 import dynamic from "next/dynamic"
 import { ResponsiveDetailAction } from "@/app/components/action-page/responsive-detail-action"
+import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import type { ActionKind } from "@/app/lib/action-system/contracts"
 
 type BorrowActionKind = Extract<ActionKind, "borrow" | "repay" | "supply" | "remove" | "claim">
 
-const BorrowActionPageClient = dynamic(() => import("./borrow-action-page-client").then((mod) => mod.BorrowActionPageClient), { ssr: false })
+const BorrowActionPageClient = dynamic(() => import("./borrow-action-page-client").then((mod) => mod.BorrowActionPageClient), {
+  ssr: false,
+  loading: () => <ActionSessionLoading />,
+})
 
 export function ResponsiveBorrowAction({
   kind,
@@ -16,6 +20,7 @@ export function ResponsiveBorrowAction({
   closeHref,
   label,
   sidebar = false,
+  lpPairSymbols,
 }: {
   kind: BorrowActionKind
   market?: string
@@ -24,6 +29,8 @@ export function ResponsiveBorrowAction({
   closeHref: string
   label?: string
   sidebar?: boolean
+  /** The pool's token0 and token1 symbols, so the LP pill shows the pair's icons before the session has the market. */
+  lpPairSymbols?: readonly [string, string]
 }) {
   return (
     <ResponsiveDetailAction
@@ -45,6 +52,7 @@ export function ResponsiveBorrowAction({
         initialMarketId={market}
         initialAssetId={asset}
         initialAmount={amount}
+        lpPairSymbols={lpPairSymbols}
       />
     </ResponsiveDetailAction>
   )

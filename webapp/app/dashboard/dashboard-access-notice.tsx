@@ -1,0 +1,62 @@
+"use client"
+
+import Link from "next/link"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useTransactAccess } from "@/app/lib/transact-access"
+import { useGetStarted } from "@/app/lib/web3/get-started-intent"
+import { onboardingPath } from "@/app/lib/route-access"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { isNetworkModeDeployed, networkModeFor } from "@/app/lib/network-mode/modes"
+
+const BUTTON =
+  "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-foreground px-5 text-sm font-medium text-background transition-colors hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
+
+/**
+ * The read-only Dashboard's call to action on a chain network: Get Started (the header's connect flow) for a guest, Finish
+ * setup for a wallet still onboarding, and a note when this build has no deployment of the
+ * selected network. Nothing for a ready wallet or in Sandbox.
+ */
+export function DashboardAccessNotice() {
+  const { t } = useTranslation()
+  const mode = useNetworkMode()
+  const access = useTransactAccess()
+  const getStarted = useGetStarted()
+  if (!mode || mode === "sandbox") return null
+
+  if (!isNetworkModeDeployed(mode)) {
+    return (
+      <Notice text={t(`${networkModeFor(mode).label} is not available in this build yet. Markets and balances appear once it is deployed.`)} />
+    )
+  }
+  if (access === "guest") {
+    return (
+      <Notice text={t("Connect a wallet to see your balances and positions.")}>
+        <button type="button" className={BUTTON} onClick={() => getStarted()}>
+          {t("Get Started")}
+        </button>
+      </Notice>
+    )
+  }
+  if (access === "needs-onboarding") {
+    return (
+      <Notice text={t("Finish setting up your wallet to start transacting.")}>
+        <Link href={onboardingPath()} className={BUTTON}>
+          {t("Finish setup")}
+        </Link>
+      </Notice>
+    )
+  }
+  return null
+}
+
+function Notice({ text, children }: { text: string; children?: React.ReactNode }) {
+  return (
+    <div
+      role="status"
+      className="mb-8 flex flex-col gap-3 rounded-[20px] border border-border bg-surface px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="text-[15px] leading-6 text-foreground">{text}</p>
+      {children}
+    </div>
+  )
+}

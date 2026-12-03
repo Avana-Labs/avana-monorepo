@@ -6,15 +6,14 @@ Foundry workspace for the Avana core on Aave V4. Design records and flows: [desi
 
 | Contract | File | Form |
 |---|---|---|
-| AaveAdapter | `src/AaveAdapter.sol` | User entry point; one account proxy per wallet and market (`AccountProxy`) |
+| AaveAdapter | `src/AaveAdapter.sol` | User entry point; one account proxy per wallet and market (`AccountProxy`); links the external library `AaveAdapterLogic` |
 | RiskModule | `src/RiskModule.sol` | Listing, routing, borrow checks, fee and keepers (`BandMath`, `AaveConfigLogic`) |
 | LPVault | `src/LPVault.sol` | NFT custody and floor credit (`FloorCreditMath`) |
 | VaultToken | `src/VaultToken.sol` | ERC-20 collateral, one per band market |
 | LPOracle | `src/LPOracle.sol` | Stateless vault-token price, one per market (`LPPriceMath`) |
 | LiquidationModule | `src/LiquidationModule.sol` | In-kind partial liquidation (`LiquidationMath`) |
-| FirstLossReserve | `src/FirstLossReserve.sol` | Avana reserve and DAO Deficit Offset |
 
-The workspace also contains `src/integrations/` (Uniswap v2, Uniswap v3, Uniswap v4, Aerodrome Slipstream, with their interfaces and `ClTickMath`), `src/FlashloanRepay.sol` (periphery, with `SwapCalls`), `src/AvanaRoles.sol` (role ids), and `src/dependencies/`.
+The workspace also contains `src/integrations/` (Uniswap v2, Uniswap v3, Uniswap v4, Aerodrome Slipstream, with their interfaces and `ClTickMath`), `src/FlashloanRepay.sol` (periphery, with `SwapCalls`), `src/AvanaRoles.sol` (role ids), `src/umbrella/` (AvanaUmbrella, the optional deficit coverage) and `src/dependencies/`.
 
 Each core contract sits at the top of `src/`; its interface is in `src/interfaces/`, its storage layout and libraries in `src/libraries/`, and its design record in `design/`.
 
@@ -96,7 +95,7 @@ script/security-slow.sh                           # Echidna, Medusa, Halmos, hev
 
 ## Deploying
 
-`script/deploy/` runs numbered `forge script` steps per network config (`script/deploy/config/<network>.json`, `AVANA_NETWORK`): factories, Aave V4 and the local world, Avana core, operations, payloads, First-Loss reserves, market listing and keeper funding. `make e2e-local` rehearses the whole sequence on anvil. Details: [script/README.md](script/README.md).
+`script/deploy/` runs numbered `forge script` steps per network config (`script/deploy/config/<network>.json`, `AVANA_NETWORK`): factories, Aave V4 and the local world, Avana core, operations, payloads, market listing, keeper funding and the optional Umbrella. `make e2e-local` rehearses the whole sequence on anvil. Details: [script/README.md](script/README.md).
 
 ## CI
 

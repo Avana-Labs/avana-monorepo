@@ -8,7 +8,7 @@ import {IAaveV4Spoke} from "../dependencies/aave/IAaveV4Spoke.sol";
 import {LPPriceMath} from "./LPPriceMath.sol";
 
 /// @title AaveReservePrice
-/// @notice A token's USD price as Aave V4 serves it: `AaveOracle.getReservePrice` of a reserve on a price Spoke.
+/// @notice A token's USD price as Aave V4 serves it: `AaveOracle.getReservePrice` of a reserve on a reference Spoke.
 /// @dev The LPOracle (every read) and the RiskModule (the listing price) share it, so both value a token alike.
 library AaveReservePrice {
     /// @notice The `AaveOracle` of `spoke` when reserve `reserveId` there is `token` with `tokenDecimals` decimals and

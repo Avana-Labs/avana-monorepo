@@ -118,6 +118,24 @@ describe("QuickStatsGrid currency conversion", () => {
       </TokenPricesContext.Provider>,
     )
 
-    expect(screen.getByText("33.76 WETH")).toBeInTheDocument()
+    expect(screen.getByText("1 WBTC = 33.76 WETH")).toBeInTheDocument()
+  })
+
+  it("draws a progress bar for a stat with progressPct and translates a copy value", () => {
+    currencyRef.current = "USD"
+    render(
+      <QuickStatsGrid
+        detail={{
+          quickStats: [
+            { id: "capacityUsed", label: "Capacity Used", value: "42.50%", progressPct: 42.5 },
+            { id: "other", label: "Other", value: "No cap", translateValue: true },
+          ],
+        }}
+      />,
+    )
+    const bar = screen.getByRole("progressbar", { name: "Capacity Used" })
+    expect(bar).toHaveAttribute("aria-valuenow", "43")
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1)
+    expect(screen.getByText("No cap")).toBeInTheDocument()
   })
 })

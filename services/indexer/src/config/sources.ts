@@ -3,7 +3,7 @@
 // Chains and contract sources built from the verified manifests. Every address and start block comes from a
 // manifest; none is written in code. Each integration's core stack (AaveAdapter, RiskModule, LiquidationModule,
 // FlashloanRepay, LPVault) is one source per contract kind over every integration. Contracts created after deployment
-// (vault tokens of markets activated later, First-Loss Reserves set later, Spokes a Hub adds) are followed through the
+// (vault tokens of markets activated later, Spokes a Hub adds) are followed through the
 // event that announces them. The LPOracles and the Chainlink feeds emit no events and are not indexed. The AMM pools
 // are the manifest's markets' pools: a pool listed after the manifest is followed from the next release manifest.
 
@@ -22,6 +22,7 @@ import {
 } from "@avana/services-common";
 import { type ChainDeployment, chainDeploymentOf } from "@avana/services-common/views";
 import { factoryEvents } from "./abis.ts";
+import { hookApprovalSet } from "./loopAbis.ts";
 import { manifests as loadedManifests, poolAddressOf } from "./integrations.ts";
 
 export { integrationOfRiskModule, lpVaultOfAdapter, poolAddressOf } from "./integrations.ts";
@@ -93,16 +94,6 @@ export const vaultTokenSource = () =>
     startBlock: avanaStart(m),
   }));
 
-/** The First-Loss Reserves and DAO deficit offsets each manifest lists, from their deployment blocks. */
-export const firstLossReserveListedSource = () => whereListed((m) => [...m.coverage.firstLossReserves, ...m.coverage.daoDeficitOffsets]);
-
-/** First-Loss Reserves a RiskModule registers for a debt reserve (`DebtReserveSet`), one set after the manifest included. */
-export const firstLossReserveSource = () =>
-  perChain((m) => ({
-    address: factory({ address: m.avana.integrations.map((x) => x.riskModule.address), event: factoryEvents.debtReserveSet, parameter: "firstLossReserve" }),
-    startBlock: avanaStart(m),
-  }));
-
 /** The addresses the series sampler reads on a chain (`@avana/services-common/views`), from its manifest. */
 export function deploymentOf(chainId: number): ChainDeployment {
   const m = manifests.get(chainId);
@@ -168,6 +159,39 @@ export const poolManagerSource = () =>
     activeChains.flatMap((c) => {
       const pm = poolManagerOf(manifests.get(c.id)!);
       return pm ? [[c.key, pm] as const] : [];
+    }),
+  );
+
+/** The LPVaults of a manifest's Uniswap v4 integrations. */
+const v4LpVaults = (m: ServiceManifest) => m.avana.integrations.filter((x) => x.kind === "uniswap-v4").map((x) => x.lpVault);
+
+/** The Uniswap v4 LPVaults, for their own events (hooked-pool registration, hook approval); only chains with one. */
+export const v4IntegrationSource = () => whereListed(v4LpVaults);
+
+/**
+ * Every hook a Uniswap v4 LPVault puts on its approved-hook list (`HookApprovalSet`), from Avana's deployment: the
+ * LoopHook's fee configurations. A hook removed later stays followed; its logs still describe its pools.
+ */
+export const loopHookSource = () =>
+  Object.fromEntries(
+    activeChains.flatMap((c) => {
+      const m = manifests.get(c.id)!;
+      const vaults = v4LpVaults(m);
+      if (vaults.length === 0) return [];
+      return [[c.key, { address: factory({ address: vaults.map((v) => v.address), event: hookApprovalSet, parameter: "hook" }), startBlock: avanaStart(m) }] as const];
+    }),
+  );
+
+/**
+ * The LoopExecutor's loops and unwinds, on chains with a Uniswap v4 integration. The executor's address is the hook's
+ * `EXECUTOR()`, which no event announces, so the source matches the two events' topics from any address and the
+ * handlers keep only executors read from an approved hook (`loop_executor`, src/handlers/loop.ts).
+ */
+export const loopExecutorSource = () =>
+  Object.fromEntries(
+    activeChains.flatMap((c) => {
+      const m = manifests.get(c.id)!;
+      return v4LpVaults(m).length === 0 ? [] : [[c.key, { startBlock: avanaStart(m) }] as const];
     }),
   );
 

@@ -31,22 +31,27 @@ import {
   DASHBOARD_TABLE_REFERENCE_PX,
   TABLE_BODY_ROW,
   TABLE_CELL_CAPTION,
+  TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
   TABLE_CELL_PADDING,
   TABLE_CELL_PADDING_TRAILING,
   TABLE_HEADER_CELL,
+  TABLE_DASHBOARD_INDEX_PADDING,
   TABLE_HEADER_ROW,
+  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   formatTableHeaderLabel,
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 const SUPPLIES_LAYOUT = tableColumnLayout(
   [
-    "identityCompact", // LP pair + venue
-    "compact", // Value + LP APR
+    "indexCompact",
+    "identityCompactIndexed", // LP pair + venue
+    "compact", // Value + Fee APR (24h)
     "metric", // Borrow power + % used
     "metric", // HF + liquidation value
     "arrow",
@@ -114,6 +119,7 @@ export function SuppliesPanel({
             <ScrollableTable layout={SUPPLIES_LAYOUT}>
               <thead>
                 <tr className={TABLE_HEADER_ROW}>
+                  <th className={cn(TABLE_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
                   <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
                     <SuppliesMetricHeader
                       label={t("Collateral")}
@@ -148,7 +154,7 @@ export function SuppliesPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border dark:divide-white/6">
-                {rows.map((row) => {
+                {rows.map((row, index) => {
                   const visuals = row.pool.visuals.map(homeVisualToBorrowVisual) as [
                     ReturnType<typeof homeVisualToBorrowVisual>,
                     ReturnType<typeof homeVisualToBorrowVisual>,
@@ -168,9 +174,19 @@ export function SuppliesPanel({
                     <tr
                       key={row.pool.id}
                       className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
-                      onClick={() => router.push(detailHref)}
+                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
                     >
-                      <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
+                      <td
+                        className={cn(
+                          TABLE_DASHBOARD_INDEX_PADDING,
+                          TABLE_CELL_INDEX,
+                          TABLE_INDEX_PHONE_HIDDEN,
+                          TABLE_ROW_HOVER_BG,
+                        )}
+                      >
+                        {index + 1}
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
                         {/* Collateral column: the LP pair over its spoke/venue, so two positions on
                             the same pair but different spokes stay distinct. */}
                         <TokenPairCell visuals={visuals} name={row.pool.name} subtitle={spokeLabel} size="md" />
@@ -178,7 +194,7 @@ export function SuppliesPanel({
                       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
                         <div className={TABLE_CELL_NUMERIC}>{m(compact(row.pool.collateralUsd))}</div>
                         <div className={cn(TABLE_CELL_CAPTION, "tabular-nums")}>
-                          {formatApy(row.pairApr)} {t("LP APR")}
+                          {formatApy(row.pairApr)} {t("Fee APR (24h)")}
                         </div>
                       </td>
                       <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>

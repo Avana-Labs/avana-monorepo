@@ -89,26 +89,4 @@ abstract contract CoreRecord is DeployBase {
     ) internal view returns (address) {
         return _addr(cfg, string.concat(".aave.spokes.", label));
     }
-
-    /// @notice The output `coverage.json` of `07_DeployFirstLossReserves`, "" before it ran.
-    function _coverageJson() internal view returns (string memory) {
-        string memory path = _outputPath("coverage");
-        return vm.exists(path) ? vm.readFile(path) : "";
-    }
-
-    /// @notice Avana's First-Loss Reserve of `(hub, asset)` from `coverage.json`, zero when there is none.
-    function _firstLossReserveOf(
-        address hub,
-        address asset
-    ) internal view returns (address) {
-        string memory json = _coverageJson();
-        if (bytes(json).length == 0) return address(0);
-        address[] memory hubs = vm.parseJsonAddressArray(json, ".hubs");
-        address[] memory assets = vm.parseJsonAddressArray(json, ".assets");
-        address[] memory layers = vm.parseJsonAddressArray(json, ".avanaLayers");
-        for (uint256 i = 0; i < hubs.length; ++i) {
-            if (hubs[i] == hub && assets[i] == asset) return layers[i];
-        }
-        return address(0);
-    }
 }

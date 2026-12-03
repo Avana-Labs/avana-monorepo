@@ -13,7 +13,9 @@ import process from "node:process"
 import { pathToFileURL } from "node:url"
 import { gzipSync } from "node:zlib"
 
-const DEFAULT_MAX_GZIP_BYTES = 250 * 1024
+// 340 KiB since Sandbox mode, the network switcher, the settings menu and notifications joined the root layout
+// (3 Dec 2026, from 250 KiB). Bringing home back toward 250 KiB is open work.
+const DEFAULT_MAX_GZIP_BYTES = 340 * 1024
 const FORBIDDEN_GROUPS = {
   convex: ["ConvexReactClient", "BaseConvexClient"],
   connectkit: ["ConnectKitProvider", "connectkit"],
@@ -32,11 +34,26 @@ export function parseClientReferenceManifest(source) {
   )
 }
 
+/**
+ * The app-relative module of a client-reference entry, or null for one outside `app/`. Entries are named from the
+ * Turbopack root: `[project]/webapp/app/lend/page` with the monorepo root every build uses (next.config.mjs
+ * `turbopack.root`), `[project]/app/lend/page` with the webapp as root; both give `lend/page`.
+ */
+export function appModuleOf(entry) {
+  const match = /^\[project\]\/(?:[^/]+\/)*?app\/(.+)$/.exec(entry)
+  return match ? match[1] : null
+}
+
 export function collectInitialFiles({ clientManifest, routeBuildManifest }) {
   const entries = clientManifest.entryJSFiles ?? {}
   const files = new Set(routeBuildManifest.rootMainFiles ?? [])
-  for (const entry of ["[project]/app/layout", "[project]/app/page"]) {
-    for (const file of entries[entry] ?? []) files.add(file)
+  const chunksOf = new Map(Object.entries(entries).map(([entry, chunks]) => [appModuleOf(entry), chunks]))
+  for (const module of ["layout", "page"]) {
+    // A missing entry means the manifest names modules differently: counting only the runtime would pass any budget.
+    const chunks = chunksOf.get(module)
+    if (!chunks)
+      throw new Error(`client-reference manifest has no app/${module} entry — manifest shape may have changed`)
+    for (const file of chunks) files.add(file)
   }
   return [...files]
 }

@@ -336,11 +336,17 @@ contract LPVaultUniswapV4IntegrationTest is UniswapV4WorldFixture, AmmParityChec
     function test_unwindThenRelease() public {
         (bytes32 k,) = _position(key, -1200, 1200, 1e20);
         uint128 credit = _pledge(k, MARKET);
+        uint128 l0 = vault.getPosition(k).liquidity;
         _washV4(key, 1e20);
         vm.prank(liquidator);
         (uint128 liquidity, uint128 removed, uint256 a0, uint256 a1) = vault.unwind(k, credit / 3, 0, 0, recipient);
         assertGt(liquidity, 0);
-        assertGe(removed, credit / 3);
+        // The liquidity is rounded down and kept back until what is left still backs the rest (security review S-01),
+        // so the unwind never removes more credit than asked.
+        assertLe(removed, credit / 3, "never more credit than asked");
+        // It falls short by at most one liquidity unit's worth of credit (the rounding down) plus the floor credit's
+        // rounding of each token amount of what is left (a few units).
+        assertGe(uint256(removed) + credit / l0 + 1 + 10, credit / 3, "short by rounding only");
         assertEq(t0.balanceOf(recipient), a0);
         assertEq(t1.balanceOf(recipient), a1);
         (uint256 h0, uint256 h1) = vault.feesOf(k);

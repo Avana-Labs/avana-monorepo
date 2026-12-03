@@ -1,6 +1,7 @@
 import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
 import { getSwapAsset, type SwapTransactionRecord } from "@/app/lib/swap-system"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
+import { formatTokenAmount } from "@/app/lib/format"
 
 function activityStatus(status: SwapTransactionRecord["status"]): PortfolioActivityRow["status"] {
   if (status === "confirmed") return "confirmed"
@@ -10,9 +11,7 @@ function activityStatus(status: SwapTransactionRecord["status"]): PortfolioActiv
   return "failed"
 }
 
-function formatAmount(amount: number) {
-  return amount.toLocaleString(undefined, { maximumFractionDigits: 6 })
-}
+const formatAmount = (amount: number) => formatTokenAmount(amount)
 
 export function mapSwapTransactionHistoryToActivityRows(transactions: SwapTransactionRecord[]): PortfolioActivityRow[] {
   return transactions.map((transaction) => {

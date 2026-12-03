@@ -32,6 +32,40 @@ describe("faucet grant route", () => {
     expect(fetchMock).toHaveBeenCalledWith("http://127.0.0.1:42080/v1/grant", expect.objectContaining({ method: "POST", body: JSON.stringify({ chain: "ethereum", wallet: WALLET }) }))
   })
 
+  it("asks for every network the faucet serves when no chain is named (Enter the testnet)", async () => {
+    const res = await POST(post({}))
+    expect(res.status).toBe(201)
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://127.0.0.1:42080/v1/grant",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ wallet: WALLET }) }),
+    )
+    // An empty body is the same request.
+    await POST(new Request("http://localhost:3000/api/faucet/grant", { method: "POST" }))
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "http://127.0.0.1:42080/v1/grant",
+      expect.objectContaining({ body: JSON.stringify({ wallet: WALLET }) }),
+    )
+  })
+
+  it("relays the faucet's status and body: already granted, and one network failed", async () => {
+    const granted = { wallet: WALLET, grants: [{ chain: "ethereum" }, { chain: "base" }], failed: [] }
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(granted), { status: 200 }))
+    const again = await POST(post({}))
+    expect(again.status).toBe(200)
+    expect(await again.json()).toEqual(granted)
+
+    const partial = { wallet: WALLET, grants: [{ chain: "ethereum" }], failed: ["base"] }
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(partial), { status: 500 }))
+    const failed = await POST(post({}))
+    expect(failed.status).toBe(500)
+    expect(await failed.json()).toEqual(partial)
+  })
+
+  it("reads every recorded grant when no chain is named", async () => {
+    await GET(new Request("http://localhost:3000/api/faucet/grant"))
+    expect(fetchMock).toHaveBeenCalledWith(`http://127.0.0.1:42080/v1/grant?wallet=${WALLET}`)
+  })
+
   it("reads the recorded grant", async () => {
     await GET(new Request("http://localhost:3000/api/faucet/grant?chain=base"))
     expect(fetchMock).toHaveBeenCalledWith(`http://127.0.0.1:42080/v1/grant?chain=base&wallet=${WALLET}`)

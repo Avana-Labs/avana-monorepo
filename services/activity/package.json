@@ -1,0 +1,28 @@
+{
+  "name": "@avana/activity",
+  "version": "0.0.0",
+  "private": true,
+  "license": "BUSL-1.1",
+  "description": "Real-transaction activity for Avana's Anvil and test-network deployments: a deploy-time seeder (with clock-moved history on Anvil only) and a long-running mode, both acting through the app's routers from test wallets.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "seed": "tsx src/main.ts seed",
+    "start": "tsx src/main.ts run",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@avana/protocol": "file:../../packages/protocol",
+    "@avana/services-common": "file:../common",
+    "viem": "2.57.11"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

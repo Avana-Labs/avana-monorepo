@@ -9,6 +9,7 @@ export async function fetchSearchIndex(signal?: AbortSignal): Promise<SearchInde
       pools: Array.isArray(body.pools) ? body.pools : [],
       assets: Array.isArray(body.assets) ? body.assets : [],
       lendMarkets: Array.isArray(body.lendMarkets) ? body.lendMarkets : [],
+      loopMarkets: Array.isArray(body.loopMarkets) ? body.loopMarkets : [],
     }
   } catch {
     return null

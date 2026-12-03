@@ -12,10 +12,10 @@ import {
   ammPoolSource,
   chainSources,
   coreSource,
-  firstLossReserveListedSource,
-  firstLossReserveSource,
   flashLiquidatorSource,
   hubSource,
+  loopExecutorSource,
+  loopHookSource,
   perChain,
   poolManagerSource,
   samplerSource,
@@ -24,6 +24,7 @@ import {
   vaultTokenListedSource,
   vaultTokenSource,
   v2PoolSource,
+  v4IntegrationSource,
 } from "./src/config/sources.ts";
 
 const a = (x: { address: `0x${string}`; startBlock: number }) => ({ address: x.address, startBlock: x.startBlock });
@@ -46,12 +47,6 @@ export default createConfig({
     // Vault tokens: the manifest's from their deployment, and every one a RiskModule activates, from that event.
     VaultTokenListed: { abi: abis.VaultToken, chain: vaultTokenListedSource() },
     VaultToken: { abi: abis.VaultToken, chain: vaultTokenSource() },
-    // Loss layers: the manifest's First-Loss Reserves and DAO deficit offsets, every First-Loss Reserve a RiskModule
-    // registers, and every Spoke a manifest Hub adds (a deficit offset the DAO registers later), decoded with the
-    // First-Loss Reserve ABI (src/config/aaveSources.ts, FIRST_LOSS_SOURCES).
-    FirstLossReserveListed: { abi: abis.FirstLossReserve, chain: firstLossReserveListedSource() },
-    FirstLossReserve: { abi: abis.FirstLossReserve, chain: firstLossReserveSource() },
-    DaoDeficitOffset: { abi: abis.FirstLossReserve, chain: spokeAddedSource() },
     // Aave V4: every Hub and every Lend and CDP Spoke, the manifest's and those a Hub adds later (src/config/aaveSources.ts).
     // Spoke events are attributed only to accounts the AaveAdapter announced.
     AaveSpoke: { abi: abis.AaveSpoke, chain: spokeSource() },
@@ -62,6 +57,13 @@ export default createConfig({
     AmmV2Pool: { abi: v2PoolAbi, chain: v2PoolSource() },
     // The Uniswap v4 PoolManager of a chain whose manifest names one; only pools a market lists by PoolId are kept.
     UniswapV4PoolManager: { abi: uniswapV4PoolManagerAbi, chain: poolManagerSource() },
+    // The Uniswap v4 LPVaults' own events, every hook they approve (LoopHook), and the hooks' executors, by topic, with
+    // receipts for the loops' gas.
+    UniswapV4Integration: { abi: abis.UniswapV4Integration, chain: v4IntegrationSource() },
+    // The same hooks twice: Uniswap's StablePair and VolatilePair `FeeConfigUpdated` share a name.
+    LoopHookStable: { abi: abis.LoopHookStable, chain: loopHookSource() },
+    LoopHookVolatile: { abi: abis.LoopHookVolatile, chain: loopHookSource() },
+    LoopExecutor: { abi: abis.LoopExecutor, chain: loopExecutorSource(), includeTransactionReceipts: true },
   },
   // One row per chain records the last block handled at the realtime head; the export never serves past it.
   blocks: {

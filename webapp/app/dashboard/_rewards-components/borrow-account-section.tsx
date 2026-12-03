@@ -22,6 +22,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HealthRiskBanner } from "@/app/dashboard/health-risk-banner"
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { AccountModuleBoundary, AccountPositionsLoading } from "./account-sections-shared"
+import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 
 const DashboardBorrowTab = lazy(async () => ({
   default: (await import("@/app/dashboard/dashboard-borrow-tab")).DashboardBorrowTab,
@@ -93,7 +94,9 @@ export function BorrowAccountSection({ returnHref = "/dashboard" }: { returnHref
     }
   }, [borrowSession.state, borrowSnapshot, collateralPositions, debtPositions, hasMounted, walletId])
 
-  if (walletId && !borrowSession.positionsLoaded) return <AccountPositionsLoading onRetry={requestBorrowPositionsRefresh} />
+  const undeployed = useNetworkModeUndeployed()
+  if (walletId && !borrowSession.positionsLoaded && !undeployed)
+    return <AccountPositionsLoading onRetry={requestBorrowPositionsRefresh} />
 
   return (
     <section id="dashboard-borrow-account" className={`scroll-mt-24 ${detailSectionStackClass}`}>

@@ -20,7 +20,7 @@ export function formatActionUsd(usdValue: number, options?: { compact?: boolean;
     if (abs >= 1_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000).toFixed(1)}M`)
     if (abs >= 1_000) return withCurrencySymbol(value, `${(abs / 1_000).toFixed(1)}K`)
   }
-  const fractionDigits = zeroDecimal ? 0 : options?.exact || abs < 100 ? 2 : 0
+  const fractionDigits = zeroDecimal ? 0 : options?.exact || abs < 1_000 ? 2 : 0
   return withCurrencySymbol(
     value,
     abs.toLocaleString("en-US", { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),

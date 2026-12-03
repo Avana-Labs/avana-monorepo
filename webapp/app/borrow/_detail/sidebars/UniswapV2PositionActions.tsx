@@ -10,6 +10,7 @@ import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-v
 import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-refs"
 import { refreshWalletBalances, useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 
 const wrapperAbi = parseAbi([
   "function POSITIONS() view returns (address)",
@@ -23,6 +24,7 @@ const lpAbi = parseAbi([
 ])
 
 export function UniswapV2PositionActions({ marketId, wallet }: { marketId: string; wallet: string }) {
+  const { t } = useTranslation()
   const markets = useQuery(api.collateralMarkets.list, {})
   const market = markets?.find((row) => row.slug === marketId && row.active)
   const nfts = useWalletLpPositions(wallet)?.filter((row) => row.venue === "uniswap-v2" && row.market?.poolSlug === marketId) ?? []
@@ -49,36 +51,36 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
       const [client, signer] = await Promise.all([
         chainPublicClient(market.chainId), connectedBorrowWallet(market.chainId),
       ])
-      if (!client || signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error("Connect your wallet on this market's network.")
+      if (!client || signer?.account.toLowerCase() !== wallet.toLowerCase()) throw new Error(t("Connect your wallet on this market's network."))
       const owner = signer.account
       const pair = `0x${market.pool.slice(-40)}` as Address
       const wrapper = await client.readContract({ address: market.lpVault as Address, abi: wrapperAbi, functionName: "POSITIONS" })
       const send = async (to: Address, data: `0x${string}`) => {
         const hash = await signer.sendTransaction({ to, data })
-        if ((await client.waitForTransactionReceipt({ hash })).status !== "success") throw new Error("The transaction reverted.")
+        if ((await client.waitForTransactionReceipt({ hash })).status !== "success") throw new Error(t("The transaction reverted."))
       }
       if (action === "wrap") {
-        if (!/^\d+(\.\d{1,18})?$/.test(amount.trim())) throw new Error("Enter an LP token amount with up to 18 decimal places.")
+        if (!/^\d+(\.\d{1,18})?$/.test(amount.trim())) throw new Error(t("Enter an LP token amount with up to 18 decimal places."))
         const units = parseUnits(amount.trim(), 18)
         const balance = await client.readContract({ address: pair, abi: lpAbi, functionName: "balanceOf", args: [owner] })
-        if (units <= 0n || units > balance) throw new Error(`Enter an amount up to ${formatUnits(balance, 18)} LP tokens.`)
+        if (units <= 0n || units > balance) throw new Error(t("Enter an amount up to {amount} LP tokens.").replace("{amount}", formatUnits(balance, 18)))
         await send(pair, encodeFunctionData({ abi: lpAbi, functionName: "approve", args: [wrapper, units] }))
         await send(wrapper, encodeFunctionData({ abi: wrapperAbi, functionName: "wrap", args: [pair, units, owner] }))
         setAmount("")
-        setStatus("LP tokens wrapped. Select the new position when pledging collateral.")
+        setStatus(t("LP tokens wrapped. Select the new position when pledging collateral."))
       } else {
         const position = nfts.find((row) => row.tokenId.toString() === tokenId)
-        if (!position) throw new Error("Select a released position.")
+        if (!position) throw new Error(t("Select a released position."))
         const [positionPair, units] = await client.readContract({ address: wrapper, abi: wrapperAbi, functionName: "positions", args: [position.tokenId] })
-        if (positionPair.toLowerCase() !== pair.toLowerCase() || units === 0n) throw new Error("This position has no LP tokens for the market.")
+        if (positionPair.toLowerCase() !== pair.toLowerCase() || units === 0n) throw new Error(t("This position has no LP tokens for the market."))
         await send(wrapper, encodeFunctionData({ abi: wrapperAbi, functionName: "unwrap", args: [position.tokenId, units, owner] }))
         selectTokenId("")
-        setStatus("LP tokens returned to your wallet.")
+        setStatus(t("LP tokens returned to your wallet."))
       }
       requestBorrowPositionsRefresh()
       refreshWalletBalances()
     } catch (error) {
-      setStatus(error instanceof Error && !("shortMessage" in error) ? error.message : "The action could not be completed. Check your wallet and try again.")
+      setStatus(error instanceof Error && !("shortMessage" in error) ? error.message : t("The action could not be completed. Check your wallet and try again."))
     } finally {
       pending.current = false
       setBusy(false)
@@ -86,25 +88,25 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
   }
 
   return (
-    <section className="mb-8 space-y-4 rounded-2xl border border-border p-4" aria-label="Uniswap v2 LP tokens">
-      <h2 className="text-lg">Uniswap v2 LP tokens</h2>
+    <section className="mb-8 space-y-4 rounded-2xl border border-border p-4" aria-label={t("Uniswap v2 LP tokens")}>
+      <h2 className="text-lg">{t("Uniswap v2 LP tokens")}</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => void submit(event, "wrap")}>
         <label className="space-y-1 text-sm">
-          <span className="block">LP token amount</span>
+          <span className="block">{t("LP token amount")}</span>
           <input className="rounded-lg border border-border bg-background p-2" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} />
         </label>
-        <Button type="submit" disabled={busy || (walletGate && !walletGate.active) || !amount}>Wrap LP tokens</Button>
+        <Button type="submit" disabled={busy || (walletGate && !walletGate.active) || !amount}>{t("Wrap LP tokens")}</Button>
       </form>
       {nfts.length ? (
         <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => void submit(event, "unwrap")}>
           <label className="space-y-1 text-sm">
-            <span className="block">Unpledged position</span>
+            <span className="block">{t("Unpledged position")}</span>
             <select className="rounded-lg border border-border bg-background p-2" value={tokenId} onChange={(event) => selectTokenId(event.target.value)} disabled={busy}>
-              <option value="">Choose a position</option>
-              {nfts.map((row) => <option key={row.tokenId.toString()} value={row.tokenId.toString()}>Position #{row.tokenId.toString()}</option>)}
+              <option value="">{t("Choose a position")}</option>
+              {nfts.map((row) => <option key={row.tokenId.toString()} value={row.tokenId.toString()}>{t("Position #{id}").replace("{id}", row.tokenId.toString())}</option>)}
             </select>
           </label>
-          <Button type="submit" disabled={busy || (walletGate && !walletGate.active) || !tokenId}>Unwrap LP tokens</Button>
+          <Button type="submit" disabled={busy || (walletGate && !walletGate.active) || !tokenId}>{t("Unwrap LP tokens")}</Button>
         </form>
       ) : null}
       {status ? <p role="status" className="text-sm">{status}</p> : null}

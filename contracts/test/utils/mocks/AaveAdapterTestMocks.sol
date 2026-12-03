@@ -6,6 +6,7 @@ pragma solidity 0.8.28;
 import {IAaveV4Spoke} from "../../../src/dependencies/aave/IAaveV4Spoke.sol";
 import {IRiskModule} from "../../../src/interfaces/IRiskModule.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 
 /// @notice The RiskModule calls the AaveAdapter makes, with the RiskModule's routing rule over set markets.
 contract AdapterTestRiskModule {
@@ -115,12 +116,15 @@ contract AdapterTestSpoke {
     mapping(address user => mapping(uint256 reserveId => bool on)) public usingAsCollateral;
     mapping(address user => uint256[] reserveIds) internal _collaterals;
     uint256[] internal _debtReserves;
+    uint256 public getReserveCount;
     uint256 public supplyCap = type(uint256).max;
     mapping(uint256 reserveId => bool on) public receiveSharesEnabled;
     /// @dev Units lost on each supply, like share rounding.
     uint256 public supplyHaircut;
     /// @dev Units of each repay the Spoke does not take, like Aave rounding the repaid debt shares down.
     uint256 public repayShortfall;
+    /// @dev The Spoke's AaveOracle, for the routers' LP-value fee caps; zero until a test sets one.
+    address public ORACLE;
 
     constructor(
         AdapterTestHub hub
@@ -138,6 +142,7 @@ contract AdapterTestSpoke {
         collateralPrice[reserveId] = price;
         cfBps[reserveId] = cf;
         if (price == 0) _debtReserves.push(reserveId);
+        if (reserveId >= getReserveCount) getReserveCount = reserveId + 1;
     }
 
     function setManagerActive(
@@ -190,6 +195,12 @@ contract AdapterTestSpoke {
         uint256 reserveId
     ) external view returns (IAaveV4Spoke.ReserveConfig memory c) {
         c.receiveSharesEnabled = receiveSharesEnabled[reserveId];
+    }
+
+    function setOracle(
+        address oracle
+    ) external {
+        ORACLE = oracle;
     }
 
     function setPrice(
@@ -275,6 +286,8 @@ contract AdapterTestSpoke {
     ) external view returns (IAaveV4Spoke.Reserve memory r) {
         r.underlying = underlyingOf[reserveId];
         r.hub = address(HUB);
+        (bool ok, bytes memory data) = r.underlying.staticcall(abi.encodeCall(IERC20Metadata.decimals, ()));
+        if (ok && data.length == 32) r.decimals = abi.decode(data, (uint8));
     }
 
     function getUserSuppliedAssets(
@@ -291,12 +304,23 @@ contract AdapterTestSpoke {
         return debt[user][reserveId];
     }
 
-    /// @notice The health factor (18 decimals): borrowing power over debt; the largest value with no debt.
+    function getUserReserveStatus(
+        uint256 reserveId,
+        address user
+    ) external view returns (bool, bool) {
+        return (usingAsCollateral[user][reserveId], debt[user][reserveId] != 0);
+    }
+
+    /// @notice The health factor (18 decimals): borrowing power over debt, the largest value with no debt; and the
+    /// number of reserves borrowed.
     function getUserAccountData(
         address user
     ) external view returns (IAaveV4Spoke.UserAccountData memory d) {
         (uint256 power, uint256 owed) = headroom(user);
         d.healthFactor = owed == 0 ? type(uint256).max : power * 1e18 / owed;
+        for (uint256 i; i < _debtReserves.length; ++i) {
+            if (debt[user][_debtReserves[i]] != 0) ++d.borrowCount;
+        }
     }
 
     /// @notice Borrowing power left, in debt base units.

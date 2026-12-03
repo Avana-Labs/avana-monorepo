@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Reads one network's deployment folder (manifest.json and the files the deploy writes beside it) into the values the
-// address book's three pages show: every address, each market's listing values, the loss layers and the governance
+// address book's three pages show: every address, each market's listing values, the debt reserves and the governance
 // delay. Each value is looked up where the deploy recorded it; a value that is missing or still a placeholder is
 // reported as a problem, never filled in.
 
@@ -64,8 +64,8 @@ export const REHEARSAL_MARK = ".rehearsal";
 export const GOVERNANCE_DELAY_MIN = 4 * 86_400;
 export const GOVERNANCE_DELAY_MAX = 5 * 86_400;
 
-/** The deploy outputs the pages read beside the manifest (script/deploy/lib/DeploymentOutput.sol, 09, 07). */
-export const OUTPUTS = ["avana", "markets", "coverage"] as const;
+/** The deploy outputs the pages read beside the manifest (script/deploy/lib/DeploymentOutput.sol, 09). */
+export const OUTPUTS = ["avana", "markets"] as const;
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HASH = /^0x[0-9a-fA-F]{64}$/;
@@ -116,7 +116,7 @@ export interface Market {
   readonly bandUpper: number;
   readonly ltvBps: number;
   readonly unitDecimals: number;
-  /** The higher of the two tokens' max liquidation bonus on the price Spoke (markets.json). */
+  /** The higher of the two tokens' max liquidation bonus on the reference Spoke (markets.json). */
   readonly maxLiquidationBonus: number;
   /** The vault-token reserve's add cap in whole vault tokens (markets.json `addCaps`, the listing's `marketUsdCap`). */
   readonly addCap: string;
@@ -145,22 +145,7 @@ export interface DebtReserve {
   readonly symbol: string;
   readonly asset: string;
   readonly decimals: number;
-  readonly firstLossReserve: string;
   readonly feeds: readonly { readonly feed: string; readonly heartbeatSeconds: number }[];
-}
-
-/** Both loss layers of one (Hub, debt asset) (`07_DeployFirstLossReserves`, coverage.json). */
-export interface LossLayers {
-  readonly hub: string;
-  readonly symbol: string;
-  readonly asset: string;
-  readonly firstLossReserve: string;
-  readonly daoDeficitOffset: string;
-  /** Raw asset units. */
-  readonly minimum: string;
-  readonly offsetMinimum: string;
-  /** The asset's decimals, from a debt reserve of the asset; undefined when no debt reserve names it. */
-  readonly decimals?: number;
 }
 
 export interface Model {
@@ -172,7 +157,6 @@ export interface Model {
   readonly integrations: readonly Integration[];
   readonly markets: readonly Market[];
   readonly debtReserves: readonly DebtReserve[];
-  readonly lossLayers: readonly LossLayers[];
   /** The manifest's `token` externals: symbol, address, test stand-in. */
   readonly tokens: readonly { readonly symbol: string; readonly address: string; readonly standIn: boolean }[];
   readonly isSafe: (address: string) => boolean;
@@ -186,7 +170,6 @@ export interface Deployment {
   readonly manifest: ReleaseManifest;
   readonly avana: Json;
   readonly markets: Json;
-  readonly coverage: Json;
   readonly activation: Json | undefined;
 }
 
@@ -213,7 +196,6 @@ export function loadDeployment(net: NetworkDef, dir: string, opts: { allowRehear
     manifest,
     avana,
     markets: readJson(join(dir, "markets.json")),
-    coverage: readJson(join(dir, "coverage.json")),
     activation: existsSync(act) ? readJson(act) : undefined,
   };
 }
@@ -341,39 +323,13 @@ export function buildModel(d: Deployment, problems: string[]): Model {
     };
   });
 
-  // Loss layers: the manifest's coverage, aligned with coverage.json (07_DeployFirstLossReserves).
-  const cj = d.coverage;
-  const cAvana = col(cj, "avanaLayers");
-  if (cAvana.length !== m.coverage.firstLossReserves.length) problems.push(`the manifest lists ${m.coverage.firstLossReserves.length} First-Loss Reserves, coverage.json ${cAvana.length}`);
-  const lossLayers: LossLayers[] = m.coverage.firstLossReserves.map((f) => {
-    const hub = hubLabel(f.hub, `First-Loss Reserve ${f.symbol}`);
-    const tag = `${f.symbol} on Hub ${f.hubLabel}`;
-    const o = m.coverage.daoDeficitOffsets.find((x) => same(x.hub, f.hub) && same(x.asset, f.asset));
-    const i = cAvana.findIndex((a) => same(a, f.address));
-    if (i === -1) problems.push(`missing: First-Loss Reserve of ${tag} in coverage.json`);
-    else if (o) differ("coverage.json", `DAO deficit offset of ${tag}`, o.address, col(cj, "daoOffsets")[i]);
-    return {
-      hub,
-      symbol: f.symbol,
-      asset: f.asset,
-      firstLossReserve: need(`First-Loss Reserve of ${tag} (manifest coverage.firstLossReserves)`, f.address),
-      daoDeficitOffset: need(`DAO deficit offset of ${tag} (manifest coverage.daoDeficitOffsets)`, o?.address),
-      minimum: f.minimum,
-      offsetMinimum: o?.minimum ?? "0",
-      decimals: m.debtReserves.find((r) => same(r.asset, f.asset))?.decimals,
-    };
-  });
-
-  // Debt reserves: each names its First-Loss Reserve, whose Hub is the reserve's.
+  // Debt reserves: each on the Hub its CDP Spoke's markets name.
   const debtReserves: DebtReserve[] = m.debtReserves.map((r) => {
     const spoke = spokeLabel(r.spoke, `debt reserve ${r.debtReserveId}`);
     const symbol = symbolOf(r.asset, `debt reserve ${r.debtReserveId} on ${spoke}`);
-    const layer = lossLayers.find((l) => same(l.firstLossReserve, r.firstLossReserve));
-    if (!layer) problems.push(`debt reserve ${symbol} on ${spoke}: First-Loss Reserve ${r.firstLossReserve} is not in the manifest's coverage`);
-    else if (!same(layer.asset, r.asset)) problems.push(`debt reserve ${symbol} on ${spoke}: its First-Loss Reserve covers another asset`);
-    return { spoke, hub: layer?.hub ?? "MISSING", reserveId: r.debtReserveId, symbol, asset: r.asset, decimals: r.decimals, firstLossReserve: r.firstLossReserve, feeds: r.feeds };
+    const hub = need(`Hub of debt reserve ${symbol} on ${spoke} (no market on the Spoke)`, markets.find((x) => x.spoke === spoke)?.hub);
+    return { spoke, hub, reserveId: r.debtReserveId, symbol, asset: r.asset, decimals: r.decimals, feeds: r.feeds };
   });
-  for (const l of lossLayers) if (l.decimals === undefined) problems.push(`missing: a debt reserve of ${l.symbol} (its decimals size the loss-layer minimums)`);
 
   // CDP Spokes, each with the Hub and integration its markets and debt reserves name.
   const cdpSpokes: CdpSpoke[] = m.aave.borrowSpokes.map((s) => {
@@ -409,5 +365,5 @@ export function buildModel(d: Deployment, problems: string[]): Model {
   if (r.keeperTopUp && r.keepers.some((k) => same(k, r.keeperTopUp?.wallet))) problems.push("role holders differ from the page wording: the keeper top-up wallet is a keeper");
   if (m.sequencerFeed && !d.net.layer2) problems.push("a sequencer feed is recorded on a chain without a sequencer");
 
-  return { net: d.net, manifest: m, hubs, cdpSpokes, lendSpokes, integrations, markets, debtReserves, lossLayers, tokens, isSafe, governanceDelay };
+  return { net: d.net, manifest: m, hubs, cdpSpokes, lendSpokes, integrations, markets, debtReserves, tokens, isSafe, governanceDelay };
 }

@@ -7,14 +7,12 @@ import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { getPoolHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { HeroContractLine } from "@/app/components/hero-contract-line"
+import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
 import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
-import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
-import { useDashboardBorrowLive } from "@/app/dashboard/use-dashboard-borrow-live"
-import { currentCollateralValueUsd6 } from "@/app/lib/borrow-system/model"
-import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { usePathname } from "next/navigation"
+import { MorphPart, morphKey } from "@/app/components/morph"
 
 type PoolHeroProps = {
   detail: PoolDetail
@@ -36,6 +34,7 @@ export function PoolHeroIdentity({
   className?: string
 }) {
   const { t } = useTranslation()
+  const heroMorphKey = morphKey(usePathname() ?? "")
   const contract = detail.hero.contract ?? null
   const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
     ? detail.hero.explorerUrl
@@ -49,18 +48,36 @@ export function PoolHeroIdentity({
           <div className="relative shrink-0">
             {leading}
             <div className="flex -space-x-2.5">
-              <TokenAvatar visual={detail.hero.visuals[0]} />
-              <TokenAvatar visual={detail.hero.visuals[1]} />
+              <MorphPart morphKey={heroMorphKey} part="icon">
+                <TokenAvatar visual={detail.hero.visuals[0]} />
+              </MorphPart>
+              <MorphPart morphKey={heroMorphKey} part="icon-2">
+                <TokenAvatar visual={detail.hero.visuals[1]} />
+              </MorphPart>
             </div>
           </div>
 
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
-              <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
-                {detail.hero.name}
-              </h1>
+              <MorphPart morphKey={heroMorphKey} part="title">
+                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
+                  {detail.hero.name}
+                </h1>
+              </MorphPart>
             </div>
-            <HeroContractLine contextLabel="Market on" chainLabel={detail.hero.chain} contract={contract} />
+            <HeroContractLine
+              chainLabel={detail.hero.chain}
+              meta={[
+                heroVenueLabel(
+                  detail.hero.venue.split(" · ")[0],
+                  detail.hero.marketLabel,
+                  detail.row.spokeLabel,
+                  detail.row.dexLabel,
+                ) ?? "",
+                detail.hero.feeTier ?? "",
+              ].filter(Boolean)}
+              contract={contract}
+            />
           </div>
         </div>
 
@@ -90,44 +107,15 @@ export function PoolHero(props: PoolHeroProps) {
 
 function PoolHeroView({ detail, leading, actions, className, hideIdentity = false }: PoolHeroProps) {
   const { t } = useTranslation()
-  const session = useBorrowSessionContextOptional()
-  const { walletId = "" } = React.useContext(AvanaIdentityContext) ?? {}
-  // Convex-backed portfolio (same adapter the dashboard uses) so "Your position"
-  // reflects the onboarded + live collateral in this pool even when the in-memory
-  // session hasn't hydrated those positions on this route. (D4)
-  const portfolioBorrow = useDashboardBorrowLive(walletId, session)
-  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), t("Your position")], [t])
+  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
   }, [metricTabs])
   // Prefer Convex-backed feeds for every hero tab. Borrowed/Utilization used to
   // read mock series seeded from spoke.liquidityUsd (~$1.25B), which disagreed
-  // with Convex Supplied (~$63M) on the same page.
+  // with the Convex deposited total (~$63M) on the same page.
   const feed = React.useMemo(() => {
-    if (activeMetricTab === metricTabs[3]) {
-      const account = session?.state.accounts[walletId]
-      const sessionValueUsd = (account?.collateralPositions ?? [])
-        .filter((position) => position.marketId === detail.id)
-        .reduce((sum, position) => {
-          const market = session?.state.markets[position.marketId]
-          return sum + (market ? Number(currentCollateralValueUsd6(position, market)) / 1_000_000 : 0)
-        }, 0)
-      const convexValueUsd = (portfolioBorrow?.collateralPositions ?? [])
-        .filter((row) => row.pool.id === detail.id)
-        .reduce((sum, row) => sum + row.pool.collateralUsd, 0)
-      const currentValueUsd = convexValueUsd > 0 ? convexValueUsd : sessionValueUsd
-      return buildWalletPositionFeed(
-        currentValueUsd,
-        (session?.transactionHistory ?? [])
-          .filter((item) => item.marketId === detail.id && item.status === "success")
-          .filter((item) => item.kind === "deposit" || item.kind === "withdraw")
-          .map((item) => ({
-            timestamp: item.timestamp,
-            deltaUsd: (item.kind === "deposit" ? 1 : -1) * (Number(item.executedAmountUsd6) / 1_000_000),
-          })),
-      )
-    }
     if (activeMetricTab === metricTabs[1]) {
       return (
         detail.heroBorrowedFeed ??
@@ -160,10 +148,6 @@ function PoolHeroView({ detail, leading, actions, className, hideIdentity = fals
     detail.heroUtilizationFeed,
     detail.id,
     metricTabs,
-    portfolioBorrow,
-    session?.state,
-    session?.transactionHistory,
-    walletId,
   ])
 
   return (
@@ -193,7 +177,7 @@ function TokenAvatar({ visual }: { visual: PoolDetail["hero"]["visuals"][number]
   return (
     <span
       role="img"
-      className={cn("inline-flex size-16 items-center justify-center", visual.textClass)}
+      className={cn("inline-flex size-12 items-center justify-center", visual.textClass)}
       aria-label={visual.symbol}
     >
       {visual.iconUrl ? (
@@ -201,9 +185,9 @@ function TokenAvatar({ visual }: { visual: PoolDetail["hero"]["visuals"][number]
         <img
           src={sizedLocalIconSrc(visual.iconUrl, 64)}
           alt=""
-          className="size-16 object-contain"
-          width={64}
-          height={64}
+          className="size-12 object-contain"
+          width={48}
+          height={48}
           fetchPriority="high"
         />
       ) : (

@@ -8,7 +8,7 @@ import { fixtureHubAsset, fixtureMarkets, fixtureSpokeReserves } from "@avana/se
 import { hubAssetKey } from "../convex/lib/pages.ts";
 import { explorerLinks } from "../convex/lib/explorer.ts";
 import type { World } from "../convex/model.ts";
-import { olderActivityRow, walletActivityRow } from "../convex/wallet/activity.ts";
+import { loopActivityRow, olderActivityRow, walletActivityRow } from "../convex/wallet/activity.ts";
 
 const asset = { ...fixtureHubAsset, slug: "ethereum-usdc", updatedAt: 0 };
 const market = { ...fixtureMarkets[0]!, slug: "ethereum-usdc-usdt", updatedAt: 0 };
@@ -43,6 +43,29 @@ describe("wallet activity rows", () => {
     expect(r).toMatchObject({ kind: "supply", amountLabel: "—", tokenAmountLabel: recent?.tokenAmountLabel, tokenSymbol: recent?.tokenSymbol, page: { scope: "lend", slug: "ethereum-usdc" } });
     expect(r).not.toHaveProperty("amountUsd");
     expect(olderActivityRow(world, log("AaveAdapter.AccountCreated", {}, { marketKey: `1:${market.integrationId}:${market.marketId}` }), () => undefined)).toBeNull();
+  });
+});
+
+describe("loop activity rows", () => {
+  const marketKey = { marketKey: `1:${market.integrationId}:${market.marketId}` };
+  const reserveId = market.borrow[0]!.reserveId;
+  const step = log("AaveAdapter.Borrowed", { amount: "8400000000", reserveId }, marketKey);
+  const executed = (kind: string, totals: Record<string, unknown>) =>
+    ({ ...log(kind, { wallet: "0x00000000000000000000000000000000000000A1", positionKey: `0x${"ab".repeat(32)}`, marketId: market.marketId, reserveId, totals }, {}), key: `1:${TX}:9`, logIndex: 9, wallet: undefined });
+
+  it("shows a loop transaction as one loop row with the total borrowed over its steps, on the pool page", () => {
+    const r = loopActivityRow(world, executed("LoopExecutor.LoopExecuted", { borrowed: "14600000000", finalDebt: "14600000000" }), step, () => "https://etherscan.io");
+    const total = walletActivityRow(world, log("AaveAdapter.Borrowed", { amount: "14600000000", reserveId }, marketKey), () => undefined);
+    expect(r).toMatchObject({ id: `1:${TX}:9`, kind: "loop", chainId: 1, txHash: TX, href: `https://etherscan.io/tx/${TX}`, page: { scope: "pool", slug: market.slug } });
+    expect(r?.amountUsd).toBeGreaterThan(0);
+    expect(r?.amountUsd).toBe(total?.amountUsd);
+    expect(r?.tokenAmountLabel).toBe(total?.tokenAmountLabel);
+  });
+
+  it("shows an unwind as deleverage or close with the total repaid", () => {
+    expect(loopActivityRow(world, executed("LoopExecutor.UnwindExecuted", { repaid: "1000000", closed: false }), step, () => undefined)?.kind).toBe("deleverage");
+    expect(loopActivityRow(world, executed("LoopExecutor.UnwindExecuted", { repaid: "1000000", closed: true }), step, () => undefined)?.kind).toBe("close");
+    expect(loopActivityRow(world, step, step, () => undefined)).toBeNull();
   });
 });
 

@@ -50,7 +50,7 @@ describe("market identity", () => {
     const bucketStart = Math.floor(Date.now() / 3_600_000) * 3_600 - 3_600
     await t.run(async (ctx) => {
       await ctx.db.insert("deployments", {
-        chainId, chainSlug: "ethereum", hubs: [], lendSpokes: [], cdpSpokes: [], firstLossReserves: [],
+        chainId, chainSlug: "ethereum", hubs: [], lendSpokes: [], cdpSpokes: [],
         explorerUrl: "", nativeUsdFeed: pair, release: "test",
         integrations: [{ integrationId: 4, kind: "uniswap-v2", lpVault: pair, riskModule: pair, liquidationModule: pair, aaveAdapter: pair, flashloanRepay: pair }],
       })

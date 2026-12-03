@@ -61,6 +61,7 @@ export const ASK_AI_ERROR_COPY: Record<string, string> = {
   ASK_AI_ATTACHMENT_FAILED: "We couldn't read that attachment. Remove it and try again.",
   ASK_AI_RATE_LIMITED: "You're sending messages too quickly. Wait a moment, then try again.",
   ASK_AI_UNAVAILABLE: "Ask AI is temporarily unavailable. Please try again shortly.",
+  ASK_AI_NOT_CONFIGURED: "Ask AI is not set up on this server yet: its AI model key is missing. Contact Avana Support.",
 }
 export const FALLBACK_ASK_AI_ERROR = "Something went wrong generating this answer. Please try again."
 
@@ -443,6 +444,7 @@ export function AskAIThread({
   onCancelQueued,
   loading = false,
   displayName = null,
+  guest = false,
 }: {
   threadsOpen: boolean
   onToggleThreads: () => void
@@ -461,6 +463,8 @@ export function AskAIThread({
   loading?: boolean
   /** Onboarding `preferences.name` when signed in; guests pass null. */
   displayName?: string | null
+  /** No wallet connected: the greeting uses neutral copy instead of "Welcome back". */
+  guest?: boolean
 }) {
   const isEmpty = messages.length === 0
   const [draft, setDraft] = useState("")
@@ -468,7 +472,10 @@ export function AskAIThread({
   const composerValue = hoveredPrompt ?? draft
   // Freeze the clock on mount; recompute only when the display name arrives from Convex.
   const [greetingNow] = useState(() => new Date())
-  const greeting = useMemo(() => formatAskAIGreeting(displayName, greetingNow), [displayName, greetingNow])
+  const greeting = useMemo(
+    () => formatAskAIGreeting(displayName, greetingNow, { guest }),
+    [displayName, greetingNow, guest],
+  )
   const scrollSignature = (() => {
     const last = messages.at(-1)
     const content = last?.content

@@ -9,6 +9,7 @@ import {
   listUIMessages,
   saveMessage,
   syncStreams,
+  updateThreadMetadata,
   vStreamArgs,
 } from "@convex-dev/agent"
 import { RateLimiter, isRateLimitError } from "@convex-dev/rate-limiter"
@@ -18,8 +19,12 @@ import { components, internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { ASK_AI_CONFIG } from "./lib/askAI/config"
-import { getAuthedWallet, getSessionIdentity } from "./walletAuth"
+import { getAuthedWallet, getSessionIdentity, getSessionWallet } from "./walletAuth"
+import { askAiModelValidator, askAiSettingsFor } from "./lib/preferences"
 import { recordTurnOutcome } from "./askAITelemetry"
+import { codedError } from "./codedError"
+import { hmacHex } from "./lib/keeperHealth"
+import { normalizeWallet, tryNormalizeWallet } from "./lib/wallet"
 
 type AskAICtx = QueryCtx | MutationCtx
 
@@ -455,8 +460,12 @@ export const enqueueTurn = mutation({
     threadId: v.string(),
     prompt: v.string(),
     clientRequestId: v.string(),
+    /** The model choice for this turn; absent uses the wallet's saved choice (default "auto"). */
+    model: v.optional(askAiModelValidator),
+    /** False runs the turn without the Aave tools; absent uses the wallet's saved choice (default true). */
+    aaveData: v.optional(v.boolean()),
   },
-  handler: async (ctx, { threadId, prompt, clientRequestId }) => {
+  handler: async (ctx, { threadId, prompt, clientRequestId, model, aaveData }) => {
     const { ownerSubject, thread } = await requireOwnedThread(ctx, threadId)
     if (thread.status !== "active") throw new Error("Thread is archived")
     const text = prompt.trim()
@@ -500,7 +509,12 @@ export const enqueueTurn = mutation({
     })
     const saved = await saveMessage(ctx, components.agent, { threadId, userId: ownerSubject, prompt: text })
     const now = Date.now()
-    const wallet = await getAuthedWallet(ctx)
+    const wallet = tryNormalizeWallet(await getAuthedWallet(ctx))
+    const savedChoice = wallet
+      ? askAiSettingsFor(await ctx.db.query("walletProfiles").withIndex("by_wallet", (q) => q.eq("wallet", wallet)).unique())
+      : { model: "auto" as const, aaveData: true }
+    const turnModel = model ?? savedChoice.model
+    const turnAaveData = aaveData ?? savedChoice.aaveData
     const turnId = await ctx.db.insert("askAITurns", {
       threadId,
       ownerSubject,
@@ -509,6 +523,8 @@ export const enqueueTurn = mutation({
       ...(wallet ? { wallet } : {}),
       promptMessageId: saved.messageId,
       prompt: text,
+      ...(turnModel !== "auto" ? { model: turnModel } : {}),
+      ...(turnAaveData ? {} : { aaveData: false }),
       status: "queued",
       timeoutOutcome: "pending",
       createdAt: now,
@@ -570,6 +586,8 @@ export const claimQueuedTurn = internalMutation({
       budgetReservationId: turn.budgetReservationId,
       prompt: turn.prompt,
       wallet: turn.wallet,
+      ...(turn.model ? { model: turn.model } : {}),
+      ...(turn.aaveData === false ? { aaveData: false } : {}),
     }
   },
 })
@@ -626,6 +644,7 @@ export const turnQueue = query({
         promptMessageId: row.promptMessageId,
         prompt: row.prompt,
         status: row.status,
+        ...(row.failureCode ? { failureCode: row.failureCode } : {}),
       }))
   },
 })
@@ -836,13 +855,22 @@ async function discardStrayAssistantMessage(ctx: MutationCtx, threadId: string) 
 }
 
 export const failTurn = internalMutation({
-  args: { turnId: v.id("askAITurns"), budgetReservationId: v.optional(v.id("askAIBudgetReservations")) },
-  handler: async (ctx, { turnId, budgetReservationId }) => {
+  args: {
+    turnId: v.id("askAITurns"),
+    budgetReservationId: v.optional(v.id("askAIBudgetReservations")),
+    failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
+  },
+  handler: async (ctx, { turnId, budgetReservationId, failureCode }) => {
     const turn = await ctx.db.get(turnId)
     if (!turn) return
     if (turn.status !== "running" || (budgetReservationId && turn.budgetReservationId !== budgetReservationId)) return
     await recordTurnOutcome(ctx, turn, "failed")
-    await ctx.db.patch(turn._id, { status: "failed", timeoutOutcome: "failed", updatedAt: Date.now() })
+    await ctx.db.patch(turn._id, {
+      status: "failed",
+      timeoutOutcome: "failed",
+      updatedAt: Date.now(),
+      ...(failureCode ? { failureCode } : {}),
+    })
     await discardStrayAssistantMessage(ctx, turn.threadId)
     await scheduleNextQueuedTurn(ctx, turn.threadId)
   },
@@ -1004,5 +1032,91 @@ export const settleBudgetReservation = internalMutation({
       usage.totalTokens,
       remainingReserved - reservation.tokens,
     )
+  },
+})
+
+/** Prefix of the subject a guest Ask AI session carries (`ask-guest:<uuid>`). */
+const GUEST_SUBJECT_PREFIX = "ask-guest:"
+const GUEST_SUBJECT_MAX = 200
+/** How far ahead a claim proof may expire: the web app signs one for each sign-in. */
+const CLAIM_PROOF_MAX_AHEAD_MS = 10 * 60 * 1_000
+/** Rows one claim call moves at most; a larger guest history takes further calls until `done`. */
+const CLAIM_BATCH = 200
+
+/**
+ * Moves a guest's Ask AI history to the signed-in wallet, so threads started before sign-in stay with the wallet.
+ * The web app holds the guest session and signs `proof` = hex HMAC-SHA256(ASK_AI_CLAIM_SECRET,
+ * `${guestSubject}.${wallet}.${expiresAt}`), wallet lower-cased, `expiresAt` in ms at most 10 minutes ahead. Threads
+ * (with the message store's thread owner), turns, feedback and usage rows move, at most 200 per call: call again until `done`.
+ * A repeated call moves nothing more.
+ */
+export const claimGuestThreads = mutation({
+  args: { guestSubject: v.string(), expiresAt: v.number(), proof: v.string() },
+  handler: async (ctx, { guestSubject, expiresAt, proof }): Promise<{ moved: number; done: boolean }> => {
+    const session = await getSessionWallet(ctx)
+    if (!session) throw codedError("UNAUTHENTICATED: connect a wallet and sign in to keep your Ask AI chats.")
+    const wallet = normalizeWallet(session)
+    const secret = process.env.ASK_AI_CLAIM_SECRET
+    if (!secret) throw codedError("ASK_AI_CLAIM_UNAVAILABLE: guest chats cannot be moved right now.")
+    if (!guestSubject.startsWith(GUEST_SUBJECT_PREFIX) || guestSubject.length <= GUEST_SUBJECT_PREFIX.length || guestSubject.length > GUEST_SUBJECT_MAX) {
+      throw codedError("ASK_AI_CLAIM_INVALID: not a guest session.")
+    }
+    const now = Date.now()
+    if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + CLAIM_PROOF_MAX_AHEAD_MS) {
+      throw codedError("ASK_AI_CLAIM_EXPIRED: sign in again to keep your Ask AI chats.")
+    }
+    const expected = await hmacHex(secret, `${guestSubject}.${wallet}.${expiresAt}`)
+    if (!safeEqual(proof.toLowerCase(), expected)) throw codedError("ASK_AI_CLAIM_INVALID: the claim proof does not match.")
+
+    let budget = CLAIM_BATCH
+    let moved = 0
+    const threads = await ctx.db
+      .query("askAIThreads")
+      .withIndex("by_owner_status_updated", (q) => q.eq("ownerSubject", guestSubject))
+      .take(budget)
+    for (const thread of threads) {
+      await ctx.db.patch(thread._id, { ownerSubject: wallet })
+      await updateThreadMetadata(ctx, components.agent, { threadId: thread.threadId, patch: { userId: wallet } })
+    }
+    moved += threads.length
+    budget -= threads.length
+    if (budget === 0) return { moved, done: false }
+
+    const turns = await ctx.db
+      .query("askAITurns")
+      .withIndex("by_owner_request", (q) => q.eq("ownerSubject", guestSubject))
+      .take(budget)
+    for (const turn of turns) {
+      const requestId = turn.clientRequestId
+      // A request id the wallet already used would make its idempotency lookup ambiguous: the moved turn drops it.
+      const clash =
+        requestId !== undefined &&
+        (await ctx.db
+          .query("askAITurns")
+          .withIndex("by_owner_request", (q) => q.eq("ownerSubject", wallet).eq("clientRequestId", requestId))
+          .first()) !== null
+      await ctx.db.patch(turn._id, { ownerSubject: wallet, wallet, ...(clash ? { clientRequestId: undefined } : {}) })
+    }
+    moved += turns.length
+    budget -= turns.length
+    if (budget === 0) return { moved, done: false }
+
+    const feedback = await ctx.db
+      .query("askAIFeedback")
+      .withIndex("by_owner_message", (q) => q.eq("ownerSubject", guestSubject))
+      .take(budget)
+    for (const row of feedback) await ctx.db.patch(row._id, { ownerSubject: wallet })
+    moved += feedback.length
+    budget -= feedback.length
+    if (budget === 0) return { moved, done: false }
+
+    const usage = await ctx.db
+      .query("askAIUsage")
+      .withIndex("by_owner_created", (q) => q.eq("ownerSubject", guestSubject))
+      .take(budget)
+    for (const row of usage) await ctx.db.patch(row._id, { ownerSubject: wallet })
+    moved += usage.length
+    budget -= usage.length
+    return { moved, done: budget > 0 }
   },
 })

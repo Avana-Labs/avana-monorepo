@@ -3,7 +3,7 @@
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
-import { ACTION_FIELD_SURFACE_CLASS } from "@/app/components/action-page/action-surface-tokens"
+import { ACTION_FIELD_SURFACE_CLASS, ACTION_PRIMARY_SURFACE_CLASS } from "@/app/components/action-page/action-surface-tokens"
 
 export function ActionContextSelectorCard({
   label,
@@ -39,7 +39,7 @@ export function ActionContextSelectorCard({
       {/* Match SwapStyleField exactly (surface padding, 15px label, mt-1.5/mt-1 spacing)
           so the collateral card has the same rhythm as the amount/percent fields it sits
           beside — on the homepage, the detail-page sidebars, and the full action pages. */}
-      <div className={`${ACTION_FIELD_SURFACE_CLASS} border border-border bg-field-top`}>
+      <div className={`${ACTION_FIELD_SURFACE_CLASS} ${ACTION_PRIMARY_SURFACE_CLASS}`}>
         <div className="text-[15px] font-normal leading-5 text-foreground/70">{t(label)}</div>
         {/* container-type set inline (Tailwind here doesn't emit @container) so the pair
             name below can size off the CARD width via cqi — shrinking to fit the narrow
@@ -52,7 +52,7 @@ export function ActionContextSelectorCard({
           <div className="min-w-0 flex-1 break-words text-[clamp(0.95rem,7cqi,2rem)] font-medium leading-none tracking-[-0.04em] text-foreground min-[361px]:truncate">
             {value}
           </div>
-          <div className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-[14px] font-medium dark:bg-card max-[360px]:self-end">
+          <div className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-raised px-3 text-[14px] font-medium max-[360px]:self-end">
             {borrowSymbol ? (
               <ActionTokenPairIcon collateralSymbol={collateralSymbol} borrowSymbol={borrowSymbol} size="pill" />
             ) : (

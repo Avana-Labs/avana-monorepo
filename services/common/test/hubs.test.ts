@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The snapshot reader on a chain with several Hubs: every row is keyed by its Hub, two Lend Spokes on one Hub and a
-// third on another are read, each covered Hub asset carries its draw-cap coverage from the RiskModule and its First-Loss
-// Reserve's balance, the Hub identities hold per Hub asset, a pool's two markets (Full range and Custom range) are read
+// third on another are read, the Hub identities hold per Hub asset, a pool's two markets (Full range and Custom range) are read
 // from the RiskModule and the LPOracle, and a Hub a later release step deploys appears once it has code.
 
 import { describe, expect, it } from "vitest";
@@ -10,7 +9,6 @@ import {
   CDP_A,
   CDP_B,
   CDP_C,
-  COV_C,
   HUB_A,
   HUB_B,
   HUB_C,
@@ -18,7 +16,6 @@ import {
   LEND_A2,
   LEND_B,
   LEND_C,
-  OFFSET_C,
   USDC,
   type FakeChain,
   fakeChainClient,
@@ -65,7 +62,7 @@ describe("a chain with two Hubs and three Lend Spokes", () => {
   it("classifies each Spoke on each Hub asset, a CDP Spoke drawing from another Hub included", async () => {
     const snap = await read();
     const kinds = (hub: Address, assetId: string) => snap.slices.filter((s) => s.hub === hub && s.assetId === assetId).map((s) => [s.spoke, s.kind, s.homeHub]);
-    expect(kinds(HUB_A, "0").map(([, kind]) => kind)).toEqual(["lend", "lend", "coverage", "feeReceiver", "cdp"]);
+    expect(kinds(HUB_A, "0").map(([, kind]) => kind)).toEqual(["lend", "lend", "feeReceiver", "cdp"]);
     expect(kinds(HUB_B, "0")).toEqual([
       [LEND_B, "lend", "0x0000000000000000000000000000000000000000"],
       [CDP_B, "cdp", HUB_B],
@@ -79,15 +76,6 @@ describe("a chain with two Hubs and three Lend Spokes", () => {
       const r = reconcileHubAsset(a, snap.slices);
       expect([a.hub, a.assetId, r.owedReconciles, r.addedReconciles, r.onlyCdpDraws, r.balanceHolds]).toEqual([a.hub, a.assetId, true, true, true, true]);
     }
-  });
-
-  it("reads the draw-cap coverage of each covered Hub asset from the RiskModules and the First-Loss Reserve's balance", async () => {
-    const snap = await read();
-    const exposure = (hub: string) => snap.hubAssets.find((a) => a.hub === hub && a.underlying === USDC)!.exposure;
-    // Hub A USDC: CDP A's draw cap of 4,000,000 at the fake RiskModule's 5 % needs 200,000, the First-Loss Reserve's balance.
-    expect(exposure(HUB_A)).toMatchObject({ drawCapSum: "4000000", required: six(200_000), fundedBalance: six(200_000), coverageBoundHolds: true, uncovered: "0" });
-    // Hub B USDC has no First-Loss Reserve.
-    expect(exposure(HUB_B)).toBeNull();
   });
 
   it("reads each CDP debt reserve with the Hub that funds it, its flags and its price, GHO at its fixed source", async () => {
@@ -146,6 +134,7 @@ describe("a pool's two markets", () => {
       acceptedPrice: "200000000",
       suppliedUnits: (1_000n * 10n ** 18n).toString(),
       suppliedUsd8: (2_000n * 10n ** 8n).toString(),
+      addCap: "5000000",
       vaultDecimals: 18,
       symbol: "av-1",
       tokenDecimals: [6, 6],
@@ -178,7 +167,7 @@ describe("a pool's two markets", () => {
 });
 
 describe("a Hub a later release step deploys", () => {
-  it("is left out while it has no code, and read with its Lend, Coverage, CDP and deficit-offset Spokes and market once it has", async () => {
+  it("is left out while it has no code, and read with its Lend and CDP Spokes and market once it has", async () => {
     const before = await read(fixtureHubsChain.start);
     const after = await read(fixtureHubsChain.later);
     expect(before.hubs.map((h) => h.hub)).toEqual([HUB_A, HUB_B]);
@@ -188,8 +177,7 @@ describe("a Hub a later release step deploys", () => {
 
     const c0 = after.hubAssets.find((a) => a.hub === HUB_C)!;
     expect([c0.assetId, c0.underlying, c0.added, c0.owed, c0.priceUsd8, c0.lend.spoke]).toEqual(["0", USDC, six(2_050_000), six(500_000), "100000000", LEND_C]);
-    expect(after.slices.filter((s) => s.hub === HUB_C).map((s) => s.kind)).toEqual(["lend", "coverage", "deficitOffset", "feeReceiver", "cdp"]);
-    expect(c0.exposure).toMatchObject({ firstLossReserve: COV_C, fundedBalance: six(100_000), deficitOffset: OFFSET_C, offsetFunded: six(50_000) });
+    expect(after.slices.filter((s) => s.hub === HUB_C).map((s) => s.kind)).toEqual(["lend", "feeReceiver", "cdp"]);
     expect(reconcileHubAsset(c0, after.slices).balanceHolds).toBe(true);
     expect(after.spokeReserves.filter((r) => r.spoke === CDP_C).map((r) => [r.hub, r.assetId])).toEqual([[HUB_C, "0"]]);
     expect(after.markets.map((m) => [m.marketId, m.hub, m.spoke])).toEqual([

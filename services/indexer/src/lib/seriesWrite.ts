@@ -3,7 +3,7 @@
 // Writes one observation into the hourly and daily buckets of a scope. Sampled scopes keep the bucket's first
 // sample, so a replayed or second sample in the same bucket changes nothing; pool buckets merge by their rules.
 
-import { type DecimalString, type Resolution, type SeriesScopeKind, bucketEnd, bucketStart, mergeValues } from "@avana/services-common";
+import { type DecimalString, type Resolution, SUMMED_SCOPES, type SeriesScopeKind, bucketEnd, bucketStart, mergeValues } from "@avana/services-common";
 import type { Context } from "ponder:registry";
 import schema from "ponder:schema";
 
@@ -31,12 +31,12 @@ export async function writeObservation(context: Context, o: Observation): Promis
       blockNumber: o.blockNumber,
       values: o.values,
     };
-    if (o.kind === "pool") {
+    if (SUMMED_SCOPES.has(o.kind)) {
       await context.db
         .insert(schema.seriesPoint)
         .values(row)
         .onConflictDoUpdate((stored) => ({
-          values: mergeValues("pool", stored.values as Record<string, DecimalString>, o.values),
+          values: mergeValues(o.kind, stored.values as Record<string, DecimalString>, o.values),
           blockNumber: o.blockNumber,
         }));
     } else {

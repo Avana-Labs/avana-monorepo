@@ -129,18 +129,15 @@ describe("uniswapV4PoolManager", () => {
 });
 
 describe("chainDeploymentOf", () => {
-  it("gives the snapshot reader the manifest's Hubs, Spokes, loss layers, RiskModules, both markets of a pool and the debt reserves", () => {
+  it("gives the snapshot reader the manifest's Hubs, Spokes, both markets of a pool and the debt reserves", () => {
     const m = loadManifest(write("deployment.json", manifest), ABI_HASH);
     const d = chainDeploymentOf(m);
     const rm = sample.avana.integrations[0]!.riskModule.address.toLowerCase();
-    expect(d.riskModules).toEqual([rm]);
     expect(d.markets.map((x) => [x.marketId, x.kind, x.riskModule, x.reserveId])).toEqual([
       [18446744073709551617n, "full-range", rm, 7n],
       [2n, "custom-range", rm, 32n],
     ]);
     expect(d.cdpSpokes).toEqual([{ address: sample.aave.borrowSpokes[0]!.address.toLowerCase(), hub: sample.aave.hubs[0]!.address.toLowerCase() }]);
-    expect(d.firstLossReserves.map((f) => f.address)).toEqual([sample.coverage.firstLossReserves[0]!.address.toLowerCase()]);
-    expect(d.deficitOffsets).toHaveLength(1);
     expect(d.debtReserves).toEqual([{ spoke: sample.debtReserves[0]!.spoke.toLowerCase(), reserveId: 3n, fixedPrice: false }]);
   });
 });

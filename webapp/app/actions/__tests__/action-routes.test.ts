@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { actionPagePath, getActionDescriptor } from "@/app/lib/action-system/contracts"
+import {
+  actionPagePath,
+  getActionDescriptor,
+  isValidAction,
+  resolveActionCloseHref,
+} from "@/app/lib/action-system/contracts"
 
 const ACTION_ROUTES = [
   ["borrow", "borrow"],
@@ -9,10 +14,20 @@ const ACTION_ROUTES = [
   ["borrow", "claim"],
   ["lend", "deposit"],
   ["lend", "withdraw"],
+  ["loop", "loop"],
+  ["loop", "deleverage"],
+  ["loop", "close"],
   ["rewards", "claim"],
 ] as const
 
 describe("action routes", () => {
+  it("closes Loop actions back to /loop unless a safe return is given", () => {
+    expect(resolveActionCloseHref("loop")).toBe("/loop")
+    expect(resolveActionCloseHref("loop", "/loop/markets/v4-usdc-usdt")).toBe("/loop/markets/v4-usdc-usdt")
+    expect(resolveActionCloseHref("loop", "https://evil.example")).toBe("/loop")
+    expect(isValidAction("loop", "multiply")).toBe(false)
+  })
+
   it.each(ACTION_ROUTES)("registers descriptor for %s/%s", (product, kind) => {
     const descriptor = getActionDescriptor(product, kind)
     expect(descriptor.title.length).toBeGreaterThan(0)

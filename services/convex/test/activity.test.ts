@@ -13,11 +13,12 @@ const CDP = "0x5555555555555555555555555555555555555555";
 const HUB = "0x1111111111111111111111111111111111111111";
 const WALLET = "0xaaaa00000000000000000000000000000000beef";
 const PROXY = "0xbbbb00000000000000000000000000000000cafe";
-/** Integration 1's and integration 3's AaveAdapter and LiquidationModule. */
+/** Integration 1's AaveAdapter and RiskModule, and integration 3's AaveAdapter and LiquidationModule. */
 const ADAPTER_1 = "0xcccc000000000000000000000000000000000001";
 const ADAPTER_3 = "0xcccc000000000000000000000000000000000003";
 const MODULE_3 = "0xeeee000000000000000000000000000000000003";
-const STACKS: Record<string, number> = { [ADAPTER_1]: 1, [ADAPTER_3]: 3, [MODULE_3]: 3 };
+const RISK_MODULE_1 = "0xdddd000000000000000000000000000000000011";
+const STACKS: Record<string, number> = { [ADAPTER_1]: 1, [RISK_MODULE_1]: 1, [ADAPTER_3]: 3, [MODULE_3]: 3 };
 /** Both integrations list a market 4, on different Spokes. */
 const SPOKE_OF: Record<string, string> = { "1:4": CDP, "3:4": LEND };
 
@@ -90,6 +91,14 @@ describe("changelog and listing events", () => {
   it("records a market's collateral risk change with its previous value", async () => {
     const d = await decodeRecord(rec("AaveSpoke.UpdateReserveConfig", CDP, { reserveId: "11", config: { collateralRisk: 500, paused: false, frozen: false, borrowable: false } }), 1_000, res);
     expect(d.changes).toEqual([{ scope: "pool", key: "1:1:4", parameter: "Collateral risk", previous: "3%", current: "5%" }]);
+  });
+
+  it("records a listed pool's Max LTV on both of its markets", async () => {
+    const d = await decodeRecord(rec("RiskModule.PoolListed", RISK_MODULE_1, { pool: `0x${"0".repeat(64)}`, spoke: CDP, fullRange: "4", customRange: "5", listingTick: 0, ltvBps: 7_500 }), 1_000, res);
+    expect(d.changes).toEqual([
+      { scope: "pool", key: "1:1:4", parameter: "Max LTV", previous: "—", current: "75%" },
+      { scope: "pool", key: "1:1:5", parameter: "Max LTV", previous: "—", current: "75%" },
+    ]);
   });
 
   it("names the Lend Spoke's cap change a supply cap and a CDP Spoke's a draw cap", async () => {

@@ -3,7 +3,7 @@
 import { useEffect, useState, type ComponentType } from "react"
 import { SearchTrigger } from "./search-trigger"
 
-type SearchComponent = ComponentType<{ iconOnly?: boolean; tone?: "nav" | "brand"; initialOpen?: boolean }>
+type SearchComponent = ComponentType<{ iconOnly?: boolean; tone?: "nav" | "brand" | "header"; initialOpen?: boolean }>
 let searchPromise: Promise<SearchComponent> | null = null
 const loadSearchCommand = () => {
   searchPromise ??= import("./search-command").then((mod) => mod.SearchCommand)
@@ -46,7 +46,7 @@ function registerShortcut(open: () => void) {
   }
 }
 
-function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boolean; tone?: "nav" | "brand" }) {
+function IntentLoadedSearch({ iconOnly = false, tone = "nav" }: { iconOnly?: boolean; tone?: "nav" | "brand" | "header" }) {
   const [requested, setRequested] = useState(false)
   const [Loaded, setLoaded] = useState<SearchComponent | null>(null)
   const request = () => setRequested(true)
@@ -75,6 +75,6 @@ export function LazySearchCommand() {
   return <IntentLoadedSearch />
 }
 
-export function LazySearchCommandIconOnly({ tone = "nav" }: { tone?: "nav" | "brand" } = {}) {
+export function LazySearchCommandIconOnly({ tone = "nav" }: { tone?: "nav" | "brand" | "header" } = {}) {
   return <IntentLoadedSearch iconOnly tone={tone} />
 }

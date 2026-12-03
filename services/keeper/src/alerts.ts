@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The alert lines the bot runner posts to the monitoring service (`/v1/keeper/alerts`): signals the
-// monitor's catalog takes from the keeper feed (M-09, M-10, M-16).
+// monitor's catalog takes from the keeper feed (M-09, M-10, M-16, M-38).
 
 export type Level = "ok" | "warn" | "page";
 

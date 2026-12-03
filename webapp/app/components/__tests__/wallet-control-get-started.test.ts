@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { walletButtonClasses } from "@/app/components/wallet-control-shared"
+import { WALLET_CTA_LABEL, walletButtonClasses } from "@/app/components/wallet-control-shared"
 
 const read = (file: string) => readFileSync(resolve(__dirname, "..", file), "utf8")
 
@@ -25,10 +25,10 @@ describe("header wallet CTA", () => {
     expect(walletButtonClasses("mobile").brand).not.toMatch(/(?:^|\s)w-\[1(24|36)px\]/)
   })
 
-  it("says Get Started before a wallet is connected", () => {
+  it("says Connect in the desktop header and Get Started on phones before a wallet is connected", () => {
+    expect(WALLET_CTA_LABEL).toEqual({ desktop: "Connect", mobile: "Get Started" })
     for (const file of ["wallet-control.tsx", "wallet-control-connected.tsx"]) {
-      expect(read(file)).not.toMatch(/t\("Connect"\)/)
-      expect(read(file)).toMatch(/t\("Get Started"\)/)
+      expect(read(file)).toMatch(/t\(WALLET_CTA_LABEL\[size\]\)/)
     }
   })
 })

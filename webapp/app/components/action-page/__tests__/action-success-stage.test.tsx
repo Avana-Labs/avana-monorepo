@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
+import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
 
 // jsdom does not advance performance.now() inside its rAF loop, so mount
 // animations (AnimatedTextValue) never settle. Drive rAF with a far-future
@@ -109,5 +110,52 @@ describe("ActionSuccessStage", () => {
     expect(screen.getByText("Market")).toBeInTheDocument()
     // Three info-row tooltips (amount + market + fee) — no orphan "rate" tooltip row.
     expect(screen.getAllByRole("button", { name: /more info/i })).toHaveLength(3)
+  })
+
+  it("lists a repeated rate row once and leaves the before -> after comparison to Configure and Review", async () => {
+    render(
+      <DisplayPreferencesProvider>
+        <ActionSuccessStage
+          closeHref="/borrow"
+          success={{
+            title: "Repay successful",
+            description: "10,000 USDC processed.",
+            receiptHash: "sim-789",
+            metrics: [
+              { id: "remaining-debt", label: "Remaining debt", value: "$17,000 → $7,000", before: "$17,000", after: "$7,000" },
+              { id: "wallet-received", label: "Wallet received", value: "5 USDC" },
+            ],
+            primaryCtaLabel: "View borrow dashboard",
+            primaryCtaHref: "/borrow",
+            secondaryCtaLabel: "Done",
+            receiptContext: {
+              verb: "Repay",
+              amountUsd: 10000,
+              amountLabel: "10,000 USDC",
+              rateLabel: "Repay amount",
+              rateValue: "10,000 USDC",
+              marketValue: "USDC / USDT",
+            },
+          }}
+        />
+      </DisplayPreferencesProvider>,
+    )
+
+    await waitFor(() => expect(screen.getByText("10,000 USDC")).toBeInTheDocument())
+    expect(screen.queryByText("Repay amount")).not.toBeInTheDocument()
+    expect(screen.getByText("Value")).toBeInTheDocument()
+    expect(screen.queryByText("Remaining debt")).not.toBeInTheDocument()
+    expect(screen.getByText("Wallet received")).toBeInTheDocument()
+  })
+})
+
+describe("syntheticBlockFromTime", () => {
+  it("puts later Sandbox transactions in later blocks", () => {
+    const deposit = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 0, 0))
+    const borrow = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 1, 0))
+    const repay = syntheticBlockFromTime(Date.UTC(2026, 11, 1, 10, 2, 0))
+    expect(borrow - deposit).toBe(5)
+    expect(repay - borrow).toBe(5)
+    expect(syntheticBlockFromTime(Date.UTC(2026, 0, 1))).toBe(25_000_000)
   })
 })

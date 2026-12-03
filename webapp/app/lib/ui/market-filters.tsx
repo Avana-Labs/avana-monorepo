@@ -13,17 +13,20 @@ import {
   ASSET_TABS,
   CHAIN_OPTIONS,
   EMPTY_MARKET_FILTERS,
+  SANDBOX_CHAINS,
   activeFilterCount,
   facetCounts,
-  hubFilterOptions,
   type AssetOption,
   type AssetTabId,
+  type ChainId,
   type FacetId,
   type FilterOption,
   type FilterableItem,
   type MarketFilterState,
 } from "@/app/lib/markets/filters"
 import { enabledChainKeys, walletChainName } from "@/app/lib/chains"
+import { useNetworkMode } from "@/app/lib/network-mode/client"
+import { networkModeFor } from "@/app/lib/network-mode/modes"
 
 // ----- Icons (inline so they stay crisp at 16–18px and inherit currentColor) ------------------
 
@@ -492,13 +495,16 @@ export type MarketFiltersBarProps = {
   search: string
   onSearchChange: (value: string) => void
   searchPlaceholder: string
+  /** Shown beside the search on wide screens (the page's "How it works"). */
+  trailing?: ReactNode
   className?: string
 }
 
 /**
- * Lend / Borrow filter row: [All Chains] | [Hubs] [Markets] [Assets] … [search].
+ * Lend / Borrow filter row: [All Chains] | [Markets] [Assets] … [search]. A chain has one Hub, so the chain
+ * filter covers Hubs.
  * Each pill opens a searchable multi-select panel (portaled, so the horizontally scrolling
- * mobile rail can't clip it). A pill with a selection reads "Hubs (2)" and gains an ×.
+ * mobile rail can't clip it). A pill with a selection reads "Markets (2)" and gains an ×.
  */
 export function MarketFiltersBar({
   items,
@@ -509,6 +515,7 @@ export function MarketFiltersBar({
   search,
   onSearchChange,
   searchPlaceholder,
+  trailing,
   className,
 }: MarketFiltersBarProps) {
   const { t } = useTranslation()
@@ -516,20 +523,29 @@ export function MarketFiltersBar({
   const set = (facet: FacetId) => (update: (current: readonly string[]) => string[]) =>
     onChange((current) => ({ ...current, [facet]: update(current[facet]) }))
 
-  const hubOptions = useMemo(() => hubFilterOptions(items), [items])
   const counts = useMemo(
     () => ({
       chains: facetCounts(items, value, "chains"),
-      hubs: facetCounts(items, value, "hubs"),
       markets: facetCounts(items, value, "markets"),
       assets: facetCounts(items, value, "assets"),
     }),
     [items, value],
   )
 
-  const enabled = enabledChainKeys()
+  // Each network mode lists its own chain: a chain mode its network (Ethereum Sepolia, Base Sepolia,
+  // Anvil); Sandbox its catalog's chains (Ethereum, Base and Solana).
+  const networkMode = useNetworkMode()
+  const modeChain = networkMode ? (networkModeFor(networkMode).chainKey ?? "ethereum") : null
+  const enabled: readonly ChainId[] =
+    networkMode === "sandbox" ? SANDBOX_CHAINS : modeChain ? [modeChain] : enabledChainKeys()
   const chainOptions = CHAIN_OPTIONS.filter((chain) => enabled.includes(chain.id)).map((chain) => ({
-    ...chain, label: walletChainName(chain.id),
+    ...chain,
+    label:
+      networkMode && networkMode !== "sandbox"
+        ? networkModeFor(networkMode).label
+        : networkMode === "sandbox" || chain.id === "solana"
+          ? chain.label
+          : walletChainName(chain.id),
   }))
   const selectedChains = chainOptions.filter((chain) => value.chains.includes(chain.id))
   const pillLabel = (facet: Exclude<FacetId, "chains">) => {
@@ -577,16 +593,6 @@ export function MarketFiltersBar({
       />
       <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border dark:bg-white/10" />
       <OptionListFacet
-        facet="hubs"
-        heading={t("Hubs")}
-        searchPlaceholder={t("Search hubs")}
-        options={hubOptions}
-        selected={value.hubs}
-        counts={counts.hubs}
-        onChange={set("hubs")}
-        trigger={facetTrigger("hubs")}
-      />
-      <OptionListFacet
         facet="markets"
         heading={t("Markets")}
         searchPlaceholder={t("Search markets")}
@@ -631,12 +637,15 @@ export function MarketFiltersBar({
       >
         {pills}
       </div>
-      <PageSearch
-        value={search}
-        onChange={onSearchChange}
-        placeholder={searchPlaceholder}
-        className="order-first w-full lg:order-none lg:w-[260px] lg:shrink-0 xl:w-[300px]"
-      />
+      <div className="order-first flex w-full items-center gap-2 lg:order-none lg:w-auto lg:shrink-0">
+        {trailing}
+        <PageSearch
+          value={search}
+          onChange={onSearchChange}
+          placeholder={searchPlaceholder}
+          className="w-full lg:w-[260px] xl:w-[300px]"
+        />
+      </div>
     </div>
   )
 }

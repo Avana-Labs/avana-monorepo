@@ -23,7 +23,8 @@
     "check-addresses": "node src/addresses/cli.ts --check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "manifest": "node src/manifest/cli.ts"
+    "manifest": "node src/manifest/cli.ts",
+    "umbrella": "node src/umbrella/cli.ts"
   },
   "dependencies": {
     "viem": "2.57.11"

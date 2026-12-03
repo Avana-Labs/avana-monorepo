@@ -84,12 +84,11 @@ interface ILendSpoke {
 ///   the debt reserves on those Spokes, the CDP ones not borrowable (Avana's `deployCdpSpoke` requires every borrowable
 ///   reserve to be an approved debt reserve, and `enableDebtReserve` comes later); each CDP Spoke's liquidation
 ///   configuration (target health factor, health factor for the max bonus, bonus factor), copied from the CDP Spoke's
-///   price Spoke (`listing.spokes[].priceSpoke`, read on chain).
+///   reference Spoke (`listing.spokes[].referenceSpoke`, read on chain).
 /// - `AvanaBootstrapSupply` (test networks): the DAO treasury's bootstrap supply of each Lend Spoke, from the executor.
 /// - `AvanaFlashBorrowers` (Aave V3): `FLASH_BORROWER` for Avana's operator FlashLiquidators (`avana.json`).
 /// @dev On Ethereum and Base the script writes the payloads' actions only (`aip-<name>.json`) for the AIP author; on
-/// test networks it deploys and executes them as the PayloadsController stand-in. First-Loss Reserves and the DAO
-/// deficit offsets are registered by their own AIP (`08_AaveLossLayersPayload`) once they are deployed.
+/// test networks it deploys and executes them as the PayloadsController stand-in.
 contract AaveDeploymentPayload is AavePayloads {
     string internal cfg;
     address internal executor;
@@ -171,13 +170,8 @@ contract AaveDeploymentPayload is AavePayloads {
         address configurator = _addr(cfg, ".aave.spokeConfigurator");
         address guardian = _addr(cfg, ".governance.aaveProtocolGuardian");
         uint64 role = uint64(vm.parseJsonUint(cfg, ".aavePayload.guardianRole"));
-        // Outside Aave V4's role ranges (0-499, aave-v4 Roles.sol) and apart from Avana's loss-layer roles.
-        require(
-            role >= 500 && role != vm.parseJsonUint(cfg, ".aavePayload.lossLayerRoles.coverageRole")
-                && role != vm.parseJsonUint(cfg, ".aavePayload.lossLayerRoles.reserveAdminRole")
-                && role != vm.parseJsonUint(cfg, ".aavePayload.lossLayerRoles.withdrawRole"),
-            "aavePayload.guardianRole: outside 0-499 and not a loss-layer role"
-        );
+        // Outside Aave V4's role ranges (0-499, aave-v4 Roles.sol).
+        require(role >= 500, "aavePayload.guardianRole: outside 0-499");
         IGuardianAccessViews v = IGuardianAccessViews(am);
         if (!v.isRoleLabeled(role)) {
             _roleUpdate(
@@ -282,22 +276,22 @@ contract AaveDeploymentPayload is AavePayloads {
             lc.spokeConfigurator = _addr(cfg, ".aave.spokeConfigurator");
             lc.spoke = _spoke(cdps[s]);
             // Aave's own settings: those of the Spoke whose collateral factors and prices the CDP Spoke's markets copy.
-            IAaveV4Spoke.LiquidationConfig memory aave = IAaveV4Spoke(_priceSpokeOf(cdps[s])).getLiquidationConfig();
+            IAaveV4Spoke.LiquidationConfig memory aave = IAaveV4Spoke(_referenceSpokeOf(cdps[s])).getLiquidationConfig();
             (lc.targetHealthFactor, lc.healthFactorForMaxBonus, lc.liquidationBonusFactor) =
             (aave.targetHealthFactor, aave.healthFactorForMaxBonus, aave.liquidationBonusFactor);
             _liquidationConfigUpdate(b, lc);
         }
     }
 
-    /// @notice The `listing.spokes` price Spoke of CDP Spoke `label`.
-    function _priceSpokeOf(
+    /// @notice The `listing.spokes` reference Spoke of CDP Spoke `label`.
+    function _referenceSpokeOf(
         string memory label
     ) private view returns (address) {
         uint256 n = _count(cfg, ".listing.spokes");
         for (uint256 i = 0; i < n; ++i) {
             string memory k = string.concat(".listing.spokes[", vm.toString(i), "]");
             if (keccak256(bytes(vm.parseJsonString(cfg, string.concat(k, ".label")))) == keccak256(bytes(label))) {
-                return _addr(cfg, string.concat(k, ".priceSpoke"));
+                return _addr(cfg, string.concat(k, ".referenceSpoke"));
             }
         }
         revert(string.concat("no listing.spokes entry ", label));

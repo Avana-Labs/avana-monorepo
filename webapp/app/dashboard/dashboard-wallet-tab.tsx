@@ -1,5 +1,6 @@
 "use client"
 
+import { readablePoolName } from "@/app/lib/pool-names"
 import Link from "next/link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
@@ -20,26 +21,31 @@ import {
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
   TABLE_CELL_CAPTION_UNCOLORED,
+  TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
   TABLE_CELL_PADDING,
   TABLE_CELL_PADDING_TRAILING,
   TABLE_CELL_PRIMARY,
   TABLE_CELL_SECONDARY,
   TABLE_HEADER_CELL,
+  TABLE_DASHBOARD_INDEX_PADDING,
   TABLE_HEADER_ROW,
+  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   formatTableHeaderLabel,
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
+import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { AccountPositionsLoading } from "./_rewards-components/account-sections-shared"
 
 const WALLET_TOKENS_LAYOUT = tableColumnLayout(
   [
-    "identityCompact",
+    "indexCompact",
+    "identityCompactIndexed",
     "metric", // Balance
     "metricWide", // Value over P/L
     "actionCompact", // Swap
@@ -48,7 +54,8 @@ const WALLET_TOKENS_LAYOUT = tableColumnLayout(
 )
 const WALLET_POOLS_LAYOUT = tableColumnLayout(
   [
-    "identityCompact",
+    "indexCompact",
+    "identityCompactIndexed",
     "compact", // LTV
     "compact", // Risk premium
     "metric", // Balance
@@ -71,9 +78,13 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
-import { formatLtvPct, formatRiskPremium, type BorrowSpokeId } from "@/app/lib/borrow-market-rows"
+import { formatLtvPct, type BorrowSpokeId } from "@/app/lib/borrow-market-rows"
+import { formatPercent, formatTokenAmount } from "@/app/lib/format"
 import { BORROW_MARKET_OPTIONS } from "@/app/lib/markets/filters"
 import { chainName } from "@/app/lib/chains"
+import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
+import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
+import { useOptionalAvanaSessions as useOptionalSandboxSessions } from "@sandbox/app/lib/avana-session/avana-sessions-context"
 
 const DASH = "\u2014"
 const MASK = "••••"
@@ -102,14 +113,9 @@ function sectionCount(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`
 }
 
-function formatAssetAmount(amount: number, symbol: string) {
-  const maximumFractionDigits = amount >= 100 ? 2 : amount >= 1 ? 3 : 4
-  return `${amount.toLocaleString(undefined, { maximumFractionDigits })} ${symbol}`
-}
+const formatAssetAmount = (amount: number, symbol: string) => formatTokenAmount(amount, symbol)
 
-function formatPoolAmount(amount: number) {
-  return amount.toLocaleString(undefined, { maximumFractionDigits: 6 })
-}
+const formatPoolAmount = (amount: number) => formatTokenAmount(amount)
 
 /**
  * Token P/L against the onboarding cost basis. Free starter tokens are granted at
@@ -188,15 +194,16 @@ function lpPairVisuals(row: DashboardWalletBalanceRow): [BorrowAssetVisual, Borr
 }
 
 function PoolIdentity({ row, markets }: { row: DashboardWalletBalanceRow; markets?: DashboardBorrowMarkets }) {
-  const visuals = lpPairVisuals(row)
+  const name = readablePoolName(row.name)
+  const visuals = lpPairVisuals({ ...row, name })
   const detail = poolUiDetail(row, markets)
   if (!visuals) {
     return (
       <div className="flex min-w-0 items-center gap-3">
         <TokenIcon symbol={row.symbol} size="table" />
         <div className="flex min-w-0 flex-col">
-          <div className={cn("truncate", TABLE_CELL_PRIMARY)} title={row.name}>
-            {row.name}
+          <div className={cn("truncate", TABLE_CELL_PRIMARY)} title={name}>
+            {name}
           </div>
           <div className={cn("truncate", TABLE_CELL_SECONDARY)}>{detail.protocol}</div>
         </div>
@@ -204,7 +211,7 @@ function PoolIdentity({ row, markets }: { row: DashboardWalletBalanceRow; market
     )
   }
 
-  return <TokenPairCell visuals={visuals} name={row.name} subtitle={detail.protocol} size="md" />
+  return <TokenPairCell visuals={visuals} name={name} subtitle={detail.protocol} size="md" />
 }
 
 function poolDetailHref(row: DashboardWalletBalanceRow) {
@@ -302,7 +309,16 @@ function PoolRiskPremiumCell({
   mask: (value: string) => string
 }) {
   const bps = resolvePoolRiskPremiumBps(row, markets)
-  return <span className={cn(TABLE_CELL_NUMERIC)}>{mask(bps != null ? formatRiskPremium(bps) : DASH)}</span>
+  // A plain percent, as the Borrow table's premium reads ("12.00%"); the header's help already says it adds to the borrow rate.
+  return <span className={cn(TABLE_CELL_NUMERIC)}>{mask(bps != null ? formatPercent(bps / 100) : DASH)}</span>
+}
+
+/**
+ * The metric's text size steps down as its value grows ($1,000,000,000.00 and up), as the action pages' amounts do,
+ * so a large balance stays on one line in its quarter-width cell.
+ */
+export function walletMetricSizeClass(value: string): string {
+  return statValueSizeClass(value)
 }
 
 function WalletMetric({
@@ -325,9 +341,12 @@ function WalletMetric({
       </div>
       <div
         className={cn(
-          "font-data text-[clamp(1.35rem,1.8vw,1.95rem)] font-medium leading-none tracking-[-0.02em]",
+          "truncate",
+          STAT_VALUE_CLASS,
+          walletMetricSizeClass(value),
           toneClass,
         )}
+        title={value}
       >
         {value}
       </div>
@@ -352,7 +371,8 @@ function PnlLine({
 }) {
   const sizeClass = variant === "value" ? "text-[15px] font-normal tracking-normal" : TABLE_CELL_CAPTION_UNCOLORED
   const pnl = tokenPnl(row, priceUsdAtClaim)
-  if (!pnl) return <span className={cn(sizeClass, "text-muted-foreground")}>{showBalance ? DASH : MASK}</span>
+  // No cost basis, no P/L line: an empty dash under every value only adds noise.
+  if (!pnl) return null
   if (!showBalance) return <span className={cn(sizeClass, "text-muted-foreground")}>{MASK}</span>
 
   const positive = pnl.pnlUsd > 0
@@ -413,7 +433,7 @@ export function sumWalletValueUsd(rows: ReadonlyArray<{ valueUsd: number; source
 
 export function DashboardWalletTab({ walletId, balances }: { walletId: string; balances?: UserAssetBalance[] }) {
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { exact, price } = useCurrency()
+  const { exact, price, summary } = useCurrency()
   const { t, language } = useTranslation()
   const borrowSession = useBorrowSessionContextOptional()
   // The Wallet tab shows unallocated/free funds plus product buckets that are available again
@@ -427,9 +447,11 @@ export function DashboardWalletTab({ walletId, balances }: { walletId: string; b
   const rows = selectDashboardWalletValueRows(
     buildDashboardWalletBalanceRows({ walletId, balances: effectiveBalances, priceFor }),
   )
-  const tokens = rows.filter((row) => !row.isLpToken)
+  // Sandbox: the wallet's Umbrella stake tokens sit with its other tokens (the session is absent elsewhere).
+  const sandboxUmbrella = (useOptionalSandboxSessions() as { umbrella?: Parameters<typeof sandboxUmbrellaStakeRows>[0] } | null | undefined)
+    ?.umbrella
+  const tokens = [...rows.filter((row) => !row.isLpToken), ...sandboxUmbrellaStakeRows(sandboxUmbrella, priceFor)]
   const lps = rows.filter((row) => row.isLpToken)
-  const totalWalletUsd = sumWalletValueUsd(rows)
   const walletPnl = sumWalletPnl(rows, basisFor)
   const onboarding = useConvexWalletOnboardingSummary(balances === undefined ? walletId : null)
   const memberSince = typeof onboarding?.sinceMs === "number" ? formatMemberSince(onboarding.sinceMs) : null
@@ -446,38 +468,45 @@ export function DashboardWalletTab({ walletId, balances }: { walletId: string; b
           ? "down"
           : "neutral"
 
-  if (walletId && effectiveBalances === undefined) return <AccountPositionsLoading onRetry={refreshWalletBalances} />
+  const undeployed = useNetworkModeUndeployed()
+  if (walletId && effectiveBalances === undefined && !undeployed)
+    return <AccountPositionsLoading onRetry={refreshWalletBalances} />
 
   return (
     <section id="dashboard-wallet" className={detailSectionStackClass} aria-label={t("Wallet balances")}>
-      <section className="space-y-4">
-        <h2 className="text-[20px] font-medium tracking-[-0.01em] text-foreground md:text-[20px]">
-          {t("Wallet Overview")}
-        </h2>
-        <div className="grid w-full grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-4 xl:gap-x-8">
-          <WalletMetric
-            label={t("Wallet Value")}
-            value={m(exact(totalWalletUsd))}
-            description="Live value of your free, unallocated wallet funds — everything not committed to Lend or Borrow."
-          />
-          <WalletMetric
-            label={t("Unrealized P/L")}
-            value={walletPnl ? m(`${pnlSign}${exact(Math.abs(walletPnl.pnlUsd))}`) : DASH}
-            tone={pnlTone}
-            description="Change in your wallet tokens' value since onboarding: current live value minus the granted cost basis."
-          />
-          <WalletMetric
-            label={t("Fee discount")}
-            value={discountBps != null ? fillFeeRate(t("{bps} bps off"), discountBps, language) : DASH}
-            description="Your Avana fee drops the longer you have been a member: 1 bps off after 30 days, 2 after 90 days and 3 after 180 days."
-          />
-          <WalletMetric
-            label={t("Member since")}
-            value={memberSince ?? DASH}
-            description="When you completed onboarding and joined Avana."
-          />
-        </div>
-      </section>
+      {/* The wallet's value is the header's Wallet Balance card, so the overview lists only what that card does not
+          show, and only the figures that exist: no tile is a bare dash. */}
+      {walletPnl || discountBps != null || memberSince ? (
+        <section className="space-y-4">
+          <h2 className="text-[20px] font-medium tracking-[-0.01em] text-foreground md:text-[20px]">
+            {t("Wallet Overview")}
+          </h2>
+          <div className="grid w-full grid-cols-2 gap-x-5 gap-y-6 lg:grid-cols-3 xl:gap-x-8">
+            {walletPnl ? (
+              <WalletMetric
+                label={t("Unrealized P/L")}
+                value={m(`${pnlSign}${summary(Math.abs(walletPnl.pnlUsd))}`)}
+                tone={pnlTone}
+                description="Change in your wallet tokens' value since onboarding: current live value minus the granted cost basis."
+              />
+            ) : null}
+            {discountBps != null ? (
+              <WalletMetric
+                label={t("Fee discount")}
+                value={fillFeeRate(t("{bps} bps off"), discountBps, language)}
+                description="Your Avana fee drops the longer you have been a member: 1 bps off after 30 days, 2 after 90 days and 3 after 180 days."
+              />
+            ) : null}
+            {memberSince ? (
+              <WalletMetric
+                label={t("Member since")}
+                value={memberSince}
+                description="When you completed onboarding and joined Avana."
+              />
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <WalletBalanceSection
         title={t("Tokens")}
@@ -529,6 +558,7 @@ function WalletBalanceSection({
         <ScrollableTable layout={WALLET_TOKENS_LAYOUT}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>
+              <th className={cn(TABLE_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
               <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
                 <WalletMetricHeader label={t("Asset")} help={t("A token held directly in your connected wallet.")} />
               </th>
@@ -544,9 +574,19 @@ function WalletBalanceSection({
             </tr>
           </thead>
           <tbody className="divide-y divide-border dark:divide-white/6">
-            {rows.map((row) => (
+            {rows.map((row, index) => (
               <tr key={row.id} className={`${TABLE_BODY_ROW} group`}>
-                <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
+                <td
+                  className={cn(
+                    TABLE_DASHBOARD_INDEX_PADDING,
+                    TABLE_CELL_INDEX,
+                    TABLE_INDEX_PHONE_HIDDEN,
+                    TABLE_ROW_HOVER_BG,
+                  )}
+                >
+                  {index + 1}
+                </td>
+                <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
                   <div className="flex min-w-0 items-center gap-3">
                     <TokenIcon symbol={row.symbol} size="table" />
                     <div className="min-w-0">
@@ -580,7 +620,7 @@ function WalletBalanceSection({
             ))}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-6 py-8 text-center text-[14px] text-muted-foreground">
+                <td colSpan={5} className="px-6 py-8 text-center text-[14px] text-muted-foreground">
                   {t("No wallet balances found.")}
                 </td>
               </tr>
@@ -619,6 +659,7 @@ function PoolsBalanceSection({
         <ScrollableTable layout={WALLET_POOLS_LAYOUT}>
           <thead>
             <tr className={TABLE_HEADER_ROW}>
+              <th className={cn(TABLE_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
               <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
                 <WalletMetricHeader
                   label={t("Pool")}
@@ -643,12 +684,22 @@ function PoolsBalanceSection({
             </tr>
           </thead>
           <tbody className="divide-y divide-border dark:divide-white/6">
-            {rows.map((row) => {
+            {rows.map((row, index) => {
               const href = poolDetailHref(row)
               return (
                 <tr key={row.id} className={`${TABLE_BODY_ROW} group`}>
+                  <td
+                    className={cn(
+                      TABLE_DASHBOARD_INDEX_PADDING,
+                      TABLE_CELL_INDEX,
+                      TABLE_INDEX_PHONE_HIDDEN,
+                      TABLE_ROW_HOVER_BG,
+                    )}
+                  >
+                    {index + 1}
+                  </td>
                   <td className={tableStickyCell("body")}>
-                    <Link href={href} className={cn("block h-full", TABLE_CELL_PADDING, "pl-6")}>
+                    <Link href={href} className={cn("block h-full", TABLE_CELL_PADDING)}>
                       <PoolIdentity row={row} markets={markets} />
                     </Link>
                   </td>
@@ -678,8 +729,8 @@ function PoolsBalanceSection({
             })}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-6 py-8 text-center text-[14px] text-muted-foreground">
-                  {t("No wallet balances found.")}
+                <td colSpan={5} className="px-6 py-8 text-center text-[14px] text-muted-foreground">
+                  {t("No LP positions in this wallet.")}
                 </td>
               </tr>
             ) : null}

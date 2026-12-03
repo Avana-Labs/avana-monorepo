@@ -1,10 +1,11 @@
 // Row shapes and display helpers of the Borrow markets lists. Rows are built from the markets
 // services/convex reports (see borrow-system/snapshot-state.ts); there is no static catalog.
 import { getTokenIconMeta } from "@/app/lib/token-icons"
-import { getActiveCurrency, withCurrencySymbol } from "@/app/lib/currency/active-rate"
+import { getActiveCurrency, getCompactNumbers, withCurrencySymbol } from "@/app/lib/currency/active-rate"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import { lpTokenPriceUsd, type WeightedConstituent } from "@/app/lib/prices/lp-token-price"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
+import { compareBorrowSections } from "@/app/lib/borrow-system/section-order"
 
 /** A DEX (AMM protocol) whose LP positions a CDP Spoke accepts, keyed by its listing slug. */
 export type BorrowDexId = string
@@ -63,6 +64,8 @@ export type BorrowPoolRow = {
   name: string
   venue: string
   feeTier: string
+  /** The pool is a LoopHook pool (its Loop markets borrow against it); tells it apart from a plain pool of the same pair. */
+  loopPool?: boolean
   tvlUsd: number
   change24hPct?: number
   spoke: BorrowSpokeId
@@ -211,11 +214,11 @@ export function formatCompactUsd(usdValue: number): string {
   const value = usdValue * rate
   // Compact on magnitude; the sign is reattached (outside the symbol) by withCurrencySymbol.
   const abs = Math.abs(value)
+  if (!getCompactNumbers()) return formatUsdExact(usdValue)
   if (abs >= 1_000_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000_000).toFixed(1)}B`)
   if (abs >= 1_000_000) return withCurrencySymbol(value, `${(abs / 1_000_000).toFixed(1)}M`)
   if (abs >= 1_000) return withCurrencySymbol(value, `${(abs / 1_000).toFixed(1)}K`)
-  if (abs === 0) return withCurrencySymbol(0, "0")
-  return withCurrencySymbol(value, abs.toLocaleString("en-US", { maximumFractionDigits: abs >= 100 ? 0 : 2 }))
+  return formatUsdExact(usdValue)
 }
 
 export function formatUsdExact(usdValue: number): string {
@@ -223,8 +226,14 @@ export function formatUsdExact(usdValue: number): string {
   const { rate, zeroDecimal } = getActiveCurrency()
   const value = usdValue * rate
   const abs = Math.abs(value)
-  const maximumFractionDigits = zeroDecimal ? 0 : abs >= 100 ? 0 : 2
-  return withCurrencySymbol(value, abs.toLocaleString("en-US", { maximumFractionDigits }))
+  // One rule app-wide: below 1,000 an amount shows its cents ("$910.34", "$5.00"); from 1,000 up it
+  // shows whole units ("$1,234"). A value that rounds to zero reads "$0".
+  const fractionDigits = zeroDecimal || abs >= 1_000 ? 0 : 2
+  if (Number(abs.toFixed(fractionDigits)) === 0) return withCurrencySymbol(0, "0")
+  return withCurrencySymbol(
+    value,
+    abs.toLocaleString("en-US", { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),
+  )
 }
 
 // ----- Filtering / grouping / sorting --------------------------------------
@@ -288,7 +297,10 @@ export function spokeForRow(row: Pick<BorrowPoolRow, "spoke" | "spokeLabel" | "d
   }
 }
 
-/** Group rows by DEX, then Spoke, in the order they first appear. */
+/**
+ * Group rows by DEX, then Spoke, in the Borrow section order (`compareBorrowSections`: newest protocol first per DEX,
+ * Stable before Volatile); ties keep the order they first appear.
+ */
 export function groupByDex(rows: BorrowPoolRow[]): DexGroup[] {
   const groups = new Map<string, DexGroup>()
   for (const row of rows) {
@@ -304,7 +316,12 @@ export function groupByDex(rows: BorrowPoolRow[]): DexGroup[] {
     }
     entry.rows.push(row)
   }
-  return [...groups.values()]
+  const ordered = [...groups.values()].map((group) => ({
+    ...group,
+    spokes: [...group.spokes].sort((a, b) => compareBorrowSections(a.spoke.label, b.spoke.label)),
+  }))
+  // A DEX lists where its first (highest-ranked) section does.
+  return ordered.sort((a, b) => compareBorrowSections(a.spokes[0]!.spoke.label, b.spokes[0]!.spoke.label))
 }
 
 /**

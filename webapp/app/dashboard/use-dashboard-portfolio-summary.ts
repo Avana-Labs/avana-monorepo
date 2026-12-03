@@ -1,8 +1,6 @@
 "use client"
 
 import { useMemo } from "react"
-import { getSwapAsset } from "@/app/lib/swap-system/catalog"
-import type { UserAssetBalance } from "@/app/lib/swap-system"
 import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
@@ -18,84 +16,10 @@ type DashboardPortfolioSummary = {
   netValueUsd: number
   /** Value-weighted blended Net APY. */
   netApyPct: number
+  /** False without a Lend or Borrow position: there is no Net APY to show, so the card shows a dash. */
+  hasNetApy: boolean
   /** Wallet-accessible funds, including returned available product balances (same scope as the Wallet tab). */
   walletBalanceUsd: number
-}
-
-/**
- * Global Net Value = signed sum of the wallet's product balances, debt rows negative. The product
- * tabs re-derive their own nets client-side from the same source, so they reconcile but
- * are not identical; the `hero == Σ product nets` invariant is pinned by
- * dashboard-net-value-parity.test.ts.
- */
-
-/**
- * Widest gap tolerated between a row's implied unit price (`valueUsd / amount`) and the
- * live oracle price before `amount` stops being trusted as a token quantity. A real
- * intra-session price move is bounded; a units mismatch is orders of magnitude off.
- */
-const AMOUNT_TRUST_DRIFT_BAND = { min: 0.1, max: 10 } as const
-
-/** How far a live price may sit from $1 and still count as peg-like (reprice is harmless). */
-const AMOUNT_USD_PEG_TOLERANCE = 0.05
-
-/**
- * True when `row.amount` can be trusted as a token quantity and repriced live.
- *
- * Some writers store USD in `amount` instead of a token count: a debt row can carry
- * `amount: debtValueUsd`, and `adjustProductBalanceUsd` uses `priceUsd = 1` when it
- * CREATES a row, so a first deposit into a market lands USD there. Repricing those as
- * `amount × livePrice` multiplies the position by the token price (1 AAVE lend deposit
- * contributed $14,443). The stored `valueUsd` is correct in those cases, so fall back to it.
- *
- * Detection: such rows have an implied unit price of exactly 1. A real token implies its
- * own price, and a ~$1 token's live price is also ≈1 (harmless). So implied ≈1 with live
- * NOT ≈1 means USD-in-amount for any token — this catches sub-$10 tokens whose price sits
- * inside the drift band, which the band alone let through.
- */
-function amountIsTokenDenominated(amount: number, valueUsd: number, livePriceUsd: number): boolean {
-  if (!(amount > 0) || !(valueUsd > 0)) return false
-  const impliedPriceUsd = valueUsd / amount
-  if (!Number.isFinite(impliedPriceUsd) || impliedPriceUsd <= 0) return false
-  const impliedIsUsdLike = Math.abs(impliedPriceUsd - 1) < 1e-4
-  const liveIsUsdLike = Math.abs(livePriceUsd - 1) <= AMOUNT_USD_PEG_TOLERANCE
-  if (impliedIsUsdLike && !liveIsUsdLike) return false
-  const scale = livePriceUsd / impliedPriceUsd
-  if (!Number.isFinite(scale)) return false
-  return scale >= AMOUNT_TRUST_DRIFT_BAND.min && scale <= AMOUNT_TRUST_DRIFT_BAND.max
-}
-
-/**
- * Product buckets that MIRROR liquid wallet holdings rather than holding separate capital, so
- * counting both double-counts the same tokens. Matches `selectDashboardWalletValueRows`, which
- * already applies this rule on the Wallet tab — Net Value read the raw rows and did not, so a
- * lend withdrawal (which credits BOTH `walletLiquidBalances` and the lend `available` bucket)
- * permanently inflated the headline by the withdrawn amount.
- */
-const LIQUID_MIRROR_SOURCE_TYPES = new Set(["lend_available", "borrow_collateral_unpledged"])
-
-export function aggregateNetValueUsd(
-  rows: readonly UserAssetBalance[],
-  priceFor: (symbol: string) => number | undefined,
-): number {
-  const liquidAssetIds = new Set(rows.filter((row) => row.sourceType === "wallet").map((row) => row.assetId))
-  let total = 0
-  for (const row of rows) {
-    if (LIQUID_MIRROR_SOURCE_TYPES.has(row.sourceType) && liquidAssetIds.has(row.assetId)) continue
-    const stored = row.valueUsd ?? 0
-    const asset = getSwapAsset(row.assetId)
-    const isLp = asset?.isLpToken ?? false
-    const live = isLp ? undefined : priceFor(asset?.symbol ?? row.assetId)
-    const magnitude =
-      live == null || !Number.isFinite(live)
-        ? Math.abs(stored)
-        : amountIsTokenDenominated(row.amount, Math.abs(stored), live)
-          ? row.amount * live
-          : Math.abs(stored)
-    // productBalances encodes debt as a negative stored valueUsd; preserve that sign.
-    total += (stored < 0 ? -1 : 1) * magnitude
-  }
-  return total
 }
 
 /**
@@ -119,7 +43,7 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
   const walletBalanceUsd = sumWalletValueUsd(walletRows)
 
   const clientMetrics = useMemo(() => {
-    if (!hasMounted || !walletId) return { netApyPct: null as number | null, positionEquityUsd: 0 }
+    if (!hasMounted || !walletId) return { netApyPct: null as number | null, positionEquityUsd: 0, legCount: 0 }
 
     const legs: Array<{ equityUsd: number; netApyPct: number }> = []
     let positionEquityUsd = 0
@@ -147,7 +71,7 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
       // ignore
     }
 
-    return { netApyPct: blendEquityWeightedNetApyPct(legs), positionEquityUsd }
+    return { netApyPct: blendEquityWeightedNetApyPct(legs), positionEquityUsd, legCount: legs.length }
   }, [borrowSession.state, hasMounted, lendSession.state, walletId])
 
   return {
@@ -156,5 +80,6 @@ export function useDashboardPortfolioSummary(walletId: string | undefined): Dash
     // balances already include accrued interest, so include each product's equity once.
     netValueUsd: walletBalanceUsd + clientMetrics.positionEquityUsd,
     netApyPct: resolveDashboardNetApyPct(clientMetrics.netApyPct, undefined),
+    hasNetApy: clientMetrics.legCount > 0,
   }
 }

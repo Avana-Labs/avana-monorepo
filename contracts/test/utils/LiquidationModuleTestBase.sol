@@ -13,15 +13,20 @@ import {ILiquidationModule} from "../../src/interfaces/ILiquidationModule.sol";
 import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
 import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {AdapterTestHub} from "./mocks/AaveAdapterTestMocks.sol";
-import {BandTestFeed, BandTestPriceSpoke} from "./mocks/BandOracleMocks.sol";
+import {BandTestFeed, BandTestReferenceSpoke} from "./mocks/BandOracleMocks.sol";
 import {LPVaultTestToken, MockLPVault, MockPositionManager} from "./mocks/LPVaultMocks.sol";
-import {LiquidationTestRiskModule, LiquidationTestSpoke} from "./mocks/LiquidationTestMocks.sol";
+import {
+    LiquidationTestAaveOracle,
+    LiquidationTestRiskModule,
+    LiquidationTestSpoke
+} from "./mocks/LiquidationTestMocks.sol";
 import {AccessManager} from "@openzeppelin/contracts/access/manager/AccessManager.sol";
 import {Test} from "forge-std/Test.sol";
 
 /// @notice Shared setup: the real LPVault (mock AMM), VaultTokens, LPOracles (both tokens at $1), AaveAdapter and
-/// LiquidationModule; a RiskModule stand-in with a 20% fee share; a small Spoke with Aave's liquidation. One pool is
-/// listed as Full range (market 1) and Custom range `[-1000, 1000]` (market 2).
+/// LiquidationModule; a RiskModule stand-in with a 20% fee share; a small Spoke with Aave's liquidation and an
+/// AaveOracle pricing the debt at $1. One pool is listed as Full range (market 1) and Custom range `[-1000, 1000]`
+/// (market 2).
 abstract contract LiquidationModuleTestBase is Test {
     uint64 internal constant ADAPTER_ROLE = 11;
     uint64 internal constant LIQUIDATION_ROLE = 12;
@@ -47,11 +52,12 @@ abstract contract LiquidationModuleTestBase is Test {
     LiquidationTestRiskModule internal rm;
     AdapterTestHub internal hub;
     LiquidationTestSpoke internal spoke;
+    LiquidationTestAaveOracle internal debtOracle;
     VaultToken internal vtFull;
     VaultToken internal vtCustom;
     BandTestFeed internal feed0;
     BandTestFeed internal feed1;
-    BandTestPriceSpoke internal priceSpoke;
+    BandTestReferenceSpoke internal referenceSpoke;
     uint256 internal priceReserve0;
     uint256 internal priceReserve1;
     AaveAdapter internal adapter;
@@ -81,11 +87,13 @@ abstract contract LiquidationModuleTestBase is Test {
         hub = new AdapterTestHub();
         spoke = new LiquidationTestSpoke(hub);
         hub.setSpoke(address(spoke));
+        debtOracle = new LiquidationTestAaveOracle();
+        spoke.setOracle(address(debtOracle));
         rm = new LiquidationTestRiskModule(address(vault));
         module = new LiquidationModule(address(rm));
         rm.setLiquidationModule(address(module));
         rm.setFee(FEE_SHARE_BPS, feeRecipient);
-        adapter = new AaveAdapter(address(rm));
+        adapter = new AaveAdapter(address(rm), address(0));
         spoke.setManagerActive(address(adapter), true);
 
         vtFull = new VaultToken(_params("F", FULL));
@@ -97,10 +105,10 @@ abstract contract LiquidationModuleTestBase is Test {
 
         feed0 = new BandTestFeed(8, 1e8);
         feed1 = new BandTestFeed(8, 1e8);
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
-        priceReserve0 = priceSpoke.addReserve(address(token0), token0.decimals(), address(feed0));
-        priceReserve1 = priceSpoke.addReserve(address(token1), token1.decimals(), address(feed1));
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
+        priceReserve0 = referenceSpoke.addReserve(address(token0), token0.decimals(), address(feed0));
+        priceReserve1 = referenceSpoke.addReserve(address(token1), token1.decimals(), address(feed1));
         rm.setMarket(FULL, _market(FULL, FULL_LOWER, FULL_UPPER, IRiskModule.MarketKind.FullRange, vtFull));
         rm.setMarket(CUSTOM, _market(CUSTOM, BAND_LOWER, BAND_UPPER, IRiskModule.MarketKind.CustomRange, vtCustom));
 
@@ -187,7 +195,7 @@ abstract contract LiquidationModuleTestBase is Test {
         p.lpVault = address(vault);
         p.marketId = marketId;
         p.unitDecimals = 18;
-        p.priceSpoke = address(priceSpoke);
+        p.referenceSpoke = address(referenceSpoke);
         p.reserveId0 = priceReserve0;
         p.reserveId1 = priceReserve1;
         p.description = "Avana T0/T1 band unit";

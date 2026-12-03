@@ -38,7 +38,7 @@ function DeltaArrow({
 }
 
 /**
- * Market Liquidation Risk — Key-Statistics-style grid with small daily ▲/▼ deltas.
+ * Market Risk Monitor — Key-Statistics-style grid with small daily ▲/▼ deltas.
  * Borrow pool detail only.
  */
 export function LiquidationRiskSection({ stats, className }: Props) {
@@ -50,14 +50,14 @@ export function LiquidationRiskSection({ stats, className }: Props) {
   if (stats.length === 0) return null
 
   return (
-    <section aria-label={t("Liquidation Risk")} className={cn("min-w-0", className)}>
+    <section aria-label={t("Risk Monitor")} className={cn("min-w-0", className)}>
       <div className="mb-6 flex items-center gap-1.5">
         <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
-          {t("Liquidation Risk")}
+          {t("Risk Monitor")}
         </h2>
         <ActionMetricHelp
           text={t("Market-wide liquidation activity and near-liquidation exposure over the last 24 hours.")}
-          topic="Liquidation Risk"
+          topic="Risk Monitor"
         />
       </div>
 

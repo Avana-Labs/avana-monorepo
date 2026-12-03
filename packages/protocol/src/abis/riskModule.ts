@@ -137,53 +137,6 @@ export const riskModuleAbi = [
   },
   {
     "type": "function",
-    "name": "coverage",
-    "inputs": [
-      {
-        "name": "hub",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "asset",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
-    "outputs": [
-      {
-        "name": "drawCapSum",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "required",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "funded",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
-    "name": "coverageRatioBps",
-    "inputs": [],
-    "outputs": [
-      {
-        "name": "ratioBps",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ],
-    "stateMutability": "view"
-  },
-  {
-    "type": "function",
     "name": "creditOf",
     "inputs": [
       {
@@ -212,6 +165,30 @@ export const riskModuleAbi = [
         "name": "credit",
         "type": "uint128",
         "internalType": "uint128"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "deficitSettler",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "settler",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -277,11 +254,6 @@ export const riskModuleAbi = [
             "name": "assetId",
             "type": "uint256",
             "internalType": "uint256"
-          },
-          {
-            "name": "firstLossReserve",
-            "type": "address",
-            "internalType": "address"
           }
         ]
       }
@@ -414,7 +386,7 @@ export const riskModuleAbi = [
             "internalType": "enum IRiskModule.SpokeKind"
           },
           {
-            "name": "priceSpoke",
+            "name": "referenceSpoke",
             "type": "address",
             "internalType": "address"
           }
@@ -467,6 +439,30 @@ export const riskModuleAbi = [
         "name": "",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "liquidationFeeRecipient",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "recipient",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -600,7 +596,7 @@ export const riskModuleAbi = [
         "internalType": "enum IRiskModule.SpokeKind"
       },
       {
-        "name": "priceSpoke",
+        "name": "referenceSpoke",
         "type": "address",
         "internalType": "address"
       }
@@ -670,10 +666,15 @@ export const riskModuleAbi = [
   },
   {
     "type": "function",
-    "name": "setCoverageRatio",
+    "name": "setDebtReserve",
     "inputs": [
       {
-        "name": "ratioBps",
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
         "type": "uint256",
         "internalType": "uint256"
       }
@@ -683,7 +684,7 @@ export const riskModuleAbi = [
   },
   {
     "type": "function",
-    "name": "setDebtReserve",
+    "name": "setDeficitSettler",
     "inputs": [
       {
         "name": "spoke",
@@ -696,7 +697,7 @@ export const riskModuleAbi = [
         "internalType": "uint256"
       },
       {
-        "name": "firstLossReserve",
+        "name": "settler",
         "type": "address",
         "internalType": "address"
       }
@@ -710,6 +711,29 @@ export const riskModuleAbi = [
     "inputs": [
       {
         "name": "shareBps",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "recipient",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setLiquidationFeeRecipient",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -785,19 +809,6 @@ export const riskModuleAbi = [
   },
   {
     "type": "event",
-    "name": "CoverageRatioSet",
-    "inputs": [
-      {
-        "name": "ratioBps",
-        "type": "uint256",
-        "indexed": false,
-        "internalType": "uint256"
-      }
-    ],
-    "anonymous": false
-  },
-  {
-    "type": "event",
     "name": "DebtReserveRemoved",
     "inputs": [
       {
@@ -842,11 +853,30 @@ export const riskModuleAbi = [
         "type": "address",
         "indexed": false,
         "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "DeficitSettlerSet",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
       },
       {
-        "name": "firstLossReserve",
+        "name": "reserveId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "settler",
         "type": "address",
-        "indexed": false,
+        "indexed": true,
         "internalType": "address"
       }
     ],
@@ -890,6 +920,31 @@ export const riskModuleAbi = [
     "inputs": [
       {
         "name": "keeper",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "LiquidationFeeRecipientSet",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "recipient",
         "type": "address",
         "indexed": true,
         "internalType": "address"
@@ -1037,7 +1092,7 @@ export const riskModuleAbi = [
         "internalType": "enum IRiskModule.SpokeKind"
       },
       {
-        "name": "priceSpoke",
+        "name": "referenceSpoke",
         "type": "address",
         "indexed": false,
         "internalType": "address"
@@ -1120,32 +1175,6 @@ export const riskModuleAbi = [
   },
   {
     "type": "error",
-    "name": "CoverageBelowRatio",
-    "inputs": [
-      {
-        "name": "hub",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "asset",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "required",
-        "type": "uint256",
-        "internalType": "uint256"
-      },
-      {
-        "name": "funded",
-        "type": "uint256",
-        "internalType": "uint256"
-      }
-    ]
-  },
-  {
-    "type": "error",
     "name": "DebtReserveExists",
     "inputs": [
       {
@@ -1178,6 +1207,17 @@ export const riskModuleAbi = [
   },
   {
     "type": "error",
+    "name": "FeeRecipientInUse",
+    "inputs": [
+      {
+        "name": "settledReserves",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "InvalidAddress",
     "inputs": [
       {
@@ -1189,12 +1229,12 @@ export const riskModuleAbi = [
   },
   {
     "type": "error",
-    "name": "InvalidCoverageRatio",
+    "name": "InvalidDeficitSettler",
     "inputs": [
       {
-        "name": "ratioBps",
-        "type": "uint256",
-        "internalType": "uint256"
+        "name": "settler",
+        "type": "address",
+        "internalType": "address"
       }
     ]
   },
@@ -1209,17 +1249,6 @@ export const riskModuleAbi = [
       },
       {
         "name": "recipient",
-        "type": "address",
-        "internalType": "address"
-      }
-    ]
-  },
-  {
-    "type": "error",
-    "name": "InvalidFirstLossReserve",
-    "inputs": [
-      {
-        "name": "firstLossReserve",
         "type": "address",
         "internalType": "address"
       }
@@ -1320,6 +1349,22 @@ export const riskModuleAbi = [
   },
   {
     "type": "error",
+    "name": "MissingFeeRecipient",
+    "inputs": [
+      {
+        "name": "spoke",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "NoActiveKeeper",
     "inputs": []
   },
@@ -1341,22 +1386,6 @@ export const riskModuleAbi = [
         "name": "bandUpper",
         "type": "int24",
         "internalType": "int24"
-      }
-    ]
-  },
-  {
-    "type": "error",
-    "name": "SpokeNotCovered",
-    "inputs": [
-      {
-        "name": "spoke",
-        "type": "address",
-        "internalType": "address"
-      },
-      {
-        "name": "firstLossReserve",
-        "type": "address",
-        "internalType": "address"
       }
     ]
   },

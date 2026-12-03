@@ -13,11 +13,13 @@ import { TokenIcon } from "@/app/components/token-icon"
 import type { PortfolioLendTabData, PortfolioSupplyPosition } from "@/app/lib/data/providers/portfolio"
 import { LiveInterestEarnedUsd } from "@/app/dashboard/live-accrual"
 import { formatUsdExact } from "@/app/lib/borrow-market-rows"
+import { formatTokenAmount } from "@/app/lib/format"
 import { getActiveCurrency } from "@/app/lib/currency/active-rate"
 import {
   DASHBOARD_TABLE_REFERENCE_PX,
   TABLE_ACTION_BUTTON,
   TABLE_BODY_ROW,
+  TABLE_CELL_INDEX,
   TABLE_CELL_NUMERIC,
   TABLE_CELL_PADDING,
   TABLE_CELL_PADDING_TRAILING,
@@ -25,7 +27,9 @@ import {
   TABLE_CELL_SECONDARY,
   TABLE_CELL_SECONDARY_UNCOLORED,
   TABLE_HEADER_CELL,
+  TABLE_DASHBOARD_INDEX_PADDING,
   TABLE_HEADER_ROW,
+  TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   formatTableHeaderLabel,
@@ -34,12 +38,15 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 import { TokenTickerPriceLabel } from "@/app/lib/ui/token-ticker-price-label"
+import { NAV_FORWARD } from "@/app/components/page-transition"
+import { MorphPart, MorphSource, morphIcon } from "@/app/components/morph"
 
 const MASK = "••••"
 
 const LEND_POSITIONS_LAYOUT = tableColumnLayout(
   [
-    "identityCompact",
+    "indexCompact",
+    "identityCompactIndexed",
     "metric", // Deposited
     "compact", // APY + earned
     "actionPhone2", // Withdraw (+ Add on phones)
@@ -70,14 +77,6 @@ function formatClaimableUsd(value: number) {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })}`
-}
-
-function formatTokenAmount(value: number, symbol: string) {
-  // Adaptive precision (matches the wallet Tokens table): more decimals for small
-  // balances so `amount × unit price` reconciles with the USD line instead of losing
-  // a few dollars to a hard 2-decimal round on high-unit-price tokens like weETH.
-  const maximumFractionDigits = value >= 100 ? 2 : value >= 1 ? 4 : 6
-  return `${value.toLocaleString("en-US", { maximumFractionDigits })} ${symbol}`
 }
 
 function resolveMarketId(token: PortfolioSupplyPosition) {
@@ -185,6 +184,7 @@ export function DashboardInvestments({
             <ScrollableTable layout={LEND_POSITIONS_LAYOUT}>
               <thead>
                 <tr className={TABLE_HEADER_ROW}>
+                  <th className={cn(TABLE_HEADER_CELL, TABLE_DASHBOARD_INDEX_PADDING, TABLE_INDEX_PHONE_HIDDEN)}>#</th>
                   <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
                     <InvestmentsMetricHeader
                       label={t("Asset")}
@@ -209,20 +209,39 @@ export function DashboardInvestments({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border dark:divide-white/6">
-                {investments.map((token) => {
+                {investments.map((token, index) => {
                   const marketId = resolveMarketId(token)
                   const detailHref = `/lend/markets/${marketId}`
                   return (
-                    <tr
+                    <MorphSource
                       key={token.id}
-                      className={cn(TABLE_BODY_ROW, "group cursor-pointer transition-colors")}
-                      onClick={() => router.push(detailHref)}
+                      target={{ href: detailHref, title: token.name, subtitle: token.symbol, icons: [morphIcon(token.symbol)] }}
                     >
-                      <td className={cn(TABLE_CELL_PADDING, "pl-6", tableStickyCell("body"))}>
+                      {(morph) => (
+                      <tr
+                      className={cn(TABLE_BODY_ROW, "group cursor-pointer transition-colors")}
+                      onClick={() => router.push(detailHref, { transitionTypes: [NAV_FORWARD] })}
+                      {...morph.handlers}
+                      >
+                      <td
+                        className={cn(
+                          TABLE_DASHBOARD_INDEX_PADDING,
+                          TABLE_CELL_INDEX,
+                          TABLE_INDEX_PHONE_HIDDEN,
+                          TABLE_ROW_HOVER_BG,
+                        )}
+                      >
+                        {index + 1}
+                      </td>
+                      <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
                         <div className="flex min-w-0 items-center gap-3">
-                          <TokenIcon symbol={token.symbol} size="table" />
+                          <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+                            <TokenIcon symbol={token.symbol} size="table" />
+                          </MorphPart>
                           <div className="flex min-w-0 flex-col">
-                            <span className={cn("truncate", TABLE_CELL_PRIMARY)}>{token.name}</span>
+                            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+                              <span className={cn("block truncate", TABLE_CELL_PRIMARY)}>{token.name}</span>
+                            </MorphPart>
                             <span className={cn("min-w-0 truncate tabular-nums", TABLE_CELL_SECONDARY)}>
                               <TokenTickerPriceLabel symbol={token.symbol} />
                             </span>
@@ -285,7 +304,9 @@ export function DashboardInvestments({
                           </Button>
                         </HoverActionGroup>
                       </td>
-                    </tr>
+                      </tr>
+                      )}
+                    </MorphSource>
                   )
                 })}
               </tbody>

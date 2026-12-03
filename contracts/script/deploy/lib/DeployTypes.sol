@@ -50,8 +50,6 @@ struct CoreParams {
     // Avana's share of the realized liquidation surplus, bps (at most `RiskModule.MAX_FEE_SHARE_BPS`).
     uint16 feeShareBps;
     address feeRecipient;
-    // First-Loss coverage of the summed draw caps, bps.
-    uint16 coverageRatioBps;
     // The governance delay source, seconds: the governance role's execution delay when it lies between 4 and 5 days,
     // else 4 days (`AvanaAccess.governanceDelay`).
     uint256 timelockNormalDelay;

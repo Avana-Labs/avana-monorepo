@@ -2,8 +2,10 @@
 // Copyright (c) 2026 Avana Labs
 // A wallet's reward points for the dashboard (`wallet.rewards.summary`): quest and fee points from the ledger's running
 // totals plus tenure points computed from the membership. Public like the membership it reads: every source is chain
-// activity or the wallet's own first visit.
+// activity or the wallet's own first visit. `wallet.rewards.history` lists the ledger's awards and the redemptions,
+// newest first, a page at a time.
 
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { query } from "../_generated/server";
 import { activeRedemptions, pointBalance, redemptionRules, type RedemptionRules } from "../lib/redemption.ts";
@@ -51,5 +53,66 @@ export const summary = query({
       redemption,
       activeRedemptions: active.map((r) => ({ bps: r.bps, endsAt: r.endsAt })).sort((a, b) => a.endsAt - b.endsAt),
     };
+  },
+});
+
+export interface RewardHistoryRow {
+  readonly kind: "quest" | "fee" | "redemption";
+  /** The ledger key of an award (`quest:<id>`, `fee:<chain>:<tx>`), or the redemption's id. */
+  readonly key: string;
+  /** Points awarded, or points spent by a redemption. */
+  readonly points: number;
+  /** When it was awarded or redeemed, ms. */
+  readonly at: number;
+  /** A redemption's discount and when it ends. */
+  readonly bps?: number;
+  readonly endsAt?: number;
+}
+
+/** Position in the merged history: rows at or after `at` with an id in `skip` were already returned. */
+interface HistoryCursor {
+  readonly at: number;
+  readonly skip: readonly string[];
+}
+
+function parseCursor(cursor: string | null): HistoryCursor | null {
+  if (!cursor) return null;
+  try {
+    const c = JSON.parse(cursor) as HistoryCursor;
+    if (typeof c.at === "number" && Array.isArray(c.skip) && c.skip.every((s) => typeof s === "string")) return { at: c.at, skip: c.skip.slice(0, 200) };
+  } catch {}
+  throw new Error("invalid cursor");
+}
+
+/**
+ * The wallet's reward history newest first: quest and fee awards from the ledger and point redemptions, merged by time.
+ * Public like `summary`. The cursor is this query's own (`continueCursor` of the previous page).
+ */
+export const history = query({
+  args: { wallet: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { wallet, paginationOpts }): Promise<{ page: RewardHistoryRow[]; isDone: boolean; continueCursor: string }> => {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
+    const w = wallet.toLowerCase();
+    const n = Math.min(Math.max(Math.floor(paginationOpts.numItems), 1), 100);
+    const before = parseCursor(paginationOpts.cursor);
+    const skip = new Set(before?.skip ?? []);
+    const take = n + skip.size + 1;
+    const [events, redemptions] = await Promise.all([
+      ctx.db.query("rewardEvents").withIndex("by_wallet_at", (q) => (before ? q.eq("wallet", w).lte("at", before.at) : q.eq("wallet", w))).order("desc").take(take),
+      ctx.db.query("rewardRedemptions").withIndex("by_wallet_starts", (q) => (before ? q.eq("wallet", w).lte("startsAt", before.at) : q.eq("wallet", w))).order("desc").take(take),
+    ]);
+    const merged = [
+      ...events.map((e) => ({ id: e._id as string, row: { kind: e.kind, key: e.key, points: e.points, at: e.at } as RewardHistoryRow })),
+      ...redemptions.map((r) => ({ id: r._id as string, row: { kind: "redemption", key: r._id, points: r.points, at: r.startsAt, bps: r.bps, endsAt: r.endsAt } as RewardHistoryRow })),
+    ]
+      .filter((x) => !skip.has(x.id))
+      .sort((a, b) => b.row.at - a.row.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const page = merged.slice(0, n);
+    const isDone = merged.length <= n;
+    const last = page.at(-1);
+    const nextAt = last?.row.at ?? before?.at ?? 0;
+    const carried = before && before.at === nextAt ? [...skip] : [];
+    const continueCursor = JSON.stringify({ at: nextAt, skip: [...carried, ...page.filter((x) => x.row.at === nextAt).map((x) => x.id)] });
+    return { page: page.map((x) => x.row), isDone, continueCursor };
   },
 });

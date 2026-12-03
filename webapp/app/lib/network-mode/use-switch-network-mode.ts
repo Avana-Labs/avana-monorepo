@@ -1,0 +1,68 @@
+"use client"
+
+import { useCallback } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { hasSavedSandboxSession } from "@/app/lib/sandbox-mode/session-signals"
+import { beginNetworkSwitch, networkSwitchState, restartNetworkSwitch, useNetworkMode } from "./client"
+import { networkSwitchDestination, type NetworkModeId } from "./modes"
+
+/**
+ * Boots the tab's Sandbox engine alongside the server refresh, so its first reads find it ready, and loads the
+ * Sandbox session providers, which chain-mode pages leave out of their bundle.
+ */
+function warmSandbox() {
+  void import("@/app/lib/sandbox-mode/reads").then((reads) => reads.warmSandboxEngine())
+  void import("@/app/lib/sandbox-mode/sandbox-session-providers").catch(() => undefined)
+}
+
+/**
+ * The one switch handler (desktop Preferences, the mobile menu, the switch banner). A switch
+ * happens in place: the tab's mode and cookie are saved, the server render is refreshed for the
+ * new cookie, and the page's client tree mounts again for the new mode when it arrives (see
+ * `ConditionalSiteChrome`). A page that exists only in the old mode (a market of one deployment,
+ * a Sandbox receipt) opens the Dashboard instead. Unsubmitted reviews and quotes are dropped;
+ * submitted transactions keep tracking on their own chain.
+ */
+export function useSwitchNetworkMode(): {
+  switchTo: (target: NetworkModeId) => void
+  retry: () => void
+} {
+  const router = useRouter()
+  const pathname = usePathname()
+  const mode = useNetworkMode()
+
+  const switchTo = useCallback(
+    (target: NetworkModeId) => {
+      const funding = target === "sandbox" && !hasSavedSandboxSession()
+      if (!beginNetworkSwitch(target, mode, { funding })) return
+      if (target === "sandbox") warmSandbox()
+      const destination = networkSwitchDestination(pathname, target)
+      if (destination !== pathname) router.push(destination)
+      // A navigation keeps the shared root layout; the refresh renders it (and the page) for the new mode.
+      router.refresh()
+    },
+    [mode, pathname, router],
+  )
+
+  const retry = useCallback(() => {
+    const pending = networkSwitchState()
+    if (!pending) return
+    const restart = () => {
+      restartNetworkSwitch()
+      router.refresh()
+    }
+    if (pending.target !== "sandbox") {
+      restart()
+      return
+    }
+    // A failed Sandbox start is retried with a fresh engine and a fresh Sandbox client.
+    void import("@/app/lib/sandbox-mode/convex-client")
+      .then((client) => client.resetSandboxConvexClient())
+      .finally(() => {
+        warmSandbox()
+        restart()
+      })
+  }, [router])
+
+  return { switchTo, retry }
+}

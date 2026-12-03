@@ -3,16 +3,14 @@
 // Test data only: one Ethereum deployment with several Hubs, as an in-memory chain (fixtureChain.ts) at two moments.
 //
 // The manifest names Hub A ("Stable", tier 1), Hub B ("Core", tier 2) and Hub C ("Edge", tier 3), Lend Spokes (A and
-// A2 on Hub A, B on Hub B, C on Hub C), CDP Spokes (CDP A at home on Hub A, CDP B on Hub B, CDP C on Hub C), the
-// First-Loss Reserves of Hub A and Hub C USDC with the DAO deficit offset behind Hub C's, and one pool's two markets on
-// CDP A (Full range and Custom range) and a market on CDP C. CDP A also has a USDC slice and debt reserve on Hub B,
+// A2 on Hub A, B on Hub B, C on Hub C), CDP Spokes (CDP A at home on Hub A, CDP B on Hub B, CDP C on Hub C), and one
+// pool's two markets on CDP A (Full range and Custom range) and a market on CDP C. CDP A also has a USDC slice and debt reserve on Hub B,
 // which the reader reads as the Hub reports it. At the first block read, Hub C and its Spokes have no code yet (a later
 // release step deploys them): the reader leaves them out, then reads them once they exist.
 //
-// Amounts (whole tokens): Hub A USDC 10,000,000 added (Lend A 9,000,000, Lend A2 800,000, Coverage 200,000), 3,000,000
-// owed by CDP A; Hub A USDT 4,000,000 added, 1,000,000 owed; Hub B USDC 6,000,000 added, 2,000,000 owed (CDP B
-// 1,500,000, CDP A 500,000); Hub B GHO 1,000,000 added; Hub C USDC 2,050,000 added (50,000 by the deficit
-// offset), 500,000 owed.
+// Amounts (whole tokens): Hub A USDC 10,000,000 added (Lend A 9,000,000, Lend A2 1,000,000), 3,000,000 owed by CDP A;
+// Hub A USDT 4,000,000 added, 1,000,000 owed; Hub B USDC 6,000,000 added, 2,000,000 owed (CDP B 1,500,000, CDP A
+// 500,000); Hub B GHO 1,000,000 added; Hub C USDC 2,050,000 added, 500,000 owed.
 
 import type { FakeAsset, FakeCdpSpoke, FakeChain, FakeHub, FakeMarket } from "./fixtureChain.ts";
 import type { Address, ChainDeployment } from "./types.ts";
@@ -33,9 +31,6 @@ export const LEND_C = a("bb", 4);
 export const CDP_A = a("cc", 1);
 export const CDP_B = a("cc", 2);
 export const CDP_C = a("cc", 3);
-export const COV_A = a("cd", 1);
-export const COV_C = a("cd", 3);
-export const OFFSET_C = a("ce", 3);
 const FEE_A = a("fe", 1);
 const FEE_B = a("fe", 2);
 const FEE_C = a("fe", 3);
@@ -65,14 +60,12 @@ const hubA: FakeHub = {
     asset({
       underlying: USDC,
       feeReceiver: FEE_A,
-      firstLossReserve: COV_A,
       drawn: six(2_990_000),
       premium: six(10_000),
       liquidity: six(7_000_000),
       slices: [
         { spoke: LEND_A, added: six(9_000_000), owed: 0n, addCap: 20_000_000, drawCap: 0 },
-        { spoke: LEND_A2, added: six(800_000), owed: 0n, addCap: 5_000_000, drawCap: 0 },
-        { spoke: COV_A, added: six(200_000), owed: 0n, addCap: 1_000_000, drawCap: 0 },
+        { spoke: LEND_A2, added: six(1_000_000), owed: 0n, addCap: 5_000_000, drawCap: 0 },
         { spoke: FEE_A, added: 0n, owed: 0n, addCap: 0, drawCap: 0 },
         { spoke: CDP_A, added: 0n, owed: six(3_000_000), addCap: 0, drawCap: 4_000_000 },
       ],
@@ -120,14 +113,10 @@ const hubC: FakeHub = {
     asset({
       underlying: USDC,
       feeReceiver: FEE_C,
-      firstLossReserve: COV_C,
       drawn: six(500_000),
       liquidity: six(1_550_000),
       slices: [
-        { spoke: LEND_C, added: six(1_900_000), owed: 0n, addCap: 10_000_000, drawCap: 0 },
-        { spoke: COV_C, added: six(100_000), owed: 0n, addCap: 1_000_000, drawCap: 0 },
-        // The Aave DAO's deficit offset behind COV_C: supply-only like a Lend Spoke, named by the manifest.
-        { spoke: OFFSET_C, added: six(50_000), owed: 0n, addCap: 1_000_000, drawCap: 0 },
+        { spoke: LEND_C, added: six(2_050_000), owed: 0n, addCap: 10_000_000, drawCap: 0 },
         { spoke: FEE_C, added: 0n, owed: 0n, addCap: 0, drawCap: 0 },
         { spoke: CDP_C, added: 0n, owed: six(500_000), addCap: 0, drawCap: 1_000_000 },
       ],
@@ -240,12 +229,6 @@ export const fixtureHubsDeployment: ChainDeployment & { readonly lens: Address; 
     { address: CDP_B, hub: HUB_B },
     { address: CDP_C, hub: HUB_C },
   ],
-  firstLossReserves: [
-    { address: COV_A, asset: USDC, hub: HUB_A },
-    { address: COV_C, asset: USDC, hub: HUB_C },
-  ],
-  deficitOffsets: [{ address: OFFSET_C, asset: USDC, hub: HUB_C }],
-  riskModules: [HUBS_RISK_MODULE],
   markets: [deploymentMarket(MARKETS_A[0]!, "USDC-USDT-100 full"), deploymentMarket(MARKETS_A[1]!, "USDC-USDT-100 custom"), deploymentMarket(MARKET_C, "USDC-USDT edge full")],
   debtReserves: [
     ...CDP_SPOKES.flatMap((sp) => sp.debtReserves.map((r) => ({ spoke: sp.spoke, reserveId: r.reserveId, fixedPrice: r.asset === GHO }))),

@@ -23,10 +23,10 @@ contract AaveAdapterUnitTest is AaveAdapterTestBase {
 
     function test_constructor_rejectsZero() public {
         vm.expectRevert(abi.encodeWithSelector(IAaveAdapter.InvalidAddress.selector, address(0)));
-        new AaveAdapter(address(0));
+        new AaveAdapter(address(0), address(0));
         AdapterTestRiskModule empty = new AdapterTestRiskModule(address(0));
         vm.expectRevert(abi.encodeWithSelector(IAaveAdapter.InvalidAddress.selector, address(0)));
-        new AaveAdapter(address(empty));
+        new AaveAdapter(address(empty), address(0));
     }
 
     // ─── Routing ───

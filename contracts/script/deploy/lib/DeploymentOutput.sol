@@ -13,8 +13,7 @@ import {Script} from "forge-std/Script.sol";
 /// @dev One core stack per integration: `lpVaults`, `riskModules`, `liquidationModules`, `aaveAdapters` and
 /// `flashloanRepays` are aligned with `integrationIds` (index `i` is the stack of `integrationIds[i]`).
 /// `flashLiquidators` lists every operator flash liquidator, and `flashBorrowers` the contracts that need Aave V3's
-/// `FLASH_BORROWER` (`06_AaveDeploymentPayload`). The markets are in `markets.json` (`09_ListMarkets`) and the loss
-/// layers in `coverage.json` (`07_DeployFirstLossReserves`).
+/// `FLASH_BORROWER` (`06_AaveDeploymentPayload`). The markets are in `markets.json` (`09_ListMarkets`).
 abstract contract DeploymentOutput is Script {
     function _writeAvanaOutput(
         string memory path,

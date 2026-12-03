@@ -117,7 +117,7 @@ export function resolveSeriesChange(points: ChartPoint[]): { changeAbs: number; 
 }
 
 /** Distinct sample points in a series (by time+value), ignoring repeated stamps. */
-function distinctPointCount(points: ChartPoint[]): number {
+export function distinctPointCount(points: ChartPoint[]): number {
   const seen = new Set<string>()
   for (const point of points) seen.add(`${point.time}:${point.value}`)
   return seen.size
@@ -149,4 +149,36 @@ export function resolveAvailableRanges(rangeData: ChartRangeData): ChartRangeOpt
   // Degenerate feed (every range sparse): fall back to the range with the most points.
   const best = CHART_RANGE_OPTIONS.reduce((a, b) => ((counts.get(b) ?? 0) > (counts.get(a) ?? 0) ? b : a))
   return [best]
+}
+
+/** Each fixed range's window in milliseconds (chart times are epoch milliseconds); `All` has none. */
+const RANGE_WINDOW_MS: Partial<Record<ChartRangeOption, number>> = {
+  "1D": 86_400_000,
+  "1W": 7 * 86_400_000,
+  "1M": 30 * 86_400_000,
+  "3M": 90 * 86_400_000,
+  "1Y": 365 * 86_400_000,
+}
+
+/**
+ * The range a chart opens on. `preferred` stays unless its points span less than half its window (a market with
+ * days of history opened on 1M is mostly empty): then the shortest of 1D and 1W that `available` offers and that has
+ * at least two distinct points. Falls back to `preferred` when neither has data, and to the first available range
+ * when `preferred` is not offered.
+ */
+export function resolveOpeningRange(
+  rangeData: ChartRangeData,
+  available: readonly ChartRangeOption[],
+  preferred: ChartRangeOption,
+): ChartRangeOption {
+  const fallback = available.includes(preferred) ? preferred : (available[0] ?? preferred)
+  const window = RANGE_WINDOW_MS[fallback]
+  const points = rangeData[fallback] ?? []
+  if (window === undefined) return fallback
+  const span = points.length >= 2 ? points[points.length - 1].time - points[0].time : 0
+  if (span >= window / 2) return fallback
+  const short = (["1D", "1W"] as const).find(
+    (range) => range !== fallback && available.includes(range) && distinctPointCount(rangeData[range] ?? []) >= 2,
+  )
+  return short ?? fallback
 }

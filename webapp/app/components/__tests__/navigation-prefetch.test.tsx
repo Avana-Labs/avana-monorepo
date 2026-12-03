@@ -7,10 +7,14 @@ import { shouldPrefetchNavigation } from "../navigation-prefetch"
 
 const session = vi.hoisted(() => ({ isSignedIn: false }))
 const route = vi.hoisted(() => ({ pathname: "/" }))
-vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => session }))
-vi.mock("next/navigation", () => ({ usePathname: () => route.pathname, useSearchParams: () => new URLSearchParams() }))
+vi.mock("@/app/lib/siwe/use-siwe-auth", () => ({ useSiweAuth: () => session, useHydrated: () => true }))
+vi.mock("next/navigation", () => ({
+  usePathname: () => route.pathname,
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
+}))
 vi.mock("next/link", () => ({
-  default: ({ prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean }) => (
+  default: ({ prefetch, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { prefetch?: boolean | "auto" }) => (
     <a {...props} data-prefetch={String(prefetch)} />
   ),
 }))
@@ -19,7 +23,13 @@ vi.mock("../ask-assistant-trigger", () => ({ AskAssistantTrigger: () => null }))
 vi.mock("../lazy-mobile-menu", () => ({ LazyMobileMenu: () => null }))
 vi.mock("../lazy-search-command", () => ({ LazySearchCommand: () => null, LazySearchCommandIconOnly: () => null }))
 vi.mock("../wallet-control", () => ({ WalletControl: () => null }))
-vi.mock("../desktop-preference-trigger", () => ({ DesktopPreferenceControls: () => null }))
+vi.mock("../site-chrome/deferred-panels", () => ({
+  DeferredLanguageMenu: () => null,
+  DeferredMoreMenu: () => null,
+  DeferredNetworkPicker: () => null,
+  DeferredSettingsMenu: () => null,
+  NotificationsButton: () => null,
+}))
 vi.mock("../theme-provider", () => ({ useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }) }))
 vi.mock("../display-preferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../display-preferences")>()),
@@ -47,7 +57,7 @@ describe.each([false, true])("navigation prefetch with signed-in=%s", (isSignedI
       const links = container.querySelectorAll(`a[href="${href}"]`)
       expect(links.length).toBeGreaterThan(0)
       for (const link of links) {
-        expect(link).toHaveAttribute("data-prefetch", String(shouldPrefetchNavigation(href, isSignedIn)))
+        expect(link).toHaveAttribute("data-prefetch", shouldPrefetchNavigation(href, isSignedIn) ? "auto" : "false")
       }
     }
   })

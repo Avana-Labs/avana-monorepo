@@ -92,7 +92,7 @@ contract LiquidationUniswapV2FeeGrowthTest is LiquidationWorthMeasure {
         module = new LiquidationModule(address(rm));
         rm.setLiquidationModule(address(module));
         rm.setFee(2000, feeRecipient);
-        adapter = new AaveAdapter(address(rm));
+        adapter = new AaveAdapter(address(rm), address(0));
         vt = new VaultToken(
             IVaultToken.Params({
                 name: "Avana TKA/TKB Uniswap v2 Full Range",
@@ -305,7 +305,7 @@ contract LiquidationUniswapV2FeeGrowthTest is LiquidationWorthMeasure {
                 lpVault: address(v2vault),
                 marketId: MARKET,
                 unitDecimals: 18,
-                priceSpoke: aave.lendSpoke,
+                referenceSpoke: aave.lendSpoke,
                 reserveId0: priceReserve0,
                 reserveId1: priceReserve1,
                 description: "Avana TKA/TKB v2 full-range unit"

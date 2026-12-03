@@ -8,6 +8,7 @@ import type { SwapAsset, UserAssetBalance } from "@/app/lib/swap-system"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { formatTokenAmount } from "@/app/lib/format"
 
 export function SwapAssetPickerDialog({
   open,
@@ -98,7 +99,7 @@ export function SwapAssetPickerDialog({
                 </span>
                 <span className="text-right">
                   <span className="block font-data text-[13px] font-medium text-foreground">
-                    {amount.toLocaleString(undefined, { maximumFractionDigits: 6 })} {asset.symbol}
+                    {formatTokenAmount(amount, asset.symbol)}
                   </span>
                   <span className="block font-data text-[12px] text-muted-foreground">
                     {exact(amount * (canonicalPriceFor(asset.symbol) ?? Number.NaN))}

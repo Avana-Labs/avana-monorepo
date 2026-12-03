@@ -77,9 +77,10 @@ describe("ActionPageShell", () => {
       </ActionPageShell>,
     )
 
-    expect(screen.getByText("Step 2 of 4 · Configure")).toBeInTheDocument()
+    // The phone header and the desktop step row both carry the step; CSS shows one per breakpoint.
+    expect(screen.getAllByText("Step 2 of 4 · Configure")).toHaveLength(2)
     expect(screen.getByLabelText("Home")).toBeInTheDocument()
-    expect(screen.getByLabelText("Close")).toBeInTheDocument()
+    expect(screen.getAllByLabelText("Close")).toHaveLength(2)
   })
 
   it("renders overlay mode on the shell root", async () => {

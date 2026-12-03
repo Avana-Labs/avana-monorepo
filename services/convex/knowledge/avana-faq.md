@@ -6,7 +6,7 @@ Avana lists Uniswap v3, Uniswap v4 and Aerodrome Slipstream LP positions as coll
 
 ## Where does the price come from?
 
-The LPOracle reads `AaveOracle.getReservePrice` on the CDP Spoke's price Spoke. It does not read a Chainlink feed of its own, a pool spot price, or an AMM TWAP. Aave rejects a zero price. Avana adds only an overflow bound.
+The LPOracle reads `AaveOracle.getReservePrice` on the CDP Spoke's reference Spoke. It does not read a Chainlink feed of its own, a pool spot price, or an AMM TWAP. Aave rejects a zero price. Avana adds only an overflow bound.
 
 ## Is there a circuit breaker?
 

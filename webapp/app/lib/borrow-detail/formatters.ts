@@ -22,3 +22,22 @@ export function formatPairRate(rate: number): string {
   if (rate >= 1) return rate.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return rate.toFixed(6)
 }
+
+/**
+ * A pool's pair price the way people quote it: one unit of the dearer token in the cheaper one, so a USDC / WBTC pool
+ * reads "1 WBTC = 89,000.00 USDC" rather than "0.000011 WBTC". `base` is the token priced, `quote` the unit.
+ */
+export function humanPairRate(
+  price0: number,
+  price1: number,
+  symbol0: string,
+  symbol1: string,
+): { base: string; quote: string; rate: number; baseUsd: number; label: string } | null {
+  if (!(price0 > 0) || !(price1 > 0) || !Number.isFinite(price0) || !Number.isFinite(price1)) return null
+  const flip = price0 < price1
+  const [base, quote, baseUsd, quoteUsd] = flip
+    ? [symbol1, symbol0, price1, price0]
+    : [symbol0, symbol1, price0, price1]
+  const rate = baseUsd / quoteUsd
+  return { base, quote, rate, baseUsd, label: `1 ${base} = ${formatPairRate(rate)} ${quote}` }
+}

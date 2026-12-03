@@ -42,7 +42,7 @@ export function ChartRangeSelector({
             type="button"
             onClick={() => onRangeChange(range)}
             className={cn(
-              "relative flex h-6 min-w-[26px] flex-none items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[10.5px]",
+              "relative flex h-6 min-w-[26px] flex-none items-center justify-center rounded-full px-1.5 text-[10px] font-semibold tabular-nums transition-[color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-[10.5px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             )}
           >

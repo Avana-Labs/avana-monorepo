@@ -7,7 +7,7 @@ import {LPOracle} from "../../src/LPOracle.sol";
 import {ILPOracle} from "../../src/interfaces/ILPOracle.sol";
 import {ClTickMath} from "../../src/libraries/ClTickMath.sol";
 import {FloorCreditMath} from "../../src/libraries/FloorCreditMath.sol";
-import {BandTestFeed, BandTestPriceSpoke, BandTestToken, BandTestVault} from "../utils/mocks/BandOracleMocks.sol";
+import {BandTestFeed, BandTestReferenceSpoke, BandTestToken, BandTestVault} from "../utils/mocks/BandOracleMocks.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SqrtPriceMath} from "@uniswap/v4-core/src/libraries/SqrtPriceMath.sol";
 import {Test} from "forge-std/Test.sol";
@@ -23,14 +23,14 @@ contract LPOracleFloorCreditFuzzTest is Test {
     uint256 internal constant MARKET = 1;
 
     BandTestVault internal vault;
-    BandTestPriceSpoke internal priceSpoke;
+    BandTestReferenceSpoke internal referenceSpoke;
     BandTestFeed internal feed0;
     BandTestFeed internal feed1;
 
     function setUp() public {
         vault = new BandTestVault();
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
         feed0 = new BandTestFeed(8, 1e8);
         feed1 = new BandTestFeed(8, 1e8);
     }
@@ -135,14 +135,14 @@ contract LPOracleFloorCreditFuzzTest is Test {
         feed0.set(int256(c.p0));
         // forge-lint: disable-next-line(unsafe-typecast)
         feed1.set(int256(c.p1));
-        uint256 id0 = priceSpoke.addReserve(address(t0), c.d0, address(feed0));
-        uint256 id1 = priceSpoke.addReserve(address(t1), c.d1, address(feed1));
+        uint256 id0 = referenceSpoke.addReserve(address(t0), c.d0, address(feed0));
+        uint256 id1 = referenceSpoke.addReserve(address(t1), c.d1, address(feed1));
         return new LPOracle(
             ILPOracle.Params({
                 lpVault: address(vault),
                 marketId: MARKET,
                 unitDecimals: c.unitDecimals,
-                priceSpoke: address(priceSpoke),
+                referenceSpoke: address(referenceSpoke),
                 reserveId0: id0,
                 reserveId1: id1,
                 description: "fuzz"

@@ -27,7 +27,7 @@ describe("LiquidationRiskSection", () => {
 
   it("renders KPI labels, values, and daily delta arrows", () => {
     render(<LiquidationRiskSection stats={stats} />)
-    expect(screen.getByRole("heading", { name: "Liquidation Risk" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Risk Monitor" })).toBeInTheDocument()
     expect(screen.getByText("Liquidations (24h)")).toBeInTheDocument()
     expect(screen.getByText("12")).toBeInTheDocument()
     expect(screen.getByText("Collateral at risk")).toBeInTheDocument()

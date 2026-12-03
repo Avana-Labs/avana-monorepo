@@ -56,38 +56,42 @@ export function HeroMarketCard({
 
       <div className="space-y-3.5">
         {rows.map((row, index) => (
-          <MarketDetailLink
-            showPendingUnderline
-            key={row.id}
-            href={row.href}
-            className="flex items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
-          >
-            <div className="flex shrink-0 items-center">
-              <TokenBubble visual={row.pool.visuals[0]} size="table" eager={eagerFirstRow && index === 0} />
-              <TokenBubble
-                visual={row.pool.visuals[1]}
-                size="table"
-                className="-ml-2.5"
-                eager={eagerFirstRow && index === 0}
-              />
-            </div>
-
-            {/* Metrics sit BELOW the pair name (not in a right-hand column) so long
-             * market names like "Fix USDC / GOOGLc" get the full row width and no
-             * longer wrap to three lines. */}
-            <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-normal leading-tight tracking-normal text-foreground dark:text-white">
-                {row.title}
-              </div>
-              <div className="mt-1 flex items-center gap-x-1.5 font-data text-[12px] font-medium leading-tight">
-                <span className="tabular-nums text-foreground">{row.value}</span>
-                <span className="text-muted-foreground">·</span>
-                <span className={cn("tabular-nums", row.deltaClassName)}>{row.delta}</span>
-              </div>
-            </div>
-          </MarketDetailLink>
+          <HeroMarketRowLink key={row.id} row={row} eager={eagerFirstRow && index === 0} />
         ))}
       </div>
     </section>
+  )
+}
+
+type HeroMarketRow = HeroMarketCardProps["rows"][number]
+
+/** One featured market, linking to its market page. */
+function HeroMarketRowLink({ row, eager }: { row: HeroMarketRow; eager: boolean }) {
+  // Trending cards do not morph: only the tables below fly into the detail hero.
+  return (
+    <MarketDetailLink
+      showPendingUnderline
+      href={row.href}
+      className="flex items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
+    >
+      <div className="flex shrink-0 items-center">
+        <TokenBubble visual={row.pool.visuals[0]} size="table" eager={eager} />
+        <TokenBubble visual={row.pool.visuals[1]} size="table" className="-ml-2.5" eager={eager} />
+      </div>
+
+      {/* Metrics sit BELOW the pair name (not in a right-hand column) so long
+       * market names like "Fix USDC / GOOGLc" get the full row width and no
+       * longer wrap to three lines. */}
+      <div className="min-w-0 flex-1">
+        <div className="text-[15px] font-normal leading-tight tracking-normal text-foreground dark:text-white">
+          {row.title}
+        </div>
+        {/* LTV and the fee APR on their own lines: side by side, "17.33% Fee APR (24h)" ran past the card. */}
+        <div className="mt-1 flex flex-col gap-0.5 font-data text-[12px] font-medium leading-tight">
+          <span className="inline-block tabular-nums text-foreground">{row.value}</span>
+          <span className={cn("truncate tabular-nums", row.deltaClassName)}>{row.delta}</span>
+        </div>
+      </div>
+    </MarketDetailLink>
   )
 }

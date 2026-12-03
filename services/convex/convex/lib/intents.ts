@@ -84,5 +84,10 @@ export const INTENT_KINDS = [
   "claimFees",
   "approve",
   "swap",
+  "loop",
+  "close",
+  "stake",
+  "unstake",
+  "claimRewards",
 ] as const;
 export type IntentKind = (typeof INTENT_KINDS)[number];

@@ -114,7 +114,8 @@ contract AmmCustodyForkTest is Test {
         vault.listMarket(MARKET, _poolKey(pool), ClTickMath.MIN_TICK, ClTickMath.MAX_TICK);
         _checkCustodyAndUnwind(manager, vault, IERC721(address(positions)), id, bytes32(id));
         (, uint256 remainingLp) = positions.positions(id);
-        assertLt(remainingLp, lp, "unwind burned pair LP");
+        assertEq(remainingLp, 0, "unwind burned all pair LP");
+        _checkNoLiveLiquidity(vault, bytes32(id));
     }
 
     function test_ethereumV3CustodyAndUnwind() public {

@@ -38,6 +38,7 @@ import {
   GraduationCap as _GraduationCap,
   Heart as _Heart,
   HelpCircleIcon as _HelpCircleIcon,
+  HourglassIcon as _Hourglass,
   Info as _Info,
   LayerSendBackwardIcon as _LayerSendBackward,
   Layers as _Layers,
@@ -58,6 +59,7 @@ import {
   Repeat2 as _Repeat2,
   Rocket as _Rocket,
   Search as _Search,
+  Settings02Icon as _Settings,
   Shield as _Shield,
   ShieldCheck as _ShieldCheck,
   Sparkles as _Sparkles,
@@ -66,9 +68,20 @@ import {
   Target as _Target,
   TrendingUp as _TrendingUp,
   Trophy as _Trophy,
+  Umbrella as _Umbrella,
   Unlock as _Unlock,
   Wallet as _Wallet,
   X as _X,
+  Notification03Icon as _Bell,
+  GithubIcon as _Github,
+  NewsIcon as _Newspaper,
+  PaintBoardIcon as _Palette,
+  BankIcon as _Landmark,
+  Activity01Icon as _Activity,
+  NewTwitterIcon as _XLogo,
+  SearchList01Icon as _SearchList,
+  Delete02Icon as _Trash,
+  Alert02Icon as _AlertCircle,
 } from "@hugeicons/core-free-icons"
 
 /**
@@ -136,6 +149,7 @@ export const Globe: IconComponent = /*#__PURE__*/ makeIcon(_Globe)
 export const Globe2: IconComponent = /*#__PURE__*/ makeIcon(_Globe)
 export const GraduationCap: IconComponent = /*#__PURE__*/ makeIcon(_GraduationCap)
 export const Heart: IconComponent = /*#__PURE__*/ makeIcon(_Heart)
+export const Hourglass: IconComponent = /*#__PURE__*/ makeIcon(_Hourglass)
 export const Info: IconComponent = /*#__PURE__*/ makeIcon(_Info)
 export const LayerSendBackward: IconComponent = /*#__PURE__*/ makeIcon(_LayerSendBackward)
 export const Layers3: IconComponent = /*#__PURE__*/ makeIcon(_Layers)
@@ -156,6 +170,7 @@ export const Repeat: IconComponent = /*#__PURE__*/ makeIcon(_Repeat)
 export const Repeat2: IconComponent = /*#__PURE__*/ makeIcon(_Repeat2)
 export const Rocket: IconComponent = /*#__PURE__*/ makeIcon(_Rocket)
 export const Search: IconComponent = /*#__PURE__*/ makeIcon(_Search)
+export const Settings: IconComponent = /*#__PURE__*/ makeIcon(_Settings)
 export const Shield: IconComponent = /*#__PURE__*/ makeIcon(_Shield)
 export const ShieldCheck: IconComponent = /*#__PURE__*/ makeIcon(_ShieldCheck)
 export const Sparkles: IconComponent = /*#__PURE__*/ makeIcon(_Sparkles)
@@ -164,6 +179,17 @@ export const SunMedium: IconComponent = /*#__PURE__*/ makeIcon(_SunMedium)
 export const Target: IconComponent = /*#__PURE__*/ makeIcon(_Target)
 export const TrendingUp: IconComponent = /*#__PURE__*/ makeIcon(_TrendingUp)
 export const Trophy: IconComponent = /*#__PURE__*/ makeIcon(_Trophy)
+export const Umbrella: IconComponent = /*#__PURE__*/ makeIcon(_Umbrella)
 export const Unlock: IconComponent = /*#__PURE__*/ makeIcon(_Unlock)
 export const Wallet: IconComponent = /*#__PURE__*/ makeIcon(_Wallet)
 export const X: IconComponent = /*#__PURE__*/ makeIcon(_X)
+export const Bell: IconComponent = /*#__PURE__*/ makeIcon(_Bell)
+export const Github: IconComponent = /*#__PURE__*/ makeIcon(_Github)
+export const Newspaper: IconComponent = /*#__PURE__*/ makeIcon(_Newspaper)
+export const Palette: IconComponent = /*#__PURE__*/ makeIcon(_Palette)
+export const Landmark: IconComponent = /*#__PURE__*/ makeIcon(_Landmark)
+export const Activity: IconComponent = /*#__PURE__*/ makeIcon(_Activity)
+export const XLogo: IconComponent = /*#__PURE__*/ makeIcon(_XLogo)
+export const SearchList: IconComponent = /*#__PURE__*/ makeIcon(_SearchList)
+export const Trash: IconComponent = /*#__PURE__*/ makeIcon(_Trash)
+export const AlertCircle: IconComponent = /*#__PURE__*/ makeIcon(_AlertCircle)

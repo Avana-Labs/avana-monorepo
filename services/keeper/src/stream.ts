@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Avana Labs
 // The bot stream from the indexer (services/indexer/EXPORT.md, "Keeper stream"): pages of the account events the bots
 // follow, at the chain head, after a cursor that carries its block hash. `AaveAdapter.AccountCreated` adds an account
-// (one proxy per wallet and market) to the AaveAdapter's set; the other kinds never decide anything, since the
+// (one proxy per wallet and market) to the AaveAdapter's set; the other kinds never decide a liquidation, since the
 // LiquidationBot re-reads every health factor on chain. A failed request or a 409 after a reorg leaves the set as it
 // is, and the runner falls back to its own RPC scan of `AccountCreated` until the stream answers again.
+// `LiquidationModule.Liquidated` records also queue the liquidated account for the supply sync (supplySync.ts).
 
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -103,6 +104,22 @@ export function accountsFromRecords(records: readonly ExportRecord[]): Map<strin
     const a = r.args as { account: Address; marketId: string };
     const adapter = r.address.toLowerCase();
     out.set(adapter, [...(out.get(adapter) ?? []), { account: a.account, marketId: BigInt(a.marketId) }]);
+  }
+  return out;
+}
+
+/**
+ * The accounts `LiquidationModule.Liquidated` records name, by the LiquidationModule that liquidated them (lower-case),
+ * for the supply sync (supplySync.ts). Only a liquidation that seized more vault tokens than the credit it unwound
+ * leaves a remint entitlement, so the others are left out.
+ */
+export function liquidationsFromRecords(records: readonly ExportRecord[]): { liquidationModule: string; account: Address; marketId: bigint }[] {
+  const out: { liquidationModule: string; account: Address; marketId: bigint }[] = [];
+  for (const r of records) {
+    if (r.kind !== "LiquidationModule.Liquidated") continue;
+    const a = r.args as { account: Address; marketId: string; seized: string; creditUnwound: string };
+    if (BigInt(a.seized) <= BigInt(a.creditUnwound)) continue;
+    out.push({ liquidationModule: r.address.toLowerCase(), account: a.account, marketId: BigInt(a.marketId) });
   }
   return out;
 }

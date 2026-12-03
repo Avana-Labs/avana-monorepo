@@ -241,6 +241,102 @@ describe("ActionConfigureStage", () => {
 
     expect(screen.getByText(/Fund your wallet or switch accounts to continue\./)).toBeInTheDocument()
   })
+
+  it("states a plain insufficient balance once, on the button", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Deposit"
+        amount="30000"
+        onAmountChange={() => undefined}
+        preview={{ ...preview, allowed: false, blockedReason: "Insufficient wallet balance" }}
+        balanceValue="25,000 USDC"
+        assetSymbol="USDC"
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Insufficient USDC" })).toBeDisabled()
+    expect(screen.queryByText("Action unavailable")).not.toBeInTheDocument()
+    expect(screen.queryByText("Insufficient wallet balance")).not.toBeInTheDocument()
+  })
+
+  it("states what the wallet lacks on a detail page's CTA, with nothing under the action card", () => {
+    const { container } = render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Deposit"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={null}
+        emptyReason="No USDC to deposit"
+        emptyAction={{ label: "Pledge collateral first", href: "/actions/borrow/supply" }}
+        assetSymbol="USDC"
+        singlePrimaryCta
+      />,
+    )
+
+    // Not the catch-all "Try a smaller amount": the button says what is missing.
+    const cta = screen.getByTestId("action-footer-primary")
+    expect(cta).toHaveTextContent("No USDC to deposit")
+    expect(cta).toBeDisabled()
+    // Josue, 2 Dec 2026: the action stays alone; the detail page's tabs (Swap) carry the next step.
+    expect(screen.queryByTestId("action-empty-link")).toBeNull()
+    expect(container.lastElementChild).toBe(cta)
+  })
+
+  it("keeps a full action page's next step, above its footer", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Borrow"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={null}
+        emptyReason="No collateral"
+        emptyAction={{ label: "Pledge collateral first", href: "/actions/borrow/supply" }}
+      />,
+    )
+    const link = screen.getByTestId("action-empty-link")
+    expect(link).toHaveAttribute("href", "/actions/borrow/supply")
+    expect(link.compareDocumentPosition(screen.getByTestId("action-footer"))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it("asks for an amount when a typed-amount action has a size block but nothing is typed", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Deposit"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={{ ...preview, allowed: false, blockedReason: "This action can't be completed right now." }}
+        assetSymbol="USDC"
+        singlePrimaryCta
+      />,
+    )
+
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter an amount")
+    expect(screen.queryByText("Try a smaller amount")).not.toBeInTheDocument()
+  })
+
+  it("opens an external next step in a new tab", () => {
+    render(
+      <ActionConfigureStage
+        stage="configure"
+        verb="Loop"
+        amount=""
+        onAmountChange={() => undefined}
+        preview={null}
+        emptyReason="No USDC / USDT LP in this wallet"
+        emptyAction={{ label: "Add liquidity on Uniswap", href: "https://app.uniswap.org/explore/pools/base/0x1", external: true }}
+        amountReadOnly
+      />,
+    )
+
+    const link = screen.getByTestId("action-empty-link")
+    expect(link).toHaveAttribute("target", "_blank")
+    expect(link).toHaveTextContent("Add liquidity on Uniswap")
+    expect(screen.getByRole("button", { name: "No USDC / USDT LP in this wallet" })).toBeDisabled()
+  })
 })
 
 describe("ActionConfigureStage without a transacting wallet", () => {

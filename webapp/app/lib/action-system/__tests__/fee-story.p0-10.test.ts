@@ -23,8 +23,10 @@ describe("one honest fee story (#30, Q-409)", () => {
     expect(formatActionFeeSummary("supply", 1000)).toBe("~ $0.00")
   })
 
-  it("charges nothing for claim, which is not a Q-409 action", () => {
+  it("charges an LP fee claim and nothing for actions that move no tokens", () => {
+    expect(formatActionFeeSummary("claimFees", 1000)).toBe("~ $1.00")
     expect(formatActionFeeSummary("claim", 1000)).toBe("~ $0.00")
+    expect(formatActionFeeSummary("cooldown", 1000)).toBe("~ $0.00")
   })
 
   it("the tooltip states the configured rate", () => {

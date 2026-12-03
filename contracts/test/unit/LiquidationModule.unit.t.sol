@@ -71,6 +71,23 @@ contract LiquidationModuleUnitTest is LiquidationModuleTestBase {
         _liquidate(FULL, account, 100e18);
     }
 
+    function test_liquidationPaysConfiguredOffsetInKind() public {
+        bytes32 key = _mint(alice, FULL_LOWER, FULL_UPPER, 1000e18);
+        (, address account) = _openUnhealthy(alice, key, 9000, 7000);
+        address offset = makeAddr("Avana Deficits Offset");
+        rm.setLiquidationFeeRecipient(address(spoke), DEBT_RESERVE, offset);
+
+        ILiquidationModule.LiquidationResult memory r = _liquidate(FULL, account, 100e18);
+
+        assertEq(r.feeUnits, 1e18);
+        assertGt(r.fee0, 0);
+        assertGt(r.fee1, 0);
+        assertEq(token0.balanceOf(offset), r.fee0);
+        assertEq(token1.balanceOf(offset), r.fee1);
+        assertEq(token0.balanceOf(feeRecipient) + token1.balanceOf(feeRecipient), 0);
+        _assertModuleEmpty();
+    }
+
     function test_feeFallbackUsesActualReceiverPayoutForMinimumAndResult() public {
         bytes32 key = _mint(alice, FULL_LOWER, FULL_UPPER, 1000e18);
         (, address account) = _openUnhealthy(alice, key, 9000, 7000);

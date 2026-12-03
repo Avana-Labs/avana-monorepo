@@ -64,4 +64,27 @@ describe("a log handler on a restored node", () => {
     const schema = (await import("./harness/schema.ts")).default;
     expect(run.store.rows(schema.ammPool)).toMatchObject([{ pool: addr(0xf5), feePips: 500, listedBlock: 1462n }]);
   });
+
+  it("reads a hooked pool's key, an approved hook's executor and a pledged v4 NFT's range at the floor", async () => {
+    const { Run, addr } = harness;
+    const run = new Run(BASE_DEV);
+    const reads: [string, unknown][] = [];
+    const HOOK = addr(0x20c0);
+    const EXECUTOR = addr(0x20e0);
+    const POOL_ID = `0x${"7c".repeat(32)}` as const;
+    run.client.readContract = (async (req: { functionName: string; blockNumber?: bigint }) => {
+      reads.push([req.functionName, req.blockNumber]);
+      if (req.functionName === "poolKey") return { currency0: addr(1), currency1: addr(2), fee: 0x800000, tickSpacing: 1, hooks: HOOK };
+      if (req.functionName === "EXECUTOR") return EXECUTOR;
+      if (req.functionName === "HOOK") return HOOK;
+      return [POOL_ID, -60, 60, 0n];
+    }) as never;
+    const vault = addr(0x300);
+    await run.deliverAll([
+      { source: "UniswapV4Integration", event: "HookApprovalSet", args: { hook: HOOK, approved: true }, address: vault, block: 552n, logIndex: 0 },
+      { source: "UniswapV4Integration", event: "PoolRegistered", args: { poolId: POOL_ID, currency0: addr(1), currency1: addr(2), fee: 0x800000, tickSpacing: 1 }, address: vault, block: 557n, logIndex: 0 },
+      { source: "LPVault", event: "PositionPledged", args: { positionKey: `0x${"00".repeat(31)}2a`, account: addr(0xc1), marketId: 2n, from: addr(0xc0), liquidity: 1n, credit: 1n }, address: vault, block: 600n, logIndex: 0 },
+    ]);
+    expect(reads).toEqual([["EXECUTOR", 17882n], ["HOOK", 17882n], ["poolKey", 17882n], ["positionInfo", 17882n]]);
+  });
 });

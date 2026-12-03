@@ -4,7 +4,7 @@
 #
 # Starts the indexer and the bot runner (services/keeper, halted) on a local rehearsal chain with the given release
 # manifest and checks that each one loaded it: the indexer reaches `/ready`, indexes from the manifest's start blocks to
-# the chain head (PGlite store, INDEXER_DATABASE=pglite) and, once stopped, holds every Spoke and loss layer on its Hub,
+# the chain head (PGlite store, INDEXER_DATABASE=pglite) and, once stopped, holds every Spoke on its Hub,
 # every market, debt reserve and keeper of the manifest (indexer-check.ts); the bot runner loads the manifest, starts one
 # LiquidationBot per integration, reads the indexer's bot stream and serves `keeper_halted 1` on its metrics port. Then a
 # local Convex deployment of services/convex (anonymous, no account) takes the manifest (deployments:setFromManifest),

@@ -3,15 +3,18 @@
 import dynamic from "next/dynamic"
 import { useCallback, useMemo, useState, type ReactNode } from "react"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { resolveAvailableRanges, resolveSeriesChange, resolveSeriesTone } from "./chart-data"
+import { resolveAvailableRanges, resolveOpeningRange, resolveSeriesChange, resolveSeriesTone, distinctPointCount } from "./chart-data"
 import { ChartRangeSelector } from "./chart-range-selector"
 import { formatChartAxis, formatChartValue } from "./format"
 import { HeroBalanceDisplay } from "./hero-balance-display"
 import type { HeroScrubSample } from "./hero-scrub"
-import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartRangeOption, type ChartValueFormat } from "./types"
+import { CHART_RANGE_OPTIONS, type ChartFeed, type ChartPoint, type ChartRangeOption, type ChartValueFormat } from "./types"
+import { ChartSkeleton } from "./chart-skeleton"
 
 /** Masked axis characters shown when the privacy toggle hides amounts. */
 export const HERO_AXIS_MASK = "••"
+
+const NO_POINTS: ChartPoint[] = []
 
 /**
  * Y-axis label formatter. When the privacy toggle hides amounts (`hideValue`), the
@@ -30,10 +33,9 @@ const HeroAreaChart = dynamic(() => import("./hero-area-chart").then((mod) => mo
 
 function HeroAreaChartPlaceholder() {
   return (
-    <div
-      aria-hidden
-      className="relative h-[210px] before:pointer-events-none before:absolute before:inset-0 before:bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.12)_1px,transparent_0)] before:[background-size:18px_18px] before:[mask-image:radial-gradient(ellipse_at_center,black_58%,transparent_100%)] before:content-[''] dark:before:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)] sm:h-[240px]"
-    />
+    <div aria-hidden className="relative h-[210px] sm:h-[240px]">
+      <ChartSkeleton />
+    </div>
   )
 }
 
@@ -67,6 +69,11 @@ type MarketHeroChartProps = {
    * values that never happened. Longer ranges still slice real history.
    */
   hideIntradayRange?: boolean
+  /**
+   * Shown over an empty chart in place of the series (e.g. "No position in this market"), so a feed with nothing to
+   * draw reads as empty instead of as a flat $0 line.
+   */
+  emptyMessage?: string
 }
 
 /**
@@ -93,6 +100,7 @@ export function MarketHeroChart({
   showRangeSelector = true,
   showEmptyRanges = false,
   hideIntradayRange = false,
+  emptyMessage,
 }: MarketHeroChartProps) {
   // Only offer ranges the feed can actually populate. Daily-granularity feeds omit
   // 1H/1D (which would render as duplicate sparse 2-point lines). Live heroes also opt
@@ -101,19 +109,28 @@ export function MarketHeroChart({
     const resolved = showEmptyRanges ? [...CHART_RANGE_OPTIONS] : resolveAvailableRanges(feed.rangeData)
     if (!hideIntradayRange) return resolved
     const withoutIntraday = resolved.filter((range) => range !== "1D")
-    return withoutIntraday.length > 0 ? withoutIntraday : resolved
+    // Keep 1D when it is the only range with a real line (a market with about a day of history), so the chart
+    // shows that day instead of "Not enough history".
+    const longerHasLine = withoutIntraday.some((range) => distinctPointCount(feed.rangeData[range] ?? []) >= 2)
+    return withoutIntraday.length > 0 && longerHasLine ? withoutIntraday : resolved
   }, [feed.rangeData, hideIntradayRange, showEmptyRanges])
-  const [requestedRange, setRequestedRange] = useState<ChartRangeOption>(defaultRange)
+  // Until the viewer picks a range, open on `defaultRange`, or on 1D/1W when the default would be mostly empty.
+  const [requestedRange, setRequestedRange] = useState<ChartRangeOption | null>(null)
+  const openingRange = useMemo(
+    () => resolveOpeningRange(feed.rangeData, availableRanges, defaultRange),
+    [availableRanges, defaultRange, feed.rangeData],
+  )
+  const wantedRange = requestedRange ?? openingRange
   const activeRange = showRangeSelector
-    ? availableRanges.includes(requestedRange)
-      ? requestedRange
+    ? availableRanges.includes(wantedRange)
+      ? wantedRange
       : availableRanges[0]
     : defaultRange
   const [scrub, setScrub] = useState<HeroScrubSample | null>(null)
   // Subscribe so headline / delta / axis re-render when the active currency changes.
   useCurrency()
 
-  const points = feed.rangeData[activeRange]
+  const points = emptyMessage ? NO_POINTS : feed.rangeData[activeRange]
   const tipValue = points[points.length - 1]?.value ?? feed.rangeData.All.at(-1)?.value ?? 0
 
   // The chart color and the headline delta both follow the active range's
@@ -160,25 +177,26 @@ export function MarketHeroChart({
         className={balanceClassName}
         valueSuffix={balanceSuffix}
         subtitle={balanceSubtitle}
+        valueMorph
       />
       {/* A custom height is reserved here so the 210/240px loading placeholder doesn't make the
           page jump when the chart chunk arrives (detail heroes render at 310px). */}
       <div data-hero-chart-slot className="relative" style={height ? { minHeight: height } : undefined}>
-        <HeroAreaChart
-          data={points}
-          activeRange={activeRange}
-          height={height}
-          gradientId={gradientId}
-          tone={chartTone ?? (scrub ? tone : rangeTone)}
-          formatValue={formatValue}
-          formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
-          onScrubChange={setScrub}
-        />
-        {points.length < 2 ? (
-          <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
-            Not enough history for this range
-          </p>
-        ) : null}
+      <HeroAreaChart
+        data={points}
+        activeRange={activeRange}
+        height={height}
+        gradientId={gradientId}
+        tone={chartTone ?? (scrub ? tone : rangeTone)}
+        formatValue={formatValue}
+        formatYAxis={heroAxisFormatter(feed.valueFormat, hideValue)}
+        onScrubChange={setScrub}
+      />
+      {emptyMessage || points.length < 2 ? (
+        <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-muted-foreground">
+          {emptyMessage ?? "Not enough history for this range"}
+        </p>
+      ) : null}
       </div>
       {showFooter ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -219,7 +237,7 @@ function ChartMetricSelector({
             type="button"
             onClick={() => onTabChange?.(tab)}
             className={[
-              "flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[10px] font-semibold transition-colors sm:text-[10.5px]",
+              "flex h-6 min-w-[52px] items-center justify-center rounded-full px-2 text-[10px] font-semibold transition-[color] sm:text-[10.5px]",
               active ? "bg-muted text-foreground" : "text-foreground/75 hover:text-foreground",
             ].join(" ")}
           >

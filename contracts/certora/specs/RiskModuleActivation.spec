@@ -7,7 +7,7 @@
  *   listPoolRecordsBothMarkets             listPool needs a registered Spoke and 0 < LTV < 100%, takes the next two
  *                                          market IDs, records both markets (pool, Spoke, LTV, price reserves, kind,
  *                                          unit decimals > 0, inactive, no vault token) and the pool's pair of markets
- *   listPoolPricesTheTokensFromTheirReserves the listing price reads each token from the price Spoke's reserve of that
+ *   listPoolPricesTheTokensFromTheirReserves the listing price reads each token from the reference Spoke's reserve of that
  *                                          token, with the token's decimals
  *
  * Activation (AaveConfigLogic.checkActivation):
@@ -18,12 +18,12 @@
  *   activateMarketChecksTheAaveReserve     the reserve is the Spoke's reserve of the vault token on that Hub, with no
  *                                          draw cap, receive-shares off, liquidation fee 0, collateral factor = the
  *                                          market's LTV and the LPOracle as Aave's price source; the LPOracle names the
- *                                          LPVault, the market, the unit decimals, the price Spoke and both reserves
+ *                                          LPVault, the market, the unit decimals, the reference Spoke and both reserves
  *   activationCopiesTheHigherTokenBonus    the reserve's max liquidation bonus is the higher of the two tokens'
- *                                          bonuses on the price Spoke, each at its reserve's current dynamic config
+ *                                          bonuses on the reference Spoke, each at its reserve's current dynamic config
  *                                          (PR 359)
  *   activationCopiesTheLiquidationConfig   the CDP Spoke's liquidation bonus factor, health factor for max bonus and
- *                                          target health factor are the price Spoke's
+ *                                          target health factor are the reference Spoke's
  *   activeMarketNeverChanges               a market becomes active only by activateMarket, never becomes inactive,
  *                                          and an active market's vault token, oracle, reserve, pool, Spoke and LTV
  *                                          never change
@@ -31,15 +31,14 @@
  * Who may change what:
  *   everyChangeIsAuthorized                every state-changing function succeeds only for a caller the AccessManager
  *                                          authorizes for it (setAuthority: only the AccessManager itself)
- *   registeredSpokeKeepsHubAndPriceSpoke   a Spoke changes only by registerSpoke, and once registered keeps its Hub
- *                                          and price Spoke
- *   settingsChangeOnlyByTheirSetter        the coverage ratio (at most 100%) only by setCoverageRatio, the fee (share
- *                                          at most 50%, recipient not zero) only by setFee, keepers only by
- *                                          addKeeper/removeKeeper, debt reserves only by setDebtReserve/
+ *   registeredSpokeKeepsHubAndReferenceSpoke   a Spoke changes only by registerSpoke, and once registered keeps its Hub
+ *                                          and reference Spoke
+ *   settingsChangeOnlyByTheirSetter        the fee (share at most 50%, recipient not zero) only by setFee, keepers
+ *                                          only by addKeeper/removeKeeper, debt reserves only by setDebtReserve/
  *                                          removeDebtReserve, markets only by listPool/activateMarket
  *
  * Not checked on chain, left to the DAO's listing (trust-model notes, not rules): the market's LTV is the lower of its
- * two tokens' collateral factors on the price Spoke (design/risk.md decision 2; script/deploy/09_ListMarkets.s.sol `_ltv`
+ * two tokens' collateral factors on the reference Spoke (design/risk.md decision 2; script/deploy/09_ListMarkets.s.sol `_ltv`
  * computes it, `listPool` accepts any 0 < LTV < 100% and activation checks only that the reserve's collateral factor
  * equals it), and the decimals Aave records for the vault-token reserve (finding F4 of the step 9 review).
  *
@@ -50,13 +49,12 @@
  *    Aave state, and the RiskModule makes no call between two reads that could change it, so one value per address and
  *    arguments is what the real calls return within one transaction. `ORACLE` is immutable on the Spoke.
  *  - The vault token's and LPOracle's views (`marketId`, `hub`, `liquidationModule`, `decimals`, `authority`,
- *    `lpVault`, `unitDecimals`, `priceSpoke`, `reserveIds`) are ghosts per address, for the same reason.
+ *    `lpVault`, `unitDecimals`, `referenceSpoke`, `reserveIds`) are ghosts per address, for the same reason.
  *  - The LPVault's `listMarket` is NONDET (it writes only the LPVault); its `getMarket` returns ghost tokens per ID.
  *  - The listing-price and tick arithmetic is summarised as in RiskModuleBands.spec: `ClTickMath.getTickAtSqrtPrice`
  *    and `LPPriceMath.sqrtPriceX96` are ghost functions of their inputs, `BandMath.unitDecimals` is NONDET
  *    (over-approximations: any real result is among the summarised ones).
- *  - Coverage and First-Loss reads (`fundedBalance`, `MAX_ALLOWED_SPOKE_CAP`, the reserve's `ASSET`/`HUB`,
- *    `isSpokeListed`) are NONDET views. The AccessManager's decision is the ghost AuthorityModel, bound at
+ *  - The AccessManager's decision is the ghost AuthorityModel, bound at
  *    `AuthorityUtils.canCallWithDelay` (the helper through which `restricted` asks it) and recorded with the caller,
  *    target and selector asked; `consumeScheduledOp` is NONDET.
  */
@@ -68,7 +66,6 @@ methods {
     function getSpoke(address) external returns (IRiskModule.SpokeConfig) envfree;
     function marketsOf(bytes32) external returns (IRiskModule.PoolMarkets) envfree;
     function getDebtReserve(address, uint256) external returns (IRiskModule.DebtReserve) envfree;
-    function coverageRatioBps() external returns (uint256) envfree;
     function feeShareBps() external returns (uint256) envfree;
     function feeRecipient() external returns (address) envfree;
     function isKeeper(address) external returns (bool) envfree;
@@ -88,7 +85,7 @@ methods {
     function _.listMarket(uint256, bytes32, int24, int24) external => NONDET;
     function _.getMarket(uint256 id) external => vaultMarket(id) expect (ILPVault.Market);
 
-    // Aave V4 Spoke (CDP and price Spoke)
+    // Aave V4 Spoke (CDP and reference Spoke)
     function _.getReserve(uint256 id) external => reserveOf(calledContract, id) expect (IAaveV4Spoke.Reserve);
     function _.getReserveConfig(uint256 id) external => reserveConfigOf(calledContract, id) expect (IAaveV4Spoke.ReserveConfig);
     function _.getDynamicReserveConfig(uint256 id, uint32 key) external => dynamicConfigOf(calledContract, id, key) expect (IAaveV4Spoke.DynamicReserveConfig);
@@ -98,8 +95,6 @@ methods {
     // Aave V4 Hub
     function _.getAssetId(address asset) external => hubAssetId[calledContract][asset] expect (uint256);
     function _.getSpokeConfig(uint256 assetId, address spoke) external => hubSpokeConfig(calledContract, assetId, spoke) expect (IAaveV4Hub.SpokeConfig);
-    function _.MAX_ALLOWED_SPOKE_CAP() external => NONDET;
-    function _.isSpokeListed(uint256, address) external => NONDET;
     // AaveOracle
     function _.getReserveSource(uint256 id) external => reserveSource[calledContract][id] expect (address);
     function _.getReservePrice(uint256 id) external => reservePrice[calledContract][id] expect (uint256);
@@ -112,12 +107,8 @@ methods {
     function _.authority() external => authorityOf[calledContract] expect (address);
     function _.lpVault() external => lpVaultOf[calledContract] expect (address);
     function _.unitDecimals() external => unitDecimalsOf[calledContract] expect (uint8);
-    function _.priceSpoke() external => priceSpokeOf[calledContract] expect (address);
+    function _.referenceSpoke() external => referenceSpokeOf[calledContract] expect (address);
     function _.reserveIds() external => oracleReserveIds(calledContract) expect (uint256, uint256);
-    // First-Loss Reserve
-    function _.fundedBalance() external => NONDET;
-    function _.ASSET() external => NONDET;
-    function _.HUB() external => NONDET;
 
     // Listing-price and tick arithmetic, as in RiskModuleBands.spec (over-approximations).
     function ClTickMath.getTickAtSqrtPrice(uint160 sqrtPriceX96) internal returns (int24) => tickAtSqrtPrice(sqrtPriceX96);
@@ -176,7 +167,7 @@ ghost mapping(address => address) liquidationModuleOf;
 ghost mapping(address => address) authorityOf;
 ghost mapping(address => address) lpVaultOf;
 ghost mapping(address => uint8) unitDecimalsOf;
-ghost mapping(address => address) priceSpokeOf;
+ghost mapping(address => address) referenceSpokeOf;
 ghost mapping(address => uint256) oracleReserveId0;
 ghost mapping(address => uint256) oracleReserveId1;
 // LPVault
@@ -228,7 +219,7 @@ function vaultMarket(uint256 id) returns ILPVault.Market {
     return m;
 }
 
-// The bonus the price Spoke `ps` pays for reserve `id` at its current dynamic config.
+// The bonus the reference Spoke `ps` pays for reserve `id` at its current dynamic config.
 function tokenBonus(address ps, uint256 id) returns mathint {
     return dynMaxBonus[ps][id][resConfigKey[ps][id]];
 }
@@ -274,7 +265,7 @@ rule listPoolPricesTheTokensFromTheirReserves(IRiskModule.ListPoolParams p) {
     uint256 full;
     uint256 custom;
     full, custom = listPool(e, p);
-    address ps = getSpoke(p.spoke).priceSpoke;
+    address ps = getSpoke(p.spoke).referenceSpoke;
     address t0 = vaultToken0[full];
     address t1 = vaultToken1[full];
     assert resUnderlying[ps][p.reserveId0] == t0 && resDecimals[ps][p.reserveId0] == decimalsOf[t0],
@@ -282,7 +273,7 @@ rule listPoolPricesTheTokensFromTheirReserves(IRiskModule.ListPoolParams p) {
     assert resUnderlying[ps][p.reserveId1] == t1 && resDecimals[ps][p.reserveId1] == decimalsOf[t1],
         "token1 was priced from another reserve";
     address oracle = spokeOracle[ps];
-    assert oracleSpoke[oracle] == ps && decimalsOf[oracle] == 8, "the price came from another oracle than the price Spoke's";
+    assert oracleSpoke[oracle] == ps && decimalsOf[oracle] == 8, "the price came from another oracle than the reference Spoke's";
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -313,7 +304,7 @@ rule activateMarketChecksTheAaveReserve(uint256 id, address vt, address oracle) 
     IRiskModule.Market m0 = getMarket(id);
     address spoke = m0.spoke;
     address hub = getSpoke(spoke).hub;
-    address ps = getSpoke(spoke).priceSpoke;
+    address ps = getSpoke(spoke).referenceSpoke;
 
     activateMarket(e, id, vt, oracle);
 
@@ -328,7 +319,7 @@ rule activateMarketChecksTheAaveReserve(uint256 id, address vt, address oracle) 
     assert dynCollateralFactor[spoke][r][key] == m0.ltvBps, "the collateral factor is not the market's LTV";
     assert reserveSource[spokeOracle[spoke]][r] == oracle, "Aave's price source is not the LPOracle";
     assert lpVaultOf[oracle] == LP_VAULT() && marketIdOf[oracle] == id && unitDecimalsOf[oracle] == m0.unitDecimals
-        && priceSpokeOf[oracle] == ps && oracleReserveId0[oracle] == m0.priceReserveId0
+        && referenceSpokeOf[oracle] == ps && oracleReserveId0[oracle] == m0.priceReserveId0
         && oracleReserveId1[oracle] == m0.priceReserveId1, "the LPOracle names another vault, market or price";
 }
 
@@ -336,7 +327,7 @@ rule activationCopiesTheHigherTokenBonus(uint256 id, address vt, address oracle)
     env e;
     IRiskModule.Market m0 = getMarket(id);
     address spoke = m0.spoke;
-    address ps = getSpoke(spoke).priceSpoke;
+    address ps = getSpoke(spoke).referenceSpoke;
 
     activateMarket(e, id, vt, oracle);
 
@@ -351,13 +342,13 @@ rule activationCopiesTheLiquidationConfig(uint256 id, address vt, address oracle
     env e;
     IRiskModule.Market m0 = getMarket(id);
     address spoke = m0.spoke;
-    address ps = getSpoke(spoke).priceSpoke;
+    address ps = getSpoke(spoke).referenceSpoke;
 
     activateMarket(e, id, vt, oracle);
 
-    assert liqBonusFactor[spoke] == liqBonusFactor[ps], "the liquidation bonus factor is not the price Spoke's";
-    assert liqHfForMaxBonus[spoke] == liqHfForMaxBonus[ps], "the health factor for max bonus is not the price Spoke's";
-    assert liqTargetHf[spoke] == liqTargetHf[ps], "the target health factor is not the price Spoke's";
+    assert liqBonusFactor[spoke] == liqBonusFactor[ps], "the liquidation bonus factor is not the reference Spoke's";
+    assert liqHfForMaxBonus[spoke] == liqHfForMaxBonus[ps], "the health factor for max bonus is not the reference Spoke's";
+    assert liqTargetHf[spoke] == liqTargetHf[ps], "the target health factor is not the reference Spoke's";
 }
 
 rule activeMarketNeverChanges(method f, uint256 id) filtered { f -> f.contract == currentContract && !f.isView } {
@@ -419,12 +410,10 @@ function callDirectly(env e, method f) {
         listPool(e, p);
     } else if (isActivate(f)) {
         activateMarket(e, u1, a1, a2);
-    } else if (f.selector == sig:setDebtReserve(address, uint256, address).selector) {
-        setDebtReserve(e, a1, u1, a2);
+    } else if (f.selector == sig:setDebtReserve(address, uint256).selector) {
+        setDebtReserve(e, a1, u1);
     } else if (f.selector == sig:removeDebtReserve(address, uint256).selector) {
         removeDebtReserve(e, a1, u1);
-    } else if (f.selector == sig:setCoverageRatio(uint256).selector) {
-        setCoverageRatio(e, u1);
     } else if (f.selector == sig:setFee(uint256, address).selector) {
         setFee(e, u1, a1);
     } else if (f.selector == sig:addKeeper(address).selector) {
@@ -446,12 +435,10 @@ function selectorOf(method f) returns bytes4 {
         return to_bytes4(sig:listPool(IRiskModule.ListPoolParams).selector);
     } else if (isActivate(f)) {
         return to_bytes4(sig:activateMarket(uint256, address, address).selector);
-    } else if (f.selector == sig:setDebtReserve(address, uint256, address).selector) {
-        return to_bytes4(sig:setDebtReserve(address, uint256, address).selector);
+    } else if (f.selector == sig:setDebtReserve(address, uint256).selector) {
+        return to_bytes4(sig:setDebtReserve(address, uint256).selector);
     } else if (f.selector == sig:removeDebtReserve(address, uint256).selector) {
         return to_bytes4(sig:removeDebtReserve(address, uint256).selector);
-    } else if (f.selector == sig:setCoverageRatio(uint256).selector) {
-        return to_bytes4(sig:setCoverageRatio(uint256).selector);
     } else if (f.selector == sig:setFee(uint256, address).selector) {
         return to_bytes4(sig:setFee(uint256, address).selector);
     } else if (f.selector == sig:addKeeper(address).selector) {
@@ -460,7 +447,7 @@ function selectorOf(method f) returns bytes4 {
     return to_bytes4(sig:removeKeeper(address).selector);
 }
 
-rule registeredSpokeKeepsHubAndPriceSpoke(method f, address spoke)
+rule registeredSpokeKeepsHubAndReferenceSpoke(method f, address spoke)
     filtered { f -> f.contract == currentContract && !f.isView } {
     env e;
     calldataarg args;
@@ -470,11 +457,11 @@ rule registeredSpokeKeepsHubAndPriceSpoke(method f, address spoke)
     f(e, args);
 
     IRiskModule.SpokeConfig s1 = getSpoke(spoke);
-    assert (s1.hub != s0.hub || s1.kind != s0.kind || s1.priceSpoke != s0.priceSpoke)
+    assert (s1.hub != s0.hub || s1.kind != s0.kind || s1.referenceSpoke != s0.referenceSpoke)
         => f.selector == sig:registerSpoke(address, address, IRiskModule.SpokeKind, address).selector,
         "a Spoke changed other than by registerSpoke";
-    assert s0.hub != 0 => (s1.hub == s0.hub && s1.priceSpoke == s0.priceSpoke && s1.kind != IRiskModule.SpokeKind.None),
-        "a registered Spoke changed its Hub or price Spoke";
+    assert s0.hub != 0 => (s1.hub == s0.hub && s1.referenceSpoke == s0.referenceSpoke && s1.kind != IRiskModule.SpokeKind.None),
+        "a registered Spoke changed its Hub or reference Spoke";
 }
 
 invariant registeredSpokeHasKind(address spoke)
@@ -485,7 +472,6 @@ rule settingsChangeOnlyByTheirSetter(method f, address keeper, address spoke, ui
     filtered { f -> f.contract == currentContract && !f.isView } {
     env e;
     calldataarg args;
-    uint256 ratio0 = coverageRatioBps();
     uint256 share0 = feeShareBps();
     address recipient0 = feeRecipient();
     bool keeper0 = isKeeper(keeper);
@@ -496,17 +482,14 @@ rule settingsChangeOnlyByTheirSetter(method f, address keeper, address spoke, ui
 
     IRiskModule.DebtReserve d1 = getDebtReserve(spoke, reserveId);
     IRiskModule.Market m1 = getMarket(id);
-    assert coverageRatioBps() != ratio0
-        => (f.selector == sig:setCoverageRatio(uint256).selector && coverageRatioBps() <= BPS()),
-        "the coverage ratio changed other than by setCoverageRatio, or above 100%";
     assert (feeShareBps() != share0 || feeRecipient() != recipient0)
         => (f.selector == sig:setFee(uint256, address).selector && feeShareBps() <= 5000 && feeRecipient() != 0),
         "the fee changed other than by setFee, or above 50% or to no recipient";
     assert isKeeper(keeper) != keeper0
         => (f.selector == sig:addKeeper(address).selector || f.selector == sig:removeKeeper(address).selector),
         "a keeper changed other than by addKeeper or removeKeeper";
-    assert (d1.hub != d0.hub || d1.asset != d0.asset || d1.assetId != d0.assetId || d1.firstLossReserve != d0.firstLossReserve)
-        => (f.selector == sig:setDebtReserve(address, uint256, address).selector
+    assert (d1.hub != d0.hub || d1.asset != d0.asset || d1.assetId != d0.assetId)
+        => (f.selector == sig:setDebtReserve(address, uint256).selector
             || f.selector == sig:removeDebtReserve(address, uint256).selector),
         "a debt reserve changed other than by setDebtReserve or removeDebtReserve";
     assert (m1.pool != m0.pool || m1.active != m0.active || m1.vaultToken != m0.vaultToken || m1.ltvBps != m0.ltvBps)

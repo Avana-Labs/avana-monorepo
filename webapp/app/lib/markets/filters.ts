@@ -8,11 +8,12 @@
 
 import { categorizeMarket, CATEGORY_CHIPS, type MarketCategory } from "@/app/lib/markets/category"
 import { tokenDisplayName } from "@/app/lib/markets/token-names"
-import { chainKey, type ChainKey } from "@/app/lib/chains"
+import { chainKey, SOLANA_CHAIN_ID, type ChainKey } from "@/app/lib/chains"
 
 // ----- Chains ----------------------------------------------------------------
 
-export type ChainId = ChainKey
+/** The app's EVM chains, plus Solana for the Sandbox catalog's Solana DEX Spokes. */
+export type ChainId = ChainKey | "solana"
 
 export type FilterOption<Id extends string = string> = {
   id: Id
@@ -28,7 +29,12 @@ export type FilterOption<Id extends string = string> = {
 export const CHAIN_OPTIONS: ReadonlyArray<FilterOption<ChainId>> = [
   { id: "ethereum", label: "Ethereum", brand: true, iconSrc: "/asset-icons/eth.png" },
   { id: "base", label: "Base", brand: true, iconSrc: "/asset-icons/base.png" },
+  // Listed only in Sandbox (SANDBOX_CHAINS): no network mode or deployment enables it.
+  { id: "solana", label: "Solana", brand: true, iconSrc: "/asset-icons/sol.png" },
 ]
+
+/** The chains the Sandbox catalog lists markets on: Ethereum and Base, and Solana for its Solana DEX Spokes. */
+export const SANDBOX_CHAINS: readonly ChainId[] = ["ethereum", "base", "solana"]
 
 /**
  * List rows do not carry their chain yet, so every row matches every chain option. Derive the
@@ -36,8 +42,12 @@ export const CHAIN_OPTIONS: ReadonlyArray<FilterOption<ChainId>> = [
  */
 export const MARKET_CHAINS: readonly ChainId[] = ["ethereum", "base"]
 
-/** The chain filter id of an EVM chain id (chain ids per network from env, `app/lib/chains.ts`). */
+/**
+ * The chain filter id of an EVM chain id (chain ids per network from env, `app/lib/chains.ts`), or "solana" for the
+ * Solana sentinel the Sandbox's Solana markets carry.
+ */
 export function chainFilterId(chainId: number | undefined): ChainId | null {
+  if (chainId === SOLANA_CHAIN_ID) return "solana"
   return chainKey(chainId)
 }
 
@@ -50,28 +60,65 @@ export function chainFilterId(chainId: number | undefined): ChainId | null {
 export function hubFilterOptions(items: readonly FilterableItem[]): FilterOption[] {
   const byId = new Map<string, FilterOption>()
   for (const item of items) {
-    if (item.hub && !byId.has(item.hub)) byId.set(item.hub, { id: item.hub, label: item.hubLabel || item.hub, brand: true })
+    if (item.hub && !byId.has(item.hub))
+      byId.set(item.hub, { id: item.hub, label: item.hubLabel || item.hub, brand: true })
   }
   return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label, "en"))
 }
 
 // ----- Markets ---------------------------------------------------------------
 
-const categoryOptions = (product: "lend"): ReadonlyArray<FilterOption<MarketCategory>> =>
+const categoryOptions = (product: "lend" | "loop"): ReadonlyArray<FilterOption<MarketCategory>> =>
   CATEGORY_CHIPS[product]
     .filter((chip): chip is { id: MarketCategory; label: string } => chip.id !== "all")
     .map((chip) => ({ id: chip.id, label: chip.label }))
 
 export const LEND_MARKET_OPTIONS = categoryOptions("lend")
+export const LOOP_MARKET_OPTIONS = categoryOptions("loop")
+
+/**
+ * The Markets facets a loop belongs to, from its pool legs and its debt asset: a BTC or ETH loop when any leg is,
+ * a Forex loop when every leg is a stablecoin, a Smart loop when every leg is one family.
+ */
+export function loopCategories(symbols: readonly string[]): MarketCategory[] {
+  const families = symbols.map((symbol) => categorizeMarket(symbol))
+  const categories = new Set<MarketCategory>()
+  if (families.includes("btc")) categories.add("btc")
+  if (families.includes("eth")) categories.add("eth")
+  if (families.length > 0 && families.every((family) => family === "forex")) categories.add("forex")
+  if (families.includes("utility")) categories.add("utility")
+  const first = families[0]
+  if (
+    first &&
+    families.every((family) => family === first) &&
+    (first === "eth" || first === "forex" || first === "btc")
+  ) {
+    categories.add("smart")
+  }
+  return [...categories]
+}
 
 /** The DEX (AMM protocol) a CDP Spoke accepts LP positions from. */
-export type BorrowMarketId = "uniswap-v2" | "uniswap-v3" | "uniswap-v4" | "aerodrome-slipstream"
+export type BorrowMarketId =
+  | "uniswap-v2"
+  | "uniswap-v3"
+  | "uniswap-v4"
+  | "aerodrome-slipstream"
+  | "raydium"
+  | "meteora"
+  | "orca"
+  | "pumpswap"
 
 export const BORROW_MARKET_OPTIONS: ReadonlyArray<FilterOption<BorrowMarketId>> = [
   { id: "uniswap-v2", label: "Uniswap V2", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "uniswap-v3", label: "Uniswap V3", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "uniswap-v4", label: "Uniswap V4", brand: true, iconSrc: "/asset-icons/uni.png" },
   { id: "aerodrome-slipstream", label: "Aerodrome Slipstream", brand: true, iconSrc: "/asset-icons/aero.png" },
+  // Solana DEXes (Sandbox Solana DEX Spokes).
+  { id: "raydium", label: "Raydium", brand: true, iconSrc: "/asset-icons/raydium.png" },
+  { id: "meteora", label: "Meteora", brand: true, iconSrc: "/asset-icons/meteora.png" },
+  { id: "orca", label: "Orca", brand: true, iconSrc: "/asset-icons/orca.png" },
+  { id: "pumpswap", label: "PumpSwap", brand: true, iconSrc: "/asset-icons/pumpswap.png" },
 ]
 
 /**
@@ -97,6 +144,10 @@ export function borrowSpokeOptions(
 /** The DEX market of a row, from its DEX label or Spoke id. */
 export function borrowMarketForSpoke(spokeOrDex: string): BorrowMarketId | null {
   const key = spokeOrDex.toLowerCase()
+  if (key.includes("raydium")) return "raydium"
+  if (key.includes("meteora")) return "meteora"
+  if (key.includes("orca")) return "orca"
+  if (key.includes("pumpswap")) return "pumpswap"
   if (key.includes("uni")) return /v\s*4/.test(key) ? "uniswap-v4" : /v\s*2/.test(key) ? "uniswap-v2" : "uniswap-v3"
   if (key.includes("aero") || key.includes("slipstream")) return "aerodrome-slipstream"
   return null
@@ -197,7 +248,12 @@ export function activeFilterCount(state: MarketFilterState): number {
 
 // ----- Row adapters ----------------------------------------------------------
 
-export function lendFilterItem(row: { symbol: string; hub: string; hubLabel?: string; chainId?: number }): FilterableItem {
+export function lendFilterItem(row: {
+  symbol: string
+  hub: string
+  hubLabel?: string
+  chainId?: number
+}): FilterableItem {
   const { symbol } = row
   const chain = chainFilterId(row.chainId)
   return {
@@ -206,6 +262,29 @@ export function lendFilterItem(row: { symbol: string; hub: string; hubLabel?: st
     ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
     markets: [categorizeMarket(symbol)],
     assets: [symbol.toUpperCase()],
+  }
+}
+
+/** A Loop row: the pool's legs ("USDC / USDT") and the debt asset. */
+export function loopFilterItem(row: {
+  protocol: string
+  asset: string
+  hub?: string
+  hubLabel?: string
+  chainId?: number
+}): FilterableItem {
+  const legs = row.protocol
+    .split("/")
+    .map((leg) => leg.trim())
+    .filter(Boolean)
+  const symbols = [...new Set([...legs, row.asset.trim()].map((symbol) => symbol.toUpperCase()))]
+  const chain = chainFilterId(row.chainId)
+  return {
+    chains: chain ? [chain] : row.chainId ? [] : MARKET_CHAINS,
+    hub: row.hub ?? "",
+    ...(row.hubLabel ? { hubLabel: row.hubLabel } : {}),
+    markets: loopCategories(symbols),
+    assets: symbols,
   }
 }
 

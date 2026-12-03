@@ -57,7 +57,10 @@
   },
   "dependencies": {
     "@assistant-ui/react": "0.15.15",
+    "@avana/protocol": "file:../packages/protocol",
     "@convex-dev/agent": "0.7.0",
+    "@cowprotocol/cow-sdk": "9.3.4",
+    "@cowprotocol/sdk-viem-adapter": "0.3.39",
     "@emotion/is-prop-valid": "1.4.0",
     "@hugeicons/core-free-icons": "4.2.3",
     "@hugeicons/react": "1.1.9",
@@ -105,6 +108,7 @@
     "@vitejs/plugin-react": "6.0.5",
     "eslint": "10.8.0",
     "eslint-config-prettier": "10.1.8",
+    "fast-check": "4.9.0",
     "globals": "17.8.0",
     "jsdom": "29.1.1",
     "lighthouse": "13.4.1",

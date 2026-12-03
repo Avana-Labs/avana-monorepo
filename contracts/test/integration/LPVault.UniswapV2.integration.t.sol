@@ -6,7 +6,7 @@ pragma solidity 0.8.28;
 import {LPOracle} from "../../src/LPOracle.sol";
 import {ILPOracle} from "../../src/interfaces/ILPOracle.sol";
 import {UniswapV2TestBase} from "../utils/UniswapV2TestBase.sol";
-import {BandTestFeed, BandTestPriceSpoke} from "../utils/mocks/BandOracleMocks.sol";
+import {BandTestFeed, BandTestReferenceSpoke} from "../utils/mocks/BandOracleMocks.sol";
 import {MintableToken} from "../utils/mocks/UniswapV3Mocks.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
@@ -27,16 +27,16 @@ contract LPVaultUniswapV2IntegrationTest is UniswapV2TestBase {
         (uint256 seedEth, uint256 seedUsd) = (100e18, 200_000e18);
         bool ethFirst = address(eth) < address(usd);
         _deploy(address(eth), address(usd), ethFirst ? seedEth : seedUsd, ethFirst ? seedUsd : seedEth);
-        BandTestPriceSpoke priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
-        uint256 ethId = priceSpoke.addReserve(address(eth), 18, address(new BandTestFeed(8, int256(ETH_PRICE))));
-        uint256 usdId = priceSpoke.addReserve(address(usd), 18, address(new BandTestFeed(8, int256(USD_PRICE))));
+        BandTestReferenceSpoke referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
+        uint256 ethId = referenceSpoke.addReserve(address(eth), 18, address(new BandTestFeed(8, int256(ETH_PRICE))));
+        uint256 usdId = referenceSpoke.addReserve(address(usd), 18, address(new BandTestFeed(8, int256(USD_PRICE))));
         oracle = new LPOracle(
             ILPOracle.Params({
                 lpVault: address(vault),
                 marketId: FULL,
                 unitDecimals: 18,
-                priceSpoke: address(priceSpoke),
+                referenceSpoke: address(referenceSpoke),
                 reserveId0: ethFirst ? ethId : usdId,
                 reserveId1: ethFirst ? usdId : ethId,
                 description: "UNI-V2 WETH/USDC Full range"

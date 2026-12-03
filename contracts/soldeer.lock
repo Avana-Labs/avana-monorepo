@@ -21,6 +21,12 @@ git = "https://github.com/aave-dao/solidity-utils.git"
 rev = "fdc69f984036585d508889147734902dc0c64bf3"
 
 [[dependencies]]
+name = "aave-umbrella-v4"
+version = "b973d4f"
+git = "https://github.com/aave-dao/aave-umbrella.git"
+rev = "b973d4fa8aafb048ee9023ffc6ecfcf7c4773c75"
+
+[[dependencies]]
 name = "aave-v3-origin"
 version = "3.7.0"
 git = "https://github.com/aave-dao/aave-v3-origin.git"
@@ -142,6 +148,12 @@ name = "uniswap-v4-core"
 version = "e50237c"
 git = "https://github.com/Uniswap/v4-core.git"
 rev = "e50237c43811bd9b526eff40f26772152a42daba"
+
+[[dependencies]]
+name = "uniswap-v4-hooks-public"
+version = "d75a8bf"
+git = "https://github.com/Uniswap/v4-hooks-public.git"
+rev = "d75a8bf5d69c5568741c1ae7973d0bc3dd27580e"
 
 [[dependencies]]
 name = "uniswap-v4-periphery"

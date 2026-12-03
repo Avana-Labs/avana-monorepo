@@ -1,22 +1,20 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The view functions the snapshot reader calls, as human-readable ABI fragments that mirror the Solidity
-// declarations field for field: the RiskModule's market and draw-cap coverage views, the LPOracle, the First-Loss
-// Reserve's balance, the Aave V4 Hub and Spoke views at the pinned release, the asset rate strategy and the Spoke's
-// AaveOracle. Struct fields are decoded by position, so a field added in the middle of a struct must be
-// added here in the same place.
+// declarations field for field: the RiskModule's market view, the LPOracle, the Aave V4 Hub and Spoke views at the
+// pinned release, the asset rate strategy and the Spoke's AaveOracle. Struct fields are decoded by position, so a field
+// added in the middle of a struct must be added here in the same place.
 // services/indexer/test/views-abi.test.ts checks every selector against the ABIs generated in packages/protocol.
 
 import { parseAbi } from "viem";
 
 /**
- * The RiskModule's market record and draw-cap coverage (contracts/src/interfaces/IRiskModule.sol). The market
- * struct decodes by position, so a field added in the middle must be added here in the same place.
+ * The RiskModule's market record (contracts/src/interfaces/IRiskModule.sol). The market struct decodes by position, so
+ * a field added in the middle must be added here in the same place.
  */
 export const riskModuleViewsAbi = parseAbi([
   "struct Market { bytes32 pool; address spoke; address vaultToken; address lpOracle; uint256 reserveId; uint256 priceReserveId0; uint256 priceReserveId1; int24 bandLower; int24 bandUpper; uint16 ltvBps; uint8 unitDecimals; uint8 kind; bool active; }",
   "function getMarket(uint256 marketId) view returns (Market market)",
-  "function coverage(address hub, address asset) view returns (uint256 drawCapSum, uint256 required, uint256 funded)",
 ]);
 
 /** The market's LPOracle: the Spoke's price of one whole vault token. */
@@ -25,9 +23,6 @@ export const lpOracleViewsAbi = parseAbi([
   "function decimals() view returns (uint8)",
   "function getPrices() view returns (uint256 price0, uint256 price1, uint160 sqrtPriceX96)",
 ]);
-
-/** A First-Loss Reserve's funded balance. */
-export const firstLossReserveViewsAbi = parseAbi(["function fundedBalance() view returns (uint256 balance)"]);
 
 /** ERC-20 metadata of pool tokens and vault tokens. */
 export const erc20ViewsAbi = parseAbi(["function decimals() view returns (uint8)", "function symbol() view returns (string)"]);

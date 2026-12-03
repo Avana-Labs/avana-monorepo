@@ -31,6 +31,19 @@ export const aaveAdapterAbi = [
   },
   {
     "type": "function",
+    "name": "ROUTER",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "router",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "accountOf",
     "inputs": [
       {
@@ -52,6 +65,45 @@ export const aaveAdapterAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "addForLoop",
+    "inputs": [
+      {
+        "name": "wallet",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "positionKey",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "amount0",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "amount1",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "liquidity",
+        "type": "uint128",
+        "internalType": "uint128"
+      }
+    ],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -165,6 +217,252 @@ export const aaveAdapterAbi = [
   },
   {
     "type": "function",
+    "name": "borrowForLoop",
+    "inputs": [
+      {
+        "name": "wallet",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "positionKey",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "drawn",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "close",
+    "inputs": [
+      {
+        "name": "positionKey",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "expectedHook",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "expectedMarket",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "params",
+        "type": "tuple",
+        "internalType": "struct ILoopExecutor.Unwind",
+        "components": [
+          {
+            "name": "repayAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "liquidity",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "amount0Min",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "amount1Min",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "minSwapOut",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "sqrtPriceLimitX96",
+            "type": "uint160",
+            "internalType": "uint160"
+          },
+          {
+            "name": "maxFinalDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "minHealthFactor",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "deadline",
+            "type": "uint48",
+            "internalType": "uint48"
+          },
+          {
+            "name": "legs",
+            "type": "tuple[]",
+            "internalType": "struct ILoopExecutor.Leg[]",
+            "components": [
+              {
+                "name": "amountIn",
+                "type": "uint128",
+                "internalType": "uint128"
+              },
+              {
+                "name": "minOut",
+                "type": "uint128",
+                "internalType": "uint128"
+              },
+              {
+                "name": "sqrtPriceLimitX96",
+                "type": "uint160",
+                "internalType": "uint160"
+              },
+              {
+                "name": "path",
+                "type": "tuple[]",
+                "internalType": "struct PathKey[]",
+                "components": [
+                  {
+                    "name": "intermediateCurrency",
+                    "type": "address",
+                    "internalType": "Currency"
+                  },
+                  {
+                    "name": "fee",
+                    "type": "uint24",
+                    "internalType": "uint24"
+                  },
+                  {
+                    "name": "tickSpacing",
+                    "type": "int24",
+                    "internalType": "int24"
+                  },
+                  {
+                    "name": "hooks",
+                    "type": "address",
+                    "internalType": "contract IHooks"
+                  },
+                  {
+                    "name": "hookData",
+                    "type": "bytes",
+                    "internalType": "bytes"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "totals",
+        "type": "tuple",
+        "internalType": "struct ILoopExecutor.UnwindTotals",
+        "components": [
+          {
+            "name": "flashed",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "premium",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "repaid",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "liquidityRemoved",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "swappedIn",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "swappedOut",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundedDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundedOther",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "finalDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "healthFactor",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "closed",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "routedIn",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          },
+          {
+            "name": "routedOut",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          },
+          {
+            "name": "routedRefunded",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "collectFees",
     "inputs": [
       {
@@ -188,6 +486,427 @@ export const aaveAdapterAbi = [
         "name": "amounts1",
         "type": "uint256[]",
         "internalType": "uint256[]"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "deleverage",
+    "inputs": [
+      {
+        "name": "positionKey",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "expectedHook",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "expectedMarket",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "params",
+        "type": "tuple",
+        "internalType": "struct ILoopExecutor.Unwind",
+        "components": [
+          {
+            "name": "repayAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "liquidity",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "amount0Min",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "amount1Min",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "minSwapOut",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "sqrtPriceLimitX96",
+            "type": "uint160",
+            "internalType": "uint160"
+          },
+          {
+            "name": "maxFinalDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "minHealthFactor",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "deadline",
+            "type": "uint48",
+            "internalType": "uint48"
+          },
+          {
+            "name": "legs",
+            "type": "tuple[]",
+            "internalType": "struct ILoopExecutor.Leg[]",
+            "components": [
+              {
+                "name": "amountIn",
+                "type": "uint128",
+                "internalType": "uint128"
+              },
+              {
+                "name": "minOut",
+                "type": "uint128",
+                "internalType": "uint128"
+              },
+              {
+                "name": "sqrtPriceLimitX96",
+                "type": "uint160",
+                "internalType": "uint160"
+              },
+              {
+                "name": "path",
+                "type": "tuple[]",
+                "internalType": "struct PathKey[]",
+                "components": [
+                  {
+                    "name": "intermediateCurrency",
+                    "type": "address",
+                    "internalType": "Currency"
+                  },
+                  {
+                    "name": "fee",
+                    "type": "uint24",
+                    "internalType": "uint24"
+                  },
+                  {
+                    "name": "tickSpacing",
+                    "type": "int24",
+                    "internalType": "int24"
+                  },
+                  {
+                    "name": "hooks",
+                    "type": "address",
+                    "internalType": "contract IHooks"
+                  },
+                  {
+                    "name": "hookData",
+                    "type": "bytes",
+                    "internalType": "bytes"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "totals",
+        "type": "tuple",
+        "internalType": "struct ILoopExecutor.UnwindTotals",
+        "components": [
+          {
+            "name": "flashed",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "premium",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "repaid",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "liquidityRemoved",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "swappedIn",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "swappedOut",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundedDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundedOther",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "finalDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "healthFactor",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "closed",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "routedIn",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          },
+          {
+            "name": "routedOut",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          },
+          {
+            "name": "routedRefunded",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "loop",
+    "inputs": [
+      {
+        "name": "positionKey",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "expectedHook",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "expectedMarket",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "steps",
+        "type": "tuple[]",
+        "internalType": "struct ILoopExecutor.Step[]",
+        "components": [
+          {
+            "name": "borrowAmount",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "swapAmount",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "minSwapOut",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "sqrtPriceLimitX96",
+            "type": "uint160",
+            "internalType": "uint160"
+          },
+          {
+            "name": "minLiquidityAdded",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "legs",
+            "type": "tuple[]",
+            "internalType": "struct ILoopExecutor.Leg[]",
+            "components": [
+              {
+                "name": "amountIn",
+                "type": "uint128",
+                "internalType": "uint128"
+              },
+              {
+                "name": "minOut",
+                "type": "uint128",
+                "internalType": "uint128"
+              },
+              {
+                "name": "sqrtPriceLimitX96",
+                "type": "uint160",
+                "internalType": "uint160"
+              },
+              {
+                "name": "path",
+                "type": "tuple[]",
+                "internalType": "struct PathKey[]",
+                "components": [
+                  {
+                    "name": "intermediateCurrency",
+                    "type": "address",
+                    "internalType": "Currency"
+                  },
+                  {
+                    "name": "fee",
+                    "type": "uint24",
+                    "internalType": "uint24"
+                  },
+                  {
+                    "name": "tickSpacing",
+                    "type": "int24",
+                    "internalType": "int24"
+                  },
+                  {
+                    "name": "hooks",
+                    "type": "address",
+                    "internalType": "contract IHooks"
+                  },
+                  {
+                    "name": "hookData",
+                    "type": "bytes",
+                    "internalType": "bytes"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "limits",
+        "type": "tuple",
+        "internalType": "struct ILoopExecutor.Limits",
+        "components": [
+          {
+            "name": "maxFinalDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "minHealthFactor",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "minTotalLiquidityAdded",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "deadline",
+            "type": "uint48",
+            "internalType": "uint48"
+          }
+        ]
+      }
+    ],
+    "outputs": [
+      {
+        "name": "totals",
+        "type": "tuple",
+        "internalType": "struct ILoopExecutor.Totals",
+        "components": [
+          {
+            "name": "borrowed",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "swappedIn",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "swappedOut",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "repaid",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundedDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "refundedOther",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "liquidityAdded",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "finalDebt",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "healthFactor",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "routedIn",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          },
+          {
+            "name": "routedOut",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          },
+          {
+            "name": "routedRefunded",
+            "type": "uint256[2]",
+            "internalType": "uint256[2]"
+          }
+        ]
       }
     ],
     "stateMutability": "nonpayable"
@@ -276,6 +995,40 @@ export const aaveAdapterAbi = [
   },
   {
     "type": "function",
+    "name": "repayForLoop",
+    "inputs": [
+      {
+        "name": "wallet",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "positionKey",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "repaid",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "syncSupply",
     "inputs": [
       {
@@ -326,6 +1079,50 @@ export const aaveAdapterAbi = [
         "name": "recipient",
         "type": "address",
         "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "burned",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "withdrawForLoop",
+    "inputs": [
+      {
+        "name": "wallet",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "positionKey",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "reserveId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "liquidity",
+        "type": "uint128",
+        "internalType": "uint128"
+      },
+      {
+        "name": "amount0Min",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "amount1Min",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [
@@ -673,6 +1470,17 @@ export const aaveAdapterAbi = [
   },
   {
     "type": "error",
+    "name": "NoLoopAuthorization",
+    "inputs": [
+      {
+        "name": "caller",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "NoMarketFits",
     "inputs": [
       {
@@ -689,6 +1497,22 @@ export const aaveAdapterAbi = [
         "name": "tickUpper",
         "type": "int24",
         "internalType": "int24"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "NotApprovedLoopHook",
+    "inputs": [
+      {
+        "name": "pool",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "hook",
+        "type": "address",
+        "internalType": "address"
       }
     ]
   },
@@ -714,6 +1538,22 @@ export const aaveAdapterAbi = [
     "inputs": [
       {
         "name": "marketId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "UnexpectedLoopMarket",
+    "inputs": [
+      {
+        "name": "expectedMarket",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "actualMarket",
         "type": "uint256",
         "internalType": "uint256"
       }

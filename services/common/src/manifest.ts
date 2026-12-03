@@ -50,12 +50,6 @@ export interface ServiceManifest {
   };
   readonly markets: readonly ManifestMarket[];
   readonly debtReserves: readonly ManifestDebtReserve[];
-  readonly coverage: {
-    /** One First-Loss Reserve per (Hub, debt asset). */
-    readonly firstLossReserves: readonly LossLayer[];
-    /** The Aave DAO's deficit offset behind each First-Loss Reserve. */
-    readonly daoDeficitOffsets: readonly LossLayer[];
-  };
   readonly aave: {
     /** Every Aave V4 Hub of the deployment, with its label and risk tier (1 to 3). */
     readonly hubs: readonly ManifestHub[];
@@ -76,14 +70,6 @@ export interface ServiceManifest {
   readonly sequencerFeed: Address | null;
   /** The chain's Uniswap v4 PoolManager; absent on a chain without a v4 integration. */
   readonly uniswapV4?: { readonly poolManager: Deployed };
-}
-
-/** A loss layer of one (Hub, debt asset). */
-export interface LossLayer extends Immutable {
-  readonly hub: Address;
-  readonly hubLabel: string;
-  readonly asset: Address;
-  readonly symbol: string;
 }
 
 /** An Aave V4 Hub with the label the app shows and its risk tier. */
@@ -129,7 +115,6 @@ export interface ManifestDebtReserve {
   readonly asset: Address;
   readonly decimals: number;
   readonly isGho: boolean;
-  readonly firstLossReserve: Address;
   readonly feeds: readonly { readonly feed: Address; readonly heartbeatSeconds: number }[];
 }
 

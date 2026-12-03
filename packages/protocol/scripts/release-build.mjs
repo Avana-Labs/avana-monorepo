@@ -33,7 +33,7 @@ export const SAFE_SINGLETON_FACTORY = "0x914d7Fec6aaC8cd542e72Bca78B30650d45643d
 /** Solady CREATE3 proxy init code hash (dependencies/solady-0.1.26/src/utils/CREATE3.sol). */
 const CREATE3_PROXY_INITCODE_HASH = "0x21c35dbe1b344a2488cf3321d6ce542f8e9f305544ff09e4993a62319a497c1f";
 /** Chain-level names `03_DeployAvana` passes to `_deployOnce` (`_deploy3` / `_predict`). */
-export const CREATE3_NAMES = ["AccessManager"];
+export const CREATE3_NAMES = ["AccessManager", "AaveAdapterLogic", "AvanaBorrowRouter"];
 /** Names of one integration's core stack, `I<integrationId>.<name>` (`03_DeployAvana._deployStack`). */
 export const STACK_NAMES = ["LPVault", "RiskModule", "LiquidationModule", "AaveAdapter", "FlashloanRepay"];
 /** Builds the record covers: Avana sources in out/ (default profile) and Avana's own files in out-aave/ (aave profile). */

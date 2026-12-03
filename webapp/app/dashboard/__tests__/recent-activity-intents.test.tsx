@@ -1,0 +1,181 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { RecentActivity } from "@/app/dashboard/recent-activity"
+import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
+import type { PortfolioActivityRow } from "@/app/lib/data/providers/portfolio"
+import type { WalletIntent } from "@/app/lib/activity/intent-rows"
+
+const state = vi.hoisted(() => ({
+  intents: undefined as WalletIntent[] | undefined,
+  indexed: [] as unknown[],
+  sandbox: false,
+  queryArgs: [] as unknown[],
+}))
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/dashboard",
+  useSearchParams: () => new URLSearchParams(),
+}))
+vi.mock("convex/react", () => ({
+  useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }),
+  useQuery: (_ref: unknown, args: unknown) => {
+    state.queryArgs.push(args)
+    return args === "skip" ? undefined : state.intents
+  },
+}))
+vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
+vi.mock("@/app/lib/activity/use-wallet-activity", () => ({
+  useWalletActivity: () => ({
+    rows: state.indexed,
+    isLoading: false,
+    isLoadingMore: false,
+    hasMore: false,
+    loadMore: vi.fn(),
+  }),
+}))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  useIsSandbox: () => state.sandbox,
+}))
+vi.mock("@/app/lib/activity/receipt-links", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/activity/receipt-links")>()),
+  useActiveChainExplorerBase: () => "https://sepolia.etherscan.io",
+}))
+
+const WALLET = "0x00000000000000000000000000000000000a11ce"
+const H1 = `0x${"1".repeat(64)}`
+const H2 = `0x${"2".repeat(64)}`
+
+function intent(txHash: string, kind: string, status: string): WalletIntent {
+  return {
+    chainId: 11155111,
+    txHash,
+    kind,
+    status,
+    submittedAt: Date.now() - 5_000,
+    href: `https://sepolia.etherscan.io/tx/${txHash}`,
+  }
+}
+
+function row(overrides: Partial<PortfolioActivityRow> & { id: string; txHash: string }): PortfolioActivityRow {
+  return {
+    at: new Date(Date.now() - 4_000).toISOString(),
+    product: "lend",
+    kind: "supply",
+    status: "confirmed",
+    amountUsd: 1000,
+    primaryLabel: "USDC",
+    secondaryLabel: "1,000 USDC",
+    ...overrides,
+  }
+}
+
+function renderActivity(seedRows: PortfolioActivityRow[] = []) {
+  return render(
+    <DisplayPreferencesProvider>
+      <RecentActivity rows={seedRows} walletId={WALLET} />
+    </DisplayPreferencesProvider>,
+  )
+}
+
+const activityRegion = () => within(screen.getByRole("region", { name: "Activity" }))
+const rowsWithHash = (hash: string) =>
+  screen.queryAllByText(`${hash.slice(0, 6)}...${hash.slice(-4)}`).length +
+  screen.queryAllByRole("link", { name: /View transaction/ }).filter((link) => link.textContent?.includes("USDC"))
+    .length
+
+beforeEach(() => {
+  state.intents = undefined
+  state.indexed = []
+  state.sandbox = false
+  state.queryArgs = []
+})
+afterEach(() => cleanup())
+
+describe("Activity: in-flight transactions are rows (QA F-050)", () => {
+  it("shows a sent transaction no row shows yet as Pending, with its explorer link and a live announcement", () => {
+    state.intents = [intent(H1, "supply", "pending")]
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
+    renderActivity()
+
+    const intentRow = screen.getByTestId("activity-intent-row")
+    expect(intentRow).toHaveAttribute("data-status", "pending")
+    expect(intentRow).toHaveTextContent("Supply")
+    expect(intentRow).toHaveTextContent("Pending")
+    expect(intentRow).toHaveTextContent(`${H1.slice(0, 6)}...${H1.slice(-4)}`)
+    expect(document.querySelector('[aria-live="polite"]')).toHaveTextContent("Supply: Pending")
+
+    fireEvent.click(intentRow)
+    expect(openSpy).toHaveBeenCalledWith(`https://sepolia.etherscan.io/tx/${H1}`, "_blank", expect.any(String))
+    openSpy.mockRestore()
+  })
+
+  it("keeps an intent-only row after a reload once mined, without a Confirmed label, until it is indexed", () => {
+    state.intents = [intent(H1, "borrow", "included")]
+    const view = renderActivity()
+    const intentRow = screen.getByTestId("activity-intent-row")
+    expect(intentRow).toHaveAttribute("data-status", "included")
+    expect(intentRow).not.toHaveTextContent("Pending")
+    expect(activityRegion().queryByText(/Confirmed/)).toBeNull()
+
+    // Indexed: the indexed row replaces it, one row for the transaction.
+    state.intents = [intent(H1, "borrow", "indexed")]
+    state.indexed = [row({ id: "indexed-1", txHash: H1, product: "borrow", kind: "borrow", primaryLabel: "GHO" })]
+    view.rerender(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[]} walletId={WALLET} />
+      </DisplayPreferencesProvider>,
+    )
+    expect(screen.queryByTestId("activity-intent-row")).toBeNull()
+    expect(activityRegion().getAllByRole("link")).toHaveLength(1)
+  })
+
+  it("dedupes an included intent against the session's row: one row, no Confirmed", () => {
+    state.intents = [intent(H1, "supply", "included")]
+    renderActivity([row({ id: "session-1", txHash: H1 })])
+    expect(screen.queryByTestId("activity-intent-row")).toBeNull()
+    expect(activityRegion().getAllByRole("link")).toHaveLength(1)
+    expect(activityRegion().queryByText(/Confirmed|Pending/)).toBeNull()
+    expect(rowsWithHash(H1)).toBe(1)
+  })
+
+  it("dedupes an included intent against an indexed row with the same hash", () => {
+    state.intents = [intent(H1, "withdrawCollateral", "included")]
+    state.indexed = [
+      row({ id: "indexed-1", txHash: H1, product: "borrow", kind: "reduce", primaryLabel: "WETH / USDC" }),
+    ]
+    renderActivity()
+    expect(screen.queryByTestId("activity-intent-row")).toBeNull()
+    expect(activityRegion().getAllByRole("link")).toHaveLength(1)
+  })
+
+  it("marks the session's row Pending while its transaction is sent and not mined", () => {
+    state.intents = [intent(H1, "supply", "pending")]
+    renderActivity([row({ id: "session-1", txHash: H1 })])
+    expect(screen.queryByTestId("activity-intent-row")).toBeNull()
+    const link = activityRegion().getByRole("link")
+    expect(link).toHaveTextContent("Pending")
+    expect(link.querySelector("[data-pending]")).not.toBeNull()
+  })
+
+  it("adds nothing for final statuses", () => {
+    state.intents = [
+      intent(H1, "approve", "confirmed"),
+      intent(H2, "borrow", "indexed"),
+      intent(`0x${"3".repeat(64)}`, "repay", "failed"),
+      intent(`0x${"4".repeat(64)}`, "repay", "dropped"),
+    ]
+    renderActivity()
+    expect(screen.queryByTestId("activity-intent-row")).toBeNull()
+    expect(screen.getByText("No recent activity.")).toBeInTheDocument()
+  })
+
+  it("reads no intents in Sandbox", () => {
+    state.sandbox = true
+    state.intents = [intent(H1, "supply", "pending")]
+    renderActivity()
+    expect(state.queryArgs.every((args) => args === "skip")).toBe(true)
+    expect(screen.queryByTestId("activity-intent-row")).toBeNull()
+  })
+})

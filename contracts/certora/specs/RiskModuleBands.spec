@@ -21,15 +21,15 @@
  *
  * Summaries:
  *  - The LPVault's `listMarket` is NONDET (it records the market in the LPVault, not here); its `getMarket` returns a
- *    ghost market per ID, each token's and oracle's `decimals` a ghost per address, and the price Spoke's AaveOracle
+ *    ghost market per ID, each token's and oracle's `decimals` a ghost per address, and the reference Spoke's AaveOracle
  *    `getReservePrice` a ghost price per (oracle, reserve), so `listingTickOf` and `listPool` read the same listing
- *    price. The price Spoke's `ORACLE` and the oracle's `spoke` are ghosts per address: both are immutable in Aave V4,
+ *    price. The reference Spoke's `ORACLE` and the oracle's `spoke` are ghosts per address: both are immutable in Aave V4,
  *    and as unresolved calls `listingTickOf` and `listPool` could read two different oracles (and prices) from one
  *    Spoke. The Spoke's `getReserve` is an unresolved view call (any value): it only decides whether the reserve
  *    check reverts.
  *  - `ClTickMath.getTickAtSqrtPrice` is a ghost function of the square-root price, so both read the same listing
  *    tick; its fixed 14-step loop does not fit loop_iter 2 (the tick math is not what these rules check).
- *  - Other external reads (activation and coverage) are unresolved view calls: any return value.
+ *  - Other external reads (activation) are unresolved view calls: any return value.
  *  - The AccessManager's `canCall` decision is the ghost AuthorityModel (setup/AuthorityModel.spec), bound by sighash
  *    because the low-level STATICCALL of `restricted` has no resolvable target; `consumeScheduledOp` is NONDET.
  */

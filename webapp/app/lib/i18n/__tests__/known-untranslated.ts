@@ -14,6 +14,12 @@
  * keys still awaiting a locale. Regenerated from actual coverage; it may only get shorter.
  */
 export const KNOWN_UNTRANSLATED: readonly string[] = [
+  // The practice mode's name; several locales use the English word.
+  "Sandbox",
+  // The About chip for a market's vault contract; several locales use the English word, as in "Vault Contract Address".
+  "Vault",
+  // The action summary's "Details" toggle; German and Dutch use the same word.
+  "Details",
   // Wallet Overview tiles — new copy awaiting the locale backfill.
   "Wallet Overview",
   "Unrealized P/L",
@@ -33,7 +39,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Loading dashboard…",
   "This is taking longer than usual.",
   // Merkl rewards — coming-soon copy awaiting the locale backfill.
-  "Coming soon",
   "Merkl reward campaigns will appear here once they go live.",
   "1 Day",
   "1D",
@@ -60,10 +65,7 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Explorer",
   "Exposure",
   "Exposure · Net APY",
-  // Gross Exposure tile + worst-position "Lowest Position Health" card awaiting the locale backfill.
-  "Gross Exposure",
   "Health Factor",
-  "Lowest Position Health",
   "Help",
   "HF",
   "In cooldown",
@@ -76,7 +78,6 @@ export const KNOWN_UNTRANSLATED: readonly string[] = [
   "Loop",
   "LOOP APY",
   "Loop Positions",
-  "LP APR",
   "LT",
   "LTV",
   "Manage",

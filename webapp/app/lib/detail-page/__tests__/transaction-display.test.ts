@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest"
 import { formatCompactUsd } from "@/app/lib/format"
 import { setCanonicalPrices, resetCanonicalPrices } from "@/app/lib/prices/canonical"
 import {
+  formatDetailTokenAmount,
   isUsdMirroredTokenLabel,
+  normalizeDetailTokenAmount,
   resolvePoolTokenAmounts,
   resolvePoolUsdValue,
   resolveTransactionTokenDisplay,
@@ -57,7 +59,7 @@ describe("transaction-display", () => {
       amountUsd: 37_500,
       tokenSymbol: "GHO",
     })
-    expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "37,500", symbol: "GHO" })
+    expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "37,500.00", symbol: "GHO" })
     expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$37.5K")
   })
 
@@ -89,8 +91,17 @@ describe("transaction-display", () => {
       amountLabel: "+1200.0000 GHO",
       tokenSymbol: "GHO",
     })
-    expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "1200.0000", symbol: "GHO" })
+    expect(resolveTransactionTokenDisplay(row)).toEqual({ amount: "1,200.00", symbol: "GHO" })
     expect(usdLabel(resolveTransactionUsdValue(row))).toBe("$1.2K")
+  })
+
+  it("shows every amount of a token at one precision, from its price", () => {
+    // DAI at $1: two decimals for each row ("163.10", "54.13", "28.98"), not 163.1 / 54.1252 / 28.98213.
+    expect(normalizeDetailTokenAmount("163.1", 1)).toBe("163.10")
+    expect(normalizeDetailTokenAmount("54.1252", 1)).toBe("54.13")
+    expect(normalizeDetailTokenAmount("28.98213", 1)).toBe("28.98")
+    // A dear token keeps four decimals.
+    expect(formatDetailTokenAmount(1.00857, 2450)).toBe("1.0086")
   })
 
   it("does not treat a single-token row with a secondary symbol as pool legs", () => {

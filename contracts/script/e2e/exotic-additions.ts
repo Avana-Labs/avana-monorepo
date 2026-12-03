@@ -13,8 +13,8 @@
 //      AAVE/UNI 0.3 %, WBTC/PEPE 1 % (the widest decimals and price gap), WBTC/USDC 0.3 %, THIN/USDC 1 % (a $20k pool),
 //      and Slipstream AERO/USDC (tick spacing 200) and cbBTC/USDC (100), each listed as a Full range and a Custom range
 //      market.
-// A market's LTV and bonus are its price Spoke's (09_ListMarkets: the lower collateral factor and the higher max bonus
-// of its two tokens' reserves on the world's price Spoke stand-in, whose reserveDefault every token here takes); a
+// A market's LTV and bonus are its reference Spoke's (09_ListMarkets: the lower collateral factor and the higher max bonus
+// of its two tokens' reserves on the world's reference Spoke stand-in, whose reserveDefault every token here takes); a
 // token or debt asset entry is its symbol and address. Only the supply cap (marketUsdCap) is set per market.
 // The pass is one release of all seven pools: one listing operation of fourteen markets.
 //
@@ -38,7 +38,7 @@ const HUB = "exotic";
 const UNI = "uniV3Exotic";
 const SLIP = "slipExotic";
 const LEND = "lendExotic";
-const PRICE_SPOKE = "$world:.aaveV4PriceSpoke";
+const REFERENCE_SPOKE = "$world:.aaveV4ReferenceSpoke";
 
 // 1. The exotic Hub, its Lend Spoke and its two CDP Spokes.
 c.aaveLocal.hubs.push(HUB);
@@ -48,31 +48,27 @@ c.aave.irStrategies[HUB] = `$aave:.hubs.${HUB}.irStrategy`;
 for (const s of [UNI, SLIP, LEND]) c.aave.spokes[s] = `$aave:.spokes.${s}.proxy`;
 c.aavePayload.hubs.push({ label: HUB, lendSpoke: LEND, cdpSpokes: [UNI, SLIP] });
 c.listing.spokes.push(
-  { label: UNI, hub: HUB, integrationId: 1, tier: 3, spoke: `$aave:.spokes.${UNI}.proxy`, priceSpoke: PRICE_SPOKE },
-  { label: SLIP, hub: HUB, integrationId: 2, tier: 3, spoke: `$aave:.spokes.${SLIP}.proxy`, priceSpoke: PRICE_SPOKE },
+  { label: UNI, hub: HUB, integrationId: 1, tier: 3, spoke: `$aave:.spokes.${UNI}.proxy`, referenceSpoke: REFERENCE_SPOKE },
+  { label: SLIP, hub: HUB, integrationId: 2, tier: 3, spoke: `$aave:.spokes.${SLIP}.proxy`, referenceSpoke: REFERENCE_SPOKE },
 );
 
-// 2. The new debt assets. Draw caps and loss-layer minimums are in whole tokens, so each is sized to the token's
-// price: PEPE's are in the billions.
+// 2. The new debt assets. Draw caps are in whole tokens, so each is sized to the token's price: PEPE's is in the
+// billions.
 type DebtAsset = {
   symbol: string;
   decimals: number;
   hubs: string[];
   drawCap: number;
   bootstrapSupply: string;
-  coverageMinimum: number;
-  offsetMinimum: number;
 };
 const DEBT_ASSETS: DebtAsset[] = [
   {
-    // $1M of PEPE per CDP Spoke, $10M supplied, $100k / $75k loss layers.
+    // $1M of PEPE per CDP Spoke, $10M supplied.
     symbol: "PEPE",
     decimals: 18,
     hubs: [HUB],
     drawCap: 100_000_000_000,
     bootstrapSupply: "1000000000000000000000000000000",
-    coverageMinimum: 10_000_000_000,
-    offsetMinimum: 7_500_000_000,
   },
   {
     symbol: "AAVE",
@@ -80,8 +76,6 @@ const DEBT_ASSETS: DebtAsset[] = [
     hubs: [HUB],
     drawCap: 20_000,
     bootstrapSupply: "40000000000000000000000",
-    coverageMinimum: 400,
-    offsetMinimum: 300,
   },
   {
     symbol: "WBTC",
@@ -89,8 +83,6 @@ const DEBT_ASSETS: DebtAsset[] = [
     hubs: [HUB, "volatile"],
     drawCap: 50,
     bootstrapSupply: "10000000000",
-    coverageMinimum: 2,
-    offsetMinimum: 1,
   },
 ];
 for (const d of DEBT_ASSETS) {
@@ -101,8 +93,6 @@ for (const d of DEBT_ASSETS) {
     priceSource: `$world:.feeds.${d.symbol}.primary`,
     drawCap: d.drawCap,
     bootstrapSupply: d.bootstrapSupply,
-    coverageMinimum: d.coverageMinimum,
-    offsetMinimum: d.offsetMinimum,
     hubs: d.hubs,
   });
   c.listing.debtAssets.push({ symbol: d.symbol, address: `$world:.tokens.${d.symbol}` });
@@ -130,7 +120,7 @@ for (const [spoke, assets] of Object.entries(LENDS)) {
   }
 }
 
-// 3. The collateral tokens, each a reserve of the price Spoke stand-in, and the pools.
+// 3. The collateral tokens, each a reserve of the reference Spoke stand-in, and the pools.
 const TOKENS = ["PEPE", "AAVE", "UNI", "WBTC", "THIN", "AERO", "cbBTC"];
 for (const sym of TOKENS) c.listing.tokens.push({ symbol: sym, address: `$world:.tokens.${sym}` });
 

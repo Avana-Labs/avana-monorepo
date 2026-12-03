@@ -1,7 +1,7 @@
 import type { SwapRestrictionReason, UserAssetBalance } from "./contracts"
 
-// Quote and transaction shapes of the Swap UI. Quotes will come from CoW Swap; until that
-// integration lands every quote is answered "unsupported" and no swap runs.
+// Quote and transaction shapes of the Swap UI. Quotes and orders come from CoW Protocol (`providers/cow-swap.ts`,
+// `swap-execution.ts`).
 
 export type SwapQuoteStatus = "idle" | "loading" | "valid" | "stale" | "expired" | "unsupported" | "error"
 
@@ -13,6 +13,18 @@ export type SwapQuoteRequest = {
   inputAmount: number
   slippageBps: number
   requestedAt?: number
+}
+
+/**
+ * The key a quote is kept under: its chain, pair, input amount and max slippage. A swap form shows, reviews and sends
+ * a quote only while its inputs make the same key, so a quote for an amount the user has since changed is never sent.
+ */
+export function swapQuoteKey(
+  request: Pick<SwapQuoteRequest, "chainId" | "inputAssetId" | "outputAssetId" | "inputAmount" | "slippageBps">,
+): string {
+  return [request.chainId, request.inputAssetId, request.outputAssetId, request.inputAmount, request.slippageBps].join(
+    "|",
+  )
 }
 
 export type SwapQuote = {
@@ -31,6 +43,8 @@ export type SwapQuote = {
   priceImpactPct: number
   slippageBps: number
   networkFeeUsd: number
+  /** The network costs the order pays from its input, in input-token units (CoW quotes). */
+  networkFeeAmount?: number
   expiresAt: number
   createdAt: number
   route: string[]
@@ -46,12 +60,12 @@ export function isQuoteUsable(quote: SwapQuote, now = Date.now()) {
   return getQuoteStatus(quote, now) === "valid"
 }
 
-/** The quote shown until the CoW Swap integration lands: no route, no amounts. */
+/** A quote with no route and no amounts: the pair or the network has no swap. */
 export function unsupportedSwapQuote(request: SwapQuoteRequest, now = Date.now()): SwapQuote {
   return {
     id: `quote-${request.inputAssetId}-${request.outputAssetId}-${now}`,
     status: "unsupported",
-    provider: "CoW Swap",
+    provider: "CoW Protocol",
     chainId: request.chainId,
     inputAssetId: request.inputAssetId,
     outputAssetId: request.outputAssetId,
@@ -90,7 +104,14 @@ export type SwapTransactionRecord = {
   networkFeeUsd: number
   route: string[]
   approvalTransactionHash?: string
+  /** The CoW order's settlement transaction, once filled. */
   swapTransactionHash?: string
+  /** The CoW order's uid. */
+  orderId?: string
+  /** The order on CoW Explorer, on a chain it serves. */
+  orderUrl?: string
+  /** The transaction that placed the order on chain: EthFlow's `createOrder` (native input) or `setPreSignature`. */
+  orderTransactionHash?: string
   status: SwapTransactionStatus
   failureReason?: string
   createdAt: number

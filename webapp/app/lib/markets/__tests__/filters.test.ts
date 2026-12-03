@@ -3,6 +3,7 @@ import {
   BORROW_MARKET_OPTIONS,
   CHAIN_OPTIONS,
   EMPTY_MARKET_FILTERS,
+  SANDBOX_CHAINS,
   activeFilterCount,
   assetTabFor,
   borrowMarketForSpoke,
@@ -18,9 +19,15 @@ import {
 
 describe("market filter model", () => {
   it("offers the chains of the deployments", () => {
-    expect(CHAIN_OPTIONS.map((chain) => chain.label)).toEqual(["Ethereum", "Base"])
+    expect(CHAIN_OPTIONS.map((chain) => chain.label)).toEqual(["Ethereum", "Base", "Solana"])
+    expect(SANDBOX_CHAINS).toEqual(["ethereum", "base", "solana"])
     expect(chainFilterId(1)).toBe("ethereum")
     expect(chainFilterId(8453)).toBe("base")
+    // The Sandbox's Solana markets carry the Solana sentinel.
+    expect(chainFilterId(101)).toBe("solana")
+    expect(borrowPoolFilterItem({ spoke: "raydium-clmm", chain: "Solana", visuals: [{ symbol: "SOL" }] }).chains).toEqual([
+      "solana",
+    ])
     expect(chainFilterId(31337)).toBeNull()
     expect(chainFilterId(10)).toBeNull()
   })
@@ -57,7 +64,20 @@ describe("market filter model", () => {
     expect(borrowMarketForSpoke("unknown")).toBeNull()
     expect(borrowMarketForSpoke("Uniswap v4")).toBe("uniswap-v4")
     expect(borrowMarketForSpoke("Uniswap v2")).toBe("uniswap-v2")
-    expect(BORROW_MARKET_OPTIONS.map((option) => option.label)).toEqual(["Uniswap V2", "Uniswap V3", "Uniswap V4", "Aerodrome Slipstream"])
+    expect(borrowMarketForSpoke("raydium")).toBe("raydium")
+    expect(borrowMarketForSpoke("Meteora DLMM")).toBe("meteora")
+    expect(borrowMarketForSpoke("orca")).toBe("orca")
+    expect(borrowMarketForSpoke("PumpSwap")).toBe("pumpswap")
+    expect(BORROW_MARKET_OPTIONS.map((option) => option.label)).toEqual([
+      "Uniswap V2",
+      "Uniswap V3",
+      "Uniswap V4",
+      "Aerodrome Slipstream",
+      "Raydium",
+      "Meteora",
+      "Orca",
+      "PumpSwap",
+    ])
   })
 
   it("lists each CDP Spoke on its own, even two on one venue", () => {

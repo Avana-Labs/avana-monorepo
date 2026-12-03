@@ -6,8 +6,8 @@
 //   fot       a pool token that takes a 1 % transfer fee: the FOT/USDC 0.3 % pool on uniV3Volatile;
 //   rebase    a pool token whose balances rebase: the REBASE/USDC 0.3 % pool on uniV3Volatile;
 //   nodec     a pool token without decimals(): the NODEC/USDC 0.3 % pool on uniV3Volatile.
-// Avana lists a pool only when each of its tokens has exactly one reserve on the CDP Spoke's price Spoke (09_ListMarkets,
-// the RiskModule's listing check): Aave lists only standard ERC-20s, and the world's price Spoke stand-in leaves these
+// Avana lists a pool only when each of its tokens has exactly one reserve on the CDP Spoke's reference Spoke (09_ListMarkets,
+// the RiskModule's listing check): Aave lists only standard ERC-20s, and the world's reference Spoke stand-in leaves these
 // stand-ins out as Aave would, so 09-listing-markets refuses each pool.
 //
 // Usage, from contracts/:  node script/e2e/hostile-additions.ts --network anvil --case <fot|rebase|nodec>

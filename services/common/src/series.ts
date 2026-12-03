@@ -20,8 +20,13 @@ export const RESOLUTION_SECONDS: Readonly<Record<Resolution, number>> = { hour: 
  * - `pool`: one AMM pool's swaps and liquidity, `chainId:pool`, or `chainId:poolId` for a pool keyed by identifier
  *   (a Uniswap v4 PoolId).
  * - `position`: one account (PositionProxy), `chainId:spoke:proxy`.
+ * - `nft`: one pledged LP position (an NFT an LPVault holds), `chainId:lpVault:positionKey`: the donations attributed to
+ *   it and the costs of its loop executions, summed per bucket like a pool.
  */
-export type SeriesScopeKind = "hubAsset" | "hubAssetSpoke" | "market" | "marketReserve" | "pool" | "position";
+export type SeriesScopeKind = "hubAsset" | "hubAssetSpoke" | "market" | "marketReserve" | "pool" | "position" | "nft";
+
+/** Scopes whose buckets add up logs (merge by rule) rather than keep a first sample. */
+export const SUMMED_SCOPES: ReadonlySet<SeriesScopeKind> = new Set(["pool", "nft"]);
 
 /** How a bucket combines two observations of one metric. */
 export type MergeRule = "first" | "last" | "sum" | "max" | "min";
@@ -29,7 +34,10 @@ export type MergeRule = "first" | "last" | "sum" | "max" | "min";
 /**
  * Sampled scopes keep the first observation of a bucket (the first sampled block at or after the bucket start), so
  * every scope of one bucket is read at the same block and the identities of the scope model hold point by point.
- * Pool buckets aggregate swaps: volumes and fees add up, prices and liquidity keep the last swap.
+ * Pool buckets aggregate swaps: volumes and fees add up, prices and liquidity keep the last swap. `fees*` are swap
+ * fees only; a Uniswap v4 `Donate` is a one-off payment and adds to `donations*` instead, so the recurring fee APR never
+ * counts it. `donatesUnverified` counts donations whose share of some pledged NFT could not be verified at that log
+ * (the amount then stays at pool level only).
  */
 export const MERGE_RULES: Readonly<Record<SeriesScopeKind, Readonly<Record<string, MergeRule>>>> = {
   hubAsset: {},
@@ -50,8 +58,28 @@ export const MERGE_RULES: Readonly<Record<SeriesScopeKind, Readonly<Record<strin
     sqrtPriceX96: "last",
     tick: "last",
     liquidity: "last",
+    /** Uniswap v4 only: the token amounts the pool holds after the bucket's last log (indexer src/lib/v4Tvl.ts). */
+    tvl0: "last",
+    tvl1: "last",
     tickHigh: "max",
     tickLow: "min",
+    donations0: "sum",
+    donations1: "sum",
+    donates: "sum",
+    donatesUnverified: "sum",
+  },
+  nft: {
+    /** Verified shares of the pool's donations: amount × L_nft / L_active at the `Donate` log. */
+    donations0: "sum",
+    donations1: "sum",
+    /** Donations while the NFT was pledged whose share could not be verified (no amount is attributed). */
+    donatesUnverified: "sum",
+    /** Loop and unwind executions, and their one-time costs: the swap fees of the execution's own swaps and gas. */
+    loops: "sum",
+    unwinds: "sum",
+    executionSwapFees0: "sum",
+    executionSwapFees1: "sum",
+    executionGasWei: "sum",
   },
 };
 
@@ -184,5 +212,10 @@ export interface SeriesExportPage {
   readonly pageHash: `0x${string}`;
 }
 
-/** Bumped on any change to a series metric's name or unit; Convex rebuilds series of an unknown version. */
-export const SERIES_SCHEMA_VERSION = 1;
+/**
+ * Bumped on any change to a series metric's name, unit or meaning. The export refuses a page of another version
+ * (packages/export), and Convex re-imports every closed bucket when its stored rows carry another version
+ * (`ingestCheckpoints.seriesSchemaVersion`). Version 2: a Uniswap v4 donation moved from `fees*` to `donations*`, and
+ * the `nft` scope. Version 3: a Uniswap v4 pool's held token amounts (`tvl0`, `tvl1`).
+ */
+export const SERIES_SCHEMA_VERSION = 3;

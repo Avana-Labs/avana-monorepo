@@ -12,6 +12,7 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 vi.mock("@/app/lib/currency/use-currency", () => ({
   useCurrency: () => ({
     exact: (value: number) => `$${value.toFixed(2)}`,
+    summary: (value: number) => (Math.abs(value) >= 1000 ? `$${Math.round(value)}` : `$${value.toFixed(2)}`),
     price: (value: number) => `$${value.toFixed(2)}`,
   }),
 }))
@@ -46,22 +47,31 @@ describe("DashboardWalletTab", () => {
 
     balanceRead.rows = []
     rerender(<DisplayPreferencesProvider><DashboardWalletTab walletId="wallet-live" /></DisplayPreferencesProvider>)
-    expect(screen.getAllByText("No wallet balances found.").length).toBeGreaterThan(0)
+    expect(screen.getByText("No wallet balances found.")).toBeTruthy()
+    // The Pools table has its own empty state.
+    expect(screen.getByText("No LP positions in this wallet.")).toBeTruthy()
     unmount()
   })
 
-  it("shows the member's fee discount, and a dash when there is no membership", () => {
+  it("shows the member's fee discount, and hides the overview tiles that have no figure", () => {
     onboarding.value = { sinceMs: 1_700_000_000_000, discountBps: 2 }
     const { unmount } = renderWalletTab(<DashboardWalletTab walletId="demo-wallet" />)
     expect(screen.getByText("Fee discount")).toBeTruthy()
     expect(screen.getByText("2 bps off")).toBeTruthy()
+    expect(screen.getByText("Member since")).toBeTruthy()
     expect(screen.queryByText("Avana Boost")).toBeNull()
+    // The header's Wallet Balance card already shows the wallet's value.
+    expect(screen.queryByText("Wallet Value")).toBeNull()
+    // No cost basis: no P/L tile and no P/L line.
+    expect(screen.queryByText("Unrealized P/L")).toBeNull()
     unmount()
 
     onboarding.value = { sinceMs: null, discountBps: null }
     renderWalletTab(<DashboardWalletTab walletId="demo-wallet" />)
-    expect(screen.getByText("Fee discount")).toBeTruthy()
-    expect(screen.queryByText(/bps off/)).toBeNull()
+    expect(screen.queryByText("Wallet Overview")).toBeNull()
+    expect(screen.queryByText("Fee discount")).toBeNull()
+    expect(screen.queryByText("Member since")).toBeNull()
+    expect(screen.queryByText("—")).toBeNull()
   })
 
   it("prefers the hydrated market premium for pools added after the catalog", () => {

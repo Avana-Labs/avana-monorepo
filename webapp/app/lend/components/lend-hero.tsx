@@ -2,16 +2,17 @@
 
 import { useMemo } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
-import { HowItWorks } from "@/app/components/how-it-works"
 import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { aggregateLendHeroFromMarkets } from "@/app/lib/lend-system/lend-hero-aggregates"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
+// Every figure is over the rows of the table below (all its sections); the averages weigh each market by its
+// Total Deposits, and the labels say so.
 const LEND_METRICS = [
-  { key: "averageApy", label: "Average APY" },
-  { key: "avgUtilization", label: "Avg Utilization" },
+  { key: "averageApy", label: "Avg APY (deposit-weighted)" },
+  { key: "avgUtilization", label: "Avg Utilization (deposit-weighted)" },
 ] as const
 
 export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["markets"][number]> }) {
@@ -25,7 +26,7 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
     <section className="mb-4">
       <div className="flex w-full items-start justify-between gap-4 pb-4">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[13px] text-muted-foreground">{t("Lend TVL")}</p>
+          <p className="text-[13px] text-muted-foreground">{t("Total Deposits")}</p>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-data text-[17px] font-medium leading-none tracking-normal tabular-nums text-foreground md:text-[18px]">
             {showDollarAmounts ? fc.compact(metrics.totalTvl) : "••••••••"}
             <NetworkBadge />
@@ -50,7 +51,6 @@ export function LendHero({ markets }: { markets: ReadonlyArray<LendPageData["mar
           ))}
         </div>
 
-        <HowItWorks topic="lend" className="self-center md:hidden" />
       </div>
     </section>
   )

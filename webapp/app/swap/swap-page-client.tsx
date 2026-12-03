@@ -1,5 +1,7 @@
 "use client"
 
+import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
+import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
 import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
 import dynamic from "next/dynamic"
@@ -7,6 +9,7 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
+import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
@@ -19,6 +22,8 @@ import {
   validateSwapInputAmount,
   type SwapRestrictionReason,
 } from "@/app/lib/swap-system"
+import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
+import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
 import { useSwapSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -27,6 +32,8 @@ import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
+import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
+import { formatTokenAmount } from "@/app/lib/format"
 
 const ActionReviewStage = dynamic(
   () => import("@/app/components/action-page/action-review-stage").then((mod) => mod.ActionReviewStage),
@@ -47,18 +54,15 @@ type SwapPageClientProps = {
   initialTo?: string
   origin?: string
   returnHref?: string
+  /** A detail page's Swap tab: the form inside the page's action panel, with no title, step header or second button. */
+  embedded?: boolean
 }
 
 function fallbackOutput(inputAssetId: string) {
   return inputAssetId === "usdc" ? "eth" : "usdc"
 }
 
-function formatAmount(value: number) {
-  if (!Number.isFinite(value)) return "0"
-  if (value === 0) return "0"
-  if (value < 0.0001) return "<0.0001"
-  return value.toLocaleString(undefined, { maximumFractionDigits: 6 })
-}
+const formatAmount = (value: number) => formatTokenAmount(value)
 
 function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWAP_ASSETS)[number]) {
   switch (reason) {
@@ -88,7 +92,13 @@ function swapValidationMessage(reason: SwapRestrictionReason, asset: (typeof SWA
   }
 }
 
-export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", returnHref = "/" }: SwapPageClientProps) {
+export function SwapPageClient({
+  initialFrom,
+  initialTo,
+  origin = "wallet",
+  returnHref = "/",
+  embedded = false,
+}: SwapPageClientProps) {
   const { t } = useTranslation()
   const { exact } = useCurrency()
   const swap = useSwapSessionContext()
@@ -101,8 +111,12 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
     initialTo && initialTo !== initialFrom ? initialTo : initialFrom ? fallbackOutput(initialFrom) : "",
   )
   const [amount, setAmount] = useState("")
-  const slippageBps = 50
-  const [quote, setQuote] = useState<SwapQuote | null>(null)
+  // Max slippage: the Settings value (Auto unless set there), or the value set in this swap's gear, as on Uniswap.
+  const settingsSlippageBps = effectiveSlippageBps(useAppSettings())
+  const [customSlippageBps, setCustomSlippageBps] = useState<number | null>(null)
+  const slippageBps = customSlippageBps ?? settingsSlippageBps
+  /** The latest quote and the key of the request it answers (`swapQuoteKey`). */
+  const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote } | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
   const [quoteRetry, setQuoteRetry] = useState(0)
   const [stage, setStage] = useState<ActionStage>("configure")
@@ -123,6 +137,8 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
   const maxAmount = inputBalance
     ? getMaxSwapInputAmount(inputBalance, { originProduct: "wallet", chainId: SWAP_CHAIN_ID, outputAssetId })
     : 0
+  // "Balance" is what the wallet holds (the figure Home shows); only Max keeps the ETH gas reserve back.
+  const walletBalanceAmount = inputBalance?.amount ?? 0
   const validation = useMemo(
     () =>
       inputBalance
@@ -134,12 +150,26 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
         : ({ valid: false, reason: "insufficient_balance", amount: null, maxAmount: 0 } as const),
     [amount, inputBalance, outputAssetId],
   )
+  // The quote the inputs on screen ask for: a quote for another amount, pair or slippage is never shown or sent.
+  const requestKey =
+    inputAssetId && outputAssetId && validation.valid
+      ? swapQuoteKey({
+          chainId: SWAP_CHAIN_ID,
+          inputAssetId,
+          outputAssetId,
+          inputAmount: validation.amount,
+          slippageBps,
+        })
+      : null
+  const quote = quoted && quoted.key === requestKey ? quoted.quote : null
+  // CoW quotes carry no market price: the impact is the USD value out against the USD value in.
+  const priceImpactPct = quote ? usdPriceImpactPct(quote, inputPriceUsd, outputPriceUsd) : 0
   const approvalRequired =
     validation.valid && inputAsset ? swap.requiresApproval(inputAsset.id, validation.amount) : false
   const getQuote = swap.getQuote
   useEffect(() => {
     if (!inputAssetId || !outputAssetId || !validation.valid) {
-      setQuote(null)
+      setQuoted(null)
       setQuoteState("idle")
       return
     }
@@ -152,14 +182,14 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
       inputAmount: validation.amount,
       slippageBps,
     }
-    setQuote(null)
+    setQuoted(null)
     setQuoteState("loading")
 
     const timeout = window.setTimeout(() => {
       void getQuote(request)
         .then((nextQuote) => {
           if (cancelled) return
-          if (nextQuote.status === "valid") setQuote(nextQuote)
+          if (nextQuote.status === "valid") setQuoted({ key: swapQuoteKey(request), quote: nextQuote })
           setQuoteState(nextQuote.status === "valid" ? "valid" : "error")
         })
         .catch(() => {
@@ -199,7 +229,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
       marketLabel: t("Buy"),
       marketValue: receiveLabel,
       balanceLabel: t("Balance"),
-      balanceValue: `${formatAmount(maxAmount)} ${inputAsset.symbol}`,
+      balanceValue: `${formatAmount(walletBalanceAmount)} ${inputAsset.symbol}`,
       maxAmount,
       metrics: [
         {
@@ -210,14 +240,14 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
         {
           id: "price-impact",
           label: t("Price impact"),
-          value: `${quote.priceImpactPct.toFixed(2)}%`,
-          tone: quote.priceImpactPct >= 3 ? "danger" : "default",
+          value: `${priceImpactPct.toFixed(2)}%`,
+          tone: priceImpactPct >= 3 ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
       risk:
-        quote.priceImpactPct >= 3
+        priceImpactPct >= 3
           ? {
               level: "danger",
               title: t("Large price difference"),
@@ -245,33 +275,36 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
     networkGuard.blockedReason,
     outputAsset,
     outputPriceUsd,
+    priceImpactPct,
     quote,
     t,
     validation,
+    walletBalanceAmount,
   ])
 
   const submitSwap = useCallback(async () => {
     if (!quote || !previewUi || !validation.valid || !inputAsset || !outputAsset || isPending) return
     if (networkGuard.isWrongNetwork) return
-    if (quote.priceImpactPct >= 3 && !acceptedPriceImpact) return
+    if (priceImpactPct >= 3 && !acceptedPriceImpact) return
     setIsPending(true)
     setOutcome(null)
     try {
       let executionQuote = quote
       if (Date.now() >= quote.expiresAt) {
-        const refreshedQuote = await getQuote({
+        const request = {
           chainId: SWAP_CHAIN_ID,
           inputAssetId,
           outputAssetId,
           inputAmount: validation.amount,
           slippageBps,
-        })
+        }
+        const refreshedQuote = await getQuote(request)
         if (refreshedQuote.status !== "valid") throw new Error(t("Unable to refresh the expired quote."))
         const outputChanged =
           Math.abs(refreshedQuote.estimatedOutputAmount - quote.estimatedOutputAmount) /
             Math.max(quote.estimatedOutputAmount, Number.EPSILON) >
           0.005
-        setQuote(refreshedQuote)
+        setQuoted({ key: swapQuoteKey(request), quote: refreshedQuote })
         executionQuote = refreshedQuote
         if (outputChanged) {
           setOutcome({ tone: "error", message: t("The quote changed. Review the updated amount before continuing.") })
@@ -282,6 +315,8 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
       const result = await runActionSubmitFlow({
         simulated: true,
         needsAllowance: approvalRequired,
+        // A CoW order is followed until it is filled, which can take longer than the default ceiling.
+        timeoutMs: 0,
         onStage: setStage,
         execute: async () => {
           if (approvalRequired) {
@@ -302,12 +337,14 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
         },
       })
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Swap failed."))
+      const received = result.transaction.outputAmount || executionQuote.estimatedOutputAmount
       setSuccessUi({
         quoteId: executionQuote.id,
         title: t("Swap successful."),
-        description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(executionQuote.estimatedOutputAmount)} ${outputAsset.symbol}.`,
+        description: `${amount} ${inputAsset.symbol} ${t("swapped for")} ${formatAmount(received)} ${outputAsset.symbol}.`,
         receiptHash: result.receipt.hash,
-        metrics: previewUi.metrics,
+        receiptChainId: SWAP_CHAIN_ID,
+        metrics: swapSuccessMetrics(previewUi.metrics, result.transaction, t),
         primaryCtaLabel: t("View wallet"),
         primaryCtaHref: "/dashboard?tab=wallet",
         secondaryCtaLabel: t("Swap again"),
@@ -316,7 +353,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
           amountUsd: validation.amount * inputPriceUsd,
           amountLabel: `${amount} ${inputAsset.symbol}`,
           rateLabel: t("Received"),
-          rateValue: `${formatAmount(executionQuote.estimatedOutputAmount)} ${outputAsset.symbol}`,
+          rateValue: `${formatAmount(received)} ${outputAsset.symbol}`,
           marketValue: executionQuote.provider,
           // Carry the real quote fee so the inline receipt matches the estimate
           // and the permalink receipt instead of a hash-derived amount.
@@ -342,6 +379,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
     outputAsset,
     outputAssetId,
     previewUi,
+    priceImpactPct,
     quote,
     slippageBps,
     swap,
@@ -352,7 +390,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
 
   const resetSwap = useCallback(() => {
     setAmount("")
-    setQuote(null)
+    setQuoted(null)
     setSuccessUi(null)
     setOutcome(null)
     setStage("configure")
@@ -360,8 +398,9 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
 
   const accessCta = useTransactAccessCta()
   const accessLabel = accessCta.label
-  const primaryLabel =
-    !inputAsset || !outputAsset
+  const primaryLabel = !swap.swapsAvailable
+    ? "Swap unavailable"
+    : !inputAsset || !outputAsset
       ? "Select assets"
       : !inputBalance
         ? "Insufficient balance"
@@ -390,9 +429,12 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
       title="Swap"
       subtitle={`Choose which assets to swap on Ethereum${origin !== "wallet" ? ` · ${origin}` : ""}`}
       closeHref={returnHref}
-      flowHeaderStage={stage}
+      mode={embedded ? "embedded" : "page"}
+      density={embedded ? "sidebar" : "default"}
+      flowHeaderStage={embedded ? undefined : stage}
       flowHeaderHasSelectStep={false}
-      hideTitle={stage === "review" || stage === "success" || isTransactionStage}
+      hideTitle={embedded || stage === "review" || stage === "success" || isTransactionStage}
+      hideClose={embedded}
     >
       {isTransactionStage ? (
         <ActionProcessingStage verb="Swap" preview={previewUi} closeHref={returnHref} stage={stage} />
@@ -412,7 +454,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
           onSecondary={() => setStage("configure")}
           primaryPending={isPending}
           confirmationGate={
-            quote && quote.priceImpactPct >= 3
+            quote && priceImpactPct >= 3
               ? {
                   checked: acceptedPriceImpact,
                   onCheckedChange: setAcceptedPriceImpact,
@@ -421,6 +463,16 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
               : undefined
           }
         />
+      ) : null}
+
+      {stage === "configure" || stage === "error" ? (
+        <ActionPanelHeaderControls>
+          <ActionSettingsPopover
+            slippageBps={customSlippageBps}
+            autoSlippageBps={settingsSlippageBps}
+            onSlippageChange={setCustomSlippageBps}
+          />
+        </ActionPanelHeaderControls>
       ) : null}
 
       {stage === "configure" || stage === "error" ? (
@@ -433,8 +485,8 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
               assetId={inputAssetId}
               onOpenAssetPicker={() => setPickerSide("input")}
               fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
-              balanceLabel={formatAmount(maxAmount)}
-              onBalanceClick={() => setAmount(String(Math.floor(maxAmount * 1e6) / 1e6))}
+              balanceLabel={formatAmount(walletBalanceAmount)}
+              onBalanceClick={() => setAmount(maxFillAmount(maxAmount, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))}
               tone="raised"
             />
 
@@ -450,7 +502,7 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
           </div>
           {amount.trim() && inputAsset && !validation.valid && validation.reason ? (
             <div
-              className="rounded-radius-lg border border-danger/30 bg-danger/10 px-4 py-3 text-[14px] text-foreground"
+              className="rounded-radius-xl border border-danger/30 bg-danger/10 px-4 py-3 text-[14px] text-foreground"
               data-testid="swap-validation-message"
             >
               {swapValidationMessage(validation.reason, inputAsset)}
@@ -473,14 +525,18 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
               primaryLabel={t(accessLabel)}
               primaryHref={TRANSACT_ACCESS_HREF}
               onPrimary={accessCta.onClick}
+              secondaryLabel={embedded ? null : undefined}
               secondaryHref={returnHref}
-              sticky
+              sticky={!embedded}
             />
           ) : (
             <ActionFooter
               primaryLabel={primaryLabel}
+              secondaryLabel={embedded ? null : undefined}
               secondaryHref={returnHref}
+              sticky={!embedded}
               primaryDisabled={
+                !swap.swapsAvailable ||
                 Boolean(networkGuard.blockedReason) ||
                 !validation.valid ||
                 quoteState === "loading" ||
@@ -493,7 +549,6 @@ export function SwapPageClient({ initialFrom, initialTo, origin = "wallet", retu
                 }
                 if (previewUi) setStage("review")
               }}
-              sticky
             />
           )}
         </div>

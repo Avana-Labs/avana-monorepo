@@ -7,7 +7,7 @@ pragma solidity 0.8.28;
 import {AaveV4Payload, IAaveV4ConfigEngine} from "aave-v4/config-engine/AaveV4Payload.sol";
 
 /// @notice The config-engine actions of one Avana AIP, plus the plain calls its `_postExecute` makes as the executor
-/// (treasury funding and the loss layers' administration, which the engine has no action for).
+/// (treasury funding, which the engine has no action for).
 struct AvanaAaveActions {
     IAaveV4ConfigEngine.RoleMembership[] roleMemberships;
     IAaveV4ConfigEngine.RoleUpdate[] roleUpdates;

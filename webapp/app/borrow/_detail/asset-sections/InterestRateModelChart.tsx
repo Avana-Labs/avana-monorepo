@@ -8,19 +8,38 @@ import { cn } from "@/lib/utils"
 import { formatPercent } from "@/app/lib/format"
 
 const X_TICKS = [0, 25, 50, 75, 100]
-const VIEW_W = 640
-const VIEW_H = 300
-const PLOT_LEFT = 52
-const PLOT_RIGHT = 624
-const PLOT_TOP = 40
-const PLOT_BOTTOM = 264
+/** Size before the chart is measured; once measured, one SVG unit is one CSS pixel. */
+const DEFAULT_W = 640
+const DEFAULT_H = 300
+/** Axis and marker label size in CSS pixels, so the labels read the same at every chart width. */
+const LABEL_PX = 12
+/** Approximate width of one label character at LABEL_PX, to keep marker labels inside the chart. */
+const LABEL_CHAR_PX = 6.8
 
-function plotX(utilization: number) {
-  return PLOT_LEFT + (utilization / 100) * (PLOT_RIGHT - PLOT_LEFT)
+/**
+ * The plot's frame inside a chart of `width` × `height` pixels: room on the left for the APR ticks ("100%"), two label
+ * rows above the plot ("Optimal", then "Current 0.00%") and the utilization ticks below, so no label overlaps another.
+ */
+function plotFrame(width: number, height: number) {
+  return { left: 48, right: Math.max(96, width - 20), top: 46, bottom: Math.max(96, height - 28) }
 }
 
-function plotY(apr: number, maxApr: number) {
-  return PLOT_BOTTOM - (apr / Math.max(maxApr, 1e-9)) * (PLOT_BOTTOM - PLOT_TOP)
+type PlotFrame = ReturnType<typeof plotFrame>
+
+function plotX(utilization: number, frame: PlotFrame) {
+  return frame.left + (utilization / 100) * (frame.right - frame.left)
+}
+
+function plotY(apr: number, maxApr: number, frame: PlotFrame) {
+  return frame.bottom - (apr / Math.max(maxApr, 1e-9)) * (frame.bottom - frame.top)
+}
+
+/** A marker label's anchor: centred on its line, or pinned to the line's side where centring would leave the chart. */
+function labelAnchor(x: number, text: string, width: number): "start" | "middle" | "end" {
+  const half = (text.length * LABEL_CHAR_PX) / 2
+  if (x - half < 4) return "start"
+  if (x + half > width - 4) return "end"
+  return "middle"
 }
 
 function snapUtilization(raw: number) {
@@ -48,39 +67,68 @@ type Props = {
 export function InterestRateModelChart({ curve, currentUtilization, probe, onProbeUtilization, className }: Props) {
   const { t } = useTranslation()
   const shellRef = React.useRef<HTMLDivElement | null>(null)
+  const plotRef = React.useRef<HTMLDivElement | null>(null)
+  // The SVG is drawn at the plot's own pixel size, so its labels keep their CSS size on a phone instead of shrinking
+  // with a scaled viewBox.
+  const [size, setSize] = React.useState({ width: DEFAULT_W, height: DEFAULT_H })
+  React.useEffect(() => {
+    const node = plotRef.current
+    if (!node || typeof ResizeObserver === "undefined") return
+    const measure = () => {
+      const { width, height } = node.getBoundingClientRect()
+      if (width > 0 && height > 0) {
+        setSize((prev) =>
+          Math.round(prev.width) === Math.round(width) && Math.round(prev.height) === Math.round(height)
+            ? prev
+            : { width, height },
+        )
+      }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  const frame = React.useMemo(() => plotFrame(size.width, size.height), [size.height, size.width])
 
   const pathD = React.useMemo(
     () =>
       curve.points
         .map((point, index) => {
-          const x = plotX(point.utilization)
-          const y = plotY(point.apr, curve.maxApr)
+          const x = plotX(point.utilization, frame)
+          const y = plotY(point.apr, curve.maxApr, frame)
           return `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`
         })
         .join(" "),
-    [curve],
+    [curve, frame],
   )
 
-  const currentX = plotX(curve.currentUtilization)
-  const currentY = plotY(aprAlongCurve(curve, curve.currentUtilization), curve.maxApr)
-  const optimalX = plotX(curve.optimalUtilization)
+  const currentX = plotX(curve.currentUtilization, frame)
+  const currentY = plotY(aprAlongCurve(curve, curve.currentUtilization), curve.maxApr, frame)
+  const optimalX = plotX(curve.optimalUtilization, frame)
+  const optimalLabel = t("Optimal")
+  const currentLabel = t("Current {value}%").replace(
+    "{value}",
+    formatPercent(currentUtilization, { dp: 2 }).replace("%", ""),
+  )
 
   const hoverUtil = probe?.utilizationPct ?? null
-  const hoverX = hoverUtil == null ? null : plotX(hoverUtil)
-  const hoverY = hoverUtil == null || probe == null ? null : plotY(probe.borrowAprPct, curve.maxApr)
+  const hoverX = hoverUtil == null ? null : plotX(hoverUtil, frame)
+  const hoverY = hoverUtil == null || probe == null ? null : plotY(probe.borrowAprPct, curve.maxApr, frame)
 
   const setPointerUtilization = (event: React.PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
-    const plotWidthPx = Math.max(1, rect.width * ((PLOT_RIGHT - PLOT_LEFT) / VIEW_W))
-    const plotLeftPx = rect.width * (PLOT_LEFT / VIEW_W)
-    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left - plotLeftPx) / plotWidthPx))
+    // One SVG unit is one pixel of the measured plot; scale in case the box changed since the last measure.
+    const scale = rect.width > 0 ? size.width / rect.width : 1
+    const x = (event.clientX - rect.left) * scale
+    const ratio = Math.min(1, Math.max(0, (x - frame.left) / Math.max(1, frame.right - frame.left)))
     onProbeUtilization(snapUtilization(ratio * 100))
   }
 
   const clearPointer = () => onProbeUtilization(null)
 
   const tooltipLeftPct =
-    hoverX == null ? 50 : Math.min(86, Math.max(14, ((hoverX - PLOT_LEFT) / (PLOT_RIGHT - PLOT_LEFT)) * 100))
+    hoverX == null ? 50 : Math.min(86, Math.max(14, ((hoverX - frame.left) / (frame.right - frame.left)) * 100))
 
   return (
     <div
@@ -89,24 +137,25 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
       data-testid="interest-rate-model-chart"
     >
       <div
+        ref={plotRef}
         className="relative h-[260px] w-full cursor-crosshair touch-none sm:h-[300px] lg:h-full lg:min-h-[300px]"
         onPointerMove={setPointerUtilization}
         onPointerLeave={clearPointer}
         onPointerDown={setPointerUtilization}
       >
         <svg
-          viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+          viewBox={`0 0 ${size.width} ${size.height}`}
           className="pointer-events-none absolute inset-0 h-full w-full select-none"
           role="img"
           aria-label={t("Borrow APR versus utilization")}
         >
           {curve.yTicks.map((tick) => {
-            const y = plotY(tick, curve.maxApr)
+            const y = plotY(tick, curve.maxApr, frame)
             return (
               <g key={`y-${tick}`}>
                 <line
-                  x1={PLOT_LEFT}
-                  x2={PLOT_RIGHT}
+                  x1={frame.left}
+                  x2={frame.right}
                   y1={y}
                   y2={y}
                   stroke="currentColor"
@@ -115,11 +164,12 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
                   className="text-foreground"
                 />
                 <text
-                  x={PLOT_LEFT - 10}
+                  x={frame.left - 10}
                   y={y}
                   textAnchor="end"
                   dominantBaseline="middle"
-                  className="fill-muted-foreground text-[11px]"
+                  fontSize={LABEL_PX}
+                  className="fill-muted-foreground"
                 >
                   {tick}%
                 </text>
@@ -130,10 +180,11 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
           {X_TICKS.map((tick) => (
             <text
               key={`x-${tick}`}
-              x={plotX(tick)}
-              y={VIEW_H - 12}
-              textAnchor="middle"
-              className="fill-muted-foreground text-[11px]"
+              x={plotX(tick, frame)}
+              y={size.height - 8}
+              textAnchor={tick === 100 ? "end" : tick === 0 ? "start" : "middle"}
+              fontSize={LABEL_PX}
+              className="fill-muted-foreground"
             >
               {tick}%
             </text>
@@ -152,8 +203,8 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
           <line
             x1={optimalX}
             x2={optimalX}
-            y1={PLOT_TOP + 10}
-            y2={PLOT_BOTTOM}
+            y1={frame.top - 10}
+            y2={frame.bottom}
             stroke="rgba(1, 170, 207, 0.55)"
             strokeWidth={1.5}
             strokeDasharray="5 5"
@@ -161,8 +212,8 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
           <line
             x1={currentX}
             x2={currentX}
-            y1={PLOT_TOP + 24}
-            y2={PLOT_BOTTOM}
+            y1={frame.top - 10}
+            y2={frame.bottom}
             stroke="rgba(1, 170, 207, 0.95)"
             strokeWidth={1.5}
             strokeDasharray="5 5"
@@ -174,8 +225,8 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
               <line
                 x1={hoverX}
                 x2={hoverX}
-                y1={PLOT_TOP}
-                y2={PLOT_BOTTOM}
+                y1={frame.top}
+                y2={frame.bottom}
                 stroke="currentColor"
                 strokeOpacity={0.45}
                 strokeWidth={1.25}
@@ -191,16 +242,25 @@ export function InterestRateModelChart({ curve, currentUtilization, probe, onPro
             </>
           ) : null}
 
-          <text x={optimalX} y={PLOT_TOP} textAnchor="middle" className="fill-muted-foreground text-[12px] font-medium">
-            {t("Optimal")}
+          {/* Two label rows above the plot: "Optimal" on the first, "Current" on the second, so they never overlap
+              each other or the top APR tick. */}
+          <text
+            x={optimalX}
+            y={LABEL_PX + 2}
+            textAnchor={labelAnchor(optimalX, optimalLabel, size.width)}
+            fontSize={LABEL_PX}
+            className="fill-muted-foreground font-medium"
+          >
+            {optimalLabel}
           </text>
           <text
             x={currentX}
-            y={PLOT_TOP + 16}
-            textAnchor="middle"
-            className="fill-muted-foreground text-[12px] font-medium"
+            y={LABEL_PX * 2 + 6}
+            textAnchor={labelAnchor(currentX, currentLabel, size.width)}
+            fontSize={LABEL_PX}
+            className="fill-muted-foreground font-medium"
           >
-            {t("Current {value}%").replace("{value}", formatPercent(currentUtilization, { dp: 2 }).replace("%", ""))}
+            {currentLabel}
           </text>
         </svg>
 

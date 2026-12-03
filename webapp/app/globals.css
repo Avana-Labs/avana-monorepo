@@ -231,6 +231,23 @@
   }
 }
 
+/*
+ * No visible scrollbars anywhere (page, dialogs, popovers, menus, wallet modal): every area still scrolls by wheel,
+ * touch and keyboard, but no bar draws over the design. With no bar, the reserved gutter takes no width. Kept outside
+ * the base layer and marked important so unlayered third-party styles (the wallet modal's own scroll areas) and
+ * utility classes cannot bring a bar back.
+ */
+*,
+*::before,
+*::after {
+  scrollbar-width: none !important;
+}
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
 /* Some token marks read as black on a dark background and disappear: Apple, Micron, and
    Balancer are solid-black marks, and SpaceX is a black disc whose edge blends into the card.
    Invert them in dark mode wherever the icon renders — borrow/lend cards, tables, the
@@ -297,7 +314,7 @@
 .home-reveal-tab[data-state="active"] {
   background-color: hsl(var(--field-bottom)) !important;
   color: hsl(var(--foreground)) !important;
-  box-shadow: var(--elev-1) !important;
+  box-shadow: none !important;
 }
 
 .home-reveal-tab svg {
@@ -446,44 +463,6 @@
     color: hsl(var(--section-foreground));
   }
 
-  html {
-    scrollbar-color: hsl(var(--scrollbar-thumb)) hsl(var(--scrollbar-track));
-    scrollbar-width: thin;
-  }
-
-  html::-webkit-scrollbar,
-  body::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
-  }
-
-  html::-webkit-scrollbar-track,
-  body::-webkit-scrollbar-track {
-    background: hsl(var(--scrollbar-track));
-  }
-
-  html::-webkit-scrollbar-thumb,
-  body::-webkit-scrollbar-thumb {
-    background: hsl(var(--scrollbar-thumb) / 0.9);
-    border: 0;
-    border-radius: 9999px;
-    box-shadow: none;
-  }
-
-  html::-webkit-scrollbar-thumb:hover,
-  body::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--scrollbar-thumb-hover) / 0.95);
-  }
-
-  html::-webkit-scrollbar-thumb:active,
-  body::-webkit-scrollbar-thumb:active {
-    background: hsl(var(--scrollbar-thumb-active));
-  }
-
-  html::-webkit-scrollbar-corner,
-  body::-webkit-scrollbar-corner {
-    background: hsl(var(--scrollbar-track));
-  }
   /* Tighter default spacing */
   h1,
   h2,
@@ -868,5 +847,197 @@ button,
 
   [class~="tracking-[-0.02em]"] {
     letter-spacing: -0.01em;
+  }
+}
+
+/* A page tree mounted by a network switch (app/components/conditional-site-chrome.tsx) fades in.
+   Opacity only, and no fill: a transform would move fixed descendants while it runs, and a kept
+   animation would hold a stacking context that puts fixed page layers under the header. */
+.network-mode-enter {
+  animation: network-mode-enter 320ms ease-out;
+}
+
+/* The network notice's text changes in place on a switch. Never on page load: the notice is the
+   largest text on a phone, and a fade from opacity 0 delays the Largest Contentful Paint. */
+.network-notice-swap {
+  animation: network-mode-enter 200ms ease-out;
+}
+
+@keyframes network-mode-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .network-mode-enter,
+  .network-notice-swap {
+    animation: none;
+  }
+}
+
+/*
+ * Chart loading state (app/components/charts/chart-skeleton.tsx): the wave drifts left one period at
+ * a time, seamlessly, while the whole placeholder breathes. Reduced motion holds it still.
+ */
+.chart-skeleton {
+  animation: skeleton-pulse 1.8s ease-in-out infinite;
+}
+
+.chart-skeleton-wave {
+  transform-box: fill-box;
+  animation: chart-skeleton-drift 2.4s linear infinite;
+}
+
+@keyframes chart-skeleton-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-skeleton,
+  .chart-skeleton-wave {
+    animation: none;
+  }
+}
+
+/*
+ * Page transitions (app/components/page-transition.tsx) and shared-element morphs
+ * (app/components/morph.tsx). The root stays live: the header, menus and loading states swap at
+ * once and stay interactive. Pages dissolve quickly and rise into place while a pressed row's icon
+ * and title fly into the detail hero, so a navigation reads as one continuous surface.
+ */
+:root {
+  --page-exit-duration: 140ms;
+  --page-enter-duration: 260ms;
+  --page-rise: 14px;
+  --morph-duration: 420ms;
+  --morph-ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes page-rise {
+  from {
+    translate: 0 var(--page-rise);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes page-sink {
+  from {
+    translate: 0 calc(var(--page-rise) * -1);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+
+/* Into a detail page: the list dissolves while the morph flies; the page rises under it. */
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back) {
+  animation: var(--page-exit-duration) ease-in both page-fade reverse;
+}
+
+::view-transition-new(.nav-forward) {
+  animation:
+    var(--page-enter-duration) var(--morph-ease) 60ms both page-fade,
+    var(--morph-duration) var(--morph-ease) both page-rise;
+}
+
+/* Back to the list: the list settles down into place as the hero shrinks into its row. */
+::view-transition-new(.nav-back) {
+  animation:
+    var(--page-enter-duration) var(--morph-ease) both page-fade,
+    var(--morph-duration) var(--morph-ease) both page-sink;
+}
+
+/* Shared elements: icons scale as images, titles move while showing the final text crisp. */
+::view-transition-group(.morph),
+::view-transition-group(.morph-text) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+  z-index: 50;
+}
+
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+}
+
+::view-transition-old(.morph-text) {
+  animation: calc(var(--morph-duration) * 0.4) ease-out both page-fade reverse;
+}
+
+::view-transition-new(.morph-text) {
+  animation: var(--morph-duration) var(--morph-ease) both page-fade;
+  height: 100%;
+  object-fit: none;
+  object-position: left center;
+}
+
+::view-transition-group(.morph-figure) {
+  animation-duration: var(--morph-duration);
+  animation-timing-function: var(--morph-ease);
+  animation-delay: 40ms;
+  z-index: 50;
+}
+
+::view-transition-old(.morph-figure) {
+  animation: calc(var(--morph-duration) * 0.4) ease-out 40ms both page-fade reverse;
+}
+
+::view-transition-new(.morph-figure) {
+  animation: var(--morph-duration) var(--morph-ease) 40ms both page-fade;
+  height: 100%;
+  object-fit: none;
+  object-position: left center;
+}
+
+/* Header tab indicator glides between tabs. */
+::view-transition-group(.nav-indicator) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--morph-ease);
+  z-index: 60;
+}
+
+::view-transition-old(.nav-indicator),
+::view-transition-new(.nav-indicator) {
+  animation: none;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

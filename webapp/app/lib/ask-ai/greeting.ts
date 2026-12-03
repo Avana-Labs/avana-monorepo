@@ -36,6 +36,14 @@ const WITHOUT_NAME: Record<AskAIDayPart, readonly string[]> = {
   late: ["Welcome back!", "Hey!"],
 }
 
+/** A guest has no wallet connected, so the greeting never assumes a returning visitor. */
+const GUEST: Record<AskAIDayPart, string> = {
+  morning: "Good morning!",
+  afternoon: "Good afternoon!",
+  evening: "Good evening!",
+  late: "Hello!",
+}
+
 function pickTemplate(pool: readonly string[], seed: number): string {
   const index = ((seed % pool.length) + pool.length) % pool.length
   return pool[index] ?? pool[0]!
@@ -43,11 +51,16 @@ function pickTemplate(pool: readonly string[], seed: number): string {
 
 /**
  * Short warm greeting. Stable for a given calendar day + day-part so remounts
- * don't flicker; still varies across days.
+ * don't flicker; still varies across days. `guest` (no wallet connected) uses neutral copy.
  */
-export function formatAskAIGreeting(name: string | null | undefined, now: Date = new Date()): string {
-  const first = firstNameFromDisplayName(name)
+export function formatAskAIGreeting(
+  name: string | null | undefined,
+  now: Date = new Date(),
+  { guest = false }: { guest?: boolean } = {},
+): string {
   const part = dayPartFromLocalHour(now.getHours())
+  if (guest) return GUEST[part]
+  const first = firstNameFromDisplayName(name)
   const pool = first ? WITH_NAME[part] : WITHOUT_NAME[part]
   const seed = now.getFullYear() * 400 + now.getMonth() * 40 + now.getDate() * 4 + part.length
   const template = pickTemplate(pool, seed)

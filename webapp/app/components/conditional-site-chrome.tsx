@@ -1,24 +1,77 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { usePathname } from "next/navigation"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
+import { cn } from "@/lib/utils"
 import { Header } from "@/app/components/header"
 import { WrongNetworkBanner } from "@/app/components/wrong-network-banner"
+import { NetworkSwitchBanner } from "@/app/components/network-mode/network-switch-banner"
+import { NetworkNoticeSlot } from "@/app/components/network-mode/network-notice"
+import { DesktopFooter } from "@/app/components/site-chrome/desktop-footer"
 
-function ConditionalSiteHeader() {
-  return <Header />
+// Out of every page's first-load JS: neither paints anything on first load (the toast follows a grant a click starts,
+// the invitation waits a minute and a half), so both load after hydration.
+const TestnetFundingToast = dynamic(
+  () => import("@/app/components/onboarding/testnet-funding-toast").then((mod) => mod.TestnetFundingToast),
+  { ssr: false },
+)
+const SandboxTestnetInvite = dynamic(
+  () => import("@/app/components/network-mode/sandbox-testnet-invite").then((mod) => mod.SandboxTestnetInvite),
+  { ssr: false },
+)
+import { useNetworkMode, useNetworkModeGeneration, useNetworkSwitch } from "@/app/lib/network-mode/client"
+
+/**
+ * Key of the page's client tree: the network mode (and Retry's generation). A switch that lands
+ * mounts the tree again, so Convex clients and subscriptions, product sessions, the Sandbox
+ * session providers and unsubmitted reviews all start fresh for the new mode. The header stays.
+ */
+export function useNetworkModeTreeKey(): string {
+  const mode = useNetworkMode()
+  const generation = useNetworkModeGeneration()
+  return mode ? `${mode}:${generation}` : "app"
 }
 
 export function ConditionalSiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname()
-  // Focused, full-screen routes render their own chrome and suppress the site header.
+  // Focused routes (Ask AI, swap, every action page) keep their own full-screen chrome on phones; on desktop they
+  // sit under the site header and above the footer like every other page.
   const isActionRoute = pathname.startsWith("/actions/") || pathname === "/swap" || pathname === "/ask"
+  const treeKey = useNetworkModeTreeKey()
+  // While a switch loads, the old mode's page dims in place (no layout change); the new one fades in when it lands.
+  const switching = useNetworkSwitch()?.phase === "loading"
+  // The page's first tree paints as served; a tree mounted by a switch fades in.
+  const [firstTreeKey] = useState(treeKey)
 
   return (
-    <div className={isActionRoute ? "min-h-[100dvh] bg-background" : "flex min-h-screen flex-col"}>
-      {!isActionRoute ? <ConditionalSiteHeader /> : null}
+    <div
+      className={
+        isActionRoute ? "min-h-[100dvh] bg-background lg:flex lg:flex-col lg:pb-8" : "flex min-h-screen flex-col lg:pb-8"
+      }
+    >
+      <Header desktopOnly={isActionRoute} />
       <WrongNetworkBanner />
-      <div className={isActionRoute ? "min-h-[100dvh]" : "flex-1"}>{children}</div>
+      <NetworkSwitchBanner />
+      {/* In the flow under the header, so the Sandbox / testnet notice never covers page content. */}
+      <NetworkNoticeSlot />
+      <div
+        key={treeKey}
+        className={cn(
+          isActionRoute ? "min-h-[100dvh] lg:min-h-0 lg:flex-1" : "flex-1",
+          "transition-opacity duration-200 ease-out",
+          switching && "pointer-events-none opacity-40",
+          treeKey !== firstTreeKey && "network-mode-enter",
+        )}
+        aria-busy={switching || undefined}
+      >
+        {children}
+      </div>
+      {/* Desktop only, fixed: the wrapper's lg:pb-8 keeps the last row of every page above it. */}
+      <DesktopFooter />
+      {/* Outside the page tree, so they outlive the onboarding page and a network switch. */}
+      <TestnetFundingToast />
+      <SandboxTestnetInvite />
     </div>
   )
 }

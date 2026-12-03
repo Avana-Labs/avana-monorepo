@@ -4,40 +4,35 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowUpRightLong, ChevronLeft, ChevronRight } from "@/app/components/icons"
 import { TableHeaderHint } from "@/app/components/table-header-hint"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TABLE_BASE, TABLE_COLUMN_PHONE_CLASS, TABLE_FIXED, type TableColumnLayout } from "@/app/lib/ui/table-row-hover"
+import {
+  TABLE_BASE,
+  TABLE_COLUMN_PHONE_CLASS,
+  TABLE_FIXED,
+  type TableColumnLayout,
+  type TableSortDirection,
+} from "@/app/lib/ui/table-row-hover"
 import { cn } from "@/lib/utils"
 
 export function DesktopTableSurface({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn("overflow-hidden rounded-radius-xl bg-transparent", className)}>{children}</div>
 }
 
-export function SortIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 12 16"
-      fill="none"
-      className="size-[14px] shrink-0 text-muted-foreground/70 dark:text-white/60"
-    >
-      <path d="M4 5 6 3l2 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M4 11 6 13l2-2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 /**
- * Sortable column header label. Uppercases in CSS (`!uppercase`: Tailwind preflight resets
- * `text-transform` on buttons, so the `<th>`'s uppercase would not reach the label) and never
- * wraps, so every table's header strip reads the same. `hint` explains the column on hover.
+ * Sortable column header (the Loop table's): a plain label button in the header strip's sentence
+ * case that never wraps; the active column turns foreground and shows a small arrow for its
+ * direction. Pair the `<th>` with `aria-sort={tableAriaSort(active, direction)}`. `hint`
+ * explains the column on hover.
  */
 export function SortHeaderButton({
   label,
   active,
+  direction,
   onClick,
   hint,
 }: {
   label: ReactNode
   active: boolean
+  direction: TableSortDirection
   onClick: () => void
   hint?: string
 }) {
@@ -46,12 +41,16 @@ export function SortHeaderButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex items-center gap-2 whitespace-nowrap !uppercase transition-colors",
-        active ? "text-foreground dark:text-white" : "text-muted-foreground dark:text-white/42",
+        "inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
+        active && "text-foreground",
       )}
     >
-      <span>{label}</span>
-      <SortIcon />
+      {label}
+      {active ? (
+        <span aria-hidden className="text-[11px]">
+          {direction === "asc" ? "↑" : "↓"}
+        </span>
+      ) : null}
     </button>
   )
   return hint ? <TableHeaderHint hint={hint}>{button}</TableHeaderHint> : button
@@ -117,11 +116,18 @@ export function ScrollableTable({
       <div
         ref={scrollerRef}
         tabIndex={overflowing ? 0 : undefined}
-        className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // Phones: the data columns snap to the pinned identity column's edge (its phone width is 204px, see
+        // TABLE_COLUMN_PHONE_CLASS), so a swipe always rests on whole columns instead of a figure cut in half.
+        className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-md:snap-x max-md:snap-mandatory max-md:scroll-pl-[204px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. */}
         <table
-          className={cn(TABLE_FIXED, TABLE_BASE, "max-md:!min-w-0", className)}
+          className={cn(
+            TABLE_FIXED,
+            TABLE_BASE,
+            "max-md:!min-w-0 max-md:[&_thead_th:not(.sticky)]:snap-start",
+            className,
+          )}
           style={{ minWidth: layout.minWidth }}
         >
           <colgroup>
@@ -135,11 +141,11 @@ export function ScrollableTable({
       {scrollState.canNext ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute bottom-0 right-0 top-[33px] z-[2] w-12 bg-gradient-to-l from-background to-transparent"
+          className="pointer-events-none absolute bottom-0 right-0 top-11 z-[2] w-12 bg-gradient-to-l from-background to-transparent"
         />
       ) : null}
       {overflowing ? (
-        <div className="absolute right-0 top-0 z-[3] flex h-[33px] items-center gap-1 bg-table-header pl-1 pr-3 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-10 before:bg-gradient-to-l before:from-table-header before:to-transparent">
+        <div className="absolute right-0 top-0 z-[3] flex h-11 items-center gap-1 rounded-r-lg bg-table-header pl-1 pr-3 before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-10 before:bg-gradient-to-l before:from-table-header before:to-transparent">
           <button
             type="button"
             aria-label={t("Scroll table left")}
@@ -164,8 +170,9 @@ export function ScrollableTable({
   )
 }
 
+/** Unlabelled header over a row-action column; the header strip (`TABLE_HEADER_ROW`) styles it. */
 export function SilentActionHeader({ className }: { className?: string }) {
-  return <th className={cn("rounded-r-radius-lg bg-table-header px-4 pb-2 pt-2.5 pr-4", className)} />
+  return <th className={cn("px-4", className)} />
 }
 
 export function HoverActionGroup({

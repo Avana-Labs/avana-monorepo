@@ -5,22 +5,22 @@ pragma solidity 0.8.28;
 
 import {LPOracle} from "../../src/LPOracle.sol";
 import {ILPOracle} from "../../src/interfaces/ILPOracle.sol";
-import {BandTestFeed, BandTestPriceSpoke, BandTestToken, BandTestVault} from "./mocks/BandOracleMocks.sol";
+import {BandTestFeed, BandTestReferenceSpoke, BandTestToken, BandTestVault} from "./mocks/BandOracleMocks.sol";
 import {Test} from "forge-std/Test.sol";
 
-/// @notice An LPVault stand-in and an Aave V4 price Spoke on the real pinned `AaveOracle`, with helpers to list a token
+/// @notice An LPVault stand-in and an Aave V4 reference Spoke on the real pinned `AaveOracle`, with helpers to list a token
 /// there and build an LPOracle on it.
 abstract contract LPOracleTestBase is Test {
     BandTestVault internal vault;
-    BandTestPriceSpoke internal priceSpoke;
+    BandTestReferenceSpoke internal referenceSpoke;
 
-    function _setUpPriceSpoke() internal {
+    function _setUpReferenceSpoke() internal {
         vault = new BandTestVault();
-        priceSpoke = new BandTestPriceSpoke(8);
-        priceSpoke.init();
+        referenceSpoke = new BandTestReferenceSpoke(8);
+        referenceSpoke.init();
     }
 
-    /// @notice A new token listed on the price Spoke with an 8-decimal source at `price`.
+    /// @notice A new token listed on the reference Spoke with an 8-decimal source at `price`.
     function _listed(
         string memory symbol,
         uint8 decimals,
@@ -28,7 +28,7 @@ abstract contract LPOracleTestBase is Test {
     ) internal returns (BandTestToken token, BandTestFeed source, uint256 reserveId) {
         token = new BandTestToken(symbol, decimals);
         source = new BandTestFeed(8, price);
-        reserveId = priceSpoke.addReserve(address(token), decimals, address(source));
+        reserveId = referenceSpoke.addReserve(address(token), decimals, address(source));
     }
 
     function _params(
@@ -40,7 +40,7 @@ abstract contract LPOracleTestBase is Test {
             lpVault: address(vault),
             marketId: marketId,
             unitDecimals: 18,
-            priceSpoke: address(priceSpoke),
+            referenceSpoke: address(referenceSpoke),
             reserveId0: reserveId0,
             reserveId1: reserveId1,
             description: "Avana band unit"

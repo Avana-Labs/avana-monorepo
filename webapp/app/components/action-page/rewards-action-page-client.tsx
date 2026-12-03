@@ -8,17 +8,20 @@ import { getActionDescriptor } from "@/app/lib/action-system/contracts"
 import { mapRewardsRedeemPreviewToActionUi } from "@/app/lib/action-system/adapters/rewards-preview-mapper"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
+import { useActionClose } from "@/app/components/action-page/action-close"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { isConfigureVisibleStage, isSubmittingStage } from "@/app/lib/action-system/stage-machine"
 import { maxRedeemSteps, redeemPoints } from "@/app/lib/rewards/redeem-points"
 import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
+import { formatPointsValue } from "@/app/lib/format"
+import { ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
 
 const DAY_MS = 86_400_000
 
@@ -27,10 +30,11 @@ const DAY_MS = 86_400_000
  * other action: configure, review, processing and the receipt. It redeems as many steps as the wallet's points and the
  * cap on what it may hold at once allow; Convex checks both again.
  */
-export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHref?: string }) {
+export function RewardsActionPageClient({ closeHref = "/rewards" }: { closeHref?: string }) {
   const descriptor = getActionDescriptor("rewards", "claim")
   const { t, language } = useTranslation()
   const router = useRouter()
+  const closeAction = useActionClose(closeHref)
   const { walletId } = useAvanaSessions()
   const rewards = useWalletRewards(walletId)
   const [stage, setStage] = useState<ActionStage>("configure")
@@ -60,7 +64,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
     }
   }, [rewards])
 
-  const formatPoints = useCallback((n: number) => t("{points} pts").replace("{points}", n.toLocaleString("en-US")), [t])
+  const formatPoints = useCallback((n: number) => t("{points} pts").replace("{points}", formatPointsValue(n)), [t])
   const formatBps = useCallback((n: number) => t("{bps} bps off").replace("{bps}", String(n)), [t])
   const formatDate = useCallback(
     (ms: number) => new Date(ms).toLocaleDateString(language === "EN" ? undefined : language.toLowerCase()),
@@ -92,8 +96,8 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
       setOutcome(null)
       return
     }
-    router.push(closeHref)
-  }, [closeHref, router, stage])
+    closeAction()
+  }, [closeAction, stage])
 
   const handlePrimary = useCallback(async () => {
     if (stage === "success") {
@@ -114,7 +118,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
     try {
       const done = await runActionSubmitFlow({
         // A redemption moves nothing on chain: no wallet signature, so none of the simulated pacing.
-        simulated: false,
+        simulated: isSandboxPage(),
         onStage: setStage,
         execute: async () => {
           const result = await redeemPoints(reviewQuote.steps)
@@ -148,7 +152,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
   if (!quote || !previewUi) {
     return (
       <ActionPageShell title={descriptor.title} subtitle={descriptor.subtitle} closeHref={closeHref}>
-        <ActionSessionLoading />
+        <ActionLoadingPanel label={descriptor.primaryVerb} />
       </ActionPageShell>
     )
   }
@@ -175,6 +179,7 @@ export function RewardsActionPageClient({ closeHref = "/dashboard" }: { closeHre
       {stage === "review" ? (
         <ActionReviewStage
           title="Review redemption"
+          amountLabel={descriptor.primaryVerb}
           subtitle="Review and confirm your redemption."
           preview={reviewQuote?.preview ?? previewUi}
           primaryLabel={descriptor.primaryVerb}

@@ -3,8 +3,6 @@ import { cookies } from "next/headers"
 import { issueSiweNonce } from "@/app/lib/siwe/session-store"
 import { assertSameOriginRead, clientKey, rateLimitShared } from "../../_lib/request-guards"
 
-export const dynamic = "force-dynamic"
-
 /** Issue a single-use SIWE nonce, bound to the client via an httpOnly cookie. */
 export async function GET(request: Request) {
   // GET endpoint: browsers omit the Origin header on a same-origin GET, so the app's own nonce fetch
@@ -18,7 +16,7 @@ export async function GET(request: Request) {
   }
 
   const nonce = crypto.randomBytes(16).toString("hex")
-  const stored = await issueSiweNonce(nonce, Date.now() + 600_000)
+  const stored = await issueSiweNonce(nonce, Date.now() + 600_000).catch(() => false)
   if (!stored && process.env.NODE_ENV === "production") {
     return Response.json({ error: "session store unavailable" }, { status: 503 })
   }

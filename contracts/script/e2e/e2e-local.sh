@@ -37,8 +37,8 @@ export AVANA_NETWORK=anvil
 PORT="${E2E_PORT:-8545}"
 export RPC_ANVIL="http://127.0.0.1:${PORT}"
 OUT="$CONTRACTS/deployments-local/anvil"
-LOG="$OUT/logs"
-STATUS="$OUT/e2e-status.json"
+LOG="${E2E_LOG_DIR:-$(node -e 'const fs=require("node:fs"),p=require("node:path"),os=require("node:os");process.stdout.write(fs.mkdtempSync(p.join(os.tmpdir(),"avana-rehearsal-")).replaceAll("\\","/"))')}"
+STATUS="${E2E_STATUS_PATH:-$LOG/e2e-status.json}"
 STEPS="${E2E_STEPS:-deploy day2 exotic hostile manifest services scenarios}"
 # E2E_RESUME=<step name> reloads the anvil state the last run saved (anvil-state.json) and runs the deploy steps from
 # that one on, keeping the earlier outputs: a failed step is fixed and rerun without redeploying the whole world.
@@ -264,7 +264,7 @@ place_executor() {
 
 if [[ " $STEPS " == *" deploy "* ]]; then
   # A fresh deployment: no output of an earlier run may stand in for this one's.
-  [ -z "$RESUME" ] && rm -f "$OUT"/{aave,world,avana,coverage,markets,manifest,scenarios,config-day2,config-exotic,config-hostile-fot,config-hostile-rebase,config-hostile-nodec}.json \
+  [ -z "$RESUME" ] && rm -f "$OUT"/{aave,world,avana,loop-hook,markets,manifest,scenarios,config-day2,config-exotic,config-hostile-fot,config-hostile-rebase,config-hostile-nodec}.json \
     "$OUT"/operation-*.json "$OUT"/aip-*.json
   [ -z "$RESUME" ] && rm -rf broadcast/*/31337 cache/*.s.sol/31337 &&
     find "$LOG" -name '*.log' ! -name anvil.log -delete
@@ -277,10 +277,10 @@ if [[ " $STEPS " == *" deploy "* ]]; then
     place_executor &&
     run_script 02-test-world &&
     run_script 03-avana &&
+    run_script 04-loop-hook &&
+    advance 432001 wait-loop-hook &&
+    run_script 04-execute-loop-hook &&
     run_script 06-aave-deployment-aip &&
-    run_script 07-deploy-first-loss-reserves &&
-    run_script 08-aave-loss-layers-aip &&
-    run_script 07-fund-first-loss-reserves &&
     run_script 09-listing-setup &&
     advance 432001 wait-listing-setup &&
     run_script 09-execute-listing-setup &&
@@ -292,7 +292,8 @@ if [[ " $STEPS " == *" deploy "* ]]; then
     run_script 09-listing-activate &&
     advance 432001 wait-listing-activate &&
     run_script 09-execute-listing-activate &&
-    run_script 11-fund-keepers
+    run_script 11-fund-keepers &&
+    run_script 13-routers
 fi
 
 # Later releases: the operator's changes after the first deployment, through the same named steps, each acting only
@@ -308,9 +309,6 @@ grow() { # phase "generator [args]" config
   PHASE="$1:"
   run_script 01-aave-v4 &&
     run_script 06-aave-deployment-aip &&
-    run_script 07-deploy-first-loss-reserves &&
-    run_script 08-aave-loss-layers-aip &&
-    run_script 07-fund-first-loss-reserves &&
     run_script 09-listing-setup &&
     advance 432001 "${PHASE}wait-listing-setup" &&
     run_script 09-execute-listing-setup &&
@@ -351,8 +349,7 @@ fi
 if [ -n "$GROW_FAILED" ]; then
   record rerun not-run "the $GROW_FAILED phase failed: fix it and resume (E2E_RESUME) before every step runs again"
 elif [ -n "$GREW" ]; then
-  for s in 01-aave-v4 06-aave-deployment-aip 07-deploy-first-loss-reserves 08-aave-loss-layers-aip \
-    07-fund-first-loss-reserves 09-listing-setup 09-listing-markets 09-vault-tokens 10-aave-markets-aip \
+  for s in 01-aave-v4 06-aave-deployment-aip 09-listing-setup 09-listing-markets 09-vault-tokens 10-aave-markets-aip \
     09-listing-activate 11-fund-keepers; do run_idle "$s" || break; done
 fi
 
@@ -360,7 +357,7 @@ fi
 # snapshot, which is reverted afterwards, and must be refused at some step with the expected error. A case that lists
 # is a finding. Steps that pass before the refusal are reverted too.
 HOSTILE_FLOW=(01-aave-v4 06-aave-deployment-aip
-  07-deploy-first-loss-reserves 08-aave-loss-layers-aip 07-fund-first-loss-reserves 09-listing-setup @432001
+  09-listing-setup @432001
   09-execute-listing-setup 09-listing-markets @432001
   09-execute-listing-markets 09-vault-tokens 10-aave-markets-aip 09-listing-activate @432001 09-execute-listing-activate)
 # The outputs a hostile case may rewrite, kept and put back with tar (Git Bash on Windows has no rsync): every entry of
@@ -408,8 +405,8 @@ hostile() { # case refusal-regex
 }
 if [[ " $STEPS " == *" hostile "* ]]; then
   if [ -f "$OUT/config-day2.json" ] && [ -f "$OUT/avana.json" ]; then
-    # The price Spoke has no reserve of a hostile token (Aave lists none), so 09-listing-markets refuses its pool.
-    for k in fot rebase nodec; do hostile "$k" 'not exactly one reserve on the price Spoke|PriceReserve'; done
+    # The reference Spoke has no reserve of a hostile token (Aave lists none), so 09-listing-markets refuses its pool.
+    for k in fot rebase nodec; do hostile "$k" 'not exactly one reserve on the reference Spoke|PriceReserve'; done
   else
     record hostile not-run "needs the day-2 config (run day2 first)"
   fi

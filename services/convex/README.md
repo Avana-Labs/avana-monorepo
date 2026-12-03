@@ -20,13 +20,13 @@ The backend the web app reads. This folder is one Convex project (`@avana/convex
 
 ## Scopes
 
-A chain has several Aave V4 Hubs. Each has one or more supply-only Lend Spokes (Aave standard Spokes with `drawCap = 0`) and its CDP Spokes (one per AMM protocol), and each (Hub, debt asset) its First-Loss Reserve. Every number belongs to the narrowest scope that owns it, and is stored once:
+A chain has several Aave V4 Hubs. Each has one or more supply-only Lend Spokes (Aave standard Spokes with `drawCap = 0`) and its CDP Spokes (one per AMM protocol). Every number belongs to the narrowest scope that owns it, and is stored once:
 
 | Table | Key | Holds | Pages |
 |---|---|---|---|
 | `hubs` | chain, Hub | Label, tier, recorded flag, application state, Lend and CDP Spokes, lend assets. No totals: they are the sum of the Hub's `hubAssets` | Lend totals by Hub (`markets.getLendTotals`), Hub list and page (`hubs.list`, `hubs.get`, `hubs.getBySlug`) |
-| `hubAssets` | chain, Hub, assetId | Added, owed (drawn + premium), liquidity, deficit, fees, rates, rate curve, reserve factor, every Lend Spoke reserve on it and the first one's oracle price, coverage | Lend list and page; the Hub block and Hub charts of every Borrow asset page |
-| `hubAssetSpokes` | chain, Hub, assetId, Spoke | One Spoke's added, owed, deficit, caps, kind (lend, cdp, coverage, deficit offset, fee receiver, other) | Lend allocation by Spoke; "borrowed via this Spoke" on a Borrow asset page |
+| `hubAssets` | chain, Hub, assetId | Added, owed (drawn + premium), liquidity, deficit, fees, rates, rate curve, reserve factor, every Lend Spoke reserve on it and the first one's oracle price | Lend list and page; the Hub block and Hub charts of every Borrow asset page |
+| `hubAssetSpokes` | chain, Hub, assetId, Spoke | One Spoke's added, owed, deficit, caps, kind (lend, cdp, fee receiver, other) | Lend allocation by Spoke; "borrowed via this Spoke" on a Borrow asset page |
 | `spokeReserves` | chain, Spoke, reserveId | A CDP debt reserve's flags, debt price, breaker. No Hub totals | Borrow list asset rows, Borrow asset page |
 | `markets` | chain, integrationId, marketId | A collateral market, one of a pool's two (Full range or Custom range): pool key, band, LTV, vault token, LPOracle price, collateral value, collateral factor, bonus, collateral risk, liquidation config, the reserve's paused and frozen flags (a depegged market is frozen); per debt reserve the market's rate | Borrow list pool rows, pool page, "Assets you can borrow" |
 | `marketReserveDebt` | chain, integrationId, marketId, Spoke, reserveId | Debt a market backs in one debt reserve, and its borrowers | Pool page "debt backed"; Borrow asset page split by market |
@@ -36,11 +36,11 @@ A chain has several Aave V4 Hubs. Each has one or more supply-only Lend Spokes (
 
 The Lend page reads a `hubAssets` row; the same token on two Hubs is two rows and two pages (default slug `ethereum-<hub label>-usdc`), each row naming its Hub (`hubId`, `hubLabel`). Where the Lend screen shows one figure (`markets.getLendTotals`), it adds the Hub assets of every Hub, and splits the same totals by Hub and by token. A Borrow asset page reads its `spokeReserves` row, the `hubAssetSpokes` row of its Spoke and the **same** `hubAssets` row, so the two pages cannot show different supply, liquidity, utilization, rates or rate curve. "Borrowed" is owed (drawn + premium) everywhere; "available" is the Hub's liquidity, bounded on a Borrow asset page by its Spoke's cap room, never supplied − borrowed. Every USD figure of an asset uses its Lend Spoke's oracle price; a figure not tied to a Hub (pool volume, the price list) prices a token on the market's Hub, else on the Hub of the lowest tier.
 
-Example (Ethereum, USDC, illustrative): the Hub holds 10,000,000 added (Lend Spoke 9,800,000, First-Loss Reserve 200,000) and 3,000,000 owed, 1,000,000 by CDP Spoke U and 2,000,000 by CDP Spoke X, so liquidity is 7,000,000 and utilization 30 %. The Lend page shows 10,000,000 supplied, 3,000,000 borrowed, 7,000,000 available. U's Borrow asset page shows the same 10,000,000 Hub supply and 30 % utilization, 1,000,000 borrowed via U and `min(4,000,000 cap − 1,000,000, 7,000,000) = 3,000,000` available; X's shows 2,000,000 and `min(3,000,000 − 2,000,000, 7,000,000) = 1,000,000`. 1,000,000 + 2,000,000 is the Lend page's 3,000,000. If lenders withdraw 5,000,000, liquidity falls to 2,000,000: U can draw 2,000,000 and X 1,000,000, but together only 2,000,000. Rates: a 6 % drawn rate with a 10 % reserve factor gives lenders `6 % × 30 % × 0.9 = 1.62 %` (APY `e^0.0162 − 1`); a market with 5 % collateral risk charges its borrowers `6 % × 1.05 = 6.30 %`. `test/reconcile.test.ts` checks every one of these sums on fixture data.
+Example (Ethereum, USDC, illustrative): the Hub holds 10,000,000 added by the Lend Spoke and 3,000,000 owed, 1,000,000 by CDP Spoke U and 2,000,000 by CDP Spoke X, so liquidity is 7,000,000 and utilization 30 %. The Lend page shows 10,000,000 supplied, 3,000,000 borrowed, 7,000,000 available. U's Borrow asset page shows the same 10,000,000 Hub supply and 30 % utilization, 1,000,000 borrowed via U and `min(4,000,000 cap − 1,000,000, 7,000,000) = 3,000,000` available; X's shows 2,000,000 and `min(3,000,000 − 2,000,000, 7,000,000) = 1,000,000`. 1,000,000 + 2,000,000 is the Lend page's 3,000,000. If lenders withdraw 5,000,000, liquidity falls to 2,000,000: U can draw 2,000,000 and X 1,000,000, but together only 2,000,000. Rates: a 6 % drawn rate with a 10 % reserve factor gives lenders `6 % × 30 % × 0.9 = 1.62 %` (APY `e^0.0162 − 1`); a market with 5 % collateral risk charges its borrowers `6 % × 1.05 = 6.30 %`. `test/reconcile.test.ts` checks every one of these sums on fixture data.
 
 ## Current values
 
-`ingest/sampler.refresh` runs every 60 s per chain. At one block it reads, over Convex's own RPC (`RPC_<CHAIN>`, `RPC_<CHAIN>_FALLBACK`), the chain snapshot of `@avana/services-common/views`: every Hub of the deployment with its assets and Spokes, every Lend Spoke's reserves and oracle prices, each Hub asset's totals, its Spokes, rate curve and draw-cap coverage (each RiskModule's `coverage(hub, asset)` and the First-Loss Reserve's balance), every CDP debt reserve of the manifest, and every market of the manifest (two per pool) from its RiskModule record, LPOracle price and vault-token reserve. One mutation writes the rows; every row carries the block. A row whose values are unchanged is left alone until its stored read is 10 minutes old (`UNCHANGED_REWRITE_MS`), so subscriptions re-run when a value changes, not at every refresh. The same reader runs in the indexer's hourly sampler, so current rows and chart points come from the same calls.
+`ingest/sampler.refresh` runs every 60 s per chain. At one block it reads, over Convex's own RPC (`RPC_<CHAIN>`, `RPC_<CHAIN>_FALLBACK`), the chain snapshot of `@avana/services-common/views`: every Hub of the deployment with its assets and Spokes, every Lend Spoke's reserves and oracle prices, each Hub asset's totals, its Spokes and rate curve, every CDP debt reserve of the manifest, and every market of the manifest (two per pool) from its RiskModule record, LPOracle price and vault-token reserve. One mutation writes the rows; every row carries the block. A row whose values are unchanged is left alone until its stored read is 10 minutes old (`UNCHANGED_REWRITE_MS`), so subscriptions re-run when a value changes, not at every refresh. The same reader runs in the indexer's hourly sampler, so current rows and chart points come from the same calls.
 
 A market appears once its release manifest is written (`deployments:setFromManifest`), at the next run, with a default slug (`ethereum-market-1-4`: integration 1's market 4, since each integration's RiskModule numbers its own markets; `ethereum-core`) until its listing metadata (which may also name a Hub, scope `hub`) loads. A Borrow asset page's default slug is `<chain>-<spoke>-<symbol>`; when one Spoke draws the same symbol from two Hubs, each of those pages adds its Hub's label (`ethereum-univ3stable-core-usdc`), and two tokens with one symbol on one Hub add the token's address (`lib/format.ts`, `assetSlugs`). The same run stores the chain's base fee, priority fee and native USD price (`deployments.nativeUsdFeed`) for the fee quote.
 
@@ -78,7 +78,7 @@ A version 1 entry carrying `links` or `risk` is refused.
 
 ## Frontend fee
 
-The app charges 10 bps on every app action: supply, withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage, and swap if it ships. A keeper's liquidation is not an app action and pays none. No contract charges, computes or enforces the fee, so a direct contract caller pays none.
+The app charges 10 bps on every app action that moves value: supply, withdraw, pledge, withdraw collateral, borrow, repay, repay with collateral, deleverage (also Loop's reduce leverage), swap, loop (on the total borrowed, in the debt token), close (on the debt repaid), Umbrella stake, unstake and reward claim (in the hub asset), and LP fee claim (on the claimed fees' USD value, in the debt stablecoin). Actions that move no tokens (Umbrella's cooldown, a points redemption) pay none, and a keeper's liquidation is not an app action and pays none. No contract charges, computes or enforces the fee, so a direct contract caller pays none.
 
 - **Collection.** The app adds one ERC-20 transfer to the action's batch (`wallet_sendCalls`, EIP-5792, or a smart account's multicall), so fee and action succeed or revert together.
 - **Recipient.** The RiskModule's `feeRecipient`, the same address that receives the 20 % liquidation fee share; it changes only through governance. The app reads it on chain before it builds the batch; Convex holds no recipient. Frontend fees are transfers from user accounts, and liquidation fees come from the LiquidationModule's `FeePaid` event, so the two are told apart by source.
@@ -106,10 +106,10 @@ The app builds the transfer with the same function (`lib/fees.ts`), so the amoun
 | Screen | Queries |
 |---|---|
 | Lend list | `markets.listLendMarketSnapshots`, `prices.getPriceSnapshot` |
-| Lend page | `detailHydration.getLendDetail`, `markets.getQuickStats`, `markets.getLendHeroSeries`, `lend.cashflow.getBreakdown`, `markets.getRecentTransactions`, `hubAssets.allocation` |
+| Lend page | `detailHydration.getLendDetail`, `markets.getQuickStats`, `markets.getLendHeroSeries`, `markets.getRecentTransactions`, `hubAssets.allocation` |
 | Borrow list | `markets.listBorrowMarketSnapshots` (pool rows: markets; asset rows: CDP debt reserves) |
 | Borrow pool page | `detailHydration.getBorrowPoolDetail`, `markets.getQuickStats`, `markets.getPoolHeroSeries`, `borrow.liquidationRisk.getLiquidationRisk` |
-| Borrow asset page | `detailHydration.getBorrowAssetDetail`, `markets.getQuickStats`, `markets.getAssetHeroSeries`, `borrow.cashflow.getBreakdownForAsset`, `spokeReserves.byMarket` |
+| Borrow asset page | `detailHydration.getBorrowAssetDetail`, `markets.getQuickStats`, `markets.getAssetHeroSeries`, `spokeReserves.byMarket` |
 | Action pages | `frontendFee.quote`, `frontendFee.getConfig` |
 | Dashboard | `wallet.positions.listForWallet` (accounts and last samples); balances are read live |
 
@@ -157,7 +157,7 @@ The export serves only finalized blocks, so a rebuild means something outside no
 3. In bounded mutations (`ingest/apply.rewind`) it deletes `ingestedLogs`, changelog and account rows above that checkpoint, then sets the checkpoint to it.
 4. The pull resumes from there and rebuilds the rows from the export.
 
-<a id="rebuild"></a>A new `schemaVersion` rebuilds from block 0 into fresh tables and switches the views when the new tables reach the old checkpoint.
+<a id="rebuild"></a>A new `schemaVersion` rebuilds from block 0 into fresh tables and switches the views when the new tables reach the old checkpoint. A new series schema version (`SERIES_SCHEMA_VERSION`, recorded as `ingestCheckpoints.seriesSchemaVersion`) resets the series cursor: the next pull re-imports every closed bucket and replaces each stored live row.
 
 ## Transaction progress
 

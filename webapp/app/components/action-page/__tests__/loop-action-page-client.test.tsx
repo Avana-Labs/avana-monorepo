@@ -1,0 +1,320 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
+import type { LoopIntent, LoopTransactionPreview, LoopTransactionResult } from "@/app/lib/loop-system/contracts"
+
+const state = vi.hoisted(() => ({
+  replace: vi.fn(),
+  push: vi.fn(),
+  previewTransaction: vi.fn(),
+  session: null as unknown,
+}))
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push, replace: state.replace }),
+  usePathname: () => "/actions/loop/deleverage",
+}))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
+  useLoopSessionContext: () => state.session,
+  useLoopSessionContextOptional: () => state.session,
+}))
+vi.mock("@/app/lib/loop-system/use-loop-cashflow", () => ({ useLoopPositionCashflow: () => null }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  useIsSandbox: () => false,
+  isSandboxPage: () => false,
+}))
+vi.mock("@/app/lib/i18n/use-translation", () => ({
+  useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
+}))
+vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
+
+import { LoopActionPageClient } from "@/app/components/action-page/loop-action-page-client"
+
+const token = (symbol: string, address: string) => ({
+  address: address as `0x${string}`,
+  symbol,
+  decimals: 6,
+  priceUsd: 1,
+})
+
+const market: LoopMarket = {
+  id: "chain-31337-market-3-8--gho",
+  chainId: 31337,
+  marketId: "3",
+  integrationId: 1,
+  poolSlug: "chain-31337-market-3",
+  poolId: `0x${"1".repeat(64)}`,
+  hook: "0x0000000000000000000000000000000000000003",
+  pairLabel: "USDC / USDT",
+  token0: token("USDC", "0x0000000000000000000000000000000000000010"),
+  token1: token("USDT", "0x0000000000000000000000000000000000000011"),
+  debt: { ...token("GHO", "0x0000000000000000000000000000000000000012"), reserveId: "8", borrowApy: 0.05 },
+  feeMode: "stable",
+  bands: [],
+  tickLower: -10,
+  tickUpper: 10,
+  collateralFactor: 0.9,
+  minHealthFactor: 1.05,
+  maxLeverage: 10,
+  swapFeeApr: 0.0079,
+  donations24hUsd: 0,
+  netApyAtMax: 0,
+  tvlUsd: 0,
+  availableLiquidityUsd: null,
+  status: "active",
+}
+
+// $10,000 pledged with $570.67 of GHO debt: 1.06x, too close to 1x for a 0.1 ruler step.
+const position: LoopPosition = {
+  id: "loop:31337:3:0x01",
+  marketSlug: market.poolSlug,
+  chainId: 31337,
+  marketId: "3",
+  positionKey: `0x${"0".repeat(63)}1`,
+  tickLower: -10,
+  tickUpper: 10,
+  liquidity: 1_000_000n,
+  collateralValueUsd: 10_000,
+  debtValueUsd: 570.67,
+  healthFactor: 15,
+  collateralFactor: 0.9,
+  leverage: 10_000 / (10_000 - 570.67),
+  debtReserveIds: ["8"],
+  sharesAccount: false,
+}
+
+function sessionWith(positions: LoopPosition[]) {
+  return {
+    walletId: "0x00000000000000000000000000000000000000aa",
+    markets: [market],
+    marketsLoaded: true,
+    positions,
+    positionsLoaded: true,
+    transactionHistory: [],
+    isPending: false,
+    isHydrated: true,
+    hydrateMarkets: vi.fn(),
+    hydratePositionRefs: vi.fn(),
+    createIntent: (input: Record<string, unknown>) => ({ id: "intent-1", requestedAt: 0, walletId: "0xaa", ...input }),
+    previewTransaction: state.previewTransaction,
+    readLive: vi.fn(),
+    openingBudgetUsd: () => null,
+    executeTransaction: vi.fn(),
+  }
+}
+
+beforeEach(() => {
+  state.replace.mockReset()
+  state.push.mockReset()
+  state.previewTransaction.mockReset()
+  state.previewTransaction.mockImplementation(() => new Promise(() => undefined))
+})
+afterEach(cleanup)
+
+describe("Loop action page", () => {
+  it("opens Deleverage without a market on the position picker, then configures the picked position", () => {
+    state.session = sessionWith([position])
+    render(<LoopActionPageClient kind="deleverage" />)
+
+    const picker = screen.getByTestId("action-select-stage")
+    expect(screen.queryByText("Try a smaller amount")).not.toBeInTheDocument()
+    fireEvent.click(within(picker).getByText("USDC / USDT · #1"))
+
+    expect(screen.queryByTestId("action-select-stage")).not.toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Debt to repay amount" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Enter an amount" })).toBeDisabled()
+    expect(state.replace).toHaveBeenCalledWith(expect.stringContaining(`market=${market.id}`))
+  })
+
+  it("opens Loop without a market on the market picker", () => {
+    state.session = sessionWith([])
+    render(<LoopActionPageClient kind="loop" />)
+    expect(within(screen.getByTestId("action-select-stage")).getByText(/USDC \/ USDT/)).toBeInTheDocument()
+  })
+
+  it("gives the sidebar Deleverage a repay input with Max that quotes a lower target leverage", async () => {
+    state.session = sessionWith([position])
+    render(
+      <LoopActionPageClient
+        kind="deleverage"
+        embedded
+        sidebar
+        initialMarketId={market.id}
+        onRequestClose={() => undefined}
+      />,
+    )
+
+    // Close lives on its own tab: Deleverage's main action is the repay, not a close button.
+    expect(screen.queryByTestId("loop-close-position")).not.toBeInTheDocument()
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter an amount")
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Debt to repay amount" }), { target: { value: "300" } })
+    await waitFor(() => expect(state.previewTransaction).toHaveBeenCalled(), { timeout: 2_000 })
+    const intent = state.previewTransaction.mock.calls.at(-1)![0] as { actionType: string; targetLeverage: number }
+    expect(intent.actionType).toBe("deleverage")
+    expect(intent.targetLeverage).toBeGreaterThan(1)
+    expect(intent.targetLeverage).toBeLessThan(position.leverage)
+
+    // Max repays all of the debt: the loop unwinds to 1x.
+    fireEvent.click(screen.getByRole("button", { name: /Current debt/ }))
+    await waitFor(
+      () =>
+        expect(
+          (state.previewTransaction.mock.calls.at(-1)![0] as { targetLeverage: number }).targetLeverage,
+        ).toBe(1),
+      { timeout: 2_000 },
+    )
+  })
+
+  it("names the missing LP on the CTA, with nothing under the action card", () => {
+    state.session = sessionWith([])
+    render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+
+    expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("No USDC / USDT LP in this wallet")
+    // Josue, 2 Dec 2026: the action stays alone; the pair's tokens come from the detail page's Swap tab.
+    expect(screen.queryByTestId("action-empty-link")).toBeNull()
+    expect(screen.queryByRole("link", { name: /Swap for|Add liquidity/ })).toBeNull()
+  })
+})
+
+/** Quotes the test answers one by one, in the order the page asks for them. */
+function controlledQuotes() {
+  const requests: { intent: LoopIntent; resolve: (preview: LoopTransactionPreview) => void }[] = []
+  let taken = 0
+  state.previewTransaction.mockImplementation(
+    (intent: LoopIntent) => new Promise<LoopTransactionPreview>((resolve) => requests.push({ intent, resolve })),
+  )
+  return {
+    async next() {
+      await waitFor(() => expect(requests.length).toBeGreaterThan(taken), { timeout: 2_000 })
+      return requests[taken++]!
+    },
+  }
+}
+
+/** A quote for the intent: the position at the intent's target leverage, the call ready to sign. */
+function quoteFor(intent: LoopIntent, base: LoopPosition): LoopTransactionPreview {
+  const target = intent.targetLeverage ?? 1
+  const debtAfter = base.collateralValueUsd - base.collateralValueUsd / target
+  const snapshot = (debt: number, leverage: number) => ({
+    collateralValueUsd: base.collateralValueUsd,
+    debtValueUsd: debt,
+    leverage,
+    ltv: debt / base.collateralValueUsd,
+    healthFactor: debt > 0 ? (base.collateralValueUsd * 0.9) / debt : ("infinity" as const),
+    netApy: 0,
+  })
+  return {
+    intent,
+    allowed: true,
+    warnings: [],
+    validationErrors: [],
+    riskLabel: "safe",
+    before: snapshot(base.debtValueUsd, base.leverage),
+    after: snapshot(debtAfter, target),
+    stepCount: 1,
+    collateralFactor: 0.9,
+    amounts: {
+      borrowedUsd: Math.max(0, debtAfter - base.debtValueUsd),
+      repaidUsd: Math.max(0, base.debtValueUsd - debtAfter),
+      liquidityValueChangeUsd: 0,
+      returnedUsd: 0,
+    },
+    rates: { swapFeeApr: 0.0079, borrowApr: 0.05 },
+    executionCostUsd: 0.1,
+    otherSymbol: "USDT",
+    trade: null,
+    platformFee: { action: intent.actionType, usd: 0 },
+    reviewed: {
+      chainId: 31337,
+      router: "0x0000000000000000000000000000000000000020",
+      call: {} as never,
+      deadline: 4_102_444_800,
+      fee: null,
+    },
+  }
+}
+
+function executedAs(intent: LoopIntent): LoopTransactionResult {
+  return {
+    id: intent.id,
+    hash: `0x${"ab".repeat(32)}`,
+    status: "success",
+    actionType: intent.actionType,
+    timestamp: 0,
+    chainId: 31337,
+    feeIncluded: false,
+  }
+}
+
+describe("Loop quotes answer the inputs on screen (stale-quote P0)", () => {
+  it("Deleverage: a changed amount keeps Review disabled until its own quote lands, and signs that quote", async () => {
+    const quotes = controlledQuotes()
+    const execute = vi.fn(async (intent: LoopIntent) => executedAs(intent))
+    state.session = { ...sessionWith([position]), executeTransaction: execute }
+    render(
+      <LoopActionPageClient
+        kind="deleverage"
+        embedded
+        sidebar
+        initialMarketId={market.id}
+        onRequestClose={() => undefined}
+      />,
+    )
+    const field = screen.getByRole("textbox", { name: "Debt to repay amount" })
+    const primary = () => screen.getByTestId("action-footer-primary")
+
+    fireEvent.change(field, { target: { value: "500" } })
+    const first = await quotes.next()
+    await act(async () => first.resolve(quoteFor(first.intent, position)))
+    await waitFor(() => expect(primary()).toBeEnabled())
+
+    // The LP lowers the amount and presses Review before the new amount's quote lands (the QA race: $2,000, then $200).
+    fireEvent.change(field, { target: { value: "50" } })
+    expect(primary()).toBeDisabled()
+    fireEvent.click(primary())
+    expect(screen.queryByTestId("action-review-stage")).toBeNull()
+
+    const second = await quotes.next()
+    expect(second.intent.targetLeverage!).toBeGreaterThan(first.intent.targetLeverage!)
+    expect(primary()).toBeDisabled()
+    const fresh = quoteFor(second.intent, position)
+    await act(async () => second.resolve(fresh))
+    await waitFor(() => expect(primary()).toBeEnabled())
+
+    fireEvent.click(primary())
+    const review = await screen.findByTestId("action-review-stage")
+    fireEvent.click(within(review).getByRole("button", { name: "Deleverage" }))
+
+    await waitFor(() => expect(execute).toHaveBeenCalledTimes(1))
+    expect(execute.mock.calls[0]![0]).toMatchObject({ targetLeverage: second.intent.targetLeverage })
+    // The receipt states what was executed: the fresh quote's leverage.
+    expect(
+      await screen.findByText(`Your loop on USDC / USDT now runs at ${fresh.after.leverage.toFixed(2)}x.`),
+    ).toBeInTheDocument()
+  })
+
+  it("Loop: moving the ruler after a quote disables Review until the new target's quote lands", async () => {
+    const quotes = controlledQuotes()
+    const levered: LoopPosition = { ...position, debtValueUsd: 5_000, leverage: 2, healthFactor: 1.8 }
+    state.session = sessionWith([levered])
+    render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+    const ruler = screen.getByRole("slider")
+    const primary = () => screen.getByTestId("action-footer-primary")
+
+    fireEvent.change(ruler, { target: { value: "3" } })
+    const first = await quotes.next()
+    expect(first.intent.targetLeverage).toBe(3)
+    await act(async () => first.resolve(quoteFor(first.intent, levered)))
+    await waitFor(() => expect(primary()).toBeEnabled())
+
+    fireEvent.change(ruler, { target: { value: "4" } })
+    expect(primary()).toBeDisabled()
+
+    const second = await quotes.next()
+    expect(second.intent.targetLeverage).toBe(4)
+    await act(async () => second.resolve(quoteFor(second.intent, levered)))
+    await waitFor(() => expect(primary()).toBeEnabled())
+  })
+})

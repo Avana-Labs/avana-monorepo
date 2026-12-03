@@ -35,7 +35,7 @@ describe("reconciliation of Spoke slices to Hub totals", () => {
     expect(r.addedReconciles).toBe(true);
     expect(r.onlyCdpDraws).toBe(true);
     expect(r.balanceHolds).toBe(true);
-    expect(r.addedByKind.lend + r.addedByKind.coverage + r.addedByKind.feeReceiver).toBe(r.hubAdded);
+    expect(r.addedByKind.lend + r.addedByKind.feeReceiver).toBe(r.hubAdded);
   });
 
   it("flags a Spoke slice that is short of the Hub's owed amount", () => {

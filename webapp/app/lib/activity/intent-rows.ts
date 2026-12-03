@@ -1,0 +1,116 @@
+import { withoutIndexedSessionRows, type ActionRef } from "./indexed-session-rows"
+
+/**
+ * The wallet's in-flight transactions in the Activity list (QA F-050: no separate Pending / Confirmed card). services/
+ * convex follows each transaction the app sends (`intents.listForWallet`): "pending" while sent and not mined,
+ * "included" once mined and until the indexer's finalized export carries it. Final statuses (indexed, confirmed, failed,
+ * dropped) add nothing here: the indexed row, or the session's own failed row, already says it.
+ *
+ * One transaction is one row. An in-flight transaction that a session or indexed row already shows marks that row
+ * Pending while it is not mined; one no row shows yet (the page was reloaded right after the action, or an approval)
+ * gets its own row until it is indexed.
+ */
+
+/** An intent as `intents.listForWallet` returns it (the fields this list reads). */
+export type WalletIntent = {
+  chainId: number
+  txHash: string
+  kind: string
+  status: string
+  submittedAt: number
+  href?: string
+}
+
+export type InFlightStatus = "pending" | "included"
+
+/** An in-flight transaction no Activity row shows yet. */
+export type IntentActivityRow = {
+  id: string
+  chainId: number
+  txHash: string
+  /** The kind the Activity rows give the same action (`supply` for a Lend deposit), or the intent's own. */
+  kind: string
+  /** English label, translated where it is shown. */
+  label: string
+  status: InFlightStatus
+  /** ISO time the transaction was sent. */
+  at: string
+  href?: string
+}
+
+/** Intent kinds (the app's fee actions) named as the Activity rows name the same action. */
+const ACTIVITY_KIND: Readonly<Record<string, string>> = {
+  deposit: "supply",
+  withdrawCollateral: "withdraw",
+  claimFees: "claim",
+  cooldown: "startCooldown",
+}
+
+const LABEL: Readonly<Record<string, string>> = {
+  approve: "Approve",
+  supply: "Supply",
+  withdraw: "Withdraw",
+  pledge: "Pledge",
+  borrow: "Borrow",
+  repay: "Repay",
+  claim: "Claim",
+  swap: "Swap",
+  loop: "Loop",
+  deleverage: "Deleverage",
+  close: "Close",
+  stake: "Stake",
+  unstake: "Unstake",
+  startCooldown: "Cooldown",
+}
+
+export function activityKindOfIntent(kind: string): string {
+  return ACTIVITY_KIND[kind] ?? kind
+}
+
+export function intentLabel(kind: string): string {
+  const activityKind = activityKindOfIntent(kind)
+  return LABEL[activityKind] ?? `${activityKind.charAt(0).toUpperCase()}${activityKind.slice(1)}`
+}
+
+function inFlight(intent: WalletIntent): intent is WalletIntent & { status: InFlightStatus } {
+  return intent.status === "pending" || intent.status === "included"
+}
+
+const lower = (hash: string) => hash.toLowerCase()
+
+/**
+ * The in-flight intents against the Activity rows (session and indexed): the hashes whose rows show Pending, and a row
+ * for each in-flight transaction no Activity row shows. An intent is shown by a row with its hash and action (the
+ * indexed-session-rows rule), or by any row with its hash: one transaction is never two rows.
+ */
+export function mergeInFlightIntents(
+  intents: readonly WalletIntent[] | null | undefined,
+  rows: readonly ActionRef[],
+): { pendingHashes: ReadonlySet<string>; intentRows: IntentActivityRow[] } {
+  const live = (intents ?? []).filter(inFlight)
+  const pendingHashes = new Set(
+    live.filter((intent) => intent.status === "pending").map((intent) => lower(intent.txHash)),
+  )
+  if (live.length === 0) return { pendingHashes, intentRows: [] }
+
+  const rowHashes = new Set(rows.flatMap((row) => (row.txHash ? [lower(row.txHash)] : [])))
+  const refs = live.map((intent) => ({ intent, txHash: intent.txHash, kind: activityKindOfIntent(intent.kind) }))
+  const seen = new Set<string>()
+  const intentRows: IntentActivityRow[] = []
+  for (const { intent, kind } of withoutIndexedSessionRows(refs, rows)) {
+    const hash = lower(intent.txHash)
+    if (rowHashes.has(hash) || seen.has(hash)) continue
+    seen.add(hash)
+    intentRows.push({
+      id: `intent:${intent.chainId}:${hash}`,
+      chainId: intent.chainId,
+      txHash: intent.txHash,
+      kind,
+      label: intentLabel(intent.kind),
+      status: intent.status,
+      at: new Date(intent.submittedAt).toISOString(),
+      ...(intent.href ? { href: intent.href } : {}),
+    })
+  }
+  return { pendingHashes, intentRows }
+}

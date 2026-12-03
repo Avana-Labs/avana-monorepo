@@ -1,115 +1,110 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 //
-// Product rehearsal. The older multi-Hub fixture remains available for the
-// deployment regression scenarios that exercise adding a new Hub.
+// The small local Anvil stack's world (avana-ops local-anvil): one market per product, generated from
+// script/deploy/config/anvil.json. The fewer tokens and pools 02_DeployWorld builds, the faster the stack deploys;
+// each world token costs about 27 transactions (the token, its four feeds, its Aave V3 and reference-Spoke
+// reserves), each pool about 8 to 10. What it keeps covers the whole app:
+// - Lend: GHO, USDC and USDT on the Hub's Lend Spoke.
+// - Borrow: USDC/USDT on Uniswap v3 (a Full range and a Custom range market), GHO, USDC and USDT borrowable.
+// - Loop: the Stable USDC/USDT LoopHook pool on Uniswap v4 with GHO debt, routed through the hookless GHO/USDC and
+//   GHO/USDT v4 pools (create, increase, deleverage, close).
+// - Umbrella: the first GHO debt reserve (umbrella.ps1, 12-umbrella-local).
+// - The faucet's LP: one Loop and one Borrow position (webapp-faucet.ts, faucet-lp.ts).
+// Cut from the full world: the other tokens (DAI, wstETH, WBTC, cbBTC, LINK as a world token), the Slipstream and
+// Uniswap v2 integrations and their markets (02 still deploys Slipstream's contracts, which it always does), the
+// other Borrow and Loop pools. The test networks keep the full world (avana-ops testnet tier).
+//
+// Usage: node webapp-world.mjs <output config>
 import { readFileSync, writeFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 
-const [configPath, archivePath, factoryPath] = process.argv.slice(2);
-if (!configPath || !archivePath || !factoryPath) {
-  throw new Error("Usage: node webapp-world.mjs <output config> <v2-core 1.0.1 archive> <extracted factory artifact>");
-}
+const [configPath] = process.argv.slice(2);
+if (!configPath) throw new Error("Usage: node webapp-world.mjs <output config>");
 
-const integrity = createHash("sha512").update(readFileSync(archivePath)).digest("base64");
-if (integrity !== "MtybtkUPSyysqLY2U210NBDeCHX+ltHt3oADGdjqoThZaFRDKwM6k1Nb3F0A3hk5hwuQvytFWhrWHOEq6nVJ8Q==") {
-  throw new Error("Uniswap v2-core archive does not match the pinned npm release");
-}
-const { bytecode } = JSON.parse(readFileSync(factoryPath, "utf8"));
-if (typeof bytecode !== "string" || !/^[0-9a-f]+$/i.test(bytecode)) {
-  throw new Error("The Uniswap v2 factory artifact has no creation bytecode");
-}
-const factoryArtifact = configPath.replace(/[^/\\]+$/, "uniswap-v2-factory.json");
-writeFileSync(factoryArtifact, JSON.stringify({ bytecode: `0x${bytecode}` }));
+/** The kept world, by name. */
+export const KEEP = {
+  tokens: ["GHO", "USDC", "USDT", "WETH"],
+  uniswapPools: ["USDC-USDT-100", "GHO-USDC-100"],
+  uniswapV4Pools: ["GHO-USDC-v4-100", "GHO-USDT-v4-100"],
+  loopPools: ["USDC-USDT-v4-loop"],
+  markets: ["uni-USDC-USDT-100", "univ4-loop-USDC-USDT"],
+  integrations: [1, 3],
+  cdpSpokes: ["uniV3Stable", "uniV4Stable"],
+  debtAssets: ["GHO", "USDC", "USDT"],
+};
 
 const template = new URL("../deploy/config/anvil.json", import.meta.url);
 const config = JSON.parse(readFileSync(template, "utf8"));
 const hub = "avanaEthereum";
 const lendSpoke = "lendAvana";
-const v2Spoke = "uniV2Volatile";
-config.release = "v0.1.1-local";
+const keep = (list, names, key = "name") => list.filter((x) => names.includes(x[key]));
+
+config.release = "v0.1.2-local";
+// One Hub, its Lend Spoke and the two CDP Spokes.
 config.aaveLocal.hubs = [hub];
-config.aaveLocal.spokes = config.aaveLocal.spokes.filter(({ label }) => !label.startsWith("lend"));
-config.aaveLocal.spokes.push({ label: lendSpoke, userReservesLimit: 65535 }, { label: v2Spoke, userReservesLimit: 8 });
+config.aaveLocal.spokes = [...keep(config.aaveLocal.spokes, KEEP.cdpSpokes, "label"), { label: lendSpoke, userReservesLimit: 65535 }];
 config.aave.hubs = [{ hub: `$aave:.hubs.${hub}.proxy`, tier: 1, label: hub }];
 config.aave.irStrategies = { [hub]: `$aave:.hubs.${hub}.irStrategy` };
 config.aave.spokes = Object.fromEntries(config.aaveLocal.spokes.map(({ label }) => [label, `$aave:.spokes.${label}.proxy`]));
-config.listing.spokes = config.listing.spokes.map((spoke) => ({ ...spoke, hub }));
-config.listing.spokes.push({
-  label: v2Spoke,
-  hub,
-  integrationId: 4,
-  tier: 3,
-  spoke: config.aave.spokes[v2Spoke],
-  priceSpoke: "$world:.aaveV4PriceSpoke",
-});
-config.aavePayload.hubs = [{ label: hub, lendSpoke, cdpSpokes: config.listing.spokes.map(({ label }) => label) }];
+config.listing.spokes = keep(config.listing.spokes, KEEP.cdpSpokes, "label").map((spoke) => ({ ...spoke, hub }));
+config.aavePayload.hubs = [{ label: hub, lendSpoke, cdpSpokes: KEEP.cdpSpokes }];
+config.integrations = config.integrations.filter(({ integrationId }) => KEEP.integrations.includes(integrationId));
 
-const v2Pool = "WBTC-USDC-v2";
-config.world.uniswapV2FactoryArtifact = factoryArtifact.replaceAll("\\", "/");
-config.world.uniswapV2Pools = [{ name: v2Pool, a: "WBTC", b: "USDC", usd: 1_000_000 }];
-config.integrations.push({ integrationId: 4, kind: "uniswap-v2", positionManagers: [], factories: ["$world:.uniswapV2Factory"] });
-config.listing.pools[v2Pool] = `$world:.uniswapV2Pools.${v2Pool}`;
-config.listing.markets.push({
-  name: "WBTC/USDC",
-  integrationId: 4,
-  spoke: v2Spoke,
-  pool: v2Pool,
-  marketUsdCap: "5000000",
-  content: {
-    slug: "uniswap-v2-wbtc-usdc",
-    name: "WBTC/USDC",
-    category: "volatile",
-    venueLabel: "Uniswap v2",
-    description: "Borrow stablecoins against a full-range WBTC/USDC liquidity position.",
-  },
-});
+// The world: four tokens, the Borrow pool and the GHO routes.
+config.world.tokens = keep(config.world.tokens, KEEP.tokens, "symbol");
+config.world.uniswapPools = keep(config.world.uniswapPools, KEEP.uniswapPools);
+config.world.slipstreamPools = [];
+config.world.uniswapV4Pools = keep(config.world.uniswapV4Pools, KEEP.uniswapV4Pools);
+delete config.world.uniswapV2Pools;
+delete config.world.uniswapV2FactoryArtifact;
+
+// The Stable Loop pool and the two markets.
+config.loopHook.pools = keep(config.loopHook.pools, KEEP.loopPools);
+config.listing.markets = keep(config.listing.markets, KEEP.markets);
 const listedPools = new Set(config.listing.markets.map(({ pool }) => pool));
-const rehearsalPools = new Set([...listedPools, "LINK-USDC-3000", "GHO-USDC-100"]);
-config.world.uniswapPools = config.world.uniswapPools.filter(({ name }) => rehearsalPools.has(name));
-config.world.slipstreamPools = config.world.slipstreamPools.filter(({ name }) => listedPools.has(name));
 config.listing.pools = Object.fromEntries(Object.entries(config.listing.pools).filter(([name]) => listedPools.has(name)));
-const supported = new Set(["USDC", "USDT", "DAI", "GHO", "WETH", "wstETH", "WBTC", "LINK"]);
-config.world.tokens = config.world.tokens.filter(({ symbol }) => supported.has(symbol));
+config.listing.uniswapV4Pools = Object.fromEntries(Object.entries(config.listing.uniswapV4Pools).filter(([name]) => listedPools.has(name)));
+const listedSymbols = new Set(config.listing.markets.flatMap(({ pool }) => pool.split("-").slice(0, 2)));
+config.listing.tokens = config.listing.tokens.filter(({ symbol }) => listedSymbols.has(symbol));
 
-config.listing.tokens = [...new Set([...config.listing.tokens.map(({ symbol }) => symbol), "WBTC"])].map((symbol) => ({
-  symbol,
-  address: `$world:.tokens.${symbol}`,
-}));
+// GHO, USDC and USDT: lent on the Lend Spoke and borrowable on both CDP Spokes.
 const capAndSupply = {
   GHO: [200_000, 2_500_000, 5_000_000],
   USDC: [100_000, 1_250_000, 2_500_000],
   USDT: [50_000, 750_000, 1_500_000],
 };
+config.aavePayload.debtAssets = keep(config.aavePayload.debtAssets, KEEP.debtAssets, "symbol");
 for (const asset of config.aavePayload.debtAssets) {
   const [drawCap, supply, supplyCap] = capAndSupply[asset.symbol];
-  Object.assign(asset, {
-    drawCap,
-    supplyCap,
-    bootstrapSupply: (BigInt(supply) * 10n ** BigInt(asset.decimals)).toString(),
-  });
+  Object.assign(asset, { drawCap, supplyCap, bootstrapSupply: (BigInt(supply) * 10n ** BigInt(asset.decimals)).toString() });
 }
-for (const [symbol, supply, supplyCap] of [["WBTC", 100, 500], ["DAI", 250_000, 1_000_000], ["LINK", 10_000, 50_000]]) {
-  const { decimals } = config.world.tokens.find((token) => token.symbol === symbol);
-  config.aavePayload.debtAssets.push({
-    symbol,
-    decimals,
-    token: `$world:.tokens.${symbol}`,
-    priceSource: `$world:.feeds.${symbol}.primary`,
-    lendOnly: true,
-    drawCap: 0,
-    supplyCap,
-    bootstrapSupply: (BigInt(supply) * 10n ** BigInt(decimals)).toString(),
-    coverageMinimum: 0,
-    offsetMinimum: 0,
-  });
-}
-config.listing.debtAssets = Object.keys(capAndSupply).map((symbol) => ({
+config.listing.debtAssets = KEEP.debtAssets.map((symbol) => ({
   symbol,
   address: `$world:.tokens.${symbol}`,
   feeds: { primary: `$world:.feeds.${symbol}.primary` },
 }));
-config.listing.debtReserves = config.listing.spokes.flatMap(({ label }) =>
-  Object.keys(capAndSupply).map((symbol) => ({ spoke: label, symbol })),
-);
+config.listing.debtReserves = KEEP.cdpSpokes.flatMap((spoke) => KEEP.debtAssets.map((symbol) => ({ spoke, symbol })));
+
+// Every reference the kept config makes must be to something it keeps.
+const problems = [];
+const tokens = new Set(config.world.tokens.map(({ symbol }) => symbol));
+for (const ref of JSON.stringify(config).matchAll(/\$world:\.tokens\.([A-Za-z0-9]+)/g)) if (!tokens.has(ref[1])) problems.push(`token ${ref[1]}`);
+const pools = new Set([...config.world.uniswapPools.map(({ name }) => name), ...config.loopHook.pools.map(({ name }) => name)]);
+for (const { name, pool, spoke, integrationId } of config.listing.markets) {
+  if (!pools.has(pool)) problems.push(`market ${name} pool ${pool}`);
+  if (!KEEP.cdpSpokes.includes(spoke)) problems.push(`market ${name} spoke ${spoke}`);
+  if (!KEEP.integrations.includes(integrationId)) problems.push(`market ${name} integration ${integrationId}`);
+}
+for (const k of ["markets", "loopPools", "uniswapPools", "uniswapV4Pools", "tokens", "cdpSpokes"]) {
+  const have = {
+    markets: config.listing.markets.map(({ name }) => name),
+    loopPools: config.loopHook.pools.map(({ name }) => name),
+    uniswapPools: config.world.uniswapPools.map(({ name }) => name),
+    uniswapV4Pools: config.world.uniswapV4Pools.map(({ name }) => name),
+    tokens: [...tokens],
+    cdpSpokes: config.listing.spokes.map(({ label }) => label),
+  }[k];
+  for (const want of KEEP[k]) if (!have.includes(want)) problems.push(`${k} lacks ${want} (anvil.json changed)`);
+}
+if (problems.length) throw new Error(`webapp-world: ${problems.join("; ")}`);
 writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");

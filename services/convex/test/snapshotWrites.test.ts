@@ -24,6 +24,14 @@ describe("snapshot writes", () => {
     expect(needsWrite(stored, withoutSlug)).toBe(true);
   });
 
+  it("compares large integers at six significant digits and small ones exactly", () => {
+    const big = { ...stored, owed: "123456789012345" };
+    expect(needsWrite(big, fresh({ owed: "123456789999999" }))).toBe(false);
+    expect(needsWrite(big, fresh({ owed: "123457000000000" }))).toBe(true);
+    expect(needsWrite(big, fresh({ owed: "12345678901234" }))).toBe(true);
+    expect(needsWrite(stored, fresh({ owed: "0" }))).toBe(true);
+  });
+
   it("rewrites an unchanged row once its stored read is 10 minutes old", () => {
     expect(UNCHANGED_REWRITE_MS).toBe(600_000);
     expect(needsWrite(stored, fresh({ updatedAt: T + UNCHANGED_REWRITE_MS - 1 }))).toBe(false);

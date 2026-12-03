@@ -6,15 +6,13 @@ import { cn } from "@/lib/utils"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
 import { getAssetHeroFeed } from "@/app/lib/chart-feeds"
-import { useDashboardBorrowLive } from "@/app/dashboard/use-dashboard-borrow-live"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { HeroContractLine } from "@/app/components/hero-contract-line"
+import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
 import { buildFeedFromRangeSeries, isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
 import { openExternal } from "@/app/lib/safe-links"
-import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
-import { currentDebtValueUsd6 } from "@/app/lib/borrow-system/model"
-import { buildWalletPositionFeed } from "@/app/lib/chart-feeds/wallet-position-feed"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { usePathname } from "next/navigation"
+import { MorphPart, morphKey } from "@/app/components/morph"
 
 type Props = {
   detail: AssetDetail
@@ -36,6 +34,7 @@ export function AssetHeroIdentity({
   className?: string
 }) {
   const { t } = useTranslation()
+  const heroMorphKey = morphKey(usePathname() ?? "")
   const contract = detail.hero.contract ?? null
   const websiteHref = isSafeHeroLink(detail.hero.websiteUrl) ? detail.hero.websiteUrl : (contract?.explorerHref ?? null)
   const showSymbol =
@@ -48,39 +47,52 @@ export function AssetHeroIdentity({
         <div className="flex min-w-0 items-center gap-4">
           <div className="relative shrink-0">
             {leading}
+            <MorphPart morphKey={heroMorphKey} part="icon">
             <span
               role="img"
               aria-label={detail.hero.symbol}
-              className={cn("inline-flex size-16 items-center justify-center", detail.hero.visual.textClass)}
+              className={cn("inline-flex size-12 items-center justify-center", detail.hero.visual.textClass)}
             >
               {detail.hero.visual.iconUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={sizedLocalIconSrc(detail.hero.visual.iconUrl, 64)}
                   alt=""
-                  className="size-16 object-contain"
-                  width={64}
-                  height={64}
+                  className="size-12 object-contain"
+                  width={48}
+                  height={48}
                   fetchPriority="high"
                 />
               ) : (
                 <span className="text-[13px] font-medium">{detail.hero.visual.shortLabel}</span>
               )}
             </span>
+            </MorphPart>
           </div>
 
           <div className="min-w-0">
             <div className="flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap">
-              <h1 className="min-w-0 truncate text-[26px] font-normal leading-8 tracking-[-0.015em] text-foreground sm:text-[28px]">
-                {detail.hero.name}
-              </h1>
+              <MorphPart morphKey={heroMorphKey} part="title">
+                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
+                  {detail.hero.name}
+                </h1>
+              </MorphPart>
               {showSymbol ? (
-                <span className="shrink-0 text-[20px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
+                <span className="shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
                   {detail.hero.symbol}
                 </span>
               ) : null}
             </div>
-            <HeroContractLine contextLabel="Asset on" chainLabel={detail.hero.chain} contract={contract} />
+            <HeroContractLine
+              contextLabel="Asset on"
+              // The Spoke the asset is borrowed from ("Uniswap v4 · Stable"); a raw Spoke id is not a name.
+              venueLabel={heroVenueLabel(
+                detail.row?.contextLabel,
+                detail.row?.spokeLabel && detail.row.spokeLabel !== detail.row.spokeId ? detail.row.spokeLabel : null,
+              )}
+              chainLabel={detail.hero.chain}
+              contract={contract}
+            />
           </div>
         </div>
 
@@ -118,15 +130,7 @@ export function AssetHero(props: Props) {
 
 function AssetHeroView({ detail, leading, actions, className, hideIdentity = false }: Props) {
   const { t } = useTranslation()
-  const session = useBorrowSessionContextOptional()
-  const { walletId = "" } = React.useContext(AvanaIdentityContext) ?? {}
-  // The in-memory borrow session on a detail page doesn't carry the wallet's
-  // onboarded debt positions (those live in Convex; the session hydrates them
-  // inconsistently across routes). Read the authoritative Convex-backed portfolio
-  // via the same read adapter the dashboard uses, so "Your position" reflects the
-  // real onboarded + live debt in this asset instead of a flat $0. (D4)
-  const portfolioBorrow = useDashboardBorrowLive(walletId, session)
-  const metricTabs = React.useMemo(() => [t("Supplied"), t("Borrowed"), t("Utilization"), t("Your position")], [t])
+  const metricTabs = React.useMemo(() => [t("Deposited"), t("Borrowed"), t("Utilization")], [t])
   const [activeMetricTab, setActiveMetricTab] = React.useState(metricTabs[0])
   React.useEffect(() => {
     setActiveMetricTab(metricTabs[0])
@@ -136,32 +140,6 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
   // unseeded, so all three tabs agree with the live market size.
   const feed = React.useMemo(() => {
     const fallback = detail.heroFeed ?? getAssetHeroFeed(detail.id)
-    if (activeMetricTab === metricTabs[3]) {
-      // Current value from the Convex-backed portfolio (has the onboarded debt);
-      // fall back to the in-memory session only if the adapter hasn't resolved yet.
-      const symbol = detail.hero.symbol.toLowerCase()
-      const convexValueUsd = (portfolioBorrow?.debtPositions ?? [])
-        .filter((row) => row.debtAssetSymbol.toLowerCase() === symbol)
-        .reduce((sum, row) => sum + row.borrowedUsd, 0)
-      const sessionValueUsd = (session?.state.accounts[walletId]?.debtPositions ?? [])
-        .filter((position) => position.baseAssetId === detail.id || position.assetId.endsWith(`:${detail.id}`))
-        .reduce((sum, position) => sum + Number(currentDebtValueUsd6(position)) / 1_000_000, 0)
-      const currentValueUsd = convexValueUsd > 0 ? convexValueUsd : sessionValueUsd
-      return buildWalletPositionFeed(
-        currentValueUsd,
-        (session?.transactionHistory ?? [])
-          .filter(
-            (item) =>
-              item.status === "success" &&
-              (item.assetId === detail.id || item.assetId?.endsWith(`:${detail.id}`)) &&
-              (item.kind === "borrow" || item.kind === "repay"),
-          )
-          .map((item) => ({
-            timestamp: item.timestamp,
-            deltaUsd: (item.kind === "borrow" ? 1 : -1) * (Number(item.executedAmountUsd6) / 1_000_000),
-          })),
-      )
-    }
     if (activeMetricTab === metricTabs[1]) {
       return (
         detail.heroBorrowedFeed ?? buildFeedFromRangeSeries(detail.heroMetric.series.borrow, "usdCompact", fallback)
@@ -183,13 +161,8 @@ function AssetHeroView({ detail, leading, actions, className, hideIdentity = fal
     detail.heroBorrowedFeed,
     detail.heroUtilizationFeed,
     detail.heroMetric.series,
-    detail.hero.symbol,
     detail.id,
     metricTabs,
-    portfolioBorrow,
-    session?.state,
-    session?.transactionHistory,
-    walletId,
   ])
 
   return (

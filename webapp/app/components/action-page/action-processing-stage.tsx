@@ -6,6 +6,7 @@ import type { ActionPreviewUi, ActionStage } from "@/app/lib/action-system/contr
 import { ActionCard } from "@/app/components/action-page/action-metrics"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { ProcessingNarration } from "@/app/components/action-page/processing-narration"
+import { ActionWalletSteps } from "@/app/components/action-page/action-wallet-steps"
 import { getProcessingTitle } from "@/app/lib/action-system/action-page-labels"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 
@@ -57,6 +58,9 @@ export function ActionProcessingStage({
           <ProcessingNarration verb={verb} />
         </div>
       </ActionCard>
+
+      {/* The wallet's own prompts (approvals, signatures, the transaction), marked as each one happens. */}
+      <ActionWalletSteps steps={preview?.walletSteps} actionLabel={verb} live />
 
       {closeHref ? (
         <Link

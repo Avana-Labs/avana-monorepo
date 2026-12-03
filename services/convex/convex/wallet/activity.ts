@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// A wallet's recent activity for the dashboard (`wallet.activity.listForWallet`): the logs of the last 30 days that
-// name the wallet or one of its proxies (the import writes the owning wallet on each), newest first, one row per
+// A wallet's recent activity for the dashboard (`wallet.activity.listForWallet`): the `walletActivity` rows of the last
+// 30 days, written by the import for each log that names the wallet or one of its proxies, newest first, one row per
 // event with the page it belongs to and an explorer link. Older activity comes from `wallet/history:older`, whose rows
 // (`olderActivityRow`) carry the token amount and no USD value.
+// A loop, deleverage or close is one router transaction whose steps emit several AaveAdapter events (a `Borrowed` per
+// step, `Repaid` refunds); the LoopExecutor's own `LoopExecuted` / `UnwindExecuted` event of that transaction stands
+// for them all, as one row with the transaction's totals (`loopActivityRow`).
 // Activity is public chain data, so the query needs no sign-in.
 
 import { paginationOptsValidator } from "convex/server";
@@ -11,12 +14,15 @@ import { v } from "convex/values";
 import { query } from "../_generated/server";
 import { type IngestedLog, feedRow } from "../lib/activity.ts";
 import { explorerLinks } from "../lib/explorer.ts";
-import { chainMarketKey } from "../lib/format.ts";
-import type { DetailTxRow, PageScope } from "../lib/uiTypes.ts";
+import { chainMarketKey, compactUsd, shortHash, shortWallet } from "../lib/format.ts";
+import type { DetailTxKind, DetailTxRow, PageScope } from "../lib/uiTypes.ts";
 import { pricing } from "../markets.ts";
-import { type World, loadWorld } from "../model.ts";
+import { activityRowOf } from "../lib/walletActivity.ts";
+import type { World } from "../model.ts";
 
-export interface WalletActivityRow extends DetailTxRow {
+export interface WalletActivityRow extends Omit<DetailTxRow, "kind"> {
+  /** A feed kind, or a whole loop transaction: `loop`, `deleverage` or `close`. */
+  readonly kind: DetailTxKind | "loop" | "deleverage";
   readonly chainId: number;
   /** The detail page the event belongs to, when that page exists. */
   readonly page?: { readonly scope: PageScope; readonly slug: string };
@@ -52,6 +58,45 @@ export function walletActivityRow(w: World, log: IngestedLog, explorerOf: (chain
   return { ...row, ...(tokenAmountLabel ? { tokenAmountLabel } : {}), chainId: log.chainId, txHash: log.txHash, ...(href ? { href } : {}), ...(page ? { page } : {}) };
 }
 
+/** The LoopExecutor events (contracts/src/interfaces/ILoopExecutor.sol) that sum up a loop, deleverage or close. */
+export const LOOP_EVENT_KINDS: ReadonlySet<string> = new Set(["LoopExecutor.LoopExecuted", "LoopExecutor.UnwindExecuted"]);
+/** The AaveAdapter events a loop transaction's steps emit, which its LoopExecutor event replaces in the feed. */
+export const LOOP_STEP_KINDS: ReadonlySet<string> = new Set(["AaveAdapter.Borrowed", "AaveAdapter.Repaid", "AaveAdapter.Pledged"]);
+
+/**
+ * The one row of a loop transaction: `loop` with the total borrowed over its steps, or `deleverage` / `close` with the
+ * total repaid. `step` is one of the transaction's AaveAdapter events, which names the market (the executor is a hook
+ * and its event carries no integration). Null when `loop` is not a LoopExecutor event.
+ */
+export function loopActivityRow(w: World, loop: IngestedLog, step: IngestedLog, explorerOf: (chainId: number) => string | undefined): WalletActivityRow | null {
+  if (!LOOP_EVENT_KINDS.has(loop.kind)) return null;
+  const totals = (loop.args.totals ?? {}) as Readonly<Record<string, unknown>>;
+  const isLoop = loop.kind === "LoopExecutor.LoopExecuted";
+  const kind = isLoop ? "loop" : totals.closed === true || totals.closed === "true" ? "close" : "deleverage";
+  const units = BigInt(String((isLoop ? totals.borrowed : totals.repaid) ?? "0"));
+  const priced = pricing(w, { ...step, args: { reserveId: loop.args.reserveId } }, "asset");
+  const amountUsd = priced ? Number((units * priced.priceUsd8) / 10n ** BigInt(priced.decimals)) / 1e8 : undefined;
+  const tokens = priced ? (Number(units) / 10 ** priced.decimals).toLocaleString("en-US", { maximumFractionDigits: 6 }) : undefined;
+  const page = pageOf(w, step);
+  const href = explorerLinks(explorerOf(loop.chainId))?.tx(loop.txHash);
+  const wallet = step.wallet ?? (typeof loop.args.wallet === "string" ? loop.args.wallet.toLowerCase() : undefined);
+  return {
+    id: loop.key,
+    at: new Date(loop.at).toISOString(),
+    kind,
+    amountLabel: amountUsd === undefined ? "—" : compactUsd(amountUsd),
+    ...(amountUsd === undefined ? {} : { amountUsd }),
+    ...(tokens === undefined || !priced ? {} : { tokenAmountLabel: `${tokens} ${priced.symbol}`, tokenSymbol: priced.symbol }),
+    walletLabel: wallet ? shortWallet(wallet) : "—",
+    txHashShort: shortHash(loop.txHash),
+    source: "seed",
+    chainId: loop.chainId,
+    txHash: loop.txHash,
+    ...(href ? { href } : {}),
+    ...(page ? { page } : {}),
+  };
+}
+
 /**
  * The dashboard row of an event older than Convex's window (`wallet/history:older`): the token amount without a USD
  * value, since only today's prices are known; the caller sets `at` from the block's time.
@@ -65,27 +110,21 @@ export function olderActivityRow(w: World, log: IngestedLog, explorerOf: (chainI
 }
 
 /**
- * One page of the wallet's logs in Convex's index order (exact cursor, no skipped or repeated log); events no page
- * shows are dropped, so a page may hold fewer rows than `numItems`. Pass `continueCursor` back until `isDone`.
+ * One page of the wallet's activity, newest first (exact cursor, no skipped or repeated row). Rows are written when the
+ * import stores the log (lib/walletActivity.ts), so this reads one index and no market data. Pass `continueCursor`
+ * back until `isDone`; a page filtered to one chain may hold fewer rows than `numItems`.
  */
 export const listForWallet = query({
   args: { wallet: v.string(), chainId: v.optional(v.number()), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { wallet, chainId, paginationOpts }) => {
     if (!/^0x[0-9a-fA-F]{40}$/.test(wallet)) throw new Error("wallet is a 20-byte address");
     const numItems = Math.min(Math.max(Math.floor(paginationOpts.numItems), 1), MAX);
-    const w = await loadWorld(ctx);
-    const explorers = new Map((await ctx.db.query("deployments").collect()).map((d) => [d.chainId, d.explorerUrl]));
     const page = await ctx.db
-      .query("ingestedLogs")
-      .withIndex("by_wallet", (q) => q.eq("wallet", wallet.toLowerCase()))
+      .query("walletActivity")
+      .withIndex("by_wallet_at", (q) => q.eq("wallet", wallet.toLowerCase()))
       .order("desc")
       .paginate({ ...paginationOpts, numItems });
-    const rows: WalletActivityRow[] = [];
-    for (const log of page.page) {
-      if (chainId !== undefined && log.chainId !== chainId) continue;
-      const r = walletActivityRow(w, log as unknown as IngestedLog, (c) => explorers.get(c));
-      if (r) rows.push(r);
-    }
+    const rows = page.page.filter((d) => chainId === undefined || d.chainId === chainId).map(activityRowOf);
     return { page: rows, isDone: page.isDone, continueCursor: page.continueCursor };
   },
 });

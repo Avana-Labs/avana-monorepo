@@ -1,50 +1,37 @@
 "use client"
 
+import { poolSymbolsFromId, readablePoolName } from "@/app/lib/pool-names"
+import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { TokenBubble } from "@/app/borrow/components/atoms"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ArrowUpRight } from "@/app/components/icons"
-import { DesktopTableSurface, HoverActionGroup, SilentActionHeader } from "@/app/components/market-table-primitives"
+import {
+  DesktopTableSurface,
+  HoverActionGroup,
+  SilentActionHeader,
+  SortHeaderButton,
+} from "@/app/components/market-table-primitives"
 import { Button } from "@/components/ui/button"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { resolveCollateralForAsset } from "@/app/lib/borrow-detail/cross-market"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
-import { TABLE_ROW_HOVER_BG, TABLE_ROW_HOVER_LEFT, TABLE_ROW_HOVER_RIGHT } from "@/app/lib/ui/table-row-hover"
-import { cn } from "@/lib/utils"
+import {
+  TABLE_HEADER_ROW,
+  TABLE_INDEX_BODY,
+  TABLE_INDEX_COL,
+  TABLE_INDEX_HEADER,
+  TABLE_ROW_HOVER_BG,
+  TABLE_ROW_HOVER_LEFT,
+  TABLE_ROW_HOVER_RIGHT,
+  tableAriaSort,
+} from "@/app/lib/ui/table-row-hover"
 
 type Props = { detail: AssetDetail; id?: string }
 type SortKey = "pool" | "cf" | "allocation"
-
-function SortIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 12 16"
-      fill="none"
-      className="size-[14px] text-muted-foreground/70 dark:text-white/60"
-    >
-      <path d="M4 5 6 3l2 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M4 11 6 13l2-2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function headerButtonClass(active: boolean) {
-  return cn(
-    "flex items-center gap-2 transition-colors",
-    active ? "text-foreground dark:text-white" : "text-muted-foreground dark:text-white/42",
-  )
-}
-
-function headerCellClass(extra?: string) {
-  return cn(
-    "bg-table-header px-4 pb-2 pt-2.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground dark:text-white/58",
-    extra,
-  )
-}
 
 function poolIdFromAllocationRow(assetId: string, rowId: string) {
   const prefix = `${assetId}-`
@@ -74,6 +61,18 @@ function ViewDetailButton({ href, label }: { href: string; label: string }) {
       </Button>
     </HoverActionGroup>
   )
+}
+
+/** A token's bubble visual with its real icon. */
+function tokenVisual(symbol: string) {
+  const meta = getTokenIconMeta(symbol)
+  return {
+    symbol: meta.symbol,
+    shortLabel: meta.symbol.slice(0, 4),
+    bgClass: meta.bgClass,
+    textClass: meta.textClass,
+    iconUrl: meta.iconUrl,
+  }
 }
 
 export function AllocationBreakdownCard({ detail, id }: Props) {
@@ -107,8 +106,17 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
     return [...detail.allocation]
       .map((row) => {
         const poolId = poolIdFromAllocationRow(detail.row.id, row.id)
+        // Pool ids can reach this table unformatted ("univ4-loop-USDC-USDT"): show the pair and its token icons.
+        const symbols = poolSymbolsFromId(row.poolName)
         return {
           ...row,
+          poolName: readablePoolName(row.poolName),
+          // A row's own visuals without an icon take the token's icon by symbol, so no pair shows bare letters.
+          visuals: symbols
+            ? ([tokenVisual(symbols[0]), tokenVisual(symbols[1])] as typeof row.visuals)
+            : (row.visuals.map((visual) =>
+                visual.iconUrl || !visual.symbol ? visual : { ...visual, ...tokenVisual(visual.symbol) },
+              ) as typeof row.visuals),
           poolId,
           href: marketHrefForAllocationRow(detail.row.id, row.id),
           collateralFactorPct: collateralFactorByPoolId.get(poolId) ?? 0,
@@ -153,45 +161,43 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
         <DesktopTableSurface className="!rounded-none">
           <div className="overflow-x-auto md:overflow-x-visible">
             <table className="w-full min-w-[640px] table-fixed border-separate border-spacing-0 text-[12px] md:min-w-0">
+              {/* Collateral Factor keeps room for its label and sort arrow on one line. */}
               <colgroup>
-                <col className="w-[6%]" />
-                <col className="w-[42%]" />
-                <col className="w-[20%]" />
-                <col className="w-[16%]" />
+                <col className={TABLE_INDEX_COL} />
+                <col className="w-[34%]" />
+                <col className="w-[24%]" />
+                <col className="w-[18%]" />
                 <col className="w-[16%]" />
               </colgroup>
               <thead>
-                <tr className="bg-table-header text-left text-muted-foreground">
-                  <th className={headerCellClass("pl-4 pr-2 sm:pl-6")}>#</th>
-                  <th className={headerCellClass("px-2 sm:px-4")}>
-                    <button
-                      type="button"
+                <tr className={TABLE_HEADER_ROW}>
+                  <th className={TABLE_INDEX_HEADER}>#</th>
+                  <th
+                    className="px-2 max-sm:rounded-l-lg max-sm:pl-4 sm:px-4"
+                    aria-sort={tableAriaSort(sortKey === "pool", sortDirection)}
+                  >
+                    <SortHeaderButton
+                      label={t("Asset")}
+                      active={sortKey === "pool"}
+                      direction={sortDirection}
                       onClick={() => toggleSort("pool")}
-                      className={headerButtonClass(sortKey === "pool")}
-                    >
-                      <span>{t("ASSET")}</span>
-                      <SortIcon />
-                    </button>
+                    />
                   </th>
-                  <th className={headerCellClass("px-2 sm:px-4")}>
-                    <button
-                      type="button"
+                  <th className="px-2 sm:px-4" aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}>
+                    <SortHeaderButton
+                      label={t("Collateral Factor")}
+                      active={sortKey === "cf"}
+                      direction={sortDirection}
                       onClick={() => toggleSort("cf")}
-                      className={headerButtonClass(sortKey === "cf")}
-                    >
-                      <span>{t("COLLATERAL FACTOR")}</span>
-                      <SortIcon />
-                    </button>
+                    />
                   </th>
-                  <th className={headerCellClass("px-2 sm:px-4")}>
-                    <button
-                      type="button"
+                  <th className="px-2 sm:px-4" aria-sort={tableAriaSort(sortKey === "allocation", sortDirection)}>
+                    <SortHeaderButton
+                      label={t("Allocation")}
+                      active={sortKey === "allocation"}
+                      direction={sortDirection}
                       onClick={() => toggleSort("allocation")}
-                      className={headerButtonClass(sortKey === "allocation")}
-                    >
-                      <span>{t("ALLOCATION")}</span>
-                      <SortIcon />
-                    </button>
+                    />
                   </th>
                   <SilentActionHeader className="pr-4 sm:pr-6" />
                 </tr>
@@ -203,12 +209,8 @@ export function AllocationBreakdownCard({ detail, id }: Props) {
                     className="group cursor-pointer transition-colors"
                     onClick={() => router.push(row.href)}
                   >
-                    <td
-                      className={`py-2.5 pl-4 pr-2 align-middle font-data text-[14px] font-medium tabular-nums text-muted-foreground dark:text-white/52 sm:pl-6 ${TABLE_ROW_HOVER_LEFT}`}
-                    >
-                      {index + 1}
-                    </td>
-                    <td className={`min-w-0 py-2.5 px-2 sm:px-4 ${TABLE_ROW_HOVER_BG}`}>
+                    <td className={`py-2.5 ${TABLE_INDEX_BODY} ${TABLE_ROW_HOVER_LEFT}`}>{index + 1}</td>
+                    <td className={`min-w-0 py-2.5 px-2 max-sm:pl-4 sm:px-4 ${TABLE_ROW_HOVER_BG}`}>
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex shrink-0 items-center">
                           <span className="relative z-[1]">

@@ -28,7 +28,7 @@ vi.mock("@/app/lib/rewards/redeem-points", async (importOriginal) => ({
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
 }))
-vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null }))
+vi.mock("@/app/components/action-page/action-flow-header", () => ({ ActionFlowHeader: () => null, ActionFlowSteps: () => null }))
 vi.mock("@/app/components/action-page/processing-narration", () => ({ ProcessingNarration: () => null }))
 
 import { RewardsActionPageClient } from "@/app/components/action-page/rewards-action-page-client"
@@ -74,7 +74,7 @@ describe("the redeem page", () => {
     expect(screen.getByText("Review redemption")).toBeTruthy()
     expect(screen.getByText("Valid until")).toBeTruthy()
     await waitFor(() => expect(screen.getByTestId("metric-points-left").textContent).toContain("300 pts"))
-    await user.click(screen.getByText("Redeem"))
+    await user.click(screen.getByRole("button", { name: "Redeem" }))
 
     await waitFor(() => expect(screen.getByTestId("action-success-stage")).toBeTruthy())
     expect(state.redeem).toHaveBeenCalledWith(1)
@@ -96,7 +96,7 @@ describe("the redeem page", () => {
     const user = userEvent.setup()
     render(<RewardsActionPageClient />)
     await user.click(screen.getByTestId("action-footer-primary"))
-    await user.click(screen.getByText("Redeem"))
+    await user.click(screen.getByRole("button", { name: "Redeem" }))
     await waitFor(() => expect(screen.getByText("Could not redeem. Try again.")).toBeTruthy())
     expect(screen.queryByTestId("action-success-stage")).toBeNull()
   })

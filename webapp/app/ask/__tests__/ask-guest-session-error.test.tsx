@@ -44,3 +44,15 @@ it("retries the guest session from the error screen", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Retry" }))
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
 })
+
+it("says Ask AI is not set up when the server cannot sign guest sessions, with no retry", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ code: "not_configured" }), { status: 503 })),
+  )
+  const { AskAIConvexBoundary } = await import("../ask-ai-convex-boundary")
+  render(<AskAIConvexBoundary>chat</AskAIConvexBoundary>)
+  expect(await screen.findByText("Ask AI is not set up on this server yet. Contact Avana Support.")).toBeInTheDocument()
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+  expect(screen.queryByText("chat")).toBeNull()
+})

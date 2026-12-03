@@ -11,6 +11,8 @@ import {
 import type { TxHistoryRow } from "@/app/lib/borrow-detail"
 import type { LendTransactionHistoryItem } from "@/app/lib/lend-system/contracts"
 import type { TransactionHistoryItem } from "@/app/lib/borrow-system/contracts"
+import type { LoopTransactionHistoryItem } from "@/app/lib/loop-system/contracts"
+import type { LoopTxHistoryRow } from "@/app/lib/loop-system/types"
 import { withoutIndexedSessionRows } from "@/app/lib/activity/indexed-session-rows"
 
 /** Shared row shape for detail-page transaction tables. */
@@ -61,9 +63,10 @@ export function scopedAssetKeysMatch(left: string | undefined, right: string | u
   return a.slice(a.lastIndexOf(":") + 1) === b.slice(b.lastIndexOf(":") + 1)
 }
 
-export function formatRelativeTime(iso: string, language: LanguageCode = "EN") {
+/** The age of an event at `iso`, measured from `nowMs` (the chain's clock for indexed events: `useChainNowMs`). */
+export function formatRelativeTime(iso: string, language: LanguageCode = "EN", nowMs: number = Date.now()) {
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
-  const elapsedMs = Math.max(0, Date.now() - new Date(iso).getTime())
+  const elapsedMs = Math.max(0, nowMs - new Date(iso).getTime())
   const totalSeconds = Math.max(1, Math.floor(elapsedMs / 1000))
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always", style: "narrow" })
 
@@ -122,6 +125,51 @@ export function mapBorrowTxRow(row: TxHistoryRow): DetailTransactionRow {
     walletHref: row.walletHref,
     txHashShort: row.txHashShort,
   }
+}
+
+/** A Loop market's indexed activity row (from `loop:getMarketDetail`). */
+export function mapLoopTxRow(row: LoopTxHistoryRow): DetailTransactionRow {
+  return {
+    id: row.id,
+    at: row.at,
+    timeLabel: row.timeLabel,
+    kind: row.kind,
+    amountLabel: row.amountLabel,
+    amountUsd: row.amountUsd ?? parseCompactUsdLabel(row.amountLabel.replace(/^[+−-]/, "")) ?? undefined,
+    tokenAmountLabel: row.tokenAmountLabel,
+    tokenSymbol: row.tokenSymbol,
+    tokenSymbolSecondary: row.tokenSymbolSecondary,
+    walletLabel: row.walletLabel,
+    walletHref: row.walletHref,
+    txHashShort: row.txHashShort,
+    ...(row.txHash ? { txHash: row.txHash } : {}),
+  }
+}
+
+/** This session's confirmed Loop actions in a market, until the indexer reports them. Amounts are USD. */
+export function mapLoopSessionRows(
+  history: readonly LoopTransactionHistoryItem[],
+  marketId: string,
+  pairLabel: string,
+  debtSymbol: string,
+  walletAddress?: string,
+): DetailTransactionRow[] {
+  const now = Date.now()
+  return history
+    .filter((item) => item.status === "success" && detailMarketKeysMatch(item.marketId, marketId))
+    .map((item) => ({
+      id: item.id,
+      at: new Date(item.timestamp).toISOString(),
+      timeLabel: formatRelativeAge(now - item.timestamp),
+      kind: item.kind,
+      amountLabel: formatCompactUsd(item.amountUsd),
+      amountUsd: item.amountUsd,
+      tokenSymbol: debtSymbol,
+      counterpartyLabel: pairLabel,
+      walletLabel: formatWalletLabel(walletAddress),
+      txHashShort: item.hash.slice(0, 10),
+      txHash: item.hash,
+    }))
 }
 
 export function mapLendSessionRows(
@@ -216,7 +264,13 @@ export function enrichDetailTransactionRow(
   context: Record<string, string> = {},
   preset: "standard" | "pool" = "standard",
 ): DetailTransactionRow {
-  if (preset === "pool" && row.token0AmountLabel && row.token1AmountLabel && context.token0Symbol && context.token1Symbol) {
+  if (
+    preset === "pool" &&
+    row.token0AmountLabel &&
+    row.token1AmountLabel &&
+    context.token0Symbol &&
+    context.token1Symbol
+  ) {
     const w0 = context.token0Weight ? Number(context.token0Weight) : 0.5
     const w1 = context.token1Weight ? Number(context.token1Weight) : 0.5
     return enrichPoolRowWithPair(

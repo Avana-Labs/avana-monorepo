@@ -10,8 +10,14 @@ type DeferredRenderProps = {
   rootMargin?: string
 }
 
-/** Mounts a section when it enters the viewport and keeps it mounted. */
-export function DeferredRender({ children, fallback, className, initiallyVisible = false, rootMargin = "0px" }: DeferredRenderProps) {
+/** Mounts a section as it approaches the viewport and keeps it mounted. */
+export function DeferredRender({
+  children,
+  fallback,
+  className,
+  initiallyVisible = false,
+  rootMargin = "200px 0px",
+}: DeferredRenderProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [shouldRender, setShouldRender] = useState(initiallyVisible)
 
@@ -41,5 +47,9 @@ export function DeferredRender({ children, fallback, className, initiallyVisible
     return () => observer.disconnect()
   }, [rootMargin, shouldRender])
 
-  return <div ref={containerRef} className={className}>{shouldRender ? children : fallback}</div>
+  return (
+    <div ref={containerRef} className={className}>
+      {shouldRender ? children : fallback}
+    </div>
+  )
 }

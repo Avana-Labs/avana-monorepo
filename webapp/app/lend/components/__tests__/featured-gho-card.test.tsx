@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest"
+import { render } from "@testing-library/react"
+import { FeaturedGhoCard } from "../featured-gho-card"
+import { buildLendFeaturedGho } from "@/app/lib/lend-system/read-model"
+import type { LendMarket } from "@/app/lib/lend-system/model"
+
+const market = (overrides: Partial<LendMarket>) =>
+  ({
+    marketId: "gho-a",
+    asset: { symbol: "GHO", name: "GHO", priceUsd: 1 },
+    assetPriceUsd: 1,
+    supplyApy: 0.0512,
+    totalSupplied: 1_000,
+    ...overrides,
+  }) as LendMarket
+
+describe("Featured GHO card", () => {
+  it("features the GHO market with the most supplied, from the live data", () => {
+    const gho = buildLendFeaturedGho([
+      market({ marketId: "usdc", asset: { symbol: "USDC", name: "USDC", priceUsd: 1 }, totalSuppliedUsd: 9e9 }),
+      market({ marketId: "gho-a", totalSuppliedUsd: 1_000 }),
+      market({ marketId: "gho-b", totalSuppliedUsd: 2_500_000, supplyApy: 0.04 }),
+    ])
+    expect(gho).toEqual({ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000 })
+    expect(buildLendFeaturedGho([market({ asset: { symbol: "USDC", name: "USDC", priceUsd: 1 } })])).toBeNull()
+  })
+
+  it("shows the APY, the GHO deposited and a Deposit link to the GHO supply action", () => {
+    const { getByText, getByRole } = render(
+      <FeaturedGhoCard gho={{ marketId: "gho-b", supplyApyPct: 4, suppliedUsd: 2_500_000 }} />,
+    )
+    expect(getByText("GHO Savings")).toBeTruthy()
+    expect(getByText("4.00%")).toBeTruthy()
+    expect(getByRole("link", { name: "Deposit" }).getAttribute("href")).toContain("/actions/lend/deposit")
+  })
+
+  it("is hidden when GHO is not listed", () => {
+    const { container } = render(<FeaturedGhoCard gho={null} />)
+    expect(container.innerHTML).toBe("")
+  })
+})

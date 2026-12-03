@@ -1,0 +1,140 @@
+{
+  "_comment": "Test world, Loop listing on the Ethereum Hub: the LoopHook pools 04-loop-hook creates (config loopHook.pools), listed as Loop markets with GHO debt. Stable USDC/USDT and Blue-chip WETH/USDC, the two Loop categories that borrow GHO (contracts/design/loop-hook.md, decision 14). Structure and page text only; the market numbers live with the operator local scripts.",
+  "hub": {
+    "label": "ethereum",
+    "tier": 3
+  },
+  "spokes": [
+    {
+      "label": "uniV4LoopStable",
+      "integration": "uniswap-v4",
+      "category": "Loop Stable",
+      "name": "Uniswap v4 Loop Stable"
+    },
+    {
+      "label": "uniV4LoopBlueChip",
+      "integration": "uniswap-v4",
+      "category": "Loop Blue-chip",
+      "name": "Uniswap v4 Loop Blue-chip"
+    }
+  ],
+  "lendAssets": [],
+  "borrowAssets": [
+    {
+      "symbol": "GHO",
+      "risk": {
+        "summary": "GHO borrowed against liquidity positions. Test network listing; not a risk review.",
+        "reviewedAt": "2026-11-16",
+        "factors": [
+          {
+            "id": "pairVolatility",
+            "label": "Pair volatility",
+            "level": "moderate",
+            "text": "Test network listing; not a risk review."
+          },
+          {
+            "id": "liquidityDepth",
+            "label": "Liquidity depth",
+            "level": "moderate",
+            "text": "Test network listing; not a risk review."
+          }
+        ]
+      }
+    }
+  ],
+  "borrowable": {
+    "uniV4LoopStable": [
+      "GHO"
+    ],
+    "uniV4LoopBlueChip": [
+      "GHO"
+    ]
+  },
+  "collateral": [],
+  "markets": [
+    {
+      "name": "univ4-loop-USDC-USDT",
+      "pool": "USDC-USDT-v4-loop",
+      "spoke": "uniV4LoopStable",
+      "category": "stable",
+      "risk": {
+        "summary": "A test-world pair. Test network listing; not a risk review.",
+        "reviewedAt": "2026-11-16",
+        "factors": [
+          {
+            "id": "pairVolatility",
+            "label": "Pair volatility",
+            "level": "moderate",
+            "text": "Test network listing; not a risk review."
+          },
+          {
+            "id": "liquidityDepth",
+            "label": "Liquidity depth",
+            "level": "moderate",
+            "text": "Test network listing; not a risk review."
+          },
+          {
+            "id": "oracle",
+            "label": "Oracle",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          },
+          {
+            "id": "smartContract",
+            "label": "Smart-contract surface",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          },
+          {
+            "id": "expectedIl",
+            "label": "Expected IL",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          }
+        ]
+      }
+    },
+    {
+      "name": "univ4-loop-WETH-USDC",
+      "pool": "WETH-USDC-v4-loop",
+      "spoke": "uniV4LoopBlueChip",
+      "category": "crypto",
+      "risk": {
+        "summary": "A test-world pair. Test network listing; not a risk review.",
+        "reviewedAt": "2026-11-16",
+        "factors": [
+          {
+            "id": "pairVolatility",
+            "label": "Pair volatility",
+            "level": "moderate",
+            "text": "Test network listing; not a risk review."
+          },
+          {
+            "id": "liquidityDepth",
+            "label": "Liquidity depth",
+            "level": "moderate",
+            "text": "Test network listing; not a risk review."
+          },
+          {
+            "id": "oracle",
+            "label": "Oracle",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          },
+          {
+            "id": "smartContract",
+            "label": "Smart-contract surface",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          },
+          {
+            "id": "expectedIl",
+            "label": "Expected IL",
+            "level": "moderate",
+            "text": "Not rated on the test networks."
+          }
+        ]
+      }
+    }
+  ]
+}

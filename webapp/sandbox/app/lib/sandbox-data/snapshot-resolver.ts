@@ -1,0 +1,333 @@
+/**
+ * Serves the market-data read API from a static market snapshot bundled with the build
+ * (sandbox/app/lib/sandbox-data/snapshot/). Works on the server (RSC hydration) and in
+ * the browser; each market's file is loaded lazily on first use.
+ *
+ * Paths use the engine's module naming, e.g. `markets:getMarketSnapshot` or
+ * `borrow/cashflow:getBreakdownForPool`.
+ */
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { FunctionArgs, FunctionReference, FunctionReturnType } from "@sandbox/app/lib/sandbox-engine/_generated/api"
+import { MARKET_SNAPSHOT_LOADERS } from "./snapshot/index"
+import { withSandboxRiskModule } from "./risk-module"
+import {
+  scalePoolHeroSeries,
+  withSandboxPoolFeeApr,
+  withSandboxPoolQuickStats,
+} from "./pool-fee-aprs"
+
+export type MarketScope = "asset" | "pool" | "lend" | "multiply"
+type Args = Record<string, any>
+
+const HERO_FN: Record<string, MarketScope> = {
+  "markets.getAssetHeroSeries": "asset",
+  "markets.getPoolHeroSeries": "pool",
+  "markets.getLendHeroSeries": "lend",
+  "markets.getMultiplyHeroSeries": "multiply",
+}
+
+/** Days kept for each hero range: the range's series is the tail of ALL with this many points. */
+const RANGE_POINTS: Record<string, number> = { "1D": 2, "1W": 8, "1M": 31, "3M": 91, "1Y": 366 }
+
+/** Which scope(s) hold a per-market query, and the arg that carries the slug. */
+const PER_MARKET: Record<string, { scopes: MarketScope[]; slugArg: string }> = {}
+const register = (scopes: MarketScope[], fns: string[], slugArg = "slug") => {
+  for (const fn of fns) PER_MARKET[fn] = { scopes, slugArg }
+}
+register(
+  ["asset"],
+  [
+    "detailHydration.getBorrowAssetDetail",
+    "markets.getSupplyBorrow",
+    "borrow.cashflow.getBreakdownForAsset",
+    "allocation.getForAsset",
+    "borrow.interestRateModel.getInterestRateModel",
+  ],
+)
+register(["asset"], ["contractAddresses.listAssetAddresses"], "assetSlug")
+register(["pool"], ["detailHydration.getBorrowPoolDetail", "borrow.cashflow.getBreakdownForPool"])
+register(["pool"], ["borrow.poolBorrowables.getPoolBorrowables", "contractAddresses.listPoolAddresses"], "poolSlug")
+register(
+  ["asset", "pool"],
+  [
+    "borrow.markets.getMarket",
+    "borrow.content.getContent",
+    "borrow.riskAssessment.getRisk",
+    "borrow.riskParameters.getRiskParameters",
+    "borrow.liquidationRisk.getLiquidationRisk",
+  ],
+)
+register(
+  ["lend"],
+  [
+    "detailHydration.getLendDetail",
+    "markets.getLendSupplyBorrow",
+    "lend.cashflow.getBreakdown",
+    "lend.markets.getMarket",
+    "lend.content.getContent",
+    "lend.riskAssessment.getRisk",
+    "lend.riskParameters.getRiskParameters",
+    "lend.interestRateModel.getInterestRateModel",
+  ],
+)
+register(["lend"], ["contractAddresses.listLendAddresses"], "marketSlug")
+register(
+  ["multiply"],
+  [
+    "detailHydration.getMultiplyDetail",
+    "markets.getMultiplySupplyBorrow",
+    "multiply.cashflow.getBreakdown",
+    "multiply.markets.getMarket",
+    "multiply.content.getContent",
+    "multiply.riskAssessment.getRisk",
+    "multiply.riskParameters.getRiskParameters",
+    "multiply.liquidationRisk.getLiquidationRisk",
+  ],
+)
+register(["multiply"], ["contractAddresses.listMultiplyAddresses"], "marketSlug")
+
+const GLOBAL_FNS = new Set([
+  "markets.listMarketSnapshots",
+  "markets.listBorrowMarketSnapshots",
+  "markets.listLendMarketSnapshots",
+  "markets.listMultiplyMarketSnapshots",
+  "prices.getPriceSnapshot",
+  "prices.getPriceStatus",
+  "fx.getFxRates",
+  "liquidity.listDeltaSnapshot",
+  "multiply.tokenParameters.listTokens",
+])
+
+let globalsPromise: Promise<Record<string, any>> | null = null
+function loadGlobals() {
+  globalsPromise ??= import("./snapshot/globals.json").then((m: any) => m.default ?? m)
+  return globalsPromise
+}
+
+const marketCache = new Map<string, Promise<Record<string, any> | null>>()
+function loadMarket(scope: MarketScope, slug: string): Promise<Record<string, any> | null> {
+  const key = `${scope}/${slug}`
+  let hit = marketCache.get(key)
+  if (!hit) {
+    const loader = MARKET_SNAPSHOT_LOADERS[`${scope}/${slug.replaceAll(":", "__")}`]
+    if (!loader) return Promise.resolve(null)
+    hit = loader().then(
+      (m: any) => m.default ?? m,
+      () => null,
+    )
+    marketCache.set(key, hit)
+  }
+  return hit
+}
+
+/**
+ * Captured quotes carry their capture time, which every price reader would treat as stale.
+ * Server renders use them as the opening quotes (the browser engine then refreshes them live),
+ * so they are stamped as current.
+ */
+function restampPrices(key: string, value: any) {
+  if (!value) return value
+  const now = Date.now()
+  if (key === "prices.getPriceStatus") return { ...value, updatedAt: now, checkedAt: now }
+  return {
+    ...value,
+    prices: (value.prices ?? []).map((row: any) => ({ ...row, updatedAt: now, status: "fresh" })),
+    status: { ...value.status, updatedAt: now },
+  }
+}
+
+/**
+ * The development deployment's daily-stats job stopped on this day; every later point just
+ * repeats the last value (820 of 988 chart series end in that flat run). Served history is cut
+ * here and re-dated so the last real day lands on today; captured activity lists are re-dated so
+ * their newest entry is recent. All series share the cut, so charts on one page stay aligned.
+ */
+const HISTORY_END = "2026-09-22"
+const HISTORY_END_MS = Date.parse(`${HISTORY_END}T00:00:00Z`)
+
+function dayOffsetMs(now = Date.now()) {
+  const today = Date.parse(new Date(now).toISOString().slice(0, 10) + "T00:00:00Z")
+  return Math.max(0, today - HISTORY_END_MS)
+}
+
+const isDay = (t: unknown): t is string => typeof t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t)
+const shiftDay = (t: string, offsetMs: number) =>
+  new Date(Date.parse(`${t}T00:00:00Z`) + offsetMs).toISOString().slice(0, 10)
+
+/** Cut daily `{ t, v }` series at HISTORY_END and re-date them; re-date activity lists. */
+function reanchor(value: any, offsetMs: number): any {
+  if (Array.isArray(value)) {
+    const first = value[0]
+    if (
+      first &&
+      typeof first === "object" &&
+      isDay(first.t) &&
+      "v" in first &&
+      value.length > 2 &&
+      value[1]?.t !== first.t
+    ) {
+      const monthly = value.length > 1 && isDay(value[1].t) && value[1].t.slice(8) === "01" && first.t.slice(8) === "01"
+      if (monthly) return value
+      return value.filter((p: any) => p.t <= HISTORY_END).map((p: any) => ({ ...p, t: shiftDay(p.t, offsetMs) }))
+    }
+    if (first && typeof first === "object" && typeof first.at === "string" && !Number.isNaN(Date.parse(first.at))) {
+      // Activity lists: keep the captured spacing, with the newest entry an hour ago.
+      const newest = Math.max(...value.map((row: any) => Date.parse(row.at)).filter(Number.isFinite))
+      const shift = Date.now() - 3_600_000 - newest
+      return value.map((row: any) => ({
+        ...reanchor(row, offsetMs),
+        at: new Date(Date.parse(row.at) + shift).toISOString(),
+      }))
+    }
+    return value.map((item) => reanchor(item, offsetMs))
+  }
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {}
+    for (const [key, item] of Object.entries(value)) {
+      out[key] = reanchor(item, offsetMs)
+    }
+    return out
+  }
+  return value
+}
+
+/** Backend path (`a/b:fn`) → snapshot key (`a.b.fn`). */
+export function snapshotKey(path: string) {
+  return path.replace(/[/:]/g, ".")
+}
+
+export function isSnapshotPath(path: string) {
+  const key = snapshotKey(path)
+  return (
+    GLOBAL_FNS.has(key) ||
+    key in HERO_FN ||
+    key in PER_MARKET ||
+    key === "markets.getMarketSnapshot" ||
+    key === "markets.getQuickStats" ||
+    key === "markets.getRecentTransactions" ||
+    key === "borrow.riskParameters.getRiskParametersForSlugs"
+  )
+}
+
+async function perMarket(fn: string, scopes: MarketScope[], slug: string) {
+  for (const scope of scopes) {
+    const market = await loadMarket(scope, slug)
+    if (market && fn in market) return market[fn]
+  }
+  return null
+}
+
+async function resolveRaw(path: string, args: Args = {}): Promise<any> {
+  const key = snapshotKey(path)
+  // FX rates move daily; the captured ones are months old. Returning nothing makes the client use
+  // its live /api/fx-rates feed instead of overriding it with stale rates.
+  if (key === "fx.getFxRates") return null
+  if (GLOBAL_FNS.has(key)) {
+    const value = (await loadGlobals())[key] ?? null
+    return key === "prices.getPriceSnapshot" || key === "prices.getPriceStatus" ? restampPrices(key, value) : value
+  }
+
+  const heroScope = HERO_FN[key]
+  if (heroScope) {
+    const series = (await loadMarket(heroScope, args.slug))?.hero?.[args.metric]
+    if (!series) return null
+    const keep = RANGE_POINTS[args.range]
+    const points = reanchor(series.points, dayOffsetMs())
+    return {
+      id: `${series.idPrefix}:hero:${args.metric}:${args.range}`,
+      label: series.label,
+      points: keep ? points.slice(-keep) : points,
+    }
+  }
+
+  if (
+    key === "markets.getMarketSnapshot" ||
+    key === "markets.getQuickStats" ||
+    key === "markets.getRecentTransactions"
+  ) {
+    const value = (await loadMarket(args.scope, args.slug))?.[key] ?? null
+    if (key === "markets.getRecentTransactions" && Array.isArray(value) && typeof args.limit === "number") {
+      return value.slice(0, args.limit)
+    }
+    return key === "markets.getRecentTransactions" ? (value ?? []) : value
+  }
+
+  if (key === "borrow.riskParameters.getRiskParametersForSlugs") {
+    const rows = await Promise.all(
+      (args.slugs as string[]).map(async (slug) => {
+        const row = await perMarket("borrow.riskParameters.getRiskParameters", ["asset", "pool"], slug)
+        return row ? { slug, parameters: row.parameters ?? row } : null
+      }),
+    )
+    return rows.filter(Boolean)
+  }
+
+  const spec = PER_MARKET[key]
+  if (spec) return perMarket(key, spec.scopes, args[spec.slugArg])
+
+  throw new Error(`The sandbox snapshot does not serve ${path}`)
+}
+
+/** Resolve a snapshot-backed read. Throws for a path the snapshot does not cover. */
+export async function resolveSnapshotQuery(path: string, args: Args = {}): Promise<any> {
+  const key = snapshotKey(path)
+  const value = await enrich(key, args, await resolveRaw(path, args))
+  return key in HERO_FN ? value : reanchor(value, dayOffsetMs())
+}
+
+const DETAIL_HYDRATION = new Set([
+  "detailHydration.getBorrowPoolDetail",
+  "detailHydration.getBorrowAssetDetail",
+  "detailHydration.getLendDetail",
+])
+const RISK_READS = new Set(["borrow.riskAssessment.getRisk", "lend.riskAssessment.getRisk"])
+
+const SNAPSHOT_LISTS = new Set(["markets.listMarketSnapshots", "markets.listBorrowMarketSnapshots"])
+
+/** The pool's snapshot row (`markets.getMarketSnapshot`), for the pair its fee APR follows. */
+async function poolRow(slug: unknown) {
+  return typeof slug === "string" ? ((await loadMarket("pool", slug))?.["markets.getMarketSnapshot"] ?? null) : null
+}
+
+/**
+ * Pool reads at the pair's fee APR (`pool-fee-aprs`): the market lists, the pool snapshot, its Key Statistics and
+ * the hero series that move with it. Other reads as they are.
+ */
+async function withPoolFeeAprs(key: string, args: Args, value: any): Promise<any> {
+  if (!value) return value
+  if (SNAPSHOT_LISTS.has(key) && Array.isArray(value)) return value.map((row) => withSandboxPoolFeeApr(row))
+  if (key === "markets.getMarketSnapshot") return withSandboxPoolFeeApr(value)
+  if (key === "markets.getQuickStats" && args.scope === "pool") return withSandboxPoolQuickStats(value, await poolRow(args.slug))
+  if (key === "markets.getPoolHeroSeries") return scalePoolHeroSeries(value, args.metric, await poolRow(args.slug))
+  if (key === "detailHydration.getBorrowPoolDetail" && value.snapshot) {
+    return { ...value, snapshot: withSandboxPoolFeeApr(value.snapshot) }
+  }
+  return value
+}
+
+/** Fields the chain reads serve that the snapshot predates (Risk Module rows, pool Key Statistics). */
+async function enrich(key: string, args: Args, raw: any): Promise<any> {
+  const value = await withPoolFeeAprs(key, args, raw)
+  if (DETAIL_HYDRATION.has(key)) return withSandboxRiskModule(key, value, (v) => v?.snapshot)
+  if (RISK_READS.has(key) && value) {
+    const scopes: MarketScope[] = key.startsWith("lend.") ? ["lend"] : ["pool", "asset"]
+    for (const scope of scopes) {
+      const market = await loadMarket(scope, args.slug)
+      const snapshot = withSandboxPoolFeeApr(market?.["markets.getMarketSnapshot"])
+      const riskParameters = market?.[scope === "lend" ? "lend.riskParameters.getRiskParameters" : "borrow.riskParameters.getRiskParameters"]
+      if (snapshot?.slug) return withSandboxRiskModule(key, value, () => snapshot, () => riskParameters)
+    }
+  }
+  return value
+}
+
+/** `ConvexHttpClient`-shaped reader for server code that hydrates detail pages. */
+export const snapshotClient = {
+  query<Ref extends FunctionReference>(ref: Ref, args?: FunctionArgs<Ref>): Promise<FunctionReturnType<Ref>> {
+    const path = (ref as any)?.__functionPath
+    if (typeof path !== "string") throw new Error("Not a sandbox function reference")
+    return resolveSnapshotQuery(path, (args ?? {}) as Args)
+  },
+}
+export type SnapshotClient = typeof snapshotClient

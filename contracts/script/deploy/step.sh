@@ -13,14 +13,15 @@
 #   00-factories                  Safe Singleton Factory and AvanaCreate3Factory
 #   01-aave-v4                    AAVE  Aave V4 and its config engine (test networks only)
 #   02-test-world                       tokens, Chainlink OCR2 feeds, Uniswap v3, Slipstream, Aave V3 (test networks)
-#   03-avana                      Avana's AccessManager and one core stack per integration (LPVault, RiskModule,
-#                                 LiquidationModule, AaveAdapter, FlashloanRepay, operator FlashLiquidators), every
-#                                 role, the admin handed to the DAO (Aave governance executor)
+#   03-avana                      Avana's AccessManager, the AaveAdapterLogic library, one core stack per integration
+#                                 (LPVault, RiskModule, LiquidationModule, AaveAdapter, FlashloanRepay, operator
+#                                 FlashLiquidators), the borrow router the adapters forward for (needs loopHook.permit2),
+#                                 every role, the admin handed to the DAO (Aave governance executor)
+#   04-loop-hook                  the LoopHook of the Uniswap v4 integration (mined flag address), its pools initialized,
+#                                 the DAO's function roles, and approval, fee policy and registration (timelock)
+#   04-execute-loop-hook
 #   06-aave-deployment-aip        AAVE  debt assets, Lend and CDP Spokes, bootstrap supply, FLASH_BORROWER
-#   07-deploy-first-loss-reserves     Avana's First-Loss Reserve and the DAO Deficit Offset of each (Hub, debt asset)
-#   08-aave-loss-layers-aip       AAVE  both layers on their Hub, deficit eliminator, roles (withdraw 14 days), minimums
-#   07-fund-first-loss-reserves       Avana Labs funds its reserves to their minimums
-#   09-listing-setup              CDP Spokes, debt reserves, fee, coverage ratio, keepers (timelock, governance delay)
+#   09-listing-setup              CDP Spokes, approved debt reserves, default fee recipient and keepers (timelock)
 #   09-execute-listing-setup
 #   09-listing-markets            listPool: each pool as a Full range and a Custom range market (timelock)
 #   09-execute-listing-markets
@@ -30,6 +31,11 @@
 #   09-execute-listing-activate
 #   11-fund-keepers                     the keeper top-up wallet refills each keeper signer below its minimum to its
 #                                       target (rerun whenever a signer runs low; script/README.md, Keeper gas)
+#   12-umbrella-local             Optional local rehearsal, one Hub asset and Spoke, with a scheduled fee override
+#   12-execute-umbrella-fees       Apply the scheduled override after the governance delay
+#   13-routers                    the action router, a check of the borrow router 03 deployed (every app action goes
+#                                 through the two routers in one transaction with its fee), the DAO's function roles,
+#                                 and the action router as each Lend Spoke's position manager
 #
 # Keeper top-up wallet: on every chain but a local node, KEEPER_TOPUP_WALLET (an address) or the config's
 # keeperTopUp.wallet is required, and every step stops at once without it. 11-fund-keepers signs as that wallet: its
@@ -69,10 +75,9 @@ case "$step" in
   01-aave-v4) script=01_DeployAaveV4.s.sol ;;
   02-test-world) script=02_DeployWorld.s.sol ;;
   03-avana) script=03_DeployAvana.s.sol ;;
+  04-loop-hook) script=04_DeployLoopHook.s.sol; schedule=1 ;;
+  04-execute-loop-hook) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=loop-hook) ;;
   06-aave-deployment-aip) script=06_AaveDeploymentPayload.s.sol ;;
-  07-deploy-first-loss-reserves) script=07_DeployFirstLossReserves.s.sol; envs+=(AVANA_COVERAGE_STEP=deploy) ;;
-  08-aave-loss-layers-aip) script=08_AaveLossLayersPayload.s.sol ;;
-  07-fund-first-loss-reserves) script=07_DeployFirstLossReserves.s.sol; envs+=(AVANA_COVERAGE_STEP=fund) ;;
   09-listing-setup) script=09_ListMarkets.s.sol; envs+=(AVANA_LISTING_STEP=setup); schedule=1 ;;
   09-execute-listing-setup) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=listing-setup) ;;
   09-listing-markets) script=09_ListMarkets.s.sol; envs+=(AVANA_LISTING_STEP=markets); schedule=1 ;;
@@ -82,6 +87,9 @@ case "$step" in
   09-listing-activate) script=09_ListMarkets.s.sol; envs+=(AVANA_LISTING_STEP=activate); schedule=1 ;;
   09-execute-listing-activate) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=listing-activate) ;;
   11-fund-keepers) script=11_FundKeepers.s.sol ;;
+  12-umbrella-local) script=12_DeployUmbrella.s.sol; schedule=1 ;;
+  12-execute-umbrella-fees) script=05_ExecuteOperations.s.sol; envs+=(AVANA_OPERATIONS=umbrella-fees) ;;
+  13-routers) script=13_DeployRouters.s.sol; schedule=1 ;;
   *) echo "unknown step $step; the steps are listed at the top of script/deploy/step.sh" >&2; exit 2 ;;
 esac
 
@@ -126,8 +134,12 @@ read -r -a extra <<< "${AVANA_FORGE_FLAGS:-}"
 # Off anvil the scripts check that HEAD is the AVANA_RELEASE tag with git (DeployInputs._requireReleaseCheckout).
 ffi=()
 [ $local_net -eq 0 ] && ffi=(--ffi)
+# Off anvil each transaction waits for the previous one's receipt (--slow), so a dropped or reordered transaction
+# cannot run ahead of the one it depends on. Anvil mines every transaction at once, in order, so it sends without waiting.
+slow=(--slow)
+[ $local_net -eq 1 ] && slow=()
 run() {
-  env FOUNDRY_GAS_LIMIT=30000000000 ${envs[@]+"${envs[@]}"} forge script "script/deploy/$script" --rpc-url avana_step "${signer[@]}" --slow \
+  env FOUNDRY_GAS_LIMIT=30000000000 ${envs[@]+"${envs[@]}"} forge script "script/deploy/$script" --rpc-url avana_step "${signer[@]}" ${slow[@]+"${slow[@]}"} \
     --non-interactive --disable-block-gas-limit --memory-limit 1073741824 "$@"
 }
 run --broadcast ${extra[@]+"${extra[@]}"} ${ffi[@]+"${ffi[@]}"}

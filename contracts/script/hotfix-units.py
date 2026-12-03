@@ -50,7 +50,6 @@ CORE_FILES = (
         "libraries/LPPriceMath.sol",
     ),
     ("LiquidationModule.sol", "interfaces/ILiquidationModule.sol", "libraries/LiquidationMath.sol"),
-    ("FirstLossReserve.sol", "interfaces/IFirstLossReserve.sol"),
 )
 
 

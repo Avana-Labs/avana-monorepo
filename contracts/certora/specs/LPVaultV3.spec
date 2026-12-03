@@ -41,7 +41,7 @@
  *  - The factory's `getPool` is a ghost function of the position's tokens and fee, so two reads agree; pool reads
  *    (`token0`, `token1`, `fee`, `tickSpacing`, `factory`, `slot0`, fee growth, `ticks`) and token calls are NONDET:
  *    they change no LPVault storage. The pool's `token0`/`token1` never return the NFPM: a market's tokens are Aave
- *    reserves of the price Spoke (RiskModule listing check), and the NFPM is an ERC-721, not a reserve. Token
+ *    reserves of the reference Spoke (RiskModule listing check), and the NFPM is an ERC-721, not a reserve. Token
  *    `transferFrom` (same sighash as the ERC-721's) is the ERC-721 model only on the NFPM.
  *  - `FloorCreditMath.credit` reverts outside its band (FloorCreditMath.spec `creditRevertsOutsideTheBand`) and is
  *    otherwise the ghost function `fc` of its arguments. The two facts the credit rule needs are required at its own

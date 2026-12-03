@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Avana Labs
 // The address book generator on a small fixture deployment (fixtures/ethereum-sepolia/: one Hub, a Uniswap v3 and a
 // Uniswap v4 integration with one pool each, listed as a Full range and a Custom range market, made-up addresses, in
-// the shapes of manifest.json, avana.json, markets.json, coverage.json and operation-listing-activate.json): the three
+// the shapes of manifest.json, avana.json, markets.json and operation-listing-activate.json): the three
 // sections it writes, the refusals (rehearsal, other chain, a deploy output that differs from the manifest,
 // placeholder, missing value), the rows a deployment legitimately lacks, and that rerunning one network keeps the
 // others.
@@ -76,8 +76,6 @@ test("writes the network's section of all three pages from the deployment", () =
         assert.match(addresses, new RegExp(`\\| ${v} ${name} \\| [^\\n]* \\| ${x[k].address} \\|`));
       }
     }
-    for (const l of m.coverage.firstLossReserves) assert.match(addresses, new RegExp(`\\| First-Loss Reserve, ${l.symbol} \\(stable Hub\\) \\| [^\\n]* \\| ${l.address} \\|`));
-    for (const l of m.coverage.daoDeficitOffsets) assert.match(addresses, new RegExp(`\\| DAO deficit offset, ${l.symbol} \\(stable Hub\\) \\| [^\\n]* \\| ${l.address} \\|`));
     // Two markets per pool, each with its vault token and LPOracle; each RiskModule numbers its own markets.
     for (const x of m.markets) {
       const spoke = m.aave.borrowSpokes.find((s: any) => s.address === x.spoke).label;
@@ -98,9 +96,7 @@ test("writes the network's section of all three pages from the deployment", () =
     assert.ok(parameters.includes("| uniV3Stable | 2 | uni-USDC-USDT-100 (USDC/USDT) | Custom range | 0xf100000000000000000000000000000000000035 | -101 to 100 | 90% | 4.5% | 5,000,000 | 6 |"));
     // A Uniswap v4 market's Pool is its PoolId.
     assert.ok(parameters.includes(`| uniV4Stable | 2 | univ4-USDC-USDT-100 (USDC/USDT) | Custom range | ${m.markets[3].pool} | -101 to 100 | 90% | 4.5% | 2,000,000 | 6 |`));
-    assert.ok(parameters.includes(`| uniV3Stable | stable | USDC | 1 | 6 | ${m.coverage.firstLossReserves[1].address} |`));
-    assert.ok(parameters.includes("| stable | GHO | 100,000 GHO | 75,000 GHO |"));
-    assert.ok(parameters.includes("| stable | USDC | 1,000,000 USDC | 75,000 USDC |"));
+    assert.ok(parameters.includes("| uniV3Stable | stable | USDC | 1 | 6 |"));
     assert.ok(parameters.includes("| USDT / USD (primary) | 0xf100000000000000000000000000000000000062 | 86,400 s (1 day) | uniV3Stable market 1, uniV3Stable market 2, uniV4Stable market 1, uniV4Stable market 2 |"));
     assert.ok(parameters.includes("| Governance delay | 345,600 s (4 days) |"));
     assert.ok(parameters.includes("| Keeper top-up | 3 to 10 ETH |"));
@@ -155,7 +151,7 @@ test("lists every placeholder and missing value, and writes nothing", () => {
   const w = workspace();
   try {
     w.edit("manifest.json", (j) => {
-      j.coverage.firstLossReserves[1].address = "0x0000000000000000000000000000000000000002";
+      j.avana.flashLiquidators[0].operator = "0x0000000000000000000000000000000000000002";
       j.external = j.external.filter((e: any) => e.name !== "USDT");
     });
     w.edit("operation-listing-activate.json", (j) => {
@@ -171,7 +167,7 @@ test("lists every placeholder and missing value, and writes nothing", () => {
       message = (e as Error).message;
     }
     assert.match(message, /nothing written/);
-    assert.match(message, /placeholder: First-Loss Reserve of USDC on Hub stable/);
+    assert.match(message, /placeholder: operator of FlashLiquidator 0x[0-9a-f]{40} = 0x0{39}2/);
     assert.match(message, /missing: symbol of token 0xf10000000000000000000000000000000000002c/);
     assert.match(message, /missing: operation-listing-activate\.json delay/);
     assert.ok(!existsSync(w.out));

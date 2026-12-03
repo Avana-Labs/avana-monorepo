@@ -7,6 +7,7 @@ import type { BorrowCatalogData } from "@/app/lib/data/providers/borrow"
 import { borrowMarketDetailPath } from "@/app/lib/borrow-routes"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { formatApy } from "@/app/lib/format"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
 import { cn } from "@/lib/utils"
 import { HeroMarketCard } from "./borrow-hero-market-card"
@@ -16,7 +17,7 @@ type ExplorePool = BorrowCatalogData["poolCatalog"][number]
 
 const averageApr = (pool: ExplorePool) => (pool.aprMin + pool.aprMax) / 2
 
-function buildHeroCards(pageData: BorrowCatalogData) {
+function buildHeroCards(pageData: BorrowCatalogData, feeAprLabel: string) {
   // Draw each card's two markets from the FULL pool catalog (re-sorted per ranking)
   // rather than the pre-sliced 3-item explore lists. Extra cards are filled from
   // leftover pools so the desktop carousel has enough unique markets to scroll.
@@ -47,9 +48,9 @@ function buildHeroCards(pageData: BorrowCatalogData) {
       pool,
       title: formatBorrowPairLabel(pool),
       // LTV is the headline (more important than availability); the line below is the
-      // pool's own trading-fee APR — "LP APR", the name the table and detail page use.
+      // pool's own trading-fee APR — "Fee APR (24h)", the name and window the table and detail page use.
       value: `${formatLtvPct(pool.ltv)} LTV`,
-      delta: `${formatApy(averageApr(pool))} LP APR`,
+      delta: `${formatApy(averageApr(pool))} ${feeAprLabel}`,
       deltaClassName: "text-apy-positive",
     }))
 
@@ -66,7 +67,7 @@ function buildHeroCards(pageData: BorrowCatalogData) {
       ["uni-v3-bluechip", "WETH", "USDC"],
     ],
     [
-      ["uni-robinhood-stocks", "TSLA", "USDG"],
+      ["raydium-clmm", "SOL", "USDC"],
       ["aero-concentrated-stocks", "USDC", "AAPLc"],
     ],
     [
@@ -95,7 +96,9 @@ export function BorrowPageHero({ pageData }: { pageData: BorrowCatalogData }) {
   // Memoize so the hero cards keep a stable identity across re-renders; rebuilding
   // them every render churned the scroller's children and reflowed it (a flicker)
   // whenever live data swapped in or any parent re-rendered.
-  const heroCards = useMemo(() => buildHeroCards(pageData), [pageData])
+  const { t } = useTranslation()
+  const feeAprLabel = t("Fee APR (24h)")
+  const heroCards = useMemo(() => buildHeroCards(pageData, feeAprLabel), [feeAprLabel, pageData])
   const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel({ dragToScroll: true })
 
   return (
@@ -104,7 +107,7 @@ export function BorrowPageHero({ pageData }: { pageData: BorrowCatalogData }) {
 
       <div className="mt-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="mt-1 text-[22px] font-medium tracking-[-0.03em] text-foreground md:text-[24px]">Explore</h2>
+          <h2 className="mt-1 text-[22px] font-medium tracking-[-0.03em] text-foreground md:text-[24px]">Trending</h2>
           <div className="flex items-center gap-2.5">
             <HowItWorks topic="borrow" className="hidden md:inline-flex" />
             <CarouselArrowButtons

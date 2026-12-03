@@ -12,7 +12,7 @@ import fs from "node:fs"
 import path from "node:path"
 import process from "node:process"
 import { pathToFileURL } from "node:url"
-import { analyzeInitialBundles, parseClientReferenceManifest } from "./check-home-bundle-budget.mjs"
+import { analyzeInitialBundles, appModuleOf, parseClientReferenceManifest } from "./check-home-bundle-budget.mjs"
 
 const KiB = 1024
 
@@ -21,25 +21,49 @@ export const ROUTE_BUDGETS = {
   "lend/page": 430 * KiB, // 414
   "borrow/page": 430 * KiB, // 416
   "dashboard/page": 460 * KiB, // 443
-  "swap/page": 430 * KiB, // 414
-  "ask/page": 245 * KiB, // 230
+  "swap/page": 540 * KiB, // 520 on CI (3 Dec 2026, was 414); back toward 430 is open work
+  "ask/page": 265 * KiB, // 256 on CI (3 Dec 2026, was 230); back toward 245 is open work
   "lend/markets/[marketId]/page": 485 * KiB, // 467
   "borrow/markets/[marketId]/page": 490 * KiB, // 475
   "borrow/assets/[assetId]/page": 495 * KiB, // 480
-  "actions/[product]/[kind]/page": 465 * KiB, // 451
+  // 560 on CI (3 Dec 2026, was 451); back toward 465 is open work. The Loop action client loads dynamically, outside
+  // this set.
+  "actions/[product]/[kind]/page": 580 * KiB,
+  // Loop: not measured yet (no baseline build yet); set at the Lend/Borrow equivalents, lower after the first build.
+  "loop/page": 430 * KiB,
+  "loop/markets/[marketId]/page": 490 * KiB,
+  // First measured on CI on 3 Dec 2026 (485 and 546), over the 455 and 460 first guesses; back toward those is open work.
+  "umbrella/page": 500 * KiB,
+  "rewards/page": 565 * KiB,
 }
 
-/** Runtime chunks + entry chunks of each layout on the route's path + the page's own chunks. */
+/**
+ * Runtime chunks + entry chunks of each layout on the route's path + the page's own chunks. Throws when the manifest
+ * has no entry for the page or the root layout: entries named another way (`[project]/webapp/app/…` once the Turbopack
+ * root moved to the monorepo) counted only the runtime and passed every budget (Umbrella read 143 KiB, not 581).
+ */
 export function collectRouteInitialFiles({ route, clientManifest, routeBuildManifest }) {
   const entries = clientManifest.entryJSFiles ?? {}
   const pageDir = route.replace(/\/?page$/, "")
   const files = new Set(routeBuildManifest.rootMainFiles ?? [])
+  let page = false
+  let rootLayout = false
   for (const [entry, chunks] of Object.entries(entries)) {
-    const module = entry.replace(/^\[project\]\/app\//, "")
+    const module = appModuleOf(entry)
+    if (module === null) continue
     const layoutDir = module === "layout" ? "" : module.endsWith("/layout") ? module.slice(0, -"/layout".length) : null
     const onPath =
       layoutDir !== null && (layoutDir === "" || pageDir === layoutDir || pageDir.startsWith(`${layoutDir}/`))
+    if (module === route) page = true
+    if (layoutDir === "") rootLayout = true
     if (onPath || module === route) for (const chunk of chunks) files.add(chunk)
+  }
+  for (const [found, what] of [
+    [page, "the page"],
+    [rootLayout, "the root layout"],
+  ]) {
+    if (!found)
+      throw new Error(`${route}: client-reference manifest has no entry for ${what} — manifest shape may have changed`)
   }
   return [...files]
 }

@@ -56,5 +56,7 @@ function BorrowWorkspaceAction({ mode }: { mode: Exclude<HomeMode, "swap"> }) {
 
   if (load === "failed") return <RouteErrorFallback onRetry={() => setAttempt((n) => n + 1)} />
   if (load === "loading") return <ActionSessionLoading />
-  return <BorrowActionPageClient kind={mode} embedded layout="home" closeHref="/" />
+  // One instance per tab: switching tabs starts that action fresh instead of carrying the last
+  // tab's amount, stage or Review screen over.
+  return <BorrowActionPageClient key={mode} kind={mode} embedded layout="home" closeHref="/" />
 }

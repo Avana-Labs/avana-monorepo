@@ -198,13 +198,24 @@ export const getAssetHeroSeries = query({
     const hub = await days(ctx, "hubAsset", hubAssetKey(a));
     const id = `${slug}:hero:${metric}:${range}`;
     const now = await seriesNow(ctx, a.chainId);
+    // The ALL range also carries the last 24 hours hour by hour (as the Lend and pool series do), so a reserve with
+    // under two days of history still draws a line instead of a single point.
     if (metric === "borrow") {
-      const slice = await days(ctx, "hubAssetSpoke", `${hubAssetKey(a)}:${r.spoke}`);
+      const sliceKey = `${hubAssetKey(a)}:${r.spoke}`;
+      const slice = await days(ctx, "hubAssetSpoke", sliceKey);
       const joined = list(slice).map(({ t, values }) => ({ t, values: { ...values, priceUsd8: hub.get(t)?.priceUsd8 ?? a.priceUsd8 } }));
-      return daySeries(id, metric, joined, hubMetric("borrow", a.decimals), range, now, live.borrowedUsd);
+      const daily = daySeries(id, metric, joined, hubMetric("borrow", a.decimals), range, now, live.borrowedUsd);
+      if (range !== "ALL") return daily;
+      const borrowed = (x: Values) => usdOf(x.owed, a.decimals, x.priceUsd8 ?? a.priceUsd8);
+      const intraday = await intradaySeries(ctx, "hubAssetSpoke", sliceKey, id, metric, now, borrowed, live.borrowedUsd);
+      return { ...daily, intradayPoints: intraday.points };
     }
     const tip = metric === "supply" ? live.suppliedUsd : metric === "utilization" ? live.utilizationPct : metric === "price" ? Number(BigInt(a.priceUsd8)) / 1e8 : live.borrowAprPct;
-    return daySeries(id, metric, list(hub), hubMetric(metric === "apy" ? "borrowApr" : metric, a.decimals), range, now, tip);
+    const value = hubMetric(metric === "apy" ? "borrowApr" : metric, a.decimals);
+    const daily = daySeries(id, metric, list(hub), value, range, now, tip);
+    if (range !== "ALL") return daily;
+    const intraday = await intradaySeries(ctx, "hubAsset", hubAssetKey(a), id, metric, now, value, tip);
+    return { ...daily, intradayPoints: intraday.points };
   },
 });
 

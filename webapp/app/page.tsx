@@ -1,9 +1,10 @@
-import { SchemaMarkup, buildOrganizationSchema, buildWebSiteSchema } from "@/app/components/seo/schema"
 import type { Metadata } from "next"
-import { buildSeoMetadata } from "@/app/lib/seo-metadata"
+import { SchemaMarkup, buildOrganizationSchema, buildWebSiteSchema } from "@/app/components/seo/schema"
 import { HomePageClient } from "@/app/components/home-page-client"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
+import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { PageTransition } from "@/app/components/page-transition"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Borrow Against LP Positions on Aave v4",
@@ -13,7 +14,8 @@ export const metadata: Metadata = buildSeoMetadata({
   index: true,
 })
 
-export default async function HomePage() {
+/** The homepage opens the Swap workspace. */
+export default function HomePage() {
   if (isLighthouseAuditMode()) {
     return (
       <>
@@ -25,7 +27,9 @@ export default async function HomePage() {
     )
   }
 
-  // Site-wide WebSite + Organization JSON-LD now renders once in the root layout <head>
-  // (in the served shell). The home page just renders its content.
-  return <HomePageClient />
+  return (
+    <PageTransition>
+      <HomePageClient />
+    </PageTransition>
+  )
 }

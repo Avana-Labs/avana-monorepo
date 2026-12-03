@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Pool series values from concentrated-liquidity Swap, Mint and Burn logs. Shared by the live handlers and the
+// Pool series values from concentrated-liquidity Swap, Mint and Burn logs and Uniswap v4 Donate logs (kept apart from
+// swap fees). Shared by the live handlers and the
 // history endpoint, so a bucket built from the history and one built live hold the same numbers for the same logs.
 // Amounts stay in each token's base units; Convex values them with the market's token prices.
 
@@ -94,22 +95,32 @@ export function liquidityDeltaValues(liquidityDelta: bigint): Record<string, Dec
   return liquidityDelta > 0n ? mintValues({ amount: liquidityDelta, amount0: 0n, amount1: 0n }) : burnValues({ amount: -liquidityDelta, amount0: 0n, amount1: 0n });
 }
 
-/** A Uniswap v4 `Donate`: paid to in-range liquidity like a fee, so it adds to the fees. */
+/**
+ * A Uniswap v4 `Donate`: paid to in-range liquidity through the same fee growth as swap fees, but a one-off payment,
+ * so it adds to `donations*` and never to `fees*` (the recurring fee APR reads `fees*` only). Counted once.
+ */
 export function donateValues(amount0: bigint, amount1: bigint): Record<string, DecimalString> {
-  return { fees0: s(amount0), fees1: s(amount1) };
+  return { donations0: s(amount0), donations1: s(amount1), donates: "1" };
+}
+
+export interface DonateArgs {
+  readonly amount0: bigint;
+  readonly amount1: bigint;
 }
 
 export type PoolLog =
   | { readonly kind: "V2Swap"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: V2Swap }
   | { readonly kind: "V2Sync"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: V2Sync }
   | { readonly kind: "Swap"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: SwapArgs }
-  | { readonly kind: "Mint" | "Burn"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: LiquidityArgs };
+  | { readonly kind: "Mint" | "Burn"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: LiquidityArgs }
+  | { readonly kind: "Donate"; readonly blockNumber: bigint; readonly logIndex: number; readonly timestamp: number; readonly args: DonateArgs };
 
 /** Values one log adds to its pool's bucket. */
 export function poolLogValues(log: PoolLog, feePips: number): Record<string, DecimalString> {
   if (log.kind === "V2Swap") return v2SwapValues(log.args);
   if (log.kind === "V2Sync") return v2SyncValues(log.args);
   if (log.kind === "Swap") return swapValues(log.args, feePips);
+  if (log.kind === "Donate") return donateValues(log.args.amount0, log.args.amount1);
   return log.kind === "Mint" ? mintValues(log.args) : burnValues(log.args);
 }
 

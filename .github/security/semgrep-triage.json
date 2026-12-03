@@ -2,12 +2,6 @@
   "excluded_detectors": [],
   "accepted": [
     {
-      "fingerprint": "7b6b15fa63186dfa",
-      "check": "basic-arithmetic-underflow",
-      "file": "src/AaveAdapter.sol",
-      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block; a guard on the same line or the record's own invariant keeps it from underflowing, and a violation reverts."
-    },
-    {
       "fingerprint": "6bbc82643685df9b",
       "check": "basic-arithmetic-underflow",
       "file": "src/integrations/UniswapV2Positions.sol",
@@ -24,12 +18,6 @@
       "check": "exact-balance-check",
       "file": "src/LiquidationModule.sol",
       "reason": "A check that a computed amount (LP received, vault tokens seized) is nonzero, not an equality on a raw balance."
-    },
-    {
-      "fingerprint": "69d72d6372666726",
-      "check": "basic-arithmetic-underflow",
-      "file": "src/RiskModule.sol",
-      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block; a guard on the same line or the record's own invariant keeps it from underflowing, and a violation reverts."
     },
     {
       "fingerprint": "9aeedc741489a4df",
@@ -50,11 +38,135 @@
       "reason": "Solidity 0.8 checked arithmetic outside any unchecked block; a guard on the same line or the record's own invariant keeps it from underflowing, and a violation reverts."
     },
     {
-      "fingerprint": "0124651cb7ee1a24",
+      "fingerprint": "51b79a616a2ae6a8",
+      "check": "exact-balance-check",
+      "file": "src/hooks/LoopExecutor.sol",
+      "function": "LoopExecutor._unwindSwap",
+      "reason": "A check that a computed amount (the pool token the removal returned, a balance delta) is nonzero, not an equality on a raw balance: a donation only raises it. Covered by test_unwind_refusesASwapWithNothingToSwap."
+    },
+    {
+      "fingerprint": "988fd81bd6656085",
       "check": "basic-arithmetic-underflow",
-      "file": "src/FirstLossReserve.sol",
-      "reason": "`owed - front` in coverDeficit runs only after the line above reverts FirstLossLayerNotExhausted when front != 0 && front >= owed, so front < owed or front == 0; the subtraction is checked (Solidity 0.8) regardless. Covered by test_lossOrder_offsetRefusesWhileAvanaCoversTheWholeDeficit and test_lossOrder_oneWeiInAvanaCannotBlockTheOffset.",
-      "approval": "approved 2026-11-23"
+      "file": "src/hooks/LoopHook.sol",
+      "function": "LoopHook.setVolatileFeeConfig",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, after the guard on the lines above (`2 * maxSkewE6 >= restingSpreadE6`, else MaxSkewTooSmall), so it cannot underflow. Covered by test_fee_settersCheckUniswapsRulesAndAccess."
+    },
+    {
+      "fingerprint": "aeba96b883d3886b",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.setDeficitOffset",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "7d088cd2af834388",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.executeOffsetWithdrawal",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "4edeceb6b2d18d50",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.coverPendingDeficit",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "a4cef9a70731cb23",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "function": "AvanaUmbrella.coverDeficitOffset",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "8e1a9532f7b03b5f",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.amountToSlash",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "c2360f5644560812",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "function": "AvanaUmbrellaLogic.addSlashedFunds",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
+    },
+    {
+      "fingerprint": "1739f833eada53cd",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaActionRouter.sol",
+      "function": "AvanaActionRouter.withdraw",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "0bb3c28dfd36f3be",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.collectFees",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "00e7348910aa9ba1",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.collectFees",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "7a0e5104532d7055",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.borrow",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "9e7c6219b16a86b6",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/routers/AvanaBorrowRouter.sol",
+      "function": "AvanaBorrowRouter.repayWithCollateral",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block: each is the router's balance after a call that only pays it (a Spoke withdrawal, an adapter borrow, fee collection or collateral withdrawal) less its balance before, and the debt difference is taken only when the debt fell (`debtBefore > debtAfter`). Covered by test_withdraw_sendsTheAssetsLessTheFee, test_borrow_sendsTheLoanLessTheFee, test_collectFees_takesTheFeeFromEachToken, test_withdrawCollateral_partToTheWallet and test_repayWithCollateral_feeOnTheDebtRepaid."
+    },
+    {
+      "fingerprint": "b5d75d049677547a",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.consumeRemintEntitlement",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the supply sync mints at most the borrower's entitlement (`minted <= entitlement`, and the market's reserved remints include it) before the LiquidationModule subtracts it, `credit - supplied` follows `credit > supplied`, and `backed - total` is taken only when `backed > total`. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "737c5515229b57db",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/LiquidationModule.sol",
+      "function": "LiquidationModule.consumeRemintEntitlement",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the supply sync mints at most the borrower's entitlement (`minted <= entitlement`, and the market's reserved remints include it) before the LiquidationModule subtracts it, `credit - supplied` follows `credit > supplied`, and `backed - total` is taken only when `backed > total`. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "79b9dbaca3ba315b",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/libraries/AaveAdapterLogic.sol",
+      "function": "AaveAdapterLogic.syncAmount",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the supply sync mints at most the borrower's entitlement (`minted <= entitlement`, and the market's reserved remints include it) before the LiquidationModule subtracts it, `credit - supplied` follows `credit > supplied`, and `backed - total` is taken only when `backed > total`. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "dbd72bd314cecdce",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/libraries/AaveAdapterLogic.sol",
+      "function": "AaveAdapterLogic.syncAmount",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the supply sync mints at most the borrower's entitlement (`minted <= entitlement`, and the market's reserved remints include it) before the LiquidationModule subtracts it, `credit - supplied` follows `credit > supplied`, and `backed - total` is taken only when `backed > total`. Covered by test_syncSupply_onlyRemintsTheLiquidatedBorrowersEntitlement, test_syncSupply_doesNotRemintSharesALiquidatorHolds and test_keptCreditAfterDeficit_isSuppliedAgainAndWithdrawable."
+    },
+    {
+      "fingerprint": "7fd70422a0dd31bf",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/AvanaUmbrella.sol",
+      "reason": "`reserved` is `amount.min(r.amount)` on the line before, so `r.amount -= reserved` cannot underflow. Covered by test_coveredInTime_isNeverSlashed."
+    },
+    {
+      "fingerprint": "787f5b2469b23167",
+      "check": "basic-arithmetic-underflow",
+      "file": "src/umbrella/libraries/AvanaUmbrellaLogic.sol",
+      "reason": "Solidity 0.8 checked arithmetic outside any unchecked block, each bounded by a guard: the covered Spoke's offset is part of the total it is subtracted from (isSpokeCovered is required first); `escrow - w.amount` follows `w.amount <= escrow`; the escrow loses only the shares the Hub burns for an amount priced down from it; a cover subtracts at most the pending deficit or offset (`min` first); the fee is `percentMulDown(fee + 100%)` of the deficit less the deficit; and the recipient gets `assets - toAdd` only when `assets > toAdd`. Covered by test_setDeficitOffset, test_escrowWithdrawalWaitsAndKeepsOffsetsFunded, test_coverPendingDeficit, test_coverDeficitOffset, test_slashWithNonZeroLiquidationFee and test_slashFeeGoesToTheSlashedFundsRecipient."
     }
   ]
 }

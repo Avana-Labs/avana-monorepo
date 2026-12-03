@@ -1,5 +1,14 @@
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
-import { formatActionApproxUsd, formatActionFeeSummary, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { formatActionApproxUsd, formatActionNetworkFee, formatActionUsd } from "@/app/lib/action-system/formatters"
+import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
+
+/**
+ * The fee of an LP fee claim as `AvanaBorrowRouter.collectFees` takes it: one fee per claimed token, in that token, so
+ * each token's USD cap applies to that token alone. The sum of the per-token fees, in USD.
+ */
+export function claimFeesPlatformFeeUsd(tokenTotals: Record<string, number>): number {
+  return Object.values(tokenTotals).reduce((sum, usd) => sum + (usd > 0 ? frontendFeeUsd("claimFees", usd) : 0), 0)
+}
 
 export function mapBorrowRewardsClaimPreviewToActionUi(options: {
   allowed: boolean
@@ -11,11 +20,13 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
   const tokenRows = Object.entries(options.tokenTotals)
     .filter(([, usd]) => usd > 0)
     .sort((left, right) => right[1] - left[1])
-    .map(([symbol, usd]) => ({
+    .map(([symbol, usd], index) => ({
       id: `claim-${symbol.toLowerCase()}`,
       label: symbol,
       value: formatActionUsd(usd),
       tone: "positive" as const,
+      // The four largest tokens show; any further ones sit behind "Details".
+      ...(index >= 4 ? { priority: "detail" as const } : {}),
     }))
 
   // The claim total sits next to per-token rows that always show cents (each is
@@ -49,8 +60,12 @@ export function mapBorrowRewardsClaimPreviewToActionUi(options: {
               tone: "positive" as const,
             },
           ],
-    // Claiming LP fees is not a Q-409 action: no front-end fee.
-    platformFeeLabel: formatActionFeeSummary("claim", options.claimUsd),
+    // Claiming LP fees is a Q-409 action: 10 bps of each claimed token, in that token (AvanaBorrowRouter.collectFees).
+    platformFeeLabel: formatActionNetworkFee(
+      Object.keys(options.tokenTotals).length > 0
+        ? claimFeesPlatformFeeUsd(options.tokenTotals)
+        : frontendFeeUsd("claimFees", options.claimUsd),
+    ),
     risk: null,
     blockedReason: options.allowed ? null : (options.blockedReason ?? "Nothing to claim"),
     validationErrors: options.blockedReason ? [options.blockedReason] : [],

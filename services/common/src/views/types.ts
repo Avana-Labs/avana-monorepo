@@ -44,23 +44,13 @@ export interface ChainDeployment {
   readonly lendSpokes: readonly Address[];
   /** The manifest's CDP Spokes with their home Hub (the Hub their markets' vault tokens are listed on). */
   readonly cdpSpokes: readonly { readonly address: Address; readonly hub: Address }[];
-  /** Every First-Loss Reserve with the (Hub, asset) it covers. */
-  readonly firstLossReserves: readonly { readonly address: Address; readonly asset: Address; readonly hub: Address }[];
-  /** The Aave DAO's deficit offset behind each First-Loss Reserve. */
-  readonly deficitOffsets: readonly { readonly address: Address; readonly asset: Address; readonly hub: Address }[];
-  /** One RiskModule per integration; the draw-cap coverage of a (Hub, asset) is the sum over them. */
-  readonly riskModules: readonly Address[];
   readonly markets: readonly DeploymentMarket[];
   /** Every CDP debt reserve the RiskModules registered; GHO's price source is fixed. */
   readonly debtReserves: readonly { readonly spoke: Address; readonly reserveId: bigint; readonly fixedPrice: boolean }[];
 }
 
-/**
- * What a Spoke is to one Hub asset. Only CDP Spokes draw; the others have `drawCap = 0` (REQ-HUB-015). A
- * `deficitOffset` is the asset's DAO deficit offset: a Spoke whose `FIRST_LOSS_LAYER()` is the asset's First-Loss Reserve,
- * the second loss layer behind it (REQ-FLR-046).
- */
-export type SpokeKind = "lend" | "cdp" | "coverage" | "feeReceiver" | "other" | "deficitOffset";
+/** What a Spoke is to one Hub asset. Only CDP Spokes draw; the others have `drawCap = 0` (REQ-HUB-015). */
+export type SpokeKind = "lend" | "cdp" | "feeReceiver" | "other";
 
 export interface RateCurve {
   readonly optimalUsageBps: number;
@@ -108,24 +98,6 @@ export interface HubAssetRow {
   readonly lend: LendReserve;
   /** Every Lend Spoke reserve on this Hub asset, the manifest's Lend Spokes first. */
   readonly lendReserves: readonly LendReserve[];
-  /** The asset's loss layers and draw-cap coverage; null when no First-Loss Reserve covers it. */
-  readonly exposure: {
-    readonly firstLossReserve: Address;
-    /** `FirstLossReserve.fundedBalance()`, base units. */
-    readonly fundedBalance: DecimalString;
-    /** Σ over the RiskModules of `coverage(hub, asset).drawCapSum`: the CDP Spokes' draw caps, whole tokens. */
-    readonly drawCapSum: DecimalString;
-    /** Σ over the RiskModules of `coverage(hub, asset).required`, base units. */
-    readonly required: DecimalString;
-    /** required ≤ fundedBalance; borrowing the asset stops (`CoverageBelowRatio`) when it does not hold. */
-    readonly coverageBoundHolds: boolean;
-    /** The Hub's deficit beyond both loss layers: max(0, deficit − fundedBalance − offsetFunded). */
-    readonly uncovered: DecimalString;
-    /** The DAO deficit offset of the pair; the zero address when none is listed. */
-    readonly deficitOffset: Address;
-    /** Added assets of the deficit offset: the second loss layer. */
-    readonly offsetFunded: DecimalString;
-  } | null;
   readonly blockNumber: DecimalString;
   readonly timestamp: number;
 }
@@ -215,6 +187,8 @@ export interface MarketRow {
   readonly tokenPricesUsd8?: readonly [DecimalString, DecimalString];
   readonly suppliedUnits: DecimalString;
   readonly suppliedUsd8: DecimalString;
+  /** The Hub's add cap of the vault token for the market's Spoke, whole vault tokens; absent when the Hub does not list it. */
+  readonly addCap?: DecimalString;
   /** The RiskModule's LTV, the same for both markets of a pool. */
   readonly ltvBps: number;
   /** The Spoke's dynamic reserve configuration of the vault token. */

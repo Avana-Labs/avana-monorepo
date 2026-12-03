@@ -1,0 +1,409 @@
+"use client"
+
+import { translateLoopMarketTitle } from "@/app/lib/loop-system/market-labels"
+import * as React from "react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { ChevronDown, Search } from "@/app/components/icons"
+import { TokenIcon } from "@/app/components/token-icon"
+import { HowItWorks } from "@/app/components/how-it-works"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { CHAIN_OPTIONS, chainFilterId } from "@/app/lib/markets/filters"
+import { formatTokenDisplaySymbol } from "@/app/lib/token-icons"
+import { tokenDisplayName } from "@/app/lib/markets/token-names"
+import { HoverFlip } from "@/app/lib/ui/token-ticker-price-label"
+import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { useCurrency } from "@/app/lib/currency/use-currency"
+import { loopFeeModeLabel } from "@/app/lib/loop-system/detail"
+import { LOOP_CATEGORIES, type LoopCategory } from "@/app/lib/loop-system/categories"
+import type { LoopPageData } from "@/app/lib/loop-system/types"
+import { RevealSentinel, useProgressiveReveal } from "@/app/lib/ui/use-progressive-reveal"
+import { cn } from "@/lib/utils"
+import { NAV_FORWARD } from "@/app/components/page-transition"
+import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
+import { CapacityFilled } from "@/app/components/capacity-filled"
+import { formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { SortHeaderButton } from "@/app/components/market-table-primitives"
+import {
+  TABLE_CELL_INDEX,
+  TABLE_HEADER_ROW,
+  TABLE_INDEX_COL,
+  TABLE_INDEX_HEADER,
+  tableAriaSort,
+} from "@/app/lib/ui/table-row-hover"
+
+type LoopRow = LoopPageData["rows"][number]
+type LoopTab = "all" | LoopCategory
+type LoopSortKey = "protocol" | "asset" | "leverage" | "apy" | "borrowApy" | "swapFeeApr" | "collateralFactor" | "capacityFilled"
+
+const isLoopCategory = (value: string): value is LoopCategory =>
+  LOOP_CATEGORIES.some((category) => category.id === value)
+
+type Translate = (key: string) => string
+
+/** Literal keys, so the locale tests cover every tab and category label. */
+function loopCategoryLabel(t: Translate, category: LoopCategory) {
+  switch (category) {
+    case "stable":
+      return t("Stable Loops")
+    case "blue-chip":
+      return t("Blue-chip Loops")
+    default:
+      return t("Smart Loops")
+  }
+}
+
+export function isNegativeLoopApy(apy?: string) {
+  if (!apy) return false
+  const value = Number.parseFloat(apy.replace(/[^0-9.-]/g, ""))
+  return Number.isFinite(value) && value < 0
+}
+
+const numeric = (value?: string) => {
+  if (!value) return Number.NEGATIVE_INFINITY
+  const parsed = Number.parseFloat(value.replace(/[^0-9.-]/g, ""))
+  return Number.isFinite(parsed) ? parsed : Number.NEGATIVE_INFINITY
+}
+
+function searchTextOf(row: LoopRow) {
+  return [row.protocol, row.asset, row.assetName, row.token0Symbol, row.token1Symbol].join(" ").toLowerCase()
+}
+
+type ExploreLoopsMarketsTableProps = {
+  rows: LoopPageData["rows"]
+  pageSize: LoopPageData["pageSize"]
+  /** The Featured carousel above carries "How it works"; the table shows it only without one. */
+  showHowItWorks?: boolean
+}
+
+/**
+ * The Loop markets: one table under category tabs (All, Stable, Blue-chip, Smart), with search and a chain filter on
+ * the right. Each row links to the market's page, where the user loops.
+ */
+export function ExploreLoopsMarketsTable({ pageSize, rows, showHowItWorks = true }: ExploreLoopsMarketsTableProps) {
+  const { t } = useTranslation()
+  const searchParams = useSearchParams()
+  // Deep links can preselect a tab via ?category=.
+  const categoryParam = searchParams?.get("category") ?? ""
+  const [tab, setTab] = React.useState<LoopTab>(isLoopCategory(categoryParam) ? categoryParam : "all")
+  React.useEffect(() => {
+    if (isLoopCategory(categoryParam)) setTab(categoryParam)
+  }, [categoryParam])
+  const [search, setSearch] = React.useState("")
+  const [chain, setChain] = React.useState("all")
+  const [sortKey, setSortKey] = React.useState<LoopSortKey>("apy")
+  const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">("desc")
+  const query = search.trim().toLowerCase()
+
+  const chainOptions = React.useMemo(() => {
+    const present = new Set(rows.map((row) => chainFilterId(row.chainId)).filter(Boolean))
+    return CHAIN_OPTIONS.filter((option) => present.has(option.id))
+  }, [rows])
+  const tabs = React.useMemo(
+    () =>
+      (["all", ...LOOP_CATEGORIES.map((category) => category.id)] as LoopTab[]).filter(
+        (id) => id === "all" || rows.some((row) => row.category === id),
+      ),
+    [rows],
+  )
+
+  const filteredRows = React.useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          (tab === "all" || row.category === tab) &&
+          (chain === "all" || chainFilterId(row.chainId) === chain) &&
+          (query.length === 0 || searchTextOf(row).includes(query)),
+      ),
+    [chain, query, rows, tab],
+  )
+
+  const sortedRows = React.useMemo(() => {
+    const direction = sortDirection === "asc" ? 1 : -1
+    return [...filteredRows].sort((a, b) => {
+      switch (sortKey) {
+        case "protocol":
+          return a.protocol.localeCompare(b.protocol) * direction
+        case "asset":
+          return a.asset.localeCompare(b.asset) * direction
+        case "leverage":
+          return (numeric(a.partnerRewards) - numeric(b.partnerRewards)) * direction
+        case "borrowApy":
+          return (numeric(a.borrowApy) - numeric(b.borrowApy)) * direction
+        case "swapFeeApr":
+          return (numeric(a.swapFeeApr) - numeric(b.swapFeeApr)) * direction
+        case "collateralFactor":
+          return ((a.collateralFactor ?? -1) - (b.collateralFactor ?? -1)) * direction
+        case "capacityFilled":
+          return ((a.capacityFilledPct ?? -1) - (b.capacityFilledPct ?? -1)) * direction
+        case "apy":
+        default:
+          return (numeric(a.apy) - numeric(b.apy)) * direction
+      }
+    })
+  }, [filteredRows, sortDirection, sortKey])
+
+  const { visibleCount, hasMore, isRevealing, sentinelRef } = useProgressiveReveal({
+    total: sortedRows.length,
+    chunkSize: Math.max(1, pageSize || 12),
+    resetKey: `${tab}|${chain}|${query}|${sortKey}|${sortDirection}`,
+  })
+  const visibleRows = sortedRows.slice(0, visibleCount)
+
+  const toggleSort = (key: LoopSortKey) => {
+    if (key === sortKey) {
+      setSortDirection((current) => (current === "asc" ? "desc" : "asc"))
+      return
+    }
+    setSortKey(key)
+    setSortDirection(key === "protocol" || key === "asset" ? "asc" : "desc")
+  }
+  const header = (key: LoopSortKey, label: string, className?: string) => (
+    <th className={cn("px-3", className)} aria-sort={tableAriaSort(sortKey === key, sortDirection)}>
+      <SortHeaderButton
+        label={label}
+        active={sortKey === key}
+        direction={sortDirection}
+        onClick={() => toggleSort(key)}
+      />
+    </th>
+  )
+
+  return (
+    <section id="markets" className="mt-10 scroll-mt-24">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Phones: the tabs stay on one line and scroll sideways instead of wrapping. */}
+        <div
+          className="flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          aria-label={t("Loop categories")}
+        >
+          {tabs.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={cn(
+                // The active fill and the label colour change together over one short step (as the shared pill
+                // tabs do); a fill that snapped while the label faded read as a colour flicker on every switch.
+                "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[14px] transition-[color,background-color] duration-150 ease-out motion-reduce:transition-none sm:px-3.5 sm:text-[15px]",
+                tab === id ? "bg-field-bottom text-foreground" : "bg-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {id === "all" ? t("All") : loopCategoryLabel(t, id)}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          {showHowItWorks ? <HowItWorks topic="loop" className="hidden md:inline-flex" /> : null}
+          <label className="relative flex h-9 items-center">
+            <span className="sr-only">{t("Search loops")}</span>
+            <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t("Search loops")}
+              className="h-9 w-[150px] rounded-full border border-border bg-transparent pl-9 pr-3 text-[14px] outline-none placeholder:text-muted-foreground focus:border-foreground/40 sm:w-[200px]"
+            />
+          </label>
+          {chainOptions.length > 1 ? (
+            <label className="relative flex h-9 items-center">
+              <span className="sr-only">{t("Filter by chain")}</span>
+              <select
+                value={chain}
+                onChange={(event) => setChain(event.target.value)}
+                className="h-9 appearance-none rounded-full border border-border bg-transparent pl-3.5 pr-8 text-[14px] text-foreground outline-none"
+              >
+                <option value="all">{t("All chains")}</option>
+                {chainOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute right-3 size-4 text-muted-foreground" />
+            </label>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mt-5 min-h-[60svh]">
+        {rows.length === 0 ? (
+          // Nothing listed on this network (a deployment without Loop pools yet), not a filter that hid every row.
+          <div className="flex flex-col items-center gap-3 py-16 text-[14px] text-muted-foreground">
+            {t("No liquidity pools are listed yet.")}
+          </div>
+        ) : sortedRows.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-[14px] text-muted-foreground">
+            {t("No loops match these filters.")}
+            <button
+              type="button"
+              className="rounded-full border border-border px-3 py-1 text-foreground"
+              onClick={() => {
+                setTab("all")
+                setChain("all")
+                setSearch("")
+              }}
+            >
+              {t("Clear filters")}
+            </button>
+          </div>
+        ) : (
+          <table className="w-full table-fixed border-separate border-spacing-0 text-[15px]">
+            {/* Separate borders: cells of a collapsed table ignore border-radius, which squared the header strip. */}
+            <colgroup>
+              <col className={TABLE_INDEX_COL} />
+              {/* Collateral and Debt keep fixed widths side by side; the figure columns share the rest, and
+                  Capacity Filled gets room for its label and ring. Phones drop the Debt column (the debt
+                  token moves under the pair name) and give Leverage and Net APY fixed widths, so neither
+                  figure runs into the other. */}
+              {/* Collateral is sized to its pair name and icons (about 220px), so no empty band opens before Debt. */}
+              <col className="sm:w-[34%] md:w-[30%] lg:w-[220px]" />
+              <col className="hidden sm:table-column sm:w-[128px]" />
+              <col className="w-[80px] sm:w-auto" />
+              <col className="w-[92px] sm:w-auto" />
+              <col className="hidden md:table-column" />
+              <col className="hidden lg:table-column" />
+              <col className="hidden xl:table-column" />
+              <col className="hidden xl:table-column xl:w-[156px]" />
+            </colgroup>
+            <thead>
+              <tr className={TABLE_HEADER_ROW}>
+                <th className={TABLE_INDEX_HEADER}>#</th>
+                {header("protocol", t("Collateral"), "rounded-l-lg sm:rounded-none")}
+                {header("asset", t("Debt"), "hidden sm:table-cell")}
+                {header("leverage", t("Leverage"), "text-right max-sm:overflow-hidden max-sm:px-2")}
+                {header("apy", t("Net APY"), "text-right max-md:rounded-r-lg max-sm:overflow-hidden max-sm:px-2")}
+                {header("borrowApy", t("Borrow APY"), "hidden text-right md:table-cell max-lg:rounded-r-lg")}
+                {header("swapFeeApr", t("Fee APR (24h)"), "hidden text-right lg:table-cell lg:rounded-r-lg lg:pr-4 xl:rounded-none xl:pr-3")}
+                {header("collateralFactor", t("CF"), "hidden text-right xl:table-cell")}
+                {header("capacityFilled", t("Utilization"), "hidden rounded-r-lg pr-4 xl:table-cell")}
+              </tr>
+            </thead>
+            <tbody>
+              {visibleRows.map((row, index) => (
+                <LoopTableRow key={row.href} row={row} index={index} />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {hasMore ? (
+        <RevealSentinel
+          sentinelRef={sentinelRef}
+          active={isRevealing}
+          className="mt-6 flex items-center justify-center py-8"
+        />
+      ) : null}
+    </section>
+  )
+}
+
+/** One market: every cell links to its page, so the whole row is the link. */
+const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: LoopRow; index: number }) {
+  const { t } = useTranslation()
+  const subline = row.category ? loopCategoryLabel(t, row.category) : loopFeeModeLabel(row.fee, t)
+  const morph = useMorphSource({
+    href: row.href,
+    // The detail hero's own title, so the hero-first loading state already shows the final text.
+    title: translateLoopMarketTitle(t, row.protocol, row.asset),
+    icons: [morphIcon(row.token0Symbol), morphIcon(row.token1Symbol)],
+  })
+  const cell = (children: React.ReactNode, className?: string, label?: string) => (
+    <Link
+      href={row.href}
+      prefetch={false}
+      transitionTypes={[NAV_FORWARD]}
+      {...morph.handlers}
+      tabIndex={label ? 0 : -1}
+      aria-label={label}
+      className={cn("flex h-[66px] items-center px-3", className)}
+    >
+      {children}
+    </Link>
+  )
+  const negative = isNegativeLoopApy(row.apy)
+  return (
+    <tr className="group cursor-pointer transition-colors hover:bg-muted/40">
+    <td className={cn("hidden p-0 sm:table-cell", TABLE_CELL_INDEX)}>{cell(index + 1, "pl-4 pr-2")}</td>
+    <td className="p-0">
+      {cell(
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="flex shrink-0 items-center">
+            <MorphPart morphKey={morph.morphKey} part="icon" on={morph.on}>
+              <TokenIcon symbol={row.token0Symbol} size="md" eager={index < 4} />
+            </MorphPart>
+            <MorphPart morphKey={morph.morphKey} part="icon-2" on={morph.on}>
+              <TokenIcon
+                symbol={row.token1Symbol}
+                size="md"
+                eager={index < 4}
+                className="-ml-2 ring-2 ring-background"
+              />
+            </MorphPart>
+          </span>
+          <span className="min-w-0">
+            <MorphPart morphKey={morph.morphKey} part="title" on={morph.on}>
+              <span className="block truncate text-foreground">{row.protocol}</span>
+            </MorphPart>
+            <span className="hidden truncate text-[13px] text-muted-foreground sm:block">{subline}</span>
+            {/* Phones have no Debt column: the debt token takes the sub-line. */}
+            <span className="block truncate text-[13px] text-muted-foreground sm:hidden">
+              {t("Debt")} · {formatTokenDisplaySymbol(row.asset)}
+            </span>
+          </span>
+        </span>,
+        undefined,
+        `${row.protocol} · ${formatTokenDisplaySymbol(row.asset)}`,
+      )}
+    </td>
+    <td className="hidden p-0 sm:table-cell">
+      {cell(
+        // The ticker, and under it the token's name flipping to the live price on hover, as on the Earn table (the
+        // column is too narrow for the name on top).
+        <span className="flex min-w-0 items-center gap-2">
+          <TokenIcon symbol={row.asset} size="md" eager={index < 4} />
+          <span className="min-w-0">
+            <span className="block truncate text-foreground">{formatTokenDisplaySymbol(row.asset)}</span>
+            <span className="block truncate text-[13px] text-muted-foreground">
+              <DebtPriceLine symbol={row.asset} />
+            </span>
+          </span>
+        </span>,
+      )}
+    </td>
+    <td className="p-0 text-right tabular-nums">{cell(row.partnerRewards ?? "—", "justify-end max-sm:px-2")}</td>
+    <td className="p-0 text-right tabular-nums">
+      {cell(
+        <span className={cn("whitespace-nowrap", negative ? "text-destructive" : "text-foreground")}>
+          {row.apy ?? "—"}
+        </span>,
+        "justify-end max-sm:px-2",
+      )}
+    </td>
+    <td className="hidden p-0 text-right tabular-nums md:table-cell">{cell(row.borrowApy ?? "—", "justify-end")}</td>
+    <td className="hidden p-0 text-right tabular-nums lg:table-cell">
+      {cell(row.swapFeeApr ?? "—", "justify-end lg:pr-4 xl:pr-3")}
+    </td>
+    <td className="hidden p-0 text-right tabular-nums xl:table-cell">
+      {cell(row.collateralFactor != null ? formatLtvPct(row.collateralFactor * 100) : "—", "justify-end")}
+    </td>
+    <td className="hidden p-0 xl:table-cell">
+      {cell(<CapacityFilled value={row.capacityFilledPct} metricLabel={t("Utilization")} />, "pr-4")}
+    </td>
+    </tr>
+  )
+})
+
+/** The debt token's name, flipping to its live canonical price on row hover; the name alone without a price. */
+function DebtPriceLine({ symbol }: { symbol: string }) {
+  const priceFor = useCanonicalPriceFor()
+  const { price: formatPrice } = useCurrency()
+  const name = tokenDisplayName(symbol) ?? formatTokenDisplaySymbol(symbol)
+  const price = priceFor(symbol)
+  return price === undefined ? <>{name}</> : <HoverFlip front={name} back={formatPrice(price)} />
+}

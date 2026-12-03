@@ -1,12 +1,14 @@
 import { safeInternalHref } from "@/app/lib/safe-links"
+import type { WalletStep } from "@/app/lib/routers/wallet-steps"
 
-export type ActionProduct = "borrow" | "lend" | "rewards"
+export type ActionProduct = "borrow" | "lend" | "loop" | "rewards"
 
 export type BorrowActionKind = "borrow" | "repay" | "supply" | "remove" | "claim" | "pledge"
 export type LendActionKind = "deposit" | "withdraw"
+export type LoopActionKind = "loop" | "deleverage" | "close"
 export type RewardsActionKind = "claim"
 
-export type ActionKind = BorrowActionKind | LendActionKind | RewardsActionKind
+export type ActionKind = BorrowActionKind | LendActionKind | LoopActionKind | RewardsActionKind
 
 export type ActionPageMode = "page" | "overlay" | "embedded"
 
@@ -43,7 +45,14 @@ export type ActionMetricRow = {
   tooltip?: string
   tokenSymbols?: string[]
   liveUsd?: ActionMetricLiveUsd
+  /**
+   * Where the row shows. "primary" rows (the default) are always visible: the few facts the user decides on.
+   * "detail" rows sit behind the closed "Details" toggle of `ActionMetricsBlock`.
+   */
+  priority?: ActionMetricPriority
 }
+
+export type ActionMetricPriority = "primary" | "detail"
 
 export type ActionRiskLevel = "safe" | "warning" | "danger"
 
@@ -80,8 +89,12 @@ export type ActionPreviewUi = {
     message: string | null
   } | null
   blockedReason: string | null
+  /** Short, already translated CTA label for `blockedReason`, when the product knows the exact cause. */
+  blockedCta?: string | null
   validationErrors: string[]
   warnings: string[]
+  /** The wallet prompts sending it asks for, in order; the review lists them when there is more than the transaction. */
+  walletSteps?: WalletStep[]
 }
 
 export type ActionSuccessUi = {
@@ -93,7 +106,8 @@ export type ActionSuccessUi = {
   metrics: ActionMetricRow[]
   primaryCtaLabel: string
   primaryCtaHref: string
-  secondaryCtaLabel: string
+  /** Omitted for a single-button confirmation. */
+  secondaryCtaLabel?: string
   receiptContext?: {
     verb: string
     amountUsd?: number
@@ -168,6 +182,29 @@ export const ACTION_DESCRIPTORS: Record<ActionProduct, Partial<Record<ActionKind
       primaryVerb: "Withdraw",
     },
   },
+  loop: {
+    loop: {
+      product: "loop",
+      kind: "loop",
+      title: "Loop",
+      subtitle: "Configure and review your leverage.",
+      primaryVerb: "Loop",
+    },
+    deleverage: {
+      product: "loop",
+      kind: "deleverage",
+      title: "Deleverage",
+      subtitle: "Configure and review your unwind.",
+      primaryVerb: "Deleverage",
+    },
+    close: {
+      product: "loop",
+      kind: "close",
+      title: "Close position",
+      subtitle: "Review the full unwind and collateral withdrawal.",
+      primaryVerb: "Close",
+    },
+  },
   rewards: {
     claim: {
       product: "rewards",
@@ -194,7 +231,7 @@ export function getActionDescriptor(product: ActionProduct, kind: ActionKind): A
 }
 
 export function isValidActionProduct(product: string): product is ActionProduct {
-  return product === "borrow" || product === "lend" || product === "rewards"
+  return product === "borrow" || product === "lend" || product === "loop" || product === "rewards"
 }
 
 export function isValidAction(product: string, kind: string): product is ActionProduct {
@@ -211,7 +248,8 @@ export function actionPagePath(product: ActionProduct, kind: ActionKind, params?
 const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   borrow: "/borrow",
   lend: "/lend",
-  rewards: "/dashboard?tab=rewards",
+  loop: "/loop",
+  rewards: "/rewards",
 }
 
 function normalizeReturnHref(returnHref: string) {

@@ -5,6 +5,5 @@
 export {
   RISK_PARAMETER_LABELS,
   normalizeGovernanceParameters,
-  withEngineLiquidationThreshold,
   withGovernanceParameterView,
 } from "@/app/lib/borrow-detail/risk-parameters"

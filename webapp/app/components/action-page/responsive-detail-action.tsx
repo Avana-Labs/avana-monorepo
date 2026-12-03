@@ -1,10 +1,15 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
-import type { ActionKind, ActionProduct } from "@/app/lib/action-system/contracts"
+import { ActionLoadingLabelContext, ActionLoadingPanel } from "@/app/components/action-page/action-session-loading"
+import { useOptionalAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
+import { getActionDescriptor, type ActionKind, type ActionProduct } from "@/app/lib/action-system/contracts"
+
+/** Set once this page has hydrated; later mounts no longer need the server-matching first render. */
+let clientHydrated = false
 
 /** Embeds desktop actions in the sidebar and opens full-screen actions on mobile. */
 export function ResponsiveDetailAction({
@@ -16,6 +21,7 @@ export function ResponsiveDetailAction({
   closeHref,
   label,
   sidebar = false,
+  loadingLabel,
   children,
 }: {
   product: ActionProduct
@@ -26,10 +32,29 @@ export function ResponsiveDetailAction({
   closeHref: string
   label?: string
   sidebar?: boolean
+  /** The amount card's label while the action loads; the action's verb when omitted. */
+  loadingLabel?: string
   children: ReactNode
 }) {
-  // Match the session provider's hydration default before enabling embedded actions.
-  const isDesktop = useMediaQuery("(min-width: 768px)", false, true)
+  // The first mount after page load matches the server render (viewport unknown); every later mount,
+  // such as switching sidebar tabs, reads the viewport at once, so the panel never flashes its
+  // loading card between tabs.
+  const isDesktop = useMediaQuery(sidebar ? "(min-width: 1024px)" : "(min-width: 768px)", false, !clientHydrated)
+  const [viewportKnown, setViewportKnown] = useState(clientHydrated)
+  useEffect(() => {
+    clientHydrated = true
+    setViewportKnown(true)
+  }, [])
+  const session = useOptionalAvanaSessions()
+  const placeholderLabel = loadingLabel ?? getActionDescriptor(product, kind).primaryVerb
+
+  if (sidebar && (!viewportKnown || (isDesktop && !session))) {
+    return (
+      <DetailSidebarActionCard>
+        <ActionLoadingPanel label={placeholderLabel} />
+      </DetailSidebarActionCard>
+    )
+  }
 
   if (!isDesktop) {
     return (
@@ -45,5 +70,9 @@ export function ResponsiveDetailAction({
     )
   }
 
-  return sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : <>{children}</>
+  return (
+    <ActionLoadingLabelContext.Provider value={placeholderLabel}>
+      {sidebar ? <DetailSidebarActionCard>{children}</DetailSidebarActionCard> : children}
+    </ActionLoadingLabelContext.Provider>
+  )
 }

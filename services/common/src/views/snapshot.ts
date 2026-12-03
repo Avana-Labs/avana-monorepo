@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Reads one chain's Hubs, their assets and Spoke slices with their draw-cap coverage, the CDP debt reserves and the
-// collateral markets (two per pool: Full range and Custom range) at one block, for every Hub and Spoke discovery.ts
+// Reads one chain's Hubs, their assets and Spoke slices, the CDP debt reserves and the collateral markets (two per pool: Full range and Custom range) at one block, for every Hub and Spoke discovery.ts
 // finds. The indexer runs it at each hourly sample block (chart history), Convex at the head (current values) and the
 // monitor every round; all get the same rows from the same calls: the Aave V4 Hub and Spoke views, each market's
-// RiskModule record and LPOracle, each RiskModule's draw-cap coverage and each First-Loss Reserve's balance.
+// RiskModule record and LPOracle.
 
 import {
   aaveOracleAbi,
   erc20ViewsAbi,
-  firstLossReserveViewsAbi,
   hubViewsAbi,
   lpOracleViewsAbi,
   rateStrategyAbi,
@@ -65,7 +63,6 @@ interface DecodedRiskMarket {
 const hubCall = (hub: Address, functionName: string, args: readonly unknown[]): ContractCall => ({ address: hub, abi: hubViewsAbi, functionName, args });
 const spokeCall = (spoke: Address, functionName: string, args: readonly unknown[] = []): ContractCall => ({ address: spoke, abi: spokeViewsAbi, functionName, args });
 const toUsd8 = (p: bigint, d: number): bigint => (d >= 8 ? p / 10n ** BigInt(d - 8) : p * 10n ** BigInt(8 - d));
-const max0 = (x: bigint) => (x > 0n ? x : 0n);
 
 /**
  * Reads the snapshot. `at` is the block the client is pinned to; it is written on every row so a consumer can
@@ -161,21 +158,8 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
     };
   });
 
-  // 4. Rate curves, each First-Loss Reserve's balance and each RiskModule's draw-cap coverage of each lend asset.
-  const covered = totals.map((t) => t.info.firstLossReserve !== ZERO);
+  // 4. Rate curves of each lend asset.
   const curves = await some(client, totals.map(({ info: a }) => ({ address: a.irStrategy, abi: rateStrategyAbi, functionName: "getInterestRateData", args: [a.assetId] })));
-  const R = dep.riskModules.length;
-  const coverReads = await some(
-    client,
-    totals.flatMap(({ info: a }, i) =>
-      covered[i]
-        ? [
-            { address: a.firstLossReserve, abi: firstLossReserveViewsAbi, functionName: "fundedBalance", args: [] } as ContractCall,
-            ...dep.riskModules.map((rm): ContractCall => ({ address: lower(rm), abi: riskModuleViewsAbi, functionName: "coverage", args: [a.hub, a.underlying] })),
-          ]
-        : [],
-    ),
-  );
 
   // 5. Each slice's added and owed amounts.
   const lendSet = new Set(lendSpokes);
@@ -186,15 +170,9 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
         ? "lend"
         : cdpSet.has(spoke)
           ? "cdp"
-          : spoke === t.info.firstLossReserve
-            ? "coverage"
-            : t.info.deficitOffsets.includes(spoke)
-              ? "deficitOffset"
-              : spoke === t.info.feeReceiver
-                ? "feeReceiver"
-                : topo.coverage.has(spoke)
-                  ? "coverage"
-                  : "other";
+          : spoke === t.info.feeReceiver
+            ? "feeReceiver"
+            : "other";
       return { t, spoke, data, homeHub, kind };
     }),
   );
@@ -222,33 +200,10 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
     blockNumber: block,
   }));
 
-  let coverCursor = 0;
   const hubAssets: HubAssetRow[] = totals.map((t, i) => {
     const a = t.info;
     const owed = t.drawn + t.premium;
     const curve = curves[i] as { optimalUsageRatio: number; baseDrawnRate: number; rateGrowthBeforeOptimal: number; rateGrowthAfterOptimal: number } | null;
-    let exposure: HubAssetRow["exposure"] = null;
-    if (covered[i]) {
-      const funded = coverReads[coverCursor] as bigint | null;
-      const perModule = coverReads.slice(coverCursor + 1, coverCursor + 1 + R) as (readonly [bigint, bigint, bigint] | null)[];
-      coverCursor += 1 + R;
-      if (funded !== null) {
-        const drawCapSum = perModule.reduce((acc, c) => acc + (c?.[0] ?? 0n), 0n);
-        const required = perModule.reduce((acc, c) => acc + (c?.[1] ?? 0n), 0n);
-        const offset = a.deficitOffsets[0] ?? ZERO;
-        const offsetFunded = slices.filter((x) => x.hub === a.hub && x.assetId === s(a.assetId) && a.deficitOffsets.includes(x.spoke)).reduce((acc, x) => acc + BigInt(x.added), 0n);
-        exposure = {
-          firstLossReserve: a.firstLossReserve,
-          fundedBalance: s(funded),
-          drawCapSum: s(drawCapSum),
-          required: s(required),
-          coverageBoundHolds: required <= funded,
-          uncovered: s(max0(t.deficit - funded - offsetFunded)),
-          deficitOffset: offset,
-          offsetFunded: s(offsetFunded),
-        };
-      }
-    }
     return {
       chainId: dep.chainId,
       hub: a.hub,
@@ -280,7 +235,6 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
         : null,
       lend: t.reserves[0]!,
       lendReserves: t.reserves,
-      exposure,
       blockNumber: block,
       timestamp: at.timestamp,
     };
@@ -346,6 +300,8 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
     const supplied = second[i * 2 + 1] as bigint;
     const vaultDecimals = Number(reserve.decimals);
     const liq = liqConfigs.get(lower(m.spoke));
+    // The vault token's slice on the market's Spoke, from the topology (no extra read): its add cap bounds the collateral.
+    const capData = infoOf.get(`${lower(reserve.hub)}:${BigInt(reserve.assetId)}`)?.spokes.find((x) => x.spoke === lower(m.spoke))?.data;
     return {
       chainId: dep.chainId,
       marketId: s(m.marketId),
@@ -372,6 +328,7 @@ export async function readChainSnapshot(client: ViewClient, dep: ChainDeployment
       ...(tokenPricesUsd8 ? { tokenPricesUsd8 } : {}),
       suppliedUnits: s(supplied),
       suppliedUsd8: s((supplied * price) / 10n ** BigInt(vaultDecimals)),
+      ...(capData ? { addCap: s(BigInt(capData.addCap)) } : {}),
       ltvBps: Number(rm.ltvBps),
       collateralFactorBps: Number(dyn.collateralFactor),
       maxLiquidationBonusBps: Number(dyn.maxLiquidationBonus),

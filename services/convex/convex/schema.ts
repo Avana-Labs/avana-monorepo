@@ -9,8 +9,9 @@
 
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { storedPreferenceFields } from "./lib/preferences.ts";
 
-/** Lower-case hex address. */
+/** Lower-case hex address; per-wallet writers store wallets through `normalizeWallet` (lib/wallet.ts). */
 const address = v.string();
 const hex = v.string();
 const dec = v.string();
@@ -21,7 +22,7 @@ const read = { blockNumber: dec, updatedAt: v.number() };
 export default defineSchema({
   /**
    * Per chain: the addresses the sampler reads and the RPC/explorer settings, from the verified release manifest
-   * (`deployments:setFromManifest`): Hubs, Spokes, loss layers, each integration's core stack, the markets (two per
+   * (`deployments:setFromManifest`): Hubs, Spokes, each integration's core stack, the markets (two per
    * pool) and the debt reserves.
    */
   deployments: defineTable({
@@ -31,8 +32,6 @@ export default defineSchema({
     lendSpokes: v.array(address),
     /** Each CDP Spoke with its home Hub (absent for a Spoke with no market yet). */
     cdpSpokes: v.array(v.object({ address, hub: v.optional(address) })),
-    firstLossReserves: v.array(v.object({ address, asset: address, hub: v.optional(address) })),
-    deficitOffsets: v.optional(v.array(v.object({ address, asset: address, hub: address }))),
     accessManager: v.optional(address),
     /** One core stack per AMM integration. */
     integrations: v.optional(
@@ -67,6 +66,10 @@ export default defineSchema({
     spokeOracles: v.optional(v.array(v.object({ spoke: address, oracle: address }))),
     /** The manifest's `external` list: third-party contracts (swap venues, tokens, feeds) by group and name. */
     external: v.optional(v.array(v.object({ group: v.string(), name: v.string(), address, standIn: v.boolean() }))),
+    /** The manifest's `routers` (step 13): every app action is one call to one of them, with Permit2 for its pulls. */
+    routers: v.optional(v.object({ borrowRouter: address, actionRouter: address, permit2: address })),
+    /** The manifest's Aave governance executor (`roles.aaveGovernanceExecutor`): checked as the price-source role holder (oracle.ts). */
+    aaveGovernanceExecutor: v.optional(address),
   }).index("by_chain", ["chainId"]),
 
   /** One row per (chain, Hub): label, tier, its Lend and CDP Spokes and lend assets. Its totals are its `hubAssets`. */
@@ -113,10 +116,6 @@ export default defineSchema({
     ),
     lend: v.object({ spoke: address, reserveId: dec, paused: v.boolean(), frozen: v.boolean() }),
     lendReserves: v.array(v.object({ spoke: address, reserveId: dec, paused: v.boolean(), frozen: v.boolean() })),
-    exposure: v.union(
-      v.null(),
-      v.object({ firstLossReserve: address, fundedBalance: dec, drawCapSum: dec, required: dec, coverageBoundHolds: v.boolean(), uncovered: dec, deficitOffset: address, offsetFunded: dec }),
-    ),
     timestamp: v.number(),
     ...read,
   })
@@ -130,7 +129,7 @@ export default defineSchema({
     hub: address,
     assetId: dec,
     spoke: address,
-    kind: v.union(v.literal("lend"), v.literal("cdp"), v.literal("coverage"), v.literal("feeReceiver"), v.literal("other"), v.literal("deficitOffset")),
+    kind: v.union(v.literal("lend"), v.literal("cdp"), v.literal("feeReceiver"), v.literal("other")),
     homeHub: address,
     added: dec,
     addedShares: dec,
@@ -205,6 +204,8 @@ export default defineSchema({
     tokenPricesUsd8: v.optional(v.array(dec)),
     suppliedUnits: dec,
     suppliedUsd8: dec,
+    /** The Hub's add cap of the vault token for the market's Spoke, whole vault tokens (`Hub.getSpoke(assetId, spoke).addCap`). */
+    addCap: v.optional(dec),
     /** The RiskModule's LTV, the same for both markets of a pool. */
     ltvBps: v.number(),
     collateralFactorBps: v.number(),
@@ -246,6 +247,7 @@ export default defineSchema({
     chainId: v.number(),
     spoke: address,
     proxy: address,
+    /** The account's wallet (`accounts`), set at write; absent only on rows written before the account was known. */
     wallet: v.optional(address),
     integrationId: v.number(),
     marketId: dec,
@@ -377,6 +379,213 @@ export default defineSchema({
     .index("by_proxy", ["chainId", "proxy"])
     .index("by_wallet", ["wallet"]),
 
+  /**
+   * LPVault logs of pledged positions (one NFT an LPVault holds), one row per log, for the Loop cashflow: the pledge
+   * (account, market), the wallet (`AaveAdapter.Pledged`), fees collected, the release. Kept per log, not as running
+   * sums, so a rewind deletes rows above the checkpoint like the other import tables.
+   */
+  positionEvents: defineTable({
+    chainId: v.number(),
+    lpVault: address,
+    positionKey: hex,
+    kind: v.union(v.literal("pledged"), v.literal("wallet"), v.literal("collected"), v.literal("released")),
+    integrationId: v.optional(v.number()),
+    marketId: v.optional(dec),
+    account: v.optional(address),
+    /** The position's wallet on every row once known: the `wallet` log's own, else the pledging account's (`accounts`). */
+    wallet: v.optional(address),
+    amount0: v.optional(dec),
+    amount1: v.optional(dec),
+    blockNumber: dec,
+    logIndex: v.number(),
+    txHash: v.string(),
+    at: v.number(),
+  })
+    .index("by_position", ["chainId", "lpVault", "positionKey"])
+    .index("by_market", ["chainId", "integrationId", "marketId"])
+    .index("by_wallet", ["wallet", "at"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /**
+   * A Spoke's logs of one announced account (PositionProxy), one row per log: borrowed (`Borrow.drawnAmount`), repaid
+   * (`Repay.totalAmountRepaid`, `LiquidationCall.debtAmountRestored`), a reported deficit, the risk premium.
+   */
+  accountDebtEvents: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    proxy: address,
+    kind: v.union(v.literal("borrow"), v.literal("repay"), v.literal("liquidation"), v.literal("deficit"), v.literal("premium")),
+    reserveId: v.optional(dec),
+    amount: v.optional(dec),
+    riskPremiumBps: v.optional(v.number()),
+    /** The account's wallet (`accounts`), set at import; absent on rows imported before it was stored. */
+    wallet: v.optional(address),
+    blockNumber: dec,
+    logIndex: v.number(),
+    txHash: v.string(),
+    at: v.number(),
+  })
+    .index("by_account", ["chainId", "spoke", "proxy"])
+    .index("by_wallet_at", ["wallet", "at"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /**
+   * Spoke share movements, one row per (log, user, side): supplied shares (`Supply`, `Withdraw`, a liquidation's
+   * collateral shares) and drawn shares (`Borrow`, `Repay`, a liquidation's debt shares, `ReportDeficit` as a reset to
+   * zero). Kept per log so `rewind` can delete what lies above a checkpoint and refold `shareBalances` (lib/holders.ts).
+   */
+  shareEvents: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    reserveId: dec,
+    side: v.union(v.literal("supply"), v.literal("debt")),
+    user: address,
+    /** Signed share change. */
+    delta: dec,
+    /** True for a `ReportDeficit`: the user's drawn shares in the reserve go to zero. */
+    reset: v.optional(v.boolean()),
+    blockNumber: dec,
+    logIndex: v.number(),
+    txHash: v.string(),
+    at: v.number(),
+  })
+    .index("by_holder", ["chainId", "spoke", "reserveId", "side", "user"])
+    .index("by_log", ["chainId", "txHash", "logIndex"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /**
+   * Current shares per (Spoke, reserve, side, user), folded from `shareEvents`: the top-holder lists (holders.ts).
+   * `holder` is the wallet behind an announced account proxy, else the user itself (a Lend Spoke supplier).
+   */
+  shareBalances: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    reserveId: dec,
+    side: v.union(v.literal("supply"), v.literal("debt")),
+    user: address,
+    holder: address,
+    shares: dec,
+    /** Time of the latest log that moved these shares, ms. */
+    lastActivityAt: v.number(),
+    blockNumber: dec,
+  })
+    .index("by_reserve", ["chainId", "spoke", "reserveId", "side"])
+    .index("by_key", ["chainId", "spoke", "reserveId", "side", "user"])
+    .index("by_holder", ["holder"])
+    .index("by_user", ["chainId", "spoke", "side", "user"]),
+
+  /**
+   * The price source of each Lend and debt reserve: the Spoke's AaveOracle and its `getReserveSource`, with the
+   * governance of the Spoke's price sources. Read by the sampler (oracle.ts).
+   */
+  oracleSources: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    reserveId: dec,
+    aaveOracle: address,
+    source: address,
+    governedBy: v.union(v.null(), v.object({ spoke: address, accessManager: address, roleId: dec, holder: v.union(address, v.null()) })),
+    ...read,
+  }).index("by_key", ["chainId", "spoke", "reserveId"]),
+
+  /**
+   * The latest answer of each price source and LPOracle, read by the sampler (oracle.ts). A feed's `roundUpdatedAt` is
+   * its latest round's time in seconds. An LPOracle row names the AaveOracle and reserves it reads each token's price
+   * from (its reference Spoke's), and that Spoke's price-source governance.
+   */
+  oracleRounds: defineTable({
+    chainId: v.number(),
+    address,
+    kind: v.union(v.literal("feed"), v.literal("lp")),
+    answer: v.union(dec, v.null()),
+    decimals: v.number(),
+    roundUpdatedAt: v.union(v.number(), v.null()),
+    description: v.union(v.string(), v.null()),
+    /** "Chainlink" for an `EACAggregatorProxy` (it answers `aggregator()`), "Fixed price" for a fixed source; null otherwise. */
+    provider: v.union(v.string(), v.null()),
+    aaveOracle: v.optional(address),
+    legs: v.optional(v.array(v.object({ token: address, reserveId: dec, source: address }))),
+    governedBy: v.optional(v.union(v.null(), v.object({ spoke: address, accessManager: address, roleId: dec, holder: v.union(address, v.null()) }))),
+    ...read,
+  }).index("by_key", ["chainId", "address"]),
+
+  /**
+   * Token balances of each concentrated-liquidity pool a market lists on Uniswap v3 or Aerodrome Slipstream: the
+   * pool contract's own `balanceOf` of its two tokens, read by the sampler (poolBalances.ts). A Uniswap
+   * v4 pool shares the PoolManager's balance, so its amounts come from the indexer's pool series (`tvl0`, `tvl1`).
+   */
+  poolBalances: defineTable({
+    chainId: v.number(),
+    pool: address,
+    balance0: dec,
+    balance1: dec,
+    ...read,
+  }).index("by_pool", ["chainId", "pool"]),
+
+  /** Each loop and unwind execution of an NFT, with the totals its event carries (lib/loop.ts `LoopExecution`). */
+  loopExecutions: defineTable({
+    chainId: v.number(),
+    positionKey: hex,
+    integrationId: v.optional(v.number()),
+    marketId: v.optional(dec),
+    kind: v.union(v.literal("loop"), v.literal("deleverage"), v.literal("close")),
+    /** The wallet the executor ran for (the event's `wallet`); absent on rows imported before it was stored (`migrations/perWallet`). */
+    wallet: v.optional(address),
+    /** The debt reserve on the market's Spoke the execution borrowed or repaid (the event's `reserveId`); absent on rows imported before it was stored. */
+    reserveId: v.optional(dec),
+    liquidityDelta: dec,
+    borrowed: dec,
+    repaid: dec,
+    swappedIn: dec,
+    swappedOut: dec,
+    refundedDebtToken: dec,
+    refundedOtherToken: dec,
+    finalDebt: dec,
+    healthFactorWad: v.union(dec, v.null()),
+    /** An unwind's Aave V3 flash-loan premium in the debt token: a one-time cost. */
+    flashPremium: v.optional(dec),
+    blockNumber: dec,
+    logIndex: v.number(),
+    txHash: v.string(),
+    at: v.number(),
+  })
+    .index("by_position", ["chainId", "positionKey", "at"])
+    .index("by_market", ["chainId", "integrationId", "marketId", "at"])
+    .index("by_wallet_at", ["wallet", "at"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /**
+   * Hooked Uniswap v4 pools registered with an approved hook, and the hook's fee mode for each, one row per log (the
+   * latest per pool applies). Every Loop pool has a dynamic fee priced by Uniswap Labs' StablePair (`stable`) or
+   * VolatilePair (`volatile`) fee, configured before registration; `feeConfig` is that configuration as emitted.
+   */
+  loopPools: defineTable({
+    chainId: v.number(),
+    poolId: hex,
+    hook: address,
+    /** The Uniswap v4 LPVault the pool is registered on (its approved-hook list applies); absent before registration. */
+    lpVault: v.optional(address),
+    /** Null until the hook sets the pool's mode (`StableFeeConfigSet` or `VolatileFeeConfigSet`). */
+    feeType: v.union(v.literal("stable"), v.literal("volatile"), v.null()),
+    feeConfig: v.union(v.record(v.string(), dec), v.null()),
+    blockNumber: dec,
+    logIndex: v.number(),
+  })
+    .index("by_pool", ["chainId", "poolId", "blockNumber"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
+  /** Each Uniswap v4 LPVault's hook approvals (`HookApprovalSet`), one row per log; the latest per hook applies. */
+  loopHookApprovals: defineTable({
+    chainId: v.number(),
+    lpVault: address,
+    hook: address,
+    approved: v.boolean(),
+    blockNumber: dec,
+    logIndex: v.number(),
+  })
+    .index("by_hook", ["chainId", "lpVault", "hook"])
+    .index("by_chain_block", ["chainId", "blockNumber"]),
+
   /** Export import state, one row per chain (README, "Scheduled pull"). */
   ingestCheckpoints: defineTable({
     chainId: v.number(),
@@ -385,6 +594,12 @@ export default defineSchema({
     schemaVersion: v.number(),
     lastPageHash: v.string(),
     seriesThroughTime: v.number(),
+    /**
+     * The series schema version the stored series rows were imported under. When it differs from
+     * `SERIES_SCHEMA_VERSION` (absent counts as differing), the pull resets `seriesThroughTime` to -1 and re-imports every
+     * closed bucket, replacing the stored live rows (ingest/apply.ts `resetSeriesCursor`).
+     */
+    seriesSchemaVersion: v.optional(v.number()),
     updatedAt: v.number(),
   }).index("by_chain", ["chainId"]),
 
@@ -424,6 +639,35 @@ export default defineSchema({
     .index("by_at", ["at"]),
 
   /** Progress of each pool's pre-listing history import; ranges apply in order, each once. */
+  /**
+   * A wallet's activity feed, one row per action as the dashboard shows it (wallet/activity.ts): written when the import
+   * stores the log (lib/walletActivity.ts), with the USD value at that time, so reading the feed is one indexed read.
+   * `key` is the log key, or for a loop transaction its LoopExecutor log's key. Kept as long as `ingestedLogs` (30 days).
+   */
+  walletActivity: defineTable({
+    wallet: address,
+    chainId: v.number(),
+    key: v.string(),
+    txHash: hex,
+    at: v.number(),
+    kind: v.string(),
+    amountLabel: v.string(),
+    amountUsd: v.optional(v.number()),
+    tokenAmountLabel: v.optional(v.string()),
+    token0AmountLabel: v.optional(v.string()),
+    token1AmountLabel: v.optional(v.string()),
+    tokenSymbol: v.optional(v.string()),
+    tokenSymbolSecondary: v.optional(v.string()),
+    walletLabel: v.string(),
+    counterpartyLabel: v.optional(v.string()),
+    txHashShort: v.string(),
+    href: v.optional(v.string()),
+    page: v.optional(v.object({ scope: v.union(v.literal("lend"), v.literal("asset"), v.literal("pool")), slug: v.string() })),
+  })
+    .index("by_wallet_at", ["wallet", "at"])
+    .index("by_key", ["key"])
+    .index("by_at", ["at"]),
+
   poolBackfills: defineTable({
     chainId: v.number(),
     pool: address,
@@ -595,7 +839,7 @@ export default defineSchema({
   walletProfiles: defineTable({
     /** Lowercased, derived from the authenticated identity. */
     wallet: v.string(),
-    /** Privy user id or SIWE-JWT subject. */
+    /** The SIWE-JWT subject that saved the profile: the same lower-cased wallet. */
     authSubject: v.optional(v.string()),
     preferences: v.optional(
       v.object({
@@ -605,8 +849,11 @@ export default defineSchema({
         showDollarAmounts: v.optional(v.boolean()),
         name: v.optional(v.string()),
         dexSources: v.optional(v.array(v.string())),
+        ...storedPreferenceFields,
       }),
     ),
+    /** The newest client time a preferences save carried (the max ever seen), so a client can ignore a stale echo. */
+    preferencesUpdatedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -636,7 +883,9 @@ export default defineSchema({
     key: v.string(),
     points: v.number(),
     at: v.number(),
-  }).index("by_wallet_key", ["wallet", "key"]),
+  })
+    .index("by_wallet_key", ["wallet", "key"])
+    .index("by_wallet_at", ["wallet", "at"]),
 
   /** Markets a wallet pinned to its watchlist (`wallet/pinnedMarkets.ts`); one row per wallet and market page. */
   pinnedMarkets: defineTable({
@@ -680,7 +929,9 @@ export default defineSchema({
     bps: v.number(),
     startsAt: v.number(),
     endsAt: v.number(),
-  }).index("by_wallet_ends", ["wallet", "endsAt"]),
+  })
+    .index("by_wallet_ends", ["wallet", "endsAt"])
+    .index("by_wallet_starts", ["wallet", "startsAt"]),
 
   /** Running sums of a wallet's `rewardEvents`, so a read never scans the ledger; `questIds` are the completed quests. */
   rewardTotals: defineTable({
@@ -692,6 +943,82 @@ export default defineSchema({
     /** Points spent on redemptions so far. */
     redeemedPoints: v.optional(v.number()),
     questIds: v.array(v.string()),
+    updatedAt: v.number(),
+  }).index("by_wallet", ["wallet"]),
+
+  /** Per invite-code owner, the wallets it invited and how many of them are active (lib/referrals.ts): the leaderboard. */
+  referralTotals: defineTable({
+    owner: address,
+    invited: v.number(),
+    active: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_owner", ["owner"])
+    .index("by_active", ["active", "invited"]),
+
+  /**
+   * A wallet's notifications (lib/notifications.ts): plain text the app shows as data. `dedupeKey` makes each write
+   * idempotent per wallet; `readAt` is set when the wallet marks them read.
+   */
+  notifications: defineTable({
+    wallet: address,
+    category: v.union(v.literal("earn"), v.literal("borrow"), v.literal("loop"), v.literal("rewards"), v.literal("positions")),
+    kind: v.string(),
+    title: v.string(),
+    body: v.string(),
+    href: v.optional(v.string()),
+    dedupeKey: v.string(),
+    createdAt: v.number(),
+    readAt: v.optional(v.number()),
+  })
+    .index("by_wallet_created", ["wallet", "createdAt"])
+    .index("by_wallet_dedupe", ["wallet", "dedupeKey"])
+    .index("by_created", ["createdAt"])
+    .index("by_wallet_read", ["wallet", "readAt"]),
+
+  /** Web Push subscriptions of a wallet's browsers (wallet/push.ts): the endpoint and its RFC 8291 keys. */
+  pushSubscriptions: defineTable({
+    wallet: address,
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_wallet", ["wallet"])
+    .index("by_endpoint", ["endpoint"]),
+
+  /**
+   * Health alert state of an account the keeper reported below a health factor of 2 (alerts.ts). `healthNotified` and
+   * `riskNotified` are set once the alert was sent and cleared once the account recovered 0.1 above the threshold; a row
+   * with neither set is removed.
+   */
+  healthWatch: defineTable({
+    chainId: v.number(),
+    spoke: address,
+    proxy: address,
+    wallet: address,
+    healthFactor: v.number(),
+    healthNotified: v.boolean(),
+    riskNotified: v.boolean(),
+    block: dec,
+    updatedAt: v.number(),
+  })
+    .index("by_account", ["chainId", "spoke", "proxy"])
+    .index("by_wallet", ["wallet"])
+    .index("by_chain", ["chainId"]),
+
+  /** The rate of each Hub asset side at its last rate-change notification (alerts.ts); `key` is `chainId:hub:assetId:side`. */
+  rateWatch: defineTable({
+    key: v.string(),
+    ratePct: v.number(),
+    notifiedAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_key", ["key"]),
+
+  /** Whether a wallet was told its points reach a redemption step; cleared once its points fall below one (alerts.ts). */
+  rewardAlerts: defineTable({
+    wallet: address,
+    notified: v.boolean(),
     updatedAt: v.number(),
   }).index("by_wallet", ["wallet"]),
 
@@ -771,7 +1098,6 @@ export default defineSchema({
     checkedAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_tx", ["chainId", "txHash"])
     .index("by_wallet_tx", ["wallet", "chainId", "txHash"])
     .index("by_wallet", ["wallet", "submittedAt"])
     .index("by_open", ["chainId", "open", "checkedAt"]),
@@ -887,9 +1213,16 @@ export default defineSchema({
     threadId: v.string(),
     ownerSubject: v.string(),
     clientRequestId: v.optional(v.string()),
-    wallet: v.optional(v.string()),
+    /** The signed-in wallet that asked; absent for a guest turn until `askAI.claimGuestThreads` moves it to a wallet. */
+    wallet: v.optional(address),
     promptMessageId: v.string(),
     prompt: v.string(),
+    /** The wallet's model choice for this turn: fast or thorough pin the tier, auto (or absent) routes by the prompt. */
+    model: v.optional(v.union(v.literal("auto"), v.literal("fast"), v.literal("thorough"))),
+    /** False when the wallet turned Aave data off: the turn runs without the Aave tools. */
+    aaveData: v.optional(v.boolean()),
+    /** Why a failed turn failed, when the reason is a server setting the asker should hear about (no model key). */
+    failureCode: v.optional(v.literal("ASK_AI_NOT_CONFIGURED")),
     status: v.union(
       v.literal("queued"),
       v.literal("running"),
@@ -904,7 +1237,8 @@ export default defineSchema({
     .index("by_prompt_message", ["promptMessageId"])
     .index("by_thread_status_created", ["threadId", "status", "createdAt"])
     .index("by_status_created", ["status", "createdAt"])
-    .index("by_owner_status_created", ["ownerSubject", "status", "createdAt"]),
+    .index("by_owner_status_created", ["ownerSubject", "status", "createdAt"])
+    .index("by_wallet", ["wallet", "createdAt"]),
 
   askAIFeedback: defineTable({
     ownerSubject: v.string(),

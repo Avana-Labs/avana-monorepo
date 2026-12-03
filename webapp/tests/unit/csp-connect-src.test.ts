@@ -1,4 +1,6 @@
+import { ORDER_BOOK_PROD_CONFIG } from "@cowprotocol/cow-sdk"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { COW_CHAIN_IDS } from "../../app/lib/swap-system/providers/cow-swap"
 import { TARGET_CHAIN } from "../../app/lib/web3/target-chain"
 
 async function resolveConnectSrc() {
@@ -59,6 +61,47 @@ describe("CSP connect-src (#137)", () => {
     for (const endpoint of TARGET_CHAIN.rpcUrls.default.http) {
       expect(sources).toContain(new URL(endpoint).origin)
     }
+  })
+
+  it("allows the CoW order book the Swap page quotes and posts orders through, on every CoW chain", async () => {
+    const sources = await resolveConnectSrc()
+    expect(sources).toContain("https://api.cow.fi")
+    // The URLs the installed SDK builds for env "prod" without an API key (TradingSdk, OrderBookApi).
+    for (const chainId of COW_CHAIN_IDS) {
+      const base = ORDER_BOOK_PROD_CONFIG[chainId as keyof typeof ORDER_BOOK_PROD_CONFIG]
+      expect(base, `order book of chain ${chainId}`).toBeTypeOf("string")
+      expect(sources).toContain(new URL(base).origin)
+    }
+  })
+
+  it("allows only the CoW host the app calls: no wildcard, staging, partner or IPFS host", async () => {
+    const sources = await resolveConnectSrc()
+    const cowRelated = sources.filter((source) => /cow\.fi|pinata/.test(source))
+    expect(cowRelated).toEqual(["https://api.cow.fi"])
+  })
+
+  it("lists exactly the expected production sources, so nothing broader slips in", async () => {
+    vi.stubEnv("NEXT_PUBLIC_RPC_ETHEREUM", "")
+    vi.stubEnv("NEXT_PUBLIC_RPC_BASE", "")
+    const sources = await resolveConnectSrc()
+    expect(sources).toEqual([
+      "'self'",
+      "https://example-app.convex.cloud",
+      "wss://example-app.convex.cloud",
+      "https://example-app.convex.site",
+      "wss://example-app.convex.site",
+      "https://eth.merkle.io",
+      "https://ethereum.reth.rs",
+      "https://*.walletconnect.com",
+      "https://*.walletconnect.org",
+      "wss://relay.walletconnect.com",
+      "wss://relay.walletconnect.org",
+      "https://api.web3modal.org",
+      "https://*.reown.com",
+      "https://*.coinbase.com",
+      "wss://*.coinbase.com",
+      "https://api.cow.fi",
+    ])
   })
 
   it("continues to block eval in production", async () => {

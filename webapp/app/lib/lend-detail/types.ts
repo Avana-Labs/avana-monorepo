@@ -38,7 +38,7 @@ export type LendMarketHero = {
   subtitle: string
   chain: string
   category: "stable" | "crypto"
-  /** Short venue label, e.g. "Avana Lend". */
+  /** Short venue label, e.g. "Avana Earn". */
   venue: string
   /** Link to the source contract / external explorer. */
   explorerUrl?: string

@@ -74,6 +74,19 @@ describe("release manifest schema", () => {
     expect(validate(m)).toEqual([]);
   });
 
+  it("accepts the routers of step 13, which are optional, and refuses a malformed entry", () => {
+    const m = structuredClone(sampleManifest()) as Record<string, any>;
+    const router = (n: number) => ({ address: A(n), codeHash: H(n), startBlock: 9, artifact: `AvanaBorrowRouter.sol:AvanaBorrowRouter` });
+    m.routers = { borrowRouter: router(80), actionRouter: { ...router(81), artifact: "AvanaActionRouter.sol:AvanaActionRouter" }, permit2: A(82), feeSource: A(83) };
+    expect(validate(m)).toEqual([]);
+    delete m.routers;
+    expect(validate(m)).toEqual([]);
+    m.routers = { borrowRouter: { address: A(80) }, actionRouter: router(81), permit2: "0x1", feeSource: A(83) };
+    const paths = validate(m).map((e) => e.path);
+    expect(paths).toContain("$.routers.borrowRouter.codeHash");
+    expect(paths).toContain("$.routers.permit2");
+  });
+
   it("refuses an unknown integration kind and a malformed Uniswap v4 PoolManager", () => {
     const m = structuredClone(sampleManifest()) as Record<string, any>;
     m.avana.integrations[0].kind = "curve";
@@ -98,7 +111,6 @@ describe("contract table", () => {
     expect(md).toContain(`[${A(13)}](https://sepolia.etherscan.io/address/${A(13)})`);
     expect(md).toContain("## Avana integration 1 (uniswap-v3)");
     expect(md).toContain("Vault token, market 2 (USDC-USDT-100 custom)");
-    expect(md).toContain("First-Loss Reserve stable USDC");
     expect(md).toContain("USDC (test-network stand-in)");
     expect(md).toContain(H(11));
   });

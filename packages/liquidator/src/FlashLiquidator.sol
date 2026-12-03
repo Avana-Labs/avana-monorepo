@@ -16,7 +16,17 @@ import {IAaveV4Spoke} from "avana/dependencies/aave/IAaveV4Spoke.sol";
 import {ILPVault} from "avana/interfaces/ILPVault.sol";
 import {ILiquidationModule} from "avana/interfaces/ILiquidationModule.sol";
 import {IRiskModule} from "avana/interfaces/IRiskModule.sol";
-import {SwapCalls} from "avana/libraries/SwapCalls.sol";
+import {Swap, SwapCalls} from "avana/libraries/SwapCalls.sol";
+
+/// @notice Permit2's allowance setter, through which the Universal Router pulls a swap's input.
+interface IPermit2Approve {
+    function approve(
+        address token,
+        address spender,
+        uint160 amount,
+        uint48 expiration
+    ) external;
+}
 
 /// @title FlashLiquidator
 /// @notice Flash loan, liquidation in kind, sale of the pool tokens, repayment, profit to the bot.
@@ -35,6 +45,8 @@ contract FlashLiquidator is IFlashLiquidator, IAaveV3FlashLoanReceiver {
     address public immutable override LP_VAULT;
     /// @inheritdoc IFlashLiquidator
     address public immutable override OPERATOR;
+    /// @inheritdoc IFlashLiquidator
+    address public immutable override PERMIT2;
 
     /// @dev Transient hash of the open loan's request (`keccak256("avana.flashliquidator.context")`; the next two slots follow it).
     bytes32 private constant CONTEXT_SLOT = 0x968b1f2ee55a8bb84b957ed334786776b74022b9dd7500b6860f590307485e1c;
@@ -42,11 +54,13 @@ contract FlashLiquidator is IFlashLiquidator, IAaveV3FlashLoanReceiver {
     bytes32 private constant REPAID_SLOT = 0x968b1f2ee55a8bb84b957ed334786776b74022b9dd7500b6860f590307485e1d;
     bytes32 private constant TOP_UP_SLOT = 0x968b1f2ee55a8bb84b957ed334786776b74022b9dd7500b6860f590307485e1e;
 
-    /// @dev Reads the RiskModule and the LPVault from the module. Reverts `InvalidAddress` for a zero address.
+    /// @dev Reads the RiskModule and the LPVault from the module. Reverts `InvalidAddress` for a zero pool, module or
+    /// operator; a zero `permit2` leaves the swaps to targets that pull with a plain ERC-20 allowance.
     constructor(
         address pool,
         address liquidationModule,
-        address operator
+        address operator,
+        address permit2
     ) {
         if (pool == address(0)) revert InvalidAddress(pool);
         if (liquidationModule == address(0)) revert InvalidAddress(liquidationModule);
@@ -54,6 +68,7 @@ contract FlashLiquidator is IFlashLiquidator, IAaveV3FlashLoanReceiver {
         POOL = pool;
         LIQUIDATION_MODULE = liquidationModule;
         OPERATOR = operator;
+        PERMIT2 = permit2;
         RISK_MODULE = ILiquidationModule(liquidationModule).RISK_MODULE();
         LP_VAULT = ILiquidationModule(liquidationModule).LP_VAULT();
     }
@@ -125,9 +140,11 @@ contract FlashLiquidator is IFlashLiquidator, IAaveV3FlashLoanReceiver {
         asset.forceApprove(LIQUIDATION_MODULE, 0);
         REPAID_SLOT.asUint256().tstore(r.debtRepaid);
 
-        address[] memory forbidden = new address[](2);
-        (forbidden[0], forbidden[1]) = (LIQUIDATION_MODULE, POOL);
+        address[] memory forbidden = new address[](3);
+        (forbidden[0], forbidden[1], forbidden[2]) = (LIQUIDATION_MODULE, POOL, PERMIT2);
+        _permit2Allow(request.swaps, true);
         SwapCalls.run(request.swaps, forbidden);
+        _permit2Allow(request.swaps, false);
 
         uint256 owed = amounts[0] + premiums[0];
         uint256 balance = asset.balanceOf(address(this));
@@ -164,6 +181,26 @@ contract FlashLiquidator is IFlashLiquidator, IAaveV3FlashLoanReceiver {
     ) internal view returns (address) {
         address spoke = IRiskModule(RISK_MODULE).getMarket(marketId).spoke;
         return IAaveV4Spoke(spoke).getReserve(debtReserveId).underlying;
+    }
+
+    /// @dev Opens (`open`) or clears each swap's Permit2 route: the ERC-20 allowance of Permit2 for the swap's input and
+    /// Permit2's allowance of the swap's target, valid for this block only, so a Universal Router can pull the input
+    /// (`SwapCalls` approves the target directly, which the router does not use). Cleared in the same call; a zero
+    /// `PERMIT2` skips it. Permit2 itself is a forbidden swap target.
+    function _permit2Allow(
+        Swap[] memory swaps,
+        bool open
+    ) internal {
+        if (PERMIT2 == address(0)) return;
+        // One allowance pair per swap of the operator's route; any failure reverts the whole liquidation.
+        // forge-lint: disable-start(calls-loop)
+        for (uint256 i; i < swaps.length; ++i) {
+            address token = swaps[i].tokenIn;
+            IERC20(token).forceApprove(PERMIT2, open ? type(uint256).max : 0);
+            // Expiration 0 is the current block's timestamp in Permit2.
+            IPermit2Approve(PERMIT2).approve(token, swaps[i].target, open ? type(uint160).max : 0, 0);
+        }
+        // forge-lint: disable-end(calls-loop)
     }
 
     /// @dev Sends this contract's whole balance of `token` to `to`.

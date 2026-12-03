@@ -64,7 +64,7 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
       subtitle: `${market.asset.name} (${market.asset.symbol}) is a single-asset supply market on Avana.`,
       chain: chainLabel(market.chainId || undefined),
       category: isStable ? "stable" : "crypto",
-      venue: "Avana Lend",
+      venue: "Avana Earn",
     },
     quickStats,
     utilizationPct: ref.utilizationPct,
@@ -76,7 +76,12 @@ export function buildLendMarketDetail(market: LendMarket, ref: LendDetailReferen
       utilization: { id: `${market.marketId}:sb:utilization`, label: "Utilization", points: [] },
     },
     risk: EMPTY_RISK_ASSESSMENT,
-    about: { description: "", stats: [], history: [] },
+    // The About text when the listing has none (the About card translates it).
+    about: {
+      description: `${market.asset.name} (${market.asset.symbol}) is a supply market on Avana. Suppliers earn interest paid by borrowers, and the rate follows how much of the asset is borrowed.`,
+      stats: [],
+      history: [],
+    },
     faqs: buildLendFaqs(market.asset.symbol, market.asset.name),
     transactions: [],
     row: market,

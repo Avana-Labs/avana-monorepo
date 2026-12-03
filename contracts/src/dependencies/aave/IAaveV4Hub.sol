@@ -87,6 +87,24 @@ interface IAaveV4Hub {
         uint256 assets
     ) external view returns (uint256);
 
+    /// @notice Assets `shares` added shares of asset `assetId` cost now, rounded up.
+    function previewAddByShares(
+        uint256 assetId,
+        uint256 shares
+    ) external view returns (uint256);
+
+    /// @notice Added shares removing `assets` of asset `assetId` burns now, rounded up.
+    function previewRemoveByAssets(
+        uint256 assetId,
+        uint256 assets
+    ) external view returns (uint256);
+
+    /// @notice Assets removing `shares` added shares of asset `assetId` pays out now, rounded down.
+    function previewRemoveByShares(
+        uint256 assetId,
+        uint256 shares
+    ) external view returns (uint256);
+
     /// @notice Total drawn shares of asset `assetId`.
     function getAssetDrawnShares(
         uint256 assetId

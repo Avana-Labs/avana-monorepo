@@ -181,11 +181,9 @@ abstract contract LPVault is ILPVault, LPVaultStorage, AccessManaged, Reentrancy
     {
         Position storage p = _record(positionKey);
         if (credit == 0 || p.credit == 0) revert InvalidAmount(positionKey, credit);
-        // ceil(credit · L / C) ≤ L once credit ≤ C; the cap covers credit > C.
-        uint256 needed = Math.mulDiv(credit, p.liquidity, p.credit, Math.Rounding.Ceil);
-        // At most the record's uint128 liquidity.
-        // forge-lint: disable-next-line(unsafe-typecast)
-        liquidity = needed < p.liquidity ? uint128(needed) : p.liquidity;
+        liquidity = _unwindLiquidity(p, positionKey, credit);
+        // Less than one liquidity unit's worth: nothing to unwind, the dust stays pledged.
+        if (liquidity == 0) return (0, 0, 0, 0);
         creditRemoved = _debit(p, positionKey, liquidity);
         (amount0, amount1) = _remove(positionKey, p.marketId, liquidity, amount0Min, amount1Min, recipient);
         // nonReentrant holds the lock across the calls before this event, so no reentrant call can reorder or forge it.
@@ -303,7 +301,7 @@ abstract contract LPVault is ILPVault, LPVaultStorage, AccessManaged, Reentrancy
     /// @dev The tokens and tick spacing of a canonical, usable pool; reverts `InvalidPool` otherwise.
     function _poolInfo(
         bytes32 pool
-    ) internal view virtual returns (address token0, address token1, int24 tickSpacing);
+    ) internal view virtual returns (address token0, address token1, int24 spacing);
 
     /// @dev AMM-specific pledge checks that move nothing.
     function _checkPledgeable(
@@ -415,6 +413,34 @@ abstract contract LPVault is ILPVault, LPVaultStorage, AccessManaged, Reentrancy
     ) private view returns (uint128) {
         if (tickLower == m.bandLower && tickUpper == m.bandUpper) return liquidity;
         return FloorCreditMath.credit(tickLower, tickUpper, m.bandLower, m.bandUpper, liquidity);
+    }
+
+    /// @dev The liquidity a liquidation unwinds for `credit`: all of it once `credit` reaches the record's credit, else
+    /// the most whose removal takes at most `credit` off the record. `floor(credit · L / C)` keeps the proportional
+    /// credit left, `floor(C · left / L)`, at or above `C − credit`; the floor credit of the liquidity left can still
+    /// be a few units below it (it rounds per amount), so liquidity is kept back until it covers `C − credit` too.
+    function _unwindLiquidity(
+        Position storage p,
+        bytes32 positionKey,
+        uint128 credit
+    ) private view returns (uint128 liquidity) {
+        if (credit >= p.credit) return p.liquidity;
+        uint128 total = p.liquidity;
+        // At most the record's uint128 liquidity (credit < C).
+        // forge-lint: disable-next-line(unsafe-typecast)
+        liquidity = uint128(Math.mulDiv(credit, total, p.credit));
+        uint128 keep = p.credit - credit;
+        Market storage m = _markets[p.marketId];
+        (, int24 tickLower, int24 tickUpper,) = _readPosition(positionKey);
+        while (liquidity != 0) {
+            uint128 floor = _floorCredit(m, tickLower, tickUpper, total - liquidity);
+            if (floor >= keep) break;
+            // The floor credit grows at least as fast as the record's credit per liquidity unit (C ≤ floor credit).
+            uint256 back = Math.mulDiv(keep - floor, total, p.credit, Math.Rounding.Ceil);
+            // At most `liquidity` here.
+            // forge-lint: disable-next-line(unsafe-typecast)
+            liquidity = back < liquidity ? liquidity - uint128(back) : 0;
+        }
     }
 
     /// @dev Lowers a record by `liquidity` and its credit in proportion, rounded down and capped at the floor credit of

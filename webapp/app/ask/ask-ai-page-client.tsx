@@ -1,5 +1,7 @@
 "use client"
 
+import { useClaimGuestThreads } from "@/app/ask/claim-guest-threads"
+import { getAppSettings } from "@/app/lib/settings/app-settings"
 import { trackEvent } from "@/app/lib/analytics/track-event"
 import {
   AssistantRuntimeProvider,
@@ -16,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { AskAIUsage } from "@/convex/lib/askAI/chatProtocol"
 import { api } from "@/convex/_generated/api"
 import { useLiveSiweToken } from "@/app/lib/siwe/use-siwe-auth"
+import { useIsSandbox } from "@/app/lib/network-mode/client"
 import {
   ASK_AI_SUGGESTIONS,
   AskAIThread,
@@ -460,8 +463,15 @@ export function AskAIPageClient({
   const quota = useQuery(api.askAI.quota, {})
   const siwe = useLiveSiweToken()
   const walletProfile = useQuery(api.wallet.profiles.getMine, siwe?.wallet ? {} : "skip") as
-    { preferences?: { name?: string } } | null | undefined
+    { preferences?: { name?: string; askAiLastThreadId?: string } } | null | undefined
+  const savePreferences = useMutation(api.wallet.profiles.savePreferences)
+  // The thread this wallet last viewed on any device: a new tab or another device reopens it.
+  const lastViewedThreadId = walletProfile?.preferences?.askAiLastThreadId ?? null
+  useClaimGuestThreads(siwe?.wallet ?? null)
   const displayName = walletProfile?.preferences?.name ?? null
+  // Sandbox always has its simulated wallet; elsewhere a viewer without a signed-in wallet is a guest.
+  const sandbox = useIsSandbox()
+  const guest = !sandbox && !siwe?.wallet
   const createThread = useMutation(api.askAI.create)
   const renameThread = useMutation(api.askAI.rename)
   const archiveThread = useMutation(api.askAI.archive)
@@ -529,14 +539,25 @@ export function AskAIPageClient({
     }
     if (draftThread && !activeThreadId) return
     if (activeThreadId && pendingActiveThreadRef.current === activeThreadId) return
-    const fallbackThreadId = threads[0]?.threadId ?? null
+    // Wait for the profile (signed in) so the last-viewed thread wins over the most recent one.
+    if (siwe?.wallet && walletProfile === undefined) return
+    const lastViewed = lastViewedThreadId && threads.some((thread) => thread.threadId === lastViewedThreadId)
+    const fallbackThreadId = lastViewed ? lastViewedThreadId : (threads[0]?.threadId ?? null)
     activeThreadIdRef.current = fallbackThreadId
     setActiveThreadId(fallbackThreadId)
-  }, [activeThreadId, draftThread, resolvedActiveThreadId, threadPageStatus, threads])
+  }, [activeThreadId, draftThread, lastViewedThreadId, resolvedActiveThreadId, siwe?.wallet, threadPageStatus, threads, walletProfile])
   useEffect(() => {
     if (activeThreadId) window.sessionStorage.setItem(ACTIVE_THREAD_STORAGE_KEY, activeThreadId)
     else window.sessionStorage.removeItem(ACTIVE_THREAD_STORAGE_KEY)
   }, [activeThreadId])
+  // Remember the viewed thread on the wallet's profile (debounced), so every device reopens it.
+  useEffect(() => {
+    if (!siwe?.wallet || !resolvedActiveThreadId || resolvedActiveThreadId === lastViewedThreadId) return
+    const id = window.setTimeout(() => {
+      void savePreferences({ preferences: { askAiLastThreadId: resolvedActiveThreadId } }).catch(() => undefined)
+    }, 800)
+    return () => window.clearTimeout(id)
+  }, [lastViewedThreadId, resolvedActiveThreadId, savePreferences, siwe?.wallet])
 
   const persistedMessages = useMemo<ThreadMessage[]>(() => {
     // Each answer's cards depend on the question that prompted it (see portfolioCardFor).
@@ -611,7 +632,9 @@ export function AskAIPageClient({
           setActiveThreadId(threadId)
           setDraftThread(false)
         }
-        const queued = await enqueueTurn({ threadId, prompt, clientRequestId })
+        // Settings → Ask AI: the model tier and whether the Aave data tools join this turn.
+        const { askAiModel, askAiAaveData } = getAppSettings()
+        const queued = await enqueueTurn({ threadId, prompt, clientRequestId, model: askAiModel, aaveData: askAiAaveData })
         trackEvent("ask_ai_question")
         setPendingTurn((current) =>
           current?.clientRequestId === clientRequestId
@@ -653,7 +676,16 @@ export function AskAIPageClient({
           promptMessageId: current.promptMessageId,
           prompt: current.prompt,
           startedAt: pending?.id === id ? pending.startedAt : Date.now(),
-          ...(failed ? { error: toFriendlyAskAIError(new Error("Ask AI could not complete this response")) } : {}),
+          ...(failed
+            ? {
+                // A turn the server failed for a missing setting carries its code; any other failure reads generic.
+                error: toFriendlyAskAIError(
+                  "failureCode" in current && current.failureCode
+                    ? { data: { code: current.failureCode } }
+                    : new Error("Ask AI could not complete this response"),
+                ),
+              }
+            : {}),
         }
       })
       return
@@ -774,7 +806,7 @@ export function AskAIPageClient({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
-      <main className="flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-[calc(100dvh-56px)] [@media(min-height:684px)]:min-h-[620px]">
+      <main className="flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-[calc(100dvh-80px)] [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0">
         <AskAIThreadList
           open={threadsOpen}
           activeThreadId={resolvedActiveThreadId}
@@ -817,6 +849,7 @@ export function AskAIPageClient({
           onToggleThreads={() => setThreadsOpen((open) => !open)}
           threadId={resolvedActiveThreadId}
           displayName={displayName}
+          guest={guest}
           messagesRemaining={quota ? Math.max(0, quota.limit - quota.used) : null}
           loading={
             threadPageStatus === "LoadingFirstPage" ||

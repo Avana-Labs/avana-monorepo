@@ -11,7 +11,6 @@ import {
   aaveV4HubAbi,
   aaveV4SpokeAbi,
   accessManagerAbi,
-  firstLossReserveAbi,
   flashLiquidatorAbi,
   flashloanRepayAbi,
   liquidationModuleAbi,
@@ -19,6 +18,7 @@ import {
   riskModuleAbi,
   vaultTokenAbi,
 } from "@avana/protocol/abis";
+import { loopExecutorAbi, loopHookStableAbi, loopHookVolatileAbi, uniswapV4IntegrationAbi } from "./loopAbis.ts";
 
 /** ERC-1967 `Upgraded`; drives the implementation table and the monitor's upgrade alert. */
 export const upgradeEvents = parseAbi(["event Upgraded(address indexed implementation)"]);
@@ -31,10 +31,16 @@ export const abis = {
   FlashLiquidator: flashLiquidatorAbi,
   LPVault: lpVaultAbi,
   VaultToken: vaultTokenAbi,
-  FirstLossReserve: firstLossReserveAbi,
   AccessManager: accessManagerAbi,
   AaveSpoke: mergeAbis([aaveV4SpokeAbi, upgradeEvents]),
   AaveHub: mergeAbis([aaveV4HubAbi, upgradeEvents]),
+  /** The Uniswap v4 LPVaults' own events (hooked-pool registration, hook approval); interim ABI (loopAbis.ts). */
+  UniswapV4Integration: uniswapV4IntegrationAbi,
+  /** Every hook a Uniswap v4 LPVault approves (LoopHook), once per fee mode's events; interim ABIs (loopAbis.ts). */
+  LoopHookStable: loopHookStableAbi,
+  LoopHookVolatile: loopHookVolatileAbi,
+  /** Each approved LoopHook's executor (`EXECUTOR()`); interim ABI (loopAbis.ts). */
+  LoopExecutor: loopExecutorAbi,
 } as const;
 
 /**
@@ -45,8 +51,6 @@ export const abis = {
 export const factoryEvents = {
   /** RiskModule: an activated market; child address in `vaultToken`. */
   marketActivated: getAbiItem({ abi: riskModuleAbi, name: "MarketActivated" }),
-  /** RiskModule: a debt reserve with its First-Loss Reserve; child address in `firstLossReserve`. */
-  debtReserveSet: getAbiItem({ abi: riskModuleAbi, name: "DebtReserveSet" }),
   /** Aave V4 Hub: a Spoke added to one of its assets; child address in `spoke`. */
   addSpoke: getAbiItem({ abi: aaveV4HubAbi, name: "AddSpoke" }),
 } as const;

@@ -60,7 +60,8 @@ describe("charts follow a chain clock that runs ahead", () => {
 describe("Lend featured sparklines", () => {
   test("a Hub asset's last 24 hourly supply APYs, ending at its chain's clock", async () => {
     const t = convexTest(schema, modules)
-    const a = { ...fixtureHubAsset, slug: "ethereum-usdc", updatedAt: 0, lendReserves: [...fixtureHubAsset.lendReserves] }
+    // A local chain: only those read the chain clock (a live chain's clock trails the wall clock).
+    const a = { ...fixtureHubAsset, chainId: CHAIN, slug: "ethereum-usdc", updatedAt: 0, lendReserves: [...fixtureHubAsset.lendReserves] }
     const key = `${a.chainId}:${a.hub.toLowerCase()}:${a.assetId}`
     const HOUR = 3_600
     const wall = Math.floor(Date.now() / 1000)

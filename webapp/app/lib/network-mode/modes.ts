@@ -1,0 +1,120 @@
+/**
+ * Network modes: the entries of Preferences → Network. A chain mode runs on a deployment of the
+ * Avana contracts (wallet, routers, services/convex); Sandbox runs every product in this browser
+ * tab against a simulated $1M portfolio, with no wallet, sign-in or signature.
+ *
+ * The mode is tab-scoped (sessionStorage) and mirrored into a session cookie so server renders
+ * read the same mode. A new tab opens on the default, Sandbox, unless a wallet finished onboarding
+ * on a chain mode in this browser: then it opens on that chain mode (`LAST_CHAIN_MODE_STORAGE_KEY`).
+ */
+import { chainIds, type ChainKey } from "@/app/lib/chains"
+
+export type NetworkModeId = "anvil" | "sandbox" | "ethereum-sepolia" | "base-sepolia"
+
+export type NetworkMode = {
+  id: NetworkModeId
+  label: string
+  kind: "chain" | "sandbox"
+  /** Chain view a chain mode runs on (the app's Ethereum or Base chain). */
+  chainKey?: ChainKey
+  /** EVM chain id of a chain mode's network. Anvil uses the build's local chain id. */
+  chainId?: number
+}
+
+export const NETWORK_MODE_STORAGE_KEY = "avana.network-mode"
+export const NETWORK_MODE_COOKIE = "avana_network_mode"
+/** New visitors land in Sandbox: every product, no wallet, nothing deployed needed. */
+export const DEFAULT_NETWORK_MODE: NetworkModeId = "sandbox"
+/** localStorage: the chain mode an onboarded wallet last used in this browser; a new tab opens there. */
+export const LAST_CHAIN_MODE_STORAGE_KEY = "avana.network-mode.last-chain"
+
+export const ETHEREUM_SEPOLIA_CHAIN_ID = 11155111
+export const BASE_SEPOLIA_CHAIN_ID = 84532
+
+const LOCAL_CHAIN_IDS = new Set([31337, 31338])
+
+const MODES: Readonly<Record<NetworkModeId, NetworkMode>> = {
+  anvil: { id: "anvil", label: "Anvil", kind: "chain", chainKey: "ethereum" },
+  sandbox: { id: "sandbox", label: "Sandbox", kind: "sandbox" },
+  "ethereum-sepolia": {
+    id: "ethereum-sepolia",
+    label: "Ethereum Sepolia",
+    kind: "chain",
+    chainKey: "ethereum",
+    chainId: ETHEREUM_SEPOLIA_CHAIN_ID,
+  },
+  "base-sepolia": {
+    id: "base-sepolia",
+    label: "Base Sepolia",
+    kind: "chain",
+    chainKey: "base",
+    chainId: BASE_SEPOLIA_CHAIN_ID,
+  },
+}
+
+/** Rollout flag: Sandbox and the mode list. Off keeps the build's chain list as before. */
+export function isNetworkModeRolloutEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_AVANA_SANDBOX_MODE === "1"
+}
+
+function isHostedBuild(): boolean {
+  return process.env.NEXT_PUBLIC_AVANA_HOSTED_BUILD === "1"
+}
+
+/** The modes this build lists, in menu order. */
+export function availableNetworkModes(): readonly NetworkMode[] {
+  const ids: NetworkModeId[] = isHostedBuild()
+    ? ["ethereum-sepolia", "base-sepolia", "sandbox"]
+    : ["anvil", "sandbox", "ethereum-sepolia", "base-sepolia"]
+  return ids.map((id) => networkModeFor(id))
+}
+
+export function networkModeFor(id: NetworkModeId): NetworkMode {
+  const mode = MODES[id]
+  if (id !== "anvil") return mode
+  return { ...mode, chainId: chainIds().ethereum }
+}
+
+export function parseNetworkMode(value: string | null | undefined): NetworkModeId | null {
+  if (!value) return null
+  return availableNetworkModes().some((mode) => mode.id === value) ? (value as NetworkModeId) : null
+}
+
+/**
+ * Whether this build carries a deployment for a chain mode: its chain id is the one the build's
+ * env gives that chain view. A chain mode without one renders read-only empty states.
+ */
+export function isNetworkModeDeployed(id: NetworkModeId): boolean {
+  const mode = networkModeFor(id)
+  if (mode.kind === "sandbox") return true
+  const buildChainId = chainIds()[mode.chainKey ?? "ethereum"]
+  if (id === "anvil") return LOCAL_CHAIN_IDS.has(buildChainId)
+  return buildChainId === mode.chainId
+}
+
+export function isSandboxMode(id: NetworkModeId): boolean {
+  return id === "sandbox"
+}
+
+/**
+ * Market detail and action routes name a market of one deployment, and Sandbox receipts exist only
+ * in Sandbox: a switch from one of these opens the Dashboard instead of staying on the page.
+ */
+const MODE_SCOPED_ROUTES = [
+  "/actions/",
+  "/borrow/asset/",
+  "/borrow/assets/",
+  "/borrow/markets/",
+  "/borrow/pool/",
+  "/lend/markets/",
+  "/loop/markets/",
+]
+
+/** Where a switch to `target` leaves the user: the current page when it exists in that mode, else the Dashboard. */
+export function networkSwitchDestination(pathname: string, target: NetworkModeId): string {
+  if (pathname.startsWith("/sandbox/")) return target === "sandbox" ? pathname : "/dashboard"
+  if (!MODE_SCOPED_ROUTES.some((route) => pathname.startsWith(route))) return pathname
+  // A market of one deployment opens its product's list in the new mode, so the user stays where they were.
+  const product = pathname.match(/^\/(?:actions\/)?(lend|borrow|loop|umbrella|swap)\b/)?.[1]
+  return product ? `/${product}` : "/dashboard"
+}

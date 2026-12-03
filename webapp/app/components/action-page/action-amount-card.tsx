@@ -1,26 +1,30 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
-import { ACTION_FIELD_RADIUS_CLASS } from "@/app/components/action-page/action-surface-tokens"
+import {
+  ACTION_FIELD_RADIUS_CLASS,
+  ACTION_SECONDARY_SURFACE_CLASS,
+} from "@/app/components/action-page/action-surface-tokens"
 import { primaryCtaClass, SECONDARY_CTA_CLASS } from "@/app/components/action-page/action-cta"
 import { AnimatedTextValue } from "@/app/components/action-page/action-live-value"
 import { TokenPickerDialog } from "@/app/components/home/token-picker-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { sanitizeDecimalInput } from "@/app/lib/action-system/amount-input"
+import { groupDecimalInput, readGroupedDecimalInput } from "@/app/lib/action-system/amount-input"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useMediaQuery } from "@/app/lib/use-media-query"
 import type { HomeBorrowToken } from "@/app/lib/borrow-system/home-contracts"
+import { ScopedMorphIcon } from "@/app/components/morph"
 
 // The amount text scales down as the number grows so it always stays fully
 // visible (Uniswap-style), rather than clipping under the asset pill. A hidden
 // mirror measures the value's natural width at max size; the visible element
 // scales to fit the available column width, down to a legible floor.
-const MAX_AMOUNT_FONT_PX = 32
+const MAX_AMOUNT_FONT_PX = 28
 const MIN_AMOUNT_FONT_PX = 15
 
 // Fixed-HEIGHT asset-selector pill: a size-8 icon fits inside the stable h-11
@@ -108,6 +112,9 @@ type ActionAmountCardProps = {
    *  whose amount is the fixed pending-rewards total, where the user still chooses which
    *  market's rewards to claim). */
   allowAssetSwitchWhenReadOnly?: boolean
+  /** Shown under the amount when the wallet holds nothing to act on here, e.g. "No Uniswap v4 USDC / USDT
+   *  positions in this wallet" (already translated). */
+  assetEmptyHint?: string
 }
 
 export function ActionAmountCard({
@@ -138,10 +145,27 @@ export function ActionAmountCard({
   assetPickerHint,
   onAssetPickerBlocked,
   allowAssetSwitchWhenReadOnly = false,
+  assetEmptyHint,
 }: ActionAmountCardProps) {
   const { t } = useTranslation()
   const symbol = assetSymbol ?? assetLabel.split(" ").slice(-1)[0] ?? "Asset"
-  const fit = useFitAmountFontSize(amount || "0")
+  // The field shows the amount grouped with commas, like every amount in the app; the value handed
+  // back stays plain ("22232.5"). The caret keeps its place among the digits as commas come and go.
+  const displayAmount = groupDecimalInput(amount)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const caretDigits = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    const digits = caretDigits.current
+    if (!input || digits == null || document.activeElement !== input) return
+    caretDigits.current = null
+    let position = 0
+    for (let seen = 0; position < displayAmount.length && seen < digits; position += 1) {
+      if (displayAmount[position] !== ",") seen += 1
+    }
+    input.setSelectionRange(position, position)
+  }, [displayAmount])
+  const fit = useFitAmountFontSize(displayAmount || "0")
   // No asset picked yet: the default label is the literal word "Asset". Show a clear
   // "Select Asset" call-to-action (and drop the neutral "?" glyph) instead.
   const isAssetPlaceholder = /^asset$/i.test(assetLabel.trim())
@@ -156,7 +180,11 @@ export function ActionAmountCard({
     !hideAssetSelector &&
     onAssetSelect &&
     (!readOnly || allowAssetSwitchWhenReadOnly) &&
-    (useDialogPicker ? pickerTokens!.length > 1 : assetOptions && assetOptions.length > 1),
+    // A lone option is still a switch when it isn't the asset already shown.
+    (useDialogPicker
+      ? pickerTokens!.length > 1
+      : assetOptions &&
+        (assetOptions.length > 1 || (assetOptions.length === 1 && assetOptions[0]!.id !== selectedAssetId))),
   )
   // When gated (no wallet / no collateral), the pill still renders as an interactive
   // control so it can dim and route a click to the blocked handler (e.g. Connect).
@@ -222,7 +250,7 @@ export function ActionAmountCard({
         selectOption(option.id)
       }}
       className={cn(
-        "flex w-full items-start gap-2 rounded-radius-md px-2.5 py-2.5 text-left text-[14px] transition-colors hover:bg-hover",
+        "flex w-full items-center gap-2 rounded-radius-md px-2.5 py-2.5 text-left text-[14px] transition-colors hover:bg-hover",
         option.id === selectedAssetId && "bg-surface-inset",
       )}
     >
@@ -231,8 +259,18 @@ export function ActionAmountCard({
       ) : (
         <ActionTokenIcon symbol={option.symbol} />
       )}
-      <span className="min-w-0 flex-1 break-words leading-snug text-foreground">{option.label}</span>
-      {option.sublabel ? <span className="shrink-0 text-[13px] text-muted-foreground">{option.sublabel}</span> : null}
+      {/* One line per field: the pair name never wraps letter by letter, and a long venue
+          sublabel ("Aerodrome Slipstream · Full range") sits muted underneath, truncated. */}
+      <span className="flex min-w-0 flex-1 flex-col leading-snug">
+        <span className="truncate whitespace-nowrap text-foreground" title={option.label}>
+          {option.label}
+        </span>
+        {option.sublabel ? (
+          <span className="min-w-0 truncate text-[13px] text-muted-foreground" title={option.sublabel}>
+            {option.sublabel}
+          </span>
+        ) : null}
+      </span>
     </button>
   )
 
@@ -264,14 +302,14 @@ export function ActionAmountCard({
       {readOnly ? (
         <div ref={fit.containerRef} className="relative min-w-0 flex-1 overflow-hidden">
           <div
-            title={amount || "0"}
+            title={displayAmount || "0"}
             style={{ fontSize: `${fit.fontPx}px` }}
             className={cn(
               "truncate font-medium leading-none tracking-[-0.04em]",
               amount && amount !== "0" ? "text-foreground" : "text-muted-foreground/60",
             )}
           >
-            {amount || "0"}
+            {displayAmount || "0"}
           </div>
           <span
             ref={fit.mirrorRef}
@@ -279,7 +317,7 @@ export function ActionAmountCard({
             className={AMOUNT_MIRROR_CLASS}
             style={{ fontSize: `${MAX_AMOUNT_FONT_PX}px` }}
           >
-            {amount || "0"}
+            {displayAmount || "0"}
           </span>
         </div>
       ) : (
@@ -292,13 +330,19 @@ export function ActionAmountCard({
             aria-label={t("{label} amount").replace("{label}", t(label))}
             // Numbers-only: numeric keypad on mobile (never the alphabet), and no
             // OS autofill/spellcheck that could inject letters. Any non-digit is
-            // stripped on change (covers typing AND paste) by sanitizeDecimalInput.
+            // stripped on change (covers typing AND paste) by readGroupedDecimalInput.
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
             spellCheck={false}
-            value={amount}
-            onChange={(event) => onAmountChange(sanitizeDecimalInput(event.target.value))}
+            ref={inputRef}
+            value={displayAmount}
+            onChange={(event) => {
+              const { value, selectionStart } = event.target
+              const beforeCaret = value.slice(0, selectionStart ?? value.length)
+              caretDigits.current = beforeCaret.replace(/,/g, "").length
+              onAmountChange(readGroupedDecimalInput(value, displayAmount))
+            }}
             style={{ fontSize: `${fit.fontPx}px` }}
             className={cn(
               "w-full border-0 bg-transparent p-0 font-medium leading-none tracking-[-0.04em] outline-none placeholder:text-muted-foreground/60",
@@ -312,7 +356,7 @@ export function ActionAmountCard({
             className={AMOUNT_MIRROR_CLASS}
             style={{ fontSize: `${MAX_AMOUNT_FONT_PX}px` }}
           >
-            {amount || "0"}
+            {displayAmount || "0"}
           </span>
         </div>
       )}
@@ -351,7 +395,9 @@ export function ActionAmountCard({
                 {borrowSymbol ? (
                   <ActionTokenPairIcon collateralSymbol={symbol} borrowSymbol={borrowSymbol} size="pill" />
                 ) : isAssetPlaceholder ? null : (
-                  <ActionTokenIcon symbol={symbol} size="pill" />
+                  <ScopedMorphIcon>
+                    <ActionTokenIcon symbol={symbol} size="pill" />
+                  </ScopedMorphIcon>
                 )}
                 {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
               </span>
@@ -364,7 +410,9 @@ export function ActionAmountCard({
               {borrowSymbol ? (
                 <ActionTokenPairIcon collateralSymbol={symbol} borrowSymbol={borrowSymbol} size="pill" />
               ) : isAssetPlaceholder ? null : (
-                <ActionTokenIcon symbol={symbol} size="pill" />
+                <ScopedMorphIcon>
+                  <ActionTokenIcon symbol={symbol} size="pill" />
+                </ScopedMorphIcon>
               )}
               {showAssetLabel ? <span className="truncate">{displayAssetLabel}</span> : null}
             </div>
@@ -373,7 +421,7 @@ export function ActionAmountCard({
             <div
               role="listbox"
               aria-label={t("Select asset")}
-              className="absolute right-0 top-full z-50 mt-2 max-h-56 w-[min(20rem,calc(100vw-2rem))] overflow-auto rounded-radius-lg border border-border bg-popover p-1 shadow-elev-3"
+              className="absolute right-0 top-full z-50 mt-2 max-h-56 w-[min(20rem,calc(100vw-2rem))] min-w-[min(16rem,calc(100vw-2rem))] overflow-auto rounded-radius-lg border border-border bg-popover p-1 shadow-elev-3"
             >
               {assetOptions!.map((option) => renderAssetOption(option))}
             </div>
@@ -395,6 +443,10 @@ export function ActionAmountCard({
   const gatedHintRow =
     gated && assetPickerHint ? (
       <div className="mt-1.5 text-[13px] text-muted-foreground">{t(assetPickerHint)}</div>
+    ) : assetEmptyHint ? (
+      <div role="status" className="mt-1.5 text-[13px] text-muted-foreground">
+        {assetEmptyHint}
+      </div>
     ) : null
 
   const assetPickerDialog =
@@ -434,7 +486,7 @@ export function ActionAmountCard({
         <SwapStyleField
           label={t(label)}
           tone={variant === "raised" ? "raised" : "inset"}
-          className={cn(showReceiveWethToggle || footer ? "rounded-b-none" : undefined)}
+          // The toggle and footer sit inside the field, so it keeps its one radius on every corner.
           data-testid="action-amount-card"
         >
           {amountRow}
@@ -477,7 +529,11 @@ export function ActionAmountCard({
   return (
     <>
       <div
-        className={cn(ACTION_FIELD_RADIUS_CLASS, "border border-transparent bg-field-bottom text-card-foreground")}
+        className={cn(
+          ACTION_FIELD_RADIUS_CLASS,
+          ACTION_SECONDARY_SURFACE_CLASS,
+          "relative text-card-foreground has-[[role=listbox]]:z-30",
+        )}
         data-testid="action-amount-card"
       >
         <div className="px-4 pb-4 pt-4">
@@ -488,7 +544,7 @@ export function ActionAmountCard({
         </div>
 
         {showReceiveWethToggle ? (
-          <div className="flex items-center justify-between border-t border-border px-4 py-3 text-[14px]">
+          <div className="flex items-center justify-between border-t border-background px-4 py-3 text-[14px]">
             <div className="flex items-center gap-1.5 text-muted-foreground">
               <span>{t("Receive WETH")}</span>
               <ActionMetricHelp
@@ -517,7 +573,7 @@ export function ActionAmountCard({
           </div>
         ) : null}
 
-        {footer ? <div className="border-t border-border">{footer}</div> : null}
+        {footer ? <div className="border-t border-background">{footer}</div> : null}
       </div>
       {assetPickerDialog}
       {menuSheet}
@@ -542,7 +598,8 @@ export function ActionFooter({
   /** Token ticker for the "Insufficient {symbol}" CTA — interpolated after
    *  translation so the label localizes while the ticker stays verbatim. */
   primaryLabelSymbol?: string
-  secondaryLabel?: string
+  /** `null` renders the primary button alone. */
+  secondaryLabel?: string | null
   onPrimary?: () => void
   onSecondary?: () => void
   primaryHref?: string
@@ -562,14 +619,15 @@ export function ActionFooter({
   return (
     <div
       className={cn(
-        "grid grid-cols-2 gap-3",
+        "grid gap-3",
+        secondaryLabel === null ? "grid-cols-1" : "grid-cols-2",
         sticky &&
           "sticky bottom-0 z-20 -mx-4 border-t border-border bg-background/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none",
         className,
       )}
       data-testid="action-footer"
     >
-      {secondaryHref && !onSecondary ? (
+      {secondaryLabel === null ? null : secondaryHref && !onSecondary ? (
         <Link href={secondaryHref} className={secondaryClassName}>
           {t(secondaryLabel)}
         </Link>

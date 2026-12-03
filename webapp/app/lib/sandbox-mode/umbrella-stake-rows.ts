@@ -1,0 +1,39 @@
+import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
+
+type StakeMarket = { symbol: string; priceUsd: number }
+type StakePosition = { amount: number }
+
+/**
+ * The Sandbox wallet's Umbrella stake tokens (stkGHO, stkUSDC, …) as Dashboard wallet rows: one per staked market,
+ * valued at the market's price. Stake tokens cannot be swapped, so each row is marked protocol-locked.
+ */
+export function sandboxUmbrellaStakeRows(
+  umbrella: { markets?: Record<string, StakeMarket>; positions?: Record<string, StakePosition> } | null | undefined,
+  priceFor?: (symbol: string) => number | undefined,
+): DashboardWalletBalanceRow[] {
+  if (!umbrella?.markets || !umbrella.positions) return []
+  return Object.entries(umbrella.positions).flatMap(([marketId, position]) => {
+    const market = umbrella.markets?.[marketId]
+    const amount = position?.amount ?? 0
+    if (!market || !(amount > 0)) return []
+    const price = priceFor?.(market.symbol) ?? (market.priceUsd > 0 ? market.priceUsd : 1)
+    return [
+      {
+        id: `umbrella-stake:${marketId}`,
+        assetId: `stk${market.symbol.toLowerCase()}`,
+        // The row's icon is the staked asset's.
+        symbol: market.symbol,
+        name: `Umbrella stk${market.symbol}`,
+        amount,
+        valueUsd: amount * price,
+        unitPriceUsd: price,
+        sourceType: "protocol_locked",
+        sourceLabel: "Umbrella",
+        isLpToken: false,
+        isWalletHeld: true,
+        swappable: false,
+        restrictionReason: "ineligible_protocol_locked",
+      },
+    ]
+  })
+}

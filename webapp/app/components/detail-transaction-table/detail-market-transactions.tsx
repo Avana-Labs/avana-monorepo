@@ -6,6 +6,7 @@ import {
   BORROW_ASSET_KIND_CONFIG,
   BORROW_POOL_KIND_CONFIG,
   LEND_KIND_CONFIG,
+  LOOP_KIND_CONFIG,
   type DetailTransactionPreset,
   type TransactionKindConfig,
 } from "@/app/components/detail-transaction-table/kind-configs"
@@ -13,6 +14,7 @@ import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-his
 import { enrichDetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { useDetailMarketTransactions } from "@/app/lib/detail-page/use-detail-market-transactions"
 import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
+import { useChainNowMs } from "@/app/lib/network-mode/chain-clock"
 
 type Scope = "asset" | "pool" | "lend"
 
@@ -69,6 +71,8 @@ function MarketTransactions({
     }),
   })
 
+  // Indexed rows carry block times: their ages run on the chain's clock (session rows bring their own `timeLabel`).
+  const nowMs = useChainNowMs()
   const enrichedTransactions = React.useMemo(
     () => transactions.map((row) => enrichDetailTransactionRow(row, context ?? {}, preset)),
     [context, preset, transactions],
@@ -77,10 +81,15 @@ function MarketTransactions({
   return (
     <DetailTransactionTable
       transactions={enrichedTransactions}
-      preset={preset === "pool" && enrichedTransactions.some((row) => row.txHash && !row.tokenAmountLabel?.includes("/")) ? "standard" : preset}
+      preset={
+        preset === "pool" && enrichedTransactions.some((row) => row.txHash && !row.tokenAmountLabel?.includes("/"))
+          ? "standard"
+          : preset
+      }
       kindConfig={kindConfig}
       context={context}
       title={title}
+      nowMs={nowMs}
       // Borrow DEBT feed: each row is a single borrowed token whose record stores only USD, so
       // reconcile the token quantity to that USD at the live price. Pool/lend carry real
       // recorded amounts and keep the frozen-of-record display.
@@ -89,4 +98,4 @@ function MarketTransactions({
   )
 }
 
-export { BORROW_ASSET_KIND_CONFIG, BORROW_POOL_KIND_CONFIG, LEND_KIND_CONFIG }
+export { BORROW_ASSET_KIND_CONFIG, BORROW_POOL_KIND_CONFIG, LEND_KIND_CONFIG, LOOP_KIND_CONFIG }

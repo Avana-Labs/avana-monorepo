@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // Release manifest of one Avana deployment on one chain: every address with its code hash and deployment block, the
-// core stack of each AMM integration, the markets (two per pool: Full range and Custom range), the debt reserves and
-// their loss layers, the governance addresses and the third-party contracts the deployment names. It is produced from
-// what the step 9 deploy scripts write (deployments-local/<network>/avana.json, markets.json, coverage.json) plus the
-// chain. The services read the subset in services/common/src/manifest.ts; this file is the full shape, checked by
+// core stack of each AMM integration, the markets (two per pool: Full range and Custom range), the debt reserves, the
+// governance addresses and the third-party contracts the deployment names. It is produced from what the step 9 deploy
+// scripts write (deployments-local/<network>/avana.json, markets.json) plus the chain. The services read the subset in services/common/src/manifest.ts; this file is the full shape, checked by
 // schema.ts.
 
 import type { Address, Hex } from "viem";
@@ -77,7 +76,7 @@ export interface Market {
   /** Equal for both markets of a pool. */
   readonly ltvBps: number;
   readonly unitDecimals: number;
-  /** The price sources Aave V4's oracle reads for both tokens' reserves on the market's price Spoke (`LPOracle.reserveIds`, `AaveOracle.getReserveSource`) when the manifest was produced; the monitor reads their ages. */
+  /** The price sources Aave V4's oracle reads for both tokens' reserves on the market's reference Spoke (`LPOracle.reserveIds`, `AaveOracle.getReserveSource`) when the manifest was produced; the monitor reads their ages. */
   readonly feeds: readonly { readonly feed: Address; readonly heartbeatSeconds: number }[];
 }
 
@@ -87,18 +86,7 @@ export interface DebtReserve {
   readonly asset: Address;
   readonly decimals: number;
   readonly isGho: boolean;
-  /** The First-Loss Reserve the RiskModule registered for this reserve (`getDebtReserve`). */
-  readonly firstLossReserve: Address;
   readonly feeds: readonly { readonly feed: Address; readonly heartbeatSeconds: number }[];
-}
-
-/** A loss layer of one (Hub, debt asset) (`07_DeployFirstLossReserves`, coverage.json). */
-export interface LossLayer extends Immutable {
-  readonly hub: Address;
-  readonly hubLabel: string;
-  readonly asset: Address;
-  readonly symbol: string;
-  readonly minimum: string;
 }
 
 /** A third-party contract the deployment names: Aave V4, Uniswap v3 and v4, Aerodrome Slipstream, tokens, feeds. */
@@ -159,12 +147,6 @@ export interface ReleaseManifest {
   };
   readonly markets: readonly Market[];
   readonly debtReserves: readonly DebtReserve[];
-  readonly coverage: {
-    /** Avana's First-Loss Reserves, one per (Hub, debt asset). */
-    readonly firstLossReserves: readonly LossLayer[];
-    /** The Aave DAO's deficit offsets behind them. */
-    readonly daoDeficitOffsets: readonly LossLayer[];
-  };
   readonly aave: {
     readonly hubs: readonly (Upgradeable & { readonly label: string; readonly tier: number })[];
     readonly borrowSpokes: readonly (Upgradeable & { readonly label: string })[];
@@ -176,4 +158,18 @@ export interface ReleaseManifest {
   readonly external: readonly External[];
   /** The chain's Uniswap v4 PoolManager (third-party, `artifact` null); present only with a Uniswap v4 integration. */
   readonly uniswapV4?: { readonly poolManager: Immutable };
+  /**
+   * The two routers every app action goes through, the fee inside the same call (contracts/design/routers.md), from
+   * step 13's routers.json; absent before that step has run.
+   */
+  readonly routers?: Routers;
+}
+
+export interface Routers {
+  readonly borrowRouter: Immutable;
+  readonly actionRouter: Immutable;
+  /** Uniswap's Permit2, through which both routers pull the wallet's tokens and its fee. */
+  readonly permit2: Address;
+  /** The RiskModule whose `feeRecipient` receives every router fee (`FEE_SOURCE`). */
+  readonly feeSource: Address;
 }

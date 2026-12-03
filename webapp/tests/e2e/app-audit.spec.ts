@@ -34,7 +34,7 @@ function trackConsole(page: Page, viewport: string, route: string) {
         viewport,
         route: page.url() || route,
         category: "console",
-        message: text.slice(0, 16_000),
+        message: `${text.slice(0, 15_000)} ${msg.location().url.split("?")[0]}`.trim(),
       })
     }
   })
@@ -276,14 +276,14 @@ test.describe("Dashboard", () => {
 test.describe("Rewards", () => {
   test("browse rewards tabs and quests", async ({ page }, testInfo) => {
     const viewport = testInfo.project.name
-    const route = "/dashboard?tab=rewards"
+    const route = "/rewards"
     trackConsole(page, viewport, route)
     const token = process.env.PLAYWRIGHT_AUTH_TOKEN
     if (token) await installSiweSession(page, token)
     else await onboardLocalWallet(page)
     await browseRoute(page, viewport, route)
-    await expect(page).toHaveURL(/\/dashboard\?tab=rewards/)
-    await expect(page.getByRole("tab", { name: "Rewards", exact: true })).toHaveAttribute("aria-selected", "true")
+    await expect(page).toHaveURL(/\/rewards/)
+    await expect(page.getByRole("tab", { name: "Season 1", exact: true })).toHaveAttribute("aria-selected", "true")
     await expect(page.getByRole("heading", { name: "Getting Started", exact: true })).toBeVisible()
     const readPrimer = page.getByRole("button", { name: "Read", exact: true })
     await readPrimer.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }))
@@ -313,7 +313,9 @@ test.beforeEach(() => {
 
 test.afterEach(async () => {
   if (auditIssues.length === 0) return
-  await test.info().attach("audit-issues", { body: JSON.stringify(auditIssues, null, 2), contentType: "application/json" })
+  await test
+    .info()
+    .attach("audit-issues", { body: JSON.stringify(auditIssues, null, 2), contentType: "application/json" })
   const failures = auditIssues.filter(({ category }) => category !== "visibility")
   expect(failures).toEqual([])
 })

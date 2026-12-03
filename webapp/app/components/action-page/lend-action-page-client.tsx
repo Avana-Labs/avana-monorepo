@@ -5,9 +5,12 @@ import { useFrontendFeeRules } from "@/app/lib/fees/front-end-fee-sync"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
+import { useWarmActionWallet } from "@/app/lib/web3/wallet-gate"
+import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useAvanaIdentity, useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
 import { getWalletBalanceForLendMarket } from "@/app/lib/lend-system/wallet-balances"
+import { resolveRequestedLendMarketId } from "@/app/lib/lend-system/market-ids"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { getActionDescriptor, actionPagePath } from "@/app/lib/action-system/contracts"
 import {
@@ -16,16 +19,19 @@ import {
 } from "@/app/lib/action-system/adapters/lend-preview-mapper"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
+import { actionReturnParams, useActionClose } from "@/app/components/action-page/action-close"
 import { ActionConfigureStage } from "@/app/components/action-page/action-configure-stage"
 import { ActionSuccessStage } from "@/app/components/action-page/action-success-stage"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { ActionSelectStage } from "@/app/components/action-page/action-select-stage"
 import { ActionReviewStage } from "@/app/components/action-page/action-review-stage"
 import {
-  ActionSessionLoading,
+  ActionLoadingPanel,
+  ActionSessionUnavailable,
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
 import { runActionSubmitFlow } from "@/app/lib/action-system/action-submit-runtime"
+import { isSandboxPage } from "@/app/lib/network-mode/client"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { dashboardHrefForProduct, successDashboardCtaLabel } from "@/app/lib/action-system/dashboard-routing"
 import { lendDepositSelectItems, lendWithdrawSelectItems } from "@/app/lib/action-system/resolve-lend-context"
@@ -37,7 +43,7 @@ import {
   formatActionUsdBeforeAfter,
 } from "@/app/lib/action-system/formatters"
 import { isConfigureVisibleStage, isSubmittingStage, reviewStageTitle } from "@/app/lib/action-system/stage-machine"
-import { parsePositiveActionAmount } from "@/app/lib/action-system/amount-input"
+import { parsePositiveActionAmount, maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { actionErrorMessage } from "@/app/lib/action-system/blocked-reason"
 
@@ -95,9 +101,11 @@ export function LendActionPageClient({
   // Re-render the fee rows when the front-end fee rules load from Convex.
   useFrontendFeeRules()
   const router = useRouter()
+  const closeAction = useActionClose(closeHref, embedded)
   const { exact } = useCurrency()
   const { t } = useTranslation()
   const { walletId } = useAvanaIdentity()
+  useWarmActionWallet(!embedded)
   const session = useLendSessionContext()
   const priceFor = useCanonicalPriceFor()
   const depositItems = useMemo(
@@ -111,11 +119,10 @@ export function LendActionPageClient({
   // A lend market is "available" whenever it exists in the catalog or session. An
   // unknown initial id (stale link) is treated as "no initial market" so the user
   // lands on the picker instead of a "Market unavailable" dead-end.
-  // A lend market is keyed by its asset id, so ?asset=usdc resolves the same as ?market=.
-  // Prefer an explicit market id, then fall back to the asset id from the deep link.
+  // Prefer an explicit market id, then fall back to the asset id from the deep link. Either names the market's slug or
+  // its token symbol: ?market=usdc opens the USDC market when one Hub lends USDC (QA F-036 landed on the picker).
   const requestedMarketId = initialMarketId ?? initialAssetId
-  const validInitialMarketId =
-    requestedMarketId && session.state.markets[requestedMarketId] ? requestedMarketId : undefined
+  const validInitialMarketId = resolveRequestedLendMarketId(session.state.markets, requestedMarketId)
   const hasInvalidInitialMarket = Boolean(requestedMarketId) && !validInitialMarketId
   const [marketId, setMarketId] = useState(() => validInitialMarketId ?? (kind === "deposit" ? "gho" : ""))
   const [stage, setStage] = useState<ActionStage>(() => {
@@ -145,6 +152,7 @@ export function LendActionPageClient({
     () => (marketId ? (session.state.markets[marketId] ?? null) : null),
     [marketId, session.state.markets],
   )
+  const marketLoad = useMarketsLoadState(!embedded || !!market, 0)
   const assetPriceUsd = market ? (priceFor(market.asset.symbol) ?? market.assetPriceUsd) : 0
 
   const depositAssetOptions = useMemo(() => {
@@ -163,17 +171,16 @@ export function LendActionPageClient({
   useEffect(() => {
     if (embedded || kind !== "withdraw" || initialMarketId || marketId) return
     if (withdrawItems.length === 1) {
-      router.replace(actionPagePath("lend", "withdraw", { market: withdrawItems[0]!.id }))
+      router.replace(actionPagePath("lend", "withdraw", { market: withdrawItems[0]!.id, ...actionReturnParams() }))
       return
     }
     if (withdrawItems.length > 1) setStage("select")
   }, [embedded, initialMarketId, kind, marketId, router, withdrawItems])
 
   useEffect(() => {
-    if (embedded) return
     if (!validInitialMarketId) return
     setMarketId(validInitialMarketId)
-    setStage("configure")
+    if (!embedded) setStage("configure")
   }, [embedded, validInitialMarketId])
 
   const position = useMemo(
@@ -325,9 +332,9 @@ export function LendActionPageClient({
   const handleMax = useCallback(() => {
     const max = previewUi?.maxAmount ?? spendableBalanceAmount
     if (max == null || max <= 0) return
-    // Floor to 6 dp so the fill never rounds above the balance and trips "insufficient".
-    setAmount(String(Math.floor(max * 1e6) / 1e6))
-  }, [previewUi?.maxAmount, spendableBalanceAmount])
+    // Floor to the token's display precision so the fill never rounds above the balance and trips "insufficient".
+    setAmount(maxFillAmount(max, tokenInputDecimals(assetPriceUsd)))
+  }, [assetPriceUsd, previewUi?.maxAmount, spendableBalanceAmount])
 
   const handleBack = useCallback(() => {
     if (stage === "review") {
@@ -336,11 +343,11 @@ export function LendActionPageClient({
       return
     }
     if (stage === "configure" && canGoBackToSelect) {
-      router.replace(actionPagePath("lend", kind))
+      router.replace(actionPagePath("lend", kind, actionReturnParams()))
       return
     }
-    router.push(closeHref)
-  }, [canGoBackToSelect, closeHref, kind, router, stage])
+    closeAction()
+  }, [canGoBackToSelect, closeAction, kind, router, stage])
 
   const handlePrimary = useCallback(async () => {
     if (stage === "success") {
@@ -411,7 +418,8 @@ export function LendActionPageClient({
               liveAccrual: true,
             })
 
-      const simulated = false
+      // Sandbox actions are simulated in this tab and keep the paced wallet and processing stages.
+      const simulated = isSandboxPage()
       const result = await runActionSubmitFlow({
         simulated,
         needsAllowance: kind === "deposit",
@@ -421,13 +429,16 @@ export function LendActionPageClient({
       })
 
       if (result.receipt.status !== "success") throw new Error(result.receipt.error ?? t("Transaction failed"))
+      const payload = preview.intent.payload
+      const executedAmount = payload && "amount" in payload && typeof payload.amount === "number" ? payload.amount : parsed
       setSuccessUi(
         mapBorrowSuccessToActionUi({
           title: `${descriptor.primaryVerb} successful`,
-          description: `${parsed.toFixed(4)} ${market.asset.symbol} processed.`,
+          // The amount that was executed (the reviewed intent), in the app's token format.
+          description: `${formatActionAmount(executedAmount, market.asset.symbol, 4)} processed.`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: market.chainId,
-          metrics: lendSuccessMetrics(executionPreviewUi.metrics, kind, parsed, market.asset.symbol),
+          metrics: lendSuccessMetrics(executionPreviewUi.metrics, kind, executedAmount, market.asset.symbol),
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
           preview: executionPreviewUi,
@@ -480,15 +491,19 @@ export function LendActionPageClient({
         hideClose={embedded}
         flowHeaderStage={!embedded ? stage : undefined}
       >
-        <ActionSessionLoading />
+        <ActionLoadingPanel label={descriptor.primaryVerb} />
       </ActionPageShell>
     )
   }
 
-  // Never dead-end on "Market unavailable": an unknown id routes to the picker
-  // (stage "select") above. This only guards the impossible no-market/non-select
-  // case and renders nothing rather than an error card.
-  if (!market && stage !== "select") return null
+  // A direct detail visit mounts before its asynchronous catalog has hydrated.
+  // Keep the inline rail visible while the requested market arrives.
+  if (!market && stage !== "select")
+    return marketLoad === "failed" ? (
+      <ActionSessionUnavailable />
+    ) : (
+      <ActionLoadingPanel label={descriptor.primaryVerb} />
+    )
 
   const hideTitle = embedded || stage === "success" || isSubmittingStage(stage) || stage === "review"
   const isHomeLayout = embedded && layout === "home"
@@ -524,7 +539,7 @@ export function LendActionPageClient({
               : t("You need to hold a supported asset in your wallet before you can deposit.")
           }
           onSelect={(id) => {
-            router.replace(actionPagePath("lend", kind, { market: id }))
+            router.replace(actionPagePath("lend", kind, { market: id, ...actionReturnParams() }))
           }}
         />
       ) : null}
@@ -537,6 +552,7 @@ export function LendActionPageClient({
         <ActionReviewStage
           title={reviewStageTitle(descriptor.primaryVerb)}
           subtitle={t("Confirm the details below before signing.")}
+          amountLabel={descriptor.primaryVerb}
           preview={previewUi}
           primaryLabel={descriptor.primaryVerb}
           onPrimary={() => void handlePrimary()}
@@ -555,9 +571,17 @@ export function LendActionPageClient({
           amount={amount}
           onAmountChange={setAmount}
           preview={previewUi}
-          emptyReason={kind === "withdraw" && withdrawItems.length === 0 ? "Nothing to withdraw" : undefined}
+          emptyReason={
+            kind === "withdraw" && withdrawItems.length === 0
+              ? "Nothing to withdraw"
+              : kind === "deposit" && spendableBalanceAmount <= 0
+                ? t("No {symbol} to deposit").replace("{symbol}", market.asset.symbol)
+                : undefined
+          }
+          // Nothing sits under the action card: an empty wallet gets the asset from the page's Swap tab.
           assetSymbol={market.asset.symbol}
-          assetOptions={depositAssetOptions}
+          // A detail page's sidebar acts on the page's asset only: its pill is fixed there.
+          assetOptions={sidebar ? undefined : depositAssetOptions}
           selectedAssetId={market.marketId}
           onAssetSelect={(id) => {
             setMarketId(id)

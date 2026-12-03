@@ -22,6 +22,12 @@ const action = v.union(
   v.literal("repayWithCollateral"),
   v.literal("deleverage"),
   v.literal("swap"),
+  v.literal("loop"),
+  v.literal("close"),
+  v.literal("stake"),
+  v.literal("unstake"),
+  v.literal("claimRewards"),
+  v.literal("claimFees"),
 );
 
 async function rules(ctx: QueryCtx): Promise<FeeRules> {
@@ -43,7 +49,7 @@ export const quote = query({
     action,
     /** The token the fee is paid in: the action token, or for pledge and withdraw collateral the market's debt stablecoin. */
     token: v.string(),
-    /** Action amount in base units, decimal string; every action except pledge and withdraw collateral. */
+    /** Action amount in base units, decimal string; every action except pledge and withdraw collateral. An LP fee claim is quoted once per claimed token, each with its own `token` and `amount`. */
     amount: v.optional(v.string()),
     /** The position's LPOracle value from Lens, USD with 8 decimals, decimal string; pledge and withdraw collateral. */
     positionValueUsd8: v.optional(v.string()),

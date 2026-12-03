@@ -3,6 +3,7 @@
 import Link, { useLinkStatus } from "next/link"
 import type { ComponentProps } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { NAV_FORWARD } from "@/app/components/page-transition"
 
 function OpeningMarket({ showUnderline }: { showUnderline: boolean }) {
   const { pending } = useLinkStatus()
@@ -27,7 +28,7 @@ export function MarketDetailLink({
   ...props
 }: ComponentProps<typeof Link> & { showPendingUnderline?: boolean }) {
   return (
-    <Link {...props} prefetch={false} className={`relative ${className ?? ""}`}>
+    <Link transitionTypes={[NAV_FORWARD]} {...props} prefetch={false} className={`relative ${className ?? ""}`}>
       {children}
       <OpeningMarket showUnderline={showPendingUnderline} />
     </Link>

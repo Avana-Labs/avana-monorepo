@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useMemo, useState } from "react"
 import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -40,12 +40,14 @@ import {
   TABLE_CELL_PADDING_TRAILING,
   TABLE_HEADER_CELL,
   TABLE_HEADER_ROW,
+  tableAriaSort,
   TABLE_INDEX_PHONE_HIDDEN,
   TABLE_ROW_HOVER_BG,
   TABLE_ROW_HOVER_RIGHT,
   tableColumnLayout,
   tableStickyCell,
 } from "@/app/lib/ui/table-row-hover"
+import { MorphPart, useMorphSource, type MorphIcon } from "@/app/components/morph"
 
 type CollateralPoolsTableProps = {
   groups: ReadonlyArray<DexGroup>
@@ -68,7 +70,8 @@ function SectionTabs({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-wrap gap-8 border-b border-border/50 md:border-b-0">
+    // Phones: the two tabs stay side by side (wrapping stacked them under each other beside the title).
+    <div className="flex shrink-0 flex-nowrap gap-4 border-b border-border/50 md:flex-wrap md:gap-8 md:border-b-0">
       {[
         // UI labels only. The tab `id`s are the backend/routing terms and MUST stay
         // "collateral" / "borrow": the "collateral" tab lists the LP *markets* (see
@@ -96,31 +99,47 @@ function SectionTabs({
   )
 }
 
-function CollateralAssetCell({ pool }: { pool: BorrowPoolRow }) {
+function CollateralAssetCell({ pool, morph }: { pool: BorrowPoolRow; morph?: { on: boolean; morphKey: string } }) {
   const { compact } = useCurrency()
   const { t } = useTranslation()
   // Sub-label: TVL, flipping to the risk premium on desktop row hover (the premium has no column
-  // of its own). Phones show both on one line.
-  const tvl = `${compact(pool.tvlUsd)} ${t("TVL")}`
+  // of its own). Phones show the premium alone: the TVL is the Total deposits column, and both on
+  // one line did not fit the phone's pinned column. Phones also use smaller pair icons, so the
+  // pair name has room.
+  // The figure is the collateral pledged to the market (the Total Pledged column), not the venue pool's TVL
+  // (the detail page's Pool TVL), so it is labelled as pledged.
+  const tvl = `${compact(pool.tvlUsd)} ${t("pledged")}`
   const premium = Number.isFinite(pool.riskPremiumBps)
     ? `${t("Premium")}: ${(pool.riskPremiumBps / 100).toFixed(2)}%`
     : `${t("Premium")}: —`
   return (
     <div className="flex min-w-0 items-center gap-4 max-md:gap-2">
       <div className="flex shrink-0 items-center">
-        <span className="relative z-[1]">
-          <TokenBubble visual={pool.visuals[0]} size="table" ring={false} className="bg-transparent" />
-        </span>
-        <span className="-ml-3">
-          <TokenBubble visual={pool.visuals[1]} size="table" ring={false} className="bg-transparent" />
-        </span>
+        <MorphPart morphKey={morph?.morphKey ?? ""} part="icon" on={morph?.on ?? false}>
+          <span className="relative z-[1]">
+            <TokenBubble visual={pool.visuals[0]} size="table" ring={false} className="bg-transparent max-md:size-9" />
+          </span>
+        </MorphPart>
+        <MorphPart morphKey={morph?.morphKey ?? ""} part="icon-2" on={morph?.on ?? false}>
+          <span className="-ml-3 max-md:-ml-2">
+            <TokenBubble visual={pool.visuals[1]} size="table" ring={false} className="bg-transparent max-md:size-9" />
+          </span>
+        </MorphPart>
       </div>
       <div className="min-w-0">
-        <div className="truncate text-[15px] font-normal tracking-normal text-foreground dark:text-white">
-          {formatBorrowPairLabel(pool)}
-        </div>
+        <MorphPart morphKey={morph?.morphKey ?? ""} part="title" on={morph?.on ?? false}>
+          <div className="flex min-w-0 items-center gap-1.5 text-[15px] font-normal tracking-normal text-foreground dark:text-white">
+            <span className="truncate">{formatBorrowPairLabel(pool)}</span>
+            {/* The product name: a LoopHook pool next to a plain pool of the same pair. */}
+            {pool.loopPool ? (
+              <span className="shrink-0 rounded-full border border-border px-1.5 text-[11px] leading-4 text-muted-foreground">
+                Loop
+              </span>
+            ) : null}
+          </div>
+        </MorphPart>
         <div className="mt-1 truncate text-[13px] font-normal tracking-normal text-muted-foreground dark:text-white/38">
-          <HoverFlip front={tvl} back={premium} touch={`${tvl} · ${premium}`} />
+          <HoverFlip front={tvl} back={premium} touch={premium} />
         </div>
       </div>
     </div>
@@ -153,56 +172,70 @@ const CollateralPoolRow = memo(function CollateralPoolRow({
 }) {
   const { compact } = useCurrency()
   const { t } = useTranslation()
+  const morph = useMorphSource({
+    href: borrowMarketDetailPath(pool.id),
+    title: formatBorrowPairLabel(pool),
+    icons: pool.visuals.map((visual): MorphIcon => ({ url: visual.iconUrl, label: visual.symbol, textClass: visual.textClass })),
+    figure: compact(pool.tvlUsd),
+  })
   return (
-    <tr className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`} onClick={() => onViewMarket(pool)}>
-      <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
-        {index + 1}
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
-        {/* Real anchor on the primary cell: crawlable, copyable, and keyboard-focusable (Enter
-            navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
-        <MarketDetailLink
-          href={borrowMarketDetailPath(pool.id)}
-          onClick={(event) => event.stopPropagation()}
-          className="block rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <tr
+    className={`${TABLE_BODY_ROW} group cursor-pointer transition-colors`}
+    onClick={() => onViewMarket(pool)}
+    {...morph.handlers}
+    >
+    <td className={cn(TABLE_CELL_PADDING_LEADING, TABLE_CELL_INDEX, TABLE_INDEX_PHONE_HIDDEN, TABLE_ROW_HOVER_BG)}>
+      {index + 1}
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, tableStickyCell("body"))}>
+      {/* Real anchor on the primary cell: crawlable, copyable, and keyboard-focusable (Enter
+          navigates natively). stopPropagation keeps the row's own onClick from double-firing. */}
+      <MarketDetailLink
+        href={borrowMarketDetailPath(pool.id)}
+        onClick={(event) => event.stopPropagation()}
+        className="block rounded-radius-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <CollateralAssetCell pool={pool} morph={morph} />
+      </MarketDetailLink>
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+      {formatApy((pool.aprMin + pool.aprMax) / 2)}
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
+      <MorphPart morphKey={morph.morphKey} part="figure" on={morph.on}>
+        <span className="inline-block">{compact(pool.tvlUsd)}</span>
+      </MorphPart>
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+      <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatLtvPct(pool.ltv)}</div>
+      {liquidationThresholdCaption(pool) ? (
+        <div className={cn(TABLE_CELL_CAPTION, "font-data tabular-nums")}>
+          {t("LT")}: {liquidationThresholdCaption(pool)}
+        </div>
+      ) : null}
+    </td>
+    <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
+      <CapacityFilled value={pool.capacityFilledPct} metricLabel={t("Utilization")} />
+    </td>
+    <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
+      <HoverActionGroup className="gap-2">
+      {onUseAsCollateral ? (
+        <Button
+          type="button"
+          size="table"
+          variant="table-primary"
+          className={TABLE_ACTION_BUTTON}
+          onClick={(event) => {
+            event.stopPropagation()
+            onUseAsCollateral(pool)
+          }}
         >
-          <CollateralAssetCell pool={pool} />
-        </MarketDetailLink>
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>
-        {formatApy((pool.aprMin + pool.aprMax) / 2)}
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_CELL_NUMERIC, TABLE_ROW_HOVER_BG)}>{compact(pool.tvlUsd)}</td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <div className={cn(TABLE_CELL_NUMERIC, "font-data")}>{formatLtvPct(pool.ltv)}</div>
-        {liquidationThresholdCaption(pool) ? (
-          <div className={cn(TABLE_CELL_CAPTION, "font-data tabular-nums")}>
-            {t("LT")}: {liquidationThresholdCaption(pool)}
-          </div>
-        ) : null}
-      </td>
-      <td className={cn(TABLE_CELL_PADDING, TABLE_ROW_HOVER_BG)}>
-        <CapacityFilled value={pool.capacityFilledPct} />
-      </td>
-      <td className={cn(TABLE_CELL_PADDING_TRAILING, "text-right", TABLE_ROW_HOVER_RIGHT)}>
-        <HoverActionGroup className="gap-2">
-          {onUseAsCollateral ? (
-            <Button
-              type="button"
-              size="table"
-              variant="table-primary"
-              className={TABLE_ACTION_BUTTON}
-              onClick={(event) => {
-                event.stopPropagation()
-                onUseAsCollateral(pool)
-              }}
-            >
-              <ActionIcon label="Pledge" />
-              {t("Pledge")}
-            </Button>
-          ) : null}
-        </HoverActionGroup>
-      </td>
+          <ActionIcon label="Pledge" />
+          {t("Pledge")}
+        </Button>
+      ) : null}
+      </HoverActionGroup>
+    </td>
     </tr>
   )
 })
@@ -269,7 +302,13 @@ function CollateralDesktopTable({
   }, [rows, sortDirection, sortKey])
 
   const sortHeader = (key: typeof sortKey, label: string, hint?: string) => (
-    <SortHeaderButton label={label} hint={hint} active={sortKey === key} onClick={() => toggleSort(key)} />
+    <SortHeaderButton
+      label={label}
+      hint={hint}
+      active={sortKey === key}
+      direction={sortDirection}
+      onClick={() => toggleSort(key)}
+    />
   )
 
   const table = (
@@ -277,26 +316,35 @@ function CollateralDesktopTable({
       <thead>
         <tr className={TABLE_HEADER_ROW}>
           <th className={cn(TABLE_HEADER_CELL, "pl-6 pr-3", TABLE_INDEX_PHONE_HIDDEN)}>#</th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}>
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4", tableStickyCell("header"))}
+            aria-sort={tableAriaSort(sortKey === "asset", sortDirection)}
+          >
             {sortHeader("asset", t("Asset"), t("The liquidity pool you can pledge as collateral to borrow against."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")}>
-            {sortHeader("apy", t("Pool APR"), t("Annual trading-fee yield earned by this liquidity pool."))}
+          <th className={cn(TABLE_HEADER_CELL, "px-4")} aria-sort={tableAriaSort(sortKey === "apy", sortDirection)}>
+            {sortHeader("apy", t("Fee APR (24h)"), t("Annual trading-fee yield earned by this liquidity pool."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4")}
+            aria-sort={tableAriaSort(sortKey === "deposits", sortDirection)}
+          >
             {sortHeader(
               "deposits",
-              t("Total Deposits"),
+              t("Total Pledged"),
               t("Total value of LP positions pledged to this market by all users."),
             )}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+          <th className={cn(TABLE_HEADER_CELL, "px-4")} aria-sort={tableAriaSort(sortKey === "cf", sortDirection)}>
             {sortHeader("cf", t("Max LTV"), t("The most you can borrow as a share of your collateral value."))}
           </th>
-          <th className={cn(TABLE_HEADER_CELL, "px-4")}>
+          <th
+            className={cn(TABLE_HEADER_CELL, "px-4")}
+            aria-sort={tableAriaSort(sortKey === "capacityFilled", sortDirection)}
+          >
             {sortHeader(
               "capacityFilled",
-              t("Capacity Filled"),
+              t("Utilization"),
               t("Share of supplied funds currently borrowed. Higher usage raises rates and can delay withdrawals."),
             )}
           </th>
@@ -349,7 +397,7 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
 
   return (
     <div className="space-y-10">
-      {spokes.map((entry, index) => (
+      {spokes.map((entry) => (
         <SpokeDesktopSection
           key={entry.spoke.id}
           spoke={entry.spoke}
@@ -359,7 +407,6 @@ export const CollateralPoolsTable = memo(function CollateralPoolsTable({
           onViewMarket={onViewMarket}
           onUseAsCollateral={onUseAsCollateral}
           onBorrowAsset={onBorrowAsset}
-          deferContent={index > 0}
         />
       ))}
     </div>
@@ -374,7 +421,6 @@ function SpokeDesktopSection({
   onViewMarket,
   onUseAsCollateral,
   onBorrowAsset,
-  deferContent,
 }: {
   spoke: BorrowSpoke
   rows: BorrowPoolRow[]
@@ -383,60 +429,28 @@ function SpokeDesktopSection({
   onViewMarket: (pool: BorrowPoolRow) => void
   onUseAsCollateral: (pool: BorrowPoolRow) => void
   onBorrowAsset: (asset: BorrowableAsset) => void
-  deferContent: boolean
 }) {
-  // Each spoke/category owns its own Collateral/Borrowable toggle.
+  // Each spoke/category owns its own Collateral/Borrowable toggle. Every section renders its rows
+  // right away: the page reveal already limits how many rows mount, and a lazily mounted section
+  // left a tall blank placeholder (heading and tabs over empty space) until it was scrolled to.
   const [activeTab, setActiveTab] = useState<SectionTabId>("collateral")
-  const [contentMounted, setContentMounted] = useState(!deferContent)
-  const sectionRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    if (contentMounted) return
-    const section = sectionRef.current
-    if (!section || typeof IntersectionObserver === "undefined") {
-      setContentMounted(true)
-      return
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return
-        setContentMounted(true)
-        observer.disconnect()
-      },
-      { rootMargin: "400px 0px", threshold: 0 },
-    )
-    observer.observe(section)
-    return () => observer.disconnect()
-  }, [contentMounted])
   // NOTE: no `overflow-hidden` / `cv-section` here — both would trap the sticky
   // section header. The header below is `sticky top-16` so each spoke title (+ its
   // Collateral/Borrowable tabs) hangs under the site header while its own table
   // scrolls, then the next spoke's header takes over.
   return (
-    <section ref={sectionRef} className="mb-2">
+    <section className="mb-2">
       <div className="mt-4 rounded-radius-xl bg-transparent md:shadow-none">
         <div className="sticky top-16 z-20 flex items-center justify-between gap-3 rounded-t-radius-xl bg-background py-2 md:py-3">
-          <SectionTabs
-            activeTab={activeTab}
-            onTabChange={(tab) => {
-              setContentMounted(true)
-              setActiveTab(tab)
-            }}
-          />
-          {/* Phones: title first (left), tabs on the right; desktop: tabs left, title right. */}
-          <h3 className="min-w-0 truncate text-[16px] font-normal tracking-[-0.01em] text-foreground max-md:order-first dark:text-white md:text-[24px]">
+          <SectionTabs activeTab={activeTab} onTabChange={setActiveTab} />
+          {/* Phones: title first (left), tabs on the right; desktop: tabs left, title right. A long
+              title wraps to a second line on phones instead of being cut. */}
+          <h3 className="min-w-0 text-[16px] max-md:line-clamp-2 max-md:flex-1 md:truncate font-normal tracking-[-0.01em] text-foreground max-md:order-first dark:text-white md:text-[24px]">
             {spoke.label}
           </h3>
         </div>
         <div className="bg-transparent">
-          {!contentMounted ? (
-            <div
-              aria-hidden
-              className="min-h-[360px] rounded-radius-md bg-table-row"
-              data-testid="deferred-spoke-content"
-            />
-          ) : activeTab === "collateral" ? (
+          {activeTab === "collateral" ? (
             <CollateralDesktopTable
               rows={rows}
               pending={pending}

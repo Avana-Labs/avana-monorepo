@@ -1,0 +1,393 @@
+"use client"
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useMemo, useRef } from "react"
+import type { Address, Hex } from "viem"
+import type { LoopSessionAdapter } from "@/app/lib/loop-system/use-loop-session"
+import type {
+  LoopIntent,
+  LoopMetricsSnapshot,
+  LoopReviewedCall,
+  LoopTransactionPreview,
+  LoopTransactionResult,
+} from "@/app/lib/loop-system/contracts"
+import type { LoopMarket, LoopPosition } from "@/app/lib/loop-system/types"
+import { loopNetApy } from "@/app/lib/loop-system/read-model"
+import { sandboxLoopBandFeeApr, sandboxMultiplyIdOf } from "./loop-markets"
+import { parseSandboxOpening } from "./loop-opening"
+import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
+
+/**
+ * The Loop session's Sandbox adapter: Loop, Deleverage and Close on the Sandbox's Multiply
+ * positions, simulated by the Sandbox's multiply engine and recorded in this tab.
+ *
+ * A Sandbox position loops one collateral token against one debt token. Opening loops the USD value
+ * the wallet pledges to the target; Loop on an open position raises it to the target on its own
+ * equity (nothing new leaves the wallet); Deleverage lowers it; Close repays the debt and returns the
+ * collateral to the simulated wallet.
+ *
+ * Every quote is the engine's own preview of the exact action `executeTransaction` sends, valued at
+ * the engine's oracle price (the price its ledger checks the action against), so an action the
+ * review allows is one the engine accepts.
+ */
+
+/** The engine's preview of one action (the fields read here). */
+type EnginePreview = {
+  allowed: boolean
+  validationErrors: string[]
+  before: { collateralValueUsd: number; debtValueUsd: number }
+  after: { collateralValueUsd: number; debtValueUsd: number }
+  simulationSummary?: { loopCount?: number }
+}
+
+export type SandboxMultiplySession = {
+  state: {
+    markets: Record<string, any>
+    positions: Record<string, any>
+    walletBalancesUsd?: Record<string, Record<string, number>>
+  }
+  createIntent(action: any): any
+  previewTransaction(intent: any): Promise<EnginePreview>
+  executeTransaction(intent: any): Promise<{
+    receipt: { hash: string; status: string; timestamp: number; error?: string }
+  }>
+}
+
+/** One engine oracle row (`prices:getPrices`). */
+export type SandboxPriceRow = { symbol: string; priceUsd: number; status?: string }
+
+const NO_ADDRESS = "0x0000000000000000000000000000000000000000" as Address
+const NO_KEY = `0x${"0".repeat(64)}` as Hex
+/** A reviewed call stands for the simulated action; nothing is ever sent to a chain. */
+const SIMULATED_DEADLINE_SECONDS = 600
+/** At or above the market's maximum by less than this, a position has no leverage left to add. */
+const MAX_LEVERAGE_EPSILON = 0.005
+
+export const SANDBOX_LOOP_MESSAGES = {
+  aboveCurrent: "Choose a leverage above the position's current leverage.",
+  belowCurrent: "Choose a leverage below the position's current leverage.",
+  aboveMax: "This leverage is above the market's maximum.",
+  atMax: "This position is already at the market's maximum leverage.",
+  healthFactor: "This leverage leaves the health factor below the market's minimum.",
+  priceImpact: "The price impact of this change is too high. Lower the target.",
+  balance: "Amount exceeds the available balance.",
+  noDebt: "This position has no debt to repay.",
+  prices: "Prices for this pool are unavailable. Try again shortly.",
+  closed: "Choose a pledged position in this market.",
+  unavailable: "Action unavailable",
+} as const
+
+/** The engine's (English, internal) reasons as the Loop messages the UI translates. */
+export function sandboxLoopMessage(engineError: string): string {
+  const reason = engineError.toLowerCase()
+  if (reason.includes("above the current multiplier")) return SANDBOX_LOOP_MESSAGES.aboveCurrent
+  if (reason.includes("lower than the current multiplier")) return SANDBOX_LOOP_MESSAGES.belowCurrent
+  if (reason.includes("public maximum") || reason.includes("cannot exceed")) return SANDBOX_LOOP_MESSAGES.aboveMax
+  if (reason.includes("health factor") || reason.includes("ltv")) return SANDBOX_LOOP_MESSAGES.healthFactor
+  if (reason.includes("price impact")) return SANDBOX_LOOP_MESSAGES.priceImpact
+  if (reason.includes("no debt")) return SANDBOX_LOOP_MESSAGES.noDebt
+  if (reason.includes("price is stale")) return SANDBOX_LOOP_MESSAGES.prices
+  if (reason.includes("unknown position") || reason.includes("no open position")) return SANDBOX_LOOP_MESSAGES.closed
+  return SANDBOX_LOOP_MESSAGES.unavailable
+}
+
+function metrics(collateralValueUsd: number, debtValueUsd: number, lt: number, supplyApy: number, borrowApy: number): LoopMetricsSnapshot {
+  const equity = Math.max(0, collateralValueUsd - debtValueUsd)
+  const leverage = equity > 0 ? collateralValueUsd / equity : 1
+  return {
+    collateralValueUsd,
+    debtValueUsd,
+    leverage,
+    ltv: collateralValueUsd > 0 ? debtValueUsd / collateralValueUsd : 0,
+    healthFactor: debtValueUsd > 0 ? (collateralValueUsd * lt) / debtValueUsd : "infinity",
+    netApy: loopNetApy(supplyApy, borrowApy, leverage),
+  }
+}
+
+/** The engine's oracle price of a market's collateral token, else the market record's own. */
+export function sandboxCollateralPriceUsd(record: any, prices: readonly SandboxPriceRow[] | null | undefined): number {
+  const symbol = String(record?.collateralAsset?.symbol ?? "").toLowerCase()
+  const row = prices?.find((entry) => entry.symbol.toLowerCase() === symbol)
+  if (row && row.status !== "invalid" && Number.isFinite(row.priceUsd) && row.priceUsd > 0) return row.priceUsd
+  return record?.collateralAsset?.priceUsd as number
+}
+
+type SandboxPosition = {
+  id: string
+  walletId: string
+  marketId: string
+  collateralAmount: number
+  collateralValueUsd: number
+  debtValueUsd: number
+  opening: boolean
+}
+
+/** The position an intent names, valued at `priceUsd`: an open one, or one about to open. */
+function positionOf(state: SandboxMultiplySession["state"], positionId: string, priceOf: (record: any) => number): SandboxPosition | undefined {
+  const opening = parseSandboxOpening(positionId)
+  if (opening) {
+    const record = state.markets[opening.marketId]
+    if (!record) return undefined
+    const priceUsd = priceOf(record)
+    return {
+      id: positionId,
+      walletId: SANDBOX_WALLET,
+      marketId: opening.marketId,
+      collateralAmount: opening.amountUsd / priceUsd,
+      collateralValueUsd: opening.amountUsd,
+      debtValueUsd: 0,
+      opening: true,
+    }
+  }
+  const position = state.positions[positionId]
+  if (!position) return undefined
+  const record = state.markets[position.marketId]
+  return {
+    id: position.id,
+    walletId: position.walletId,
+    marketId: position.marketId,
+    collateralAmount: position.collateralAmount,
+    collateralValueUsd: record ? position.collateralAmount * priceOf(record) : position.collateralValueUsd,
+    debtValueUsd: position.debtValueUsd,
+    opening: false,
+  }
+}
+
+/** The engine action an intent stands for. */
+function engineAction(intent: LoopIntent, position: SandboxPosition, priceUsd: number) {
+  const target = Math.max(1, intent.targetLeverage ?? 1)
+  if (position.opening) {
+    return {
+      type: "multiply",
+      walletId: position.walletId,
+      marketId: position.marketId,
+      collateralAmount: position.collateralAmount,
+      selectedMultiplier: target,
+      collateralPriceUsd: priceUsd,
+    }
+  }
+  if (intent.actionType === "close") {
+    return { type: "close", walletId: position.walletId, positionId: position.id, collateralPriceUsd: priceUsd }
+  }
+  if (intent.actionType === "deleverage") {
+    return {
+      type: "deleverage",
+      walletId: position.walletId,
+      positionId: position.id,
+      targetMultiplier: target,
+      collateralPriceUsd: priceUsd,
+    }
+  }
+  // Raise the open position on its own equity.
+  const equityUsd = Math.max(0, position.collateralValueUsd - position.debtValueUsd)
+  return {
+    type: "multiply",
+    walletId: position.walletId,
+    marketId: position.marketId,
+    collateralAmount: Math.max(equityUsd / priceUsd, Number.MIN_VALUE),
+    selectedMultiplier: target,
+    collateralPriceUsd: priceUsd,
+    releverage: true,
+  }
+}
+
+/**
+ * The Loop session's view of the wallet's Sandbox positions: every open Multiply position in a listed
+ * market, valued at the engine's oracle price.
+ */
+export function sandboxLoopPositions(
+  state: SandboxMultiplySession["state"],
+  walletId: string,
+  markets: readonly LoopMarket[],
+  priceOf: (record: any) => number,
+): LoopPosition[] {
+  const bySlug = new Map(markets.map((market) => [market.poolSlug, market] as const))
+  return Object.values(state.positions)
+    .filter((position: any) => String(position.walletId).toLowerCase() === walletId.toLowerCase())
+    .flatMap((position: any): LoopPosition[] => {
+      const market = bySlug.get(position.marketId)
+      if (!market) return []
+      const record = state.markets[position.marketId]
+      const collateralValueUsd = record ? position.collateralAmount * priceOf(record) : position.collateralValueUsd
+      const debtValueUsd = position.debtValueUsd as number
+      if (!(collateralValueUsd > 0) && !(debtValueUsd > 0)) return []
+      const equity = Math.max(0, collateralValueUsd - debtValueUsd)
+      const liquidationThreshold = record?.risk?.liquidationThreshold as number | undefined
+      return [
+        {
+          id: position.id,
+          marketSlug: position.marketId,
+          chainId: market.chainId,
+          marketId: market.marketId,
+          positionKey: NO_KEY,
+          tickLower: market.tickLower,
+          tickUpper: market.tickUpper,
+          liquidity: BigInt(Math.max(0, Math.round((Number(position.collateralAmount) || 0) * 1e6))),
+          collateralValueUsd,
+          debtValueUsd,
+          healthFactor:
+            debtValueUsd > 0 && liquidationThreshold != null
+              ? (collateralValueUsd * liquidationThreshold) / debtValueUsd
+              : typeof position.healthFactor === "number"
+                ? position.healthFactor
+                : null,
+          collateralFactor: market.collateralFactor,
+          leverage: equity > 0 ? collateralValueUsd / equity : 1,
+          debtReserveIds: [market.debt.reserveId],
+          sharesAccount: false,
+          ...(typeof position.openedAt === "number" ? { openedAtMs: position.openedAt } : {}),
+          liquidationPriceUsd:
+            typeof position.liquidationPrice === "number" && Number.isFinite(position.liquidationPrice)
+              ? position.liquidationPrice
+              : null,
+        },
+      ]
+    })
+}
+
+export function useSandboxLoopAdapter(
+  multiply: SandboxMultiplySession | null | undefined,
+  prices?: readonly SandboxPriceRow[] | null,
+): LoopSessionAdapter {
+  const latest = useRef(multiply)
+  latest.current = multiply
+  const latestPrices = useRef(prices)
+  latestPrices.current = prices
+  const positionsKey = multiply
+    ? JSON.stringify(
+        Object.values(multiply.state.positions).map((p: any) => [p.id, p.collateralAmount, p.debtValueUsd]),
+      )
+    : ""
+  const pricesKey = JSON.stringify((prices ?? []).map((row) => [row.symbol, row.priceUsd]))
+  const budgetKey = multiply ? JSON.stringify(multiply.state.walletBalancesUsd?.[SANDBOX_WALLET] ?? {}) : ""
+
+  return useMemo<LoopSessionAdapter>(() => {
+    const session = () => {
+      const current = latest.current
+      if (!current) throw new Error("The Sandbox is still loading.")
+      return current
+    }
+    const priceOf = (record: any) => sandboxCollateralPriceUsd(record, latestPrices.current)
+
+    /** The quote of an intent and the engine action it sends. */
+    const quote = async (intent: LoopIntent) => {
+      const current = session()
+      const { state } = current
+      const record = state.markets[sandboxMultiplyIdOf(intent.marketSlug)]
+      const position = record ? positionOf(state, intent.positionId, priceOf) : undefined
+      if (!position || !record || position.marketId !== record.id) throw new Error("This position is no longer open.")
+      const priceUsd = priceOf(record)
+      const lt = record.risk.liquidationThreshold as number
+      // The fee APR the Loop market quotes (the pair's listed figure on the Avana band), so the quote's Net APY
+      // matches the market's.
+      const supplyApy = sandboxLoopBandFeeApr(record)
+      const borrowApy = record.economics.borrowApy as number
+      const maxLeverage = record.risk.publicMaxMultiplier as number
+      const before = metrics(position.collateralValueUsd, position.debtValueUsd, lt, supplyApy, borrowApy)
+      const target = intent.actionType === "close" ? 1 : Math.max(1, intent.targetLeverage ?? before.leverage)
+
+      // The Loop rules first, in the Loop's own words; then whatever the engine itself rejects.
+      const errors: string[] = []
+      if (position.opening) {
+        const availableUsd = state.walletBalancesUsd?.[position.walletId.toLowerCase()]?.[position.marketId]
+        if (typeof availableUsd === "number" && position.collateralValueUsd > availableUsd + 0.01) {
+          errors.push(SANDBOX_LOOP_MESSAGES.balance)
+        }
+        if (target > maxLeverage + 1e-9) errors.push(SANDBOX_LOOP_MESSAGES.aboveMax)
+      } else if (intent.actionType === "loop") {
+        if (before.leverage >= maxLeverage - MAX_LEVERAGE_EPSILON) errors.push(SANDBOX_LOOP_MESSAGES.atMax)
+        else if (target > maxLeverage + 1e-9) errors.push(SANDBOX_LOOP_MESSAGES.aboveMax)
+        else if (target <= before.leverage + 1e-6) errors.push(SANDBOX_LOOP_MESSAGES.aboveCurrent)
+      } else if (intent.actionType === "deleverage" && target >= before.leverage - 1e-6) {
+        errors.push(SANDBOX_LOOP_MESSAGES.belowCurrent)
+      }
+
+      const action = engineAction(intent, position, priceUsd)
+      const engineIntent = current.createIntent(action)
+      const simulated: EnginePreview = await current.previewTransaction(engineIntent).catch((error: unknown) => ({
+        allowed: false,
+        validationErrors: [error instanceof Error ? error.message : String(error)],
+        before: { collateralValueUsd: position.collateralValueUsd, debtValueUsd: position.debtValueUsd },
+        after: { collateralValueUsd: position.collateralValueUsd, debtValueUsd: position.debtValueUsd },
+      }))
+      if (errors.length === 0 && !simulated.allowed) {
+        errors.push(sandboxLoopMessage(simulated.validationErrors[0] ?? ""))
+      }
+
+      const afterCollateral = intent.actionType === "close" ? 0 : simulated.after.collateralValueUsd
+      const afterDebt = intent.actionType === "close" ? 0 : simulated.after.debtValueUsd
+      const after = metrics(afterCollateral, afterDebt, lt, supplyApy, borrowApy)
+      const minHealth = record.risk.minHealthFactor as number
+      const healthLow = typeof after.healthFactor === "number" && after.healthFactor < minHealth * 1.2
+      const debtDelta = afterDebt - position.debtValueUsd
+      const equity = Math.max(0, position.collateralValueUsd - position.debtValueUsd)
+      const reviewed: LoopReviewedCall = {
+        chainId: 1,
+        router: NO_ADDRESS,
+        call: { functionName: intent.actionType, args: [] } as any,
+        deadline: Math.floor(Date.now() / 1000) + SIMULATED_DEADLINE_SECONDS,
+        fee: null,
+      }
+      const preview: LoopTransactionPreview = {
+        intent,
+        allowed: errors.length === 0,
+        warnings: [],
+        validationErrors: errors,
+        riskLabel: errors.length ? "danger" : healthLow ? "warning" : "safe",
+        before,
+        after,
+        stepCount:
+          intent.actionType === "loop" || position.opening ? Math.max(1, simulated.simulationSummary?.loopCount ?? 1) : 1,
+        collateralFactor: record.risk.maxLtv as number,
+        amounts: {
+          borrowedUsd: Math.max(0, debtDelta),
+          repaidUsd: Math.max(0, -debtDelta),
+          liquidityValueChangeUsd: afterCollateral - position.collateralValueUsd,
+          returnedUsd: intent.actionType === "close" ? equity : 0,
+        },
+        rates: { swapFeeApr: supplyApy, borrowApr: borrowApy },
+        executionCostUsd: 0,
+        otherSymbol: record.collateralAsset.symbol,
+        trade: null,
+        platformFee: { action: intent.actionType, usd: 0 },
+        reviewed,
+      }
+      return { preview, action }
+    }
+
+    const execute = async (intent: LoopIntent): Promise<LoopTransactionResult> => {
+      const current = session()
+      const { preview, action } = await quote(intent)
+      // The engine checks the action again as it runs; a rejection must never read as a success.
+      if (!preview.allowed) throw new Error(preview.validationErrors[0] ?? SANDBOX_LOOP_MESSAGES.unavailable)
+      const result = await current.executeTransaction(current.createIntent(action))
+      const receipt = result.receipt
+      if (receipt.status !== "success") throw new Error(sandboxLoopMessage(receipt.error ?? ""))
+      return {
+        id: intent.id,
+        hash: receipt.hash,
+        status: "success",
+        actionType: intent.actionType,
+        timestamp: receipt.timestamp,
+        chainId: 1,
+        feeIncluded: false,
+      }
+    }
+
+    return {
+      previewTransaction: async (intent) => (await quote(intent)).preview,
+      executeTransaction: (intent) => execute(intent),
+      readPositions: async (walletId: string, markets: readonly LoopMarket[]): Promise<LoopPosition[]> => {
+        const current = latest.current
+        if (!current) return []
+        return sandboxLoopPositions(current.state, walletId, markets, priceOf)
+      },
+      readLive: async () => null,
+      openingBudgetUsd: (walletId: string, market: LoopMarket) => {
+        const budget = latest.current?.state.walletBalancesUsd?.[walletId.toLowerCase()]?.[market.poolSlug]
+        return typeof budget === "number" && Number.isFinite(budget) ? Math.max(0, budget) : 0
+      },
+    }
+    // Rebuilt when the Sandbox positions, prices or wallet budget change, so the Loop session re-reads them.
+  }, [positionsKey, pricesKey, budgetKey, Boolean(multiply)])
+}

@@ -1,0 +1,171 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useMemo } from "react"
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it } from "vitest"
+import seed from "@sandbox/app/lib/sandbox-data/engine-seed.json"
+import { bootEngine } from "@sandbox/app/lib/sandbox-engine/runtime/boot"
+import type { SandboxEngine } from "@sandbox/app/lib/sandbox-engine/runtime/engine"
+import { useMultiplySession } from "@sandbox/app/lib/multiply-system/use-multiply-session"
+import { buildConvexMultiplySessionSeed } from "@sandbox/app/lib/multiply-system/demo-session"
+import type { MultiplySandboxActionResult } from "@sandbox/app/lib/multiply-system/contracts"
+import { multiplyResultToRecordArgs } from "@sandbox/app/lib/sandbox-tx/persistence"
+import {
+  advanceRevisionOnSuccess,
+  seedRevisionFromReceipt,
+  withExpectedRevision,
+} from "@sandbox/app/lib/avana-session/optimistic-revision"
+import { SANDBOX_WALLET } from "@sandbox/app/lib/sandbox-runtime/client"
+import { useLoopSession } from "@/app/lib/loop-system/use-loop-session"
+import type { LoopActionType } from "@/app/lib/loop-system/contracts"
+import { SANDBOX_LOOP_MESSAGES, useSandboxLoopAdapter, type SandboxPriceRow } from "../loop-adapter"
+import { sandboxLoopMarkets } from "../loop-markets"
+import { SANDBOX_OPENING_PREFIX } from "../loop-opening"
+
+/**
+ * The Sandbox Loop flow end to end: the app's Loop session on the Sandbox adapter, the Sandbox's
+ * multiply session, and every action recorded by the in-tab engine as the Sandbox records it.
+ */
+
+const MULTIPLY_SEED = buildConvexMultiplySessionSeed(SANDBOX_WALLET)
+const MARKET = "eth-gho"
+
+let engine: SandboxEngine
+let prices: SandboxPriceRow[]
+
+beforeEach(async () => {
+  engine = await bootEngine({ seed: seed as never, wallet: SANDBOX_WALLET })
+  prices = (await engine.runQuery("prices:getPrices", {})) as SandboxPriceRow[]
+})
+
+function useStack() {
+  const revisions = useRevisions()
+  const multiply = useMultiplySession({
+    walletId: SANDBOX_WALLET,
+    sessionSeed: MULTIPLY_SEED,
+    persistState: false,
+    persistTransaction: revisions.persist,
+  })
+  const adapter = useSandboxLoopAdapter(multiply as never, prices)
+  const loop = useLoopSession({ walletId: SANDBOX_WALLET, adapter })
+  return { multiply, loop }
+}
+
+/** The Sandbox's Convex persistence of a multiply result, with its revision bookkeeping. */
+function useRevisions() {
+  return useMemo(() => revisionsPersistence(), [])
+}
+
+function revisionsPersistence() {
+  const revisions = new Map<string, number>()
+  return {
+    persist: async (result: MultiplySandboxActionResult) => {
+      const { args, key } = withExpectedRevision(multiplyResultToRecordArgs(result, SANDBOX_WALLET), "multiply", revisions)
+      const persisted: any = await engine.runMutation("sandbox/transactions:recordTransaction", args)
+      if (persisted.revision != null) seedRevisionFromReceipt(revisions, key, persisted.revision)
+      else advanceRevisionOnSuccess(revisions, key, persisted.idempotent)
+      return {
+        id: String(persisted.receipt.id),
+        hash: persisted.receipt.hash,
+        status: persisted.receipt.status,
+        actionType: result.receipt.actionType,
+        simulated: true,
+        timestamp: persisted.receipt.timestamp,
+      } as any
+    },
+  }
+}
+
+async function mountStack() {
+  const rendered = renderHook(() => useStack())
+  await waitFor(() => expect(rendered.result.current.multiply.isHydrated).toBe(true))
+  act(() => rendered.result.current.loop.hydrateMarkets(sandboxLoopMarkets()))
+  await waitFor(() => expect(rendered.result.current.loop.positionsLoaded).toBe(true))
+  return rendered
+}
+
+type Stack = ReturnType<typeof useStack>
+
+function marketOf(stack: Stack) {
+  const market = stack.loop.markets.find((entry) => entry.poolSlug === MARKET)
+  if (!market) throw new Error("missing market")
+  return market
+}
+
+function positionIn(stack: Stack) {
+  return stack.loop.positions.find((entry) => entry.marketSlug === MARKET) ?? null
+}
+
+async function quote(stack: Stack, actionType: LoopActionType, positionId: string, targetLeverage?: number) {
+  const intent = stack.loop.createIntent({
+    actionType,
+    marketSlug: marketOf(stack).id,
+    positionId,
+    ...(targetLeverage != null ? { targetLeverage } : {}),
+  })
+  return stack.loop.previewTransaction(intent)
+}
+
+async function run(rendered: { result: { current: Stack } }, actionType: LoopActionType, positionId: string, targetLeverage?: number) {
+  const preview = await quote(rendered.result.current, actionType, positionId, targetLeverage)
+  expect(preview.validationErrors).toEqual([])
+  await act(async () => {
+    await rendered.result.current.loop.executeTransaction(preview.intent, preview.reviewed!, preview)
+  })
+  return preview
+}
+
+const opening = (amountUsd: number) => `${SANDBOX_OPENING_PREFIX}${MARKET}:${amountUsd}`
+
+describe("Sandbox Loop adapter", () => {
+  it("exposes an opened loop to the session, and Deleverage and Close act on it", async () => {
+    const rendered = await mountStack()
+    expect(positionIn(rendered.result.current)).toBeNull()
+
+    await run(rendered, "loop", opening(2_000), 2)
+    await waitFor(() => expect(positionIn(rendered.result.current)).not.toBeNull())
+    const opened = positionIn(rendered.result.current)!
+    expect(opened.leverage).toBeCloseTo(2, 1)
+    expect(opened.debtValueUsd).toBeGreaterThan(0)
+
+    await run(rendered, "deleverage", opened.id, 1.5)
+    await waitFor(() => expect(positionIn(rendered.result.current)!.leverage).toBeCloseTo(1.5, 1))
+
+    await run(rendered, "close", opened.id)
+    await waitFor(() => expect(positionIn(rendered.result.current)).toBeNull())
+  }, 30_000)
+
+  it("raises an open loop on its own equity and stops at the market's maximum leverage", async () => {
+    const rendered = await mountStack()
+    await run(rendered, "loop", opening(2_000), 1.5)
+    await waitFor(() => expect(positionIn(rendered.result.current)).not.toBeNull())
+    const before = positionIn(rendered.result.current)!
+    const equityBefore = before.collateralValueUsd - before.debtValueUsd
+    const max = marketOf(rendered.result.current).maxLeverage
+
+    await run(rendered, "loop", before.id, max)
+    await waitFor(() => expect(positionIn(rendered.result.current)!.leverage).toBeGreaterThan(max - 0.05))
+    const after = positionIn(rendered.result.current)!
+    // One position, the same equity (less the loop's swap cost), more debt.
+    expect(rendered.result.current.loop.positions.filter((entry) => entry.marketSlug === MARKET)).toHaveLength(1)
+    expect(after.collateralValueUsd - after.debtValueUsd).toBeLessThanOrEqual(equityBefore + 0.01)
+    expect(after.collateralValueUsd - after.debtValueUsd).toBeGreaterThan(equityBefore * 0.95)
+    expect(after.debtValueUsd).toBeGreaterThan(before.debtValueUsd)
+
+    // At the maximum there is nothing left to loop.
+    const again = await quote(rendered.result.current, "loop", after.id, max)
+    expect(again.allowed).toBe(false)
+    expect(again.validationErrors).toEqual([SANDBOX_LOOP_MESSAGES.atMax])
+  }, 30_000)
+
+  it("rejects what the engine rejects instead of reporting a loop that never opened", async () => {
+    const rendered = await mountStack()
+    const market = marketOf(rendered.result.current)
+    const tooHigh = await quote(rendered.result.current, "loop", opening(2_000), market.maxLeverage + 1)
+    expect(tooHigh.allowed).toBe(false)
+    expect(tooHigh.validationErrors).toEqual([SANDBOX_LOOP_MESSAGES.aboveMax])
+    await expect(
+      rendered.result.current.loop.executeTransaction(tooHigh.intent, tooHigh.reviewed!, tooHigh),
+    ).rejects.toThrow(SANDBOX_LOOP_MESSAGES.aboveMax)
+    expect(positionIn(rendered.result.current)).toBeNull()
+  }, 30_000)
+})

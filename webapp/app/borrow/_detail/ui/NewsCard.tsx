@@ -28,7 +28,7 @@ type Props = {
  * a headline + "source · date" with a thumbnail on the right, linking out to the
  * governance thread where the change was made.
  */
-export function NewsCard({ items, title = "Risk Parameters", plain = false, viewAllHref, itemHrefFallback }: Props) {
+export function NewsCard({ items, title = "Protocol Parameters", plain = false, viewAllHref, itemHrefFallback }: Props) {
   const { t } = useTranslation()
   return (
     <section

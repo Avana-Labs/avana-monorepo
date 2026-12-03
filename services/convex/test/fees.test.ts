@@ -5,7 +5,7 @@
 // the chain's gas price and native price.
 
 import { describe, expect, it } from "vitest";
-import { type AmountBasis, DEFAULT_FEE_RULES, FEE_ACTIONS, type FeeRules, feeBpsFor, LP_VALUE_ACTIONS, lpValueFee, MAX_FEE_BPS, quoteFee, tenureDiscountBps } from "../convex/lib/fees.ts";
+import { type AmountBasis, DEFAULT_FEE_RULES, DIRECTION, FEE_ACTIONS, type FeeRules, feeBpsFor, LP_VALUE_ACTIONS, lpValueFee, MAX_FEE_BPS, PER_TOKEN_ACTIONS, quoteFee, quotePerToken, tenureDiscountBps } from "../convex/lib/fees.ts";
 
 // 200,000 gas at 20 gwei base + 1 gwei tip, ETH at $3,000.
 const gas = { gasUnits: 200_000n, baseFeeWei: 20_000_000_000n, priorityFeeWei: 1_000_000_000n, l1FeeWei: 0n, nativeUsd8: 300_000_000_000n };
@@ -17,7 +17,10 @@ const lpValue = (valueUsd8: bigint, priceUsd8 = ONE, decimals = 6) => ({ kind: "
 describe("frontend fee defaults", () => {
   it("charges 10 bps on every app action, with no exemptions and no USD cap", () => {
     expect(DEFAULT_FEE_RULES).toEqual({ enabled: true, defaultBps: 10, actionBps: {}, exemptActions: [], maxFeeUsd: null });
-    expect(FEE_ACTIONS).toEqual(["supply", "withdraw", "pledge", "borrow", "repay", "withdrawCollateral", "repayWithCollateral", "deleverage", "swap"]);
+    expect(FEE_ACTIONS).toEqual([
+      "supply", "withdraw", "pledge", "borrow", "repay", "withdrawCollateral", "repayWithCollateral", "deleverage", "swap",
+      "loop", "close", "stake", "unstake", "claimRewards", "claimFees",
+    ]);
     for (const action of FEE_ACTIONS) expect(feeBpsFor(DEFAULT_FEE_RULES, action)).toBe(10);
   });
 
@@ -32,8 +35,37 @@ describe("frontend fee defaults", () => {
     }
   });
 
-  it("uses the LP-value basis for pledge and withdraw collateral only", () => {
+  it("uses the USD-value basis for pledge and withdraw collateral only", () => {
     expect([...LP_VALUE_ACTIONS].sort()).toEqual(["pledge", "withdrawCollateral"]);
+  });
+
+  it("puts the fee first for a paying action and last for a receiving one", () => {
+    const pay = FEE_ACTIONS.filter((a) => DIRECTION[a] === "pay").sort();
+    expect(pay).toEqual(["deleverage", "loop", "pledge", "repay", "repayWithCollateral", "stake", "supply", "swap"]);
+    expect(FEE_ACTIONS.filter((a) => DIRECTION[a] === "receive").sort()).toEqual(["borrow", "claimFees", "claimRewards", "close", "unstake", "withdraw", "withdrawCollateral"]);
+  });
+
+  it("charges a loop on the total borrowed and a close on the debt repaid, in the debt token", () => {
+    // Three steps borrow 4,000 + 3,000 + 2,000 USDC: 9 USDC. A close repays 5,000 USDC of debt: 5 USDC, taken from the proceeds.
+    expect(quoteFee(DEFAULT_FEE_RULES, { action: "loop", basis: amount(usdc(9_000)), gas }).feeAmount).toBe(usdc(9));
+    const close = quoteFee(DEFAULT_FEE_RULES, { action: "close", basis: amount(usdc(5_000)), gas });
+    expect([close.feeAmount, close.direction]).toEqual([usdc(5), "receive"]);
+  });
+
+  it("charges Umbrella stake, unstake and reward claims on the amount, and an LP fee claim on its USD value", () => {
+    for (const action of ["stake", "unstake", "claimRewards"] as const) expect(quoteFee(DEFAULT_FEE_RULES, { action, basis: amount(usdc(2_000)), gas }).feeAmount, action).toBe(usdc(2));
+    expect(() => quoteFee(DEFAULT_FEE_RULES, { action: "claimFees", basis: lpValue(120n * ONE), gas })).toThrow(/amount/);
+  });
+
+  it("takes an LP fee claim's fee from each claimed token, in that token, gas counted once", () => {
+    // 120 USDC and 0.05 WETH ($3,000) claimed: 0.12 USDC and 0.00005 WETH, as the router's fees[2].
+    const [usdcFee, wethFee] = quotePerToken(DEFAULT_FEE_RULES, "claimFees", [amount(usdc(120)), amount(5n * 10n ** 16n, 300_000_000_000n, 18)], gas);
+    expect([usdcFee!.feeAmount, wethFee!.feeAmount]).toEqual([120_000n, 5n * 10n ** 13n]);
+    expect([usdcFee!.feeUsd, wethFee!.feeUsd]).toEqual([0.12, 0.15]);
+    expect(usdcFee!.gasWei).toBe(200_000n * 21_000_000_000n);
+    expect(wethFee!.gasWei).toBe(0n);
+    expect([...PER_TOKEN_ACTIONS]).toEqual(["claimFees"]);
+    expect(() => quotePerToken(DEFAULT_FEE_RULES, "borrow", [amount(usdc(1))], gas)).toThrow(/per token/);
   });
 });
 

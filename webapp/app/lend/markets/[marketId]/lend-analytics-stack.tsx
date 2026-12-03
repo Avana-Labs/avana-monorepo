@@ -1,7 +1,6 @@
 "use client"
 
 import type { ComponentProps } from "react"
-import { InterestRateModelCard } from "@/app/borrow/_detail/asset-sections"
 import { DetailFaqSection } from "@/app/borrow/_detail/ui/DetailFaqSection"
 import {
   LEND_KIND_CONFIG,
@@ -10,6 +9,7 @@ import {
 import { DetailPageNotice } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
+import { DetailTopHolders } from "@/app/components/detail-page/detail-market-insights"
 
 type TransactionProps = ComponentProps<typeof DetailMarketTransactions>
 
@@ -32,13 +32,7 @@ export function LendAnalyticsStack({
   const { t } = useTranslation()
   return (
     <>
-      <InterestRateModelCard
-        utilizationPct={detail.utilizationPct}
-        borrowAprPct={detail.borrowAprPct}
-        protocolParameters={detail.protocolParameters}
-        borrowedUsd={detail.supplyBorrow.borrowed.aggregate ?? detail.supplyBorrow.borrowed.points.at(-1)?.v}
-        suppliedUsd={detail.supplyBorrow.supplied.aggregate ?? detail.supplyBorrow.supplied.points.at(-1)?.v}
-      />
+      <DetailTopHolders scope="lend" slug={marketId} symbol={detail.hero.symbol} totalUsd={detail.supplyBorrow.supplied.aggregate ?? detail.supplyBorrow.supplied.points.at(-1)?.v} />
       <DetailMarketTransactions
         scope="lend"
         slug={marketId}

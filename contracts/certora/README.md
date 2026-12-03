@@ -17,7 +17,7 @@ CVL rules for the Avana core. Run locally in WSL; not run in CI. CI runs the met
 | `AaveAdapterAccounts` | AaveAdapter | Account proxies, pledge into the routed market | 5 |
 | `AaveAdapterRouting` | RiskModuleHarness | `routeOf` picks the one market the ticks fit | 3 |
 | `RiskModuleBands` | RiskModuleHarness | Band edges and spacing | 8 |
-| `RiskModuleActivation` | RiskModuleHarness | Listing and activation checks, liquidation settings copied from the price Spoke, setter authority | 12 |
+| `RiskModuleActivation` | RiskModuleHarness | Listing and activation checks, liquidation settings copied from the reference Spoke, setter authority | 12 |
 | `LPVaultV2` | UniswapV2Integration | Record identity, the per-pledge LP record, credit = liquidity, NFT and LP moves | 15 |
 | `LPVaultV3` | UniswapV3Integration | Record identity, credit within the floor credit, NFT and liquidity moves | 8 |
 | `FloorCreditMath` | FloorCreditMathHarness | Floor credit bounds ([proof](../design/vault.md#appendix-floor-credit-proof)), superadditivity | 17 |
@@ -25,16 +25,21 @@ CVL rules for the Avana core. Run locally in WSL; not run in CI. CI runs the met
 | `LPOracle` | LPOracleHarness | Price steps of `LPPriceMath` | 17 |
 | `LPOracleSummaries` | LPOracleSummariesHarness | `mulDiv` and `sqrt` summaries, integer mode | 16 |
 | `LPOracleSummariesPrecise` | LPOracleSummariesHarness | `mulDiv` limb facts, word mode | 2 of 16 |
-| `LiquidationModule` | LiquidationModuleHarness | Unwind sizing and payout split | 10 |
-| `FirstLossReserve` | FirstLossReserve | Funding, cover order, withdrawal delay, waterfall by amount, one wei cannot block, exact amounts, no double payment | 10 |
+| `LiquidationMath` | LiquidationMathHarness | Proved 6 of 6 (local run of 2 Dec 2026): unwind bound, fee share of the bonus, fee part, their lemmas | 6 |
+| `LiquidationAaveCall` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit): one Aave `liquidationCall` with a seizure, the 20% fee in a liquidation | 2 of 8 |
+| `LiquidationRemainder` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit): deficit cover of an emptied account only on a deficit, to the fee recipient | 2 of 8 |
+| `LiquidationSettlement` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit): settlement of every borrowed reserve, only on a deficit | 2 of 8 |
+| `LiquidationValue` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit): payout split, every unwound token paid out, no value left in the module | 2 of 8 |
 | `PlatformFlow` | AaveAdapter | Supply backed by credit; pledge, borrow, repay, release; pledge, borrow, liquidate, withdraw | 5 |
 | `Hub` | Aave V4 HubInstance (`a3ef63e`) | Vault-token asset: added assets equal added shares | 2 |
+| `AvanaUmbrella` | AvanaUmbrella | Escrowed offset paths, offset falls only by coverage or notice, stake-token creation keeps offsets and escrow, increase within the escrow, notice on reductions and withdrawals, offset manager authority | 9 |
+| `LoopHook` | LoopHookHarness | Proved 18 of 18 (local run of 2 Dec 2026): v4 callbacks only from the PoolManager, the swap pays `quoteFee` within `MAX_FEE_E6`, per-block fee state, liquidity only inside an active band, setter authority, fee mode never removed, observed adds only grow | 18 |
 
 Shared models in `specs/setup/`: `AuthorityModel` (AccessManager decisions), `Erc20Model` (standard ERC-20 tokens), `TransientModel` (empty transient storage at rule start). Harnesses live in `test/utils/harness/`.
 
 ## Settings
 
-Every conf: `solc-0.8.28`, `cancun`, `solc_optimize 10000`, `packages` from `remappings.txt`, `rule_sanity: basic` (a vacuous rule fails). Loop bounds, hashing bounds and prover arguments are set per conf with their reason inline.
+Every conf: `solc-0.8.28`, `cancun`, `solc_optimize 10000` (LoopHook: via-IR at 200 runs, the `foundry.toml` compilation restriction for `src/hooks/LoopHook.sol`), `packages` from `remappings.txt`, `rule_sanity: basic` (a vacuous rule fails). Loop bounds, hashing bounds and prover arguments are set per conf with their reason inline.
 
 ## Running (WSL)
 
@@ -44,7 +49,7 @@ Requirements: Java 21, `solc-0.8.28` on `PATH`, `forge soldeer install`, and eit
 cd contracts
 python3 certora/check-methods.py                                  # methods blocks against the ABIs
 certoraRun certora/conf/VaultToken.conf --compilation_steps_only  # compile and type-check only
-certoraRun certora/conf/LiquidationModule.conf                    # every rule of one conf
+certoraRun certora/conf/LPOracle.conf                             # every rule of one conf
 certoraRun certora/conf/LPOracle.conf --rule <name>               # one rule
 ```
 

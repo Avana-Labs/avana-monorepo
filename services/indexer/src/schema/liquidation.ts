@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Liquidations, repayments with collateral and First-Loss cover.
+// Liquidations and repayments with collateral.
 
 import { index, onchainTable, primaryKey } from "ponder";
 
@@ -82,27 +82,6 @@ export const collateralRepay = onchainTable(
   (table) => ({
     pk: primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
     walletIdx: index().on(table.chainId, table.wallet),
-  }),
-);
-
-/** One row per `DeficitCovered` of a First-Loss Reserve or DAO deficit offset: a Spoke's deficit the layer absorbed. */
-export const firstLossCover = onchainTable(
-  "first_loss_cover",
-  (t) => ({
-    chainId: t.integer().notNull(),
-    txHash: t.hex().notNull(),
-    logIndex: t.integer().notNull(),
-    blockNumber: t.bigint().notNull(),
-    firstLossReserve: t.hex().notNull(),
-    spoke: t.hex().notNull(),
-    caller: t.hex().notNull(),
-    covered: t.bigint().notNull(),
-    shares: t.bigint().notNull(),
-    balanceAfter: t.bigint().notNull(),
-  }),
-  (table) => ({
-    pk: primaryKey({ columns: [table.chainId, table.txHash, table.logIndex] }),
-    reserveIdx: index().on(table.chainId, table.firstLossReserve, table.blockNumber),
   }),
 );
 

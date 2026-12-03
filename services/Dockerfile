@@ -6,6 +6,7 @@
 #
 #   docker build -f services/Dockerfile --target indexer -t avana/indexer .
 #   docker build -f services/Dockerfile --target keeper  -t avana/keeper  .
+#   docker build -f services/Dockerfile --target activity -t avana/activity .
 #
 # Each image holds the workspace's locked dependencies (npm ci) and the TypeScript sources the service runs with tsx
 # or Ponder, as the services run in CI and in the local rehearsal. No secret or manifest is baked in: configuration
@@ -23,6 +24,7 @@ COPY packages/export/package.json packages/export/
 COPY services/common/package.json services/common/
 COPY services/indexer/package.json services/indexer/
 COPY services/keeper/package.json services/keeper/
+COPY services/activity/package.json services/activity/
 COPY packages/liquidator/package.json packages/liquidator/
 COPY services/convex/package.json services/convex/
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -54,3 +56,11 @@ COPY services/keeper services/keeper
 USER node
 WORKDIR /app/services/keeper
 CMD ["npx", "--no-install", "tsx", "src/main.ts"]
+
+FROM base AS activity
+# The activity service (`run`): small randomised transactions from test wallets on Anvil or a test network only. Its
+# keystores and password files come from read-only mounts, its halt file from /data.
+COPY --chown=node:node services/activity services/activity
+USER node
+WORKDIR /app/services/activity
+CMD ["npx", "--no-install", "tsx", "src/main.ts", "run"]

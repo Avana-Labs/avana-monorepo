@@ -20,8 +20,6 @@ abstract contract AvanaTest is Test {
     uint256 internal constant SHORT_DELAY = 43_200;
     /// @notice Default governance delay of the governance role (5 days, the top of the 4 to 5 day range).
     uint256 internal constant NORMAL_DELAY = 432_000;
-    /// @notice Execution delay of the First-Loss Reserve withdraw role (14 days).
-    uint256 internal constant WITHDRAW_DELAY = 1_209_600;
 
     // ─── Units ───
 
@@ -53,8 +51,6 @@ abstract contract AvanaTest is Test {
     uint256 internal constant HEARTBEAT_MARGIN = 1800;
     /// @notice Ethereum GHO credit line of the Lend Spoke, proposed.
     uint256 internal constant CREDIT_LINE_GHO = 2_000_000e18;
-    /// @notice Fixture First-Loss Reserve minimum for GHO (5.1 fixture; the funding ARFC sets the real value).
-    uint256 internal constant FIRST_LOSS_RESERVE_MINIMUM_GHO = 100_000e18;
     /// @notice `floorRoundingAllowance` per debt asset: $1 (10^18 for GHO, 10^6 for USDC).
     uint256 internal constant FLOOR_ROUNDING_ALLOWANCE_GHO = 1e18;
     uint256 internal constant FLOOR_ROUNDING_ALLOWANCE_USDC = 1e6;
@@ -79,10 +75,6 @@ abstract contract AvanaTest is Test {
     address internal aaveDao = makeAddr("aaveDao");
     /// @notice Aave DAO treasury: supplies the credit lines through the Lend Spoke.
     address internal daoTreasury = makeAddr("daoTreasury");
-    /// @notice `COVERAGE_ROLE` holder on each First-Loss Reserve.
-    address internal coverageCaller = makeAddr("coverageCaller");
-    /// @notice Avana Labs: funds the First-Loss Reserves.
-    address internal avanaLabs = makeAddr("avanaLabs");
     /// @notice Treasury Safe receiving Avana's fee share (`feeRecipient`).
     address internal feeRecipient = makeAddr("feeRecipient");
     /// @notice Avana's own keeper.
@@ -98,7 +90,7 @@ abstract contract AvanaTest is Test {
 
     /// @notice Deploys the Avana AccessManager with the DAO (`aaveGovernanceExecutor`) as admin, labels the Avana roles,
     /// makes the DAO the guardian of each and grants each role to `governor` with no execution delay and to the
-    /// governance Safe (`governanceMultisig`) with the delay of the role (12 hours, 5 days, 14 days).
+    /// governance Safe (`governanceMultisig`) with the delay of the role (12 hours, 5 days).
     function _newAccessManager() internal returns (AccessManager manager) {
         // From the artifact, so the manager's creation code is not compiled into every test contract.
         manager = AccessManager(deployCode("AccessManager.sol:AccessManager", abi.encode(aaveGovernanceExecutor)));
@@ -174,7 +166,7 @@ abstract contract AvanaTest is Test {
         address a
     ) internal view returns (bool) {
         return a == governanceMultisig || a == emergencyGuardian || a == aaveGuardian || a == aaveGovernanceExecutor
-            || a == aaveDao || a == daoTreasury || a == coverageCaller || a == avanaLabs || a == feeRecipient
-            || a == keeper || a == alice || a == bob || a == carol || a == attacker;
+            || a == aaveDao || a == daoTreasury || a == feeRecipient || a == keeper || a == alice || a == bob
+            || a == carol || a == attacker;
     }
 }

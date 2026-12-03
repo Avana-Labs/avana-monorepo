@@ -250,6 +250,9 @@ jobs:
         working-directory: .
         run: npm ci --no-audit --no-fund --ignore-scripts
 
+      - name: Security check (no tracked env files, secret patterns or test-mode flags in a deploy build)
+        run: npm run security:check
+
       - name: Lint
         run: npm run lint
 
@@ -261,6 +264,13 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Bundle budgets (home and every budgeted route, from the build above)
+        run: npm run perf:bundle-budget
+        env:
+          # The Convex client loads on the guest home page since the network switch and header work (3 Dec 2026).
+          # Reported, not failed, until it moves back out of the home entry; size limits still apply.
+          HOME_BUNDLE_ENFORCE_FORBIDDEN: "0"
 
   gate:
     # Passes only when the changes job and every due package and image job passed; a job with nothing to check

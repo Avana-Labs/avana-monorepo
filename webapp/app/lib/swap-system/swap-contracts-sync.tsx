@@ -5,8 +5,17 @@ import { useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { SWAP_CHAIN_ID } from "./catalog"
-import type { SwapContracts } from "./onchain-config"
-import { swapProviderId } from "./providers"
+import { cowSupportsChain } from "./providers/cow-swap"
+
+/**
+ * What a swap needs from the swap chain's release manifest (`deployments.swapContractsOf`): the chain's tokens by
+ * symbol, and the fee recipient that receives the swap's partner fee.
+ */
+export type SwapContracts = {
+  chainId: number
+  tokens: ReadonlyArray<{ symbol: string; address: string }>
+  feeRecipient: string | null
+}
 
 let current: SwapContracts | null = null
 const listeners = new Set<() => void>()
@@ -28,20 +37,18 @@ function subscribe(listener: () => void) {
 function SwapContractsQuery() {
   const contracts = useQuery(api.deployments.swapContractsOf, { chainId: SWAP_CHAIN_ID })
   useEffect(() => {
-    if (contracts !== undefined) setSwapContracts(contracts as SwapContracts | null)
+    if (contracts === undefined) return
+    setSwapContracts(contracts ? { chainId: contracts.chainId, tokens: contracts.tokens, feeRecipient: contracts.feeRecipient } : null)
   }, [contracts])
   return null
 }
 
-/**
- * Loads the swap chain's venues and tokens from Convex (`deployments.swapContractsOf`) when this
- * network quotes on its own pools (NEXT_PUBLIC_AVANA_SWAP_PROVIDER=onchain-pools).
- */
+/** Loads the swap chain's tokens and fee recipient from Convex, on a chain CoW Protocol serves. */
 export function SwapContractsSync() {
-  return hasConvexClient && swapProviderId() === "onchain-pools" ? <SwapContractsQuery /> : null
+  return hasConvexClient && cowSupportsChain(SWAP_CHAIN_ID) ? <SwapContractsQuery /> : null
 }
 
-/** The swap chain's contracts; null until loaded or on a network that does not quote on its own pools. */
+/** The swap chain's tokens and fee recipient; null until loaded or on a chain with no swap. */
 export function useSwapContracts(): SwapContracts | null {
   return useSyncExternalStore(subscribe, swapContracts, () => null)
 }

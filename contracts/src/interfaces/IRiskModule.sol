@@ -6,7 +6,7 @@ pragma solidity 0.8.28;
 /// @title IRiskModule
 /// @notice Avana's rules on one chain. It lists each pool as two band markets in one call (Full range and Custom
 /// range, one LTV), checks each market's vault token, oracle and Aave reserve at activation, says which positions a market
-/// accepts and what floor credit they earn, and keeps the debt side's First-Loss coverage, the Avana fee and the
+/// accepts and what floor credit they earn, and keeps the debt reserves, the Avana fee, the deficit settlers and the
 /// keeper registry.
 /// @dev Not upgradeable. Every setter is restricted through the AccessManager, which maps each to its role. A
 /// market's band, LTV and vault token never change after listing. The design record is `contracts/design/risk.md`.
@@ -34,12 +34,12 @@ interface IRiskModule {
     /// @notice A registered CDP Spoke.
     /// @param hub The Aave V4 Hub that holds the Spoke's vault-token supplies.
     /// @param kind The Spoke's kind; `None` means not registered.
-    /// @param priceSpoke The Aave V4 Spoke whose `AaveOracle` prices the tokens of every pool listed on this Spoke: the
+    /// @param referenceSpoke The Aave V4 Spoke whose `AaveOracle` prices the tokens of every pool listed on this Spoke: the
     /// Spoke whose token collateral factors and liquidation settings this Spoke's LP markets copy.
     struct SpokeConfig {
         address hub;
         SpokeKind kind;
-        address priceSpoke;
+        address referenceSpoke;
     }
 
     /// @notice Arguments of `listPool`.
@@ -49,8 +49,8 @@ interface IRiskModule {
     /// @param listingTick The tick of the listing price written in the proposal; the Custom range band centres on it.
     /// @param ltvBps The LTV of both markets, basis points: the lower of the two tokens' LTVs on that Spoke.
     /// @param width A per-pool Custom range width; all zero takes the Spoke kind's default.
-    /// @param reserveId0 The price Spoke's reserve of the pool's token0, the one the markets' LPOracles read.
-    /// @param reserveId1 The price Spoke's reserve of the pool's token1.
+    /// @param reserveId0 The reference Spoke's reserve of the pool's token0, the one the markets' LPOracles read.
+    /// @param reserveId1 The reference Spoke's reserve of the pool's token1.
     struct ListPoolParams {
         bytes32 pool;
         address spoke;
@@ -68,8 +68,8 @@ interface IRiskModule {
     /// @param vaultToken The market's collateral ERC-20, set at activation.
     /// @param lpOracle The market's price source, set at activation.
     /// @param reserveId The Spoke reserve of the vault token, set at activation.
-    /// @param priceReserveId0 The price Spoke's reserve of token0 given at listing; the LPOracle must read the same.
-    /// @param priceReserveId1 The price Spoke's reserve of token1 given at listing.
+    /// @param priceReserveId0 The reference Spoke's reserve of token0 given at listing; the LPOracle must read the same.
+    /// @param priceReserveId1 The reference Spoke's reserve of token1 given at listing.
     /// @param bandLower Lower band tick.
     /// @param bandUpper Upper band tick.
     /// @param ltvBps The LTV the Aave reserve must carry, basis points.
@@ -102,19 +102,17 @@ interface IRiskModule {
     /// @param hub The Hub the asset is drawn from; zero means not registered.
     /// @param asset The underlying.
     /// @param assetId The asset's ID on the Hub.
-    /// @param firstLossReserve The First-Loss Reserve of `(hub, asset)`.
     struct DebtReserve {
         address hub;
         address asset;
         uint256 assetId;
-        address firstLossReserve;
     }
 
     /// @notice A zero address, or an address the call cannot take.
     error InvalidAddress(address account);
     /// @notice The Spoke is not registered as a CDP Spoke.
     error SpokeNotRegistered(address spoke);
-    /// @notice A Spoke kind of `None`, or a Spoke re-registered on another Hub or price Spoke.
+    /// @notice A Spoke kind of `None`, or a Spoke re-registered on another Hub or reference Spoke.
     error InvalidSpoke(address spoke);
     /// @notice A width with a zero side or wider than the tick range.
     error InvalidWidth(uint24 below, uint24 above);
@@ -128,7 +126,7 @@ interface IRiskModule {
     error BandTooNarrow(int24 bandLower, int24 bandUpper);
     /// @notice The Custom range band reaches the pool's usable tick range.
     error BandNotNarrowerThanFullRange(int24 bandLower, int24 bandUpper);
-    /// @notice The price Spoke's reserve is not the pool's token in pool order with its decimals, the Spoke's oracle is
+    /// @notice The reference Spoke's reserve is not the pool's token in pool order with its decimals, the Spoke's oracle is
     /// not its 8-decimal one, or Aave's price of it is above `LPPriceMath.MAX_PRICE`.
     error InvalidPriceReserve(uint256 reserveId);
     /// @notice Even 10^18 units of the band are worth less than $1 at the listing price.
@@ -141,14 +139,10 @@ interface IRiskModule {
     error ActivationCheckFailed(uint256 marketId, bytes32 reason);
     /// @notice The debt reserve is not registered.
     error DebtReserveNotListed(address spoke, uint256 reserveId);
-    /// @notice The debt reserve is already registered, or the Spoke already has a reserve of the same Hub asset.
+    /// @notice The debt reserve is already registered.
     error DebtReserveExists(address spoke, uint256 reserveId);
-    /// @notice The First-Loss Reserve does not belong to the reserve's Hub and asset, or another one already does.
-    error InvalidFirstLossReserve(address firstLossReserve);
-    /// @notice The registered First-Loss Reserve no longer covers this Spoke.
-    error SpokeNotCovered(address spoke, address firstLossReserve);
-    /// @notice The First-Loss Reserve holds less than the coverage ratio of the summed draw caps.
-    error CoverageBelowRatio(address hub, address asset, uint256 required, uint256 funded);
+    /// @notice The Umbrella does not cover the Spoke for the debt reserve's Hub asset.
+    error InvalidDeficitSettler(address settler);
     /// @notice No keeper is registered, so no borrowing.
     error NoActiveKeeper();
     /// @notice `addKeeper` of zero or a keeper, or `removeKeeper` of a non-keeper.
@@ -157,11 +151,15 @@ interface IRiskModule {
     error TooManyKeepers();
     /// @notice A fee share above `MAX_FEE_SHARE_BPS`, or a zero recipient.
     error InvalidFee(uint256 shareBps, address recipient);
-    /// @notice A coverage ratio above 100%.
-    error InvalidCoverageRatio(uint256 ratioBps);
+    /// @notice A debt reserve with a deficit settler would have no liquidation fee recipient: a deficit's cover would
+    /// have nowhere to go. Remove the settler first.
+    error MissingFeeRecipient(address spoke, uint256 reserveId);
+    /// @notice The default fee recipient cannot be cleared while `settledReserves` debt reserves with a deficit settler
+    /// rely on it.
+    error FeeRecipientInUse(uint256 settledReserves);
 
     /// @notice A CDP Spoke was registered or its kind changed.
-    event SpokeRegistered(address indexed spoke, address indexed hub, SpokeKind kind, address priceSpoke);
+    event SpokeRegistered(address indexed spoke, address indexed hub, SpokeKind kind, address referenceSpoke);
     /// @notice A Spoke kind's default Custom range width was set.
     event SpokeWidthSet(SpokeKind indexed kind, uint24 below, uint24 above);
     /// @notice A pool was listed as two markets.
@@ -185,28 +183,28 @@ interface IRiskModule {
     /// @notice A market's vault token, oracle and Aave reserve passed the activation check.
     event MarketActivated(uint256 indexed marketId, address vaultToken, uint256 reserveId, address lpOracle);
     /// @notice A debt reserve was registered.
-    event DebtReserveSet(
-        address indexed spoke, uint256 indexed reserveId, address hub, address asset, address firstLossReserve
-    );
+    event DebtReserveSet(address indexed spoke, uint256 indexed reserveId, address hub, address asset);
     /// @notice A debt reserve was removed.
     event DebtReserveRemoved(address indexed spoke, uint256 indexed reserveId);
-    /// @notice The coverage ratio was set.
-    event CoverageRatioSet(uint256 ratioBps);
     /// @notice The Avana fee share and recipient were set.
     event FeeSet(uint256 shareBps, address indexed recipient);
+    /// @notice The receiver for one Spoke's debt reserve changed. Zero restores the default.
+    event LiquidationFeeRecipientSet(address indexed spoke, uint256 indexed reserveId, address indexed recipient);
+    /// @notice The Umbrella that settles a Spoke debt reserve's deficits after liquidation changed. Zero turns it off.
+    event DeficitSettlerSet(address indexed spoke, uint256 indexed reserveId, address indexed settler);
     /// @notice A keeper was added.
     event KeeperAdded(address indexed keeper);
     /// @notice A keeper was removed.
     event KeeperRemoved(address indexed keeper);
 
-    /// @notice Registers a CDP Spoke with its Hub, kind and price Spoke, or changes its kind.
-    /// @dev Restricted. Reverts `InvalidSpoke` for kind `None`, or a different Hub or price Spoke than the ones
+    /// @notice Registers a CDP Spoke with its Hub, kind and reference Spoke, or changes its kind.
+    /// @dev Restricted. Reverts `InvalidSpoke` for kind `None`, or a different Hub or reference Spoke than the ones
     /// recorded.
     function registerSpoke(
         address spoke,
         address hub,
         SpokeKind kind,
-        address priceSpoke
+        address referenceSpoke
     ) external;
 
     /// @notice Sets a Spoke kind's default Custom range width; pools listed later use it.
@@ -219,7 +217,7 @@ interface IRiskModule {
     /// @notice Lists a pool as two band markets, Full range and Custom range, at one LTV.
     /// @dev Restricted. Full range: the pool's usable tick range. Custom range: the width (the pool's, else the Spoke
     /// kind's) around `listingTick`, rounded outward to the tick spacing. Reverts `InvalidPriceReserve` unless each
-    /// reserve ID is the pool's token on the Spoke's price Spoke, and reverts unless the Custom range band contains
+    /// reserve ID is the pool's token on the Spoke's reference Spoke, and reverts unless the Custom range band contains
     /// Aave's price now, is at least `MIN_BAND_SPACINGS` spacings wide and lies strictly inside the usable range.
     /// A pool listed again gets a new Custom range market only; its route switches to that market at activation.
     /// The old markets keep working for their positions. `tickSpacing` must be the pool's, read from the LPVault.
@@ -231,43 +229,57 @@ interface IRiskModule {
 
     /// @notice Activates a market once Aave lists its reserve: checks and binds its vault token and LPOracle.
     /// @dev Restricted. Reverts `ActivationCheckFailed` unless the vault token is this market's (ID, Hub,
-    /// LiquidationModule, decimals, AccessManager), the oracle prices this market from the price Spoke's listed reserves
+    /// LiquidationModule, decimals, AccessManager), the oracle prices this market from the reference Spoke's listed reserves
     /// with the listed unit, the Spoke reserve holds the vault token on the Spoke's Hub with the oracle as source, the
     /// vault token's draw cap is 0, receive-shares is off, the liquidation fee is 0, the collateral factor is the market's
-    /// LTV, the max liquidation bonus is the higher of the two tokens' on the price Spoke, and the CDP Spoke's liquidation
-    /// config (target health factor, health factor for the max bonus, bonus factor) is the price Spoke's.
+    /// LTV, the max liquidation bonus is the higher of the two tokens' on the reference Spoke, and the CDP Spoke's liquidation
+    /// config (target health factor, health factor for the max bonus, bonus factor) is the reference Spoke's.
     function activateMarket(
         uint256 marketId,
         address vaultToken,
         address lpOracle
     ) external;
 
-    /// @notice Registers a borrowable debt reserve of a CDP Spoke and its First-Loss Reserve.
-    /// @dev Restricted. Reads the Hub, asset and asset ID from the Spoke. One First-Loss Reserve per `(hub, asset)`.
+    /// @notice Registers a borrowable debt reserve of a CDP Spoke.
+    /// @dev Restricted.
     function setDebtReserve(
         address spoke,
-        uint256 reserveId,
-        address firstLossReserve
+        uint256 reserveId
     ) external;
 
-    /// @notice Removes a debt reserve; its Spoke's draw cap leaves the coverage sum.
+    /// @notice Removes a debt reserve.
     /// @dev Restricted.
     function removeDebtReserve(
         address spoke,
         uint256 reserveId
     ) external;
 
-    /// @notice Sets the share of the summed draw caps the First-Loss Reserve must hold, basis points.
-    /// @dev Restricted. At most 10,000.
-    function setCoverageRatio(
-        uint256 ratioBps
-    ) external;
-
     /// @notice Sets Avana's share of the liquidation bonus and its recipient.
-    /// @dev Restricted. At most `MAX_FEE_SHARE_BPS`; the recipient is nonzero.
+    /// @dev Restricted. At most `MAX_FEE_SHARE_BPS`; the recipient is nonzero unless the share is zero. Reverts
+    /// `FeeRecipientInUse` when it clears the recipient while a debt reserve with a deficit settler relies on it.
     function setFee(
         uint256 shareBps,
         address recipient
+    ) external;
+
+    /// @notice Routes the fee for a Spoke's debt reserve. A zero recipient restores the default.
+    /// @dev Restricted. Reverts `MissingFeeRecipient` when it leaves a reserve with a deficit settler without any
+    /// recipient (no own one and no default).
+    function setLiquidationFeeRecipient(
+        address spoke,
+        uint256 reserveId,
+        address recipient
+    ) external;
+
+    /// @notice Names the Umbrella the LiquidationModule asks to settle a Spoke debt reserve's deficit right after a
+    /// liquidation that records one. Zero turns it off.
+    /// @dev Restricted. Reverts `DebtReserveNotListed` for an unregistered reserve and `InvalidDeficitSettler` unless
+    /// the Umbrella covers the Spoke for the reserve's Hub asset, and `MissingFeeRecipient` when the reserve has no
+    /// liquidation fee recipient: a deficit's cover goes to it (design/umbrella.md, Decision 12).
+    function setDeficitSettler(
+        address spoke,
+        uint256 reserveId,
+        address settler
     ) external;
 
     /// @notice Adds a keeper.
@@ -282,8 +294,7 @@ interface IRiskModule {
         address keeper
     ) external;
 
-    /// @notice Reverts unless a borrow of `reserveId` on `spoke` may go out now: the reserve is registered, a keeper is
-    /// registered, and the First-Loss Reserve covers the summed draw caps at the coverage ratio.
+    /// @notice Reverts if the debt reserve or every keeper is missing. Aave applies the debt caps and health checks.
     function checkBorrow(
         address spoke,
         uint256 reserveId
@@ -318,15 +329,6 @@ interface IRiskModule {
         uint128 liquidity
     ) external view returns (uint128 credit);
 
-    /// @notice First-Loss coverage of `(hub, asset)`.
-    /// @return drawCapSum Summed draw caps of the registered debt reserves' Spokes, whole tokens.
-    /// @return required The balance they require, base units, rounded up.
-    /// @return funded The First-Loss Reserve's funded balance.
-    function coverage(
-        address hub,
-        address asset
-    ) external view returns (uint256 drawCapSum, uint256 required, uint256 funded);
-
     /// @notice A market; `pool == 0` when not listed.
     function getMarket(
         uint256 marketId
@@ -353,14 +355,23 @@ interface IRiskModule {
         uint256 reserveId
     ) external view returns (DebtReserve memory reserve);
 
-    /// @notice The coverage ratio, basis points.
-    function coverageRatioBps() external view returns (uint256 ratioBps);
-
     /// @notice Avana's share of the liquidation bonus, basis points.
     function feeShareBps() external view returns (uint256 shareBps);
 
     /// @notice The receiver of Avana's fee share.
     function feeRecipient() external view returns (address recipient);
+
+    /// @notice The fee recipient for one Spoke and debt reserve, or the default if no override is set.
+    function liquidationFeeRecipient(
+        address spoke,
+        uint256 reserveId
+    ) external view returns (address recipient);
+
+    /// @notice The Umbrella that settles a Spoke debt reserve's deficits, or zero.
+    function deficitSettler(
+        address spoke,
+        uint256 reserveId
+    ) external view returns (address settler);
 
     /// @notice Whether `account` is a keeper.
     function isKeeper(

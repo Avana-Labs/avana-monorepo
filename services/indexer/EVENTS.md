@@ -21,10 +21,10 @@ Indexed parameters are marked `idx`. `MarketKind`: FullRange 0, CustomRange 1.
 | `MarketListed(uint256 marketId idx, bytes32 pool idx, MarketKind kind, int24 bandLower, int24 bandUpper, uint8 unitDecimals)` | `market` (one row per market) | B C M |
 | `PoolListed(bytes32 pool idx, address spoke idx, uint256 fullRange, uint256 customRange, int24 listingTick, uint16 ltvBps)` | both markets' `spoke`, `listingTick`, `ltvBps`; `amm_pool` (fee read once) or `amm_pool_id` (Uniswap v4) | B C M |
 | `MarketActivated(uint256 marketId idx, address vaultToken, uint256 reserveId, address lpOracle)` | `market` (`active`, vault token, reserve, LPOracle); starts the `VaultToken` source | B C M |
-| `DebtReserveSet(address spoke idx, uint256 reserveId idx, address hub, address asset, address firstLossReserve)` | `debt_reserve`; starts the `FirstLossReserve` source | C M |
+| `DebtReserveSet(address spoke idx, uint256 reserveId idx, address hub, address asset)` | `debt_reserve` | C M |
 | `DebtReserveRemoved(address spoke idx, uint256 reserveId idx)` | `debt_reserve.listed = false` | C M |
 | `KeeperAdded(address keeper idx)`, `KeeperRemoved(address keeper idx)` | `keeper` | B M |
-| `SpokeRegistered`, `SpokeWidthSet`, `CoverageRatioSet`, `FeeSet` | log | M |
+| `SpokeRegistered`, `SpokeWidthSet`, `FeeSet`, `DeficitSettlerSet`, `LiquidationFeeRecipientSet` | log | M |
 
 Each pool listed gets two markets: **Full range** (exact full-range ticks) and **Custom range** (positions inside the band: Stable ±1 %, Correlated ±5 %, Volatile 0.345x–2.898x). Both have the same LTV, and a band is fixed for life. `MarketListed` is emitted for both markets before their `PoolListed`.
 
@@ -53,10 +53,10 @@ The Adapter routes a pledge itself (`RiskModule.routeOf`): exact full-range tick
 
 | Event | Updates | Used by |
 |---|---|---|
-| `PositionPledged(bytes32 positionKey idx, address account idx, uint256 marketId idx, address from, uint128 liquidity, uint128 credit)` | `position`; `market_collateral` +1 position, + liquidity, + credit, +1 pledge | B C |
+| `PositionPledged(bytes32 positionKey idx, address account idx, uint256 marketId idx, address from, uint128 liquidity, uint128 credit)` | `position`; `market_collateral` +1 position, + liquidity, + credit, +1 pledge; a Uniswap v4 LPVault's position also reads `positionInfo` for its pool and ticks and joins its pool's `v4_pool_track.pledged` | B C |
 | `LiquidityAdded(bytes32 positionKey idx, address payer idx, uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1)` | `position`, `market_collateral` + liquidity, + credit | C |
 | `LiquidityRemoved(bytes32 positionKey idx, address recipient idx, uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1)` | `position`, `market_collateral` − liquidity, − credit, +1 withdrawal | B C |
-| `PositionReleased(bytes32 positionKey idx, address account idx, address recipient idx, uint128 liquidity, uint128 credit)` | `position.held = false`; `market_collateral` −1 position, +1 withdrawal | B C |
+| `PositionReleased(bytes32 positionKey idx, address account idx, address recipient idx, uint128 liquidity, uint128 credit)` | `position.held = false`; `market_collateral` −1 position, +1 withdrawal; leaves `v4_pool_track.pledged` | B C |
 | `PositionUnwound(bytes32 positionKey idx, address recipient idx, uint128 liquidity, uint128 credit, uint256 amount0, uint256 amount1)` | `position`, `market_collateral` − liquidity, − credit, +1 unwind (a liquidation) | B C M |
 | `MarketListed`, `FeesCollected`, `FeesHeld` | log | C |
 
@@ -78,20 +78,13 @@ Vault tokens are followed from the manifest (`VaultTokenListed`) and from every 
 | LiquidationModule | `Liquidated(address account idx, uint256 marketId idx, address liquidator idx, uint256 debtReserveId, uint256 debtRepaid, uint256 seized, uint256 creditUnwound, uint256 amount0, uint256 amount1)` | `liquidation` | B C M |
 | LiquidationModule | `FeePaid(address account idx, uint256 marketId idx, address recipient idx, uint256 units, uint256 fee0, uint256 fee1)` | the same transaction's `liquidation` row (fee) | C M |
 | FlashLiquidator | `FlashLiquidated(address account idx, uint256 marketId idx, address asset idx, uint256 flashAmount, uint256 premium, uint256 debtRepaid, uint256 topUp, uint256 profit)` | the same transaction's `liquidation` row (flash loan, premium, top-up, profit) | B M |
+| LiquidationModule | `DeficitSettlementFailed(address spoke idx, uint256 debtReserveId idx, address settler idx)` | log | M |
+| LiquidationModule | `RemainderPaid(address account idx, uint256 marketId idx, address recipient idx, uint256 credit, uint256 amount0, uint256 amount1)` | log | M |
+| LiquidationModule | `RemainderRefused(address account idx, uint256 marketId idx, address recipient idx, bytes32 positionKey, uint256 credit)` | log | M |
+| LiquidationModule | `DeficitReservationFailed(address spoke idx, uint256 debtReserveId idx, address settler idx, uint256 amount)` | log | M |
 | FlashloanRepay | `RepaidWithCollateral(address wallet idx, bytes32 positionKey idx, address asset idx, uint256 repaid, uint256 premium, uint128 liquidity)` | `collateral_repay` | C |
 
 Liquidation is in kind: the liquidator receives both pool tokens. A `FeePaid` or `FlashLiquidated` without the `Liquidated` before it in the same transaction stops the indexer. Repay with collateral (partial or full) is one `allowWithdraw` to the FlashloanRepay: its log sits beside the Adapter's `WithdrawAllowed`, `Repaid` and `Withdrawn` in one transaction.
-
-## First-Loss cover
-
-| Event | Updates | Used by |
-|---|---|---|
-| `Funded(address funder idx, uint256 amount, uint256 shares, uint256 balanceAfter)` | `coverage_balance` | C M |
-| `DeficitCovered(address spoke idx, address caller idx, uint256 covered, uint256 shares, uint256 balanceAfter)` | `first_loss_cover`; `coverage_balance` | C M |
-| `Withdrawn(address to idx, uint256 amount, uint256 shares, uint256 balanceAfter)` | `coverage_balance` | C M |
-| `SpokeAllowed`, `MinimumSet`, `BelowMinimum` | log | M |
-
-Loss layers are followed under three sources ([`src/config/aaveSources.ts`](src/config/aaveSources.ts)): `FirstLossReserveListed` (the manifest's First-Loss Reserves and DAO deficit offsets, from their deployment), `FirstLossReserve` (every reserve a RiskModule registers with `DebtReserveSet`) and `DaoDeficitOffset` (every Spoke a manifest Hub adds). A log several deliver is recorded once under `FirstLossReserve.<Event>`.
 
 ## Governance
 
@@ -115,7 +108,7 @@ Avana's `IAaveV4Spoke` declares none of the Spoke's events, so the indexer decod
 | Spoke | `UpdateUserRiskPremium(address user idx, uint256 riskPremium)` | `account_premium` (attributed accounts) | C (the refresh list) |
 | Spoke | `UpdateReserveConfig(uint256 reserveId idx, ReserveConfig config)` | `reserve_config` | C M (a frozen vault-token reserve is a depeg freeze) |
 | Spoke | `RefreshPremiumDebt`, `RefreshAllUserDynamicConfig`, `RefreshSingleUserDynamicConfig`, `AddReserve`, `AddDynamicReserveConfig`, `UpdateDynamicReserveConfig`, `UpdateLiquidationConfig`, `UpdateReservePriceSource`, `UpdatePositionManager`, `SetUserPositionManager`, `SetSpokeImmutables`, `AuthorityUpdated` | log | C M |
-| Hub | `AddSpoke(uint256 assetId idx, address spoke idx)` | `hub_spoke`; starts the `AaveSpokeAdded` and `DaoDeficitOffset` sources | C M |
+| Hub | `AddSpoke(uint256 assetId idx, address spoke idx)` | `hub_spoke`; starts the `AaveSpokeAdded` source | C M |
 | Hub | `Add`, `Remove`, `Draw`, `Restore`, `ReportDeficit`, `EliminateDeficit`, `RefreshPremium`, `TransferShares`, `MintFeeShares`, `UpdateAsset`, `UpdateAssetConfig`, `UpdateSpokeConfig`, `AddAsset`, `Reclaim`, `Sweep`, `AuthorityUpdated` | log | M |
 
 Hubs and Spokes are followed under `AaveHub` and `AaveSpoke` (the manifest's, from their deployment) and `AaveSpokeAdded` (every Spoke a manifest Hub adds). A log two sources match is recorded once, and `account_debt` moves on its first delivery only. Spoke events of a user that is not an attributed account are logged and attributed to nobody; attribution uses `user`, never `liquidator`.
@@ -133,15 +126,28 @@ A pool of a Uniswap v4 integration is a PoolId in the chain's PoolManager (`Unis
 
 | Contract | Event | Updates | Used by |
 |---|---|---|---|
-| PoolManager | `Swap(bytes32 id idx, ...)` | `series_point` pool; the amounts are the swapper's deltas (negated), the fee is the log's own | C |
-| PoolManager | `ModifyLiquidity(bytes32 id idx, ...)` | `series_point` pool: mints or burns by the sign of `liquidityDelta` | C |
-| PoolManager | `Donate(bytes32 id idx, ...)` | `series_point` pool: added to `fees0`, `fees1` | C |
+| PoolManager | `Initialize(bytes32 id idx, ..., address hooks, uint160 sqrtPriceX96, int24 tick)` | a hooked pool only: `v4_pool_tvl` (its price; amounts from zero) | C |
+| PoolManager | `Swap(bytes32 id idx, ...)` | `series_point` pool; the amounts are the swapper's deltas (negated), the fee is the log's own; `v4_pool_track` tick and active liquidity; `v4_pool_tvl` amounts and price, `series_point` pool `tvl0`, `tvl1` | C |
+| PoolManager | `ModifyLiquidity(bytes32 id idx, ...)` | `series_point` pool: mints or burns by the sign of `liquidityDelta`; `v4_pool_track` active liquidity when the range holds the tick; `position.poolLiquidity` of the pledged NFT whose key is the salt (same ticks); `v4_pool_tvl` amounts at the current price, `series_point` pool `tvl0`, `tvl1` | C |
+| PoolManager | `Donate(bytes32 id idx, ...)` | `series_point` pool: `donations0`, `donations1`, `donates` (never `fees*`), `donatesUnverified` when some pledged NFT's share cannot be verified; `series_point` nft: each verified share `amount × L_nft / L_active` (src/lib/donations.ts) as `donations0`, `donations1`, or `donatesUnverified` | C |
+
+The Uniswap v4 LPVaults are also followed for their own events (`UniswapV4Integration`), every hook they approve through `HookApprovalSet` (`LoopHookStable` and `LoopHookVolatile`, two factory sources over the same hooks, since Uniswap's two `FeeConfigUpdated` events share a name), and each approved hook's executor (`LoopExecutor`, matched by topic from any address, with transaction receipts; only executors in `loop_executor` are kept). Their ABIs are interim (`src/config/loopAbis.ts`) until packages/protocol exports them.
+
+| Contract | Event | Updates | Used by |
+|---|---|---|---|
+| UniswapV4Integration | `PoolRegistered(bytes32 poolId idx, address currency0, address currency1, uint24 fee, int24 tickSpacing)` | `event_log`, with `hooks` added to the arguments from `poolKey(poolId)` at the log's block (zero for a hookless pool) | C |
+| UniswapV4Integration | `HookApprovalSet(address hook idx, bool approved)` | `event_log`; the hook joins the `LoopHookStable` and `LoopHookVolatile` sources; when approved, `loop_executor` gets the hook's `EXECUTOR()` if that executor's `HOOK()` is the hook | C |
+| LoopHookStable | `FeeConfigUpdated(PoolId poolId idx, StableFeeConfig feeConfig)` | `event_log` (the pool's fee mode: Uniswap StablePair) | C |
+| LoopHookVolatile | `FeeConfigUpdated(PoolId poolId idx, VolatileFeeConfig feeConfig)` | `event_log` (the pool's fee mode: Uniswap VolatilePair) | C |
+| LoopHookVolatile | `FeeStateUpdated(PoolId poolId idx, uint40 blockNumber, uint160 sqrtPriceTopX96, uint24 askPermFeeE6, uint24 bidPermFeeE6, uint24 tempFeeE6, bool tempOnBid)` | `event_log` (once per block with a swap) | C |
+| LoopExecutor | `LoopExecuted(address wallet idx, bytes32 positionKey idx, uint256 marketId idx, uint256 reserveId, Totals totals)` | from a `loop_executor` address only: `event_log`; `series_point` nft: `loops`, `executionSwapFees0`, `executionSwapFees1` (the fees of the transaction's own swaps in the NFT's pool, `v4_tx_swap_fee`), `executionGasWei` (receipt) | C |
+| LoopExecutor | `UnwindExecuted(address wallet idx, bytes32 positionKey idx, uint256 marketId idx, uint256 reserveId, UnwindTotals totals)` | as `LoopExecuted`, counting `unwinds` | C |
 
 The `SeriesSampler` block source runs once an hour of block time from the later of Avana's deployment and the first Lend Spoke's. At each sample block it runs the snapshot reader (`@avana/services-common/views`) through Ponder's client pinned to that block:
 
 | Scope (`series_point.scopeKind`) | Key | Reads | Metrics |
 |---|---|---|---|
-| `hubAsset` | `chainId:hub:assetId` | Hub `getAssetCount`, `getAssetUnderlyingAndDecimals`, `getAssetConfig`, `getSpokeCount`, `getSpokeAddress`, `getSpoke`, `getAddedAssets`, `getAddedShares`, `getAssetOwed`, `getAssetLiquidity`, `getAssetDeficitRay`, `getAssetAccruedFees`, `getAssetDrawnRate`, `getAssetDrawnIndex`; each Lend Spoke's reserves and `ORACLE().getReservePrice`; the rate strategy; `FirstLossReserve.fundedBalance()` and every RiskModule's `coverage(hub, asset)` | `priceUsd8`, `added`, `addedShares`, `drawn`, `premium`, `owed`, `liquidity`, `deficit`, `accruedFees`, `drawnIndexRay`, `drawnRateRay`, `supplyRateRay`, `utilizationBps` |
+| `hubAsset` | `chainId:hub:assetId` | Hub `getAssetCount`, `getAssetUnderlyingAndDecimals`, `getAssetConfig`, `getSpokeCount`, `getSpokeAddress`, `getSpoke`, `getAddedAssets`, `getAddedShares`, `getAssetOwed`, `getAssetLiquidity`, `getAssetDeficitRay`, `getAssetAccruedFees`, `getAssetDrawnRate`, `getAssetDrawnIndex`; each Lend Spoke's reserves and `ORACLE().getReservePrice`; the rate strategy | `priceUsd8`, `added`, `addedShares`, `drawn`, `premium`, `owed`, `liquidity`, `deficit`, `accruedFees`, `drawnIndexRay`, `drawnRateRay`, `supplyRateRay`, `utilizationBps` |
 | `hubAssetSpoke` | `chainId:hub:assetId:spoke` | Hub `getSpokeAddedAssets`, `getSpokeTotalOwed` | `added`, `addedShares`, `owed`, `drawnShares`, `premiumShares`, `deficit`, `addCap`, `drawCap` |
 | `market` | `chainId:integrationId:marketId` | `RiskModule.getMarket`, `LPOracle.latestAnswer`, the Spoke's vault-token reserve and dynamic config, Hub `getSpokeAddedAssets` | `suppliedUnits`, `acceptedPrice`, `suppliedUsd8`, `debtUsd8`, `borrowers` |
 | `marketReserve` | `chainId:integrationId:marketId:spoke:reserveId` | `Spoke.getUserDebt(reserveId, account)` of every account of the market | `debt`, `borrowers` |
@@ -160,12 +166,13 @@ Values that change with time, interest or prices and emit no event. Convex, the 
 | Market record and band | `RiskModule.getMarket(marketId)`, `marketsOf(pool)`, `routeOf(pool, tickLower, tickUpper)` | B C M |
 | Vault-token price | `LPOracle.latestAnswer()`, `getPrices()` (token prices and the pool's `sqrtPriceX96`) | C M (band-edge and depeg alerts) |
 | Liquidation unwind preview | `LiquidationModule.previewUnwind(account, marketId, units)` | B |
-| Draw-cap coverage | `RiskModule.coverage(hub, asset)`, `FirstLossReserve.fundedBalance()`, `isBelowMinimum()` | C M |
 | Keeper registry | `RiskModule.getKeepers()`, `isKeeper(account)` | B M |
 | Flash path | `FlashLiquidator.isFlashBorrower()`, `flashPremium(amount)` | B |
 | Price source rounds | `latestRoundData()` of every Aave V4 price source the manifest records for the markets' tokens (`LPOracle.reserveIds`, `AaveOracle.getReserveSource`) | M |
 | Wallet gas balances | `eth_getBalance` of each keeper wallet and the keeper top-up wallet | M |
 
+`v4_pool_tvl` keeps each pool's token amounts as the Uniswap subgraph keeps `totalValueLocked` (src/lib/v4Tvl.ts): a hooked pool from its `Initialize`, a listed pool initialized earlier or without a hook from its listing, marked incomplete (no `tvl*` exported), since its earlier liquidity is unknown. A `Donate` adds its amounts too. A Uniswap v3 or Slipstream pool holds its own tokens, so Convex reads its `balanceOf` instead (services/convex/convex/poolBalances.ts).
+
 ## Not indexed
 
-`UniswapV4PoolManager.Initialize`: a pool is initialized before any market can list it. `test/coverage.test.ts` fails on any event of a followed contract that has no handler, and on a handler for an event the ABI does not have.
+`test/coverage.test.ts` fails on any event of a followed contract that has no handler, and on a handler for an event the ABI does not have.

@@ -8,8 +8,8 @@ import {Swap} from "avana/libraries/SwapCalls.sol";
 
 /// @title IFlashLiquidator
 /// @notice The liquidation bot's flash path: borrows the debt asset from the chain's Aave V3 Pool, liquidates through
-/// the LiquidationModule (paid in both pool tokens), sells the tokens with the bot's route, repays the loan and sends
-/// the rest to the bot.
+/// the LiquidationModule (paid in both pool tokens), sells the tokens with the bot's route (one Universal Router call
+/// per token, v3 and v4 hops, paid through Permit2), repays the loan and sends the rest to the bot.
 /// @dev Outside the protocol. Not upgradeable, no admin, no funds or allowances between transactions. Only `OPERATOR`
 /// (the bot's signer) may call it, because the Aave DAO's `FLASH_BORROWER` grant waives the premium for this address
 /// and is meant for Avana's committed liquidations only.
@@ -85,4 +85,8 @@ interface IFlashLiquidator {
 
     /// @notice The bot's signer, the only caller.
     function OPERATOR() external view returns (address operator);
+
+    /// @notice Uniswap's Permit2, through which a Universal Router route pulls each swap's input (allowed for the swap's
+    /// target during the sale only); zero when the routes pull with a plain ERC-20 allowance.
+    function PERMIT2() external view returns (address permit2);
 }

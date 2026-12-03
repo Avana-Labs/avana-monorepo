@@ -1,7 +1,5 @@
 import { resolveIssuer } from "@/app/lib/siwe/jwt"
 
-export const dynamic = "force-dynamic"
-
 /**
  * OIDC discovery doc. Convex fetches `${domain}/.well-known/openid-configuration`
  * (rewritten here) to discover the JWKS and verify the app's JWTs.

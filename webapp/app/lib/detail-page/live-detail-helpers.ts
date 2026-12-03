@@ -77,7 +77,8 @@ type DetailWithContent = {
 
 type DetailContentOverlayOptions = {
   /**
-   * When Convex has no listing content, clear About and history. General FAQs still apply.
+   * When Convex has no listing content, clear the About stats and history; the description and the general FAQs
+   * stay.
    */
   clearWhenMissing?: boolean
 }
@@ -94,7 +95,8 @@ export function applyDetailContentOverlay<T extends DetailWithContent>(
       ...detail,
       about: {
         ...detail.about,
-        description: "",
+        // Every About card has a description: without listing content it keeps the product's own text.
+        description: detail.about.description,
         stats: [],
         history: [],
         governanceParameters: detail.about.governanceParameters
@@ -108,7 +110,7 @@ export function applyDetailContentOverlay<T extends DetailWithContent>(
     ...detail,
     about: {
       ...detail.about,
-      description: content.longText || content.description,
+      description: content.longText || content.description || detail.about.description,
       stats: [...content.stats],
       history: [...content.history],
       // Prefer the Convex-seeded governance changelog when present; keep any base

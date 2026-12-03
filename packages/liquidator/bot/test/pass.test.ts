@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { Address } from "viem";
 import type { Chain, ReadCall, WriteCall } from "../src/chain.ts";
 import { type Config, loadConfig } from "../src/config.ts";
-import { ONE } from "../src/decide.ts";
+import type { InventorySale } from "../src/cow.ts";
+import { ONE, decide } from "../src/decide.ts";
 import { AccountSet } from "../src/discovery.ts";
 import { LiquidationBot } from "../src/pass.ts";
 
@@ -71,7 +72,8 @@ class FakeChain implements Chain {
   }
   async simulate<T>(c: WriteCall): Promise<T> {
     this.simulated.push(c);
-    return (c.functionName === "flashLiquidate" ? 200n * 10n ** 6n : {}) as T;
+    // A direct liquidation pays 1.1 WETH (token0) and 3,400 USDC (token1, the debt asset).
+    return (c.functionName === "flashLiquidate" ? 200n * 10n ** 6n : { debtRepaid: 6500n * 10n ** 6n, amount0: 11n * 10n ** 17n, amount1: 3_400n * 10n ** 6n }) as T;
   }
   async send(c: WriteCall) {
     this.sent.push(c);
@@ -87,7 +89,9 @@ function config(flash: boolean): Config {
     LIQUIDATION_BOT_LIQUIDATION_MODULE: MODULE,
     LIQUIDATION_BOT_DEBT_RESERVES: "1,2",
     LIQUIDATION_BOT_KEYSTORE: "/unused",
-    ...(flash ? { LIQUIDATION_BOT_FLASH_LIQUIDATOR: FLASH, LIQUIDATION_BOT_SWAP_ROUTER: ROUTER, LIQUIDATION_BOT_SWAP_LEGS: `${WETH}:500` } : {}),
+    ...(flash
+      ? { LIQUIDATION_BOT_FLASH_LIQUIDATOR: FLASH, LIQUIDATION_BOT_UNIVERSAL_ROUTER: ROUTER, LIQUIDATION_BOT_V4_EXACT_INPUT: "periphery-1.0", LIQUIDATION_BOT_SWAP_ROUTES: `${WETH}>v3:500>${USDC}` }
+      : {}),
   });
 }
 
@@ -126,10 +130,11 @@ describe("liquidation pass", () => {
     const outcomes = await new LiquidationBot(chain, config(true), BOT).pass(accounts);
     expect(outcomes[0]!.decision.kind).toBe("flash");
     expect(chain.sent).toHaveLength(1);
-    const [req] = chain.sent[0]!.args as [{ flashAmount: bigint; minProfit: bigint; swaps: { tokenIn: Address }[] }];
+    const [req] = chain.sent[0]!.args as [{ flashAmount: bigint; minProfit: bigint; swaps: { tokenIn: Address; target: Address; amountInOffset: bigint }[] }];
     expect(req.flashAmount).toBe(6500n * 10n ** 6n);
     expect(req.minProfit).toBe(199n * 10n ** 6n);
-    expect(req.swaps.map((s) => s.tokenIn)).toEqual([WETH]);
+    expect(req.swaps.map((s) => [s.tokenIn.toLowerCase(), s.target.toLowerCase()])).toEqual([[WETH, ROUTER]]);
+    expect(req.swaps[0]!.amountInOffset > 4n).toBe(true);
   });
 
   it("alerts when it has no funds and no flash path", async () => {
@@ -197,5 +202,53 @@ describe("liquidation pass", () => {
     const outcomes = await new LiquidationBot(chain, config(false), BOT).pass(accounts);
     expect(outcomes[0]!.decision).toEqual({ kind: "error", message: "HealthyAccount" });
     expect(chain.sent).toHaveLength(0);
+  });
+});
+
+describe("inventory after a direct liquidation", () => {
+  const accounts = [{ account: SICK, marketId: 1n }];
+  const inventory = () => {
+    const sales: InventorySale[] = [];
+    return { sales, record: (s: InventorySale) => void sales.push(s) };
+  };
+
+  it("hands the seized pool token that is not the debt asset to the inventory once the liquidation is sent", async () => {
+    const chain = new FakeChain();
+    chain.balance = 10_000n * 10n ** 6n;
+    chain.allowance = 10n ** 30n;
+    const inv = inventory();
+    await new LiquidationBot(chain, config(false), BOT, () => {}, inv).pass(accounts);
+    expect(inv.sales).toEqual([{ token: WETH, amount: 11n * 10n ** 17n, buyToken: USDC }]);
+  });
+
+  it("waits for the receipt before selling, and sells nothing of a reverted liquidation", async () => {
+    for (const final of ["success", "reverted"] as const) {
+      const chain = new FakeChain();
+      chain.balance = 10_000n * 10n ** 6n;
+      chain.allowance = 10n ** 30n;
+      let status: "pending" | "success" | "reverted" = "pending";
+      const inv = inventory();
+      const bot = new LiquidationBot(Object.assign(chain, { submit: chain.send.bind(chain), receipt: async () => status }), config(false), BOT, () => {}, inv);
+      await bot.pass(accounts);
+      expect(inv.sales).toEqual([]);
+      status = final;
+      await bot.pass(accounts);
+      expect(inv.sales.length).toBe(final === "success" ? 1 : 0);
+    }
+  });
+
+  it("sells nothing after a flash liquidation, which sells inside the transaction", async () => {
+    const chain = new FakeChain();
+    chain.flashBorrower = true;
+    const inv = inventory();
+    await new LiquidationBot(chain, config(true), BOT, () => {}, inv).pass(accounts);
+    expect(chain.sent.map((c) => c.functionName)).toEqual(["flashLiquidate"]);
+    expect(inv.sales).toEqual([]);
+  });
+
+  it("refills the balance so a later liquidation takes the direct path", () => {
+    // The decision itself: with the debt asset back in the wallet and no premium-free loan, the bot pays directly.
+    expect(decide({ healthFactor: ONE - 1n, debt: 100n, balance: 100n, flash: true, flashBorrower: false })).toEqual({ kind: "direct", debtToCover: 100n });
+    expect(decide({ healthFactor: ONE - 1n, debt: 100n, balance: 0n, flash: true, flashBorrower: false })).toEqual({ kind: "flash", flashAmount: 100n });
   });
 });

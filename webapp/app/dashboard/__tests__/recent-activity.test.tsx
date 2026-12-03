@@ -16,6 +16,16 @@ vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
 }))
 
+const network = vi.hoisted(() => ({ sandbox: false, explorerBase: null as string | null }))
+vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/network-mode/client")>()),
+  useIsSandbox: () => network.sandbox,
+}))
+vi.mock("@/app/lib/activity/receipt-links", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/activity/receipt-links")>()),
+  useActiveChainExplorerBase: () => network.explorerBase,
+}))
+
 function makeRow(overrides: Partial<PortfolioActivityRow> & { id: string; txHash: string }): PortfolioActivityRow {
   return {
     at: "2026-06-19T12:00:00.000Z",
@@ -34,7 +44,13 @@ describe("RecentActivity whole-row navigation", () => {
     push.mockClear()
   })
 
-  it("routes a genuinely on-chain row to Etherscan instead of the in-app router", () => {
+  afterEach(() => {
+    network.sandbox = false
+    network.explorerBase = null
+  })
+
+  it("routes a mined row to the active network's explorer instead of the in-app router", () => {
+    network.explorerBase = "https://sepolia.etherscan.io"
     const realHash = `0x${"b".repeat(64)}`
     const openSpy = vi.spyOn(window, "open").mockImplementation(() => null)
     const { container } = render(
@@ -45,8 +61,28 @@ describe("RecentActivity whole-row navigation", () => {
     const row = container.querySelector('[role="link"]') as HTMLElement
     fireEvent.click(row)
     expect(push).not.toHaveBeenCalled()
-    expect(openSpy).toHaveBeenCalledWith(`https://etherscan.io/tx/${realHash}`, "_blank", "noopener,noreferrer")
+    expect(openSpy).toHaveBeenCalledWith(`https://sepolia.etherscan.io/tx/${realHash}`, "_blank", "noopener,noreferrer")
     openSpy.mockRestore()
+  })
+
+  it("opens a Sandbox row's in-app receipt", () => {
+    network.sandbox = true
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[makeRow({ id: "sim-1", txHash: "sim_lend_abc123" })]} />
+      </DisplayPreferencesProvider>,
+    )
+    fireEvent.click(container.querySelector('[role="link"]') as HTMLElement)
+    expect(push).toHaveBeenCalledWith("/sandbox/transactions/sim_lend_abc123")
+  })
+
+  it("keeps a row without a receipt non-clickable (Anvil has no explorer)", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={[makeRow({ id: "real-2", txHash: `0x${"c".repeat(64)}` })]} />
+      </DisplayPreferencesProvider>,
+    )
+    expect(container.querySelector('[role="link"]')).toBeNull()
   })
 
   it("renders a compact feed without Product, Status, or Txn columns", () => {
@@ -70,7 +106,9 @@ describe("RecentActivity whole-row navigation", () => {
     const view = within(container)
     expect(view.getByText("Supplied WETH")).toBeInTheDocument()
     expect(view.getByText(/Supply · 3\.4747 WETH ·/)).toBeInTheDocument()
-    expect(view.getByText("-$6.7K")).toBeInTheDocument()
+    // A supply shows an unsigned amount with an out-of-wallet arrow, not a negative figure.
+    expect(view.getByText("$6.7K")).toBeInTheDocument()
+    expect(view.getByRole("img", { name: "Out of your wallet" })).toHaveAttribute("data-direction", "out")
     expect(view.queryByText("Lend")).not.toBeInTheDocument()
     expect(view.queryByText("Confirmed")).not.toBeInTheDocument()
     expect(view.queryByText(/sim-abc/)).not.toBeInTheDocument()
@@ -148,18 +186,18 @@ describe("RecentActivity rows older than the indexed window", () => {
     }),
   ]
 
-  it("shows the token amount with its sign in place of the USD value, and the date instead of an age", () => {
+  it("shows the token amount in place of the USD value, and the date instead of an age", () => {
     const { container } = render(
       <DisplayPreferencesProvider>
         <RecentActivity rows={olderRows()} />
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    expect(view.getByText("-$1.0K")).toBeInTheDocument()
+    expect(view.getByText("$1.0K")).toBeInTheDocument()
     expect(view.getByText(/· 2d$/)).toBeInTheDocument()
-    expect(view.getByText("-1,500 USDC")).toBeInTheDocument()
+    expect(view.getByText("1,500 USDC")).toBeInTheDocument()
     expect(view.getByText("Supply · Oct 3")).toBeInTheDocument()
-    expect(view.getByText("+250 USDC")).toBeInTheDocument()
+    expect(view.getByText("250 USDC")).toBeInTheDocument()
     expect(view.getByText("Borrow · Oct 3, 2025")).toBeInTheDocument()
     expect(view.queryByText("$0")).not.toBeInTheDocument()
   })
@@ -174,6 +212,24 @@ describe("RecentActivity rows older than the indexed window", () => {
     const view = within(container)
     await waitFor(() => expect(view.getAllByText("••••")).toHaveLength(3))
     expect(view.queryByText(/USDC/)).not.toBeInTheDocument()
+    expect(view.queryByRole("img", { name: /your wallet/ })).not.toBeInTheDocument()
+  })
+})
+
+describe("RecentActivity sub-cent amounts", () => {
+  it("shows a non-zero repay worth less than a cent as <$0.01, never -$0", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity
+          rows={[
+            makeRow({ id: "dust", txHash: `0x${"d".repeat(64)}`, product: "borrow", kind: "repay", amountUsd: 0.0038, primaryLabel: "WBTC", secondaryLabel: "via WBTC/cbBTC" }),
+          ]}
+        />
+      </DisplayPreferencesProvider>,
+    )
+    const view = within(container)
+    expect(view.getByText("<$0.01")).toBeInTheDocument()
+    expect(view.queryByText("-$0")).not.toBeInTheDocument()
   })
 })
 
@@ -201,7 +257,7 @@ describe("RecentActivity amount sign convention (#F2)", () => {
     expect(AMOUNT_SIGN_BY_KIND.pledge).toBe(-1)
   })
 
-  it("renders the sign from the kind, not the raw amount's stored sign", () => {
+  it("renders the direction from the kind as an arrow, never as a sign on the amount", () => {
     const { container } = render(
       <DisplayPreferencesProvider>
         <RecentActivity
@@ -214,11 +270,13 @@ describe("RecentActivity amount sign convention (#F2)", () => {
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    expect(view.getByText("+$5")).toBeInTheDocument()
-    expect(view.getByText("-$40")).toBeInTheDocument()
-    expect(view.getByText("$12")).toBeInTheDocument()
-    expect(view.queryByText("+$12")).not.toBeInTheDocument()
-    expect(view.queryByText("-$12")).not.toBeInTheDocument()
+    expect(view.getByText("$5.00")).toBeInTheDocument()
+    expect(view.getByText("$40.00")).toBeInTheDocument()
+    expect(view.getByText("$12.00")).toBeInTheDocument()
+    expect(view.queryByText(/^[+-]\$/)).not.toBeInTheDocument()
+    // Borrow comes into the wallet, repay goes out of it, and a swap has no arrow.
+    expect(view.getAllByRole("img", { name: "Into your wallet" })).toHaveLength(1)
+    expect(view.getAllByRole("img", { name: "Out of your wallet" })).toHaveLength(1)
   })
 
   it("renders onboarding grants as received USD instead of spent AVA", () => {
@@ -240,7 +298,8 @@ describe("RecentActivity amount sign convention (#F2)", () => {
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
-    expect(view.getByText("+$1.0M")).toBeInTheDocument()
+    expect(view.getByText("$1.0M")).toBeInTheDocument()
+    expect(view.getByRole("img", { name: "Into your wallet" })).toBeInTheDocument()
     expect(view.queryByText(/AVA/)).not.toBeInTheDocument()
   })
 })

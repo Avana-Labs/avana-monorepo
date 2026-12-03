@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest"
 import { blockedCtaLabel } from "@/app/lib/action-system/blocked-ui"
 
 describe("blockedCtaLabel", () => {
+  it("explains Umbrella cooldown and reward gates without suggesting a smaller amount", () => {
+    expect(blockedCtaLabel("Start a new cooldown when the current window has closed.").label).toBe("Wait for cooldown")
+    expect(blockedCtaLabel("Complete cooldown before withdrawing.").label).toBe("Wait for cooldown")
+    expect(blockedCtaLabel("Withdrawal window expired. Restart cooldown.").label).toBe("Restart cooldown")
+    expect(blockedCtaLabel("This coverage scope is inactive.").label).toBe("Coverage inactive")
+    expect(blockedCtaLabel("No rewards to claim").label).toBe("Nothing to claim")
+    expect(blockedCtaLabel("Price unavailable during cooldown").label).toBe("Price unavailable")
+  })
+
   it("uses a {symbol} placeholder on insufficient-balance blocks", () => {
     // The ticker is interpolated at render (after translation), so the label is a key.
     expect(blockedCtaLabel("Insufficient wallet balance.", { symbol: "USDC" })).toEqual({

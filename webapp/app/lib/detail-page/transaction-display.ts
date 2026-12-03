@@ -1,13 +1,31 @@
 import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 import { canonicalPriceUsd } from "@/app/lib/prices/canonical"
+import { formatTokenAmount } from "@/app/lib/format"
 
-/** Format a token quantity for transaction tables (commas, sane precision). */
-export function formatDetailTokenAmount(value: number): string {
+/**
+ * Format a token quantity for transaction and holder tables. With the token's USD price, every amount of that token
+ * shows the same decimals, enough for about a cent of value: two for a dollar token ("163.10", "54.13", "28.98 DAI"),
+ * up to four for a dear one ("1.0086 WETH"). Without a price, the shared token formatter's precision.
+ */
+export function formatDetailTokenAmount(value: number, priceUsd?: number): string {
   // An amount with no price to derive it from is unknown, not 0.
   if (!Number.isFinite(value)) return "—"
   const abs = Math.abs(value)
-  const digits = abs >= 1_000 ? 2 : abs >= 1 ? 4 : 6
-  return abs.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: digits })
+  if (priceUsd != null && Number.isFinite(priceUsd) && priceUsd > 0) {
+    const decimals = Math.min(4, Math.max(2, Math.floor(Math.log10(priceUsd)) + 2))
+    if (abs === 0 || abs >= 10 ** -decimals) {
+      return abs.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+    }
+  }
+  return formatTokenAmount(abs)
+}
+
+/** A plain amount a feed sends ("28.98213", "+1200.0000") at the tables' precision; any other label unchanged. */
+export function normalizeDetailTokenAmount(label: string, priceUsd?: number): string {
+  const match = label.trim().match(/^[+-]?([\d,]+(?:\.\d+)?)$/)
+  if (!match) return label
+  const amount = Number(match[1]!.replace(/,/g, ""))
+  return Number.isFinite(amount) ? formatDetailTokenAmount(amount, priceUsd) : label
 }
 
 const COMPACT_USD_RE = /^(<?)([+-]?)\$([\d,]+(?:\.\d+)?)([BMK]?)$/
@@ -89,7 +107,7 @@ function signedUsdValue(usd: number, row: DetailTransactionRow): number {
 
 export function tokenAmountFromUsd(usd: number, symbol: string, seedPriceOverride?: number): string {
   const price = seedPriceUsdForSymbol(symbol, seedPriceOverride)
-  return formatDetailTokenAmount(Math.abs(usd) / price)
+  return formatDetailTokenAmount(Math.abs(usd) / price, price)
 }
 
 function usdValueFromTokenAmount(
@@ -119,7 +137,8 @@ export function resolveTransactionTokenDisplay(
   if (reconcileToLiveUsd && !row.txHash && !isPairedPoolRow(row)) {
     const usd = row.amountUsd ?? parseCompactUsdLabel(row.amountLabel)
     if (usd != null) {
-      return { amount: formatDetailTokenAmount(Math.abs(usd) / livePriceUsdForSymbol(symbol, opts)), symbol }
+      const price = livePriceUsdForSymbol(symbol, opts)
+      return { amount: formatDetailTokenAmount(Math.abs(usd) / price, price), symbol }
     }
   }
 
@@ -135,12 +154,12 @@ export function resolveTransactionTokenDisplay(
         }
       }
     }
-    return { amount: row.tokenAmountLabel, symbol }
+    return { amount: normalizeDetailTokenAmount(row.tokenAmountLabel, livePriceUsdForSymbol(symbol, opts)), symbol }
   }
 
   const embedded = row.amountLabel.match(/^([+-]?[\d,]+(?:\.\d+)?)\s+([A-Za-z0-9.+-]+)$/)
   if (embedded && embedded[2] === symbol) {
-    return { amount: embedded[1]!.replace(/^\+/, ""), symbol }
+    return { amount: normalizeDetailTokenAmount(embedded[1]!, livePriceUsdForSymbol(symbol, opts)), symbol }
   }
 
   const usd = row.amountUsd ?? parseCompactUsdLabel(row.amountLabel)

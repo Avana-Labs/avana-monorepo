@@ -8,7 +8,7 @@ Data path: contracts and their events → Ponder indexer with PostgreSQL → pri
 |---|---|
 | `indexer/` | Ponder indexer with a Postgres database: Avana and Aave events for the app, the keeper, monitoring and DAO refresh payloads, an hourly sampler of every Hub asset, Spoke slice, market and account, and the series of every listed market's pool. [EVENTS.md](indexer/EVENTS.md) lists every event, sample and live read; [EXPORT.md](indexer/EXPORT.md) specifies the private export |
 | `keeper/` | The bot runner: hosts the LiquidationBot (`packages/liquidator/`) for every integration of a chain's release manifest. [DESIGN.md](keeper/DESIGN.md) |
-| `convex/` | The Convex backend the app reads ([README](convex/README.md)): rows by scope (Hub asset, Spoke slice, CDP debt reserve, market), chart series, listing content, the frontend fee quote, and the import of the export. The frontend fee is 10 bps of every app action (never above the 25 bps ceiling of the ARFC; for pledge and withdraw collateral, of the position's oracle USD value, paid in the debt stablecoin), rounded down and added as one transfer to the action's batch; it goes to the RiskModule's `feeRecipient`, which the app reads on chain, and the app drops the fee leg if its simulation shows that transfer would revert. No contract charges it, and keeper liquidations pay none |
+| `convex/` | The Convex backend the app reads ([README](convex/README.md)): rows by scope (Hub asset, Spoke slice, CDP debt reserve, market), chart series, listing content, the frontend fee quote, and the import of the export. The frontend fee is 10 bps of every value-moving app action (never above the 25 bps ceiling of the ARFC; for pledge and withdraw collateral, of the position's oracle USD value, and for an LP fee claim, of the claimed fees' value, paid in the debt stablecoin), rounded down and added as one transfer to the action's batch; it goes to the RiskModule's `feeRecipient`, which the app reads on chain, and the app drops the fee leg if its simulation shows that transfer would revert. No contract charges it, and keeper liquidations pay none |
 | `common/` | `@avana/services-common`: chains, environment names, the manifest view the services read, provenance keys, the export and series wire types, and the chain snapshot (`/views`): its rows by scope, the reader that fills them at one block, and their integer math |
 
 The indexer and the keeper read addresses and start blocks from the verified release manifest named in their configuration and ABIs from [`packages/protocol`](../packages/protocol/), check the manifest's ABI hash against the hash of those ABIs at startup and refuse to run on a mismatch.
@@ -30,29 +30,30 @@ npm run test -w services/keeper                # one package
 | `services/common` | Manifest loading (ABI-hash refusal, exact bigint IDs), environment reads, chain lookup, provenance keys and ordering; series buckets, merge rules and gap filling; Hub accounting identities on the fixture snapshot, cap room and shared liquidity, rate conversions; the snapshot reader against a scripted multicall |
 | `services/indexer` | Factory events match the generated ABIs and decode the child address; every log-only event exists in its contract's ABI; export authentication (signature, key rotation, clock skew); the snapshot reader's ABI fragments against the generated ABIs; pool series aggregation |
 | `services/convex` | Spoke slices reconcile to the Hub totals the Lend page shows; the frontend fee (10 bps on each action, the 25 bps ceiling, the LP-value basis, rounding down) and fee + gas totals; chart buckets and quick stats; export page checks, request signing and listing metadata hashes; activity feeds by page |
-| `services/keeper` | The bot runner's pass (stream or RPC accounts, one LiquidationBot per integration, nothing sent while halted, `M-09`, `M-10`, `M-16`), the bot stream client (signing, paging, reorg, failure), configuration (secrets from files, all-or-none sets) and the monitor sink |
+| `services/keeper` | The bot runner's pass (stream or RPC accounts, one LiquidationBot per integration, nothing sent while halted, `M-09`, `M-10`, `M-16`, `M-38`), the bot stream client (signing, paging, reorg, failure), configuration (secrets from files, all-or-none sets) and the monitor sink |
 | `packages/protocol` | `ABI_HASH` matches the committed ABIs; no selector collision inside an ABI |
 
 The [`services`](../.github/workflows/services.yml) workflow runs the same steps for each package on every pull request and push to `main` that touches these packages, the workspace manifests or `.nvmrc`. Before installing it fails if any `@avana/` dependency is not a `file:` or `workspace:` link or the lock file resolves one from a registry; the `gate` job passes only when every package passed.
 
 ## Scopes
 
-A chain has several Aave V4 Hubs (on the local deployment three: GHO, USDC and USDT on each). Each Hub has one or more supply-only Lend Spokes and its CDP Spokes (one per AMM protocol), each (Hub, debt asset) its First-Loss Reserve and, behind it, possibly the Aave DAO's deficit offset (a Spoke whose `FIRST_LOSS_LAYER()` is that First-Loss Reserve, the second loss layer). The services start from the Hubs and Spokes of the release manifest and add, at every read, each Hub the RiskModule has registered and each CDP Spoke it has approved since; on a Hub that no manifest Lend Spoke supplies, a Spoke shaped like a Lend Spoke (not CDP, not Coverage, not a deficit offset, not the fee receiver, with an add cap and no draw cap) is read as its Lend Spoke. A Hub, Spoke or market listed on chain therefore shows up, with its data and series, without a code or configuration change. The services keep every number at the scope that owns it:
+A chain has several Aave V4 Hubs (on the local deployment three: GHO, USDC and USDT on each). Each Hub has one or more supply-only Lend Spokes and its CDP Spokes (one per AMM protocol). The services start from the Hubs and Spokes of the release manifest and add, at every read, each Hub the RiskModule has registered and each CDP Spoke it has approved since; on a Hub that no manifest Lend Spoke supplies, a Spoke shaped like a Lend Spoke (not CDP, not the fee receiver, with an add cap and no draw cap) is read as its Lend Spoke. A Hub, Spoke or market listed on chain therefore shows up, with its data and series, without a code or configuration change. The services keep every number at the scope that owns it:
 
 | Scope | Key | Owns |
 |---|---|---|
 | Hub | chain, Hub | Label (from the manifest), tier, recorded flag, application state, its Lend and CDP Spokes; its totals are the sum of its Hub assets |
-| Hub asset | chain, Hub, assetId | Added, owed (drawn + premium), liquidity, deficit, rates, rate curve, reserve factor, every Lend Spoke reserve on it and the price of the first one's oracle, coverage and the deficit offset's funds |
+| Hub asset | chain, Hub, assetId | Added, owed (drawn + premium), liquidity, deficit, rates, rate curve, reserve factor, every Lend Spoke reserve on it and the price of the first one's oracle |
 | Spoke slice | chain, Hub, assetId, Spoke | One Spoke's added, owed, deficit and caps on that asset |
 | CDP debt reserve | chain, Spoke, reserveId | The reserve's flags and debt price; its Hub asset is joined, never copied |
 | Collateral market | chain, integrationId, marketId | Pool, range, vault token, accepted price, collateral value, collateral factor, collateral risk, cap headroom; per debt reserve the market's borrow rate |
 | Market debt | chain, integrationId, marketId, Spoke, reserveId | Debt the market's accounts owe in that reserve |
 | Account | chain, Spoke, proxy | One wallet's position in one market |
+| Pledged NFT | chain, LPVault, positionKey | Donations verifiably attributed to that NFT (amount × its liquidity / the pool's active liquidity at the `Donate` log) and its loop executions' one-time costs; a pool's swap fees exclude donations, which the pool scope counts once as `donations*` |
 
 A Lend page is one Hub asset; the same token on two Hubs is two Hub assets with two pages, and the Lend totals add the Hub assets of every Hub while the per-Hub breakdown keeps them apart. A Borrow asset page is one CDP Spoke's slice of the same Hub asset, read from the same row; a pool page is one market. The identities that tie them, checked on fixture data by the tests:
 
 - Per Hub asset, Σ CDP slices' owed = the Hub's owed, up to one base unit per Spoke (each Spoke rounds up); only CDP Spokes draw.
-- Σ slices' added = the Hub's added (Lend Spoke + First-Loss Reserve + deficit offset + fee receiver), each rounding down.
+- Σ slices' added = the Hub's added (Lend Spokes + fee receiver + other suppliers), each rounding down.
 - What a market can borrow now of one debt reserve is `min(⌊market window room × 10^dec / price⌋, (Hub, asset) window room)`, and more frees up at the earlier of the two windows' next expiry. Example: market room $250,000 and USDC at $0.9999 give 250,025.0025 USDC when the (Hub, USDC) window has more room.
 - added + accrued fees = liquidity + owed + deficit: "available" is the Hub's liquidity, never added − owed.
 - What a Spoke can draw is `min(drawCap − owed − deficit, liquidity)`, and all CDP Spokes together `min(Σ cap room, liquidity)`.
@@ -106,7 +107,7 @@ The bot runner hosts Avana's own bots against one chain's release manifest; toda
 - **Discovery.** `AaveAdapter.AccountCreated` from the indexer's bot stream ([indexer/EXPORT.md](indexer/EXPORT.md#keeper-stream)), or the bot's own RPC scan while the stream fails. Every decision re-reads the chain.
 - **Keys.** An encrypted Foundry keystore and its password file; nothing secret in the environment (`LIQUIDATION_BOT_*` refuses a variable named like a key or password). The keystore's address is the `FlashLiquidator`'s `OPERATOR` and the keeper the RiskModules register.
 - **Safety.** The mutual-TLS kill switch halts sending at once and persists across restarts; every transaction is simulated first; the flash path's `minProfit` is the simulated profit less `LIQUIDATION_BOT_PROFIT_SLIPPAGE_BPS`, and a sale that falls short is topped up only up to `LIQUIDATION_BOT_MAX_TOP_UP`.
-- **Monitoring.** The runner posts `M-09`, `M-10` and `M-16` and a heartbeat per pass to the monitor; the monitor reads the keeper wallets' gas itself (`M-35`).
+- **Monitoring.** The runner posts `M-09`, `M-10`, `M-16` and `M-38` and a heartbeat per pass to the monitor; the monitor reads the keeper wallets' gas itself (`M-35`).
 - **Gas.** Each keeper wallet is refilled from the keeper top-up wallet (`keeperTopUp` in the deploy config, or `KEEPER_TOPUP_WALLET`) by deploy step `11-fund-keepers` when it falls below `minBalanceWei`; `M-35` warns when the step is due.
 
 Configuration: [keeper/.env.example](keeper/.env.example). Run: `npm start -w @avana/keeper`; the bot alone, without the runner: `npm start -w @avana/liquidator`.
@@ -117,11 +118,11 @@ Each keeper wallet (the RiskModules' keepers and the FlashLiquidators' operators
 
 - **Keeper wallet low (`M-35` warn, below `minBalanceWei`).** Run `11-fund-keepers`. If it pages (below a third of the minimum), run it now and find out why the warn was not acted on.
 - **Top-up wallet low (`M-35` warn, below one full refill of every keeper).** Treasury refills the top-up wallet.
-- **Liquidation proceeds.** The LiquidationBot keeps the pool tokens of a direct liquidation and the profit of a flash liquidation in its own wallet; converting them is a manual treasury decision.
+- **Liquidation proceeds.** The LiquidationBot keeps the profit of a flash liquidation in its own wallet. With `LIQUIDATION_BOT_COW_ENABLED`, it sells the pool tokens of a direct liquidation back to the debt asset through CoW Protocol orders (`M-38` warns for one that could not be placed, expired or was cancelled); without it, converting them is a manual treasury decision.
 
 ### Tests
 
-`npm test -w @avana/keeper` (the runner's pass, stream client, configuration and monitor sink) and `npm test -w @avana/liquidator` (the LiquidationBot's decision, pass, settings and signer); the FlashLiquidator's Solidity tests run in `packages/liquidator/` with `forge test -j 2`.
+`npm test -w @avana/keeper` (the runner's pass, stream client, configuration and monitor sink) and `npm test -w @avana/liquidator` (the LiquidationBot's decision, pass, settings, signer, routes and CoW inventory); the FlashLiquidator's Solidity tests run in `packages/liquidator/` with `forge test -j 2`.
 
 ## Monitoring and alerting
 
@@ -141,9 +142,9 @@ The signal list below is what the keeper and the app are built against. The pagi
 | M-10 | Liquidation failures the LiquidationBot reports per market; the share of a market's collateral seized (`LiquidationModule.Liquidated`) | 1 failure per market per hour; 10 % seized in 1 hour | 3 per market per hour; 20 % seized in 1 hour | governance, guardians | P-04 |
 | M-11 | Route depth at stress size. Retired: liquidation is in kind, there are no swap routes | — | — | governance | P-04 |
 | M-12 | GSM exposure headroom. Retired with the swap routes | — | — | risk service providers | P-04 |
-| M-13 | First-Loss Reserve balance against its `minimum()`; DAO deficit offset balance against its minimum | a reserve below 150 %; the offset below 100 % | a reserve below 100 % | Avana Labs top-up; Aave DAO top-up of the offset | P-09 |
-| M-14 | Draw-cap coverage: the First-Loss Reserve's balance against Σ `RiskModule.coverage(hub, asset).required` | below 150 % | below 100 % (borrowing stops: `CoverageBelowRatio`) | risk service providers, Aave DAO | P-09 |
-| M-15 | Hub deficit per asset | any | uncovered after 24 hours (coverage window 72 hours) | coverage role holder (the Aave governance executor unless the loss-layers AIP names another caller) | P-09 |
+| M-13 | Umbrella offset escrow per covered (Hub, asset) against the Avana Deficits Offset it backs | escrow below 150 % of the offset | escrow below 100 % of the offset | Avana Labs | P-09 |
+| M-14 | Umbrella stake coverage: slashable and pending deficit per covered Spoke against the stake token's assets | any slashable or pending deficit | slashable deficit above the stake token's assets | Avana Labs, risk service providers | P-09 |
+| M-15 | Hub deficit per asset | any | uncovered after 24 hours (coverage window 72 hours) | anyone (the Umbrella's `settle` is permissionless), Avana Labs | P-09 |
 | M-16 | A liquidatable account the LiquidationBot cannot fund (no balance of the debt asset and no flash path) | — | every | Avana Labs, keeper on-call | P-09 |
 | M-17 | Keeper gas balance. Retired: M-35, read by the monitor | — | — | Avana Labs | P-08 |
 | M-18 | `drawn / drawCap` per asset | 80 % | 90 % | risk service providers | P-10 |
@@ -166,13 +167,15 @@ The signal list below is what the keeper and the app are built against. The pagi
 | M-35 | Keeper wallet gas balance (the RiskModules' keepers and the flash liquidators' operators) and the keeper top-up wallet (`keeperTopUp`, `KEEPER_TOPUP_WALLET`), against the refill rule of `11-fund-keepers` | a keeper wallet below `minBalanceWei`; the top-up wallet below one full refill | a keeper wallet below a third of `minBalanceWei` | Avana Labs, keeper on-call | P-08 |
 | M-36 | Band edge: a Custom range market's pool tick against its band (fixed for life) | within 10 % of the band's width from an edge | outside the band | risk service providers, guardians | P-03 |
 | M-37 | Depeg above 1 % on a Stable or Correlated pair: the pool price against the LPOracle's fair price, or a Stable token's Chainlink price below $0.99. Response: freeze the market's vault-token reserve | depegged and already frozen | depegged while the reserve is open | Emergency Guardian, guardians, risk service providers | P-03 |
+| M-38 | A LiquidationBot inventory sale (the CoW order selling a direct liquidation's pool tokens back to the debt asset) that could not be placed, expired or was cancelled | every | — | keeper on-call, Avana Labs | P-08 |
+| M-39 | A deficit's cover kept from the Umbrella: `LiquidationModule.RemainderRefused` (the fee recipient refused the borrower's leftover, so stakers cover that deficit and the leftover stays pledged until governance points the reserve's fee recipient elsewhere) or `DeficitReservationFailed` (the Umbrella refused to reserve what the cover paid for) | — | every | governance, Avana Labs | P-09 |
 
 Rules:
 
 - Pages reach both the governance Safe and the Emergency Guardian signers and the Aave Protocol Guardian contact; warns reach the on-call engineer and the named responder.
 - Every signal is read from on-chain state at a known block, re-checked against a second RPC source before paging, and stored with the block number in the incident log.
 - The app sends each borrower health alerts at the levels that borrower chooses, and shows the state of each of their markets in plain language: price state, a frozen or paused reserve and what still works.
-- The app's Lend page shows each lender, per (Hub, asset), the supply rate, the borrow rate the asset's utilization curve sets, the utilization and idle liquidity it can withdraw now (`M-19` uses the same reads), and any deficit left by both loss layers (the Avana First-Loss Reserve, then the DAO Deficit Offset) with the backed value per share; while a deficit stays uncovered (`M-15`) it alerts every lender of that (Hub, asset), builds no new supply into it, keeps withdrawals open, and before each withdrawal shows the backed value per share beside the price Aave will pay, with the plain statement that Aave pays withdrawals in full first-come while liquidity lasts and the last lenders hold the unbacked claims until a loss layer is refilled.
+- The app's Lend page shows each lender, per (Hub, asset), the supply rate, the borrow rate the asset's utilization curve sets, the utilization and idle liquidity it can withdraw now (`M-19` uses the same reads), and any deficit the Umbrella leaves uncovered (after the Avana Deficits Offset and the stakers) with the backed value per share; while a deficit stays uncovered (`M-15`) it alerts every lender of that (Hub, asset), builds no new supply into it, keeps withdrawals open, and before each withdrawal shows the backed value per share beside the price Aave will pay, with the plain statement that Aave pays withdrawals in full first-come while liquidity lasts and the last lenders hold the unbacked claims until the deficit is covered.
 
 
 ## Licence

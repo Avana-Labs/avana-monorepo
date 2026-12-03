@@ -92,6 +92,10 @@ export function toPairVisuals(visuals: BorrowAssetVisual[]): [BorrowAssetVisual,
 function venueChipLabel(venue: string) {
   if (venue.toLowerCase().includes("uniswap")) return "Uniswap"
   if (venue.toLowerCase().includes("aerodrome")) return "Aerodrome"
+  if (venue.toLowerCase().includes("raydium")) return "Raydium"
+  if (venue.toLowerCase().includes("meteora")) return "Meteora"
+  if (venue.toLowerCase().includes("orca")) return "Orca"
+  if (venue.toLowerCase().includes("pumpswap")) return "PumpSwap"
   return venue || "—"
 }
 

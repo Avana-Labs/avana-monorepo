@@ -55,10 +55,19 @@ gas_reports = ["*"]
 additional_compiler_profiles = [
   { name = "collateralization", optimizer = true, via_ir = true, optimizer_runs = 200 },
   { name = "clvault", optimizer = true, via_ir = false, optimizer_runs = 200 },
+  { name = "umbrella", optimizer = true, via_ir = true, optimizer_runs = 1 },
 ]
 compilation_restrictions = [
   # Use the smaller via-IR profile for the RiskModule's inlined listing and live Aave configuration checks.
   { paths = "src/RiskModule.sol", via_ir = true, optimizer_runs = 200 },
+  # AvanaUmbrella's slashing and settlement path needs via-IR for its stack; one run keeps it within EIP-170; its calls are rare governance, coverage and slashing calls.
+  { paths = "src/umbrella/AvanaUmbrella.sol", via_ir = true, optimizer_runs = 1 },
+  # The LoopHook's StablePair and VolatilePair fee paths need via-IR for their stack (the collateralization profile).
+  { paths = "src/hooks/LoopHook.sol", via_ir = true, optimizer_runs = 200 },
+  # The local UniversalRouterStandIn's multi-hop v3 loop is stack-too-deep on the legacy pipeline.
+  { paths = "script/deploy/local/UniversalRouterStandIn.sol", via_ir = true, optimizer_runs = 200 },
+  # Match the Umbrella draft's 200-run default so its RewardsController fits EIP-170.
+  { paths = "dependencies/aave-umbrella-v4-b973d4f/src/contracts/rewards/RewardsController.sol", via_ir = false, optimizer_runs = 200 },
 ]
 
 [profile.default.fuzz]
@@ -435,10 +444,9 @@ solvers = ["z3"]
 show_unproved = true
 show_unsupported = true
 show_proved_safe = true
-# PROP-043 and PROP-044: the core contracts (VaultToken, LPOracle, RiskModule, AaveAdapter, LiquidationModule,
-# FirstLossReserve) and the Uniswap v3 integration, which carries the abstract LPVault (the model checker skips abstract
-# contracts).
-contracts = { "src/integrations/UniswapV3Integration.sol" = ["UniswapV3Integration"], "src/VaultToken.sol" = ["VaultToken"], "src/LPOracle.sol" = ["LPOracle"], "src/RiskModule.sol" = ["RiskModule"], "src/AaveAdapter.sol" = ["AaveAdapter"], "src/LiquidationModule.sol" = ["LiquidationModule"], "src/FirstLossReserve.sol" = ["FirstLossReserve"] }
+# PROP-043 and PROP-044: the core contracts (VaultToken, LPOracle, RiskModule, AaveAdapter, LiquidationModule) and the
+# Uniswap v3 integration, which carries the abstract LPVault (the model checker skips abstract contracts).
+contracts = { "src/integrations/UniswapV3Integration.sol" = ["UniswapV3Integration"], "src/VaultToken.sol" = ["VaultToken"], "src/LPOracle.sol" = ["LPOracle"], "src/RiskModule.sol" = ["RiskModule"], "src/AaveAdapter.sol" = ["AaveAdapter"], "src/LiquidationModule.sol" = ["LiquidationModule"] }
 
 [profile.coverage]
 # Coverage builds without the optimizer and without via-IR so source maps stay exact. Fork,
@@ -610,5 +618,9 @@ multicall = { version = "3.1.0", git = "https://github.com/mds1/multicall.git", 
 # Uniswap v4 core v4.0.0, periphery 1.0.1, the Permit2 and Solmate commits they pin: univ4 and permit2 profiles only.
 uniswap-v4-core = { version = "e50237c", git = "https://github.com/Uniswap/v4-core.git", rev = "e50237c43811bd9b526eff40f26772152a42daba" }
 uniswap-v4-periphery = { version = "ea2bf2e", git = "https://github.com/Uniswap/v4-periphery.git", rev = "ea2bf2e1ba6863bb809fc2ff791744f308c4a26d" }
+# Uniswap Labs' StablePair and VolatilePair dynamic-fee hooks (MIT, audited by OpenZeppelin): the LoopHook imports their
+# fee libraries and configuration types unchanged.
+uniswap-v4-hooks-public = { version = "d75a8bf", git = "https://github.com/Uniswap/v4-hooks-public.git", rev = "d75a8bf5d69c5568741c1ae7973d0bc3dd27580e" }
 permit2 = { version = "cc56ad0", git = "https://github.com/Uniswap/permit2.git", rev = "cc56ad0f3439c502c246fc5cfcc3db92bb8b7219" }
 solmate = { version = "4b47a19", git = "https://github.com/transmissions11/solmate.git", rev = "4b47a19038b798b4a33d9749d25e570443520647" }
+aave-umbrella-v4 = { version = "b973d4f", git = "https://github.com/aave-dao/aave-umbrella.git", rev = "b973d4fa8aafb048ee9023ffc6ecfcf7c4773c75" }

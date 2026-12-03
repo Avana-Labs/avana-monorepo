@@ -4,7 +4,7 @@ import Link from "next/link"
 import { CheckCircle2, ExternalLink } from "@/app/components/icons"
 import type { ActionMetricRow } from "@/app/lib/action-system/contracts"
 import { ActionCard, ActionInfoRow, ActionMetricsBlock } from "@/app/components/action-page/action-metrics"
-import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
+import { ActionTokenIcon, ActionTokenPairIcon } from "@/app/components/action-page/action-token-icon"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { cn } from "@/lib/utils"
@@ -24,8 +24,10 @@ export type TransactionReceiptData = {
   title: string
   /** Optional subheadline, e.g. "$1,000 processed." */
   description?: string | null
-  /** Token symbol driving the icon + fallback glyph. */
+  /** Token symbol driving the icon; empty shows a check mark (an amount in dollars has no token). */
   symbol: string
+  /** The pair's second token when the amount is an LP pair: the icon shows both tokens, overlapping. */
+  pairSymbol?: string
   /** Label for the amount row (the action verb, e.g. "Borrow"). */
   amountRowLabel?: string
   /** Token amount, already unit-formatted (e.g. "1000.00 USDC") — not currency-converted. Row hidden when absent. */
@@ -46,7 +48,7 @@ export type TransactionReceiptData = {
   hashHref?: string | null
   /** External (new tab) vs in-app navigation for the hash link. */
   hashExternal?: boolean
-  /** Extra metric rows (health factor, LTV, …) rendered below the receipt card. */
+  /** Extra plain result rows (minimum received, price impact, …) rendered below the receipt card. */
   metrics?: ActionMetricRow[]
   /** Play the reveal animation on mount (default true). */
   animate?: boolean
@@ -64,6 +66,22 @@ function barcodeBars(hash: string) {
   return bars
 }
 
+/**
+ * A transaction hash as every receipt shows it: 0x1234…abcd. A simulated hash (`sim-…`, never sent to a chain) is
+ * shown in the same form, from a stable digest of it, so every receipt reads alike.
+ */
+export function shortReceiptHash(hash: string): string {
+  if (/^0x[0-9a-fA-F]{9,}$/.test(hash)) return `${hash.slice(0, 6)}…${hash.slice(-4)}`
+  if (/^0x[0-9a-fA-F]*$/.test(hash)) return hash
+  let state = 0x811c9dc5
+  let hex = ""
+  for (let round = 0; hex.length < 16; round += 1) {
+    for (const char of `${hash}:${round}`) state = Math.imul(state ^ char.charCodeAt(0), 0x01000193) >>> 0
+    hex += state.toString(16).padStart(8, "0")
+  }
+  return `0x${hex.slice(0, 4)}…${hex.slice(-4)}`
+}
+
 function formatReceiptDate(ms: number) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 }
@@ -77,19 +95,29 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
   const linkClass =
     "text-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-brand-readable"
 
+  // Every receipt shows the hash shortened (0x1234…abcd); the full hash stays in the tooltip.
+  const shortHash = data.hash ? shortReceiptHash(data.hash) : data.hash
   const hashNode = data.hash ? (
     hashLink ? (
       data.hashExternal ? (
-        <a href={data.hashHref ?? undefined} target="_blank" rel="noopener noreferrer" className={linkClass}>
-          {data.hash}
+        <a
+          href={data.hashHref ?? undefined}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
+          title={data.hash}
+        >
+          {shortHash}
         </a>
       ) : (
-        <Link href={data.hashHref ?? "#"} className={linkClass}>
-          {data.hash}
+        <Link href={data.hashHref ?? "#"} className={linkClass} title={data.hash}>
+          {shortHash}
         </Link>
       )
     ) : (
-      <span className="text-foreground">{data.hash}</span>
+      <span className="text-foreground" title={data.hash}>
+        {shortHash}
+      </span>
     )
   ) : null
 
@@ -121,7 +149,15 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
           </div>
 
           <div className="flex flex-col items-center py-6 text-center">
-            <ActionTokenIcon symbol={data.symbol} className="size-14" />
+            {data.symbol && data.pairSymbol ? (
+              <ActionTokenPairIcon collateralSymbol={data.symbol} borrowSymbol={data.pairSymbol} size="md" />
+            ) : data.symbol ? (
+              <ActionTokenIcon symbol={data.symbol} className="size-14" />
+            ) : (
+              <span className="flex size-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
+                <CheckCircle2 className="size-7" aria-hidden="true" />
+              </span>
+            )}
             <h2 className="mt-4 text-[1.25rem] font-medium tracking-[-0.03em]">{t(data.title)}</h2>
             {data.description ? (
               <p className="mt-1.5 max-w-sm text-[14px] text-muted-foreground">{t(data.description)}</p>
@@ -137,8 +173,12 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
             {data.amountLabel ? (
               <ActionInfoRow label={data.amountRowLabel ?? "Amount"} value={data.amountLabel} tooltip="amount" />
             ) : null}
-            {typeof data.amountUsd === "number" ? <ActionInfoRow label="Value" value={exact(data.amountUsd)} /> : null}
-            {data.rateLabel && data.rateValue ? (
+            {/* An amount already in dollars needs no separate Value row. */}
+            {typeof data.amountUsd === "number" && !data.amountLabel?.trim().startsWith("$") ? (
+              <ActionInfoRow label="Value" value={exact(data.amountUsd)} />
+            ) : null}
+            {/* A rate row that repeats the amount (Repay's "Repay amount") would list the same figure twice. */}
+            {data.rateLabel && data.rateValue && data.rateValue.trim() !== data.amountLabel?.trim() ? (
               <ActionInfoRow label={data.rateLabel} value={data.rateValue} tooltip="rate" />
             ) : null}
             {data.marketValue ? <ActionInfoRow label="Market" value={data.marketValue} tooltip="market" /> : null}
@@ -162,7 +202,9 @@ export function TransactionReceipt({ data, className }: { data: TransactionRecei
                   />
                 ))}
               </div>
-              <p className="mt-2 break-all text-center font-data text-[12px] text-muted-foreground">{data.hash}</p>
+              <p className="mt-2 text-center font-data text-[12px] text-muted-foreground" title={data.hash}>
+                {shortHash}
+              </p>
             </div>
           ) : null}
         </div>

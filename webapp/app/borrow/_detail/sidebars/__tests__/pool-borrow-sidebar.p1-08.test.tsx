@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { PoolBorrowActions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
 
@@ -32,5 +32,15 @@ describe("PoolBorrowSidebar", () => {
     expect(screen.getByRole("tab", { name: "Claim" })).toBeInTheDocument()
     expect(screen.queryByRole("tab", { name: "Borrow" })).not.toBeInTheDocument()
     expect(screen.queryByRole("tab", { name: "Repay" })).not.toBeInTheDocument()
+  })
+
+  it("Remove and Claim say there is nothing to act on when the wallet has no pledge in this pool", () => {
+    render(<PoolBorrowActions detail={detail} />)
+    fireEvent.click(screen.getAllByRole("tab", { name: "Remove" })[0])
+    expect(screen.getAllByText("Nothing to withdraw").length).toBeGreaterThan(0)
+    expect(screen.queryByText("launch:remove")).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole("tab", { name: "Claim" })[0])
+    expect(screen.getAllByText("Nothing to claim").length).toBeGreaterThan(0)
+    expect(screen.queryByText("launch:claim")).not.toBeInTheDocument()
   })
 })

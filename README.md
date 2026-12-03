@@ -20,7 +20,7 @@ The core contracts sit at the top of [`contracts/src/`](contracts/src/). Each ha
 | [VaultToken](contracts/src/VaultToken.sol) | [token](contracts/design/token.md) | ERC-20 collateral, one unit per unit of floor credit; transfers only along the pledge and liquidation paths. |
 | [LPOracle](contracts/src/LPOracle.sol) | [oracle](contracts/design/oracle.md) | Stateless price of one band market's vault token; Aave V4 reads it as the reserve's price source. |
 | [LiquidationModule](contracts/src/LiquidationModule.sol) | [liquidation](contracts/design/liquidation.md) | Runs Aave's `liquidationCall`, burns the seized units, unwinds only that much liquidity and pays the liquidator in kind. |
-| [FirstLossReserve](contracts/src/FirstLossReserve.sol) | [reserve](contracts/design/reserve.md) | Covers Spoke deficits: Avana's reserve first, then the DAO Deficit Offset. |
+| [AvanaUmbrella](contracts/src/umbrella/AvanaUmbrella.sol) | [umbrella](contracts/design/umbrella.md) | Covers Spoke deficits on Aave's Umbrella model: the escrowed Avana Deficits Offset first, then Umbrella stakers. |
 | [FlashloanRepay](contracts/src/FlashloanRepay.sol) | [periphery](contracts/design/periphery.md) | Repay with collateral through an Aave V3 flash loan and a one-call withdraw allowance. |
 
 [`contracts/src/integrations/`](contracts/src/integrations/) holds the Uniswap v2, v3, v4 and Aerodrome Slipstream position math ([design](contracts/design/integrations.md)). The liquidator's `FlashLiquidator` contract and bot are in [`packages/liquidator/`](packages/liquidator/). Flows end to end: [`contracts/design/README.md`](contracts/design/README.md).

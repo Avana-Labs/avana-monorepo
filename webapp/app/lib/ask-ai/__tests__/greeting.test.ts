@@ -43,6 +43,16 @@ describe("formatAskAIGreeting", () => {
     expect(greeting.length).toBeGreaterThan(0)
   })
 
+  it("never greets a guest as a returning visitor", () => {
+    for (let hour = 0; hour < 24; hour++) {
+      for (let day = 1; day <= 7; day++) {
+        const greeting = formatAskAIGreeting(null, new Date(2026, 7, day, hour, 0, 0), { guest: true })
+        expect(greeting).not.toMatch(/welcome back/i)
+      }
+    }
+    expect(formatAskAIGreeting("Ada", new Date(2026, 7, 23, 9, 0, 0), { guest: true })).toBe("Good morning!")
+  })
+
   it("stays stable for the same day and day-part", () => {
     const a = formatAskAIGreeting("Alex", new Date(2026, 7, 23, 10, 15, 0))
     const b = formatAskAIGreeting("Alex", new Date(2026, 7, 23, 10, 45, 0))

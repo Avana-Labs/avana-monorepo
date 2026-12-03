@@ -7,10 +7,13 @@ import {ILPVault} from "../../src/interfaces/ILPVault.sol";
 import {ILiquidationModule} from "../../src/interfaces/ILiquidationModule.sol";
 import {LiquidationModuleTestBase} from "../utils/LiquidationModuleTestBase.sol";
 import {LiquidationModuleHandler} from "./handlers/LiquidationModuleHandler.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
-/// @notice Partial-liquidation invariants over random pledges, borrows, collateral-factor moves and liquidations on
-/// both markets of a pool: health never falls, no value leaks, credit loss stays within the seized units, the fee stays
-/// within its share, the module keeps nothing, and vault-token supply stays backed by credit.
+/// @notice Partial-liquidation invariants over random pledges, borrows, collateral-factor and price moves (beyond the
+/// band too), liquidations (down to dust), partial withdrawals and supply syncs on both markets of a pool: health never
+/// falls, no value leaks, credit loss stays within the seized units (exactly, for an account that keeps supply), the
+/// fee stays within its share, the module keeps nothing, vault-token supply stays backed by credit, remint
+/// entitlements fit in the credit without supply, and nothing reverts for lack of backing.
 contract LiquidationModuleInvariantTest is LiquidationModuleTestBase {
     LiquidationModuleHandler internal handler;
 
@@ -30,7 +33,8 @@ contract LiquidationModuleInvariantTest is LiquidationModuleTestBase {
                 bob: bob,
                 liquidator: liquidator,
                 feeRecipient: feeRecipient,
-                debtReserve: DEBT_RESERVE
+                debtReserve: DEBT_RESERVE,
+                feed0: feed0
             })
         );
         targetContract(address(handler));
@@ -61,6 +65,25 @@ contract LiquidationModuleInvariantTest is LiquidationModuleTestBase {
         assertEq(token1.balanceOf(address(module)), 0);
         assertEq(usdc.balanceOf(address(module)), 0);
         assertEq(vtFull.balanceOf(address(module)) + vtCustom.balanceOf(address(module)), 0);
+    }
+
+    /// @notice No liquidation, withdrawal or supply sync reverted for lack of backing (review S-01's market-wide stall).
+    function invariant_noBackingReverts() public view {
+        assertEq(handler.backingReverts(), 0);
+    }
+
+    /// @notice The remint entitlements of a market fit in its credit without supply.
+    function invariant_entitlementsWithinUnsuppliedCredit() public view {
+        uint256[2] memory markets = [FULL, CUSTOM];
+        address[2] memory vts = [address(vtFull), address(vtCustom)];
+        for (uint256 i; i < 2; ++i) {
+            uint256 entitled = module.remintEntitlement(adapter.accountOf(alice, markets[i]), markets[i])
+                + module.remintEntitlement(adapter.accountOf(bob, markets[i]), markets[i]);
+            uint256 credit = vault.getMarket(markets[i]).totalCredit;
+            uint256 supply = IERC20(vts[i]).totalSupply();
+            assertLe(supply, credit, "backed");
+            assertLe(entitled, credit - supply, "entitlements within the credit without supply");
+        }
     }
 
     /// @notice Each issued vault token stays backed, including after a rounded unwind.

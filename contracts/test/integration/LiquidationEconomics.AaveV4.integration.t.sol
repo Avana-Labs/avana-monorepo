@@ -3,20 +3,37 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
-import {FirstLossReserve} from "../../src/FirstLossReserve.sol";
+import {UmbrellaDeployment} from "../../script/deploy/lib/UmbrellaDeployment.sol";
+import {LPOracle} from "../../src/LPOracle.sol";
+import {VaultToken} from "../../src/VaultToken.sol";
 import {IAaveV4Hub} from "../../src/dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Oracle} from "../../src/dependencies/aave/IAaveV4Oracle.sol";
 import {IAaveV4Spoke} from "../../src/dependencies/aave/IAaveV4Spoke.sol";
-import {IFirstLossReserve} from "../../src/interfaces/IFirstLossReserve.sol";
+import {INonfungiblePositionManager} from "../../src/dependencies/uniswap/INonfungiblePositionManager.sol";
+import {ILPOracle} from "../../src/interfaces/ILPOracle.sol";
 import {ILPVault} from "../../src/interfaces/ILPVault.sol";
 import {ILiquidationModule} from "../../src/interfaces/ILiquidationModule.sol";
 import {INfpmPositions} from "../../src/interfaces/INfpmPositions.sol";
+import {IRiskModule} from "../../src/interfaces/IRiskModule.sol";
+import {IVaultToken} from "../../src/interfaces/IVaultToken.sol";
 import {ClTickMath} from "../../src/libraries/ClTickMath.sol";
 import {LiquidationMath} from "../../src/libraries/LiquidationMath.sol";
+import {IAvanaUmbrella} from "../../src/umbrella/interfaces/IAvanaUmbrella.sol";
+import {IUmbrellaConfigurationV4} from "../../src/umbrella/interfaces/IUmbrellaConfigurationV4.sol";
 import {AaveV4MarketTestBase} from "../utils/AaveV4MarketTestBase.sol";
-import {HubSpokeConfig, IHubConfiguratorCalls} from "./VaultToken.AaveV4.integration.t.sol";
-import {IAccessManager} from "@openzeppelin/contracts/access/manager/IAccessManager.sol";
+import {
+    HubSpokeConfig,
+    IHubConfiguratorCalls,
+    ISpokeConfiguratorCalls,
+    InterestRateData,
+    SpokeDynamicReserveConfig,
+    SpokeReserveConfig
+} from "./VaultToken.AaveV4.integration.t.sol";
+import {IERC4626} from "@openzeppelin/contracts/interfaces/IERC4626.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {IRewardsStructs} from "aave-umbrella-v4/rewards/interfaces/IRewardsStructs.sol";
+import {UmbrellaStakeToken} from "aave-umbrella-v4/stakeToken/UmbrellaStakeToken.sol";
+import {Vm} from "forge-std/Vm.sol";
 
 /// @dev Errors of aave-v4 a3ef63e `ISpoke` this suite expects.
 interface IAaveV4LiquidationErrors {
@@ -27,14 +44,12 @@ interface IAaveV4LiquidationErrors {
 /// @title LiquidationEconomicsAaveV4IntegrationTest
 /// @notice Attacks on the economics of a liquidation in kind, on the pinned real Aave V4 Hub and CDP Spoke with the
 /// real LiquidationModule, LPOracle, VaultToken and Uniswap v3 LPVault (`AaveV4MarketTestBase`): competing and
-/// front-running liquidators, a pool moved between quote and execution, dust debts and positions, and the loss
-/// waterfall of an account Aave empties with debt left.
+/// front-running liquidators, a pool moved between quote and execution, dust debts and positions, and the deficit of
+/// an account Aave empties with debt left.
 /// @dev The RiskModule is the market-lookup stand-in: the cases here read only `getMarket`, the fee and the
-/// LiquidationModule from it, which the stand-in answers as the real one does. The two loss layers are real
-/// FirstLossReserves listed on the real Hub. Aave's dust rule (`DUST_LIQUIDATION_THRESHOLD`, $1,000) decides whether a
+/// LiquidationModule from it, which the stand-in answers as the real one does. Aave's dust rule (`DUST_LIQUIDATION_THRESHOLD`, $1,000) decides whether a
 /// liquidation may be partial, so the partial cases use a $20,000 position.
 contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
-    uint64 internal constant COVERAGE_ROLE = 500;
     /// @dev A $20,000 position: 10,000 of each token at $1.
     uint256 internal constant BIG = 10_000e18;
 
@@ -290,13 +305,420 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
 
     // ─── Case 6: deficit and the loss waterfall ───
 
-    /// @notice Bug hunted: when a liquidation empties an account whose collateral is worth less than its debt, the loss
-    /// is covered out of order (the DAO offset before Avana's reserve), in the wrong amounts, or twice. Aave records
-    /// exactly the debt the seizure could not repay; Avana's First-Loss Reserve pays first and exactly its balance; the
-    /// DAO Deficit Offset pays only beyond Avana's balance, exactly the rest it can; the residual stays recorded on the
-    /// Hub; and no layer can pay again for what is covered.
-    function test_underwaterAccount_lossWaterfallInOrderAndExact() public {
-        (FirstLossReserve avana, FirstLossReserve offset) = _deployLayers(100e18, 150e18);
+    /// @notice The loss waterfall on Aave V4, in the liquidation that records the deficit: Avana's escrowed offset pays
+    /// first, then supply-share stakers are slashed and their shares settled into the Hub, leaving no deficit, nothing
+    /// pending and no block in which a staker could leave first.
+    function test_umbrellaSettlesTheDeficitInTheLiquidation() public {
+        address collector = makeAddr("slash collector");
+        uint256 assetId = _debtAssetId();
+        uint256 offset = 100e18;
+        uint256 stake = 10_000e18;
+        (UmbrellaDeployment.Stack memory stack, UmbrellaStakeToken token, IERC4626 shares) =
+            _deployUmbrella(collector, offset, stake);
+        rm.setDeficitSettler(aave.cdpSpoke, debtReserveId, address(stack.umbrella), aave.hub, assetId);
+        uint256 stakedAssets = shares.convertToAssets(token.totalAssets());
+
+        (, address account) = _unhealthy(SIZE, 1500e18, 0.5e8);
+        uint256 owed = spoke.getUserTotalDebt(debtReserveId, account);
+        // Not `_checkedLiquidation`: it reads the moved debt from the deficit left after the call, and here none is left.
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        assertEq(spoke.getUserSuppliedAssets(vtReserveId, account), 0, "all collateral seized");
+        assertEq(spoke.getUserTotalDebt(debtReserveId, account), 0, "the rest became a deficit");
+        uint256 loss = owed - r.debtRepaid;
+        assertGt(loss, offset, "the loss reaches the stakers");
+
+        assertEq(_deficit(), 0, "nothing left on the Hub");
+        assertEq(stack.umbrella.getDeficitOffset(aave.hub, assetId, aave.cdpSpoke), 0, "offset spent first");
+        assertEq(stack.umbrella.getEscrowAssets(aave.hub, assetId), 0);
+        assertEq(stack.umbrella.getPendingDeficit(aave.hub, assetId, aave.cdpSpoke), 0, "settled, not pending");
+        assertApproxEqAbs(
+            stakedAssets - shares.convertToAssets(token.totalAssets()), loss - offset, 3, "stakers pay the rest"
+        );
+
+        vm.prank(dave);
+        token.cooldown();
+        vm.warp(block.timestamp + token.getCooldown() + 1);
+        vm.startPrank(dave);
+        token.withdraw(token.maxWithdraw(dave), dave, dave);
+        (, uint256[] memory payout) = stack.rewards.claimAllRewards(address(token), dave);
+        shares.redeem(shares.balanceOf(dave), dave, dave);
+        vm.stopPrank();
+        assertGt(payout[0], 0);
+        assertEq(token.balanceOf(dave), 0);
+        assertApproxEqAbs(debt.balanceOf(dave), stake - (loss - offset) + payout[0], 1e15, "principal less the slash");
+    }
+
+    /// @notice Bug hunted (security review S-02): stakers are slashed for a deficit the borrower's leftover liquidity
+    /// already paid the Avana Deficits Offset wallet for. On the real Hub and stake token, a reservation made before
+    /// the settlement must keep that part from stakers (slashed only beyond the escrow and the reservation), and the
+    /// wallet's cover must eliminate it. The LiquidationModule's own reservation call, worth the cover it paid, is
+    /// `LiquidationModule.Settlement.unit.t.sol`'s: this fixture's full-range market leaves no leftover (a full-range
+    /// position is worth exactly its credit at every oracle price).
+    function test_reservedDeficitPaysBeforeStakers() public {
+        Reserved memory l = _reservedDeficit();
+        assertEq(l.umbrella.getPendingDeficit(aave.hub, l.assetId, aave.cdpSpoke), l.amount, "only it waits");
+        assertApproxEqAbs(_deficit(), l.amount, 1, "the reserved deficit is left for the wallet");
+        assertApproxEqAbs(
+            l.stakedBefore - l.shares.convertToAssets(l.token.totalAssets()),
+            l.loss - l.offset - l.amount,
+            3,
+            "stakers pay only beyond the escrow and the reservation"
+        );
+
+        // The wallet covers the reserved deficit within the window.
+        debt.mint(l.collector, 2 * l.amount);
+        vm.startPrank(l.collector);
+        debt.approve(address(l.umbrella), 2 * l.amount);
+        l.umbrella.coverPendingDeficit(aave.hub, l.assetId, aave.cdpSpoke, l.amount);
+        vm.stopPrank();
+        assertEq(l.umbrella.getDeficitReservation(aave.hub, l.assetId, aave.cdpSpoke).amount, 0, "covered");
+        assertEq(l.umbrella.getPendingDeficit(aave.hub, l.assetId, aave.cdpSpoke), 0);
+        assertEq(_deficit(), 0, "nothing left on the Hub");
+    }
+
+    /// @notice Bug hunted: a reservation the wallet never covers shields stakers forever. Once the window has passed it
+    /// lapses, and the next settlement slashes stakers for it and clears the Hub.
+    function test_reservationLapses_thenTheSettlementSlashesForIt() public {
+        Reserved memory l = _reservedDeficit();
+        IAvanaUmbrella.DeficitReservation memory r =
+            l.umbrella.getDeficitReservation(aave.hub, l.assetId, aave.cdpSpoke);
+        vm.warp(r.expiresAt - 1);
+        l.umbrella.settle(aave.hub, l.assetId, aave.cdpSpoke);
+        assertEq(l.umbrella.getDeficitReservation(aave.hub, l.assetId, aave.cdpSpoke).amount, l.amount, "not yet");
+        assertApproxEqAbs(_deficit(), l.amount, 1, "still reserved");
+
+        vm.warp(r.expiresAt);
+        uint256 staked = l.shares.convertToAssets(l.token.totalAssets());
+        l.umbrella.settle(aave.hub, l.assetId, aave.cdpSpoke);
+        assertEq(l.umbrella.getDeficitReservation(aave.hub, l.assetId, aave.cdpSpoke).amount, 0, "lapsed");
+        assertEq(l.umbrella.getPendingDeficit(aave.hub, l.assetId, aave.cdpSpoke), 0, "settled, not pending");
+        assertEq(_deficit(), 0, "nothing left on the Hub");
+        assertApproxEqAbs(
+            staked - l.shares.convertToAssets(l.token.totalAssets()), l.amount, 3, "stakers pay the lapsed reservation"
+        );
+    }
+
+    // ─── The whole S-02 path on a custom-range market ───
+
+    /// @dev The custom-range market listed by `_listCustomMarket`, on the same pool, its band [-6000, 6000].
+    uint256 internal constant CUSTOM_MARKET = 2;
+    int24 internal constant CUSTOM_LOWER = -6000;
+    int24 internal constant CUSTOM_UPPER = 6000;
+
+    /// @notice Bug hunted (security review S-02), end to end on the real Hub, Spoke, LPVault and Umbrella: an emptied
+    /// account's leftover liquidity goes anywhere but the fee recipient, or the Umbrella slashes stakers for the deficit
+    /// it pays for. A narrow position in a custom band is worth more than its floor credit at the oracle's mid price,
+    /// so a liquidation that empties it leaves a real leftover. The cover must reach the fee recipient, the
+    /// LiquidationModule must reserve the deficit it is worth before the settlement, stakers must be slashed only
+    /// beyond the escrow and the reservation, and the wallet's cover must clear the Hub.
+    function test_customRange_leftoverReachesTheRecipientAndIsReservedBeforeStakers() public {
+        Covered memory c = _coveredLiquidation();
+        assertTrue(c.remainderPaid, "RemainderPaid to the fee recipient");
+        assertGt(t0.balanceOf(feeRecipient) - c.fee0Before, c.r.fee0, "the cover reached the fee recipient");
+        assertGt(t1.balanceOf(feeRecipient) - c.fee1Before, c.r.fee1, "the cover reached the fee recipient");
+        assertGt(c.reserved.amount, 0, "the leftover's worth is reserved");
+        assertLe(c.reserved.amount, c.loss - c.offset, "at most the deficit beyond the escrow");
+        assertEq(c.umbrella.getPendingDeficit(aave.hub, c.assetId, aave.cdpSpoke), c.reserved.amount, "only it waits");
+        assertApproxEqAbs(_deficit(), c.reserved.amount, 1, "the reserved deficit is left for the wallet");
+        assertApproxEqAbs(
+            c.stakedBefore - c.shares.convertToAssets(c.token.totalAssets()),
+            c.loss - c.offset - c.reserved.amount,
+            3,
+            "stakers pay only beyond the escrow and the reservation"
+        );
+
+        uint256 amount = c.reserved.amount;
+        debt.mint(c.collector, 2 * amount);
+        vm.startPrank(c.collector);
+        debt.approve(address(c.umbrella), 2 * amount);
+        c.umbrella.coverPendingDeficit(aave.hub, c.assetId, aave.cdpSpoke, amount);
+        vm.stopPrank();
+        assertEq(c.umbrella.getDeficitReservation(aave.hub, c.assetId, aave.cdpSpoke).amount, 0, "covered");
+        assertEq(_deficit(), 0, "nothing left on the Hub");
+    }
+
+    /// @notice The same liquidation when the wallet never covers: the reservation lapses at its expiry, and the next
+    /// settlement slashes stakers for it and clears the Hub.
+    function test_customRange_reservationLapsesThenTheSettlementSlashesForIt() public {
+        Covered memory c = _coveredLiquidation();
+        uint256 amount = c.reserved.amount;
+        assertGt(amount, 0);
+        vm.warp(c.reserved.expiresAt);
+        uint256 staked = c.shares.convertToAssets(c.token.totalAssets());
+        c.umbrella.settle(aave.hub, c.assetId, aave.cdpSpoke);
+        assertEq(c.umbrella.getDeficitReservation(aave.hub, c.assetId, aave.cdpSpoke).amount, 0, "lapsed");
+        assertEq(c.umbrella.getPendingDeficit(aave.hub, c.assetId, aave.cdpSpoke), 0, "settled, not pending");
+        assertEq(_deficit(), 0, "nothing left on the Hub");
+        assertApproxEqAbs(
+            staked - c.shares.convertToAssets(c.token.totalAssets()), amount, 3, "stakers pay the lapsed reservation"
+        );
+    }
+
+    /// @dev What `_coveredLiquidation` leaves for the checks.
+    struct Covered {
+        IAvanaUmbrella umbrella;
+        UmbrellaStakeToken token;
+        IERC4626 shares;
+        address collector;
+        uint256 assetId;
+        uint256 offset;
+        uint256 stakedBefore;
+        uint256 fee0Before;
+        uint256 fee1Before;
+        uint256 loss;
+        bool remainderPaid;
+        ILiquidationModule.LiquidationResult r;
+        IAvanaUmbrella.DeficitReservation reserved;
+    }
+
+    /// @dev An Umbrella with a 100 escrowed offset and 10,000 staked, named the debt reserve's deficit settler with the
+    /// LiquidationModule as its deficit reserver; Carol's narrow position [-600, 600] in the custom market, 79 % of its
+    /// credit borrowed, both token prices halved; then a full liquidation, which empties the account with a deficit.
+    function _coveredLiquidation() internal returns (Covered memory c) {
+        _listCustomMarket();
+        c.collector = makeAddr("slash collector");
+        c.assetId = _debtAssetId();
+        c.offset = 100e18;
+        UmbrellaDeployment.Stack memory stack;
+        (stack, c.token, c.shares) = _deployUmbrella(c.collector, c.offset, 10_000e18);
+        c.umbrella = IAvanaUmbrella(address(stack.umbrella));
+        rm.setDeficitSettler(aave.cdpSpoke, debtReserveId, address(stack.umbrella), aave.hub, c.assetId);
+        stack.umbrella.grantRole(stack.umbrella.DEFICIT_RESERVER_ROLE(), address(module));
+        c.stakedBefore = c.shares.convertToAssets(c.token.totalAssets());
+
+        bytes32 key = _mintRange(carol, SIZE, -600, 600);
+        (uint256 marketId, uint128 credit) = _pledge(carol, key);
+        assertEq(marketId, CUSTOM_MARKET, "routed to the custom market");
+        uint256 unitValue = _customUnitValue();
+        vm.prank(carol);
+        adapter.borrow(CUSTOM_MARKET, debtReserveId, (uint256(credit) * unitValue / 1e18) * 79 / 100, carol);
+        _setPrices(0.5e8);
+        address account = adapter.accountOf(carol, CUSTOM_MARKET);
+        assertLt(_hf(account), 1e18, "liquidatable");
+
+        uint256 owed = spoke.getUserTotalDebt(debtReserveId, account);
+        (c.fee0Before, c.fee1Before) = (t0.balanceOf(feeRecipient), t1.balanceOf(feeRecipient));
+        ILiquidationModule.LiquidationParams memory p = _params(account, 1e23);
+        p.marketId = CUSTOM_MARKET;
+        p.receiver = liquidator;
+        vm.recordLogs();
+        vm.prank(liquidator);
+        c.r = module.liquidate(p);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 i; i < logs.length; ++i) {
+            if (
+                logs[i].emitter == address(module) && logs[i].topics[0] == ILiquidationModule.RemainderPaid.selector
+                    && address(uint160(uint256(logs[i].topics[3]))) == feeRecipient
+            ) c.remainderPaid = true;
+        }
+        assertEq(spoke.getUserTotalDebt(debtReserveId, account), 0, "the rest became a deficit");
+        c.loss = owed - c.r.debtRepaid;
+        assertGt(c.loss, c.offset, "the loss reaches past the escrow");
+        c.reserved = c.umbrella.getDeficitReservation(aave.hub, c.assetId, aave.cdpSpoke);
+    }
+
+    /// @dev A custom-range market on the fixture's pool, band [-6000, 6000]: its own LPOracle and VaultToken, the vault
+    /// token listed as a collateral reserve of the CDP Spoke through Aave's configurators, and the stand-in RiskModule
+    /// routing positions inside the band to it.
+    function _listCustomMarket() internal {
+        vault.listMarket(CUSTOM_MARKET, bytes32(uint256(uint160(address(pool)))), CUSTOM_LOWER, CUSTOM_UPPER);
+        LPOracle customOracle = new LPOracle(
+            ILPOracle.Params({
+                lpVault: address(vault),
+                marketId: CUSTOM_MARKET,
+                unitDecimals: 18,
+                referenceSpoke: aave.lendSpoke,
+                reserveId0: priceReserve0,
+                reserveId1: priceReserve1,
+                description: "Avana TKA/TKB v3 custom unit"
+            })
+        );
+        VaultToken customVt = new VaultToken(
+            IVaultToken.Params({
+                name: "Avana TKA/TKB Uniswap v3 Custom",
+                symbol: "avTK-v3c",
+                decimals: 18,
+                marketId: CUSTOM_MARKET,
+                hub: aave.hub,
+                liquidationModule: address(module),
+                authority: address(am)
+            })
+        );
+        bytes4[] memory tokenSelectors = new bytes4[](2);
+        tokenSelectors[0] = IVaultToken.mint.selector;
+        tokenSelectors[1] = IVaultToken.addValidProxy.selector;
+        am.setTargetFunctionRole(address(customVt), tokenSelectors, ADAPTER_ROLE);
+        bytes4[] memory burn = new bytes4[](1);
+        burn[0] = IVaultToken.burn.selector;
+        am.setTargetFunctionRole(address(customVt), burn, BURN_ROLE);
+
+        IAaveV4Hub hubView = IAaveV4Hub(aave.hub);
+        bytes memory irData = abi.encode(InterestRateData(9000, 0, 400, 6000));
+        vm.startPrank(aaveDao);
+        uint256 assetId = IHubConfiguratorCalls(aave.hubConfigurator)
+            .addAssetWithDecimals(aave.hub, address(customVt), 18, aave.treasurySpoke, 0, aave.irStrategy, irData);
+        IHubConfiguratorCalls(aave.hubConfigurator)
+            .addSpoke(
+                aave.hub,
+                aave.cdpSpoke,
+                assetId,
+                HubSpokeConfig(hubView.MAX_ALLOWED_SPOKE_CAP(), 0, hubView.MAX_RISK_PREMIUM_THRESHOLD(), true, false)
+            );
+        uint256 reserveId = ISpokeConfiguratorCalls(aave.spokeConfigurator)
+            .addReserve(
+                aave.cdpSpoke,
+                aave.hub,
+                assetId,
+                address(customOracle),
+                SpokeReserveConfig(0, false, false, false, false),
+                SpokeDynamicReserveConfig(CF_BPS, _vtMaxBonus(), 0)
+            );
+        vm.stopPrank();
+
+        IRiskModule.Market memory m = _market();
+        m.vaultToken = address(customVt);
+        m.lpOracle = address(customOracle);
+        m.reserveId = reserveId;
+        m.bandLower = CUSTOM_LOWER;
+        m.bandUpper = CUSTOM_UPPER;
+        m.kind = IRiskModule.MarketKind.CustomRange;
+        rm.setMarket(CUSTOM_MARKET, m);
+    }
+
+    /// @dev 18-decimal USD value of one whole custom-market vault token at Aave's token prices.
+    function _customUnitValue() internal view returns (uint256) {
+        (uint256 u0, uint256 u1) = ILPOracle(rm.getMarket(CUSTOM_MARKET).lpOracle).getUnitAmounts();
+        return _usd(u0, u1);
+    }
+
+    /// @dev `who` mints a position of `amount` of each token on [lower, upper] for the vault to take.
+    function _mintRange(
+        address who,
+        uint256 amount,
+        int24 lower,
+        int24 upper
+    ) internal returns (bytes32 key) {
+        t0.mint(who, amount);
+        t1.mint(who, amount);
+        vm.startPrank(who);
+        t0.approve(address(nfpm), amount);
+        t1.approve(address(nfpm), amount);
+        (uint256 id,,,) = nfpm.mint(
+            INonfungiblePositionManager.MintParams({
+                token0: address(t0),
+                token1: address(t1),
+                fee: _poolFee(),
+                tickLower: lower,
+                tickUpper: upper,
+                amount0Desired: amount,
+                amount1Desired: amount,
+                amount0Min: 0,
+                amount1Min: 0,
+                recipient: who,
+                deadline: block.timestamp
+            })
+        );
+        nfpm.setApprovalForAll(address(vault), true);
+        vm.stopPrank();
+        key = bytes32(id);
+    }
+
+    /// @dev What `_reservedDeficit` leaves for the checks.
+    struct Reserved {
+        IAvanaUmbrella umbrella;
+        UmbrellaStakeToken token;
+        IERC4626 shares;
+        address collector;
+        uint256 assetId;
+        uint256 offset;
+        uint256 stakedBefore;
+        uint256 loss;
+        uint256 amount;
+    }
+
+    /// @dev An Umbrella with a 100 escrowed offset and 10,000 staked; a liquidation that empties an account with a
+    /// deficit (no settler set, so it stays on the Hub); then a third of the deficit beyond the escrow reserved, as the
+    /// LiquidationModule does for a cover worth that much, and the settlement.
+    function _reservedDeficit() internal returns (Reserved memory l) {
+        l.collector = makeAddr("slash collector");
+        l.assetId = _debtAssetId();
+        l.offset = 100e18;
+        UmbrellaDeployment.Stack memory stack;
+        (stack, l.token, l.shares) = _deployUmbrella(l.collector, l.offset, 10_000e18);
+        l.umbrella = IAvanaUmbrella(address(stack.umbrella));
+        stack.umbrella.grantRole(stack.umbrella.DEFICIT_RESERVER_ROLE(), address(this));
+        l.stakedBefore = l.shares.convertToAssets(l.token.totalAssets());
+
+        (, address account) = _unhealthy(SIZE, 1500e18, 0.5e8);
+        uint256 owed = spoke.getUserTotalDebt(debtReserveId, account);
+        ILiquidationModule.LiquidationResult memory r = _liquidateAs(liquidator, account, 1e23);
+        assertEq(spoke.getUserTotalDebt(debtReserveId, account), 0, "the rest became a deficit");
+        l.loss = owed - r.debtRepaid;
+        assertGt(l.loss, l.offset, "the loss reaches past the escrow");
+
+        uint256 ask = (l.loss - l.offset) / 3;
+        l.amount = l.umbrella.reserveDeficit(aave.hub, l.assetId, aave.cdpSpoke, ask);
+        assertEq(l.amount, ask, "reserved in full");
+        l.umbrella.settle(aave.hub, l.assetId, aave.cdpSpoke);
+    }
+
+    function _deployUmbrella(
+        address collector,
+        uint256 offset,
+        uint256 stake
+    ) private returns (UmbrellaDeployment.Stack memory stack, UmbrellaStakeToken token, IERC4626 shares) {
+        uint256 assetId = _debtAssetId();
+        stack = UmbrellaDeployment.deploy(address(this), collector, address(0));
+        address umbrella = address(stack.umbrella);
+        shares = IERC4626(
+            UmbrellaDeployment.deployTokenizationSpoke(
+                stack.factory, aave.hub, address(debt), "Avana Umbrella supply", "avUmb", address(this)
+            )
+        );
+        IAaveV4Hub hub = IAaveV4Hub(aave.hub);
+        HubSpokeConfig memory config =
+            HubSpokeConfig(hub.MAX_ALLOWED_SPOKE_CAP(), 0, hub.MAX_RISK_PREMIUM_THRESHOLD(), true, false);
+        vm.startPrank(aaveDao);
+        IHubConfiguratorCalls(aave.hubConfigurator).addSpoke(aave.hub, umbrella, assetId, config);
+        IHubConfiguratorCalls(aave.hubConfigurator).addSpoke(aave.hub, address(shares), assetId, config);
+        vm.stopPrank();
+        _grantDeficitEliminator(umbrella);
+        token = UmbrellaStakeToken(
+            UmbrellaDeployment.enable(
+                stack.umbrella,
+                IUmbrellaConfigurationV4.SpokeCoverage(aave.hub, assetId, aave.cdpSpoke),
+                address(shares),
+                address(debtPrice),
+                20 days,
+                2 days
+            )
+        );
+        assertEq(
+            uint8(stack.umbrella.getStakeTokenData(address(token)).kind),
+            uint8(IUmbrellaConfigurationV4.StakeKind.HubShares)
+        );
+        IRewardsStructs.RewardSetupConfig[] memory rewards = new IRewardsStructs.RewardSetupConfig[](1);
+        rewards[0] = IRewardsStructs.RewardSetupConfig(address(debt), address(this), 1e12, block.timestamp + 365 days);
+        stack.rewards.configureAssetWithRewards(address(token), stake, rewards);
+        debt.mint(address(this), 1000e18 + offset);
+        debt.approve(address(stack.rewards), 1000e18);
+        debt.approve(umbrella, offset);
+        stack.umbrella.fundDeficitOffset(aave.hub, assetId, offset);
+        stack.umbrella.setDeficitOffset(aave.hub, assetId, aave.cdpSpoke, offset);
+        stack.umbrella.grantRole(stack.umbrella.COVERAGE_MANAGER_ROLE(), collector);
+        debt.mint(dave, stake);
+        vm.startPrank(dave);
+        debt.approve(address(shares), stake);
+        uint256 minted = shares.deposit(stake, dave);
+        shares.approve(address(token), minted);
+        token.deposit(minted, dave);
+        assertEq(token.maxWithdraw(dave), 0, "cooldown required");
+        vm.stopPrank();
+    }
+
+    /// @notice Bug hunted: when a liquidation empties an account whose collateral is worth less than its debt, the
+    /// recorded deficit differs from the debt the seizure could not repay. Aave records exactly that debt.
+    function test_underwaterAccount_recordsTheExactDeficit() public {
         (bytes32 key, address account) = _unhealthy(SIZE, 1500e18, 0.5e8);
         uint256 owed = spoke.getUserTotalDebt(debtReserveId, account);
 
@@ -304,47 +726,8 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
         assertEq(spoke.getUserSuppliedAssets(vtReserveId, account), 0, "all collateral seized");
         assertEq(spoke.getUserTotalDebt(debtReserveId, account), 0, "Aave moves the rest to the deficit");
         assertEq(vault.getPosition(key).credit, 0);
-        uint256 deficit = _deficit();
-        assertApproxEqAbs(deficit, owed - r.debtRepaid, 1, "the deficit is exactly the unpaid debt");
-        assertGt(deficit, 250e18, "larger than both layers together");
-
-        assertEq(_cover(avana), 100e18, "Avana pays its whole balance first");
-        assertEq(avana.fundedBalance(), 0);
-        assertEq(_deficit(), deficit - 100e18);
-        vm.prank(coverageCaller);
-        vm.expectRevert(abi.encodeWithSelector(IFirstLossReserve.NothingToCover.selector, aave.cdpSpoke));
-        avana.coverDeficit(aave.cdpSpoke, type(uint256).max);
-
-        assertEq(_cover(offset), 150e18, "then the DAO offset");
-        assertEq(offset.fundedBalance(), 0);
-        assertEq(_deficit(), deficit - 250e18, "the residual stays on the Hub");
-        vm.prank(coverageCaller);
-        vm.expectRevert(abi.encodeWithSelector(IFirstLossReserve.NothingToCover.selector, aave.cdpSpoke));
-        offset.coverDeficit(aave.cdpSpoke, type(uint256).max);
+        assertApproxEqAbs(_deficit(), owed - r.debtRepaid, 1, "the deficit is exactly the unpaid debt");
         _assertModuleEmpty();
-    }
-
-    /// @notice Bug hunted: a First-Loss Reserve large enough for the whole deficit pays more than it, or the offset
-    /// behind it pays as well. Avana's layer pays exactly the deficit and keeps the rest; the offset then has nothing
-    /// to cover and its balance does not move.
-    function test_reserveCoversTheWholeDeficit_offsetPaysNothing() public {
-        (FirstLossReserve avana, FirstLossReserve offset) = _deployLayers(10_000e18, 150e18);
-        (, address account) = _unhealthy(SIZE, 1500e18, 0.5e8);
-        _checkedLiquidation(liquidator, account, 1e23);
-        uint256 deficit = _deficit();
-        assertGt(deficit, 0);
-
-        assertEq(_cover(avana), deficit, "exactly the deficit");
-        assertEq(avana.fundedBalance(), 10_000e18 - deficit);
-        assertEq(IAaveV4Hub(aave.hub).getSpokeDeficitRay(_debtAssetId(), aave.cdpSpoke), 0);
-        vm.prank(coverageCaller);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                IFirstLossReserve.FirstLossLayerNotExhausted.selector, address(avana), 10_000e18 - deficit
-            )
-        );
-        offset.coverDeficit(aave.cdpSpoke, type(uint256).max);
-        assertEq(offset.fundedBalance(), 150e18);
     }
 
     // ─── Helpers ───
@@ -506,54 +889,5 @@ contract LiquidationEconomicsAaveV4IntegrationTest is AaveV4MarketTestBase {
     /// @dev `ceil(deficitRay / RAY)` of the CDP Spoke in the debt asset.
     function _deficit() internal view returns (uint256) {
         return Math.ceilDiv(IAaveV4Hub(aave.hub).getSpokeDeficitRay(_debtAssetId(), aave.cdpSpoke), RAY);
-    }
-
-    function _cover(
-        FirstLossReserve layer
-    ) internal returns (uint256 covered) {
-        vm.prank(coverageCaller);
-        (, covered) = layer.coverDeficit(aave.cdpSpoke, type(uint256).max);
-    }
-
-    /// @dev Avana's First-Loss Reserve and the DAO Deficit Offset behind it for the debt asset, listed on the Hub with
-    /// no draw cap, holding the deficit-eliminator role, allowing the CDP Spoke, and funded with the given amounts.
-    function _deployLayers(
-        uint256 avanaFunds,
-        uint256 offsetFunds
-    ) internal returns (FirstLossReserve avana, FirstLossReserve offset) {
-        avana = _deployLayer(address(0), avanaFunds);
-        offset = _deployLayer(address(avana), offsetFunds);
-    }
-
-    function _deployLayer(
-        address inFront,
-        uint256 funds
-    ) internal returns (FirstLossReserve layer) {
-        uint256 assetId = _debtAssetId();
-        layer = new FirstLossReserve(aave.hub, address(debt), assetId, aave.accessManager, inFront);
-        IAaveV4Hub hubView = IAaveV4Hub(aave.hub);
-        HubSpokeConfig memory config =
-            HubSpokeConfig(hubView.MAX_ALLOWED_SPOKE_CAP(), 0, hubView.MAX_RISK_PREMIUM_THRESHOLD(), true, false);
-        vm.prank(aaveDao);
-        IHubConfiguratorCalls(aave.hubConfigurator).addSpoke(aave.hub, address(layer), assetId, config);
-        _grantDeficitEliminator(address(layer));
-        bytes4[] memory coverage = new bytes4[](1);
-        coverage[0] = IFirstLossReserve.coverDeficit.selector;
-        bytes4[] memory admin = new bytes4[](1);
-        admin[0] = IFirstLossReserve.setAllowedSpoke.selector;
-        IAccessManager manager = IAccessManager(aave.accessManager);
-        vm.startPrank(aaveDao);
-        manager.setTargetFunctionRole(address(layer), coverage, COVERAGE_ROLE);
-        manager.setTargetFunctionRole(address(layer), admin, COVERAGE_ROLE + 1);
-        manager.grantRole(COVERAGE_ROLE, coverageCaller, 0);
-        manager.grantRole(COVERAGE_ROLE + 1, aaveGovernanceExecutor, 0);
-        vm.stopPrank();
-        vm.prank(aaveGovernanceExecutor);
-        layer.setAllowedSpoke(aave.cdpSpoke, true);
-        debt.mint(avanaLabs, funds);
-        vm.startPrank(avanaLabs);
-        debt.approve(address(layer), funds);
-        layer.fund(funds);
-        vm.stopPrank();
     }
 }

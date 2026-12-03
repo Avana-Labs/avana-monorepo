@@ -11,12 +11,17 @@ import type { ChainSnapshot } from "@avana/services-common/views";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "../_generated/server";
-import { type Resolver, decodeRecord } from "../lib/activity.ts";
+import { type IngestedLog, type Resolver, decodeRecord } from "../lib/activity.ts";
 import { blockTimes } from "../lib/exportPage.ts";
 import { noteFirstSeen } from "../lib/membership.ts";
+import { notifyForLog } from "../lib/notifications.ts";
 import { activateReferral } from "../lib/referrals.ts";
 import { addSupplyVolume, awardQuestForLog, supplyUsdOfLog } from "../lib/rewards.ts";
 import { assetSlugs, chainMarketKey, defaultSlug, hubLabel, marketKey, poolSeriesKey } from "../lib/format.ts";
+import { recordLoopLog, rewindLoopRows } from "../lib/loopIngest.ts";
+import { recordShareLog, rewindShareRows } from "../lib/holders.ts";
+import { walletField } from "../lib/wallet.ts";
+import { recordWalletActivity } from "../lib/walletActivity.ts";
 
 /** The integration kind as the web app's balance reader names it (`keccak256` of the protocol tag). */
 export function ammProtocolOf(kind: string | undefined): `0x${string}` {
@@ -47,6 +52,22 @@ export const UNCHANGED_REWRITE_MS = 10 * 60_000;
 // Keep the observed price time inside the public price freshness window while sampling is healthy.
 const PRICE_REWRITE_MS = 4 * 60_000;
 
+/**
+ * Significant digits a large integer value (an amount, an index, a rate, a price) is compared at. Interest accrual moves
+ * every total and index a little each block; a move below one part in 10^6 is not a change until the row's rewrite
+ * time, so an idle market is written every few minutes instead of every sample. Small integers compare exactly.
+ */
+export const COMPARE_DIGITS = 6;
+const LARGE_INTEGER = /^-?\d{7,}$/;
+
+/** A large decimal integer cut to COMPARE_DIGITS significant digits, for comparison only (the row keeps the exact value). */
+function comparable(s: string): string {
+  if (!LARGE_INTEGER.test(s)) return s;
+  const sign = s.startsWith("-") ? "-" : "";
+  const digits = sign ? s.slice(1) : s;
+  return `${sign}${digits.slice(0, COMPARE_DIGITS)}e${digits.length}`;
+}
+
 /** Fields that say when a row was read, not what it holds. */
 const READ_FIELDS: ReadonlySet<string> = new Set(["_id", "_creationTime", "updatedAt", "blockNumber", "timestamp"]);
 
@@ -54,6 +75,7 @@ const READ_FIELDS: ReadonlySet<string> = new Set(["_id", "_creationTime", "updat
 function valuesOf(row: object, top = true): string {
   const canon = (x: unknown, outer: boolean): unknown => {
     if (Array.isArray(x)) return x.map((y) => canon(y, false));
+    if (typeof x === "string") return comparable(x);
     if (x === null || typeof x !== "object") return x;
     return Object.fromEntries(
       Object.keys(x)
@@ -65,7 +87,8 @@ function valuesOf(row: object, top = true): string {
   return JSON.stringify(canon(row, top));
 }
 
-/** True when `row` must be written over `existing`: a value changed, or the stored read is UNCHANGED_REWRITE_MS old. */
+/** True when `row` must be written over `existing`: a value changed (large integers at COMPARE_DIGITS significant
+ *  digits), or the stored read is `rewriteMs` (UNCHANGED_REWRITE_MS by default) old. */
 export function needsWrite(existing: { readonly updatedAt: number }, row: { readonly updatedAt: number }, rewriteMs = UNCHANGED_REWRITE_MS): boolean {
   return valuesOf(existing) !== valuesOf(row) || row.updatedAt - existing.updatedAt >= rewriteMs;
 }
@@ -227,6 +250,7 @@ export const applyPage = internalMutation({
     const times = blockTimes(page);
     const res = resolver(ctx, dep, await lendSpokesOf(ctx, dep));
     let listingChanged = false;
+    const stored: IngestedLog[] = [];
     for (const r of page.records) {
       const existing = await ctx.db.query("ingestedLogs").withIndex("by_key", (q) => q.eq("key", r.key)).unique();
       if (existing) {
@@ -235,6 +259,7 @@ export const applyPage = internalMutation({
       }
       const d = await decodeRecord(r, times.get(r.blockNumber) ?? 0, res);
       await ctx.db.insert("ingestedLogs", { ...d.log, args: d.log.args });
+      stored.push(d.log as unknown as IngestedLog);
       if ([
         "RiskModule.MarketListed",
         "RiskModule.PoolListed",
@@ -248,16 +273,21 @@ export const applyPage = internalMutation({
         await activateReferral(ctx, d.log.wallet, { log: d.log.kind }, d.log.at);
         await addSupplyVolume(ctx, d.log.wallet, await supplyUsdOfLog(ctx, d.log), d.log.at);
       }
+      await notifyForLog(ctx, d.log);
       if (d.account) {
         const found = await ctx.db.query("accounts").withIndex("by_key", (q) => q.eq("chainId", chainId).eq("spoke", d.account!.spoke).eq("proxy", d.account!.proxy)).unique();
         if (!found) await ctx.db.insert("accounts", { chainId, ...d.account, blockNumber: r.blockNumber });
       }
+      await recordLoopLog(ctx, dep, r, d.log.at);
+      await recordShareLog(ctx, chainId, r, d.log.at);
       for (const c of d.changes) await ctx.db.insert("parameterChanges", { chainId, ...c, at: d.log.at, blockNumber: r.blockNumber, txHash: r.txHash, source: r.kind });
       if (d.listing) await listingEvent(ctx, chainId, d.listing, r.blockNumber);
       if (r.kind === "MarketRegistry.MarketRegistered" && !/^0x0{40}$/.test(String(r.args.pool))) {
         await ctx.scheduler.runAfter(0, internal.ingest.poolHistory.backfill, { chainId, pool: String(r.args.pool).toLowerCase(), listedBlock: r.blockNumber });
       }
     }
+    // After the page's logs are stored, so a loop step finds its transaction's LoopExecutor event.
+    await recordWalletActivity(ctx, stored);
     if (listingChanged) await ctx.scheduler.runAfter(0, internal.listing.load.revalidate, {});
     const row = {
       chainId,
@@ -266,6 +296,7 @@ export const applyPage = internalMutation({
       schemaVersion: page.schemaVersion,
       lastPageHash: page.pageHash,
       seriesThroughTime: cp?.seriesThroughTime ?? -1,
+      ...(cp?.seriesSchemaVersion === undefined ? {} : { seriesSchemaVersion: cp.seriesSchemaVersion }),
       updatedAt: Date.now(),
     };
     if (cp) await ctx.db.replace(cp._id, row);
@@ -320,6 +351,22 @@ export const applyV2Replay = internalMutation({
   },
 });
 
+/**
+ * Restarts the series import from the first bucket when the stored rows were imported under another series schema
+ * version (or none recorded): the pull then re-reads every closed bucket and `upsertSeries` replaces each live row, so a
+ * metric whose meaning changed (version 2: donations out of `fees*`) is rebuilt. Pre-listing history rows are kept.
+ * The current-row refreshes in `applySeriesPage` compare block numbers, so replayed old buckets never overwrite newer rows.
+ */
+export const resetSeriesCursor = internalMutation({
+  args: { chainId: v.number(), version: v.number() },
+  handler: async (ctx, { chainId, version }) => {
+    const cp = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
+    if (!cp || cp.seriesSchemaVersion === version) return { reset: false };
+    await ctx.db.patch(cp._id, { seriesThroughTime: -1, seriesSchemaVersion: version, updatedAt: Date.now() });
+    return { reset: true };
+  },
+});
+
 /** Stores closed buckets; the latest market-debt and position buckets also refresh their current rows. */
 export const applySeriesPage = internalMutation({
   args: { chainId: v.number(), page: v.any() },
@@ -360,7 +407,7 @@ export const applySeriesPage = internalMutation({
           chainId,
           spoke,
           proxy,
-          ...(account ? { wallet: account.wallet } : {}),
+          ...walletField(account?.wallet),
           integrationId: Number(r.values.integrationId ?? account?.integrationId ?? 0),
           marketId: r.values.marketId ?? "0",
           collateralUnits: r.values.collateralUnits ?? "0",
@@ -414,11 +461,17 @@ export const rewind = internalMutation({
   args: { chainId: v.number(), throughBlock: v.string(), throughBlockHash: v.string(), batch: v.number() },
   handler: async (ctx, { chainId, throughBlock, throughBlockHash, batch }) => {
     const above = (await ctx.db.query("ingestedLogs").withIndex("by_at").order("desc").take(batch * 4)).filter((l) => l.chainId === chainId && BigInt(l.blockNumber) > BigInt(throughBlock)).slice(0, batch);
-    for (const l of above) await ctx.db.delete(l._id);
+    for (const l of above) {
+      // A log's activity row has its key (a loop row has its LoopExecutor log's key, in the same transaction).
+      for (const a of await ctx.db.query("walletActivity").withIndex("by_key", (q) => q.eq("key", l.key)).collect()) await ctx.db.delete(a._id);
+      await ctx.db.delete(l._id);
+    }
     if (above.length > 0) return { done: false };
     const later = (b: string) => BigInt(b) > BigInt(throughBlock);
     for (const c of (await ctx.db.query("parameterChanges").collect()).filter((c) => c.chainId === chainId && later(c.blockNumber))) await ctx.db.delete(c._id);
     for (const a of (await ctx.db.query("accounts").collect()).filter((a) => a.chainId === chainId && later(a.blockNumber))) await ctx.db.delete(a._id);
+    await rewindLoopRows(ctx, chainId, throughBlock);
+    await rewindShareRows(ctx, chainId, throughBlock);
     for (const h of (await ctx.db.query("ingestCheckpointHistory").withIndex("by_chain_block", (q) => q.eq("chainId", chainId)).collect()).filter((h) => BigInt(h.throughBlock) > BigInt(throughBlock))) await ctx.db.delete(h._id);
     const cp = await ctx.db.query("ingestCheckpoints").withIndex("by_chain", (q) => q.eq("chainId", chainId)).unique();
     if (cp) await ctx.db.patch(cp._id, { throughBlock, throughBlockHash, updatedAt: Date.now() });
@@ -430,8 +483,11 @@ export const rewind = internalMutation({
 export const prune = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const old = await ctx.db.query("ingestedLogs").withIndex("by_at", (q) => q.lt("at", Date.now() - 30 * 86_400_000)).take(500);
+    const cutoff = Date.now() - 30 * 86_400_000;
+    const old = await ctx.db.query("ingestedLogs").withIndex("by_at", (q) => q.lt("at", cutoff)).take(500);
     for (const l of old) await ctx.db.delete(l._id);
-    return { deleted: old.length };
+    const activity = await ctx.db.query("walletActivity").withIndex("by_at", (q) => q.lt("at", cutoff)).take(500);
+    for (const a of activity) await ctx.db.delete(a._id);
+    return { deleted: old.length, activityDeleted: activity.length };
   },
 });

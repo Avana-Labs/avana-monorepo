@@ -1,11 +1,11 @@
 import "server-only"
-import type { ConvexHttpClient } from "convex/browser"
 import { publicMetadataCache, publicMetadataKey } from "@/app/lib/detail-page/public-metadata-cache"
 import { api } from "@/convex/_generated/api"
-import { publicConvexClient as convexClient } from "@/app/lib/convex/server-client"
+import { publicConvexClient as convexClient, isNoDeploymentError } from "@/app/lib/convex/server-client"
 import type { ConvexMarketSnapshot } from "@/app/lib/borrow-system/market-hydration"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
+import { readScopeKey, type PublicReadClient } from "@/app/lib/convex/server-client"
 
 export { fetchTokenPrices } from "@/app/lib/prices/server-snapshot"
 
@@ -14,7 +14,7 @@ export async function fetchBorrowPoolDetailHydration(slug: string, route?: strin
   if (!client) throw new Error("Market data is unavailable. Please try again.")
   const startedAt = Date.now()
   try {
-    const result = await shareMarketRead(["live-pool", process.env.NEXT_PUBLIC_CONVEX_URL ?? "", slug], () =>
+    const result = await shareMarketRead(["live-pool", await readScopeKey(), slug], () =>
       client.query(api.detailHydration.getBorrowPoolDetail, { slug }),
     )
     reportServerFetchSuccess(
@@ -24,6 +24,7 @@ export async function fetchBorrowPoolDetailHydration(slug: string, route?: strin
     )
     return result
   } catch (error) {
+    if (isNoDeploymentError(error)) return null
     reportServerFetchFailure("fetchBorrowPoolDetailHydration", error, {
       product: "borrow",
       route,
@@ -39,7 +40,7 @@ export async function fetchBorrowAssetDetailHydration(slug: string, route?: stri
   if (!client) throw new Error("Market data is unavailable. Please try again.")
   const startedAt = Date.now()
   try {
-    const result = await shareMarketRead(["live-asset", process.env.NEXT_PUBLIC_CONVEX_URL ?? "", slug], () =>
+    const result = await shareMarketRead(["live-asset", await readScopeKey(), slug], () =>
       client.query(api.detailHydration.getBorrowAssetDetail, { slug }),
     )
     reportServerFetchSuccess(
@@ -49,6 +50,7 @@ export async function fetchBorrowAssetDetailHydration(slug: string, route?: stri
     )
     return result
   } catch (error) {
+    if (isNoDeploymentError(error)) return null
     reportServerFetchFailure("fetchBorrowAssetDetailHydration", error, {
       product: "borrow",
       route,
@@ -108,12 +110,14 @@ export type ConvexContractAddressRow = {
 
 async function fetchContractAddressRows(
   key: string,
-  runQuery: (client: ConvexHttpClient) => Promise<unknown>,
+  runQuery: (client: PublicReadClient) => Promise<unknown>,
 ): Promise<ConvexContractAddressRow[]> {
   const client = convexClient()
   if (!client) return []
   try {
-    const rows = (await publicMetadataCache.get(key, () => runQuery(client))) as ConvexContractAddressRow[] | null
+    // Kept apart per network mode: the cache outlives the request.
+    const scoped = JSON.stringify([await readScopeKey(), key])
+    const rows = (await publicMetadataCache.get(scoped, () => runQuery(client))) as ConvexContractAddressRow[] | null
     return rows ?? []
   } catch (error) {
     reportServerFetchFailure("fetchContractAddressRows", error)
@@ -177,7 +181,7 @@ export async function fetchContent(_scope: "pool" | "asset", slug: string) {
   const client = convexClient()
   if (!client) return null
   try {
-    return await publicMetadataCache.get(publicMetadataKey("borrow-content", slug), () =>
+    return await publicMetadataCache.get(JSON.stringify([await readScopeKey(), publicMetadataKey("borrow-content", slug)]), () =>
       client.query(api.borrow.content.getContent, { slug }),
     )
   } catch (error) {

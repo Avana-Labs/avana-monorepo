@@ -11,12 +11,14 @@
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createPublicClient, http } from "viem";
-import { AccountSet, LiquidationBot, loadSigner, viemChain } from "@avana/liquidator/bot";
+import { AccountSet, CowInventory, LiquidationBot, loadSigner, viemChain } from "@avana/liquidator/bot";
 import { monitorSink, teeSink } from "./monitorSink.ts";
+import { HealthBook, healthPoster, recordingChain } from "./healthSink.ts";
 import { integrationsOf, loadRunnerConfig, spokeDebtReservesOf } from "./config.ts";
 import { readHalt, startKillSwitch } from "./killSwitch.ts";
-import { type Instance, Runner, instanceConfig } from "./runner.ts";
-import { IndexerStream, PAGES_PER_PASS, accountsFromRecords, readStreamKey } from "./stream.ts";
+import { type Instance, type StreamRead, Runner, instanceConfig } from "./runner.ts";
+import { IndexerStream, PAGES_PER_PASS, accountsFromRecords, liquidationsFromRecords, readStreamKey } from "./stream.ts";
+import { SupplySync } from "./supplySync.ts";
 import type { Alert } from "./alerts.ts";
 
 const log = (message: string, fields: Record<string, unknown> = {}) =>
@@ -37,10 +39,17 @@ async function main(): Promise<void> {
   const signer = await loadSigner(settings.keystore, settings.passwordFile);
   const chain = viemChain(settings.rpcUrl, settings.chainId, signer);
   const reserves = spokeDebtReservesOf(manifest);
-  const instances: Instance[] = integrationsOf(manifest, signer.address).map((x) => ({
+  // The bots' health reads are noted for the health reports to Convex when those are configured.
+  const healthBook = config.health ? new HealthBook() : null;
+  const botChain = healthBook ? recordingChain(chain, healthBook) : chain;
+  const health = config.health ? healthPoster(config.health, { log: (r) => log("healthSink", r) }) : null;
+  // One inventory for the signer's wallet, shared by every integration's bot.
+  const inventory = settings.cow ? new CowInventory(settings.cow, settings.chainId, chain, signer, undefined, log) : null;
+  const integrations = integrationsOf(manifest, signer.address);
+  const instances: Instance[] = integrations.map((x) => ({
     integrationId: x.integrationId,
     adapter: x.aaveAdapter.toLowerCase(),
-    bot: new LiquidationBot(chain, instanceConfig(settings, x, reserves), signer.address, (m, f) => log(m, { integrationId: x.integrationId, ...f })),
+    bot: new LiquidationBot(botChain, instanceConfig(settings, x, reserves), signer.address, (m, f) => log(m, { integrationId: x.integrationId, ...f }), inventory ?? undefined),
     rpcAccounts: new AccountSet(chain, x.aaveAdapter, BigInt(Math.min(...manifest.avana.integrations.map((i) => i.aaveAdapter.startBlock)))),
   }));
   if (!manifest.roles.keepers.some((k) => k.toLowerCase() === signer.address.toLowerCase())) {
@@ -54,19 +63,21 @@ async function main(): Promise<void> {
   const monitor = config.monitor ? monitorSink(config.monitor, { log: (r) => log("monitorSink", r) }) : null;
   const sink = monitor ? teeSink(logSink, monitor) : logSink;
 
-  let stream: (() => Promise<{ ok: boolean; accounts: ReadonlyMap<string, readonly { account: `0x${string}`; marketId: bigint }[]> }>) | null = null;
+  let stream: (() => Promise<StreamRead>) | null = null;
   if (config.indexer) {
     const s = new IndexerStream(config.indexer.url, settings.chainId, readStreamKey(config.indexer.keyFile));
     let first = true;
     stream = async () => {
       const r = await s.poll(first ? Number.MAX_SAFE_INTEGER : PAGES_PER_PASS);
       first = r.kind !== "ok" || !r.caughtUp ? first : false;
-      return { ok: r.kind === "ok", accounts: accountsFromRecords(r.records) };
+      return { ok: r.kind === "ok", accounts: accountsFromRecords(r.records), liquidated: liquidationsFromRecords(r.records) };
     };
   }
-  const runner = new Runner(settings.chainId, instances, sink, state, stream, (b) => monitor?.heartbeat(b), log);
+  // Shares the bots' wallet: its transactions go out after the bots' in the same pass, one at a time.
+  const supplySync = config.supplySync === "off" ? null : new SupplySync(chain, signer.address, integrations, config.supplySync);
+  const runner = new Runner(settings.chainId, instances, sink, state, stream, (b) => monitor?.heartbeat(b), log, inventory, supplySync);
 
-  const counters = { passes: 0, liquidations: 0, failures: 0, lastBlock: 0n };
+  const counters = { passes: 0, liquidations: 0, failures: 0, lastBlock: 0n, supplySyncs: 0, supplySyncFailures: 0 };
   if (config.metricsPort !== null) {
     createServer((req, res) => {
       if (req.url !== "/metrics") return void res.writeHead(404).end();
@@ -77,23 +88,32 @@ async function main(): Promise<void> {
           `keeper_liquidation_failures_total ${counters.failures}`,
           `keeper_last_block ${counters.lastBlock}`,
           `keeper_halted ${state.halted ? 1 : 0}`,
+          `keeper_supply_syncs_confirmed_total ${counters.supplySyncs}`,
+          `keeper_supply_sync_failures_total ${counters.supplySyncFailures}`,
+          `keeper_supply_sync_queued ${supplySync?.queued ?? 0}`,
         ].join("\n") + "\n",
       );
     }).listen(config.metricsPort);
   }
 
   const client = createPublicClient({ transport: http(settings.rpcUrl) });
-  log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null });
+  log("started", { signer: signer.address, chainId: settings.chainId, integrations: instances.map((i) => i.integrationId), stream: config.indexer !== null, monitor: config.monitor?.instance ?? null, health: config.health !== null, cow: settings.cow?.apiUrl ?? null, supplySync: config.supplySync });
   for (;;) {
     try {
       const block = await client.getBlock();
       const report = await runner.pass({ number: block.number, timestamp: Number(block.timestamp) });
       counters.passes++;
       counters.lastBlock = block.number;
+      // Not awaited: a slow or failing report never holds up the next pass.
+      if (health && healthBook) void health.post(settings.chainId, block.number, healthBook.take());
       for (const o of report.outcomes) {
         if ((o as { hash?: string }).hash) counters.liquidations++;
         if (o.decision.kind === "error") counters.failures++;
         log("outcome", { integrationId: o.integrationId, account: o.account, marketId: o.marketId, kind: o.decision.kind, hash: (o as { hash?: string }).hash ?? null });
+      }
+      for (const e of report.supplySync) {
+        if (e.kind === "synced") counters.supplySyncs++;
+        if (e.kind === "failed") counters.supplySyncFailures++;
       }
     } catch (e) {
       log("pass failed", { message: e instanceof Error ? e.message : String(e) });

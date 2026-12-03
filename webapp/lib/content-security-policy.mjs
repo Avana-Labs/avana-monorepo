@@ -30,7 +30,8 @@ function convexConnectOrigins() {
 }
 
 // Explicit third-party origins the client actually connects to, instead of a blanket https:/wss:
-// which would let a compromised bundle exfiltrate anywhere. Keep in sync with the wallet stack.
+// which would let a compromised bundle exfiltrate anywhere. Keep in sync with the wallet stack
+// and the swap provider.
 const thirdPartyConnectOrigins = [
   "https://eth.merkle.io",
   "https://ethereum.reth.rs",
@@ -42,6 +43,10 @@ const thirdPartyConnectOrigins = [
   "https://*.reown.com",
   "https://*.coinbase.com",
   "wss://*.coinbase.com",
+  // CoW Protocol order book (app/lib/swap-system): quotes, orders, appData and trades, every network under
+  // one host (/mainnet, /sepolia, /base, …). The SDK runs with env "prod" and no API key, so it never calls
+  // barn.api.cow.fi (staging) or partners.cow.fi (API key), and the swap path uploads no appData to IPFS.
+  "https://api.cow.fi",
 ]
 
 /**
@@ -80,6 +85,8 @@ export function buildContentSecurityPolicy({ nonce, isDev = false } = {}) {
     "font-src 'self' data:",
     `connect-src ${connectSrc}`,
     "media-src 'self'",
+    // The notifications service worker (/sw.js): strict-dynamic ignores 'self' in script-src, so name it here.
+    "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

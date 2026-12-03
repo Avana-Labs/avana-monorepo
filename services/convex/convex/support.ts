@@ -13,6 +13,7 @@ import { codedError } from "./codedError"
 import { v } from "convex/values"
 import { internalQuery, mutation } from "./_generated/server"
 import { getSessionWallet } from "./walletAuth"
+import { normalizeWallet } from "./lib/wallet"
 
 const MESSAGE_MIN = 10
 const MESSAGE_MAX = 5000
@@ -36,10 +37,11 @@ export const submitSupportRequest = mutation({
     userAgent: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const wallet = await getSessionWallet(ctx)
-    if (!wallet) {
+    const session = await getSessionWallet(ctx)
+    if (!session) {
       throw codedError("UNAUTHENTICATED: connect a wallet and sign in to contact support.")
     }
+    const wallet = normalizeWallet(session)
 
     const message = args.message.trim()
     if (message.length < MESSAGE_MIN) {

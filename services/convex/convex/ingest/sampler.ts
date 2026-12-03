@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
-// Current values: every 60 s per chain the sampler reads the snapshot (Hubs, Hub assets with their draw-cap coverage,
-// Spoke slices, CDP debt reserves, markets: two per pool) at one block over Convex's RPC and writes the rows the pages
+// Current values: every 60 s per chain the sampler reads the snapshot (Hubs, Hub assets, Spoke slices,
+// CDP debt reserves, markets: two per pool) at one block over Convex's RPC and writes the rows the pages
 // read, with the gas price for the fee quote. A market listed on chain appears once its release manifest is written
 // (`deployments:setFromManifest`); its content arrives with the listing metadata.
 
@@ -13,6 +13,9 @@ import { internal } from "../_generated/api";
 import { internalAction, internalMutation } from "../_generated/server";
 import { MULTICALL3_ADDRESS } from "@avana/services-common/chains";
 import { pinnedViews, rpcClient } from "../lib/rpc.ts";
+import { refreshOracles } from "../oracle.ts";
+import { refreshPoolBalances } from "../poolBalances.ts";
+import { needsWrite } from "./apply.ts";
 
 const feedAbi = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)", "function decimals() view returns (uint8)"]);
 
@@ -27,9 +30,6 @@ export function chainDeployment(d: Doc<"deployments">): ChainDeployment {
     hubs: d.hubs.map((h) => ({ address: h.address as Hex, label: h.label, tier: h.tier })),
     lendSpokes: d.lendSpokes as Hex[],
     cdpSpokes: d.cdpSpokes.map((s) => ({ address: s.address as Hex, hub: (s.hub ?? ZERO) as Hex })),
-    firstLossReserves: d.firstLossReserves.map((c) => ({ address: c.address as Hex, asset: c.asset as Hex, hub: (c.hub ?? ZERO) as Hex })),
-    deficitOffsets: (d.deficitOffsets ?? []).map((c) => ({ address: c.address as Hex, asset: c.asset as Hex, hub: c.hub as Hex })),
-    riskModules: (d.integrations ?? []).map((x) => x.riskModule as Hex),
     markets: (d.markets ?? []).flatMap((m) => {
       const riskModule = riskModuleOf.get(m.integrationId);
       return riskModule
@@ -53,6 +53,10 @@ export const refresh = internalAction({
       { blockNumber: block.number, timestamp: Number(block.timestamp) },
     );
     await ctx.runMutation(internal.ingest.apply.applySnapshot, { snapshot });
+    // Oracle details (oracle.ts) and the v3/Slipstream pool balances (poolBalances.ts) at the same block; a failure
+    // there leaves the snapshot and the gas quote untouched.
+    await refreshOracles(ctx, client, deployment, snapshot.hubAssets.flatMap((a) => a.lendReserves.map((r) => ({ spoke: r.spoke, reserveId: r.reserveId }))), block.number).catch((e) => console.error("oracle refresh failed", e));
+    await refreshPoolBalances(ctx, client, deployment, block.number).catch((e) => console.error("pool balance refresh failed", e));
 
     // The feed's answer and decimals in one eth_call.
     const feed = deployment.nativeUsdFeed as `0x${string}`;
@@ -82,7 +86,7 @@ export const storeGas = internalMutation({
   handler: async (ctx, a) => {
     const row = { ...a, updatedAt: Date.now() };
     const existing = await ctx.db.query("chainGas").withIndex("by_chain", (q) => q.eq("chainId", a.chainId)).unique();
-    if (existing) await ctx.db.replace(existing._id, row);
-    else await ctx.db.insert("chainGas", row);
+    if (!existing) await ctx.db.insert("chainGas", row);
+    else if (needsWrite(existing, row)) await ctx.db.replace(existing._id, row);
   },
 });

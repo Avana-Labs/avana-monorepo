@@ -6,6 +6,7 @@
 // chain's import and rewinds to the newest stored checkpoint that still matches.
 
 import { v } from "convex/values";
+import { SERIES_SCHEMA_VERSION } from "@avana/services-common/series";
 import { internal } from "../_generated/api";
 import { type ActionCtx, internalAction, internalQuery } from "../_generated/server";
 import { exportClient } from "../lib/exportClient.ts";
@@ -52,6 +53,8 @@ export const pull = internalAction({
       const { applied } = await ctx.runMutation(internal.ingest.apply.applyPage, { chainId, page });
       if (!applied) break; // another run moved the checkpoint
     }
+    // Series rows imported under another series schema version are re-imported from the first bucket.
+    await ctx.runMutation(internal.ingest.apply.resetSeriesCursor, { chainId, version: SERIES_SCHEMA_VERSION });
     for (let i = 0; i < PAGES_PER_RUN; i++) {
       const { checkpoint } = await ctx.runQuery(internal.ingest.apply.state, { chainId });
       if (!checkpoint) return;

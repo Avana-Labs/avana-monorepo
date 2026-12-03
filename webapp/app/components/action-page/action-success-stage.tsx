@@ -6,6 +6,12 @@ import type { ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { ActionFooter } from "@/app/components/action-page/action-amount-card"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { chainPublicClient } from "@/app/lib/chain/public-client"
+import { syntheticBlockFromTime } from "@/app/lib/action-system/synthetic-receipt"
+
+/** Sandbox receipts carry `sim-…` hashes: simulated in this tab, never sent to a chain. */
+export function isSimulatedHash(hash: string | null | undefined): hash is string {
+  return typeof hash === "string" && hash.startsWith("sim-")
+}
 
 export function ActionSuccessStage({
   success,
@@ -35,9 +41,16 @@ export function ActionSuccessStage({
     }).catch(() => {})
     return () => { cancelled = true }
   }, [chainId, hash])
-  const metadata = confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null
+  // A simulated receipt's time is when it showed; its block follows from that time, so later receipts sit in later blocks.
+  const [simulatedAt] = useState(() => Date.now())
+  const simulated = isSimulatedHash(hash) ? { block: syntheticBlockFromTime(simulatedAt), dateMs: simulatedAt } : null
+  const metadata = simulated ?? (confirmed?.hash === hash && confirmed.chainId === chainId ? confirmed : null)
 
-  const symbol = receipt?.amountLabel.split(" ").slice(-1)[0] ?? "Asset"
+  // The amount's token symbol drives the icon; an amount in dollars (a Loop's position value) has none. An LP pair
+  // ("… WETH / USDC") shows both tokens.
+  const pairMatch = receipt?.amountLabel.match(/([A-Za-z][A-Za-z0-9.-]*)\s\/\s([A-Za-z][A-Za-z0-9.-]*)$/)
+  const lastWord = receipt?.amountLabel.split(" ").slice(-1)[0] ?? ""
+  const symbol = pairMatch ? pairMatch[1]! : /^[A-Za-z][A-Za-z0-9.-]*$/.test(lastWord) ? lastWord : ""
 
   // Transactions have no permalink page yet, so the hash renders as plain text.
   const hashHref: string | null = null
@@ -46,6 +59,7 @@ export function ActionSuccessStage({
     title: success.title,
     description: success.description,
     symbol,
+    pairSymbol: pairMatch?.[2],
     amountRowLabel: receipt?.verb,
     amountLabel: receipt?.amountLabel,
     amountUsd: receipt?.amountUsd ?? null,
@@ -58,7 +72,8 @@ export function ActionSuccessStage({
     dateMs: metadata?.dateMs ?? null,
     hash,
     hashHref,
-    metrics: success.metrics,
+    // Configure and Review already showed the before -> after comparison; the receipt keeps only plain result rows.
+    metrics: success.metrics.filter((row) => row.before === undefined && row.after === undefined),
     quoteId: success.quoteId,
   }
 
@@ -68,7 +83,7 @@ export function ActionSuccessStage({
 
       <ActionFooter
         primaryLabel={success.primaryCtaLabel}
-        secondaryLabel={secondaryLabel ?? success.secondaryCtaLabel}
+        secondaryLabel={secondaryLabel ?? success.secondaryCtaLabel ?? null}
         primaryHref={onPrimary ? undefined : success.primaryCtaHref}
         secondaryHref={onSecondary ? undefined : closeHref}
         onPrimary={onPrimary}

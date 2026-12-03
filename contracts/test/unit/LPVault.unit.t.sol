@@ -478,15 +478,17 @@ contract LPVaultUnitTest is LPVaultTestBase {
 
     // ---------------------------------------------------------------- liquidation unwind
 
+    /// @dev The credit removed never exceeds the credit asked (security review S-01): the liquidity is rounded down,
+    /// so a rounding gap comes out of the payout, never the market's backing.
     function test_unwind_removesTheLiquidityWorthTheCredit() public {
         (bytes32 key, uint128 credit) = _mintPledge(account, -500, 500, 1e18);
         uint128 seize = credit / 3;
         vm.prank(liquidator);
         (uint128 liquidity, uint128 creditRemoved, uint256 a0, uint256 a1) = vault.unwind(key, seize, 0, 0, recipient);
-        uint256 expected = (uint256(seize) * 1e18 + credit - 1) / credit;
-        assertEq(liquidity, expected);
-        assertGe(creditRemoved, seize);
-        assertLe(creditRemoved, seize + 10);
+        assertLe(liquidity, uint256(seize) * 1e18 / credit, "at most the liquidity in proportion, rounded down");
+        assertLe(creditRemoved, seize, "never more credit than asked");
+        // Short by at most one liquidity unit's worth and the floor credit's per-amount rounding of what is left.
+        assertGe(creditRemoved + credit / 1e18 + 10, seize, "short by rounding only");
         assertEq(a0, liquidity);
         assertEq(a1, liquidity);
         assertEq(token0.balanceOf(recipient), liquidity);

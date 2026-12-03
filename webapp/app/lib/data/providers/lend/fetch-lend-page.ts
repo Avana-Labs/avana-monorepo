@@ -31,6 +31,10 @@ const lendPageSchema = z.object({
       })
       .passthrough(),
   ),
+  featuredGho: z
+    .object({ marketId: z.string(), supplyApyPct: z.number(), suppliedUsd: z.number() })
+    .nullable()
+    .optional(),
   assetGroups: z.array(
     z.object({
       title: z.string(),

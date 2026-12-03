@@ -3,9 +3,8 @@ pragma solidity 0.8.28;
 
 // Copyright (c) 2026 Avana Labs
 
-import {IAaveV4Hub} from "./dependencies/aave/IAaveV4Hub.sol";
 import {IAaveV4Spoke} from "./dependencies/aave/IAaveV4Spoke.sol";
-import {IFirstLossReserve} from "./interfaces/IFirstLossReserve.sol";
+import {IDeficitSettler} from "./interfaces/IDeficitSettler.sol";
 import {ILPVault} from "./interfaces/ILPVault.sol";
 import {IRiskModule} from "./interfaces/IRiskModule.sol";
 import {IVaultToken} from "./interfaces/IVaultToken.sol";
@@ -20,7 +19,7 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 
 /// @title RiskModule
 /// @notice Avana's rules on one chain: pool listings as two band markets, the Aave check at activation, eligibility
-/// and floor credit, First-Loss coverage of draw caps, the Avana fee and the keeper registry.
+/// and floor credit, debt approval, liquidation fee routing and the keeper registry.
 /// @dev Not upgradeable; the AccessManager restricts every setter. It holds the LPVault role for `listMarket`. The
 /// vault tokens are deployed outside (their market IDs are known before listing) and checked at activation: embedding
 /// the VaultToken creation code would take this contract past EIP-170.
@@ -74,18 +73,20 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         address spoke,
         address hub,
         SpokeKind kind,
-        address priceSpoke
+        address referenceSpoke
     ) external override restricted {
-        if (spoke == address(0) || hub == address(0) || priceSpoke == address(0)) revert InvalidAddress(address(0));
+        if (spoke == address(0) || hub == address(0) || referenceSpoke == address(0)) {
+            revert InvalidAddress(address(0));
+        }
         SpokeConfig memory recorded = _spokes[spoke];
         if (
             kind == SpokeKind.None
-                || (recorded.hub != address(0) && (recorded.hub != hub || recorded.priceSpoke != priceSpoke))
+                || (recorded.hub != address(0) && (recorded.hub != hub || recorded.referenceSpoke != referenceSpoke))
         ) revert InvalidSpoke(spoke);
-        _spokes[spoke] = SpokeConfig({hub: hub, kind: kind, priceSpoke: priceSpoke});
+        _spokes[spoke] = SpokeConfig({hub: hub, kind: kind, referenceSpoke: referenceSpoke});
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
-        emit SpokeRegistered(spoke, hub, kind, priceSpoke);
+        emit SpokeRegistered(spoke, hub, kind, referenceSpoke);
     }
 
     /// @inheritdoc IRiskModule
@@ -110,13 +111,16 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         // that market is activated, so pledges are not pointed at an inactive id.
         fullRange = _poolMarkets[p.pool].fullRange;
         bool first = fullRange == 0;
+        // Restricted to a governance role, and the calls go to Avana's own LPVault, which calls back into nothing.
+        // forge-lint: disable-start(reentrancy-no-eth)
         if (first) {
             fullRange = _nextMarketId++;
             ILPVault(LP_VAULT).listMarket(fullRange, p.pool, b[0], b[1]);
         }
         customRange = _nextMarketId++;
         ILPVault(LP_VAULT).listMarket(customRange, p.pool, b[2], b[3]);
-        ListingPrice memory px = _listingPrice(p, sc.priceSpoke, customRange);
+        // forge-lint: disable-end(reentrancy-no-eth)
+        ListingPrice memory px = _listingPrice(p, sc.referenceSpoke, customRange);
         int24 tick = ClTickMath.getTickAtSqrtPrice(px.sqrtPriceX96);
         if (tick < b[2] || tick >= b[3]) revert PriceOutsideBand(tick, b[2], b[3]);
         if (first) {
@@ -147,7 +151,7 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         ) revert ActivationCheckFailed(marketId, "vaultToken");
         m.vaultToken = vaultToken;
         uint256 reserveId =
-            AaveConfigLogic.checkActivation(marketId, m, hub, _spokes[m.spoke].priceSpoke, lpOracle, LP_VAULT);
+            AaveConfigLogic.checkActivation(marketId, m, hub, _spokes[m.spoke].referenceSpoke, lpOracle, LP_VAULT);
         m.lpOracle = lpOracle;
         m.reserveId = reserveId;
         m.active = true;
@@ -160,30 +164,16 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     /// @inheritdoc IRiskModule
     function setDebtReserve(
         address spoke,
-        uint256 reserveId,
-        address firstLossReserve
+        uint256 reserveId
     ) external override restricted {
         if (_spokes[spoke].kind == SpokeKind.None) revert SpokeNotRegistered(spoke);
         if (_debtReserves[spoke][reserveId].hub != address(0)) revert DebtReserveExists(spoke, reserveId);
         IAaveV4Spoke.Reserve memory r = IAaveV4Spoke(spoke).getReserve(reserveId);
         if (r.hub == address(0) || r.underlying == address(0)) revert DebtReserveNotListed(spoke, reserveId);
-        address recorded = _firstLossReserveOf[r.hub][r.underlying];
-        if (
-            firstLossReserve == address(0) || (recorded != address(0) && recorded != firstLossReserve)
-                || IFirstLossReserve(firstLossReserve).ASSET() != r.underlying
-                || IFirstLossReserve(firstLossReserve).HUB() != r.hub
-                || IFirstLossReserve(firstLossReserve).FIRST_LOSS_LAYER() != address(0)
-                || !IFirstLossReserve(firstLossReserve).isAllowedSpoke(spoke)
-        ) revert InvalidFirstLossReserve(firstLossReserve);
-        address[] storage spokes = _coverageSpokes[r.hub][r.underlying];
-        if (_indexOf(spokes, spoke) != type(uint256).max) revert DebtReserveExists(spoke, reserveId);
-        spokes.push(spoke);
-        _firstLossReserveOf[r.hub][r.underlying] = firstLossReserve;
-        _debtReserves[spoke][reserveId] =
-            DebtReserve({hub: r.hub, asset: r.underlying, assetId: r.assetId, firstLossReserve: firstLossReserve});
+        _debtReserves[spoke][reserveId] = DebtReserve({hub: r.hub, asset: r.underlying, assetId: r.assetId});
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
-        emit DebtReserveSet(spoke, reserveId, r.hub, r.underlying, firstLossReserve);
+        emit DebtReserveSet(spoke, reserveId, r.hub, r.underlying);
     }
 
     /// @inheritdoc IRiskModule
@@ -191,41 +181,34 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         address spoke,
         uint256 reserveId
     ) external override restricted {
-        DebtReserve memory d = _debtReserves[spoke][reserveId];
-        if (d.hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
-        address[] storage spokes = _coverageSpokes[d.hub][d.asset];
-        uint256 i = _indexOf(spokes, spoke);
-        spokes[i] = spokes[spokes.length - 1];
-        spokes.pop();
+        if (_debtReserves[spoke][reserveId].hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
         delete _debtReserves[spoke][reserveId];
-        // The pair can take a new reserve once nothing here still draws on the old one.
-        if (spokes.length == 0) delete _firstLossReserveOf[d.hub][d.asset];
+        // A removed reserve keeps no settler, so the settler count stays exact.
+        if (_deficitSettlers[spoke][reserveId] != address(0)) {
+            _countSettled(spoke, reserveId, false);
+            delete _deficitSettlers[spoke][reserveId];
+            // Restricted to a governance role: the call before this event is the AccessManager's check.
+            // forge-lint: disable-next-line(reentrancy-events)
+            emit DeficitSettlerSet(spoke, reserveId, address(0));
+        }
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
         emit DebtReserveRemoved(spoke, reserveId);
     }
 
     /// @inheritdoc IRiskModule
-    function setCoverageRatio(
-        uint256 ratioBps
-    ) external override restricted {
-        if (ratioBps > _BPS) revert InvalidCoverageRatio(ratioBps);
-        // At most 10,000.
-        // forge-lint: disable-next-line(unsafe-typecast)
-        _coverageRatioBps = uint16(ratioBps);
-        // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
-        // forge-lint: disable-next-line(reentrancy-events)
-        emit CoverageRatioSet(ratioBps);
-    }
-
-    /// @inheritdoc IRiskModule
     function setFee(
         uint256 shareBps,
+        // A zero recipient is the off switch, checked below.
+        // forge-lint: disable-next-line(missing-zero-check)
         address recipient
     ) external override restricted {
         // A zero recipient is the off switch, and only with a zero share: a share with nowhere to pay it is refused.
         if (shareBps > MAX_FEE_SHARE_BPS || (recipient == address(0) && shareBps != 0)) {
             revert InvalidFee(shareBps, recipient);
+        }
+        if (recipient == address(0) && _settledOnDefaultRecipient != 0) {
+            revert FeeRecipientInUse(_settledOnDefaultRecipient);
         }
         // At most 5,000.
         // forge-lint: disable-next-line(unsafe-typecast)
@@ -234,6 +217,49 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         // Restricted to a governance role: the calls before this event are the AccessManager's check and reads of Aave's or Avana's own contracts.
         // forge-lint: disable-next-line(reentrancy-events)
         emit FeeSet(shareBps, recipient);
+    }
+
+    /// @inheritdoc IRiskModule
+    function setLiquidationFeeRecipient(
+        address spoke,
+        uint256 reserveId,
+        address recipient
+    ) external override restricted {
+        if (_spokes[spoke].kind == SpokeKind.None) revert SpokeNotRegistered(spoke);
+        if (_deficitSettlers[spoke][reserveId] != address(0)) {
+            if (recipient == address(0) && _feeRecipient == address(0)) revert MissingFeeRecipient(spoke, reserveId);
+            _countSettled(spoke, reserveId, false);
+            _liquidationFeeRecipients[spoke][reserveId] = recipient;
+            _countSettled(spoke, reserveId, true);
+        } else {
+            _liquidationFeeRecipients[spoke][reserveId] = recipient;
+        }
+        // Restricted to a governance role: the call before this event is the AccessManager's check.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit LiquidationFeeRecipientSet(spoke, reserveId, recipient);
+    }
+
+    /// @inheritdoc IRiskModule
+    function setDeficitSettler(
+        address spoke,
+        uint256 reserveId,
+        address settler
+    ) external override restricted {
+        DebtReserve memory d = _debtReserves[spoke][reserveId];
+        if (d.hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
+        if (settler != address(0) && !IDeficitSettler(settler).isSpokeCovered(d.hub, d.assetId, spoke)) {
+            revert InvalidDeficitSettler(settler);
+        }
+        // A deficit's cover goes to the reserve's fee recipient, so a settled reserve always has one.
+        if (settler != address(0) && liquidationFeeRecipient(spoke, reserveId) == address(0)) {
+            revert MissingFeeRecipient(spoke, reserveId);
+        }
+        if (_deficitSettlers[spoke][reserveId] != address(0)) _countSettled(spoke, reserveId, false);
+        _deficitSettlers[spoke][reserveId] = settler;
+        if (settler != address(0)) _countSettled(spoke, reserveId, true);
+        // Restricted to a governance role: the call before this event is a read of the named Umbrella.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit DeficitSettlerSet(spoke, reserveId, settler);
     }
 
     /// @inheritdoc IRiskModule
@@ -271,11 +297,6 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         DebtReserve memory d = _debtReserves[spoke][reserveId];
         if (d.hub == address(0)) revert DebtReserveNotListed(spoke, reserveId);
         if (_keepers.length == 0) revert NoActiveKeeper();
-        if (!IFirstLossReserve(d.firstLossReserve).isAllowedSpoke(spoke)) {
-            revert SpokeNotCovered(spoke, d.firstLossReserve);
-        }
-        (, uint256 required, uint256 funded) = _coverage(d.hub, d.asset);
-        if (required > funded) revert CoverageBelowRatio(d.hub, d.asset, required, funded);
     }
 
     /// @inheritdoc IRiskModule
@@ -285,7 +306,7 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         Market memory m = _markets[marketId];
         if (!m.active) revert ActivationCheckFailed(marketId, "inactive");
         SpokeConfig storage config = _spokes[m.spoke];
-        AaveConfigLogic.checkCollateralConfig(marketId, m, config.hub, config.priceSpoke);
+        AaveConfigLogic.checkCollateralConfig(marketId, m, config.hub, config.referenceSpoke);
     }
 
     /// @inheritdoc IRiskModule
@@ -319,14 +340,6 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     ) external view override returns (uint128) {
         Market storage m = _listed(marketId);
         return FloorCreditMath.credit(tickLower, tickUpper, m.bandLower, m.bandUpper, liquidity);
-    }
-
-    /// @inheritdoc IRiskModule
-    function coverage(
-        address hub,
-        address asset
-    ) external view override returns (uint256 drawCapSum, uint256 required, uint256 funded) {
-        return _coverage(hub, asset);
     }
 
     /// @inheritdoc IRiskModule
@@ -366,11 +379,6 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     }
 
     /// @inheritdoc IRiskModule
-    function coverageRatioBps() external view override returns (uint256) {
-        return _coverageRatioBps;
-    }
-
-    /// @inheritdoc IRiskModule
     function feeShareBps() external view override returns (uint256) {
         return _feeShareBps;
     }
@@ -378,6 +386,23 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
     /// @inheritdoc IRiskModule
     function feeRecipient() external view override returns (address) {
         return _feeRecipient;
+    }
+
+    /// @inheritdoc IRiskModule
+    function liquidationFeeRecipient(
+        address spoke,
+        uint256 reserveId
+    ) public view override returns (address) {
+        address recipient = _liquidationFeeRecipients[spoke][reserveId];
+        return recipient == address(0) ? _feeRecipient : recipient;
+    }
+
+    /// @inheritdoc IRiskModule
+    function deficitSettler(
+        address spoke,
+        uint256 reserveId
+    ) external view override returns (address) {
+        return _deficitSettlers[spoke][reserveId];
     }
 
     /// @inheritdoc IRiskModule
@@ -427,31 +452,19 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         (b[2], b[3]) = BandMath.customRange(p.listingTick, w, spacing);
     }
 
-    /// @dev Aave's listing price of the pool's tokens (the LPVault's market) from the price Spoke's reserves.
+    /// @dev Aave's listing price of the pool's tokens (the LPVault's market) from the reference Spoke's reserves.
     function _listingPrice(
         ListPoolParams calldata p,
-        address priceSpoke,
+        address referenceSpoke,
         uint256 marketId
     ) internal view returns (ListingPrice memory px) {
         ILPVault.Market memory vm = ILPVault(LP_VAULT).getMarket(marketId);
         px.d0 = IERC20Metadata(vm.token0).decimals();
         px.d1 = IERC20Metadata(vm.token1).decimals();
         if (px.d0 > 18 || px.d1 > 18) revert InvalidAddress(px.d0 > 18 ? vm.token0 : vm.token1);
-        px.p0 = AaveConfigLogic.tokenPrice(priceSpoke, p.reserveId0, vm.token0, px.d0);
-        px.p1 = AaveConfigLogic.tokenPrice(priceSpoke, p.reserveId1, vm.token1, px.d1);
+        px.p0 = AaveConfigLogic.tokenPrice(referenceSpoke, p.reserveId0, vm.token0, px.d0);
+        px.p1 = AaveConfigLogic.tokenPrice(referenceSpoke, p.reserveId1, vm.token1, px.d1);
         px.sqrtPriceX96 = LPPriceMath.sqrtPriceX96(px.p0, px.p1, px.d0, px.d1);
-    }
-
-    function _coverage(
-        address hub,
-        address asset
-    ) internal view returns (uint256 drawCapSum, uint256 required, uint256 funded) {
-        address flr = _firstLossReserveOf[hub][asset];
-        if (flr == address(0) || _coverageSpokes[hub][asset].length == 0) return (0, 0, 0);
-        uint256 assetId = IAaveV4Hub(hub).getAssetId(asset);
-        (drawCapSum, required) = AaveConfigLogic.coverage(hub, assetId, asset, flr, _coverageRatioBps);
-        // An inactive layer still owns Hub shares, but the Hub refuses to use them to eliminate deficits.
-        if (IAaveV4Hub(hub).getSpokeConfig(assetId, flr).active) funded = IFirstLossReserve(flr).fundedBalance();
     }
 
     function _setWidth(
@@ -471,6 +484,18 @@ contract RiskModule is AccessManaged, RiskModuleStorage, IRiskModule {
         if (width.below == 0 || width.above == 0 || width.below > _MAX_WIDTH || width.above > _MAX_WIDTH) {
             revert InvalidWidth(width.below, width.above);
         }
+    }
+
+    /// @dev Adds (`add`) or removes a settled debt reserve from the count of those that rely on the default fee
+    /// recipient; a reserve with its own recipient is not counted.
+    function _countSettled(
+        address spoke,
+        uint256 reserveId,
+        bool add
+    ) internal {
+        if (_liquidationFeeRecipients[spoke][reserveId] != address(0)) return;
+        if (add) ++_settledOnDefaultRecipient;
+        else --_settledOnDefaultRecipient;
     }
 
     function _listed(

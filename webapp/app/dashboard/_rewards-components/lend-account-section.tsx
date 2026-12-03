@@ -13,6 +13,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { requestLendPositionsRefresh } from "@/app/lib/lend-system/use-chain-lend-positions"
 import { AccountPositionsLoading, ProductAvailableCard } from "./account-sections-shared"
+import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 
 const EMPTY_LEND_TAB: PortfolioLendTabData = { investments: [], positions: [], strategyBuckets: [], history: [] }
 
@@ -57,10 +58,20 @@ export function LendAccountSection({ returnHref = "/dashboard" }: { returnHref?:
     }
   }
 
-  if (walletId && (!lendSession.positionsLoaded || !dashboardLend)) return <AccountPositionsLoading onRetry={requestLendPositionsRefresh} />
+  const undeployed = useNetworkModeUndeployed()
+  if (walletId && (!lendSession.positionsLoaded || !dashboardLend) && !undeployed)
+    return <AccountPositionsLoading onRetry={requestLendPositionsRefresh} />
+
+  const unreadSymbols = lendSession.unreadMarkets.map((slug) => lendSession.state.markets[slug]?.asset.symbol ?? slug)
 
   return (
     <section id="dashboard-lend-account" className={`scroll-mt-24 ${detailSectionStackClass}`}>
+      {unreadSymbols.length > 0 ? (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-radius-md border border-border/60 bg-card px-4 py-3 text-[13px] text-muted-foreground">
+          <span>{t("Wallet data is unavailable. Retrying automatically.")}</span>
+          <span className="text-foreground">{unreadSymbols.join(", ")}</span>
+        </div>
+      ) : null}
       <DashboardLendPerformanceSection title={t("Lend Balance")} metrics={balanceMetrics} />
       <DashboardInvestments
         investments={lendTabData.investments}

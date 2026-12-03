@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The /onboarding flow's state per wallet, as the reference app keeps it: wallet → analyzing → eligible → (xPending →
-// xConfirmed) → claimPending → done, or waitlisted when the seats run out. The funds themselves are real: the page asks
-// the local faucet (`/api/faucet/grant`) on each chain before `claim` records the step, so this module never writes
-// balances or positions (the chain and the indexer own those).
+// xConfirmed) → claimPending → done. Every wallet can enter: there is no seat cap. "waitlisted" remains only on
+// profiles from when there was one, and those enter like any other. The funds themselves are real: the page asks the
+// faucet (`/api/faucet/grant`) for the wallet's test funds, so this module never writes balances or positions (the
+// chain and the indexer own those).
 
 import { v } from "convex/values";
 import { codedError } from "./codedError";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { getSessionWallet } from "./walletAuth";
+import { normalizeWallet } from "./lib/wallet.ts";
 
 /** The starting equity the reference grant gives each wallet (USD). */
 export const STARTER_EQUITY_USD = 1_000_000;
 
 const DEFAULT_ECONOMY = {
-  userCap: 10_000,
-  totalGrantedUsdCap: 10_000_000_000,
   perUserTargetUsd: 1_000_000,
   minMultiplier: 0.8,
   maxMultiplier: 1.2,
@@ -62,7 +62,7 @@ export function deriveTier(wallet: string, min: number, max: number): { tier: nu
 async function requireWallet(ctx: QueryCtx | MutationCtx, wallet: string): Promise<string> {
   const authed = await getSessionWallet(ctx);
   if (!authed || authed !== wallet.toLowerCase()) throw codedError("UNAUTHENTICATED: connect this wallet and sign in to continue.");
-  return authed;
+  return normalizeWallet(authed);
 }
 
 function profileForWallet(ctx: QueryCtx | MutationCtx, wallet: string) {
@@ -72,9 +72,10 @@ function profileForWallet(ctx: QueryCtx | MutationCtx, wallet: string) {
     .unique();
 }
 
+/** How many wallets entered and what the legacy grant gave them: counters for the stats, never a limit. */
 async function economyCounts(ctx: QueryCtx | MutationCtx) {
   const row = await ctx.db.query("onboardingEconomy").first();
-  return { row, userCount: row?.userCount ?? 0, totalGrantedUsd: row?.totalGrantedUsd ?? 0, status: row?.status ?? ("open" as const) };
+  return { row, userCount: row?.userCount ?? 0, totalGrantedUsd: row?.totalGrantedUsd ?? 0 };
 }
 
 type Profile = NonNullable<Awaited<ReturnType<typeof profileForWallet>>>;
@@ -99,8 +100,8 @@ function profileView(profile: Profile | null) {
 }
 
 /**
- * The signed-in gate in one read: the wallet's step and profile always, the seats only while onboarding (a finished
- * wallet stops reading the shared counter, so other wallets' claims never invalidate it).
+ * The signed-in gate in one read: the wallet's step and profile always, the wallet count only while onboarding (a
+ * finished wallet stops reading the shared counter, so other wallets' entries never invalidate it).
  */
 export const getOnboardingGateState = query({
   args: { wallet: v.string() },
@@ -112,12 +113,15 @@ export const getOnboardingGateState = query({
     const counts = await economyCounts(ctx);
     return {
       ...view,
-      economy: { status: counts.status, userCount: counts.userCount, userCap: DEFAULT_ECONOMY.userCap, perUserTargetUsd: DEFAULT_ECONOMY.perUserTargetUsd },
+      economy: { userCount: counts.userCount, perUserTargetUsd: DEFAULT_ECONOMY.perUserTargetUsd },
     };
   },
 });
 
-const FINAL = new Set<OnboardingStep>(["done", "waitlisted"]);
+const FINAL = new Set<OnboardingStep>(["done"]);
+
+/** The steps a wallet enters from with its existing funds: past the eligibility check, or waitlisted under the old cap. */
+const ENTERABLE = new Set<string>(["eligible", "xPending", "xConfirmed", "claimPending", "waitlisted"]);
 
 /** Moves the profile to `step` (creating it), unless it is finished. */
 async function advance(ctx: MutationCtx, wallet: string, step: OnboardingStep, patch: Partial<Profile> = {}): Promise<OnboardingStep> {
@@ -196,31 +200,28 @@ export const beginClaim = mutation({
   },
 });
 
-/** Takes a seat after funding, or completes onboarding with the wallet's existing funds. */
+/**
+ * Completes onboarding: with the wallet's existing funds (the testnet's one-click entry, after the faucet's grant), or
+ * with the legacy starter grant. Every wallet enters; nothing caps the count. The faucet keeps its own per-wallet and
+ * per-network limits.
+ */
 export const claim = mutation({
   args: { wallet: v.string(), useExistingFunds: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const wallet = await requireWallet(ctx, args.wallet);
-    const profile = await requireProfile(ctx, wallet, "claiming");
+    const profile = await requireProfile(ctx, wallet, "entering");
     if (profile.onboardingStep === "done") return { status: "done" as const, allocatedUsd: profile.allocatedUsd ?? 0 };
-    if (profile.onboardingStep === "waitlisted") return { status: "waitlisted" as const, allocatedUsd: 0 };
-
-    if (args.useExistingFunds && !["eligible", "xConfirmed", "xPending", "claimPending"].includes(profile.onboardingStep ?? "")) {
-      throw new Error("Complete wallet setup first.");
+    // A coded reason, so the page can say what is missing instead of a generic server error.
+    if (args.useExistingFunds && !ENTERABLE.has(profile.onboardingStep ?? "")) {
+      throw codedError("SETUP_INCOMPLETE: run the wallet check before entering.");
     }
     const allocatedUsd = args.useExistingFunds ? 0 : STARTER_EQUITY_USD;
     const counts = await economyCounts(ctx);
-    if (counts.status !== "open" || counts.userCount >= DEFAULT_ECONOMY.userCap || counts.totalGrantedUsd + allocatedUsd > DEFAULT_ECONOMY.totalGrantedUsdCap) {
-      await ctx.db.patch(profile._id, { onboardingStep: "waitlisted" });
-      return { status: "waitlisted" as const, allocatedUsd: 0 };
-    }
-
-    const now = Date.now();
-    await ctx.db.patch(profile._id, { onboardingStep: "done", onboardedAt: now, allocatedUsd });
+    await ctx.db.patch(profile._id, { onboardingStep: "done", onboardedAt: Date.now(), allocatedUsd });
     const next = { userCount: counts.userCount + 1, totalGrantedUsd: counts.totalGrantedUsd + allocatedUsd };
-    const closed = next.userCount >= DEFAULT_ECONOMY.userCap || next.totalGrantedUsd >= DEFAULT_ECONOMY.totalGrantedUsdCap;
-    if (counts.row) await ctx.db.patch(counts.row._id, { ...next, ...(closed ? { status: "closed" as const } : {}) });
-    else await ctx.db.insert("onboardingEconomy", { ...next, status: closed ? "closed" : "open" });
+    // `status` stays "open": a row closed under the old cap reopens on the next entry.
+    if (counts.row) await ctx.db.patch(counts.row._id, { ...next, status: "open" as const });
+    else await ctx.db.insert("onboardingEconomy", { ...next, status: "open" });
     return { status: "done" as const, allocatedUsd };
   },
 });

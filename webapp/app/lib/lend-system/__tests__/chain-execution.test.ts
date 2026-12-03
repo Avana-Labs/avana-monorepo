@@ -1,7 +1,8 @@
-import { decodeFunctionData, getAddress, maxUint256, parseAbi, type Address } from "viem"
+import { avanaActionRouterAbi } from "@avana/protocol/abis"
+import { decodeFunctionData, getAddress, maxUint256, type Address, type Hex } from "viem"
 import { describe, expect, it, vi } from "vitest"
 import type { BorrowChain, BorrowWallet } from "@/app/lib/borrow-system/chain-execution"
-import { executeLendOnChain, LEND_SPOKE_ABI } from "@/app/lib/lend-system/chain-execution"
+import { executeLendOnChain, WITHDRAW_ONE_SPOKE } from "@/app/lib/lend-system/chain-execution"
 import type { LendHubAssetRef } from "@/app/lib/lend-system/chain-lend-refs"
 import type { LendTransactionIntent } from "@/app/lib/lend-system/contracts"
 import { emptyLendSystemState } from "@/app/lib/lend-system/market-hydration"
@@ -11,7 +12,10 @@ const WALLET = getAddress("0x00000000000000000000000000000000000000c1")
 const USDC = getAddress("0x00000000000000000000000000000000000000e1")
 const SPOKE_A = getAddress("0x00000000000000000000000000000000000000a1")
 const SPOKE_B = getAddress("0x00000000000000000000000000000000000000a2")
-const RECIPIENT = getAddress("0x00000000000000000000000000000000000000f1")
+const ACTION_ROUTER = getAddress("0x00000000000000000000000000000000000000a9")
+const PERMIT2 = getAddress("0x000000000022D473030F116dDEE9F6B43aC78BA3")
+const HASH = `0x${"ab".repeat(32)}` as const
+const SIG = `0x${"11".repeat(32)}${"22".repeat(32)}1c` as const
 
 const asset: LendHubAssetRef = {
   chainId: 31337,
@@ -25,39 +29,47 @@ const asset: LendHubAssetRef = {
   ],
 }
 
-function harness(supplied: Record<string, bigint> = {}) {
-  const sent: { to: Address; data?: `0x${string}` }[][] = []
+function harness(supplied: Record<string, bigint> = {}, opts: { managerApproved?: boolean; permit2Allowance?: bigint } = {}) {
+  const sent: { to: Address; data: Hex }[] = []
+  const signed: { primaryType: string; message: Record<string, unknown> }[] = []
   const chain: BorrowChain = {
-    readContract: vi.fn(async ({ address, functionName }: { address: Address; functionName: string }) => {
+    readContract: vi.fn(async ({ address, functionName, args }: { address: Address; functionName: string; args?: readonly unknown[] }) => {
       if (functionName === "getUserSuppliedAssets") return supplied[address] ?? 0n
+      if (functionName === "isPositionManager") return opts.managerApproved ?? true
+      if (functionName === "nonces") return 3n
+      if (functionName === "allowance") return args?.[1] === PERMIT2 ? (opts.permit2Allowance ?? 2n ** 255n) : 0n
+      if (functionName === "DOMAIN_SEPARATOR" || functionName === "eip712Domain") throw new Error("none")
       throw new Error(`unexpected read ${functionName}`)
-    }),
+    }) as never,
     latestBlockTimestamp: async () => 1_000n,
-    batchChain: () => ({ readFeeRecipient: async () => RECIPIENT, callSucceeds: async () => true, simulate: async () => null }),
-    waitForReceipt: async () => "success",
+    call: async () => ({ ok: true, data: "0x" }),
+    waitForReceipt: async () => ({ status: "success", logs: [] }),
   }
-  const wallet = {
+  const wallet: BorrowWallet = {
     account: WALLET,
-    supportsAtomicBatch: async () => true,
-    sendCalls: async (calls: { to: Address; data?: `0x${string}` }[]) => {
-      sent.push(calls)
-      return { id: "batch-1" }
+    chainId: 31337,
+    sendTransaction: async (call) => {
+      sent.push(call)
+      return HASH
     },
-    sendTransaction: async () => `0x${"ab".repeat(32)}`,
-    waitForCalls: async () => ({ status: "success", hash: `0x${"cd".repeat(32)}` }),
-  } as unknown as BorrowWallet
+    signTypedData: async (request) => {
+      signed.push(request)
+      return SIG
+    },
+  }
   const onConfirmed = vi.fn()
   const deps = {
     hubAssets: () => [asset],
-    feeRecipient: () => RECIPIENT,
     chain: () => chain,
     wallet: async () => wallet,
     state: () => emptyLendSystemState(WALLET),
+    routers: () => ({ chainId: 31337, borrowRouter: getAddress("0x00000000000000000000000000000000000000b1"), actionRouter: ACTION_ROUTER, permit2: PERMIT2 }),
     onConfirmed,
     rules: DEFAULT_FEE_RULES,
     now: () => 5,
+    permit2Nonce: () => 7n,
   }
-  return { deps, sent, onConfirmed }
+  return { deps, sent, signed, onConfirmed }
 }
 
 const intent = (over: Partial<LendTransactionIntent>): LendTransactionIntent => ({
@@ -70,107 +82,84 @@ const intent = (over: Partial<LendTransactionIntent>): LendTransactionIntent => 
   ...over,
 })
 
-const decodeSpoke = (calls: { to: Address; data?: `0x${string}` }[]) =>
-  calls.filter((c) => c.to === SPOKE_A || c.to === SPOKE_B).map((c) => ({ to: c.to, ...decodeFunctionData({ abi: LEND_SPOKE_ABI, data: c.data! }) }))
+const withdrawIntent = (withdrawAmount: number) =>
+  intent({ actionType: "withdraw", payload: { type: "withdraw", walletId: WALLET, marketId: "ethereum-usdc", positionId: "p", withdrawAmount } })
 
-describe("executeLendOnChain", () => {
-  it("supplies with the fee and approval first", async () => {
-    const { deps, sent, onConfirmed } = harness()
+const routerCall = (sent: { to: Address; data: Hex }[]) => {
+  expect(sent.map((c) => c.to)).toEqual([ACTION_ROUTER])
+  return decodeFunctionData({ abi: avanaActionRouterAbi, data: sent[0]!.data })
+}
+
+describe("executeLendOnChain through the action router", () => {
+  it("supplies in one transaction, the amount and the fee in one Permit2 signature", async () => {
+    const { deps, sent, signed, onConfirmed } = harness()
     deps.hubAssets = () => [{ ...asset, lendReserves: [asset.lendReserves[0]!] }]
-    const r = await executeLendOnChain(
-      deps,
-      intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1_000 } }),
-    )
-    expect(r.receipt.status).toBe("success")
-    const calls = sent.flat()
-    expect(calls.map((c) => c.to)).toEqual([USDC, USDC, SPOKE_A])
-    const fee = decodeFunctionData({ abi: parseAbi(["function transfer(address,uint256)"]), data: calls[0]!.data! })
-    expect(fee.args).toEqual([RECIPIENT, 1_000_000n]) // 10 bps of 1,000 USDC
-    const approve = decodeFunctionData({ abi: parseAbi(["function approve(address,uint256)"]), data: calls[1]!.data! })
-    expect(approve.args).toEqual([SPOKE_A, 1_000_000_000n])
-    expect(decodeSpoke(calls)[0]).toMatchObject({ functionName: "supply", args: [1n, 1_000_000_000n, WALLET] })
+    const r = await executeLendOnChain(deps, intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1_000 } }))
+    expect(r.receipt).toMatchObject({ status: "success", hash: HASH, feeIncluded: true })
+    expect(signed.map((s) => s.primaryType)).toEqual(["PermitBatchTransferFrom"])
+    const call = routerCall(sent)
+    expect(call.functionName).toBe("supply")
+    const [spoke, reserveId, amount, fee, approval, pull] = call.args as readonly [Address, bigint, bigint, bigint, { signature: Hex }, { permit2: { permitted: unknown[] } }]
+    expect([spoke, reserveId, amount, fee]).toEqual([SPOKE_A, 1n, 1_000_000_000n, 1_000_000n]) // 10 bps of 1,000 USDC
+    expect(approval.signature).toBe("0x")
+    expect(pull.permit2.permitted).toEqual([
+      { token: USDC, amount: 1_000_000_000n },
+      { token: USDC, amount: 1_000_000n },
+    ])
     expect(onConfirmed).toHaveBeenCalledTimes(1)
   })
 
-  it("withdraws from the largest supply first, then the next, fee last", async () => {
-    const { deps, sent } = harness({ [SPOKE_A]: 300_000_000n, [SPOKE_B]: 500_000_000n })
-    await executeLendOnChain(
-      deps,
-      intent({
-        actionType: "withdraw",
-        payload: { type: "withdraw", walletId: WALLET, marketId: "ethereum-usdc", positionId: "p", withdrawAmount: 600 },
-      }),
-    )
-    const calls = sent.flat()
-    expect(decodeSpoke(calls)).toMatchObject([
-      { to: SPOKE_B, functionName: "withdraw", args: [2n, maxUint256, WALLET] },
-      { to: SPOKE_A, functionName: "withdraw", args: [1n, 100_000_000n, WALLET] },
-    ])
-    expect(calls.at(-1)!.to).toBe(USDC)
+  it("carries the signed position-manager approval on the first action on a Spoke", async () => {
+    const { deps, sent, signed } = harness({}, { managerApproved: false })
+    deps.hubAssets = () => [{ ...asset, lendReserves: [asset.lendReserves[0]!] }]
+    await executeLendOnChain(deps, intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1 } }))
+    expect(signed.map((s) => s.primaryType)).toEqual(["SetUserPositionManagers", "PermitBatchTransferFrom"])
+    expect(signed[0]!.message).toMatchObject({ onBehalfOf: WALLET, updates: [{ positionManager: ACTION_ROUTER, approve: true }], nonce: 3n })
+    const approval = routerCall(sent).args[4] as { nonce: bigint; signature: Hex }
+    expect(approval).toMatchObject({ nonce: 3n, signature: SIG })
+  })
+
+  it("withdraws from the one reserve that holds the amount, the fee taken from the assets", async () => {
+    const { deps, sent, signed } = harness({ [SPOKE_A]: 300_000_000n, [SPOKE_B]: 500_000_000n })
+    await executeLendOnChain(deps, withdrawIntent(400))
+    expect(signed).toEqual([])
+    const call = routerCall(sent)
+    expect(call.functionName).toBe("withdraw")
+    expect(call.args.slice(0, 4)).toEqual([SPOKE_B, 2n, 400_000_000n, 400_000n])
   })
 
   it("withdraws the whole supply when the requested amount equals the balance", async () => {
     const { deps, sent } = harness({ [SPOKE_A]: 300_000_000n })
-    await executeLendOnChain(
-      deps,
-      intent({
-        actionType: "withdraw",
-        payload: { type: "withdraw", walletId: WALLET, marketId: "ethereum-usdc", positionId: "p", withdrawAmount: 300 },
-      }),
-    )
-    const calls = sent.flat()
-    expect(decodeSpoke(calls)).toMatchObject([{ to: SPOKE_A, args: [1n, maxUint256, WALLET] }])
-    const fee = decodeFunctionData({ abi: parseAbi(["function transfer(address,uint256)"]), data: calls.at(-1)!.data! })
-    expect(fee.args).toEqual([RECIPIENT, 300_000n]) // 10 bps of the 300 USDC read
+    await executeLendOnChain(deps, withdrawIntent(300))
+    expect(routerCall(sent).args.slice(0, 4)).toEqual([SPOKE_A, 1n, maxUint256, 300_000n]) // 10 bps of the 300 USDC read
   })
 
-  it("rejects a withdrawal larger than the supplied balance before sending", async () => {
-    const { deps, sent } = harness({ [SPOKE_A]: 300_000_000n })
-    const result = await executeLendOnChain(deps, intent({
-      actionType: "withdraw",
-      payload: { type: "withdraw", walletId: WALLET, marketId: "ethereum-usdc", positionId: "p", withdrawAmount: 301 },
-    }))
-    expect(result.receipt).toMatchObject({ status: "failed", error: "The amount exceeds your supplied balance." })
-    expect(sent).toEqual([])
-  })
-
-  it("withdraws a partial amount as asked", async () => {
-    const { deps, sent } = harness({ [SPOKE_A]: 300_000_000n })
-    await executeLendOnChain(
-      deps,
-      intent({
-        actionType: "withdraw",
-        payload: { type: "withdraw", walletId: WALLET, marketId: "ethereum-usdc", positionId: "p", withdrawAmount: 120 },
-      }),
-    )
-    expect(decodeSpoke(sent.flat())).toMatchObject([{ to: SPOKE_A, args: [1n, 120_000_000n, WALLET] }])
+  it("refuses an amount no single Spoke holds, and one above the supplied balance, before sending", async () => {
+    const spread = harness({ [SPOKE_A]: 300_000_000n, [SPOKE_B]: 500_000_000n })
+    expect((await executeLendOnChain(spread.deps, withdrawIntent(600))).receipt).toMatchObject({ status: "failed", error: WITHDRAW_ONE_SPOKE })
+    const over = harness({ [SPOKE_A]: 300_000_000n })
+    expect((await executeLendOnChain(over.deps, withdrawIntent(301))).receipt).toMatchObject({ status: "failed", error: "The amount exceeds your supplied balance." })
+    expect([...spread.sent, ...over.sent]).toEqual([])
   })
 
   it("supplies to the one open lend reserve and refuses to guess between several", async () => {
     const one = harness()
     one.deps.hubAssets = () => [{ ...asset, lendReserves: [{ ...asset.lendReserves[0]!, paused: true }, asset.lendReserves[1]!] }]
-    await executeLendOnChain(
-      one.deps,
-      intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1 } }),
-    )
-    expect(decodeSpoke(one.sent.flat())).toMatchObject([{ to: SPOKE_B, functionName: "supply" }])
+    await executeLendOnChain(one.deps, intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1 } }))
+    expect(routerCall(one.sent).args[0]).toBe(SPOKE_B)
 
     const two = harness()
-    const r = await executeLendOnChain(
-      two.deps,
-      intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1 } }),
-    )
+    const r = await executeLendOnChain(two.deps, intent({ payload: { type: "deposit", walletId: WALLET, marketId: "ethereum-usdc", depositAmount: 1 } }))
     expect(r.receipt.status).toBe("failed")
     expect(two.sent).toEqual([])
   })
 
-  it("fails without sending for an unknown market", async () => {
+  it("fails without sending for an unknown market or a chain without routers", async () => {
     const { deps, sent } = harness()
-    const r = await executeLendOnChain(
-      deps,
-      intent({ marketId: "other", payload: { type: "deposit", walletId: WALLET, marketId: "other", depositAmount: 1 } }),
-    )
+    const r = await executeLendOnChain(deps, intent({ marketId: "other", payload: { type: "deposit", walletId: WALLET, marketId: "other", depositAmount: 1 } }))
     expect(r.receipt).toMatchObject({ status: "failed", error: "This market is not available here." })
+    const none = await executeLendOnChain({ ...deps, routers: () => null }, withdrawIntent(1))
+    expect(none.receipt.status).toBe("failed")
     expect(sent).toEqual([])
   })
 })

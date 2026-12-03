@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Avana Labs
 // Writes one network's section of the address book (docs/address-book/{addresses,parameters,access-controls}.md, the
 // source of the website's three developer pages) from that network's deployment folder: its release manifest and the
-// files the deploy writes beside it (avana.json from 03_DeployAvana, markets.json from 09_ListMarkets, coverage.json
-// from 07_DeployFirstLossReserves, operation-listing-activate.json from 09_ListMarkets).
+// files the deploy writes beside it (avana.json from 03_DeployAvana, markets.json and operation-listing-activate.json
+// from 09_ListMarkets).
 // The other networks' sections are kept as they are; the text around them comes from templates/.
 //
 // Refuses a rehearsal's folder (unless --allow-rehearsal), a manifest of another chain, a deploy output that differs

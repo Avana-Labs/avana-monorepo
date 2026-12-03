@@ -1,7 +1,7 @@
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
 import { formatFixed } from "@/app/lib/borrow-system/model"
 import type { TransactionPreview } from "@/app/lib/borrow-system/contracts"
-import type { ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
+import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import {
@@ -67,16 +67,21 @@ function borrowingPowerUsd(preview: TransactionPreview, side: "before" | "after"
   return fixedToNumber(snapshot.availableBorrowCapacityUsd6, 6)
 }
 
-function creditScopeMetric(scopeLabel?: string) {
+/** Moves rows behind the "Details" toggle. */
+function details(rows: ActionMetricRow[]): ActionMetricRow[] {
+  return rows.map((row) => ({ ...row, priority: "detail" as const }))
+}
+
+function creditScopeMetric(scopeLabel?: string): ActionMetricRow[] {
   if (!scopeLabel) return []
-  return [
+  return details([
     {
       id: "credit-scope",
       label: "Spoke",
       value: scopeLabel,
       tooltip: `Like an Aave v4 spoke, ${scopeLabel} pools credit: collateral anywhere in the spoke backs borrowing across it. Borrowing power, collateral and health below are for this spoke.`,
     },
-  ]
+  ])
 }
 
 // "in spoke" (Aave v4's term for the shared credit group); "in scope" read as jargon.
@@ -97,6 +102,9 @@ export function mapBorrowTransactionPreviewToActionUi(
     creditScopeLabel?: string
     liquidationThresholdPct?: number
     maxBorrowUsd?: number
+    /** The borrow asset's available market liquidity (USD). Max, "Available to borrow" and the blocked message use
+     * the smaller of this and the borrowing power. */
+    availableLiquidityUsd?: number | null
     /** Live oracle price of the borrow asset. The amount the user types is a TOKEN
      * quantity, so the pill/review label and the Max amount are in tokens while the
      * engine (and amountUsd) stay in USD. Omitted -> falls back to USD-denominated. */
@@ -109,27 +117,37 @@ export function mapBorrowTransactionPreviewToActionUi(
   const afterCollateral = fixedToNumber(preview.after.collateralValueUsd6, 6)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   const healthAfter = hfToNumber(preview.after.healthFactorWad)
-  const beforeApy = options.ratePct
-  const afterApy = options.ratePct
+  const debtBefore = fixedToNumber(preview.before.totalBorrowedUsd6, 6)
+  const debtAfter = fixedToNumber(preview.after.totalBorrowedUsd6, 6)
   const beforeLtvPct = fixedToNumber(preview.before.currentLtvWad, 18) * 100
   const afterLtvPct = fixedToNumber(preview.after.currentLtvWad, 18) * 100
   // Max borrow is capped by the COLLATERAL FACTOR (available credit), never the
-  // liquidation threshold — mirror the credit engine so Max lands at the safe cap.
-  const maxBorrowUsd = options.maxBorrowUsd ?? borrowingPowerUsd(preview, "before")
+  // liquidation threshold — mirror the credit engine so Max lands at the safe cap —
+  // and by the asset's available market liquidity, whichever is smaller.
+  const borrowPowerCapUsd = options.maxBorrowUsd ?? borrowingPowerUsd(preview, "before")
+  const liquidityUsd =
+    options.availableLiquidityUsd != null && Number.isFinite(options.availableLiquidityUsd)
+      ? Math.max(0, options.availableLiquidityUsd)
+      : null
+  const liquidityLimited = liquidityUsd != null && liquidityUsd < borrowPowerCapUsd
+  const maxBorrowUsd = liquidityUsd != null ? Math.min(liquidityUsd, borrowPowerCapUsd) : borrowPowerCapUsd
+  // Half a cent of slack so a Max that rounds up by a fraction of a cent still passes.
+  const exceedsLiquidity = liquidityUsd != null && options.amountUsd > liquidityUsd + 0.005
+  const allowed = preview.allowed && !exceedsLiquidity
   const rawBlockedReason = preview.validationErrors[0] ?? ""
-  const limitingCondition = /liquidity/i.test(rawBlockedReason)
+  const limitingCondition = (liquidityUsd != null ? liquidityLimited : /liquidity/i.test(rawBlockedReason))
     ? "available market liquidity"
     : options.creditScopeLabel
       ? `borrowing power in ${options.creditScopeLabel}`
       : "available borrowing power"
   const blockedReason =
-    !preview.allowed && options.amountUsd > maxBorrowUsd
+    !allowed && options.amountUsd > maxBorrowUsd
       ? `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}, limited by ${limitingCondition}.`
       : (humanizeBlockedReason(rawBlockedReason) ?? "Action unavailable")
 
   return {
     quoteId: preview.intent.id,
-    allowed: preview.allowed,
+    allowed,
     amountLabel: formatActionAmount(amountTokens, options.symbol),
     amountUsd: options.amountUsd,
     amountUsdLabel: formatActionApproxUsd(options.amountUsd),
@@ -140,54 +158,26 @@ export function mapBorrowTransactionPreviewToActionUi(
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: options.balanceLabel,
-    balanceValue: formatActionUsd(options.balanceUsd),
+    // "Available to borrow" is capped by the market liquidity like Max.
+    balanceValue: formatActionUsd(liquidityUsd != null ? Math.min(options.balanceUsd, liquidityUsd) : options.balanceUsd),
     // Max is the borrow capacity expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
+    // Primary: the debt after and the health factor (the amount and the borrow APR have their own rows). The borrow
+    // APR is the position's rate, so there is no separate "Position APY" row.
     metrics: [
-      ...creditScopeMetric(options.creditScopeLabel),
       {
-        id: "position-apy",
-        label: "Position APY",
-        value: formatActionPercentBeforeAfter(beforeApy, afterApy),
-        before: formatActionPercent(beforeApy),
-        after: formatActionPercent(afterApy),
+        id: "total-debt",
+        label: scopedMetricLabel("Total debt", options.creditScopeLabel),
+        value: formatActionUsdBeforeAfter(debtBefore, debtAfter),
+        before: formatActionUsd(debtBefore),
+        after: formatActionUsd(debtAfter),
       },
-      {
-        id: "ltv",
-        label: scopedMetricLabel("LTV", options.creditScopeLabel),
-        value: formatActionPercentBeforeAfter(beforeLtvPct, afterLtvPct),
-        before: formatActionPercent(beforeLtvPct),
-        after: formatActionPercent(afterLtvPct),
-      },
-      ...(options.liquidationThresholdPct != null
-        ? [
-            {
-              id: "liquidation-threshold",
-              label: "Liquidation threshold",
-              value: formatActionPercent(options.liquidationThresholdPct),
-            },
-          ]
-        : []),
       {
         id: "borrowing-power",
         label: scopedMetricLabel("Borrowing power", options.creditScopeLabel),
         value: formatActionUsdBeforeAfter(borrowingPowerUsd(preview, "before"), borrowingPowerUsd(preview, "after")),
         before: formatActionUsd(borrowingPowerUsd(preview, "before")),
         after: formatActionUsd(borrowingPowerUsd(preview, "after")),
-      },
-      {
-        id: "net-balance",
-        label: scopedMetricLabel("Position equity", options.creditScopeLabel),
-        value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
-        before: formatActionUsd(netBalanceUsd(preview, "before")),
-        after: formatActionUsd(netBalanceUsd(preview, "after")),
-      },
-      {
-        id: "net-collateral",
-        label: scopedMetricLabel("Net collateral", options.creditScopeLabel),
-        value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
-        before: formatActionUsd(beforeCollateral),
-        after: formatActionUsd(afterCollateral),
       },
       {
         id: "health-factor",
@@ -197,11 +187,45 @@ export function mapBorrowTransactionPreviewToActionUi(
         after: formatActionHealthFactor(healthAfter),
         tone: hfTone(healthAfter),
       },
+      ...creditScopeMetric(options.creditScopeLabel),
+      ...details([
+        {
+          id: "ltv",
+          label: scopedMetricLabel("LTV", options.creditScopeLabel),
+          value: formatActionPercentBeforeAfter(beforeLtvPct, afterLtvPct),
+          before: formatActionPercent(beforeLtvPct),
+          after: formatActionPercent(afterLtvPct),
+        },
+        ...(options.liquidationThresholdPct != null
+          ? [
+              {
+                id: "liquidation-threshold",
+                label: "Liquidation threshold",
+                value: formatActionPercent(options.liquidationThresholdPct),
+              },
+            ]
+          : []),
+        {
+          id: "net-balance",
+          label: scopedMetricLabel("Position equity", options.creditScopeLabel),
+          value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
+          before: formatActionUsd(netBalanceUsd(preview, "before")),
+          after: formatActionUsd(netBalanceUsd(preview, "after")),
+        },
+        {
+          id: "net-collateral",
+          label: scopedMetricLabel("Net collateral", options.creditScopeLabel),
+          value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
+          before: formatActionUsd(beforeCollateral),
+          after: formatActionUsd(afterCollateral),
+        },
+      ]),
     ],
     platformFeeLabel: formatActionFeeSummary("borrow", options.amountUsd),
     risk: riskFromPreview(preview, healthAfter),
-    blockedReason: preview.allowed ? null : blockedReason,
+    blockedReason: allowed ? null : blockedReason,
     validationErrors: preview.validationErrors,
+    ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
   }
 }
@@ -249,7 +273,6 @@ export function mapBorrowRepayPreviewToActionUi(
       : formatActionUsd(beforeDebt, { exact: true }),
     maxAmount: price ? beforeDebt / price : beforeDebt,
     metrics: [
-      ...creditScopeMetric(options.creditScopeLabel),
       {
         id: "remaining-debt",
         label: "Remaining debt",
@@ -265,12 +288,15 @@ export function mapBorrowRepayPreviewToActionUi(
         after: formatActionHealthFactor(healthAfter),
         tone: hfTone(healthAfter),
       },
-      {
-        id: "interest-saved",
-        label: "Interest saved (est. yearly)",
-        value: formatActionUsd(options.yearlyInterestSavedUsd),
-        tone: options.yearlyInterestSavedUsd > 0 ? "positive" : "default",
-      },
+      ...creditScopeMetric(options.creditScopeLabel),
+      ...details([
+        {
+          id: "interest-saved",
+          label: "Interest saved (est. yearly)",
+          value: formatActionUsd(options.yearlyInterestSavedUsd),
+          tone: options.yearlyInterestSavedUsd > 0 ? "positive" : "default",
+        },
+      ]),
     ],
     platformFeeLabel: formatActionFeeSummary("repay", options.amountUsd),
     risk: riskFromPreview(preview, healthAfter),
@@ -280,6 +306,7 @@ export function mapBorrowRepayPreviewToActionUi(
         ? `Amount exceeds outstanding debt. Maximum repay is ${price ? formatActionAmount(beforeDebt / price, options.symbol, 4) : formatActionUsd(beforeDebt, { exact: true })}.`
         : (humanizeBlockedReason(preview.validationErrors[0]) ?? "Action unavailable"),
     validationErrors: preview.validationErrors,
+    ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
   }
 }
@@ -334,25 +361,8 @@ export function mapBorrowSupplyPreviewToActionUi(
     balanceLabel: maxPledgeUsd > 0 ? "Wallet balance" : "Borrow power",
     balanceValue: maxPledgeUsd > 0 ? formatActionUsd(maxPledgeUsd) : formatActionUsd(borrowPowerAfter),
     maxAmount: maxPledgeUsd > 0 ? maxPledgeUsd : null,
+    // The collateral factor is the rate row already: no metric row repeats it.
     metrics: [
-      ...creditScopeMetric(options.creditScopeLabel),
-      {
-        id: "collateral-factor",
-        label: "Collateral factor",
-        value: formatActionPercent(options.collateralFactorPct),
-      },
-      {
-        id: "collateral-risk",
-        label: "Collateral risk",
-        value: formatActionPercent(options.collateralRiskPct),
-        tone: options.collateralRiskPct > 15 ? "warning" : "default",
-      },
-      {
-        id: "borrowable-assets",
-        label: "Borrowable assets",
-        value: options.borrowableAssetsLabel,
-        tokenSymbols: options.borrowableAssetSymbols,
-      },
       {
         id: "borrow-power",
         label: scopedMetricLabel("Borrowing power", options.creditScopeLabel),
@@ -368,11 +378,28 @@ export function mapBorrowSupplyPreviewToActionUi(
         after: formatActionHealthFactor(healthAfter),
         tone: hfTone(healthAfter),
       },
+      {
+        id: "borrowable-assets",
+        label: "Borrowable assets",
+        value: options.borrowableAssetsLabel,
+        tokenSymbols: options.borrowableAssetSymbols,
+      },
+      ...creditScopeMetric(options.creditScopeLabel),
+      ...details([
+        {
+          id: "collateral-risk",
+          label: "Collateral risk",
+          value: formatActionPercent(options.collateralRiskPct),
+          tone: options.collateralRiskPct > 15 ? "warning" : "default",
+        },
+      ]),
     ],
-    platformFeeLabel: formatActionFeeSummary("pledge", options.amountUsd),
+    // The fee is taken on the LP's dollar value (what the router charges), not on the typed amount.
+    platformFeeLabel: formatActionFeeSummary("pledge", pledgeUsd),
     risk: null,
     blockedReason,
     validationErrors: preview.validationErrors,
+    ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
   }
 }
@@ -417,13 +444,12 @@ export function mapBorrowRemovePreviewToActionUi(
     balanceValue: formatActionUsd(removeUsd, { exact: true }),
     maxAmount: options.safePercent,
     metrics: [
-      ...creditScopeMetric(options.creditScopeLabel),
       {
-        id: "annual-earnings",
-        label: "Annual earnings",
-        value: formatActionUsdBeforeAfter(annualBefore, annualAfter),
-        before: formatActionUsd(annualBefore),
-        after: formatActionUsd(annualAfter),
+        id: "net-collateral",
+        label: scopedMetricLabel("Net collateral", options.creditScopeLabel),
+        value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
+        before: formatActionUsd(beforeCollateral),
+        after: formatActionUsd(afterCollateral),
       },
       {
         id: "borrowing-power",
@@ -433,20 +459,6 @@ export function mapBorrowRemovePreviewToActionUi(
         after: formatActionUsd(borrowingPowerUsd(preview, "after")),
       },
       {
-        id: "net-balance",
-        label: scopedMetricLabel("Position equity", options.creditScopeLabel),
-        value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
-        before: formatActionUsd(netBalanceUsd(preview, "before")),
-        after: formatActionUsd(netBalanceUsd(preview, "after")),
-      },
-      {
-        id: "net-collateral",
-        label: scopedMetricLabel("Net collateral", options.creditScopeLabel),
-        value: formatActionUsdBeforeAfter(beforeCollateral, afterCollateral),
-        before: formatActionUsd(beforeCollateral),
-        after: formatActionUsd(afterCollateral),
-      },
-      {
         id: "hf",
         label: scopedMetricLabel("Health factor", options.creditScopeLabel),
         value: formatActionBeforeAfter(formatActionHealthFactor(healthBefore), formatActionHealthFactor(healthAfter)),
@@ -454,6 +466,23 @@ export function mapBorrowRemovePreviewToActionUi(
         after: formatActionHealthFactor(healthAfter),
         tone: hfTone(healthAfter),
       },
+      ...creditScopeMetric(options.creditScopeLabel),
+      ...details([
+        {
+          id: "annual-earnings",
+          label: "Annual earnings",
+          value: formatActionUsdBeforeAfter(annualBefore, annualAfter),
+          before: formatActionUsd(annualBefore),
+          after: formatActionUsd(annualAfter),
+        },
+        {
+          id: "net-balance",
+          label: scopedMetricLabel("Position equity", options.creditScopeLabel),
+          value: formatActionUsdBeforeAfter(netBalanceUsd(preview, "before"), netBalanceUsd(preview, "after")),
+          before: formatActionUsd(netBalanceUsd(preview, "before")),
+          after: formatActionUsd(netBalanceUsd(preview, "after")),
+        },
+      ]),
     ],
     platformFeeLabel: formatActionFeeSummary("withdrawCollateral", removeUsd),
     risk: riskFromPreview(preview, hfToNumber(preview.after.healthFactorWad)),
@@ -461,8 +490,19 @@ export function mapBorrowRemovePreviewToActionUi(
       ? null
       : (humanizeBlockedReason(preview.validationErrors[0]) ?? "Action unavailable"),
     validationErrors: preview.validationErrors,
+    ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
     warnings: preview.warnings,
   }
+}
+
+/**
+ * One receipt wording for every action: "<token amount> processed.", with the USD value on its own receipt row.
+ * Amounts that are not in a token (a pledge in dollars, a removal in percent) keep the caller's line.
+ */
+function processedDescription(description: string, amountLabel: string | undefined) {
+  if (!amountLabel || !description.endsWith(" processed.")) return description
+  const unit = amountLabel.trim().split(" ").at(-1) ?? ""
+  return /^[A-Za-z][A-Za-z0-9.-]*$/.test(unit) ? `${amountLabel.trim()} processed.` : description
 }
 
 export function mapBorrowSuccessToActionUi(options: {
@@ -485,7 +525,7 @@ export function mapBorrowSuccessToActionUi(options: {
   return {
     quoteId: options.preview?.quoteId,
     title: options.title,
-    description: options.description,
+    description: processedDescription(options.description, options.preview?.amountLabel),
     receiptHash: options.receiptHash,
     receiptChainId: options.receiptChainId,
     metrics: options.metrics,
@@ -500,7 +540,8 @@ export function mapBorrowSuccessToActionUi(options: {
           rateLabel: options.preview.rateLabel,
           rateValue: options.preview.rateValue,
           marketValue: options.preview.marketValue,
-          platformFeeUsd: options.feeIncluded === false ? 0 : frontendFeeUsd(options.feeAction ?? "", options.preview.amountUsd ?? 0),
+          platformFeeUsd:
+            options.feeIncluded === false ? 0 : frontendFeeUsd(options.feeAction ?? "", options.preview.amountUsd ?? 0),
         }
       : undefined,
   }

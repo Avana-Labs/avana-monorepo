@@ -4,13 +4,15 @@ import { useCallback, useMemo } from "react"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { Slider } from "@/components/ui/slider"
 import { cn } from "@/lib/utils"
+import {
+  LOOP_ACTION_MIN_LEVERAGE,
+  LOOP_ACTION_SLIDER_MAX,
+  LOOP_ACTION_SLIDER_STEP,
+} from "@/app/lib/loop-system/leverage-limits"
 
 const SCALE_TICK_COUNT = 5
-const DEFAULT_MIN = 1
-const DEFAULT_MAX = 9.99
-const DEFAULT_STEP = 0.01
 
-/** Pill / live value — up to 2 decimals, trim trailing zeros (1x, 6.7x, 9.99x). */
+/** Pill / live value — up to 2 decimals, trim trailing zeros (1x, 6.7x, 10x). */
 function formatMultiplier(value: number) {
   if (!Number.isFinite(value)) return "—x"
   const rounded = Math.round(value * 100) / 100
@@ -28,7 +30,7 @@ function formatRulerValue(value: number, suffix?: string) {
   return `${formatted}${suffix}`
 }
 
-/** Scale labels — same rounding as the mock (3.25x, 5.5x, 7.74x, 9.99x). */
+/** Scale labels — same rounding as the mock (3.25x, 5.5x, 7.75x, 10x). */
 function formatTickLabel(value: number) {
   if (!Number.isFinite(value)) return "—"
   const rounded = Math.round(value * 100) / 100
@@ -75,9 +77,9 @@ function buildScaleTicks(min: number, max: number, count = SCALE_TICK_COUNT): nu
 export function ActionLeverageRuler({
   value,
   onChange,
-  min = DEFAULT_MIN,
-  max = DEFAULT_MAX,
-  step = DEFAULT_STEP,
+  min = LOOP_ACTION_MIN_LEVERAGE,
+  max = LOOP_ACTION_SLIDER_MAX,
+  step = LOOP_ACTION_SLIDER_STEP,
   label = "Multiplier",
   valueSuffix,
   subvalue,

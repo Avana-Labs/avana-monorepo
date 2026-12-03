@@ -21,7 +21,7 @@ import {SpokeDynamicReserveConfig} from "./VaultToken.AaveV4.integration.t.sol";
 /// configurators. Avana runs its real AaveAdapter, VaultToken, LPOracle, LiquidationModule and Uniswap v3 LPVault on the
 /// real v3 factory, pool and NonfungiblePositionManager. The RiskModule is the market-lookup stand-in the adapter and
 /// LiquidationModule suites use: it answers `getMarket`, `routeOf` and `checkBorrow` and holds no Aave state.
-/// @dev The pool's tokens are listed on the Lend Spoke, which is the LPOracle's price Spoke, as on a real deployment.
+/// @dev The pool's tokens are listed on the Lend Spoke, which is the LPOracle's reference Spoke, as on a real deployment.
 /// One full-range market at $1 per token: a full-range position of 1,000 of each token is 1,000e18 credit units worth
 /// $2,000, so the collateral factor of 80 % gives $1,600 of borrowing power.
 contract MarketLifecycleAaveV4IntegrationTest is AaveV4MarketTestBase {

@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 import { pct } from "@/lib/range"
-import { inkButton, mono, paper } from "@/lib/surfaces"
+import { inkButton, paper } from "@/lib/surfaces"
 
 export function QuotaBanner({
   used,
@@ -33,12 +33,10 @@ export function QuotaBanner({
 
       {...props}
     >
-      <div className="flex items-baseline gap-2">
-        <span className={cn("text-[14px] font-normal leading-5", tight && "text-amber-700 dark:text-amber-400")}>
-          {left} {unit} left
-        </span>
-        <span className={cn(mono, "text-foreground/30 ms-auto tabular-nums")}>resets {resetsIn}</span>
-      </div>
+      {/* One figure: how many are left. The bar shows the share used. */}
+      <span className={cn("text-[14px] font-normal leading-5", tight && "text-amber-700 dark:text-amber-400")}>
+        {left} {unit} left
+      </span>
 
       <span className="bg-foreground/[0.06] h-1 w-full overflow-hidden rounded-full">
         <span
@@ -51,9 +49,7 @@ export function QuotaBanner({
       </span>
 
       <div className="flex items-center gap-2">
-        <span className={cn(mono, "text-foreground/30 tabular-nums")}>
-          {used} of {limit} used
-        </span>
+        <span className="text-[12px] leading-4 text-muted-foreground tabular-nums">Resets at {resetsIn}</span>
         <button
           type="button"
           onClick={onUpgrade}

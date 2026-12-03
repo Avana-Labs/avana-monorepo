@@ -2,15 +2,17 @@
 // Copyright (c) 2026 Avana Labs
 // The bot runner's configuration (.env.example lists every name). The LiquidationBot's own settings are its
 // LIQUIDATION_BOT_* names (packages/liquidator/README.md); the runner adds the release manifest the bots' contracts come from,
-// the indexer's bot stream, the monitoring service, the kill switch and the metrics port, under KEEPER_* names. Secrets
-// are read from files, never from the environment: the signer is an encrypted Foundry keystore with its password file,
-// the stream key and the monitor token are files too.
+// the indexer's bot stream, the monitoring service, the kill switch, the metrics port, the supply sync and the health
+// reports to Convex (healthSink.ts), under KEEPER_* names. Secrets are read from files, never from the environment: the
+// signer is an encrypted Foundry keystore with its password file, the stream key, the monitor token and the health secret
+// are files too.
 
 import { readFileSync } from "node:fs";
 import { ABI_HASH } from "@avana/protocol/abis";
 import { type ServiceManifest, intEnv, loadManifest, optionalEnv, requireEnv } from "@avana/services-common";
 import { type Settings, loadSettings } from "@avana/liquidator/bot";
 import type { Address } from "viem";
+import type { SupplySyncMode } from "./supplySync.ts";
 
 export interface RunnerConfig {
   readonly manifest: ServiceManifest;
@@ -21,7 +23,13 @@ export interface RunnerConfig {
   readonly haltStatePath: string;
   readonly killSwitch: { readonly port: number; readonly cert: string; readonly key: string; readonly clientCa: string } | null;
   readonly metricsPort: number | null;
+  /** `KEEPER_SUPPLY_SYNC`: `on` (the default), `dry-run` or `off`. */
+  readonly supplySync: SupplySyncMode;
+  /** Convex's health report route and its shared secret; null sends no reports. */
+  readonly health: { readonly url: string; readonly secret: string } | null;
 }
+
+const SUPPLY_SYNC_MODES: readonly SupplySyncMode[] = ["on", "dry-run", "off"];
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -45,6 +53,12 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
   const killSwitch = together(env, ["KEEPER_KILL_SWITCH_PORT", "KEEPER_KILL_SWITCH_TLS_CERT", "KEEPER_KILL_SWITCH_TLS_KEY", "KEEPER_KILL_SWITCH_CLIENT_CA"])
     ? { port: intEnv(e, "KEEPER_KILL_SWITCH_PORT"), cert: requireEnv(e, "KEEPER_KILL_SWITCH_TLS_CERT"), key: requireEnv(e, "KEEPER_KILL_SWITCH_TLS_KEY"), clientCa: requireEnv(e, "KEEPER_KILL_SWITCH_CLIENT_CA") }
     : null;
+  const supplySync = (optionalEnv(e, "KEEPER_SUPPLY_SYNC") ?? "on") as SupplySyncMode;
+  if (!SUPPLY_SYNC_MODES.includes(supplySync)) throw new Error(`KEEPER_SUPPLY_SYNC must be one of ${SUPPLY_SYNC_MODES.join(", ")}`);
+  const health = together(env, ["KEEPER_HEALTH_URL", "KEEPER_HEALTH_SECRET_FILE"])
+    ? { url: requireEnv(e, "KEEPER_HEALTH_URL"), secret: readText(requireEnv(e, "KEEPER_HEALTH_SECRET_FILE")).trim() }
+    : null;
+  if (health && !health.secret) throw new Error("KEEPER_HEALTH_SECRET_FILE is empty");
   return {
     manifest,
     settings,
@@ -53,6 +67,8 @@ export function loadRunnerConfig(env: Env, load: (path: string) => ServiceManife
     haltStatePath: requireEnv(e, "KEEPER_HALT_STATE_PATH"),
     killSwitch,
     metricsPort: optionalEnv(e, "KEEPER_METRICS_PORT") ? intEnv(e, "KEEPER_METRICS_PORT") : null,
+    supplySync,
+    health,
   };
 }
 

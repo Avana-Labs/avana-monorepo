@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // The bot runner's configuration: the LiquidationBot settings with the manifest's chain, the optional stream, monitor
-// and kill-switch sets (all or none), secrets from files only, and each integration's contracts with the
-// FlashLiquidator this signer operates.
+// and kill-switch sets (all or none), the supply sync mode, secrets from files only, and each integration's contracts
+// with the FlashLiquidator this signer operates.
 
 import { describe, expect, it } from "vitest";
 import type { ServiceManifest } from "@avana/services-common";
@@ -34,10 +34,20 @@ describe("loadRunnerConfig", () => {
     expect(c.monitor).toEqual({ url: "http://monitor", instance: "base-primary", token: "token" });
     expect(c.killSwitch?.port).toBe(9443);
     expect(c.metricsPort).toBe(9464);
+    expect(c.health).toBeNull();
+    expect(load({ ...base, KEEPER_HEALTH_URL: "https://x.convex.site/keeper/v1/health", KEEPER_HEALTH_SECRET_FILE: "/k/health" }).health).toEqual({ url: "https://x.convex.site/keeper/v1/health", secret: "token" });
+  });
+
+  it("turns the supply sync on by default and reads dry-run and off", () => {
+    expect(load(base).supplySync).toBe("on");
+    expect(load({ ...base, KEEPER_SUPPLY_SYNC: "dry-run" }).supplySync).toBe("dry-run");
+    expect(load({ ...base, KEEPER_SUPPLY_SYNC: "off" }).supplySync).toBe("off");
+    expect(() => load({ ...base, KEEPER_SUPPLY_SYNC: "yes" })).toThrow(/KEEPER_SUPPLY_SYNC/);
   });
 
   it("refuses a partial set, a manifest of another chain and a secret in the environment", () => {
     expect(() => load({ ...base, KEEPER_INDEXER_URL: "http://indexer" })).toThrow(/KEEPER_INDEXER_KEY_FILE/);
+    expect(() => load({ ...base, KEEPER_HEALTH_URL: "https://x.convex.site/keeper/v1/health" })).toThrow(/KEEPER_HEALTH_SECRET_FILE/);
     expect(() => load({ ...base, LIQUIDATION_BOT_CHAIN_ID: "1" })).toThrow(/chain 8453/);
     expect(() => load({ ...base, LIQUIDATION_BOT_PRIVATE_KEY: "x" })).toThrow(/secret-bearing/);
   });

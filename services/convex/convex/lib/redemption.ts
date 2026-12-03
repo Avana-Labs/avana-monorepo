@@ -10,6 +10,7 @@ import { firstSeenOf } from "../wallet/membership.ts";
 import { TENURE_DISCOUNT_TIERS, tenureDiscountBps } from "./fees.ts";
 import { tenurePoints } from "./rewards.ts";
 import { DEFAULT_REDEMPTION, type RedemptionRules } from "./redemptionRules.ts";
+import { notify } from "./notifications.ts";
 
 export { DEFAULT_REDEMPTION, type RedemptionRules };
 
@@ -77,5 +78,42 @@ export async function redeemSteps(ctx: Pick<MutationCtx, "db">, wallet: string, 
   await ctx.db.insert("rewardRedemptions", { wallet: w, points, bps, startsAt: now, endsAt });
   if (balance.totals) await ctx.db.patch(balance.totals._id, { redeemedPoints: balance.redeemed + points, updatedAt: now });
   else await ctx.db.insert("rewardTotals", { wallet: w, questPoints: 0, feePoints: 0, questIds: [], redeemedPoints: points, updatedAt: now });
+  await checkRewardsReady(ctx, w, now);
   return { points, bps, endsAt };
+}
+
+/** A whole number with thousands separators. */
+const grouped = (n: number) => String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+
+/**
+ * Tells the wallet once when its available points first reach one redemption step. The alert is re-armed once the
+ * balance falls below a step again (after a redemption), so each crossing notifies once. Called after every award, after
+ * a redemption and by the daily sweep (tenure points grow with time alone).
+ */
+export async function checkRewardsReady(ctx: Pick<MutationCtx, "db">, wallet: string, now: number): Promise<boolean> {
+  const w = wallet.toLowerCase();
+  const [rules, balance, row] = await Promise.all([
+    redemptionRules(ctx),
+    pointBalance(ctx, w, now),
+    ctx.db.query("rewardAlerts").withIndex("by_wallet", (q) => q.eq("wallet", w)).unique(),
+  ]);
+  const ready = balance.member !== null && balance.available >= rules.pointsPerStep;
+  if (!ready) {
+    if (row?.notified) await ctx.db.patch(row._id, { notified: false, updatedAt: now });
+    return false;
+  }
+  if (row?.notified) return false;
+  if (row) await ctx.db.patch(row._id, { notified: true, updatedAt: now });
+  else await ctx.db.insert("rewardAlerts", { wallet: w, notified: true, updatedAt: now });
+  const written = await notify(ctx, {
+    wallet: w,
+    category: "rewards",
+    kind: "rewards-ready",
+    title: "Rewards ready to redeem",
+    body: `You have ${grouped(balance.available)} points, enough to redeem ${grouped(rules.pointsPerStep)} of them for ${rules.bpsPerStep} bps off your fees for ${rules.days} days.`,
+    href: "/dashboard",
+    dedupeKey: `rewards-ready:${now}`,
+    at: now,
+  });
+  return written !== null;
 }

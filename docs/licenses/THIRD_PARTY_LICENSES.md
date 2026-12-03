@@ -30,6 +30,14 @@ Code from these projects is ported into files in this repository. Each such file
 - Used in: no Avana file ports Aave V4 code. The pinned source is compiled unchanged (the `aave` Foundry profile) for the tests and for Avana's own Aave V4 on test networks (`contracts/script/deploy/01_DeployAaveV4.s.sol`); it is never deployed by Avana on Ethereum or Base.
 - Licence text: [`docs/licenses/LicenseRef-BUSL-AaveV4.md`](LicenseRef-BUSL-AaveV4.md) (a copy of `LICENSE` at the pinned commit).
 
+### Aave Umbrella
+
+- Version: aave-dao/aave-umbrella pull request #4 ("UmbrellaSpoke for Aave V4"), commit `b973d4fa8aafb048ee9023ffc6ecfcf7c4773c75`.
+- Copyright: 2025 Aave DAO, represented by its governance smart contracts (BGD Labs, author).
+- Licence: BUSL-1.1 with Aave's Additional Use Grant (any use that does not damage the Aave DAO's interests); its integration interfaces are MIT.
+- Used in: `contracts/src/umbrella/` ports `UmbrellaSpoke`, `UmbrellaConfigurationV4`, `UmbrellaStkManager`, `UmbrellaBase` and their interfaces as `AvanaUmbrella`, with Avana's changes listed in `IAvanaUmbrella` and `contracts/design/umbrella.md`. They reach Aave V4 only through Avana's interface mirrors and `UmbrellaMath`, so no Aave V4 code is compiled in. `UmbrellaStakeToken` and `RewardsController` are compiled unchanged from the pinned dependency. `contracts/test/umbrella/` ports the draft's V4 tests and mocks.
+- Licence text: the pinned dependency's `LICENSE` (`contracts/dependencies/aave-umbrella-v4-b973d4f/LICENSE`).
+
 ## Third-party interfaces
 
 Subsets of deployed contracts' interfaces, copied from the origin source with identical selectors into `contracts/src/dependencies/`; each file names its source file and commit.

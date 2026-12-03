@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowUpRight, BadgeDollarSign, Layers3, Search, Sparkles } from "@/app/components/icons"
+import { ArrowUpRight, BadgeDollarSign, Layers3, Repeat, Search, Sparkles } from "@/app/components/icons"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { SearchTrigger } from "./search-trigger"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 import { borrowAssetDetailPath } from "@/app/lib/borrow-routes"
 import type { BorrowAssetVisual } from "@/app/lib/borrow-market-rows"
 import { formatBorrowPairLabel, formatLtvPct } from "@/app/lib/borrow-market-rows"
+import { formatApy } from "@/app/lib/format"
 import { TOKEN_ICON_TABLE_PX } from "@/app/lib/token-icon-sizes"
 import { cn } from "@/lib/utils"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
@@ -19,11 +20,13 @@ import {
   useLendSessionContextOptional,
 } from "@/app/lib/avana-session/avana-sessions-context"
 import type { LendMarket } from "@/app/lib/lend-system/model"
+import type { LoopMarket } from "@/app/lib/loop-system/types"
+import { getTokenIconMeta } from "@/app/lib/token-icons"
 import type { BorrowPoolRow, BorrowableAsset } from "@/app/lib/borrow-market-rows"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 import { fetchSearchIndex } from "@/app/lib/search/search-index-client"
 
-type SearchTab = "all" | "pools" | "borrow" | "lend"
+type SearchTab = "all" | "pools" | "borrow" | "lend" | "loops"
 
 type SearchResult = {
   id: string
@@ -42,6 +45,7 @@ const TABS: Array<{ id: SearchTab; label: string }> = [
   { id: "pools", label: "Collateral pools" },
   { id: "borrow", label: "Borrow" },
   { id: "lend", label: "Lend" },
+  { id: "loops", label: "Loop" },
 ]
 
 function SearchResultImage({ src }: { src: string }) {
@@ -66,6 +70,7 @@ async function getSearchResults(
   hydratedPools: BorrowPoolRow[],
   hydratedAssets: BorrowableAsset[],
   lendMarkets: LendMarket[],
+  loopMarkets: LoopMarket[] = [],
 ): Promise<SearchResult[]> {
   // Pools, borrowable assets and Lend markets come from the session state, which holds the
   // markets services/convex reports, so the search box shows the same numbers as the lists.
@@ -75,7 +80,14 @@ async function getSearchResults(
     title: formatBorrowPairLabel(pool),
     // Label the pool's swap fee TIER explicitly ("0.30% pool fee") so it reads
     // distinctly from the annualized borrow "Fees" APR shown on borrow tables / Explore.
-    subtitle: `${pool.venue} / ${pool.feeTier.includes("%") ? `${pool.feeTier} ${t("pool fee")}` : pool.feeTier} / ${formatCompactCurrency(pool.availableUsd)} ${t("available")}`,
+    // Parts that are empty (a pool with no fee tier) are left out, so the line never shows "/ /".
+    subtitle: [
+      pool.venue,
+      pool.feeTier.includes("%") ? `${pool.feeTier} ${t("pool fee")}` : pool.feeTier,
+      `${formatCompactCurrency(pool.availableUsd)} ${t("available")}`,
+    ]
+      .filter((part) => part && part.trim())
+      .join(" / "),
     eyebrow: "Collateral pool",
     metric: `${formatLtvPct(pool.ltv)} LTV`,
     href: `/borrow/markets/${pool.id}`,
@@ -89,9 +101,11 @@ async function getSearchResults(
     id: `borrow-${asset.id}`,
     tab: "borrow" as const,
     title: asset.name,
-    subtitle: `${asset.symbol} / ${asset.subtitle} / ${formatCompactCurrency(asset.availableUsd)} ${t("available")}`,
+    subtitle: [asset.symbol, asset.subtitle, `${formatCompactCurrency(asset.availableUsd)} ${t("available")}`]
+      .filter((part) => part && part.trim())
+      .join(" / "),
     eyebrow: "Borrow asset",
-    metric: `${asset.borrowApr.toFixed(1)}% APR`,
+    metric: `${formatApy(asset.borrowApr)} APR`,
     href: borrowAssetDetailPath(asset.id),
     keywords: `${asset.id} ${asset.symbol} ${asset.name} borrow debt credit asset`,
     visual: asset.visual,
@@ -103,18 +117,40 @@ async function getSearchResults(
     title: market.asset.name,
     subtitle: `${market.asset.symbol} ${t("lending market")} / ${Math.round(market.utilization * 100)}% ${t("utilization")}`,
     eyebrow: "Lend asset",
-    metric: `${(market.supplyApy * 100).toFixed(1)}% APY`,
+    metric: `${formatApy(market.supplyApy * 100)} APY`,
     href: `/lend/markets/${market.marketId}`,
     keywords: `${market.marketId} ${market.asset.symbol} ${market.asset.name} lend deposit supply yield apy`,
-    visual: {
-      symbol: market.asset.symbol,
-      shortLabel: market.asset.symbol.slice(0, 2),
-      bgClass: "bg-muted",
-      textClass: "text-foreground",
-    },
+    visual: tokenVisual(market.asset.symbol),
   }))
 
-  return [...poolResults, ...borrowResults, ...lendResults]
+  const loopResults = loopMarkets.slice(0, 12).map((market) => ({
+    id: `loop-${market.id}`,
+    tab: "loops" as const,
+    title: market.pairLabel,
+    subtitle: [
+      `${t("Debt")} ${market.debt.symbol}`,
+      t("Max {value}x").replace("{value}", market.maxLeverage.toFixed(market.maxLeverage % 1 === 0 ? 0 : 1)),
+    ].join(" / "),
+    eyebrow: "Loop",
+    metric: `${formatApy(market.netApyAtMax * 100)} ${t("Net APY")}`,
+    href: `/loop/markets/${market.id}`,
+    keywords: `${market.id} ${market.pairLabel} ${market.token0.symbol} ${market.token1.symbol} ${market.debt.symbol} loop leverage multiply`,
+    visual: [tokenVisual(market.token0.symbol), tokenVisual(market.token1.symbol)] as [BorrowAssetVisual, BorrowAssetVisual],
+  }))
+
+  return [...poolResults, ...borrowResults, ...lendResults, ...loopResults]
+}
+
+/** A token's search visual with its real icon (initials only when the app has no icon for it). */
+function tokenVisual(symbol: string): BorrowAssetVisual {
+  const meta = getTokenIconMeta(symbol)
+  return {
+    symbol: meta.symbol,
+    shortLabel: meta.symbol.slice(0, 2),
+    bgClass: meta.bgClass ?? "bg-muted",
+    textClass: meta.textClass ?? "text-foreground",
+    iconUrl: meta.iconUrl,
+  }
 }
 
 function TokenAvatar({ visual }: { visual: BorrowAssetVisual }) {
@@ -173,9 +209,17 @@ function ResultIcon({ result }: { result: SearchResult }) {
   return <TokenAvatar visual={result.visual} />
 }
 
+const SECTION_TITLES: Record<SearchResult["tab"], string> = {
+  pools: "Pools to use as collateral",
+  borrow: "Assets to borrow",
+  lend: "Assets to lend",
+  loops: "Loop",
+}
+
 function SectionIcon({ tab }: { tab: SearchResult["tab"] }) {
   if (tab === "pools") return <Layers3 className="h-3.5 w-3.5" />
   if (tab === "borrow") return <BadgeDollarSign className="h-3.5 w-3.5" />
+  if (tab === "loops") return <Repeat className="h-3.5 w-3.5" />
   return <Sparkles className="h-3.5 w-3.5" />
 }
 
@@ -222,7 +266,7 @@ export function SearchCommand({
   iconOnly = false,
   tone = "nav",
   initialOpen = false,
-}: { iconOnly?: boolean; tone?: "nav" | "brand"; initialOpen?: boolean } = {}) {
+}: { iconOnly?: boolean; tone?: "nav" | "brand" | "header"; initialOpen?: boolean } = {}) {
   const router = useRouter()
   const { t } = useTranslation()
   const { compact } = useCurrency()
@@ -247,18 +291,19 @@ export function SearchCommand({
       let hydratedPools: BorrowPoolRow[] = borrowSession?.marketSummaries ?? []
       let hydratedAssets: BorrowableAsset[] = borrowSession?.borrowableAssets ?? []
       let lendMarkets = lendSession ? Object.values(lendSession.state.markets) : []
+      let loopMarkets: LoopMarket[] = []
       // The header sits above the session providers, so it usually has no session: read the server's index instead.
-      if (!borrowSession || !lendSession) {
-        const index = await fetchSearchIndex()
-        if (index) {
-          if (!borrowSession) {
-            hydratedPools = index.pools
-            hydratedAssets = index.assets
-          }
-          if (!lendSession) lendMarkets = index.lendMarkets
+      // Loop markets always come from the index.
+      const index = await fetchSearchIndex()
+      if (index) {
+        if (!borrowSession) {
+          hydratedPools = index.pools
+          hydratedAssets = index.assets
         }
+        if (!lendSession) lendMarkets = index.lendMarkets
+        loopMarkets = index.loopMarkets
       }
-      const nextResults = await getSearchResults(compact, t, hydratedPools, hydratedAssets, lendMarkets)
+      const nextResults = await getSearchResults(compact, t, hydratedPools, hydratedAssets, lendMarkets, loopMarkets)
       setResults(nextResults)
     } finally {
       setLoadingResults(false)
@@ -294,7 +339,7 @@ export function SearchCommand({
     const tabScoped = resolvedResults.filter((result) => activeTab === "all" || result.tab === activeTab)
     const ranked = rankResults(tabScoped, normalizedQuery)
     const groupLimit = activeTab === "all" && !normalizedQuery ? 4 : 12
-    return (["pools", "borrow", "lend"] as const)
+    return (["pools", "borrow", "lend", "loops"] as const)
       .map(
         (tab) =>
           [tab, ranked.filter((result) => result.tab === tab).slice(0, groupLimit)] as [
@@ -375,7 +420,7 @@ export function SearchCommand({
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[min(620px,calc(100dvh-96px))] w-full max-w-[600px] gap-0 overflow-hidden rounded-radius-xl border-border bg-background p-0 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:w-[calc(100vw-24px)] sm:rounded-radius-xl [&>button]:right-3.5 [&>button]:top-3.5 [&>button]:rounded-full">
-          <DialogTitle className="sr-only">{t("Search Avana")}</DialogTitle>
+          <DialogTitle className="sr-only">{t("Explore Avana")}</DialogTitle>
           <DialogDescription className="sr-only">
             {t("Search collateral pools, assets to borrow, and assets to lend.")}
           </DialogDescription>
@@ -393,7 +438,7 @@ export function SearchCommand({
               aria-activedescendant={
                 flatResults[activeIndex] ? `search-result-${flatResults[activeIndex].id}` : undefined
               }
-              placeholder={t("Search Avana")}
+              placeholder={t("Explore Avana")}
               className="h-8 min-w-0 flex-1 bg-transparent text-[16px] font-normal text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
@@ -434,16 +479,10 @@ export function SearchCommand({
             ) : groupedResults.length > 0 ? (
               groupedResults.map(([tab, group]) => (
                 <section key={tab} className="pb-3.5">
-                  <div className="flex items-center gap-2 px-3 pb-1.5 pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                  <div className="flex items-center gap-2 px-3 pb-1.5 pt-2 text-[13px] font-medium text-muted-foreground">
                     <SectionIcon tab={tab} />
                     <span>
-                      {t(
-                        tab === "pools"
-                          ? "Pools to use as collateral"
-                          : tab === "borrow"
-                            ? "Assets to borrow"
-                            : "Assets to lend",
-                      )}
+                      {t(SECTION_TITLES[tab])}
                     </span>
                     <span className="ml-auto rounded-full bg-surface-inset px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground/80">
                       {group.length}

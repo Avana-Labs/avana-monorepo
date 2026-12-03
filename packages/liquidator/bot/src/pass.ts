@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2026 Avana Labs
 // One pass over the known accounts: read each health factor, and liquidate every account below 1 through the
-// LiquidationModule, with the bot's own funds or through the FlashLiquidator. Every send is simulated first.
+// LiquidationModule, with the bot's own funds or through the FlashLiquidator. Every send is simulated first. A
+// confirmed direct liquidation's pool tokens go to the inventory, which sells them back to the debt asset (cow.ts).
 
-import type { Address, Hash } from "viem";
-import { aaveOracleAbi, erc20Abi, flashLiquidatorAbi, liquidationModuleAbi, lpVaultAbi, riskModuleAbi, spokeAbi } from "./abis.ts";
+import type { Address, Hash, Hex } from "viem";
+import { aaveOracleAbi, erc20Abi, flashLiquidatorAbi, liquidationModuleAbi, lpVaultAbi, riskModuleAbi, spokeAbi, v4IntegrationAbi } from "./abis.ts";
 import type { Chain, WriteCall } from "./chain.ts";
 import type { Config } from "./config.ts";
+import type { Inventory, InventorySale } from "./cow.ts";
 import { type Decision, ONE, decide, minProfit } from "./decide.ts";
 import type { Account } from "./discovery.ts";
-import { buildSwaps } from "./swaps.ts";
+import { type PoolKey, RouteFinder } from "./routes.ts";
+import { type Route, buildSwaps } from "./swaps.ts";
 
 export interface Outcome {
   readonly account: Address;
@@ -24,24 +27,34 @@ interface Market {
   readonly spoke: Address;
   readonly token0: Address;
   readonly token1: Address;
+  /** The market's pool id (a v3 pool address left-padded, or a v4 PoolId). */
+  readonly pool: Hex;
+  readonly lpVault: Address;
 }
 
 type Candidate = { reserveId: bigint; debt: bigint; asset: Address; value: bigint; balance: bigint };
 type ExecutableDecision = Extract<Decision, { kind: "direct" | "flash" }>;
-type Pending = { hash: Hash; approval: boolean; decision: ExecutableDecision };
+type Prepared = { call: WriteCall; approval: boolean; sales?: readonly InventorySale[] };
+type Pending = { hash: Hash; approval: boolean; decision: ExecutableDecision; sales?: readonly InventorySale[] };
 const HEALTH_READ_BATCH = 32;
 
 export class LiquidationBot {
   private contracts?: Promise<readonly [Address, Address]>;
   private readonly markets = new Map<bigint, Promise<Market>>();
   private readonly pending = new Map<Address, Pending>();
+  private readonly poolKeys = new Map<bigint, Promise<PoolKey | null>>();
+  private readonly routes: RouteFinder;
 
   constructor(
     private readonly chain: Chain,
     private readonly config: Config,
     private readonly operator: Address,
     private readonly log: Log = () => {},
-  ) {}
+    /** Takes a confirmed direct liquidation's pool tokens for sale; without it they stay in the wallet. */
+    private readonly inventory?: Pick<Inventory, "record">,
+  ) {
+    this.routes = new RouteFinder(chain, config.swapRoutes, config.v4Quoter);
+  }
 
   async pass(accounts: readonly Account[]): Promise<Outcome[]> {
     const out: Outcome[] = [];
@@ -83,7 +96,10 @@ export class LiquidationBot {
       if (status === "pending") return { ...a, decision: { kind: "pending" } };
       this.pending.delete(a.account);
       if (status === "reverted") throw new Error(`Transaction ${pending.hash} reverted`);
-      if (!pending.approval) return { ...a, decision: pending.decision, hash: pending.hash };
+      if (!pending.approval) {
+        this.sell(pending.sales);
+        return { ...a, decision: pending.decision, hash: pending.hash };
+      }
     }
   }
 
@@ -93,12 +109,14 @@ export class LiquidationBot {
     const reserves = this.config.spokeDebtReserves?.get(m.spoke.toLowerCase()) ?? this.config.debtReserves;
     if (reserves.length === 0) return undefined;
     const oracle = await this.chain.read<Address>({ address: m.spoke, abi: spokeAbi, functionName: "ORACLE" });
+    const debtAssets: Address[] = [];
     const reads = await Promise.allSettled(reserves.map(async (reserveId): Promise<Candidate | null> => {
       const [debt, reserve, price] = await Promise.all([
         this.chain.read<bigint>({ address: m.spoke, abi: spokeAbi, functionName: "getUserTotalDebt", args: [reserveId, a.account] }),
         this.chain.read<{ underlying: Address; decimals: number }>({ address: m.spoke, abi: spokeAbi, functionName: "getReserve", args: [reserveId] }),
         this.chain.read<bigint>({ address: oracle, abi: aaveOracleAbi, functionName: "getReservePrice", args: [reserveId] }),
       ]);
+      debtAssets.push(reserve.underlying);
       if (debt === 0n) return null;
       if (price <= 0n) throw new Error(`Reserve ${reserveId} has no current price`);
       const balance = await this.chain.read<bigint>({ address: reserve.underlying, abi: erc20Abi, functionName: "balanceOf", args: [this.operator] });
@@ -118,19 +136,21 @@ export class LiquidationBot {
         : [preferred];
       for (const decision of decisions) {
         if (decision.kind === "skip" || decision.kind === "unfunded") continue;
-        let prepared: { call: WriteCall; approval: boolean };
+        let prepared: Prepared;
         try {
-          prepared = await this.prepare(a, m, candidate, decision);
+          prepared = await this.prepare(a, m, candidate, decision, debtAssets);
         } catch (error) {
           failure = error;
           continue;
         }
         if (this.chain.submit && this.chain.receipt) {
           const hash = await this.chain.submit(prepared.call);
-          this.pending.set(a.account, { hash, approval: prepared.approval, decision });
+          this.pending.set(a.account, { hash, approval: prepared.approval, decision, ...(prepared.sales ? { sales: prepared.sales } : {}) });
           return { ...a, decision: { kind: "pending" } };
         }
-        return { ...a, decision, hash: await this.chain.send(prepared.call) };
+        const hash = await this.chain.send(prepared.call);
+        this.sell(prepared.sales);
+        return { ...a, decision, hash };
       }
     }
     if (failure !== undefined) throw failure;
@@ -140,7 +160,12 @@ export class LiquidationBot {
     return { ...a, decision: { kind: "unfunded", debt: best.debt } };
   }
 
-  private async prepare(a: Account, m: Market, candidate: Candidate, decision: ExecutableDecision): Promise<{ call: WriteCall; approval: boolean }> {
+  private sell(sales: readonly InventorySale[] | undefined): void {
+    if (!this.inventory || !sales) return;
+    for (const sale of sales) this.inventory.record(sale);
+  }
+
+  private async prepare(a: Account, m: Market, candidate: Candidate, decision: ExecutableDecision, debtAssets: readonly Address[]): Promise<Prepared> {
     const { asset, reserveId } = candidate;
     const params = { marketId: a.marketId, debtReserveId: reserveId, account: a.account, debtToCover: 0n, minAmount0: 0n, minAmount1: 0n, receiver: this.operator };
 
@@ -153,15 +178,41 @@ export class LiquidationBot {
         await this.chain.send(approval);
       }
       const call = { address: module, abi: liquidationModuleAbi, functionName: "liquidate", args: [{ ...params, debtToCover: decision.debtToCover }], account: this.operator } as const;
-      await this.chain.simulate(call);
-      return { call, approval: false };
+      // The simulated payout is what the inventory sells once the liquidation is confirmed (capped by the balance then).
+      const result = await this.chain.simulate<{ amount0?: bigint; amount1?: bigint } | undefined>(call);
+      const sales = [
+        { token: m.token0, amount: result?.amount0 ?? 0n, buyToken: asset },
+        { token: m.token1, amount: result?.amount1 ?? 0n, buyToken: asset },
+      ].filter((s) => s.amount > 0n && s.token.toLowerCase() !== asset.toLowerCase());
+      return { call, approval: false, sales };
     }
     const flash = this.config.flashLiquidator!;
-    const swaps = buildSwaps(this.config.swapRouter!, flash, asset, [m.token0, m.token1], this.config.swapLegs);
+    const tokens = [m.token0, m.token1].filter((t) => t.toLowerCase() !== asset.toLowerCase());
+    const ctx = { connectors: [m.token0, m.token1, ...debtAssets, ...this.config.routeConnectors], marketPool: await this.poolKey(a.marketId, m) };
+    const routes = new Map<string, Route | null>();
+    for (const token of tokens) {
+      const route = await this.routes.route(token, asset, ctx);
+      if (!route) this.log("no route: the pool token goes to the bot unsold", { token, debtAsset: asset });
+      routes.set(token.toLowerCase(), route);
+    }
+    const swaps = buildSwaps(this.config.universalRouter!, this.config.v4ExactInput!, asset, routes, tokens);
     const request = { params, flashAmount: decision.flashAmount, swaps, maxTopUp: this.config.maxTopUp, minProfit: 0n, recipient: this.operator };
     const base = { address: flash, abi: flashLiquidatorAbi, functionName: "flashLiquidate", account: this.operator } as const;
     const profit = await this.chain.simulate<bigint>({ ...base, args: [request] });
     return { call: { ...base, args: [{ ...request, minProfit: minProfit(profit, this.config.profitSlippageBps) }] }, approval: false };
+  }
+
+  /** The market's own v4 pool, for a Uniswap v4 integration; null for any other (its LPVault has no `poolKey`). */
+  private poolKey(marketId: bigint, m: Market): Promise<PoolKey | null> {
+    let known = this.poolKeys.get(marketId);
+    if (!known) {
+      known = this.chain
+        .read<{ currency0: Address; currency1: Address; fee: number; tickSpacing: number; hooks: Address }>({ address: m.lpVault, abi: v4IntegrationAbi, functionName: "poolKey", args: [m.pool] })
+        .then((k) => (k && Number(k.tickSpacing) !== 0 ? { currency0: k.currency0, currency1: k.currency1, fee: Number(k.fee), tickSpacing: Number(k.tickSpacing), hooks: k.hooks } : null))
+        .catch(() => null);
+      this.poolKeys.set(marketId, known);
+    }
+    return known;
   }
 
   private async market(marketId: bigint): Promise<Market> {
@@ -178,9 +229,9 @@ export class LiquidationBot {
     const market = this.contracts.then(async ([riskModule, lpVault]) => {
       const [risk, vault] = await Promise.all([
         this.chain.read<{ spoke: Address }>({ address: riskModule, abi: riskModuleAbi, functionName: "getMarket", args: [marketId] }),
-        this.chain.read<{ token0: Address; token1: Address }>({ address: lpVault, abi: lpVaultAbi, functionName: "getMarket", args: [marketId] }),
+        this.chain.read<{ pool: Hex; token0: Address; token1: Address }>({ address: lpVault, abi: lpVaultAbi, functionName: "getMarket", args: [marketId] }),
       ]);
-      return { spoke: risk.spoke, token0: vault.token0, token1: vault.token1 };
+      return { spoke: risk.spoke, token0: vault.token0, token1: vault.token1, pool: vault.pool, lpVault };
     }).catch((error) => {
       this.markets.delete(marketId);
       throw error;

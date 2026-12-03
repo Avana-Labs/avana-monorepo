@@ -10,6 +10,7 @@ The indexer hands chain data to Convex only through this export. Ponder handlers
 |---|---|
 | 200 + `ExportPage` | The next page after block `after` (or from the start when `after` is absent) |
 | 204 | No block after `after` is both finalized and fully indexed yet |
+| 503 | The indexer has not handled a block at the chain head since it started (a fresh or reindexing store is still backfilling); Convex's client throws `ExportUnavailable` and the pull retries |
 | 400 | A parameter is not a decimal integer, or `limit` is outside 1 to 500 |
 | 401 | Authentication failed |
 

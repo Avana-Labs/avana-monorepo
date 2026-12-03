@@ -31,19 +31,19 @@ import {console2} from "forge-std/console2.sol";
 /// and Custom range (the Spoke kind's width around the listing price: Stable ±1%, Correlated ±5%, Volatile 0.345x to
 /// 2.898x; the RiskModule's defaults).
 /// - `setup`: the operation `listing-setup` for the governance Safe: each CDP Spoke of `listing.spokes` registered on
-///   its integration's RiskModule with its kind and price Spoke (`priceSpoke`: the Aave V4 Spoke whose AaveOracle
+///   its integration's RiskModule with its kind and reference Spoke (`referenceSpoke`: the Aave V4 Spoke whose AaveOracle
 ///   prices the pools' tokens and whose collateral factors and liquidation settings the markets copy), each debt
-///   reserve of `listing.debtReserves` with its Avana First-Loss Reserve (`coverage.json`), the fee
-///   (`parameters.globals`), the coverage ratio (`parameters.coverageRatioBps`) and the keepers.
+///   reserve of `listing.debtReserves`, the fee (`parameters.globals`) and the keepers.
 /// - `markets`: the operation `listing-markets`: `listPool` for each pool not listed yet, with each token's reserve on
-///   the Spoke's price Spoke (the one reserve of that underlying there), at the listing tick of Aave's prices now and
-///   the LTV of the lower of the two tokens' collateral factors on the price Spoke (a market's `eModeLtvBps`
-///   overrides it for a correlated pair). A Uniswap v4 pool is registered on its LPVault first.
+///   the Spoke's reference Spoke (the one reserve of that underlying there), at the listing tick of Aave's prices now and
+///   the LTV of the lower of the two tokens' collateral factors on the reference Spoke (a market's `eModeLtvBps`
+///   overrides it for a correlated pair). A hookless Uniswap v4 pool is registered on its LPVault first; a hooked one
+///   is registered by `04_DeployLoopHook`'s governance operation before.
 /// - `vault-tokens`: each listed market's VaultToken (decimals the RiskModule chose at listing) and LPOracle (the price
 ///   Spoke and reserves the market recorded), deployed by 03's deployer, and the operation `vault-token-roles` the DAO
 ///   sends at once as the manager's admin: each token's `mint` and `addValidProxy` to its integration's adapter role
 ///   and `burn` to its burn role. Writes `deployments-local/<network>/markets.json` (with each market's max
-///   liquidation bonus: the higher of its two tokens' on the price Spoke), which `10_AaveListingPayload` lists on Aave.
+///   liquidation bonus: the higher of its two tokens' on the reference Spoke), which `10_AaveListingPayload` lists on Aave.
 /// - `activate`: the operation `listing-activate`: `activateMarket` for each market not active yet, once Aave lists its
 ///   vault token with its LPOracle as price source.
 /// @dev The governance operations are written for the Safe (`AccessOperations`) and, on anvil with `AVANA_SCHEDULE`,
@@ -97,13 +97,13 @@ contract ListMarkets is AccessOperations, CoreRecord {
             address hub = _hubOf(cfg, vm.parseJsonString(cfg, string.concat(k, ".hub")));
             uint8 tier = uint8(vm.parseJsonUint(cfg, string.concat(k, ".tier")));
             require(tier >= 1 && tier <= 3, "listing.spokes tier: 1 Stable, 2 Correlated, 3 Volatile");
-            address priceSpoke = _addr(cfg, string.concat(k, ".priceSpoke"));
+            address referenceSpoke = _addr(cfg, string.concat(k, ".referenceSpoke"));
             IRiskModule rm = IRiskModule(_stackOf(integrationId).riskModule);
             if (rm.getSpoke(spoke).kind != IRiskModule.SpokeKind.None) continue;
             _add(
                 op,
                 address(rm),
-                abi.encodeCall(IRiskModule.registerSpoke, (spoke, hub, IRiskModule.SpokeKind(tier), priceSpoke)),
+                abi.encodeCall(IRiskModule.registerSpoke, (spoke, hub, IRiskModule.SpokeKind(tier), referenceSpoke)),
                 string.concat("registerSpoke ", vm.parseJsonString(cfg, string.concat(k, ".label")))
             );
         }
@@ -111,7 +111,6 @@ contract ListMarkets is AccessOperations, CoreRecord {
         CoreStack[] memory stacks = _stacks();
         uint256 shareBps = vm.parseJsonUint(cfg, ".parameters.globals.avanaFeeShareBps");
         address recipient = _addr(cfg, ".parameters.globals.feeRecipient");
-        uint256 ratioBps = vm.parseJsonUint(cfg, ".parameters.coverageRatioBps");
         address[] memory keepers = _addrs(cfg, ".keepers");
         for (uint256 s = 0; s < stacks.length; ++s) {
             IRiskModule rm = IRiskModule(stacks[s].riskModule);
@@ -122,14 +121,6 @@ contract ListMarkets is AccessOperations, CoreRecord {
                     address(rm),
                     abi.encodeCall(IRiskModule.setFee, (shareBps, recipient)),
                     string.concat("setFee", tag)
-                );
-            }
-            if (rm.coverageRatioBps() != ratioBps) {
-                _add(
-                    op,
-                    address(rm),
-                    abi.encodeCall(IRiskModule.setCoverageRatio, (ratioBps)),
-                    string.concat("setCoverageRatio", tag)
                 );
             }
             for (uint256 i = 0; i < keepers.length; ++i) {
@@ -158,12 +149,10 @@ contract ListMarkets is AccessOperations, CoreRecord {
             uint256 reserveId = IAaveV4Spoke(spoke).getReserveId(hub, IAaveV4Hub(hub).getAssetId(asset));
             IRiskModule rm = IRiskModule(_stackOf(integrationId).riskModule);
             if (rm.getDebtReserve(spoke, reserveId).hub != address(0)) continue;
-            address flr = _firstLossReserveOf(hub, asset);
-            require(flr != address(0), string.concat("no First-Loss Reserve for ", symbol, ": run 07 and 08 first"));
             _add(
                 op,
                 address(rm),
-                abi.encodeCall(IRiskModule.setDebtReserve, (spoke, reserveId, flr)),
+                abi.encodeCall(IRiskModule.setDebtReserve, (spoke, reserveId)),
                 string.concat("setDebtReserve ", spokeLabel, " ", symbol)
             );
         }
@@ -179,6 +168,11 @@ contract ListMarkets is AccessOperations, CoreRecord {
             if (p.v4Key.tickSpacing != 0) {
                 IUniswapV4Integration v4 = IUniswapV4Integration(p.stack.lpVault);
                 if (v4.poolKey(p.id).tickSpacing == 0) {
+                    // A hooked pool is registered by governance (04_DeployLoopHook's `loop-hook` operation).
+                    require(
+                        p.v4Key.hooks == address(0),
+                        string.concat(p.name, ": run 04-loop-hook and 04-execute-loop-hook first")
+                    );
                     vm.broadcast(_deployerOf());
                     v4.registerPool(p.v4Key);
                 }
@@ -189,11 +183,11 @@ contract ListMarkets is AccessOperations, CoreRecord {
             lp.pool = p.id;
             lp.spoke = p.spoke;
             lp.tickSpacing = p.tickSpacing;
-            address priceSpoke = _addr(cfg, string.concat(_listingSpokeKey(i), ".priceSpoke"));
-            lp.reserveId0 = _priceReserve(priceSpoke, p.token0);
-            lp.reserveId1 = _priceReserve(priceSpoke, p.token1);
-            lp.listingTick = _listingTick(priceSpoke, lp.reserveId0, lp.reserveId1, p.token0, p.token1);
-            lp.ltvBps = _ltv(i, p, priceSpoke, lp.reserveId0, lp.reserveId1);
+            address referenceSpoke = _addr(cfg, string.concat(_listingSpokeKey(i), ".referenceSpoke"));
+            lp.reserveId0 = _priceReserve(referenceSpoke, p.token0);
+            lp.reserveId1 = _priceReserve(referenceSpoke, p.token1);
+            lp.listingTick = _listingTick(referenceSpoke, lp.reserveId0, lp.reserveId1, p.token0, p.token1);
+            lp.ltvBps = _ltv(i, p, referenceSpoke, lp.reserveId0, lp.reserveId1);
             _add(op, address(rm), abi.encodeCall(IRiskModule.listPool, (lp)), string.concat("listPool ", p.name));
             console2.log(string.concat(p.name, ": listing tick"), int256(lp.listingTick));
             console2.log(string.concat(p.name, ": LTV bps"), uint256(lp.ltvBps));
@@ -201,12 +195,12 @@ contract ListMarkets is AccessOperations, CoreRecord {
         _scheduleAs(manager, op, safe);
     }
 
-    /// @notice The lower of the two tokens' collateral factors on the price Spoke (each reserve's current dynamic
+    /// @notice The lower of the two tokens' collateral factors on the reference Spoke (each reserve's current dynamic
     /// config), or the market's `eModeLtvBps` (correlated pairs).
     function _ltv(
         uint256 i,
         Pool memory p,
-        address priceSpoke,
+        address referenceSpoke,
         uint256 reserveId0,
         uint256 reserveId1
     ) private view returns (uint16) {
@@ -218,8 +212,8 @@ contract ListMarkets is AccessOperations, CoreRecord {
             );
             return uint16(vm.parseJsonUint(cfg, k));
         }
-        uint16 a = _collateralFactor(IAaveV4Spoke(priceSpoke), reserveId0);
-        uint16 b = _collateralFactor(IAaveV4Spoke(priceSpoke), reserveId1);
+        uint16 a = _collateralFactor(IAaveV4Spoke(referenceSpoke), reserveId0);
+        uint16 b = _collateralFactor(IAaveV4Spoke(referenceSpoke), reserveId1);
         return a < b ? a : b;
     }
 
@@ -230,15 +224,15 @@ contract ListMarkets is AccessOperations, CoreRecord {
         return spoke.getDynamicReserveConfig(reserveId, spoke.getReserve(reserveId).dynamicConfigKey).collateralFactor;
     }
 
-    /// @notice The tick of Aave's prices on the price Spoke, computed as the RiskModule's listing check does.
+    /// @notice The tick of Aave's prices on the reference Spoke, computed as the RiskModule's listing check does.
     function _listingTick(
-        address priceSpoke,
+        address referenceSpoke,
         uint256 reserveId0,
         uint256 reserveId1,
         address token0,
         address token1
     ) private view returns (int24) {
-        IAaveV4Oracle oracle = IAaveV4Oracle(IAaveV4Spoke(priceSpoke).ORACLE());
+        IAaveV4Oracle oracle = IAaveV4Oracle(IAaveV4Spoke(referenceSpoke).ORACLE());
         uint160 sqrtPrice = LPPriceMath.sqrtPriceX96(
             oracle.getReservePrice(reserveId0),
             oracle.getReservePrice(reserveId1),
@@ -248,20 +242,20 @@ contract ListMarkets is AccessOperations, CoreRecord {
         return ClTickMath.getTickAtSqrtPrice(sqrtPrice);
     }
 
-    /// @notice The price Spoke's reserve of `token`: there must be exactly one, so a second (say a legacy) reserve of
+    /// @notice The reference Spoke's reserve of `token`: there must be exactly one, so a second (say a legacy) reserve of
     /// the same underlying can never be picked by accident.
     function _priceReserve(
-        address priceSpoke,
+        address referenceSpoke,
         address token
     ) private view returns (uint256 reserveId) {
-        uint256 n = IAaveV4Spoke(priceSpoke).getReserveCount();
+        uint256 n = IAaveV4Spoke(referenceSpoke).getReserveCount();
         uint256 found;
         for (uint256 r = 0; r < n; ++r) {
-            if (IAaveV4Spoke(priceSpoke).getReserve(r).underlying != token) continue;
+            if (IAaveV4Spoke(referenceSpoke).getReserve(r).underlying != token) continue;
             reserveId = r;
             ++found;
         }
-        require(found == 1, string.concat(vm.toString(token), ": not exactly one reserve on the price Spoke"));
+        require(found == 1, string.concat(vm.toString(token), ": not exactly one reserve on the reference Spoke"));
     }
 
     /// @notice The `listing.spokes` key of `listing.markets[i]`'s Spoke.
@@ -352,9 +346,9 @@ contract ListMarkets is AccessOperations, CoreRecord {
         row.bandLower = m.bandLower;
         row.bandUpper = m.bandUpper;
         string memory mk = string.concat(".listing.markets[", vm.toString(i), "]");
-        // The higher of the two tokens' max bonus on the price Spoke, which activateMarket requires of the reserve.
+        // The higher of the two tokens' max bonus on the reference Spoke, which activateMarket requires of the reserve.
         row.maxLiquidationBonus = AaveConfigLogic.maxTokenBonus(
-            IRiskModule(p.stack.riskModule).getSpoke(m.spoke).priceSpoke, m.priceReserveId0, m.priceReserveId1
+            IRiskModule(p.stack.riskModule).getSpoke(m.spoke).referenceSpoke, m.priceReserveId0, m.priceReserveId1
         );
         row.addCap = vm.parseJsonUint(cfg, string.concat(mk, ".marketUsdCap"));
         row.vaultToken = _predict(string.concat(prefix, "VaultToken.", id));
@@ -379,7 +373,7 @@ contract ListMarkets is AccessOperations, CoreRecord {
                 lpVault: p.stack.lpVault,
                 marketId: marketId,
                 unitDecimals: m.unitDecimals,
-                priceSpoke: IRiskModule(p.stack.riskModule).getSpoke(m.spoke).priceSpoke,
+                referenceSpoke: IRiskModule(p.stack.riskModule).getSpoke(m.spoke).referenceSpoke,
                 reserveId0: m.priceReserveId0,
                 reserveId1: m.priceReserveId1,
                 description: string.concat("Avana ", pair, " ", p.name, " ", kindName, " / USD")
@@ -575,7 +569,8 @@ contract ListMarkets is AccessOperations, CoreRecord {
 
     /// @notice `listing.markets[i]` resolved: its stack, Spoke, Hub, pool id, spacing and tokens in pool order. Its
     /// `pool` names an entry of `listing.pools` (a Uniswap v3 or Slipstream pool address) or of
-    /// `listing.uniswapV4Pools` (a hookless v4 key; native ETH counts as the PositionManager's WETH9).
+    /// `listing.uniswapV4Pools` (a v4 key, hookless or with an approved hook under `hooks`; native ETH counts as the
+    /// PositionManager's WETH9).
     function _pool(
         uint256 i
     ) private view returns (Pool memory p) {
@@ -606,7 +601,9 @@ contract ListMarkets is AccessOperations, CoreRecord {
                 currency1: _addr(cfg, string.concat(v4, ".currency1")),
                 fee: uint24(vm.parseJsonUint(cfg, string.concat(v4, ".fee"))),
                 tickSpacing: int24(int256(vm.parseJsonUint(cfg, string.concat(v4, ".tickSpacing")))),
-                hooks: address(0)
+                hooks: vm.keyExistsJson(cfg, string.concat(v4, ".hooks"))
+                    ? _addr(cfg, string.concat(v4, ".hooks"))
+                    : address(0)
             });
             p.id = keccak256(abi.encode(p.v4Key));
             p.tickSpacing = p.v4Key.tickSpacing;

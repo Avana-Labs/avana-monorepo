@@ -1,0 +1,157 @@
+import "server-only"
+
+import { buildHeroFeedFromConvexSeries } from "@/app/lib/chart-feeds"
+import { buildPoolDetail } from "@/app/lib/borrow-detail/detail-base"
+import type { PoolDetail, QuickStat, RiskAssessment } from "@/app/lib/borrow-detail/types"
+import type { BorrowPoolRow } from "@/app/lib/borrow-market-rows"
+import { applyDetailContentOverlay } from "@/app/lib/detail-page/live-detail-helpers"
+import { parseLoopMarketSlug } from "@/app/lib/loop-system/data"
+import { visual, type LoopMarketDetail } from "@/app/lib/loop-system/detail"
+import { loopMarketToRow } from "@/app/lib/loop-system/read-model"
+import type { LoopMarket } from "@/app/lib/loop-system/types"
+import { sandboxServerQuery } from "./server-reads"
+import { sandboxLoopMarkets, type SandboxMultiplySnapshotRow } from "./loop-markets"
+import {
+  maxLiquidationBonus,
+  sandboxLoopActivity,
+  sandboxLoopChangelog,
+  sandboxLoopCollateralBands,
+  sandboxLoopParameters,
+  sandboxLoopRisk,
+  type SandboxParameter,
+  type SandboxSnapshotTransaction,
+} from "./loop-detail-data"
+
+type Points = ReadonlyArray<{ t: string; v: number }>
+type Series = { points?: Points } | null
+
+// The Sandbox snapshot's reads of one Multiply market (`snapshot/multiply/<slug>.json`).
+type SnapshotContent = NonNullable<Parameters<typeof applyDetailContentOverlay>[1]>
+type SnapshotQuickStat = { id: string; label: string; value: string; delta?: QuickStat["delta"] }
+
+/**
+ * The collateral market behind a Sandbox Loop market, as a Borrow pool detail: the collateral /
+ * debt pair with the snapshot's market stats, risk assessment (with its Risk Module rows), About
+ * content, risk parameters and parameter changelog. A part the snapshot lacks is filled from the
+ * market's catalog values (`loop-detail-data`), so every section renders.
+ */
+async function sandboxLoopPool(market: LoopMarket): Promise<{ pool: PoolDetail; parameters: SandboxParameter[] }> {
+  const slug = market.poolSlug
+  const read = (name: string, args: Record<string, unknown> = { slug }) =>
+    sandboxServerQuery(name, args).catch(() => null)
+  const [content, riskParameters, risk, quickStats, snapshot] = await Promise.all([
+    read("multiply/content:getContent") as Promise<SnapshotContent | null>,
+    read("multiply/riskParameters:getRiskParameters") as Promise<{ parameters: SandboxParameter[] } | null>,
+    read("multiply/riskAssessment:getRisk") as Promise<RiskAssessment | null>,
+    read("markets:getQuickStats", { scope: "multiply", slug }) as Promise<SnapshotQuickStat[] | null>,
+    read("markets:getMarketSnapshot", { scope: "multiply", slug }) as Promise<Record<string, unknown> | null>,
+  ])
+  const parameters = sandboxLoopParameters(riskParameters?.parameters, market)
+  const [collateral, debt] = [visual(market.token0.symbol), visual(market.token1.symbol)]
+  const row: BorrowPoolRow = {
+    id: slug,
+    name: market.pairLabel,
+    venue: "Sandbox Loop",
+    feeTier: "",
+    tvlUsd: market.tvlUsd,
+    spoke: slug,
+    spokeLabel: "Sandbox Loop",
+    dexId: "sandbox",
+    dexLabel: "Sandbox",
+    chain: "Sandbox",
+    ltv: market.collateralFactor * 100,
+    dexes: [],
+    borrowableTokens: [debt],
+    aprMin: market.swapFeeApr * 100,
+    aprMax: market.swapFeeApr * 100,
+    availableUsd: market.availableLiquidityUsd ?? 0,
+    riskPremiumBps: risk?.premiumBps ?? 0,
+    visuals: [collateral, debt],
+    constituents: [{ symbol: market.token0.symbol, weight: 1 }],
+    collateralExampleUsd: 10_000,
+    trendUp: true,
+  }
+  const base = buildPoolDetail(row)
+  // The pair price (filled live on the page), then the snapshot's market stats (the same supply APY,
+  // TVL and liquidity the Loop row reads from the market list).
+  const stats: QuickStat[] = [...base.quickStats.filter((stat) => stat.id === "price"), ...(quickStats ?? [])]
+  const withContent = applyDetailContentOverlay(
+    { ...base, quickStats: stats, risk: sandboxLoopRisk(risk, market, snapshot, parameters) },
+    content,
+    { clearWhenMissing: true },
+  )
+  return {
+    parameters,
+    pool: {
+      ...withContent,
+      about: {
+        ...withContent.about,
+        governanceParameters: {
+          parameters,
+          changelog: sandboxLoopChangelog(withContent.about.governanceParameters?.changelog, parameters, market),
+        },
+      },
+    },
+  }
+}
+
+/**
+ * A Sandbox Loop market's detail page: the Sandbox Multiply market read as a Loop market, with its
+ * supply, borrowed and utilization history, collateral market (stats, risk, risk parameters,
+ * changelog), recent activity from the Sandbox snapshot, and its two collateral bands.
+ */
+export async function fetchSandboxLoopMarketDetail(slug: string): Promise<LoopMarketDetail | null> {
+  const parsed = parseLoopMarketSlug(slug)
+  if (!parsed) return null
+  const rows = ((await sandboxServerQuery("markets:listMultiplyMarketSnapshots", {})) ?? []) as SandboxMultiplySnapshotRow[]
+  const market = sandboxLoopMarkets(rows).find(
+    (entry) =>
+      entry.poolSlug === parsed.poolSlug && entry.debt.symbol.toLowerCase() === parsed.debtSymbol.toLowerCase(),
+  )
+  if (!market) return null
+  const series = async (metric: string) =>
+    (await sandboxServerQuery("markets:getMultiplyHeroSeries", { slug: market.poolSlug, metric, range: "ALL" }).catch(
+      () => null,
+    )) as Series
+  const [supply, utilization, supplyBorrow, { pool, parameters }, activity] = await Promise.all([
+    series("supply"),
+    series("utilization"),
+    sandboxServerQuery("markets:getMultiplySupplyBorrow", { slug: market.poolSlug }).catch(() => null) as Promise<{
+      borrowed?: { points?: Points }
+    } | null>,
+    sandboxLoopPool(market),
+    sandboxServerQuery("markets:getRecentTransactions", { scope: "multiply", slug: market.poolSlug }).catch(
+      () => [],
+    ) as Promise<SandboxSnapshotTransaction[] | null>,
+  ])
+  const heroFeed = buildHeroFeedFromConvexSeries(supply?.points ?? [], "usdCompact") ?? undefined
+  const heroBorrowedFeed = buildHeroFeedFromConvexSeries(supplyBorrow?.borrowed?.points ?? [], "usdCompact") ?? undefined
+  const heroUtilizationFeed = buildHeroFeedFromConvexSeries(utilization?.points ?? [], "percent") ?? undefined
+  return {
+    id: market.id,
+    market,
+    hero: {
+      visuals: [visual(market.token0.symbol), visual(market.token1.symbol)],
+      name: market.pairLabel,
+      chain: "Sandbox",
+      contract: null,
+    },
+    ...(heroFeed ? { heroFeed } : {}),
+    ...(heroBorrowedFeed ? { heroBorrowedFeed } : {}),
+    ...(heroUtilizationFeed ? { heroUtilizationFeed } : {}),
+    cashflow: {
+      swapFeeApr: market.swapFeeApr,
+      borrowApr: market.debt.borrowApy,
+      donationsUsd30d: 0,
+      swapFeesUsd30d: null,
+      donationsUnverified30d: 0,
+    },
+    transactions: sandboxLoopActivity(activity, market, Date.now()),
+    swapFeeApr30d: market.swapFeeApr,
+    feeConfig: null,
+    row: loopMarketToRow(market),
+    pool,
+    asset: null,
+    bands: sandboxLoopCollateralBands(market, maxLiquidationBonus(parameters, market)),
+  }
+}

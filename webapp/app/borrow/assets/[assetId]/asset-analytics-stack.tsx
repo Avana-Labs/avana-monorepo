@@ -1,11 +1,7 @@
 "use client"
 
 import type { ComponentProps } from "react"
-import {
-  AllocationBreakdownCard,
-  InterestRateModelCard,
-  interestRateModelFromAssetDetail,
-} from "@/app/borrow/_detail/asset-sections"
+import { AllocationBreakdownCard } from "@/app/borrow/_detail/asset-sections"
 import { DetailFaqSection } from "@/app/borrow/_detail/ui/DetailFaqSection"
 import {
   BORROW_ASSET_KIND_CONFIG,
@@ -14,6 +10,7 @@ import {
 import { DetailPageNotice } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { AssetDetail } from "@/app/lib/borrow-detail"
+import { DetailTopHolders } from "@/app/components/detail-page/detail-market-insights"
 
 type TransactionProps = ComponentProps<typeof DetailMarketTransactions>
 
@@ -34,8 +31,8 @@ export function AssetAnalyticsStack({
   const { t } = useTranslation()
   return (
     <>
-      <InterestRateModelCard {...interestRateModelFromAssetDetail(detail)} />
       <AllocationBreakdownCard detail={detail} />
+      <DetailTopHolders scope="asset" slug={detail.id} symbol={detail.hero.symbol} totalUsd={detail.supplyBorrow.borrowed.aggregate ?? detail.supplyBorrow.borrowed.points.at(-1)?.v} />
       <DetailMarketTransactions
         scope="asset"
         slug={detail.row.id}

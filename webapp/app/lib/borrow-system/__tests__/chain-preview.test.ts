@@ -102,7 +102,8 @@ describe("previewBorrowOnChain", () => {
       intent({}),
     )
     expect(calls.find((c) => c.functionName === "previewBorrowAfter")?.args).toEqual([WALLET, 3n, 1n, 100_000_000n])
-    expect(calls.find((c) => c.functionName === "previewBorrowMax")?.args).toEqual([WALLET, 3n, 1n, 1_600n])
+    // Deadline: the latest block (1_000) plus the default 30-minute action deadline from the settings.
+    expect(calls.find((c) => c.functionName === "previewBorrowMax")?.args).toEqual([WALLET, 3n, 1n, 1_000n + 30n * 60n])
     expect(preview.allowed).toBe(true)
     expect(preview.riskLabel).toBe("safe")
     expect(preview.before).toEqual({
