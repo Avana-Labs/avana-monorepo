@@ -2402,6 +2402,19 @@ const dict: TranslationDictionary = {
   "View all activity": "Lihat semua aktivitas",
   "Recent activity": "Aktivitas terbaru",
   "Disconnect": "Putuskan",
+  "per {pair}": "untuk setiap {pair}",
+  "Price Feed": "Feed harga",
+  "Feed Address": "Alamat feed",
+  "Heartbeat": "Interval heartbeat",
+  "Deviation Threshold": "Ambang deviasi",
+  "Decimals": "Desimal",
+  "Last Update": "Pembaruan terakhir",
+  "The feed that prices this token in USD.": "Feed yang memberi harga token ini dalam USD.",
+  "The feed's contract. Copy it or open it in the explorer.": "Kontrak feed. Salin atau buka di explorer.",
+  "The longest the feed goes without an update. A price older than this is stale.": "Waktu terlama feed tanpa pembaruan. Harga yang lebih lama dari ini dianggap usang.",
+  "How far the price must move for the feed to update before its heartbeat.": "Seberapa jauh harga harus bergerak agar feed diperbarui sebelum interval heartbeat-nya.",
+  "The number of decimals in the feed's answer.": "Jumlah desimal dalam jawaban feed.",
+  "When the feed last published a price.": "Kapan feed terakhir menerbitkan harga.",
 }
 
 export default dict

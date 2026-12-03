@@ -2407,6 +2407,19 @@ const dict: TranslationDictionary = {
   "View all activity": "Вся активность",
   "Recent activity": "Недавняя активность",
   "Disconnect": "Отключить",
+  "per {pair}": "за {pair}",
+  "Price Feed": "Ценовой фид",
+  "Feed Address": "Адрес фида",
+  "Heartbeat": "Интервал обновления",
+  "Deviation Threshold": "Порог отклонения",
+  "Decimals": "Знаки после запятой",
+  "Last Update": "Последнее обновление",
+  "The feed that prices this token in USD.": "Фид, который задаёт цену этого токена в USD.",
+  "The feed's contract. Copy it or open it in the explorer.": "Контракт фида. Скопируйте его или откройте в обозревателе.",
+  "The longest the feed goes without an update. A price older than this is stale.": "Наибольшее время, которое фид может не обновляться. Более старая цена считается устаревшей.",
+  "How far the price must move for the feed to update before its heartbeat.": "На сколько должна измениться цена, чтобы фид обновился раньше интервала обновления.",
+  "The number of decimals in the feed's answer.": "Число знаков после запятой в ответе фида.",
+  "When the feed last published a price.": "Когда фид в последний раз опубликовал цену.",
 }
 
 export default dict

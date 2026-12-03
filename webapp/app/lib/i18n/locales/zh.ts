@@ -2412,6 +2412,19 @@ const dict: TranslationDictionary = {
   "View all activity": "查看全部活动",
   "Recent activity": "最近活动",
   "Disconnect": "断开连接",
+  "per {pair}": "每 {pair}",
+  "Price Feed": "喂价",
+  "Feed Address": "喂价地址",
+  "Heartbeat": "心跳间隔",
+  "Deviation Threshold": "偏差阈值",
+  "Decimals": "小数位数",
+  "Last Update": "最近更新",
+  "The feed that prices this token in USD.": "以美元为该代币定价的喂价。",
+  "The feed's contract. Copy it or open it in the explorer.": "喂价合约。可复制或在浏览器中打开。",
+  "The longest the feed goes without an update. A price older than this is stale.": "喂价不更新的最长时间。早于此的价格视为过期。",
+  "How far the price must move for the feed to update before its heartbeat.": "价格需变动多少，喂价才会在心跳间隔之前更新。",
+  "The number of decimals in the feed's answer.": "喂价返回值的小数位数。",
+  "When the feed last published a price.": "喂价最近一次发布价格的时间。",
 }
 
 export default dict

@@ -2400,6 +2400,19 @@ const dict: TranslationDictionary = {
   "View all activity": "Tüm etkinlikleri gör",
   "Recent activity": "Son etkinlikler",
   "Disconnect": "Bağlantıyı kes",
+  "per {pair}": "{pair} başına",
+  "Price Feed": "Fiyat beslemesi",
+  "Feed Address": "Besleme adresi",
+  "Heartbeat": "Güncelleme aralığı",
+  "Deviation Threshold": "Sapma eşiği",
+  "Decimals": "Ondalık basamak",
+  "Last Update": "Son güncelleme",
+  "The feed that prices this token in USD.": "Bu tokenin USD fiyatını veren besleme.",
+  "The feed's contract. Copy it or open it in the explorer.": "Beslemenin sözleşmesi. Kopyalayın veya gezginde açın.",
+  "The longest the feed goes without an update. A price older than this is stale.": "Beslemenin güncellenmeden kalabileceği en uzun süre. Bundan eski bir fiyat bayat sayılır.",
+  "How far the price must move for the feed to update before its heartbeat.": "Beslemenin güncelleme aralığından önce güncellenmesi için fiyatın ne kadar hareket etmesi gerektiği.",
+  "The number of decimals in the feed's answer.": "Beslemenin yanıtındaki ondalık basamak sayısı.",
+  "When the feed last published a price.": "Beslemenin en son fiyat yayımladığı zaman.",
 }
 
 export default dict

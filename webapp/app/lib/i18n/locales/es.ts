@@ -2504,6 +2504,19 @@ const dict: TranslationDictionary = {
   "View all activity": "Ver toda la actividad",
   "Recent activity": "Actividad reciente",
   "Disconnect": "Desconectar",
+  "per {pair}": "por {pair}",
+  "Price Feed": "Feed de precios",
+  "Feed Address": "Dirección del feed",
+  "Heartbeat": "Intervalo de actualización",
+  "Deviation Threshold": "Umbral de desviación",
+  "Decimals": "Decimales",
+  "Last Update": "Última actualización",
+  "The feed that prices this token in USD.": "El feed que da el precio de este token en USD.",
+  "The feed's contract. Copy it or open it in the explorer.": "El contrato del feed. Cópialo o ábrelo en el explorador.",
+  "The longest the feed goes without an update. A price older than this is stale.": "El tiempo máximo que el feed pasa sin actualizarse. Un precio más antiguo se considera obsoleto.",
+  "How far the price must move for the feed to update before its heartbeat.": "Cuánto debe moverse el precio para que el feed se actualice antes de su intervalo de actualización.",
+  "The number of decimals in the feed's answer.": "El número de decimales de la respuesta del feed.",
+  "When the feed last published a price.": "Cuándo publicó el feed un precio por última vez.",
 }
 
 export default dict

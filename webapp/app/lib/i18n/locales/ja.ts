@@ -2427,6 +2427,19 @@ const dict: TranslationDictionary = {
   "View all activity": "すべてのアクティビティを表示",
   "Recent activity": "最近のアクティビティ",
   "Disconnect": "切断",
+  "per {pair}": "{pair} あたり",
+  "Price Feed": "価格フィード",
+  "Feed Address": "フィードアドレス",
+  "Heartbeat": "ハートビート",
+  "Deviation Threshold": "乖離しきい値",
+  "Decimals": "小数点以下桁数",
+  "Last Update": "最終更新",
+  "The feed that prices this token in USD.": "このトークンの USD 価格を提供するフィード。",
+  "The feed's contract. Copy it or open it in the explorer.": "フィードのコントラクト。コピーするか、エクスプローラーで開けます。",
+  "The longest the feed goes without an update. A price older than this is stale.": "フィードが更新なしで続く最長時間。これより古い価格は古いものとみなされます。",
+  "How far the price must move for the feed to update before its heartbeat.": "ハートビートを待たずにフィードが更新される価格変動の幅。",
+  "The number of decimals in the feed's answer.": "フィードの回答の小数点以下桁数。",
+  "When the feed last published a price.": "フィードが最後に価格を公開した時刻。",
 }
 
 export default dict

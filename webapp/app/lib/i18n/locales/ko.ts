@@ -2363,6 +2363,19 @@ const dict: TranslationDictionary = {
   "View all activity": "모든 활동 보기",
   "Recent activity": "최근 활동",
   "Disconnect": "연결 해제",
+  "per {pair}": "{pair}당",
+  "Price Feed": "가격 피드",
+  "Feed Address": "피드 주소",
+  "Heartbeat": "하트비트",
+  "Deviation Threshold": "편차 임계값",
+  "Decimals": "소수 자릿수",
+  "Last Update": "마지막 업데이트",
+  "The feed that prices this token in USD.": "이 토큰의 USD 가격을 제공하는 피드입니다.",
+  "The feed's contract. Copy it or open it in the explorer.": "피드 컨트랙트입니다. 복사하거나 익스플로러에서 여세요.",
+  "The longest the feed goes without an update. A price older than this is stale.": "피드가 업데이트 없이 유지되는 최대 시간입니다. 이보다 오래된 가격은 오래된 가격으로 간주됩니다.",
+  "How far the price must move for the feed to update before its heartbeat.": "하트비트 전에 피드가 업데이트되도록 가격이 움직여야 하는 폭입니다.",
+  "The number of decimals in the feed's answer.": "피드 응답의 소수 자릿수입니다.",
+  "When the feed last published a price.": "피드가 마지막으로 가격을 게시한 시점입니다.",
 }
 
 export default dict

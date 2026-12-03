@@ -2368,6 +2368,19 @@ const dict: TranslationDictionary = {
   "View all activity": "عرض كل النشاط",
   "Recent activity": "النشاط الأخير",
   "Disconnect": "قطع الاتصال",
+  "per {pair}": "لكل {pair}",
+  "Price Feed": "تغذية الأسعار",
+  "Feed Address": "عنوان التغذية",
+  "Heartbeat": "نبضة التحديث",
+  "Deviation Threshold": "عتبة الانحراف",
+  "Decimals": "المنازل العشرية",
+  "Last Update": "آخر تحديث",
+  "The feed that prices this token in USD.": "التغذية التي تسعّر هذا الرمز بالدولار الأمريكي.",
+  "The feed's contract. Copy it or open it in the explorer.": "عقد التغذية. انسخه أو افتحه في المستكشف.",
+  "The longest the feed goes without an update. A price older than this is stale.": "أطول مدة تمضي دون تحديث للتغذية. يُعد السعر الأقدم من ذلك قديمًا.",
+  "How far the price must move for the feed to update before its heartbeat.": "مقدار تحرك السعر اللازم لتحديث التغذية قبل موعد نبضتها.",
+  "The number of decimals in the feed's answer.": "عدد المنازل العشرية في إجابة التغذية.",
+  "When the feed last published a price.": "آخر مرة نشرت فيها التغذية سعرًا.",
 }
 
 export default dict

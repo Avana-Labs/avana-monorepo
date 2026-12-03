@@ -2392,6 +2392,19 @@ const dict: TranslationDictionary = {
   "View all activity": "सारी गतिविधि देखें",
   "Recent activity": "हाल की गतिविधि",
   "Disconnect": "डिस्कनेक्ट करें",
+  "per {pair}": "प्रति {pair}",
+  "Price Feed": "मूल्य फ़ीड",
+  "Feed Address": "फ़ीड पता",
+  "Heartbeat": "हार्टबीट अंतराल",
+  "Deviation Threshold": "विचलन सीमा",
+  "Decimals": "दशमलव",
+  "Last Update": "अंतिम अपडेट",
+  "The feed that prices this token in USD.": "वह फ़ीड जो इस टोकन का मूल्य USD में देती है।",
+  "The feed's contract. Copy it or open it in the explorer.": "फ़ीड का कॉन्ट्रैक्ट। इसे कॉपी करें या एक्सप्लोरर में खोलें।",
+  "The longest the feed goes without an update. A price older than this is stale.": "फ़ीड बिना अपडेट के अधिकतम कितनी देर रहती है। इससे पुराना मूल्य बासी माना जाता है।",
+  "How far the price must move for the feed to update before its heartbeat.": "हार्टबीट अंतराल से पहले फ़ीड को अपडेट करने के लिए मूल्य को कितना बदलना होगा।",
+  "The number of decimals in the feed's answer.": "फ़ीड के उत्तर में दशमलव स्थानों की संख्या।",
+  "When the feed last published a price.": "फ़ीड ने आखिरी बार कब मूल्य प्रकाशित किया।",
 }
 
 export default dict
