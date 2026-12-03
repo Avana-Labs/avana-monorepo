@@ -67,6 +67,15 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.defaultRange).toBe("1D")
   })
 
+  // P24: this chart only drops the value axis, the dates and the value pill; the ranges, the metric tabs and the hover
+  // readout stay (the detail pages' charts keep their axes: components/charts/__tests__/hero-chart-axes.test.tsx).
+  it("draws its chart without the value axis, the dates or the value pill", () => {
+    renderHero(EMPTY)
+    expect(chart.props?.showAxes).toBe(false)
+    expect(chart.props?.showRangeSelector).not.toBe(false)
+    expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])
+  })
+
   it("switches lines with the chart's own metric tabs, offering the health factor only with debt", () => {
     renderHero(EMPTY)
     expect(chart.props?.metricTabs).toEqual(["Net value", "Supplied", "Borrowed"])

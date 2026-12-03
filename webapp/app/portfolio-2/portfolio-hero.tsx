@@ -132,6 +132,8 @@ export function PortfolioHero({
           hideValue={!showDollarAmounts && shown !== "healthFactor"}
           gradientId="portfolio2HeroFill"
           height={240}
+          // P24: no value axis, no dates and no value pill on this chart; the ranges, tabs and hover readout stay.
+          showAxes={false}
           metricTabs={metrics.map((id) => labels[id])}
           activeMetricTab={labels[shown]}
           onMetricTabChange={(label) => setMetric(metrics.find((id) => labels[id] === label) ?? "netValue")}

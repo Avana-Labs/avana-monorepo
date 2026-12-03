@@ -54,6 +54,11 @@ type HeroAreaChartProps = {
   showYAxisPill?: boolean
   /** Fade the series to the right of the scrub cursor. Defaults on. */
   fadeAfterScrub?: boolean
+  /**
+   * The value axis on the right, the dates under the chart and the value pill on the axis. Defaults on (the detail
+   * pages); off, the line runs to the chart's right and bottom edges and the hover readout stays (Portfolio 2, P24).
+   */
+  showAxes?: boolean
 }
 
 type PlotPoint = ChartPoint & { x: number; y: number }
@@ -95,6 +100,8 @@ export function buildHeroAreaGeometry(
   formatYAxis: (value: number) => string = (value) => String(Math.round(value)),
   domainMin?: number,
   domainMax?: number,
+  /** With the value axis and the dates, the plot leaves them a gutter on the right and at the bottom. */
+  axes = true,
 ) {
   if (data.length === 0) {
     return {
@@ -114,9 +121,10 @@ export function buildHeroAreaGeometry(
   // Match lend/market detail chart padding. Unique series labels keep custom
   // day axes (portfolio) from duplicating ticks when the range label count differs.
   const top = 58
-  const bottom = 34
+  // Without the axes, the line keeps only room for its end dot at the bottom and runs to the right edge.
+  const bottom = axes ? 34 : 8
   const left = 0
-  const right = width < 640 ? 40 : 58
+  const right = axes ? (width < 640 ? 40 : 58) : 0
   const values = data.map((point) => point.value)
   const rawMin = Math.min(...values)
   const rawMax = Math.max(...values)
@@ -233,6 +241,7 @@ export function HeroAreaChart({
   showTooltip = false,
   showYAxisPill = true,
   fadeAfterScrub = true,
+  showAxes = true,
 }: HeroAreaChartProps) {
   const shellRef = useRef<HTMLDivElement | null>(null)
   const [dimensions, setDimensions] = useState({ width: 1_000, height })
@@ -267,8 +276,17 @@ export function HeroAreaChart({
   const color = TONE_COLORS[resolvedTone]
   const geometry = useMemo(
     () =>
-      buildHeroAreaGeometry(data, dimensions.width, dimensions.height, activeRange, formatYAxis, domainMin, domainMax),
-    [activeRange, data, dimensions, formatYAxis, domainMin, domainMax],
+      buildHeroAreaGeometry(
+        data,
+        dimensions.width,
+        dimensions.height,
+        activeRange,
+        formatYAxis,
+        domainMin,
+        domainMax,
+        showAxes,
+      ),
+    [activeRange, data, dimensions, formatYAxis, domainMin, domainMax, showAxes],
   )
   const cursorBottom = geometry.bottom || 34
   const lastPoint = geometry.points[geometry.points.length - 1]
@@ -400,17 +418,20 @@ export function HeroAreaChart({
                 strokeDasharray="3.5 4"
                 vectorEffect="non-scaling-stroke"
               />
-              <line
-                x1={scrub.x}
-                x2={dimensions.width - 2}
-                y1={scrub.y}
-                y2={scrub.y}
-                stroke="hsl(var(--muted-foreground))"
-                strokeOpacity="0.35"
-                strokeWidth="1"
-                strokeDasharray="2 5"
-                vectorEffect="non-scaling-stroke"
-              />
+              {/* The leader from the dot to the value pill on the axis. */}
+              {showAxes ? (
+                <line
+                  x1={scrub.x}
+                  x2={dimensions.width - 2}
+                  y1={scrub.y}
+                  y2={scrub.y}
+                  stroke="hsl(var(--muted-foreground))"
+                  strokeOpacity="0.35"
+                  strokeWidth="1"
+                  strokeDasharray="2 5"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ) : null}
               <circle
                 cx={scrub.x}
                 cy={scrub.y}
@@ -469,8 +490,8 @@ export function HeroAreaChart({
             })}
           </g>
         ) : null}
-        {geometry.axisTicks.length > 0 ? (
-          <g aria-hidden="true">
+        {showAxes && geometry.axisTicks.length > 0 ? (
+          <g aria-hidden="true" data-testid="hero-value-axis">
             {geometry.axisTicks.map((tick) => (
               <g key={`${tick.value}-${tick.y}-label`}>
                 <text
@@ -486,8 +507,8 @@ export function HeroAreaChart({
             ))}
           </g>
         ) : null}
-        {geometry.xAxisTicks.length > 0 ? (
-          <g aria-hidden="true">
+        {showAxes && geometry.xAxisTicks.length > 0 ? (
+          <g aria-hidden="true" data-testid="hero-date-axis">
             {geometry.xAxisTicks.map((tick) => (
               <text
                 key={`${tick.x}-${tick.label}`}
@@ -503,7 +524,7 @@ export function HeroAreaChart({
         ) : null}
       </svg>
 
-      {scrub && showYAxisPill ? (
+      {scrub && showYAxisPill && showAxes ? (
         <div
           className="pointer-events-none absolute z-10 -translate-y-1/2 rounded-md bg-muted px-1.5 py-0.5 font-data text-[11px] font-medium text-foreground shadow-sm"
           style={{ right: 2, top: scrub.y }}
