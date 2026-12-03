@@ -24,40 +24,72 @@ vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
 
 import { ActionIcon } from "@/app/components/action-icon"
 import { MobileMenu } from "@/app/components/mobile-menu"
-import { ActionsMenu } from "@/app/components/site-chrome/actions-menu"
+import { ACTION_SECTION_LABEL_CLASS, ActionsMenu } from "@/app/components/site-chrome/actions-menu"
 import { HEADER_ICON_BUTTON_CLASS, HEADER_PANEL_CLASS } from "@/app/components/site-chrome/chrome-styles"
-import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES } from "@/app/components/site-chrome/header-actions"
+import { HEADER_ACTION_GROUPS, HEADER_ACTION_TILES, type HeaderAction } from "@/app/components/site-chrome/header-actions"
 import { isValidAction } from "@/app/lib/action-system/contracts"
 import { parseUmbrellaTab } from "@/app/lib/umbrella/tab-param"
 
-const ORDER = [
-  "Deposit",
-  "Borrow",
-  "Withdraw",
-  "Pledge LP",
-  "Remove collateral",
-  "Repay",
-  "Collect fees",
-  "Open loop",
-  "Deleverage",
-  "Close loop",
-  "Swap",
-  "Stake",
-  "Cooldown",
-  "Unstake",
-  "Claim rewards",
-  "Redeem points",
+type Row = readonly [label: string, icon: string, href: string]
+
+// M20: every action under its product's label, with the link and icon it had before the regrouping.
+const GROUPS: readonly (readonly [product: string, actions: readonly Row[]])[] = [
+  [
+    "Earn",
+    [
+      ["Deposit", "deposit", "/actions/lend/deposit"],
+      ["Withdraw", "withdraw", "/actions/lend/withdraw"],
+    ],
+  ],
+  [
+    "Borrow",
+    [
+      ["Borrow", "borrow", "/actions/borrow/borrow"],
+      ["Pledge LP", "pledge", "/actions/borrow/supply"],
+      ["Remove collateral", "remove", "/actions/borrow/remove"],
+      ["Repay", "repay", "/actions/borrow/repay"],
+      ["Collect fees", "collect fees", "/actions/borrow/claim"],
+    ],
+  ],
+  [
+    "Loop",
+    [
+      ["Open loop", "loop", "/actions/loop/loop"],
+      ["Deleverage", "deleverage", "/actions/loop/deleverage"],
+      ["Close loop", "close", "/actions/loop/close"],
+    ],
+  ],
+  ["Trade", [["Swap", "swap", "/swap"]]],
+  [
+    "Umbrella",
+    [
+      ["Stake", "stake", "/umbrella?tab=stake"],
+      ["Cooldown", "cooldown", "/umbrella?tab=cooldown"],
+      ["Unstake", "unstake", "/umbrella?tab=unstake"],
+      ["Claim rewards", "claim", "/umbrella?tab=claim"],
+    ],
+  ],
+  ["Rewards", [["Redeem points", "claim", "/actions/rewards/claim"]]],
 ]
-const ALL = [...HEADER_ACTION_TILES, ...HEADER_ACTION_GROUPS.flatMap((group) => group.actions)]
+/** Each group as shown: its label, then its rows' labels. */
+const SHOWN = GROUPS.map(([product, actions]) => [product, actions.map(([label]) => label)] as const)
+const ORDER = SHOWN.flatMap(([, labels]) => labels)
+const ALL = HEADER_ACTION_GROUPS.flatMap((group) => group.actions)
 const source = (path: string) => readFileSync(resolve(__dirname, path), "utf8")
+/** A rendered group: its heading (exactly one, so no group is unlabelled) and its rows' labels. */
+const shownGroup = (group: HTMLElement) => [
+  within(group).getByRole("heading", { level: 3 }).textContent,
+  within(group).getAllByRole("link").map((row) => row.textContent),
+]
 
 afterEach(() => cleanup())
 
 describe("header actions list", () => {
-  it("has the Deposit and Borrow tiles, then the actions by product", () => {
-    expect(HEADER_ACTION_TILES.map((tile) => tile.label)).toEqual(["Deposit", "Borrow"])
-    expect(HEADER_ACTION_GROUPS.map((group) => group.label)).toEqual(["Earn", "Borrow", "Loop", "Trade", "Umbrella", "Rewards"])
-    expect(ALL.map((action) => action.label)).toEqual(ORDER)
+  it("groups every action by product: Earn, Borrow, Loop, Trade, Umbrella, then Rewards", () => {
+    const rows = (actions: readonly HeaderAction[]) => actions.map(({ label, icon, href }) => [label, icon, href])
+    expect(HEADER_ACTION_GROUPS.map((group) => [group.label, rows(group.actions)])).toEqual(GROUPS)
+    // The account panel reads Deposit's link from the tiles: they are Earn's and Borrow's first rows.
+    expect(HEADER_ACTION_TILES).toEqual([HEADER_ACTION_GROUPS[0]?.actions[0], HEADER_ACTION_GROUPS[1]?.actions[0]])
   })
 
   it("opens only flows that already exist", () => {
@@ -152,7 +184,7 @@ describe("header actions menu", () => {
     expect(screen.queryByTestId("quick-actions-panel")).toBeNull()
   })
 
-  it("lists Deposit and Borrow as plain rows, then each product's actions under its label", () => {
+  it("lists every action under its product's label, with no unlabelled group", () => {
     render(<ActionsMenu initialOpen />)
     const panel = screen.getByTestId("quick-actions-panel")
     const rows = within(panel).getAllByRole("link")
@@ -162,9 +194,15 @@ describe("header actions menu", () => {
       expect(row.className.split(" ")).toEqual(expect.arrayContaining(["min-h-9", "px-3", "py-1", "text-[13px]"]))
       expect(row.querySelector("svg")).not.toBeNull()
     }
-    expect(within(panel).getAllByRole("heading", { level: 3 }).map((label) => label.textContent)).toEqual(
-      HEADER_ACTION_GROUPS.map((group) => group.label),
-    )
+    // One section per product, each opening with its label in the Settings panel's section style.
+    const sections = [...panel.querySelectorAll<HTMLElement>("section")]
+    expect(sections.map(shownGroup)).toEqual(SHOWN)
+    for (const section of sections) {
+      expect(section.className.split(" ")).toEqual(["py-2", "first:pt-1"])
+      const label = within(section).getByRole("heading", { level: 3 })
+      expect(label.className).toBe(ACTION_SECTION_LABEL_CLASS)
+      expect(section).toHaveAccessibleName(label.textContent ?? "")
+    }
     // No tiles and no brand fill: rows only.
     expect(panel.innerHTML).not.toMatch(/(^|[\s"])bg-brand|grid-cols-2/)
   })
@@ -187,12 +225,13 @@ describe("header actions menu", () => {
 })
 
 describe("phone menu", () => {
-  it("lists the same actions under an Actions heading", () => {
+  it("lists the same actions under an Actions heading, in the desktop panel's product groups", () => {
     const { container } = render(<MobileMenu initialOpen />)
     const section = container.querySelector('[data-testid="mobile-menu-actions"]') as HTMLElement
     expect(within(section).getByRole("heading", { level: 2 })).toHaveTextContent("Actions")
     const links = within(section).getAllByRole("link")
     expect(links.map((link) => link.textContent)).toEqual(ORDER)
     expect(links.map((link) => link.getAttribute("href"))).toEqual(ALL.map((action) => action.href))
+    expect([...section.querySelectorAll<HTMLElement>(":scope > div")].map(shownGroup)).toEqual(SHOWN)
   })
 })
