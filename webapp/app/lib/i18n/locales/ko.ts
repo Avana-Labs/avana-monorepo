@@ -2412,6 +2412,7 @@ const dict: TranslationDictionary = {
   "Source events": "소스 이벤트",
   "Not indexed": "인덱싱 안 됨",
   "Feed admin": "피드 관리자",
+  "Fixed": "고정",
 }
 
 export default dict

@@ -13,6 +13,7 @@ import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import {
   HERO_FIGURE_CLASS,
+  LIST_CAPTION_CLASS,
   LIST_TEXT_CLASS,
   SECTION_COUNT_CLASS,
   SECTION_TITLE_CLASS,
@@ -114,7 +115,13 @@ const HELP = {
 const PROVIDER_ICON: Record<string, string> = { Chainlink: "CHAINLINK", Aave: "AAVE" }
 
 /** The Type cell of each kind of source. */
-const SOURCE_TYPE = { feed: "Price feed", fixed: "Fixed price", sandbox: "Market price" } as const
+const SOURCE_TYPE = { feed: "Price", fixed: "Fixed", sandbox: "Market" } as const
+
+/** How the price is built, under the table. */
+const EXPLAIN = {
+  lp: "Avana's LP oracle values one LP token at a fair price from the two token prices below, not the pool's own price, and keeps it within the market's band.",
+  asset: "Aave V4's oracle reads this asset's price from the source below, which Aave governance sets.",
+} as const
 
 const ROLE_LABEL = {
   collateral: "Collateral · {asset}",
@@ -123,10 +130,11 @@ const ROLE_LABEL = {
 } as const
 
 // Cells wrap onto a second line rather than cut a word: a row is 32px, taller only when a value needs two lines.
-const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-8 break-words px-2 py-1.5 align-middle")
+// Body rows as the other tables draw them: a hairline between rows, the compact feed list's 13px text (type-scale).
+const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-10 break-words border-b border-border/60 px-1.5 py-2 align-middle")
 // The shared header strip (table-row-hover); its labels may take two lines here ("Heartbeat / Deviation"), so the
 // narrow side-by-side table never cuts one.
-const HEAD_CLASS = cn(TABLE_HEADER_CELL_CLASS, "px-2 text-left !whitespace-normal leading-4")
+const HEAD_CLASS = cn(TABLE_HEADER_CELL_CLASS, "px-1.5 text-left !whitespace-normal leading-4")
 const LINK_CLASS =
   "inline-flex max-w-full items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
 
@@ -179,6 +187,22 @@ function formatDuration(seconds: number, locale: string): string {
 /** Basis points as a percent: 25 → "0.25%". */
 function formatBps(bps: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(bps / 10_000)
+}
+
+function ProviderMark({ provider }: { provider: string }) {
+  const { t } = useTranslation()
+  const icon = PROVIDER_ICON[provider]
+  const name = t(provider)
+  return (
+    <span className="inline-flex items-center" title={name} aria-label={name} role="img" data-testid="oracle-provider-mark">
+      {icon ? (
+        <TokenIcon symbol={icon} size="xs" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- the small local Avana mark at a fixed box
+        <img src="/avana-icon-32.png" alt="" width={16} height={16} className="size-4 rounded-full" />
+      )}
+    </span>
+  )
 }
 
 function ProviderValue({ provider }: { provider: string }) {
@@ -236,7 +260,7 @@ const COLUMNS = ["Feed", "Type", "Provider", "Heartbeat / Deviation", "Latest pr
  * the market's legs, and under it the oracle's details. From `sm` a table in 32px rows; on a phone each feed is a
  * stacked block, its name then its values in pairs.
  */
-function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: boolean }) {
+function FeedCard({ oracle, nowMs, loading }: { oracle: OracleConfiguration; nowMs: number; loading: boolean }) {
   const { t, language } = useTranslation()
   const { price } = useCurrency()
   const locale = LANGUAGE_HTML_LANG[language] ?? "en"
@@ -284,6 +308,13 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
       : []),
   ]
   const bar = <Skeleton className="h-3 w-14 rounded-xs" />
+  const reporters = [...new Set(groups.flatMap((group) => group.rows.map((row) => t(row.provider))))].join(", ")
+  const footer =
+    oracle.oracleUpdatedAt != null
+      ? t("Last updated {age} · Reported by {provider}")
+          .replace("{age}", formatRelativeTime(new Date(oracle.oracleUpdatedAt * 1000).toISOString(), language, nowMs))
+          .replace("{provider}", reporters)
+      : t("Reported by {provider}").replace("{provider}", reporters)
   const cell = (value: ReactNode) => (loading ? bar : value)
   const simulated = t("Sandbox (simulated)")
   const contract = oracle.oracleContract
@@ -336,17 +367,18 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
 
   return (
     <div
-      className="min-w-0 rounded-radius-md border border-border bg-background px-4 py-3"
+      className="min-w-0 rounded-radius-md border border-border bg-background px-3 py-3"
       data-testid="oracle-feed-table"
       aria-busy={loading || undefined}
     >
       <table className="hidden w-full table-fixed border-separate border-spacing-0 md:table">
         <colgroup>
-          <col className="w-[22%]" />
-          <col className="w-[16%]" />
-          <col className="w-[22%]" />
+          {/* Widths that hold "Market", "Provider", "24h / 0.25%" and "$60,200.28" whole beside the 220px price column. */}
           <col className="w-[20%]" />
-          <col className="w-[20%]" />
+          <col className="w-[15%]" />
+          <col className="w-[17%]" />
+          <col className="w-[24%]" />
+          <col className="w-[24%]" />
         </colgroup>
         <thead>
           <tr className={TABLE_HEADER_ROW_CLASS}>
@@ -371,7 +403,7 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
                 <tr key={`${row.feed.pair}:${index}`} data-testid="oracle-feed-row">
                   <td className={CELL_CLASS}>{cell(<FeedName feed={row.feed} />)}</td>
                   <td className={CELL_CLASS}>{cell(row.type)}</td>
-                  <td className={CELL_CLASS}>{cell(<ProviderValue provider={row.provider} />)}</td>
+                  <td className={CELL_CLASS}>{cell(<ProviderMark provider={row.provider} />)}</td>
                   <td className={cn(CELL_CLASS, "tabular-nums")}>{cell(row.cadence)}</td>
                   <td className={cn(CELL_CLASS, "text-right tabular-nums")}>
                     {loading ? <span className="inline-flex justify-end">{bar}</span> : row.latest}
@@ -409,6 +441,11 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
             ))}
           </div>
         ))}
+      </div>
+
+      <p className="mt-3 text-[13px] leading-5 text-muted-foreground">{t(oracle.kind === "lp" ? EXPLAIN.lp : EXPLAIN.asset)}</p>
+      <div className={cn(LIST_CAPTION_CLASS, "mt-1.5 flex min-h-4 items-center")} suppressHydrationWarning data-testid="oracle-footer">
+        {loading ? bar : footer}
       </div>
 
       <dl
@@ -462,7 +499,7 @@ function LiveDot({ pulse }: { pulse: number }) {
 /**
  * Oracle Configuration: a title and a one-line subtitle, then the oracle price ("1 <unit> = $x" at the page's hero size,
  * its age under it) and the market price as plain text, and the feed table with the oracle's details in one light
- * bordered card. From `xl` the prices are a 250px column beside the card; below `xl` they sit above it, side by side
+ * bordered card. From `xl` the prices are a 220px column beside the card, the market price level with its bottom; below `xl` they sit above it, side by side
  * from `sm`. The card is a table from `md` and stacked rows below.
  */
 export function OracleConfigurationSection({
@@ -495,8 +532,8 @@ export function OracleConfigurationSection({
 
       {/* From xl the prices are a narrow plain-text column beside the feed card; below xl they sit side by side above
           it, and on a phone one above the other. */}
-      <div className="grid gap-6 xl:grid-cols-[250px_minmax(0,1fr)] xl:gap-8">
-      <div className="grid content-start gap-5 sm:grid-cols-2 sm:gap-8 xl:grid-cols-1 xl:gap-0">
+      <div className="grid gap-6 xl:grid-cols-[220px_minmax(0,1fr)]">
+      <div className="grid content-start gap-5 sm:grid-cols-2 sm:gap-8 xl:flex xl:flex-col xl:justify-between xl:gap-5">
         <div className="min-w-0">
           <Label text="Oracle price" help={HELP.oraclePrice} />
           <PriceLine value={oracle.oraclePriceUsd} unit={oracle.symbol} loading={loading} className={HERO_FIGURE_CLASS} />
@@ -523,7 +560,7 @@ export function OracleConfigurationSection({
 
         </div>
         {loading || oracle.marketPriceUsd != null ? (
-          <div className="min-w-0 border-t border-border pt-5 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0 xl:mt-5 xl:border-l-0 xl:border-t xl:pl-0 xl:pt-5">
+          <div className="min-w-0 border-t border-border pt-5 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0 xl:border-l-0 xl:border-t xl:pl-0 xl:pt-5">
             <Label text="Market price" help={HELP.marketPrice} />
             <PriceLine
               value={oracle.marketPriceUsd}
@@ -535,7 +572,7 @@ export function OracleConfigurationSection({
         ) : null}
       </div>
 
-      <FeedCard oracle={oracle} loading={loading} />
+      <FeedCard oracle={oracle} nowMs={nowMs} loading={loading} />
       </div>
     </section>
   )

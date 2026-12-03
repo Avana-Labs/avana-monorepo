@@ -2476,6 +2476,7 @@ const dict: TranslationDictionary = {
   "Source events": "ソースのイベント",
   "Not indexed": "未インデックス",
   "Feed admin": "フィード管理者",
+  "Fixed": "固定",
 }
 
 export default dict

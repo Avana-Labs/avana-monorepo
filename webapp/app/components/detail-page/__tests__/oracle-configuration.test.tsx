@@ -56,9 +56,13 @@ const pool: OracleConfiguration = {
   sandbox: true,
 }
 
-/** The desktop table's rows as their cells' text. */
+/** The desktop table's rows as their cells' text, the Provider cell as its mark's accessible name. */
 function tableRows(): string[][] {
-  return screen.getAllByTestId("oracle-feed-row").map((row) => [...row.querySelectorAll("td")].map((td) => td.textContent ?? ""))
+  return screen.getAllByTestId("oracle-feed-row").map((row) =>
+    [...row.querySelectorAll("td")].map((td, index) =>
+      index === 2 ? (td.querySelector("[data-testid=oracle-provider-mark]")?.getAttribute("aria-label") ?? "") : (td.textContent ?? ""),
+    ),
+  )
 }
 
 describe("OracleConfigurationSection", () => {
@@ -103,9 +107,14 @@ describe("OracleConfigurationSection", () => {
     const table = screen.getByTestId("oracle-feed-table")
     expect(within(table).getAllByText("Collateral · crvUSD / USDC LP").length).toBeGreaterThan(0)
     expect(tableRows()).toEqual([
-      ["crvUSD / USD", "Market price", "Avana Sandbox", "Not on chain", "$0.9991"],
-      ["USDC / USD", "Price feed", "Chainlink", "24h / 0.25%", "$1.00"],
+      ["crvUSD / USD", "Market", "Avana Sandbox", "Not on chain", "$0.9991"],
+      ["USDC / USD", "Price", "Chainlink", "24h / 0.25%", "$1.00"],
     ])
+    // The table's Provider cell is the mark alone, its name in the tooltip.
+    expect(screen.getAllByTestId("oracle-provider-mark")[1]).toHaveAttribute("title", "Chainlink")
+    // How the price is built and the age line sit in the card, under the table.
+    expect(within(table).getByText(/Avana's LP oracle values one LP token/)).toBeInTheDocument()
+    expect(within(table).getByTestId("oracle-footer")).toHaveTextContent("Last updated 22s ago · Reported by Avana Sandbox, Chainlink")
     expect(screen.queryByText("—")).toBeNull()
     // The Sandbox names its simulated oracle as such, never an invented address, date or transaction.
     const details = within(screen.getByTestId("oracle-details"))
@@ -142,8 +151,8 @@ describe("OracleConfigurationSection", () => {
       />,
     )
     expect(tableRows()).toEqual([
-      ["GHO / USD", "Fixed price", "Aave", "Fixed 1:1", "$1.00"],
-      ["USDC / USD", "Price feed", "Chainlink", "1h", "$1.00"],
+      ["GHO / USD", "Fixed", "Aave", "Fixed 1:1", "$1.00"],
+      ["USDC / USD", "Price", "Chainlink", "1h", "$1.00"],
     ])
     expect(within(screen.getByTestId("oracle-details")).getByText("GHO / USD · None")).toBeInTheDocument()
     expect(tableRows().map((row) => row.length)).toEqual([5, 5

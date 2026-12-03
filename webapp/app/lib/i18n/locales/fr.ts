@@ -2507,6 +2507,7 @@ const dict: TranslationDictionary = {
   "Source events": "Événements de la source",
   "Not indexed": "Non indexé",
   "Feed admin": "Administrateur du flux",
+  "Fixed": "Fixe",
 }
 
 export default dict
