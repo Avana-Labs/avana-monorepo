@@ -2342,6 +2342,7 @@ const dict: TranslationDictionary = {
   "{symbol} deposits are paused.": "Депозиты {symbol} приостановлены.",
   "{symbol} withdrawals are paused.": "Вывод {symbol} приостановлен.",
   "The {symbol} price is not available.": "Цена {symbol} недоступна.",
+  "Your {pair} LP is not pledged yet.": "Ваш LP {pair} ещё не заложен.",
 }
 
 export default dict

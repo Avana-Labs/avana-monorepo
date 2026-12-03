@@ -1493,7 +1493,10 @@ export function BorrowActionPageClient({
           ? { status: t("You have no pledged LP here."), action: pledgeStep(activePool.id) }
           : (kind === "remove" || kind === "claim") && marketId && isAddress(walletId) && session.positionsLoaded && !pledgedHere
             ? { status: t("You have no pledged LP here."), action: pledgeStep(marketId) }
-            : null
+            : // Pledged, no fees yet: nothing to do until fees accrue, so one line and a disabled button, no error banner.
+              kind === "claim" && pledgedHere && !collateralPoolOptions.some((pool) => pool.id === marketId)
+              ? { status: t("No fees to collect yet."), action: null }
+              : null
 
   return (
     <ActionPageShell
@@ -1680,7 +1683,9 @@ export function BorrowActionPageClient({
           preview={previewUi}
           // The button agrees with the card: no LP in this market means nothing to pledge, not "Enter an amount".
           emptyReason={
-            actionAssetUnpriced
+            kind === "claim" && pledgedHere && !collateralPoolOptions.some((pool) => pool.id === marketId)
+              ? "No fees yet"
+              : actionAssetUnpriced
               ? "Price unavailable"
               : kind === "repay" && !debtPosition
               ? "Nothing to repay"

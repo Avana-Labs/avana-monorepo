@@ -65,7 +65,7 @@ import { useReportActionSwapSymbols } from "@/app/components/action-page/action-
 import { useActionStep } from "@/app/components/action-page/action-page-tabs"
 import { testFundsStep } from "@/app/lib/action-system/test-funds-step"
 import type { ActionNextStep } from "@/app/components/action-page/action-configure-stage"
-import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-context"
+import { useAvanaIdentity, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 
 /** Deleverage's target-leverage ruler moves in this step, fine enough for a position just above 1x. */
 const DELEVERAGE_STEP = 0.01
@@ -751,6 +751,10 @@ export function LoopActionPageClient({
   useReportActionSwapSymbols([market?.token0.symbol, market?.token1.symbol])
   const step = useActionStep()
   const { walletId } = useAvanaIdentity()
+  // The wallet's unpledged LP, by Borrow market: a Loop acts on pledged LP only, so LP the wallet holds in one of this
+  // pool's bands is pledged first, instead of the card saying the wallet has none (empty-states capture, 2 Dec 2026).
+  const walletLpByMarket = useBorrowSessionContextOptional()?.state.accounts[walletId]?.walletLpBalancesUsd6
+  const unpledgedBand = market?.bands.find((band) => (walletLpByMarket?.[band.slug] ?? 0n) > 0n)
 
   if (shouldShowActionSessionLoading(session.isHydrated)) {
     return (
@@ -877,12 +881,20 @@ export function LoopActionPageClient({
               ...step("loop", actionPagePath("loop", "loop", market ? { market: market.id } : undefined)),
             },
           }
-        : market
+        : market && unpledgedBand
           ? {
-              status: t("No {pair} LP in this wallet.").replace("{pair}", market.pairLabel),
-              action: testFundsStep(walletId, t("Get test funds")),
+              status: t("Your {pair} LP is not pledged yet.").replace("{pair}", market.pairLabel),
+              action: {
+                label: t("Pledge LP"),
+                href: actionPagePath("borrow", "supply", { market: unpledgedBand.slug }),
+              },
             }
-          : null
+          : market
+            ? {
+                status: t("No {pair} LP in this wallet.").replace("{pair}", market.pairLabel),
+                action: testFundsStep(walletId, t("Get test funds")),
+              }
+            : null
 
   return (
     <ActionPageShell

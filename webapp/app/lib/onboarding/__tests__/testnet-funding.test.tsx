@@ -51,6 +51,13 @@ describe("testnet funding (Enter the testnet)", () => {
     expect(await fundTestnetWallet(WALLET, request)).toEqual({ status: "funded", wallet: KEY })
   })
 
+  // Empty-states capture (2 Dec 2026): the faucet still served Base Sepolia, its grant failed (500), and a funded wallet
+  // read "Test funds could not be sent." Only the app's own networks count.
+  it("calls a grant funded when only a network the app does not run on failed", async () => {
+    const request = faucet(500, { wallet: KEY, grants: [{ chain: "ethereum" }], failed: ["base"] })
+    expect(await fundTestnetWallet(WALLET, request, ["ethereum"])).toEqual({ status: "funded", wallet: KEY })
+  })
+
   it("fails on 500 or a failed network, and Retry asks again", async () => {
     expect(await fundTestnetWallet(WALLET, faucet(500, { wallet: KEY, grants: [], failed: ["base"] }))).toEqual({
       status: "failed",

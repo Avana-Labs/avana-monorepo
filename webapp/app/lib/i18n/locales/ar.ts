@@ -2303,6 +2303,7 @@ const dict: TranslationDictionary = {
   "{symbol} deposits are paused.": "إيداعات {symbol} متوقفة مؤقتًا.",
   "{symbol} withdrawals are paused.": "سحوبات {symbol} متوقفة مؤقتًا.",
   "The {symbol} price is not available.": "سعر {symbol} غير متاح.",
+  "Your {pair} LP is not pledged yet.": "لم يتم رهن LP الخاص بـ {pair} بعد.",
 }
 
 export default dict

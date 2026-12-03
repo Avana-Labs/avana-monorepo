@@ -2327,6 +2327,7 @@ const dict: TranslationDictionary = {
   "{symbol} deposits are paused.": "{symbol} जमा रोके गए हैं।",
   "{symbol} withdrawals are paused.": "{symbol} निकासी रोकी गई है।",
   "The {symbol} price is not available.": "{symbol} की कीमत उपलब्ध नहीं है।",
+  "Your {pair} LP is not pledged yet.": "आपका {pair} LP अभी गिरवी नहीं रखा गया है।",
 }
 
 export default dict

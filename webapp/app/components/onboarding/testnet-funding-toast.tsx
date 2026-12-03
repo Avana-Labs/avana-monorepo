@@ -51,7 +51,8 @@ export function TestnetFundingToast() {
       aria-live="polite"
       data-testid="testnet-funding-toast"
       data-state={funding.status}
-      className="fixed inset-x-4 bottom-24 z-[60] rounded-radius-xl border border-border bg-background px-4 py-3 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:inset-x-auto sm:bottom-14 sm:right-6 sm:w-[380px]"
+      // Under the header, never over a card's buttons, which sit at the bottom of the card and the screen.
+      className="fixed inset-x-4 top-20 z-[60] rounded-radius-xl border border-border bg-background px-4 py-3 shadow-[0_24px_80px_rgba(15,23,42,0.22)] sm:inset-x-auto sm:right-6 sm:top-24 sm:w-[380px]"
     >
       <div className="flex items-center gap-3">
         {funding.status === "funding" ? (

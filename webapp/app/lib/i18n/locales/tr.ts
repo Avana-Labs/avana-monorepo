@@ -2335,6 +2335,7 @@ const dict: TranslationDictionary = {
   "{symbol} deposits are paused.": "{symbol} yatırımları duraklatıldı.",
   "{symbol} withdrawals are paused.": "{symbol} çekimleri duraklatıldı.",
   "The {symbol} price is not available.": "{symbol} fiyatı mevcut değil.",
+  "Your {pair} LP is not pledged yet.": "{pair} LP'niz henüz rehin verilmedi.",
 }
 
 export default dict

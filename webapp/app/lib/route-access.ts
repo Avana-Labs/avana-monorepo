@@ -9,7 +9,7 @@ const ONBOARDING_ROUTES = ["/dashboard"]
 
 /**
  * With network modes on, the Dashboard is open too: a guest sees it read-only with Connect wallet,
- * a wallet still onboarding sees it read-only with Finish setup (the flow lives on /onboarding),
+ * a wallet still onboarding sees it read-only with Enter the testnet (the flow lives on /onboarding),
  * and Sandbox always opens on its funded Dashboard.
  */
 export function requiresOnboarding(pathname: string) {

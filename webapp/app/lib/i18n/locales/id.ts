@@ -2337,6 +2337,7 @@ const dict: TranslationDictionary = {
   "{symbol} deposits are paused.": "Deposit {symbol} sedang dijeda.",
   "{symbol} withdrawals are paused.": "Penarikan {symbol} sedang dijeda.",
   "The {symbol} price is not available.": "Harga {symbol} tidak tersedia.",
+  "Your {pair} LP is not pledged yet.": "LP {pair} Anda belum dijaminkan.",
 }
 
 export default dict

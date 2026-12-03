@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { refreshBorrowAccountsAfterFunding } from "@/app/lib/borrow-system/chain-refs"
+import { enabledChainKeys } from "@/app/lib/chains"
 
 /**
  * Test funds for a wallet entering the testnet ("Enter the testnet", one click). The grant runs in the background
@@ -79,19 +80,31 @@ function refreshAfterFunding(wallet: string) {
     .catch(() => undefined)
 }
 
-async function grantOutcome(response: Response, wallet: string): Promise<TestnetFunding> {
+/**
+ * The grant's outcome for the networks this app runs on (`chains`, the faucet's names). The faucet answers for every
+ * network it serves, 500 when one of them failed; a network the app no longer runs on (Base Sepolia, dropped on
+ * 2 Dec 2026) failing must not call a funded wallet's grant failed (empty-states capture: "Test funds could not be
+ * sent." on a funded wallet).
+ */
+async function grantOutcome(response: Response, wallet: string, chains: readonly string[]): Promise<TestnetFunding> {
   if (response.status === 404) return { status: "unavailable", wallet }
-  if (!response.ok) return { status: "failed", wallet }
   const body = (await response.json().catch(() => null)) as { failed?: unknown } | null
-  const failed = Array.isArray(body?.failed) ? body.failed.length : 0
-  return failed > 0 ? { status: "failed", wallet } : { status: "funded", wallet }
+  if (Array.isArray(body?.failed)) {
+    const failedHere = body.failed.filter((chain) => typeof chain === "string" && chains.includes(chain))
+    return failedHere.length > 0 ? { status: "failed", wallet } : { status: "funded", wallet }
+  }
+  return response.ok ? { status: "funded", wallet } : { status: "failed", wallet }
 }
 
 /**
  * Asks the faucet for the wallet's test funds on every network it serves. A second call for the same wallet while
  * one runs returns that one; a call after a failure asks again (the faucet retries only what failed).
  */
-export function fundTestnetWallet(wallet: string, request: typeof fetch = fetch): Promise<TestnetFunding> {
+export function fundTestnetWallet(
+  wallet: string,
+  request: typeof fetch = fetch,
+  chains: readonly string[] = enabledChainKeys(),
+): Promise<TestnetFunding> {
   const key = wallet.toLowerCase()
   if (inFlight && inFlight.wallet === key) return inFlight.done
   setState({ status: "funding", wallet: key })
@@ -104,7 +117,7 @@ export function fundTestnetWallet(wallet: string, request: typeof fetch = fetch)
         headers: { "content-type": "application/json" },
         body: "{}",
       })
-      next = await grantOutcome(response, key)
+      next = await grantOutcome(response, key, chains)
     } catch {
       next = { status: "failed", wallet: key }
     }

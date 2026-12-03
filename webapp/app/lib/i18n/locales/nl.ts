@@ -2342,6 +2342,7 @@ const dict: TranslationDictionary = {
   "{symbol} deposits are paused.": "{symbol}-stortingen zijn gepauzeerd.",
   "{symbol} withdrawals are paused.": "{symbol}-opnames zijn gepauzeerd.",
   "The {symbol} price is not available.": "De prijs van {symbol} is niet beschikbaar.",
+  "Your {pair} LP is not pledged yet.": "Je {pair}-LP is nog niet verpand.",
 }
 
 export default dict

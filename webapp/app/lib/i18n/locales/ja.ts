@@ -2362,6 +2362,7 @@ const dict: TranslationDictionary = {
   "{symbol} deposits are paused.": "{symbol}の預け入れは一時停止中です。",
   "{symbol} withdrawals are paused.": "{symbol}の引き出しは一時停止中です。",
   "The {symbol} price is not available.": "{symbol}の価格を取得できません。",
+  "Your {pair} LP is not pledged yet.": "{pair}のLPはまだ担保に入れられていません。",
 }
 
 export default dict

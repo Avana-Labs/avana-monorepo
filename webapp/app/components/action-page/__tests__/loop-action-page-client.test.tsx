@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   previewTransaction: vi.fn(),
   session: null as unknown,
+  borrowSession: null as unknown,
 }))
 
 vi.mock("next/navigation", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({
   useLoopSessionContext: () => state.session,
   useLoopSessionContextOptional: () => state.session,
   useAvanaIdentity: () => ({ walletId: "0x00000000000000000000000000000000000000aa" }),
+  useBorrowSessionContextOptional: () => state.borrowSession ?? null,
 }))
 vi.mock("@/app/lib/loop-system/use-loop-cashflow", () => ({ useLoopPositionCashflow: () => null }))
 vi.mock("@/app/lib/network-mode/client", async (importOriginal) => ({
@@ -178,6 +180,24 @@ describe("Loop action page", () => {
     expect(screen.getByTestId("action-footer-primary")).toBeEnabled()
     // Nothing under the action card.
     expect(screen.queryByTestId("action-empty-link")).toBeNull()
+  })
+
+  // Empty-states capture (2 Dec 2026): the wallet held the pool's LP unpledged (pool 3-1's Pledge saw it) and Loop said
+  // the wallet had none. A Loop acts on pledged LP only, so the next step pledges it.
+  it("asks to pledge LP the wallet holds in one of the pool's bands, instead of saying it has none", () => {
+    const band = { slug: "uni-v4-stable-usdc-usdt-1", marketId: market.marketId, integrationId: market.integrationId }
+    state.session = { ...sessionWith([]), markets: [{ ...market, bands: [band] }] }
+    state.borrowSession = {
+      state: { accounts: { "0x00000000000000000000000000000000000000aa": { walletLpBalancesUsd6: { [band.slug]: 5_000_000n } } } },
+    }
+    try {
+      render(<LoopActionPageClient kind="loop" embedded sidebar initialMarketId={market.id} />)
+      expect(screen.getByTestId("action-status-line")).toHaveTextContent("Your USDC / USDT LP is not pledged yet.")
+      const cta = screen.getByRole("link", { name: "Pledge LP" })
+      expect(cta).toHaveAttribute("href", expect.stringContaining(`market=${band.slug}`))
+    } finally {
+      state.borrowSession = null
+    }
   })
 })
 
