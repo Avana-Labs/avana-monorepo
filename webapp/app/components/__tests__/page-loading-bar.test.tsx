@@ -1,5 +1,6 @@
 import { act, cleanup, render } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { hideOthers } from "aria-hidden"
 import { PageLoadingBar } from "../page-loading-bar"
 import { triggerPageLoading } from "@/app/lib/page-loading"
 
@@ -19,6 +20,20 @@ afterEach(() => {
 })
 
 describe("navigation progress", () => {
+  it("keeps modal masking from changing the loading bar before hydration", () => {
+    const { container } = render(<PageLoadingBar />)
+    const dialog = document.createElement("div")
+    document.body.appendChild(dialog)
+    const restore = hideOthers(dialog)
+    try {
+      expect(container.firstChild).toHaveAttribute("aria-hidden", "true")
+      expect(container.firstChild).not.toHaveAttribute("data-aria-hidden")
+    } finally {
+      restore()
+      dialog.remove()
+    }
+  })
+
   it("does not flash or keep timers running for a cached transition", () => {
     const { container, rerender } = render(<PageLoadingBar />)
     act(() => {

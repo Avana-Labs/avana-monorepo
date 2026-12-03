@@ -5,6 +5,7 @@ import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
 import { LighthouseAuditSurface } from "@/app/components/lighthouse-audit-surface"
 import { isLighthouseAuditMode } from "@/app/lib/test-mode"
+import { LendClient } from "./lend-client"
 
 export const metadata: Metadata = buildSeoMetadata({
   title: "Lend",
@@ -30,7 +31,7 @@ export default async function LendPage() {
     )
   }
 
-  const [pageData, { LendClient }] = await Promise.all([fetchLendPage(), import("./lend-client")])
+  const pageData = await fetchLendPage()
 
   return (
     <>

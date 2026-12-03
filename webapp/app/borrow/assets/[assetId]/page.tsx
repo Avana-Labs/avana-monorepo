@@ -3,10 +3,9 @@ import type { Metadata } from "next"
 import { SchemaMarkup, buildBreadcrumbSchema, buildFaqSchema, buildWebPageSchema } from "@/app/components/seo/schema"
 import { applyAssetPreloadedOverlays, getAssetDetailFromConvex } from "@/app/lib/borrow-detail/convex-detail"
 import { normalizeBorrowAssetRouteId } from "@/app/lib/borrow-routes"
-import { preloadAssetHero } from "@/app/lib/borrow-detail/hero-preload"
+import { loadMarketHeroHistory } from "@/app/lib/detail-page/market-hero-history"
 import { preloadDetailQuickStats } from "@/app/lib/detail-page/quick-stats-preload"
-import { preloadDetailCashflow } from "@/app/lib/detail-page/cashflow-preload"
-import { readPreloadedCashflow, readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
+import { readPreloadedQuickStats } from "@/app/lib/detail-page/apply-preloaded-overlays"
 import { AssetDetailClient } from "@/app/borrow/assets/[assetId]/asset-detail-client"
 import { buildSeoMetadata } from "@/app/lib/seo-metadata"
 import { SITE_URL } from "@/app/lib/site-url"
@@ -46,21 +45,18 @@ export default async function BorrowAssetPage({ params }: PageProps) {
 
   // The route id is the services/convex slug of the debt reserve.
   const canonicalSlug = normalizeBorrowAssetRouteId(assetId)
-  const [detailRawConvex, heroBundle, quickStatsPreload, cashflowPreload] = await Promise.all([
+  const [detailRawConvex, feeds, quickStatsPreload] = await Promise.all([
     getAssetDetailFromConvex(assetId),
-    preloadAssetHero(canonicalSlug),
+    loadMarketHeroHistory("asset", canonicalSlug),
     preloadDetailQuickStats("asset", canonicalSlug),
-    preloadDetailCashflow("asset", canonicalSlug),
   ])
   // No services/convex row for this debt reserve: 404, like the pool and lend routes.
   if (!detailRawConvex) notFound()
   const detailBase = detailRawConvex
   const detail = applyAssetPreloadedOverlays(detailBase, {
     quickStats: readPreloadedQuickStats(quickStatsPreload),
-    cashflow: readPreloadedCashflow(cashflowPreload),
     baselinePriceSymbol: detailBase.hero.symbol,
   })
-  const { feeds } = heroBundle
   const detailWithFeeds = { ...detail, ...feeds }
   const canonicalUrl = `${SITE_URL}/borrow/assets/${assetId}`
   return (

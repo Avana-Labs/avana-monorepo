@@ -17,7 +17,6 @@ import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
  *   AssetDetail
  *     hero / heroMetric / quickStats    ← markets + marketDailyStats
  *     supplyBorrow / historicalUtilization ← marketDailyStats
- *     cashflowTrend / cashflow          ← borrowRevenueDaily
  *     engagement                        ← walletEvents
  *     allocation                        ← assetPoolAllocationDaily (+markets join)
  *     transactions                      ← walletEvents (raw feed)
@@ -26,12 +25,10 @@ import type { HeroContract } from "@/app/lib/detail-page/hero-contract"
  *   PoolDetail
  *     hero / heroMetric / quickStats    ← markets + marketDailyStats
  *     keyMetrics / performance          ← marketDailyStats
- *     cashflow                          ← borrowRevenueDaily
  *     engagement                        ← walletEvents
  *     risk                              ← borrowRiskAssessments
  *
  * Query stubs for all of these live in:
- *   convex/engagement.ts, convex/cashflow.ts, convex/markets.ts,
  *   convex/allocation.ts  — each stub returns data shaped *exactly* like the
  *   corresponding view-model below, so the swap from mocks → live data is a
  *   one-line change in `./index.ts`.
@@ -192,45 +189,6 @@ export type PerfTabDataset = {
   breakdown: Array<{ label: string; value: string; delta?: DeltaStat }>
 }
 
-export type CashflowRow = {
-  label: string
-  reported: string
-  yoy?: DeltaStat
-  highlighted?: boolean
-}
-
-/**
- * Breakdown table + monthly bars shown under the main cashflow card.
- *
- * @convex-source `borrowRevenueDaily` rolled up to a 12-month window. `rows`
- *   are the TTM totals; `bars` are per-month series of the same columns.
- * @convex-query  `borrow.cashflow.getBreakdownForAsset({ slug })`
- * @convex-query  `borrow.cashflow.getBreakdownForPool({ slug })`
- */
-export type CashflowCard = {
-  bars: Series[]
-  rows: CashflowRow[]
-  /** Period the table is anchored to (displayed as a column header). */
-  periodLabel: string
-}
-
-/**
- * Monthly revenue bar chart shown on the asset detail page — the gross
- * interest this asset generates (paid by borrowers).
- *
- * @convex-source `borrowRevenueDaily.interestFromBorrowersUsd`, grouped by
- *   UTC calendar month and zero-filled to 12 buckets.
- * @convex-query  `borrow.cashflow.getRevenueForAsset({ slug })`
- */
-export type CashflowTrend = {
-  /** Pre-formatted 12-month aggregate total. */
-  totalLabel: string
-  /** Period label displayed in the top-right pill (e.g. "Yearly"). */
-  periodLabel: string
-  /** 12 monthly points representing gross revenue. */
-  series: Series
-}
-
 export type PoolDetailHero = {
   /** Token A/B visuals used for the big double-logo. */
   visuals: [BorrowAssetVisual, BorrowAssetVisual]
@@ -304,7 +262,6 @@ export type PoolDetail = {
   }
   quickStats: QuickStat[]
   protocolParameters: ProtocolParameterRow[]
-  cashflow: CashflowCard
   risk: RiskAssessment
   about: AboutCard
   /** General FAQs (plain-text answers). @convex-query borrow.content.getContent */
@@ -429,9 +386,7 @@ export type AssetDetail = {
   interestGenerated: Record<PerfPeriod, PerfTabDataset>
   historicalUtilization: Series
   /** Monthly income / expense / savings bars shown after historical utilization. */
-  cashflowTrend: CashflowTrend
   allocation: AllocationRow[]
-  cashflow: CashflowCard
   risk: RiskAssessment
   about: AboutCard
   /** General FAQs (plain-text answers). @convex-query borrow.content.getContent */

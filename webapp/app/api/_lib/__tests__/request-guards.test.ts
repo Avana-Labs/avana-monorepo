@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { assertSameOrigin, assertSameOriginRead, rateLimitShared } from "../request-guards"
 
 function req(headers: Record<string, string>) {
@@ -65,6 +65,17 @@ describe("assertSameOriginRead — GET-tuned (fx-rates)", () => {
 })
 
 describe("shared rate-limit production boundary", () => {
+  it("fails closed in production when the shared store URL is missing", async () => {
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", undefined)
+    vi.stubEnv("CONVEX_URL", undefined)
+    try {
+      await expect(rateLimitShared("siwe-nonce:no-store", 30, 60_000)).resolves.toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it("fails closed when Convex is configured without the shared secret", async () => {
     const previousNodeEnv = process.env.NODE_ENV
     const previousUrl = process.env.NEXT_PUBLIC_CONVEX_URL

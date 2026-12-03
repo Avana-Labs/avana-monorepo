@@ -7,8 +7,6 @@ export type { PoolDetail, AssetDetail } from "./types"
 export type {
   AllocationRow,
   AboutCard,
-  CashflowCard,
-  CashflowTrend,
   ChartMetricId,
   KeyMetricId,
   PerfTab,

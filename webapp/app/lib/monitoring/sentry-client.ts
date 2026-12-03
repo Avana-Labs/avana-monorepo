@@ -7,6 +7,7 @@
 import { scheduleIdle } from "@/app/lib/web3/schedule-idle"
 import { isSentryEnabled } from "@/app/lib/monitoring/sentry-enabled"
 import { describeBlockedEval } from "@/app/lib/monitoring/csp-violation"
+import { redactSentryEvent } from "@/app/lib/monitoring/sentry-redaction"
 
 type SentryModule = typeof import("./sentry-sdk")
 
@@ -60,6 +61,7 @@ function loadSentry(): Promise<SentryModule> {
 
       // Sampled at 10% in production to bound trace volume; raise locally if needed.
       tracesSampleRate: isProd ? 0.1 : 0,
+      beforeSendTransaction: redactSentryEvent,
 
       ignoreErrors: [
         // Convex client surfaces thrown mutation guards as opaque "Server Error" strings.
@@ -80,7 +82,7 @@ function loadSentry(): Promise<SentryModule> {
             typeof value.value === "string" &&
             value.value.includes("'unsafe-eval' is not an allowed source"),
         )
-        return blockedEval ? null : event
+        return blockedEval ? null : redactSentryEvent(event)
       },
     })
     window.removeEventListener("error", onEarlyError)

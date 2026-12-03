@@ -1,7 +1,6 @@
 "use client"
 
 import type { ComponentProps } from "react"
-import { CashflowCard } from "@/app/borrow/_detail/pool-sections/CashflowCard"
 import { AssetsYouCanBorrowSection } from "@/app/borrow/_detail/ui/CrossMarketReferenceSections"
 import { LiquidationRiskSection } from "@/app/borrow/_detail/ui/LiquidationRiskSection"
 import { DetailFaqSection } from "@/app/borrow/_detail/ui/DetailFaqSection"
@@ -33,7 +32,6 @@ export function PoolAnalyticsStack({
   const { t } = useTranslation()
   return (
     <>
-      <CashflowCard detail={detail} />
       <AssetsYouCanBorrowSection
         collateralLabel={detail.hero.name}
         assets={detail.borrowableAssets ?? resolveBorrowablesForPool(detail.row)}

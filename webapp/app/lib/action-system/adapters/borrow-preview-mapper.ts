@@ -214,14 +214,15 @@ export function mapBorrowRepayPreviewToActionUi(
     marketLabel: string
     /** Token price used to express the repay input and Max in asset units. */
     priceUsd?: number
-    remainingDebtUsd: number
+    selectedDebtUsd: number
     yearlyInterestSavedUsd: number
     creditScopeLabel?: string
     exceedsDebt?: boolean
   },
 ): ActionPreviewUi {
-  const beforeDebt = fixedToNumber(preview.before.totalBorrowedUsd6, 6)
-  const afterDebt = fixedToNumber(preview.after.totalBorrowedUsd6, 6)
+  const beforeDebt = options.selectedDebtUsd
+  const repaidUsd = fixedToNumber(preview.before.totalBorrowedUsd6 - preview.after.totalBorrowedUsd6, 6)
+  const afterDebt = Math.max(0, beforeDebt - repaidUsd)
   const healthBefore = hfToNumber(preview.before.healthFactorWad)
   const healthAfter = hfToNumber(preview.after.healthFactorWad)
   // Block over-debt repays here: the engine silently caps them instead of throwing, so an

@@ -110,7 +110,7 @@ function injectLendContractAddressStats(
 
 async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMarketDetail | null> {
   const slug = id
-  // Supply hero / quick-stats / cashflow preloaded on the page - not fetched here.
+  // Supply hero and quick stats are loaded on the page.
   const hydration = await fetchLendDetailHydration(slug, `/lend/markets/${id}`)
   const {
     snapshot,
@@ -150,8 +150,7 @@ async function getLendMarketDetailFromConvexUncached(id: string): Promise<LendMa
         injectBaselinePrice(detail.quickStats, market.asset.symbol),
         siloedMarket,
       ),
-      // heroFeed set by the page from preloadLendHero.
-      cashflow: { bars: [], rows: [], periodLabel: "" },
+      // Hero feed is assigned by the page from the public history cache.
       supplyBorrow: (supplyBorrow as typeof detail.supplyBorrow | null) ?? detail.supplyBorrow,
       // The client overlays the wallet's own session transactions on top of this.
       transactions: (transactions as typeof detail.transactions | null) ?? [],
@@ -196,7 +195,6 @@ export function applyLendPreloadedOverlays(
   detail: LendMarketDetail,
   overlays: {
     quickStats?: ReadonlyArray<PreloadedQuickStatRow> | null
-    cashflow?: LendMarketDetail["cashflow"] | null
     baselinePriceSymbol: string
   },
 ): LendMarketDetail {
@@ -207,6 +205,5 @@ export function applyLendPreloadedOverlays(
   return {
     ...detail,
     quickStats,
-    cashflow: overlays.cashflow ?? detail.cashflow,
   }
 }

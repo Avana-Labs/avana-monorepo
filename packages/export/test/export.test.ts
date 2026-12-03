@@ -191,6 +191,16 @@ describe("client", () => {
     await expect(make(401).series(1, -1)).rejects.toBeInstanceOf(ExportHttpError);
   });
 
+  it("reports a disconnected indexer as unavailable without losing the cause", async () => {
+    const disconnect = new TypeError("connection closed");
+    const { f } = fakeIndexer(() => { throw disconnect; });
+    const client = createExportClient({ baseUrl: "http://i", keyId: "k", secretBase64: secret().toString("base64"), fetch: f, now: () => NOW });
+    await expect(client.history(1, A(1), null)).rejects.toMatchObject({
+      name: "ExportUnavailable",
+      cause: disconnect,
+    });
+  });
+
   it("refuses a page that fails validation and bad arguments before any request", async () => {
     const { f, seen } = fakeIndexer(() => Response.json(page({ chainId: 8453 })));
     const client = createExportClient({ baseUrl: "http://i", keyId: "k", secretBase64: secret().toString("base64"), fetch: f, now: () => NOW });

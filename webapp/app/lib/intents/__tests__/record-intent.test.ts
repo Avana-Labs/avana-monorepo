@@ -60,6 +60,24 @@ describe("recording a sent transaction", () => {
   it("swallows a failed mutation", async () => {
     state.mutation.mockRejectedValue(new Error("INVALID_INTENT"))
     await expect(recordSubmittedIntent(args)).resolves.toBeUndefined()
+    expect(state.mutation).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    "Your request timed out performing too many system operations.",
+    '{"code":"AuthProviderDiscoveryFailed","message":"Auth provider discovery failed"}',
+  ])("retries transient recording failures with the same signed hash (%s)", async (message) => {
+    vi.useFakeTimers()
+    try {
+      state.mutation.mockRejectedValueOnce(new Error(message))
+      const done = recordSubmittedIntent(args)
+      await vi.runAllTimersAsync()
+      await done
+      expect(state.mutation).toHaveBeenCalledTimes(2)
+      expect(state.mutation.mock.calls[1]).toEqual(state.mutation.mock.calls[0])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

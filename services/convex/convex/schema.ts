@@ -374,6 +374,7 @@ export default defineSchema({
     blockNumber: dec,
   })
     .index("by_key", ["chainId", "spoke", "proxy"])
+    .index("by_proxy", ["chainId", "proxy"])
     .index("by_wallet", ["wallet"]),
 
   /** Export import state, one row per chain (README, "Scheduled pull"). */
@@ -419,7 +420,7 @@ export default defineSchema({
     .index("by_market", ["marketKey", "at"])
     .index("by_wallet", ["wallet", "at"])
     .index("by_contract_event", ["chainId", "address", "kind"])
-    .index("by_tx", ["txHash"])
+    .index("by_wallet_tx", ["wallet", "chainId", "txHash"])
     .index("by_at", ["at"]),
 
   /** Progress of each pool's pre-listing history import; ranges apply in order, each once. */
@@ -758,12 +759,20 @@ export default defineSchema({
     blockNumber: v.optional(dec),
     blockHash: v.optional(hex),
     finalizedAt: v.optional(v.number()),
+    /** Recent status observations, visible only to the wallet that recorded the intent. */
+    observations: v.optional(v.array(v.object({
+      status: v.string(),
+      at: v.number(),
+      blockNumber: v.optional(dec),
+      finalizedAt: v.optional(v.number()),
+    }))),
     /** False once the state is final; the tracker reads open intents, least recently checked first. */
     open: v.boolean(),
     checkedAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_tx", ["chainId", "txHash"])
+    .index("by_wallet_tx", ["wallet", "chainId", "txHash"])
     .index("by_wallet", ["wallet", "submittedAt"])
     .index("by_open", ["chainId", "open", "checkedAt"]),
 
@@ -775,6 +784,7 @@ export default defineSchema({
   intentTrackers: defineTable({
     chainId: v.number(),
     run: v.number(),
+    recovery: v.optional(v.id("_scheduled_functions")),
   }).index("by_chain", ["chainId"]),
 
   /**

@@ -66,7 +66,7 @@ export function ActionFlowHeader({
         type="button"
         aria-label={t("Close")}
         onClick={onClose}
-        className="ml-auto inline-flex size-11 items-center justify-center rounded-full border border-brand/25 bg-brand text-white shadow-elev-1 transition-colors hover:bg-brand/90"
+        className="ml-auto inline-flex size-11 items-center justify-center rounded-full border border-brand/25 bg-brand text-brand-foreground shadow-elev-1 transition-colors hover:bg-brand/90"
       >
         <X className="size-5" />
       </button>

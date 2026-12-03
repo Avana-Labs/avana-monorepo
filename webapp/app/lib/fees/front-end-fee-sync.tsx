@@ -5,7 +5,7 @@ import { useConvexAuth, useQuery } from "convex/react"
 import { api } from "@/convex/_generated/api"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { isAddress } from "viem"
-import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-provider"
+import { useAvanaSessions } from "@/app/lib/avana-session/avana-sessions-context"
 import {
   frontendFeeRules,
   setFrontendFeeRules,

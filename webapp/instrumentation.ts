@@ -1,6 +1,8 @@
-import * as Sentry from "@sentry/nextjs"
+import type { Instrumentation } from "next"
+import { isSentryEnabled } from "./app/lib/monitoring/sentry-enabled"
 
 export async function register() {
+  if (!isSentryEnabled()) return
   if (process.env.NEXT_RUNTIME === "nodejs") {
     await import("./sentry.server.config")
   }
@@ -10,4 +12,8 @@ export async function register() {
   }
 }
 
-export const onRequestError = Sentry.captureRequestError
+export const onRequestError: Instrumentation.onRequestError = async (...args) => {
+  if (!isSentryEnabled()) return
+  const { captureRequestError } = await import("@sentry/nextjs")
+  return captureRequestError(...args)
+}

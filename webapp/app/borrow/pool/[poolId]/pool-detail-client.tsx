@@ -15,10 +15,10 @@ import {
 import { PoolHero, PoolHeroIdentity, QuickStatsGrid } from "@/app/borrow/_detail/pool-sections"
 import { PoolBorrowSidebar } from "@/app/borrow/_detail/sidebars"
 import { useIncreasePositions } from "@/app/borrow/_detail/sidebars/PoolBorrowSidebar"
-import { PledgedLiquidityIncrease } from "@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease"
+const PledgedLiquidityIncrease = dynamic(() => import("@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease))
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/transaction-history"
 import {
   DeferredDetailContent,
@@ -54,15 +54,16 @@ type Props = {
  */
 export function PoolDetailClient({ detail }: Props) {
   const { t } = useTranslation()
-  const { walletAddress } = useAvanaIdentity()
+  const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
-  const canIncrease = Boolean(authedWallet && pledgedPositions.length)
-  const session = useBorrowSessionContext()
+  const [increaseOpen, setIncreaseOpen] = React.useState(false)
+  const canIncrease = Boolean(authedWallet && (pledgedPositions.length || increaseOpen))
+  const session = useBorrowSessionContextOptional()
   const about = withEngineLiquidationThreshold(withGovernanceParameterView(detail.about, detail.protocolParameters))
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
   const sessionRows = React.useMemo(
-    () => mapBorrowSessionRows(session.transactionHistory, detail.row.id, undefined, "pool", walletAddress),
-    [detail.row.id, session.transactionHistory, walletAddress],
+    () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, undefined, "pool", walletAddress),
+    [detail.row.id, session?.transactionHistory, walletAddress],
   )
 
   return (
@@ -114,7 +115,9 @@ export function PoolDetailClient({ detail }: Props) {
                           pricePair={[detail.row.visuals[0].symbol, detail.row.visuals[1].symbol]}
                         />
                       </section>
-                      <RiskSection detail={detail} />
+                      <DeferredDetailContent>
+                        <RiskSection detail={detail} />
+                      </DeferredDetailContent>
                     </>
                   }
                   className="pt-0"
@@ -151,7 +154,7 @@ export function PoolDetailClient({ detail }: Props) {
           {t("Claim")}
         </Link>
         {authedWallet && canIncrease ? (
-          <Dialog key={`${authedWallet}:${detail.id}`}>
+          <Dialog key={`${authedWallet}:${detail.id}`} open={increaseOpen} onOpenChange={setIncreaseOpen}>
             <DialogTrigger asChild>
               <button
                 type="button"
@@ -165,7 +168,7 @@ export function PoolDetailClient({ detail }: Props) {
                 <DialogTitle>{t("Increase liquidity")}</DialogTitle>
                 <DialogDescription>{detail.hero.name}</DialogDescription>
               </DialogHeader>
-              <PledgedLiquidityIncrease wallet={authedWallet} marketId={detail.id} positions={pledgedPositions} />
+              <PledgedLiquidityIncrease key={`${authedWallet}:${detail.id}`} wallet={authedWallet} marketId={detail.id} positions={pledgedPositions} />
             </DialogContent>
           </Dialog>
         ) : null}

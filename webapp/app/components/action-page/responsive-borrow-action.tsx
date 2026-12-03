@@ -1,10 +1,12 @@
 "use client"
 
-import { BorrowActionPageClient } from "@/app/components/action-page/borrow-action-page-client"
+import dynamic from "next/dynamic"
 import { ResponsiveDetailAction } from "@/app/components/action-page/responsive-detail-action"
 import type { ActionKind } from "@/app/lib/action-system/contracts"
 
 type BorrowActionKind = Extract<ActionKind, "borrow" | "repay" | "supply" | "remove" | "claim">
+
+const BorrowActionPageClient = dynamic(() => import("./borrow-action-page-client").then((mod) => mod.BorrowActionPageClient), { ssr: false })
 
 export function ResponsiveBorrowAction({
   kind,

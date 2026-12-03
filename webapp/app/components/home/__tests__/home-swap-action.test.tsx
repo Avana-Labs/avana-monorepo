@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { HomeSwapAction } from "../home-swap-action"
 import { AvanaSessionsProvider } from "@/app/lib/avana-session/avana-sessions-provider"
 import { TransactAccessContext } from "@/app/lib/transact-access"
+import { TokenPricesContext } from "@/app/lib/prices/token-prices-context"
 
 const { loadPicker } = vi.hoisted(() => ({ loadPicker: vi.fn() }))
 vi.mock("next/dynamic", () => ({
@@ -31,7 +32,7 @@ afterEach(() => cleanup())
 
 it("loads the asset picker on demand and preserves sell/buy selection across openings", async () => {
   render(
-    <AvanaSessionsProvider walletId="demo-wallet" persistLocalState={false}>
+    <AvanaSessionsProvider walletId="demo-wallet">
       <HomeSwapAction />
     </AvanaSessionsProvider>,
   )
@@ -50,22 +51,28 @@ it("loads the asset picker on demand and preserves sell/buy selection across ope
   expect(loadPicker).toHaveBeenCalledTimes(1)
 })
 
-it("sends a guest to the dashboard onboarding instead of reviewing a swap", () => {
+it("previews a guest swap at oracle prices without loading a wallet session", async () => {
   render(
     <TransactAccessContext.Provider value="guest">
-      <AvanaSessionsProvider walletId="demo-wallet" persistLocalState={false}>
+      <TokenPricesContext.Provider value={{ eth: 3000, usdc: 1 }}>
         <HomeSwapAction />
-      </AvanaSessionsProvider>
+      </TokenPricesContext.Provider>
     </TransactAccessContext.Provider>,
   )
   const cta = screen.getByTestId("action-footer-primary")
   expect(cta).toHaveTextContent("Get Started")
   expect(cta).toHaveAttribute("href", "/dashboard")
+  fireEvent.click(screen.getByRole("button", { name: /^Buy asset/ }))
+  const picker = await screen.findByRole("dialog")
+  fireEvent.click(within(picker).getByRole("option", { name: "USD Coin (USDC)" }))
+  fireEvent.change(screen.getByRole("textbox", { name: "Sell" }), { target: { value: "0.5" } })
+  expect(screen.getByRole("textbox", { name: "Buy" })).toHaveValue("1,500")
+  expect(screen.getByText("Estimate at oracle prices")).toBeInTheDocument()
 })
 
 it("names each asset picker with its visible text, so voice control can target it", () => {
   render(
-    <AvanaSessionsProvider walletId="demo-wallet" persistLocalState={false}>
+    <AvanaSessionsProvider walletId="demo-wallet">
       <HomeSwapAction />
     </AvanaSessionsProvider>,
   )

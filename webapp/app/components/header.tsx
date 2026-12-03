@@ -130,12 +130,12 @@ export function Header() {
         mounted && (showDivider || megaMenuOpen) ? "border-border" : "border-transparent",
       )}
     >
-      {/* Full desktop: sides hug content so long locales can't clip labels; search flexes. */}
-      <div className="hidden h-full min-w-0 flex-1 min-[1440px]:block">
-        <div className="grid h-full w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6 lg:px-5 xl:px-6 2xl:px-8">
-          <div className="flex shrink-0 items-center gap-4 2xl:gap-5">
+      <div className="hidden h-full min-w-0 flex-1 lg:block">
+        <div className="grid h-full w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6 lg:px-5 xl:px-6 min-[1440px]:grid-cols-[auto_minmax(0,1fr)_auto] 2xl:px-8">
+          <div className="flex min-w-0 items-center gap-3 min-[1440px]:shrink-0 min-[1440px]:gap-4 2xl:gap-5">
             <Link
               href="/"
+              prefetch={prefetchNavigation("/")}
               aria-label={t("Home")}
               title={t("Home")}
               className="inline-flex min-w-0 shrink-0 items-center"
@@ -143,59 +143,33 @@ export function Header() {
               <HeaderBrand />
             </Link>
 
-            <HeaderDesktopNavigation isSignedIn={isSignedIn} onOpenChange={setMegaMenuOpen} />
-          </div>
-
-          <div className="flex min-w-0 justify-center px-1">
-            <div className="w-full min-w-0 max-w-[380px]">
-              <LazySearchCommand />
+            <div className="hidden min-[1440px]:block">
+              <HeaderDesktopNavigation isSignedIn={isSignedIn} onOpenChange={setMegaMenuOpen} />
             </div>
-          </div>
-
-          <div className="flex shrink-0 items-center justify-end gap-2">
-            <div className="flex shrink-0 items-center gap-2">
-              <DesktopPreferenceControls />
-              <div className="flex shrink-0">
-                <WalletControl size="desktop" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* iPad / mid laptop (lg–1439px): compact desktop chrome, not the phone menu. */}
-      <div className="hidden h-full min-w-0 flex-1 lg:block min-[1440px]:hidden">
-        <div className="grid h-full w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 sm:px-6 lg:px-5 xl:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/"
-              aria-label={t("Home")}
-              title={t("Home")}
-              className="inline-flex min-w-0 shrink-0 items-center"
-            >
-              <HeaderBrand />
-            </Link>
-
             <nav
               aria-label={t("Primary")}
-              className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[1440px]:hidden"
             >
               {renderPrimaryLinks(true)}
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-1.5">
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="flex items-center">
-                <LazySearchCommandIconOnly />
-              </span>
-              <span className="flex items-center">
-                <AskAssistantTrigger iconOnly />
-              </span>
-              <DesktopPreferenceControls />
-              <div className="flex shrink-0">
-                <WalletControl size="desktop" />
-              </div>
+          <div className="hidden min-w-0 justify-center px-1 min-[1440px]:flex">
+            <div className="w-full min-w-0 max-w-[380px]">
+              <LazySearchCommand />
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-end gap-1.5 min-[1440px]:gap-2">
+            <span className="flex items-center min-[1440px]:hidden">
+              <LazySearchCommandIconOnly />
+            </span>
+            <span className="flex items-center min-[1440px]:hidden">
+              <AskAssistantTrigger iconOnly />
+            </span>
+            <DesktopPreferenceControls />
+            <div className="flex shrink-0">
+              <WalletControl size="desktop" />
             </div>
           </div>
         </div>
@@ -207,7 +181,13 @@ export function Header() {
             would cover the shared inset divider that desktop uses after scroll. */}
         <div className="relative flex h-full w-full items-center justify-between px-4 text-foreground sm:px-6">
           <div className="flex items-center gap-3">
-            <Link href="/" aria-label={t("Home")} title={t("Home")} className="inline-flex items-center">
+            <Link
+              href="/"
+              prefetch={prefetchNavigation("/")}
+              aria-label={t("Home")}
+              title={t("Home")}
+              className="inline-flex items-center"
+            >
               {renderMobileBrand()}
             </Link>
 

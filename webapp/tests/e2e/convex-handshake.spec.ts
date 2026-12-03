@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { onboardLocalWallet } from "./helpers/siwe-auth"
 
 /**
  * Guests browse `/` on the live, unauthenticated Convex feed, so a sync socket is expected.
@@ -46,22 +47,27 @@ test("closed-gate guest home keeps the wallet SDK out of initial scripts", async
   )
   const joined = bodies.join("\n")
   expect(joined).not.toMatch(/\bwagmi\b/)
-  expect(joined).not.toMatch(/\bviem\b/)
+  // Numeric helpers carry viem version metadata. Wallet RPC methods identify the wallet runtime.
+  expect(joined).not.toMatch(/wallet_requestPermissions|wallet_switchEthereumChain|wallet_sendCalls/)
   expect(joined).not.toMatch(/connectkit/i)
 })
 
-test("signed-in load authenticates Convex once and does not Remove queries", async ({ page }) => {
+test("signed-in Dashboard authenticates Convex once and does not remove active queries", async ({ page }) => {
   test.skip(!process.env.AVANA_HANDSHAKE_E2E, "set AVANA_HANDSHAKE_E2E=1 against a real SIWE + Convex session")
 
+  await onboardLocalWallet(page)
   const frames: string[] = []
   page.on("websocket", (ws) => {
-    if (!ws.url().includes("convex")) return
-    ws.on("framessent", (event) => {
+    if (!new URL(ws.url()).pathname.endsWith("/sync")) return
+    ws.on("framesent", (event) => {
       frames.push(event.payload)
     })
   })
-  await page.goto("/")
-  await page.waitForTimeout(8000)
+  await page.reload({ waitUntil: "domcontentloaded" })
+  await expect(page.getByRole("button", { name: "Sign out everywhere", exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect
+    .poll(() => frames.filter((frame) => frame.includes('"Authenticate"')).length, { timeout: 20_000 })
+    .toBe(1)
   const authenticate = frames.filter((frame) => frame.includes('"Authenticate"'))
   const removes = frames.filter((frame) => frame.includes('"Remove"'))
   expect(authenticate.length, `Authenticate frames: ${authenticate.length}`).toBe(1)

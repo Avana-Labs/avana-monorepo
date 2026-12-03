@@ -21,6 +21,8 @@ export const QUEST_OF_LOG: Readonly<Record<string, string>> = {
   "AaveAdapter.Borrowed": "first-borrow",
   "AaveAdapter.Repaid": "first-repay",
   "AaveAdapter.RepaidWithCollateral": "first-repay",
+  "AaveAdapter.Pledged": "pledge-uniswap-v3-position",
+  "FlashloanRepay.RepaidWithCollateral": "first-repay",
   "AaveAdapter.CollateralAdded": "pledge-uniswap-v3-position",
 };
 

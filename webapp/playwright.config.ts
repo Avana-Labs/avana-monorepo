@@ -1,4 +1,6 @@
 import { defineConfig, devices } from "@playwright/test"
+import { tmpdir } from "node:os"
+import path from "node:path"
 
 const testPort = process.env.PLAYWRIGHT_PORT ?? "3000"
 const testBaseUrl = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${testPort}`
@@ -11,15 +13,17 @@ export default defineConfig({
   timeout: 90_000,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: [["list"], ["html", { open: "never" }]],
+  outputDir: path.join(tmpdir(), "avana-playwright", "results"),
+  reporter: [["list"], ["html", { open: "never", outputFolder: path.join(tmpdir(), "avana-playwright", "report") }]],
   snapshotPathTemplate: "{testDir}/{testFileDir}/{testFileName}-snapshots/{arg}{ext}",
   use: {
     baseURL: testBaseUrl,
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
-  webServer: {
-    command: `NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE=1 AVANA_DATA_SOURCE=mock PORT=${testPort} npm run dev`,
+  webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : {
+    command: "npm run dev",
+    env: { NEXT_PUBLIC_PLAYWRIGHT_TEST_MODE: "1", AVANA_DATA_SOURCE: "mock", PORT: testPort },
     // Compile the shared transaction shell before workers start. Waiting on `/` only
     // reports the server ready while the first financial route is still a >60s cold build.
     url: testReadinessUrl,

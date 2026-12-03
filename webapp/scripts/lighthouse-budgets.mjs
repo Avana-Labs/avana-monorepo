@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { createRequire } from "node:module"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -6,14 +7,21 @@ import process from "node:process"
 import { URL } from "node:url"
 import {
   CHROME_FLAGS,
+  readLighthouseMetric,
   LIGHTHOUSE_CATEGORY_BUDGETS,
   LIGHTHOUSE_NUMERIC_BUDGETS,
   LIGHTHOUSE_ROUTE_MARKERS,
   LIGHTHOUSE_ROUTES,
 } from "./lighthouse-config.mjs"
 
+const lighthouseCli = path.join(
+  path.dirname(createRequire(import.meta.url).resolve("lighthouse/package.json")),
+  "cli/index.js",
+)
+
 const baseUrl = process.env.LH_BASE_URL ?? "http://127.0.0.1:3001"
-const chromeFlags = process.env.LH_ENABLE_GPU === "1" ? CHROME_FLAGS.replace(" --disable-gpu", "") : CHROME_FLAGS
+const gpuEnabled = process.env.LH_ENABLE_GPU === "1" || process.argv.includes("--enable-gpu")
+const chromeFlags = gpuEnabled ? CHROME_FLAGS.replace(" --disable-gpu", "") : CHROME_FLAGS
 const budgets = {
   performance: Number(process.env.LH_PERFORMANCE_MIN ?? LIGHTHOUSE_CATEGORY_BUDGETS.performance),
   accessibility: Number(process.env.LH_ACCESSIBILITY_MIN ?? LIGHTHOUSE_CATEGORY_BUDGETS.accessibility),
@@ -42,7 +50,7 @@ const numericBudgets = {
 function runLighthouse(route, outputPath) {
   const url = new URL(route, baseUrl).toString()
   const args = [
-    "lighthouse",
+    lighthouseCli,
     url,
     "--output=json",
     `--output-path=${outputPath}`,
@@ -52,7 +60,7 @@ function runLighthouse(route, outputPath) {
   ]
 
   return new Promise((resolve, reject) => {
-    const child = spawn("npx", args, { stdio: "inherit" })
+    const child = spawn(process.execPath, args, { stdio: "inherit" })
     child.on("error", reject)
     child.on("exit", (code) => {
       if (code === 0) {
@@ -75,19 +83,13 @@ function median(values) {
   return sorted.length % 2 === 0 ? Math.round((sorted[middle - 1] + sorted[middle]) / 2) : sorted[middle]
 }
 
-function numericAudit(report, id) {
-  const audit = report.audits[id]
-  if (id === "unused-javascript") return audit?.details?.overallSavingsBytes ?? 0
-  return audit?.numericValue ?? 0
-}
-
 const numericAuditIds = {
   firstContentfulPaintMs: "first-contentful-paint",
   largestContentfulPaintMs: "largest-contentful-paint",
   totalBlockingTimeMs: "total-blocking-time",
   unusedJavaScriptBytes: "unused-javascript",
   totalByteWeightBytes: "total-byte-weight",
-  domNodes: "dom-size",
+  domNodes: "dom-size-insight",
   mainThreadWorkMs: "mainthread-work-breakdown",
 }
 
@@ -109,9 +111,7 @@ const outputDir = requestedOutputDir
   ? path.resolve(requestedOutputDir)
   : await fs.mkdtemp(path.join(os.tmpdir(), "avana-lighthouse-"))
 await fs.mkdir(outputDir, { recursive: true })
-process.stdout.write(
-  `${JSON.stringify({ lighthouseOutputDir: outputDir, gpuEnabled: process.env.LH_ENABLE_GPU === "1" })}\n`,
-)
+process.stdout.write(`${JSON.stringify({ lighthouseOutputDir: outputDir, gpuEnabled })}\n`)
 const failures = []
 
 for (const route of routes) {
@@ -136,7 +136,7 @@ for (const route of routes) {
       categoryScores[category].push(score(report, category))
     }
     for (const [metric, auditId] of Object.entries(numericAuditIds)) {
-      numericScores[metric].push(numericAudit(report, auditId))
+      numericScores[metric].push(readLighthouseMetric(report, auditId))
     }
   }
 

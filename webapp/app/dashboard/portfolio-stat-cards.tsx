@@ -12,7 +12,7 @@ import { useConvexAuth, useQuery } from "convex/react"
 import { cn } from "@/lib/utils"
 import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import { Eye, EyeOff } from "@/app/components/icons"
-import { HIGHLIGHT_CARD_CLASS } from "@/app/components/highlight-carousel"
+import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
 import { hasConvexClient } from "@/app/lib/convex/has-convex-client"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { formatFixedCurrency, type CurrencyContext } from "@/app/lib/currency/format"
@@ -310,7 +310,8 @@ function PortfolioStatCardsView({
       <div className="overflow-hidden">
         <div
           ref={scrollerRef}
-          className="overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
+          tabIndex={canPrev || canNext ? 0 : undefined}
+          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring overflow-x-auto pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden"
         >
           <ul className="flex w-full gap-3">
             {cards.map((card) => (

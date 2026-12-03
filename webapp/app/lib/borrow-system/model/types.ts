@@ -94,7 +94,6 @@ export type BorrowMarketRecord = {
   }
   analytics: {
     keyMetrics: Record<string, BorrowMetricSeries>
-    cashflow: BorrowMetricSeries
     engagement: BorrowMetricSeries
   }
 }

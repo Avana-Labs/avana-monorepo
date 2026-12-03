@@ -6,7 +6,7 @@ import { shouldUseOpenGateSession } from "@/app/lib/test-mode"
 import { HomePageGuestWorkspace } from "./home-page-guest-workspace"
 
 // Signed-in and development sessions come from the layout. The guest's initial
-// swap uses its own empty session without downloading the other product engines.
+// preview renders directly from oracle prices until a product runtime is needed.
 const HomePageWorkspaceRuntime = dynamic(() =>
   import("@/app/components/home-page-workspace-runtime").then((mod) => ({
     default: mod.HomePageWorkspaceRuntime,

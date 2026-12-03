@@ -10,6 +10,29 @@ import { internal } from "../_generated/api";
 import { internalAction, internalQuery } from "../_generated/server";
 import { MetadataRejected, parseMetadata } from "../lib/metadata.ts";
 
+/** Refresh chart history after a listing, with the time-based cache as a fallback. */
+async function revalidateMarketHistory() {
+  const origin = process.env.MARKET_HISTORY_WEBAPP_ORIGIN;
+  const secret = process.env.MARKET_HISTORY_REVALIDATION_SECRET;
+  if (!origin || !secret) return;
+  try {
+    const response = await fetch(new URL("/api/internal/revalidate-market-history", origin), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${secret}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) console.warn(`market history revalidation returned ${response.status}`);
+  } catch {
+    console.warn("market history revalidation unavailable");
+  }
+}
+
+/** Invalidates public market caches after finalized listing events are imported. */
+export const revalidate = internalAction({
+  args: {},
+  handler: async () => revalidateMarketHistory(),
+});
+
 export const operation = internalQuery({
   args: { chainId: v.number(), operationId: v.string() },
   handler: async (ctx, a) => ctx.db.query("listingOperations").withIndex("by_op", (q) => q.eq("chainId", a.chainId).eq("operationId", a.operationId)).unique(),
@@ -29,6 +52,7 @@ export const loadMetadata = internalAction({
     try {
       const file = parseMetadata(new Uint8Array(await res.arrayBuffer()), op.salt, chainId);
       await ctx.runMutation(internal.listing.store.store, { chainId, operationId, contentHash: op.salt, entries: file.entries });
+      await revalidateMarketHistory();
     } catch (e) {
       if (!(e instanceof MetadataRejected)) throw e;
       console.error(`listing ${operationId}: ${e.message}`);

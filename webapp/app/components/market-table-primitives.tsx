@@ -116,7 +116,8 @@ export function ScrollableTable({
     <div className="relative overflow-hidden">
       <div
         ref={scrollerRef}
-        className="overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        tabIndex={overflowing ? 0 : undefined}
+        className="overflow-x-auto overscroll-x-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {/* Phones drop the desktop min width: the per-kind px columns set the scroll width there. */}
         <table

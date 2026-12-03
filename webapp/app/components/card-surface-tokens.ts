@@ -1,4 +1,5 @@
 export const DASHBOARD_SNAPSHOT_SURFACE_CLASS = "rounded-radius-md border-0 bg-card shadow-none"
+export const HIGHLIGHT_CARD_CLASS = `relative block shrink-0 overflow-hidden text-left ${DASHBOARD_SNAPSHOT_SURFACE_CLASS}`
 
 /**
  * The single scrim behind every popup and full-screen overlay (dialogs, the desktop mega-menu,

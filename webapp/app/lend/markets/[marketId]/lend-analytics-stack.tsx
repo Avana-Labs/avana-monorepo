@@ -1,7 +1,6 @@
 "use client"
 
 import type { ComponentProps } from "react"
-import { CashflowCard } from "@/app/borrow/_detail/pool-sections/CashflowCard"
 import { InterestRateModelCard } from "@/app/borrow/_detail/asset-sections"
 import { DetailFaqSection } from "@/app/borrow/_detail/ui/DetailFaqSection"
 import {
@@ -40,7 +39,6 @@ export function LendAnalyticsStack({
         borrowedUsd={detail.supplyBorrow.borrowed.aggregate ?? detail.supplyBorrow.borrowed.points.at(-1)?.v}
         suppliedUsd={detail.supplyBorrow.supplied.aggregate ?? detail.supplyBorrow.supplied.points.at(-1)?.v}
       />
-      <CashflowCard detail={detail} />
       <DetailMarketTransactions
         scope="lend"
         slug={marketId}

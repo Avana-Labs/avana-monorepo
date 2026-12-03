@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { StrictMode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fetchLiveRates } from "@/app/lib/currency/exchange-rates"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
 import { setActiveCurrency, setActiveLocale } from "@/app/lib/currency/active-rate"
 import { useCurrency } from "@/app/lib/currency/use-currency"
@@ -40,6 +41,7 @@ describe("DisplayPreferencesProvider stored currency", () => {
   })
 
   beforeEach(() => {
+    vi.mocked(fetchLiveRates).mockClear()
     window.localStorage.clear()
   })
 
@@ -61,6 +63,7 @@ describe("DisplayPreferencesProvider stored currency", () => {
     expect(window.localStorage.getItem("avana-currency")).toBe("EUR")
     expect(window.localStorage.getItem("avana-language")).toBe("DE")
     expect(window.localStorage.getItem("avana-show-dollar-amounts")).toBe("false")
+    expect(fetchLiveRates).toHaveBeenCalled()
   })
 
   it("keeps a guest without a stored preference in USD", async () => {
@@ -69,5 +72,6 @@ describe("DisplayPreferencesProvider stored currency", () => {
     await waitFor(() => expect(window.localStorage.getItem("avana-currency")).toBe("USD"))
     expect(screen.getByTestId("hook")).toHaveTextContent("$101.9M")
     expect(screen.getByTestId("shared")).toHaveTextContent("$21.0M")
+    expect(fetchLiveRates).not.toHaveBeenCalled()
   })
 })

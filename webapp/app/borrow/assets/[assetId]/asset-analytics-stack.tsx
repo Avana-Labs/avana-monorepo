@@ -1,7 +1,6 @@
 "use client"
 
 import type { ComponentProps } from "react"
-import { CashflowCard } from "@/app/borrow/_detail/pool-sections/CashflowCard"
 import {
   AllocationBreakdownCard,
   InterestRateModelCard,
@@ -37,7 +36,6 @@ export function AssetAnalyticsStack({
     <>
       <InterestRateModelCard {...interestRateModelFromAssetDetail(detail)} />
       <AllocationBreakdownCard detail={detail} />
-      <CashflowCard detail={detail} />
       <DetailMarketTransactions
         scope="asset"
         slug={detail.row.id}

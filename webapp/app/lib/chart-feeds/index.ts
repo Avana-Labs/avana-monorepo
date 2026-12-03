@@ -12,8 +12,13 @@ import {
   type ChartValueFormat,
 } from "@/app/components/charts"
 
+const todayFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" })
+const utcTimeFormatter = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" })
+const utcMonthFormatter = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" })
+const utcDayFormatter = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+
 function todayLabel(): string {
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date())
+  return todayFormatter.format()
 }
 
 function deltaTone(pct: number): "positive" | "negative" {
@@ -24,14 +29,14 @@ function formatConvexPointLabel(value: string, range: ChartRangeOption): string 
   const date = new Date(value.includes("T") ? value : `${value}T00:00:00Z`)
   if (Number.isNaN(date.getTime())) return value
   if (range === "1D" && value.includes("T")) {
-    return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(date)
+    return utcTimeFormatter.format(date)
   }
   if (range === "1Y" || range === "All") {
     // Full year ("Sep 2026"), never "Sep 26" — a 2-digit year reads as a day-of-month
     // next to the shorter ranges' "Sep 16" labels.
-    return new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(date)
+    return utcMonthFormatter.format(date)
   }
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(date)
+  return utcDayFormatter.format(date)
 }
 
 // ---------------------------------------------------------------------------

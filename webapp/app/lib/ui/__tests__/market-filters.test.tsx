@@ -15,6 +15,12 @@ import {
 } from "@/app/lib/markets/filters"
 
 const i18n = vi.hoisted(() => ({ language: "EN" as string }))
+const popover = vi.hoisted(() => ({ wait: undefined as Promise<void> | undefined }))
+
+vi.mock("@/app/lib/ui/market-filter-popover", async (importOriginal) => {
+  await popover.wait
+  return importOriginal()
+})
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({
   useTranslation: () => ({
@@ -89,6 +95,26 @@ function openFacet(name: RegExp) {
 }
 
 describe("MarketFiltersBar", () => {
+  it("opens a pill clicked before the popover chunk loads", async () => {
+    let resolve!: () => void
+    popover.wait = new Promise<void>((ready) => { resolve = ready })
+    try {
+      render(<Harness />)
+      const trigger = screen.getByRole("button", { name: /^Hubs$/ })
+      expect(trigger.closest("[data-pill=static]")).not.toBeNull()
+      fireEvent.click(trigger)
+      await act(async () => {
+        resolve()
+        await import("@/app/lib/ui/market-filter-popover")
+      })
+      const panel = await screen.findByRole("dialog", {}, { timeout: 5_000 })
+      expect(within(panel).getByText("Hubs", { selector: "span" })).toBeInTheDocument()
+    } finally {
+      resolve()
+      popover.wait = undefined
+    }
+  })
+
   it("renders the four filter pills and the page search once", () => {
     render(<Harness />)
     for (const name of [/All Chains/, /^Hubs$/, /^Markets$/, /^Assets$/]) {
@@ -96,14 +122,6 @@ describe("MarketFiltersBar", () => {
     }
     expect(screen.getAllByRole("textbox", { name: "Search assets" })).toHaveLength(1)
   })
-
-  it("opens a pill clicked before the popover chunk loads", async () => {
-    render(<Harness />)
-    fireEvent.click(screen.getByRole("button", { name: /^Hubs$/ }))
-    // The popover chunk loads on first use; a busy runner can take several seconds.
-    const panel = await screen.findByRole("dialog", {}, { timeout: 15_000 })
-    expect(within(panel).getByText("Hubs", { selector: "span" })).toBeInTheDocument()
-  }, 20_000)
 
   it("opens and closes a panel from its pill", async () => {
     await renderBar(<Harness />)

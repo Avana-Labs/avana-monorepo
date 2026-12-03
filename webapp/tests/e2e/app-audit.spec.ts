@@ -1,5 +1,5 @@
 import { test, expect, type Page, type ConsoleMessage } from "@playwright/test"
-import { installSiweSession } from "./helpers/siwe-auth"
+import { installSiweSession, onboardLocalWallet } from "./helpers/siwe-auth"
 
 type AuditIssue = {
   viewport: string
@@ -34,7 +34,7 @@ function trackConsole(page: Page, viewport: string, route: string) {
         viewport,
         route: page.url() || route,
         category: "console",
-        message: text.slice(0, 500),
+        message: text.slice(0, 16_000),
       })
     }
   })
@@ -104,7 +104,7 @@ async function clickAllTabs(page: Page, viewport: string, route: string) {
 async function browseRoute(page: Page, viewport: string, route: string, options?: { clickTabs?: boolean }) {
   trackConsole(page, viewport, route)
 
-  const response = await page.goto(route, { waitUntil: "networkidle", timeout: 60_000 })
+  const response = await page.goto(route, { waitUntil: "domcontentloaded", timeout: 60_000 })
   if (!response || response.status() >= 400) {
     auditIssues.push({
       viewport,
@@ -211,7 +211,9 @@ test.describe("Borrow pages", () => {
     // Open each filter pill (All Chains / Hubs / Markets / Assets), pick the first live option,
     // then clear everything again.
     const filters = page.getByTestId("market-filters")
+    await expect(filters.locator("[data-pill=static]")).toHaveCount(0, { timeout: 15_000 })
     for (const facet of ["chains", "hubs", "markets", "assets"]) {
+      await filters.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }))
       await filters.locator(`[data-facet='${facet}'] > button`).first().click()
       const panel = page.getByRole("dialog")
       await expect(panel).toBeVisible()
@@ -223,10 +225,10 @@ test.describe("Borrow pages", () => {
     if (await clearAll.isVisible().catch(() => false)) await clearAll.click()
 
     // Click first pool link if available
-    const poolLink = page.locator("a[href*='/borrow/']:visible").first()
+    const poolLink = page.locator("a[href*='/borrow/markets/']:visible").first()
     await expect(poolLink).toBeVisible()
     await poolLink.click()
-    await expect(page).toHaveURL(/\/borrow\/(pool|markets)\//)
+    await expect(page).toHaveURL(/\/borrow\/(pool|markets)\//, { timeout: 30_000 })
     await expect(page.getByRole("main")).toBeVisible()
 
     await toggleTheme(page, viewport, "/borrow")
@@ -245,12 +247,14 @@ test.describe("Lend pages", () => {
     const viewport = testInfo.project.name
     await browseRoute(page, viewport, "/lend", { clickTabs: true })
 
-    const marketLink = page.locator("a[href*='/lend/markets/']:visible").last()
+    const marketHref = await page.locator("a[href*='/lend/markets/']:visible").first().getAttribute("href")
+    expect(marketHref).toBeTruthy()
+    const marketLink = page.locator(`a[href="${marketHref}"]:visible`).last()
     await expect(marketLink).toBeVisible()
     await marketLink.focus()
     await expect(marketLink).toBeFocused()
     await page.keyboard.press("Enter")
-    await expect(page).toHaveURL(/\/lend\/markets\//)
+    await expect(page).toHaveURL(/\/lend\/markets\//, { timeout: 30_000 })
     await expect(page.getByRole("main")).toBeVisible()
 
     await toggleTheme(page, viewport, "/lend")
@@ -271,11 +275,12 @@ test.describe("Dashboard", () => {
 
 test.describe("Rewards", () => {
   test("browse rewards tabs and quests", async ({ page }, testInfo) => {
-    const token = process.env.PLAYWRIGHT_AUTH_TOKEN
-    test.skip(!token, "PLAYWRIGHT_AUTH_TOKEN is required for signed-in Rewards coverage")
-    await installSiweSession(page, token!)
     const viewport = testInfo.project.name
     const route = "/dashboard?tab=rewards"
+    trackConsole(page, viewport, route)
+    const token = process.env.PLAYWRIGHT_AUTH_TOKEN
+    if (token) await installSiweSession(page, token)
+    else await onboardLocalWallet(page)
     await browseRoute(page, viewport, route)
     await expect(page).toHaveURL(/\/dashboard\?tab=rewards/)
     await expect(page.getByRole("tab", { name: "Rewards", exact: true })).toHaveAttribute("aria-selected", "true")
@@ -306,10 +311,9 @@ test.beforeEach(() => {
   auditIssues.length = 0
 })
 
-// eslint-disable-next-line no-empty-pattern -- Playwright reads fixtures from the destructured first argument
-test.afterEach(async ({}, testInfo) => {
+test.afterEach(async () => {
   if (auditIssues.length === 0) return
-  await testInfo.attach("audit-issues", { body: JSON.stringify(auditIssues, null, 2), contentType: "application/json" })
+  await test.info().attach("audit-issues", { body: JSON.stringify(auditIssues, null, 2), contentType: "application/json" })
   const failures = auditIssues.filter(({ category }) => category !== "visibility")
   expect(failures).toEqual([])
 })

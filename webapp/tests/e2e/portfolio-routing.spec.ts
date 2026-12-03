@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { onboardLocalWallet } from "./helpers/siwe-auth"
 
 // The dashboard/portfolio routes go through Next.js's dev-mode cold compilation
 // on CI's fresh worker (no build cache), which is materially slower than local
@@ -8,11 +9,14 @@ import { expect, test } from "@playwright/test"
 test.setTimeout(180_000)
 
 test("dashboard page renders its product account tabs", async ({ page }) => {
-  await page.goto("/dashboard", { waitUntil: "commit", timeout: 60_000 })
+  if (process.env.PLAYWRIGHT_CONVEX_URL) await onboardLocalWallet(page)
+  await page.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 60_000 })
+  await expect(page.getByRole("heading", { name: "Wallet Overview", exact: true })).toBeVisible({ timeout: 30_000 })
 
   const borrowTab = page.getByRole("tab", { name: "Borrow" }).first()
   await expect(borrowTab).toBeVisible({ timeout: 60_000 })
   await borrowTab.click()
+  await expect(borrowTab).toHaveAttribute("aria-selected", "true")
   await expect(page.getByRole("heading", { name: "Borrow Balance" })).toBeVisible({ timeout: 30_000 })
 })
 

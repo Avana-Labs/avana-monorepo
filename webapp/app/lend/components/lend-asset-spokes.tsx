@@ -1,7 +1,7 @@
 "use client"
 
 import Image from "next/image"
-import Link from "next/link"
+import { MarketDetailLink } from "@/app/components/market-detail-link"
 import { ActionIcon } from "@/app/components/action-icon"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -149,7 +149,13 @@ function AssetRowView({
         <div className="flex min-w-0 items-center gap-3">
           <AssetIcon row={row} eager={index < 2} />
           <div className="min-w-0">
-            <Link href={detailHref} onClick={(event) => event.stopPropagation()} className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}>{row.name}</Link>
+            <MarketDetailLink
+              href={detailHref}
+              onClick={(event) => event.stopPropagation()}
+              className={cn("block truncate rounded-sm focus-visible:outline-2 focus-visible:outline-ring", TABLE_CELL_PRIMARY)}
+            >
+              {row.name}
+            </MarketDetailLink>
             <div className={cn("truncate", TABLE_CELL_SECONDARY)}>
               <TokenTickerPriceLabel symbol={row.symbol} unitPriceUsd={row.unitPriceUsd} />
             </div>

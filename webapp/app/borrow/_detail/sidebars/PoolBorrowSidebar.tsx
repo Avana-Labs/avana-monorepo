@@ -7,10 +7,11 @@ import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-la
 import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import { cn } from "@/lib/utils"
-import { useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
-import { PledgedLiquidityIncrease } from "./PledgedLiquidityIncrease"
+import dynamic from "next/dynamic"
+const PledgedLiquidityIncrease = dynamic(() => import("./PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease))
 
 type Props = {
   detail: PoolDetail
@@ -46,26 +47,26 @@ export function PoolBorrowActions({ detail, className }: Props) {
 }
 
 export function useIncreasePositions(detail: PoolDetail) {
-  const session = useBorrowSessionContext()
+  const session = useBorrowSessionContextOptional()
   const { authedWallet } = useSiweAuth()
   const pledgedPositions = authedWallet
-    ? (session.state.accounts[authedWallet]?.collateralPositions ?? []).filter((position) => position.marketId === detail.id && position.positionKey)
+    ? (session?.state.accounts[authedWallet]?.collateralPositions ?? []).filter((position) => position.marketId === detail.id && position.positionKey)
     : []
   return { authedWallet, pledgedPositions }
 }
 
 function PoolActionRail({ detail, className, embedActions = false }: Props & { embedActions?: boolean }) {
   const [tab, setTab] = React.useState<SidebarTab>("pledge")
-  const session = useBorrowSessionContext()
+  const session = useBorrowSessionContextOptional()
   const { authedWallet, pledgedPositions } = useIncreasePositions(detail)
-  const tabs: readonly { id: SidebarTab; label: string }[] = pledgedPositions.length
+  const tabs: readonly { id: SidebarTab; label: string }[] = pledgedPositions.length || tab === "increase"
     ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }]
     : POOL_TAB_ITEMS
   const closeHref = `/borrow/markets/${detail.id}`
 
   const pool = React.useMemo(
-    () => session.collateralPools.find((entry) => entry.id === detail.id) ?? resolvePool(detail),
-    [detail, session.collateralPools],
+    () => session?.collateralPools.find((entry) => entry.id === detail.id) ?? resolvePool(detail),
+    [detail, session?.collateralPools],
   )
 
   React.useEffect(() => {
@@ -100,7 +101,7 @@ function PoolActionRail({ detail, className, embedActions = false }: Props & { e
             <ActionPageLaunchCta product="borrow" kind="claim" market={pool.id} returnTo={closeHref} />
           )
         ) : null}
-        {tab === "increase" && authedWallet && pledgedPositions.length ? (
+        {tab === "increase" && authedWallet ? (
           <PledgedLiquidityIncrease key={`${authedWallet}:${pool.id}`} wallet={authedWallet} marketId={pool.id} positions={pledgedPositions} />
         ) : null}
       </div>

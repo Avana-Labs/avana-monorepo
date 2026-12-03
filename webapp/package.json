@@ -50,7 +50,7 @@
     "lighthouse:build": "AVANA_PERF_SOURCEMAPS=1 AVANA_NEXT_DIST_DIR=.next-lighthouse NEXT_PUBLIC_LIGHTHOUSE_AUDIT_MODE=1 NEXT_PUBLIC_LIGHTHOUSE_AUDIT_ARTIFACT=1 npm run build",
     "perf:bundle-budget": "node scripts/check-home-bundle-budget.mjs && node scripts/check-route-bundle-budgets.mjs",
     "lighthouse:serve": "AVANA_NEXT_DIST_DIR=.next-lighthouse NEXT_PUBLIC_LIGHTHOUSE_AUDIT_MODE=1 NEXT_PUBLIC_LIGHTHOUSE_AUDIT_ARTIFACT=1 npm run start -- --port 3001",
-    "lighthouse:gpu": "LH_ENABLE_GPU=1 LH_OUTPUT_DIR=.artifacts/lighthouse-gpu npm run lighthouse:budgets",
+    "lighthouse:gpu": "node scripts/lighthouse-budgets.mjs --enable-gpu",
     "lighthouse:analyze": "node scripts/analyze-lighthouse-bundles.mjs",
     "perf:instant-paint-baseline": "node scripts/instant-paint-baseline.mjs",
     "security:dependencies": "node scripts/dependency-baseline.mjs"

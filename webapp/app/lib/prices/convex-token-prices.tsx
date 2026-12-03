@@ -11,6 +11,7 @@ import { FX_RATES_UPDATED_EVENT } from "@/app/lib/currency/rates"
 import type { CurrencyCode } from "@/app/components/display-preferences"
 import { validatedConvexPriceMap } from "./validated-convex-price"
 import { registerPriceSubscription } from "./price-subscription-telemetry"
+import { SiweConvexProvider } from "@/app/lib/convex/siwe-convex-provider"
 
 /** A failing prices query must never take the page down: the subscriber just stops publishing. */
 class TokenPricesErrorBoundary extends React.Component<{ children: React.ReactNode }, { errored: boolean }> {
@@ -152,13 +153,16 @@ const EMPTY_SEED: Record<string, number> = {}
 export default function ConvexTokenPricesSubscriber({
   seed,
   onChange,
+  publicMarket,
 }: {
   seed?: Record<string, number>
   onChange: (live: LivePrices) => void
+  publicMarket?: boolean
 }) {
-  return (
+  const subscriber = (
     <TokenPricesErrorBoundary>
       <ConvexTokenPricesQuery seed={seed} onChange={onChange} />
     </TokenPricesErrorBoundary>
   )
+  return publicMarket ? <SiweConvexProvider>{subscriber}</SiweConvexProvider> : subscriber
 }

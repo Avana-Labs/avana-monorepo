@@ -1,15 +1,15 @@
 {
   "primaryRoutes": [
     { "route": "/", "heroText": "Borrow", "heroRole": "tab", "marker": "Borrow" },
-    { "route": "/swap", "heroText": "Swap", "heroRole": "tab", "marker": "Swap | Avana" },
+    { "route": "/swap", "heroText": "Swap", "heroRole": "heading", "marker": "Swap | Avana" },
     { "route": "/borrow", "heroText": "Borrow TVL", "marker": "Borrow | Avana" },
-    { "route": "/borrow/assets/usdc", "heroText": "USD Coin", "marker": "USD Coin" },
-    { "route": "/borrow/markets/uni-v3-bluechip-weth-usdc", "heroText": "Total supplied", "marker": "Total supplied" },
-    { "route": "/borrow/assets/uni-v3-bluechip%3Ausdc", "heroText": "Asset data", "marker": "Asset data" },
+    { "route": "/borrow/assets/usdc", "heroText": "USDC", "marker": "USDC" },
+    { "route": "/borrow/markets/uni-v3-bluechip-weth-usdc", "heroText": "Market on", "marker": "Market on" },
+    { "route": "/borrow/assets/uni-v3-bluechip%3Ausdc", "heroText": "USDC", "marker": "USDC" },
     { "route": "/lend", "heroText": "Lend TVL", "marker": "Lend | Avana" },
     { "route": "/lend/markets/usdc", "heroText": "Supply APY", "marker": "Supply APY" },
-    { "route": "/dashboard", "heroText": "Dashboard", "marker": "Dashboard" },
-    { "route": "/support-center", "heroText": "Support Center", "heroRole": "heading", "marker": "Support Center" }
+    { "route": "/dashboard", "heroText": "Welcome to Avana", "heroRole": "heading", "marker": "Dashboard" },
+    { "route": "/support-center", "heroText": "How can we help?", "heroRole": "heading", "marker": "Support Center" }
   ],
   "actionRoutes": [
     { "name": "borrow-select", "path": "/actions/borrow/borrow", "marker": "Borrow" },

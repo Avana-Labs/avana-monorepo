@@ -1,1 +1,1 @@
-export { useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+export { useLendSessionContext } from "@/app/lib/avana-session/avana-sessions-context"

@@ -75,7 +75,12 @@ export function DetailTransactionTable({
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto md:overflow-x-visible">
+          <div
+            role="region"
+            aria-label={t(title)}
+            tabIndex={0}
+            className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:overflow-x-visible"
+          >
             <table className="w-full min-w-[40rem] table-fixed border-separate border-spacing-0 text-[13px] md:min-w-0">
               <colgroup>
                 {COLUMN_WIDTHS[preset].map((width, index) => (

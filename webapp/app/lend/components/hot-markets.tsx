@@ -1,17 +1,14 @@
 "use client"
 
 import Image from "next/image"
-import Link from "next/link"
-import { useMemo, useRef, useState } from "react"
+import { MarketDetailLink } from "@/app/components/market-detail-link"
+import { useMemo, useState } from "react"
 import type { LendPageData } from "@/app/lib/data/providers/lend"
 import { cn } from "@/lib/utils"
-import { CarouselArrowButtons } from "@/app/components/carousel-arrow-buttons"
+import { CarouselArrowButtons, useOverflowCarousel } from "@/app/components/carousel-arrow-buttons"
 import { HowItWorks } from "@/app/components/how-it-works"
-import {
-  HIGHLIGHT_CARD_CLASS,
-  HighlightCarousel,
-  type HighlightCarouselHandle,
-} from "@/app/components/highlight-carousel"
+import { HIGHLIGHT_CARD_CLASS } from "@/app/components/card-surface-tokens"
+import { MOBILE_EDGE_RAIL_CLASS } from "@/app/lib/ui/horizontal-rail"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
 
@@ -152,7 +149,6 @@ function FeaturedCard({
   hover,
   onHover,
   onLeave,
-  interactive = true,
 }: {
   asset: FeaturedAsset
   apyPct: number
@@ -161,7 +157,6 @@ function FeaturedCard({
   hover: HoverState | null
   onHover: (state: HoverState) => void
   onLeave: () => void
-  interactive?: boolean
 }) {
   const points = useMemo(() => parsePathPoints(asset.path ?? ""), [asset.path])
   const isHovered = hover?.cardKey === cardKey
@@ -192,19 +187,11 @@ function FeaturedCard({
     </>
   )
 
-  const cardClassName = cn(HIGHLIGHT_CARD_CLASS, "h-[176px] w-[min(372px,calc(100vw-2rem))]")
-
-  if (!interactive) {
-    return (
-      <div aria-hidden="true" className={cardClassName}>
-        {cardContent}
-      </div>
-    )
-  }
-
   return (
-    <Link
+    <MarketDetailLink
+      showPendingUnderline
       data-featured-card={cardKey}
+      data-carousel-card
       href={href}
       onMouseLeave={onLeave}
       onMouseMove={(event) => {
@@ -215,10 +202,10 @@ function FeaturedCard({
         const tooltipLeft = Math.max(84, Math.min(bounds.width - 84, event.clientX - bounds.left))
         onHover({ cardKey, pointIndex, tooltipLeft })
       }}
-      className={cardClassName}
+      className={cn(HIGHLIGHT_CARD_CLASS, "h-[176px] w-[min(372px,calc(100vw-2rem))] snap-start")}
     >
       {cardContent}
-    </Link>
+    </MarketDetailLink>
   )
 }
 
@@ -233,6 +220,7 @@ export function HotMarkets({
 }) {
   const { t } = useTranslation()
   const [hover, setHover] = useState<HoverState | null>(null)
+  const { scrollerRef, canPrev, canNext, scrollByCard } = useOverflowCarousel({ dragToScroll: true })
 
   const snapshotForAsset = (assetId: (typeof sequence)[number]) => {
     const asset = assets[assetId]
@@ -241,26 +229,21 @@ export function HotMarkets({
     )
   }
 
-  const renderSequence = (interactive: boolean) =>
-    sequence.map((assetId, index) => {
-      const cardKey = `${interactive ? "a" : "b"}-${assetId}-${index}`
-      const snapshot = snapshotForAsset(assetId)
-      return (
-        <FeaturedCard
-          key={cardKey}
-          asset={assets[assetId]}
-          apyPct={snapshot?.supplyApyPct ?? assets[assetId].apy}
-          href={snapshot?.href ?? `/lend/markets/${assetId}`}
-          cardKey={cardKey}
-          hover={hover}
-          onHover={setHover}
-          onLeave={() => setHover(null)}
-          interactive={interactive}
-        />
-      )
-    })
-
-  const carouselRef = useRef<HighlightCarouselHandle>(null)
+  const cards = [...new Set(sequence)].map((assetId) => {
+    const snapshot = snapshotForAsset(assetId)
+    return (
+      <FeaturedCard
+        key={assetId}
+        asset={assets[assetId]}
+        apyPct={snapshot?.supplyApyPct ?? assets[assetId].apy}
+        href={snapshot?.href ?? `/lend/markets/${assetId}`}
+        cardKey={assetId}
+        hover={hover}
+        onHover={setHover}
+        onLeave={() => setHover(null)}
+      />
+    )
+  })
 
   return (
     <section>
@@ -272,25 +255,26 @@ export function HotMarkets({
           <div className="flex items-center gap-2.5">
             <HowItWorks topic="lend" className="hidden md:inline-flex" />
             <CarouselArrowButtons
-              canPrev
-              canNext
-              onPrev={() => carouselRef.current?.step(-1)}
-              onNext={() => carouselRef.current?.step(1)}
+              canPrev={canPrev}
+              canNext={canNext}
+              onPrev={() => scrollByCard(-1)}
+              onNext={() => scrollByCard(1)}
               prevLabel="Previous featured"
               nextLabel="Next featured"
             />
           </div>
         </div>
 
-        <HighlightCarousel
-          ref={carouselRef}
-          className="h-[176px]"
-          syncKey="lend-featured"
-          renderSequence={renderSequence}
-          onHoverChange={(hovered) => {
-            if (!hovered) setHover(null)
-          }}
-        />
+        <div
+          ref={scrollerRef}
+          data-testid="lend-featured-rail"
+          className={cn(
+            "overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] snap-x snap-mandatory [&::-webkit-scrollbar]:hidden",
+            MOBILE_EDGE_RAIL_CLASS,
+          )}
+        >
+          <div className="flex min-w-max gap-3">{cards}</div>
+        </div>
       </div>
     </section>
   )

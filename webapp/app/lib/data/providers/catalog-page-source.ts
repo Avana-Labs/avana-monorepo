@@ -40,12 +40,19 @@ export function createMarketPageSource<State, Snapshot, PageData>({
     mode: "live",
   })
 
+  // Only simultaneous public catalog reads share work. The next settled read refreshes data.
+  let pending: Promise<DataSourceResponse<PageData>> | undefined
   return {
     adapter,
-    async getPageData() {
-      const snapshots = await fetchSnapshots()
-      const state = mergeSnapshots(buildEmptyState(walletId), snapshots)
-      return { fetchedAt: new Date().toISOString(), data: await readPageData(state, walletId) }
+    getPageData() {
+      pending ??= (async () => {
+        const snapshots = await fetchSnapshots()
+        const state = mergeSnapshots(buildEmptyState(walletId), snapshots)
+        return { fetchedAt: new Date().toISOString(), data: await readPageData(state, walletId) }
+      })().finally(() => {
+        pending = undefined
+      })
+      return pending
     },
   }
 }

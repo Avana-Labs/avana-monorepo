@@ -107,12 +107,12 @@ export function resolveSeriesTone(points: ChartPoint[]): "positive" | "negative"
 }
 
 /** First→last change for a series, as absolute value delta + percent. */
-export function resolveSeriesChange(points: ChartPoint[]): { changeAbs: number; pct: number } {
+export function resolveSeriesChange(points: ChartPoint[]): { changeAbs: number; pct: number | null } {
   if (points.length < 2) return { changeAbs: 0, pct: 0 }
   const first = points[0].value
   const last = points[points.length - 1].value
   const changeAbs = Math.abs(last - first)
-  const pct = first ? ((last - first) / first) * 100 : 0
+  const pct = first ? ((last - first) / first) * 100 : null
   return { changeAbs, pct }
 }
 

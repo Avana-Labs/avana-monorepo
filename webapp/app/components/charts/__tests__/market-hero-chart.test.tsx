@@ -15,13 +15,6 @@ vi.mock("@/app/components/display-preferences", () => ({
 // conversion under test; stub them so the test isolates the resting headline.
 vi.mock("../hero-area-chart", () => ({ HeroAreaChart: () => null }))
 vi.mock("../chart-range-selector", () => ({ ChartRangeSelector: () => null }))
-// Springs would leave intermediate formatted values in the DOM; snap for assertions.
-vi.mock("../hero-animated-number", () => ({
-  HeroAnimatedNumber: ({ value, format }: { value: number; format: (value: number) => string }) => (
-    <span>{format(value)}</span>
-  ),
-}))
-
 afterEach(cleanup)
 
 const tip = 312_400_000
@@ -57,5 +50,17 @@ describe("MarketHeroChart headline currency conversion", () => {
     expect(queryByText("$312.4M")).toBeNull()
     expect(queryByText("$312.40M")).toBeNull()
     setActiveCurrency("USD")
+  })
+})
+
+
+describe("zero-baseline market history", () => {
+  it("shows the absolute gain without inventing a percentage", () => {
+    const points = [{ time: 0, value: 0, label: "Start" }, { time: 1, value: 1_400_000, label: "Now" }]
+    const rangeData = Object.fromEntries(Object.keys(feed.rangeData).map((key) => [key, points])) as ChartFeed["rangeData"]
+    setActiveCurrency("USD")
+    const { getByText, queryByText } = render(<MarketHeroChart feed={{ ...feed, rangeData }} />)
+    expect(getByText(formatChartValue("usdCompact", 1_400_000), { selector: "span.tabular-nums" })).toBeInTheDocument()
+    expect(queryByText(/\(0\.00%\)/)).toBeNull()
   })
 })

@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Avana Labs
 // A typed client for every endpoint of the indexer's private export (services/indexer/EXPORT.md). Each request is
 // signed; 204 means "nothing new yet" and returns null; 503 (the indexer is still reindexing) throws
-// `ExportUnavailable` so callers can show "unavailable" instead of an empty answer; any other non-2xx throws
-// `ExportHttpError`. Every response is checked by the matching validator before it is returned.
+// `ExportUnavailable`, as does a failed connection. Other non-2xx responses throw `ExportHttpError`.
+// Every response is checked by the matching validator before it is returned.
 
 import type { ExportPage, HistoryPage, PremiumRefreshList } from "@avana/services-common/export";
 import { EXPORT_MAX_RECORDS, HISTORY_MAX_RECORDS } from "@avana/services-common/export";
@@ -20,8 +20,9 @@ export class ExportHttpError extends Error {
   constructor(
     readonly status: number,
     readonly path: string,
+    options?: ErrorOptions,
   ) {
-    super(`export ${path} answered ${status}`);
+    super(status === 0 ? `export ${path} could not be reached` : `export ${path} answered ${status}`, options);
   }
 }
 
@@ -55,7 +56,12 @@ export function createExportClient(options: ExportClientOptions) {
 
   async function get<T>(pathAndQuery: string): Promise<T | null> {
     const headers = await signRequest(options.secretBase64, options.keyId, "GET", pathAndQuery, now());
-    const res = await doFetch(`${base}${pathAndQuery}`, { headers });
+    let res: Response;
+    try {
+      res = await doFetch(`${base}${pathAndQuery}`, { headers });
+    } catch (cause) {
+      throw new ExportUnavailable(0, pathAndQuery, { cause });
+    }
     if (res.status === 204) return null;
     if (res.status === 503) throw new ExportUnavailable(res.status, pathAndQuery);
     if (!res.ok) throw new ExportHttpError(res.status, pathAndQuery);

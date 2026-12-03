@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import { MarketDetailLink } from "@/app/components/market-detail-link"
 import type { BorrowPoolRow } from "@/app/lib/data/borrow-domain"
 import { cn } from "@/lib/utils"
 import { TokenBubble } from "./components/atoms"
@@ -56,7 +56,8 @@ export function HeroMarketCard({
 
       <div className="space-y-3.5">
         {rows.map((row, index) => (
-          <Link
+          <MarketDetailLink
+            showPendingUnderline
             key={row.id}
             href={row.href}
             className="flex items-center gap-3 rounded-xs px-1 py-1 transition-colors hover:bg-hover"
@@ -84,7 +85,7 @@ export function HeroMarketCard({
                 <span className={cn("tabular-nums", row.deltaClassName)}>{row.delta}</span>
               </div>
             </div>
-          </Link>
+          </MarketDetailLink>
         ))}
       </div>
     </section>

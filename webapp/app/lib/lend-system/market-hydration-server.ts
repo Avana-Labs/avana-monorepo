@@ -1,10 +1,10 @@
 import "server-only"
-import { ConvexHttpClient } from "convex/browser"
+import { publicConvexClient as convexClient } from "@/app/lib/convex/server-client"
 import { api } from "@/convex/_generated/api"
 import type { LendConvexSnapshot } from "@/app/lib/lend-system/market-hydration"
-import { requestCache } from "@/app/lib/detail-page/request-cache"
 import { reportServerFetchFailure, reportServerFetchSuccess } from "@/app/lib/detail-page/report-server-fetch-failure"
 import { isUsableConvexPrice } from "@/app/lib/prices/validated-convex-price"
+import { shareMarketRead } from "@/app/lib/detail-page/shared-market-read"
 
 /**
  * Server-side Convex fetchers for the lend detail page. Every fetcher degrades to `null`/`[]`
@@ -25,25 +25,14 @@ type LendMarketSnapshot = {
   borrowAprPct: number
 }
 
-// One client per request (request-scoped via React.cache); a fresh client per call in the
-// non-RSC test runtime.
-const convexClient = requestCache((): ConvexHttpClient | null => {
-  const url = process.env.NEXT_PUBLIC_CONVEX_URL
-  if (!url || !/^https?:\/\//.test(url)) return null
-  try {
-    return new ConvexHttpClient(url)
-  } catch (error) {
-    reportServerFetchFailure("convexClient", error)
-    return null
-  }
-})
-
 export async function fetchLendDetailHydration(slug: string, route?: string) {
   const client = convexClient()
-  if (!client) return null
+  if (!client) throw new Error("Market data is unavailable. Please try again.")
   const startedAt = Date.now()
   try {
-    const result = await client.query(api.detailHydration.getLendDetail, { slug })
+    const result = await shareMarketRead(["live-lend", process.env.NEXT_PUBLIC_CONVEX_URL ?? "", slug], () =>
+      client.query(api.detailHydration.getLendDetail, { slug }),
+    )
     reportServerFetchSuccess(
       "fetchLendDetailHydration",
       { product: "lend", route, slug, query: "detailHydration.getLendDetail" },
@@ -57,7 +46,7 @@ export async function fetchLendDetailHydration(slug: string, route?: string) {
       slug,
       query: "detailHydration.getLendDetail",
     })
-    return null
+    throw new Error("Market data is unavailable. Please try again.", { cause: error })
   }
 }
 

@@ -21,7 +21,7 @@ import { withGovernanceParameterView } from "@/app/borrow/_detail/lib/governance
 import { AboutNewsSection } from "@/app/borrow/_detail/ui"
 import { AssetTokenSidebar } from "@/app/borrow/_detail/sidebars"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { useAvanaIdentity, useBorrowSessionContext } from "@/app/lib/avana-session/avana-sessions-provider"
+import { AvanaIdentityContext, useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { mapBorrowSessionRows, mapBorrowTxRow } from "@/app/lib/detail-page/transaction-history"
 import { cn } from "@/lib/utils"
 
@@ -44,14 +44,14 @@ type Props = {
 
 export function AssetDetailClient({ detail }: Props) {
   const { t } = useTranslation()
-  const { walletAddress } = useAvanaIdentity()
-  const session = useBorrowSessionContext()
+  const { walletAddress } = React.useContext(AvanaIdentityContext) ?? {}
+  const session = useBorrowSessionContextOptional()
   const closeHref = `/borrow/assets/${detail.row.id}`
   const about = withGovernanceParameterView(detail.about, detail.protocolParameters)
   const seedRows = React.useMemo(() => detail.transactions.map(mapBorrowTxRow), [detail.transactions])
   const sessionRows = React.useMemo(
-    () => mapBorrowSessionRows(session.transactionHistory, detail.row.id, detail.hero.symbol, "asset", walletAddress),
-    [detail.hero.symbol, detail.row.id, session.transactionHistory, walletAddress],
+    () => mapBorrowSessionRows(session?.transactionHistory ?? [], detail.row.id, detail.hero.symbol, "asset", walletAddress),
+    [detail.hero.symbol, detail.row.id, session?.transactionHistory, walletAddress],
   )
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -94,7 +94,9 @@ export function AssetDetailClient({ detail }: Props) {
                         </h2>
                         <QuickStatsGrid detail={detail} product="borrow" hideRisk />
                       </section>
-                      <RiskSection detail={detail} />
+                      <DeferredDetailContent>
+                        <RiskSection detail={detail} />
+                      </DeferredDetailContent>
                     </>
                   }
                   className="pt-0"

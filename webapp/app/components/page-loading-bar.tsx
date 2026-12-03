@@ -163,6 +163,8 @@ export function PageLoadingBar() {
         "pointer-events-none fixed inset-x-0 top-0 z-[80] h-[3px] overflow-hidden bg-[hsl(var(--brand)/0.12)] transition-opacity duration-200",
         visible ? "opacity-100" : "opacity-0",
       )}
+      // Keep modal accessibility masking from mutating this streamed decoration.
+      aria-live="off"
       aria-hidden="true"
     >
       <div

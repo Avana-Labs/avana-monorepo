@@ -8,8 +8,6 @@ import type {
   AboutCard,
   AssetChartMetricId,
   AssetDetail,
-  CashflowCard,
-  CashflowTrend,
   ChartMetricId,
   DeltaStat,
   PerfPeriod,
@@ -29,12 +27,6 @@ import { ALL_ASSET_CHART_METRICS, ALL_CHART_METRICS, ALL_PERF_PERIODS, ALL_TIME_
 const UNAVAILABLE = "—"
 const FLAT: DeltaStat = { value: 0, direction: "flat", label: "" }
 
-const EMPTY_CASHFLOW_CARD: CashflowCard = { bars: [], rows: [], periodLabel: "" }
-const EMPTY_CASHFLOW_TREND: CashflowTrend = {
-  totalLabel: "",
-  periodLabel: "",
-  series: { id: "cashflow-trend", label: "", points: [] },
-}
 
 function emptySeries(id: string, label: string): Series {
   return { id, label, points: [] }
@@ -89,7 +81,6 @@ export function buildPoolDetail(row: BorrowPoolRow): PoolDetail {
     heroMetric: { metricId: "tvl", valueLabel: formatCompactUsd(row.tvlUsd), delta: FLAT, series },
     quickStats,
     protocolParameters: [],
-    cashflow: EMPTY_CASHFLOW_CARD,
     risk: EMPTY_RISK_ASSESSMENT,
     about: emptyAbout(""),
     faqs: buildPoolFaqs(row.name),
@@ -151,9 +142,7 @@ export function buildAssetDetail(asset: SpokeBorrowableRecord, chain?: string): 
     },
     interestGenerated: emptyInterestGenerated(asset.id),
     historicalUtilization: emptySeries(`${asset.id}:historical-utilization`, "Utilization"),
-    cashflowTrend: EMPTY_CASHFLOW_TREND,
     allocation: [],
-    cashflow: EMPTY_CASHFLOW_CARD,
     risk: EMPTY_RISK_ASSESSMENT,
     about: emptyAbout(""),
     faqs: buildAssetFaqs(asset.symbol, asset.name),

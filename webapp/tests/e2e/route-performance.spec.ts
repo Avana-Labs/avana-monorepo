@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test"
+import { resolveMarketRoute } from "./helpers/market-routes"
 import {
   ACTION_LIGHTHOUSE_ROUTES,
   LIGHTHOUSE_ROUTES,
@@ -13,11 +14,12 @@ for (const { route, heroText, heroRole } of PRIMARY_ROUTES) {
     test.setTimeout(60_000)
     const timingBudget = getNavigationTimingBudget(route)
 
-    await page.goto(route, { waitUntil: "domcontentloaded", timeout: 60_000 })
+    const targetRoute = await resolveMarketRoute(route)
+    await page.goto(targetRoute, { waitUntil: "domcontentloaded", timeout: 60_000 })
 
     const startedAt = Date.now()
 
-    await page.goto(route, { waitUntil: "domcontentloaded", timeout: 60_000 })
+    await page.goto(targetRoute, { waitUntil: "domcontentloaded", timeout: 60_000 })
 
     const domContentLoadedMs = Date.now() - startedAt
     expect(
