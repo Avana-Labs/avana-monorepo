@@ -2457,6 +2457,7 @@ const dict: TranslationDictionary = {
   "Contract page": "合约页面",
   "Source events": "来源事件",
   "Not indexed": "未索引",
+  "Feed admin": "喂价管理方",
 }
 
 export default dict

@@ -2549,6 +2549,7 @@ const dict: TranslationDictionary = {
   "Contract page": "Página del contrato",
   "Source events": "Eventos de la fuente",
   "Not indexed": "Sin indexar",
+  "Feed admin": "Administrador del feed",
 }
 
 export default dict

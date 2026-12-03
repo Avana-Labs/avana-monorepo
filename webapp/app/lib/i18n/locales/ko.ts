@@ -2408,6 +2408,7 @@ const dict: TranslationDictionary = {
   "Contract page": "컨트랙트 페이지",
   "Source events": "소스 이벤트",
   "Not indexed": "인덱싱 안 됨",
+  "Feed admin": "피드 관리자",
 }
 
 export default dict

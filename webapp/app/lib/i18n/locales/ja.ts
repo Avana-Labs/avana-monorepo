@@ -2472,6 +2472,7 @@ const dict: TranslationDictionary = {
   "Contract page": "コントラクトページ",
   "Source events": "ソースのイベント",
   "Not indexed": "未インデックス",
+  "Feed admin": "フィード管理者",
 }
 
 export default dict

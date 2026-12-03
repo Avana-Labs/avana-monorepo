@@ -2413,6 +2413,7 @@ const dict: TranslationDictionary = {
   "Contract page": "صفحة العقد",
   "Source events": "أحداث المصدر",
   "Not indexed": "غير مفهرس",
+  "Feed admin": "مسؤول التغذية",
 }
 
 export default dict

@@ -11,7 +11,15 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatRelativeTime } from "@/app/lib/detail-page/transaction-history"
 import { shortContractAddress } from "@/app/lib/detail-page/contract-address"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
-import { HERO_FIGURE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import {
+  HERO_FIGURE_CLASS,
+  LIST_TEXT_CLASS,
+  SECTION_COUNT_CLASS,
+  SECTION_TITLE_CLASS,
+  STAT_LABEL_CLASS,
+  TABLE_HEADER_CELL_CLASS,
+  TABLE_HEADER_ROW_CLASS,
+} from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 
 /**
@@ -114,11 +122,11 @@ const ROLE_LABEL = {
   supply: "Supply · {asset}",
 } as const
 
-/** The list text of Portfolio 2's type scale (13px over 18px lines) and its 12px caption. */
-const LIST_TEXT = "text-[13px] font-normal leading-[18px] tracking-normal text-foreground dark:text-white"
 // Cells wrap onto a second line rather than cut a word: a row is 32px, taller only when a value needs two lines.
-const CELL_CLASS = cn(LIST_TEXT, "h-8 break-words px-2 py-1.5 align-middle")
-const HEAD_CLASS = cn(STAT_LABEL_CLASS, "h-8 break-words border-b border-border/60 px-2 py-1.5 text-left align-bottom font-normal")
+const CELL_CLASS = cn(LIST_TEXT_CLASS, "h-8 break-words px-2 py-1.5 align-middle")
+// The shared header strip (table-row-hover); its labels may take two lines here ("Heartbeat / Deviation"), so the
+// narrow side-by-side table never cuts one.
+const HEAD_CLASS = cn(TABLE_HEADER_CELL_CLASS, "px-2 text-left !whitespace-normal leading-4")
 const LINK_CLASS =
   "inline-flex max-w-full items-center gap-1 text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
 
@@ -220,7 +228,8 @@ function FeedName({ feed }: { feed: OracleFeed }) {
 type Row = { feed: OracleFeed; type: string; provider: string; admin: string; cadence: string; latest: string }
 type Group = { label: string; rows: Row[] }
 
-const COLUMNS = ["Feed", "Type", "Provider", "Admin", "Heartbeat / Deviation", "Latest price"] as const
+// Who administers each feed is listed under the table ("Feed admin"), so the table fits beside the prices.
+const COLUMNS = ["Feed", "Type", "Provider", "Heartbeat / Deviation", "Latest price"] as const
 
 /**
  * The feed table in its card: Feed | Type | Provider | Admin | Heartbeat / Deviation | Latest price, its rows grouped by
@@ -300,6 +309,18 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
       oracle.sandbox ? simulated : oracle.sourceHref ? <OutLink href={oracle.sourceHref}>{t("Source events")}</OutLink> : t("Not indexed"),
     ],
     [
+      "Feed admin",
+      <span key="feed-admin" className="flex min-w-0 flex-col gap-0.5">
+        {groups.flatMap((group) =>
+          group.rows.map((row, index) => (
+            <span key={`${group.label}:${row.feed.pair}:${index}`} className="break-words">
+              {row.feed.pair} · {row.admin}
+            </span>
+          )),
+        )}
+      </span>,
+    ],
+    [
       "Administration",
       oracle.sandbox ? (
         t("None (Sandbox)")
@@ -321,20 +342,16 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
     >
       <table className="hidden w-full table-fixed border-separate border-spacing-0 md:table">
         <colgroup>
-          <col className="w-[19%]" />
-          <col className="w-[13%]" />
-          <col className="w-[19%]" />
-          <col className="w-[18%]" />
+          <col className="w-[22%]" />
           <col className="w-[16%]" />
-          <col className="w-[15%]" />
+          <col className="w-[22%]" />
+          <col className="w-[20%]" />
+          <col className="w-[20%]" />
         </colgroup>
         <thead>
-          <tr>
+          <tr className={TABLE_HEADER_ROW_CLASS}>
             {COLUMNS.map((column, index) => (
-              <th
-                key={column}
-                className={cn(HEAD_CLASS, index === 0 && "pl-0", index === COLUMNS.length - 1 && "pr-0 text-right")}
-              >
+              <th key={column} className={cn(HEAD_CLASS, index === COLUMNS.length - 1 && "text-right")}>
                 {t(column)}
               </th>
             ))}
@@ -345,19 +362,18 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
             <Fragment key={group.label}>
               {group.label ? (
                 <tr>
-                  <td colSpan={COLUMNS.length} className={cn(STAT_LABEL_CLASS, "h-8 break-words pt-2 align-bottom font-medium text-foreground")}>
+                  <td colSpan={COLUMNS.length} className={cn(STAT_LABEL_CLASS, "h-8 break-words px-2 pt-2 align-bottom font-medium text-foreground")}>
                     {group.label}
                   </td>
                 </tr>
               ) : null}
               {group.rows.map((row, index) => (
                 <tr key={`${row.feed.pair}:${index}`} data-testid="oracle-feed-row">
-                  <td className={cn(CELL_CLASS, "pl-0")}>{cell(<FeedName feed={row.feed} />)}</td>
+                  <td className={CELL_CLASS}>{cell(<FeedName feed={row.feed} />)}</td>
                   <td className={CELL_CLASS}>{cell(row.type)}</td>
                   <td className={CELL_CLASS}>{cell(<ProviderValue provider={row.provider} />)}</td>
-                  <td className={CELL_CLASS}>{cell(row.admin)}</td>
                   <td className={cn(CELL_CLASS, "tabular-nums")}>{cell(row.cadence)}</td>
-                  <td className={cn(CELL_CLASS, "pr-0 text-right tabular-nums")}>
+                  <td className={cn(CELL_CLASS, "text-right tabular-nums")}>
                     {loading ? <span className="inline-flex justify-end">{bar}</span> : row.latest}
                   </td>
                 </tr>
@@ -373,20 +389,19 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
             {group.label ? <div className={cn(STAT_LABEL_CLASS, "pb-1 pt-1 font-medium text-foreground")}>{group.label}</div> : null}
             {group.rows.map((row, index) => (
               <div key={`${row.feed.pair}:${index}`} className="border-t border-border/60 py-2.5" data-testid="oracle-feed-card">
-                <div className={cn(LIST_TEXT, "flex min-w-0")}>{cell(<FeedName feed={row.feed} />)}</div>
+                <div className={cn(LIST_TEXT_CLASS, "flex min-w-0")}>{cell(<FeedName feed={row.feed} />)}</div>
                 <dl className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
                   {(
                     [
                       ["Type", row.type],
                       ["Provider", <ProviderValue key="provider" provider={row.provider} />],
-                      ["Admin", row.admin],
                       ["Heartbeat / Deviation", row.cadence],
                       ["Latest price", row.latest],
                     ] as const
                   ).map(([label, value]) => (
                     <div key={label} className="min-w-0">
                       <dt className={STAT_LABEL_CLASS}>{t(label)}</dt>
-                      <dd className={cn(LIST_TEXT, "mt-0.5 min-w-0 break-words")}>{cell(value)}</dd>
+                      <dd className={cn(LIST_TEXT_CLASS, "mt-0.5 min-w-0 break-words")}>{cell(value)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -397,13 +412,13 @@ function FeedCard({ oracle, loading }: { oracle: OracleConfiguration; loading: b
       </div>
 
       <dl
-        className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/60 pt-3 lg:grid-cols-4"
+        className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/60 pt-3"
         data-testid="oracle-details"
       >
         {details.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className={STAT_LABEL_CLASS}>{t(label)}</dt>
-            <dd className={cn(LIST_TEXT, "mt-0.5 flex min-w-0")}>{cell(value)}</dd>
+            <dd className={cn(LIST_TEXT_CLASS, "mt-0.5 flex min-w-0")}>{cell(value)}</dd>
           </div>
         ))}
       </dl>
@@ -445,10 +460,10 @@ function LiveDot({ pulse }: { pulse: number }) {
 }
 
 /**
- * Oracle Configuration: a title and a one-line subtitle; the oracle price ("1 <unit> = $x" at the page's hero size, its
- * age under it) and the market price as plain text, side by side from `sm`; then the feed table and the oracle's
- * details in one light bordered card, a table from `md` and stacked rows below. While the oracle
- * loads every row keeps its place with bars, so the height holds.
+ * Oracle Configuration: a title and a one-line subtitle, then the oracle price ("1 <unit> = $x" at the page's hero size,
+ * its age under it) and the market price as plain text, and the feed table with the oracle's details in one light
+ * bordered card. From `xl` the prices are a 250px column beside the card; below `xl` they sit above it, side by side
+ * from `sm`. The card is a table from `md` and stacked rows below.
  */
 export function OracleConfigurationSection({
   oracle,
@@ -472,15 +487,16 @@ export function OracleConfigurationSection({
   return (
     <section aria-label={t("Oracle Configuration")} className="space-y-6" data-testid="oracle-configuration">
       <div>
-        <h2 className="text-[22px] font-medium leading-none tracking-[-0.01em] text-foreground md:text-[24px]">
+        <h2 className={SECTION_TITLE_CLASS}>
           {t("Oracle Configuration")}
         </h2>
-        <p className="mt-2 text-[13px] text-muted-foreground">{t("Details of the price feed powering this market")}</p>
+        <p className={SECTION_COUNT_CLASS}>{t("Details of the price feed powering this market")}</p>
       </div>
 
-      {/* The prices as plain text in two columns, the feed card the section's full width under them, so its six
-          columns never cut a value (a third of the content column left the table too narrow). */}
-      <div className="grid gap-5 sm:grid-cols-2 sm:gap-8">
+      {/* From xl the prices are a narrow plain-text column beside the feed card; below xl they sit side by side above
+          it, and on a phone one above the other. */}
+      <div className="grid gap-6 xl:grid-cols-[250px_minmax(0,1fr)] xl:gap-8">
+      <div className="grid content-start gap-5 sm:grid-cols-2 sm:gap-8 xl:grid-cols-1 xl:gap-0">
         <div className="min-w-0">
           <Label text="Oracle price" help={HELP.oraclePrice} />
           <PriceLine value={oracle.oraclePriceUsd} unit={oracle.symbol} loading={loading} className={HERO_FIGURE_CLASS} />
@@ -507,7 +523,7 @@ export function OracleConfigurationSection({
 
         </div>
         {loading || oracle.marketPriceUsd != null ? (
-          <div className="min-w-0 border-t border-border pt-5 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0">
+          <div className="min-w-0 border-t border-border pt-5 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0 xl:mt-5 xl:border-l-0 xl:border-t xl:pl-0 xl:pt-5">
             <Label text="Market price" help={HELP.marketPrice} />
             <PriceLine
               value={oracle.marketPriceUsd}
@@ -520,6 +536,7 @@ export function OracleConfigurationSection({
       </div>
 
       <FeedCard oracle={oracle} loading={loading} />
+      </div>
     </section>
   )
 }

@@ -2503,6 +2503,7 @@ const dict: TranslationDictionary = {
   "Contract page": "Page du contrat",
   "Source events": "Événements de la source",
   "Not indexed": "Non indexé",
+  "Feed admin": "Administrateur du flux",
 }
 
 export default dict

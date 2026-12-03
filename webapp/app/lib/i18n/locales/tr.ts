@@ -2445,6 +2445,7 @@ const dict: TranslationDictionary = {
   "Contract page": "Sözleşme sayfası",
   "Source events": "Kaynak olayları",
   "Not indexed": "Dizinlenmedi",
+  "Feed admin": "Besleme yöneticisi",
 }
 
 export default dict

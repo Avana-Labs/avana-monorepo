@@ -95,7 +95,7 @@ describe("OracleConfigurationSection", () => {
       `https://sepolia.etherscan.io/address/${ADDRESS}`,
     ])
     expect(within(details).getByText("Aave governance")).toBeInTheDocument()
-    expect(tableRows()[0]?.[3]).toBe("Aave governance")
+    expect(within(details).getByText("cbBTC / USD · Aave governance")).toBeInTheDocument()
   })
 
   it("lists a pool's feeds under its collateral, every cell filled and nothing invented", () => {
@@ -103,14 +103,17 @@ describe("OracleConfigurationSection", () => {
     const table = screen.getByTestId("oracle-feed-table")
     expect(within(table).getAllByText("Collateral · crvUSD / USDC LP").length).toBeGreaterThan(0)
     expect(tableRows()).toEqual([
-      ["crvUSD / USD", "Market price", "Avana Sandbox", "None (Sandbox)", "Not on chain", "$0.9991"],
-      ["USDC / USD", "Price feed", "Chainlink", "Chainlink multisig", "24h / 0.25%", "$1.00"],
+      ["crvUSD / USD", "Market price", "Avana Sandbox", "Not on chain", "$0.9991"],
+      ["USDC / USD", "Price feed", "Chainlink", "24h / 0.25%", "$1.00"],
     ])
     expect(screen.queryByText("—")).toBeNull()
     // The Sandbox names its simulated oracle as such, never an invented address, date or transaction.
     const details = within(screen.getByTestId("oracle-details"))
     expect(details.getAllByText("Sandbox (simulated)")).toHaveLength(3)
     expect(details.getByText("None (Sandbox)")).toBeInTheDocument()
+    // Each feed's admin is listed under the table, so the table fits beside the prices.
+    expect(details.getByText("crvUSD / USD · None (Sandbox)")).toBeInTheDocument()
+    expect(details.getByText("USDC / USD · Chainlink multisig")).toBeInTheDocument()
     expect(details.queryByRole("link")).toBeNull()
   })
 
@@ -139,8 +142,11 @@ describe("OracleConfigurationSection", () => {
       />,
     )
     expect(tableRows()).toEqual([
-      ["GHO / USD", "Fixed price", "Aave", "None", "Fixed 1:1", "$1.00"],
-      ["USDC / USD", "Price feed", "Chainlink", "Chainlink multisig", "1h", "$1.00"],
+      ["GHO / USD", "Fixed price", "Aave", "Fixed 1:1", "$1.00"],
+      ["USDC / USD", "Price feed", "Chainlink", "1h", "$1.00"],
+    ])
+    expect(within(screen.getByTestId("oracle-details")).getByText("GHO / USD · None")).toBeInTheDocument()
+    expect(tableRows().map((row) => row.length)).toEqual([5, 5
     ])
   })
 
@@ -152,7 +158,6 @@ describe("OracleConfigurationSection", () => {
     if (!usdc) throw new Error("no card")
     expect(within(usdc).getByText("Heartbeat / Deviation")).toBeInTheDocument()
     expect(within(usdc).getByText("24h / 0.25%")).toBeInTheDocument()
-    expect(within(usdc).getByText("Chainlink multisig")).toBeInTheDocument()
   })
 
   it("adds a Loop market's Loan leg under its collateral", () => {
