@@ -1024,6 +1024,16 @@ button,
   object-position: left center;
 }
 
+/* A morph part whose partner never paints on the other page (its row sits behind a tab, out of view or not rendered,
+   as on /borrow's Borrowable list after going back) has only its old image. It leaves at once with the rest of the old
+   page (the old root is hidden too) instead of hanging over the new page: the detail title and icon stayed painted on
+   the list's hero (T2), and even a 140ms fade still drew them over it. */
+::view-transition-old(.morph):only-child,
+::view-transition-old(.morph-text):only-child,
+::view-transition-old(.morph-figure):only-child {
+  display: none;
+}
+
 /* Header tab indicator glides between tabs. */
 ::view-transition-group(.nav-indicator) {
   animation-duration: 260ms;
