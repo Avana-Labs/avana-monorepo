@@ -163,40 +163,68 @@ const PART_CLASS: Record<MorphPartName, string> = {
 const MorphHandoffContext = React.createContext<{ inHandoff: boolean; released: boolean }>({ inHandoff: false, released: false })
 
 /**
- * How long a detail page's own hero waits, after it mounts, before it takes its names. While the page loads, the
- * hero-first loading state has carried the arrival morph; a hero naming itself at once would pair with that state (a
- * second morph, the title jumping at the end) or sit beside it under the same names as the page streams in. Once
- * settled, the hero holds the names, so leaving the page shrinks it back into its row.
+ * Keys whose hero-first loading state still carries the arrival morph. While one does, the page's own hero under that
+ * key stays unnamed: named beside it, the hero would pair with the loading state when the page replaces it and run a
+ * second morph (the title fading out and back in) instead of replacing it in place. Counted, because React may mount
+ * a loading state twice in development.
  */
-const HERO_SETTLE_MS = 900
+const handoffHolds = new Map<string, number>()
 
-/** False for `ms` after mount while `active`, then true; always true when not active. */
-function useSettled(active: boolean, ms: number): boolean {
-  const [settled, setSettled] = React.useState(false)
-  React.useEffect(() => {
-    if (!active) return
-    const id = window.setTimeout(() => setSettled(true), ms)
-    return () => window.clearTimeout(id)
-  }, [active, ms])
-  return !active || settled
+function holdHandoff(key: string) {
+  handoffHolds.set(key, (handoffHolds.get(key) ?? 0) + 1)
+  notify()
+}
+
+function releaseHandoff(key: string) {
+  const count = (handoffHolds.get(key) ?? 0) - 1
+  if (count > 0) handoffHolds.set(key, count)
+  else handoffHolds.delete(key)
+  notify()
 }
 
 /** Slightly longer than the arrival morph (`--morph-duration`, 420ms), so it never cuts the flight short. */
 const MORPH_HANDOFF_MS = 480
 
 /**
- * Wraps a hero-first loading state. The pressed row flies into it on navigation; once that flight has landed, the
- * state's parts drop their names. Otherwise the page's real hero, mounting under the same names when its data
- * arrives, would pair with the loading hero and run a second morph (the title fading out and back in at the end).
+ * Wraps a hero-first loading state. The pressed row flies into it on navigation; once that flight has landed (or the
+ * page has replaced the state), the state's parts drop their names and the page's own hero takes them. The page waits
+ * for that rather than for a fixed time, so a page that arrives without a loading state names its hero at once and
+ * the row flies straight into it.
  */
 export function MorphHandoff({ children }: { children: ReactNode }) {
+  const key = useHereMorphKey()
   const [released, setReleased] = React.useState(false)
+  // A layout effect, so the hold is in place before the page under this state can render its hero.
+  React.useLayoutEffect(() => {
+    if (released || !key) return undefined
+    holdHandoff(key)
+    return () => releaseHandoff(key)
+  }, [key, released])
   React.useEffect(() => {
     const id = window.setTimeout(() => setReleased(true), MORPH_HANDOFF_MS)
     return () => window.clearTimeout(id)
   }, [])
   const value = React.useMemo(() => ({ inHandoff: true, released }), [released])
   return <MorphHandoffContext.Provider value={value}>{children}</MorphHandoffContext.Provider>
+}
+
+/**
+ * The view-transition name a part carries now, or undefined while it must stay unnamed.
+ *
+ * - Inside a hero-first loading state: named until the arrival flight has landed.
+ * - The page's own hero (its key is this path): named unless a loading state still carries the arrival.
+ * - A row, a card or a flow chip (they name other pages): named whenever its owner turns it on.
+ *
+ * A part keeps its name while Next keeps its page hidden behind another (the list behind its detail page). React
+ * leaves hidden parts out of a transition until their page shows again, and pairs them by the name they had when it
+ * shows; dropping the name while hidden made the row miss the hero coming back (no detail-to-list morph).
+ */
+export function useMorphPartName(key: string, part: MorphPartName, on = true): string | undefined {
+  const handoff = React.useContext(MorphHandoffContext)
+  React.useSyncExternalStore(subscribe, snapshot, () => 0)
+  const here = Boolean(key) && key === morphKey(usePathname() ?? "")
+  const yielded = handoff.inHandoff ? handoff.released : here && handoffHolds.has(key)
+  return on && key && !yielded ? `morph-${part}-${key}` : undefined
 }
 
 /**
@@ -214,28 +242,32 @@ export function MorphPart({
   on?: boolean
   children: ReactNode
 }) {
-  const handoff = React.useContext(MorphHandoffContext)
-  // The page's own hero (its key is this path): named only once settled. Rows and flow chips name other pages.
-  const here = Boolean(key) && key === morphKey(usePathname() ?? "")
-  const settled = useSettled(here && !handoff.inHandoff, HERO_SETTLE_MS)
-  const yielded = handoff.inHandoff ? handoff.released : !settled
-  // A page Next keeps hidden behind another (the list behind its detail page, the detail page after going back) stays
-  // mounted; React runs its layout-effect cleanups when it hides it and the effects again when it shows it. A part
-  // holds its name only while shown, so a hidden row never shares a name with the page in front of it.
-  const [shown, setShown] = React.useState(true)
-  React.useLayoutEffect(() => {
-    setShown(true)
-    return () => setShown(false)
-  }, [])
   return (
-    <ViewTransition
-      name={on && key && !yielded && shown ? `morph-${part}-${key}` : undefined}
-      share={PART_CLASS[part]}
-      default="none"
-    >
+    <ViewTransition name={useMorphPartName(key, part, on)} share={PART_CLASS[part]} default="none">
       {children}
     </ViewTransition>
   )
+}
+
+/** The instance a detail page arms its own key with: no list row stands behind it. */
+const HERE_INSTANCE = "here"
+
+/**
+ * The detail page's own hero, offered as the morph target of its path when nothing is armed for it (a direct visit, a
+ * refresh, a link from elsewhere). The list opened from the page then has a row that claims the names, so the hero
+ * shrinks back into it, and a later visit's loading state already shows the title and icons.
+ */
+export function useHereMorphTarget(target: Omit<MorphTarget, "href">) {
+  const pathname = usePathname() ?? ""
+  const key = morphKey(pathname)
+  const targetRef = React.useRef(target)
+  targetRef.current = target
+  const signature = JSON.stringify(target)
+  React.useEffect(() => {
+    if (!key || (armed && armed.key === key)) return
+    armed = { ...targetRef.current, href: pathname, key, instance: HERE_INSTANCE }
+    notify()
+  }, [key, pathname, signature])
 }
 
 /** The detail page's own morph key: its path. */

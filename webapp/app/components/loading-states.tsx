@@ -4,17 +4,39 @@ import { useEffect, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
+import { DetailPageWidth, detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspace-tabs"
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { HOME_MODE_ITEMS } from "@/app/components/home/home-workspace-card"
-import { MorphHandoff, MorphPart, morphKey, useArmedMorph, type MorphIcon } from "@/app/components/morph"
-import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
-import { ChartSkeleton } from "@/app/components/charts/chart-skeleton"
-import { ActionAmountCard, ActionFooter } from "@/app/components/action-page/action-amount-card"
-import { DetailActionTabs } from "@/app/components/detail-action-tabs"
+import { MorphHandoff, MorphPart, morphKey, useArmedMorph } from "@/app/components/morph"
+import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
+import {
+  ASSET_SHORT_LABEL_CLASS,
+  HERO_SUBTITLE_CLASS,
+  HERO_TITLE_CLASS,
+  HeroAvatarPair,
+  HeroChartCard,
+  HeroIdentityFrame,
+  HeroLinks,
+  HeroSection,
+  HeroTokenAvatar,
+  POOL_SHARE_ICON_CLASS,
+} from "@/app/borrow/_detail/ui/DetailHeroLayout"
+import {
+  DetailAboutPlaceholder,
+  HERO_FIGURE_CLASS,
+  HeroChartPlaceholder,
+  HeroContractLinePlaceholder,
+  LoopStripPlaceholder,
+} from "@/app/borrow/_detail/ui/DetailShellParts"
+import {
+  AssetSidebarShell,
+  LendSidebarShell,
+  LoopSidebarShell,
+  PoolSidebarShell,
+} from "@/app/borrow/_detail/sidebars/SidebarShell"
 
 /**
  * Client-gated loading skeletons — shown only while a page's client data isn't ready.
@@ -87,7 +109,7 @@ export function HomeWorkspaceSkeleton() {
       data-testid="home-workspace-loading"
     >
       <span className="sr-only">{t("Loading…")}</span>
-      <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-20 lg:min-h-[calc(100dvh-5rem)] lg:pt-[184px]">
+      <section className="flex min-h-[calc(100dvh-4rem)] justify-center px-4 pb-12 pt-14 md:pb-16 md:pt-14 lg:min-h-[calc(100dvh-5rem)] lg:pt-[128px]">
         <div className="w-full max-w-[480px] lg:max-w-[460px]">
           {/* Same ActionWorkspaceTabs as the real card so it reveals with zero shift.
               Non-interactive — the root status region already announces the load. */}
@@ -526,264 +548,295 @@ function MarketGroupSkeleton({
   )
 }
 
-// market details — pair/single-token identities match each real detail route.
+// market details — the shell is the page's own layout (DetailHeroLayout, the sidebars' frames and tabs) with grey bars
+// where the values go, so the page replaces it in place.
 
-/** One hero token icon, sized and drawn like the detail heroes' own avatars. */
-function HeroTokenIcon({ icon }: { icon: MorphIcon }) {
-  return (
-    <span role="img" aria-label={icon.label} className={cn("inline-flex size-12 items-center justify-center", icon.textClass)}>
-      {icon.url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={sizedLocalIconSrc(icon.url, 64)} alt="" className="size-12 object-contain" width={48} height={48} />
-      ) : (
-        <span className="text-[12px] font-medium">{icon.label}</span>
-      )}
-    </span>
-  )
+type DetailProduct = "lend" | "pool" | "asset" | "loop"
+
+type DetailShellSpec = {
+  testId: string
+  /** The breadcrumb's first link, the product's list page. */
+  crumb: string
+  /** The page's outer wrapper: the Borrow asset page also fills the screen's height. */
+  rootClassName: string
+  paired: boolean
+  /** Lend leaves a wider gap between the title and the symbol. */
+  titleRow: "tight" | "wide"
+  /** The single-asset pages show the symbol after the title. */
+  subtitle: boolean
+  /** The Borrow pool page stacks its round links under the title on phones. */
+  stacked: boolean
+  /** The contract line lists facts after the network pill (Loop, Borrow pool) instead of leading with the venue. */
+  facts: boolean
+  heroBottom: string
+  ranges: readonly ChartRangeOption[]
+  /** Loop shows its rates and quick stats between the chart and About. */
+  strip: boolean
+  statistics?: { count: number; titleClassName: string }
+  /** The Borrow asset page's sidebar sticks under the header. */
+  stickySidebar: boolean
 }
 
-/**
- * Hero-first identity: when the user pressed a row for this page, the row's icons and title are
- * already known, so the real hero identity paints at once and the row morphs straight into it.
- * A direct visit (nothing armed) shows the neutral placeholders.
- */
-function DetailIdentitySkeleton({ paired }: { paired: boolean }) {
-  const pathname = usePathname()
-  const armed = useArmedMorph()
-  const key = morphKey(pathname ?? "")
-  const hero = armed && armed.key === key ? armed : null
-  // Box for box the loaded header (LendHeroIdentity, MarketHeroIdentity, PoolHeroIdentity, AssetHeroIdentity): icons,
-  // the title row, the contract line right under it, and the three round links. The morph's icons and title land
-  // where the loaded page draws them.
-  return (
-    <div className="flex items-center justify-between gap-6 border-b border-border pb-5">
-      <div className="flex min-w-0 items-center gap-4">
-        {hero ? (
-          <div className="relative shrink-0">
-            <div className="flex -space-x-2.5">
-              {hero.icons.slice(0, 2).map((icon, index) => (
-                <MorphPart key={`${icon.label}-${index}`} morphKey={key} part={index === 0 ? "icon" : "icon-2"}>
-                  <HeroTokenIcon icon={icon} />
-                </MorphPart>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className={cn("relative shrink-0", paired ? "h-12 w-[86px]" : "size-12")}>
-            <Skeleton className="absolute left-0 top-0 size-12 rounded-full" />
-            {paired ? <Skeleton className="absolute left-[38px] top-0 size-12 rounded-full" /> : null}
-          </div>
-        )}
-        <div className="min-w-0">
-          {hero ? (
-            <div
-              className={cn(
-                "flex min-w-0 translate-y-1 items-baseline whitespace-nowrap",
-                paired ? "gap-2.5" : "gap-3",
-              )}
-            >
-              <MorphPart morphKey={key} part="title">
-                <h1 className="min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground">
-                  {hero.title}
-                </h1>
-              </MorphPart>
-              {hero.subtitle ? (
-                <span className="shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55">
-                  {hero.subtitle}
-                </span>
-              ) : null}
-            </div>
-          ) : (
-            <div className="flex h-8 translate-y-1 items-center">
-              <Skeleton className="h-6 w-48 rounded-xs" />
-            </div>
-          )}
-          {/* HeroContractLine, box for box: its address slot (min-h-8) sets the line's height, not the 15px text, so
-              the panel and the chart under the header start where the page's do (QA window, 2 Dec 2026: 19px lower). */}
-          <div
-            className="mt-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-none"
-            data-testid="detail-contract-line-skeleton"
-          >
-            <Skeleton className="h-[15px] w-20 rounded-xs" />
-            <span className="inline-flex min-h-8 items-center">
-              <Skeleton className="h-[15px] w-28 rounded-xs" />
-            </span>
-          </div>
-        </div>
-      </div>
-      <div className="hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <Skeleton key={`detail-social-${index}`} className="size-9 rounded-full" />
-        ))}
-      </div>
-    </div>
-  )
+const KEY_STATISTICS_TITLE = "text-[22px] font-normal leading-none tracking-[-0.01em] text-foreground md:text-[24px]"
+
+/** The ranges each hero offers: Lend and Borrow pool keep 1D; Borrow asset and Loop drop it for daily data. */
+const EVERY_RANGE = CHART_RANGE_OPTIONS
+const DAILY_RANGES = CHART_RANGE_OPTIONS.filter((range) => range !== "1D")
+
+/** Each page's layout, from its detail client (webapp/app/{lend,borrow,loop}/…/*-detail-client.tsx). */
+const DETAIL_SHELLS: Record<DetailProduct, DetailShellSpec> = {
+  lend: {
+    testId: "lend-market-detail-skeleton",
+    crumb: "Earn",
+    rootClassName: "bg-background",
+    paired: false,
+    titleRow: "wide",
+    subtitle: true,
+    stacked: false,
+    facts: false,
+    heroBottom: "mb-12",
+    ranges: EVERY_RANGE,
+    strip: false,
+    // Price, Available Liquidity, Supply APY and Deposit capacity.
+    statistics: { count: 4, titleClassName: KEY_STATISTICS_TITLE },
+    stickySidebar: false,
+  },
+  pool: {
+    testId: "borrow-pool-detail-skeleton",
+    crumb: "Borrow",
+    rootClassName: "bg-background",
+    paired: true,
+    titleRow: "tight",
+    subtitle: false,
+    stacked: true,
+    facts: true,
+    heroBottom: "mb-12",
+    ranges: EVERY_RANGE,
+    strip: false,
+    statistics: {
+      count: 6,
+      titleClassName: "text-[22px] font-normal leading-none tracking-[-0.03em] text-foreground md:text-[24px]",
+    },
+    stickySidebar: false,
+  },
+  asset: {
+    testId: "borrow-asset-detail-skeleton",
+    crumb: "Borrow",
+    rootClassName: "min-h-screen bg-background text-foreground",
+    paired: false,
+    titleRow: "tight",
+    subtitle: true,
+    stacked: false,
+    facts: false,
+    heroBottom: "mb-12",
+    ranges: DAILY_RANGES,
+    strip: false,
+    // Available Liquidity, Borrow APR and Borrow capacity.
+    statistics: { count: 3, titleClassName: KEY_STATISTICS_TITLE },
+    stickySidebar: true,
+  },
+  loop: {
+    testId: "loop-market-detail-skeleton",
+    crumb: "Loop",
+    rootClassName: "bg-background",
+    paired: true,
+    titleRow: "tight",
+    subtitle: false,
+    stacked: false,
+    facts: true,
+    heroBottom: "mb-8",
+    ranges: DAILY_RANGES,
+    strip: true,
+    stickySidebar: false,
+  },
 }
 
-/** The pressed row's morph when it opened this page; null on a direct visit. */
+type ArmedMorph = NonNullable<ReturnType<typeof useArmedMorph>>
+
+/** The pressed row's morph when it opened this page (or the page's own, from an earlier visit); null otherwise. */
 function useHereArmedMorph() {
   const pathname = usePathname()
   const armed = useArmedMorph()
   const key = morphKey(pathname ?? "")
-  return { key, hero: armed && armed.key === key ? armed : null }
+  return { key, hero: armed && armed.key === key && armed.icons.length > 0 ? armed : null }
 }
 
-type PanelShellTab = { id: string; label: string }
-
-/** The detail page's action panel as it looks before any input: real tabs, card and button. */
-function panelShellFor(pathname: string): { tabs: PanelShellTab[]; cardLabel: string | null } {
-  if (pathname.startsWith("/lend/markets/")) {
-    return { tabs: [{ id: "deposit", label: "Deposit" }, { id: "withdraw", label: "Withdraw" }], cardLabel: "Deposit" }
-  }
-  if (pathname.startsWith("/borrow/assets/")) {
-    return { tabs: [{ id: "borrow", label: "Borrow" }, { id: "repay", label: "Repay" }], cardLabel: "Borrow" }
-  }
-  if (pathname.startsWith("/borrow/markets/") || pathname.startsWith("/borrow/pool/")) {
-    return {
-      tabs: [{ id: "pledge", label: "Pledge" }, { id: "remove", label: "Remove" }, { id: "claim", label: "Claim" }],
-      cardLabel: "Pledge",
-    }
-  }
-  return {
-    tabs: [{ id: "loop", label: "Loop" }, { id: "deleverage", label: "Deleverage" }, { id: "close", label: "Close" }],
-    cardLabel: null,
-  }
+/** A grey bar in a line of text, centred on it so the line keeps its height. */
+function LineBar({ className }: { className?: string }) {
+  return <Skeleton className={cn("inline-block rounded-xs align-middle", className)} />
 }
 
-/**
- * Uniswap-style: the action panel is already there, empty, while the page's data loads. It uses
- * the panel's own tabs, amount card and button (inert), with the pressed row's asset when known.
- */
-function DetailActionPanelShell({ pathname, hero }: { pathname: string; hero: ReturnType<typeof useArmedMorph> }) {
-  const { tabs, cardLabel } = panelShellFor(pathname)
+/** The shell is a picture of the page: nothing in it can be focused or clicked (the status region speaks for it). */
+function makeInert(node: HTMLElement | null) {
+  node?.setAttribute("inert", "")
+}
+
+function noopShell() {}
+
+function ShellHeroIcons({
+  paired,
+  hero,
+  morph,
+  shortLabelClassName,
+}: {
+  paired: boolean
+  hero: ArmedMorph | null
+  morph: string
+  shortLabelClassName?: string
+}) {
+  if (!hero) {
+    return paired ? (
+      <HeroAvatarPair>
+        <Skeleton className="size-12 rounded-full" />
+        <Skeleton className="size-12 rounded-full" />
+      </HeroAvatarPair>
+    ) : (
+      <Skeleton className="size-12 rounded-full" />
+    )
+  }
+  const avatars = hero.icons.slice(0, paired ? 2 : 1).map((icon, index) => (
+    <MorphPart key={`${icon.label}-${index}`} morphKey={morph} part={index === 0 ? "icon" : "icon-2"}>
+      <HeroTokenAvatar
+        label={icon.label}
+        iconUrl={icon.url}
+        shortLabel={icon.label}
+        textClass={icon.textClass}
+        shortLabelClassName={shortLabelClassName}
+      />
+    </MorphPart>
+  ))
+  return paired ? <HeroAvatarPair>{avatars}</HeroAvatarPair> : <>{avatars}</>
+}
+
+/** The Loop debt token from the market's slug ("eth-usdt--usdt" borrows USDT). */
+function loopDebtSymbol(pathname: string): string | undefined {
+  const slug = decodeURIComponent(pathname.split("/").filter(Boolean).at(-1) ?? "")
+  const debt = slug.includes("--") ? slug.split("--").at(-1) : undefined
+  return debt ? debt.toUpperCase() : undefined
+}
+
+function DetailSidebarShell({
+  product,
+  hero,
+  pathname,
+}: {
+  product: DetailProduct
+  hero: ArmedMorph | null
+  pathname: string
+}) {
   const symbols = hero?.icons.map((icon) => icon.label) ?? []
-  const pair = symbols.length > 1
-  return (
-    <div className={pathname.startsWith("/lend/markets/") ? "mt-9" : "mt-6"} aria-busy="true">
-      <DetailActionTabs items={tabs} value={tabs[0]!.id} onChange={() => {}} ariaLabel="Actions" />
-      <div className="mt-3 space-y-3">
-        {cardLabel ? (
-          <ActionAmountCard
-            label={cardLabel}
-            amount=""
-            onAmountChange={() => {}}
-            approxUsdLabel="$0.00"
-            assetLabel={pair ? `${symbols[0]} / ${symbols[1]}` : (hero?.subtitle ?? symbols[0] ?? "Asset")}
-            assetSymbol={symbols[0]}
-            borrowSymbol={pair ? symbols[1] : undefined}
-            readOnly
-            hideAssetSelector={!hero}
-          />
-        ) : (
-          <Surface className="space-y-3 p-4">
-            <Skeleton className="h-4 w-24 rounded-xs" />
-            <Skeleton className="h-2 w-full rounded-full" />
-          </Surface>
-        )}
-        <ActionFooter primaryLabel="Enter an amount" primaryDisabled secondaryLabel={null} />
-      </div>
-    </div>
-  )
+  if (product === "lend") return <LendSidebarShell symbol={symbols[0]} />
+  if (product === "asset") return <AssetSidebarShell symbol={symbols[0]} />
+  if (product === "pool") return <PoolSidebarShell pair={symbols} />
+  return <LoopSidebarShell pair={symbols} debt={hero ? loopDebtSymbol(pathname) : undefined} />
 }
 
-function DetailPageSkeleton({ testId, paired }: { testId: string; paired: boolean }) {
+function DetailPageSkeleton({ product }: { product: DetailProduct }) {
+  const { t } = useTranslation()
   const pathname = usePathname() ?? ""
   const { key, hero } = useHereArmedMorph()
-  return (
-    <Page mainClassName="px-4 pb-24 pt-6 md:pb-12 md:pt-10">
-      <MorphHandoff>
-      <div data-testid={testId}>
-        {/* The breadcrumb's line box (15px / 16px text), so everything under it starts where the page's does. */}
-        <div className="mb-4 flex items-center gap-1.5 text-[15px] md:text-[16px]">
-          <Skeleton className="h-4 w-16 rounded-xs" />
-          <Skeleton className="h-4 w-28 rounded-xs" />
-          <span aria-hidden>&nbsp;</span>
-        </div>
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
-        <div className="min-w-0 lg:col-span-2">
-          <DetailIdentitySkeleton paired={paired} />
-        </div>
-        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-          <section
-            className={cn("flex flex-col gap-5", pathname.startsWith("/loop/markets/") ? "mb-8" : "mb-12")}
-            data-testid="detail-hero-skeleton"
-          >
-            <div className="pt-4">
-              <div className="relative space-y-2">
-                <div className="absolute left-0 top-0 z-10 -translate-y-0.5 space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    {hero?.figure ? (
-                      <MorphPart morphKey={key} part="figure">
-                        <span className="text-[29px] font-normal leading-none tracking-[-0.015em] text-foreground sm:text-[32px] md:text-[34px]">
-                          {hero.figure}
-                        </span>
-                      </MorphPart>
-                    ) : (
-                      <Skeleton className="h-8 w-36 rounded-xs" />
-                    )}
-                  </div>
-                  <Skeleton className="h-3 w-16 rounded-xs" />
-                </div>
-                <div className="relative h-[310px] w-full" data-testid="detail-hero-chart-skeleton">
-                  <ChartSkeleton />
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  <Skeleton className="h-7 w-56 rounded-full" />
-                  <Skeleton className="h-7 w-40 rounded-full" />
-                </div>
-              </div>
-            </div>
-          </section>
-          <section className="space-y-10">
-            <div className="space-y-3">
-              <Skeleton className="h-7 w-44 rounded-xs" />
-              <Skeleton className="h-4 w-full rounded-xs" />
-              <Skeleton className="h-4 w-11/12 rounded-xs" />
-              <Skeleton className="h-4 w-4/5 rounded-xs" />
-            </div>
-            <div className="space-y-6">
-              <Skeleton className="h-7 w-36 rounded-xs" />
-              <div className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3">
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <div key={`detail-stat-${index}`} className="space-y-2">
-                    <Skeleton className="h-3 w-24 rounded-xs" />
-                    <Skeleton className="h-5 w-20 rounded-xs" />
-                  </div>
-                ))}
-              </div>
-            </div>
-            <Surface className="h-[280px] w-full p-5">
-              <Skeleton className="h-7 w-40 rounded-xs" />
-              <Skeleton className="mt-6 h-[190px] w-full rounded-xs" />
-            </Surface>
-          </section>
-        </div>
-        <aside className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start">
-          <div>
-            <DetailActionPanelShell pathname={pathname} hero={hero} />
-          </div>
-        </aside>
-        </div>
-      </div>
-      </MorphHandoff>
-    </Page>
+  const spec = DETAIL_SHELLS[product]
+  const shortLabelClassName = product === "asset" ? ASSET_SHORT_LABEL_CLASS : undefined
+  const subtitle = !spec.subtitle ? null : hero ? (
+    hero.subtitle ? (
+      <span className={HERO_SUBTITLE_CLASS}>{hero.subtitle}</span>
+    ) : null
+  ) : (
+    <span className={HERO_SUBTITLE_CLASS}>
+      <LineBar className="h-[1em] w-14" />
+    </span>
   )
-}
+  const sidebar = <DetailSidebarShell product={product} hero={hero} pathname={pathname} />
 
-function BorrowPoolDetailSkeleton() {
-  return <DetailPageSkeleton testId="borrow-pool-detail-skeleton" paired />
-}
+  // The same wrappers, grid and classes as the page's detail client, so every box lands where the page draws it.
+  return (
+    <div className={spec.rootClassName} role="status" aria-busy="true" aria-live="polite" aria-label={t("Loading")}>
+      <span className="sr-only">{t("Loading…")}</span>
+      <MorphHandoff>
+        <main className="pb-24 pt-6 md:pb-12 md:pt-10" data-testid={spec.testId} aria-hidden ref={makeInert}>
+          <div className="container mx-auto px-4">
+            <DetailPageWidth>
+              <nav className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]">
+                <span className="transition-colors hover:text-foreground">{t(spec.crumb)}</span>
+                <span aria-hidden className="font-normal text-muted-foreground">
+                  ›
+                </span>
+                <span className="font-normal text-foreground">
+                  {hero ? hero.title : <LineBar className="h-[1em] w-44" />}
+                </span>
+              </nav>
 
-function BorrowAssetDetailSkeleton() {
-  return <DetailPageSkeleton testId="borrow-asset-detail-skeleton" paired={false} />
-}
+              <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
+                <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
+                  <HeroIdentityFrame
+                    className="pb-0"
+                    stacked={spec.stacked}
+                    titleRow={spec.titleRow}
+                    icons={
+                      <ShellHeroIcons
+                        paired={spec.paired}
+                        hero={hero}
+                        morph={key}
+                        shortLabelClassName={shortLabelClassName}
+                      />
+                    }
+                    title={
+                      hero ? (
+                        <MorphPart morphKey={key} part="title">
+                          <h1 className={HERO_TITLE_CLASS}>{hero.title}</h1>
+                        </MorphPart>
+                      ) : (
+                        <h1 className={HERO_TITLE_CLASS}>
+                          <LineBar className="h-6 w-48" />
+                        </h1>
+                      )
+                    }
+                    subtitle={subtitle}
+                    contractLine={<HeroContractLinePlaceholder facts={spec.facts} />}
+                    links={
+                      <HeroLinks
+                        xLabel="X"
+                        onWebsite={noopShell}
+                        onX={noopShell}
+                        onShare={noopShell}
+                        shareIconClassName={product === "pool" ? POOL_SHARE_ICON_CLASS : undefined}
+                      />
+                    }
+                  />
+                </div>
 
-function LendMarketDetailSkeleton() {
-  return <DetailPageSkeleton testId="lend-market-detail-skeleton" paired={false} />
-}
+                <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+                  <HeroSection className={spec.heroBottom} testId="detail-hero-skeleton">
+                    <HeroChartCard testId="detail-hero-chart-skeleton">
+                      <HeroChartPlaceholder
+                        ranges={spec.ranges}
+                        figure={
+                          hero?.figure ? (
+                            <MorphPart morphKey={key} part="figure">
+                              <span className={HERO_FIGURE_CLASS}>{hero.figure}</span>
+                            </MorphPart>
+                          ) : undefined
+                        }
+                      />
+                    </HeroChartCard>
+                  </HeroSection>
+                  {spec.strip ? <LoopStripPlaceholder /> : null}
+                  <DetailAboutPlaceholder statistics={spec.statistics} />
+                </div>
 
-function LoopMarketDetailSkeleton() {
-  return <DetailPageSkeleton testId="loop-market-detail-skeleton" paired />
+                <div
+                  className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start"
+                  data-testid="detail-sidebar-skeleton"
+                >
+                  <div>{spec.stickySidebar ? <div className="sticky top-20">{sidebar}</div> : sidebar}</div>
+                </div>
+              </div>
+            </DetailPageWidth>
+          </div>
+        </main>
+      </MorphHandoff>
+    </div>
+  )
 }
 
 /**
@@ -803,14 +856,10 @@ export function RouteContentSkeleton() {
     // large unrelated placeholder before their focused shells mount.
     return <div data-testid="focused-route-pending" className="min-h-[100dvh] bg-background" aria-hidden />
   }
-  if (pathname.startsWith("/borrow/markets/") || pathname.startsWith("/borrow/pool/")) {
-    return <BorrowPoolDetailSkeleton />
-  }
-  if (pathname.startsWith("/borrow/assets/") || pathname.startsWith("/borrow/asset/")) {
-    return <BorrowAssetDetailSkeleton />
-  }
-  if (pathname.startsWith("/lend/markets/")) return <LendMarketDetailSkeleton />
-  if (pathname.startsWith("/loop/markets/")) return <LoopMarketDetailSkeleton />
+  if (pathname.startsWith("/borrow/markets/")) return <DetailPageSkeleton product="pool" />
+  if (pathname.startsWith("/borrow/assets/")) return <DetailPageSkeleton product="asset" />
+  if (pathname.startsWith("/lend/markets/")) return <DetailPageSkeleton product="lend" />
+  if (pathname.startsWith("/loop/markets/")) return <DetailPageSkeleton product="loop" />
   if (pathname === "/borrow") return <BorrowPageSkeleton />
   if (pathname === "/lend") return <LendPageSkeleton />
   if (pathname === "/") return <HomeWorkspaceSkeleton />

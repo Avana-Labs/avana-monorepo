@@ -5,7 +5,6 @@ import dynamic from "next/dynamic"
 import type { PoolDetail } from "@/app/lib/borrow-detail"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
-import { DetailActionTabs } from "@/app/components/detail-action-tabs"
 import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import type { HomeAssetVisual, HomeCollateralPool } from "@/app/lib/borrow-system/home-contracts"
 import { cn } from "@/lib/utils"
@@ -14,7 +13,14 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useSiweAuth } from "@/app/lib/siwe/use-siwe-auth"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { bandForAction, poolNftOptions, type PoolNftOption } from "@/app/lib/borrow-system/pool-groups"
-import { ActionTabPanel } from "@/app/components/action-page/action-page-tabs"
+import {
+  DetailRailFrame,
+  POOL_START_TAB_ITEMS,
+  POOL_SWAP_TAB,
+  POOL_TAB_ITEMS,
+  RAIL_TOP,
+  SIDEBAR_CLASS,
+} from "./SidebarShell"
 
 const PledgedLiquidityIncrease = dynamic(() =>
   import("./PledgedLiquidityIncrease").then((mod) => mod.PledgedLiquidityIncrease),
@@ -29,19 +35,10 @@ type Props = {
 
 type SidebarTab = "pledge" | "remove" | "claim" | "increase" | "swap"
 
-const POOL_TAB_ITEMS = [
-  { id: "pledge", label: "Pledge" },
-  { id: "remove", label: "Remove" },
-  { id: "claim", label: "Collect fees" },
-] as const
-
-/** Swap ends the tab row: the action stays alone in its panel, and the pool's tokens come from this tab. */
-const SWAP_TAB = { id: "swap", label: "Swap" } as const
-
 export function PoolBorrowSidebar({ detail, bandSlugs, className }: Props) {
   return (
-    <div className={cn("flex w-full flex-col gap-12", className)}>
-      <PoolActionRail detail={detail} bandSlugs={bandSlugs} className="mt-6" embedActions />
+    <div className={cn(SIDEBAR_CLASS, className)}>
+      <PoolActionRail detail={detail} bandSlugs={bandSlugs} className={RAIL_TOP} embedActions />
     </div>
   )
 }
@@ -142,8 +139,8 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
     tab !== "swap" && band.bands.length > 1 && new Set(tabOptions.map((option) => option.marketId)).size > 1
   const tabs: readonly { id: SidebarTab; label: string }[] =
     pledgedPositions.length || tab === "increase"
-      ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }, SWAP_TAB]
-      : [...POOL_TAB_ITEMS, SWAP_TAB]
+      ? [...POOL_TAB_ITEMS, { id: "increase", label: "Increase" }, POOL_SWAP_TAB]
+      : POOL_START_TAB_ITEMS
   const closeHref = `/borrow/markets/${detail.id}`
 
   const pool = React.useMemo(
@@ -164,11 +161,9 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
     setTab("pledge")
   }, [detail.id])
 
+  // The rail draws the frame the page's loading shell copies (DetailRailFrame), so the shell's tabs sit where these do.
   return (
-    <div className={cn("flex w-full flex-col", className)}>
-      <DetailActionTabs items={tabs} value={tab} onChange={setTab} ariaLabel="Pool actions" />
-
-      <ActionTabPanel items={tabs} onSwitch={setTab}>
+    <DetailRailFrame items={tabs} tab={tab} onTabChange={setTab} ariaLabel="Pool actions" className={className}>
         {showPicker ? (
           <PoolNftPicker options={tabOptions} selectedId={band.selectedId} onSelect={band.setSelectedId} />
         ) : null}
@@ -211,8 +206,7 @@ function PoolActionRail({ detail, bandSlugs, className, embedActions = false }: 
             returnHref={closeHref}
           />
         ) : null}
-      </ActionTabPanel>
-    </div>
+    </DetailRailFrame>
   )
 }
 

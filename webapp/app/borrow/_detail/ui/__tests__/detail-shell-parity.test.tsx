@@ -1,0 +1,331 @@
+import type { ComponentProps, ReactElement } from "react"
+import { cleanup, render } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import type { LendMarketDetail } from "@/app/lib/lend-detail"
+import type { LoopMarketDetail } from "@/app/lib/loop-system/detail"
+import type { AssetDetail, PoolDetail } from "@/app/lib/borrow-detail"
+
+const navigation = vi.hoisted(() => ({ pathname: "/loop/markets/eth-usdt--usdt" }))
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+}))
+vi.mock("@/app/lib/i18n/use-translation", () => ({
+  useTranslation: () => ({ t: (key: string) => key, language: "en" }),
+}))
+// The actions are not part of the frame being compared; stand-ins keep their sessions out of the test.
+vi.mock("@/app/components/action-page/responsive-lend-action", () => ({ ResponsiveLendAction: () => <div /> }))
+vi.mock("@/app/components/action-page/responsive-loop-action", () => ({ ResponsiveLoopAction: () => <div /> }))
+
+import { RouteContentSkeleton } from "@/app/components/loading-states"
+import { LendHeroIdentity } from "@/app/lend/_detail/market-sections/LendHero"
+import { MarketHeroIdentity } from "@/app/loop/_detail/market-sections/MarketHero"
+import { PoolHeroIdentity } from "@/app/borrow/_detail/pool-sections/PoolHero"
+import { AssetHeroIdentity } from "@/app/borrow/_detail/asset-sections/AssetHero"
+import { HeroContractLine } from "@/app/components/hero-contract-line"
+import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
+import { buildHeroAreaGeometry, HeroAreaChart } from "@/app/components/charts/hero-area-chart"
+import { CHART_RANGE_OPTIONS, type ChartFeed } from "@/app/components/charts/types"
+import { FlatStatsGrid } from "@/app/borrow/_detail/pool-sections/QuickStatsGrid"
+import { AboutCard } from "@/app/borrow/_detail/pool-sections/AboutCard"
+import { AboutNewsSection } from "@/app/borrow/_detail/ui/AboutNewsSection"
+import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
+import { ActionLeverageRuler } from "@/app/components/action-page/action-leverage-ruler"
+import { LendSidebar } from "@/app/lend/_detail/sidebars/LendSidebar"
+import { MarketSidebar } from "@/app/loop/_detail/sidebars/MarketSidebar"
+import {
+  chartGridlineYs,
+  DetailAboutPlaceholder,
+  HeroChartPlaceholder,
+  HeroContractLinePlaceholder,
+  StatsGridPlaceholder,
+} from "../DetailShellParts"
+import {
+  LendSidebarShell,
+  LoopSidebarShell,
+  SidebarShellLeverage,
+  SidebarShellPanel,
+} from "@/app/borrow/_detail/sidebars/SidebarShell"
+
+afterEach(cleanup)
+
+// The loading shell must be the loaded page's layout box for box (QA, 2 Dec 2026). Each copy in the shell is rendered
+// here beside the part it stands in for, and their classes compared: a change to the page fails here until the shell
+// follows.
+
+const contract = {
+  address: "0x52e6aA0000000000000000000000000000071Ca1",
+  explorerHref: "https://etherscan.io/address/0x52e6aA0000000000000000000000000000071Ca1",
+}
+const visual = (symbol: string) => ({ symbol, shortLabel: symbol, iconUrl: null, textClass: "", bgClass: "" })
+
+const loopDetail = {
+  id: "eth-usdt--usdt",
+  market: { pairLabel: "ETH / USDT", debt: { symbol: "USDT" }, token0: { symbol: "ETH" }, token1: { symbol: "USDT" } },
+  hero: {
+    name: "ETH / USDT",
+    chain: "Ethereum",
+    venue: "Uniswap v4",
+    feeTier: "Full range",
+    explorerUrl: null,
+    contract,
+    visuals: [visual("ETH"), visual("USDT")],
+  },
+  pool: null,
+} as unknown as LoopMarketDetail
+
+const lendDetail = {
+  id: "gho",
+  row: { marketId: "gho", hubLabel: "Avana Ethereum Hub", asset: { symbol: "GHO" } },
+  hero: { name: "Gho Token", symbol: "GHO", chain: "Ethereum", venue: "Avana", contract, explorerUrl: null, visual: visual("GHO") },
+} as unknown as LendMarketDetail
+
+const poolDetail = {
+  id: "weth-usdt",
+  row: { spokeLabel: "Blue-chip", dexLabel: "Uniswap v3", visuals: [visual("WETH"), visual("USDT")] },
+  hero: {
+    name: "WETH / USDT",
+    chain: "Ethereum",
+    venue: "Uniswap v3 · 0.30%",
+    marketLabel: "Uniswap v3",
+    feeTier: "0.30%",
+    contract,
+    explorerUrl: null,
+    xUrl: null,
+    visuals: [visual("WETH"), visual("USDT")],
+  },
+} as unknown as PoolDetail
+
+const assetDetail = {
+  id: "usdc",
+  row: { id: "usdc", contextLabel: "Uniswap v4 · Stable", spokeLabel: "Stable", spokeId: "spoke-1" },
+  hero: {
+    name: "USD Coin",
+    symbol: "USDC",
+    chain: "Ethereum",
+    contract,
+    websiteUrl: null,
+    xUrl: null,
+    visual: visual("USDC"),
+  },
+} as unknown as AssetDetail
+
+/** The identity row's boxes: the frame, the title row, the contract line and its address slot, the round links. */
+function identityFrame(header: Element) {
+  const row = header.firstElementChild!
+  const [identity, links] = Array.from(row.children)
+  const [icons, text] = Array.from(identity.children)
+  const [titleRow, contractLine] = Array.from(text.children)
+  return {
+    header: header.className,
+    row: row.className,
+    identity: identity.className,
+    icons: icons.className,
+    iconBox: icons.firstElementChild!.className.includes("-space-x-2.5")
+      ? icons.firstElementChild!.className
+      : "size-12",
+    text: text.className,
+    titleRow: titleRow.className,
+    title: titleRow.querySelector("h1")!.className,
+    subtitle: titleRow.children.length > 1 ? titleRow.children[1]!.className : null,
+    contractLine: contractLine.className,
+    lead: contractLine.firstElementChild!.className,
+    addressSlot: contractLine.querySelector(".min-h-8")?.className,
+    links: links.className,
+    linkButtons: Array.from(links.querySelectorAll("button")).map((button) => button.className),
+    linkIcons: Array.from(links.querySelectorAll("button > svg")).map((icon) => icon.getAttribute("class")),
+  }
+}
+
+function shellHeader(pathname: string, testId: string) {
+  navigation.pathname = pathname
+  const { getByTestId } = render(<RouteContentSkeleton />)
+  return getByTestId(testId).querySelector("header")!
+}
+
+describe("detail shell identity row", () => {
+  it.each<[string, string, ReactElement]>([
+    ["/loop/markets/eth-usdt--usdt", "loop-market-detail-skeleton", <MarketHeroIdentity key="loop" detail={loopDetail} className="pb-0" />],
+    ["/lend/markets/gho", "lend-market-detail-skeleton", <LendHeroIdentity key="lend" detail={lendDetail} className="pb-0" />],
+    ["/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton", <PoolHeroIdentity key="pool" detail={poolDetail} className="pb-0" />],
+    ["/borrow/assets/usdc", "borrow-asset-detail-skeleton", <AssetHeroIdentity key="asset" detail={assetDetail} className="pb-0" />],
+  ])("%s: the page's identity boxes", (pathname, testId, identity) => {
+    navigation.pathname = pathname
+    const page = render(identity)
+    const pageFrame = identityFrame(page.container.querySelector("header")!)
+    page.unmount()
+    expect(identityFrame(shellHeader(pathname, testId))).toEqual(pageFrame)
+  })
+})
+
+describe("detail shell contract line", () => {
+  it.each<[boolean, ComponentProps<typeof HeroContractLine>]>([
+    [true, { chainLabel: "Ethereum", meta: ["Uniswap v4", "Full range"], contract }],
+    [false, { contextLabel: "Asset on", venueLabel: "Avana Ethereum Hub", chainLabel: "Ethereum", contract }],
+  ])("facts=%s: HeroContractLine's line, lead and address slot", (facts, props) => {
+    const page = render(<HeroContractLine {...props} />).container.firstElementChild!
+    const shell = render(<HeroContractLinePlaceholder facts={facts} />).container.firstElementChild!
+    expect(shell.className).toBe(page.className)
+    expect(shell.firstElementChild!.className).toBe(page.firstElementChild!.className)
+    expect(shell.querySelector(".min-h-8")!.className).toBe(page.querySelector(".min-h-8")!.className)
+  })
+})
+
+const points = Array.from({ length: 8 }, (_, index) => ({
+  time: Date.UTC(2026, 10, index + 1),
+  value: 100 * (index + 1),
+  label: `Nov ${index + 1}`,
+}))
+const feed: ChartFeed = {
+  headlineValue: "$800",
+  headlineDelta: "1%",
+  deltaTone: "positive",
+  valueFormat: "usd",
+  rangeData: { "1D": points, "1W": points, "1M": points, "3M": points, "1Y": points, All: points },
+}
+
+/** MarketHeroChart's boxes: the figure over the chart, its change line, the chart slot, the pills and the switch. */
+function chartFrame(root: Element) {
+  const [balance, slot, footer] = Array.from(root.children)
+  const [valueRow, deltaRow] = Array.from(balance!.children)
+  const [ranges, metrics] = Array.from(footer!.children)
+  return {
+    root: root.className,
+    balance: balance!.className,
+    valueRow: valueRow!.className,
+    value: valueRow!.firstElementChild!.className,
+    deltaRow: deltaRow!.className,
+    deltaText: deltaRow!.querySelector(".tabular-nums")!.className,
+    slot: slot!.className,
+    slotMinHeight: (slot as HTMLElement).style.minHeight,
+    footer: footer!.className,
+    ranges: ranges!.className,
+    rangeCount: ranges!.querySelectorAll("button").length,
+    idleRange: ranges!.querySelector('button[aria-selected="false"]')!.className,
+    metrics: metrics!.className,
+    metricButtons: Array.from(metrics!.querySelectorAll("button")).map((button) => button.className),
+  }
+}
+
+describe("detail shell chart", () => {
+  it("draws MarketHeroChart's boxes as the detail heroes set it up", () => {
+    const page = render(
+      <MarketHeroChart
+        feed={feed}
+        defaultRange="1M"
+        showEmptyRanges
+        height={310}
+        showMeta={false}
+        metricTabs={["Deposited", "Borrowed", "Utilization"]}
+        activeMetricTab="Deposited"
+        onMetricTabChange={() => {}}
+        balanceVariant="strong"
+        balanceClassName="absolute left-0 top-0 z-10 -translate-y-0.5"
+      />,
+    ).container.firstElementChild!
+    const shell = render(<HeroChartPlaceholder ranges={CHART_RANGE_OPTIONS} />).container.firstElementChild!
+    expect(chartFrame(shell)).toEqual(chartFrame(page))
+  })
+
+  it("draws HeroAreaChart's frame and its gridlines at the chart's own heights", () => {
+    const chart = render(<HeroAreaChart data={points} activeRange="1M" height={310} />).getByTestId("hero-area-chart")
+    const shell = render(<HeroChartPlaceholder ranges={CHART_RANGE_OPTIONS} />).getByTestId("hero-chart-frame-skeleton")
+    expect(shell.className).toBe(chart.className)
+    expect(shell.style.height).toBe(chart.style.height)
+    expect(chartGridlineYs(6)).toEqual(buildHeroAreaGeometry(points, 1000, 310).axisTicks.map((tick) => tick.y))
+    expect(chartGridlineYs(5)).toEqual(buildHeroAreaGeometry(points, 600, 310).axisTicks.map((tick) => tick.y))
+  })
+})
+
+describe("detail shell stats and About", () => {
+  it("draws FlatStatsGrid's grid, cells, labels and values", () => {
+    const stats = ["Borrow APY", "Max LTV", "Leverage"].map((label, index) => ({ id: `s${index}`, label, value: "1%" }))
+    const page = render(<FlatStatsGrid stats={stats} columns={3} />).container.firstElementChild!.firstElementChild!
+    const shell = render(<StatsGridPlaceholder count={3} />).container.firstElementChild!
+    const cell = (grid: Element) => {
+      const article = grid.firstElementChild!
+      return [grid.className, article.className, article.children[0]!.className, article.children[0]!.firstElementChild!.className, article.children[1]!.className]
+    }
+    expect(cell(shell)).toEqual(cell(page))
+  })
+
+  it("draws the About block's stack, heading, text and link chips", () => {
+    const about = { description: "A token.", stats: [], history: [] }
+    const stack = render(<AboutNewsSection about={about as never} className="pt-0" />).container.firstElementChild!
+    const card = render(
+      <AboutCard about={about as never} title="About X" compact plain links={{ websiteUrl: "https://example.com" }} />,
+    ).container.firstElementChild!
+    const shellStack = render(<DetailAboutPlaceholder />).container.firstElementChild!
+    const shellCard = shellStack.firstElementChild!
+    expect(shellStack.className).toBe(stack.className)
+    expect(shellCard.className).toBe(card.className)
+    expect(shellCard.children[0]!.className).toBe(card.children[0]!.className)
+    expect(shellCard.querySelector("h2")!.className).toBe(card.querySelector("h2")!.className)
+    expect(shellCard.children[1]!.className).toBe(card.children[1]!.className)
+    expect(shellCard.children[2]!.firstElementChild!.className).toBe(
+      card.querySelector('[data-testid="about-link-chips"]')!.className,
+    )
+  })
+})
+
+describe("detail shell sidebar", () => {
+  it.each<[string, ReactElement, ReactElement]>([
+    ["lend", <LendSidebar key="lend" detail={lendDetail} />, <LendSidebarShell key="lend-shell" />],
+    ["loop", <MarketSidebar key="loop" detail={loopDetail} />, <LoopSidebarShell key="loop-shell" />],
+  ])("%s: the sidebar's stack, rail and tabs", (_, sidebar, shellSidebar) => {
+    const page = render(sidebar).container.firstElementChild!
+    const shell = render(shellSidebar).container.firstElementChild!
+    const frame = (root: Element) => {
+      const rail = root.firstElementChild!
+      return {
+        root: root.className,
+        rail: rail.className,
+        head: rail.firstElementChild!.className,
+        tabs: Array.from(rail.querySelectorAll('[role="tab"]')).map((tab) => [tab.textContent, tab.className]),
+        panel: rail.children[1]!.className,
+      }
+    }
+    expect(frame(shell)).toEqual(frame(page))
+  })
+
+  it("wraps the panel the way the embedded action shell does at the sidebar's density", () => {
+    const page = render(
+      <ActionPageShell mode="embedded" density="sidebar" title="" hideTitle hideClose>
+        <span />
+      </ActionPageShell>,
+    ).getByTestId("action-page-shell")
+    const card = render(
+      <SidebarShellPanel>
+        <span />
+      </SidebarShellPanel>,
+    ).getByTestId("detail-sidebar-action-card")
+    const shell = card.firstElementChild!
+    expect(shell.className).toBe(page.className)
+    expect(shell.getAttribute("data-density")).toBe(page.getAttribute("data-density"))
+    expect(shell.firstElementChild!.className).toBe(page.firstElementChild!.className)
+    expect(shell.firstElementChild!.firstElementChild!.className).toBe(
+      page.firstElementChild!.firstElementChild!.className,
+    )
+  })
+
+  it("draws the leverage ruler's label row, track and scale", () => {
+    const ruler = render(
+      <ActionLeverageRuler value="2" onChange={() => {}} min={1} max={5} step={0.1} label="Leverage" />,
+    ).getByTestId("action-leverage-ruler")
+    const shell = render(<SidebarShellLeverage label="Leverage" />).container.firstElementChild!.firstElementChild!
+    const parts = (root: Element) => {
+      const [head, track, scale] = Array.from(root.children)
+      return {
+        head: head!.className,
+        label: head!.children[0]!.className,
+        pill: head!.children[1]!.className,
+        track: track!.className,
+        trackBar: track!.firstElementChild!.className,
+        scale: scale!.className,
+        ticks: Array.from(scale!.children).map((tick) => tick.className),
+      }
+    }
+    expect(parts(shell)).toEqual(parts(ruler))
+  })
+})

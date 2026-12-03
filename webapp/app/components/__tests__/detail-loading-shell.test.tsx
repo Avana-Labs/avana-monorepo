@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const navigation = vi.hoisted(() => ({ pathname: "/lend/markets/x" }))
@@ -9,32 +9,104 @@ vi.mock("@/app/lib/i18n/use-translation", () => ({
 }))
 
 import { RouteContentSkeleton } from "@/app/components/loading-states"
+import { useMorphSource } from "@/app/components/morph"
 
 afterEach(cleanup)
 
-// G-06 (anvil-qa): the detail pages' loading shell differed from the loaded page (sidebar 12-28px off, chart 616x192
-// instead of 680x310), so the list -> detail morph jumped when it ended. The shell now draws the loaded page's boxes:
-// MarketHeroChart's card and the sidebars' own top offsets.
+// The detail pages' loading shell is the page's own layout with grey bars for the values (QA, 2 Dec 2026: the shell
+// had two bars for the breadcrumb, no network pill or venue line, no Swap tab, one bar for the Loop panel and a sine
+// wave for the chart, so the page moved when it replaced the shell). The boxes themselves are compared with the
+// page's parts in app/borrow/_detail/ui/__tests__/detail-shell-parity.test.tsx.
 describe("detail page loading shell", () => {
-  it.each([
-    ["/lend/markets/chain-1-gho", "mt-9", "mb-12"],
-    ["/borrow/markets/pool-1", "mt-6", "mb-12"],
-    ["/borrow/assets/usdc", "mt-6", "mb-12"],
-    ["/loop/markets/usdc-gho", "mt-6", "mb-8"],
-  ])("%s: the loaded page's hero and sidebar boxes", (pathname, sidebarTop, heroBottom) => {
+  it.each<[string, string, string, string, string, string[]]>([
+    ["/lend/markets/chain-1-gho", "lend-market-detail-skeleton", "mt-9", "mb-12", "Earn", ["Deposit", "Withdraw", "Swap"]],
+    [
+      "/borrow/markets/pool-1",
+      "borrow-pool-detail-skeleton",
+      "mt-6",
+      "mb-12",
+      "Borrow",
+      ["Pledge", "Remove", "Collect fees", "Swap"],
+    ],
+    ["/borrow/assets/usdc", "borrow-asset-detail-skeleton", "mt-6", "mb-12", "Borrow", ["Borrow", "Repay", "Swap"]],
+    [
+      "/loop/markets/usdc-gho",
+      "loop-market-detail-skeleton",
+      "mt-6",
+      "mb-8",
+      "Loop",
+      ["Loop", "Deleverage", "Close", "Swap"],
+    ],
+  ])("%s: the page's layout, tabs and chart frame", (pathname, testId, railTop, heroBottom, crumb, tabs) => {
     navigation.pathname = pathname
-    const { container, getByTestId } = render(<RouteContentSkeleton />)
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const shell = getByTestId(testId)
 
-    // The hero: a pt-4 card, the figure over the chart's top-left, a 310px chart (MarketHeroChart height={310}).
+    // The detail client's own wrappers, and nothing in the picture can be focused or clicked.
+    expect(shell.tagName).toBe("MAIN")
+    expect(shell.className).toBe("pb-24 pt-6 md:pb-12 md:pt-10")
+    expect(shell.hasAttribute("inert")).toBe(true)
+    expect(shell.querySelector("nav")?.className).toBe(
+      "mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
+    )
+    expect(shell.querySelector("nav")?.textContent).toContain(crumb)
+
+    // The hero: its section margin, the chart card, a 310px chart frame (no sine wave), the pills and the switch.
     const hero = getByTestId("detail-hero-skeleton")
     expect(hero.className).toContain(heroBottom)
-    expect(getByTestId("detail-hero-chart-skeleton").className).toContain("h-[310px]")
-    expect(hero.querySelector(".absolute.left-0.top-0")).not.toBeNull()
+    expect(getByTestId("detail-hero-chart-skeleton").className).toBe("pt-4")
+    expect((shell.querySelector("[data-hero-chart-slot]") as HTMLElement).style.minHeight).toBe("310px")
+    expect(getByTestId("hero-chart-frame-skeleton").style.height).toBe("310px")
+    expect(shell.querySelector('[data-testid="chart-skeleton"]')).toBeNull()
+    expect(within(hero).getByRole("tablist", { name: "Time range", hidden: true })).toBeTruthy()
+    expect(within(hero).getByText("Deposited")).toBeTruthy()
 
-    // The action panel starts where the page's sidebar does.
-    expect(container.querySelector('[aria-busy="true"].' + sidebarTop.replace(":", "\\:"))).not.toBeNull()
+    // The contract line keeps the address slot's 32px (QA window, 2 Dec 2026: the panel and chart sat 19px low).
+    expect(getByTestId("detail-contract-line-skeleton").querySelector(".min-h-8")).not.toBeNull()
 
-    // The identity row: no gap between the title and the contract line under it.
-    expect(container.querySelector(".space-y-2\\.5")).toBeNull()
+    // The sidebar: the page's tabs, Swap included, where the page's rail starts.
+    const sidebar = getByTestId("detail-sidebar-skeleton")
+    expect(within(sidebar).getAllByRole("tab", { hidden: true }).map((tab) => tab.textContent)).toEqual(tabs)
+    expect(sidebar.querySelector(`.${railTop}`)).not.toBeNull()
+    expect(within(sidebar).getAllByTestId("action-amount-card").length).toBeGreaterThan(0)
+  })
+
+  it("draws Loop's panel with its two cards and the leverage ruler, and the stats strip under the chart", () => {
+    navigation.pathname = "/loop/markets/eth-usdt--usdt"
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const sidebar = getByTestId("detail-sidebar-skeleton")
+    expect(within(sidebar).getAllByTestId("action-amount-card")).toHaveLength(2)
+    expect(within(sidebar).getByText("Collateral")).toBeTruthy()
+    expect(within(sidebar).getByText("Debt")).toBeTruthy()
+    expect(within(sidebar).getByText("Leverage")).toBeTruthy()
+    expect(getByTestId("loop-market-detail-skeleton").querySelectorAll("section.mb-12 article")).toHaveLength(9)
+  })
+})
+
+function PressableRow({ href }: { href: string }) {
+  const morph = useMorphSource({
+    href,
+    title: "Gho Token",
+    subtitle: "GHO",
+    icons: [{ label: "GHO", url: null }],
+    figure: "$1.20M",
+  })
+  return <button type="button" data-testid="row" {...morph.handlers} />
+}
+
+describe("detail page loading shell after a row is pressed", () => {
+  it("draws the row's title, icon and figure where the page draws its own", () => {
+    navigation.pathname = "/lend"
+    const { unmount } = render(<PressableRow href="/lend/markets/gho-pressed" />)
+    fireEvent.pointerDown(screen.getByTestId("row"))
+    unmount()
+
+    navigation.pathname = "/lend/markets/gho-pressed"
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const shell = getByTestId("lend-market-detail-skeleton")
+    expect(shell.querySelector("h1")?.textContent).toBe("Gho Token")
+    expect(shell.querySelector("nav")?.textContent).toContain("Gho Token")
+    expect(within(shell).getByText("$1.20M")).toBeTruthy()
+    expect(within(shell).getAllByRole("img", { name: "GHO", hidden: true }).length).toBeGreaterThan(0)
   })
 })

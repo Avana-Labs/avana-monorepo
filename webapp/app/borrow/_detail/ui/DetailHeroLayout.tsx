@@ -1,0 +1,219 @@
+"use client"
+
+import type { ReactNode } from "react"
+import { Globe, MessageSquare } from "@/app/components/icons"
+import { cn } from "@/lib/utils"
+import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
+import { useTranslation } from "@/app/lib/i18n/use-translation"
+
+/**
+ * The detail heroes' layout (Lend, Borrow pool, Borrow asset and Loop), shared with the pages' loading shell
+ * (app/components/loading-states.tsx). The shell draws these same pieces with grey bars where the values go, so the
+ * page replaces it box for box instead of shifting when its data arrives.
+ */
+
+/** The title row: the title, then the symbol on single-asset pages ("wide" leaves Lend's larger gap before it). */
+const TITLE_ROW_CLASS = {
+  tight: "flex min-w-0 translate-y-1 items-baseline gap-2.5 whitespace-nowrap",
+  wide: "flex min-w-0 translate-y-1 items-baseline gap-3 whitespace-nowrap",
+} as const
+
+export const HERO_TITLE_CLASS = "min-w-0 truncate text-[24px] font-normal leading-8 tracking-[-0.01em] text-foreground"
+
+export const HERO_SUBTITLE_CLASS =
+  "shrink-0 text-[18px] font-medium leading-none tracking-[-0.01em] text-foreground/55"
+
+/** The Borrow pool hero draws its share icon smaller than the other pages'. */
+export const POOL_SHARE_ICON_CLASS = "h-3.5 w-3.5"
+
+/** The Borrow asset hero draws a token without an icon with a slightly larger short label. */
+export const ASSET_SHORT_LABEL_CLASS = "text-[13px] font-medium"
+
+/**
+ * The identity row: token icons, the title with the contract line under it, and the round links at the end. The
+ * Borrow pool page stacks the links under the title on phones (`stacked`); the others hide them below `lg`.
+ */
+export function HeroIdentityFrame({
+  icons,
+  leading,
+  title,
+  subtitle,
+  titleRow = "tight",
+  contractLine,
+  links,
+  actions,
+  stacked = false,
+  className,
+}: {
+  icons: ReactNode
+  leading?: ReactNode
+  title: ReactNode
+  subtitle?: ReactNode
+  titleRow?: keyof typeof TITLE_ROW_CLASS
+  contractLine: ReactNode
+  links: ReactNode
+  actions?: ReactNode
+  stacked?: boolean
+  className?: string
+}) {
+  return (
+    <header className={cn("pb-5", className)}>
+      <div
+        className={
+          stacked
+            ? "flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+            : "flex items-center justify-between gap-6"
+        }
+      >
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="relative shrink-0">
+            {leading}
+            {icons}
+          </div>
+
+          <div className="min-w-0">
+            <div className={TITLE_ROW_CLASS[titleRow]}>
+              {title}
+              {subtitle}
+            </div>
+            {contractLine}
+          </div>
+        </div>
+
+        <div
+          className={
+            stacked
+              ? "flex shrink-0 items-center gap-2 self-center sm:pl-5"
+              : "hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex"
+          }
+        >
+          {links}
+          {actions}
+        </div>
+      </div>
+    </header>
+  )
+}
+
+/** A pair's two token icons, the second tucked under the first. */
+export function HeroAvatarPair({ children }: { children: ReactNode }) {
+  return <div className="flex -space-x-2.5">{children}</div>
+}
+
+/** One 48px token icon, or its short label when the token has no icon. */
+export function HeroTokenAvatar({
+  label,
+  iconUrl,
+  shortLabel,
+  textClass,
+  shortLabelClassName = "text-[12px] font-medium",
+}: {
+  label: string
+  iconUrl?: string | null
+  shortLabel: string
+  textClass?: string
+  shortLabelClassName?: string
+}) {
+  return (
+    <span role="img" className={cn("inline-flex size-12 items-center justify-center", textClass)} aria-label={label}>
+      {iconUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={sizedLocalIconSrc(iconUrl, 64)}
+          alt=""
+          className="size-12 object-contain"
+          width={48}
+          height={48}
+          fetchPriority="high"
+        />
+      ) : (
+        <span className={shortLabelClassName}>{shortLabel}</span>
+      )}
+    </span>
+  )
+}
+
+export function HeroLinkButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="flex size-10 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-hover hover:text-foreground md:size-9"
+    >
+      {children}
+    </button>
+  )
+}
+
+export function HeroXIcon() {
+  return (
+    <svg className="h-[18px] w-[18px] fill-current" viewBox="0 0 28 28" aria-hidden="true">
+      <path d="M16.093 12.7389L24.283 3H22.3422L15.2308 11.4562L9.55101 3H3L11.589 15.7872L3 26H4.94088L12.4507 17.07L18.449 26H25L16.0925 12.7389H16.093ZM13.4347 15.8999L12.5644 14.6266L5.6402 4.49462H8.62127L14.2092 12.6714L15.0795 13.9448L22.3431 24.5733H19.3621L13.4347 15.9004V15.8999Z" />
+    </svg>
+  )
+}
+
+/** The identity row's three round links: website, X and share. */
+export function HeroLinks({
+  xLabel,
+  onWebsite,
+  onX,
+  onShare,
+  shareIconClassName = "h-[18px] w-[18px]",
+}: {
+  xLabel: string
+  onWebsite: () => void
+  onX: () => void
+  onShare: () => void
+  shareIconClassName?: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <HeroLinkButton label={t("Website")} onClick={onWebsite}>
+        <Globe className="h-[18px] w-[18px]" />
+      </HeroLinkButton>
+      <HeroLinkButton label={xLabel} onClick={onX}>
+        <HeroXIcon />
+      </HeroLinkButton>
+      <HeroLinkButton label={t("Share")} onClick={onShare}>
+        <MessageSquare className={shareIconClassName} />
+      </HeroLinkButton>
+    </>
+  )
+}
+
+/** The hero under the identity row; its bottom margin differs per page (Loop's stats strip follows closer). */
+export function HeroSection({
+  className,
+  testId,
+  children,
+}: {
+  className?: string
+  testId?: string
+  children: ReactNode
+}) {
+  return (
+    <section className={cn("flex flex-col gap-5", className)} data-testid={testId}>
+      {children}
+    </section>
+  )
+}
+
+/** The chart's card: its top padding puts the figure and the chart where every detail page draws them. */
+export function HeroChartCard({ testId, children }: { testId?: string; children: ReactNode }) {
+  return (
+    <div className="pt-4" data-testid={testId}>
+      {children}
+    </div>
+  )
+}
