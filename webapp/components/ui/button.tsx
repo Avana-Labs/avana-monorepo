@@ -45,7 +45,7 @@ const buttonVariants = cva(
         // Canonical action CTA (Uniswap-style solid brand fill). Disabled or empty ("Enter an amount")
         // is Uniswap's neutral gray fill with muted text, not a dimmed or tinted brand fill.
         brand:
-          "w-full bg-brand text-brand-foreground hover:bg-brand/90 active:bg-brand/80 focus-visible:ring-brand/40 disabled:!opacity-100 disabled:bg-field-bottom disabled:text-muted-foreground",
+          "w-full bg-brand font-semibold text-brand-foreground hover:bg-brand/90 active:bg-brand/80 focus-visible:ring-brand/40 disabled:!opacity-100 disabled:bg-field-bottom disabled:text-muted-foreground",
         // Secondary CTA that pairs with `brand` (matched height and corner).
         "brand-secondary": `w-full ${SECONDARY_FILL}`,
         // A table row's buttons. Both names keep working; a row's main action and its others share one look on
