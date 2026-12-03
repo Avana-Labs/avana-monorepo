@@ -32,7 +32,7 @@ export default async function SupportCenterPage() {
     )
   }
 
-  const { SupportCenterClient } = await import("@/app/components/support-center-client")
+  const { SupportCenterClient } = await import("@/app/support-center/support-center-client")
 
   return (
     <PageTransition>

@@ -1,19 +1,16 @@
 "use client"
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-
-export type SupportSubmitPayload = {
-  category: string
-  categoryLabel?: string
-  topic: string
-  topicLabel?: string
-  message: string
-}
-
-export type SupportSubmit = (payload: SupportSubmitPayload) => Promise<void>
+import {
+  SUPPORT_MESSAGE_MAX,
+  SUPPORT_MESSAGE_MIN,
+  SupportUnavailableError,
+  submitSupportRequest,
+  supportErrorCode,
+} from "@/app/lib/support/submit-support-request"
 
 type SupportArticle = {
   title: string
@@ -289,7 +286,21 @@ type SendStatus = "idle" | "sending" | "sent" | "error"
 /** Longest drafted message taken from the URL. */
 const MAX_PREFILL = 1_000
 
-function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
+/** Plain words for a failed send: raw backend errors carry request ids and codes that mean nothing to a visitor. */
+function sendErrorText(error: unknown, t: Translate) {
+  if (error instanceof SupportUnavailableError) return t("Support requests are not set up on this server yet.")
+  if (supportErrorCode(error) === "RATE_LIMITED") {
+    return t("Too many support requests in the last hour. Try again later.")
+  }
+  return t("Something went wrong. Please try again.")
+}
+
+/**
+ * The Support Center: pick a topic, read its articles, then write to the Avana team. Requests are stored in Convex
+ * (`submitSupportRequest`) in every network mode, with or without a signed-in wallet, and the confirmation shows only
+ * once the backend has the request.
+ */
+export function SupportCenterClient() {
   const { t } = useTranslation()
   const [stage, setStage] = useState<1 | 2 | 3>(1)
   const [categoryValue, setCategoryValue] = useState("")
@@ -319,7 +330,7 @@ function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
 
   const hasArticles = Boolean(selectedTopic && stage >= 2)
   const canContinue = Boolean(selectedTopic)
-  const canSend = message.trim().length >= 10 && sendStatus !== "sending"
+  const canSend = message.trim().length >= SUPPORT_MESSAGE_MIN && sendStatus !== "sending"
   const footerLabel = stage === 3 ? (sendStatus === "sending" ? t("Sending…") : t("Send")) : t("Continue")
 
   const handleCategoryChange = (value: string) => {
@@ -361,11 +372,11 @@ function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
   }
 
   const handleSend = useCallback(async () => {
-    if (!selectedCategory || !selectedTopic || message.trim().length < 10) return
+    if (!selectedCategory || !selectedTopic || message.trim().length < SUPPORT_MESSAGE_MIN) return
     setSendStatus("sending")
     setSendError(null)
     try {
-      await submit({
+      await submitSupportRequest({
         category: selectedCategory.value,
         categoryLabel: selectedCategory.label,
         topic: selectedTopic.value,
@@ -375,15 +386,17 @@ function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
       setSendStatus("sent")
     } catch (error) {
       setSendStatus("error")
-      setSendError(error instanceof Error ? error.message : t("Something went wrong. Please try again."))
+      setSendError(sendErrorText(error, t))
     }
-  }, [message, selectedCategory, selectedTopic, submit, t])
+  }, [message, selectedCategory, selectedTopic, t])
 
   const handleReset = useCallback(() => {
     setStage(1)
     setCategoryValue("")
     setTopicValue("")
     setMessage("")
+    // The drafted message has been sent: a new request starts empty instead of offering the same draft again.
+    setPrefill("")
     setSendStatus("idle")
     setSendError(null)
   }, [])
@@ -430,7 +443,7 @@ function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
           <section className="min-w-0">
             {sendStatus === "sent" ? (
               <div className="max-w-[560px]">
-                <div className="rounded-radius-md border border-border bg-card p-6 sm:p-8">
+                <div role="status" className="rounded-radius-md border border-border bg-card p-6 sm:p-8">
                   <div className="flex size-11 items-center justify-center rounded-full bg-brand/12 text-brand">
                     <svg viewBox="0 0 24 24" fill="none" className="size-6" aria-hidden>
                       <path
@@ -566,6 +579,8 @@ function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
                   <textarea
                     id="support-message"
                     value={message}
+                    // The backend keeps the first 5,000 characters; stopping the typing there loses nothing silently.
+                    maxLength={SUPPORT_MESSAGE_MAX}
                     onChange={(event) => setMessage(event.target.value)}
                     className="h-[220px] w-full resize-none rounded-radius-sm border border-border bg-background px-3.5 py-3 text-[16px] leading-6 text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-brand focus:ring-2 focus:ring-brand/15 sm:h-[260px] sm:text-[15px]"
                     placeholder={t(
@@ -579,7 +594,10 @@ function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
             {sendStatus !== "sent" ? (
               <>
                 {sendStatus === "error" && sendError ? (
-                  <p className="mt-5 max-w-[560px] rounded-radius-sm border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-rose-600 dark:text-rose-400">
+                  <p
+                    role="alert"
+                    className="mt-5 max-w-[560px] rounded-radius-sm border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] leading-5 text-rose-600 dark:text-rose-400"
+                  >
                     {sendError}
                   </p>
                 ) : null}
@@ -612,32 +630,5 @@ function SupportCenterForm({ submit }: { submit: SupportSubmit }) {
         </div>
       </div>
     </main>
-  )
-}
-
-const SupportCenterSubmissionBridge = lazy(async () => ({
-  default: (await import("./support-center-submission-bridge")).SupportCenterSubmissionBridge,
-}))
-
-/**
- * Public entry. Uses the Convex-backed submitter whenever live Convex is
- * available (including open-gate, which authenticates as the test wallet).
- * Only mock/Playwright data mode skips the bridge so the form still works
- * without a backend.
- */
-export function SupportCenterClient() {
-  const submitRef = useRef<SupportSubmit>(async () => {})
-  const submit = useCallback<SupportSubmit>((payload) => submitRef.current(payload), [])
-  const handleConnectedSubmit = useCallback((connectedSubmit: SupportSubmit | null) => {
-    submitRef.current = connectedSubmit ?? (async () => {})
-  }, [])
-
-  return (
-    <>
-      <Suspense fallback={null}>
-        <SupportCenterSubmissionBridge onReady={handleConnectedSubmit} />
-      </Suspense>
-      <SupportCenterForm submit={submit} />
-    </>
   )
 }
