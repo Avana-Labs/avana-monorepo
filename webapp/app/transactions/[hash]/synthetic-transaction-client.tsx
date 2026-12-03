@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
+import { activityKindLabelKey } from "@/app/components/detail-transaction-table/kind-configs"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { ReceiptPageLayout } from "./receipt-page-layout"
 import { ReceiptSkeleton } from "./receipt-skeleton"
@@ -58,6 +59,15 @@ const KIND_VERB: Record<string, string> = {
 
 function prettyKind(kind: string) {
   return KIND_VERB[kind] ?? `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`
+}
+
+/**
+ * The verb a stored transaction's receipt names it by. Borrow's fee claim, Umbrella's reward claim and the Rewards
+ * redemption are all stored as "claim"; the fee claim reads "Collect fees", as the wallet's Activity names it
+ * (`activityKindLabelKey`), and the others keep "Claim" (empty-states spec, decision 10).
+ */
+function receiptVerb(kind: string, product: string | undefined) {
+  return activityKindLabelKey(kind, product) === "collectFees" ? "Collect fees" : prettyKind(kind)
 }
 
 /** The front-end fee action of a stored transaction (a Sandbox Multiply is a Loop). */
@@ -153,7 +163,7 @@ export function toReceiptData(receipt: SandboxReceiptRow): TransactionReceiptDat
   // market (common for lend deposits) still resolves a real token icon.
   const assetId = receipt.assetId ?? inferLegacyDebtAssetId(receipt)
   const symbol = (assetId ?? receipt.marketSlug ?? "").toUpperCase() || "Asset"
-  const verb = receipt.kind ? prettyKind(receipt.kind) : "Transaction"
+  const verb = receipt.kind ? receiptVerb(receipt.kind, receipt.product) : "Transaction"
   return {
     title: symbol !== "Asset" ? `${verb} ${symbol}` : verb,
     symbol,

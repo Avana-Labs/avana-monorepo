@@ -139,6 +139,20 @@ describe("toReceiptData — simulated (non-swap) row", () => {
     )
   })
 
+  // A6: Borrow's fee claim reads "Collect fees", as in Activity; Umbrella's and Rewards' claims share the "claim" kind
+  // and keep "Claim" (empty-states spec, decision 10).
+  it("names a Borrow fee claim Collect fees", () => {
+    const data = toReceiptData({ ...baseRow, product: "borrow", kind: "claim", assetId: "usdc", marketSlug: "uni-v3-weth-usdc" })
+    expect(data.title).toBe("Collect fees USDC")
+    expect(data.amountRowLabel).toBe("Collect fees")
+  })
+
+  it.each(["umbrella", "rewards"])("keeps Claim for a %s claim", (product) => {
+    const data = toReceiptData({ ...baseRow, product, kind: "claim", assetId: "gho" })
+    expect(data.title).toBe("Claim GHO")
+    expect(data.amountRowLabel).toBe("Claim")
+  })
+
   it("recovers the debt asset for legacy borrow and repay receipts", () => {
     const legacy = { product: "borrow", kind: "repay", marketSlug: "aero-slipstream-bluechip-cbbtc-usdc" }
     expect(inferLegacyDebtAssetId(legacy)).toBe("usdc")
