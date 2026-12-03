@@ -23,6 +23,3 @@ export const HEADER_PANEL_ITEM_CLASS =
 
 /** Distance from an icon button (32px, centred in the 48px header) to the header's bottom line. */
 export const ICON_PANEL_OFFSET = 9
-
-/** The full-height dividers beside the network picker. */
-export const HEADER_DIVIDER_CLASS = "h-full w-px shrink-0 bg-muted-foreground/45"

@@ -11,7 +11,7 @@ import { useNavigationPrefetch } from "@/app/components/navigation-prefetch"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useHydrated } from "@/app/lib/siwe/use-siwe-auth"
 import { cn } from "@/lib/utils"
-import { HEADER_DIVIDER_CLASS, HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
+import { HEADER_ICON_BUTTON_CLASS } from "./chrome-styles"
 import { DeferredActionsMenu, DeferredLanguageMenu, DeferredSettingsMenu, NotificationsButton } from "./deferred-panels"
 import { NetworkModeSwitch } from "./network-switch"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
@@ -56,8 +56,8 @@ export function ThemeToggleButton() {
 
 /**
  * The desktop header (lg and up): 48px, a solid full-width bottom line. Wordmark, the Sandbox | chain network switch
- * and a full-height divider, the product menu with a 2px brand underline on the current page, then the icon buttons and
- * the wallet control.
+ * (its grey track sets it apart from the menu, so no divider follows it), the product menu with a 2px brand underline
+ * on the current page, then the icon buttons and the wallet control.
  */
 export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
   const pathname = usePathname() || "/"
@@ -81,7 +81,6 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
       <div className="flex shrink-0 items-center pe-3" data-header-network>
         <NetworkModeSwitch />
       </div>
-      <span aria-hidden className={HEADER_DIVIDER_CLASS} />
 
       <nav aria-label={t("Primary")} className="flex min-w-0 items-stretch ps-1 xl:ps-3">
         {HEADER_NAV_LINKS.map((link) => {

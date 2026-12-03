@@ -31,6 +31,7 @@ vi.mock("@/app/components/display-preferences", async (importOriginal) => ({
 }))
 
 import { MobileMenu } from "@/app/components/mobile-menu"
+import { HEADER_SEARCH_FIELD_CLASS } from "@/app/components/search-trigger"
 import { DesktopHeader } from "@/app/components/site-chrome/desktop-header"
 import { NetworkModeSwitch, networkSwitchTabs, SWITCH_CHAIN_MODE } from "@/app/components/site-chrome/network-switch"
 import { NetworkModeProvider } from "@/app/lib/network-mode/client"
@@ -79,14 +80,32 @@ describe("network switch", () => {
     expect(switchTo).toHaveBeenCalledWith("anvil")
   })
 
-  it("fills the active tab with the theme's inverse, never cyan, and sizes every tab the same", () => {
+  // H14: the black active block looked heavy. The track takes the search field's grey, the active tab a raised pill.
+  it("raises the active tab as a pill on the search field's grey track, never a black or cyan fill", () => {
     render(inMode("anvil", <NetworkModeSwitch />))
+    const track = screen.getByRole("radiogroup", { name: "Network" }).className.split(" ")
+    for (const name of ["bg-input", "border-border"]) {
+      expect(HEADER_SEARCH_FIELD_CLASS.split(" ")).toContain(name)
+      expect(track).toContain(name)
+    }
     const [sandbox, anvil] = screen.getAllByRole("radio")
     expect(sandbox!.className).toBe(anvil!.className)
     expect(anvil!.className.split(" ")).toEqual(
-      expect.arrayContaining(["aria-checked:bg-foreground", "aria-checked:text-background", "w-[30px]", "min-[1440px]:w-[82px]"]),
+      expect.arrayContaining([
+        // A muted label on the inactive tab, the foreground colour on the active one.
+        "text-muted-foreground",
+        "aria-checked:text-foreground",
+        // White with a soft shadow in light mode, the raised surface in dark mode.
+        "aria-checked:bg-background",
+        "aria-checked:shadow-elev-1",
+        "dark:aria-checked:bg-surface-raised",
+        "w-[30px]",
+        "min-[1440px]:w-[82px]",
+      ]),
     )
+    expect(anvil!.className).not.toMatch(/(^| )(\S+:)?(bg-foreground|text-background)( |$)/)
     expect(anvil!.className).not.toMatch(/(^| )(\S+:)?(bg|text)-brand( |$)/)
+    for (const tab of [sandbox!, anvil!]) expect(tab.querySelector("img")).not.toBeNull()
   })
 
   it("renders nothing with the network-mode rollout off", () => {
@@ -109,12 +128,18 @@ describe("desktop header across a switch", () => {
     return before.join("")
   }
 
-  it("keeps the logo, the switch and the divider identical, so the nav's left edge can't move", () => {
+  it("keeps the logo and the switch identical, with no divider after them, so the nav's left edge can't move", () => {
     const sandbox = render(inMode("sandbox", <DesktopHeader isSignedIn={false} />))
     const sandboxMarkup = beforeNav(sandbox.container)
     cleanup()
     const anvil = render(inMode("anvil", <DesktopHeader isSignedIn={false} />))
     expect(beforeNav(anvil.container)).toBe(sandboxMarkup)
+    // H14: only the logo link and the switch's wrapper come before the nav; the divider after the switch is gone.
+    const nav = anvil.container.querySelector('nav[aria-label="Primary"]')!
+    const row = [...nav.parentElement!.children]
+    const before = row.slice(0, row.indexOf(nav))
+    expect(before.map((node) => node.tagName)).toEqual(["A", "DIV"])
+    expect(before[1]).toHaveAttribute("data-header-network")
     const group = screen.getByRole("radiogroup", { name: "Network" })
     expect(group.className.split(" ")).toEqual(expect.arrayContaining(["h-8", "shrink-0"]))
     for (const tab of screen.getAllByRole("radio")) {
