@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import type { ActionPreviewUi } from "@/app/lib/action-system/contracts"
@@ -40,6 +40,21 @@ describe("ActionProcessingStage", () => {
     expect(screen.queryByRole("list", { name: "Execution steps" })).not.toBeInTheDocument()
     expect(screen.queryByText("Loop 1: Borrow")).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Close" })).toHaveAttribute("href", "/lend")
+  })
+
+  // M19 (3 Dec 2026): a Loop's amount is in dollars, and the icon circle drew "$1," from "$1,000.00". An LP pair's
+  // action shows the pair's two icons, as its receipt does.
+  it("shows an LP pair's two icons, not a placeholder cut from its dollar amount", () => {
+    const { container } = render(
+      <ActionProcessingStage
+        verb="Loop"
+        preview={{ ...preview, amountLabel: "$1,000.00", assetSymbol: "ETH", borrowSymbol: "USDT" }}
+        closeHref="/loop"
+      />,
+    )
+
+    expect(container.querySelector(".w-\\[72px\\]")?.children).toHaveLength(2)
+    expect(within(container).queryByText("$1,")).toBeNull()
   })
 
   it("uses the correct verb inflection for remove flows", () => {
