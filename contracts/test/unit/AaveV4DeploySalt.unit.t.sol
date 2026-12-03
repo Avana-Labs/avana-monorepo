@@ -35,31 +35,35 @@ contract AaveV4DeploySaltUnitTest is Test {
         return bytes32(bytes20(sender)) | (keccak256(abi.encode(AAVE_V4_SALT, keccak256(bytes(network)))) >> 160);
     }
 
-    function testFuzz_unsetIsTheSaltAsBefore(
-        address sender,
-        string memory network
-    ) public {
-        vm.setEnv("AVANA_DEPLOY_SALT", "");
-        assertEq(h.baseSaltOf(sender, network), _before(sender, network));
-    }
+    /// @dev One test with fixed cases, not a fuzz test: `AVANA_DEPLOY_SALT` is process-wide, and forge runs tests and
+    /// fuzz cases on parallel threads, so a test that sets it races any other case that reads it.
+    function test_saltFollowsTheDeploySaltEnv() public {
+        address[5] memory senders = [
+            address(0),
+            address(1),
+            0xc107F8faf7276E299519FCC737d550e9d483EF01,
+            0x7109709ECfa91a80626fF3989D68f67F5b1DD12D,
+            address(type(uint160).max)
+        ];
+        string[7] memory networks = ["ethereum", "base", "sepolia", "anvil", "", "  ", unicode"réseau-üñï"];
 
-    function test_unsetIsTheSaltAsBeforeOnEveryNetwork() public {
+        // Unset or empty, it is the salt as before, for every sender and network.
         vm.setEnv("AVANA_DEPLOY_SALT", "");
-        string[4] memory networks = ["ethereum", "base", "sepolia", "anvil"];
-        address sender = 0xc107F8faf7276E299519FCC737d550e9d483EF01;
-        for (uint256 i; i < networks.length; ++i) {
-            assertEq(h.baseSaltOf(sender, networks[i]), _before(sender, networks[i]));
+        for (uint256 i; i < senders.length; ++i) {
+            for (uint256 j; j < networks.length; ++j) {
+                assertEq(h.baseSaltOf(senders[i], networks[j]), _before(senders[i], networks[j]));
+            }
         }
-    }
 
-    function test_suffixGivesAnotherSaltWithTheSameSender() public {
-        address sender = 0xc107F8faf7276E299519FCC737d550e9d483EF01;
-        vm.setEnv("AVANA_DEPLOY_SALT", "sepolia-2");
-        bytes32 s = h.baseSaltOf(sender, "sepolia");
-        assertTrue(s != _before(sender, "sepolia"));
-        assertEq(bytes20(s), bytes20(sender), "the sender stays in the high 20 bytes");
-        vm.setEnv("AVANA_DEPLOY_SALT", "sepolia-3");
-        assertTrue(h.baseSaltOf(sender, "sepolia") != s);
+        // A suffix gives another salt with the same sender, and each suffix its own.
+        for (uint256 i; i < senders.length; ++i) {
+            vm.setEnv("AVANA_DEPLOY_SALT", "sepolia-2");
+            bytes32 s = h.baseSaltOf(senders[i], "sepolia");
+            assertTrue(s != _before(senders[i], "sepolia"));
+            assertEq(bytes20(s), bytes20(senders[i]), "the sender stays in the high 20 bytes");
+            vm.setEnv("AVANA_DEPLOY_SALT", "sepolia-3");
+            assertTrue(h.baseSaltOf(senders[i], "sepolia") != s);
+        }
         vm.setEnv("AVANA_DEPLOY_SALT", "");
     }
 }
