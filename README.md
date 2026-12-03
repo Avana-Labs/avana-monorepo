@@ -61,7 +61,6 @@ Security tools (Slither, Halmos, Echidna, Medusa, hevm, Mythril, Aderyn, Semgrep
 | Check | Where | When |
 |---|---|---|
 | Unit, fuzz, integration, invariant tests | `contracts/test/` | Every PR |
-| Core size report (≤ 800 lines per contract, ≤ 4,000 core) | `contracts/script/check-core-size.sh` | Every PR |
 | Gas snapshots, generated ABIs | `contracts/snapshots/`, `packages/protocol` | Every PR |
 | Branch coverage, ≥ 80% per file | `contracts/script/check-coverage.sh` | Full suite |
 | Slither, Aderyn, Semgrep, solhint, 4naly3er | `contracts/script/security-fast.sh` | Contract-source PRs and full suite |

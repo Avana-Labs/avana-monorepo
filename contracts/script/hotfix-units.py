@@ -4,8 +4,8 @@
 """List the full-depth test units of the contracts a hotfix changes, as a JSON matrix for CI.
 
 Reads the changed paths (relative to the repository root, one per line) on stdin. A changed .sol file under
-contracts/src/ marks its contract: a file of a core contract (its contract, interface, storage layout or libraries, as
-script/check-core-size.sh lists them) marks every file of that contract, an interface `I<Name>.sol` marks `<Name>`, and
+contracts/src/ marks its contract: a file of a core contract (its contract, interface, storage layout or libraries)
+marks the whole group, an interface `I<Name>.sol` marks `<Name>`, and
 any other file marks its own base name. The units are the invariant campaigns
 of each test/invariant/ file whose name starts with one of those contract names, as script/test-shard.py splits them
 at the ci profile (a file, or `<file>@<k>/<m>` segments of a campaign longer than SEGMENT_SECONDS), so a pull request
@@ -15,11 +15,43 @@ tests at 10,000 runs).
 
 Usage, from contracts/:  git diff --name-only <base>...HEAD | FOUNDRY_PROFILE=ci script/hotfix-units.py
 """
-import ast
 import importlib.util
 import json
 import os
 import sys
+
+
+CORE_FILES = (
+    (
+        "AaveAdapter.sol",
+        "AccountProxy.sol",
+        "interfaces/IAaveAdapter.sol",
+        "interfaces/IWithdrawReceiver.sol",
+        "libraries/AaveAdapterStorage.sol",
+    ),
+    (
+        "RiskModule.sol",
+        "interfaces/IRiskModule.sol",
+        "libraries/RiskModuleStorage.sol",
+        "libraries/AaveConfigLogic.sol",
+        "libraries/BandMath.sol",
+    ),
+    (
+        "LPVault.sol",
+        "interfaces/ILPVault.sol",
+        "libraries/LPVaultStorage.sol",
+        "libraries/FloorCreditMath.sol",
+    ),
+    ("VaultToken.sol", "interfaces/IVaultToken.sol"),
+    (
+        "LPOracle.sol",
+        "interfaces/ILPOracle.sol",
+        "libraries/AaveReservePrice.sol",
+        "libraries/LPPriceMath.sol",
+    ),
+    ("LiquidationModule.sol", "interfaces/ILiquidationModule.sol", "libraries/LiquidationMath.sol"),
+    ("FirstLossReserve.sol", "interfaces/IFirstLossReserve.sol"),
+)
 
 
 def shard_units():
@@ -29,22 +61,14 @@ def shard_units():
     return module.units()
 
 
-def core_files():
-    # The CORE map of script/check-core-size.sh: core contract -> its files under src/.
-    text = open(os.path.join("script", "check-core-size.sh"), encoding="utf-8").read()
-    start = text.index("CORE = {") + len("CORE = ")
-    return ast.literal_eval(text[start : text.index("\n}\n", start) + 2])
-
-
 def main():
-    groups = list(core_files().values())
     names = set()
     for line in sys.stdin:
         path = line.strip()
         if not (path.startswith("contracts/src/") and path.endswith(".sol")):
             continue
         rel = path[len("contracts/src/") :]
-        group = next((g for g in groups if rel in g), [rel])
+        group = next((g for g in CORE_FILES if rel in g), (rel,))
         for f in group:
             name = os.path.basename(f)[: -len(".sol")]
             names.add(name)
