@@ -797,9 +797,9 @@ export function LoopActionPageClient({
   const effectiveLeverageMax =
     kind === "deleverage" ? getDeleverageLeverageMax(position?.leverage ?? Number.NaN, DELEVERAGE_STEP) : loopLeverageMax
   const leverageStep = kind === "deleverage" ? DELEVERAGE_STEP : LOOP_ACTION_SLIDER_STEP
-  // The field shows the pledged NFT's Avana value; the action is driven by the leverage ruler.
-  const collateralValue = position ? position.collateralValueUsd.toFixed(2).replace(/\.?0+$/, "") : ""
-  const collateralUsdLabel = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : undefined
+  // The field shows the pledged NFT's Avana value once, in dollars: the action is driven by the leverage ruler. The same
+  // figure under it and as a "Position" balance read three times (C21).
+  const collateralValue = position ? formatActionUsd(position.collateralValueUsd, { exact: true }) : ""
   const leverageLabel = kind === "deleverage" ? t("Target leverage") : t("Leverage")
   // A Loop market page has one debt: its token is fixed there. Elsewhere the debt asset is one of the pool's two
   // tokens, chosen under the debt. A large price difference asks for its acknowledgement there too; the max
@@ -868,8 +868,16 @@ export function LoopActionPageClient({
     kind === "loop"
       ? openingNew || position != null
       : kind === "deleverage" && position != null && effectiveLeverageMax > leverageMin + 1e-9
+  // Until the ruler moves, Loop stands at the position's leverage: a pick on the picker or a new position clears the
+  // typed target, and the ruler showed 1x for a 1.50x loop (C21).
   const rulerValue =
-    kind === "deleverage" && parsePositiveActionAmount(leverage) == null ? String(effectiveLeverageMax) : leverage
+    parsePositiveActionAmount(leverage) != null
+      ? leverage
+      : kind === "deleverage"
+        ? String(effectiveLeverageMax)
+        : kind === "loop" && defaultLoopLeverage
+          ? defaultLoopLeverage
+          : leverage
   // What the wallet lacks, as the CTA states it. Getting the pair's tokens is the detail page's Swap tab: nothing sits
   // under the action card (Josue, 2 Dec 2026).
   const emptyReason =
@@ -1010,7 +1018,7 @@ export function LoopActionPageClient({
           amount={openingNew ? openAmount : repaying ? repayInput : ""}
           amountRequired={openingNew || repaying ? true : undefined}
           displayAmount={openingNew ? undefined : collateralValue || "0"}
-          amountUsdLabel={openingNew ? openUsdLabel : (collateralUsdLabel ?? formatActionUsd(0, { exact: true }))}
+          amountUsdLabel={openingNew ? openUsdLabel : position ? "" : formatActionUsd(0, { exact: true })}
           onAmountChange={(value) => {
             if (!openingNew) return
             setHasUserInput(true)
@@ -1028,7 +1036,8 @@ export function LoopActionPageClient({
           assetOptions={openingNew ? undefined : positionOptions}
           selectedAssetId={position?.id}
           onAssetSelect={(id) => {
-            setHasUserInput(kind !== "deleverage")
+            // Another position starts at its own leverage, as the page opens (C21): Loop waits for the ruler again.
+            setHasUserInput(kind === "close")
             setSelectedPositionId(id)
             setRepayInput("")
             setLeverage(kind === "close" ? "1" : "")
@@ -1053,11 +1062,10 @@ export function LoopActionPageClient({
           secondaryHref={closeHref}
           isPending={isPending}
           outcome={outcome}
-          showBalance={openingNew || Boolean(position)}
-          balanceLabel={openingNew ? t("Available") : position ? t("Position") : undefined}
-          balanceValue={
-            openingNew ? formatActionUsd(openBudgetUsd) : position ? formatActionUsd(position.collateralValueUsd) : undefined
-          }
+          // Only a Sandbox loop being opened has a balance to state: an open position's value is the field itself.
+          showBalance={openingNew}
+          balanceLabel={openingNew ? t("Available") : undefined}
+          balanceValue={openingNew ? formatActionUsd(openBudgetUsd) : undefined}
           amountReadOnly={!openingNew}
           allowAssetSwitchWhenReadOnly
           hideAmountInput={!market}

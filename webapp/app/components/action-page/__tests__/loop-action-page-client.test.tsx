@@ -200,6 +200,33 @@ describe("Loop action page", () => {
       state.borrowSession = null
     }
   })
+
+  // C21 (3 Dec 2026): a 1.50x loop opened on the full page showed the ruler at 1x and the LP's value twice.
+  describe("on a loop the wallet already holds", () => {
+    const at150: LoopPosition = { ...position, debtValueUsd: 10_000 / 3, leverage: 1.5, healthFactor: 2.7 }
+
+    it("starts the ruler at the position's leverage after a pick on the market picker", () => {
+      state.session = sessionWith([at150])
+      render(<LoopActionPageClient kind="loop" />)
+      fireEvent.click(within(screen.getByTestId("action-select-stage")).getByText(/USDC \/ USDT/))
+
+      expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
+      expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")
+      expect(state.previewTransaction).not.toHaveBeenCalled()
+    })
+
+    it("states the pledged LP's value once, in dollars", () => {
+      state.session = sessionWith([at150])
+      render(<LoopActionPageClient kind="loop" initialMarketId={market.id} />)
+
+      // The amount card also draws an aria-hidden copy to fit the font: only shown text counts.
+      const shown = (text: string) => screen.queryAllByText(text).filter((node) => !node.closest("[aria-hidden='true']"))
+      expect(shown("$10,000.00")).toHaveLength(1)
+      expect(shown("10,000")).toHaveLength(0)
+      expect(screen.queryByText(/^Position/)).toBeNull()
+      expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
+    })
+  })
 })
 
 /** Quotes the test answers one by one, in the order the page asks for them. */
