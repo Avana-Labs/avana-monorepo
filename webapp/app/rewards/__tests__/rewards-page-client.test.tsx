@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   params: new URLSearchParams(),
   reads: {} as Record<string, unknown>,
   history: [] as unknown[],
+  historyStatus: "Exhausted",
 }))
 
 vi.mock("next/navigation", () => ({
@@ -23,7 +24,7 @@ vi.mock("next/navigation", () => ({
 }))
 vi.mock("convex/react", () => ({
   useQuery: (ref: unknown, args: unknown) => (args === "skip" ? undefined : state.reads[getFunctionName(ref as never)]),
-  usePaginatedQuery: () => ({ results: state.history, status: "Exhausted", loadMore: () => undefined }),
+  usePaginatedQuery: () => ({ results: state.history, status: state.historyStatus, loadMore: () => undefined }),
   useAction: () => vi.fn(async () => undefined),
   useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
 }))
@@ -50,6 +51,9 @@ vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
 }))
 
 import { RewardsPageClient } from "@/app/rewards/rewards-page-client"
+import { PortfolioRewardsCards } from "@/app/dashboard/_rewards-components/rewards-balance-hero"
+import { RewardsQuestSection } from "@/app/dashboard/_rewards-components/quests-tab"
+import { questsByTab } from "@/app/lib/data/rewards/quests"
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 11, 2)
@@ -91,8 +95,26 @@ function renderPage(tab?: string) {
   )
 }
 
+/** An element's classes (getAttribute also reads an SVG's). */
+function classesOf(element: Element | null | undefined): string[] {
+  return (element?.getAttribute("class") ?? "").split(/\s+/).filter(Boolean)
+}
+
+/** Every element set in type over 20px, other than the page title: the page's large figures. */
+function largeFigures(container: HTMLElement): Element[] {
+  return [...container.querySelectorAll("*")].filter(
+    (node) =>
+      node.tagName !== "H1" &&
+      classesOf(node).some((name) => {
+        const px = /^(?:[a-z]+:)?text-\[(\d+)px\]$/.exec(name)?.[1]
+        return px !== undefined && Number(px) > 20
+      }),
+  )
+}
+
 beforeEach(() => {
   state.sandbox = true
+  state.historyStatus = "Exhausted"
   state.reads = SANDBOX_READS
   state.history = [
     { kind: "fee", key: "fee:sandbox:sim-claim-1-lend-0", points: 41, at: NOW - 10 * DAY },
@@ -186,5 +208,142 @@ describe("Rewards on a chain without a sign-in", () => {
     cleanup()
     renderPage("referral")
     expect(screen.getByText("Connect a wallet to get your invite link.")).toBeInTheDocument()
+  })
+})
+
+// U2: the page takes Portfolio 2's type scale (P28) from @/app/lib/ui/type-scale, with one large figure only.
+describe("Rewards on Portfolio 2's type scale", () => {
+  it("makes the claimable points the one large figure, under a 14px muted label, with the brand Claim under them", () => {
+    const { container } = renderPage()
+    const [figure, ...others] = largeFigures(container)
+    expect(others).toHaveLength(0)
+    expect(classesOf(figure)).toEqual(expect.arrayContaining(["text-[34px]", "md:text-[40px]", "font-normal"]))
+    expect(figure).toHaveTextContent("1,287 pts")
+    const label = screen.getByText("Claimable Rewards")
+    expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[14px]", "text-muted-foreground"]))
+    const card = label.parentElement
+    const claim = screen.getByText("Claim Rewards").closest("a")
+    expect(figure !== undefined && card?.contains(figure)).toBe(true)
+    expect(card?.contains(claim)).toBe(true)
+    expect(figure && claim ? figure.compareDocumentPosition(claim) & Node.DOCUMENT_POSITION_FOLLOWING : 0).toBeTruthy()
+    expect(classesOf(claim)).toEqual(expect.arrayContaining(["bg-brand", "text-brand-foreground", "h-8", "text-[13px]"]))
+  })
+
+  it("shows the earned total under the balance as a stat: a 12px muted label over a 20px figure", () => {
+    renderPage()
+    const label = screen.getByText("Total Rewards Earned")
+    expect(classesOf(label)).toEqual(expect.arrayContaining(["text-[12px]", "text-muted-foreground"]))
+    expect(classesOf(label.parentElement?.querySelector("span.truncate"))).toContain("text-[20px]")
+    const balance = screen.getByText("Claimable Rewards")
+    expect(balance.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it.each(["referral", "leaderboard", "history"])("keeps the balance the only large figure on the %s tab", async (tab) => {
+    const { container } = renderPage(tab)
+    if (tab === "referral") await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
+    const figures = largeFigures(container)
+    expect(figures).toHaveLength(1)
+    expect(figures[0]).toHaveTextContent("1,287 pts")
+  })
+
+  it("draws the tabs at 14px medium, muted until chosen", () => {
+    renderPage()
+    const tabs = within(screen.getByRole("tablist", { name: "Rewards tabs" })).getAllByRole("tab")
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Season 1", "Referral", "Leaderboard", "History"])
+    for (const tab of tabs) {
+      const classes = classesOf(tab)
+      expect(classes).toEqual(expect.arrayContaining(["text-[14px]", "font-medium"]))
+      expect(classes).toContain(tab.getAttribute("aria-selected") === "true" ? "text-foreground" : "text-muted-foreground")
+    }
+  })
+
+  it("sets the quest cards as list rows: 16px medium titles, 13px text over 12px descriptions, a 13px prize, h-8 13px buttons", () => {
+    const { container } = renderPage()
+    expect(classesOf(screen.getByRole("heading", { level: 2, name: "Getting Started" }))).toEqual(
+      expect.arrayContaining(["text-[16px]", "font-medium"]),
+    )
+    const cards = [...container.querySelectorAll("[data-carousel-card]")]
+    expect(cards.length).toBeGreaterThan(0)
+    for (const card of cards) {
+      expect(classesOf(card.querySelector("h3"))).toContain("text-[13px]")
+      expect(classesOf(card.querySelector("p"))).toEqual(expect.arrayContaining(["text-[12px]", "line-clamp-2"]))
+      expect(classesOf(card.querySelector(".font-data"))).toContain("text-[13px]")
+      expect(classesOf(card.querySelector("button"))).toEqual(expect.arrayContaining(["h-8", "text-[13px]"]))
+    }
+  })
+
+  it("lists the leaderboard in 48px rows of 13px text, the wallet's own row in brand", () => {
+    renderPage("leaderboard")
+    expect(classesOf(screen.getByText("#2", { selector: "span" }).closest("div"))).toEqual(
+      expect.arrayContaining(["min-h-12", "text-[13px]"]),
+    )
+    const table = screen.getByRole("table")
+    expect(classesOf(table)).toContain("text-[13px]")
+    const rows = within(table).getAllByRole("row").slice(1)
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(classesOf(row)).toContain("h-12")
+    expect(classesOf(rows[1])).toContain("text-brand")
+  })
+
+  it("lists the history in 48px rows of 13px text, with an h-8 13px Load more that is not brand", () => {
+    state.historyStatus = "CanLoadMore"
+    renderPage("history")
+    const table = screen.getByRole("table")
+    expect(classesOf(table)).toContain("text-[13px]")
+    for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-12")
+    const more = classesOf(screen.getByRole("button", { name: "Load more" }))
+    expect(more).toEqual(expect.arrayContaining(["h-8", "text-[13px]"]))
+    expect(more).not.toContain("bg-brand")
+  })
+
+  it("sets the referral panel on the scale: a 16px title, 12px labels over 20px counts, an h-8 13px Copy link, 48px rows", async () => {
+    renderPage("referral")
+    await waitFor(() => expect(screen.getByText(/\?ref=abcd2345$/)).toBeInTheDocument())
+    expect(classesOf(screen.getByRole("heading", { level: 2, name: "Invite friends" }))).toEqual(
+      expect.arrayContaining(["text-[16px]", "font-medium"]),
+    )
+    const copy = classesOf(screen.getByRole("button", { name: "Copy link" }))
+    expect(copy).toEqual(expect.arrayContaining(["h-8", "text-[13px]"]))
+    expect(copy).not.toContain("bg-brand")
+    const invited = screen.getByText("Invited", { selector: "dt" })
+    expect(classesOf(invited)).toEqual(expect.arrayContaining(["text-[12px]", "text-muted-foreground"]))
+    expect(classesOf(invited.nextElementSibling)).toContain("text-[20px]")
+    const table = screen.getByRole("table", { name: "Invited" })
+    expect(classesOf(table)).toContain("text-[13px]")
+    for (const row of within(table).getAllByRole("row").slice(1)) expect(classesOf(row)).toContain("h-12")
+  })
+})
+
+// The current Portfolio (/dashboard) shares these components: without a variant they keep their own look.
+describe("The rewards components' default look", () => {
+  it("keeps the cards: earned first, 13px labels, 20px figures, a 12px Claim beside the claimable figure", () => {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <PortfolioRewardsCards earnedAmount={1250} claimableAmount={300} claimHref="/actions/rewards/claim" />
+      </DisplayPreferencesProvider>,
+    )
+    const earned = screen.getByText("Total Rewards Earned")
+    const claimable = screen.getByText("Claimable Rewards")
+    expect(earned.compareDocumentPosition(claimable) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    for (const label of [earned, claimable]) expect(classesOf(label)).toContain("text-[13px]")
+    expect(largeFigures(container)).toHaveLength(0)
+    expect(classesOf(screen.getByText("300 pts"))).toContain("text-[20px]")
+    const claim = screen.getByText("Claim Rewards").closest("a")
+    expect(classesOf(claim)).toContain("text-[12px]")
+    expect(claim?.parentElement).toBe(screen.getByText("300 pts").parentElement?.parentElement)
+  })
+
+  it("keeps the quest cards: a 16px/18px section title, 13px descriptions, a 20px prize and h-9 buttons", () => {
+    const quests = questsByTab({ earned: "Earned" }, new Set())["getting-started"] ?? []
+    const { container } = render(
+      <RewardsQuestSection title="Getting Started" quests={quests} onTaskAction={async () => undefined} />,
+    )
+    expect(classesOf(screen.getByRole("heading", { level: 2, name: "Getting Started" }))).toEqual(
+      expect.arrayContaining(["text-[16px]", "md:text-[18px]", "font-normal"]),
+    )
+    const card = container.querySelector("[data-carousel-card]")
+    expect(classesOf(card?.querySelector("p"))).toEqual(expect.arrayContaining(["text-[13px]", "line-clamp-2"]))
+    expect(classesOf(card?.querySelector(".font-data"))).toContain("text-[20px]")
+    expect(classesOf(card?.querySelector("button"))).toEqual(expect.arrayContaining(["h-9", "[&_svg]:size-4"]))
   })
 })

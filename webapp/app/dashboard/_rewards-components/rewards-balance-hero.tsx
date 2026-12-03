@@ -7,6 +7,7 @@ import { CircleDollarSign } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { Button } from "@/components/ui/button"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
+import { HERO_FIGURE_CLASS, HERO_LABEL_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { cn } from "@/lib/utils"
 import { formatPointsValue } from "@/app/lib/format"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
@@ -21,6 +22,19 @@ function formatPoints(amount: number, template: string): string {
 }
 
 const CLAIM_BUTTON_CLASS = "w-auto shrink-0 gap-2 font-normal [&_svg]:size-4"
+
+/**
+ * A card's type. "default" is the cards' own look: a 13px label over a stat figure, the action beside it. On the
+ * Rewards page (the shared type scale): "hero" is the page's one large figure under its 14px muted label, with the
+ * action under the figure so a long figure keeps the card's width, and "stat" a 12px muted stat label over the figure.
+ */
+type FeeCardSize = "default" | "stat" | "hero"
+
+const FEE_CARD_LABEL_CLASS: Record<FeeCardSize, string> = {
+  default: "text-[13px] text-muted-foreground",
+  stat: STAT_LABEL_CLASS,
+  hero: HERO_LABEL_CLASS,
+}
 
 /** The rewards illustration of stacked coins that stands for points. */
 function PointsIcon() {
@@ -44,28 +58,37 @@ function FeeCard({
   hidden,
   help,
   action,
+  size = "default",
 }: {
   label: string
   value: string
   hidden: boolean
   help: string
   action?: ReactNode
+  size?: FeeCardSize
 }) {
+  const hero = size === "hero"
   return (
     <div className="rounded-radius-md border-0 bg-card px-4 py-4 dark:bg-white/[0.04]">
-      <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <div className={cn("flex items-center gap-1.5", FEE_CARD_LABEL_CLASS[size])}>
         {label}
         <ActionMetricHelp text={help} topic={label} />
       </div>
-      <div className="mt-3 flex items-center justify-between gap-3">
+      <div className={cn("flex items-center justify-between gap-3", hero ? "mt-1.5" : "mt-3")}>
         <div className="flex min-w-0 items-center gap-2.5">
           <PointsIcon />
-          <span className={cn("truncate text-foreground", STAT_VALUE_CLASS, statValueSizeClass(value))}>
+          <span
+            className={cn(
+              "truncate text-foreground",
+              hero ? cn("leading-none tabular-nums", HERO_FIGURE_CLASS) : cn(STAT_VALUE_CLASS, statValueSizeClass(value)),
+            )}
+          >
             {hidden ? "••••" : value}
           </span>
         </div>
-        {action}
+        {hero ? null : action}
       </div>
+      {hero && action ? <div className="mt-4 flex">{action}</div> : null}
     </div>
   )
 }
@@ -82,6 +105,7 @@ export function PortfolioRewardsCards({
   claimableAmount = 0,
   activeTab,
   showQuickActions = false,
+  variant = "default",
 }: {
   claimHref?: string
   /** Points one redemption step needs: the disabled button says how many unlock it. */
@@ -93,9 +117,54 @@ export function PortfolioRewardsCards({
   activeTab?: DashboardQuickActionsTab
   /** When true, render the compact quick-action icon rail under the claim cards. */
   showQuickActions?: boolean
+  /**
+   * "hero" (the Rewards page, on the shared type scale): the claimable points, the balance a redemption spends, come
+   * first as the page's one large figure with Claim under them, then the earned total as a stat. The default keeps
+   * the cards' own look: earned, then claimable with Claim beside it.
+   */
+  variant?: "default" | "hero"
 }) {
   const { t } = useTranslation()
   const { showDollarAmounts } = useAmountDisplayPreferences()
+  const hero = variant === "hero"
+  // The Claim keeps its brand style (Avana cyan, white text) on the scale's 13px.
+  const claimClassName = cn(CLAIM_BUTTON_CLASS, hero && "text-[13px]")
+  const earnedCard = (
+    <FeeCard
+      label={t("Total Rewards Earned")}
+      value={formatPoints(earnedAmount, t("{points} pts"))}
+      hidden={!showDollarAmounts}
+      help={t("Total points you've earned from quests, membership time and fees paid.")}
+      size={hero ? "stat" : "default"}
+    />
+  )
+  const claimableCard = (
+    <FeeCard
+      label={t("Claimable Rewards")}
+      value={formatPoints(claimableAmount, t("{points} pts"))}
+      hidden={!showDollarAmounts}
+      help={t("Points you can redeem for a temporary fee discount.")}
+      size={hero ? "hero" : "default"}
+      action={
+        // The page's one Claim button at every width (no sticky phone bar repeats it): Avana cyan, white text.
+        claimHref ? (
+          <Button asChild variant="brand" size="sm" className={claimClassName}>
+            <Link href={claimHref}>
+              <CircleDollarSign className="size-4" />
+              {t("Claim Rewards")}
+            </Link>
+          </Button>
+        ) : (
+          <Button type="button" variant="brand" size="sm" disabled className={claimClassName}>
+            <CircleDollarSign className="size-4" />
+            {redeemMinPoints && claimableAmount < redeemMinPoints
+              ? formatPoints(redeemMinPoints, t("Redeem at {points} pts"))
+              : t("Claim Rewards")}
+          </Button>
+        )
+      }
+    />
+  )
   return (
     // No section-level space-y: on desktop only the fee cards render (the rail is
     // lg:hidden), so the rail's own mb-3 owns the mobile gap and desktop stays flush.
@@ -107,36 +176,8 @@ export function PortfolioRewardsCards({
         </div>
       ) : null}
       <div className="space-y-3">
-        <FeeCard
-          label={t("Total Rewards Earned")}
-          value={formatPoints(earnedAmount, t("{points} pts"))}
-          hidden={!showDollarAmounts}
-          help={t("Total points you've earned from quests, membership time and fees paid.")}
-        />
-        <FeeCard
-          label={t("Claimable Rewards")}
-          value={formatPoints(claimableAmount, t("{points} pts"))}
-          hidden={!showDollarAmounts}
-          help={t("Points you can redeem for a temporary fee discount.")}
-          action={
-            // The page's one Claim button at every width (no sticky phone bar repeats it): Avana cyan, white text.
-            claimHref ? (
-              <Button asChild variant="brand" size="sm" className={CLAIM_BUTTON_CLASS}>
-                <Link href={claimHref}>
-                  <CircleDollarSign className="size-4" />
-                  {t("Claim Rewards")}
-                </Link>
-              </Button>
-            ) : (
-              <Button type="button" variant="brand" size="sm" disabled className={CLAIM_BUTTON_CLASS}>
-                <CircleDollarSign className="size-4" />
-                {redeemMinPoints && claimableAmount < redeemMinPoints
-                  ? formatPoints(redeemMinPoints, t("Redeem at {points} pts"))
-                  : t("Claim Rewards")}
-              </Button>
-            )
-          }
-        />
+        {hero ? claimableCard : earnedCard}
+        {hero ? earnedCard : claimableCard}
       </div>
     </section>
   )
