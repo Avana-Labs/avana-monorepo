@@ -16,13 +16,24 @@ const SPARK_HEIGHT = 22
 const TONE_UP = "#58d89a"
 const TONE_DOWN = "#f0444c"
 
-/** One row's fixed height, loaded or not, so the card never changes height when its markets arrive. */
-const ROW_CLASS = "flex h-16 items-center gap-3 px-5"
+/**
+ * The rows' sizes: each row's fixed height, loaded or not, so the card never changes height when its markets arrive,
+ * its icon and a pair's two icons, the second one `pairOffset` in. "large" steps each up one (P31, Portfolio's rail
+ * beside its compact chart): the market tables' 72px rows and 36px icons, a pair's icons overlapping by the same 16px.
+ */
+const ROW_SIZES = {
+  default: { row: "flex h-16 items-center gap-3 px-5", icon: "size-8", pair: "h-8 w-12", pairOffset: "left-4" },
+  large: { row: "flex h-[72px] items-center gap-3 px-5", icon: "size-9", pair: "h-9 w-14", pairOffset: "left-5" },
+} as const
+
+type RowSize = (typeof ROW_SIZES)[keyof typeof ROW_SIZES]
 
 type HotMarketsCardProps = {
   products?: readonly HotMarketProduct[]
   limit?: number
   className?: string
+  /** The rows' size (ROW_SIZES); the default keeps 64px rows with 32px icons. */
+  rowSize?: keyof typeof ROW_SIZES
 }
 
 /**
@@ -57,10 +68,12 @@ class HotMarketsBoundary extends Component<{ children: ReactNode; fallback: Reac
 function HotMarketsFrame({
   limit = HOT_MARKET_LIMIT,
   className,
+  rowSize = "default",
   markets,
   loading,
 }: HotMarketsCardProps & { markets: readonly HotMarket[]; loading: boolean }) {
   const { t } = useTranslation()
+  const size = ROW_SIZES[rowSize]
   return (
     <section
       className={cn("border border-border bg-background", className)}
@@ -89,7 +102,7 @@ function HotMarketsFrame({
         <ul className="divide-y divide-border" aria-hidden>
           {Array.from({ length: limit }, (_, index) => (
             <li key={index}>
-              <HotMarketRowSkeleton />
+              <HotMarketRowSkeleton size={size} />
             </li>
           ))}
         </ul>
@@ -99,7 +112,7 @@ function HotMarketsFrame({
         <ul className="divide-y divide-border">
           {markets.map((market) => (
             <li key={`${market.product}:${market.id}`}>
-              <HotMarketRow market={market} />
+              <HotMarketRow market={market} size={size} />
             </li>
           ))}
         </ul>
@@ -109,10 +122,10 @@ function HotMarketsFrame({
 }
 
 /** One row's placeholder while the markets load: the icon, the name, the trend, the APY. */
-function HotMarketRowSkeleton() {
+function HotMarketRowSkeleton({ size }: { size: RowSize }) {
   return (
-    <div className={ROW_CLASS}>
-      <Skeleton className="size-8 shrink-0 rounded-full" />
+    <div className={size.row}>
+      <Skeleton className={cn("shrink-0 rounded-full", size.icon)} />
       <div className="min-w-0 flex-1">
         <Skeleton className="h-3.5 w-20 rounded-xs" />
       </div>
@@ -123,14 +136,14 @@ function HotMarketRowSkeleton() {
 }
 
 /** The market's token, or its pair overlapped, with the icons the market lists and Activity use. */
-function MarketIcon({ symbols }: { symbols: readonly string[] }) {
+function MarketIcon({ symbols, size }: { symbols: readonly string[]; size: RowSize }) {
   const [first, second] = symbols
-  if (!first) return <span className="size-8 shrink-0 rounded-full bg-muted" aria-hidden />
-  if (!second) return <TokenIcon symbol={first} size="md" className="shrink-0" />
+  if (!first) return <span className={cn("shrink-0 rounded-full bg-muted", size.icon)} aria-hidden />
+  if (!second) return <TokenIcon symbol={first} size="md" className={cn("shrink-0", size.icon)} />
   return (
-    <span className="relative inline-flex h-8 w-12 shrink-0 items-center" aria-hidden>
-      <TokenIcon symbol={first} size="md" className="absolute left-0 top-0 z-10" />
-      <TokenIcon symbol={second} size="md" className="absolute left-4 top-0" />
+    <span className={cn("relative inline-flex shrink-0 items-center", size.pair)} aria-hidden>
+      <TokenIcon symbol={first} size="md" className={cn("absolute left-0 top-0 z-10", size.icon)} />
+      <TokenIcon symbol={second} size="md" className={cn("absolute top-0", size.pairOffset, size.icon)} />
     </span>
   )
 }
@@ -139,16 +152,16 @@ function MarketIcon({ symbols }: { symbols: readonly string[] }) {
  * One market on one line: its icon, its name (the pair or token alone), its trend, then its APY. The trend's tone
  * says up or down. The name is short by design (`HotMarket.name`), so it fits the rail and a phone with no ellipsis.
  */
-function HotMarketRow({ market }: { market: HotMarket }) {
+function HotMarketRow({ market, size }: { market: HotMarket; size: RowSize }) {
   const up = (market.changePct ?? 0) >= 0
   const path = sparklinePath(market.series, SPARK_WIDTH, SPARK_HEIGHT)
   return (
     <Link
       href={market.href}
-      className={cn(ROW_CLASS, "transition-colors hover:bg-muted/40")}
+      className={cn(size.row, "transition-colors hover:bg-muted/40")}
       data-preview={market.preview ? "true" : undefined}
     >
-      <MarketIcon symbols={market.iconSymbols ?? []} />
+      <MarketIcon symbols={market.iconSymbols ?? []} size={size} />
       <div className="min-w-0 flex-1 whitespace-nowrap text-[14px] text-foreground" data-hot-market-name="">
         {market.name}
       </div>

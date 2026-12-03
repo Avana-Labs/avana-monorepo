@@ -118,6 +118,41 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(screen.getByTestId("hot-markets").querySelector("[data-preview-label]")).toBeNull()
   })
 
+  // P31: Portfolio's rail asks for large rows beside its compact chart, one step up each: the market tables' 72px rows
+  // and 36px icons, a pair's icons overlapping by the same 16px. Without the prop the card keeps 64px rows, 32px icons.
+  it("steps its rows and icons up one when asked for large rows, loading or loaded, and keeps them otherwise", () => {
+    const classes = (element: Element | null | undefined) => element?.getAttribute("class")?.split(/\s+/) ?? []
+    state.result = {
+      markets: [
+        { ...market("pool", 14.2), product: "borrow", name: "WETH/USDT", iconSymbols: ["WETH", "USDT"] },
+        market("usdc", 5.22),
+      ],
+      loading: false,
+    }
+    render(<HotMarketsCard rowSize="large" />)
+    const [pair, single] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
+    expect(classes(pair)).toContain("h-[72px]")
+    expect(classes(pair?.firstElementChild)).toEqual(expect.arrayContaining(["h-9", "w-14"]))
+    expect(classes(pair?.firstElementChild?.lastElementChild)).toEqual(expect.arrayContaining(["left-5", "size-9"]))
+    expect(classes(single?.firstElementChild)).toContain("size-9")
+    cleanup()
+
+    render(<HotMarketsCard />)
+    const [defaultPair, defaultSingle] = within(screen.getByTestId("hot-markets")).getAllByRole("link")
+    expect(classes(defaultPair)).toContain("h-16")
+    expect(classes(defaultPair?.firstElementChild)).toEqual(expect.arrayContaining(["h-8", "w-12"]))
+    expect(classes(defaultPair?.firstElementChild?.lastElementChild)).toEqual(expect.arrayContaining(["left-4", "size-8"]))
+    expect(classes(defaultSingle?.firstElementChild)).toContain("size-8")
+    cleanup()
+
+    // The placeholders hold the large rows' height, so the rail does not move when the markets arrive.
+    state.result = { markets: [], loading: true }
+    render(<HotMarketsCard rowSize="large" />)
+    const placeholder = screen.getByTestId("hot-markets").querySelector("li > div")
+    expect(classes(placeholder)).toContain("h-[72px]")
+    expect(classes(placeholder?.firstElementChild)).toContain("size-9")
+  })
+
   it("shows its empty state, not a broken page, when a read fails", () => {
     state.fail = true
     vi.spyOn(console, "error").mockImplementation(() => undefined)

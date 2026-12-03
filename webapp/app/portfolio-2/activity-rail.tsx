@@ -22,7 +22,8 @@ const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/
 /**
  * The current Portfolio's Activity feed (pending rows included) in a square, shadowless rail card, in v4's compact rows
  * (the token, "Supply WBTC", its age, the amount; P27), paged six rows at a time with the shown range ("1–6 of 24")
- * under the rows. A row opens its receipt.
+ * under the rows. A row opens its receipt. Its rows are the feed's large ones (P31): 36px icons in 64px rows, so the
+ * rail keeps its weight beside the compact chart.
  */
 export function ActivityRail() {
   const { t } = useTranslation()
@@ -53,9 +54,9 @@ export function ActivityRail() {
         </h2>
         <ActivityMenu walletId={avana.walletId} />
       </div>
-      {/* v4's rows run edge to edge, each padded 12px 18px, over the pager's rule. */}
+      {/* v4's rows run edge to edge, each padded 14px 18px (the large rows), over the pager's rule. */}
       <div>
-        <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} />
+        <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} rowSize="large" />
       </div>
     </section>
   )

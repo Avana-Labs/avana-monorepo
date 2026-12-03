@@ -27,7 +27,6 @@ import { LearnSection } from "./learn-section"
 import { loopEquityUsd, loopKindLabel, loopsNetApyPct, loopsOutsideBorrow } from "./loop-groups"
 import { PortfolioHero, type PortfolioFigures } from "./portfolio-hero"
 import { PortfolioRail } from "./portfolio-rail"
-import { PortfolioSwitchLink } from "./portfolio-switch-link"
 import { BorrowTab } from "./tabs/borrow-tab"
 import { EarnTab, usePortfolioLendData } from "./tabs/earn-tab"
 import { LoopTab, usePortfolioLoops } from "./tabs/loop-tab"
@@ -182,15 +181,19 @@ export function Portfolio2Client() {
       {/*
         v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. Below lg the
         page is one column that reads For you, the tabs, then Hot markets and Activity, then Learn (M4); from lg Learn
-        stays under the tabs and the rail spans both rows on the right.
+        stays under the tabs and the rail spans both rows on the right, from the top, beside the chart, as a detail
+        page's sidebar sits beside its hero chart. As there (`lg:grid-rows-[auto_1fr]`), a rail taller than the main
+        column leaves its extra height under Learn, never between the tabs and Learn.
       */}
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-x-12">
-        <div className="min-w-0 space-y-10 lg:col-start-1 lg:row-start-1">
-          {/* P26: For you sits under the chart, in the slot the four figures had. */}
-          <div className="space-y-[18px]">
-            <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
-            <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
-          </div>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-12">
+        {/*
+          P31: the detail page's vertical rhythm. The hero draws the detail heroes' chart (310px, the balance over it,
+          the ranges and line tabs 8px under it); For you (P26: in the slot the four figures had) and the tabs each
+          start 48px after the section before, the gap a detail page leaves between its hero and About (`mb-12`).
+        */}
+        <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
+          <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
+          <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
@@ -235,10 +238,6 @@ export function Portfolio2Client() {
 
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           <LearnSection />
-        </div>
-        {/* Below lg the page ends on the switch link, after Learn; from lg it sits under the rail. */}
-        <div className="-mt-5 flex justify-end lg:hidden">
-          <PortfolioSwitchLink to="current" />
         </div>
       </div>
     </>

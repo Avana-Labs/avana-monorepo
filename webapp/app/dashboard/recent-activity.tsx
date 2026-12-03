@@ -214,6 +214,16 @@ function PendingDot() {
   )
 }
 
+/**
+ * The paged and capped rows (P27): the icon column and the row's padding, the icon's box and a pair's two icons in it.
+ * "large" is one step up each (P31, Portfolio's rail beside its compact chart): 36px icons in 64px rows, a pair's two
+ * 24px icons overlapping by the same 12px; the default keeps 32px icons in 60px rows (the header's account panel).
+ */
+const LIST_ROW_SIZES = {
+  default: { row: "grid-cols-[32px_minmax(0,1fr)_auto] py-3", icon: "size-8", pairIcon: "size-[22px]" },
+  large: { row: "grid-cols-[36px_minmax(0,1fr)_auto] py-3.5", icon: "size-9", pairIcon: "size-6" },
+} as const
+
 /** Rows older than the indexed window (30 days) show their date ("Oct 3") instead of an age. */
 const DATED_AFTER_MS = 30 * 86_400_000
 
@@ -245,6 +255,7 @@ export function RecentActivity({
   walletId,
   pageSize,
   maxRows,
+  rowSize = "default",
 }: {
   rows: PortfolioActivityRow[]
   walletId?: string | null
@@ -252,7 +263,10 @@ export function RecentActivity({
   pageSize?: number
   /** Without a page size: only the newest this many rows, in the same compact rows, with no pager or "Show more". */
   maxRows?: number
+  /** The paged and capped rows' size (LIST_ROW_SIZES): "large" on Portfolio's rail. */
+  rowSize?: keyof typeof LIST_ROW_SIZES
 }) {
+  const listRow = LIST_ROW_SIZES[rowSize]
   const { showDollarAmounts } = useAmountDisplayPreferences()
   const { t } = useTranslation()
   const router = useRouter()
@@ -375,21 +389,24 @@ export function RecentActivity({
                     }
                   }}
                   data-testid="activity-rail-row"
-                  className="grid cursor-pointer grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 px-[18px] py-3 transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+                  className={cn(
+                    "grid cursor-pointer items-center gap-3 px-[18px] transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:outline-none",
+                    listRow.row,
+                  )}
                 >
                   {pair ? (
-                    <span className="relative size-8" aria-hidden>
-                      <TokenIcon symbol={pair[0]} size="sm" className="absolute left-0 top-0 size-[22px]" />
+                    <span className={cn("relative", listRow.icon)} aria-hidden>
+                      <TokenIcon symbol={pair[0]} size="sm" className={cn("absolute left-0 top-0", listRow.pairIcon)} />
                       <TokenIcon
                         symbol={pair[1]}
                         size="sm"
-                        className="absolute bottom-0 right-0 size-[22px] rounded-full ring-2 ring-background"
+                        className={cn("absolute bottom-0 right-0 rounded-full ring-2 ring-background", listRow.pairIcon)}
                       />
                     </span>
                   ) : item.type === "activity" ? (
-                    <TokenIcon symbol={inferActivityTokenSymbol(item.row)} size="md" className="size-8" />
+                    <TokenIcon symbol={inferActivityTokenSymbol(item.row)} size="md" className={listRow.icon} />
                   ) : (
-                    <span className="grid size-8 place-items-center rounded-full bg-muted" aria-hidden>
+                    <span className={cn("grid place-items-center rounded-full bg-muted", listRow.icon)} aria-hidden>
                       {pending ? <PendingDot /> : <span className="size-2 rounded-full bg-muted-foreground/50" />}
                     </span>
                   )}

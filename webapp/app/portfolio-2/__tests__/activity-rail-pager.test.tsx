@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
 import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
@@ -166,5 +168,32 @@ describe("Activity rail rows as v4's compact list", () => {
     expect(pledgeRow).toHaveTextContent("Pledge WETH/USDC")
     fireEvent.click(supplyRow!)
     expect(nav.push).toHaveBeenCalledWith(expect.stringContaining("sim-usdc"))
+  })
+})
+
+// P31: Portfolio's rail draws the feed's large rows beside the compact chart; the header's account panel keeps its own.
+describe("Activity rail's large rows", () => {
+  afterEach(cleanup)
+
+  function firstRow(size: { rowSize?: "large"; pageSize?: number; maxRows?: number }) {
+    const { container } = render(
+      <DisplayPreferencesProvider>
+        <RecentActivity rows={rows(2)} {...size} />
+      </DisplayPreferencesProvider>,
+    )
+    const row = within(container).getAllByTestId("activity-rail-row")[0]
+    if (!row) throw new Error("no activity row")
+    return { row: row.className.split(/\s+/), icon: row.firstElementChild?.className.split(/\s+/) ?? [] }
+  }
+
+  it("steps Portfolio's rail up one size: 36px icons in 64px rows, the account panel's rows as they were", () => {
+    const large = firstRow({ pageSize: 6, rowSize: "large" })
+    expect(large.row).toEqual(expect.arrayContaining(["grid-cols-[36px_minmax(0,1fr)_auto]", "py-3.5"]))
+    expect(large.icon).toContain("size-9")
+    cleanup()
+    const panel = firstRow({ maxRows: 3 })
+    expect(panel.row).toEqual(expect.arrayContaining(["grid-cols-[32px_minmax(0,1fr)_auto]", "py-3"]))
+    expect(panel.icon).toContain("size-8")
+    expect(readFileSync(resolve(__dirname, "../activity-rail.tsx"), "utf8")).toContain('rowSize="large"')
   })
 })

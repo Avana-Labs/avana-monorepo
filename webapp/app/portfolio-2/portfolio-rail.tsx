@@ -21,7 +21,8 @@ export function PortfolioRail({ className }: { className?: string }) {
   return (
     <aside className={cn("min-w-0", className)}>
       <div ref={ref} className={cn("space-y-5", RAIL_STICKY_CLASS)} data-testid="portfolio2-rail">
-        <HotMarketsCard />
+        {/* P31: the large rows (Activity's are its own), so the rail keeps its weight beside the compact chart. */}
+        <HotMarketsCard rowSize="large" />
         <ActivityRail />
       </div>
     </aside>
