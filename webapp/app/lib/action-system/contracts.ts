@@ -256,18 +256,8 @@ const ACTION_CLOSE_HREF: Record<ActionProduct, string> = {
   rewards: "/rewards",
 }
 
-function normalizeReturnHref(returnHref: string) {
-  if (returnHref.startsWith("/borrow/pool/") && !returnHref.startsWith("/borrow/markets/")) {
-    return returnHref.replace("/borrow/pool/", "/borrow/markets/")
-  }
-  if (returnHref.startsWith("/borrow/asset/") && !returnHref.startsWith("/borrow/assets/")) {
-    return returnHref.replace("/borrow/asset/", "/borrow/assets/")
-  }
-  return returnHref
-}
-
+/** Where an action's Close goes: the same-origin page it was opened from, else its product's list. */
 export function resolveActionCloseHref(product: ActionProduct, returnHref?: string) {
   const fallback = ACTION_CLOSE_HREF[product] ?? "/"
-  const safe = safeInternalHref(returnHref)
-  return safe ? normalizeReturnHref(safe) : fallback
+  return safeInternalHref(returnHref) ?? fallback
 }

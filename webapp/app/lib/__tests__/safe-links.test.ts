@@ -39,8 +39,8 @@ describe("resolveActionCloseHref", () => {
     expect(resolveActionCloseHref("lend", value)).toBe("/lend")
   })
 
-  it("keeps and normalizes a same-origin return path", () => {
-    expect(resolveActionCloseHref("borrow", "/borrow/pool/eth-usdc")).toBe("/borrow/markets/eth-usdc")
+  it("keeps a same-origin return path", () => {
+    expect(resolveActionCloseHref("borrow", "/borrow/markets/eth-usdc")).toBe("/borrow/markets/eth-usdc")
     expect(resolveActionCloseHref("lend", "/lend/markets/usdc")).toBe("/lend/markets/usdc")
   })
 })

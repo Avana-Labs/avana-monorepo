@@ -132,7 +132,6 @@ const MODE_SCOPED_ROUTES = [
   "/actions/",
   "/borrow/assets/",
   "/borrow/markets/",
-  "/borrow/pool/",
   "/lend/markets/",
   "/loop/markets/",
   "/transactions/",
