@@ -18,6 +18,7 @@ import {
   HeroLinks,
   HeroSection,
   HeroTokenAvatar,
+  HeroTwoPartTitle,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
 
 type MarketHeroProps = {
@@ -73,7 +74,10 @@ export function MarketHeroIdentity({
       }
       title={
         <MorphPart morphKey={heroMorphKey} part="title">
-          <h1 className={HERO_TITLE_CLASS}>{title}</h1>
+          {/* Phones: the pair on the title line, "Borrow GHO" on the line under it. */}
+          <h1 className={HERO_TITLE_CLASS}>
+            <HeroTwoPartTitle title={title} />
+          </h1>
         </MorphPart>
       }
       contractLine={
