@@ -69,6 +69,20 @@ describe("borrow max and market liquidity", () => {
   })
 })
 
+// Josue, 2 Dec 2026: the Borrow card's summary shows the Borrow APR and the fee with the health factor's bar; the debt,
+// the borrowing power and the rest open under "Show more".
+describe("borrow summary rows", () => {
+  it("keeps only the health factor up front and puts the debt and borrowing power under Show more", () => {
+    const result = mapBorrowTransactionPreviewToActionUi(borrowPreview(true), { ...borrowOptions, amountUsd: 10_000 })
+    expect(result.rateLabel).toBe("Borrow APR")
+    expect(result.metrics.filter((row) => row.priority !== "detail").map((row) => row.id)).toEqual(["health-factor"])
+    expect(result.metrics.filter((row) => row.priority === "detail").map((row) => row.id).slice(0, 2)).toEqual([
+      "total-debt",
+      "borrowing-power",
+    ])
+  })
+})
+
 describe("receipt wording", () => {
   const success = (description: string, amountLabel: string) =>
     mapBorrowSuccessToActionUi({
