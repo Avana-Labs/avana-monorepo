@@ -45,7 +45,8 @@ describe("detail page loading shell", () => {
     // The detail client's own wrappers, and nothing in the picture can be focused or clicked.
     expect(shell.tagName).toBe("MAIN")
     expect(shell.className).toBe("pb-24 pt-6 md:pb-12 md:pt-10")
-    expect(shell.hasAttribute("inert")).toBe(true)
+    expect(shell.closest("[inert]")).not.toBeNull()
+    expect(shell.closest('[aria-hidden="true"]')).not.toBeNull()
     expect(shell.querySelector("nav")?.className).toBe(
       "mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]",
     )

@@ -66,13 +66,13 @@ export function HeroIdentityFrame({
         }
       >
         <div className="flex min-w-0 items-center gap-4">
-          <div className="relative shrink-0">
+          <div className="relative shrink-0" data-frame="icons">
             {leading}
             {icons}
           </div>
 
           <div className="min-w-0">
-            <div className={TITLE_ROW_CLASS[titleRow]}>
+            <div className={TITLE_ROW_CLASS[titleRow]} data-frame="title">
               {title}
               {subtitle}
             </div>
@@ -86,6 +86,7 @@ export function HeroIdentityFrame({
               ? "flex shrink-0 items-center gap-2 self-center sm:pl-5"
               : "hidden shrink-0 items-center gap-2 self-center pl-5 lg:flex"
           }
+          data-frame="links"
         >
           {links}
           {actions}
@@ -207,7 +208,7 @@ export function HeroSection({
   children: ReactNode
 }) {
   return (
-    <section className={cn("flex flex-col gap-5", className)} data-testid={testId}>
+    <section className={cn("flex flex-col gap-5", className)} data-testid={testId} data-frame="hero">
       {children}
     </section>
   )
@@ -216,7 +217,7 @@ export function HeroSection({
 /** The chart's card: its top padding puts the figure and the chart where every detail page draws them. */
 export function HeroChartCard({ testId, children }: { testId?: string; children: ReactNode }) {
   return (
-    <div className="pt-4" data-testid={testId}>
+    <div className="pt-4" data-testid={testId} data-frame="chart-card">
       {children}
     </div>
   )

@@ -83,7 +83,7 @@ export function DetailRailFrame<T extends string>({
 }) {
   const tabs = <DetailActionTabs items={items} value={tab} onChange={onTabChange} ariaLabel={ariaLabel} />
   return (
-    <div className={cn("flex w-full flex-col", className)}>
+    <div className={cn("flex w-full flex-col", className)} data-frame="rail">
       {headerSlotRef ? (
         <div className="flex items-center justify-between gap-2">
           {tabs}

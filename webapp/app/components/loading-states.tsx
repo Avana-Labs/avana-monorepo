@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import { DetailPageWidth, detailSectionStackClass } from "@/app/components/detail-page-primitives"
+import { detailSectionStackClass } from "@/app/components/detail-page-primitives"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { MorphHandoff, MorphPart, morphKey, useArmedMorph } from "@/app/components/morph"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
@@ -20,6 +20,7 @@ import {
   HeroTokenAvatar,
   POOL_SHARE_ICON_CLASS,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
+import { DetailMobileActions, DetailPageFrame, type DetailProduct } from "@/app/borrow/_detail/ui/DetailPageFrame"
 import {
   DetailAboutPlaceholder,
   HERO_FIGURE_CLASS,
@@ -36,8 +37,8 @@ import {
 
 /**
  * The loading shells users see:
- * - the detail pages' route `loading.tsx` (Lend, Borrow pool, Borrow asset and Loop): the page's own layout and parts
- *   with grey bars where the values go, so the page replaces the shell in place;
+ * - the detail pages' route `loading.tsx` (Lend, Borrow pool, Borrow asset and Loop): the page's own frame
+ *   (DetailPageFrame) and parts with grey bars where the values go, so the page replaces the shell in place;
  * - the Dashboard while the onboarding gate checks a wallet (`RouteContentSkeleton`), and its client's loading state.
  * List pages, Swap and Rewards have no loading shell: a navigation keeps the page it leaves until the next one is ready.
  */
@@ -189,10 +190,8 @@ export function DashboardLoading({ onRetry, children }: { onRetry?: () => void; 
   )
 }
 
-// market details — the shell is the page's own layout (DetailHeroLayout, the sidebars' frames and tabs) with grey bars
-// where the values go, so the page replaces it in place.
-
-type DetailProduct = "lend" | "pool" | "asset" | "loop"
+// market details — the shell is the page's own frame (DetailPageFrame) and layout (DetailHeroLayout, the sidebars'
+// frames and tabs) with grey bars where the values go, so the page replaces it in place.
 
 type DetailShellSpec = {
   testId: string
@@ -307,9 +306,13 @@ function LineBar({ className }: { className?: string }) {
   return <Skeleton className={cn("inline-block rounded-xs align-middle", className)} />
 }
 
-/** The shell is a picture of the page: nothing in it can be focused or clicked (the status region speaks for it). */
+/**
+ * The shell is a picture of the page: nothing in it can be focused or clicked, and assistive tech skips it (the status
+ * region around it speaks for it).
+ */
 function makeInert(node: HTMLElement | null) {
   node?.setAttribute("inert", "")
+  node?.setAttribute("aria-hidden", "true")
 }
 
 function noopShell() {}
@@ -372,7 +375,8 @@ function DetailSidebarShell({
   return <LoopSidebarShell pair={symbols} debt={hero ? loopDebtSymbol(pathname) : undefined} />
 }
 
-function DetailPageSkeleton({ product }: { product: DetailProduct }) {
+/** A detail page's loading shell: the page's frame and parts, with grey bars where the values go. */
+export function DetailPageSkeleton({ product }: { product: DetailProduct }) {
   const { t } = useTranslation()
   const pathname = usePathname() ?? ""
   const { key, hero } = useHereArmedMorph()
@@ -387,94 +391,76 @@ function DetailPageSkeleton({ product }: { product: DetailProduct }) {
       <LineBar className="h-[1em] w-14" />
     </span>
   )
-  const sidebar = <DetailSidebarShell product={product} hero={hero} pathname={pathname} />
 
-  // The same wrappers, grid and classes as the page's detail client, so every box lands where the page draws it.
   return (
-    <div className={spec.rootClassName} role="status" aria-busy="true" aria-live="polite" aria-label={t("Loading")}>
+    <div role="status" aria-busy="true" aria-live="polite" aria-label={t("Loading")}>
       <span className="sr-only">{t("Loading…")}</span>
       <MorphHandoff>
-        <main className="pb-24 pt-6 md:pb-12 md:pt-10" data-testid={spec.testId} aria-hidden ref={makeInert}>
-          <div className="container mx-auto px-4">
-            <DetailPageWidth>
-              <nav className="mb-4 flex items-center gap-1.5 text-[15px] text-muted-foreground md:text-[16px]">
-                <span className="transition-colors hover:text-foreground">{t(spec.crumb)}</span>
-                <span aria-hidden className="font-normal text-muted-foreground">
-                  ›
-                </span>
-                <span className="font-normal text-foreground">
-                  {hero ? hero.title : <LineBar className="h-[1em] w-44" />}
-                </span>
-              </nav>
-
-              <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr] lg:gap-x-20">
-                <div className="min-w-0 border-b border-border pb-5 lg:col-span-2">
-                  <HeroIdentityFrame
-                    className="pb-0"
-                    stacked={spec.stacked}
-                    titleRow={spec.titleRow}
-                    icons={
-                      <ShellHeroIcons
-                        paired={spec.paired}
-                        hero={hero}
-                        morph={key}
-                        shortLabelClassName={shortLabelClassName}
-                      />
-                    }
-                    title={
-                      hero ? (
-                        <MorphPart morphKey={key} part="title">
-                          <h1 className={HERO_TITLE_CLASS}>{hero.title}</h1>
-                        </MorphPart>
-                      ) : (
-                        <h1 className={HERO_TITLE_CLASS}>
-                          <LineBar className="h-6 w-48" />
-                        </h1>
-                      )
-                    }
-                    subtitle={subtitle}
-                    contractLine={<HeroContractLinePlaceholder facts={spec.facts} />}
-                    links={
-                      <HeroLinks
-                        xLabel="X"
-                        onWebsite={noopShell}
-                        onX={noopShell}
-                        onShare={noopShell}
-                        shareIconClassName={product === "pool" ? POOL_SHARE_ICON_CLASS : undefined}
-                      />
-                    }
-                  />
-                </div>
-
-                <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-                  <HeroSection className={spec.heroBottom} testId="detail-hero-skeleton">
-                    <HeroChartCard testId="detail-hero-chart-skeleton">
-                      <HeroChartPlaceholder
-                        ranges={spec.ranges}
-                        figure={
-                          hero?.figure ? (
-                            <MorphPart morphKey={key} part="figure">
-                              <span className={HERO_FIGURE_CLASS}>{hero.figure}</span>
-                            </MorphPart>
-                          ) : undefined
-                        }
-                      />
-                    </HeroChartCard>
-                  </HeroSection>
-                  {spec.strip ? <LoopStripPlaceholder /> : null}
-                  <DetailAboutPlaceholder statistics={spec.statistics} />
-                </div>
-
-                <div
-                  className="hidden lg:col-start-2 lg:row-start-2 lg:block lg:self-start"
-                  data-testid="detail-sidebar-skeleton"
-                >
-                  <div>{spec.stickySidebar ? <div className="sticky top-20">{sidebar}</div> : sidebar}</div>
-                </div>
-              </div>
-            </DetailPageWidth>
-          </div>
-        </main>
+        <DetailPageFrame
+          rootClassName={spec.rootClassName}
+          rootRef={makeInert}
+          mainTestId={spec.testId}
+          sidebarTestId="detail-sidebar-skeleton"
+          crumbLabel={t(spec.crumb)}
+          name={hero ? hero.title : <LineBar className="h-[1em] w-44" />}
+          identity={
+            <HeroIdentityFrame
+              className="pb-0"
+              stacked={spec.stacked}
+              titleRow={spec.titleRow}
+              icons={
+                <ShellHeroIcons
+                  paired={spec.paired}
+                  hero={hero}
+                  morph={key}
+                  shortLabelClassName={shortLabelClassName}
+                />
+              }
+              title={
+                hero ? (
+                  <MorphPart morphKey={key} part="title">
+                    <h1 className={HERO_TITLE_CLASS}>{hero.title}</h1>
+                  </MorphPart>
+                ) : (
+                  <h1 className={HERO_TITLE_CLASS}>
+                    <LineBar className="h-6 w-48" />
+                  </h1>
+                )
+              }
+              subtitle={subtitle}
+              contractLine={<HeroContractLinePlaceholder facts={spec.facts} />}
+              links={
+                <HeroLinks
+                  xLabel="X"
+                  onWebsite={noopShell}
+                  onX={noopShell}
+                  onShare={noopShell}
+                  shareIconClassName={product === "pool" ? POOL_SHARE_ICON_CLASS : undefined}
+                />
+              }
+            />
+          }
+          sidebar={<DetailSidebarShell product={product} hero={hero} pathname={pathname} />}
+          stickySidebar={spec.stickySidebar}
+          mobileBar={<DetailMobileActions product={product} />}
+        >
+          <HeroSection className={spec.heroBottom} testId="detail-hero-skeleton">
+            <HeroChartCard testId="detail-hero-chart-skeleton">
+              <HeroChartPlaceholder
+                ranges={spec.ranges}
+                figure={
+                  hero?.figure ? (
+                    <MorphPart morphKey={key} part="figure">
+                      <span className={HERO_FIGURE_CLASS}>{hero.figure}</span>
+                    </MorphPart>
+                  ) : undefined
+                }
+              />
+            </HeroChartCard>
+          </HeroSection>
+          {spec.strip ? <LoopStripPlaceholder /> : null}
+          <DetailAboutPlaceholder statistics={spec.statistics} />
+        </DetailPageFrame>
       </MorphHandoff>
     </div>
   )
