@@ -1,3 +1,5 @@
+import { formatUnits, parseUnits } from "viem"
+import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 import { NATIVE_GAS_RESERVE_ETH, getSwapAsset, getSwapPair } from "./catalog"
 import type { SwapAmountValidationResult, SwapContext, SwapEligibilityResult, UserAssetBalance } from "./contracts"
 
@@ -44,12 +46,29 @@ export function getSwapEligibility(balance: UserAssetBalance, context: SwapConte
   return { eligible: true, availableAmount: balance.amount }
 }
 
+/**
+ * The most a swap can sell, as exact decimal text: the balance, less the gas reserve on the native token (subtracted
+ * in base units). A row read from the chain gives its exact text, so an 18-decimal balance never reads above what the
+ * wallet holds. "0" when the balance cannot be sold. Max fills from this text.
+ */
+export function getMaxSwapInputText(balance: UserAssetBalance, context: SwapContext): string {
+  const eligibility = getSwapEligibility(balance, context)
+  const asset = getSwapAsset(balance.assetId)
+  if (!eligibility.eligible || !asset) return "0"
+  const held = maxFillAmount(balance.exactAmount ?? eligibility.availableAmount, asset.decimals)
+  if (!asset.isNative) return held
+  const units = (value: number | string) => parseUnits(maxFillAmount(value, asset.decimals), asset.decimals)
+  const left = units(held) - units(NATIVE_GAS_RESERVE_ETH)
+  return left > 0n ? formatUnits(left, asset.decimals) : "0"
+}
+
 export function getMaxSwapInputAmount(balance: UserAssetBalance, context: SwapContext) {
   const eligibility = getSwapEligibility(balance, context)
   if (!eligibility.eligible) return 0
   const asset = getSwapAsset(balance.assetId)
   if (!asset?.isNative) return eligibility.availableAmount
-  return Math.max(0, eligibility.availableAmount - NATIVE_GAS_RESERVE_ETH)
+  // The reserve comes off in base units: in floats 0.009 − 0.002 is 0.006999999999999999 (Max filled 0.006999).
+  return Number(getMaxSwapInputText(balance, context))
 }
 
 export function validateSwapInputAmount({

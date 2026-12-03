@@ -498,7 +498,9 @@ export function HomeSwapAction() {
               onBalanceClick={
                 inputBalance
                   ? () => {
-                      setAmount(maxFillAmount(inputBalance.amount, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
+                      // The chain balance as exact text when the row has it: a number can read a few wei above it.
+                      const held = inputBalance.exactAmount ?? inputBalance.amount
+                      setAmount(maxFillAmount(held, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
                     }
                   : undefined
               }

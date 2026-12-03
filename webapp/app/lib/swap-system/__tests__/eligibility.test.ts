@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
+import { maxFillAmount } from "@/app/lib/action-system/amount-input"
 import {
   NATIVE_GAS_RESERVE_ETH,
   getMaxSwapInputAmount,
+  getMaxSwapInputText,
   getSwapEligibility,
   validateSwapInputAmount,
   type SwapContext,
@@ -97,6 +99,27 @@ describe("swap amount validation", () => {
       valid: false,
       reason: "insufficient_native_gas",
     })
+  })
+
+  it("takes the gas reserve off in base units, so Max fills the exact rest", () => {
+    // In floats 0.009 − 0.002 is 0.006999999999999999: Max filled "0.006999" and "0.007" failed the gas check.
+    const input = balance({ assetId: "eth", amount: 0.009 })
+    expect(getMaxSwapInputAmount(input, context)).toBe(0.007)
+    expect(maxFillAmount(getMaxSwapInputText(input, context), 6)).toBe("0.007")
+    expect(validateSwapInputAmount({ amountText: "0.007", balance: input, context })).toMatchObject({ valid: true })
+    // A balance inside the reserve leaves nothing to sell.
+    expect(getMaxSwapInputText(balance({ assetId: "eth", amount: 0.0015 }), context)).toBe("0")
+  })
+
+  it("fills Max from the row's chain text, never a number rounded above it", () => {
+    // 1999.999999999999999999 GHO reads as the number 2000; Max from the number filled "2000", a wei over the wallet.
+    const input = balance({ assetId: "gho", amount: 2000, exactAmount: "1999.999999999999999999" })
+    expect(getMaxSwapInputText(input, context)).toBe("1999.999999999999999999")
+    expect(maxFillAmount(getMaxSwapInputText(input, context), 2)).toBe("1999.99")
+    expect(validateSwapInputAmount({ amountText: "1999.99", balance: input, context })).toMatchObject({ valid: true })
+    // ETH takes its reserve off the exact text.
+    const eth = balance({ assetId: "eth", amount: 1, exactAmount: "1.000000000000000001" })
+    expect(getMaxSwapInputText(eth, context)).toBe("0.998000000000000001")
   })
 
   it("uses only eligible wallet balance for Max", () => {

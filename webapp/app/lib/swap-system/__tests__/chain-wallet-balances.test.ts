@@ -140,14 +140,30 @@ describe("readChainWalletBalances", () => {
       markets: [],
       assets: ASSETS,
     })
+    // Each row carries the balance as exact formatUnits text beside the number.
     expect(rows).toEqual([
-      { id: `${WALLET}:eth:liquid`, walletId: WALLET, assetId: "eth", amount: 2, sourceType: "wallet" },
-      { id: `${WALLET}:usdc:liquid`, walletId: WALLET, assetId: "usdc", amount: 1500, sourceType: "wallet" },
+      {
+        id: `${WALLET}:eth:liquid`,
+        walletId: WALLET,
+        assetId: "eth",
+        amount: 2,
+        exactAmount: "2",
+        sourceType: "wallet",
+      },
+      {
+        id: `${WALLET}:usdc:liquid`,
+        walletId: WALLET,
+        assetId: "usdc",
+        amount: 1500,
+        exactAmount: "1500",
+        sourceType: "wallet",
+      },
       {
         id: `${WALLET}:aero:liquid`,
         walletId: WALLET,
         assetId: "aero",
         amount: 0.3,
+        exactAmount: "0.3",
         sourceType: "wallet",
         symbol: "AERO",
       },

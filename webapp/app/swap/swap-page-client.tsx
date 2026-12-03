@@ -18,6 +18,7 @@ import {
   SWAP_ASSETS,
   SWAP_CHAIN_ID,
   getMaxSwapInputAmount,
+  getMaxSwapInputText,
   validateSwapInputAmount,
   type SwapRestrictionReason,
 } from "@/app/lib/swap-system"
@@ -556,9 +557,15 @@ export function SwapPageClient({
               onBalanceClick={() => {
                 // Nothing to fill (an empty or ineligible balance, or ETH under its gas reserve): the field stays as
                 // it is instead of reading "0" with an error the user did not cause by typing.
-                if (!(maxAmount > 0)) return
+                if (!(maxAmount > 0) || !inputBalance) return
                 keepSellAsset()
-                setAmount(maxFillAmount(maxAmount, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
+                // The exact chain balance (less the ETH gas reserve, in base units), never a number rounded above it.
+                const maxText = getMaxSwapInputText(inputBalance, {
+                  originProduct: "wallet",
+                  chainId: SWAP_CHAIN_ID,
+                  outputAssetId,
+                })
+                setAmount(maxFillAmount(maxText, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))
               }}
               tone="raised"
             />
