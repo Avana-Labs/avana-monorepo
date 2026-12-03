@@ -135,6 +135,16 @@ function tokenPnl(
 }
 
 /**
+ * A P/L's direction as it reads on screen: 0 when the figure rounds to zero in the format it is shown in, so a drift of
+ * a fraction of a cent reads "$0.00", neutral, with no minus, arrow or red. Every P/L figure takes its sign from this.
+ */
+export function pnlDirection(pnlUsd: number, format: (usd: number) => string): -1 | 0 | 1 {
+  if (!Number.isFinite(pnlUsd) || pnlUsd === 0) return 0
+  if (format(Math.abs(pnlUsd)) === format(0)) return 0
+  return pnlUsd > 0 ? 1 : -1
+}
+
+/**
  * Wallet-wide unrealized P/L: sum each token's live value − its onboarding cost basis, over
  * every row that has a recorded basis. LP/swapped rows without a basis contribute nothing. The
  * aggregate percentage is dollar-weighted (Σ pnl ÷ Σ basis), so it matches the headline figure.
@@ -383,15 +393,16 @@ function PnlLine({
   if (!pnl) return null
   if (!showBalance) return <span className={cn(sizeClass, "text-muted-foreground", className)}>{MASK}</span>
 
-  const positive = pnl.pnlUsd > 0
-  const negative = pnl.pnlUsd < 0
+  const direction = pnlDirection(pnl.pnlUsd, exact)
+  const positive = direction > 0
+  const negative = direction < 0
   const toneClass = positive ? "text-success" : negative ? "text-danger" : "text-muted-foreground"
   const arrow = positive ? "▲" : negative ? "▼" : "•"
   const sign = positive ? "+" : negative ? "-" : ""
   return (
     <span className={cn(sizeClass, "tabular-nums", toneClass, className)}>
       {arrow} {sign}
-      {exact(Math.abs(pnl.pnlUsd))} · {Math.abs(pnl.pnlPct).toFixed(2)}%
+      {exact(direction === 0 ? 0 : Math.abs(pnl.pnlUsd))} · {Math.abs(pnl.pnlPct).toFixed(2)}%
     </span>
   )
 }

@@ -11,6 +11,7 @@ import {
   WalletMetricHeader,
   formatMemberSince,
   lpPairVisuals,
+  pnlDirection,
   sumWalletPnl,
   supportRequestHref,
 } from "@/app/dashboard/dashboard-wallet-tab"
@@ -171,14 +172,11 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
   const m = (value: string) => (showDollarAmounts ? value : MASK)
   const figures = walletTabFigures(tokens, pools)
   const walletPnl = sumWalletPnl(rows, basisFor)
+  // Its sign as shown: a figure that rounds to "$0.00" is neutral, never "-$0.00" in red (pnlDirection).
+  const pnlDir = walletPnl ? pnlDirection(walletPnl.pnlUsd, summary) : 0
   // A hidden P/L stays neutral: its color would give its sign away.
-  const pnlTone =
-    !showDollarAmounts || !walletPnl || walletPnl.pnlUsd === 0
-      ? "default"
-      : walletPnl.pnlUsd > 0
-        ? "positive"
-        : "negative"
-  const pnlSign = walletPnl && walletPnl.pnlUsd > 0 ? "+" : walletPnl && walletPnl.pnlUsd < 0 ? "-" : ""
+  const pnlTone = !showDollarAmounts || pnlDir === 0 ? "default" : pnlDir > 0 ? "positive" : "negative"
+  const pnlSign = pnlDir > 0 ? "+" : pnlDir < 0 ? "-" : ""
   const discountBps = typeof onboarding?.discountBps === "number" ? onboarding.discountBps : null
   const memberSince = typeof onboarding?.sinceMs === "number" ? formatMemberSince(onboarding.sinceMs) : null
   const tokenCount =
@@ -191,7 +189,7 @@ export function WalletTab({ walletId, balances }: { walletId: string; balances?:
         <TabStat label={t("Wallet balance")} value={m(summary(figures.balanceUsd))} />
         <TabStat
           label={t("Unrealized P/L")}
-          value={walletPnl ? m(`${pnlSign}${summary(Math.abs(walletPnl.pnlUsd))}`) : DASH}
+          value={walletPnl ? m(`${pnlSign}${summary(pnlDir === 0 ? 0 : Math.abs(walletPnl.pnlUsd))}`) : DASH}
           tone={pnlTone}
         />
         <TabStat
