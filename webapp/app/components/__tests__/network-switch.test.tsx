@@ -84,7 +84,7 @@ describe("network switch", () => {
     const [sandbox, anvil] = screen.getAllByRole("radio")
     expect(sandbox!.className).toBe(anvil!.className)
     expect(anvil!.className.split(" ")).toEqual(
-      expect.arrayContaining(["aria-checked:bg-foreground", "aria-checked:text-background", "w-[30px]", "xl:w-[82px]"]),
+      expect.arrayContaining(["aria-checked:bg-foreground", "aria-checked:text-background", "w-[30px]", "min-[1440px]:w-[82px]"]),
     )
     expect(anvil!.className).not.toMatch(/(^| )(\S+:)?(bg|text)-brand( |$)/)
   })
@@ -118,7 +118,7 @@ describe("desktop header across a switch", () => {
     const group = screen.getByRole("radiogroup", { name: "Network" })
     expect(group.className.split(" ")).toEqual(expect.arrayContaining(["h-8", "shrink-0"]))
     for (const tab of screen.getAllByRole("radio")) {
-      expect(tab.className.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "w-[30px]", "xl:w-[82px]"]))
+      expect(tab.className.split(" ")).toEqual(expect.arrayContaining(["shrink-0", "w-[30px]", "min-[1440px]:w-[82px]"]))
     }
     expect(screen.queryByRole("button", { name: "Network" })).toBeNull()
   })

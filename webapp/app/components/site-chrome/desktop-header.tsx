@@ -16,8 +16,12 @@ import { DeferredActionsMenu, DeferredLanguageMenu, DeferredSettingsMenu, Notifi
 import { NetworkModeSwitch } from "./network-switch"
 import { HEADER_NAV_LINKS, isNavLinkActive } from "./site-links"
 
+/**
+ * A menu link. Its side padding (4px, 9px from xl) is the most the header can give: with the network switch, the "+"
+ * and every icon, the longest menus (Portuguese, Hindi) fill it to within ~10px at 1024 and 1280px.
+ */
 const NAV_LINK_CLASS =
-  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1.5 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-2.5 xl:text-[14px]"
+  "relative inline-flex h-full shrink-0 items-center whitespace-nowrap px-1 text-[13px] leading-5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/40 xl:px-[9px] xl:text-[14px]"
 
 export function ThemeToggleButton() {
   const { t } = useTranslation()
@@ -96,7 +100,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
               {/* Below xl a link with a compact icon shows the icon alone; the label stays for screen readers. */}
               <span className={CompactIcon ? "sr-only xl:not-sr-only" : undefined}>{t(link.label)}</span>
               {active ? (
-                <span aria-hidden className="absolute inset-x-1.5 -bottom-px h-0.5 bg-brand xl:inset-x-2.5" />
+                <span aria-hidden className="absolute inset-x-1 -bottom-px h-0.5 bg-brand xl:inset-x-[9px]" />
               ) : null}
             </Link>
           )
@@ -104,7 +108,7 @@ export function DesktopHeader({ isSignedIn }: { isSignedIn: boolean }) {
       </nav>
 
       <div className="ms-auto flex shrink-0 items-center gap-0.5 ps-2 xl:gap-1" data-header-end>
-        {/* A search field from 2xl, the icon below it: see SearchTrigger for the width it needs. */}
+        {/* A search field from 1600px, the icon below it: see SearchTrigger for the width it needs. */}
         <LazySearchCommand tone="header" />
         <DeferredActionsMenu />
         <NotificationsButton />

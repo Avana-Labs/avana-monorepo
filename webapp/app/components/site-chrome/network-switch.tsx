@@ -45,8 +45,11 @@ export function networkSwitchTabs(current: string | null = null): NetworkSwitchT
 const TAB_CLASS =
   "inline-flex h-full shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-[4px] px-1.5 text-[13px] leading-none text-foreground outline-none transition-colors duration-150 hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand/40 aria-checked:bg-foreground aria-checked:text-background"
 
-/** Header tabs show only their logo below xl, where the nav needs the room; the label stays for screen readers. */
-const TAB_WIDTH = { header: "w-[30px] xl:w-[82px]", menu: "w-[82px]" } as const
+/**
+ * Header tabs show only their logo below 1440px, where the nav needs the room in its longer languages; the label
+ * stays for screen readers. Each width is fixed per breakpoint, whatever the label or the active tab.
+ */
+const TAB_WIDTH = { header: "w-[30px] min-[1440px]:w-[82px]", menu: "w-[82px]" } as const
 
 /**
  * Sandbox | chain mode, as a two-tab switch in a thin rounded frame, as tall as the header's icon buttons. A pick
@@ -82,7 +85,7 @@ export function NetworkModeSwitch({ variant = "header" }: { variant?: "header" |
             className={cn(TAB_CLASS, TAB_WIDTH[variant])}
           >
             <img src={tab.icon} alt="" width={14} height={14} className="size-3.5 shrink-0 rounded-full" />
-            <span className={variant === "header" ? "sr-only xl:not-sr-only" : undefined}>{tab.label}</span>
+            <span className={variant === "header" ? "sr-only min-[1440px]:not-sr-only" : undefined}>{tab.label}</span>
           </button>
         )
       })}
