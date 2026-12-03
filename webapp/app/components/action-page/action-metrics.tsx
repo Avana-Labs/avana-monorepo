@@ -239,7 +239,16 @@ function SummaryRow({ label, value, before, after, tone = "default", tooltip, id
  * small text. The health factor's bar comes first, then the rows that always show, then a centered "Show more" between
  * two thin lines that opens the longer rows (`priority: "detail"`) and any `more` content; "Show less" closes them.
  */
-export function ActionSummary({ rows, more }: { rows: ActionMetricRow[]; more?: ReactNode }) {
+export function ActionSummary({
+  rows,
+  more,
+  className,
+}: {
+  rows: ActionMetricRow[]
+  more?: ReactNode
+  /** For a summary inside a panel that pads its own content (Borrow's Increase form). */
+  className?: string
+}) {
   const { t } = useTranslation()
   const [moreOpen, setMoreOpen] = useState(false)
   const moreId = useId()
@@ -254,7 +263,7 @@ export function ActionSummary({ rows, more }: { rows: ActionMetricRow[]; more?: 
 
   return (
     // The rows line up with the input card's text (its padding at each density).
-    <div className="space-y-2 px-4 group-data-[density=default]/action:px-5" data-testid="action-summary">
+    <div className={cn("space-y-2 px-4 group-data-[density=default]/action:px-5", className)} data-testid="action-summary">
       {hfRow ? (
         <div className="pb-1 pt-1" data-testid="action-health-factor-card">
           <ActionHealthFactorBar value={hfValue} label={hfRow.label} />

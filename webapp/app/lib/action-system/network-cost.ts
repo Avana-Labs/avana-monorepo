@@ -27,6 +27,7 @@ export type NetworkCostAction =
   | "borrow-pledge"
   | "borrow-remove"
   | "borrow-claim"
+  | "borrow-increase"
   | "loop-open"
   | "loop-deleverage"
   | "loop-close"
@@ -45,6 +46,7 @@ export const ACTION_GAS_UNITS: Readonly<Record<NetworkCostAction, number>> = {
   "borrow-pledge": 420_000,
   "borrow-remove": 380_000,
   "borrow-claim": 260_000,
+  "borrow-increase": 380_000,
   "loop-open": 900_000,
   "loop-deleverage": 750_000,
   "loop-close": 850_000,

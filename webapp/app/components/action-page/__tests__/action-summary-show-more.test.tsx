@@ -18,8 +18,10 @@ import {
   mapLoopDeleveragePreviewToActionUi,
   mapLoopPreviewToActionUi,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
+import { mapRewardsRedeemPreviewToActionUi } from "@/app/lib/action-system/adapters/rewards-preview-mapper"
 import type { ActionMetricRow, ActionPreviewUi } from "@/app/lib/action-system/contracts"
 import type { LoopTransactionPreview } from "@/app/lib/loop-system/contracts"
+import { increaseSummaryRows } from "@/app/borrow/_detail/sidebars/PledgedLiquidityIncrease"
 
 afterEach(cleanup)
 
@@ -195,6 +197,33 @@ describe("Borrow summaries", () => {
     expectSummary(claimSummaryRows(withNetwork(preview)), {
       always: ["Claim total", "USDC", "WETH", "Avana Platform Fee", "Network cost"],
       more: ["Market"],
+    })
+  })
+})
+
+// The A12 audit (3 Dec 2026): the two screens the first list missed.
+describe("Borrow pool Increase and Rewards Redeem summaries", () => {
+  it("Increase: each token added and the fees; the minimums and the slippage under Show more", () => {
+    const rows = increaseSummaryRows(
+      { expected: ["100", "0.03"], min: ["99", "0.0297"], feeLabel: "0.1 USDC" },
+      ["USDC", "WETH"],
+      NETWORK,
+    )
+    expectSummary(rows, {
+      always: ["USDC", "WETH", "Avana Platform Fee", "Network cost"],
+      more: ["Minimum received", "Max slippage"],
+    })
+  })
+
+  it("Redeem: the discount, when it ends and the fees; the points left under Show more", () => {
+    const preview = mapRewardsRedeemPreviewToActionUi({
+      allowed: true,
+      points: 1_000,
+      labels: { points: "1,300 pts", discount: "2 bps off", validUntil: "Dec 10", pointsLeft: "300 pts" },
+    })
+    expectSummary(actionSummaryRows(preview), {
+      always: ["Fee discount", "Valid until", "Avana Platform Fee", "Network cost"],
+      more: ["Points left"],
     })
   })
 })

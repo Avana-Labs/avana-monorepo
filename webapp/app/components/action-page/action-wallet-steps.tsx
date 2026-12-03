@@ -2,7 +2,6 @@
 
 import { useSyncExternalStore } from "react"
 import { Check, LoaderCircle } from "@/app/components/icons"
-import { ActionCard } from "@/app/components/action-page/action-metrics"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import {
@@ -92,7 +91,8 @@ export function ActionWalletSteps({
   const statuses = live ? walletStepStatuses(steps, progress) : null
 
   return (
-    <ActionCard data-testid="action-wallet-steps">
+    // Plain lines under a thin divider, as the summary above them (A12): no filled box on the review.
+    <div className="border-t border-border/70 pt-1" data-testid="action-wallet-steps">
       <div className="px-4 pb-1 pt-3.5 text-[14px] text-muted-foreground">{t("Wallet steps")}</div>
       <ol className="pb-2">
         {steps.map((step, index) => {
@@ -136,6 +136,6 @@ export function ActionWalletSteps({
           )
         })}
       </ol>
-    </ActionCard>
+    </div>
   )
 }
