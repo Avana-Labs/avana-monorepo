@@ -97,7 +97,8 @@ case "$step" in
 esac
 
 local_net=0
-case "$(cast chain-id)" in 31337 | 31338) local_net=1 ;; esac
+chain_id=$(cast chain-id)
+case "$chain_id" in 31337 | 31338) local_net=1 ;; esac
 # Off a local node the keeper top-up wallet is required: stop before any step when neither KEEPER_TOPUP_WALLET nor the
 # config names one (DeployInputs._keeperTopUp checks the rest: the address, the balances, not a keeper).
 if [ $local_net -eq 0 ] && [ -z "${KEEPER_TOPUP_WALLET:-}" ]; then
@@ -146,6 +147,9 @@ ffi=()
 # cannot run ahead of the one it depends on. Anvil mines every transaction at once, in order, so it sends without waiting.
 slow=(--slow)
 [ $local_net -eq 1 ] && slow=()
+# AVANA_NO_SLOW=1 sends a step's transactions back to back on Ethereum Sepolia only (a deadline run; the operator's
+# resume with its nonce check covers a dropped one). Every other chain, Ethereum and Base among them, keeps --slow.
+[ "${AVANA_NO_SLOW:-0}" = 1 ] && [ "$chain_id" = 11155111 ] && slow=()
 run() {
   env FOUNDRY_GAS_LIMIT=30000000000 ${envs[@]+"${envs[@]}"} forge script "script/deploy/$script" --rpc-url avana_step "${signer[@]}" ${slow[@]+"${slow[@]}"} \
     --non-interactive --disable-block-gas-limit --memory-limit 1073741824 "$@"
