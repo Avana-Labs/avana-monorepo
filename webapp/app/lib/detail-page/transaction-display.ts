@@ -7,6 +7,19 @@ import { formatTokenAmount } from "@/app/lib/format"
  * shows the same decimals, enough for about a cent of value: two for a dollar token ("163.10", "54.13", "28.98 DAI"),
  * up to four for a dear one ("1.0086 WETH"). Without a price, the shared token formatter's precision.
  */
+/**
+ * A token amount short enough for a narrow column (Portfolio's Activity rail): two decimals under 1 ("0.96"), else at
+ * most three significant digits ("12.4", "1.5K", "25.4K"). A positive amount under a cent reads "<0.01".
+ */
+export function formatCompactTokenAmount(value: number): string {
+  if (!Number.isFinite(value)) return "—"
+  const abs = Math.abs(value)
+  if (abs === 0) return "0"
+  if (abs < 0.01) return "<0.01"
+  if (abs < 1) return abs.toFixed(2)
+  return new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 }).format(abs)
+}
+
 export function formatDetailTokenAmount(value: number, priceUsd?: number): string {
   // An amount with no price to derive it from is unknown, not 0.
   if (!Number.isFinite(value)) return "—"

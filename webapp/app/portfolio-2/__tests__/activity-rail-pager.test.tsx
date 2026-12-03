@@ -106,7 +106,7 @@ describe("Activity feed pager", () => {
 describe("Activity rail rows in the detail tables' format", () => {
   beforeEach(() => {
     nav.push.mockReset()
-    setCanonicalPrices({ USDC: 1, WETH: 3_000 })
+    setCanonicalPrices({ USDC: 1, WETH: 3_000, WBTC: 100_000 })
   })
   afterEach(() => {
     cleanup()
@@ -137,16 +137,30 @@ describe("Activity rail rows in the detail tables' format", () => {
       primaryLabel: "WETH / USDC",
       secondaryLabel: "Pledge",
     }
+    // A dear token's amount stays short enough for the rail: three digits at most, the symbol whole (P21).
+    const withdraw: PortfolioActivityRow = {
+      id: "sim-wbtc",
+      txHash: "sim-wbtc",
+      at: new Date(Date.now() - 120_000).toISOString(),
+      product: "lend",
+      kind: "withdraw",
+      status: "confirmed",
+      amountUsd: 95_590,
+      primaryLabel: "Withdrew WBTC",
+      secondaryLabel: "Lend",
+      marketId: "wbtc",
+    }
     const { container } = render(
       <DisplayPreferencesProvider>
-        <RecentActivity rows={[supply, pledge]} pageSize={6} />
+        <RecentActivity rows={[supply, pledge, withdraw]} pageSize={6} />
       </DisplayPreferencesProvider>,
     )
     const view = within(container)
     expect(view.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Time", "Type", "For", "USD"])
-    const [supplyRow, pledgeRow] = view.getAllByRole("link", { name: /View transaction/ })
+    const [supplyRow, pledgeRow, withdrawRow] = view.getAllByRole("link", { name: /View transaction/ })
     expect(supplyRow).toHaveTextContent("Supply")
-    expect(supplyRow).toHaveTextContent("1,000.00 USDC")
+    expect(supplyRow).toHaveTextContent("1K USDC")
+    expect(withdrawRow).toHaveTextContent("0.96 WBTC")
     expect(pledgeRow).toHaveTextContent("Pledge")
     expect(pledgeRow).toHaveTextContent("WETH/USDC")
     fireEvent.click(supplyRow!)

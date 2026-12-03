@@ -28,10 +28,7 @@ import {
   PORTFOLIO_ACTIVITY_KIND_CONFIG,
   type DetailTransactionColumnId,
 } from "@/app/components/detail-transaction-table/kind-configs"
-import {
-  formatRelativeTime as formatTableRelativeTime,
-  type DetailTransactionRow,
-} from "@/app/lib/detail-page/transaction-history"
+import type { DetailTransactionRow } from "@/app/lib/detail-page/transaction-history"
 
 const MASK = "••••"
 const ACTIVITY_PAGE_SIZE = 10
@@ -42,8 +39,8 @@ const KIND_LABEL = PORTFOLIO_ACTIVITY_KIND_CONFIG.labels as Record<PortfolioActi
 
 /** The detail tables' columns Portfolio's Activity rail has room for: no "#" and no wallet (it is the user's own). */
 const RAIL_TABLE_COLUMNS: readonly DetailTransactionColumnId[] = ["time", "type", "for", "usd"]
-/** Their widths in the 340px rail: room for an age or "Pending", a type, a token amount and a compact value. */
-const RAIL_TABLE_WIDTHS = ["22%", "26%", "31%", "21%"] as const
+/** Their widths in the 340px rail: room for an age or "Pending", a type, a compact token amount and value. */
+const RAIL_TABLE_WIDTHS = ["21%", "25%", "34%", "20%"] as const
 
 /** A candidate resolves to a real logo only when the icon registry has an image for it. */
 function resolvesToLogo(symbol: string | undefined): symbol is string {
@@ -290,7 +287,7 @@ export function RecentActivity({
   pageSize?: number
 }) {
   const { showDollarAmounts } = useAmountDisplayPreferences()
-  const { t, language } = useTranslation()
+  const { t } = useTranslation()
   const router = useRouter()
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const [limit, setLimit] = React.useState(ACTIVITY_PAGE_SIZE)
@@ -388,9 +385,9 @@ export function RecentActivity({
                 item,
                 (item.type === "intent" ? item.row.status === "pending" : isPending(item.row.txHash))
                   ? t("Pending")
-                  : formatTableRelativeTime(
+                  : // The feed's compact age ("2h", "Oct 3"), which the rail has room for.
+                    formatRelativeTime(
                       item.row.at,
-                      language,
                       item.type === "activity" && indexedIds.has(item.row.id) ? chainNowMs : Date.now(),
                     ),
               ),
@@ -400,6 +397,8 @@ export function RecentActivity({
             columns={RAIL_TABLE_COLUMNS}
             columnWidths={RAIL_TABLE_WIDTHS}
             showIndex={false}
+            compactAmounts
+            dense
             reconcileTokenToLiveUsd
             masked={!showDollarAmounts}
             minWidthClassName="min-w-0"
@@ -420,7 +419,7 @@ export function RecentActivity({
               .replace("{to}", String(pagination.pageStart + shownItems.length))
               // The feed reads older pages as the last one is reached: "24+" while more can load.
               .replace("{total}", hasMore ? `${feed.length}+` : String(feed.length))}
-            className="-mx-2 -mb-3 mt-3 border-t border-border px-[18px] py-3"
+            className="-mx-1 -mb-3 mt-3 border-t border-border px-[18px] py-3"
           />
         </div>
       ) : feed.length ? (

@@ -121,6 +121,8 @@ export function DetailTransactionRows({
   masked = false,
   onRowSelect,
   minWidthClassName = "min-w-[40rem] md:min-w-0",
+  compactAmounts = false,
+  dense = false,
 }: {
   rows: DetailTransactionRow[]
   preset?: DetailTransactionPreset
@@ -144,6 +146,10 @@ export function DetailTransactionRows({
   onRowSelect?: (row: DetailTransactionRow) => void
   /** The width under which the table scrolls sideways. */
   minWidthClassName?: string
+  /** A narrow card: token amounts compact (about three digits), their symbols never cut. */
+  compactAmounts?: boolean
+  /** A narrow card: 12px at the table's sides and 6px between columns, where the pages use 16px and 8px. */
+  dense?: boolean
 }) {
   const { t, language } = useTranslation()
   const { ctx } = useCurrency()
@@ -189,9 +195,10 @@ export function DetailTransactionRows({
               <th
                 key={column.id}
                 className={cn(
-                  "overflow-hidden px-2",
-                  index === 0 && (showIndex ? "max-sm:rounded-l-lg max-sm:pl-4" : "pl-4"),
-                  index === columns.length - 1 && "pr-4",
+                  "overflow-hidden",
+                  dense ? "px-1.5" : "px-2",
+                  index === 0 && (showIndex ? "max-sm:rounded-l-lg max-sm:pl-4" : dense ? "pl-3" : "pl-4"),
+                  index === columns.length - 1 && (dense ? "pr-3" : "pr-4"),
                 )}
               >
                 {t(resolveColumnLabel(column, context, ctx.currency))}
@@ -246,7 +253,19 @@ export function DetailTransactionRows({
                     : last
                       ? `${TABLE_ROW_HOVER_RIGHT} group-hover:rounded-r-radius-lg`
                       : TABLE_ROW_HOVER_BG
-                  const padX = first ? (showIndex ? "px-2 max-sm:pl-4" : "pl-4 pr-2") : last ? "pl-2 pr-4" : "px-2"
+                  const padX = dense
+                    ? first
+                      ? "pl-3 pr-1.5"
+                      : last
+                        ? "pl-1.5 pr-3"
+                        : "px-1.5"
+                    : first
+                      ? showIndex
+                        ? "px-2 max-sm:pl-4"
+                        : "pl-4 pr-2"
+                      : last
+                        ? "pl-2 pr-4"
+                        : "px-2"
                   const cellClass = cn("overflow-hidden py-2.5 align-middle", padX, hoverClass)
 
                   if (column.id === "time") {
@@ -285,6 +304,7 @@ export function DetailTransactionRows({
                             row={row}
                             priceContext={priceContext}
                             reconcileToLiveUsd={reconcileTokenToLiveUsd}
+                            compactAmount={compactAmounts}
                           />
                         )}
                       </td>

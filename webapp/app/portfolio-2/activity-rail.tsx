@@ -53,7 +53,7 @@ export function ActivityRail() {
         </h2>
         <ActivityMenu walletId={avana.walletId} />
       </div>
-      <div className="px-2 py-3">
+      <div className="px-1 py-3">
         <RecentActivity rows={rows} walletId={avana.walletId} pageSize={RAIL_PAGE_SIZE} />
       </div>
     </section>
