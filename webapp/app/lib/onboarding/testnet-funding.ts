@@ -101,6 +101,27 @@ async function grantOutcome(response: Response, wallet: string, chains: readonly
 }
 
 /**
+ * The faucet's own record of the wallet's grant (`GET /api/faucet/grant?chain=`): funded when every network the app
+ * runs on is recorded, null otherwise or when it can't be asked. A grant takes about two minutes on the local stack, so
+ * a page load or a dropped connection can lose its answer while the faucet still finishes it (the window's capture,
+ * 2 Dec 2026: "Test funds could not be sent." on a funded wallet).
+ */
+async function recordedFunding(
+  wallet: string,
+  request: typeof fetch,
+  chains: readonly string[],
+): Promise<TestnetFunding | null> {
+  try {
+    const statuses = await Promise.all(
+      chains.map(async (chain) => (await request(`${TESTNET_GRANT_URL}?chain=${encodeURIComponent(chain)}`, { cache: "no-store" })).status),
+    )
+    return statuses.length > 0 && statuses.every((status) => status === 200) ? { status: "funded", wallet } : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Asks the faucet for the wallet's test funds on every network it serves. A second call for the same wallet while
  * one runs returns that one; a call after a failure asks again (the faucet retries only what failed).
  */
@@ -132,7 +153,8 @@ export function fundTestnetWallet(
         outcomes.find((outcome) => outcome.status === "unavailable") ??
         { status: "funded", wallet: key }
     } catch {
-      next = { status: "failed", wallet: key }
+      // No answer (a reload or a dropped connection): the faucet may have finished the grant anyway.
+      next = (await recordedFunding(key, request, chains)) ?? { status: "failed", wallet: key }
     }
     if (inFlight === entry) inFlight = null
     // A grant for another wallet may have started meanwhile; it owns the state now.
@@ -156,9 +178,14 @@ export function dismissTestnetFunding() {
 
 /**
  * On page load for a signed-in wallet: a grant this browser left running asks again (the faucet answers 200 when it
- * already landed), and one that failed shows Retry again.
+ * already landed, and waits for one still running), and one recorded as failed shows Retry again, unless the faucet's
+ * record says the grant landed after all.
  */
-export function resumeTestnetFunding(wallet: string, request: typeof fetch = fetch) {
+export function resumeTestnetFunding(
+  wallet: string,
+  request: typeof fetch = fetch,
+  chains: readonly string[] = TESTNET_GRANT_CHAINS,
+) {
   if (state.status !== "idle") return
   let saved: { wallet?: unknown; status?: unknown } | null
   try {
@@ -168,8 +195,14 @@ export function resumeTestnetFunding(wallet: string, request: typeof fetch = fet
   }
   const key = wallet.toLowerCase()
   if (!saved || saved.wallet !== key) return
-  if (saved.status === "funding") void fundTestnetWallet(key, request)
-  else if (saved.status === "failed") setState({ status: "failed", wallet: key })
+  if (saved.status === "funding") void fundTestnetWallet(key, request, chains)
+  else if (saved.status === "failed") {
+    void recordedFunding(key, request, chains).then((recorded) => {
+      if (state.status !== "idle") return
+      setState(recorded ?? { status: "failed", wallet: key })
+      if (recorded) refreshAfterFunding(key)
+    })
+  }
 }
 
 /** Test reset. */
