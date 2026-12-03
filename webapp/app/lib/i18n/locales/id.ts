@@ -2306,6 +2306,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "Faktor kesehatan akun ini: nilai likuidasinya dibagi jumlah yang dipinjam. Setiap pasar adalah akun tersendiri. Di bawah 1,0 memicu likuidasi.",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "Faktor kesehatan Loop ini. Setiap Loop adalah akun tersendiri. Di bawah 1,0 memicu likuidasi.",
   "Top {count} by APY": "{count} teratas menurut APY",
+  "Preview": "Pratinjau",
   "Try the new Portfolio": "Coba Portfolio baru",
   "You hold {amount} {symbol}": "Anda memegang {amount} {symbol}",
   "Your unpledged LP qualifies, up to {max}×": "LP Anda yang belum dijaminkan memenuhi syarat, hingga {max}×",

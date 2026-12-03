@@ -96,6 +96,28 @@ describe("HotMarketsCard on Portfolio 2's rail", () => {
     expect(card.querySelectorAll(".truncate, .text-ellipsis, .line-clamp-1")).toHaveLength(0)
   })
 
+  // M34: one small muted label on the card while a row shows its preview; each row keeps to one line (P17).
+  it("labels the card Preview while a row shows its preview, and not otherwise", () => {
+    state.result = {
+      markets: [
+        { ...market("pool", 29.6), product: "borrow", name: "WETH/USDC", iconSymbols: ["WETH", "USDC"], preview: true },
+        market("usdc", 5.22),
+      ],
+      loading: false,
+    }
+    render(<HotMarketsCard />)
+    const card = screen.getByTestId("hot-markets")
+    expect(card.querySelector("[data-preview-label]")?.textContent).toBe("Preview")
+    const rows = within(card).getAllByRole("link")
+    expect(rows.map((row) => row.getAttribute("data-preview"))).toEqual(["true", null])
+    expect(rows[0]!.textContent).toBe(`WETH/USDC${rows[0]!.lastElementChild!.textContent}`)
+    cleanup()
+
+    state.result = { markets: [market("usdc", 5.22)], loading: false }
+    render(<HotMarketsCard />)
+    expect(screen.getByTestId("hot-markets").querySelector("[data-preview-label]")).toBeNull()
+  })
+
   it("shows its empty state, not a broken page, when a read fails", () => {
     state.fail = true
     vi.spyOn(console, "error").mockImplementation(() => undefined)

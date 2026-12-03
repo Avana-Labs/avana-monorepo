@@ -2331,6 +2331,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "このアカウントのヘルスファクター：清算価値を借入額で割った値です。各マーケットは独立したアカウントです。1.0 を下回ると清算されます。",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "この Loop のヘルスファクターです。各 Loop は独立したアカウントです。1.0 を下回ると清算されます。",
   "Top {count} by APY": "APY 上位 {count}",
+  "Preview": "プレビュー",
   "Try the new Portfolio": "新しい Portfolio を試す",
   "You hold {amount} {symbol}": "{amount} {symbol} を保有中",
   "Your unpledged LP qualifies, up to {max}×": "未担保の LP が対象です（最大 {max}×）",

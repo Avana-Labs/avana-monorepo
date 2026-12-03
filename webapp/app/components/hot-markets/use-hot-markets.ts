@@ -17,6 +17,7 @@ import { loopNetApySeries, loopQuoteBand } from "@/app/lib/loop-system/read-mode
 import type { LoopMarket } from "@/app/lib/loop-system/types"
 import { useNetworkMode, useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
+import { PREVIEW_HISTORY_ARGS, hotMarketPreviewSlugs, readPreviewSpans, withHotMarketsPreview } from "@/app/lib/preview-series"
 import {
   lendSessionCandidate,
   loopCandidate,
@@ -162,18 +163,50 @@ export function useHotMarkets(
   )
   const ranked = useMemo(() => rankHotMarkets(candidates, options), [candidates, options])
   const series = useHotMarketSeries(ranked, loops)
+  const spans = usePreviewSpans(ranked, loops)
   const markets = useMemo(
     () =>
-      rankHotMarkets(
-        candidates.map((candidate) => {
-          const extra = series.get(`${candidate.product}:${candidate.id}`)
-          return extra ? { ...candidate, series: extra } : candidate
-        }),
-        options,
+      // Preview (M34): a chain's Loop and Borrow rows with under 14 days of history show their preview (lib/preview-series).
+      withHotMarketsPreview(
+        rankHotMarkets(
+          candidates.map((candidate) => {
+            const extra = series.get(`${candidate.product}:${candidate.id}`)
+            return extra ? { ...candidate, series: extra } : candidate
+          }),
+          options,
+        ),
+        loops,
+        spans,
       ),
-    [candidates, options, series],
+    [candidates, loops, options, series, spans],
   )
   return { markets, loading }
+}
+
+const NO_SPANS: ReadonlyMap<string, number> = new Map()
+
+/** Preview (M34): the history span of each shown Loop and Borrow market on a chain, read once (lib/preview-series). */
+function usePreviewSpans(ranked: readonly HotMarket[], loops: readonly LoopMarket[]): ReadonlyMap<string, number> {
+  // `hasConvexClient` is a build-time constant, so every render takes the same branch.
+  if (!hasConvexClient) return NO_SPANS
+  return usePreviewSpansWithConvex(ranked, loops)
+}
+
+function usePreviewSpansWithConvex(ranked: readonly HotMarket[], loops: readonly LoopMarket[]): ReadonlyMap<string, number> {
+  const sandbox = useNetworkMode() === "sandbox"
+  const convex = useConvex()
+  const slugs = sandbox ? [] : [...new Set(hotMarketPreviewSlugs(ranked, loops))]
+  const spans = useReadOnce<ReadonlyMap<string, number>>(
+    slugs.length
+      ? () =>
+          readPreviewSpans(slugs, (slug) =>
+            convex.query(api.markets.getPoolHeroSeries, { slug, ...PREVIEW_HISTORY_ARGS }),
+          )
+      : null,
+    `spans:${slugs.join(",")}`,
+    NO_SPANS,
+  )
+  return spans ?? NO_SPANS
 }
 
 const NO_SERIES = new Map<string, number[]>()

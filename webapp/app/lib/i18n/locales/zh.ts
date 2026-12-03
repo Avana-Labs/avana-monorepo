@@ -2316,6 +2316,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "此账户的健康因子：清算价值除以已借金额。每个市场都是独立账户。低于 1.0 将触发清算。",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "此 Loop 的健康因子。每个 Loop 都是独立账户。低于 1.0 将触发清算。",
   "Top {count} by APY": "APY 前 {count}",
+  "Preview": "预览",
   "Try the new Portfolio": "试试新版 Portfolio",
   "You hold {amount} {symbol}": "你持有 {amount} {symbol}",
   "Your unpledged LP qualifies, up to {max}×": "你未质押的 LP 符合条件，最高 {max}×",

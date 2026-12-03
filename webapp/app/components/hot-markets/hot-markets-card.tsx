@@ -5,6 +5,7 @@ import { Component, type ReactNode } from "react"
 import { TokenIcon } from "@/app/components/token-icon"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { HOT_MARKET_LIMIT, sparklinePath, type HotMarket, type HotMarketProduct } from "./hot-markets-model"
@@ -76,6 +77,12 @@ function HotMarketsFrame({
           <span className="whitespace-nowrap text-[12px] text-muted-foreground">
             {t("Top {count} by APY").replace("{count}", String(loading ? limit : markets.length || limit))}
           </span>
+          {/* Preview (M34): one label for the card while a row shows its preview, so each row keeps to one line (P17). */}
+          {!loading && markets.some((market) => market.preview) ? (
+            <span className={cn(STAT_LABEL_CLASS, "whitespace-nowrap")} data-preview-label="">
+              {t("Preview")}
+            </span>
+          ) : null}
         </div>
       </div>
       {loading ? (
@@ -136,7 +143,11 @@ function HotMarketRow({ market }: { market: HotMarket }) {
   const up = (market.changePct ?? 0) >= 0
   const path = sparklinePath(market.series, SPARK_WIDTH, SPARK_HEIGHT)
   return (
-    <Link href={market.href} className={cn(ROW_CLASS, "transition-colors hover:bg-muted/40")}>
+    <Link
+      href={market.href}
+      className={cn(ROW_CLASS, "transition-colors hover:bg-muted/40")}
+      data-preview={market.preview ? "true" : undefined}
+    >
       <MarketIcon symbols={market.iconSymbols ?? []} />
       <div className="min-w-0 flex-1 whitespace-nowrap text-[14px] text-foreground" data-hot-market-name="">
         {market.name}

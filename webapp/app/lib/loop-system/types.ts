@@ -116,6 +116,8 @@ export type LoopHeroMetrics = {
   marketCount: number
   averageMaxApy: number
   averageMaxLeverage: number
+  /** Preview (M34): some market's Net APY in the average is its preview figure (`lib/preview-series`). */
+  preview?: boolean
 }
 
 /** One row of the explore table. */
@@ -182,6 +184,8 @@ export type LoopFeaturedMarket = {
   /** Net APY at max leverage, percent: the table's figure. */
   netApyPct: number
   series: LoopNetApySeries
+  /** Preview (M34): the line and figure are the market's preview (`lib/preview-series`), not its history yet. */
+  preview?: boolean
 }
 
 export type LoopPageData = {

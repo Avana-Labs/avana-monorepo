@@ -2267,6 +2267,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "이 계정의 헬스 팩터: 청산 가치를 차입액으로 나눈 값입니다. 마켓마다 별도의 계정입니다. 1.0 미만이면 청산됩니다.",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "이 Loop의 헬스 팩터입니다. Loop마다 별도의 계정입니다. 1.0 미만이면 청산됩니다.",
   "Top {count} by APY": "APY 상위 {count}",
+  "Preview": "미리보기",
   "Try the new Portfolio": "새 Portfolio 사용해 보기",
   "You hold {amount} {symbol}": "{amount} {symbol} 보유 중",
   "Your unpledged LP qualifies, up to {max}×": "담보로 맡기지 않은 LP가 대상입니다. 최대 {max}×",

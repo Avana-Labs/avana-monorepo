@@ -2311,6 +2311,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "Фактор здоровья этого счёта: его ликвидационная стоимость, делённая на сумму займа. Каждый рынок — отдельный счёт. Ниже 1,0 начинается ликвидация.",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "Фактор здоровья этой Loop-позиции. Каждая Loop-позиция — отдельный счёт. Ниже 1,0 начинается ликвидация.",
   "Top {count} by APY": "Топ-{count} по APY",
+  "Preview": "Превью",
   "Try the new Portfolio": "Попробовать новый Portfolio",
   "You hold {amount} {symbol}": "У вас {amount} {symbol}",
   "Your unpledged LP qualifies, up to {max}×": "Ваш незаложенный LP подходит, до {max}×",

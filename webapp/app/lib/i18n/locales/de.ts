@@ -2364,6 +2364,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "Der Gesundheitsfaktor dieses Kontos: sein Liquidationswert geteilt durch das Geliehene. Jeder Markt ist ein eigenes Konto. Unter 1,0 wird liquidiert.",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "Der Gesundheitsfaktor dieses Loops. Jeder Loop ist ein eigenes Konto. Unter 1,0 wird liquidiert.",
   "Top {count} by APY": "Top {count} nach APY",
+  "Preview": "Vorschau",
   "Try the new Portfolio": "Neues Portfolio ausprobieren",
   "You hold {amount} {symbol}": "Du hältst {amount} {symbol}",
   "Your unpledged LP qualifies, up to {max}×": "Dein nicht hinterlegtes LP qualifiziert sich, bis zu {max}×",

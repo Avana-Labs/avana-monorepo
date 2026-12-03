@@ -2311,6 +2311,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "De gezondheidsfactor van dit account: de liquidatiewaarde gedeeld door wat het heeft geleend. Elke markt is een eigen account. Onder 1,0 volgt liquidatie.",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "De gezondheidsfactor van deze Loop. Elke Loop is een eigen account. Onder 1,0 volgt liquidatie.",
   "Top {count} by APY": "Top {count} op APY",
+  "Preview": "Voorbeeld",
   "Try the new Portfolio": "Probeer het nieuwe Portfolio",
   "You hold {amount} {symbol}": "Je hebt {amount} {symbol}",
   "Your unpledged LP qualifies, up to {max}×": "Je niet-ingezette LP komt in aanmerking, tot {max}×",

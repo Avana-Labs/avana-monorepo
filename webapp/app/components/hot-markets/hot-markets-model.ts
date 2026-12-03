@@ -28,6 +28,8 @@ export type HotMarketCandidate = {
   /** The token (Lend, Umbrella) or pair (Borrow pool, Loop) the row's icon shows, as the market lists show it. */
   iconSymbols?: readonly string[]
   href: string
+  /** Preview (M34): the trend and APY are the market's preview (`lib/preview-series`), not its history yet. */
+  preview?: boolean
 }
 
 export type HotMarket = HotMarketCandidate & {

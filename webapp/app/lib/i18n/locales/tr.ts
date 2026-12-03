@@ -2304,6 +2304,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "Bu hesabın sağlık faktörü: tasfiye değerinin borç alınan tutara bölümü. Her piyasa ayrı bir hesaptır. 1,0'ın altı tasfiyeyi tetikler.",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "Bu Loop'un sağlık faktörü. Her Loop ayrı bir hesaptır. 1,0'ın altı tasfiyeyi tetikler.",
   "Top {count} by APY": "APY'ye göre ilk {count}",
+  "Preview": "Önizleme",
   "Try the new Portfolio": "Yeni Portfolio'yu deneyin",
   "You hold {amount} {symbol}": "{amount} {symbol} tutuyorsunuz",
   "Your unpledged LP qualifies, up to {max}×": "Teminat verilmemiş LP'niz uygun, en fazla {max}×",

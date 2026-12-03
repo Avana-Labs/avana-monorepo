@@ -2296,6 +2296,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "इस खाते का हेल्थ फैक्टर: इसका लिक्विडेशन मूल्य, उधार ली गई राशि से भाग देकर। हर मार्केट अपना अलग खाता है। 1.0 से नीचे लिक्विडेशन होता है।",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "इस Loop का हेल्थ फैक्टर। हर Loop अपना अलग खाता है। 1.0 से नीचे लिक्विडेशन होता है।",
   "Top {count} by APY": "APY के हिसाब से शीर्ष {count}",
+  "Preview": "प्रीव्यू",
   "Try the new Portfolio": "नया Portfolio आज़माएँ",
   "You hold {amount} {symbol}": "आपके पास {amount} {symbol} है",
   "Your unpledged LP qualifies, up to {max}×": "आपका बिना गिरवी LP योग्य है, {max}× तक",

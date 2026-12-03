@@ -18,6 +18,7 @@ import {
 } from "./read-model"
 import type { LoopMarket, LoopPageData } from "./types"
 import { isSandboxRequest } from "@/app/lib/network-mode/server"
+import { PREVIEW_HISTORY_ARGS, withLoopPreview } from "@/app/lib/preview-series"
 
 /** Sandbox: the Sandbox's Multiply markets as Loop markets (`sandbox-mode/loop-markets`). */
 async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
@@ -47,7 +48,14 @@ export async function fetchLoopPage(): Promise<LoopPageData> {
     const [rows, borrow] = await Promise.all([client.query(api.loop.markets, {}), fetchBorrowPage().catch(() => null)])
     reportServerFetchSuccess("fetchLoopPage", { product: "loop", query: "loop.markets" }, Date.now() - startedAt)
     const markets = loopMarketsFromRows(rows, borrowFigures(borrow))
-    return buildLoopPageData(markets, await fetchFeaturedRates(client, markets), Math.floor(Date.now() / 1000))
+    const now = Math.floor(Date.now() / 1000)
+    const page = buildLoopPageData(markets, await fetchFeaturedRates(client, markets), now)
+    // Preview (M34): a market with under 14 days of history shows its preview line and figure (lib/preview-series).
+    return await withLoopPreview(
+      page,
+      (slug) => client.query(api.markets.getPoolHeroSeries, { slug, ...PREVIEW_HISTORY_ARGS }),
+      now,
+    )
   } catch (error) {
     reportServerFetchFailure("fetchLoopPage", error, { product: "loop", query: "loop.markets" })
     return EMPTY_LOOP_PAGE

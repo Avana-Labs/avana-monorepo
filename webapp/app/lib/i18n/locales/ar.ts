@@ -2272,6 +2272,7 @@ const dict: TranslationDictionary = {
   "This account's health factor: its liquidation value divided by what it has borrowed. Each market is its own account. Below 1.0 triggers liquidation.": "عامل السلامة لهذا الحساب: قيمة التصفية مقسومة على ما اقترضه. كل سوق حساب مستقل. أقل من 1.0 يؤدي إلى التصفية.",
   "This loop's health factor. Each loop is its own account. Below 1.0 triggers liquidation.": "عامل السلامة لهذا الـ Loop. كل Loop حساب مستقل. أقل من 1.0 يؤدي إلى التصفية.",
   "Top {count} by APY": "أعلى {count} حسب APY",
+  "Preview": "معاينة",
   "Try the new Portfolio": "جرّب Portfolio الجديد",
   "You hold {amount} {symbol}": "لديك {amount} {symbol}",
   "Your unpledged LP qualifies, up to {max}×": "مركز LP غير المرهون مؤهل، حتى {max}×",

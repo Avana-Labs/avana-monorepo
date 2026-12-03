@@ -5,6 +5,8 @@ import { NetworkBadge } from "@/app/components/network-badge"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import type { LoopHeroMetrics } from "@/app/lib/loop-system/types"
+import { STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
+import { cn } from "@/lib/utils"
 
 const HIDDEN = "••••••"
 
@@ -16,8 +18,14 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
   // Simple means over every market in the table below (all of it, not only the rows revealed so far): the Net APY
   // column and the Leverage column.
   const stats = [
-    { label: t("Avg Net APY"), value: `${(metrics.averageMaxApy * 100).toFixed(2)}%`, sensitive: false },
-    { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false },
+    {
+      label: t("Avg Net APY"),
+      value: `${(metrics.averageMaxApy * 100).toFixed(2)}%`,
+      sensitive: false,
+      // Preview (M34): some market's figure in the average is its preview (lib/preview-series).
+      preview: metrics.preview === true,
+    },
+    { label: t("Avg Leverage"), value: `${metrics.averageMaxLeverage.toFixed(2)}x`, sensitive: false, preview: false },
   ]
 
   return (
@@ -38,7 +46,12 @@ export function LoopHero({ metrics }: { metrics: LoopHeroMetrics }) {
                 <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
                 {metric.label}
               </p>
-              <p className="font-data text-[17px] md:text-[18px] font-medium leading-none tracking-normal tabular-nums text-foreground">
+              <p className="whitespace-nowrap font-data text-[17px] md:text-[18px] font-medium leading-none tracking-normal tabular-nums text-foreground">
+                {metric.preview ? (
+                  <span className={cn(STAT_LABEL_CLASS, "mr-1.5 font-sans font-normal")} data-preview-label="">
+                    {t("Preview")}
+                  </span>
+                ) : null}
                 {metric.sensitive && !showDollarAmounts ? HIDDEN : metric.value}
               </p>
             </div>
