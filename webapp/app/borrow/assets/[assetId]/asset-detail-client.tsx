@@ -97,6 +97,7 @@ export function AssetDetailClient({ detail }: Props) {
       <AssetHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
+        aboutTemplate={{ kind: "asset", name: detail.hero.name, symbol: detail.hero.symbol, chain: detail.hero.chain }}
         afterParameters={<DetailOracle scope="asset" slug={detail.id} symbol={detail.hero.symbol} priceUsd={null} chain={detail.hero.chain} />}
         beforeGovernance={
           <DeferredDetailContent>

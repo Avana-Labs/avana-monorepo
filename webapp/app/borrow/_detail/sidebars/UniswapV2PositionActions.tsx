@@ -11,6 +11,7 @@ import { requestBorrowPositionsRefresh } from "@/app/lib/borrow-system/chain-ref
 import { refreshWalletBalances, useWalletLpPositions } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { useOptionalWalletGate } from "@/app/lib/web3/wallet-gate"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
 
 const wrapperAbi = parseAbi([
   "function POSITIONS() view returns (address)",
@@ -89,7 +90,7 @@ export function UniswapV2PositionActions({ marketId, wallet }: { marketId: strin
 
   return (
     <section className="mb-8 space-y-4 rounded-2xl border border-border p-4" aria-label={t("Uniswap v2 LP tokens")}>
-      <h2 className="text-lg">{t("Uniswap v2 LP tokens")}</h2>
+      <h2 className={SECTION_TITLE_CLASS}>{t("Uniswap v2 LP tokens")}</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => void submit(event, "wrap")}>
         <label className="space-y-1 text-sm">
           <span className="block">{t("LP token amount")}</span>

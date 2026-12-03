@@ -7,6 +7,7 @@ import { ArrowUpRight } from "@/app/components/icons"
 import { ActionMetricHelp } from "@/app/components/action-page/action-metric-help"
 import { AboutCard } from "@/app/borrow/_detail/pool-sections"
 import type { AboutTokenLinks } from "@/app/borrow/_detail/pool-sections/AboutCard"
+import type { AboutTemplate } from "@/app/lib/detail-page/about-description"
 import { NewsCard } from "./NewsCard"
 import { buildNewsItems } from "@/app/borrow/_detail/lib/news"
 import { normalizeGovernanceParameters } from "@/app/borrow/_detail/lib/governance-parameters"
@@ -37,6 +38,8 @@ type Props = {
   /** The token's website and X from its metadata, shown as chips under the About text when present. */
   aboutLinks?: AboutTokenLinks
   compactAboutTitle?: boolean
+  /** The market type's About template (lib/detail-page/about-description.ts). */
+  aboutTemplate?: AboutTemplate
   newsTitle?: string
   /** Optional outbound link for "View all" / items. Never default to Aave governance. */
   governanceUrl?: string
@@ -61,6 +64,7 @@ export function AboutNewsSection({
   aboutTitle = "About",
   aboutLinks,
   compactAboutTitle = false,
+  aboutTemplate,
   newsTitle = "Protocol Parameters",
   governanceUrl,
   afterAbout,
@@ -88,7 +92,7 @@ export function AboutNewsSection({
 
   return (
     <div className={cn(detailSectionStackClass, "pt-10", className)}>
-      <AboutCard about={about} title={aboutTitle} compact={compactAboutTitle} links={aboutLinks} plain />
+      <AboutCard about={about} title={aboutTitle} compact={compactAboutTitle} links={aboutLinks} template={aboutTemplate} plain />
       {afterAbout}
       {governanceParameters ? (
         <>

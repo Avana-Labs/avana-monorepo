@@ -92,6 +92,13 @@ export function MarketDetailClient({ detail }: { detail: LoopMarketDetail }) {
       <MarketHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
+        aboutTemplate={{
+          kind: "loop",
+          pair: detail.hero.name,
+          // A Loop market runs on a Uniswap v4 pool with its LoopHook; the pool row names the venue once read.
+          venue: [detail.hero.venue ?? "Uniswap v4", detail.hero.feeTier].filter(Boolean).join(" · "),
+          debt: detail.market.debt.symbol,
+        }}
         afterParameters={<DetailOracle scope="loop" slug={detail.market.poolSlug} symbol={detail.market.token0.symbol} pairSymbol={detail.market.token1.symbol} priceUsd={detail.market.token0.priceUsd} chain={detail.pool?.hero.chain} loanSymbol={detail.market.debt.symbol} />}
         about={about}
         aboutLinks={{ xUrl: detail.pool?.hero.xUrl }}

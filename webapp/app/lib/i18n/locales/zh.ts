@@ -2462,6 +2462,14 @@ const dict: TranslationDictionary = {
   "Not indexed": "未索引",
   "Feed admin": "喂价管理方",
   "Fixed": "固定",
+  "{name} ({symbol}) is lent through Avana's Hub on {chain}. Suppliers earn the interest borrowers pay, at a rate that rises as more of the supply is borrowed, net of the reserve factor. The main risk is liquidity: withdrawals depend on the Hub's unborrowed {symbol}, so a fully borrowed market can delay them until loans are repaid. Avana prices {symbol} with Aave V4's oracle and keeps every loan within its collateral limits through liquidations.":
+    "{name}（{symbol}）通过 Avana 在 {chain} 上的 Hub 出借。存入者赚取借款人支付的利息，利率随被借出的供应占比上升而提高，并扣除储备系数。主要风险是流动性：提取取决于 Hub 中未借出的 {symbol}，因此完全借出的市场可能会延迟提取，直到贷款被偿还。Avana 使用 Aave V4 的预言机为 {symbol} 定价，并通过清算让每笔贷款保持在其抵押限额内。",
+  "{name} ({symbol}) is a Hub asset you borrow on Avana on {chain}, against LP positions from approved pools. The borrow rate follows the asset's utilization plus each collateral's risk premium, and you can repay at any time. The key risk is liquidation: if your collateral's value falls below its market's liquidation threshold, part of it is sold to repay the debt. Avana values the collateral with its LP oracle and the debt with Aave V4's oracle, so trading in a pool alone cannot liquidate you.":
+    "{name}（{symbol}）是你在 {chain} 上的 Avana 以已批准资金池的 LP 头寸为抵押借入的 Hub 资产。借款利率随该资产的利用率加上每种抵押品的风险溢价而变动，你可以随时还款。主要风险是清算：如果抵押品价值跌破其市场的清算阈值，部分抵押品会被出售以偿还债务。Avana 用自己的 LP 预言机为抵押品估值，用 Aave V4 的预言机为债务估值，因此仅凭资金池内的交易无法让你被清算。",
+  "{pair} liquidity on {venue} can be pledged as collateral on Avana on {chain}. You borrow Hub assets against it up to the market's max LTV, while the position keeps earning its share of the pool's swap fees. The key risks are liquidation, if the position's value falls below the liquidation threshold, and the price range: a position outside its range holds a single token and stops earning fees. Avana's LP oracle values the position at a fair price from both token feeds, kept within the market's band.":
+    "{venue} 上的 {pair} 流动性可以在 {chain} 上的 Avana 作为抵押品质押。你可以凭它借入 Hub 资产，最高至市场的最大 LTV，同时头寸继续赚取资金池兑换手续费的份额。主要风险是清算（头寸价值跌破清算阈值时）以及价格区间：超出区间的头寸只持有一种代币，并停止赚取手续费。Avana 的 LP 预言机根据两个代币的喂价以公允价格为头寸估值，并保持在市场区间内。",
+  "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
+    "该 Loop 市场以 {venue} 上的 {pair} 流动性为抵押借入 {debt}，并在一笔交易中加入同一头寸，重复直至市场的最大杠杆。它在更大的头寸上赚取资金池的兑换手续费，减去 {debt} 的借款利率。主要风险是头寸价值接近其债务时的清算，以及价格区间：超出区间后头寸停止赚取手续费。Avana 的 LP 预言机根据两个代币的喂价为头寸定价，你可以随时平仓。",
 }
 
 export default dict

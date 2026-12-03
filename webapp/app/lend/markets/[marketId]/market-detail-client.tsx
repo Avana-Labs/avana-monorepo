@@ -112,6 +112,7 @@ export function LendMarketDetailClient({ detail }: Props) {
       <LendHero detail={detail} hideIdentity className="mb-12" />
 
       <AboutNewsSection
+        aboutTemplate={{ kind: "lend", name: detail.hero.name, symbol: detail.hero.symbol, chain: detail.hero.chain }}
         afterParameters={<DetailOracle scope="lend" slug={marketId} symbol={detail.hero.symbol} priceUsd={priceUsd} chain={detail.hero.chain} />}
         beforeGovernance={
           <DeferredDetailContent>

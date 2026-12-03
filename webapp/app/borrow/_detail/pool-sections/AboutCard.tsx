@@ -16,6 +16,7 @@ import { isSafeExternalUrl } from "@/app/lib/safe-links"
 import { cn } from "@/lib/utils"
 import { SectionCardCopy } from "../ui"
 import { SECTION_TITLE_CLASS } from "@/app/lib/ui/type-scale"
+import { aboutTemplateText, type AboutTemplate } from "@/app/lib/detail-page/about-description"
 
 /** The token's own links, shown as chips only when its metadata has them. */
 export type AboutTokenLinks = { websiteUrl?: string | null; xUrl?: string | null }
@@ -26,6 +27,8 @@ type Props = {
   compact?: boolean
   plain?: boolean
   links?: AboutTokenLinks
+  /** The market type's About template, filled from the page's config; replaces the listing's own text when given. */
+  template?: AboutTemplate
 }
 
 /** The token row becomes the address chip; the oracle row is left to Oracle Configuration, which shows it. */
@@ -370,12 +373,13 @@ function AboutLinkChips({
   )
 }
 
-export function AboutCard({ about, title = "About", compact = false, plain = false, links }: Props) {
+export function AboutCard({ about, title = "About", compact = false, plain = false, links, template }: Props) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = React.useState(false)
 
-  const description = translateAboutDescription(about.description, t)
-  const isLong = typeof description === "string" && description.length > DESCRIPTION_CLAMP
+  const description = template ? aboutTemplateText(template, t) : translateAboutDescription(about.description, t)
+  // A template is written to its full four lines; only a listing's own longer text folds.
+  const isLong = !template && typeof description === "string" && description.length > DESCRIPTION_CLAMP
   const shownDescription = !isLong || expanded ? description : `${description.slice(0, DESCRIPTION_CLAMP).trimEnd()}… `
   const tokenStat = about.stats.find((stat) => stat.label === TOKEN_ROW_LABEL)
   // Only contract rows (an address the chip can show and copy): figures such as a price, the source DEX, the Spoke or
