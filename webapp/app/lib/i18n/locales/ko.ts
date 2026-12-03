@@ -2268,6 +2268,9 @@ const dict: TranslationDictionary = {
   "{venue} health is {hf} ({band})": "{venue} 헬스 {hf} ({band})",
   "≈ {amount} a year": "연간 ≈ {amount}",
   "{symbol} can't be borrowed against this collateral": "이 담보로는 {symbol}을(를) 빌릴 수 없습니다",
+  "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "이 대출로 건전성 지수가 1.10 아래로 내려가고 포지션이 청산될 위험이 있다는 것을 이해합니다.",
+  "Above the maximum safe borrow": "안전한 최대 대출액 초과",
+  "Accept the liquidation risk at Review to continue.": "계속하려면 검토 단계에서 청산 위험에 동의하세요.",
 }
 
 export default dict

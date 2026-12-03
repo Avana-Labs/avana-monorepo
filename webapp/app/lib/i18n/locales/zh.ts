@@ -2318,6 +2318,9 @@ const dict: TranslationDictionary = {
   "{venue} health is {hf} ({band})": "{venue} 健康度为 {hf}（{band}）",
   "≈ {amount} a year": "每年 ≈ {amount}",
   "{symbol} can't be borrowed against this collateral": "无法以此抵押品借入 {symbol}",
+  "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "我了解这笔借款会使我的健康因子低于 1.10，并使我的仓位面临清算风险。",
+  "Above the maximum safe borrow": "超过最高安全借款额",
+  "Accept the liquidation risk at Review to continue.": "请在确认步骤中接受清算风险后继续。",
 }
 
 export default dict

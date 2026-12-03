@@ -5,6 +5,13 @@ import type { ActionMetricRow, ActionPreviewUi, ActionSuccessUi } from "@/app/li
 import { humanizeBlockedReason } from "@/app/lib/action-system/blocked-reason"
 import { healthFactorBand } from "@/app/lib/health/health-factor-bands"
 import {
+  BORROW_RISK_ACKNOWLEDGEMENT,
+  SAFE_BORROW_HEALTH_FACTOR,
+  borrowLimits,
+  borrowRiskZone,
+  liquidationValueUsd,
+} from "@/app/lib/borrow-system/borrow-limits"
+import {
   formatActionApproxUsd,
   formatActionAmount,
   formatActionBeforeAfter,
@@ -121,29 +128,46 @@ export function mapBorrowTransactionPreviewToActionUi(
   const debtAfter = fixedToNumber(preview.after.totalBorrowedUsd6, 6)
   const beforeLtvPct = fixedToNumber(preview.before.currentLtvWad, 18) * 100
   const afterLtvPct = fixedToNumber(preview.after.currentLtvWad, 18) * 100
-  // Max borrow is capped by the COLLATERAL FACTOR (available credit), never the
-  // liquidation threshold — mirror the credit engine so Max lands at the safe cap —
-  // and by the asset's available market liquidity, whichever is smaller.
+  // Max and "Maximum safe borrow" stop at a health factor of 1.10 (F-055), within the borrowing power (the collateral
+  // factor, which in Aave V4 also ends at a health factor of 1.00) and the asset's available market liquidity.
   const borrowPowerCapUsd = options.maxBorrowUsd ?? borrowingPowerUsd(preview, "before")
   const liquidityUsd =
     options.availableLiquidityUsd != null && Number.isFinite(options.availableLiquidityUsd)
       ? Math.max(0, options.availableLiquidityUsd)
       : null
-  const liquidityLimited = liquidityUsd != null && liquidityUsd < borrowPowerCapUsd
-  const maxBorrowUsd = liquidityUsd != null ? Math.min(liquidityUsd, borrowPowerCapUsd) : borrowPowerCapUsd
+  const limits = borrowLimits({
+    liquidationValueUsd: liquidationValueUsd(preview.before, options.liquidationThresholdPct),
+    debtUsd: debtBefore,
+    borrowPowerUsd: borrowPowerCapUsd,
+    liquidityUsd,
+  })
+  const maxBorrowUsd = limits.safeUsd
+  const zone = borrowRiskZone(options.amountUsd, limits)
   // Half a cent of slack so a Max that rounds up by a fraction of a cent still passes.
   const exceedsLiquidity = liquidityUsd != null && options.amountUsd > liquidityUsd + 0.005
-  const allowed = preview.allowed && !exceedsLiquidity
+  const allowed = preview.allowed && !exceedsLiquidity && zone !== "blocked"
+  // Past the safe maximum, down to a health factor of 1.00: allowed once the liquidation risk is accepted at Review.
+  const needsRiskAcknowledgement = allowed && zone === "acknowledge"
   const rawBlockedReason = preview.validationErrors[0] ?? ""
-  const limitingCondition = (liquidityUsd != null ? liquidityLimited : /liquidity/i.test(rawBlockedReason))
-    ? "available market liquidity"
-    : options.creditScopeLabel
-      ? `borrowing power in ${options.creditScopeLabel}`
-      : "available borrowing power"
+  const limitingCondition =
+    limits.limitedBy === "health"
+      ? `a health factor of ${SAFE_BORROW_HEALTH_FACTOR.toFixed(2)}`
+      : (liquidityUsd != null ? limits.limitedBy === "liquidity" : /liquidity/i.test(rawBlockedReason))
+        ? "available market liquidity"
+        : options.creditScopeLabel
+          ? `borrowing power in ${options.creditScopeLabel}`
+          : "available borrowing power"
   const blockedReason =
     !allowed && options.amountUsd > maxBorrowUsd
       ? `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}, limited by ${limitingCondition}.`
       : (humanizeBlockedReason(rawBlockedReason) ?? "Action unavailable")
+  const risk = needsRiskAcknowledgement
+    ? {
+        level: "danger" as const,
+        title: "Above the maximum safe borrow",
+        message: `Maximum safe borrow is ${formatActionUsd(maxBorrowUsd, { exact: true })}. This amount takes the health factor to ${formatActionHealthFactor(healthAfter)}, and Review asks you to accept the liquidation risk.`,
+      }
+    : riskFromPreview(preview, healthAfter)
 
   return {
     quoteId: preview.intent.id,
@@ -158,9 +182,9 @@ export function mapBorrowTransactionPreviewToActionUi(
     marketLabel: "Market",
     marketValue: options.marketLabel,
     balanceLabel: options.balanceLabel,
-    // "Available to borrow" is capped by the market liquidity like Max.
-    balanceValue: formatActionUsd(liquidityUsd != null ? Math.min(options.balanceUsd, liquidityUsd) : options.balanceUsd),
-    // Max is the borrow capacity expressed in the same TOKEN unit the user types.
+    // "Available to borrow" is what Max fills: the safe maximum.
+    balanceValue: formatActionUsd(Math.min(options.balanceUsd, maxBorrowUsd)),
+    // Max is the safe maximum expressed in the same TOKEN unit the user types.
     maxAmount: price ? maxBorrowUsd / price : maxBorrowUsd,
     // Primary: the debt after and the health factor (the amount and the borrow APR have their own rows). The borrow
     // APR is the position's rate, so there is no separate "Position APY" row.
@@ -222,10 +246,11 @@ export function mapBorrowTransactionPreviewToActionUi(
       ]),
     ],
     platformFeeLabel: formatActionFeeSummary("borrow", options.amountUsd),
-    risk: riskFromPreview(preview, healthAfter),
+    risk,
     blockedReason: allowed ? null : blockedReason,
     validationErrors: preview.validationErrors,
     ...(preview.walletSteps ? { walletSteps: preview.walletSteps } : {}),
+    ...(needsRiskAcknowledgement ? { riskAcknowledgement: BORROW_RISK_ACKNOWLEDGEMENT } : {}),
     warnings: preview.warnings,
   }
 }

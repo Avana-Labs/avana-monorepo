@@ -1,0 +1,216 @@
+import { getAddress } from "viem"
+import { describe, expect, it } from "vitest"
+import { mapBorrowTransactionPreviewToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
+import {
+  BORROW_RISK_ACKNOWLEDGEMENT,
+  borrowLimits,
+  borrowRiskZone,
+  liquidationValueUsd,
+} from "@/app/lib/borrow-system/borrow-limits"
+import type { ChainBorrowRefs } from "@/app/lib/borrow-system/chain-refs"
+import type { TransactionMetricsSnapshot, TransactionPreview } from "@/app/lib/borrow-system/contracts"
+import { planCurrentBorrowAction } from "@/app/lib/borrow-system/current-actions"
+import { emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
+import { DEFAULT_FEE_RULES } from "@/convex/lib/fees"
+
+// F-055 (anvil QA, 2 Dec 2026): $9,950.61 of collateral at a 90% collateral factor showed a Max of $8,955.55, which
+// leaves a health factor of exactly 1.00. Josue's rule: Max and "Maximum safe borrow" stop at 1.10; between 1.10 and
+// 1.00 the borrow needs the liquidation-risk checkbox; below 1.00 it stays blocked.
+const COLLATERAL = 9_950.61
+const LIQUIDATION_VALUE = 8_955.549 // 90%
+const SAFE = LIQUIDATION_VALUE / 1.1 // 8,141.41
+
+describe("borrow limits", () => {
+  it("stops Max at a health factor of 1.10 and the borrow itself at 1.00", () => {
+    const limits = borrowLimits({
+      liquidationValueUsd: LIQUIDATION_VALUE,
+      debtUsd: 0,
+      borrowPowerUsd: LIQUIDATION_VALUE,
+      liquidityUsd: null,
+    })
+    expect(limits.safeUsd).toBeCloseTo(SAFE, 2)
+    expect(limits.maxUsd).toBeCloseTo(LIQUIDATION_VALUE, 2)
+    expect(limits.limitedBy).toBe("health")
+    expect(borrowRiskZone(8_000, limits)).toBe("safe")
+    expect(borrowRiskZone(limits.safeUsd, limits)).toBe("safe")
+    expect(borrowRiskZone(8_500, limits)).toBe("acknowledge")
+    expect(borrowRiskZone(8_955.55, limits)).toBe("acknowledge")
+    expect(borrowRiskZone(9_000, limits)).toBe("blocked")
+  })
+
+  it("counts the debt already drawn, and lets liquidity or the borrowing power set a lower Max", () => {
+    const withDebt = borrowLimits({
+      liquidationValueUsd: 11_000,
+      debtUsd: 4_000,
+      borrowPowerUsd: 7_000,
+      liquidityUsd: null,
+    })
+    expect(withDebt.safeUsd).toBeCloseTo(6_000, 6)
+    expect(
+      borrowLimits({ liquidationValueUsd: 11_000, debtUsd: 4_000, borrowPowerUsd: 7_000, liquidityUsd: 2_500 }),
+    ).toEqual({
+      safeUsd: 2_500,
+      maxUsd: 2_500,
+      limitedBy: "liquidity",
+    })
+    // A liquidation threshold above the collateral factor (the Sandbox's markets): the borrowing power is the tighter limit.
+    expect(borrowLimits({ liquidationValueUsd: 8_500, debtUsd: 0, borrowPowerUsd: 7_500, liquidityUsd: null })).toEqual(
+      {
+        safeUsd: 7_500,
+        maxUsd: 7_500,
+        limitedBy: "borrowPower",
+      },
+    )
+    // Past a health factor of 1.10 already: nothing more is safe.
+    expect(
+      borrowLimits({ liquidationValueUsd: 10_500, debtUsd: 10_000, borrowPowerUsd: 500, liquidityUsd: null }).safeUsd,
+    ).toBe(0)
+  })
+
+  it("reads the liquidation value from the Spoke, else from the health factor and debt, else the threshold", () => {
+    const usd6 = (usd: number) => BigInt(Math.round(usd * 1e6))
+    expect(
+      liquidationValueUsd({ liquidationValueUsd6: usd6(8_955.55), totalBorrowedUsd6: 0n, healthFactorWad: null }),
+    ).toBeCloseTo(8_955.55, 6)
+    expect(
+      liquidationValueUsd({ totalBorrowedUsd6: usd6(4_000), healthFactorWad: 2_750_000_000_000_000_000n }),
+    ).toBeCloseTo(11_000, 6)
+    expect(
+      liquidationValueUsd({ collateralValueUsd6: usd6(10_000), totalBorrowedUsd6: 0n, healthFactorWad: null }, 85),
+    ).toBeCloseTo(8_500, 6)
+    expect(
+      liquidationValueUsd({ borrowCapacityUsd6: usd6(7_500), totalBorrowedUsd6: 0n, healthFactorWad: null }),
+    ).toBeCloseTo(7_500, 6)
+    expect(liquidationValueUsd({})).toBeNull()
+  })
+})
+
+const usd6 = (usd: number) => BigInt(Math.round(usd * 1e6))
+
+function snapshot(debtUsd: number, collateralUsd = COLLATERAL): TransactionMetricsSnapshot {
+  const liquidation = usd6(collateralUsd * 0.9)
+  const debt = usd6(debtUsd)
+  return {
+    collateralValueUsd6: usd6(collateralUsd),
+    borrowCapacityUsd6: liquidation,
+    availableBorrowCapacityUsd6: liquidation > debt ? liquidation - debt : 0n,
+    totalBorrowedUsd6: debt,
+    currentLtvWad: (debt * 10n ** 18n) / usd6(collateralUsd),
+    healthFactorWad: debt > 0n ? (liquidation * 10n ** 18n) / debt : null,
+    liquidationValueUsd6: liquidation,
+  }
+}
+
+function preview(amountUsd: number, allowed = true): TransactionPreview {
+  return {
+    intent: { id: "borrow" },
+    allowed,
+    warnings: [],
+    validationErrors: allowed ? [] : ["Exceeds available borrowing power."],
+    riskLabel: "safe",
+    before: snapshot(0),
+    after: allowed ? snapshot(amountUsd) : snapshot(0),
+  } as unknown as TransactionPreview
+}
+
+const options = (amountUsd: number) => ({
+  symbol: "USDC",
+  priceUsd: 1,
+  amountUsd,
+  marketLabel: "WETH / USDC",
+  ratePct: 5,
+  balanceLabel: "Available to borrow",
+  balanceUsd: 8_955.55,
+  maxBorrowUsd: 8_955.55,
+  liquidationThresholdPct: 90,
+  availableLiquidityUsd: 1_000_000,
+})
+
+describe("the borrow form's Max and the liquidation-risk checkbox", () => {
+  it("fills Max and Available to borrow with the safe maximum, not the health factor 1.00 boundary", () => {
+    const ui = mapBorrowTransactionPreviewToActionUi(preview(1_000), options(1_000))
+    expect(ui.maxAmount).toBeCloseTo(SAFE, 2)
+    expect(ui.balanceValue).toBe("$8,141")
+    expect(ui.allowed).toBe(true)
+    expect(ui.riskAcknowledgement).toBeUndefined()
+  })
+
+  it("allows a borrow between 1.10 and 1.00 only with the checkbox, and says so before Review", () => {
+    const ui = mapBorrowTransactionPreviewToActionUi(preview(8_500), options(8_500))
+    expect(ui.allowed).toBe(true)
+    expect(ui.riskAcknowledgement).toBe(BORROW_RISK_ACKNOWLEDGEMENT)
+    expect(ui.risk).toMatchObject({ level: "danger", title: "Above the maximum safe borrow" })
+    expect(ui.risk?.message).toContain("Maximum safe borrow is $8,141.41.")
+  })
+
+  it("blocks a borrow below a health factor of 1.00, naming the safe maximum", () => {
+    const ui = mapBorrowTransactionPreviewToActionUi(preview(9_000, false), options(9_000))
+    expect(ui.allowed).toBe(false)
+    expect(ui.riskAcknowledgement).toBeUndefined()
+    expect(ui.blockedReason).toBe("Maximum safe borrow is $8,141.41, limited by a health factor of 1.10.")
+  })
+})
+
+describe("the chain preview's borrowing power", () => {
+  const WALLET = getAddress("0x00000000000000000000000000000000000000c1")
+  const SPOKE = getAddress("0x00000000000000000000000000000000000000aa")
+  const PROXY = getAddress("0x00000000000000000000000000000000000000bb")
+  const USDC = getAddress("0x00000000000000000000000000000000000000e1")
+  const refs: ChainBorrowRefs = {
+    wallet: WALLET,
+    lenses: [],
+    adapters: [{ chainId: 31337, integrationId: 1, aaveAdapter: SPOKE, lpVault: SPOKE, riskModule: SPOKE }],
+    accounts: [
+      { chainId: 31337, integrationId: 1, marketId: "7", spoke: SPOKE, proxy: PROXY, poolSlug: "weth-usdc-30" },
+    ],
+    markets: [{ chainId: 31337, integrationId: 1, marketId: "7", spoke: SPOKE, poolSlug: "weth-usdc-30" }],
+    debtReserves: [
+      {
+        chainId: 31337,
+        spoke: SPOKE,
+        reserveId: "1",
+        asset: USDC,
+        assetSlug: "usdc",
+        decimals: 6,
+        priceUsd8: "100000000",
+      },
+    ],
+  }
+
+  it("uses the Spoke's own collateral factor for this account, not the market's configured one", async () => {
+    const state = emptyBorrowSystemState(WALLET)
+    // The market's current config says 50%; the account's positions hold a 90% dynamic config.
+    state.markets["weth-usdc-30"] = {
+      riskConfig: { collateralFactorWad: 5n * 10n ** 17n, liquidationThresholdWad: 5n * 10n ** 17n },
+      snapshot: { lpTokenPriceUsd6: 1_000_000n },
+    } as never
+    const chain = {
+      readContract: async ({ functionName }: { functionName: string }) => {
+        if (functionName !== "getUserAccountData") throw new Error(`unexpected read ${functionName}`)
+        return {
+          totalCollateralValue: 9_950_610_000n * 10n ** 20n,
+          totalDebtValueRay: 0n,
+          healthFactor: (1n << 256n) - 1n,
+          avgCollateralFactor: 9n * 10n ** 17n,
+        }
+      },
+    }
+    const plan = await planCurrentBorrowAction(
+      { state: () => state, lps: () => [], chain: () => chain as never, rules: DEFAULT_FEE_RULES },
+      {
+        id: "i",
+        actionType: "borrow",
+        walletId: WALLET,
+        marketId: "weth-usdc-30",
+        assetId: "usdc",
+        amountUsd6: 1_000_000_000n,
+        requestedAt: 0,
+        simulated: false,
+      },
+      refs,
+    )
+    expect(plan.before.borrowCapacityUsd6).toBe(8_955_549_000n)
+    expect(plan.before.liquidationValueUsd6).toBe(8_955_549_000n)
+    expect(plan.after.healthFactorWad).toBe((8_955_549_000n * 10n ** 18n) / 1_000_000_000n)
+  })
+})

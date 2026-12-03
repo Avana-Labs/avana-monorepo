@@ -2364,6 +2364,9 @@ const dict: TranslationDictionary = {
   "{venue} health is {hf} ({band})": "Gesundheit von {venue} liegt bei {hf} ({band})",
   "≈ {amount} a year": "≈ {amount} pro Jahr",
   "{symbol} can't be borrowed against this collateral": "{symbol} kann gegen diese Sicherheit nicht geliehen werden",
+  "I understand this borrow takes my health factor below 1.10 and puts my position at risk of liquidation.": "Ich verstehe, dass dieser Kredit meinen Health Factor unter 1,10 senkt und meine Position dem Risiko einer Liquidation aussetzt.",
+  "Above the maximum safe borrow": "Über dem maximal sicheren Kredit",
+  "Accept the liquidation risk at Review to continue.": "Akzeptiere das Liquidationsrisiko bei der Überprüfung, um fortzufahren.",
 }
 
 export default dict

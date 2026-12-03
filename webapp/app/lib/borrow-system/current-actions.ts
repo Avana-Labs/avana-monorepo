@@ -172,8 +172,11 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
   const data = account ? await readAccountData(chain, account) : null
   const collateralBefore = (data?.totalCollateralValue ?? 0n) / usdScale
   const debtBefore = (data?.totalDebtValueRay ?? 0n) / (usdScale * ray)
-  const cf = local.riskConfig.collateralFactorWad
-  const threshold = local.riskConfig.liquidationThresholdWad
+  // The Spoke's own collateral factor for this account (the dynamic configs its positions hold), which Aave V4 uses
+  // for both the borrow limit and liquidation; the market's configured factors before the account has collateral.
+  const spokeFactor = data && data.avgCollateralFactor > 0n ? data.avgCollateralFactor : null
+  const cf = spokeFactor ?? local.riskConfig.collateralFactorWad
+  const threshold = spokeFactor ?? local.riskConfig.liquidationThresholdWad
   const metrics = (collateralUsd6: bigint, totalBorrowedUsd6: bigint) => {
     const capacity = (collateralUsd6 * cf) / wad
     return {
@@ -183,6 +186,7 @@ export async function planCurrentBorrowAction(deps: Inputs, intent: TransactionI
       availableBorrowCapacityUsd6: capacity > totalBorrowedUsd6 ? capacity - totalBorrowedUsd6 : 0n,
       currentLtvWad: collateralUsd6 > 0n ? (totalBorrowedUsd6 * wad) / collateralUsd6 : 0n,
       healthFactorWad: totalBorrowedUsd6 > 0n ? (collateralUsd6 * threshold) / totalBorrowedUsd6 : null,
+      liquidationValueUsd6: (collateralUsd6 * threshold) / wad,
     }
   }
   const before = {

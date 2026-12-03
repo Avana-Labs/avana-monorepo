@@ -211,6 +211,10 @@ export function BorrowActionPageClient({
   const deferredPercent = useDeferredValue(percent)
   const [previewResult, setPreviewResult] = useState<{ key: string; value: ActionPreviewUi | null } | null>(null)
   const [reviewPreviewUi, setReviewPreviewUi] = useState<ActionPreviewUi | null>(null)
+  // F-055: a borrow past the safe maximum is signed only once this box is ticked at Review.
+  const [riskAccepted, setRiskAccepted] = useState(false)
+  const riskAcceptedRef = useRef(false)
+  riskAcceptedRef.current = riskAccepted
   const [successUi, setSuccessUi] = useState<ActionSuccessUi | null>(null)
   const [claimPositionId, setClaimPositionId] = useState(initialPositionId ?? "")
   const [removePositionId, setRemovePositionId] = useState(initialPositionId ?? "")
@@ -1071,12 +1075,14 @@ export function BorrowActionPageClient({
     }
     if (stage === "configure") {
       if (!previewUi?.allowed) return
+      setRiskAccepted(false)
       setReviewPreviewUi(previewUi)
       setStage("review")
       return
     }
     if (stage !== "review" && stage !== "error") return // allow in-place retry from error
     if (!submittedPreviewUi?.allowed) return
+    if (submittedPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) return
     if (isPending) return // guard against double-submit (rapid double-click)
     if (networkGuardRef.current.isWrongNetwork) {
       // Hard gate: never submit against a chain the app doesn't support (the banner alone
@@ -1219,6 +1225,14 @@ export function BorrowActionPageClient({
           positionApyPct: session.collateralPools.find((entry) => entry.id === marketId)?.pairApr ?? 0,
           creditScopeLabel: creditScopeLabel ?? undefined,
         })
+      }
+
+      // A price that moved since Review can take the amount past the safe maximum, or past what the account can take.
+      if (kind === "borrow" && executionPreviewUi) {
+        if (!executionPreviewUi.allowed) throw new Error(executionPreviewUi.blockedReason ?? "Action unavailable")
+        if (executionPreviewUi.riskAcknowledgement && !riskAcceptedRef.current) {
+          throw new Error("Accept the liquidation risk at Review to continue.")
+        }
       }
 
       // Sandbox actions are simulated in this tab and keep the paced wallet and processing stages.
@@ -1604,6 +1618,11 @@ export function BorrowActionPageClient({
           onSecondary={handleBack}
           primaryPending={isPending}
           blockedReason={networkGuard.blockedReason}
+          confirmationGate={
+            reviewPreviewUi.riskAcknowledgement
+              ? { label: reviewPreviewUi.riskAcknowledgement, checked: riskAccepted, onCheckedChange: setRiskAccepted }
+              : undefined
+          }
         />
       ) : null}
 
