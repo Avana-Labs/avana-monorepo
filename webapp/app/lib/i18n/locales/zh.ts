@@ -2470,6 +2470,8 @@ const dict: TranslationDictionary = {
     "{venue} 上的 {pair} 流动性可以在 {chain} 上的 Avana 作为抵押品质押。你可以凭它借入 Hub 资产，最高至市场的最大 LTV，同时头寸继续赚取资金池兑换手续费的份额。主要风险是清算（头寸价值跌破清算阈值时）以及价格区间：超出区间的头寸只持有一种代币，并停止赚取手续费。Avana 的 LP 预言机根据两个代币的喂价以公允价格为头寸估值，并保持在市场区间内。",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "该 Loop 市场以 {venue} 上的 {pair} 流动性为抵押借入 {debt}，并在一笔交易中加入同一头寸，重复直至市场的最大杠杆。它在更大的头寸上赚取资金池的兑换手续费，减去 {debt} 的借款利率。主要风险是头寸价值接近其债务时的清算，以及价格区间：超出区间后头寸停止赚取手续费。Avana 的 LP 预言机根据两个代币的喂价为头寸定价，你可以随时平仓。",
+  "Contract": "合约",
+  "Risk manager": "风险管理器",
 }
 
 export default dict

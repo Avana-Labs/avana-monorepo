@@ -13,7 +13,7 @@ describe("PoolHero share actions", () => {
     expect(page).toMatch(/crumbLinks=\{<PoolHeroLinks detail=\{detail\} \/>\}/)
     expect(source).not.toMatch(/google\.com\/search/)
     expect(source).not.toMatch(/x\.com\/search/)
-    expect(source).toMatch(/detail\.hero\.explorerUrl/)
-    expect(source).toMatch(/detail\.hero\.xUrl/)
+    // D6: the header's links are the pool's address chips, from its own contract rows.
+    expect(source).toMatch(/<HeroAddressChips rows=\{detail\.about\?\.stats\} \/>/)
   })
 })

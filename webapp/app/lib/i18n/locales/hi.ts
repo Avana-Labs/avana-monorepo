@@ -2450,6 +2450,8 @@ const dict: TranslationDictionary = {
     "{venue} पर {pair} लिक्विडिटी को {chain} पर Avana पर कोलैटरल के रूप में रखा जा सकता है। आप इसके बदले मार्केट के अधिकतम LTV तक Hub एसेट उधार लेते हैं, जबकि पोज़िशन पूल की स्वैप फ़ीस में अपना हिस्सा कमाती रहती है। मुख्य जोखिम लिक्विडेशन हैं, अगर पोज़िशन का मूल्य लिक्विडेशन सीमा से नीचे गिरे, और मूल्य रेंज: अपनी रेंज से बाहर की पोज़िशन केवल एक टोकन रखती है और फ़ीस कमाना बंद कर देती है। Avana का LP ऑरेकल दोनों टोकन फ़ीड से उचित मूल्य पर पोज़िशन का मूल्य आंकता है, मार्केट के बैंड के भीतर।",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "यह Loop मार्केट {venue} पर {pair} लिक्विडिटी के बदले {debt} उधार लेता है और उसे एक ही लेनदेन में उसी पोज़िशन में जोड़ता है, मार्केट के अधिकतम लीवरेज तक दोहराते हुए। यह बड़ी पोज़िशन पर पूल की स्वैप फ़ीस कमाता है, {debt} की उधार दर घटाकर। मुख्य जोखिम लिक्विडेशन हैं जब पोज़िशन का मूल्य उसके ऋण के पास पहुँचे, और मूल्य रेंज, जिसके बाहर पोज़िशन फ़ीस कमाना बंद कर देती है। Avana का LP ऑरेकल दोनों टोकन फ़ीड से पोज़िशन का मूल्य तय करता है, और आप इसे कभी भी बंद कर सकते हैं।",
+  "Contract": "कॉन्ट्रैक्ट",
+  "Risk manager": "जोखिम प्रबंधक",
 }
 
 export default dict

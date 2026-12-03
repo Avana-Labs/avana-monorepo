@@ -2485,6 +2485,8 @@ const dict: TranslationDictionary = {
     "{venue} の {pair} 流動性は、{chain} 上の Avana で担保として預けられます。市場の最大 LTV までそれを担保に Hub 資産を借りられ、ポジションはプールのスワップ手数料の取り分を得続けます。主なリスクは、ポジションの価値が清算しきい値を下回った場合の清算と価格レンジです。レンジ外のポジションは単一トークンだけを保有し、手数料を得られなくなります。Avana の LP オラクルは両トークンのフィードから公正価格でポジションを評価し、市場のバンド内に保ちます。",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "この Loop マーケットは {venue} の {pair} 流動性を担保に {debt} を借り、1 回のトランザクションで同じポジションに追加し、市場の最大レバレッジまで繰り返します。拡大したポジションでプールのスワップ手数料を得て、{debt} の借入金利を差し引きます。主なリスクは、ポジションの価値が債務に近づいたときの清算と、その外ではポジションが手数料を得られなくなる価格レンジです。Avana の LP オラクルは両トークンのフィードからポジションを評価し、いつでも解消できます。",
+  "Contract": "コントラクト",
+  "Risk manager": "リスクマネージャー",
 }
 
 export default dict

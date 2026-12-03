@@ -2421,6 +2421,8 @@ const dict: TranslationDictionary = {
     "{venue}의 {pair} 유동성은 {chain}의 Avana에서 담보로 맡길 수 있습니다. 이를 담보로 마켓의 최대 LTV까지 Hub 자산을 빌리고, 포지션은 풀의 스왑 수수료 몫을 계속 받습니다. 주요 위험은 포지션 가치가 청산 기준 아래로 떨어질 때의 청산과 가격 범위입니다. 범위를 벗어난 포지션은 토큰 하나만 보유하며 수수료를 받지 못합니다. Avana의 LP 오라클은 두 토큰 피드로 공정 가격을 매겨 마켓의 밴드 안에서 포지션을 평가합니다.",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "이 Loop 마켓은 {venue}의 {pair} 유동성을 담보로 {debt}을 빌려 한 번의 트랜잭션으로 같은 포지션에 더하고, 마켓의 최대 레버리지까지 반복합니다. 커진 포지션에서 풀의 스왑 수수료를 받고 {debt} 차입 금리를 뺍니다. 주요 위험은 포지션 가치가 부채에 가까워질 때의 청산과, 그 밖에서는 포지션이 수수료를 받지 못하는 가격 범위입니다. Avana의 LP 오라클은 두 토큰 피드로 포지션의 가격을 정하며, 언제든 포지션을 해제할 수 있습니다.",
+  "Contract": "컨트랙트",
+  "Risk manager": "리스크 매니저",
 }
 
 export default dict

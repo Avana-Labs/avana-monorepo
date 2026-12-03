@@ -2460,6 +2460,8 @@ const dict: TranslationDictionary = {
     "Likuiditas {pair} di {venue} dapat dijaminkan di Avana di {chain}. Anda meminjam aset Hub dengan jaminan itu hingga LTV maksimum pasar, sementara posisi tetap mendapat bagiannya dari biaya swap pool. Risiko utamanya adalah likuidasi, jika nilai posisi turun di bawah ambang likuidasi, dan rentang harga: posisi di luar rentangnya hanya memegang satu token dan berhenti mendapat biaya. Oracle LP Avana menilai posisi pada harga wajar dari feed kedua token, di dalam rentang pasar.",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "Pasar Loop ini meminjam {debt} dengan jaminan likuiditas {pair} di {venue} dan menambahkannya ke posisi yang sama dalam satu transaksi, berulang hingga leverage maksimum pasar. Pasar ini mendapat biaya swap pool atas posisi yang lebih besar, dikurangi suku pinjaman {debt}. Risiko utamanya adalah likuidasi saat nilai posisi mendekati utangnya, dan rentang harga, di luar itu posisi berhenti mendapat biaya. Oracle LP Avana menghargai posisi dari feed kedua token, dan Anda dapat menutupnya kapan saja.",
+  "Contract": "Kontrak",
+  "Risk manager": "Pengelola risiko",
 }
 
 export default dict

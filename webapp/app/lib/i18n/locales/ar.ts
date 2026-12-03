@@ -2426,6 +2426,8 @@ const dict: TranslationDictionary = {
     "يمكن رهن سيولة {pair} على {venue} كضمان على Avana على {chain}. تقترض أصول الـ Hub مقابلها حتى أقصى LTV للسوق، بينما يواصل المركز كسب حصته من رسوم المبادلة في المجمع. المخاطر الرئيسية هي التصفية إذا انخفضت قيمة المركز دون حد التصفية، ونطاق السعر: المركز خارج نطاقه يحمل رمزًا واحدًا ويتوقف عن كسب الرسوم. يقيّم أوراكل LP من Avana المركز بسعر عادل من تغذيتي الرمزين، ضمن نطاق السوق.",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "يقترض سوق Loop هذا {debt} مقابل سيولة {pair} على {venue} ويضيفه إلى المركز نفسه في معاملة واحدة، مكررًا ذلك حتى أقصى رافعة للسوق. يكسب رسوم المبادلة في المجمع على المركز الأكبر، مطروحًا منها معدل اقتراض {debt}. المخاطر الرئيسية هي التصفية عندما تقترب قيمة المركز من دينه، ونطاق السعر الذي يتوقف المركز خارجه عن كسب الرسوم. يسعّر أوراكل LP من Avana المركز من تغذيتي الرمزين، ويمكنك إغلاقه في أي وقت.",
+  "Contract": "العقد",
+  "Risk manager": "مدير المخاطر",
 }
 
 export default dict

@@ -186,17 +186,15 @@ describe("detail round links on phones", () => {
   }
   const classes = (element: Element | null) => element?.className.split(" ") ?? []
 
-  it("draws the Borrow pool page's round links at the end of the breadcrumb row below sm, in the identity row from sm", () => {
+  it("draws the Borrow pool page's address chips at the end of the breadcrumb row below sm, in the identity row from sm", () => {
     // QA, 3 Dec 2026: at 390px the links sat alone on a centred row under the title.
     const root = shellRoot("/borrow/markets/weth-usdt", "borrow-pool-detail-skeleton")
     const crumbRow = root.querySelector('[data-frame="crumb"]')!.parentElement!
     const crumbLinks = crumbRow.querySelector('[data-frame="crumb-links"]')
     expect(classes(crumbLinks)).toContain("sm:hidden")
-    expect(Array.from(crumbLinks!.querySelectorAll("button")).map((button) => button.getAttribute("aria-label"))).toEqual([
-      "Website",
-      "X",
-      "Share",
-    ])
+    // The shell draws chip-sized bars where the page's address chips go (D6), never the old round buttons.
+    expect(crumbLinks!.querySelector('[data-testid="hero-address-chips-placeholder"]')).not.toBeNull()
+    expect(crumbLinks!.querySelectorAll("button")).toHaveLength(0)
     // The identity row keeps them from `sm` up, so a phone shows one set and a wider screen the other.
     expect(classes(root.querySelector('[data-frame="links"]'))).toEqual(expect.arrayContaining(["hidden", "sm:flex"]))
   })

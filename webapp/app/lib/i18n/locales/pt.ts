@@ -2514,6 +2514,8 @@ const dict: TranslationDictionary = {
     "A liquidez {pair} na {venue} pode ser usada como colateral na Avana na {chain}. Você toma ativos do Hub emprestados contra ela até o LTV máximo do mercado, enquanto a posição continua ganhando sua parte das taxas de swap do pool. Os riscos principais são a liquidação, se o valor da posição cair abaixo do limite de liquidação, e a faixa de preço: uma posição fora da faixa mantém um único token e para de ganhar taxas. O oráculo LP da Avana avalia a posição a um preço justo a partir dos feeds dos dois tokens, dentro da faixa do mercado.",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "Este mercado Loop toma {debt} emprestado contra liquidez {pair} na {venue} e o adiciona à mesma posição em uma transação, repetindo até a alavancagem máxima do mercado. Ele ganha as taxas de swap do pool sobre a posição maior, menos a taxa de empréstimo de {debt}. Os riscos principais são a liquidação quando o valor da posição se aproxima da dívida, e a faixa de preço, fora da qual a posição para de ganhar taxas. O oráculo LP da Avana precifica a posição a partir dos feeds dos dois tokens, e você pode desfazê-la a qualquer momento.",
+  "Contract": "Contrato",
+  "Risk manager": "Gestor de risco",
 }
 
 export default dict

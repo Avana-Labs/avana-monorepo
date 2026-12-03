@@ -1,5 +1,6 @@
 "use client"
 
+import { HeroAddressChips } from "@/app/components/detail-page/hero-address-chips"
 import * as React from "react"
 import type { LendMarketDetail } from "@/app/lib/lend-detail"
 import { MarketHeroChart } from "@/app/components/charts/market-hero-chart"
@@ -13,15 +14,12 @@ import {
 import { getLendMarketHeroFeed } from "@/app/lib/chart-feeds"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { HeroContractLine, heroVenueLabel } from "@/app/components/hero-contract-line"
-import { isSafeHeroLink } from "@/app/borrow/_detail/lib/hero-chart-feeds"
-import { openExternal } from "@/app/lib/safe-links"
 import { MorphPart, useHereMorphKey, useHereMorphTarget } from "@/app/components/morph"
 import {
   HERO_SUBTITLE_CLASS,
   HERO_TITLE_CLASS,
   HeroChartCard,
   HeroIdentityFrame,
-  HeroLinks,
   HeroSection,
   HeroTokenAvatar,
 } from "@/app/borrow/_detail/ui/DetailHeroLayout"
@@ -48,9 +46,6 @@ export function LendHeroIdentity({
   const { t } = useTranslation()
   const heroMorphKey = useHereMorphKey()
   const contract = detail.hero.contract ?? null
-  const websiteHref = isSafeHeroLink(detail.hero.explorerUrl)
-    ? detail.hero.explorerUrl
-    : `https://www.google.com/search?q=${encodeURIComponent(detail.hero.name)}`
   const { visual } = detail.hero
   // The identity row's chips, also handed to this page's next loading shell (T4).
   const identity = {
@@ -86,14 +81,7 @@ export function LendHeroIdentity({
       contractLine={
         <HeroContractLine {...identity} />
       }
-      links={
-        <HeroLinks
-          xLabel={t("X")}
-          onWebsite={() => openExternal(websiteHref)}
-          onX={() => openExternal(`https://x.com/search?q=${encodeURIComponent(detail.hero.symbol)}`)}
-          onShare={() => navigator.clipboard.writeText(window.location.href)}
-        />
-      }
+      links={<HeroAddressChips rows={detail.about?.stats} />}
       actions={actions}
     />
   )

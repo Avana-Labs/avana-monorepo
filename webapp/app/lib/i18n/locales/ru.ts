@@ -2465,6 +2465,8 @@ const dict: TranslationDictionary = {
     "Ликвидность {pair} на {venue} можно внести в залог на Avana в сети {chain}. Под неё вы занимаете активы Hub до максимального LTV рынка, а позиция продолжает получать свою долю комиссий за свопы пула. Главные риски — ликвидация, если стоимость позиции падает ниже порога ликвидации, и ценовой диапазон: позиция вне диапазона держит один токен и перестаёт получать комиссии. LP-оракул Avana оценивает позицию по справедливой цене из фидов обоих токенов, в пределах диапазона рынка.",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "Этот рынок Loop занимает {debt} под ликвидность {pair} на {venue} и добавляет его в ту же позицию одной транзакцией, повторяя до максимального плеча рынка. Он получает комиссии за свопы пула с увеличенной позиции за вычетом ставки по займу {debt}. Главные риски — ликвидация, когда стоимость позиции приближается к её долгу, и ценовой диапазон, вне которого позиция перестаёт получать комиссии. LP-оракул Avana оценивает позицию по фидам обоих токенов, и вы можете закрыть её в любой момент.",
+  "Contract": "Контракт",
+  "Risk manager": "Риск-менеджер",
 }
 
 export default dict

@@ -1,10 +1,9 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { Globe, MessageSquare } from "@/app/components/icons"
 import { cn } from "@/lib/utils"
 import { sizedLocalIconSrc } from "@/app/lib/local-asset-icons"
-import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { HeroAddressChipsPlaceholder } from "@/app/components/detail-page/hero-address-chips"
 import { MorphPart } from "@/app/components/morph"
 
 /**
@@ -176,63 +175,18 @@ export function HeroTokenAvatar({
   )
 }
 
-export function HeroLinkButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="flex size-10 items-center justify-center rounded-full text-foreground/75 transition-colors hover:bg-hover hover:text-foreground md:size-9"
-    >
-      {children}
-    </button>
-  )
-}
-
-export function HeroXIcon() {
-  return (
-    <svg className="h-[18px] w-[18px] fill-current" viewBox="0 0 28 28" aria-hidden="true">
-      <path d="M16.093 12.7389L24.283 3H22.3422L15.2308 11.4562L9.55101 3H3L11.589 15.7872L3 26H4.94088L12.4507 17.07L18.449 26H25L16.0925 12.7389H16.093ZM13.4347 15.8999L12.5644 14.6266L5.6402 4.49462H8.62127L14.2092 12.6714L15.0795 13.9448L22.3431 24.5733H19.3621L13.4347 15.9004V15.8999Z" />
-    </svg>
-  )
-}
-
-/** The identity row's three round links: website, X and share. */
-export function HeroLinks({
-  xLabel,
-  onWebsite,
-  onX,
-  onShare,
-  shareIconClassName = "h-[18px] w-[18px]",
-}: {
+/**
+ * The header's link slot in a loading shell: the pages now show their address chips there (HeroAddressChips), so
+ * the shell draws chip-sized bars in their place. The props are kept for the shell's existing call.
+ */
+export function HeroLinks(_props: {
   xLabel: string
   onWebsite: () => void
   onX: () => void
   onShare: () => void
   shareIconClassName?: string
 }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <HeroLinkButton label={t("Website")} onClick={onWebsite}>
-        <Globe className="h-[18px] w-[18px]" />
-      </HeroLinkButton>
-      <HeroLinkButton label={xLabel} onClick={onX}>
-        <HeroXIcon />
-      </HeroLinkButton>
-      <HeroLinkButton label={t("Share")} onClick={onShare}>
-        <MessageSquare className={shareIconClassName} />
-      </HeroLinkButton>
-    </>
-  )
+  return <HeroAddressChipsPlaceholder />
 }
 
 /** The hero under the identity row; its bottom margin differs per page (Loop's stats strip follows closer). */

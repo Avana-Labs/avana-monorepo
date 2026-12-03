@@ -2458,6 +2458,8 @@ const dict: TranslationDictionary = {
     "{venue} üzerindeki {pair} likiditesi, {chain} üzerinde Avana'da teminat olarak kullanılabilir. Bu teminat karşılığında piyasanın azami LTV'sine kadar Hub varlıkları ödünç alırsınız; pozisyon ise havuzun swap ücretlerinden payını kazanmaya devam eder. Ana riskler, pozisyonun değeri tasfiye eşiğinin altına düşerse tasfiye ve fiyat aralığıdır: aralığının dışındaki bir pozisyon tek bir token tutar ve ücret kazanmayı bırakır. Avana'nın LP oracle'ı pozisyonu iki tokenin beslemelerinden adil bir fiyatla, piyasanın bandı içinde değerlendirir.",
   "This Loop market borrows {debt} against {pair} liquidity on {venue} and adds it to the same position in one transaction, repeating up to the market's maximum leverage. It earns the pool's swap fees on the larger position, minus the borrow rate on {debt}. The key risks are liquidation as the position's value nears its debt, and the price range, outside which the position stops earning fees. Avana's LP oracle prices the position from both token feeds, and you can unwind it at any time.":
     "Bu Loop piyasası {venue} üzerindeki {pair} likiditesi karşılığında {debt} ödünç alır ve bunu tek bir işlemde aynı pozisyona ekler, piyasanın azami kaldıracına kadar tekrarlar. Büyüyen pozisyon üzerinden havuzun swap ücretlerini, {debt} borç faizi düşülerek kazanır. Ana riskler, pozisyonun değeri borcuna yaklaştığında tasfiye ve dışında pozisyonun ücret kazanmayı bıraktığı fiyat aralığıdır. Avana'nın LP oracle'ı pozisyonu iki tokenin beslemelerinden fiyatlar ve pozisyonu istediğiniz zaman kapatabilirsiniz.",
+  "Contract": "Sözleşme",
+  "Risk manager": "Risk yöneticisi",
 }
 
 export default dict
