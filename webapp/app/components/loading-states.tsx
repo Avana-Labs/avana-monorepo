@@ -93,13 +93,35 @@ function PortfolioPageSkeleton() {
           </div>
         </section>
 
-        {/* For you. */}
-        <Surface className="space-y-3 p-4">
-          <Skeleton className="h-5 w-20 rounded-xs" />
-          {Array.from({ length: 2 }).map((_, index) => (
-            <Skeleton key={`portfolio-for-you-${index}`} className="h-12 w-full rounded-xs" />
-          ))}
-        </Surface>
+        {/*
+          For you (P33): the title row, then three 174px cards, as the strip draws them: a swipe row of 260px cards
+          through the gutter on phones, three across from md. Each card: the icon and its button, two text lines, the figure.
+        */}
+        <section>
+          <div className="mb-2 flex h-6 items-center justify-between gap-3">
+            <Skeleton className="h-5 w-20 rounded-xs" />
+            <Skeleton className="h-4 w-16 rounded-xs" />
+          </div>
+          <div className="-mx-3 flex gap-3 overflow-hidden px-3 md:mx-0 md:grid md:grid-cols-3 md:px-0">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div
+                key={`portfolio-for-you-${index}`}
+                className="flex h-[174px] w-[260px] shrink-0 flex-col rounded-radius-card bg-card p-4 md:w-auto md:min-w-0"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="size-8 rounded-full" />
+                  <Skeleton className="h-7 w-[88px] rounded-radius-control" />
+                </div>
+                <Skeleton className="mt-3 h-5 w-4/5 rounded-xs" />
+                <Skeleton className="mt-1 h-[18px] w-3/5 rounded-xs" />
+                <div className="mt-auto">
+                  <Skeleton className="h-5 w-16 rounded-xs" />
+                  <Skeleton className="mt-1 h-4 w-20 rounded-xs" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* Tab strip, then the tab's four figures and its rows. */}
         <section>

@@ -14,7 +14,6 @@ import { useCurrency } from "@/app/lib/currency/use-currency"
 import { formatApy } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
-import { useWalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { sandboxUmbrellaStakeRows } from "@/app/lib/sandbox-mode/umbrella-stake-rows"
 import { useConvexProductWalletBalances } from "@/app/lib/swap-system/use-convex-wallet-balances"
 import { buildDashboardWalletBalanceRows, selectDashboardWalletValueRows } from "@/app/lib/swap-system/wallet-balances"
@@ -92,7 +91,6 @@ export function Portfolio2Client() {
   const loops = usePortfolioLoops()
   const wallet = useDepositableTokens(walletId)
   const walletBalance = useWalletTabBalance(walletId)
-  const rewards = useWalletRewards(walletId)
 
   // Loop debt and collateral the Borrow accounts do not already hold (the Sandbox's loops), so Borrowed and the Borrow
   // tab's Debt count every loan.
@@ -193,7 +191,7 @@ export function Portfolio2Client() {
         */}
         <div className="min-w-0 space-y-12 lg:col-start-1 lg:row-start-1">
           <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
-          <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
+          <ForYouSection />
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">

@@ -7,20 +7,17 @@ import { useAmountDisplayPreferences } from "@/app/components/display-preference
 import { HOT_MARKET_MIN_TVL_USD, pairName, type HotMarketProduct } from "@/app/components/hot-markets/hot-markets-model"
 import { useHotMarkets } from "@/app/components/hot-markets/use-hot-markets"
 import { TokenIcon } from "@/app/components/token-icon"
-import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
 import { actionPagePath } from "@/app/lib/action-system/contracts"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
 import { useAvanaIdentity } from "@/app/lib/avana-session/avana-sessions-provider"
 import { formatApy, formatTokenAmount } from "@/app/lib/format"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import type { WalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
 import { getTokenIconMeta } from "@/app/lib/token-icons"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { ROW_BUTTON_CLASS, SECTION_TITLE_CLASS, STAT_LABEL_CLASS } from "@/app/lib/ui/type-scale"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import type { BorrowSpokeGroup } from "./borrow-groups"
 import {
   FOR_YOU_PRODUCTS,
   heldSymbolKey,
@@ -134,19 +131,9 @@ function useForYouOffers(): { offers: ForYouOffer[]; loading: boolean } {
   return { offers, loading: hot.loading }
 }
 
-/**
- * The legacy inputs Portfolio 2 still passes (P26's notification cards read them). P33's cards read the markets and
- * the wallet themselves, so none of these is used.
- */
-export type ForYouSectionProps = {
-  borrowGroups?: readonly BorrowSpokeGroup[] | undefined
-  loopRows?: readonly DashboardLoopRow[] | undefined
-  rewards?: WalletRewards | undefined
-}
-
 // P33: wireframe 4's For you: three cards, one per product, each the wallet's best market there, with the card's
 // key figure large in brand cyan and one button. Phones swipe them as Learn's cards; from md, three across.
-export function ForYouSection(_props: ForYouSectionProps) {
+export function ForYouSection() {
   const { t } = useTranslation()
   const { offers, loading } = useForYouOffers()
   const slots = useMemo(
@@ -186,8 +173,8 @@ const STRIP_CLASS =
   "-mx-3 flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:grid md:snap-none md:grid-cols-3 md:overflow-visible md:px-0"
 const SLOT_CLASS = "w-[260px] shrink-0 snap-start md:w-auto md:min-w-0"
 
-/** The card: Loop Featured's highlight surface, its parts in one column, the figure at the foot. */
-const CARD_CLASS = cn(HIGHLIGHT_CARD_CLASS, "flex h-full flex-col p-4")
+/** The card: Loop Featured's highlight surface on the one card corner (B1), its parts in one column, the figure at the foot. */
+const CARD_CLASS = cn(HIGHLIGHT_CARD_CLASS, "flex h-full flex-col rounded-radius-card p-4")
 
 /** The token, or the pair overlapped, as Hot markets draws a market: the icon itself, no tile. */
 function OfferIcon({ symbols }: { symbols: readonly string[] }) {
@@ -284,7 +271,7 @@ function ForYouCardSkeleton() {
     <div className={CARD_CLASS} aria-hidden data-testid="for-you-card-skeleton">
       <div className="flex items-center justify-between gap-3">
         <Skeleton className="size-8 rounded-full" />
-        <Skeleton className="h-8 w-[88px] rounded-radius-sm" />
+        <Skeleton className="h-7 w-[88px] rounded-radius-control" />
       </div>
       <Skeleton className="mt-3 h-5 w-4/5 rounded-xs" />
       <Skeleton className="mt-1 h-[18px] w-3/5 rounded-xs" />
