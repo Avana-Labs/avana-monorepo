@@ -275,3 +275,16 @@ describe("a first visit's shell from the row's data", () => {
     expect(titleRow?.textContent).toContain("GHO")
   })
 })
+
+// T4 part 3: the shell's main button already has the page's enabled look, its label hidden, and takes no clicks.
+describe("the shell's main button", () => {
+  it("is the brand button with its label hidden, marked disabled and not clickable", () => {
+    navigation.pathname = "/lend/markets/handoff-button"
+    const { getByTestId } = render(<RouteContentSkeleton />)
+    const button = getByTestId("detail-sidebar-skeleton").querySelector('[data-testid="action-footer-primary"]')
+    expect(button?.getAttribute("aria-disabled")).toBe("true")
+    expect((button as HTMLElement | null)?.style.pointerEvents).toBe("none")
+    expect(button?.className).not.toMatch(/(^|\s)bg-field-bottom(\s|$)/)
+    expect(button?.firstElementChild?.className).toBe("invisible")
+  })
+})

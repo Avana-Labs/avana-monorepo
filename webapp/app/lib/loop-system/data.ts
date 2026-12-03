@@ -54,7 +54,7 @@ export function loopRangeOf(row: Pick<ServerLoopMarketRow, "kind" | "band">): Lo
 
 /** The Borrow page's figures a Loop market reuses: its LP pool row and the debt asset's borrow row. */
 export type LoopBorrowData = {
-  pool?: { tvlUsd: number; feeTier?: string; spoke?: string } | null
+  pool?: { tvlUsd: number; feeTier?: string; spoke?: string; venue?: string; spokeLabel?: string } | null
   /** The band market's own snapshot figures. */
   band?: { tvlUsd?: number; liquidationThreshold?: number } | null
   /** Borrowable assets of the market's Spoke (`BorrowableAsset`: APR and utilization in percent). */
@@ -139,6 +139,10 @@ export function loopMarketsFromRow(row: ServerLoopMarketRow, borrow: LoopBorrowD
         poolId: row.poolId as Hex,
         hook: row.hook as Address,
         pairLabel: `${row.pair.symbols[0]} / ${row.pair.symbols[1]}`,
+        // The pool as the detail hero names it (its Borrow pool detail's venue, Spoke label and fee tier).
+        ...(borrow.pool?.venue ? { poolVenue: borrow.pool.venue.split(" · ")[0]?.trim() ?? borrow.pool.venue } : {}),
+        ...(borrow.pool?.spokeLabel ? { poolMarketLabel: borrow.pool.spokeLabel } : {}),
+        ...(borrow.pool?.feeTier ? { poolFeeTier: borrow.pool.feeTier } : {}),
         token0: token(0),
         token1: token(1),
         debt: { ...debtToken, reserveId: reserve.reserveId, borrowApy },

@@ -207,14 +207,18 @@ export function SidebarShellAmountCard({
 }
 
 /**
- * The main button's box (the sidebar's single full-width button), without a label (T4): the page's button reads what
- * the wallet allows ("Deposit", "Swap for EURC"), which the shell cannot know, so no label is shown to be swapped.
+ * The main button as the page draws it when its action can go ahead: the brand fill with white text (T4), its label
+ * laid out but not shown, since the page's label depends on the wallet ("Deposit", "Swap for EURC") and the shell
+ * cannot know it. The label appears in place when the page arrives, with no colour change; it does change when the
+ * page's button turns out disabled. Nothing in the shell can be clicked (aria-disabled, no pointer events).
  */
 function SidebarShellButton({ label }: { label: string }) {
   const { t } = useTranslation()
   return (
     <div
-      className={primaryCtaClass({ disabled: true, className: "mt-1" })}
+      className={primaryCtaClass({ className: "mt-1" })}
+      style={{ pointerEvents: "none" }}
+      aria-disabled="true"
       aria-label={t(label)}
       data-testid="action-footer-primary"
     >

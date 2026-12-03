@@ -25,6 +25,8 @@ import { RAIL_FADE_CLASS, useRailFade } from "@/app/lib/ui/use-rail-fade"
 import { cn } from "@/lib/utils"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, morphIcon, useMorphSource } from "@/app/components/morph"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
+import { chainName } from "@/app/lib/chains"
 import { CapacityFilled } from "@/app/components/capacity-filled"
 import { formatLtvPct } from "@/app/lib/borrow-market-rows"
 import { HoverActionGroup, PhoneFigureHeader, SortHeaderButton } from "@/app/components/market-table-primitives"
@@ -411,6 +413,13 @@ const LoopTableRow = React.memo(function LoopTableRow({ row, index }: { row: Loo
     // The detail hero's own title, so the hero-first loading state already shows the final text.
     title: translateLoopMarketTitle(t, row.protocol, row.asset),
     icons: [morphIcon(row.token0Symbol), morphIcon(row.token1Symbol)],
+    // T4: the hero's chips as MarketHero derives them (every Loop pool is a Uniswap v4 pool with the LoopHook) and
+    // its figure as a number, for the detail page's loading shell on a first visit.
+    ...(row.tvlUsd !== undefined ? { figureUsd: row.tvlUsd } : {}),
+    identity: {
+      chainLabel: row.chainId ? (chainName(row.chainId) ?? "—") : "—",
+      meta: [heroVenueLabel(row.poolVenue, row.poolMarketLabel, "Uniswap v4") ?? "", row.poolFeeTier ?? ""].filter(Boolean),
+    },
   })
   const cell = (children: React.ReactNode, className?: string, label?: string) => (
     <Link

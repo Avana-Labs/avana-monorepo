@@ -36,9 +36,18 @@ async function fetchSandboxLoopMarkets(): Promise<LoopMarket[]> {
  * The Loop list page: one row per (LP market with an approved LoopHook, debt reserve that is one of the pool's tokens).
  * `loop.markets` names the hooked LP markets; the pool and debt figures are the Borrow page's.
  */
+/** The venue and Spoke label of a Sandbox Loop's pool, as its detail page reads them. */
+const SANDBOX_LOOP_VENUE = "Sandbox Loop"
+
 export async function fetchLoopPage(): Promise<LoopPageData> {
   if (await isSandboxRequest()) {
-    const page = buildLoopPageData(await fetchSandboxLoopMarkets(), new Map(), Math.floor(Date.now() / 1000))
+    // A Sandbox Loop's pool is the Sandbox's own (sandbox-mode/loop-detail-server.ts names it "Sandbox Loop").
+    const markets = (await fetchSandboxLoopMarkets()).map((market) => ({
+      ...market,
+      poolVenue: SANDBOX_LOOP_VENUE,
+      poolMarketLabel: SANDBOX_LOOP_VENUE,
+    }))
+    const page = buildLoopPageData(markets, new Map(), Math.floor(Date.now() / 1000))
     return { ...page, featured: await withSandboxFeaturedHistory(page.featured) }
   }
   const client = publicConvexClient()
@@ -92,7 +101,9 @@ function borrowFigures(borrow: Awaited<ReturnType<typeof fetchBorrowPage>> | nul
   return (slug: string): LoopBorrowData => {
     const pool = borrow?.poolCatalog.find((entry) => entry.id === slug)
     return {
-      pool: pool ? { tvlUsd: pool.tvlUsd, feeTier: pool.feeTier, spoke: pool.spoke } : null,
+      pool: pool
+        ? { tvlUsd: pool.tvlUsd, feeTier: pool.feeTier, spoke: pool.spoke, venue: pool.venue, spokeLabel: pool.spokeLabel }
+        : null,
       assets: borrow?.borrowableAssets ?? [],
     }
   }

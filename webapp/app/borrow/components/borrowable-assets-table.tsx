@@ -45,6 +45,7 @@ import {
 } from "@/app/lib/ui/table-row-hover"
 import { NAV_FORWARD } from "@/app/components/page-transition"
 import { MorphPart, useMorphSource } from "@/app/components/morph"
+import { heroVenueLabel } from "@/app/components/hero-contract-line"
 
 type BorrowableAssetsTableProps = {
   rows: BorrowableAsset[]
@@ -85,6 +86,13 @@ const LoanAssetsRow = memo(function LoanAssetsRow({
     title: asset.name,
     subtitle: asset.symbol.trim().toLowerCase() === asset.name.trim().toLowerCase() ? undefined : asset.symbol,
     icons: [{ url: asset.visual.iconUrl, label: asset.symbol, textClass: asset.visual.textClass }],
+    // T4: the hero's figure (what is supplied) as a number and its chips as AssetHero derives them (the Spoke's label,
+    // the asset's chain), for the detail page's loading shell on a first visit.
+    figureUsd: asset.totalBorrowedUsd + asset.availableUsd,
+    identity: {
+      chainLabel: asset.chain ?? "—",
+      venueLabel: heroVenueLabel(asset.contextLabel),
+    },
   })
   return (
     <tr
