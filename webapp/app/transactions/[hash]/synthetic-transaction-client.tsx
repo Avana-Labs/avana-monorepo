@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react"
 import { useQuery } from "convex/react"
 import { makeFunctionReference } from "convex/server"
-import { Skeleton } from "@/components/ui/skeleton"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { TransactionReceipt, type TransactionReceiptData } from "@/app/components/action-page/transaction-receipt"
 import { ReceiptPageLayout } from "./receipt-page-layout"
+import { ReceiptSkeleton } from "./receipt-skeleton"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
 import { syntheticBlockFromTime, syntheticNetworkFeeUsdFromHash } from "@/app/lib/action-system/synthetic-receipt"
 import { frontendFeeUsd } from "@/app/lib/fees/front-end-fee"
@@ -229,7 +229,7 @@ export function SyntheticTransactionClient({ hash }: { hash: string }) {
         timedOut ? (
           <ActionStatusLine>{t(STATUS_LINES.receiptNoResponse)}</ActionStatusLine>
         ) : (
-          <Skeleton className="h-32 rounded-3xl" />
+          <ReceiptSkeleton />
         )
       ) : (
         <TransactionReceipt data={toReceiptData(receipt)} />

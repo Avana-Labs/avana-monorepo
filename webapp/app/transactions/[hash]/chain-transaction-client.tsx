@@ -1,7 +1,6 @@
 "use client"
 
 import type { Address } from "viem"
-import { Skeleton } from "@/components/ui/skeleton"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { TransactionReceipt } from "@/app/components/action-page/transaction-receipt"
 import { STATUS_LINES } from "@/app/lib/action-system/status-lines"
@@ -20,6 +19,7 @@ import { chainReceiptView } from "@/app/lib/transactions/chain-receipt-view"
 import { useTrustedReceiptContracts } from "@/app/lib/transactions/trusted-contracts"
 import { useChainReceipt } from "@/app/lib/transactions/use-chain-receipt"
 import { ReceiptPageLayout } from "./receipt-page-layout"
+import { ReceiptSkeleton } from "./receipt-skeleton"
 
 /**
  * The receipt of a transaction on the tab's network, read from its RPC: status, block and confirmations, addresses,
@@ -55,7 +55,7 @@ export function ChainTransactionClient({ hash }: { hash: string }) {
     })
     body = <TransactionReceipt data={{ ...view.data, metrics: view.details }} />
   } else if (state.phase === "loading") {
-    body = <Skeleton className="h-32 rounded-3xl" data-testid="receipt-loading" />
+    body = <ReceiptSkeleton />
   } else {
     const statusLine =
       state.phase === "not-found"
