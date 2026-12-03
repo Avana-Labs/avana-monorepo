@@ -23,6 +23,8 @@ const PRODUCT_RUNTIME_ROUTES = [
   "/loop",
   "/swap",
   "/dashboard",
+  // The redesigned Portfolio under review beside /dashboard; it reads the same sessions.
+  "/portfolio-2",
   "/rewards",
   "/ask",
   "/sandbox/transactions",
