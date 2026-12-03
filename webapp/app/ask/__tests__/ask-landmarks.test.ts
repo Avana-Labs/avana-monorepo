@@ -11,5 +11,6 @@ it("keeps a main landmark when the guest session fails to start", () => {
 })
 
 it("skips the hidden wordmark download on phones", () => {
-  expect(read("ask-page-client.tsx")).toMatch(/<BrandLogo[^>]*visibleFrom="xl"/)
+  // The phones' header is the page's and its loading state's (AskAIMobileHeader).
+  expect(read("components/ask-ai-frame.tsx")).toMatch(/<BrandLogo[^>]*visibleFrom="xl"/)
 })

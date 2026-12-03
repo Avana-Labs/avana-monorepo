@@ -27,6 +27,7 @@ import {
 } from "./components/ask-ai-thread"
 import { AskAIThreadList } from "./components/ask-ai-thread-list"
 import { AskAILoadingBody } from "./components/ask-ai-skeleton"
+import { ASK_AI_MAIN_CLASS } from "./components/ask-ai-frame"
 import { buildAaveCard } from "./components/ask-ai-aave-card"
 import { formatActionUsd } from "@/app/lib/action-system/formatters"
 import type { AskAIFinancialResult } from "./components/ask-ai-financial-result-card"
@@ -806,7 +807,7 @@ export function AskAIPageClient({
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <AskAIMessagePartsSubscriber threadId={resolvedActiveThreadId} onData={setMessageParts} />
-      <main className="flex h-[calc(100dvh-56px)] w-full overflow-hidden lg:h-[calc(100dvh-80px)] [@media(min-height:684px)]:min-h-[620px] lg:[@media(min-height:684px)]:min-h-0">
+      <main className={ASK_AI_MAIN_CLASS}>
         <AskAIThreadList
           open={threadsOpen}
           activeThreadId={resolvedActiveThreadId}
