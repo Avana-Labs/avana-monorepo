@@ -180,7 +180,11 @@ export function Portfolio2Client() {
       {/* v4's layout inside /dashboard's 1120px container: the main column, a 48px gap and the 340px rail. */}
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
         <div className="min-w-0 space-y-10">
-          <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
+          {/* P26: For you sits under the chart, in the slot the four figures had. */}
+          <div className="space-y-[18px]">
+            <PortfolioHero figures={figures} history={history} historyPending={historyPending} />
+            <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
+          </div>
 
           <section>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-border/90">
@@ -217,8 +221,6 @@ export function Portfolio2Client() {
               )}
             </div>
           </section>
-
-          <ForYouSection borrowGroups={borrow.groups} loopRows={loops.rows} rewards={rewards} />
 
           <LearnSection />
         </div>

@@ -104,11 +104,10 @@ describe("Portfolio 2 hero", () => {
     expect(chart.props?.balanceVariant).toBe("hero")
   })
 
-  it("counts Spokes in the singular and the plural", () => {
-    renderHero(EMPTY, { spokeCount: 1 })
-    expect(screen.getByText("Across 1 Spoke")).toBeInTheDocument()
-    cleanup()
-    renderHero(EMPTY, { spokeCount: 2 })
-    expect(screen.getByText("Across 2 Spokes")).toBeInTheDocument()
+  // P26: the four figures under the chart are gone; the chart's own tabs show them, and For you takes the slot.
+  it("draws no figure strip under the chart", () => {
+    renderHero(EMPTY)
+    expect(screen.queryByText("Lowest health factor")).toBeNull()
+    expect(screen.queryByText("Available to borrow")).toBeNull()
   })
 })
