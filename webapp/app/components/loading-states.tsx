@@ -11,7 +11,6 @@ import { ActionWorkspaceTabs } from "@/app/components/action-page/action-workspa
 import { ActionTokenIcon } from "@/app/components/action-page/action-token-icon"
 import { HOME_MODE_ITEMS } from "@/app/components/home/home-workspace-card"
 import { MorphHandoff, MorphPart, morphKey, useArmedMorph } from "@/app/components/morph"
-import { HotMarketsSkeleton } from "@/app/components/hot-markets/hot-markets-skeleton"
 import { CHART_RANGE_OPTIONS, type ChartRangeOption } from "@/app/components/charts/types"
 import {
   ASSET_SHORT_LABEL_CLASS,
@@ -366,8 +365,6 @@ function BorrowPageSkeleton() {
           </div>
         </div>
 
-        <HotMarketsSkeleton className="mb-4 mt-7" />
-
         <div aria-hidden className="h-[5px]" />
         <div className="flex items-center justify-between gap-4 py-[29px]" data-testid="borrow-skeleton-filters">
           <div className="flex min-w-0 gap-2 overflow-hidden">
@@ -469,8 +466,6 @@ function LendPageSkeleton() {
             ))}
           </div>
         </section>
-
-        <HotMarketsSkeleton className="mt-7" />
 
         <section className="mt-[38px] space-y-[58px]">
           <MarketFiltersSkeleton testId="lend-skeleton-filters" searchWidth="w-[280px]" />
