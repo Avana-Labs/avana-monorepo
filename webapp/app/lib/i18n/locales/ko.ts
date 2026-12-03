@@ -1162,6 +1162,7 @@ const dict: TranslationDictionary = {
   Earning: "수익 중",
   "{amount} cooling": "{amount} 쿨다운 중",
   "{count} assets": "자산 {count}개",
+  "1 asset": "자산 1개",
   "{count} positions": "포지션 {count}개",
   "{count} rewards": "리워드 {count}개",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} 달성",

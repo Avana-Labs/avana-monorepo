@@ -1,0 +1,73 @@
+import {
+  poolIdForRow,
+  resolvePoolRiskPremiumBps,
+  type DashboardBorrowMarkets,
+} from "@/app/dashboard/dashboard-wallet-tab"
+import { buildCollateralBands, type CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
+import { loopRangeOf } from "@/app/lib/loop-system/data"
+import type { LoopRange } from "@/app/lib/loop-system/types"
+import { BORROW_MARKET_OPTIONS, borrowMarketForSpoke } from "@/app/lib/markets/filters"
+import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
+
+/** The Wallet tab's totals: its tokens, its unpledged LPs, and the two together (the "Wallet balance" stat). */
+export type WalletTabFigures = { tokensUsd: number; poolsUsd: number; balanceUsd: number }
+
+/** A row nothing prices (a failed or zero feed) counts for nothing, as on the current Portfolio. */
+function pricedValueUsd(rows: readonly DashboardWalletBalanceRow[]): number {
+  return rows.reduce((sum, row) => (row.priceUnavailable || !(row.valueUsd > 0) ? sum : sum + row.valueUsd), 0)
+}
+
+/** The tab's totals, from the rows it lists, so its stat and its two section notes always add up. */
+export function walletTabFigures(
+  tokens: readonly DashboardWalletBalanceRow[],
+  pools: readonly DashboardWalletBalanceRow[],
+): WalletTabFigures {
+  const tokensUsd = pricedValueUsd(tokens)
+  const poolsUsd = pricedValueUsd(pools)
+  return { tokensUsd, poolsUsd, balanceUsd: tokensUsd + poolsUsd }
+}
+
+/** What a Pools row shows of one unpledged LP, beyond its name and value. */
+export type WalletPoolFacts = {
+  /** The market the LP pledges into: the action page's `market`. */
+  marketId: string
+  /** The DEX it was minted on; null when the market is not loaded yet. */
+  venue: string | null
+  /** The market's band: Full range, or a Custom band around its center price. Null without the band market. */
+  range: LoopRange | null
+  /** Whether the pool's price is inside the band; null when the band's tick is not reported. */
+  inRange: boolean | null
+  ltvPct: number | null
+  riskPremiumBps: number | null
+}
+
+/** The DEX's display name for an LP venue id ("uniswap-v2", "slipstream"...), as the Borrow filters name it. */
+export function lpVenueLabel(venue: string): string {
+  const market = borrowMarketForSpoke(venue)
+  return BORROW_MARKET_OPTIONS.find((option) => option.id === market)?.label ?? venue
+}
+
+/**
+ * The facts of one unpledged LP row: its venue and terms from the Borrow session's market (as the current Portfolio
+ * reads them), and its range from the listed band market (`collateralMarkets.list`). A Full range band holds every
+ * price, so it reads in range without a tick; a Custom band reads in range only when its pool's tick is reported.
+ */
+export function walletPoolFacts(
+  row: DashboardWalletBalanceRow,
+  { markets, bands }: { markets?: DashboardBorrowMarkets; bands: readonly CollateralMarketDoc[] },
+): WalletPoolFacts {
+  const marketId = poolIdForRow(row)
+  const doc = row.unsupportedLp ? undefined : bands.find((band) => band.slug === marketId)
+  const band = doc
+    ? buildCollateralBands(bands, { chainId: doc.chainId, pool: doc.pool }).find((entry) => entry.slug === marketId)
+    : undefined
+  const venue = row.unsupportedLp ? lpVenueLabel(row.unsupportedLp.venue) : markets?.[marketId]?.display?.venue
+  return {
+    marketId,
+    venue: venue?.trim() || null,
+    range: doc ? loopRangeOf({ kind: doc.kind, band: { lower: doc.bandLower, upper: doc.bandUpper } }) : null,
+    inRange: band?.priceInside ?? null,
+    ltvPct: row.ltvPct != null && Number.isFinite(row.ltvPct) ? row.ltvPct : null,
+    riskPremiumBps: resolvePoolRiskPremiumBps(row, markets) ?? null,
+  }
+}

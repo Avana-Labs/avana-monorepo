@@ -1232,6 +1232,7 @@ const dict: TranslationDictionary = {
   Earning: "Erträge werden erzielt",
   "{amount} cooling": "{amount} in Abkühlung",
   "{count} assets": "{count} Assets",
+  "1 asset": "1 Asset",
   "{count} positions": "{count} Positionen",
   "{count} rewards": "{count} Belohnungen",
   "30 Days": "30 Tage",

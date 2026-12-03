@@ -1188,6 +1188,7 @@ const dict: TranslationDictionary = {
   Earning: "Доход",
   "{amount} cooling": "{amount} на охлаждении",
   "{count} assets": "{count} активов",
+  "1 asset": "1 актив",
   "{count} positions": "{count} позиций",
   "{count} rewards": "{count} наград",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} выполнено",

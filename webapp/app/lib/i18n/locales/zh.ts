@@ -1250,6 +1250,7 @@ const dict: TranslationDictionary = {
   Earning: "生息中",
   "{amount} cooling": "{amount} 冷却中",
   "{count} assets": "{count} 项资产",
+  "1 asset": "1 项资产",
   "{count} positions": "{count} 个仓位",
   "{count} rewards": "{count} 项奖励",
   "1D": "1D",

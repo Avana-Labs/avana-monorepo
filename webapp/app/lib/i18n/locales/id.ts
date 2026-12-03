@@ -1183,6 +1183,7 @@ const dict: TranslationDictionary = {
   Earning: "Menghasilkan",
   "{amount} cooling": "{amount} mendingin",
   "{count} assets": "{count} aset",
+  "1 asset": "1 aset",
   "{count} positions": "{count} posisi",
   "{count} rewards": "{count} hadiah",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} tercapai",

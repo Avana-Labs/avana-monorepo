@@ -1167,6 +1167,7 @@ const dict: TranslationDictionary = {
   Earning: "अर्जन",
   "{amount} cooling": "{amount} कूलिंग में",
   "{count} assets": "{count} एसेट",
+  "1 asset": "1 एसेट",
   "{count} positions": "{count} पोज़िशन",
   "{count} rewards": "{count} रिवॉर्ड्स",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} पूर्ण",

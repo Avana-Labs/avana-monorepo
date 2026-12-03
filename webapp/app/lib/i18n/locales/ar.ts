@@ -1158,6 +1158,7 @@ const dict: TranslationDictionary = {
   Earning: "يكسب",
   "{amount} cooling": "{amount} قيد التبريد",
   "{count} assets": "{count} أصول",
+  "1 asset": "أصل واحد",
   "{count} positions": "{count} مراكز",
   "{count} rewards": "{count} مكافآت",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} مكتمل",

@@ -122,6 +122,7 @@ function LoopSpokeCard({ group }: { group: LoopSpokeGroup }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <GroupTitle
             venue={group.venue}
+            dex={group.dex}
             details={[
               group.hub,
               several ? t("{count} loops").replace("{count}", String(group.loops.length)) : t("1 loop"),
@@ -174,9 +175,9 @@ function LoopAccountRows({ row }: { row: DashboardLoopRow }) {
     <div className="divide-y divide-border dark:divide-white/6" data-testid="portfolio2-loop-account">
       <ExpandableRow
         label={t("Show Credit Health for {name}").replace("{name}", market.pairLabel)}
+        icon={<TokenIcon symbol={loopCollateralSymbol(market)} size="md" />}
         summary={
           <div className="flex items-center gap-3">
-            <TokenIcon symbol={loopCollateralSymbol(market)} size="md" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] text-foreground">
                 {loopKindLabel(market)} · {market.pairLabel} · {position.leverage.toFixed(1)}×
@@ -199,9 +200,9 @@ function LoopAccountRows({ row }: { row: DashboardLoopRow }) {
       />
       <ExpandableRow
         label={t("Show Borrowing Power for {name}").replace("{name}", market.debt.symbol)}
+        icon={<TokenIcon symbol={market.debt.symbol} size="md" />}
         summary={
           <div className="flex items-center gap-3">
-            <TokenIcon symbol={market.debt.symbol} size="md" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] text-foreground">{market.debt.symbol}</div>
               <div className="mt-0.5 truncate text-[13px] text-muted-foreground">

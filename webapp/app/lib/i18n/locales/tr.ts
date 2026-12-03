@@ -1177,6 +1177,7 @@ const dict: TranslationDictionary = {
   Earning: "Kazanıyor",
   "{amount} cooling": "{amount} soğumada",
   "{count} assets": "{count} varlık",
+  "1 asset": "1 varlık",
   "{count} positions": "{count} pozisyon",
   "{count} rewards": "{count} ödül",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} tamamlandı",

@@ -9,7 +9,7 @@ import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-pos
 import { useHasMounted } from "@/app/lib/ui/use-has-mounted"
 import { groupBorrowAccountsBySpoke, type MarketPlacement } from "./borrow-groups"
 
-/** The market's Spoke, the venue shown for it (the Spoke's name, else the DEX) and its Hub. */
+/** The market's Spoke, the venue shown for it (the Spoke's name, else the DEX), its Hub and its DEX. */
 export function marketPlacement(state: Pick<BorrowSystemState, "markets">, marketId: string): MarketPlacement | undefined {
   const market = state.markets[marketId]
   if (!market) return undefined
@@ -17,6 +17,7 @@ export function marketPlacement(state: Pick<BorrowSystemState, "markets">, marke
     spokeId: market.spokeId,
     venue: market.spokeName ?? market.display.venue,
     hub: market.hubLabel ?? (market.display.chain ? `${market.display.chain} Hub` : ""),
+    dex: market.display.venue,
   }
 }
 

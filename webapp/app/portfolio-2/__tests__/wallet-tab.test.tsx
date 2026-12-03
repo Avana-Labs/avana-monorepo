@@ -1,0 +1,281 @@
+import type { ReactNode } from "react"
+import { cleanup, render, screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { DisplayPreferencesProvider } from "@/app/components/display-preferences"
+import { formatMemberSince } from "@/app/dashboard/dashboard-wallet-tab"
+import type { CollateralMarketDoc } from "@/app/lib/detail-page/collateral-bands"
+import type { UserAssetBalance } from "@/app/lib/swap-system/contracts"
+import type { DashboardWalletBalanceRow } from "@/app/lib/swap-system/wallet-balances"
+
+const state = vi.hoisted(() => ({
+  balances: [] as unknown[] | undefined,
+  basis: undefined as Record<string, number> | undefined,
+  onboarding: undefined as { sinceMs: number | null; discountBps: number | null } | undefined,
+  markets: {} as Record<string, unknown>,
+  bands: [] as unknown[],
+  queryArgs: [] as unknown[],
+}))
+
+vi.mock("@/app/lib/i18n/use-translation", () => ({
+  useTranslation: () => ({ t: (value: string) => value, language: "EN" }),
+}))
+vi.mock("@/app/lib/currency/use-currency", () => ({
+  useCurrency: () => ({
+    exact: (value: number) => `$${value.toFixed(2)}`,
+    summary: (value: number) =>
+      Math.abs(value) >= 1000 ? `$${Math.round(value).toLocaleString("en-US")}` : `$${value.toFixed(2)}`,
+    price: (value: number) => `$${value.toFixed(2)}`,
+    compact: (value: number) => `$${value}`,
+  }),
+}))
+vi.mock("@/app/lib/prices/token-prices-context", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/app/lib/prices/token-prices-context")>()
+  const prices: Record<string, number> = { USDC: 1, WETH: 2_000 }
+  return { ...actual, useCanonicalPriceFor: () => (symbol: string) => prices[symbol.toUpperCase()] }
+})
+vi.mock("@/app/lib/swap-system/use-convex-wallet-balances", () => ({
+  useConvexProductWalletBalances: () => state.balances,
+  refreshWalletBalances: vi.fn(),
+  useConvexClaimBasis: () => state.basis,
+  useConvexWalletOnboardingSummary: () => state.onboarding,
+}))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/app/lib/avana-session/avana-sessions-context")>()
+  return { ...actual, useBorrowSessionContextOptional: () => ({ state: { markets: state.markets } }) }
+})
+vi.mock("@/app/lib/convex/has-convex-client", () => ({ hasConvexClient: true }))
+vi.mock("convex/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("convex/react")>()
+  return {
+    ...actual,
+    useQuery: (_ref: unknown, args: unknown) => {
+      state.queryArgs.push(args)
+      return args === "skip" ? undefined : state.bands
+    },
+  }
+})
+
+import { WalletTab } from "../tabs/wallet-tab"
+import { walletPoolFacts, walletTabFigures } from "../tabs/wallet-tab-model"
+
+const WALLET = "wallet-live"
+
+afterEach(() => {
+  cleanup()
+  state.balances = []
+  state.basis = undefined
+  state.onboarding = undefined
+  state.markets = {}
+  state.bands = []
+  state.queryArgs = []
+})
+
+function renderTab(node: ReactNode = <WalletTab walletId={WALLET} />) {
+  return render(<DisplayPreferencesProvider>{node}</DisplayPreferencesProvider>)
+}
+
+const usdc: UserAssetBalance = { id: "free-usdc", walletId: WALLET, assetId: "usdc", amount: 300, sourceType: "wallet" }
+const weth: UserAssetBalance = { id: "free-weth", walletId: WALLET, assetId: "weth", amount: 2, sourceType: "wallet" }
+
+function lp(overrides: Partial<UserAssetBalance> = {}): UserAssetBalance {
+  return {
+    id: "lp-full",
+    walletId: WALLET,
+    assetId: "weth-usdc-full",
+    amount: 5,
+    valueUsd: 700,
+    symbol: "WETH-USDC",
+    name: "WETH / USDC",
+    isLpToken: true,
+    ltvPct: 75,
+    sourceType: "borrow_collateral_unpledged",
+    sourcePositionId: "weth-usdc-full",
+    ...overrides,
+  }
+}
+
+function band(overrides: Partial<CollateralMarketDoc> = {}): CollateralMarketDoc {
+  return {
+    chainId: 1,
+    marketId: "1",
+    slug: "weth-usdc-full",
+    kind: "full-range",
+    active: true,
+    pool: `0x${"ab".repeat(32)}`,
+    tokenDecimals: [18, 6],
+    bandLower: -887_272,
+    bandUpper: 887_272,
+    suppliedUsd8: "0",
+    ltvBps: 7_500,
+    collateralFactorBps: 8_000,
+    maxLiquidationBonusBps: 10_500,
+    paused: false,
+    frozen: false,
+    ...overrides,
+  }
+}
+
+/** The list row that holds `text`. */
+function rowWith(text: string) {
+  return screen.getAllByText(text)[0].closest("div.flex") as HTMLElement
+}
+
+/** The stat whose label is `label`: its label over its value. */
+function statText(label: string) {
+  return screen.getByText(label).parentElement?.textContent ?? ""
+}
+
+describe("Portfolio 2 WalletTab", () => {
+  it("waits for the balance read before showing the tab", () => {
+    state.balances = undefined
+    renderTab()
+    expect(screen.getByRole("status")).toBeTruthy()
+    expect(screen.queryByTestId("portfolio2-wallet-tab")).toBeNull()
+  })
+
+  it("shows four stats in one row without the overview heading, a dash where a figure is missing", () => {
+    state.balances = [usdc, weth, lp()]
+    state.onboarding = { sinceMs: 1_700_000_000_000, discountBps: 2 }
+    renderTab()
+    expect(screen.queryByText("Wallet Overview")).toBeNull()
+    for (const label of ["Wallet balance", "Unrealized P/L", "Fee discount", "Member since"]) {
+      expect(screen.getByText(label)).toBeTruthy()
+    }
+    // Tokens $300 + $4,000 and the unpledged LP's $700.
+    expect(statText("Wallet balance")).toBe("Wallet balance$5,000")
+    // No cost basis recorded: the P/L reads as a dash, never an invented $0.
+    expect(statText("Unrealized P/L")).toBe("Unrealized P/L—")
+    expect(screen.getByText("2 bps off")).toBeTruthy()
+    expect(screen.getByText(formatMemberSince(1_700_000_000_000))).toBeTruthy()
+  })
+
+  it("lists tokens ticker first, under a one-line header of their count and value", () => {
+    state.balances = [usdc, weth]
+    renderTab()
+    expect(screen.getByText("2 assets · $4,300")).toBeTruthy()
+    const tokens = screen.getAllByTestId("portfolio2-wallet-token")
+    expect(tokens.map((row) => within(row).getAllByText(/^(WETH|USDC)$/)[0].textContent)).toEqual(["WETH", "USDC"])
+    expect(within(tokens[0]).getAllByText("Wrapped Ether").length).toBeGreaterThan(0)
+    expect(within(tokens[1]).getAllByText("USD Coin").length).toBeGreaterThan(0)
+    expect(within(tokens[1]).getByText("300")).toBeTruthy()
+    expect(within(tokens[1]).getByRole("link", { name: "Swap" }).getAttribute("href")).toBe("/swap?from=usdc")
+  })
+
+  it("says 1 asset for a single token", () => {
+    state.balances = [usdc]
+    renderTab()
+    expect(screen.getByText("1 asset · $300.00")).toBeTruthy()
+  })
+
+  it("shows each token's P/L under its value, and the wallet's in the stat, when a cost basis exists", () => {
+    state.balances = [usdc]
+    state.basis = { usdc: 0.5 }
+    renderTab()
+    const token = screen.getByTestId("portfolio2-wallet-token")
+    expect(token.textContent).toContain("$300.00")
+    expect(token.textContent).toContain("+$150.00 · 100.00%")
+    const stat = screen.getByText("+$150.00")
+    expect(stat.className).toContain("text-success")
+  })
+
+  it("lists unpledged LPs only, each with venue, range, LTV, risk premium, range status and Pledge", () => {
+    state.balances = [usdc, lp(), lp({ id: "lp-pledged", amount: 1, valueUsd: 900, sourceType: "borrow_collateral_pledged" })]
+    state.markets = { "weth-usdc-full": { display: { venue: "Uniswap V3" }, listPremiumBps: 35 } }
+    state.bands = [band(), band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: -100, bandUpper: 100 })]
+    renderTab()
+    expect(screen.getByText("Unpledged LP · $700.00")).toBeTruthy()
+    // The band markets are read once the wallet holds an LP.
+    expect(state.queryArgs).toContainEqual({})
+    const row = rowWith("WETH / USDC LP")
+    expect(within(row).getByText("Uniswap V3 · Full range · LTV 75% · Risk premium 0.35%")).toBeTruthy()
+    expect(within(row).getByText("$700.00")).toBeTruthy()
+    expect(within(row).getByText("In range")).toBeTruthy()
+    expect(within(row).getByRole("link", { name: "Pledge" }).getAttribute("href")).toBe(
+      "/actions/borrow/supply?market=weth-usdc-full&return=%2Fportfolio-2%3Ftab%3Dwallet",
+    )
+    // The pledged LP belongs to the Borrow tab; the pools are a list, not a second table.
+    expect(screen.queryByText("$900.00")).toBeNull()
+    expect(screen.getAllByRole("table")).toHaveLength(1)
+  })
+
+  it("reads a Custom band out of range when its pool's tick is outside it, and gives no status without a tick", () => {
+    state.balances = [lp({ id: "lp-custom", sourcePositionId: "weth-usdc-custom", assetId: "weth-usdc-custom" })]
+    state.bands = [band(), band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: 100, bandUpper: 200, poolTick: 300 })]
+    renderTab()
+    const row = rowWith("WETH / USDC LP")
+    expect(row.textContent).toContain("Custom ±0.5%")
+    expect(within(row).getByText("Out of range")).toBeTruthy()
+    cleanup()
+
+    state.bands = [band({ slug: "weth-usdc-custom", marketId: "2", kind: "custom-range", bandLower: 100, bandUpper: 200 })]
+    renderTab()
+    expect(screen.queryByText("In range")).toBeNull()
+    expect(screen.queryByText("Out of range")).toBeNull()
+  })
+
+  it("asks for support for an LP no market accepts, instead of offering to pledge it", () => {
+    state.balances = [
+      lp({
+        id: "nft-7",
+        assetId: "lp:1:0xnpm:7",
+        amount: 0,
+        valueUsd: 0,
+        ltvPct: undefined,
+        sourcePositionId: undefined,
+        unsupportedLp: { chainId: 1, venue: "uniswap-v3", pool: "0xpool" },
+      }),
+    ]
+    renderTab()
+    const row = rowWith("WETH / USDC LP")
+    expect(within(row).getByText("Uniswap V3 · Not supported yet")).toBeTruthy()
+    expect(within(row).getByRole("link", { name: "Request support" }).getAttribute("href")).toMatch(/^\/support-center\?message=/)
+    expect(within(row).queryByRole("link", { name: "Pledge" })).toBeNull()
+  })
+
+  it("skips the band read and shows both empty states for an empty wallet", () => {
+    state.balances = []
+    renderTab()
+    expect(screen.getByText("No wallet balances found.")).toBeTruthy()
+    expect(screen.getByText("No LP positions in this wallet.")).toBeTruthy()
+    expect(state.queryArgs.every((args) => args === "skip")).toBe(true)
+  })
+})
+
+describe("wallet tab model", () => {
+  const row = (overrides: Partial<DashboardWalletBalanceRow>): DashboardWalletBalanceRow => ({
+    id: "row",
+    assetId: "usdc",
+    symbol: "USDC",
+    name: "USD Coin",
+    amount: 1,
+    valueUsd: 1,
+    sourceType: "wallet",
+    sourceLabel: "Wallet",
+    isLpToken: false,
+    isWalletHeld: true,
+    swappable: true,
+    restrictionReason: null,
+    ...overrides,
+  })
+
+  it("totals only priced rows, so the balance is the tokens plus the pools", () => {
+    const figures = walletTabFigures(
+      [row({ valueUsd: 300 }), row({ id: "dead", valueUsd: 50, priceUnavailable: true })],
+      [row({ id: "lp", isLpToken: true, valueUsd: 700 })],
+    )
+    expect(figures).toEqual({ tokensUsd: 300, poolsUsd: 700, balanceUsd: 1_000 })
+  })
+
+  it("reads a pool's facts from its market and band, and leaves out what is not reported", () => {
+    const lpRow = row({ assetId: "weth-usdc-full", sourcePositionId: "weth-usdc-full", isLpToken: true, ltvPct: 75 })
+    expect(walletPoolFacts(lpRow, { markets: { "weth-usdc-full": { display: { venue: "Aerodrome Slipstream" }, listPremiumBps: 120 } }, bands: [band()] })).toEqual({
+      marketId: "weth-usdc-full",
+      venue: "Aerodrome Slipstream",
+      range: { kind: "full", lowerPct: 0, upperPct: 0 },
+      inRange: true,
+      ltvPct: 75,
+      riskPremiumBps: 120,
+    })
+    expect(walletPoolFacts(lpRow, { bands: [] })).toMatchObject({ venue: null, range: null, inRange: null, riskPremiumBps: null })
+  })
+})

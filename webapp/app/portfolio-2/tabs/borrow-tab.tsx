@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { HfNumber, TokenPairCell } from "@/app/borrow/components/atoms"
+import { HfNumber } from "@/app/borrow/components/atoms"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { AlertTriangle } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
@@ -19,7 +19,7 @@ import { useTranslation } from "@/app/lib/i18n/use-translation"
 import { useNetworkModeUndeployed } from "@/app/lib/network-mode/client"
 import type { BorrowAccountBlock, BorrowSpokeGroup } from "../borrow-groups"
 import { REPAY_NUDGE_BELOW_HF, repayToReachHealthFactor } from "../for-you-model"
-import { PILL_BUTTON_CLASS } from "../list-primitives"
+import { PairIcon, PILL_BUTTON_CLASS } from "../list-primitives"
 import { EmptyList } from "./earn-tab"
 import { ExpandableRow, GroupFooter, GroupTitle, HealthChip, RowFigure, SpokeGroupCard } from "./group-primitives"
 
@@ -72,7 +72,7 @@ function BorrowSpokeCard({ group }: { group: BorrowSpokeGroup }) {
       defaultOpen={!several || (group.lowestHealthFactor != null && group.lowestHealthFactor < REPAY_NUDGE_BELOW_HF)}
       header={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <GroupTitle venue={group.venue} details={[group.hub, accountsLabel]} />
+          <GroupTitle venue={group.venue} dex={group.dex} details={[group.hub, accountsLabel]} />
           <HealthChip value={group.lowestHealthFactor} lowest={several} />
         </div>
       }
@@ -133,19 +133,16 @@ function BorrowAccountRows({ block, showAccountHealth }: { block: BorrowAccountB
       {supply ? (
         <ExpandableRow
           label={t("Show Credit Health for {name}").replace("{name}", pool.name)}
+          icon={<PairIcon visuals={visuals} />}
           summary={
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <TokenPairCell
-                  visuals={visuals}
-                  name={`${pool.name} LP`}
-                  subtitle={
-                    showAccountHealth && block.healthFactor != null
-                      ? `${t("Collateral")} · ${t("Health")} ${formatHealthFactor(block.healthFactor)}`
-                      : t("Collateral")
-                  }
-                  size="md"
-                />
+                <div className="truncate text-[15px] text-foreground">{`${pool.name} LP`}</div>
+                <div className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                  {showAccountHealth && block.healthFactor != null
+                    ? `${t("Collateral")} · ${t("Health")} ${formatHealthFactor(block.healthFactor)}`
+                    : t("Collateral")}
+                </div>
               </div>
               <RowFigure
                 value={supply.priceUnavailable ? t("Price unavailable") : m(exact(pool.collateralUsd))}
@@ -168,9 +165,9 @@ function BorrowAccountRows({ block, showAccountHealth }: { block: BorrowAccountB
         <ExpandableRow
           key={debt.id ?? `${debt.pool.id}:${debt.debtAssetSymbol}`}
           label={t("Show Borrowing Power for {name}").replace("{name}", debt.debtAssetSymbol)}
+          icon={<TokenIcon symbol={debt.debtAssetSymbol} size="md" />}
           summary={
             <div className="flex items-center gap-3">
-              <TokenIcon symbol={debt.debtAssetSymbol} size="md" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] text-foreground">{debt.debtAssetSymbol}</div>
                 <div className="mt-0.5 truncate text-[13px] text-muted-foreground">

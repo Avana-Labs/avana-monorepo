@@ -1235,6 +1235,7 @@ const dict: TranslationDictionary = {
   Earning: "Rendendo",
   "{amount} cooling": "{amount} em resfriamento",
   "{count} assets": "{count} ativos",
+  "1 asset": "1 ativo",
   "{count} positions": "{count} posições",
   "{count} rewards": "{count} recompensas",
   "30 Days": "30 dias",

@@ -1224,6 +1224,7 @@ const dict: TranslationDictionary = {
   Earning: "獲得中",
   "{amount} cooling": "{amount} クールダウン中",
   "{count} assets": "{count} 資産",
+  "1 asset": "1 資産",
   "{count} positions": "{count} ポジション",
   "{count} rewards": "{count} 件のリワード",
   "{progress}/{target} {currency}": "{progress}/{target} {currency} 達成",

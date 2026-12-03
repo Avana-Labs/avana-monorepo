@@ -1184,6 +1184,7 @@ const dict: TranslationDictionary = {
   Earning: "Verdient",
   "{amount} cooling": "{amount} in afkoeling",
   "{count} assets": "{count} activa",
+  "1 asset": "1 activum",
   "{count} positions": "{count} posities",
   "{count} rewards": "{count} beloningen",
   "30 Days": "30 dagen",

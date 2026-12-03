@@ -1298,6 +1298,7 @@ const dict: TranslationDictionary = {
   Earning: "Ganando",
   "{amount} cooling": "{amount} en enfriamiento",
   "{count} assets": "{count} activos",
+  "1 asset": "1 activo",
   "{count} positions": "{count} posiciones",
   "{count} rewards": "{count} recompensas",
   "30 Days": "30 días",

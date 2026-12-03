@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils"
 import { TickerPriceFlip } from "@/app/lib/ui/token-ticker-price-label"
 import { AccountPositionsLoading } from "./_rewards-components/account-sections-shared"
 
-const WALLET_TOKENS_LAYOUT = tableColumnLayout(
+export const WALLET_TOKENS_LAYOUT = tableColumnLayout(
   [
     "indexCompact",
     "identityCompactIndexed",
@@ -90,7 +90,7 @@ const DASH = "\u2014"
 const MASK = "••••"
 
 // Do not invent LP fee/status analytics — show dashes until live data exists.
-function WalletMetricHeader({
+export function WalletMetricHeader({
   label,
   help,
   align = "left",
@@ -140,7 +140,7 @@ function tokenPnl(
  * aggregate percentage is dollar-weighted (Σ pnl ÷ Σ basis), so it matches the headline figure.
  * Returns null when no row carries a basis — the tile then shows a dash rather than a fake $0.
  */
-function sumWalletPnl(
+export function sumWalletPnl(
   rows: ReadonlyArray<DashboardWalletBalanceRow>,
   basisFor: (assetId: string) => number | undefined,
 ): { pnlUsd: number; pnlPct: number } | null {
@@ -160,17 +160,17 @@ function sumWalletPnl(
 }
 
 /** "Member since" tile: a compact month-year ("Aug 2026") from the onboarding timestamp. */
-function formatMemberSince(sinceMs: number): string {
+export function formatMemberSince(sinceMs: number): string {
   return new Date(sinceMs).toLocaleDateString(undefined, { month: "short", year: "numeric" })
 }
 
-type DashboardBorrowMarketMeta = {
+export type DashboardBorrowMarketMeta = {
   listPremiumBps?: number
   spokeId?: BorrowSpokeId
   display?: { venue?: string }
 }
 
-type DashboardBorrowMarkets = Readonly<Record<string, DashboardBorrowMarketMeta>>
+export type DashboardBorrowMarkets = Readonly<Record<string, DashboardBorrowMarketMeta>>
 
 function toBorrowVisual(symbol: string): BorrowAssetVisual {
   const meta = getTokenIconMeta(symbol)
@@ -183,7 +183,7 @@ function toBorrowVisual(symbol: string): BorrowAssetVisual {
   }
 }
 
-function lpPairVisuals(row: DashboardWalletBalanceRow): [BorrowAssetVisual, BorrowAssetVisual] | null {
+export function lpPairVisuals(row: DashboardWalletBalanceRow): [BorrowAssetVisual, BorrowAssetVisual] | null {
   const pairLabel = row.name.replace(/\s*LP$/i, "")
   const parts = pairLabel
     .split("/")
@@ -227,7 +227,7 @@ const LP_VENUE_LABELS: Readonly<Record<string, string>> = {
 }
 
 /** The support center with a request to support an LP NFT's pool, prefilled with the pool's pair, venue, chain and address. */
-function supportRequestHref(row: DashboardWalletBalanceRow) {
+export function supportRequestHref(row: DashboardWalletBalanceRow) {
   const lp = row.unsupportedLp!
   const venue = LP_VENUE_LABELS[lp.venue] ?? lp.venue
   const chain = chainName(lp.chainId) ?? `chain ${lp.chainId}`
@@ -235,7 +235,7 @@ function supportRequestHref(row: DashboardWalletBalanceRow) {
   return `/support-center?message=${encodeURIComponent(message)}`
 }
 
-function poolIdForRow(row: DashboardWalletBalanceRow) {
+export function poolIdForRow(row: DashboardWalletBalanceRow) {
   return row.sourcePositionId ?? row.assetId.replace(/-lp$/i, "")
 }
 
@@ -394,7 +394,7 @@ function PnlLine({
 }
 
 /** Value stacked over its P/L — the wallet's own live valuation plus P/L vs grant. */
-function ValueWithPnl({
+export function ValueWithPnl({
   row,
   priceUsdAtClaim,
   exact,
@@ -415,7 +415,7 @@ function ValueWithPnl({
 
 /** Per-row Swap CTA — table-styled button (matches the lend/borrow tables) that
  *  deep-links to the swap flow with this token preselected. */
-function SwapAction({ assetId, label }: { assetId: string; label: string }) {
+export function SwapAction({ assetId, label }: { assetId: string; label: string }) {
   return (
     <div className="flex justify-end">
       <Button asChild size="table" variant="table-secondary" className={TABLE_ACTION_BUTTON}>

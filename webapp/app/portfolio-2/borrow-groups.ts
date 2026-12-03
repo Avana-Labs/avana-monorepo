@@ -1,11 +1,15 @@
 import { weakestAccountHealthFactor } from "@/app/lib/borrow-system/dashboard-selectors"
 import type { DebtRowContext, SupplyRowContext } from "@/app/lib/data/borrow-position-types"
 
-/** Where a borrow market sits: its Spoke, the venue shown for it and the Hub it borrows from. */
+/**
+ * Where a borrow market sits: its Spoke, the venue shown for it and the Hub it borrows from. `dex` is the DEX the
+ * market's LPs come from, which picks the header's logo when the venue shown is the Spoke's own name.
+ */
 export type MarketPlacement = {
   spokeId: string
   venue: string
   hub: string
+  dex?: string
 }
 
 /** One borrow account (each market is its own account): its collateral, its debts and its own health factor. */
@@ -80,11 +84,8 @@ export function groupBorrowAccountsBySpoke(
 
   const groups = new Map<string, BorrowSpokeGroup>()
   for (const block of accounts.values()) {
-    const placement = placementOf(block.accountId) ?? {
-      spokeId: UNKNOWN_SPOKE,
-      venue: block.supply?.pool.venue ?? block.debts[0]?.pool.venue ?? "",
-      hub: "",
-    }
+    const poolVenue = block.supply?.pool.venue ?? block.debts[0]?.pool.venue ?? ""
+    const placement = placementOf(block.accountId) ?? { spokeId: UNKNOWN_SPOKE, venue: poolVenue, hub: "", dex: poolVenue }
     let group = groups.get(placement.spokeId)
     if (!group) {
       group = {

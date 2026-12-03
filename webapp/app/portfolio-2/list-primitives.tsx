@@ -2,6 +2,9 @@
 
 import Link from "next/link"
 import type { ReactNode } from "react"
+import { TokenBubble } from "@/app/borrow/components/atoms"
+import type { BorrowAssetVisual } from "@/app/lib/data/borrow-domain"
+import { statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 
 /** A bordered list of rows (deposits, loops, markets), as the redesigned Portfolio draws them. */
@@ -13,12 +16,15 @@ export function ListSurface({ children, className }: { children: ReactNode; clas
   )
 }
 
-/** A section heading over a list, with its quiet note on the right. */
+/**
+ * A section heading over a list, with its quiet note on the same line. The heading keeps the current Portfolio's
+ * section size (18px, 20px from md up) so both pages read alike.
+ */
 export function ListHeading({ title, note }: { title: string; note?: ReactNode }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h3 className="text-[16px] font-medium tracking-[-0.01em] text-foreground">{title}</h3>
-      {note ? <span className="text-[13px] text-muted-foreground">{note}</span> : null}
+      <h3 className="text-[18px] font-medium tracking-tight text-foreground md:text-[20px]">{title}</h3>
+      {note ? <span className="text-right text-[13px] text-muted-foreground">{note}</span> : null}
     </div>
   )
 }
@@ -54,7 +60,8 @@ export function ListRow({
           {caption != null ? <div className="mt-0.5 text-[13px] text-muted-foreground">{caption}</div> : null}
         </div>
       ) : null}
-      {action ? <div className="w-[72px] shrink-0 text-right">{action}</div> : null}
+      {/* At least the width of the usual one-word actions so they line up; a longer label keeps to one line. */}
+      {action ? <div className="min-w-[72px] shrink-0 whitespace-nowrap text-right">{action}</div> : null}
     </div>
   )
 }
@@ -68,12 +75,41 @@ export function RowLinkAction({ href, label }: { href: string; label: string }) 
   )
 }
 
-/** A stat in the row of four under a tab ("Total supplied", "Net APY"...). */
-export function TabStat({ label, value, tone }: { label: string; value: string; tone?: "positive" | "default" }) {
+/** A pool's two token icons overlapping, 44px wide so pool rows and token rows keep one icon column. */
+export function PairIcon({ visuals }: { visuals: readonly [BorrowAssetVisual, BorrowAssetVisual] }) {
+  return (
+    <span className="flex w-11 shrink-0 items-center" aria-hidden>
+      <TokenBubble visual={visuals[0]} size="md" />
+      <TokenBubble visual={visuals[1]} size="md" className="-ml-3" />
+    </span>
+  )
+}
+
+/**
+ * A stat in the row of four under a tab ("Total supplied", "Net APY"...). A long value steps down a size, as the
+ * current Portfolio's stats do, so it stays on one line in its quarter of the row.
+ */
+export function TabStat({
+  label,
+  value,
+  tone,
+}: {
+  label: string
+  value: string
+  tone?: "positive" | "negative" | "default"
+}) {
   return (
     <div className="min-w-0 border-border px-0 py-1 sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0">
       <div className="text-[13px] text-muted-foreground">{label}</div>
-      <div className={cn("mt-1 truncate font-data text-[20px] text-foreground", tone === "positive" && "text-success")}>
+      <div
+        className={cn(
+          "mt-1 truncate font-data text-foreground",
+          statValueSizeClass(value),
+          tone === "positive" && "text-success",
+          tone === "negative" && "text-danger",
+        )}
+        title={value}
+      >
         {value}
       </div>
     </div>
