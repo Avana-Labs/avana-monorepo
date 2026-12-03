@@ -11,7 +11,7 @@ type AccountTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   address: string
   /** Shown in place of the short address: "Sandbox" on the Sandbox's chip, or the wallet's ENS name. */
   label?: string
-  /** The Sandbox's framed chip, in place of the bare avatar and address. */
+  /** The Sandbox's control: frameless like the connected wallet, with a gray hover in place of the cyan one (H17). */
   chip?: boolean
 }
 

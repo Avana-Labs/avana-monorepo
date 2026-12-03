@@ -75,12 +75,26 @@ describe("account trigger", () => {
     expect(classes(parts[2]!)).toEqual(expect.arrayContaining(["size-3", "group-data-[state=open]/account:rotate-180"]))
   })
 
-  it("keeps the Sandbox's framed chip, at the same width, with the chevron", () => {
-    render(<AccountPanelMenu size="desktop" address={ADDRESS} label="Sandbox" chip sandbox />)
-    const chip = screen.getByRole("button", { name: "Account: Sandbox" })
-    expect(classes(chip)).toEqual(expect.arrayContaining(["border", "border-border", "w-[136px]"]))
-    expect(chip.querySelector("[data-account-chevron]")).not.toBeNull()
-  })
+  // H17: the Sandbox's control has no frame or fill either, only a light gray surface hover (never cyan).
+  it.each(["desktop", "mobile"] as const)(
+    "draws the Sandbox's control frameless at the same width on %s, with a gray hover",
+    (size) => {
+      render(<AccountPanelMenu size={size} address={ADDRESS} label="Sandbox" chip sandbox />)
+      const chip = screen.getByRole("button", { name: "Account: Sandbox" })
+      expect(classes(chip).filter((name) => /^(border|bg-)/.test(name))).toEqual([])
+      expect(classes(chip)).toEqual(
+        expect.arrayContaining([
+          ...WALLET_TRIGGER_WIDTH[size].split(" "),
+          "hover:bg-surface-hover",
+          "data-[state=open]:bg-surface-hover",
+          "text-foreground",
+        ]),
+      )
+      expect(classes(chip).filter((name) => /brand/.test(name) && !name.startsWith("focus-visible:"))).toEqual([])
+      expect(chip).toHaveTextContent("Sandbox")
+      expect(chip.querySelector("[data-account-chevron]")).not.toBeNull()
+    },
+  )
 })
 
 describe("account panel", () => {

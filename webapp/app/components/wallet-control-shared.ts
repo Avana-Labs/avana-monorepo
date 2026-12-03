@@ -63,8 +63,16 @@ export function walletButtonClasses(size: WalletControlSize) {
   return {
     base,
     cta,
-    // The Sandbox's chip: its avatar, "Sandbox" and the chevron in a thin frame, at the wallet control's width.
-    chip: cn(base, "group/account gap-1.5 border border-border bg-transparent text-foreground hover:bg-surface-inset"),
+    // The Sandbox's control (H17): its avatar, "Sandbox" and the chevron with no frame or fill, like the connected
+    // wallet, at the wallet control's width. Hover (and an open panel) lays the light gray surface hover behind it,
+    // never cyan, in both themes.
+    chip: cn(
+      size === "mobile"
+        ? "group/account inline-flex h-9 shrink-0 items-center justify-end gap-1 rounded-md px-2 text-[13px] font-normal"
+        : "group/account inline-flex h-8 shrink-0 items-center justify-end gap-1.5 rounded-md px-2 font-sans text-[13px] font-normal",
+      "text-foreground outline-none transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-brand/40 data-[state=open]:bg-surface-hover",
+      width,
+    ),
     pill: account,
   }
 }
