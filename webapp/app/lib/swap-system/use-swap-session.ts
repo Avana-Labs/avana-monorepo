@@ -5,16 +5,24 @@ import type { Address } from "viem"
 import { connectedBorrowWallet } from "@/app/lib/borrow-system/chain-execution-viem"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
 import { frontendFeeBps } from "@/app/lib/fees/front-end-fee"
+import { useRouterAddresses } from "@/app/lib/routers/router-addresses"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "./catalog"
+import { swapProviderFor } from "./providers"
 import {
   COW_MAX_PARTNER_FEE_BPS,
   COW_NATIVE_TOKEN,
-  cowSupportsChain,
   createCowSwapProvider,
   type CowSwapConfig,
 } from "./providers/cow-swap"
+import {
+  NATIVE_CURRENCY,
+  createUniswapSwapProvider,
+  type UniswapPool,
+  type UniswapSwapConfig,
+} from "./providers/uniswap"
 import { useSwapContracts, type SwapContracts } from "./swap-contracts-sync"
 import { sendSwap, type SwapApprovalResult, type SwapExecutionDeps } from "./swap-execution"
+import { sendUniswapSwap, type UniswapExecutionDeps } from "./uniswap-execution"
 import { swapChain } from "./swap-wallet"
 import {
   unsupportedSwapQuote,
@@ -47,16 +55,66 @@ export function cowSwapConfig(contracts: SwapContracts, assets: readonly SwapAss
 }
 
 /**
- * Swap state of one wallet. Quotes and orders are CoW Protocol's (`providers/cow-swap.ts`, `swap-execution.ts`), the
- * front-end fee as the order's partner fee. On a chain CoW does not serve (the local chains) there is no swap:
- * `swapsAvailable` is false and every quote is unsupported.
+ * The Uniswap provider's view of the swap chain (A11, Ethereum Sepolia): the Universal Router and V4Quoter named in
+ * the manifest's "uniswap-v4" group, the v3 QuoterV2, Permit2 (the routers' when the swap contracts do not name it),
+ * the pools, the tokens by symbol (native ETH as v4's currency 0) and the front-end fee. Null while the manifest names
+ * no Universal Router or Permit2.
+ */
+export function uniswapSwapConfig(
+  contracts: SwapContracts,
+  assets: readonly SwapAsset[],
+  options: { permit2: string | null; feeBps: () => number },
+): UniswapSwapConfig | null {
+  const venue = (name: string) => contracts.venues?.find((entry) => entry.venue === name)
+  const v4 = venue("uniswap-v4")
+  const universalRouter = v4?.router
+  const permit2 = contracts.permit2 ?? options.permit2
+  if (!universalRouter || !permit2) return null
+  const bySymbol = new Map(contracts.tokens.map((token) => [token.symbol.toUpperCase(), token.address as Address]))
+  const recipient = contracts.feeRecipient as Address | null
+  const pools: UniswapPool[] = (contracts.pools ?? []).map((pool) =>
+    pool.venue === "uniswap-v4"
+      ? { ...pool, currency0: pool.currency0 as Address, currency1: pool.currency1 as Address, hooks: pool.hooks as Address }
+      : { ...pool, token0: pool.token0 as Address, token1: pool.token1 as Address },
+  )
+  return {
+    chainId: contracts.chainId,
+    universalRouter: universalRouter as Address,
+    permit2: permit2 as Address,
+    v4Quoter: (v4?.quoter as Address | undefined) ?? null,
+    v3Quoter: ((contracts.v3Quoter ?? venue("uniswap-v3")?.quoter) as Address | undefined) ?? null,
+    pools,
+    token(assetId) {
+      const asset = assets.find((a) => a.id === assetId)
+      if (!asset || !asset.isSwapEnabled || asset.isLpToken) return null
+      const address = asset.isNative ? NATIVE_CURRENCY : bySymbol.get(asset.symbol.toUpperCase())
+      return address ? { symbol: asset.symbol, address, decimals: asset.decimals, isNative: asset.isNative } : null
+    },
+    fee() {
+      const bips = feeBpsOf(options.feeBps())
+      return recipient && bips > 0 ? { recipient, bips } : null
+    },
+  }
+}
+
+/** A front-end fee rate the router can take: whole basis points under 100 %. */
+function feeBpsOf(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.min(9_999, Math.floor(value))) : 0
+}
+
+/**
+ * Swap state of one wallet. Quotes and swaps come from the chain's provider (`swapProviderFor`): on Ethereum Sepolia
+ * Uniswap's Universal Router over Avana's pools (`providers/uniswap.ts`, `uniswap-execution.ts`), elsewhere CoW
+ * Protocol (`providers/cow-swap.ts`, `swap-execution.ts`), the front-end fee in both. On a chain neither serves (the
+ * local chains) there is no swap: `swapsAvailable` is false and every quote is unsupported.
  *
  * `guest` marks the guest home workspace's session, which renders outside every ConvexProvider and has
  * no balances to read.
  */
 export function useSwapSession({ walletId, guest = false }: { walletId: string; guest?: boolean }) {
   const [state, setState] = useState<SwapSystemState>({ balances: [], allowances: {}, transactions: [] })
-  const swapsAvailable = cowSupportsChain(SWAP_CHAIN_ID)
+  const providerId = swapProviderFor(SWAP_CHAIN_ID)
+  const swapsAvailable = providerId !== null
 
   // The wallet's balances on the active chain (`use-convex-wallet-balances.ts`); balances handed in through
   // `hydrateBalances` win while set.
@@ -67,50 +125,69 @@ export function useSwapSession({ walletId, guest = false }: { walletId: string; 
   }, [chainBalances, state.balances, walletId])
 
   const contracts = useSwapContracts()
-  const provider = useMemo(
-    () =>
-      swapsAvailable && contracts
-        ? createCowSwapProvider(cowSwapConfig(contracts, SWAP_ASSETS, () => frontendFeeBps("swap")))
-        : null,
-    [contracts, swapsAvailable],
-  )
-
-  const execution = useMemo((): SwapExecutionDeps | null => {
-    const chain = provider ? swapChain(SWAP_CHAIN_ID) : null
-    if (!provider || !chain) return null
-    return { chainId: SWAP_CHAIN_ID, chain, provider, wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID) }
-  }, [provider])
+  // Permit2 comes with the chain's routers until the swap contracts name it.
+  const routers = useRouterAddresses()
+  const cow = useMemo(() => {
+    if (providerId !== "cow-swap" || !contracts) return null
+    const provider = createCowSwapProvider(cowSwapConfig(contracts, SWAP_ASSETS, () => frontendFeeBps("swap")))
+    const chain = swapChain(SWAP_CHAIN_ID)
+    const execution: SwapExecutionDeps | null = chain
+      ? { chainId: SWAP_CHAIN_ID, chain, provider, wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID) }
+      : null
+    return { provider, execution }
+  }, [contracts, providerId])
+  const uniswap = useMemo(() => {
+    if (providerId !== "uniswap" || !contracts) return null
+    const permit2 = routers.find((entry) => entry.chainId === SWAP_CHAIN_ID)?.permit2 ?? null
+    const config = uniswapSwapConfig(contracts, SWAP_ASSETS, { permit2, feeBps: () => frontendFeeBps("swap") })
+    const chain = swapChain(SWAP_CHAIN_ID)
+    if (!config || !chain) return null
+    const symbols = new Map(contracts.tokens.map((token) => [token.address.toLowerCase(), token.symbol]))
+    const provider = createUniswapSwapProvider(config, chain, Date.now, (address) => symbols.get(address.toLowerCase()))
+    const execution: UniswapExecutionDeps = {
+      chainId: SWAP_CHAIN_ID,
+      chain,
+      provider,
+      config,
+      wallet: () => connectedBorrowWallet(SWAP_CHAIN_ID),
+    }
+    return { provider, execution }
+  }, [contracts, providerId, routers])
 
   const getQuote = useCallback(
     async (request: Omit<SwapQuoteRequest, "walletId">): Promise<SwapQuote> => {
+      const provider = uniswap?.provider ?? cow?.provider
       if (!provider) return unsupportedSwapQuote({ ...request, walletId })
       return provider.quote({ ...request, walletId })
     },
-    [provider, walletId],
+    [cow, uniswap, walletId],
   )
-  // No second CoW request per keystroke: the indicative quote is empty and the Buy card waits for `getQuote`.
+  // No second request per keystroke: the indicative quote is empty and the Buy card waits for `getQuote`.
   const getIndicativeQuote = useCallback(
     async (request: Omit<SwapQuoteRequest, "walletId">): Promise<SwapQuote> => unsupportedSwapQuote({ ...request, walletId }),
     [walletId],
   )
-  // Sending gives the VaultRelayer the allowance it needs (a permit pre-hook or one approval), so no approval runs on its own.
+  // Sending gives the spender the allowance it needs (Permit2 for Uniswap; a permit pre-hook or one approval for
+  // CoW), so no approval runs on its own.
   const requiresApproval = useCallback((_assetId: string, _amount: number) => false, [])
   const approve = useCallback(
     async (_assetId: string, _amount: number, _options?: SwapExecutionOptions): Promise<SwapApprovalResult> => {
-      if (!execution) throw new Error(TRANSACTIONS_UNAVAILABLE)
+      if (!uniswap && !cow?.execution) throw new Error(TRANSACTIONS_UNAVAILABLE)
       return { status: "approval_confirmed", hash: null, failureReason: null }
     },
-    [execution],
+    [cow, uniswap],
   )
   const executeSwap = useCallback(
     async (quote: SwapQuote, _options?: SwapExecutionOptions): Promise<SwapTransactionRecord> => {
-      if (!execution) throw new Error(TRANSACTIONS_UNAVAILABLE)
-      const record = await sendSwap(execution, quote, walletId)
+      let record: SwapTransactionRecord
+      if (uniswap) record = await sendUniswapSwap(uniswap.execution, quote, walletId)
+      else if (cow?.execution) record = await sendSwap(cow.execution, quote, walletId)
+      else throw new Error(TRANSACTIONS_UNAVAILABLE)
       setState((current) => ({ ...current, transactions: [record, ...current.transactions] }))
       refreshWalletBalances()
       return record
     },
-    [execution, walletId],
+    [cow, uniswap, walletId],
   )
   const hydrateBalances = useCallback(
     (balances: UserAssetBalance[]) => {
