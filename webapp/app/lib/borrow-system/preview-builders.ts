@@ -6,10 +6,10 @@ import {
 } from "@/app/lib/borrow-system/model"
 import { TRANSACTIONS_UNAVAILABLE } from "@/app/lib/borrow-system/production-transaction-adapter"
 
-// Action previews of the Borrow flows. The after-action numbers will come from Lens
-// (`previewBorrowAfter`, `previewRepayAfter`, `previewWithdrawAfter`, `previewPledgeAfter`); until
-// those reads are wired every preview is "unavailable": no after-health factor, and the action
-// cannot be confirmed.
+// Local models of the Borrow flows, for the figures a page shows beside its preview (a repay's
+// remaining debt, a withdrawal's safe share). The action previews themselves, with the after-action
+// health factor, come from the chain (`previewBorrowOnChain`: the Spoke's account data and the LP
+// vault); the borrow model here never confirms an action.
 
 function fixedToNumber(value: bigint, decimals: number) {
   return Number.parseFloat(formatFixed(value, decimals))

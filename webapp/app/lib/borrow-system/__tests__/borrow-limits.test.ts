@@ -158,7 +158,6 @@ describe("the chain preview's borrowing power", () => {
   const USDC = getAddress("0x00000000000000000000000000000000000000e1")
   const refs: ChainBorrowRefs = {
     wallet: WALLET,
-    lenses: [],
     adapters: [{ chainId: 31337, integrationId: 1, aaveAdapter: SPOKE, lpVault: SPOKE, riskModule: SPOKE }],
     accounts: [
       { chainId: 31337, integrationId: 1, marketId: "7", spoke: SPOKE, proxy: PROXY, poolSlug: "weth-usdc-30" },

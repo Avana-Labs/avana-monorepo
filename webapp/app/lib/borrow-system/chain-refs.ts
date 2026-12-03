@@ -21,7 +21,6 @@ export type ChainTokenPrice = { chainId: number; token: string; priceUsd8: strin
 /** The wallet's chain references, as services/convex last named them (`wallet.positions.borrowAccounts`). */
 export type ChainBorrowRefs = {
   wallet: string
-  lenses: readonly { chainId: number; lens: string }[]
   feeRecipients?: readonly { chainId: number; recipient: string }[]
   adapters?: readonly ChainAdapterRef[]
   accounts: readonly ChainBorrowAccountRef[]

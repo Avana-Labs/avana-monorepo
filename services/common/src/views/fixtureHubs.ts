@@ -210,13 +210,12 @@ const deploymentMarket = (m: FakeMarket, name: string) => ({
 });
 
 /**
- * What the manifest gives the services: every Hub, Spoke and market of the release, Hub C's included. `lens` and
- * `marketRegistry` are the replaced core's addresses, kept only for the web app's local seed script until it writes the
- * new deployment record; no reader uses them.
+ * What the manifest gives the services: every Hub, Spoke and market of the release, Hub C's included. `marketRegistry`
+ * is the replaced core's address, kept only for the web app's local seed script until it writes the new deployment
+ * record; no reader uses it.
  */
-export const fixtureHubsDeployment: ChainDeployment & { readonly lens: Address; readonly marketRegistry: Address } = {
+export const fixtureHubsDeployment: ChainDeployment & { readonly marketRegistry: Address } = {
   chainId: 1,
-  lens: a("99", 1),
   marketRegistry: a("80", 2),
   hubs: [
     { address: HUB_A, label: "Stable", tier: 1 },

@@ -26,7 +26,6 @@ afterEach(() => vi.unstubAllEnvs());
 async function served(t: ReturnType<typeof convexTest>) {
   await t.mutation(internal.deployments.setDeployment, {
     chainId: 1,
-    lens: OTHER,
     hubs: [{ address: OTHER, label: "Stable LP Hub", tier: 1 }],
     lendSpokes: [OTHER],
     cdpSpokes: [],

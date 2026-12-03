@@ -18,8 +18,8 @@ export function withMulticall(chain: Chain): Chain {
 /**
  * A read client for one of the app's chains (Ethereum or Base on this network), over the RPC env sets for it, or null
  * when the chain is not one of the app's or has no RPC. One client per chain, shared by every chain read. Contract reads
- * made in the same tick go out as one Multicall3 `eth_call` (a wallet's lend reserves and balances, its Lens accounts and
- * rewards), so a position refresh costs one request per chain, not one per reserve.
+ * made in the same tick go out as one Multicall3 `eth_call` (a wallet's lend reserves and balances, its borrow accounts
+ * and their fees), so a position refresh costs one request per chain, not one per reserve.
  */
 export function chainPublicClient(chainId: number): PublicClient | null {
   const cached = clients.get(chainId)

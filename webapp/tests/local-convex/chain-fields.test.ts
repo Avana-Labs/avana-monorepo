@@ -1,6 +1,7 @@
 // UI fields against a local services/convex seeded with the services fixture chain (scripts/local-convex-seed.ts).
-// Each expected value is computed here from the fixture's Lens rows (readChainSnapshot over the fake chain), not from
-// the Convex or webapp code under test, so the chain Lens → Convex → page view model is checked end to end.
+// Each expected value is computed here from the fixture chain's snapshot (readChainSnapshot over the fake chain's Hub,
+// Spoke and oracle reads), not from the Convex or webapp code under test, so chain → Convex → page view model is
+// checked end to end.
 //
 // Run: AVANA_LOCAL_CONVEX_URL=http://127.0.0.1:3210 npm run test:local-convex
 import { getAddress } from "viem"
@@ -27,13 +28,13 @@ const rayPct = (ray: string | bigint) => (Number(BigInt(ray)) / Number(RAY)) * 1
 const apyPct = (ray: string | bigint) => (Math.exp(Number(BigInt(ray)) / Number(RAY)) - 1) * 100
 const symbolOf = (token: string) => SYMBOLS[token.toLowerCase()] ?? token
 
-describe.skipIf(!LOCAL_URL)("Lens-backed fields on a local Convex", () => {
-  let lens: ChainSnapshot
+describe.skipIf(!LOCAL_URL)("Chain-backed fields on a local Convex", () => {
+  let chain: ChainSnapshot
 
   beforeAll(async () => {
     process.env.NEXT_PUBLIC_CONVEX_URL = LOCAL_URL
     process.env.CONVEX_URL = LOCAL_URL
-    lens = await readChainSnapshot(fakeChainClient(fixtureHubsChain.later), fixtureHubsDeployment, {
+    chain = await readChainSnapshot(fakeChainClient(fixtureHubsChain.later), fixtureHubsDeployment, {
       blockNumber: 1n,
       timestamp: Math.floor(Date.now() / 1000),
     })
@@ -47,7 +48,7 @@ describe.skipIf(!LOCAL_URL)("Lens-backed fields on a local Convex", () => {
         const row = m as typeof m & { tvlUsd: number; utilization: number; apy: number }
         return { symbol: row.symbol, tvlUsd: row.tvlUsd, utilization: row.utilization, apy: row.apy }
       })
-      const expected = lens.hubAssets
+      const expected = chain.hubAssets
         .filter((a) => a.lend)
         .map((a) => ({
           symbol: symbolOf(a.underlying),
@@ -69,8 +70,8 @@ describe.skipIf(!LOCAL_URL)("Lens-backed fields on a local Convex", () => {
     it("shows each market's collateral value, LTV, risk premium and headroom", async () => {
       const { fetchBorrowPage } = await import("@/app/lib/data/providers/borrow/fetch-borrow-page")
       const page = await fetchBorrowPage()
-      expect(page.poolCatalog).toHaveLength(lens.markets.length)
-      for (const market of lens.markets) {
+      expect(page.poolCatalog).toHaveLength(chain.markets.length)
+      for (const market of chain.markets) {
         const pool = page.poolCatalog.find((p) => p.id === `ethereum-market-${market.marketId}`)
         expect(pool, `market ${market.marketId}`).toBeDefined()
         expect(pool!.tvlUsd).toBeCloseTo(usd8(market.suppliedUsd8), 6)
@@ -84,9 +85,9 @@ describe.skipIf(!LOCAL_URL)("Lens-backed fields on a local Convex", () => {
     it("lists as borrowable only the debt reserves of the market's CDP Spoke", async () => {
       const { fetchBorrowPage } = await import("@/app/lib/data/providers/borrow/fetch-borrow-page")
       const page = await fetchBorrowPage()
-      for (const market of lens.markets) {
+      for (const market of chain.markets) {
         const pool = page.poolCatalog.find((p) => p.id === `ethereum-market-${market.marketId}`)!
-        const expected = lens.spokeReserves
+        const expected = chain.spokeReserves
           .filter((r) => r.spoke.toLowerCase() === market.spoke.toLowerCase())
           .map((r) => symbolOf(r.asset))
         // The page keys debt assets by slug; reserves of one token on one Spoke share a slug (see the map's gaps).
@@ -98,8 +99,8 @@ describe.skipIf(!LOCAL_URL)("Lens-backed fields on a local Convex", () => {
       const { fetchBorrowPage } = await import("@/app/lib/data/providers/borrow/fetch-borrow-page")
       const page = await fetchBorrowPage()
       const drawnBySymbol = new Map<string, Set<string>>()
-      for (const reserve of lens.spokeReserves) {
-        const asset = lens.hubAssets.find(
+      for (const reserve of chain.spokeReserves) {
+        const asset = chain.hubAssets.find(
           (a) => a.hub.toLowerCase() === reserve.hub.toLowerCase() && a.assetId === reserve.assetId,
         )
         if (!asset) continue
@@ -117,7 +118,7 @@ describe.skipIf(!LOCAL_URL)("Lens-backed fields on a local Convex", () => {
   describe("Detail heroes", () => {
     it("show each market's checksummed pool address with its explorer link", async () => {
       const { getPoolDetailFromConvex } = await import("@/app/lib/borrow-detail/convex-detail")
-      for (const market of lens.markets) {
+      for (const market of chain.markets) {
         const detail = await getPoolDetailFromConvex(`ethereum-market-${market.marketId}`)
         const address = getAddress(market.pool)
         expect(detail?.hero.contract).toEqual({ address, explorerHref: `https://etherscan.io/address/${address}` })
@@ -126,7 +127,7 @@ describe.skipIf(!LOCAL_URL)("Lens-backed fields on a local Convex", () => {
 
     it("show a Hub asset's checksummed token address", async () => {
       const { getLendMarketDetailFromConvex } = await import("@/app/lib/lend-detail/convex-detail")
-      const asset = lens.hubAssets.find((a) => a.lend && symbolOf(a.underlying) === "USDC")!
+      const asset = chain.hubAssets.find((a) => a.lend && symbolOf(a.underlying) === "USDC")!
       const detail = await getLendMarketDetailFromConvex("ethereum-stable-usdc")
       expect(detail?.hero.contract?.address).toBe(getAddress(asset.underlying))
     })

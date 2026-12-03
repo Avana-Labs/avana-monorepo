@@ -50,7 +50,6 @@ const deploymentArgs = {
   // The manifest's `roles.aaveGovernanceExecutor`: the Aave governance executor, checked as the holder of the price-source role (oracle.ts).
   aaveGovernanceExecutor: v.optional(addr),
   // The replaced core's addresses, which older callers (the web app's local seed) still pass; accepted and not stored.
-  lens: v.optional(addr),
   marketRegistry: v.optional(addr),
   timelock: v.optional(addr),
 };
@@ -111,7 +110,7 @@ async function write(ctx: MutationCtx, a: DeploymentArgs) {
 
 export const setDeployment = internalMutation({
   args: deploymentArgs,
-  handler: async (ctx, { lens: _l, marketRegistry: _m, timelock: _t, ...a }) => write(ctx, a),
+  handler: async (ctx, { marketRegistry: _m, timelock: _t, ...a }) => write(ctx, a),
 });
 
 type Json = Record<string, any>;

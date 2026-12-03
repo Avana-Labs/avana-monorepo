@@ -1,18 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 // anvil-qa F-052 (2 Dec 2026): the WETH/USD feed answered 0, so the WETH/USDC account's reads reverted (0xf9632e86).
 // All accounts were read in one Promise.all, so the Portfolio Borrow tab never loaded and Net Value lost the whole
 // borrow book, USDC/USDT collateral included.
 const BAD = "0x00000000000000000000000000000000000000b2"
-const state = vi.hoisted(() => ({ lensFails: new Set<string>() }))
-
 vi.mock("@/app/lib/chain/public-client", () => ({
   chainPublicClient: () => ({
     getBlockNumber: async () => 100n,
-    readContract: async ({ args }: { args: [string, bigint[]] }) => {
-      const ids = args[1].map(String)
-      if (ids.some((id) => state.lensFails.has(id))) throw new Error("execution reverted: 0xf9632e86")
-      return ids.map((id) => ({ marketId: BigInt(id), proxy: `proxy-${id}` }))
+    readContract: async () => {
+      throw new Error("unexpected read")
     },
   }),
 }))
@@ -30,7 +26,6 @@ import { readChainAccountViews } from "@/app/lib/borrow-system/use-chain-borrow-
 import { borrowMarketFromSnapshot, emptyBorrowSystemState } from "@/app/lib/borrow-system/market-hydration"
 import { selectPortfolioSupplyRows } from "@/app/lib/borrow-system/dashboard-selectors"
 
-const WALLET = "0x00000000000000000000000000000000000000aa"
 const account = (marketId: string, proxy: string, poolSlug: string) => ({
   chainId: 31337,
   integrationId: 1,
@@ -43,32 +38,29 @@ const usdcUsdt = account("1", "0x00000000000000000000000000000000000000b1", "v3-
 const wethUsdc = account("2", BAD, "v3-weth-usdc")
 const adapterRefs = {
   adapters: [{ chainId: 31337, integrationId: 1, aaveAdapter: "0xad", lpVault: "0xvault", riskModule: "0xrisk" }],
-  lenses: [],
   accounts: [usdcUsdt, wethUsdc],
   debtReserves: [],
 }
 
-beforeEach(() => state.lensFails.clear())
-
 describe("reading the wallet's borrow accounts (F-052)", () => {
   it("loads every account it can and reports the one whose read reverts", async () => {
-    const { views, unavailable } = await readChainAccountViews(WALLET, adapterRefs as never)
+    const { views, unavailable } = await readChainAccountViews(adapterRefs as never)
     expect(views.map(({ view }) => view.proxy)).toEqual([usdcUsdt.proxy])
     expect(unavailable).toEqual([wethUsdc])
   })
 
   it("fails as a whole only when no account can be read (the caller keeps its last positions)", async () => {
-    await expect(readChainAccountViews(WALLET, { ...adapterRefs, accounts: [wethUsdc] } as never)).rejects.toThrow(
-      /0xf9632e86/,
-    )
+    await expect(readChainAccountViews({ ...adapterRefs, accounts: [wethUsdc] } as never)).rejects.toThrow(/0xf9632e86/)
   })
 
-  it("reads each market alone when the Lens batch reverts on one of them", async () => {
-    state.lensFails.add("2")
-    const lensRefs = { lenses: [{ chainId: 31337, lens: "0x1e" }], accounts: [usdcUsdt, wethUsdc], debtReserves: [] }
-    const { views, unavailable } = await readChainAccountViews(WALLET, lensRefs as never)
-    expect(views.map(({ view }) => String(view.marketId))).toEqual(["1"])
-    expect(unavailable).toEqual([wethUsdc])
+  it("reports an account whose deployment has no adapter as unavailable", async () => {
+    const orphan = { ...usdcUsdt, integrationId: 9 }
+    const { views, unavailable } = await readChainAccountViews({
+      ...adapterRefs,
+      accounts: [usdcUsdt, orphan],
+    } as never)
+    expect(views.map(({ view }) => view.proxy)).toEqual([usdcUsdt.proxy])
+    expect(unavailable).toEqual([orphan])
   })
 })
 

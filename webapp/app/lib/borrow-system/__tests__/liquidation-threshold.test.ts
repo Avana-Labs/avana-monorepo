@@ -3,7 +3,7 @@ import { liquidationThresholdPctFromMaxLtvPct } from "@/app/lib/borrow-system/li
 
 /**
  * The single client basis for a liquidation threshold. In Aave V4 the liquidation threshold equals
- * the collateral factor (REQ-LENS-045), capped at 95%.
+ * the collateral factor, capped at 95%.
  */
 describe("liquidationThresholdPctFromMaxLtvPct", () => {
   it("equals the collateral factor", () => {
