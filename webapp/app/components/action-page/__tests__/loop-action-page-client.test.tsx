@@ -134,7 +134,12 @@ describe("Loop action page", () => {
   it("opens Loop without a market on the market picker", () => {
     state.session = sessionWith([])
     render(<LoopActionPageClient kind="loop" />)
-    expect(within(screen.getByTestId("action-select-stage")).getByText(/USDC \/ USDT/)).toBeInTheDocument()
+    const picker = within(screen.getByTestId("action-select-stage"))
+    // M7 (3 Dec 2026): a row names the pair alone, its debt under it. "Supply USDC / USDT · Borrow GHO" cut the pair
+    // on a phone, and the page's title already names the action.
+    expect(picker.getByText("USDC / USDT")).toBeInTheDocument()
+    expect(picker.getByText("GHO")).toBeInTheDocument()
+    expect(picker.queryByText(/Supply|Borrow/)).toBeNull()
   })
 
   it("gives the sidebar Deleverage a repay input with Max that quotes a lower target leverage", async () => {
@@ -209,7 +214,10 @@ describe("Loop action page", () => {
     it("starts the ruler at the position's leverage after a pick on the market picker", () => {
       state.session = sessionWith([at150])
       render(<LoopActionPageClient kind="loop" />)
-      fireEvent.click(within(screen.getByTestId("action-select-stage")).getByText(/USDC \/ USDT/))
+      const picker = within(screen.getByTestId("action-select-stage"))
+      // The held market's line leads with its debt, so a pool's markets (one per debt) still tell apart (M7).
+      expect(picker.getByText("GHO · Position · $10,000")).toBeInTheDocument()
+      fireEvent.click(picker.getByText("USDC / USDT"))
 
       expect(screen.getByTestId("action-leverage-pill")).toHaveTextContent("1.5x")
       expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Adjust leverage")

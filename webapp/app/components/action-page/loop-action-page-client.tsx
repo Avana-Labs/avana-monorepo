@@ -13,7 +13,7 @@ import {
   loopExecutionCostRow,
   LOOP_LARGE_PRICE_DIFFERENCE_PCT,
 } from "@/app/lib/action-system/adapters/loop-preview-mapper"
-import { translateLoopMarketLabel } from "@/app/lib/loop-system/market-labels"
+import { formatLoopPairLabel, translateLoopMarketLabel } from "@/app/lib/loop-system/market-labels"
 import { mapBorrowSuccessToActionUi } from "@/app/lib/action-system/adapters/borrow-preview-mapper"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
 import { actionReturnParams, useActionClose } from "@/app/components/action-page/action-close"
@@ -695,10 +695,14 @@ export function LoopActionPageClient({
           const mine = owned(entry)
           return {
             id: entry.id,
-            name: translateLoopMarketLabel(t, entry.pairLabel, entry.debt.symbol),
+            // The pair alone: the page's title already names the action, and "Supply cbBTC / WB…" cut the pair on a
+            // phone (M7). The line under it leads with the debt, so a pool's markets still tell apart.
+            name: formatLoopPairLabel(entry.token0.symbol, entry.token1.symbol),
             symbol: entry.token0.symbol,
             pairSymbols: [entry.token0.symbol, entry.token1.symbol] as [string, string],
-            sublabel: mine ? `${t("Position")} · ${formatActionUsd(mine.collateralValueUsd)}` : entry.debt.symbol,
+            sublabel: mine
+              ? `${entry.debt.symbol} · ${t("Position")} · ${formatActionUsd(mine.collateralValueUsd)}`
+              : entry.debt.symbol,
             trailingLabel: `${entry.maxLeverage.toFixed(2)}x`,
             trailingSublabel: t("Max leverage"),
           }
