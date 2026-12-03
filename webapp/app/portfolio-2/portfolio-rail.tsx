@@ -6,24 +6,22 @@ import { ActivityRail } from "./activity-rail"
 import { PortfolioSwitchLink } from "./portfolio-switch-link"
 
 /**
- * The rail's desktop placement, as v4's (P1b): it stays 40px under the 48px header while the page scrolls, and is
- * never taller than the screen between there and 16px above the 32px footer. Below `lg` the rail stacks under the
- * main column and nothing sticks.
+ * The rail's desktop placement, as v4's (P1b): one column that stays 40px under the 48px header while the page
+ * scrolls, never taller than the screen between there and 16px above the 32px footer, and scrolls inside itself as
+ * one area, so both cards read at their full height and Activity's pager comes at the rail's end. The app draws no
+ * scrollbar anywhere (globals.css), so none is added here. Below `lg` the rail stacks under the main column and
+ * nothing sticks.
  */
-export const RAIL_STICKY_CLASS = "lg:sticky lg:top-[88px] lg:z-10 lg:flex lg:max-h-[calc(100dvh-136px)] lg:flex-col"
+export const RAIL_STICKY_CLASS =
+  "lg:sticky lg:top-[88px] lg:z-10 lg:max-h-[calc(100dvh-136px)] lg:overflow-y-auto lg:overscroll-contain"
 
-/**
- * The right rail: Hot markets at its own height, then Activity, whose rows scroll inside its card over its pinned
- * pager, so the pager is always on screen. The switch link sits under the rail, where it overlaps nothing.
- */
+/** The right rail: Hot markets, then Activity, both at full height; the switch link sits under the sticky part. */
 export function PortfolioRail() {
   return (
     <aside className="min-w-0">
       <div className={cn("space-y-5", RAIL_STICKY_CLASS)} data-testid="portfolio2-rail">
-        <div className="lg:shrink-0">
-          <HotMarketsCard />
-        </div>
-        <ActivityRail className="lg:min-h-0 lg:flex-1" />
+        <HotMarketsCard />
+        <ActivityRail />
       </div>
       <div className="mt-5 flex justify-end">
         <PortfolioSwitchLink to="current" />
