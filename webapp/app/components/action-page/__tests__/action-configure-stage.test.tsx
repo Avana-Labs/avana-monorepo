@@ -415,7 +415,13 @@ describe("ActionConfigureStage without a transacting wallet", () => {
   })
 
   it("keeps the guest CTA even when the preview is blocked", () => {
-    renderWith("guest", { preview: { ...preview, allowed: false, blockedReason: "Insufficient balance" } })
+    renderWith("guest", {
+      preview: { ...preview, allowed: false, blockedReason: "Insufficient balance" },
+      showBalance: true,
+      balanceValue: "0 USDC",
+    })
+    // A guest has no wallet: no balance line, never "Balance: 0".
+    expect(screen.queryByText("0 USDC")).toBeNull()
     expect(screen.getByTestId("action-footer-primary")).toHaveTextContent("Enter the testnet")
   })
 

@@ -15,7 +15,7 @@ import { SwapSessionContext } from "@/app/lib/avana-session/avana-sessions-conte
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
+import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { SWAP_ASSETS, SWAP_CHAIN_ID } from "@/app/lib/swap-system/catalog"
 import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
@@ -352,6 +352,8 @@ export function HomeSwapAction() {
 
   // Guests keep the quote form but are sent to the dashboard onboarding instead of review.
   const accessCta = useTransactAccessCta()
+  // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
+  const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   const inputAmount = Number(amount)
   const oracleEstimate = accessLabel && inputAsset && outputAsset && inputAsset.id !== outputAsset.id &&
@@ -426,7 +428,7 @@ export function HomeSwapAction() {
               assetId={inputAssetId}
               onOpenAssetPicker={() => setPickerSide("input")}
               fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
-              balanceLabel={inputBalanceLabel}
+              balanceLabel={guest ? undefined : inputBalanceLabel}
               onBalanceClick={
                 inputBalance
                   ? () => {

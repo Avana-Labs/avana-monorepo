@@ -18,7 +18,7 @@ import {
 import { ActionHealthFactorBar } from "@/app/components/action-page/action-health-factor-bar"
 import { useCurrency } from "@/app/lib/currency/use-currency"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
-import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
+import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import { useActionNetworkGuard } from "@/app/lib/web3/use-action-network-guard"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { isHealthFactorMetric, parseHealthFactorValue } from "@/app/lib/action-system/health-factor-ui"
@@ -397,6 +397,8 @@ export function ActionConfigureStage({
   // A guest (or a wallet still onboarding) keeps the form to explore quotes, but the CTA sends
   // them to the dashboard onboarding instead of submitting.
   const accessCta = useTransactAccessCta()
+  // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
+  const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   // A wallet on another chain sees that first (spec section 3, state 2), on every card from the first screen: the
   // button asks the wallet to switch, and stays if the prompt is rejected.
@@ -482,7 +484,7 @@ export function ActionConfigureStage({
           assetPickerVariant={assetPickerVariant}
           pickerTokens={pickerTokens}
           amountFooter={amountFooter}
-          showBalance={showBalance}
+          showBalance={showBalance && !guest}
           onMax={onMax}
           balanceLabel={balanceLabel}
           balanceValue={balanceValue}

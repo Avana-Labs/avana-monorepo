@@ -3,7 +3,7 @@
 import { maxFillAmount, tokenInputDecimals } from "@/app/lib/action-system/amount-input"
 import { effectiveSlippageBps, useAppSettings } from "@/app/lib/settings/app-settings"
 import { DEFAULT_SELL_ASSET_ID } from "@/app/lib/swap-system/default-sell-asset"
-import { TRANSACT_ACCESS_HREF, useTransactAccessCta } from "@/app/lib/transact-access"
+import { TRANSACT_ACCESS_HREF, useTransactAccess, useTransactAccessCta } from "@/app/lib/transact-access"
 import dynamic from "next/dynamic"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
@@ -398,6 +398,8 @@ export function SwapPageClient({
   }, [])
 
   const accessCta = useTransactAccessCta()
+  // A guest has no wallet: no balance line at all, never "Balance: 0" (empty-states spec, section 5).
+  const guest = useTransactAccess() === "guest"
   const accessLabel = accessCta.label
   const primaryLabel = swapPrimaryLabel({
     swapsAvailable: swap.swapsAvailable,
@@ -480,7 +482,7 @@ export function SwapPageClient({
               assetId={inputAssetId}
               onOpenAssetPicker={() => setPickerSide("input")}
               fiatLabel={exact((Number(amount) || 0) * inputPriceUsd)}
-              balanceLabel={formatAmount(walletBalanceAmount)}
+              balanceLabel={guest ? undefined : formatAmount(walletBalanceAmount)}
               onBalanceClick={() => setAmount(maxFillAmount(maxAmount, tokenInputDecimals(inputPriceUsd, inputAsset?.decimals)))}
               tone="raised"
             />

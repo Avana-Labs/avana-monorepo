@@ -37,6 +37,8 @@ describe("SwapPageClient", () => {
       </TransactAccessContext.Provider>,
     )
     expect(screen.getByRole("button", { name: "Enter the testnet" })).toBeEnabled()
+    // A guest has no wallet: no balance line, never "Balance: 0".
+    expect(screen.queryByText(/Balance:/)).toBeNull()
   })
 
   it("starts Sell on ETH like the homepage, with Buy empty, on the standalone swap route", () => {
