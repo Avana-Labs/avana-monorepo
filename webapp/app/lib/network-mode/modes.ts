@@ -96,8 +96,8 @@ export function isNetworkModeDeployed(id: NetworkModeId): boolean {
 }
 
 /**
- * The chain mode the header's Sandbox | chain switch offers, and the one every flow that goes to "the chain" by itself
- * opens (/onboarding, the Sandbox notice's "Try the real testnet"). Anvil until the Sepolia deploy; then
+ * The chain mode the header's Sandbox | chain switch offers, and the one /onboarding opens by itself (the Sandbox
+ * notice's "Try the real testnet" opens Ethereum Sepolia: `tryTestnetMode`). Anvil until the Sepolia deploy; then
  * "ethereum-sepolia", a one-line change.
  */
 export const SWITCH_CHAIN_MODE: NetworkModeId = "anvil"
