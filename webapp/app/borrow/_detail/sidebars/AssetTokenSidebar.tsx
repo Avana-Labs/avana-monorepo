@@ -6,6 +6,7 @@ import type { AssetDetail } from "@/app/lib/borrow-detail"
 import { ActionPageLaunchCta } from "@/app/components/action-page/action-page-launch-cta"
 import { ResponsiveBorrowAction } from "@/app/components/action-page/responsive-borrow-action"
 import { ActionLoadingPanel, ActionSessionUnavailable } from "@/app/components/action-page/action-session-loading"
+import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 import { useMarketsLoadState } from "@/app/lib/avana-session/use-markets-load-state"
 import { LazySidebarSwapAction as SidebarSwapAction } from "@/app/components/action-page/lazy-sidebar-swap-action"
 import { useBorrowSessionContextOptional } from "@/app/lib/avana-session/avana-sessions-context"
@@ -84,14 +85,19 @@ function TokenRail({
   }, [detail.id])
 
   if (!session && embedActions) {
+    // In the sidebar's card, as the loaded action and the loading shell draw it, so the card keeps its boxes (T3).
     return (
       <AssetRailFrame tab={tab} onTabChange={setTab} className={className}>
         {tab === "swap" ? (
           <SidebarSwapAction key="swap" symbols={[detail.hero.symbol]} returnHref={closeHref} />
-        ) : sessionLoad === "failed" ? (
-          <ActionSessionUnavailable />
         ) : (
-          <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
+          <DetailSidebarActionCard>
+            {sessionLoad === "failed" ? (
+              <ActionSessionUnavailable />
+            ) : (
+              <ActionLoadingPanel label={tab === "borrow" ? "Borrow" : "Repay"} />
+            )}
+          </DetailSidebarActionCard>
         )}
       </AssetRailFrame>
     )

@@ -5,6 +5,7 @@ import {
   ActionSessionUnavailable,
   shouldShowActionSessionLoading,
 } from "@/app/components/action-page/action-session-loading"
+import { DetailSidebarActionCard } from "@/app/components/action-page/detail-sidebar-action-card"
 
 describe("ActionSessionLoading", () => {
   afterEach(cleanup)
@@ -25,14 +26,25 @@ describe("ActionSessionLoading", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
   })
 
-  // T3 (3 Dec 2026): the loading card holds the loaded card's boxes, so nothing in a detail sidebar moves when the
-  // panel loads (the card dropped 12px under the spoken line and was 16px shorter without the token pill).
-  it("keeps the loaded card's boxes: the card first, with the token pill's box", () => {
-    render(<ActionSessionLoading />)
+  // T3 (3 Dec 2026): in a detail sidebar the loading card holds the loaded card's boxes, so nothing there moves when
+  // the panel loads (the card dropped 12px under the spoken line and was 16px shorter without the token pill).
+  it("keeps the loaded card's boxes in a detail sidebar: the card first, with the token pill's box", () => {
+    render(
+      <DetailSidebarActionCard>
+        <ActionSessionLoading />
+      </DetailSidebarActionCard>,
+    )
     const panel = screen.getByTestId("action-session-loading")
     expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
     expect(panel.querySelector(".h-11.rounded-full")).not.toBeNull()
     expect(screen.queryByRole("button", { name: /Change asset/ })).not.toBeInTheDocument()
+  })
+
+  it("leaves the pill out elsewhere, with the card still first", () => {
+    render(<ActionSessionLoading />)
+    const panel = screen.getByTestId("action-session-loading")
+    expect(panel.firstElementChild).toBe(screen.getByTestId("action-amount-card"))
+    expect(panel.querySelector(".h-11.rounded-full")).toBeNull()
   })
 
   // State 5: a failed read is the card's own state, with one status line and Try again.

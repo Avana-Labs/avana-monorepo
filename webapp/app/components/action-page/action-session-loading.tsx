@@ -13,6 +13,12 @@ import { useTransactAccessCta } from "@/app/lib/transact-access"
  */
 export const ActionLoadingLabelContext = createContext<string | null>(null)
 
+/**
+ * Set inside a detail page's sidebar card (DetailSidebarActionCard), whose loaded card always shows the token pill:
+ * the loading card there keeps the pill's box, empty (T3).
+ */
+export const KeepTokenPillContext = createContext(false)
+
 export function shouldShowActionSessionLoading(isHydrated: boolean | undefined) {
   return isHydrated === false
 }
@@ -87,15 +93,16 @@ export function ActionSessionLoading() {
 const EMPTY_PILL = " "
 
 /**
- * The loading panel with the action's own amount label (falls back to the surrounding action's, then "Amount"). Its
- * boxes are the loaded panel's and the detail pages' loading shell's (T3): the card comes first (the spoken line is
- * last, since `space-y-3` put a 12px margin above any box after it) and keeps the token pill's box, empty, so the card
- * is the loaded card's height. Before, the card dropped 12px and was 16px shorter while loading, and the button jumped
- * when the panel loaded.
+ * The loading panel with the action's own amount label (falls back to the surrounding action's, then "Amount"). The
+ * card comes first (the spoken line is last, since `space-y-3` put a 12px margin above any box after it), as in the
+ * loaded panel and the detail pages' loading shell; in a detail sidebar the card also keeps the token pill's box,
+ * empty, so it is the loaded card's height (T3: the card dropped 12px and was 16px shorter while loading, and the
+ * button jumped when the panel loaded).
  */
 export function ActionLoadingPanel({ label }: { label?: string }) {
   const { t } = useTranslation()
   const contextLabel = useContext(ActionLoadingLabelContext)
+  const keepPill = useContext(KeepTokenPillContext)
   return (
     <div role="status" aria-live="polite" aria-busy="true" className="space-y-3" data-testid="action-session-loading">
       <ActionAmountCard
@@ -104,7 +111,8 @@ export function ActionLoadingPanel({ label }: { label?: string }) {
         onAmountChange={noop}
         approxUsdLabel=""
         assetLabel="Asset"
-        unitLabel={EMPTY_PILL}
+        hideAssetSelector={!keepPill}
+        unitLabel={keepPill ? EMPTY_PILL : undefined}
         loading
       />
       <ActionFooter primaryLabel="Loading…" primaryDisabled secondaryLabel={null} />
