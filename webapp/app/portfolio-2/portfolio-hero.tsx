@@ -188,7 +188,6 @@ export function PortfolioHero({
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <ChartRangeSelector activeRange={range} onRangeChange={setRange} />
-        <span className="text-[12px] text-muted-foreground">{t("Tap a figure below to show or hide its line")}</span>
       </div>
 
       <div className="mt-[18px] grid grid-cols-2 border-y border-border md:grid-cols-4">
