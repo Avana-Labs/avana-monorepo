@@ -1,7 +1,5 @@
 "use client"
 
-import { ActionIcon } from "@/app/components/action-icon"
-import { Hourglass } from "@/app/components/icons"
 import { TokenIcon } from "@/app/components/token-icon"
 import { Button } from "@/components/ui/button"
 import { useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
@@ -41,8 +39,6 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
         {cooling.map((entry) => {
           const market = entry.market!
           const view = cooldownView(t, market, entry.position)
-          // Before and after a cooldown the button starts one; during it the button unstakes.
-          const startsCooldown = view.status === "idle" || view.status === "expired"
           return (
             <li key={entry.id}>
               {/*
@@ -77,7 +73,7 @@ export function UmbrellaCooldown({ onAction }: { onAction: (id: string, action: 
                   disabled={view.status === "cooling"}
                   onClick={() => onAction(entry.id, view.action)}
                 >
-                  {startsCooldown ? <Hourglass aria-hidden="true" strokeWidth={2.1} /> : <ActionIcon label="unstake" />}
+                  {/* B2: secondary row buttons carry no leading icon. */}
                   {view.actionLabel}
                 </Button>
               </div>
