@@ -35,6 +35,9 @@ vi.mock("next/link", () => ({
   ),
 }))
 
+import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
+import type { WalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
+import type { BorrowSpokeGroup } from "../borrow-groups"
 import { ForYouSection } from "../for-you"
 
 function row(id: string, kind = "tx", read = false) {
@@ -43,6 +46,18 @@ function row(id: string, kind = "tx", read = false) {
 
 const section = () => <ForYouSection borrowGroups={[]} loopRows={[]} rewards={undefined} />
 const titles = () => screen.getAllByRole("article").map((card) => card.querySelector("h3")?.textContent)
+const cardOfKind = (kind: string) => screen.getAllByRole("article").find((card) => card.getAttribute("data-kind") === kind)
+
+function walletRewards(availablePoints: number, completedQuests: string[] = []): WalletRewards {
+  return {
+    earnedPoints: availablePoints,
+    completedQuests: new Set(completedQuests),
+    historyChecked: true,
+    availablePoints,
+    redemption: { pointsPerStep: 1_000, bpsPerStep: 10, days: 30, maxBps: 50 },
+    activeRedemptions: [],
+  }
+}
 
 beforeEach(() => {
   state.rows = [row("a"), row("b"), row("c"), row("d"), row("e", "tx", true)]
@@ -71,7 +86,7 @@ describe("For you", () => {
   it("marks a card's notifications read when it is dismissed", () => {
     state.rows = [row("h2", "health"), row("t1"), row("h1", "liquidation-risk")]
     render(section())
-    expect(titles().slice(0, 2)).toEqual(["Title h2", "Title t1"])
+    expect(titles().slice(0, 2)).toEqual(["Low health", "Title t1"])
     // Only a notification card can be dismissed; the filler completing the row cannot.
     expect(screen.getAllByRole("button", { name: "Dismiss" })).toHaveLength(2)
     fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[0])
@@ -139,5 +154,84 @@ describe("For you", () => {
     state.rows = [row("a", "tx", true)]
     render(section())
     expect(screen.getAllByRole("article")).toHaveLength(3)
+  })
+})
+
+// M16: a card's title fits the narrow strip at 1280 and 1440: a short title, with the count, amount or name under it.
+describe("For you titles", () => {
+  it("titles the points card Points ready, with the count in the line under it", () => {
+    state.rows = [{ ...row("r1", "rewards-ready"), category: "rewards" }]
+    const count = (1_284).toLocaleString()
+    render(<ForYouSection borrowGroups={[]} loopRows={[]} rewards={walletRewards(1_284)} />)
+    const card = cardOfKind("rewards")
+    expect(card?.querySelector("h3")?.textContent).toBe("Points ready")
+    expect(card?.querySelector("h3")?.textContent).not.toContain(count)
+    expect(card?.querySelector(".font-data")?.textContent).toBe(`${count} pts`)
+    expect(card?.querySelector("a")?.textContent).toBe("Redeem")
+
+    // Before the wallet's points load, the same title over the notification's own line.
+    cleanup()
+    render(section())
+    const pending = cardOfKind("rewards")
+    expect(pending?.querySelector("h3")?.textContent).toBe("Points ready")
+    expect(pending?.querySelector("p")?.textContent).toBe("Body r1")
+  })
+
+  it("titles a borrow account's and a loop's health card Low health, with the health under it", () => {
+    state.rows = [row("h1", "health")]
+    const group = {
+      spokeId: "spoke-1",
+      venue: "Uniswap v3",
+      hub: "core",
+      dex: "Uniswap v3",
+      borrowedUsd: 2_000,
+      accounts: [
+        {
+          accountId: "account-1",
+          healthFactor: 1.5,
+          borrowedUsd: 2_000,
+          supply: { liquidationThresholdUsd: 3_000 },
+          debts: [
+            { id: "debt-1", debtAssetSymbol: "GHO", liquidationThresholdUsd: 3_000, borrowedUsd: 2_000, pool: { id: "pool-1" } },
+          ],
+        },
+      ],
+    } as unknown as BorrowSpokeGroup
+    render(<ForYouSection borrowGroups={[group]} loopRows={[]} rewards={undefined} />)
+    const borrow = cardOfKind("health")
+    expect(borrow?.querySelector("h3")?.textContent).toBe("Low health")
+    // Repaying $670 of GHO lifts 1.50 to 2.26: the health before → after is the line under the title.
+    expect(borrow?.querySelector(".font-data")?.textContent).toBe("1.50→2.26")
+    expect(borrow?.querySelector("a")?.textContent).toBe("Repay")
+
+    cleanup()
+    const loop = {
+      position: { id: "position-1", healthFactor: 1.4 },
+      market: { id: "market-1", pairLabel: "wstETH/WETH", category: "eth" },
+    } as unknown as DashboardLoopRow
+    render(<ForYouSection borrowGroups={[]} loopRows={[loop]} rewards={undefined} />)
+    const looped = cardOfKind("health")
+    expect(looped?.querySelector("h3")?.textContent).toBe("Low health")
+    expect(looped?.querySelector(".font-data")?.textContent).toBe("1.40")
+    expect(looped?.querySelector("a")?.textContent).toBe("Deleverage")
+  })
+
+  it("gives a rate change and the long quest titles a short title, and keeps the short ones", () => {
+    const body = "USDC supply rate rose from 4.10% to 4.55%."
+    state.rows = [{ ...row("rate", "rate-change"), title: "USDC supply rate rose", body }]
+    render(section())
+    expect(titles()).toEqual(["Rate change", "Connect your wallet", "Risk primer"])
+    expect(screen.getAllByRole("article")[0]?.querySelector("p")?.textContent).toBe(body)
+
+    cleanup()
+    state.rows = []
+    render(
+      <ForYouSection
+        borrowGroups={[]}
+        loopRows={[]}
+        rewards={walletRewards(0, ["connect-wallet", "review-risk-basics", "favorite-market"])}
+      />,
+    )
+    expect(titles()).toEqual(["First deposit", "Supply $500", "Pin a market"])
   })
 })

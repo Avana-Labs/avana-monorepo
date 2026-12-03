@@ -5,7 +5,7 @@ import { useMemo, type ReactNode } from "react"
 import { useAmountDisplayPreferences } from "@/app/components/display-preferences"
 import { Gift, X } from "@/app/components/icons"
 import { NotificationIcon } from "@/app/components/notification-icon"
-import { translateNotificationText } from "@/app/components/site-chrome/notification-feed"
+import { translateNotificationText, type NotificationRow } from "@/app/components/site-chrome/notification-feed"
 import { useNotificationFeed } from "@/app/components/site-chrome/use-notification-feed"
 import { TokenIcon } from "@/app/components/token-icon"
 import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
@@ -41,6 +41,52 @@ function openNotificationsPanel() {
   if (trigger && trigger.getAttribute("aria-expanded") !== "true") trigger.click()
 }
 
+/*
+ * M16: a strip card's title has 65–125px at 1280 and 1440 (three cards in the 732px main column, less the icon and
+ * the action), so a title that carries a count, an amount or a name, or runs past three words, takes a short form of
+ * two or three words here and leaves its details to the line under it. The bell's panel and the Rewards page keep
+ * the full titles.
+ */
+
+/** A notification's title on its card: the points and health cards' short titles, then the feed's own title. */
+function notificationCardTitle(row: Pick<NotificationRow, "kind" | "title">, t: (key: string) => string): string {
+  switch (row.kind) {
+    case "rewards-ready":
+      return t("Points ready")
+    case "health":
+      return t("Low health")
+    // "USDC supply rate rose": the token and the rates are in the line under it.
+    case "rate-change":
+      return t("Rate change")
+    default:
+      return translateNotificationText(row.title, t)
+  }
+}
+
+/** A quest's title on its card; a quest whose own title fits keeps it. */
+function questCardTitle(quest: { id: string; title: string }, t: (key: string) => string): string {
+  switch (quest.id) {
+    case "review-risk-basics":
+      return t("Risk primer")
+    case "favorite-market":
+    case "favorite-lend-market":
+      return t("Pin a market")
+    case "first-lend-deposit":
+      return t("First deposit")
+    case "first-borrow":
+      return t("First loan")
+    case "pledge-uniswap-v3-position":
+      return t("Pledge LP")
+    case "share-referral-link":
+      return t("Copy link")
+    case "invite-first-wallet":
+    case "bring-3-active-users":
+      return t("Invite friends")
+    default:
+      return t(quest.title)
+  }
+}
+
 export function ForYouSection({
   borrowGroups,
   loopRows,
@@ -60,7 +106,6 @@ export function ForYouSection({
 
   // What the health and rewards cards say when the wallet's live state allows.
   const live = useMemo(() => {
-    const money = (usd: number) => (showDollarAmounts ? compact(usd) : "••••")
     let health: ForYouLive | null = null
     // The weakest borrow account below the Watch line, and how much repaying lifts it.
     const weakest = weakestAccount(borrowGroups)
@@ -70,11 +115,11 @@ export function ForYouSection({
       const plan = repayToReachHealthFactor(liquidationValueUsd, weakest.block.borrowedUsd)
       const hf = weakest.block.healthFactor as number
       if (plan) {
+        // A short title (M16): "Repay $2.1K of GHO" ran past the card at 1280. The health before → after is the
+        // line under it, and Repay opens on this debt.
         health = {
           iconSymbol: debt.debtAssetSymbol,
-          title: t("Repay {amount} of {symbol}")
-            .replace("{amount}", money(plan.repayUsd))
-            .replace("{symbol}", debt.debtAssetSymbol),
+          title: t("Low health"),
           reason: t("{venue} health is {hf} ({band})")
             .replace("{venue}", weakest.group.venue)
             .replace("{hf}", formatHealthFactor(hf))
@@ -100,7 +145,7 @@ export function ForYouSection({
     if (!health && riskyLoop) {
       const hf = riskyLoop.position.healthFactor as number
       health = {
-        title: t("Deleverage {name}").replace("{name}", riskyLoop.market.pairLabel),
+        title: t("Low health"),
         reason: t("{name} health is {hf} ({band})")
           .replace("{name}", loopKindLabel(riskyLoop.market))
           .replace("{hf}", formatHealthFactor(hf))
@@ -120,15 +165,16 @@ export function ForYouSection({
     let ready: ForYouLive | null = null
     if (rewards && rewards.availablePoints >= rewards.redemption.pointsPerStep && rewards.availablePoints > 0) {
       const points = Math.floor(rewards.availablePoints).toLocaleString()
+      // The count sits in the line under the title (M16), which "1,284 points ready" ran past at 1440.
       ready = {
-        title: t("{points} points ready").replace("{points}", points),
+        title: t("Points ready"),
         reason: t("From your Lend, Borrow and Loop activity"),
         figure: `${points} pts`,
         action: { label: t("Redeem"), href: "/rewards" },
       }
     }
     return { health, rewards: ready }
-  }, [borrowGroups, compact, loopRows, rewards, showDollarAmounts, t])
+  }, [borrowGroups, loopRows, rewards, t])
 
   // Suggestions (the wallet's tokens a Lend market takes, best yearly earnings first), then open quests: what fills
   // the row when there are fewer than three notifications.
@@ -157,7 +203,7 @@ export function ForYouSection({
         (quest): ForYouFiller => ({
           id: `quest:${quest.id}`,
           kind: "quest",
-          title: t(quest.title),
+          title: questCardTitle(quest, t),
           reason: t(quest.description),
           figure: `+${quest.reward}`,
           action: { label: t(quest.cta), href: questHref(quest.id) ?? "/rewards" },
@@ -176,7 +222,7 @@ export function ForYouSection({
               // A filled swap's card shows the swap's value, as the other cards show theirs (P20).
               const figure = swapFigure(row.body, priceFor, compact, !showDollarAmounts)
               return {
-                title: translateNotificationText(row.title, t),
+                title: notificationCardTitle(row, t),
                 reason: translateNotificationText(row.body, t),
                 action: { label: t("View"), href: row.href ?? RETURN_HREF },
                 ...(figure ? { figure } : {}),
