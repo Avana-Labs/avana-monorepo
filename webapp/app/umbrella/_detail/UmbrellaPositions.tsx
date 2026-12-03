@@ -17,6 +17,7 @@ import {
 import { TokenIcon } from "@/app/components/token-icon"
 import { Button } from "@/components/ui/button"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useTransactAccess } from "@/app/lib/transact-access"
 import { assetAmount, rewardValueUsd, useUmbrella, type UmbrellaActionKind } from "@/app/lib/umbrella/session"
 import {
   TABLE_CELL_NUMERIC,
@@ -45,7 +46,10 @@ export function UmbrellaPositions({
   onAction: SelectAction
 }) {
   const { t } = useTranslation()
-  const { entries, account, loaded } = useUmbrella()
+  const { entries, loaded } = useUmbrella()
+  // A guest by access, which is right from the first render: a signed-in or Sandbox wallet still being read reads
+  // "Loading your positions…", never the guest line first.
+  const guest = useTransactAccess() === "guest"
   const showAmounts = useOptionalDisplayPreferences()?.showDollarAmounts ?? true
   const masked = (value: string) => (showAmounts ? value : "••••")
   // Only reserves the wallet has a stake, unstaked supply or rewards in; a wallet balance alone is not a position.
@@ -66,7 +70,7 @@ export function UmbrellaPositions({
   // Empty-states spec, section 5 (Josue, 2 Dec 2026): a guest gets one line, a read in flight or one that failed says
   // so, and only a wallet whose reserves all read with nothing in them has "no positions yet", with Stake.
   const loading = !loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError)
-  const notice = !account
+  const notice = guest
     ? t("Connect a wallet to see your positions.")
     : loading
       ? t("Loading your positions…")

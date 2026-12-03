@@ -5,6 +5,7 @@ import { useDisplayPreferences } from "@/app/components/display-preferences"
 import { HowItWorks } from "@/app/components/how-it-works"
 import { assetAmount, useUmbrella } from "@/app/lib/umbrella/session"
 import { useTranslation } from "@/app/lib/i18n/use-translation"
+import { useTransactAccess } from "@/app/lib/transact-access"
 import { STAT_VALUE_CLASS, statValueSizeClass } from "@/app/lib/ui/stat-value-size"
 import { cn } from "@/lib/utils"
 import { cooldownStatus, withdrawableAssets } from "./cooldown"
@@ -14,11 +15,14 @@ import { formatPct, formatUsd } from "./format"
 export function UmbrellaHero() {
   const { t } = useTranslation()
   const { showDollarAmounts } = useDisplayPreferences()
-  const { entries, account, loaded } = useUmbrella()
+  const { entries, loaded } = useUmbrella()
   const readable = entries.filter((entry) => entry.market && entry.position)
   // Empty-states spec, section 5 (Josue, 2 Dec 2026): grey bars while the reserves and the wallet's stake in them are
   // read; "Not available" when a read failed or there is no reserve to read, never a total that leaves one out; a real
-  // zero reads "$0.00". A guest has no wallet values: one line replaces them.
+  // zero reads "$0.00". A guest has no wallet values: one line replaces them. A guest by access, which is right from
+  // the first render: a Sandbox or signed-in wallet still being read gets the grey bars, not the shorter guest line
+  // first (the swap moved the page below it, CLS 0.48 on a phone).
+  const guest = useTransactAccess() === "guest"
   const loading = !loaded || entries.some((entry) => entry.market && !entry.position && !entry.walletError)
   const unavailable =
     entries.length === 0 ||
@@ -90,10 +94,10 @@ export function UmbrellaHero() {
       <section
         className="relative rounded-radius-md bg-card px-4 py-5 dark:bg-white/[0.04] sm:px-5"
         aria-label={t("Umbrella portfolio summary")}
-        aria-busy={(!!account && loading) || undefined}
+        aria-busy={(!guest && loading) || undefined}
       >
         <div className="pointer-events-none absolute inset-0 rounded-radius-md opacity-40 [background-image:radial-gradient(circle,rgba(148,163,184,0.16)_1px,transparent_1.2px)] [background-position:18px_18px] [background-size:16px_16px] dark:opacity-20 dark:[background-image:radial-gradient(circle,rgba(255,255,255,0.07)_1px,transparent_1.2px)]" />
-        {!account ? (
+        {guest ? (
           <p className="relative mb-0 text-[14px] text-muted-foreground" data-testid="umbrella-hero-guest">
             {t("Connect a wallet to see your positions.")}
           </p>
