@@ -2468,6 +2468,12 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "Quanto o preço precisa se mover para o feed atualizar antes do intervalo de atualização.",
   "The number of decimals in the feed's answer.": "O número de casas decimais na resposta do feed.",
   "When the feed last published a price.": "Quando o feed publicou um preço pela última vez.",
+  // P33: For you cards.
+  "Earn {apy} on {symbol}": "Ganhe {apy} com {symbol}",
+  "Borrow {symbol} at {rate}": "Pegue {symbol} emprestado a {rate}",
+  "Loop {pair} · {apy} APY": "Loop {pair} · {apy} de APY",
+  "With your {pair} LP": "Com seu LP {pair}",
+  "Lowest borrow rate": "Menor taxa de empréstimo",
 }
 
 export default dict

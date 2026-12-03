@@ -2375,6 +2375,12 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "하트비트 전에 피드가 업데이트되도록 가격이 움직여야 하는 폭입니다.",
   "The number of decimals in the feed's answer.": "피드 응답의 소수 자릿수입니다.",
   "When the feed last published a price.": "피드가 마지막으로 가격을 게시한 시점입니다.",
+  // P33: For you cards.
+  "Earn {apy} on {symbol}": "{symbol}로 {apy} 수익",
+  "Borrow {symbol} at {rate}": "{rate}로 {symbol} 차입",
+  "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
+  "With your {pair} LP": "보유한 {pair} LP로",
+  "Lowest borrow rate": "최저 차입 금리",
 }
 
 export default dict

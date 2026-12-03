@@ -2404,6 +2404,12 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "हार्टबीट अंतराल से पहले फ़ीड को अपडेट करने के लिए मूल्य को कितना बदलना होगा।",
   "The number of decimals in the feed's answer.": "फ़ीड के उत्तर में दशमलव स्थानों की संख्या।",
   "When the feed last published a price.": "फ़ीड ने आखिरी बार कब मूल्य प्रकाशित किया।",
+  // P33: For you cards.
+  "Earn {apy} on {symbol}": "{symbol} पर {apy} कमाएँ",
+  "Borrow {symbol} at {rate}": "{rate} पर {symbol} उधार लें",
+  "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
+  "With your {pair} LP": "आपके {pair} LP से",
+  "Lowest borrow rate": "सबसे कम उधार दर",
 }
 
 export default dict

@@ -1,91 +1,82 @@
-import {
-  isHealthAlert,
-  type NotificationCategory,
-  type NotificationRow,
-} from "@/app/components/site-chrome/notification-feed"
-
 /**
- * "For you": highlights of the wallet's notification feed. Each card stands for unread notifications and carries the
- * newest one's id; dismissing it marks them read, so For you and the bell's panel always agree. Health alerts share
- * one card and rewards notices another, and when the wallet's live state allows, those two say what to do now (the
- * repayment that lifts health, the points ready to redeem) instead of the notification's own text. Fewer than three
- * notifications leave room for suggestions and quests, so the row is always full. Every card ends on one action.
+ * "For you" (P33): three cards, one per product (Lend, Borrow, Loop), each the best market for this wallet in that
+ * product right now. Among the markets whose asset or LP the wallet holds, Lend and Loop offer the highest rate and
+ * Borrow the lowest; with none held, the product's best market, preferring those deep enough for Hot markets. Lend and
+ * Loop carry the Hot markets rail's numbers (its candidates, with M34's preview), so the page never shows two figures
+ * for one market; Borrow carries the borrow APR its action page quotes. A market whose icon is missing is never
+ * offered. Notifications (points, swaps, confirmations) stay in the bell's panel, behind Show more.
  */
 
-export type ForYouKind = "health" | "rewards" | "notification" | "suggestion" | "quest"
+export type ForYouProduct = "lend" | "borrow" | "loop"
 
-/** The button at the bottom of a card: a two-word verb ("Repay", "Redeem", "View", "Deposit") and where it goes. */
-export type ForYouAction = { label: string; href: string }
+/** The strip's cards, in order. */
+export const FOR_YOU_PRODUCTS: readonly ForYouProduct[] = ["lend", "borrow", "loop"]
 
-export type ForYouCard = {
-  /** The newest notification the card stands for, or the suggestion's or quest's own id. */
-  id: string
-  kind: ForYouKind
-  /** The newest notification's category, which names a plain notification card. */
-  category?: NotificationCategory
-  /** The newest notification's kind. */
-  notificationKind?: string
-  /** Every notification the card stands for: dismissing the card marks them all read. None for a suggestion or quest. */
-  notificationIds: string[]
-  /** The notification the card's icon is drawn from, with the shared resolver (`NotificationIcon`). */
-  iconRow?: Pick<NotificationRow, "kind" | "category" | "body">
-  /** A suggestion's token, for its icon. */
-  iconSymbol?: string
-  title: string
-  /** One short line under the title. */
-  reason: string
-  /** The card's one clear value, such as "1.74", "1,240 pts" or "5.22%"; `figureAfter` draws "before → after". */
-  figure: string
-  figureAfter?: string
-  figureTone?: "positive" | "warning" | "danger" | "default"
-  action: ForYouAction
+/** Why a market suits the wallet: a token it holds, or the LP it holds or has pledged. */
+export type ForYouHeld = { kind: "token"; symbol: string; balance: number } | { kind: "lp"; pair: string }
+
+/** A market For you can offer. */
+export type ForYouOffer = {
+  product: ForYouProduct
+  /** The market the action page opens on. */
+  marketId: string
+  /** Borrow: the asset to borrow, preselected on the action page. */
+  assetId?: string
+  /** The token ("USDC", or the asset borrowed) or the pair ("WETH/USDC") the headline names. */
+  name: string
+  /** The token, or the pair's two tokens, for the icon. */
+  iconSymbols: readonly string[]
+  /** Percent: supply APY (Lend), borrow APR (Borrow), Net APY at the quoted leverage (Loop). */
+  ratePct: number
+  tvlUsd: number
+  held?: ForYouHeld
+  /** M34: the figure is the market's preview (a new chain's market with under 14 days of history). */
+  preview?: boolean
 }
 
-/** What a health or rewards card says when the wallet's live state allows. */
-export type ForYouLive = Omit<ForYouCard, "id" | "kind" | "category" | "notificationKind" | "notificationIds" | "iconRow">
-
-/** A notification as a plain card shows it; a swap's card also has its value as the figure. */
-export type ForYouText = Pick<ForYouCard, "title" | "reason" | "action"> & Partial<Pick<ForYouCard, "figure">>
-
-/** A swap notification's body: "2,500 USDC → 2,497.10 USDT". */
-const SWAP_BODY = /^([\d,]+(?:\.\d+)?)\s+(\S+)\s+→\s+([\d,]+(?:\.\d+)?)\s+(\S+)$/
+/** Borrow offers its cheapest market; Lend and Loop their best paying. */
+const LOWEST_RATE_FIRST: Record<ForYouProduct, boolean> = { lend: false, borrow: true, loop: false }
 
 /**
- * The figure of a swap notification's card (P20): the value received at the token's price (else the one paid), else
- * the amount received as written; dots while amounts are hidden; null for any other notification.
+ * The product's offer for this wallet: among the markets whose every icon exists and whose rate is known, the held
+ * ones first, then those at or over `minTvlUsd` (Hot markets' floor, where a rate means something), then any; within
+ * a tier the best rate, then the deepest market. Null when the product has no market to offer.
  */
-export function swapFigure(
-  body: string,
-  priceFor: (symbol: string) => number | undefined,
-  money: (usd: number) => string,
-  masked = false,
-): string | null {
-  const match = SWAP_BODY.exec(body.trim())
-  if (!match) return null
-  if (masked) return "••••"
-  const [, paidAmount, paidSymbol, receivedAmount, receivedSymbol] = match
-  const legs = [
-    [receivedAmount, receivedSymbol],
-    [paidAmount, paidSymbol],
-  ] as const
-  for (const [amount, symbol] of legs) {
-    const price = symbol ? priceFor(symbol) : undefined
-    const quantity = Number((amount ?? "").replace(/,/g, ""))
-    if (price != null && price > 0 && Number.isFinite(quantity)) return money(quantity * price)
+export function pickForYouOffer(
+  offers: readonly ForYouOffer[],
+  product: ForYouProduct,
+  hasIcon: (symbol: string) => boolean,
+  minTvlUsd: number,
+): ForYouOffer | null {
+  const usable = offers.filter(
+    (offer) =>
+      offer.product === product &&
+      Number.isFinite(offer.ratePct) &&
+      offer.ratePct >= 0 &&
+      offer.iconSymbols.length > 0 &&
+      offer.iconSymbols.every(hasIcon),
+  )
+  const lowestFirst = LOWEST_RATE_FIRST[product]
+  const better = (left: ForYouOffer, right: ForYouOffer) =>
+    (lowestFirst ? left.ratePct - right.ratePct : right.ratePct - left.ratePct) || right.tvlUsd - left.tvlUsd
+  const tiers = [usable.filter((offer) => offer.held), usable.filter((offer) => offer.tvlUsd >= minTvlUsd), usable]
+  for (const tier of tiers) {
+    const best = [...tier].sort(better)[0]
+    if (best) return best
   }
-  return `${receivedAmount ?? ""} ${receivedSymbol ?? ""}`.trim()
+  return null
 }
 
-/** A suggestion or quest that fills the row when there are fewer notifications than cards. */
-export type ForYouFiller = Omit<ForYouCard, "notificationIds" | "category" | "notificationKind" | "iconRow"> & {
-  kind: "suggestion" | "quest"
+/** One symbol as markets and wallets compare it: upper case, native ETH as WETH. */
+export function heldSymbolKey(symbol: string): string {
+  const key = symbol.trim().toUpperCase()
+  return key === "ETH" ? "WETH" : key
 }
 
-/** The row always holds this many cards, filled from suggestions, then quests, when notifications run short. */
-export const FOR_YOU_MIN_CARDS = 3
-
-/** Three pages of three. */
-export const MAX_FOR_YOU_CARDS = 9
+/** A pair as markets and wallets compare it, whatever the order of its tokens: "USDC/WETH". */
+export function pairKey(symbols: readonly string[]): string {
+  return symbols.map(heldSymbolKey).sort().join("/")
+}
 
 /** A repay nudge appears below this health factor (the top of the Watch band). */
 export const REPAY_NUDGE_BELOW_HF = 1.75
@@ -119,48 +110,4 @@ export function roundUpSignificant(value: number, digits: number): number {
 /** Yearly earnings of `amountUsd` at `apyPct`. */
 export function yearlyEarningsUsd(amountUsd: number, apyPct: number): number {
   return amountUsd > 0 && apyPct > 0 ? (amountUsd * apyPct) / 100 : 0
-}
-
-/**
- * The cards for the feed's unread rows (newest first): the health alerts' card, the rewards card, then one card per
- * other notification, newest first. With fewer than three, the fillers (suggestions, then quests) complete the row.
- */
-export function buildForYouCards(
-  rows: readonly NotificationRow[],
-  live: { health: ForYouLive | null; rewards: ForYouLive | null },
-  text: (row: NotificationRow) => ForYouText,
-  fillers: readonly ForYouFiller[] = [],
-): ForYouCard[] {
-  const unread = rows.filter((row) => !row.read)
-  const card = (kind: ForYouKind, group: readonly NotificationRow[], content: ForYouLive | ForYouText): ForYouCard => ({
-    id: group[0].id,
-    kind,
-    category: group[0].category,
-    notificationKind: group[0].kind,
-    notificationIds: group.map((row) => row.id),
-    iconRow: { kind: group[0].kind, category: group[0].category, body: group[0].body },
-    figure: "",
-    ...content,
-  })
-  const cards: ForYouCard[] = []
-  const alerts = unread.filter(isHealthAlert)
-  if (alerts.length > 0) cards.push(card("health", alerts, live.health ?? text(alerts[0])))
-  const ready = unread.filter((row) => row.kind === "rewards-ready")
-  if (ready.length > 0) cards.push(card("rewards", ready, live.rewards ?? text(ready[0])))
-  for (const row of unread) {
-    if (!isHealthAlert(row) && row.kind !== "rewards-ready") cards.push(card("notification", [row], text(row)))
-  }
-  for (const filler of fillers) {
-    if (cards.length >= FOR_YOU_MIN_CARDS) break
-    cards.push({ ...filler, notificationIds: [] })
-  }
-  return cards.slice(0, MAX_FOR_YOU_CARDS)
-}
-
-/** One page of cards, with the page clamped to the cards there are (a dismissal can empty the last page). */
-export function forYouPage<T>(cards: readonly T[], page: number, perPage: number) {
-  const size = Math.max(1, Math.floor(perPage))
-  const pageCount = Math.max(1, Math.ceil(cards.length / size))
-  const current = Math.min(Math.max(0, Math.floor(page)), pageCount - 1)
-  return { cards: cards.slice(current * size, current * size + size), page: current, pageCount }
 }

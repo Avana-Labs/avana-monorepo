@@ -28,6 +28,7 @@ import {
 } from "./hot-market-candidates"
 import {
   HOT_MARKET_LIMIT,
+  HOT_MARKET_MIN_TVL_USD,
   HOT_MARKET_PRODUCTS,
   rankHotMarkets,
   type HotMarket,
@@ -148,18 +149,20 @@ function useHotMarketCandidates(): { candidates: HotMarketCandidate[]; loops: re
 /**
  * The top active markets by APY: every product by default (Loop, Borrow pools, Umbrella and Lend, each product's best
  * first), or only `products`. Trend lines come from each product's existing series: the Borrow pool rows' trend,
- * Lend's 24 h supply-APY sparklines, Loop's stored rate history.
+ * Lend's 24 h supply-APY sparklines, Loop's stored rate history. `minTvlUsd` lowers the TVL floor for a caller that
+ * applies its own (Portfolio 2's For you).
  */
 export function useHotMarkets(
   products: readonly HotMarketProduct[] = HOT_MARKET_PRODUCTS,
   limit = HOT_MARKET_LIMIT,
+  minTvlUsd = HOT_MARKET_MIN_TVL_USD,
 ): HotMarketsState {
   const { candidates, loops, loading } = useHotMarketCandidates()
   // A caller's inline array is a new one on every render: rank on its contents.
   const productsKey = products.join(",")
   const options = useMemo(
-    () => ({ products: productsKey.split(",") as HotMarketProduct[], limit }),
-    [limit, productsKey],
+    () => ({ products: productsKey.split(",") as HotMarketProduct[], limit, minTvlUsd }),
+    [limit, minTvlUsd, productsKey],
   )
   const ranked = useMemo(() => rankHotMarkets(candidates, options), [candidates, options])
   const series = useHotMarketSeries(ranked, loops)

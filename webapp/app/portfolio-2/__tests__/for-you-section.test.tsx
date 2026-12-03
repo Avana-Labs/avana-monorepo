@@ -2,30 +2,42 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+const WALLET = "0x0000000000000000000000000000000000000a11"
+
+type Market = {
+  id: string
+  product: "lend" | "borrow" | "loop" | "umbrella"
+  name: string
+  apyPct: number
+  tvlUsd: number
+  iconSymbols: string[]
+  preview?: boolean
+}
+
 const state = vi.hoisted(() => ({
-  rows: [] as unknown[] | undefined,
-  markRead: vi.fn(),
+  markets: [] as unknown[],
+  loading: false,
   tokens: [] as unknown[],
+  holdings: [] as unknown[],
+  borrow: null as unknown,
 }))
 
 vi.mock("@/app/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock("@/app/components/display-preferences", () => ({ useAmountDisplayPreferences: () => ({ showDollarAmounts: true }) }))
-vi.mock("@/app/lib/currency/use-currency", () => ({ useCurrency: () => ({ compact: (usd: number) => `$${usd}` }) }))
-vi.mock("@/app/components/site-chrome/use-notification-feed", () => ({
-  useNotificationFeed: () => ({
-    wallet: "0x0000000000000000000000000000000000000a11",
-    rows: state.rows,
-    markRead: state.markRead,
-    markAllRead: vi.fn(),
-    clearAll: vi.fn(),
-  }),
+vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({ useAvanaIdentity: () => ({ walletId: WALLET }) }))
+vi.mock("@/app/lib/avana-session/avana-sessions-context", () => ({ useBorrowSessionContextOptional: () => state.borrow }))
+vi.mock("@/app/components/hot-markets/use-hot-markets", () => ({
+  useHotMarkets: () => ({ markets: state.markets, loading: state.loading }),
 }))
-vi.mock("../use-depositable-tokens", () => ({ useDepositableTokens: () => ({ tokens: state.tokens }) }))
-vi.mock("@/app/lib/prices/token-prices-context", () => ({
-  useCanonicalPriceFor: () => (symbol: string) => ({ USDT: 1, USDC: 1 })[symbol],
+vi.mock("../use-depositable-tokens", () => ({
+  useDepositableTokens: () => ({ tokens: state.tokens, holdings: state.holdings }),
 }))
-vi.mock("@/app/lib/avana-session/avana-sessions-provider", () => ({
-  useAvanaIdentity: () => ({ walletId: "0x0000000000000000000000000000000000000a11" }),
+vi.mock("@/app/components/token-icon", () => ({
+  TokenIcon: ({ symbol }: { symbol: string }) => <span data-token-icon={symbol} />,
+}))
+vi.mock("@/app/lib/token-icons", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/lib/token-icons")>()),
+  getTokenIconMeta: (symbol: string) => ({ symbol, iconUrl: symbol === "NOICON" ? undefined : `/icons/${symbol}.png` }),
 }))
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
@@ -35,34 +47,46 @@ vi.mock("next/link", () => ({
   ),
 }))
 
-import type { DashboardLoopRow } from "@/app/dashboard/loop-collateral-table"
-import type { WalletRewards } from "@/app/lib/rewards/use-wallet-rewards"
-import type { BorrowSpokeGroup } from "../borrow-groups"
 import { ForYouSection } from "../for-you"
 
-function row(id: string, kind = "tx", read = false) {
-  return { id, category: "earn", kind, title: `Title ${id}`, body: `Body ${id}`, href: `/${id}`, createdAt: 0, read }
-}
+const market = (partial: Partial<Market> & Pick<Market, "id" | "product" | "name" | "apyPct">): Market => ({
+  tvlUsd: 1_000_000,
+  iconSymbols: partial.name.split("/"),
+  ...partial,
+})
 
-const section = () => <ForYouSection borrowGroups={[]} loopRows={[]} rewards={undefined} />
-const titles = () => screen.getAllByRole("article").map((card) => card.querySelector("h3")?.textContent)
-const cardOfKind = (kind: string) => screen.getAllByRole("article").find((card) => card.getAttribute("data-kind") === kind)
+const LEND = [
+  market({ id: "usdc", product: "lend", name: "USDC", apyPct: 4.85 }),
+  market({ id: "gho", product: "lend", name: "GHO", apyPct: 9.5 }),
+]
+const LOOPS = [
+  market({ id: "loop-weth-usdt", product: "loop", name: "WETH/USDT", apyPct: 70.8 }),
+  market({ id: "loop-usdc-usdt", product: "loop", name: "USDC/USDT", apyPct: 12.4 }),
+]
 
-function walletRewards(availablePoints: number, completedQuests: string[] = []): WalletRewards {
+function borrowSession(lp: Record<string, bigint> = {}) {
+  const pools = [
+    { id: "pool-weth-usdc", tvlUsd: 2_000_000, visuals: [{ symbol: "WETH" }, { symbol: "USDC" }] },
+    { id: "pool-usdc-usdt", tvlUsd: 3_000_000, visuals: [{ symbol: "USDC" }, { symbol: "USDT" }] },
+  ]
+  const rates: Record<string, number> = { "pool-weth-usdc": 3.9, "pool-usdc-usdt": 4.4 }
   return {
-    earnedPoints: availablePoints,
-    completedQuests: new Set(completedQuests),
-    historyChecked: true,
-    availablePoints,
-    redemption: { pointsPerStep: 1_000, bpsPerStep: 10, days: 30, maxBps: 50 },
-    activeRedemptions: [],
+    state: { accounts: { [WALLET]: { walletLpBalancesUsd6: lp, collateralPositions: [] } } },
+    marketSummaries: pools,
+    getBorrowableAssetsForMarket: (id: string) => [{ id: "gho", symbol: "GHO", borrowApr: rates[id] ?? 9 }],
   }
 }
 
+const cards = () => screen.getAllByRole("article")
+const cardOf = (product: string) => cards().find((card) => card.getAttribute("data-product") === product)
+const headline = (product: string) => cardOf(product)?.querySelector("h3")?.textContent
+
 beforeEach(() => {
-  state.rows = [row("a"), row("b"), row("c"), row("d"), row("e", "tx", true)]
+  state.markets = [...LEND, ...LOOPS]
+  state.loading = false
   state.tokens = []
-  state.markRead.mockClear()
+  state.holdings = []
+  state.borrow = borrowSession()
 })
 
 afterEach(() => {
@@ -70,67 +94,89 @@ afterEach(() => {
   document.body.innerHTML = ""
 })
 
-// P26: For you is a compact strip under the chart: three small cards in a row, the rest behind Show more.
+// P33: wireframe 4's For you: one card per product, each this wallet's best market there.
 describe("For you", () => {
-  it("shows the first three unread notifications as small cards in one row, with no arrows", () => {
-    render(section())
-    expect(titles()).toEqual(["Title a", "Title b", "Title c"])
-    expect(screen.queryByRole("button", { name: "Next" })).toBeNull()
-    expect(screen.queryByRole("button", { name: "Previous" })).toBeNull()
-    // Each card: its icon, a short title, one line and a small action.
-    const card = screen.getAllByRole("article")[0]!
-    expect(card.querySelector("h3")?.className).toContain("text-[13px]")
-    expect(card.querySelector("a")?.textContent).toBe("View")
+  it("shows three cards, Lend, Borrow and Loop, each with its icon, headline, figure and one button", () => {
+    render(<ForYouSection />)
+    expect(cards().map((card) => card.getAttribute("data-product"))).toEqual(["lend", "borrow", "loop"])
+    expect(headline("lend")).toBe("Earn {apy} on {symbol}".replace("{apy}", "9.50%").replace("{symbol}", "GHO"))
+    expect(headline("borrow")).toBe("Borrow {symbol} at {rate}".replace("{symbol}", "GHO").replace("{rate}", "3.90%"))
+    expect(headline("loop")).toBe("Loop {pair} · {apy} APY".replace("{pair}", "WETH/USDT").replace("{apy}", "70.80%"))
+    // The token or the pair itself, no tile.
+    expect(Array.from(cardOf("loop")!.querySelectorAll("[data-token-icon]"), (icon) => icon.getAttribute("data-token-icon"))).toEqual([
+      "WETH",
+      "USDT",
+    ])
+    for (const card of cards()) {
+      expect(card.querySelectorAll("a")).toHaveLength(1)
+      expect(card.querySelector(".bg-amber-500\\/10, .bg-muted")).toBeNull()
+    }
   })
 
-  it("marks a card's notifications read when it is dismissed", () => {
-    state.rows = [row("h2", "health"), row("t1"), row("h1", "liquidation-risk")]
-    render(section())
-    expect(titles().slice(0, 2)).toEqual(["Low health", "Title t1"])
-    // Only a notification card can be dismissed; the filler completing the row cannot.
-    expect(screen.getAllByRole("button", { name: "Dismiss" })).toHaveLength(2)
-    fireEvent.click(screen.getAllByRole("button", { name: "Dismiss" })[0])
-    expect(state.markRead).toHaveBeenCalledWith(["h2", "h1"])
+  it("opens each action page on the card's market", () => {
+    render(<ForYouSection />)
+    const href = (product: string) => cardOf(product)?.querySelector("a")?.getAttribute("href")
+    expect(href("lend")).toBe("/actions/lend/deposit?market=gho&return=%2Fportfolio")
+    expect(href("borrow")).toBe("/actions/borrow/borrow?market=pool-weth-usdc&asset=gho&return=%2Fportfolio")
+    expect(href("loop")).toBe("/actions/loop/loop?market=loop-weth-usdt&return=%2Fportfolio")
+    expect(cards().map((card) => card.querySelector("a")?.textContent)).toEqual(["Deposit", "Borrow", "Loop"])
   })
 
-  // P20: a filled swap's card has the big figure the others have, its value; every kind wears one badge.
-  it("gives a filled swap's card its value as the figure, and every card one badge style", () => {
-    state.rows = [
-      { ...row("s1"), title: "Swap filled", body: "2,500 USDC → 2,497.10 USDT" },
-      row("h1", "health"),
-    ]
-    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 5.22 }]
-    render(section())
-    const swap = screen.getAllByRole("article").find((card) => card.querySelector("h3")?.textContent === "Swap filled")!
-    expect(swap.querySelector(".font-data")?.textContent).toBe("$2497.1")
-    // The strip's cards carry no kind badge at all, so none can differ.
-    expect(screen.queryAllByTestId("for-you-badge")).toHaveLength(0)
+  it("picks the wallet's own markets: the token it holds, and the pool and Loop of the LP it holds", () => {
+    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 4.85 }]
+    state.holdings = [{ symbol: "USDC", balance: 12_000, valueUsd: 12_000 }]
+    state.borrow = borrowSession({ "pool-usdc-usdt": 1_000_000n })
+    render(<ForYouSection />)
+    expect(headline("lend")).toContain("USDC")
+    expect(cardOf("lend")).toHaveTextContent("You hold {amount} {symbol}".replace("{amount}", "12,000").replace("{symbol}", "USDC"))
+    expect(headline("borrow")).toContain("4.40%")
+    expect(cardOf("borrow")).toHaveTextContent("With your {pair} LP".replace("{pair}", "USDC/USDT"))
+    expect(headline("loop")).toContain("USDC/USDT")
   })
 
-  // P11: acting on a card reads its notifications too, so it leaves For you and the bell's count.
-  it("marks a card's notifications read when its action is taken, and a filler's action reads nothing", () => {
-    state.rows = [row("a")]
-    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 5.22 }]
-    render(section())
-    const [notification, suggestion] = screen.getAllByRole("article")
-    fireEvent.click(suggestion!.querySelector("a")!)
-    expect(state.markRead).not.toHaveBeenCalled()
-    fireEvent.click(notification!.querySelector("a")!)
-    expect(state.markRead).toHaveBeenCalledWith(["a"])
+  it("says why a fallback is offered, and never offers a market without its icon", () => {
+    state.markets = [...LEND, market({ id: "loop-x", product: "loop", name: "WETH/NOICON", apyPct: 99 }), ...LOOPS]
+    render(<ForYouSection />)
+    expect(cardOf("lend")).toHaveTextContent("Highest APY")
+    expect(cardOf("borrow")).toHaveTextContent("Lowest borrow rate")
+    expect(headline("loop")).toContain("WETH/USDT")
   })
 
-  // P20: always three cards, each with its icon tile, one value or line and an action button, never a bare date.
-  it("fills the row with a suggestion, then quests, each ending on its action", () => {
-    state.rows = [row("a")]
-    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 5.22 }]
-    render(section())
-    const cards = screen.getAllByRole("article")
-    expect(cards.map((card) => card.getAttribute("data-kind"))).toEqual(["notification", "suggestion", "quest"])
-    expect(cards[1].querySelector("h3")?.textContent).toBe("{symbol} Lend".replace("{symbol}", "USDC"))
-    expect(cards[1]).toHaveTextContent("5.22%")
-    expect(cards.map((card) => card.querySelector("a")?.textContent)).toEqual(["View", "Deposit", expect.any(String)])
-    expect(cards[0].querySelector("[data-testid='notification-icon']")).not.toBeNull()
-    expect(cards[0]).not.toHaveTextContent("1970")
+  it("shows the key figure large in brand cyan over its label, with Hot markets' Preview label", () => {
+    state.markets = [...LEND, { ...LOOPS[0], preview: true }]
+    render(<ForYouSection />)
+    const figure = cardOf("loop")!.querySelector(".font-data")!
+    expect(figure.textContent).toBe("70.80%")
+    expect(figure.className).toContain("text-brand")
+    expect(figure.className).toContain("text-[20px]")
+    expect(cardOf("loop")).toHaveTextContent("Net APY · Preview")
+    expect(cardOf("lend")!.querySelector("[data-preview-label]")).toBeNull()
+  })
+
+  it("lets a headline take two lines and keeps the button on one, brand-filled with white text", () => {
+    render(<ForYouSection />)
+    for (const card of cards()) {
+      expect(card.querySelector("h3")?.className).toContain("line-clamp-2")
+      const button = card.querySelector("a")!
+      expect(button.className).toContain("whitespace-nowrap")
+      expect(button.className).toContain("bg-brand")
+      expect(button.className).toContain("text-brand-foreground")
+      // The type scale's row button, so its size follows the rest of the page's buttons.
+      expect(button.className).toContain("min-w-[88px]")
+    }
+  })
+
+  it("holds three placeholders while the markets load, and shows nothing when there are none", () => {
+    state.markets = []
+    state.borrow = null
+    state.loading = true
+    render(<ForYouSection />)
+    expect(screen.getAllByTestId("for-you-card-skeleton")).toHaveLength(3)
+
+    cleanup()
+    state.loading = false
+    const { container } = render(<ForYouSection />)
+    expect(container.innerHTML).toBe("")
   })
 
   it("opens the notifications panel from Show more, and leaves an open panel open", () => {
@@ -141,118 +187,12 @@ describe("For you", () => {
     trigger.addEventListener("click", opened)
     document.body.appendChild(trigger)
 
-    render(section())
+    render(<ForYouSection />)
     fireEvent.click(screen.getByRole("button", { name: "Show more" }))
     expect(opened).toHaveBeenCalledTimes(1)
 
     trigger.setAttribute("aria-expanded", "true")
     fireEvent.click(screen.getByRole("button", { name: "Show more" }))
     expect(opened).toHaveBeenCalledTimes(1)
-  })
-
-  it("still shows three cards when every notification is read", () => {
-    state.rows = [row("a", "tx", true)]
-    render(section())
-    expect(screen.getAllByRole("article")).toHaveLength(3)
-  })
-})
-
-// M16: a card's title fits the narrow strip at 1280 and 1440: a short title, with the count, amount or name under it.
-describe("For you titles", () => {
-  // The title has its own line across the card, so the action never takes from it, and every card is built from the
-  // same fixed-height lines, so the strip keeps one height whatever the text.
-  it("gives the title its own line across the card, over the icon, the value and the action", () => {
-    state.rows = [row("a")]
-    state.tokens = [{ marketId: "usdc", symbol: "USDC", balance: 12_000, valueUsd: 12_000, apyPct: 5.22 }]
-    render(section())
-    const cards = screen.getAllByRole("article")
-    expect(cards.map((card) => card.getAttribute("data-kind"))).toEqual(["notification", "suggestion", "quest"])
-    for (const card of cards) {
-      const [title, body] = Array.from(card.children)
-      expect(title?.tagName).toBe("H3")
-      expect(title?.className).toContain("leading-[18px]")
-      expect(title?.querySelector("a")).toBeNull()
-      // One 36px row under it: the icon, then the value or reason line over the action.
-      expect(body?.className).toContain("h-9")
-      expect(body?.querySelector("[aria-hidden]")).not.toBeNull()
-      expect(body?.querySelector(".leading-5")).not.toBeNull()
-      expect(body?.querySelector("a")?.className).toContain("leading-4")
-    }
-  })
-
-  it("titles the points card Points ready, with the count in the line under it", () => {
-    state.rows = [{ ...row("r1", "rewards-ready"), category: "rewards" }]
-    const count = (1_284).toLocaleString()
-    render(<ForYouSection borrowGroups={[]} loopRows={[]} rewards={walletRewards(1_284)} />)
-    const card = cardOfKind("rewards")
-    expect(card?.querySelector("h3")?.textContent).toBe("Points ready")
-    expect(card?.querySelector("h3")?.textContent).not.toContain(count)
-    expect(card?.querySelector(".font-data")?.textContent).toBe(`${count} pts`)
-    expect(card?.querySelector("a")?.textContent).toBe("Redeem")
-
-    // Before the wallet's points load, the same title over the notification's own line.
-    cleanup()
-    render(section())
-    const pending = cardOfKind("rewards")
-    expect(pending?.querySelector("h3")?.textContent).toBe("Points ready")
-    expect(pending?.querySelector("p")?.textContent).toBe("Body r1")
-  })
-
-  it("titles a borrow account's and a loop's health card Low health, with the health under it", () => {
-    state.rows = [row("h1", "health")]
-    const group = {
-      spokeId: "spoke-1",
-      venue: "Uniswap v3",
-      hub: "core",
-      dex: "Uniswap v3",
-      borrowedUsd: 2_000,
-      accounts: [
-        {
-          accountId: "account-1",
-          healthFactor: 1.5,
-          borrowedUsd: 2_000,
-          supply: { liquidationThresholdUsd: 3_000 },
-          debts: [
-            { id: "debt-1", debtAssetSymbol: "GHO", liquidationThresholdUsd: 3_000, borrowedUsd: 2_000, pool: { id: "pool-1" } },
-          ],
-        },
-      ],
-    } as unknown as BorrowSpokeGroup
-    render(<ForYouSection borrowGroups={[group]} loopRows={[]} rewards={undefined} />)
-    const borrow = cardOfKind("health")
-    expect(borrow?.querySelector("h3")?.textContent).toBe("Low health")
-    // Repaying $670 of GHO lifts 1.50 to 2.26: the health before → after is the line under the title.
-    expect(borrow?.querySelector(".font-data")?.textContent).toBe("1.50→2.26")
-    expect(borrow?.querySelector("a")?.textContent).toBe("Repay")
-
-    cleanup()
-    const loop = {
-      position: { id: "position-1", healthFactor: 1.4 },
-      market: { id: "market-1", pairLabel: "wstETH/WETH", category: "eth" },
-    } as unknown as DashboardLoopRow
-    render(<ForYouSection borrowGroups={[]} loopRows={[loop]} rewards={undefined} />)
-    const looped = cardOfKind("health")
-    expect(looped?.querySelector("h3")?.textContent).toBe("Low health")
-    expect(looped?.querySelector(".font-data")?.textContent).toBe("1.40")
-    expect(looped?.querySelector("a")?.textContent).toBe("Deleverage")
-  })
-
-  it("gives a rate change and the long quest titles a short title, and keeps the short ones", () => {
-    const body = "USDC supply rate rose from 4.10% to 4.55%."
-    state.rows = [{ ...row("rate", "rate-change"), title: "USDC supply rate rose", body }]
-    render(section())
-    expect(titles()).toEqual(["Rate change", "Connect your wallet", "Risk primer"])
-    expect(screen.getAllByRole("article")[0]?.querySelector("p")?.textContent).toBe(body)
-
-    cleanup()
-    state.rows = []
-    render(
-      <ForYouSection
-        borrowGroups={[]}
-        loopRows={[]}
-        rewards={walletRewards(0, ["connect-wallet", "review-risk-basics", "favorite-market"])}
-      />,
-    )
-    expect(titles()).toEqual(["First deposit", "Supply $500", "Pin a market"])
   })
 })

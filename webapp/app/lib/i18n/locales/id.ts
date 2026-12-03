@@ -2414,6 +2414,12 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "Seberapa jauh harga harus bergerak agar feed diperbarui sebelum interval heartbeat-nya.",
   "The number of decimals in the feed's answer.": "Jumlah desimal dalam jawaban feed.",
   "When the feed last published a price.": "Kapan feed terakhir menerbitkan harga.",
+  // P33: For you cards.
+  "Earn {apy} on {symbol}": "Dapatkan {apy} dari {symbol}",
+  "Borrow {symbol} at {rate}": "Pinjam {symbol} di {rate}",
+  "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
+  "With your {pair} LP": "Dengan LP {pair} Anda",
+  "Lowest borrow rate": "Bunga pinjaman terendah",
 }
 
 export default dict

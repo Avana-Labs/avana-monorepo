@@ -2424,6 +2424,12 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "价格需变动多少，喂价才会在心跳间隔之前更新。",
   "The number of decimals in the feed's answer.": "喂价返回值的小数位数。",
   "When the feed last published a price.": "喂价最近一次发布价格的时间。",
+  // P33: For you cards.
+  "Earn {apy} on {symbol}": "{symbol} 赚取 {apy}",
+  "Borrow {symbol} at {rate}": "以 {rate} 借入 {symbol}",
+  "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
+  "With your {pair} LP": "使用你的 {pair} LP",
+  "Lowest borrow rate": "最低借款利率",
 }
 
 export default dict

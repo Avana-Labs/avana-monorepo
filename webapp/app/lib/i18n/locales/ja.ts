@@ -2439,6 +2439,12 @@ const dict: TranslationDictionary = {
   "How far the price must move for the feed to update before its heartbeat.": "ハートビートを待たずにフィードが更新される価格変動の幅。",
   "The number of decimals in the feed's answer.": "フィードの回答の小数点以下桁数。",
   "When the feed last published a price.": "フィードが最後に価格を公開した時刻。",
+  // P33: For you cards.
+  "Earn {apy} on {symbol}": "{symbol} で {apy} を獲得",
+  "Borrow {symbol} at {rate}": "{symbol} を {rate} で借入",
+  "Loop {pair} · {apy} APY": "Loop {pair} · APY {apy}",
+  "With your {pair} LP": "保有中の {pair} LP で",
+  "Lowest borrow rate": "最低借入金利",
 }
 
 export default dict
