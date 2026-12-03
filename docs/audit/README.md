@@ -26,6 +26,9 @@ After the fixes for internal security review findings S-01 (an unwind never remo
 |---|---|
 | Certora `LPVaultV2`, `LPVaultV3` | 15 of 15, 8 of 8 |
 | Certora `LiquidationValue`, `LiquidationRemainder`, `LiquidationSettlement` | 3 of 3, 2 of 2, 3 of 3 |
+| Certora `LiquidationAaveCall` (on `2ac985b`) | 2 of 2 |
+| Fast security tier (on `2ac985b`): format, file sizes, licences, `forge lint`, warnings-denied build with size limits, methods check, solhint, Slither, slither-check-upgradeability, Aderyn, Semgrep, 4naly3er, storage layout | Every step passed; each analyzer 0 blocking with no stale triage entry (Slither 212 accepted, Aderyn 97, Semgrep 26, 4naly3er 159) |
+| Gitleaks over the 302 commits on `test-hardening` since `main` (to `2ac985b`) | No leaks |
 | Certora `AvanaUmbrella` | 14 of 14 |
 | Halmos `LPVaultUnwind` | 4 of 4: two lemmas on products and two final steps in linear arithmetic, each final step shown non-vacuous; `DIV` and `MOD` are taken as the EVM defines them |
 | Halmos `FloorCreditMath` | 1 of 1 |

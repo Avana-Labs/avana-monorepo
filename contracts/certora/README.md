@@ -26,7 +26,7 @@ CVL rules for the Avana core. Run locally in WSL; not run in CI. CI runs the met
 | `LPOracleSummaries` | LPOracleSummariesHarness | `mulDiv` and `sqrt` summaries, integer mode | 16 |
 | `LPOracleSummariesPrecise` | LPOracleSummariesHarness | `mulDiv` limb facts, word mode | 2 of 16 |
 | `LiquidationMath` | LiquidationMathHarness | Proved 6 of 6 (local run of 2 Dec 2026): unwind bound, fee share of the bonus, fee part, their lemmas | 6 |
-| `LiquidationAaveCall` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026, with the deficit cover capped at the deficit, before the deficit reservation of security review S-02): one Aave `liquidationCall` with a seizure, the 20% fee in a liquidation | 2 of 10 |
+| `LiquidationAaveCall` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026 on `2ac985b`, after security reviews S-01 and S-02): one Aave `liquidationCall` with a seizure, the 20% fee in a liquidation | 2 of 10 |
 | `LiquidationRemainder` | LiquidationModuleHarness | Proved 2 of 2 (local run of 2 Dec 2026, after security reviews S-01 and S-02): deficit cover of an emptied account only on a deficit, to the fee recipient | 2 of 10 |
 | `LiquidationSettlement` | LiquidationModuleHarness | Proved 3 of 3 (local run of 2 Dec 2026, after security reviews S-01 and S-02): settlement of every borrowed reserve, only on a deficit; a deficit reserved in the Umbrella only for a paid cover | 3 of 10 |
 | `LiquidationValue` | LiquidationModuleHarness | Proved 3 of 3 (local run of 2 Dec 2026, after security reviews S-01 and S-02): payout split, every unwound token paid out, no value left in the module, credit unwound within the credit seized unless the record is emptied | 3 of 10 |
