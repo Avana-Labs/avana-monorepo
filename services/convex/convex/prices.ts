@@ -17,12 +17,21 @@ const INVALID_AFTER_MS = 30 * 60_000;
 const SAME_PRICE: Readonly<Record<string, string>> = { eth: "weth", weth: "eth" };
 
 /**
- * The protocol's rows, then an external row for each symbol the protocol does not price, then the `SAME_PRICE` alias of
- * a priced symbol that has no row of its own (from the protocol's row first). Symbols are lowercase.
+ * The protocol's rows and the `SAME_PRICE` aliases of its symbols, then an external row for each symbol still unpriced,
+ * then the alias of an externally priced symbol that has no row of its own. Symbols are lowercase.
  */
 export function mergePriceRows<P extends { symbol: string }, E extends { symbol: string }>(protocol: readonly P[], external: readonly E[]): (P | E)[] {
   const out: (P | E)[] = [...protocol];
   const priced = new Set(protocol.map((p) => p.symbol));
+  // A protocol price outranks an external one for its alias too: with only the native feed, WETH is ETH's oracle
+  // price, not DefiLlama's mainnet quote (anvil showed ETH at $3,000 beside WETH at $1,604).
+  for (const [symbol, alias] of Object.entries(SAME_PRICE)) {
+    if (priced.has(symbol)) continue;
+    const source = protocol.find((r) => r.symbol === alias);
+    if (!source) continue;
+    out.push({ ...source, symbol });
+    priced.add(symbol);
+  }
   for (const row of external) {
     if (priced.has(row.symbol)) continue;
     priced.add(row.symbol);
