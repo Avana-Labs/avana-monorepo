@@ -400,16 +400,12 @@
 }
 
 @layer base {
-  /* Body font: the Diatype variable font (preloaded, display: block; see layout.tsx) drawn at
-     "wght" 330 on every screen, 1x, Retina and phones alike (F1). The weight is set on the variation
-     axis and inherited, so headings, numbers, buttons and labels draw at the same 330 as body text,
-     as they all drew at one weight before. */
+  /* Body font: the Diatype variable font (preloaded, display: block; see layout.tsx) on every
+     screen, 1x, Retina and phones alike (F1). Weights go through font-weight on its 100-900 axis:
+     body text 330, and tailwind.config.js maps font-medium 430, font-semibold 500, font-bold 600, so
+     headings, active tabs and button labels styled heavier keep a visible step above body text. */
   :root {
     --font-body: var(--font-diatype-variable);
-  }
-
-  body {
-    font-variation-settings: "wght" 330;
   }
 
   * {
@@ -421,7 +417,7 @@
     background-color: hsl(var(--background)) !important;
     font-family: var(--font-body), sans-serif;
     font-size: 14px;
-    font-weight: 400;
+    font-weight: 330;
     line-height: 1.4;
     letter-spacing: 0;
     /* Render text with grayscale antialiasing instead of the browser default
@@ -432,7 +428,7 @@
   }
 
   :where(h1, h2, h3, h4, h5, h6, strong, b, th, button, label) {
-    font-weight: 400;
+    font-weight: 330;
   }
 
   h1 {
