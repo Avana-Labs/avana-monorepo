@@ -22,6 +22,18 @@ export function swapPrimaryLabel(state: {
   return "Review"
 }
 
+/** An existing key whose form is "Auto" in several locales by design; looked up as is. */
+const AUTO_LABEL = "Auto"
+
+/**
+ * The review's Max slippage value: the percent the quote's minimum uses, marked Auto while Settings → Max slippage is
+ * left on Auto (the gear in the form is gone, so the review is where the user sees which value applies).
+ */
+export function slippageValueLabel(bps: number, auto: boolean, t: (key: string) => string): string {
+  const pct = `${Number((bps / 100).toFixed(2))}%`
+  return auto ? `${t(AUTO_LABEL)} · ${pct}` : pct
+}
+
 /** Why the last quote failed, as the status line's reason (a translation key): "Couldn't get a quote: {reason}." */
 export function quoteFailureReason(status: string | null): string {
   if (status === "unsupported") return "this pair can't be swapped here"

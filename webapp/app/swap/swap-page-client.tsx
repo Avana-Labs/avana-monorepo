@@ -9,7 +9,6 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { SwapAssetIcon } from "@/app/swap/swap-asset-icon"
 import { ActionPageShell } from "@/app/components/action-page/action-page-shell"
-import { ActionPanelHeaderControls, ActionSettingsPopover } from "@/app/components/action-page/action-settings-popover"
 import { ActionSessionLoading } from "@/app/components/action-page/action-session-loading"
 import { ActionProcessingStage } from "@/app/components/action-page/action-processing-stage"
 import { SwapStyleField } from "@/app/components/action-page/swap-style-field"
@@ -33,7 +32,7 @@ import { useCanonicalPriceFor } from "@/app/lib/prices/token-prices-context"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import type { SwapQuote } from "@/app/lib/swap-system"
 import { swapQuoteKey } from "@/app/lib/swap-system/quote-types"
-import { quoteFailureReason, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { quoteFailureReason, slippageValueLabel, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import { formatTokenAmount } from "@/app/lib/format"
 
@@ -113,10 +112,11 @@ export function SwapPageClient({
     initialTo && initialTo !== initialFrom ? initialTo : initialFrom ? fallbackOutput(initialFrom) : "",
   )
   const [amount, setAmount] = useState("")
-  // Max slippage: the Settings value (Auto unless set there), or the value set in this swap's gear, as on Uniswap.
-  const settingsSlippageBps = effectiveSlippageBps(useAppSettings())
-  const [customSlippageBps, setCustomSlippageBps] = useState<number | null>(null)
-  const slippageBps = customSlippageBps ?? settingsSlippageBps
+  // Max slippage comes from Settings in the header only (Josue, 2 Dec 2026: no gear in the form): the value set there,
+  // or Auto. A change there quotes again, since it is part of the quote's key.
+  const appSettings = useAppSettings()
+  const slippageBps = effectiveSlippageBps(appSettings)
+  const autoSlippage = appSettings.slippageBps == null
   /** The latest quote and the key of the request it answers (`swapQuoteKey`). */
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote } | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
@@ -163,6 +163,7 @@ export function SwapPageClient({
           outputAssetId,
           inputAmount: validation.amount,
           slippageBps,
+          autoSlippage,
         })
       : null
   const quote = quoted && quoted.key === requestKey ? quoted.quote : null
@@ -185,6 +186,7 @@ export function SwapPageClient({
       outputAssetId,
       inputAmount: validation.amount,
       slippageBps,
+      autoSlippage,
     }
     setQuoted(null)
     setQuoteState("loading")
@@ -209,13 +211,15 @@ export function SwapPageClient({
       cancelled = true
       window.clearTimeout(timeout)
     }
-  }, [getQuote, inputAssetId, outputAssetId, quoteRetry, slippageBps, validation])
+  }, [autoSlippage, getQuote, inputAssetId, outputAssetId, quoteRetry, slippageBps, validation])
 
   useEffect(() => {
     setOutcome(null)
     setAcceptedPriceImpact(false)
-    setStage((current) => (current === "error" ? "configure" : current))
-  }, [amount, inputAssetId, outputAssetId, slippageBps])
+    // Max slippage can change in the header's Settings while the review is open: that drops the reviewed quote, so
+    // the form comes back and quotes again, and a minimum the user did not review is never signed.
+    setStage((current) => (current === "error" || current === "review" ? "configure" : current))
+  }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!quote || !validation.valid || !inputAsset || !outputAsset) return null
@@ -252,6 +256,8 @@ export function SwapPageClient({
           tone: priceImpactPct >= 3 ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
+        // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
+        { id: "max-slippage", label: t("Max slippage"), value: slippageValueLabel(quote.slippageBps, autoSlippage, t) },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
       risk:
@@ -277,6 +283,7 @@ export function SwapPageClient({
   }, [
     amount,
     approvalRequired,
+    autoSlippage,
     exact,
     inputAsset,
     maxAmount,
@@ -305,6 +312,7 @@ export function SwapPageClient({
           outputAssetId,
           inputAmount: validation.amount,
           slippageBps,
+          autoSlippage,
         }
         const refreshedQuote = await getQuote(request)
         if (refreshedQuote.status !== "valid") throw new Error(t("Unable to refresh the expired quote."))
@@ -379,6 +387,7 @@ export function SwapPageClient({
     acceptedPriceImpact,
     amount,
     approvalRequired,
+    autoSlippage,
     getQuote,
     inputAsset,
     inputAssetId,
@@ -481,16 +490,6 @@ export function SwapPageClient({
               : undefined
           }
         />
-      ) : null}
-
-      {stage === "configure" || stage === "error" ? (
-        <ActionPanelHeaderControls>
-          <ActionSettingsPopover
-            slippageBps={customSlippageBps}
-            autoSlippageBps={settingsSlippageBps}
-            onSlippageChange={setCustomSlippageBps}
-          />
-        </ActionPanelHeaderControls>
       ) : null}
 
       {stage === "configure" || stage === "error" ? (

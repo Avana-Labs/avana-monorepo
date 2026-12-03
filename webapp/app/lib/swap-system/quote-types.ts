@@ -11,20 +11,35 @@ export type SwapQuoteRequest = {
   inputAssetId: string
   outputAssetId: string
   inputAmount: number
+  /** Settings → Max slippage, in bps: the value set there, or the Auto default when none is set. */
   slippageBps: number
+  /**
+   * False when the user set Max slippage in Settings: the order then uses exactly `slippageBps`. True or absent is
+   * Auto, where a provider may use its own suggestion for the pair when that is higher (CoW does).
+   */
+  autoSlippage?: boolean
   requestedAt?: number
 }
 
 /**
- * The key a quote is kept under: its chain, pair, input amount and max slippage. A swap form shows, reviews and sends
- * a quote only while its inputs make the same key, so a quote for an amount the user has since changed is never sent.
+ * The key a quote is kept under: its chain, pair, input amount and max slippage (with whether it is Auto). A swap form
+ * shows, reviews and sends a quote only while its inputs make the same key, so a quote for an amount or a slippage the
+ * user has since changed is never sent.
  */
 export function swapQuoteKey(
-  request: Pick<SwapQuoteRequest, "chainId" | "inputAssetId" | "outputAssetId" | "inputAmount" | "slippageBps">,
+  request: Pick<
+    SwapQuoteRequest,
+    "chainId" | "inputAssetId" | "outputAssetId" | "inputAmount" | "slippageBps" | "autoSlippage"
+  >,
 ): string {
-  return [request.chainId, request.inputAssetId, request.outputAssetId, request.inputAmount, request.slippageBps].join(
-    "|",
-  )
+  return [
+    request.chainId,
+    request.inputAssetId,
+    request.outputAssetId,
+    request.inputAmount,
+    request.slippageBps,
+    request.autoSlippage === false ? "set" : "auto",
+  ].join("|")
 }
 
 export type SwapQuote = {

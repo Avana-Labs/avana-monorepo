@@ -104,6 +104,23 @@ describe("CoW swap provider", () => {
     expect(targetSlippageBps(140, 50)).toBe(140)
   })
 
+  // Settings → Max slippage is the only slippage control (Josue, 2 Dec 2026): a value set there is the order's limit.
+  it("quotes once at exactly the slippage set in Settings, even under CoW's suggestion", async () => {
+    const tight = fakeClient(80)
+    const provider = createCowSwapProvider(config, tight.client)
+    const quote = await provider.quote({ ...request, slippageBps: 10, autoSlippage: false })
+    expect(tight.calls.map((c) => c.slippageBps)).toEqual([10])
+    expect(quote.slippageBps).toBe(10)
+    expect(quote.minimumOutputAmount).toBeCloseTo(2995.002 * 0.999, 3)
+    // The order sent and any requote keep the same limit.
+    expect(provider.orderQuote(quote.id)!.params.slippageBps).toBe(10)
+
+    const loose = fakeClient(80)
+    const wide = await createCowSwapProvider(config, loose.client).quote({ ...request, slippageBps: 300, autoSlippage: false })
+    expect(loose.calls.map((c) => c.slippageBps)).toEqual([300])
+    expect(wide.minimumOutputAmount).toBeCloseTo(2995.002 * 0.97, 3)
+  })
+
   it("keeps the SDK quote for sending, and quotes again for another owner with the same slippage", async () => {
     const { client, calls } = fakeClient(80)
     const provider = createCowSwapProvider(config, client)

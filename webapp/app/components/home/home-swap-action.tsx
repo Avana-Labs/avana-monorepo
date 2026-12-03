@@ -22,7 +22,7 @@ import { validateSwapInputAmount } from "@/app/lib/swap-system/eligibility"
 import { swapQuoteKey, type SwapQuote } from "@/app/lib/swap-system/quote-types"
 import { usdPriceImpactPct } from "@/app/lib/swap-system/providers/cow-swap"
 import { swapSuccessMetrics } from "@/app/lib/swap-system/swap-receipt"
-import { quoteFailureReason, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
+import { quoteFailureReason, slippageValueLabel, swapPrimaryLabel } from "@/app/lib/swap-system/swap-labels"
 import { ActionStatusLine } from "@/app/components/action-page/action-status-line"
 import type { ActionPreviewUi, ActionStage, ActionSuccessUi } from "@/app/lib/action-system/contracts"
 import { formatTokenAmount } from "@/app/lib/format"
@@ -60,7 +60,10 @@ export function HomeSwapAction() {
   const [inputAssetId, setInputAssetId] = useState(DEFAULT_SELL_ASSET_ID)
   const [outputAssetId, setOutputAssetId] = useState("")
   const [amount, setAmount] = useState("")
-  const slippageBps = effectiveSlippageBps(useAppSettings())
+  // Max slippage comes from Settings in the header: the value set there, or Auto.
+  const appSettings = useAppSettings()
+  const slippageBps = effectiveSlippageBps(appSettings)
+  const autoSlippage = appSettings.slippageBps == null
   /** The latest quote, the key of the request it answers, and whether it is the local estimate shown first. */
   const [quoted, setQuoted] = useState<{ key: string; quote: SwapQuote; indicative: boolean } | null>(null)
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "valid" | "error">("idle")
@@ -107,6 +110,7 @@ export function HomeSwapAction() {
           outputAssetId,
           inputAmount: validation.amount,
           slippageBps,
+          autoSlippage,
         })
       : null
   const current = quoted && quoted.key === requestKey ? quoted : null
@@ -133,6 +137,7 @@ export function HomeSwapAction() {
       outputAssetId,
       inputAmount: validation.amount,
       slippageBps,
+      autoSlippage,
     }
     const key = swapQuoteKey(request)
     setQuoted(null)
@@ -169,6 +174,7 @@ export function HomeSwapAction() {
       window.clearTimeout(timeout)
     }
   }, [
+    autoSlippage,
     getIndicativeQuote,
     getQuote,
     inputAsset,
@@ -183,7 +189,7 @@ export function HomeSwapAction() {
   useEffect(() => {
     setOutcome(null)
     if (stage === "review" || stage === "error") setStage("configure")
-  }, [amount, inputAssetId, outputAssetId, slippageBps])
+  }, [amount, autoSlippage, inputAssetId, outputAssetId, slippageBps])
 
   const previewUi = useMemo<ActionPreviewUi | null>(() => {
     if (!swap || !quote || !validation.valid || !inputAsset || !outputAsset) return null
@@ -220,6 +226,8 @@ export function HomeSwapAction() {
           tone: priceImpactPct >= 3 ? "danger" : "default",
         },
         { id: "provider", label: t("Provider"), value: quote.provider },
+        // The slippage this quote's minimum uses: the Settings value, or on Auto the one the provider applied.
+        { id: "max-slippage", label: t("Max slippage"), value: slippageValueLabel(quote.slippageBps, autoSlippage, t) },
       ],
       platformFeeLabel: exact(quote.feeAmount * inputPriceUsd),
       risk:
@@ -239,7 +247,20 @@ export function HomeSwapAction() {
         { id: "submit", label: t("Submit") },
       ],
     }
-  }, [amount, exact, inputAsset, inputPriceUsd, networkGuard.blockedReason, outputAsset, priceImpactPct, quote, swap, t, validation])
+  }, [
+    amount,
+    autoSlippage,
+    exact,
+    inputAsset,
+    inputPriceUsd,
+    networkGuard.blockedReason,
+    outputAsset,
+    priceImpactPct,
+    quote,
+    swap,
+    t,
+    validation,
+  ])
 
   const submitSwap = useCallback(async () => {
     if (
