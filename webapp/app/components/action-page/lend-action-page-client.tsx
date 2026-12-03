@@ -1,6 +1,6 @@
 "use client"
 
-import { feeActionForKind } from "@/app/lib/fees/front-end-fee"
+import { feeActionForKind, frontendFeeBps } from "@/app/lib/fees/front-end-fee"
 import { useFrontendFeeRules } from "@/app/lib/fees/front-end-fee-sync"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -55,11 +55,14 @@ export function lendSuccessMetrics(
   amount: number,
   symbol: string,
   now = Date.now(),
+  /** The platform fee in bps, taken out of a withdrawal: 400 USDC withdrawn at 10 bps lands 399.6 in the wallet. */
+  feeBps = 0,
 ) {
   if (kind !== "withdraw") return metrics
+  const received = amount - (amount * Math.max(0, feeBps)) / 10_000
   return metrics.map((metric) => {
     if (metric.id === "withdrawable-balance") {
-      return { ...metric, label: "Wallet received", value: formatActionAmount(amount, symbol, 4) }
+      return { ...metric, label: "Wallet received", value: formatActionAmount(received, symbol, 4) }
     }
     // The review ticks accrued earnings live; the receipt freezes them at submit time. It read
     // "$0.00 → $0.00" after the review showed "$0.30 → $0.28".
@@ -441,7 +444,14 @@ export function LendActionPageClient({
           description: `${formatActionAmount(executedAmount, market.asset.symbol, 4)} processed.`,
           receiptHash: result.receipt.hash ?? null,
           receiptChainId: market.chainId,
-          metrics: lendSuccessMetrics(executionPreviewUi.metrics, kind, executedAmount, market.asset.symbol),
+          metrics: lendSuccessMetrics(
+            executionPreviewUi.metrics,
+            kind,
+            executedAmount,
+            market.asset.symbol,
+            Date.now(),
+            frontendFeeBps(feeActionForKind(kind) ?? ""),
+          ),
           href: dashboardHrefForProduct("lend"),
           primaryCtaLabel: successDashboardCtaLabel("lend"),
           preview: executionPreviewUi,
